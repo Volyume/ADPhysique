@@ -88,7 +88,9 @@ describe('giant-set session cycling order and rest parity', () => {
   });
 
   test('the heads-up renders one numbered row per member (not a hardcoded pair)', () => {
-    expect(SHEETS).toContain('(supersetHeadsUp?.memberNames ?? []).map((memberName, memberIdx) =>');
+    // RE-PINNED (LOC-1120, D2): the members are the InfoSheet's numbered list.
+    expect(SHEETS).toContain('members={supersetHeadsUp?.memberNames ?? []}');
+    expect(SHEETS).toContain('{members.map((name, i) => (');
     // The old two-name-only fields must be gone (from the screen and the sheets).
     expect(SRC).not.toContain('exerciseAName');
     expect(SRC).not.toContain('exerciseBName');

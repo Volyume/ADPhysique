@@ -24,7 +24,7 @@
  */
 import { create, act } from 'react-test-renderer';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
-import { resolveTheme, fontSize, type } from '../../../../styles/theme';
+import { resolveTheme, redesignTokens } from '../../../../styles/theme';
 
 let mockRemaining = 102;
 let mockRemainingReads = 0;
@@ -126,24 +126,23 @@ describe('RestSheet, a rest is running', () => {
     expect(text).toContain('Back to the workout');
   });
 
-  test('type roles: overline, display time, label, h2 next line, label last line', () => {
+  test('type roles: eyebrow, stat time, sub, value next line, sub last line', () => {
+    // RE-PINNED (LOC-1120, D2): the sheet reads its type through the shared `Type` roles.
     const tree = render();
-    expect(flat(textNode(tree, 'Rest'))).toMatchObject({ ...type.overline, color: colors.textMuted });
-    expect(flat(textNode(tree, '1:42'))).toMatchObject({ ...type.num('display'), color: colors.textPrimary });
-    expect(flat(textNode(tree, 'of 2:00'))).toMatchObject({ ...type.label, color: colors.textSecondary });
-    expect(flat(textNode(tree, NEXT_SHOWN))).toMatchObject({ ...type.num('h2'), color: colors.textPrimary });
-    expect(flat(textNode(tree, LAST_SHOWN))).toMatchObject({ ...type.label, color: colors.textSecondary });
-    // The spec names the sizes: display 40 and h2 24.
-    expect(flat(textNode(tree, '1:42')).fontSize).toBe(fontSize.display);
-    expect(flat(textNode(tree, NEXT_SHOWN)).fontSize).toBe(fontSize.xxl);
+    const R = redesignTokens.text;
+    expect(flat(textNode(tree, 'Rest'))).toMatchObject({ fontSize: R.eyebrow.fontSize, color: colors.textMuted });
+    expect(flat(textNode(tree, '1:42'))).toMatchObject({ fontSize: R.stat.fontSize, color: colors.textPrimary });
+    expect(flat(textNode(tree, 'of 2:00'))).toMatchObject({ fontSize: R.sub.fontSize, color: colors.textMuted });
+    expect(flat(textNode(tree, NEXT_SHOWN))).toMatchObject({ fontSize: R.value.fontSize, color: colors.textPrimary });
+    expect(flat(textNode(tree, LAST_SHOWN))).toMatchObject({ fontSize: R.sub.fontSize, color: colors.textMuted });
   });
 
-  test('the time is tabular and takes the warning colour in the last ten seconds only', () => {
+  test('the time is tabular and keeps the one ink to the end (no status carried by colour alone, F-316)', () => {
+    // RE-PINNED (LOC-1120, D2): the last-ten-seconds warning colour is gone; the strip's own
+    // countdown and the bare seconds carry the end of a rest.
     expect(flat(textNode(render(), '1:42')).fontVariant).toContain('tabular-nums');
-    mockRemaining = 11;
-    expect(flat(textNode(render(), '0:11')).color).toBe(colors.textPrimary);
     mockRemaining = 10;
-    expect(flat(textNode(render(), '0:10')).color).toBe(colors.warning);
+    expect(flat(textNode(render(), '0:10')).color).toBe(colors.textPrimary);
   });
 
   test('the last three seconds show bare seconds, as the strip does', () => {

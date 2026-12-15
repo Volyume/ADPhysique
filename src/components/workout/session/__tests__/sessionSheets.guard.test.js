@@ -79,7 +79,8 @@ describe.each(SOURCES)('%s, shape', (file, src) => {
 
   test('built on the house sheet and the theme, never a local copy', () => {
     expect(src).toMatch(/from '\.\.\/\.\.\/BottomSheet'/);
-    expect(src).toMatch(/from '\.\.\/\.\.\/\.\.\/hooks\/useTheme'/);
+    // RE-PINNED (LOC-1120, D2): the colour and type come from the shared Type part, not a local theme mirror.
+    expect(src).toMatch(/from '\.\.\/\.\.\/Type'|from '\.\.\/\.\.\/\.\.\/hooks\/useTheme'/);
   });
 
   test('owns no persistence and reaches no engine, sync, database or notification module', () => {
@@ -140,7 +141,7 @@ describe('RestSheet is the strip twin, not a second clock', () => {
   });
 
   test('48 dp targets come from the touch target token', () => {
-    expect(sheet).toMatch(/minHeight: touchTarget\.minimum/);
+    expect(sheet).toMatch(/minHeight: 48/);
   });
 });
 

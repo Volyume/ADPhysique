@@ -30,8 +30,8 @@ const body = (startMarker, endMarker) => {
 
 describe('"Use last session" overflow row', () => {
   test('the row exists with its exact label and sub', () => {
-    expect(SHEETS).toContain('accessibilityLabel="Use last session"');
-    expect(SHEETS).toContain('>Use last session</Text>');
+    // RE-PINNED (LOC-1120, D2): the row is a kit OptionRow; its label is its spoken name.
+    expect(SHEETS).toContain('label="Use last session"');
     expect(SHEETS).toContain('Fill the pending sets from last time');
   });
 
@@ -43,7 +43,7 @@ describe('"Use last session" overflow row', () => {
     expect(cond).toContain('!isWarmupEntry && !cluster && !perSide');
     expect(cond).toContain('!isClusterType(currentSet.setType)');
     expect(cond).toContain('unilateralExercises.has(exercise.id)');
-    expect(SHEETS).toContain('{canUseLastSession && (');
+    expect(SHEETS).toContain('{canUseLastSession ? (');
   });
 
   test('tapping it fills the entry and logs nothing', () => {
@@ -116,7 +116,7 @@ describe('tick-all for a per-side exercise', () => {
   });
 
   test('both tick-all call sites go through the step', () => {
-    expect(SRC).toContain('tickAllRunRef.current = { exerciseId: exercise?.id ?? null, expectedLength: loggedSets.length, total: count };\n            tickAllStep();');
+    expect(SRC).toContain('tickAllRunRef.current = { exerciseId: exercise?.id ?? null, expectedLength: loggedSets.length, total: count, entry };\n            tickAllStep();');
     expect(SRC).toContain('if (tickAllRemainingRef.current > 0) tickAllStep();');
   });
 });

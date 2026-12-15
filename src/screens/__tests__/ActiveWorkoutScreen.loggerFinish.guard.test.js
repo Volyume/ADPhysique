@@ -99,7 +99,7 @@ describe('logger finish and save safety (audit 2026-10-17)', () => {
     const effect = between('useEffect(() => {\n    if (tickAllRemainingRef.current <= 0) return;', 'useEffect(() => { clearTickAll(); }, [currentExerciseIndex]);');
     expect(effect).toContain('hapticsVocab.commit();');
     expect(effect).toContain("announceForAccessibility(`${total} ${plural(total, 'set')} logged.`)");
-    expect(SRC).toContain('total: count };');
+    expect(SRC).toContain('total: count, entry };');
   });
 
   test('9. Delete set is deferred behind an Undo toast; the hard delete and its tombstone run only at close', () => {
