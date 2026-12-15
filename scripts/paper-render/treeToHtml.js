@@ -854,6 +854,7 @@ function estimateNode(node, availWidth) {
  *   bottom and a scroll view clips), anything rendered after it (the tab
  *   bar) keeps its natural height at the foot, and the fold line is not
  *   drawn. Used for the Welcome screen's product captures (welcome.js).
+ *   `scrollTo: 'end'` (optional): start the scroll view at its foot instead (LOC-1162).
  *   `scrollToText` (optional): start the screen's scroll view at the
  *   element whose own text is exactly this (a section heading), a little
  *   below the top, as if the person had scrolled there; the header and tab
@@ -921,6 +922,10 @@ ${process.env.PAPER_RENDER_NO_FOLD === '1' ? '#pr-fold { display: none; }\n' : '
 `}${opts.phone ? `#pr-page { display: flex; flex-direction: column; height: ${Number(opts.phone.height)}px; overflow: hidden; }
 #pr-page > * { flex-shrink: 0; }
 #pr-page > :first-child { flex: 1 1 0%; min-height: 0; overflow: hidden; }
+/* React Native's ScrollView is flexShrink 1 (the converter's default for a View is 0): in a phone-height page it gives way to a docked footer, and clips. */
+#pr-page [data-pr-scroll] { flex-shrink: 1; min-height: 0; overflow: hidden; }
+/* and every box that holds the scroll view may be shorter than its content too (a flex item's min-height is auto), so a docked column under it keeps its place. */
+#pr-page div:has([data-pr-scroll]) { min-height: 0; }
 #pr-fold { display: none; }
 ` : ''}#pr-fold::after {
   content: "fold"; position: absolute; right: 4px; top: 2px; font-family: monospace;
@@ -943,12 +948,19 @@ window.addEventListener('load', function () {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(done); else done();
 });
 </script>
-${opts.phone && opts.phone.scrollToText ? `<script>
+${opts.phone && (opts.phone.scrollToText || opts.phone.scrollTo === 'end') ? `<script>
 (function () {
-  var want = ${JSON.stringify(String(opts.phone.scrollToText))};
+  var want = ${opts.phone.scrollToText ? JSON.stringify(String(opts.phone.scrollToText)) : 'null'};
   var view = document.querySelector('[data-pr-scroll]');
   var content = view && view.querySelector('[data-pr-scroll-content]');
   if (!content) return;
+  if (want === null) {
+    // Scrolled to the end: the content's foot meets the scroll view's foot (a short screen does not move).
+    var overflow = content.getBoundingClientRect().height - view.getBoundingClientRect().height;
+    content.style.transform = 'translateY(' + (-Math.max(0, overflow)) + 'px)';
+    document.documentElement.setAttribute('data-pr-scrolled-by', String(Math.round(Math.max(0, overflow))));
+    return;
+  }
   var nodes = content.querySelectorAll('*');
   for (var i = 0; i < nodes.length; i += 1) {
     var el = nodes[i];

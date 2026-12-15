@@ -71,6 +71,9 @@ function personaStoreState(seed, a11y, overrides = {}) {
     accessibilityLoaded: true,
     activeWorkout: null,
     workoutExercises: [],
+    // LOC-1162: the personal bests the session has earned. The logger writes them into the store, so a render that logged one
+    // left it for every later render (a second record was then no new record for the row's marker): each render starts with none.
+    sessionPRs: [],
     currentExerciseIndex: 0,
     restTimerActive: false,
     hasUnseenCoachChange: false,
