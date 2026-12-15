@@ -1886,7 +1886,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
       <GateView
         title={checkinDayLabel}
         onBack={leave}
-        icon="time-outline"
+        icon="clock"
         heading="First check-in needs more data"
         primary={{ title: 'Got it', onPress: leave }}
       >
@@ -1948,7 +1948,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
       <GateView
         title={checkinDayLabel}
         onBack={leave}
-        icon="cloud-offline-outline"
+        icon="cloudOff"
         heading="Could not load your week"
         primary={{ title: 'Try again', onPress: () => { setLoading(true); setGateState('loading'); setReloadKey(k => k + 1); } }}
       >

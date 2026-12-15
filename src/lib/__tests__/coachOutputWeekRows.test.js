@@ -22,7 +22,7 @@ const FOUNDER_WEEK = {
   sessionsCompleted: 2,
   sessionsPlanned: 4,
   prsThisWeek: 7,
-  weight: { value: '+1.1 lbs', icon: 'arrow-up-outline', label: '7-day trend', tooltip: 'gloss' },
+  weight: { value: '+1.1 lbs', icon: 'arrowUp', label: '7-day trend', tooltip: 'gloss' },
   rate: { value: 'gaining 0.28%/wk', label: 'Coaching trend', tooltip: 'rate gloss' },
   context: { nutrition: { coverage: { signal: 'unknown', value: 0 } } },
   checkin: { calsAdherence: 'yes', energyScore: 4, sorenessScore: 1 },

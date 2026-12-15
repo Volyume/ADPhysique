@@ -154,7 +154,7 @@ export function RapidLossAlert() {
   return (
     <Card padding="lg" style={styles.rapidLoss}>
       <View style={styles.rapidLossHeader}>
-        <Icon name="alert-circle-outline" role="row" color={t.colors.textPrimary} />
+        <Icon name="alert" role="row" color={t.colors.textPrimary} />
         <Type role="section" accessibilityRole="header" style={styles.titleText}>Weight dropping quickly</Type>
       </View>
       <Type role="body">
