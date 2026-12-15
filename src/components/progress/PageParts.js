@@ -13,7 +13,7 @@
 import { Children, cloneElement } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import Button from '../Button';
+import { TodayTextAction } from '../home/TodayDesign';
 import { Ring } from '../Indicators';
 import PressableCard from '../PressableCard';
 import Icon from '../Icon';
@@ -32,19 +32,11 @@ export function Role({ role, muted, style, children, ...rest }) {
   return <Text maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, style]} {...rest}>{children}</Text>;
 }
 
-/** A tertiary action with its plus ("+ Log weight", "+ Add measurements"): the approved frame's one add style. */
+/** The add action ("+ Log weight", "+ Add measurements"): Today's own text action, so both screens draw one. */
 export function AddAction({ label, onPress, icon = 'add', accessibilityLabel, style }) {
   return (
     <View style={[styles.action, style]}>
-      <Button
-        title={label}
-        icon={icon}
-        variant="tertiary"
-        size="sm"
-        fullWidth={false}
-        onPress={onPress}
-        accessibilityLabel={accessibilityLabel ?? label}
-      />
+      <TodayTextAction label={label} icon={icon} onPress={onPress} accessibilityLabel={accessibilityLabel ?? label} />
     </View>
   );
 }
@@ -60,10 +52,9 @@ export function CalmNote({ title, children }) {
   );
 }
 
-/** One hairline between blocks. */
-export function Rule() {
-  const t = useTheme();
-  return <View style={[styles.rule, { backgroundColor: t.colors.borderSubtle }]} />;
+/** One rule between blocks: the same 1 dp line the rows draw (the approved frame's one rule). */
+export function Rule({ style }) {
+  return <View style={[styles.rule, style]} />;
 }
 
 /**
@@ -71,7 +62,7 @@ export function Rule() {
  * as the approved "Workouts done" cell draws it (LOC-977, P4). `ruled` draws the hairline on its leading side that
  * the approved row puts between two figures; `Stats` sets it on every stat after the first.
  */
-export function Stat({ value, label, ring, ruled = false }) {
+export function Stat({ value, label, ring, ruled = false, testID }) {
   // At large text (the one switch, 1.3) a stat's figure is wider than half the row, so each takes the whole row
   // instead of running over its neighbour, and the divider has nothing to divide.
   const stacked = useStackAtLargeText();
@@ -81,8 +72,9 @@ export function Stat({ value, label, ring, ruled = false }) {
       style={[styles.stat, stacked && styles.statStacked, ruled && !stacked && [styles.statRuled, { borderLeftColor: t.colors.borderSubtle }]]}
       accessible
       accessibilityLabel={`${value}. ${label}`}
+      testID={testID}
     >
-      {ring ? <Ring value={ring[0]} max={ring[1]} size={44} /> : null}
+      {ring ? <Ring value={ring[0]} max={ring[1]} size={40} startTick={ring[0] === 0} /> : null}
       <View style={styles.statCopy}>
         <Role role="value">{value}</Role>
         <Role role="detail" muted>{label}</Role>
@@ -176,7 +168,7 @@ const styles = StyleSheet.create({
   // pull moved it 12 dp OUT of the page margin: a link wrapped under its heading, or "+ Log weight", stood left of
   // the 16 dp margin and at 2.0x on the screen edge.
   note: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs },
-  rule: { height: StyleSheet.hairlineWidth },
+  rule: { height: StyleSheet.hairlineWidth * 2, backgroundColor: pv.color.line },
   // No column gap: the approved row spaces its figures by the first one's 8 dp right padding, the rule, then 14 dp
   // of left padding, so the divider sits about 8 dp after the first figure (a 24 dp gap pushed it to 32).
   stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: pv.space.md, marginTop: pv.space.sm },

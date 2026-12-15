@@ -1084,7 +1084,7 @@ describe('D231: one offer at a time, directly under the main card', () => {
     expect(OFFER.injuries(tree)).toBe(true);
   });
 
-  test('the plateau note is not an offer: it still shows at the bottom while an offer holds the slot', async () => {
+  test('the plateau note waits while an offer holds the one extra row (LOC-1116, R33)', async () => {
     useAppStore.setState({ ...PRO_USER, ...NEW_ACCOUNT });
     mockCapNothingSetUp = true;
     established({}, {
@@ -1096,8 +1096,8 @@ describe('D231: one offer at a time, directly under the main card', () => {
     try {
       const { tree } = await mountHome({});
       expect(OFFER.injuries(tree)).toBe(true);
-      expect(findByLabel(tree, /Bench Press/).length).toBeGreaterThan(0);
-      expect(flattenText(tree).indexOf('Bench Press')).toBeGreaterThan(flattenText(tree).indexOf('Any injuries or limitations?'));
+      // The approved frame draws one extra row at a time: the offer holds it, the plateau note waits.
+      expect(findByLabel(tree, /Bench Press/).length).toBe(0);
     } finally {
       db.getExerciseById = prevEx;
     }

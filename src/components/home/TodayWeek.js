@@ -13,7 +13,7 @@
  */
 import { StyleSheet, View } from 'react-native';
 import SectionHeader from '../SectionHeader';
-import useStackAtLargeText from '../../hooks/useStackAtLargeText';
+import { Stat, Stats } from '../progress/PageParts';
 import { redesignTokens } from '../../styles/theme';
 import { joinSep } from '../../lib/displayFormat';
 import { DesignText, TodayRow, TodayTextAction } from './TodayDesign';
@@ -24,34 +24,18 @@ const pv = redesignTokens;
  * @param {{ sessions: {done:number,of:number}|null, weighIns: {done:number,of:number}|null, onViewProgress: Function }} props
  */
 export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
-  // Required here so the pane's svg ring loads only on the redesigned path.
-  const { Ring } = require('../Indicators'); // eslint-disable-line global-require
-  const stacked = useStackAtLargeText();
   const items = [
-    sessions && sessions.of > 0 ? { key: 'sessions', value: `${sessions.done} of ${sessions.of}`, label: 'Workouts done', ring: sessions } : null,
-    weighIns ? { key: 'weighIns', value: `${weighIns.done} of ${weighIns.of}`, label: 'Weigh-ins logged', ring: weighIns } : null,
+    sessions && sessions.of > 0 ? { key: 'sessions', value: `${sessions.done} of ${sessions.of}`, label: sessions.label ?? 'Workouts done', ring: [sessions.done, sessions.of] } : null,
+    weighIns ? { key: 'weighIns', value: `${weighIns.done} of ${weighIns.of}`, label: 'Weigh-ins logged', ring: [weighIns.done, weighIns.of] } : null,
   ].filter(Boolean);
   if (items.length === 0) return null;
+  // The one Stats part Progress draws too (progress/PageParts.js): same ring, same rule, same spacing.
   return (
     <View testID="today-week">
       <SectionHeader title="Your week" linkLabel="View progress" onLinkPress={onViewProgress} />
-      <View style={styles.stats}>
-        {items.map((s, j) => (
-          <View
-            key={s.key}
-            testID={`today-week-${s.key}`}
-            accessible
-            accessibilityLabel={`${s.label}, ${s.value}`}
-            style={[styles.stat, stacked && styles.statFull, j > 0 && !stacked && styles.statRule]}
-          >
-            <Ring value={s.ring.done} max={s.ring.of} startTick={s.ring.done === 0} />
-            <View style={styles.statCopy}>
-              <DesignText role="value">{s.value}</DesignText>
-              <DesignText role="detail" muted>{s.label}</DesignText>
-            </View>
-          </View>
-        ))}
-      </View>
+      <Stats>
+        {items.map((s) => <Stat key={s.key} testID={`today-week-${s.key}`} value={s.value} label={s.label} ring={s.ring} />)}
+      </Stats>
     </View>
   );
 }
@@ -62,11 +46,10 @@ export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
  * the two review rows, and the coach's brief when it has a real signal (one plain
  * row with its Dismiss, no longer standing between the workout and Start).
  * "Next check-in" reads the one set of check-in words ("In 5 days", "Tomorrow",
- * "Check-in is open"), and `need` is the ruled weigh-in line, handed in only when
- * the weekly facts are not withheld (the pane that used to carry it is gone).
+ * "Check-in is open") and nothing else; the weigh-in count is stated once, in "Your week".
  *
  * @param {{ latestReview: {date:string,onPress:Function}|null,
- *   nextCheckIn: {countdown:string,need?:string|null,onPress:Function}|null,
+ *   nextCheckIn: {countdown:string,onPress:Function}|null,
  *   block?: {line:string,onPress:Function}|null,
  *   brief?: {text:string,onDismiss:Function}|null }} props
  */
@@ -81,7 +64,7 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
         <TodayRow
           first={!latestReview}
           label="Next check-in"
-          detail={joinSep(nextCheckIn.countdown, nextCheckIn.need)}
+          detail={nextCheckIn.countdown}
           onPress={nextCheckIn.onPress}
           testID="today-next-checkin"
         />
@@ -113,11 +96,6 @@ export function TodayLastWorkout({ name, when, facts, onPress }) {
 }
 
 const styles = StyleSheet.create({
-  stats: { flexDirection: 'row', flexWrap: 'wrap', marginTop: pv.space.sm },
-  stat: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingVertical: pv.space.xs },
-  statFull: { flexBasis: '100%' },
-  statRule: { borderLeftWidth: StyleSheet.hairlineWidth * 2, borderLeftColor: pv.color.line, paddingLeft: pv.space.md },
-  statCopy: { flexShrink: 1, minWidth: 0 },
   brief: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm, paddingVertical: pv.space.sm },
   briefRule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: pv.color.line },
   briefText: { flexShrink: 1 },

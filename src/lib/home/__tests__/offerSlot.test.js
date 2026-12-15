@@ -66,3 +66,17 @@ describe('offerSlot: at most one offer shows', () => {
     expect(resolveOfferSlot({ plateau: true, quietRow: true, coachingSetup: true })).toBeNull();
   });
 });
+
+describe('resolveTodayExtra: one extra row under the panel on the redesigned Today (LOC-1116, R33)', () => {
+  const { resolveTodayExtra, TODAY_EXTRA_ORDER } = require('../offerSlot');
+  it('is the offer, then the plateau note, then the Community row', () => {
+    expect([...TODAY_EXTRA_ORDER]).toEqual(['offer', 'plateau', 'community']);
+  });
+  it('shows only the first present one; the others wait', () => {
+    expect(resolveTodayExtra({ offer: true, plateau: true, community: true })).toBe('offer');
+    expect(resolveTodayExtra({ plateau: true, community: true })).toBe('plateau');
+    expect(resolveTodayExtra({ community: true })).toBe('community');
+    expect(resolveTodayExtra({})).toBeNull();
+    expect(resolveTodayExtra()).toBeNull();
+  });
+});
