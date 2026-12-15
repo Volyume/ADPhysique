@@ -72,16 +72,14 @@ describe('R2-2 header: the top bar controls and clock', () => {
 
 describe('R2-2 header twin (EmptyExerciseView) stays identical', () => {
   test('the twin has the same contained X chrome + overline label', () => {
-    const chrome = styleBlock(EMPTY, 'headerIconBtn');
-    expect(chrome).toBeTruthy();
-    expect(chrome).toContain('borderRadius: radius.md');
-    const label = styleBlock(EMPTY, 'headerTimerLabel');
-    expect(label).toContain('...type.overline');
-    expect(EMPTY).toContain('styles.headerIconBtn, live.headerIconBtn');
-    expect(EMPTY).toContain('>Elapsed</Text>');
-    const finish = styleBlock(EMPTY, 'headerFinishButton');
-    expect(finish).toContain('borderRadius: radius.md');
-    expect(finish).toContain('minHeight: workoutLoggerSize.headerButtonMin');
+    // RE-PINNED (LOC-1120, D2): the twin is the logger's own top bar grammar (close glyph, the
+    // clock, a worded Finish), all through the shared parts; no local button chrome.
+    expect(EMPTY).toContain('label="Cancel workout"');
+    expect(EMPTY).toContain('>Elapsed</Type>');
+    expect(EMPTY).toContain('<TextAction label="Finish"');
+    expect(EMPTY).toContain('<Icon name="close" role="control" />');
+    expect(styleBlock(EMPTY, 'topSide')).toContain('minHeight: 48');
+    expect(EMPTY).not.toMatch(/headerIconBtn|headerFinishButton|TouchableOpacity/);
   });
 });
 
@@ -140,6 +138,7 @@ describe('compliance sweep: named data numerals are tabular', () => {
     expect(tag).toMatch(/role="(value|valueSmall|big|bigCompact|stat)"|tabular/);
   });
   test('superset pair chip number is tabular', () => {
-    expect(SHEETS).toContain("supPairChipText: { ...type.num('captionStrong')");
+    // RE-PINNED (LOC-1120, D2): the group's numbers are a tabular `valueSmall` Type.
+    expect(SHEETS).toContain('<Type role="valueSmall" tone="muted" style={styles.listNum}>{i + 1}</Type>');
   });
 });

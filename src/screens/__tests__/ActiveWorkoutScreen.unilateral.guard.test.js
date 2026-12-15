@@ -80,7 +80,8 @@ describe('unilateral logging: laterality detection never forces bilateral exerci
   });
 
   test('the manual overflow toggle is scoped to unilateral-flagged exercises only', () => {
-    expect(SHEETS).toContain("exercise?.laterality === 'unilateral' && (");
+    // RE-PINNED (LOC-1120, D2): the row is a kit OptionRow behind the same condition.
+    expect(SHEETS).toContain("exercise?.laterality === 'unilateral' ? (");
   });
 
   test('the suggestion never repeats once an exercise has been asked about', () => {

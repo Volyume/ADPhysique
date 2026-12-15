@@ -44,23 +44,24 @@
  * the spoken start and end of a rest.
  */
 
-import { useEffect, useMemo, useRef } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import Text from '../../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useRef } from 'react';
+import { View, StyleSheet } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import BottomSheet from '../../BottomSheet';
 import Button from '../../Button';
+import Type from '../../Type';
+import Icon from '../../Icon';
+import Press from '../../Press';
 import useAppStore from '../../../store/useAppStore';
-import useTheme from '../../../hooks/useTheme';
-import { spacing, iconSize } from '../../../styles/theme';
-import { touchTarget } from '../../../styles/layout';
+import { redesignTokens } from '../../../styles/theme';
 import { clampRestDelta } from '../../../lib/restTimerMath';
 import { formatSeconds } from '../../../lib/workoutHelpers';
 import { selection as hapticSelection } from '../../../lib/haptics';
 
 // The strip's two deltas (RestTimer.js lines 51 to 56): holding repeats.
 // The glyph is U+2212, the same minus the strip draws.
+const pv = redesignTokens;
+
 const ADJUSTMENTS = [
   {
     delta: -15,
@@ -79,7 +80,6 @@ const ADJUSTMENTS = [
 const LONG_PRESS_DELAY_MS = 300; // the strip's delayLongPress (line 504)
 const REPEAT_INTERVAL_MS = 200; // the strip's hold-to-repeat cadence (line 409)
 const COUNTDOWN_SECONDS = 3; // the strip shows bare seconds from here (line 438)
-const ALMOST_DONE_SECONDS = 10; // the strip's warning colour from here (line 439)
 
 // The strip's readout label (RestTimer.js lines 485 to 487), word for word.
 function readoutLabel(remaining) {
@@ -101,20 +101,6 @@ function RestSheetBody({ onClose, nextLabel, lastLabel }) {
     stopRestTimer: s.stopRestTimer,
     addRestTime: s.addRestTime,
   })));
-
-  const t = useTheme();
-  const live = useMemo(() => ({
-    overline: { ...t.type.overline, color: t.colors.textMuted },
-    time: { ...t.type.num('display'), color: t.colors.textPrimary },
-    timeWarning: { color: t.colors.warning },
-    of: { ...t.type.label, color: t.colors.textSecondary },
-    next: { ...t.type.num('h2'), color: t.colors.textPrimary },
-    last: { ...t.type.label, color: t.colors.textSecondary },
-    // The strip's own grammar for every control (D220 addendum 30, audit
-    // D4): a 20 dp glyph and a semibold label in primary ink, no amber.
-    controlText: { ...t.type.w(t.type.num('label'), 'semibold'), color: t.colors.textPrimary },
-    idle: { ...t.type.title, color: t.colors.textSecondary },
-  }), [t]);
 
   const repeatRef = useRef(null);
 
@@ -150,22 +136,25 @@ function RestSheetBody({ onClose, nextLabel, lastLabel }) {
     }
   }, [restTimerActive]);
 
+  const backButton = (
+    <Button
+      title="Back to the workout"
+      onPress={() => onClose?.()}
+      testID="volyume-rest-sheet-start"
+    />
+  );
+
   if (!restTimerActive) {
     return (
       <View style={styles.content}>
-        <Text style={[styles.center, live.idle]} testID="volyume-rest-sheet-idle">No rest running</Text>
-        <Button
-          title="Back to the workout"
-          onPress={() => onClose?.()}
-          testID="volyume-rest-sheet-start"
-        />
+        <Type role="sheetTitle" tone="muted" style={styles.center} testID="volyume-rest-sheet-idle">No rest running</Type>
+        {backButton}
       </View>
     );
   }
 
   const remaining = Math.max(0, Math.round(Number(restTimerRemaining) || 0));
   const isCountdown = remaining > 0 && remaining <= COUNTDOWN_SECONDS;
-  const isAlmostDone = remaining <= ALMOST_DONE_SECONDS;
   const timeText = isCountdown ? String(remaining) : formatSeconds(remaining);
 
   return (
@@ -176,56 +165,50 @@ function RestSheetBody({ onClose, nextLabel, lastLabel }) {
         accessibilityLabel={readoutLabel(remaining)}
         testID="volyume-rest-sheet-readout"
       >
-        <Text style={[styles.center, live.overline]} numberOfLines={1}>Rest</Text>
-        <Text style={[styles.center, live.time, isAlmostDone && live.timeWarning]}>{timeText}</Text>
-        <Text style={[styles.center, live.of]}>{`of ${formatSeconds(restTimerDuration)}`}</Text>
+        <Type role="eyebrow" tone="muted" style={styles.center} numberOfLines={1}>Rest</Type>
+        <Type role="stat" style={styles.center}>{timeText}</Type>
+        <Type role="sub" tone="muted" style={styles.center}>{`of ${formatSeconds(restTimerDuration)}`}</Type>
       </View>
 
       {nextLabel || lastLabel ? (
         <View style={styles.next}>
           {nextLabel ? (
-            <Text style={[styles.center, live.next]} testID="volyume-rest-sheet-next">{nextLabel}</Text>
+            <Type role="value" style={styles.center} testID="volyume-rest-sheet-next">{nextLabel}</Type>
           ) : null}
           {lastLabel ? (
-            <Text style={[styles.center, live.last]} testID="volyume-rest-sheet-last">{lastLabel}</Text>
+            <Type role="sub" tone="muted" style={styles.center} testID="volyume-rest-sheet-last">{lastLabel}</Type>
           ) : null}
         </View>
       ) : null}
 
       <View style={styles.controls}>
         {ADJUSTMENTS.map(({ delta, label, accessibilityLabel, testID }) => (
-          <TouchableOpacity
+          <Press
             key={delta}
             style={styles.control}
             onPress={() => handleAdjust(delta)}
             onLongPress={() => startRepeat(delta)}
             delayLongPress={LONG_PRESS_DELAY_MS}
             onPressOut={stopRepeat}
-            accessibilityRole="button"
-            accessibilityLabel={accessibilityLabel}
+            label={accessibilityLabel}
             testID={testID}
           >
-            <Ionicons name={delta < 0 ? 'remove' : 'add'} size={iconSize.md} color={t.colors.textPrimary} />
-            <Text style={live.controlText}>{label}</Text>
-          </TouchableOpacity>
+            <Icon name={delta < 0 ? 'remove' : 'plus'} role="inline" />
+            <Type role="action">{label}</Type>
+          </Press>
         ))}
-        <TouchableOpacity
+        <Press
           style={styles.control}
           onPress={() => stopRestTimer()}
-          accessibilityRole="button"
-          accessibilityLabel="Skip rest timer"
+          label="Skip rest timer"
           testID="volyume-rest-sheet-skip"
         >
-          <Ionicons name="play-skip-forward-outline" size={iconSize.md} color={t.colors.textPrimary} />
-          <Text style={live.controlText}>Skip</Text>
-        </TouchableOpacity>
+          <Icon name="play-skip-forward-outline" role="inline" />
+          <Type role="action">Skip</Type>
+        </Press>
       </View>
 
-      <Button
-        title="Back to the workout"
-        onPress={() => onClose?.()}
-        testID="volyume-rest-sheet-start"
-      />
+      {backButton}
     </View>
   );
 }
@@ -238,19 +221,18 @@ export default function RestSheet({ visible, onClose, nextLabel, lastLabel }) {
   );
 }
 
-// Layout only (theme-invariant). Type roles and colours come from the live
-// theme above so the sheet follows a theme change with no restart.
+// Layout only. Type and colour come from the shared Type and Icon parts.
 const styles = StyleSheet.create({
-  content: { alignItems: 'center', gap: spacing.lg },
-  readout: { alignItems: 'center', gap: spacing.xxs },
-  next: { alignItems: 'center', gap: spacing.xs },
+  content: { alignItems: 'center', gap: pv.space.lg, paddingHorizontal: pv.space.lg, paddingBottom: pv.space.lg },
+  readout: { alignItems: 'center', gap: pv.space.hair },
+  next: { alignItems: 'center', gap: pv.space.xs },
   center: { textAlign: 'center' },
   controls: { flexDirection: 'row', alignSelf: 'stretch' },
   control: {
     flex: 1,
-    minHeight: touchTarget.minimum,
+    minHeight: 48,
     flexDirection: 'row',
-    gap: spacing.xs,
+    gap: pv.space.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },

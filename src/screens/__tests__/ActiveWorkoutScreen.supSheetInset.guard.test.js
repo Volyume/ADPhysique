@@ -28,25 +28,31 @@ const SHEETS = fs.readFileSync(
 
 describe('ActiveWorkoutScreen superset/unilateral sheet bottom inset (D36a)', () => {
   test('both modals widen supSheetContent with the safe-area inset', () => {
+    // RE-PINNED (LOC-1120, D2): the three prompts (superset, per-side, stale) now draw through
+    // one InfoSheet, so the inset-aware padding is written once, on the scale tokens.
     const occurrences = SHEETS.match(
-      /contentContainerStyle=\{\[styles\.supSheetContent,\s*\{\s*paddingBottom:\s*Math\.max\(spacing\.xxl,\s*insets\.bottom\s*\+\s*spacing\.lg\)\s*\}\]\}/g,
+      /contentContainerStyle=\{\[styles\.supSheetContent,\s*\{\s*paddingBottom:\s*Math\.max\(pv\.space\.xl,\s*insets\.bottom\s*\+\s*pv\.space\.lg\)\s*\}\]\}/g,
     ) ?? [];
-    expect(occurrences.length).toBe(2);
+    expect(occurrences.length).toBe(1);
+    expect(SHEETS.match(/<InfoSheet\s+insets=\{insets\}/g)?.length).toBe(3);
   });
 
   test('the superset heads-up modal uses the inset-aware contentContainerStyle', () => {
-    const supersetWindow = SHEETS.match(/visible=\{!!supersetHeadsUp\}[\s\S]{0,600}/)?.[0] ?? '';
-    expect(supersetWindow).toContain('contentContainerStyle={[styles.supSheetContent, { paddingBottom: Math.max(spacing.xxl, insets.bottom + spacing.lg) }]}');
+    const supersetWindow = SHEETS.match(/<InfoSheet\s+insets=\{insets\}[\s\S]{0,300}visible=\{!!supersetHeadsUp\}/)?.[0] ?? '';
+    expect(supersetWindow).toBeTruthy();
   });
 
   test('the unilateral-suggest modal uses the inset-aware contentContainerStyle', () => {
-    const unilateralWindow = SHEETS.match(/visible=\{!!unilateralSuggest\}[\s\S]{0,1200}/)?.[0] ?? '';
-    expect(unilateralWindow).toContain('contentContainerStyle={[styles.supSheetContent, { paddingBottom: Math.max(spacing.xxl, insets.bottom + spacing.lg) }]}');
+    const unilateralWindow = SHEETS.match(/<InfoSheet\s+insets=\{insets\}[\s\S]{0,300}visible=\{!!unilateralSuggest\}/)?.[0] ?? '';
+    expect(unilateralWindow).toBeTruthy();
   });
 
   test('these two modals stay raw Modals, not BottomSheet, by ruling', () => {
-    const supersetWindow = SHEETS.match(/Superset \/ giant-set heads-up modal[\s\S]{0,600}/)?.[0] ?? '';
-    expect(supersetWindow).toContain('<Modal');
+    // RE-PINNED (LOC-1120, D2): the Modal is the InfoSheet's, which the heads-up draws through.
+    const infoSheet = SHEETS.match(/function InfoSheet\([\s\S]*?\n\}\n/)?.[0] ?? '';
+    expect(infoSheet).toContain('<Modal');
+    expect(infoSheet).not.toContain('<BottomSheet');
+    expect(SHEETS).toMatch(/<InfoSheet\s+insets=\{insets\}\s+reduceMotion=\{reduceMotion\}\s+visible=\{!!supersetHeadsUp\}/);
     // The screen no longer holds either modal; it renders SessionSheets.
     expect(ACTIVE_WORKOUT).toContain('<SessionSheets');
     expect(ACTIVE_WORKOUT).not.toContain('contentContainerStyle={[styles.supSheetContent');

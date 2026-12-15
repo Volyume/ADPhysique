@@ -151,7 +151,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // ruled the set card carries the set, never a lesson. The same glossary
     // education is pull-only behind a named row.
     expect(SHEETS).toContain("'How logging works'");
-    expect(SHEETS).toContain('accessibilityLabel="How logging works"');
+    // RE-PINNED (LOC-1120, D2): the sheets are kit rows; the row's name is its label.
+    expect(SHEETS).toContain('label="How logging works"');
     // RE-PINNED (LOC-863, piece 6): the glossary alert is pinned on the part
     // of its copy that is still true. Its "Tap the exercise name to see its
     // info" sentence is STALE (the name is no longer a tap; Exercise info is a
@@ -244,10 +245,13 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // the whole file rather than a slice of ActiveWorkoutScreen.js.
     const emptyWindow = EMPTY_EXERCISE_VIEW.match(/export default function EmptyExerciseView[\s\S]*?const styles = StyleSheet\.create/)?.[0] ?? '';
 
-    expect(emptyWindow).toContain('style={styles.headerSide}');
-    expect(emptyWindow).toContain('style={styles.headerCenter}');
-    expect(emptyWindow).toContain('style={styles.headerSideRight}');
-    expect(emptyWindow).not.toContain('<Text style={styles.timerText}>{elapsed}</Text>\n        <TouchableOpacity');
+    // RE-PINNED (LOC-1120, D2): the empty view's top bar is the logger's own grammar,
+    // close at the start, the clock in the middle, a worded Finish at the end.
+    expect(emptyWindow).toContain('style={styles.topSide}');
+    expect(emptyWindow).toContain('style={styles.topMid}');
+    expect(emptyWindow).toContain('styles.topEnd');
+    expect(emptyWindow).toContain('accessibilityLabel="Finish workout"');
+    expect(emptyWindow).not.toContain('TouchableOpacity');
   });
 
 
@@ -316,9 +320,10 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(ACTIVE_WORKOUT).toContain('<PrimaryButton');
     expect(ACTIVE_WORKOUT).toContain('testID="volyume-btn-next-exercise"');
     expect(ACTIVE_WORKOUT).not.toContain('completeBtnText');
-    expect(SHEETS).toContain('sheetTitle: { ...type.title, color: colors.textPrimary, marginBottom: spacing.sm }');
-    expect(SHEETS).toContain('swapTitle: { ...type.title, color: colors.textPrimary }');
-    expect(SHEETS).toContain('supTitle: { ...type.h3, color: colors.textPrimary }');
+    // RE-PINNED (LOC-1120, D2): the sheets' titles are the shared `sheetTitle` role, no local type.
+    expect(SHEETS).toContain('<Type role="sheetTitle" accessibilityRole="header">{title}</Type>');
+    expect(SHEETS).toContain('<Type role="sheetTitle" accessibilityRole="header">Swap exercise</Type>');
+    expect(SHEETS).not.toMatch(/\.\.\.type\./);
     expect(ACTIVE_WORKOUT).not.toMatch(/exerciseName: \{ flex: 1, fontSize: fontSize\.lg,[\s\S]*fontWeight: fontWeight\.black/);
     expect(ACTIVE_WORKOUT).not.toMatch(/completeBtnText: \{ fontSize: fontSize\.md,[\s\S]*fontWeight: fontWeight\.bold/);
   });
@@ -387,9 +392,10 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(STATUS_STRIP_SRC).toContain('<TextAction key={a.label} label={a.label} onPress={a.onPress}');
     // Re-pinned for D43 S1 extraction: addFirstBtn/addFirstBtnText moved to
     // src/components/workout/EmptyExerciseView.js's own frozen styles.
-    expect(EMPTY_EXERCISE_VIEW).toMatch(/addFirstBtn: \{[\s\S]*minHeight: workoutLoggerSize\.addExerciseMinHeight,[\s\S]*backgroundColor: colors\.surface2,[\s\S]*paddingHorizontal: spacing\.lg,[\s\S]*paddingVertical: spacing\.sm/);
-    expect(EMPTY_EXERCISE_VIEW).toContain('addFirstBtnText: { ...type.label, color: colors.textPrimary }');
-    expect(EMPTY_EXERCISE_VIEW).not.toContain('addFirstBtnText: { fontSize: fontSize.lg');
+    // RE-PINNED (LOC-1120, D2): the empty view's one action is the shared primary Button
+    // (its own height and type), not a local button style.
+    expect(EMPTY_EXERCISE_VIEW).toMatch(/<Button\s+variant="primary"\s+icon="add"\s+title="Add exercise"/);
+    expect(EMPTY_EXERCISE_VIEW).not.toContain('addFirstBtn');
     // RE-PINNED (LOC-863, piece 6): inlineActionPill, clusterCancel and
     // autoAdvanceRowActionBtn (and their workoutLoggerSize minHeights) are
     // deleted with the old banners and pill buttons. The same thumb-target
@@ -403,7 +409,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // CP-10 stage 3 (theming FINAL batch, 2026-07-10): sheetOptionLabel
     // gained a live.sheetOptionLabel override in its style array (source:
     // useTheme.js); the frozen `styles.sheetOptionLabel` is byte-identical.
-    expect(SHEETS).toContain('<Text style={[styles.sheetOptionLabel, live.sheetOptionLabel]}>Add exercise</Text>');
+    // RE-PINNED (LOC-1120, D2): the option is a kit row named "Add exercise".
+    expect(SHEETS).toContain('label="Add exercise"');
     // R3 rebuild (founder ruling 2026-07-12): the corner pencil was a
     // one-way latch (open only, dead after its first tap) and is DELETED.
     // NowCard's note row is the one entry point and toggles honestly both
@@ -465,9 +472,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
 
   test('warm-up helper uses gym-floor language, not internal ramp wording', () => {
     expect(SHEETS).toContain('accessibilityLabel="Warm-up sets"');
-    // CP-10 stage 3 (theming FINAL batch, 2026-07-10): live.sheetTitle
-    // override appended (source: useTheme.js); frozen style byte-identical.
-    expect(SHEETS).toContain('<Text style={[styles.sheetTitle, live.sheetTitle]}>Warm-up sets</Text>');
+    // RE-PINNED (LOC-1120, D2): the title is the shared SheetHead (the sheetTitle role).
+    expect(SHEETS).toContain('title="Warm-up sets"');
     expect(SHEETS).toContain('Choose a warm-up set to load it, then tap Log warm-up.');
     expect(SHEETS).toContain('Load as a warm-up set.');
     expect(ACTIVE_WORKOUT).not.toContain('Tap a row to load it as a warm-up');
@@ -477,10 +483,12 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
   });
 
   test('custom workout modals stay within the screen and keyboard-safe', () => {
-    expect(SHEETS).toMatch(/supSheet: \{[\s\S]*maxHeight: '88%'[\s\S]*overflow: 'hidden'/);
-    expect(SHEETS).toContain('supSheetScroll');
-    expect(SHEETS).toContain('supSheetContent');
-    expect(SHEETS).toMatch(/staleSheet: \{[\s\S]*maxHeight: '88%'[\s\S]*overflow: 'hidden'/);
+    // RE-PINNED (LOC-1120, D2): the superset, per-side and stale prompts are one InfoSheet, a
+    // raw Modal by the D36a ruling, capped at 88% of the screen with its own scroll area.
+    expect(SHEETS).toMatch(/supSheet: \{[^}]*maxHeight: '88%', overflow: 'hidden'/);
+    expect(SHEETS).toContain('styles.supSheetScroll');
+    expect(SHEETS).toContain('styles.supSheetContent');
+    expect(SHEETS).not.toContain('staleSheet');
     // The discard confirm is AppAlert's own dialog now (D220 addendum 26),
     // which carries its own 88% cap.
   });
@@ -513,12 +521,11 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
   });
 
   test('modal actions use the same compact logger button system', () => {
-    expect(SHEETS).toMatch(/staleResume: \{[\s\S]*backgroundColor: colors\.surface2,[\s\S]*minHeight: workoutLoggerSize\.primaryActionMinHeight/);
-    // keepTrainingBtn left with the hand-rolled discard modal (D220 addendum 26).
-    expect(SHEETS).toContain('staleResumeText: { ...type.bodyStrong, color: colors.textPrimary }');
-    expect(ACTIVE_WORKOUT).not.toContain('staleResumeText: { fontSize: fontSize.md');
-    expect(SHEETS).not.toContain('staleResumeText: { fontSize: fontSize.md');
-    expect(SHEETS).toMatch(/supPrimaryBtn: \{[\s\S]*backgroundColor: colors\.surface2,[\s\S]*minHeight: workoutLoggerSize\.primaryActionMinHeight/);
-    expect(SHEETS).toContain('supPrimaryBtnText: { ...type.bodyStrong, color: colors.textPrimary }');
+    // RE-PINNED (LOC-1120, D2): the prompts' actions are the shared Button and TextAction (the
+    // button system's own height and type); the local staleResume and supPrimaryBtn styles are gone.
+    expect(SHEETS).toMatch(/<Button\s+variant="primary"\s+title=\{primaryLabel\}/);
+    expect(SHEETS).toContain('<TextAction key={a.label}');
+    expect(SHEETS).not.toContain('staleResume');
+    expect(SHEETS).not.toContain('supPrimaryBtn');
   });
 });

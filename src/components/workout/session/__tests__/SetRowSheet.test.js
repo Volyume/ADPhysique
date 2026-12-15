@@ -252,29 +252,31 @@ describe('SetRowSheet, Edit set and Delete set', () => {
     expect(allText(onlyDelete)).not.toContain('Edit set');
   });
 
-  test('the rows are 48 dp buttons with spoken labels and a 20 dp (iconSize.md) Ionicons glyph', () => {
-    // Re-pinned: D220 addendum 27 (audit D7), the off-scale 18 moved to the token.
+  test('the rows are 56 dp kit rows (above the 48 dp floor) with spoken labels and a row-role glyph', () => {
+    // RE-PINNED (LOC-1120, D2): the rows are the kit's hairline rows (56 high, as the logger's
+    // other sheets), their glyph the shared Icon at its `row` role.
     const tree = render();
     [['volyume-setrow-sheet-edit', 'Edit set', 'create-outline'], ['volyume-setrow-sheet-delete', 'Delete set', 'trash-outline']]
       .forEach(([id, label, glyph]) => {
         const row = byTestId(tree, id);
         expect(row.props.accessibilityRole).toBe('button');
         expect(row.props.accessibilityLabel).toBe(label);
-        expect(flat(row.props.style).minHeight).toBe(48);
-        const icon = row.findAll((n) => n.type === 'Ionicons')[0];
-        expect(icon.props.name).toBe(glyph);
-        expect(icon.props.size).toBe(20);
+        expect(flat(row.props.style).minHeight).toBe(56);
+        const icon = row.findAll((n) => n.props && n.props.name === glyph && n.props.role === 'row')[0];
+        expect(icon).toBeDefined();
       });
   });
 
-  test('Delete set is in error ink, glyph and label; Edit set is not', () => {
+  test('Delete set is named by its words and a trash glyph, in the same ink as Edit set (the approved design has no alarm colour)', () => {
+    // RE-PINNED (LOC-1120, D2): the row no longer carries error ink; the approved design system
+    // has no red (docs/design/stage2-design-system.md), a destructive row says what it is in words.
     const tree = render();
     const del = byTestId(tree, 'volyume-setrow-sheet-delete');
-    expect(del.findAll((n) => n.type === 'Ionicons')[0].props.color).toBe(colors.error);
+    expect(del.props.accessibilityLabel).toBe('Delete set');
+    expect(del.findAll((n) => n.props && n.props.name === 'trash-outline')[0]).toBeDefined();
     const delLabel = del.findAll((n) => n.type === 'Text')[0];
-    expect(flat(delLabel.props.style).color).toBe(colors.error);
     const editLabel = byTestId(tree, 'volyume-setrow-sheet-edit').findAll((n) => n.type === 'Text')[0];
-    expect(flat(editLabel.props.style).color).toBe(colors.textPrimary);
+    expect(flat(delLabel.props.style).color).toBe(flat(editLabel.props.style).color);
   });
 });
 
@@ -297,7 +299,7 @@ describe('SetRowSheet, Set type', () => {
     const tree = render({ typeOptions: OPTIONS, setType: 'warmup', onChangeType: jest.fn() });
     const row = byTestId(tree, 'volyume-setrow-sheet-type');
     expect(row.props.accessibilityLabel).toBe('Set type, Warm-up');
-    expect(flat(row.props.style).minHeight).toBe(48);
+    expect(flat(row.props.style).minHeight).toBe(56);
     expect(byTestId(tree, 'volyume-setrow-sheet-type-straight')).toBeUndefined();
     press(tree, 'volyume-setrow-sheet-type');
     OPTIONS.forEach((o) => expect(byTestId(tree, `volyume-setrow-sheet-type-${o.value}`)).toBeDefined());
@@ -332,7 +334,7 @@ describe('SetRowSheet, Set type', () => {
     expect(drop.props.accessibilityState.selected).toBe(true);
     expect(drop.props.accessibilityLabel).toBe('Drop set. Reduce the weight and keep going.');
     expect(byTestId(tree, 'volyume-setrow-sheet-type-straight').props.accessibilityState.selected).toBe(false);
-    expect(flat(drop.props.style).minHeight).toBe(48);
+    expect(flat(drop.props.style).minHeight).toBe(56);
   });
 
   test('a missing setType reads as Working', () => {
