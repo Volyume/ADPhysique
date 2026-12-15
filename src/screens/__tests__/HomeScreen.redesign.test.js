@@ -904,7 +904,7 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     expect(rowText(foodRow(mounted.tree))).toBe('Nutrition|800 kcal logged|Log food');
   });
 
-  test('A1: the inline entry carries the frame look: last weight in the box, one "Save weight" action', async () => {
+  test('A1: the Morning weight sheet carries the frame look: last weight in the box, one "Save weight" action', async () => {
     useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, weightKg: 82 } });
     trainingFixture();
     const { tree } = await mountHome({});
@@ -913,7 +913,8 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     expect(text).toContain("Log today's weight.");
     expect(text).toContain("Last weigh-in. Change it to today's reading.");
     expect(byLabel(tree, 'Save weight').length).toBeGreaterThan(0);
-    expect(darkButtons(tree)).toHaveLength(1); // still only Start workout
+    // The sheet's own "Save weight" is its one main button; Today underneath still has only Start workout.
+    expect(darkButtons(tree)).toHaveLength(2);
   });
 
   test('A1: under an open flag the box opens empty and says so', async () => {

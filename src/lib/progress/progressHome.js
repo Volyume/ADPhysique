@@ -22,7 +22,7 @@
  */
 import { formatNumber, NBSP } from '../format';
 import { formatCount, formatDate, joinFigureUnit } from '../displayFormat';
-import { formatBodyWeight, formatBodyWeightRate } from '../units';
+import { formatBodyWeight, formatApproxBodyWeightRate } from '../units';
 import { bodyPillarCopy } from './pillars';
 import { twoWeekWindowPhrase } from '../weightTrend';
 
@@ -170,7 +170,7 @@ export function bodyweightSection(weightTrend, bodyWeightUnits) {
   // The rate is shown only where the engine says a rate is justified (`showRate`): in the "still taking shape" state
   // (7 to 13 weigh-ins) the derivation's own sentence is the caveat and stands alone.
   const line = weightTrend.showRate === true && twoWeek && twoWeek.enough && Number.isFinite(twoWeek.ratePerWeek)
-    ? `${formatBodyWeightRate(twoWeek.ratePerWeek, bodyWeightUnits || 'st')} ${twoWeekWindowPhrase(twoWeek)}`
+    ? `${formatApproxBodyWeightRate(twoWeek.ratePerWeek, bodyWeightUnits || 'st')} ${twoWeekWindowPhrase(twoWeek)}`
     : sentence;
   return {
     withheld: false,

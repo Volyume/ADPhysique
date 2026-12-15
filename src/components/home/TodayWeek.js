@@ -11,14 +11,14 @@
  * facts yet), so the weigh-ins ring is never drawn there. "Latest review" is
  * the title and a date, never a figure or the coach's words, in every state.
  */
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 import SectionHeader from '../SectionHeader';
 import { Stat, Stats } from '../progress/PageParts';
-import { redesignTokens } from '../../styles/theme';
 import { joinSep } from '../../lib/displayFormat';
-import { DesignText, TodayRow, TodayTextAction } from './TodayDesign';
-
-const pv = redesignTokens;
+import BottomSheet from '../BottomSheet';
+import Button from '../Button';
+import { DesignText, TodayRow } from './TodayDesign';
 
 /**
  * @param {{ sessions: {done:number,of:number}|null, weighIns: {done:number,of:number}|null, onViewProgress: Function }} props
@@ -43,8 +43,10 @@ export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
 /**
  * "Coaching" (the approved frame): the block link at the head's right ("Training
  * block on track", opening the block-shape sheet, the production chip's own tap),
- * the two review rows, and the coach's brief when it has a real signal (one plain
- * row with its Dismiss, no longer standing between the workout and Start).
+ * and the frame's two review rows. No coach paragraph stands on Today (LOC-855 ruling Q1, R33, R232) and
+ * no third row is drawn (CEO ruling A, 15 Dec): when the coach has a real signal, "Latest review" opens the
+ * brief in full in a sheet, with "Open review" (the row's own destination) and "Dismiss note". With no brief
+ * the row goes straight to the review, as before.
  * "Next check-in" reads the one set of check-in words ("In 5 days", "Tomorrow",
  * "Check-in is open") and nothing else; the weigh-in count is stated once, in "Your week".
  *
@@ -54,12 +56,13 @@ export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
  *   brief?: {text:string,onDismiss:Function}|null }} props
  */
 export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief = null }) {
-  if (!latestReview && !nextCheckIn && !block && !brief) return null;
-  const hasRows = !!(latestReview || nextCheckIn);
+  const [briefOpen, setBriefOpen] = useState(false);
+  if (!latestReview && !nextCheckIn && !block) return null;
+  const briefHere = !!(brief && latestReview);
   return (
     <View testID="today-coaching">
       <SectionHeader title="Coaching" linkLabel={block?.line} onLinkPress={block?.onPress} />
-      {latestReview ? <TodayRow first label="Latest review" detail={latestReview.date} onPress={latestReview.onPress} testID="today-latest-review" /> : null}
+      {latestReview ? <TodayRow first label="Latest review" detail={latestReview.date} onPress={briefHere ? () => setBriefOpen(true) : latestReview.onPress} testID="today-latest-review" /> : null}
       {nextCheckIn ? (
         <TodayRow
           first={!latestReview}
@@ -69,11 +72,15 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
           testID="today-next-checkin"
         />
       ) : null}
-      {brief ? (
-        <View style={[styles.brief, hasRows && styles.briefRule]} testID="today-coach-brief">
-          <DesignText role="detail" muted style={styles.briefText}>{brief.text}</DesignText>
-          <TodayTextAction label="Dismiss" icon={null} onPress={brief.onDismiss} accessibilityLabel="Dismiss coaching brief" />
-        </View>
+      {briefHere ? (
+        <BottomSheet visible={briefOpen} onClose={() => setBriefOpen(false)} accessibilityLabel="Coach's note">
+          <View testID="today-coach-note-sheet">
+            <DesignText role="sheetTitle" accessibilityRole="header">Coach's note</DesignText>
+            <DesignText role="body">{brief.text}</DesignText>
+            <Button title="Open review" onPress={() => { setBriefOpen(false); latestReview.onPress(); }} accessibilityLabel="Open latest review" />
+            <Button title="Dismiss note" variant="secondary" onPress={() => { setBriefOpen(false); brief.onDismiss?.(); }} accessibilityLabel="Dismiss coaching note" />
+          </View>
+        </BottomSheet>
       ) : null}
     </View>
   );
@@ -94,9 +101,3 @@ export function TodayLastWorkout({ name, when, facts, onPress }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  brief: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm, paddingVertical: pv.space.sm },
-  briefRule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: pv.color.line },
-  briefText: { flexShrink: 1 },
-});
