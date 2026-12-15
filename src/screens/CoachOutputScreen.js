@@ -849,7 +849,7 @@ function InsufficientDataView({ dataNote, receipt, onClose }) {
             {receipt.ledger.rows.map((row) => (
               <View key={row.key} style={styles.receiptRow}>
                 <Icon
-                  name={row.done ? 'check' : 'ellipse-outline'}
+                  name={row.done ? 'check' : 'circle'}
                   role="inline"
                   color={redesignTokens.color.muted}
                 />
@@ -2875,10 +2875,10 @@ export default function CoachOutputScreen({ navigation, route }) {
   // R2 cohesion (2026-09-26): trendColor (onTrack/watch/muted) is retired
   // with the StatChip valence-colour treatment it fed; the arrow's shape is
   // the only signal now, and it is unaffected by an open ED flag.
-  let trendIcon = 'remove-outline';
+  let trendIcon = 'minus';
   if (trend.delta !== null) {
-    trendIcon = trend.delta > 0.01 ? 'arrow-up-outline'
-      : trend.delta < -0.01 ? 'arrow-down-outline' : 'remove-outline';
+    trendIcon = trend.delta > 0.01 ? 'arrowUp'
+      : trend.delta < -0.01 ? 'arrowDown' : 'minus';
   }
 
   // NU-5: the chip's caption names the number a "7-day trend" (the check-in's

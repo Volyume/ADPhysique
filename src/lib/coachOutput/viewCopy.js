@@ -249,7 +249,7 @@ export function buildWeekRows({
         ? ` Your scale reading over the same seven days: ${weight.value}.` : '';
       push('rate', 'analytics-outline', rate.label ?? 'Coaching trend', capitalise(rate.value), null, `${rate.tooltip ?? ''}${scale}`.trim() || null);
     } else if (weight?.value) {
-      push('weight', weight.icon ?? 'remove-outline', weight.label ?? '7-day trend', weight.value, null, weight.tooltip ?? null);
+      push('weight', weight.icon ?? 'minus', weight.label ?? '7-day trend', weight.value, null, weight.tooltip ?? null);
     }
   }
 
