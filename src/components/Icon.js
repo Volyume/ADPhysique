@@ -45,6 +45,12 @@ const SHAPES = {
   pause: [['circle', { cx: 12, cy: 12, r: 9 }], ['path', { d: 'M10 9v6m4-6v6' }]],
   clock: [['circle', { cx: 12, cy: 12, r: 9 }], ['path', { d: 'M12 7v5l3 2' }]],
   moon: [['path', { d: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z' }]],
+  // LOC-1118 (R233, R287): the Coach screens' meanings the kit had no glyph for, in the kit's 24-grid line style.
+  circle: [['circle', { cx: 12, cy: 12, r: 8 }]],
+  minus: [['path', { d: 'M5 12h14' }]],
+  arrowUp: [['path', { d: 'M12 19V5m-6 6 6-6 6 6' }]],
+  arrowDown: [['path', { d: 'M12 5v14m-6-6 6 6 6-6' }]],
+  cloudOff: [['path', { d: 'M7 18a4 4 0 0 1-.6-7.9A6 6 0 0 1 18 9.5 4 4 0 0 1 17.5 18H7Z' }], ['path', { d: 'M4 4l16 16' }]],
 };
 
 /** The glyphs the approved kit draws itself. */
