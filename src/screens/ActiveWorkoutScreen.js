@@ -1675,21 +1675,42 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // row's entry for every remaining set, the dialog states those numbers, and
     // nothing is logged that the person has not been shown.
     const entry = { weight: currentSet.weight, reps: currentSet.reps };
-    const noLoad = setTableKind === 'reps_only' || setTableKind === 'duration' || setTableKind === 'distance';
-    const repsWord = setTableKind === 'duration' || setTableKind === 'distance' ? `${entry.reps}` : `${entry.reps} ${plural(Number(entry.reps), 'rep')}`;
-    const numbers = noLoad
-      ? repsWord
-      : `${kg(parseDecimalInput(entry.weight), { units })} for ${repsWord}`;
+    // The numbers each set of the run is saved at. Plain run: the entry for
+    // every set. With "Use last session" on, the rows show last session's
+    // numbers for their own position, so each set is saved at what its row
+    // shows (the row's number, not the first entry's).
+    const followLast = useLastRunId != null && useLastRunId === (exercise?.id ?? null);
+    const plan = [entry];
+    for (let n = workingLogged + 2; plan.length < count; n += 1) {
+      const lc = followLast ? lastCellFor(n - 1) : null;
+      // Otherwise the row shows the coach's weight for its own position
+      // (a back-off or deload figure differs from the first row's), so that
+      // weight is what is saved; the reps stay the one number the dialog states.
+      const pw = !followLast && setTableKind === 'weight_reps' ? prescriptions[n - 1]?.weight : null;
+      plan.push(lc
+        ? { weight: setTableKind === 'reps_only' || setTableKind === 'duration' ? '' : String(lc.set.weight ?? 0), reps: String(lc.set.actualReps ?? lc.set.reps ?? '') }
+        : (pw != null && pw !== '' && parseDecimalInput(pw) > 0 ? { weight: pw, reps: entry.reps } : entry));
+    }
+    const phrase = (e) => {
+      if (setTableKind === 'duration') return formatSeconds(Number(e.reps));
+      if (setTableKind === 'distance') return `${e.weight || 0} ${units === 'kg' ? 'm' : 'yd'}, ${formatSeconds(Number(e.reps))}`;
+      const repsWord = `${e.reps} ${plural(Number(e.reps), 'rep')}`;
+      if (setTableKind === 'reps_only') return repsWord;
+      return `${kg(parseDecimalInput(e.weight), { units })} for ${repsWord}`;
+    };
+    const phrases = plan.map(phrase);
+    const same = phrases.every((x) => x === phrases[0]);
+    const numbers = same ? `each at ${phrases[0]}` : phrases.map((x, i) => `set ${i + 1} at ${x}`).join('; ');
     appAlert(
       'Log the remaining sets?',
-      `Logs the ${count} remaining ${plural(count, 'set')}, each at ${numbers}, one after another.`,
+      `Logs the ${count} remaining ${plural(count, 'set')}, ${numbers}, one after another.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Log them',
           onPress: () => {
             tickAllRemainingRef.current = count;
-            tickAllRunRef.current = { exerciseId: exercise?.id ?? null, expectedLength: loggedSets.length, total: count, entry };
+            tickAllRunRef.current = { exerciseId: exercise?.id ?? null, expectedLength: loggedSets.length, total: count, entry, plan };
             tickAllStep();
           },
         },
@@ -3911,8 +3932,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // resolver seed, so what is saved is what they were shown.
         const tickRun = tickAllRunRef.current;
         if (tickAllRemainingRef.current > 1 && tickRun?.entry && tickRun.exerciseId === (exercise?.id ?? null)) {
-          setCurrentSet(cs => ({ ...cs, weight: tickRun.entry.weight, reps: tickRun.entry.reps }));
-          seededEntryRef.current = { weight: tickRun.entry.weight, reps: tickRun.entry.reps };
+          const nextPlanned = tickRun.plan?.[tickRun.total - tickAllRemainingRef.current + 1] ?? tickRun.entry;
+          setCurrentSet(cs => ({ ...cs, weight: nextPlanned.weight, reps: nextPlanned.reps }));
+          seededEntryRef.current = { weight: nextPlanned.weight, reps: nextPlanned.reps };
         }
       } else if (warmupAdvance.handled) {
         // A lined-up warm-up was logged: the next one loads, and after the
