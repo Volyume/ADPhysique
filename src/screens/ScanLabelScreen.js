@@ -102,7 +102,7 @@ export default function ScanLabelScreen({ navigation, route }) {
   // narrow device, same aspect ratio throughout. Guide overlay sizing only,
   // no scanning/camera-logic change.
   const { width: windowWidth } = useWindowDimensions();
-  const frameW = Math.min(FRAME_DESIGN_W, windowWidth - 2 * spacing.xl);
+  const frameW = Math.min(FRAME_DESIGN_W, windowWidth - 2 * redesignTokens.space.xl);
   const frameH = frameW / FRAME_ASPECT;
 
   const [permission, setPermission] = useState(Camera.getCameraPermissionStatus());
@@ -482,13 +482,13 @@ const styles = StyleSheet.create({
   // The approved sheet: page colour, rounded top, 24 side padding.
   choiceCard: {
     borderTopLeftRadius: redesignTokens.round.sheet, borderTopRightRadius: redesignTokens.round.sheet,
-    padding: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.md,
+    padding: redesignTokens.space.xl, paddingBottom: spacing.xxl, gap: redesignTokens.space.md,
   },
   choiceLink: { alignSelf: 'center' },
   // The camera sits in a rounded panel on the page edge, as the approved frame draws it.
   cameraWrap: {
     flex: 1, borderRadius: redesignTokens.round.panel, overflow: 'hidden',
-    marginTop: spacing.xs, marginBottom: spacing.lg,
+    marginTop: redesignTokens.space.xs, marginBottom: redesignTokens.space.lg,
   },
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // sweep-allow container-border: the alignment guide over the live camera, a marker and not a container
@@ -496,16 +496,16 @@ const styles = StyleSheet.create({
     width: 280, height: 360, borderWidth: 2,
     borderRadius: redesignTokens.round.secondary, backgroundColor: 'transparent',
   },
-  hint: { marginTop: spacing.lg, marginHorizontal: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm },
+  hint: { marginTop: redesignTokens.space.lg, marginHorizontal: redesignTokens.space.md, paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.sm, borderRadius: radius.sm },
   centred: { textAlign: 'center' },
   // The barcode-miss line, a grey panel on the picture's top edge (the approved banner).
   missBanner: {
-    position: 'absolute', top: spacing.lg, left: spacing.lg, right: spacing.lg,
+    position: 'absolute', top: redesignTokens.space.lg, left: redesignTokens.space.lg, right: redesignTokens.space.lg,
     borderRadius: redesignTokens.round.panel,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: spacing.xs,
+    paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.md, gap: redesignTokens.space.xs,
   },
   captureRow: {
-    position: 'absolute', bottom: spacing.md, left: 0, right: 0,
+    position: 'absolute', bottom: redesignTokens.space.md, left: 0, right: 0,
     alignItems: 'center',
   },
   // sweep-allow container-border: the shutter ring, a camera control outline and not a container
@@ -517,12 +517,12 @@ const styles = StyleSheet.create({
   shutterBusy: { opacity: 0.6 },
   shutterInner: { width: 48, height: 48, borderRadius: circle(48) },
   // A full 48 dp target around each quiet link.
-  camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: spacing.md },
-  linkPill: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.sm },
+  camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: redesignTokens.space.md },
+  linkPill: { paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.xs, borderRadius: radius.sm },
   // The torch sits inside the camera area, top right, so the header is the approved food-modal header: title left, Close right.
   torchWrap: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
   glyph: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  fallbackWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  fallbackTitle: { marginTop: spacing.sm },
-  fallbackBody: { textAlign: 'center', marginBottom: spacing.md },
+  fallbackWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.sm },
+  fallbackTitle: { marginTop: redesignTokens.space.sm },
+  fallbackBody: { textAlign: 'center', marginBottom: redesignTokens.space.md },
 });

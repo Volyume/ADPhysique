@@ -308,7 +308,7 @@ describe('DiaryScreen bottom controls', () => {
     // summary, S9), so only the selection toolbar pads by the inset.
     expect(SRC).not.toMatch(/styles\.scanFab|scanFabStyle/);
     expect(SRC).toMatch(/const selectionBarStyle = useMemo\(/);
-    expect(SRC).toMatch(/paddingBottom: spacing\.xl \+ bottomInset/);
+    expect(SRC).toMatch(/paddingBottom: redesignTokens\.space\.xl \+ bottomInset/);
   });
 });
 

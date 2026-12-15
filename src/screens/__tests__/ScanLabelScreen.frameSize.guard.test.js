@@ -28,7 +28,7 @@ describe('ScanLabelScreen UI-15 responsive alignment-guide sizing guard', () => 
   test('the guide width is capped at the design width but never exceeds the available window width', () => {
     expect(src).toMatch(/export const FRAME_DESIGN_W = 280;/);
     expect(src).toMatch(/const \{ width: windowWidth \} = useWindowDimensions\(\);/);
-    expect(src).toMatch(/const frameW = Math\.min\(FRAME_DESIGN_W, windowWidth - 2 \* spacing\.xl\);/);
+    expect(src).toMatch(/const frameW = Math\.min\(FRAME_DESIGN_W, windowWidth - 2 \* redesignTokens\.space\.xl\);/);
   });
 
   test('the guide height is derived from the responsive width, preserving the original aspect ratio', () => {

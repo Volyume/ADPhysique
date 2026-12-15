@@ -63,7 +63,7 @@ import { runOnJS } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as haptics from '../lib/haptics';
 import { useFocusEffect } from '@react-navigation/native';
-import { colors, spacing, redesignTokens } from '../styles/theme';
+import { colors, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import AnimatedEntrance from '../components/AnimatedEntrance';
@@ -1830,7 +1830,7 @@ export default function DiaryScreen({ navigation, route }) {
   const dateSubCopy = selectedDateDetail === dateHeading ? null : selectedDateDetail;
   const bottomInset = Math.max(0, Number(insets?.bottom) || 0);
   const selectionBarStyle = useMemo(
-    () => [styles.selectionBar, { backgroundColor: t.colors.surface, borderTopColor: t.colors.borderSubtle, paddingHorizontal: t.screenPadding, paddingBottom: spacing.xl + bottomInset }],
+    () => [styles.selectionBar, { backgroundColor: t.colors.surface, borderTopColor: t.colors.borderSubtle, paddingHorizontal: t.screenPadding, paddingBottom: redesignTokens.space.xl + bottomInset }],
     [bottomInset, t],
   );
 
@@ -1931,7 +1931,9 @@ export default function DiaryScreen({ navigation, route }) {
               approved loading frame is the pager and the skeleton only. A new user still sees the ring and the
               macro figures (founder device verdict 2026-07-12, D75); a no-target user is offered the way out below.
               The "by meal" breakdown opens from a tap on the panel once anything is logged. */}
-          {loaded ? (
+          {/* A day that failed to load and has nothing cached draws no summary: "0 kcal, nothing logged yet" would be
+              false about a day that never loaded; the load-error state below says so instead. */}
+          {loaded && !(loadError && viewEntries.length === 0) ? (
             <NutritionSummary
               rollup={rollup}
               targets={coachingSetUp ? effectiveTargets : null}
@@ -2001,7 +2003,7 @@ export default function DiaryScreen({ navigation, route }) {
         ) : null}
 
         {!loaded ? (
-          <View style={{ gap: spacing.sm }}>
+          <View style={{ gap: redesignTokens.space.sm }}>
             <SkeletonRow />
             <SkeletonRow />
             <SkeletonRow />
@@ -2182,17 +2184,20 @@ export default function DiaryScreen({ navigation, route }) {
             summary is only the ring, the figure and the three bars. Targets
             exist only once coaching is set up (the same condition the card's
             link had); the destination and the cross-tab route are unchanged. */}
-        {loaded && !selectionMode ? (
+        {!selectionMode ? (
           <View style={styles.linkRows}>
-            <NavRow
-              label="Trends"
-              accessibilityLabel="Open nutrition trends and export"
-              first
-              onPress={() => { lightTap(); navigation.navigate('FoodInsights'); }}
-            />
-            {coachingSetUp ? <NavRow label="Nutrition targets" onPress={openNutritionTargets} /> : null}
-            {/* The pager's tools cog, moved (LOC-1119, D4, R233): Copy from another day and Meals, a labelled row. */}
-            <NavRow label="Day tools" sub="Copy from another day, Meals" accessibilityLabel="Open diary tools" onPress={openDiaryActions} />
+            {loaded ? (
+              <NavRow
+                label="Trends"
+                accessibilityLabel="Open nutrition trends and export"
+                first
+                onPress={() => { lightTap(); navigation.navigate('FoodInsights'); }}
+              />
+            ) : null}
+            {loaded && coachingSetUp ? <NavRow label="Nutrition targets" onPress={openNutritionTargets} /> : null}
+            {/* The pager's tools cog, moved (LOC-1119, D4, R233): Copy from another day and Meals, a labelled row.
+                It stays reachable while the day loads and after a load error, as the cog was. */}
+            <NavRow first={!loaded} label="Day tools" sub="Copy from another day, Meals" accessibilityLabel="Open diary tools" onPress={openDiaryActions} />
           </View>
         ) : null}
 
@@ -2444,38 +2449,38 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   // The approved date row (item 21): chevron, calendar, "Today, Tue 24 Nov", chevron, and the day tools glyph, all
   // plain (no boxes), each a 48 dp target.
-  dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg, marginBottom: spacing.sm },
+  dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: redesignTokens.space.lg, marginBottom: redesignTokens.space.sm },
   dayPagerControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dayPagerStack: { marginTop: spacing.lg, marginBottom: spacing.sm },
+  dayPagerStack: { marginTop: redesignTokens.space.lg, marginBottom: redesignTokens.space.sm },
   dayPagerNav: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.sm },
   dateLabel: { flexShrink: 1, textAlign: 'center' },
   selCancel: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  selAction: { flex: 1, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+  selAction: { flex: 1, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.xs },
   // Audit item 6: the quiet coach-receipt chip, a full touch target on one row.
-  targetsChangedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touchTarget.minimum },
+  targetsChangedRow: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.xs, minHeight: touchTarget.minimum },
   targetsChangedText: { flexShrink: 1 },
   // Two rows so a wide selection ("5 selected") and four labelled actions never
   // collide on a narrow screen the way a single row did: count + cancel on top,
   // the action set spread evenly beneath.
   selectionDock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   selectionBar: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
+    paddingHorizontal: redesignTokens.space.lg,
+    paddingTop: redesignTokens.space.md,
+    paddingBottom: redesignTokens.space.xl,
     backgroundColor: colors.surface,
     borderTopWidth: 1, borderTopColor: colors.border,
-    gap: spacing.md,
+    gap: redesignTokens.space.md,
   },
-  selTopRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  selTopRow: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.sm },
   selActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   scroll: { flex: 1 },
-  // Bottom padding clears the 56pt scan FAB (bottom: spacing.sm) plus a gap,
+  // Bottom padding clears the 56pt scan FAB (bottom: redesignTokens.space.sm) plus a gap,
   // so the water card / last food rows always scroll out from under it.
-  scrollContent: { padding: spacing.lg, paddingBottom: spacing.sm + 56 + spacing.xl },
-  macroRingsWrap: { marginBottom: spacing.lg },
+  scrollContent: { padding: redesignTokens.space.lg, paddingBottom: redesignTokens.space.sm + 56 + redesignTokens.space.xl },
+  macroRingsWrap: { marginBottom: redesignTokens.space.lg },
   // D138 item 4: the no-targets way out, tucked under the rings.
-  noTargetsWrap: { marginTop: spacing.md },
+  noTargetsWrap: { marginTop: redesignTokens.space.md },
   // RE-ANCHORED 2026-09-22/23 (founder order), restyled LOC-865: the day's doors are ONE grey panel holding a
   // short list of flush FeatureRow children (the approved Diary frame's Panel of RowLinks); the colour is set at
   // the use site from the theme.
@@ -2483,20 +2488,20 @@ const styles = StyleSheet.create({
     borderRadius: redesignTokens.round.panel,
     paddingHorizontal: redesignTokens.space.md,
     overflow: 'hidden',
-    marginTop: spacing.md,
+    marginTop: redesignTokens.space.md,
   },
   // The approved Diary's two hairline rows, Trends and Nutrition targets.
-  linkRows: { marginTop: spacing.md },
+  linkRows: { marginTop: redesignTokens.space.md },
   // D230 R4: the house Card owns the surface, edge, radius and padding.
   offCard: {
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
+    gap: redesignTokens.space.sm,
+    marginBottom: redesignTokens.space.lg,
   },
-  offCardText: { marginTop: spacing.xs },
-  offCardRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, flexWrap: 'wrap' },
+  offCardText: { marginTop: redesignTokens.space.xs },
+  offCardRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: redesignTokens.space.sm, flexWrap: 'wrap' },
   // D230 R11: layout only; the house outline Button owns its look.
   addMealRow: { minHeight: touchTarget.minimum, alignSelf: 'flex-start' },
-  actionRow: { marginBottom: spacing.md },
+  actionRow: { marginBottom: redesignTokens.space.md },
 });
 
 // CP-10 batch E (2026-07-10): the frozen `styles` block above stays byte-

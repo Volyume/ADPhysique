@@ -696,7 +696,7 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
   test('the target is wired only with coaching set up and targets present, through the cross-tab door Day tools used', () => {
     // RE-POINTED (LOC-1119): the summary carries no target link; the Nutrition targets row is shown only with coaching set up.
     expect(SRC).not.toMatch(/onTargetPress=/);
-    expect(SRC).toMatch(/\{coachingSetUp \? <NavRow label="Nutrition targets" onPress=\{openNutritionTargets\} \/> : null\}/);
+    expect(SRC).toMatch(/\{loaded && coachingSetUp \? <NavRow label="Nutrition targets" onPress=\{openNutritionTargets\} \/> : null\}/);
     expect(SRC).toMatch(
       /const openNutritionTargets = useCallback\(\(\) => \{\s*haptics\.selection\(\);\s*navigateCrossTab\(navigation, 'ProfileTab', 'NutritionTargets'\);\s*\}, \[navigation\]\);/,
     );

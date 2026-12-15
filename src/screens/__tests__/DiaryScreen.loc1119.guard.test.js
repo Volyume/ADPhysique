@@ -17,7 +17,7 @@ const DIARY = read('DiaryScreen.js');
 describe('Diary summary', () => {
   test('no MacroRings on the Diary; the approved summary is gated on the day having loaded', () => {
     expect(DIARY).not.toMatch(/<MacroRings\b|import MacroRings/);
-    expect(DIARY).toMatch(/\{loaded \? \(\s*<NutritionSummary/);
+    expect(DIARY).toMatch(/\{loaded && !\(loadError && viewEntries\.length === 0\) \? \(\s*<NutritionSummary/);
     expect(DIARY).toMatch(/targets=\{coachingSetUp \? effectiveTargets : null\}/);
   });
   test('the Log food and Scan row waits for the load too', () => {
@@ -38,7 +38,7 @@ describe('one side margin', () => {
 describe('date pager and Day tools', () => {
   test('the pager holds no tools glyph; Day tools is a labelled row after Nutrition targets', () => {
     expect(DIARY).not.toMatch(/dayTools\b/);
-    expect(DIARY).toMatch(/<NavRow label="Day tools"[^>]*accessibilityLabel="Open diary tools" onPress=\{openDiaryActions\}/);
+    expect(DIARY).toMatch(/<NavRow first=\{!loaded\} label="Day tools"[^>]*accessibilityLabel="Open diary tools" onPress=\{openDiaryActions\}/);
     expect(DIARY.indexOf('label="Day tools"')).toBeGreaterThan(DIARY.indexOf('label="Nutrition targets"'));
   });
   test('Trends, the first row of the list, draws no rule above it', () => {
@@ -52,5 +52,20 @@ describe('scan screens', () => {
     expect(src).not.toMatch(/closePosition="left"/);
     expect(src).not.toMatch(/rightAccessory/);
     expect(src).toMatch(/styles\.torchWrap/);
+  });
+});
+
+describe('scan camera layer and token spacing', () => {
+  test('Scan barcode stacks the hint, disclosure and links in one column clear of the torch', () => {
+    const src = read('ScanBarcodeScreen.js');
+    expect(src).toMatch(/styles\.camBottom/);
+    expect(src).toMatch(/reticleArea: \{[^}]*paddingTop: touchTarget\.minimum/);
+    expect(src).not.toMatch(/manualLinkWrap|styles\.overlay\b/);
+  });
+  test.each(['DiaryScreen.js', 'ScanBarcodeScreen.js'])('%s reads spacing from the design tokens, not the legacy table', (f) => {
+    expect(read(f)).not.toMatch(/\bspacing\.(xs|sm|md|lg|xl)\b/);
+  });
+  test('a day that failed to load and has nothing cached draws no summary', () => {
+    expect(DIARY).toMatch(/loaded && !\(loadError && viewEntries\.length === 0\)/);
   });
 });
