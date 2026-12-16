@@ -225,6 +225,12 @@ const byLabel = (tree, label) => tree.root.findAll(
   (n) => n.props?.accessibilityLabel === label && typeof n.props?.onPress === 'function',
   { deep: false },
 );
+// LOC-1198 (R138): the Day tools row is gone from the Diary; the same sheet opens from a hold on the date.
+const dayToolsPress = (tree) => tree.root.findAll(
+  (n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.endsWith('Jump to a date')
+    && typeof n.props?.onLongPress === 'function',
+  { deep: false },
+);
 const byLabelStart = (tree, start) => tree.root.findAll(
   (n) => typeof n.props?.accessibilityLabel === 'string'
     && n.props.accessibilityLabel.startsWith(start)
@@ -591,7 +597,7 @@ describe('Copy yesterday (F-279)', () => {
 describe('Day tools holds only Copy from another day and Meals', () => {
   test('opened from the day pager: two rows, no Trends, no Nutrition targets', async () => {
     const tree = await mountDiary();
-    await act(async () => { byLabel(tree, 'Open diary tools')[0].props.onPress(); });
+    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
     expect(byLabelStart(tree, 'Copy from another day. ')).toHaveLength(1);
     expect(byLabelStart(tree, 'Meals. ')).toHaveLength(1);
     expect(byLabelStart(tree, 'Trends. ')).toHaveLength(0);
@@ -606,7 +612,7 @@ describe('Day tools holds only Copy from another day and Meals', () => {
       { entry_date: shiftDate(TODAY, -4), count: 5, kcal: 1500 },
     ]);
     const tree = await mountDiary();
-    await act(async () => { byLabel(tree, 'Open diary tools')[0].props.onPress(); });
+    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
     await act(async () => { await byLabelStart(tree, 'Copy from another day. ')[0].props.onPress(); });
     await flush();
     const text = textOf(tree);

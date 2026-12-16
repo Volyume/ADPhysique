@@ -1413,12 +1413,11 @@ export default function FoodSearchScreen({ navigation, route }) {
           logged from here: the header says so (fresh-eyes review 2026-10-16). */}
       <ModalHeader title={isRecipePick ? 'Choose a food' : `Add to ${mealSlotLabel(mealSlot)}`} onClose={() => navigation.goBack()} />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={[styles.tabBar, { borderBottomColor: t.colors.borderSubtle }]}
-        contentContainerStyle={[styles.tabBarContent, { paddingHorizontal: side }]}
-        keyboardShouldPersistTaps="handled"
+      {/* LOC-1198 (R143, the approved nutrition-search-default frame): the five tabs are one left-aligned
+          row that wraps when the text size needs it, never a sideways scroll that hides a tab off screen. */}
+      <View
+        accessibilityRole="tablist"
+        style={[styles.tabBar, styles.tabBarContent, { borderBottomColor: t.colors.borderSubtle, paddingHorizontal: side }]}
       >
         {/* The approved tab strip: a label with a rule under the chosen one. Still a tab strip
             (role tab, selected state), each tab a full 48 dp target, the chosen one in SemiBold
@@ -1438,7 +1437,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             <View style={[styles.tabUnderline, activeTab === tab.key && { backgroundColor: t.colors.textPrimary }]} />
           </Press>
         ))}
-      </ScrollView>
+      </View>
 
       {dateLine ? <Type role="sub" tone="muted" style={[styles.dateLine, { paddingHorizontal: side }]}>{dateLine}</Type> : null}
 
@@ -1684,8 +1683,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth * 2,
   },
   tabBarContent: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: spacing.md,
+    columnGap: spacing.md,
   },
   // Every tab is at least the 48 dp touch target by its own height, the label centred and
   // the rule on the bottom edge.

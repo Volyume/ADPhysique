@@ -427,7 +427,8 @@ describe('D230 R9/R10: "To today" is a batched copy with a toast and an Undo', (
   // A long press on a row enters selection with that row selected (the same
   // mechanism the real gesture drives).
   async function selectRow(tree, id) {
-    const rows = tree.root.findAll((n) => typeof n.props?.onLongPress === 'function' && n.props?.accessibilityRole === 'button');
+    const rows = tree.root.findAll((n) => typeof n.props?.onLongPress === 'function' && n.props?.accessibilityRole === 'button'
+      && !String(n.props?.accessibilityLabel).endsWith('Jump to a date')); // the date's hold opens Day tools (LOC-1198)
     expect(rows.length).toBeGreaterThan(0);
     await act(async () => { rows[0].props.onLongPress(); });
     return id;
