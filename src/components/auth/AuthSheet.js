@@ -55,7 +55,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   // promised; "Already have an account?" navigates without it and still
   // opens sign-in. The toggle below switches either way, as before.
   const [emailMode, setEmailMode] = useState(initialMode);
-  // The email + password fields sit behind a "Continue with email" tertiary
+  // The email + password fields sit behind a "Continue with email" secondary
   // button in create-account mode (a lightweight, OAuth-first account step);
   // sign-in mode keeps them visible immediately, since a returning user
   // already knows what they want. Switching mode re-collapses into create-
@@ -533,9 +533,10 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
               />
             </>
           ) : null}
-          {/* The one main button of the sheet (F-449): it opens the fields in create-account
-              mode and submits them once they are open, so the sheet never shows two. */}
-          <Button variant="emphatic"
+          {/* F-026: Apple and Google lead, so while the fields are closed this entry
+              button is the quieter secondary one. Once the fields are open it is the
+              sheet's one main button (F-449) and submits them, so the sheet never shows two. */}
+          <Button variant={fieldsOpen ? 'emphatic' : 'secondary'}
             title={fieldsOpen ? (emailMode === 'signup' ? 'Create account' : 'Sign in') : 'Continue with email'}
             onPress={fieldsOpen ? handleEmailAuth : () => setEmailFormOpen(true)}
             loading={fieldsOpen && emailSubmitting}
