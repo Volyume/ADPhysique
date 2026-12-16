@@ -21,6 +21,8 @@ jest.mock('../../database', () => ({
   getLatestBodyWeight: (...a) => mockWeight(...a),
   getLatestBodyComposition: (...a) => mockComp(...a),
 }));
+const mockCalm = jest.fn();
+jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: (...a) => mockCalm(...a) }));
 jest.mock('../../errorLog', () => ({ logWarn: jest.fn(), logError: jest.fn() }));
 
 const { readRemainingToday, effectiveTargetsForDay } = require('../remainingToday');
@@ -36,6 +38,7 @@ beforeEach(() => {
   mockFlag.mockResolvedValue(null);
   mockWeight.mockResolvedValue(null);
   mockComp.mockResolvedValue(null);
+  mockCalm.mockResolvedValue(null);
 });
 
 describe('remaining calories on Today', () => {
@@ -74,6 +77,29 @@ describe('remaining calories on Today', () => {
     expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK })).targetKcal).toBe(2400);
   });
 
+  // R23 (LOC-1201): Today follows the Diary's gate (DiaryScreen bankingAvailable).
+  test('normal state: the bank moves Today\'s figure, as in the Diary', async () => {
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
+      .toEqual({ eatenKcal: 1200, targetKcal: 2700, remainingKcal: 1500 });
+  });
+
+  test('calm mode on: no bank on Today, as in the Diary; the figure itself still shows', async () => {
+    mockCalm.mockResolvedValue('calm');
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
+      .toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200 });
+  });
+
+  test('a failed calm-mode read reads as calm (fail closed)', async () => {
+    mockCalm.mockRejectedValue(new Error('read'));
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK })).targetKcal).toBe(2400);
+  });
+
+  test('open ED flag: no bank on Today, the figure itself still shows', async () => {
+    mockFlag.mockResolvedValue({ id: 'f' });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
+      .toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200 });
+  });
+
   test('a bank that would put a day under the safe floor is not shown', async () => {
     const low = { ...TARGET, targetKcal: 1450 };
     mockTargets.mockResolvedValue(low);
@@ -95,8 +121,15 @@ describe('the one chain (source guard)', () => {
     for (const src of [diary, mine]) {
       expect(src).toMatch(/displayBankedDelta\(/);
       expect(src).toMatch(/resolveEffectiveTargets\(/);
-      expect(src).toMatch(/targetWasFloored\(/);
     }
+    expect(mine).toMatch(/targetWasFloored\(/);
+  });
+  test('R23: both decide banking through the one shared gate, which includes calm mode and the flag', () => {
+    const diary = read('screens/DiaryScreen.js');
+    const mine = read('lib/food/remainingToday.js');
+    expect(diary).toMatch(/const bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn \}\)/);
+    expect(mine).toMatch(/bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn \}\)/);
+    expect(mine).toMatch(/!edFlagOpen && !calmOn/);
   });
   test('it derives no target and writes nothing', () => {
     const mine = read('lib/food/remainingToday.js');

@@ -92,7 +92,6 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { resolveFoodRef, resolveFoodRefs } from '../lib/food/sources/localCache';
 import { getNutritionTargets, getOpenEdPatternFlag, getLatestBodyWeight, getLatestBodyComposition, getLatestCoachOutput } from '../lib/database';
 import { computeFFMFloor } from '../lib/nutritionEngine';
-import { targetWasFloored } from '../lib/food/mealPlanAssembler';
 import { getCuratedCandidates } from '../lib/food/curatedMeals';
 import { rankSuggestions, mealsLeftToday } from '../lib/food/mealSuggest';
 import { safeDayFloorKcal, displayBankedDelta, bankBreachesFloor, bankableDays } from '../lib/food/calorieBank';
@@ -112,6 +111,7 @@ import { logError } from '../lib/errorLog';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import NutritionSummary from '../components/food/NutritionSummary';
+import { bankingAvailableFor } from '../lib/food/remainingToday';
 import ButtonPair from '../components/ButtonPair';
 import MacroBreakdownSheet from '../components/food/MacroBreakdownSheet';
 import FoodDetailSheet from '../components/food/FoodDetailSheet';
@@ -578,7 +578,8 @@ export default function DiaryScreen({ navigation, route }) {
   // BOTH whether the control appears AND whether a persisted bank is allowed
   // to display, so a stale bank can never apply once a carve-out closes
   // banking (review fix #2).
-  const bankingAvailable = !!targets && !targetWasFloored(targets) && !edFlagOpen && !calmOn;
+  // R23 (LOC-1201): the one gate Today's remaining figure also uses.
+  const bankingAvailable = bankingAvailableFor(targets, { edFlagOpen, calmOn });
 
   // The banked delta to show for the day in view. Zero unless banking is
   // currently allowed, even if a bank is still persisted.
