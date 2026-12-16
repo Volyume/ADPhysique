@@ -508,11 +508,10 @@ export async function relayWeighInAfterTrainingReturn() {
     const prefs = raw ? JSON.parse(raw) : null;
     // Reads the preference through the ONE authority (C14 job 3), never
     // writes it. Reading prefs.morningEnabled directly would be stricter
-    // than the authority is: a user who has never opened the reminders
-    // screen has no such field and IS enabled by default, and would have
-    // been skipped by the return path while every other path scheduled
-    // for them - the exact two-answers-to-one-question defect job 3 exists
-    // to remove.
+    // than the authority is only if the two ever disagreed; the authority
+    // (CATEGORY_PREFS.defaultEnabled false, F-144) reads an unset field as
+    // off, so a user who never said yes is not laid a weigh-in here either,
+    // and every path keeps one answer to one question (job 3).
     // eslint-disable-next-line global-require
     const { isCategoryEnabled } = require('./categoryPrefs');
     // eslint-disable-next-line global-require
