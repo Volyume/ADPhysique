@@ -18,7 +18,7 @@ import { TextAction, SecondaryButton } from './Button';
 import { appAlert } from './AppAlert';
 import { useToast } from './Toast';
 import { spacing } from '../styles/theme';
-import { loadSnapshot, clearSnapshot, noticeState, updatedOnLabel } from '../lib/routineVersionSnapshot';
+import { loadCurrentSnapshot, clearSnapshot, noticeState, updatedOnLabel } from '../lib/routineVersionSnapshot';
 import { restorePreviousVersion } from '../lib/routineStructureSave';
 import { logError } from '../lib/errorLog';
 
@@ -33,13 +33,15 @@ export default function RoutineVersionNotice({ userId, routineId, variant, routi
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    setSnapshot(await loadSnapshot(userId, routineId));
+    // A version whose plan has since changed is cleared quietly, never offered.
+    setSnapshot(await loadCurrentSnapshot(userId, routineId));
   }, [userId, routineId]);
   useEffect(() => { load(); }, [load, refreshKey]);
 
   const state = noticeState(snapshot);
   if (!(variant === 'plan' ? state.plan : state.startLine)) return null;
   const when = updatedOnLabel(snapshot);
+  const partial = Array.isArray(snapshot.partialRestore) ? snapshot.partialRestore : [];
 
   function askRestore() {
     appAlert(
@@ -57,7 +59,10 @@ export default function RoutineVersionNotice({ userId, routineId, variant, routi
     setBusy(true);
     try {
       const res = await restorePreviousVersion({ userId, routineId });
-      toast.show(res.restored ? 'Previous version restored.' : 'There was no previous version to restore.');
+      if (res.restored) toast.show('Previous version restored.');
+      else if (res.partial) {
+        toast.show(`Previous version only partly restored. Not restored: ${res.notRestored.join(', ')}. The saved version is kept, so you can try again.`, { variant: 'warning', duration: 8000 });
+      } else toast.show('There was no previous version to restore.');
     } catch (e) {
       logError('RoutineVersionNotice.restore', e, { routineId });
       toast.show('Could not restore the previous version just now. Please try again.', { variant: 'warning' });
@@ -94,6 +99,11 @@ export default function RoutineVersionNotice({ userId, routineId, variant, routi
         <View style={styles.list}>
           {(snapshot.changes ?? []).map((line) => <Type key={line} role="sub">{line}</Type>)}
         </View>
+      ) : null}
+      {partial.length > 0 ? (
+        <Type role="sub" tone="muted" style={styles.list} testID="routine-version-partial">
+          {`Only partly restored. Not restored: ${partial.join(', ')}.`}
+        </Type>
       ) : null}
       <View style={styles.actions}>
         <SecondaryButton label="Restore previous version" onPress={askRestore} disabled={busy} />

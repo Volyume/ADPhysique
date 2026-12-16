@@ -13,10 +13,16 @@ import { spacing } from '../styles/theme';
 
 /**
  * @param {{ visible: boolean, hasRoutine: boolean, canUpdate: boolean, defaultName?: string,
- *   routineName?: string, changes?: string[],
+ *   routineName?: string,
+ *   changes?: Array<string | { line: string, reason?: ?string, blocked?: boolean }>,
  *   onChoose: (choice: { mode: 'session'|'update'|'new', name?: string }) => void }} props
  */
+// A change is a plain line, or a line with the plan's own reason under it: a
+// change the plan's rules block is "not applicable" and is left out of an update.
+const asItem = (c) => (typeof c === 'string' ? { line: c, reason: null, blocked: false } : c);
+
 export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, defaultName = '', routineName = '', changes = [], onChoose }) {
+  const items = changes.map(asItem);
   const [mode, setMode] = useState('session');
   const [name, setName] = useState(defaultName);
   useEffect(() => {
@@ -57,11 +63,16 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
           onPress={() => setMode('new')}
         />
       </View>
-      {hasRoutine && changes.length > 0 ? (
-        <View style={styles.changes} accessible accessibilityLabel={`What changed. ${changes.join('. ')}`}>
+      {hasRoutine && items.length > 0 ? (
+        <View style={styles.changes} accessible accessibilityLabel={`What changed. ${items.map(noteOf).join('. ')}`}>
           <Type role="label" tone="muted">What changed</Type>
-          {changes.map((line) => (
-            <Type key={line} role="sub" style={styles.change}>{line}</Type>
+          {items.map((c) => (
+            <View key={c.line} style={styles.change}>
+              <Type role="sub">{c.line}</Type>
+              {c.reason ? (
+                <Type role="detail" tone="muted">{c.blocked ? `Not applicable: ${c.reason}` : c.reason}</Type>
+              ) : null}
+            </View>
           ))}
         </View>
       ) : null}
@@ -86,6 +97,8 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
     </BottomSheet>
   );
 }
+
+const noteOf = (c) => (c.reason ? `${c.line}. ${c.blocked ? `Not applicable: ${c.reason}` : c.reason}` : c.line);
 
 const styles = StyleSheet.create({
   sub: { marginTop: spacing.xs },
