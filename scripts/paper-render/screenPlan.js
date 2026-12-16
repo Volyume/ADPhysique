@@ -282,6 +282,10 @@ function buildPlan(ctx) {
       // LOC-1119 (R143): the amount sheet, opened the way a scan opens it (a routed food).
       { suffix: 'amount', params: { mealSlot: 'lunch', scannedFood: { food_ref: 'off:egg', name: 'Egg', source: 'off', serving_g: 50, serving_label: 'egg', kcal_100g: 140, protein_100g: 12, carbs_100g: 1, fat_100g: 10 } }, note: 'the amount sheet for one food (portion editing and meal)' },
     ],
+    // LOC-1217: two saved, scored check-ins (the persona has none), so the score, band, drift and reveal rows show.
+    ProgressPhotosScreen: [
+      { suffix: 'with-scans', prepareKey: 'progressScans', note: 'two saved check-ins with readings: no score, band, drift or reveal is drawn' },
+    ],
     ScanBarcodeScreen: [
       { suffix: 'permission', prepareKey: 'cameraPermission', note: 'before camera access is given' },
       // LOC-1119: the lookup state, the "Looking it up" badge drawn beside the torch.

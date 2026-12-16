@@ -185,6 +185,13 @@ jest.mock('expo-file-system', () => ({
   copyAsync: jest.fn(() => Promise.resolve()),
   EncodingType: { UTF8: 'utf8', Base64: 'base64' },
 }));
+// LOC-1217: the global stub (package.json moduleNameMapper -> __mocks__/expo-file-system-legacy.js) has no
+// readDirectoryAsync, so every folder listing throws and the photos screen draws its empty state. The harness adds
+// one that still throws by default (unchanged behaviour); the progressScans variant answers it for the photo folder.
+jest.mock('expo-file-system/legacy', () => ({
+  ...jest.requireActual('../../__mocks__/expo-file-system-legacy.js'),
+  readDirectoryAsync: jest.fn(() => Promise.reject(new Error('paper-render: no folder listing'))),
+}));
 // expo-file-system/legacy (database.js's own dbSnapshot/dbCrypto fallback
 // paths, all bypassed or best-effort here) is handled by package.json's
 // jest.moduleNameMapper -> __mocks__/expo-file-system-legacy.js globally;
