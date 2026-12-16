@@ -103,7 +103,7 @@ describe('the words', () => {
 
   test('the consent meaning is untouched: both choices and the floor promise are still there', async () => {
     const all = strings((await mount()).toJSON()).join(' ');
-    expect(all).toContain("I've done hard cuts safely before, or I'm working with a coach. Wait for three warning signs instead of two before pausing my cut.");
+    expect(all).toContain("I've done hard cuts safely before, or I'm working with a coach.");
     expect(all).toContain("I'm new to this and want Volyume's standard safety checks to apply.");
     expect(all).toContain('Whichever you choose, one limit never moves: Volyume will never coach you below the minimum amount of food your body needs.');
     expect(all).toContain('These checks are there for the at-risk users that calorie-tracking apps have historically harmed.');

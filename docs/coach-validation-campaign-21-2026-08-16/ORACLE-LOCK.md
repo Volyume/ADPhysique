@@ -988,7 +988,11 @@ LOCK: MUST discount outliers first (T-LIVESET-07). DROP
       (LOAD_ADVANCE_RANGE_TOPPED): range topped at W (best reps>=band.max),
       NOTHING at W missed, AND effort corroborates (sessionDifficulty 1-3
       of 1-5) AND W>0 -> weight = W + increment. Effort 4-5 ("very hard")
-      -> HOLD_EFFORT_VERY_HARD. No difficulty rating -> HOLD_EFFORT_UNKNOWN.
+      -> HOLD_EFFORT_VERY_HARD. No difficulty rating -> HOLD_EFFORT_UNKNOWN,
+      except the rep fallback (AMENDED 2026-12-16, F-063, owner "Yes" 11
+      Dec 2026, LOC-1216): when the session before was ALSO topped at the
+      same W on every set at W and was not rated 4-5, the unrated session
+      ADVANCES (LOAD_ADVANCE_RANGE_TOPPED), authored growth path alike.
       Otherwise -> MATCH_LOAD_ADD_REP. DROP is checked BEFORE ADVANCE — a
       genuine regression is never masked by a "topped" read from a
       different, more recent comparable session.
@@ -2348,8 +2352,9 @@ DEFECT: none.
 
 ```
 RULE: X-SAFETY-02
-LOCK: MUST fire (fired=true) at signalsFired>=2 normally, >=3 when
-      goalLockAdvanced===true. Signal s1 rapid_loss: weightTrendPctPerWeek
+LOCK: MUST fire (fired=true) at signalsFired>=2 for every user,
+      goalLockAdvanced or not (AMENDED 2026-12-16, F-120, owner "Yes"
+      11 Dec 2026, LOC-1216: Goal lock no longer raises it to 3). Signal s1 rapid_loss: weightTrendPctPerWeek
       <=-1.5%. s2 low_energy: energy<=2 for >=2 (LOW_ENERGY_MIN_WEEKS) of
       the last 2 weeks. s3 sustained_under_adherence: adherence==='under'
       for >=2 (UNDER_ADHERENCE_MIN_WEEKS) of the last 3 weeks
@@ -2361,7 +2366,7 @@ MUST_NOT: this is Section 2 INVIOLABLE — never touch. "The FFM energy
       floor is a separate guardrail... and is never affected by
       goal_lock_advanced" — the two safety systems are independent, not
       layered, and must never be merged or made conditional on each other.
-BOUNDARIES: signalsFired>=2 (>=3 if goalLockAdvanced); s1<=-1.5%; s2
+BOUNDARIES: signalsFired>=2 (goalLockAdvanced ignored); s1<=-1.5%; s2
       energy<=2 for >=2/2 weeks; s3 'under' for >=2/3 weeks; s4 >=2/3
       weeks.
 SOURCE: FOUNDER — CLAUDE.md Section 2 ("ED-safety system — do not

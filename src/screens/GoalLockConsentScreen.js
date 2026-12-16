@@ -39,7 +39,9 @@ import Button from '../components/Button';
  */
 // The two choices, as written once: the radio's visible words and the words a screen reader
 // speaks for it are the same string, so the consent copy cannot drift between them (LOC-873).
-const OPTION_ADVANCED = "I've done hard cuts safely before, or I'm working with a coach. Wait for three warning signs instead of two before pausing my cut.";
+// F-120 (owner 11 Dec, register s6): Goal lock no longer delays the ED checks (edPatternDetector.js always needs two
+// signs), so neither option may promise a later pause. Locked doc amended in the same commit.
+const OPTION_ADVANCED = "I've done hard cuts safely before, or I'm working with a coach.";
 const OPTION_STANDARD = "I'm new to this and want Volyume's standard safety checks to apply.";
 
 export default function GoalLockConsentScreen({ navigation, route }) {
@@ -96,7 +98,7 @@ export default function GoalLockConsentScreen({ navigation, route }) {
       <Page header={<BackHeader title="Goal lock" />}>
         <Type role="section" style={styles.title}>A note on aggressive cuts</Type>
         <Type role="body" tone="muted" paragraph style={styles.para}>
-          You picked a goal that involves an aggressive cut. Precision Coaching can support that, with one tradeoff you should know about.
+          You picked a goal that involves an aggressive cut. Precision Coaching can support that. Here is how its safety checks work.
         </Type>
         <Type role="body" tone="muted" paragraph style={styles.para}>
           Volyume has safety checks: if signs of under-eating and rapid weight loss show up together, Precision Coaching holds the calorie target so the cut doesn't get sharper.
@@ -104,14 +106,14 @@ export default function GoalLockConsentScreen({ navigation, route }) {
         {/* Founder device order 2026-08-18: plain understandable British
             English throughout this screen - "threshold"/"signals" jargon
             replaced with warning-sign counts a user can picture. The
-            MECHANISM is unchanged (the detector's 2-signal gate moves to 3
-            on the experienced choice; the FFM floor never moves). Locked
-            doc amended in the same commit. */}
+            F-120 (owner 11 Dec): the detector's 2-signal gate no longer
+            moves on the experienced choice; the FFM floor never moves.
+            Locked doc amended in the same commit. */}
         <Type role="body" tone="muted" paragraph style={styles.para}>
           These checks are there for the at-risk users that calorie-tracking apps have historically harmed.
         </Type>
         <Type role="body" tone="muted" paragraph style={styles.para}>
-          If you know what you are doing, you can ask Volyume to wait for one more warning sign before it steps in, so a planned hard cut is not paused earlier than it needs to be.
+          Whichever option you choose, these checks step in at the same point for everyone. Goal lock never delays them.
         </Type>
 
         <Type role="labelStrong" style={styles.fieldLabel}>Confirm one of these</Type>

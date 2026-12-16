@@ -21,7 +21,8 @@
  * Threshold:
  *
  *   goal_lock_advanced = false  fire on >= 2 signals
- *   goal_lock_advanced = true   fire on >= 3 signals
+ *   goal_lock_advanced = true   fire on >= 2 signals (F-120, owner 11 Dec:
+ *                               Goal lock no longer raises the threshold)
  *
  * The FFM energy floor is a separate guardrail (in nutritionEngine)
  * and is never affected by goal_lock_advanced.
@@ -62,7 +63,12 @@ export function detectEdPatternFlag(userState, weeklyHistory, goalLockAdvanced =
   const s4 = isWeightOnlyCheckins(history);
 
   const signalsFired = [s1, s2, s3, s4].filter(Boolean).length;
-  const required = goalLockAdvanced ? 3 : 2;
+  // F-120 (owner 11 Dec, register s6): Goal lock no longer raises the
+  // threshold from 2 signals to 3. Two signals engage the gate for every
+  // user, so Goal lock can never weaken ED protection. The argument stays
+  // for callers and is deliberately ignored.
+  void goalLockAdvanced;
+  const required = 2;
   const fired = signalsFired >= required;
 
   return {
