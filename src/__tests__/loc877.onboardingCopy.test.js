@@ -3,7 +3,7 @@
  * ordering rather than behaviour:
  *   F-049  plain words for technical terms in the privacy policy
  *   F-026  Apple and Google first, email beneath (already true; pinned here)
- *   F-051  the "Volyume is free" challenge line reads as approved (unchanged)
+ *   F-051  the "Volyume is free" lead-in is gone from the challenge copy (LOC-1208)
  *   F-402  the first wizard screen has a back control that never passes consent
  *          (already true since LOC-870; pinned here)
  * The consent screen's own locked wording is NOT touched by any of these.
@@ -52,10 +52,11 @@ describe('F-026: Apple and Google come first, email beneath', () => {
   });
 });
 
-describe('F-051: the free-for-life line is the approved wording, untouched', () => {
+describe('F-051: the challenge copy no longer says "Volyume is free"', () => {
   const copy = read('src', 'lib', 'challenges', 'copy.js');
   test('landing and join lines, and the consent version, are as approved', () => {
-    expect(copy).toMatch(/FREE_FOR_LIFE_LANDING_LINE = 'Volyume is free\. Completing a challenge with a final score of 50 or more earns free for life\.'/);
+    expect(copy).not.toMatch(/FREE_FOR_LIFE_LANDING_LINE/);
+    expect(copy).not.toMatch(/Volyume is free/);
     expect(copy).toMatch(/FREE_FOR_LIFE_JOIN_LINE = 'Completing a challenge with a final score of 50 or more earns free for life\.'/);
     expect(copy).toMatch(/CHALLENGE_CONSENT_VERSION = 'challenge_consent_v2'/);
   });

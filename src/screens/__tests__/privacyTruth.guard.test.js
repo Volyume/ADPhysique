@@ -326,4 +326,41 @@ describe('privacy, consent, export and store-copy truth', () => {
     expect(combined).toContain('Crash Data and Performance Data');
     expect(combined).not.toContain('Crash data or performance data sent off-device');
   });
+
+  // F-051 (LOC-1208, owner "Yes" 11 Dec 2026): the challenge copy never says
+  // "Volyume is free" beside the free-for-life offer. The only free-for-life
+  // statement left is the one migrate_203 actually performs (a final score of
+  // 50 or more at close), and the privacy policy says exactly that.
+  test('challenge copy makes no "Volyume is free" claim; the free-for-life line matches migrate_203', () => {
+    const copy = readRepoFile('src', 'lib', 'challenges', 'copy.js');
+    const landing = readRepoFile('public', 'c', 'index.html');
+    const policy = readRepoFile('src', 'components', 'PrivacyPolicyBody.js');
+    const terms = readRepoFile('public', 'challenge-terms', 'index.html');
+    const migrate = readRepoFile('supabase', 'migrate_203_free_for_life_on_completion.sql');
+    // Every challenge surface that carries the free-for-life offer.
+    expect(terms).toContain('earns free for life');
+    expect(terms).not.toMatch(/Volyume is free/);
+    expect(terms).toContain('Entry is free and no purchase is needed.');
+    expect(copy).not.toMatch(/Volyume is free/);
+    expect(copy).not.toContain('FREE_FOR_LIFE_LANDING_LINE');
+    expect(landing).not.toMatch(/Volyume is free/);
+    expect(policy).not.toMatch(/Volyume is free/);
+    expect(policy).toContain('Completing a challenge with a final score of 50 or more earns free for life.');
+    expect(migrate).toMatch(/50/);
+  });
+
+  // F-359 (LOC-1208): the 8.5 MB UK gyms dataset is a scripts-only asset. The
+  // app only calls server functions, so nothing under src/ may import or
+  // require it, and Metro must not treat the data folder as a bundled asset.
+  test('the UK gyms dataset is never reached from the app bundle', () => {
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) return e.name === '__tests__' ? [] : walk(full);
+      return /\.(js|jsx|ts|tsx)$/.test(e.name) ? [full] : [];
+    });
+    const offenders = walk(path.join(repoRoot, 'src')).filter((f) => /data\/gyms|uk-gyms\.v1/.test(fs.readFileSync(f, 'utf8')));
+    expect(offenders).toEqual([]);
+    expect(readRepoFile('metro.config.js')).not.toMatch(/gyms|jsonl|\.gz/);
+    expect(fs.existsSync(path.join(repoRoot, 'data', 'gyms', 'SCRIPTS-ONLY.md'))).toBe(true);
+  });
 });
