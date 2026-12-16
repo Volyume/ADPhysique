@@ -70,6 +70,7 @@ import { SWAP_BLOCKED } from '../lib/structure/messages';
 import ModalHeader from '../components/ModalHeader';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import BottomSheet from '../components/BottomSheet';
+import RoutineVersionNotice from '../components/RoutineVersionNotice';
 import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
 import * as haptics from '../lib/haptics';
@@ -1342,6 +1343,14 @@ export default function RoutineDetailScreen({ navigation, route }) {
   const heldSwapCount = exercises.filter(({ routineExercise }) => !!sessionSwaps[routineExercise?.id]).length;
   const listHeader = (
     <>
+      <RoutineVersionNotice
+        variant="plan"
+        userId={user?.id}
+        routineId={routineId}
+        routineName={routine?.name}
+        refreshKey={exercises}
+        onChanged={() => { loadRoutine().catch((e) => logError('RoutineDetailScreen.loadRoutine', e, { routineId })); }}
+      />
       {/* LOC-918 (CEO ruling): the one primary action on this screen, the Train "Start workout" look. */}
       <Button
         title="Start this workout"

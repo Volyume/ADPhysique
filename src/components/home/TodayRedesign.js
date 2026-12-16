@@ -31,6 +31,8 @@ import TodayRedesignBody from './TodayRedesignBody';
 import TodayHero from './TodayHero';
 import TodayTargetReasonSheet from './TodayTargetReasonSheet';
 import { todayTargetReason } from '../../lib/home/todayTargetReason';
+import RoutineVersionNotice from '../RoutineVersionNotice';
+import useAppStore from '../../store/useAppStore';
 import { TodayRow, TodayTextAction, TodayPanel } from './TodayDesign';
 import { TodayWeekStats, TodayCoaching, TodayLastWorkout } from './TodayWeek';
 import * as haptics from '../../lib/haptics';
@@ -57,6 +59,7 @@ import { openLiveWorkout } from '../../navigation/navigateCrossTab';
 export default function TodayRedesign({ v }) {
   // F-203: whether the on-demand reason behind today's calorie target is open.
   const [showTargetReason, setShowTargetReason] = useState(false);
+  const userId = useAppStore((st) => st.user?.id ?? null);
   const {
     navigation,
     route,
@@ -227,6 +230,20 @@ export default function TodayRedesign({ v }) {
           testID: 'today-start',
         }}
       />
+    );
+    // After a finished workout updated this routine: one quiet line to put the
+    // previous version back, until the routine is next started. Never blocks the start.
+    hero = (
+      <View>
+        {hero}
+        <RoutineVersionNotice
+          variant="start"
+          userId={userId}
+          routineId={displayWorkout?.routine?.id}
+          routineName={displayWorkout?.routine?.name}
+          onChanged={retryLoad}
+        />
+      </View>
     );
   } else if (activePlan && planHasNoSessions) {
     hero = (
