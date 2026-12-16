@@ -80,6 +80,8 @@ import { stepValue, WEIGHT_RULES, LB_RULES, DISTANCE_RULES, REPS_RULES } from '.
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { SWAP_SCOPE } from '../lib/exercise/swapScope';
+import useSwapSheetState from './activeWorkout/useSwapSheetState';
+import useLoggerSheets from './activeWorkout/useLoggerSheets';
 import { applyExerciseSwap } from '../lib/exercise/swapApply';
 import {
   restAfterSwap, carriedSetCount, slotMuscleOf,
@@ -185,6 +187,7 @@ import { getNotificationPermissionStatus, requestNotificationPermissions } from 
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
 import { joinDot, kgByReps, unitLabel, formatWithUnit, weightFigure } from '../lib/format';
+import useFirstPaintTiming from '../hooks/useFirstPaintTiming';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
 // removed (D14/D19), so no set carries a genuine per-set effort rating, and
@@ -328,6 +331,7 @@ function rebuildRoutineExerciseFor(newExercise, prevRoutineEx) {
 }
 
 export default function ActiveWorkoutScreen({ navigation, route }) {
+  useFirstPaintTiming('ActiveWorkout'); // F-168: measure before changing
   // Use a shallow selector so every store mutation (rest timer ticks,
   // PR celebration flag flips, accessibility toggles) doesn't re-render
   // the 2000-line tree. Without this the rest timer alone fires
@@ -683,22 +687,20 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // handleCompleteSet can detect a user override against what was
   // genuinely presented (not re-derived after the fact).
   const presentedPrescriptionRef = useRef(null);
-  const [showSetTypePicker, setShowSetTypePicker] = useState(false);
-  const [showOverflow, setShowOverflow] = useState(false);
-  // D32 (2026-07-10, campaign item 20): the purpose-built reorder sheet
-  // (whole-workout drag), opened from the existing overflow menu. NO in-view
-  // drag on this screen -- the single-exercise focus view stays untouched;
-  // see the sheet's own render block further down for the rationale.
-  // Logger rebuild stage A (D220): the toolbar's Rest and Notes tools open
-  // the full rest view and the session note. The note is `workouts.notes`,
-  // the same column the summary screen reads and writes, seeded from the
-  // row on mount so a restored session shows the note it already has.
-  const [showRestSheet, setShowRestSheet] = useState(false);
-  const [showWhyTarget, setShowWhyTarget] = useState(false);
-  const [showNotesSheet, setShowNotesSheet] = useState(false);
-  // LOC-863: the three sheets that hold what the approved layout takes off the main table.
-  const [showLeaveSheet, setShowLeaveSheet] = useState(false);
-  const [showExercisesSheet, setShowExercisesSheet] = useState(false);
+  // F-167: which sheets are open (set type, overflow, rest, why-target,
+  // notes, leave, exercises) lives in its own hook.
+  const {
+    showSetTypePicker, setShowSetTypePicker,
+    showOverflow, setShowOverflow,
+    showRestSheet, setShowRestSheet,
+    showWhyTarget, setShowWhyTarget,
+    showNotesSheet, setShowNotesSheet,
+    showLeaveSheet, setShowLeaveSheet,
+    showExercisesSheet, setShowExercisesSheet,
+  } = useLoggerSheets();
+  // The session note is `workouts.notes`, the same column the summary screen
+  // reads and writes, seeded from the row on mount so a restored session
+  // shows the note it already has.
   const [sessionNote, setSessionNote] = useState('');
   // The session title follows the summary's own rule (shareSessionName): the
   // routine's name, else the first exercises. A workout row carries no name
@@ -746,25 +748,24 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // last warm-up }. Cleared on exercise change and on any working set.
   const [warmupQueue, setWarmupQueue] = useState(null);
   const [showStaleModal, setShowStaleModal] = useState(false);
-  const [showSwapModal, setShowSwapModal] = useState(false);
-  const [swapCandidates, setSwapCandidates] = useState([]);
-  // T2-08 (D112 R5, closes audit T2-08): how many structurally-valid
-  // candidates the capability lane alone narrowed out of the ranked list
-  // just built, so the sheet can say so instead of silently narrowing.
-  const [swapNarrowedCount, setSwapNarrowedCount] = useState(0);
-  // EL-11 (docs/exercise-library-expansion-2026-09-05/05-DECISIONS.md): when
-  // this routine's plan carries a style:<pool> tag, swapStylePoolKey names
-  // it and the sheet restricts candidates to the pool by default.
-  // swapStyleShowAll is the explicit per-open relaxation ("Show all
-  // exercises"); it resets to false every time the sheet is (re)opened.
-  const [swapStylePoolKey, setSwapStylePoolKey] = useState(null);
-  const [swapStyleShowAll, setSwapStyleShowAll] = useState(false);
-  // Register D227 (spec F1): true while the sheet shows an AUTHORED plan's
-  // closed list (that exercise's listed substitutions only): the sheet then
-  // offers no way out to the full library.
-  const [swapClosedList, setSwapClosedList] = useState(false);
-  // Review fix 4: true when the plan's kind or facts could not be read, so no swap is offered.
-  const [swapUnavailable, setSwapUnavailable] = useState(false);
+  // F-167: the swap sheet state lives in its own hook (see that file for the
+  // rationale of each value).
+  const {
+    showSwapModal,
+    setShowSwapModal,
+    swapCandidates,
+    setSwapCandidates,
+    swapNarrowedCount,
+    setSwapNarrowedCount,
+    swapStylePoolKey,
+    setSwapStylePoolKey,
+    swapStyleShowAll,
+    setSwapStyleShowAll,
+    swapClosedList,
+    setSwapClosedList,
+    swapUnavailable,
+    setSwapUnavailable,
+  } = useSwapSheetState();
   // Brief section 6 / decision 2: a swap in a workout is for this workout only;
   // the finish prompt (RoutineStructureSheet) is where it can become permanent.
   // swapPlanFactsRef holds the plan's facts (version 2 only), read when the
