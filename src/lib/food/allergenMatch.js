@@ -93,3 +93,29 @@ export function splitByAllergen(rows, excludeTags) {
 
 export const ALLERGEN_SEARCH_NOTE_FILTERED = 'Search hides foods whose name matches an allergen you set under Dietary needs. It reads names only, so always check the label.';
 export const ALLERGEN_SEARCH_NOTE_PLAIN = 'Search shows every food it finds. Set allergens under Dietary needs and search will hide foods whose name matches them. Always check the label.';
+
+/**
+ * The foods in a group (a saved meal, a recipe's ingredients, yesterday's meal) that match an allergen,
+ * each with its hit tags. Empty when nothing matches. LOC-1207 (F-260).
+ */
+export function allergenMatchesIn(foods, excludeTags) {
+  const out = [];
+  for (const food of foods ?? []) {
+    const hits = allergenHits(food, excludeTags);
+    if (hits.length) out.push({ food, hits });
+  }
+  return out;
+}
+
+/** The ask before logging a group. One match uses the single-food wording; several name each food and its allergen. */
+export function allergenGroupConfirmCopy(matches, groupName) {
+  if (matches.length === 1 && !groupName) return allergenConfirmCopy(matches[0].food, matches[0].hits);
+  const lines = matches.map((m) => `${m.food?.name ?? 'A food'} (${joinLabels(allergenHitLabels(m.hits))})`);
+  const subject = groupName ? `${groupName} has ` : 'This has ';
+  return {
+    title: 'Check the labels first',
+    message: `${subject}${matches.length === 1 ? 'a food' : 'foods'} that may contain an allergen you set under Dietary needs: ${joinLabels(lines)}. This is based on the names, so read the labels before you eat it.`,
+    cancel: 'Do not add',
+    confirm: 'Add anyway',
+  };
+}

@@ -462,6 +462,12 @@ async function prepareCoachingNotSet() {
   ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, coachingDeferred: true } });
 }
 
+// LOC-1207 (F-260): the person has set milk as an allergen, so the food detail sheet draws its allergen line.
+// The next screen's setState replaces the profile whole, so nothing leaks onward.
+async function prepareAllergenMilk() {
+  ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, mealPlanExcludeTags: ['milk'] } });
+}
+
 // LOC-1117: Training blocks in the two states the stored persona does not reach: the block has run its length
 // (so "Block finished" and "Start next block" draw) and with earlier blocks listed. Both write through SQL and
 // the cleanup puts the rows back, so no later screen sees them.
@@ -496,7 +502,7 @@ async function clearPastBlocks(seed) {
   const d = await require('../../src/lib/database').db();
   await d.runAsync("DELETE FROM mesocycles WHERE user_id = ? AND id LIKE 'paper-render-past-%'", [seed.userId]);
 }
-const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks };
+const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, allergenMilk: prepareAllergenMilk, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the

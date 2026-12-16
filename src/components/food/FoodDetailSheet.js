@@ -7,6 +7,8 @@ import { spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { toEnergy, energyUnitLabel } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
+import { allergenTagsOf, allergenHitsForFood } from '../../lib/food/allergenGuard';
+import { allergenHits, allergenRowLine } from '../../lib/food/allergenMatch';
 import * as haptics from '../../lib/haptics';
 import BottomSheet from '../BottomSheet';
 // M4 (audit 03b §3.3b): the save CTA rides the Button primitive's
@@ -171,6 +173,17 @@ export default function FoodDetailSheet({
   // fix): mirrors the DiaryScreen/MealPlanScreen "Around training" gate so
   // this sheet never offers a slot the diary itself keeps hidden.
   const periWorkoutSlots = useAppStore((s) => !!s.userProfile?.mealPlanPeriWorkout);
+  // LOC-1207 (F-260): the allergens the person set, so the sheet says when this food's name matches one.
+  const allergenTags = useAppStore((s) => allergenTagsOf(s.userProfile));
+  // A recipe is matched by its ingredients, not only its name: resolve them (async) for a `recipe:` food.
+  const [recipeHits, setRecipeHits] = useState([]);
+  const isRecipeFood = String(food?.food_ref ?? '').startsWith('recipe:');
+  useEffect(() => {
+    let live = true;
+    if (!isRecipeFood || allergenTags.length === 0) { setRecipeHits([]); return undefined; }
+    allergenHitsForFood(userId, food, allergenTags).then((h) => { if (live) setRecipeHits(h); }).catch(() => {}); // best effort: the name check below still shows
+    return () => { live = false; };
+  }, [isRecipeFood, userId, food, allergenTags]);
   // Serving model (food ease, MFP/Cronometer parity): prefer the food's own
   // household serving (e.g. "1 cup", "1 slice") so the common case is RECOGNITION,
   // not gram arithmetic, the list row already shows serving_label, we keep it
@@ -444,6 +457,7 @@ export default function FoodDetailSheet({
     : null;
 
   const sourceText = food.source ? sourceLine(food.source) : null;
+  const allergenLine = allergenRowLine(Array.from(new Set([...allergenHits(food, allergenTags), ...recipeHits])));
   const sourceLabel = sourceText ? sourceText.split('. ')[0] : null;
 
   return (
@@ -457,6 +471,12 @@ export default function FoodDetailSheet({
             {food.brand ? <Type role="detail" tone="muted" numberOfLines={1} style={styles.brand}>{food.brand}</Type> : null}
             {sourceText ? (
               <Type role="detail" tone="muted" accessibilityLabel={`Source: ${sourceLabel}`}>{sourceText}</Type>
+            ) : null}
+            {allergenLine ? (
+              <View style={styles.allergenLine} testID="food-sheet-allergen">
+                <Icon name="warning-outline" role="inline" />
+                <Type role="detail" style={styles.allergenText}>{allergenLine}</Type>
+              </View>
             ) : null}
           </View>
 
@@ -731,6 +751,8 @@ const styles = StyleSheet.create({
   // Each block keeps its own parts close; the sheet's own gap separates blocks.
   block: { gap: spacing.sm },
   brand: { flexShrink: 1 },
+  allergenLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xxs },
+  allergenText: { flexShrink: 1 },
   // Unit selector (household serving vs grams) and the weigh-basis row that shares its shape.
   unitRow: { flexDirection: 'row', gap: spacing.xs },
   // D230 R20: with custom portions the chips can outnumber the row at a large
