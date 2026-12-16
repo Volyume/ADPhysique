@@ -32,7 +32,7 @@
  * runs before any "Continue" is pressed.
  */
 import { create, act } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { Text, Pressable } from 'react-native';
 import * as AsyncStorageModule from '@react-native-async-storage/async-storage';
 import { createOwnedTrees } from './ownedTrees';
 
@@ -339,14 +339,17 @@ const info = (tree) => texts(tree).filter((t) => t.startsWith('(i) '));
 // Flag on (review item 60): a History row's control label carries U+00A0 between
 // a figure and its unit; the lookup compares with plain spaces, the control found
 // and pressed is the same tappable button with its Edit label.
+// The add actions ("Log weight", "Add measurements") are Today's own Pressable text action since LOC-1116; the
+// other buttons are still the Button mock above, a TouchableOpacity.
+const isTap = (n) => n.type === 'TouchableOpacity' || n.type === Pressable;
 const controls = (tree, label) => tree.root.findAll(
-  (n) => (n.type === 'TouchableOpacity' || n.type === 'TextInput')
+  (n) => (isTap(n) || n.type === 'TextInput')
     && typeof n.props.accessibilityLabel === 'string' && plain(n.props.accessibilityLabel) === plain(label),
 );
 async function press(tree, label, index = 0) {
   const epoch = owned.epoch();
   if (!owned.owns(tree)) throw new owned.StaleTestBody();
-  const nodes = controls(tree, label).filter((n) => n.type === 'TouchableOpacity');
+  const nodes = controls(tree, label).filter(isTap);
   if (!nodes.length) throw new Error(`no control labelled "${label}"`);
   await act(async () => { nodes[index].props.onPress(); });
   owned.guard(epoch);

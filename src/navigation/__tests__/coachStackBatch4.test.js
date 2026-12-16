@@ -143,6 +143,9 @@ describe('1. Five tabs in each shell', () => {
       // The Coach Progress row's route constant (LOC-847 combine of Steps 3 and 8);
       // read only inside YouScreen's `t.redesign` branch.
       'lib/coachHomeCopy.js',
+      // Today's "View progress" link opens the Progress tab's landing (owner brief, LOC-1116);
+      // TodayRedesign is the flag-on Today, so the jump is read only with the flag on.
+      'components/home/TodayRedesign.js',
     ];
     const offenders = [];
     const walk = (dir) => {
@@ -344,6 +347,8 @@ describe('4. Every jump into a tab names a route that tab registers', () => {
   // The dormant billing surface (unregistered while FULL_ACCESS_FOR_ALL is on,
   // docs/rules/billing.md) names SubscriptionPolicy, which is unregistered too.
   const DORMANT = ['screens/ProUpgradeScreen.js'];
+  // Rendered only with the flag on, so its jump into the Progress tab is checked for the flag-on shell only.
+  const FLAG_ON_ONLY = ['components/home/TodayRedesign.js'];
 
   test('vacuity guard: the scan found the jumps', () => {
     expect(sites.length).toBeGreaterThan(40);
@@ -356,6 +361,7 @@ describe('4. Every jump into a tab names a route that tab registers', () => {
     const bad = [];
     for (const site of sites) {
       if (DORMANT.includes(site.file)) continue;
+      if (!redesign && FLAG_ON_ONLY.includes(site.file)) continue;
       // The jump as navigateCrossTab resolves it for this shell (D232).
       const { tab, screen } = resolveTabTarget({ tab: site.tab, screen: site.screen }, redesign);
       if (!map[tab]) { bad.push(`${site.file}: no tab ${tab}`); continue; }

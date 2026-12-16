@@ -328,7 +328,9 @@ describe('F-179: a swap keeps what was already logged', () => {
     expect(/routineExercise: carriedRoutineEx,\s*sets: \[\],/.test(SCREEN)).toBe(false);
     // sibling in-memory readers of a slot's sets (finish, discard, time-crunch skip, ended-early; removal of a swapped slot is already excluded by _userAdded)
     expect(SCREEN).toMatch(/slotAllSets\(updated\[i\]\)\.length === 0/);
-    expect(SCREEN).toMatch(/snapshotExercises\.filter\(\(e\) => slotAllSets\(e\)\.length > 0\)/);
+    // the ended-early read moved to the shared classifyFinish (LOC-1118); the screen calls it and it counts every slot's sets
+    expect(SCREEN).toMatch(/const \{ isEndedEarly \} = classifyFinish\(snapshotExercises\)/);
+    expect(read('lib', 'workoutHelpers.js')).toMatch(/slots\.filter\(\(e\) => slotAllSets\(e\)\.length > 0\)/);
     expect(SCREEN).toMatch(/const memorySets = snapshotExercises\.flatMap\(e => slotAllSets\(e\)\)/);
     expect(SCREEN).toMatch(/\(st\.workoutExercises \|\| \[\]\)\.reduce\(\(sum, e\) => sum \+ slotAllSets\(e\)\.length/);
   });
