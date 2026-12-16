@@ -52,8 +52,11 @@ describe('mid-session swap volume clause (Ultimate-Audit item 13, NA-wr-3)', () 
     // "Your plan is not changed" stays only where the plan cannot change (a
     // freeform exercise, and the "I can't do this" route that already asked).
     // RE-PINNED (LOC-1120, D2): the note is a shared Type line; the wording is unchanged.
+    // RE-PINNED (logger enhancements, brief section 6, decision 2): the swap-time
+    // "Just this session / From now on" control is gone, so the note is the one
+    // wording again, "Your plan is not changed" included; the clause is verbatim.
     expect(SHEETS.replace(/\s+/g, ' ')).toContain(
-      "<Type role=\"sub\" tone=\"muted\" paragraph>{swapScopeOffered ? \"Choose a close match. It keeps this slot's sets and reps, and sets you log count towards the new exercise's own muscle in your weekly volume.\" : \"Choose a close match for today. Your plan is not changed, and sets you log count towards the new exercise's own muscle in your weekly volume.\"}</Type>",
+      "<Type role=\"sub\" tone=\"muted\" paragraph>Choose a close match for today. Your plan is not changed, and sets you log count towards the new exercise's own muscle in your weekly volume.</Type>",
     );
   });
 
