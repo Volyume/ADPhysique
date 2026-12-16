@@ -11,6 +11,7 @@ describe('DiaryScreen scroll to top on tab re-press (B2)', () => {
   test('useScrollToTop is imported and given the diary ScrollView ref', () => {
     expect(src).toMatch(/import \{[^}]*useScrollToTop[^}]*\} from '@react-navigation\/native'/);
     expect(src).toMatch(/const scrollRef = useRef\(null\);\s*useScrollToTop\(scrollRef\);/);
-    expect(src).toMatch(/<ScrollView\s+ref=\{scrollRef\}/);
+    // F-168: the outer scroller is VirtualPage, which keeps the ScrollView calls on its ref.
+    expect(src).toMatch(/<VirtualPage\s+ref=\{scrollRef\}/);
   });
 });

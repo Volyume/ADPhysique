@@ -23,6 +23,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
+import useFirstPaintTiming from '../hooks/useFirstPaintTiming';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
@@ -125,6 +126,7 @@ function RestFooter({ onReturn }) {
 }
 
 export default function WorkoutExerciseDetailScreen() {
+  useFirstPaintTiming('ExerciseDetail'); // F-168: measure before changing
   const navigation = useNavigation();
   const route = useRoute();
   // Opened across tabs with `returnToTab`: Back goes to the tab it was opened from.
