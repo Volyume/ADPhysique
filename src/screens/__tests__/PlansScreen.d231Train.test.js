@@ -1255,7 +1255,7 @@ describe('D231 Train: Your setup and the Injuries & limitations lines moved from
     withAdvice(CONTINUE_ADVICE());
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
-    pressByLabel(tree, 'Adjust training plan. Schedule, equipment and focus');
+    pressByLabel(tree, 'Adjust training plan');
     expect(nav.navigate).toHaveBeenCalledWith('PlanUpdate');
     // The generic offer line is not drawn when nothing is set (the row is self-explanatory); a live summary is.
     const hyt = findByLabel(tree, /^Injuries & limitations$/).filter((n) => typeof n.props.onPress === 'function');
@@ -1417,11 +1417,11 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     withAdvice(CONTINUE_ADVICE());
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
-    pressByLabel(tree, 'Plan library. Ready-made plans to start');
+    pressByLabel(tree, 'Plan library');
     expect(nav.navigate).toHaveBeenLastCalledWith('PlanLibrary');
-    pressByLabel(tree, 'Create your own. Build a plan from scratch');
+    pressByLabel(tree, 'Create your own');
     expect(nav.navigate).toHaveBeenLastCalledWith('ManualBuilder');
-    pressByLabel(tree, 'Training blocks. This block and past blocks');
+    pressByLabel(tree, 'Training blocks');
     expect(nav.navigate).toHaveBeenLastCalledWith('MesocycleBuilder');
     // F-152: the row carries the name of the screen it opens, and the old name is gone.
     expect(findByLabel(tree, /^Past blocks/)).toHaveLength(0);
@@ -1487,17 +1487,17 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
     const text = flattenText(tree);
-    expect(findByLabel(tree, 'Previous plans. Plans you have used before')).toHaveLength(1);
-    expect(findByLabel(tree, 'Archived plans. Plans you have put away')).toHaveLength(1);
+    expect(findByLabel(tree, 'Previous plans')).toHaveLength(1);
+    expect(findByLabel(tree, 'Archived plans')).toHaveLength(1);
     expect(text.indexOf('Training blocks')).toBeLessThan(text.indexOf('Previous plans'));
     expect(text.indexOf('Previous plans')).toBeLessThan(text.indexOf('Archived plans'));
     // Collapsed: their rows are not listed.
     expect(text).not.toContain('Push Pull Legs');
     expect(text).not.toContain('Old plan');
-    pressByLabel(tree, 'Previous plans. Plans you have used before');
+    pressByLabel(tree, 'Previous plans');
     expect(flattenText(tree)).toContain('Push Pull Legs');
     expect(findByLabel(tree, 'Set Push Pull Legs as active plan')).toHaveLength(1);
-    pressByLabel(tree, 'Archived plans. Plans you have put away');
+    pressByLabel(tree, 'Archived plans');
     expect(flattenText(tree)).toContain('Old plan');
     // An archived plan never carries an inline Set active.
     expect(findByLabel(tree, 'Set Old plan as active plan')).toHaveLength(0);

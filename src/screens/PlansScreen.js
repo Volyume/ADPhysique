@@ -1440,7 +1440,6 @@ export default function PlansScreen({ navigation }) {
             <EmptyState
               icon="barbell-outline"
               title="Choose your programme"
-              text="Build a plan or pick one from the library."
               actionLabel="Choose programme"
               onAction={handleChooseProgramme}
               actionAccessibilityLabel="Choose programme"
@@ -1562,17 +1561,16 @@ export default function PlansScreen({ navigation }) {
             <SectionHeader title={activePlan ? 'Manage programme' : 'Plans'} />
             <NavGroup>
               {activePlan ? (
-                <NavRow first label="Adjust training plan" sub="Schedule, equipment and focus" onPress={() => navigation.navigate('PlanUpdate')} />
+                <NavRow first label="Adjust training plan" onPress={() => navigation.navigate('PlanUpdate')} />
               ) : null}
               {activePlan ? (
-                <NavRow label="Training blocks" sub="This block and past blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
+                <NavRow label="Training blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
               ) : null}
-              <NavRow first={!activePlan} label="Plan library" sub={activePlan ? 'Ready-made plans to start' : undefined} onPress={() => navigation.navigate('PlanLibrary')} />
-              <NavRow label="Create your own" sub={activePlan ? 'Build a plan from scratch' : undefined} onPress={() => navigation.navigate('ManualBuilder')} />
+              <NavRow first={!activePlan} label="Plan library" onPress={() => navigation.navigate('PlanLibrary')} />
+              <NavRow label="Create your own" onPress={() => navigation.navigate('ManualBuilder')} />
               {hasPrevious ? (
                 <NavRow
                   label="Previous plans"
-                  sub="Plans you have used before"
                   onPress={() => setPreviousExpanded((v) => !v)}
                   expanded={previousExpanded}
                 />
@@ -1601,11 +1599,7 @@ export default function PlansScreen({ navigation }) {
                             <Icon name="more" role="control" color={t.colors.textMuted} />
                           </Press>
                         </View>
-                        {!collapsed ? (
-                          filed.length > 0
-                            ? renderPlanRows(filed)
-                            : <Type role="detail" tone="muted" style={styles.folderEmpty}>No plans in here yet. Use a plan&apos;s options to move it in.</Type>
-                        ) : null}
+                        {!collapsed && filed.length > 0 ? renderPlanRows(filed) : null}
                       </View>
                     );
                   })}
@@ -1615,7 +1609,6 @@ export default function PlansScreen({ navigation }) {
               {hasArchived ? (
                 <NavRow
                   label="Archived plans"
-                  sub="Plans you have put away"
                   onPress={() => setArchivedExpanded((v) => !v)}
                   expanded={archivedExpanded}
                 />
@@ -1932,7 +1925,6 @@ const styles = StyleSheet.create({
   folderHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52 },
   folderPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
   folderName: { flex: 1 },
-  folderEmpty: { paddingVertical: spacing.sm },
   moreControl: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   compactRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52,

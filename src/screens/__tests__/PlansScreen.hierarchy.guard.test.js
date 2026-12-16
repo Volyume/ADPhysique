@@ -100,8 +100,8 @@ describe('LOC-864: Previous plans and Archived plans are rows that open their li
     const row = source.slice(at, at + 400);
     expect(row).toContain('onPress={() => setPreviousExpanded((v) => !v)}');
     expect(row).toContain('expanded={previousExpanded}');
-    // LOC-1117: the approved detail has no count ("Plans you have used before").
-    expect(row).toContain('sub="Plans you have used before"');
+    // LOC-1117: R58: no explanatory sub.
+    expect(row).not.toContain('sub=');
   });
 
   test('expanded content is gated on previousExpanded and contains both the folders map and the unfiled list', () => {
@@ -119,8 +119,9 @@ describe('LOC-864: Previous plans and Archived plans are rows that open their li
     expect(source).toMatch(/unfiledPlans\.push\(plan\);/);
   });
 
-  test('the empty-folder copy is unchanged', () => {
-    expect(source).toContain('No plans in here yet. Use a plan&apos;s options to move it in.');
+  test('LOC-1200 (R58): the empty-folder sentence is gone, the folder header still shows its count', () => {
+    expect(source).not.toContain('No plans in here yet');
+    expect(source).toMatch(/\{!collapsed && filed\.length > 0 \? renderPlanRows\(filed\) : null\}/);
   });
 });
 
