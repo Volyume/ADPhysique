@@ -159,3 +159,23 @@ describe('removeSetState (the Remove set row is always shown)', () => {
     }
   });
 });
+
+describe('nextEntrySeed (a new set inherits the preceding working set)', () => {
+  const { nextEntrySeed } = require('../workoutHelpers');
+  const last = { weight: 80, actualReps: 9, rpe: 9, isPR: true };
+  test('no engine numbers: weight and reps come from the preceding working set, not the rep minimum', () => {
+    const s = nextEntrySeed({ live: { prefill: false, weight: null, repsTarget: 6 }, lastWorking: last, defaultReps: '' });
+    expect(s).toEqual({ weight: 80, reps: 9, isGhost: false });
+  });
+  test('the engine prescription still wins where it has numbers', () => {
+    const s = nextEntrySeed({ live: { prefill: true, weight: 82.5, repsTarget: 6 }, lastWorking: last, defaultReps: '' });
+    expect(s).toEqual({ weight: 82.5, reps: 6, isGhost: true });
+  });
+  test('nothing else of the logged set travels', () => {
+    const s = nextEntrySeed({ live: { prefill: false, repsTarget: 6 }, lastWorking: last, defaultReps: '' });
+    expect(Object.keys(s).sort()).toEqual(['isGhost', 'reps', 'weight']);
+  });
+  test('with no preceding working set the placeholder rep target is used', () => {
+    expect(nextEntrySeed({ live: { prefill: false, repsTarget: 6 }, lastWorking: null, defaultReps: '' }).reps).toBe(6);
+  });
+});
