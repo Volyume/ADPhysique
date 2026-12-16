@@ -28,7 +28,7 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import * as BackgroundFetch from 'expo-background-fetch';
 import { ensureNotifChannels } from './src/lib/notifications/channels';
-import { installGlobalHandlers, logError, logWarn } from './src/lib/errorLog';
+import { installGlobalHandlers, logError, logWarn, logInfo } from './src/lib/errorLog';
 import { loadMealLabelOverrides } from './src/lib/food/mealSlots';
 import { captureFirstTouch, warmFirstTouch } from './src/lib/attribution';
 import { readInstallReferrerOnce } from './src/lib/challenges/pending';
@@ -211,6 +211,8 @@ import { getSupabaseClient } from './src/lib/supabase';
 import { applyAccessibility, resolvedTheme } from './src/styles/theme';
 import { appFonts, installTextDefaults } from './src/styles/fonts';
 import { loadA11yPrefs } from './src/lib/accessibilityPrefs';
+import { runVisualBoot } from './src/lib/boot/visualBoot';
+import { markStart as markBootStart, markEnd as markBootEnd } from './src/lib/boot/bootTimeline';
 import * as Updates from 'expo-updates';
 // CP-10 stage 2 (docs/ux-world-class-audit-2026-07-09/
 // CP-10-restart-free-theming-plan.md, "Stage 2 — Root chrome"): App()'s own
@@ -240,10 +242,17 @@ async function bootstrapAccessibility() {
   } catch (_) { /* native surfaces fall back to app.json */ }
 }
 
+// F-397: prefs and fonts load in parallel; text defaults after both. The
+// stage timings go to the info log so boot cost is measured, not guessed.
 async function bootstrapVisualSystem() {
-  await bootstrapAccessibility();
-  await Font.loadAsync(appFonts);
-  installTextDefaults();
+  markBootStart('visual');
+  const timing = await runVisualBoot({
+    bootstrapAccessibility,
+    loadFonts: () => Font.loadAsync(appFonts),
+    installTextDefaults,
+  });
+  markBootEnd('visual');
+  logInfo('App.visualBoot', 'visual boot stages', timing);
 }
 
 // Shown when an auth email link fails to establish a session (expired or
