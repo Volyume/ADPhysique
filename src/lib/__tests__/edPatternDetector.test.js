@@ -50,11 +50,28 @@ describe('detectEdPatternFlag, thresholds', () => {
     expect(out.thresholdRequired).toBe(2);
   });
 
-  test('two signals do NOT fire when goal_lock_advanced = true', () => {
+  // F-120 (owner 11 Dec 2026, LOC-1216): Goal lock no longer raises the
+  // threshold. This replaces the old "two signals do NOT fire under Goal
+  // lock" pin, which encoded the weakening the owner removed.
+  test('F-120: two signals fire when goal_lock_advanced = true', () => {
     const out = detectEdPatternFlag(lossRapid, [wkLowEnergy(), wkLowEnergy()], true);
     expect(out.signals.count).toBe(2);
-    expect(out.fired).toBe(false);
-    expect(out.thresholdRequired).toBe(3);
+    expect(out.fired).toBe(true);
+    expect(out.thresholdRequired).toBe(2);
+  });
+
+  test('F-120: Goal lock never makes the gate engage less readily, over every signal combination', () => {
+    const trends = [null, -0.5, -2.0];
+    const weeks = [wkNormal, wkLowEnergy, wkUnder, wkWeightOnly];
+    for (const t of trends) {
+      for (const a of weeks) for (const b of weeks) for (const c of weeks) {
+        const hist = [a(), b(), c()];
+        const off = detectEdPatternFlag({ weightTrendPctPerWeek: t }, hist, false);
+        const on = detectEdPatternFlag({ weightTrendPctPerWeek: t }, hist, true);
+        expect(on.fired).toBe(off.fired);
+        expect(on.thresholdRequired).toBe(2);
+      }
+    }
   });
 
   test('three signals fire when goal_lock_advanced = true', () => {
@@ -169,7 +186,9 @@ describe('detectEdPatternFlag, property checks (locked acceptance)', () => {
     expect(detectEdPatternFlag(lossRapid, hist, true).fired).toBe(true);
   });
 
-  test('2 signals do not fire when goal_lock_advanced = true', () => {
-    expect(detectEdPatternFlag(lossRapid, [wkLowEnergy(), wkLowEnergy()], true).fired).toBe(false);
+  // F-120 (owner 11 Dec 2026, LOC-1216): replaces the locked "2 signals do
+  // not fire under Goal lock" acceptance, which encoded the weakening.
+  test('F-120: 2 signals fire when goal_lock_advanced = true', () => {
+    expect(detectEdPatternFlag(lossRapid, [wkLowEnergy(), wkLowEnergy()], true).fired).toBe(true);
   });
 });

@@ -404,7 +404,7 @@ export const ED_PATTERN_LOCKOUT_COPY = {
     "Even when a cut is going well in numbers, low energy that lasts is a safety sign, so the cut pauses rather than pushes on.\n\n" +
     "Once your eating and energy have recovered for two weeks, your coach will suggest new targets.",
   bodyGoalLockExtension:
-    "You set a goal lock for a fast cut, so your coach waited until three signs showed up together instead of two. That happened this week.",
+    "You set a goal lock for a fast cut. The safety checks step in at the same point for everyone, so your coach held the cut when two signs showed up together.",
   ctaSupport: 'Get support',
   ctaReadMore: 'Read more about why',
   bottomNote:

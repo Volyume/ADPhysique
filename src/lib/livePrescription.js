@@ -307,6 +307,25 @@ function applyDownwardLoadTrim(weight, loadFactor) {
 // Capability evidence = straight + AMRAP rows (§15); AMRAP reps are
 // capability-only (still count for W/R_top) but are excluded from
 // structure/expected-curve learning elsewhere (STRUCTURE_TYPES).
+// F-063 (owner 11 Dec, register s7): the rep-based fallback for an UNRATED
+// session. A topped range with no Difficulty answer used to hold forever
+// (HOLD_EFFORT_UNKNOWN) for a lifter who never rates. The reps now stand in
+// for the rating, conservatively: the load advances only when the session
+// before it was ALSO topped at the same load, on every set at that load,
+// with nothing missed, and was not rated very hard (4+). One unrated topped
+// session still holds. A very-hard rating is never overridden; a supportive
+// rating (1-3) still advances on its own, as before.
+function unratedRepFallbackSupports(usable, top, ceilingFor) {
+  if (!(usable.length >= 2) || !(top.W > 0)) return false;
+  const prior = usable[1];
+  const priorTop = topLoadAndReps(prior);
+  if (!priorTop || priorTop.W !== top.W || !priorTop.atW.length) return false;
+  const ceiling = ceilingFor(prior);
+  if (!priorTop.atW.every((x) => x.reps >= ceiling)) return false;
+  const pd = prior.difficulty == null ? NaN : Number(prior.difficulty);
+  return !(Number.isFinite(pd) && pd >= 4);
+}
+
 function topLoadAndReps(session) {
   const capability = (session?.working || []).filter((s) => CAPABILITY_TYPES.has(s.setType));
   if (!capability.length) return null;
@@ -423,6 +442,9 @@ function authoredOpeningLoad(comparableHistory, band, opts) {
     if (Number.isFinite(sd) && sd >= 1 && sd <= 3) {
       return { weight: roundQuarter(top.W + inc), provenance: PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED, sourceAt };
     }
+    if (!Number.isFinite(sd) && unratedRepFallbackSupports(usable, top, () => repsCeiling)) {
+      return { weight: roundQuarter(top.W + inc), provenance: PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED, sourceAt };
+    }
     return {
       weight: top.W,
       provenance: Number.isFinite(sd) && sd >= 4 ? PROVENANCE.HOLD_EFFORT_VERY_HARD : PROVENANCE.HOLD_EFFORT_UNKNOWN,
@@ -502,6 +524,15 @@ export function nextSessionOpeningLoad(comparableHistory, band, opts = {}) {
     }
     if (effortVeryHard) {
       return { weight: top.W, provenance: PROVENANCE.HOLD_EFFORT_VERY_HARD, sourceAt: recent.at ?? null };
+    }
+    if (!Number.isFinite(sd)
+      && unratedRepFallbackSupports(usable, top, (prior) => (prior.band || band).max)) {
+      const inc = resolveLoadIncrement(top.W, { incrementKg, units, category, equipmentCategory });
+      return {
+        weight: roundQuarter(top.W + inc),
+        provenance: PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED,
+        sourceAt: recent.at ?? null,
+      };
     }
     return { weight: top.W, provenance: PROVENANCE.HOLD_EFFORT_UNKNOWN, sourceAt: recent.at ?? null };
   }
