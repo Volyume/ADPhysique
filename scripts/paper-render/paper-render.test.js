@@ -167,7 +167,7 @@ const registry = require('./registry');
 const ONLY = (process.env.PAPER_RENDER_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
 // PAPER_RENDER_SET=kit-trial: the kit trial's three surfaces only.
 const SET = process.env.PAPER_RENDER_SET || '';
-if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b', 'today-states', 'welcome'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a, preview-2b, today-states or welcome, got ${JSON.stringify(SET)}`);
+if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b', 'today-states', 'safety-figures', 'welcome'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a, preview-2b, today-states, safety-figures or welcome, got ${JSON.stringify(SET)}`);
 const QUICK = ONLY.length > 0 || SET !== '';
 const full = QUICK ? test.skip : test;
 if (!A11Y.isDefault && !QUICK) {
@@ -935,6 +935,30 @@ const TODAY_STATES = [
   { file: 'today-empty', note: 'Today with no programme: a brand-new account', dayZero: true },
 ];
 
+// ── The figure withholds (PAPER_RENDER_SET=safety-figures, LOC-1214) ──
+// Nutrition (the Diary, today's three logged meals) and Progress under each
+// state of the wider safety chain (F-257, F-104): normal (the control), calm
+// mode, a positive SCOFF score (2) and an open ED flag. Each state is set
+// through the app's own writers (setWellbeingMode, raiseEdPatternFlag, the
+// store's userProfile.scoffScore) and put back to normal after its render.
+async function resetSafetyState(seed) {
+  const { setWellbeingMode } = require('../../src/lib/wellbeing');
+  const database = require('../../src/lib/database');
+  await setWellbeingMode('unspecified');
+  await database.clearEdPatternFlag(seed.userId);
+  ENV.useAppStore.setState((st) => ({ userProfile: { ...st.userProfile, scoffScore: 0 } }));
+}
+const SAFETY_STATES = [
+  { key: 'normal', note: 'normal: no calm, SCOFF 0, no flag (control)', set: async () => {} },
+  { key: 'calm', note: 'calm mode on', set: async () => { await require('../../src/lib/wellbeing').setWellbeingMode('calm'); } },
+  { key: 'scoff2', note: 'SCOFF score 2 (positive)', set: async () => { ENV.useAppStore.setState((st) => ({ userProfile: { ...st.userProfile, scoffScore: 2 } })); } },
+  { key: 'flag', note: 'an open ED flag', set: async (seed) => { await require('../../src/lib/database').raiseEdPatternFlag(seed.userId, { reason: 'paper-render', signals: [] }); } },
+];
+const SAFETY_SCREENS = [
+  { name: 'DiaryScreen', file: 'nutrition', states: ['normal', 'calm', 'scoff2', 'flag'] },
+  { name: 'ProgressScreen', file: 'progress', states: ['normal', 'calm', 'scoff2', 'flag'] },
+];
+
 // ── The preview kit sheet (PAPER_RENDER_SET=preview-kit, LOC-764) ──
 // src/preview/KitGallery.js: every shared building block of the Stage 2
 // design on one page, at PAPER_RENDER_WIDTH and PAPER_RENDER_FONT_SCALE. The
@@ -1167,6 +1191,21 @@ test('seed the persona and paper-render every registered screen in dark theme', 
       }
       // eslint-disable-next-line no-await-in-loop
       REPORT.screens.push(await processScreen({ ...planByName('HomeScreen'), label: `${st.file}${A11Y.suffix || ''}`, prepare: st.prepare }, useSeed, 'light', { note: st.note, suffix: '', storeOverride, skipCommunityMe: !!st.dayZero }));
+    }
+  }
+
+  if (SET === 'safety-figures') {
+    for (const screen of SAFETY_SCREENS) {
+      for (const key of screen.states) {
+        const st = SAFETY_STATES.find((x) => x.key === key);
+        // eslint-disable-next-line no-await-in-loop
+        REPORT.screens.push(await processScreen({
+          ...planByName(screen.name),
+          label: `${screen.file}-${st.key}${A11Y.suffix || ''}`,
+          prepare: async (sd) => { await resetSafetyState(sd); await st.set(sd); },
+          cleanup: resetSafetyState,
+        }, seed, 'light', { note: `${screen.name}, ${st.note}`, suffix: '' }));
+      }
     }
   }
 
