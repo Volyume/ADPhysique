@@ -120,7 +120,9 @@ describe('the Coach tab no longer carries a "Volume targets" row', () => {
     // row lives in its own group (LOC-847 combine, CEO ruling 1 Dec).
     // RE-POINTED (LOC-866): section titles are `<SectionLabel variant="title" heading>`.
     const setupAt = YOU.indexOf('<SectionLabel variant="title" heading>Your coaching setup</SectionLabel>');
-    const nextAt = YOU.indexOf('<SectionLabel variant="title" heading>Safety checks</SectionLabel>', setupAt);
+    // RE-POINTED (F-123, LOC-1218): Safety checks moved up under the panel row, so the group after the
+    // coaching setup is now Community and profile.
+    const nextAt = YOU.indexOf('<SectionLabel variant="title" heading>Community and profile</SectionLabel>', setupAt);
     expect(setupAt).toBeGreaterThan(-1);
     expect(nextAt).toBeGreaterThan(setupAt);
     const SETUP_GROUP = YOU.slice(setupAt, nextAt);

@@ -20,6 +20,7 @@
  * what it was, and so the redesigned regions can be tested without mounting
  * the whole screen.
  */
+import { useState } from 'react';
 import { View } from 'react-native';
 import EmptyState from '../EmptyState';
 import TodayStrip from '../TodayStrip';
@@ -28,6 +29,8 @@ import HomeCommunityIntroCard from '../HomeCommunityIntroCard';
 import HomeCommunityTodayRow from '../HomeCommunityTodayRow';
 import TodayRedesignBody from './TodayRedesignBody';
 import TodayHero from './TodayHero';
+import TodayTargetReasonSheet from './TodayTargetReasonSheet';
+import { todayTargetReason } from '../../lib/home/todayTargetReason';
 import { TodayRow, TodayTextAction, TodayPanel } from './TodayDesign';
 import { TodayWeekStats, TodayCoaching, TodayLastWorkout } from './TodayWeek';
 import * as haptics from '../../lib/haptics';
@@ -51,6 +54,8 @@ import { logWarn } from '../../lib/errorLog';
 import { openLiveWorkout } from '../../navigation/navigateCrossTab';
 
 export default function TodayRedesign({ v }) {
+  // F-203: whether the on-demand reason behind today's calorie target is open.
+  const [showTargetReason, setShowTargetReason] = useState(false);
   const {
     navigation,
     route,
@@ -308,8 +313,17 @@ export default function TodayRedesign({ v }) {
     // never an invented target (R23).
     nutritionDetail = 'No food logged today';
   }
+  // F-203 (owner answer 11 Dec 2026): the rule behind today's target, on demand behind an info control
+  // beside "Nutrition" (the register's "carry the explanation on demand behind an info control ... on
+  // Today"). Fixed reason codes (lib/home/todayTargetReason.js); the coach's change is not named under
+  // the same withhold as the weekly facts. No stored target, no control.
+  const targetReason = todayTargetReason({ target: remainingToday?.target ?? null, latestOutput: latestCoachOutput, withheld });
   const foodRow = !initialLoading && user?.id ? (
     <TodayRow
+      info={targetReason ? {
+        onPress: () => { haptics.selection(); setShowTargetReason(true); },
+        accessibilityLabel: 'Why this calorie target',
+      } : undefined}
       first={!weighIn}
       inPanel
       chevron={false}
@@ -453,6 +467,7 @@ export default function TodayRedesign({ v }) {
   // plateau note, else the Community row. The others wait; none is dismissed by waiting.
   const extra = resolveTodayExtra({ offer: !!offer, plateau: !!plateau, community: !!community });
   return (
+    <>
     <TodayRedesignBody
       navigation={navigation}
       loading={initialLoading}
@@ -468,5 +483,12 @@ export default function TodayRedesign({ v }) {
       loadError={!!loadFailed}
       onRetry={retryLoad}
     />
+    <TodayTargetReasonSheet
+      visible={showTargetReason}
+      reason={targetReason}
+      onClose={() => setShowTargetReason(false)}
+      onMore={() => { setShowTargetReason(false); navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets'); }}
+    />
+    </>
   );
 }

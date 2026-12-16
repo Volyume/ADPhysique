@@ -448,7 +448,8 @@ describe('Coach: top to bottom', () => {
   // row (the Progress tab holds Training, Body, Progress photos, Recovery,
   // Consistency and Recaps, so Coach repeats none of them), Your coaching
   // setup, Safety checks, then Community and profile.
-  test('Coaching review, Weekly check-in, Your week, Progress, Your coaching setup, Safety checks, Community and profile, in that order', async () => {
+  // RE-PINNED (F-123, owner answer 11 Dec 2026, LOC-1218): Safety checks moves up under the panel row.
+  test('Coaching review, Weekly check-in, Safety checks, Your week, Your coaching setup, Community and profile, in that order', async () => {
     await arrange({
       history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)],
       profile: { trainingPhase: Object.keys(PHASE_LABELS)[0], trainingGoal: Object.keys(GOAL_LABELS)[0], daysPerWeek: 4 },
@@ -456,9 +457,9 @@ describe('Coach: top to bottom', () => {
     const { tree } = await mountCoach();
     const text = flattenText(tree);
     const order = [
-      'Current training status', 'Latest weekly review', 'View coaching review', 'Weekly check-in', 'Your week', 'Past decisions',
-      'Your coaching setup', 'Goal and phase', 'Nutrition targets',
-      'Safety checks', 'Goal lock', 'Wellbeing check', 'Community and profile', 'Community', 'Your profile',
+      'Current training status', 'Latest weekly review', 'View coaching review', 'Weekly check-in',
+      'Safety checks', 'Goal lock', 'Wellbeing check', 'Calmer coaching', 'Your week', 'Past decisions',
+      'Your coaching setup', 'Goal and phase', 'Nutrition targets', 'Community and profile', 'Community', 'Your profile',
     ].map((label) => [label, text.indexOf(label)]);
     for (const [label, at] of order) expect({ label, found: at > -1 }).toEqual({ label, found: true });
     const positions = order.map(([, at]) => at);

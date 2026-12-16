@@ -13,6 +13,7 @@
  */
 import { format } from 'date-fns/format';
 import { joinSep, plural } from './displayFormat';
+import { decisionChangeState } from './coachOutput/applyAll';
 
 /**
  * Where the Community row goes: a tab and the root screen of that
@@ -138,21 +139,35 @@ export function buildCoachHomeCopy(decision, { suppressed = true, now = Date.now
 }
 
 /**
- * The line under "This week's decision": whether the plan changed (F-069). Read from the saved decision;
- * empty when suppressed, because a calorie change is weight-adjacent and the state is not known to be clear.
+ * The line under "This week's decision": whether the plan changed (F-069), and whether a change is still
+ * waiting for the person's Apply (F-071, owner answer 11 Dec 2026: the pending decision stays surfaced
+ * until applied or dismissed). "Adjusted" is said only of a change that was applied; a change still
+ * waiting says so until it is applied or turned down. Read from the saved decision; empty when
+ * suppressed, because a calorie change is weight-adjacent and the state is not known to be clear.
  * @param {object|null} decision
- * @param {{ suppressed?: boolean }} [opts]
+ * @param {{ suppressed?: boolean, autonomy?: string, liveWeekStartMs?: number, offered?: string[]|null }} [opts]
+ *   offered: the changes the decision screen offered an Apply for (decisionChangeState); only those read as waiting.
  * @returns {string|null}
  */
-export function decisionVerdictLine(decision, { suppressed = true } = {}) {
+export function decisionVerdictLine(decision, { suppressed = true, autonomy, liveWeekStartMs, offered = null } = {}) {
   if (!decision || suppressed) return null;
-  const calories = Number(decision.adjustments?.calories?.change) !== 0 && decision.adjustments?.calories != null;
-  const training = Number(decision.volumeSignal) > 0 || Number(decision.volumeSignal) < 0 || !!decision.deloadSuggested;
+  const state = decisionChangeState(decision, { autonomy, liveWeekStartMs, offered });
+  if (state.pending.length) return state.pending.length > 1 ? PENDING_CHANGES_LINE : PENDING_CHANGE_LINE;
+  const calories = state.applied.includes('calories') || state.applied.includes('dietBreak');
+  const training = state.applied.includes('training') || state.applied.includes('deload');
   if (calories && training) return 'Calories and training adjusted';
   if (calories) return 'Calories adjusted';
   if (training) return 'Training adjusted';
+  if (state.suggested.length) return state.suggested.length > 1 ? SUGGESTED_CHANGES_LINE : SUGGESTED_CHANGE_LINE;
   return 'No changes this week';
 }
+
+/** F-071: the Coach home line while a change waits for the person's Apply. */
+export const PENDING_CHANGE_LINE = 'A change is ready to apply';
+export const PENDING_CHANGES_LINE = 'Changes are ready to apply';
+/** F-071: a change the coach suggested that has no Apply offered (Manual mode, an older decision, a floor hold, the plan's own climb). */
+export const SUGGESTED_CHANGE_LINE = 'A change is suggested';
+export const SUGGESTED_CHANGES_LINE = 'Changes are suggested';
 
 /**
  * The check-in row's status once a person is past their first check-in and this week's is not open yet:

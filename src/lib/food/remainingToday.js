@@ -43,8 +43,11 @@ export function effectiveTargetsForDay(targets, { calorieBank = null, edFlagOpen
 
 /**
  * @param {{ userId: string, dayKey: string, sex?: string|null, calorieBank?: object|null }} args
- * @returns {Promise<{ eatenKcal: number, targetKcal: number|null, remainingKcal: number|null }|null>}
- *   null when today's rollup could not be read
+ * @returns {Promise<{ eatenKcal: number, targetKcal: number|null, remainingKcal: number|null,
+ *   target: { phase: string|null, targetKcal: number|null, floored: boolean }|null }|null>}
+ *   null when today's rollup could not be read. `target` is the stored target the figure starts
+ *   from (its goal, its own kcal before any bank, whether a floor held it), for the on-demand
+ *   reason Today offers (F-203, lib/home/todayTargetReason.js); null with no stored target.
  */
 export async function readRemainingToday({ userId, dayKey, sex = null, calorieBank = null }) {
   if (!userId) return null;
@@ -72,7 +75,13 @@ export async function readRemainingToday({ userId, dayKey, sex = null, calorieBa
     const targetKcal = Number.isFinite(Number(effective?.targetKcal)) && Number(effective.targetKcal) > 0
       ? Math.round(Number(effective.targetKcal))
       : null;
-    return { eatenKcal, targetKcal, remainingKcal: targetKcal == null ? null : targetKcal - eatenKcal };
+    const storedKcal = Number(targets?.targetKcal);
+    const target = targets ? {
+      phase: targets.phase ?? null,
+      targetKcal: Number.isFinite(storedKcal) && storedKcal > 0 ? Math.round(storedKcal) : null,
+      floored: targetWasFloored(targets),
+    } : null;
+    return { eatenKcal, targetKcal, remainingKcal: targetKcal == null ? null : targetKcal - eatenKcal, target };
   } catch (e) {
     logWarn('remainingToday.read', e?.message);
     return null;
