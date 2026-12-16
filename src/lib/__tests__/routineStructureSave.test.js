@@ -260,11 +260,11 @@ describe('blocked or skipped changes are reported honestly (review 2)', () => {
     expect(structure()[0].recommendedSets).toBe(4);
     const msg = updateOutcomeMessage(res);
     expect(msg.text).toBe('Routine partly updated. Not applied: Removed fly and New exercise order. You can restore the previous version from the plan.');
-    expect(msg.warning).toBe(true);
+    expect(msg.caution).toBe(true);
   });
   test('a clean update says so, with no warning', async () => {
     const res = await finishWith([slot('r1', 'bench'), slot('r2', 'row')], P);
-    expect(updateOutcomeMessage(res)).toEqual({ text: 'Routine updated. You can restore the previous version from the plan.', warning: false });
+    expect(updateOutcomeMessage(res)).toEqual({ text: 'Routine updated. You can restore the previous version from the plan.', caution: false });
   });
   test('an op that throws is named, the others still run', async () => {
     db.removeExerciseFromRoutine.mockRejectedValueOnce(new Error('disk'));

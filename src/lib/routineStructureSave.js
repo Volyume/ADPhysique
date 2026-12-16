@@ -260,18 +260,18 @@ export async function updateRoutineStructure({ userId, routineId, original, fini
  */
 export function updateOutcomeMessage(res) {
   if (!res.snapshotSaved) {
-    return { text: 'Your workout is saved. Your routine was not changed, because its previous version could not be kept to restore.', warning: true };
+    return { text: 'Your workout is saved. Your routine was not changed, because its previous version could not be kept to restore.', caution: true };
   }
   if (!res.applied) {
-    return { text: `Your workout is saved. Your routine was not changed. Not applied: ${joinWords(res.notApplied)}.`, warning: true };
+    return { text: `Your workout is saved. Your routine was not changed. Not applied: ${joinWords(res.notApplied)}.`, caution: true };
   }
   if (res.notApplied.length > 0) {
     return {
       text: `Routine partly updated. Not applied: ${joinWords(res.notApplied)}. You can restore the previous version from the plan.`,
-      warning: true,
+      caution: true,
     };
   }
-  return { text: 'Routine updated. You can restore the previous version from the plan.', warning: false };
+  return { text: 'Routine updated. You can restore the previous version from the plan.', caution: false };
 }
 
 /**
