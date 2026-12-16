@@ -29,7 +29,7 @@ import TodayStrip from '../TodayStrip';
 import HomeHowYouTrainOfferCard from '../HomeHowYouTrainOfferCard';
 import HomeCommunityIntroCard from '../HomeCommunityIntroCard';
 import HomeCommunityTodayRow from '../HomeCommunityTodayRow';
-import TodayRedesignBody from './TodayRedesignBody';
+import TodayRedesignBody, { todayRedesignSections } from './TodayRedesignBody';
 import TodayHero from './TodayHero';
 import TodayTargetReasonSheet from './TodayTargetReasonSheet';
 import { todayTargetReason } from '../../lib/home/todayTargetReason';
@@ -61,10 +61,15 @@ import { todayLocalKey } from '../../lib/dayKey';
 import { logWarn } from '../../lib/errorLog';
 import { openLiveWorkout } from '../../navigation/navigateCrossTab';
 
-export default function TodayRedesign({ v }) {
-  // F-203: whether the on-demand reason behind today's calorie target is open.
-  const [showTargetReason, setShowTargetReason] = useState(false);
-  const userId = useAppStore((st) => st.user?.id ?? null);
+/**
+ * The regions TodayRedesignBody lays out, built from HomeScreen's facts. Pure:
+ * no hooks, so HomeScreen can hand the sections to its lazy page directly. The
+ * two values a hook supplies come in through `ui`; the calorie target's reason
+ * comes back with the props, for whoever draws its sheet.
+ * @param {any} v
+ * @param {{ userId: string|null, openTargetReason: () => void }} ui
+ */
+export function todayRedesignBodyProps(v, { userId, openTargetReason }) {
   const {
     navigation,
     route,
@@ -381,7 +386,7 @@ export default function TodayRedesign({ v }) {
   const foodRow = !initialLoading && user?.id ? (
     <TodayRow
       info={targetReason ? {
-        onPress: () => { haptics.selection(); setShowTargetReason(true); },
+        onPress: () => { haptics.selection(); openTargetReason(); },
         accessibilityLabel: 'Why this calorie target',
       } : undefined}
       first={!weighIn}
@@ -575,31 +580,55 @@ export default function TodayRedesign({ v }) {
   // One extra row at a time under the panel, as the approved frame draws (R33): the offer, else the
   // plateau note, else the Community row. The others wait; none is dismissed by waiting.
   const extra = resolveTodayExtra({ offer: !!offer, plateau: !!plateau, community: !!community });
+  return {
+    props: {
+      navigation,
+      loading: initialLoading,
+      line: todayLineItem,
+      hero,
+      weighIn: panel,
+      offer: extra === 'offer' ? offer : null,
+      week,
+      coaching,
+      lastWorkout,
+      community: extra === 'community' ? community : null,
+      plateau: extra === 'plateau' ? plateau : null,
+      loadError: !!loadFailed,
+      onRetry: retryLoad,
+    },
+    targetReason,
+  };
+}
+
+/** F-203: the on-demand reason behind today's calorie target. */
+export function TodayTargetReason({ navigation, visible, reason, onClose }) {
+  return (
+    <TodayTargetReasonSheet
+      visible={visible}
+      reason={reason}
+      onClose={onClose}
+      onMore={() => { onClose(); navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'HomeTab' }); }}
+    />
+  );
+}
+
+export default function TodayRedesign({ v }) {
+  // F-203: whether the on-demand reason behind today's calorie target is open.
+  const [showTargetReason, setShowTargetReason] = useState(false);
+  const userId = useAppStore((st) => st.user?.id ?? null);
+  const { props, targetReason } = todayRedesignBodyProps(v, { userId, openTargetReason: () => setShowTargetReason(true) });
   return (
     <>
-    <TodayRedesignBody
-      navigation={navigation}
-      loading={initialLoading}
-      line={todayLineItem}
-      hero={hero}
-      weighIn={panel}
-      offer={extra === 'offer' ? offer : null}
-      week={week}
-      coaching={coaching}
-      lastWorkout={lastWorkout}
-      community={extra === 'community' ? community : null}
-      plateau={extra === 'plateau' ? plateau : null}
-      loadError={!!loadFailed}
-      onRetry={retryLoad}
-    />
-    <TodayTargetReasonSheet
-      visible={showTargetReason}
-      reason={targetReason}
-      onClose={() => setShowTargetReason(false)}
-      onMore={() => { setShowTargetReason(false); navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'HomeTab' }); }}
-    />
+      <TodayRedesignBody {...props} />
+      <TodayTargetReason navigation={v.navigation} visible={showTargetReason} reason={targetReason} onClose={() => setShowTargetReason(false)} />
     </>
   );
+}
+
+/** Today's sections for a lazy page (F-168): one row per region, plus the target reason. */
+export function todayRedesignPageSections(v, ui) {
+  const { props, targetReason } = todayRedesignBodyProps(v, ui);
+  return { sections: todayRedesignSections(props), targetReason };
 }
 
 const pausedStyles = StyleSheet.create({
