@@ -3,7 +3,7 @@
  * weekly check-in) and their two follow-ups, for the one Reminders screen (F-039, LOC-1027).
  *
  * Moved out of CoachingRemindersScreen, which is gone: this screen's logic is what it was. Both reminders are real
- * on/off switches (default on, so nothing changes for a person who never touches them); every change goes through
+ * on/off switches, off until the person says yes (F-144: drawn from the one authority, CATEGORY_PREFS); every change goes through
  * the one debounced `applyCoachingReminders` (src/lib/notifications/coachingReminderSchedule.js) so the schedule
  * and the stored choice cannot disagree. The new part is only that a time is a whole `{ hour, minute }` from a real
  * time picker (F-040), not an hour chip.
@@ -21,7 +21,7 @@ import {
   cancelPlannedMealConfirm,
 } from '../../lib/notifications';
 import { applyCoachingReminders } from '../../lib/notifications/coachingReminderSchedule';
-import { setCategoryEnabled } from '../../lib/notifications/categoryPrefs';
+import { setCategoryEnabled, CATEGORY_PREFS } from '../../lib/notifications/categoryPrefs';
 import { CATEGORY } from '../../lib/notifications/categories';
 import { shiftHourMinuteOutOfQuietHours } from '../../lib/notifications/quietHours';
 import { computeNextCheckinFireDate } from '../../lib/notifications/nextCheckinDate';
@@ -33,10 +33,14 @@ const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
  * @param {{ toast: { show: Function }, permissionStatus: string|null, quietHours: object|null }} args
  */
 export default function useCoachingReminders({ toast, permissionStatus, quietHours }) {
-  // Both coaching reminders are optional, and off until the person has said yes (F-144, LOC-876): the scheduler reads an
-  // unset value as off. The initial state below is only what draws before the stored preferences load (as before).
-  const [morningEnabled, setMorningEnabled] = useState(true);
-  const [checkinEnabled, setCheckinEnabled] = useState(true);
+  // Both coaching reminders are optional, and off until the person has said yes (F-144, LOC-876, LOC-1215). The
+  // default comes from the one authority the schedulers read (CATEGORY_PREFS.defaultEnabled, false for both), so an
+  // unset value is drawn off and a later time or day edit saves it off: the screen can never lay a weigh-in the
+  // person did not ask for.
+  const [morningEnabled, setMorningEnabled] = useState(CATEGORY_PREFS[CATEGORY.MORNING_WEIGHT].defaultEnabled === true);
+  const [checkinEnabled, setCheckinEnabled] = useState(
+    CATEGORY_PREFS[CATEGORY.WEEKLY_CHECKIN_REMINDER].defaultEnabled === true,
+  );
   const [morningHour, setMorningHour] = useState(7);
   const [morningMinute, setMorningMinute] = useState(0);
   // PM-05 (D96): Sunday, matching the eight other readers of this preference (WeeklyCheckInScreen's gate,
