@@ -67,7 +67,8 @@ import useSessionStart from '../hooks/useSessionStart';
 import * as haptics from '../lib/haptics';
 import { buildCoachBrief } from '../lib/homeCoachBrief';
 import { isCompletedCoachDecision } from '../lib/coachDecision';
-import { resolveHasUnseenCoachChange, COACH_OUTPUT_VIEWED_KEY_FOR } from '../lib/home/unseenCoachChange';
+import { resolveHasUnseenCoachChange, COACH_OUTPUT_VIEWED_KEY_FOR, COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
+import { decisionChangeState } from '../lib/coachOutput/applyAll';
 import { isEnrolmentSeedWeight } from '../lib/checkinDerive';
 // D214 addendum 4 (Body metrics, lane 7): the quick weigh-in shares the Body
 // metrics form's 20 kg floor (it had none) and its plausibility rule.
@@ -2119,6 +2120,9 @@ export default function HomeScreen({ navigation, route }) {
   // the real answer (possibly "already read") is known.
   const [coachViewedMarkerLoaded, setCoachViewedMarkerLoaded] = useState(false);
   const [coachViewedWeekStart, setCoachViewedWeekStart] = useState(null);
+  // F-071: the decision screen's offer record (the changes it drew an Apply
+  // for), re-read with the marker on every focus.
+  const [coachOfferedRaw, setCoachOfferedRaw] = useState(null);
   // Lead review (D141 item 6): loadData() re-runs on EVERY focus and sets a
   // fresh latestCoachOutput object, which re-fires the store write below.
   // Read once per mount, the marker would be stale the moment the user came
@@ -2127,6 +2131,8 @@ export default function HomeScreen({ navigation, route }) {
   const readCoachViewedMarker = useCallback(async () => {
     let weekStart = null;
     try {
+      const offeredRaw = await AsyncStorage.getItem(COACH_OFFERED_APPLY_KEY_FOR(user?.id)).catch(() => null);
+      setCoachOfferedRaw(offeredRaw);
       const raw = await AsyncStorage.getItem(COACH_OUTPUT_VIEWED_KEY_FOR(user?.id));
       weekStart = raw ? JSON.parse(raw)?.weekStart ?? null : null;
     } catch (_) {
@@ -2161,8 +2167,16 @@ export default function HomeScreen({ navigation, route }) {
       latestDecisionComplete: latestCoachDecisionComplete,
       viewedWeekStart: coachViewedWeekStart,
       markerLoaded: coachViewedMarkerLoaded,
+      // F-071: a change the decision screen offers an Apply for keeps the badge lit after viewing,
+      // only while the safety state is known to be clear (the You line withholds it otherwise).
+      pendingApply: decisionChangeState(latestCoachOutput, {
+        autonomy: userProfile?.coachAutonomy ?? 'collaborative',
+        liveWeekStartMs: localWeekStartMs(),
+        offered: readOfferedApplyKeys(coachOfferedRaw, latestCoachOutput?.weekStart),
+      }).pending.length > 0,
+      safetyClear: !!firstReviewFacts && firstReviewFacts.edFlagOpen === false,
     }));
-  }, [latestCoachOutput, latestCoachDecisionComplete, coachViewedWeekStart, coachViewedMarkerLoaded]);
+  }, [latestCoachOutput, latestCoachDecisionComplete, coachViewedWeekStart, coachViewedMarkerLoaded, userProfile?.coachAutonomy, coachOfferedRaw, firstReviewFacts]);
   // Stage 2: the everyday trial value card's own eligibility calc
   // (trialBannerEligible, "suppressed by the day-of coaching nudge so two
   // voices never say the same thing") is retired with the card -- it no

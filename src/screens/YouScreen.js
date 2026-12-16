@@ -13,11 +13,12 @@
  *     button (lib/coachHomeCopy.js; neutral under calm mode, an open ED flag, a positive
  *     screening score and a failed read);
  *   - one grey panel row: the weekly check-in with its real status or due day, or this
- *     week's decision once it exists, with whether the plan changed;
+ *     week's decision once it exists, with whether the plan changed or a change is waiting to apply;
+ *   - Safety checks (Goal lock, Wellbeing check, Calmer coaching), near the top (F-123);
  *   - Your week and Past decisions. There is no Progress row: Progress is its own tab, so a Coach row
  *     that only opened it was a redundant shortcut (LOC-1118, owner brief section 7: "Remove the
  *     redundant Progress shortcut now that Progress has its own dedicated tab");
- *   - Your coaching setup, Safety checks, Community and profile (compact hairline rows).
+ *   - Your coaching setup, Community and profile (compact hairline rows).
  * The Today weigh-in trend door (`focusWeightTrend`) is routed to the Progress tab by
  * navigation/shellRouting.js, so Coach never receives it.
  */
@@ -56,6 +57,7 @@ import { localWeekStartMs, localDayKey } from '../lib/dayKey';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import { deriveSafetyState } from '../lib/safetyState';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
 import {
   buildCoachHomeCopy, decisionVerdictLine, checkinDueLine, limitationsLine,
   COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
@@ -190,6 +192,7 @@ export default function YouScreen({ navigation }) {
   // D231: this week's completed decision (null until one exists for the week)
   // and the most recent completed decision from an earlier week.
   const [thisWeekDecision, setThisWeekDecision] = useState(null);
+  const [coachOfferedRaw, setCoachOfferedRaw] = useState(null);
   const [pastDecision, setPastDecision] = useState(null);
   const [coachReadiness, setCoachReadiness] = useState(null);
   // False until the first read settles (success or failure), so the This week
@@ -226,6 +229,7 @@ export default function YouScreen({ navigation }) {
           prefsResult,
           edFlagResult,
           wellbeingResult,
+          offeredResult,
         ] = await Promise.allSettled([
           getAllWorkouts(user.id),
           // D231: the latest outputs; the COMPLETED ones decide this week's
@@ -238,6 +242,8 @@ export default function YouScreen({ navigation }) {
           AsyncStorage.getItem('@volyume_notification_prefs'),
           getOpenEdPatternFlag(user.id),
           AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified'),
+          // F-071: the decision screen's offer record (what it drew an Apply for).
+          AsyncStorage.getItem(COACH_OFFERED_APPLY_KEY_FOR(user.id)),
         ]);
         if (!alive) return;
         const history = historyResult.status === 'fulfilled' ? historyResult.value : [];
@@ -269,6 +275,7 @@ export default function YouScreen({ navigation }) {
         const checkinDay = parseCheckinDay(prefsResult.status === 'fulfilled' ? prefsResult.value : null);
         const wellbeing = wellbeingResult.status === 'fulfilled' ? (wellbeingResult.value || 'unspecified') : 'read_failed';
         const edFlag = edFlagResult.status === 'fulfilled' ? edFlagResult.value : 'read_failed';
+        setCoachOfferedRaw(offeredResult.status === 'fulfilled' ? offeredResult.value : null);
         const completed = (workouts || []).filter(w => !!(w.isCompleted ?? w.is_completed));
         // X11 (cross-surface consistency audit 2026-07-30): was a rolling
         // trailing-7-day window; every "this week" weigh-in count now shares
@@ -351,7 +358,12 @@ export default function YouScreen({ navigation }) {
   let panelDetail;
   if (thisWeekDecision) {
     panelLabel = THIS_WEEK_DECISION_TITLE;
-    panelDetail = decisionVerdictLine(thisWeekDecision, { suppressed });
+    panelDetail = decisionVerdictLine(thisWeekDecision, {
+      suppressed,
+      autonomy: userProfile?.coachAutonomy ?? 'collaborative',
+      liveWeekStartMs: localWeekStartMs(),
+      offered: readOfferedApplyKeys(coachOfferedRaw, thisWeekDecision?.weekStart),
+    });
   } else if (pendingCoachCopy.open === true) {
     panelDetail = pendingCoachCopy.title;
   } else if (pastDecision) {
@@ -417,6 +429,36 @@ export default function YouScreen({ navigation }) {
           </Card>
         )}
 
+        {/* F-123 (owner answer 11 Dec 2026, LOC-876 gap-list: "a visible entry near the top of You"): the
+            safety section sits directly under this week's panel, above Your week and the coaching setup,
+            so the controls are found without scrolling. The rows themselves are unchanged and ungated.
+            W-8 / C5-P7-07 (D96): this section is tier-blind and reachable without coaching set up: both rows
+            are guardrail INPUTS (the SCOFF score the safety system reads, the ED-pattern threshold), and
+            YouScreen is the ONLY route to WellbeingCheckScreen. No screen, question, score, threshold, flag
+            or floor is changed by its wording. */}
+        <View style={styles.section}>
+          <SectionLabel variant="title" heading>Safety checks</SectionLabel>
+          <NavRow
+            first
+            label="Goal lock"
+            sub={GOAL_LOCK_ROW_SUB}
+            onPress={() => navigation.navigate('GoalLockConsent', { editMode: true })}
+          />
+          <NavRow
+            label="Wellbeing check"
+            sub={WELLBEING_ROW_SUB}
+            onPress={() => navigation.navigate('WellbeingCheck')}
+          />
+          {/* F-123 (LOC-876, owner s6): the calm-mode control joins the two safety rows so every safety
+              control is in one visible place. The row opens Coaching settings; the switch and its
+              behaviour stay there unchanged. */}
+          <NavRow
+            label="Calmer coaching"
+            sub="Turn calm mode on or off"
+            onPress={() => navigation.navigate('SettingsCoaching')}
+          />
+        </View>
+
         <View style={styles.rows}>
           <NavRow
             first
@@ -459,33 +501,6 @@ export default function YouScreen({ navigation }) {
             ) : null}
           </View>
         ) : null}
-
-        {/* W-8 / C5-P7-07 (D96): this section is tier-blind and reachable without coaching set up: both rows
-            are guardrail INPUTS (the SCOFF score the safety system reads, the ED-pattern threshold), and
-            YouScreen is the ONLY route to WellbeingCheckScreen. No screen, question, score, threshold, flag
-            or floor is changed by its wording. */}
-        <View style={styles.section}>
-          <SectionLabel variant="title" heading>Safety checks</SectionLabel>
-          <NavRow
-            first
-            label="Goal lock"
-            sub={GOAL_LOCK_ROW_SUB}
-            onPress={() => navigation.navigate('GoalLockConsent', { editMode: true })}
-          />
-          <NavRow
-            label="Wellbeing check"
-            sub={WELLBEING_ROW_SUB}
-            onPress={() => navigation.navigate('WellbeingCheck')}
-          />
-          {/* F-123 (LOC-876, owner s6): the calm-mode control joins the two safety rows so every safety
-              control is in one visible place. The row opens Coaching settings; the switch and its
-              behaviour stay there unchanged. The section order stays as approved (loadState guard). */}
-          <NavRow
-            label="Calmer coaching"
-            sub="Turn calm mode on or off"
-            onPress={() => navigation.navigate('SettingsCoaching')}
-          />
-        </View>
 
         <View style={styles.section}>
           <SectionLabel variant="title" heading>Community and profile</SectionLabel>

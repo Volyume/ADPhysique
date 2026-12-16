@@ -99,13 +99,54 @@ describe('reviewDateLabel and the status block', () => {
     expect(copy.action).toBe(REVIEW_BUTTON_LABEL);
   });
   test('F-069: the decision row says whether the plan changed, and nothing when suppressed', () => {
+    // RE-PINNED (F-071, LOC-1218): "adjusted" is said only of an applied change.
+    const applied = (keys) => ({ appliedAdjustments: Object.fromEntries(keys.map((k) => [k, { at: 1 }])) });
     expect(decisionVerdictLine({ volumeSignal: 0, adjustments: { calories: null } }, { suppressed: false })).toBe('No changes this week');
-    expect(decisionVerdictLine({ volumeSignal: 1, adjustments: { calories: null } }, { suppressed: false })).toBe('Training adjusted');
-    expect(decisionVerdictLine({ volumeSignal: 0, adjustments: { calories: { change: -150 } } }, { suppressed: false })).toBe('Calories adjusted');
+    expect(decisionVerdictLine({ volumeSignal: 1, adjustments: { calories: null }, ...applied(['training']) }, { suppressed: false })).toBe('Training adjusted');
+    expect(decisionVerdictLine({ volumeSignal: 0, adjustments: { calories: { change: -150 } }, ...applied(['calories']) }, { suppressed: false })).toBe('Calories adjusted');
     expect(decisionVerdictLine({ volumeSignal: 0, adjustments: { calories: { change: 0 } } }, { suppressed: false })).toBe('No changes this week');
-    expect(decisionVerdictLine({ volumeSignal: -1, adjustments: { calories: { change: 100 } } }, { suppressed: false })).toBe('Calories and training adjusted');
+    expect(decisionVerdictLine({ volumeSignal: -1, adjustments: { calories: { change: 100 } }, ...applied(['training', 'calories']) }, { suppressed: false })).toBe('Calories and training adjusted');
     expect(decisionVerdictLine({ volumeSignal: 1, adjustments: { calories: { change: 100 } } })).toBeNull();
     expect(decisionVerdictLine(null, { suppressed: false })).toBeNull();
+  });
+  // F-071 (owner answer 11 Dec 2026, LOC-876 gap-list: "The pending decision stays surfaced until applied
+  // or dismissed"). Before LOC-1218 the line said "Calories adjusted" for a change nobody applied.
+  test('F-071: a change waiting for its Apply says so until it is applied or turned down', () => {
+    const week = { weekStart: 1000, volumeSignal: 0, adjustments: { calories: { change: -150 } } };
+    // RE-PINNED (LOC-1218 review): "waiting" is only what the decision screen offered an Apply for.
+    const open = { suppressed: false, offered: ['calories'] };
+    expect(decisionVerdictLine(week, open)).toBe('A change is ready to apply');
+    expect(decisionVerdictLine({ ...week, volumeSignal: 1 }, { ...open, offered: ['training', 'calories'] })).toBe('Changes are ready to apply');
+    expect(decisionVerdictLine({ ...week, volumeSignal: 1, appliedAdjustments: { training: {} } }, open)).toBe('A change is ready to apply');
+    expect(decisionVerdictLine({ ...week, appliedAdjustments: { calories: {} } }, open)).toBe('Calories adjusted');
+    expect(decisionVerdictLine({ ...week, adjustments: { calories: { change: -150, applied: true } } }, open)).toBe('Calories adjusted');
+    expect(decisionVerdictLine({ ...week, declinedAdjustments: { calories: {} } }, open)).toBe('No changes this week');
+    expect(decisionVerdictLine({ ...week, dietBreakSuggested: true }, { ...open, offered: ['calories', 'dietBreak'] })).toBe('Changes are ready to apply');
+    expect(decisionVerdictLine({ ...week, deloadSuggested: true, volumeSignal: 1, appliedAdjustments: { deload: {}, calories: {} } }, open))
+      .toBe('Calories and training adjusted');
+    // Manual mode has no Apply, so nothing is "ready to apply"; an older decision is never resurrected.
+    expect(decisionVerdictLine(week, { ...open, autonomy: 'manual' })).toBe('A change is suggested');
+    expect(decisionVerdictLine(week, { ...open, liveWeekStartMs: 1000 + 8 * 86400000 })).toBe('A change is suggested');
+    // Calm mode and an open ED flag keep the line empty, pending or not.
+    expect(decisionVerdictLine(week, { ...open, suppressed: true })).toBeNull();
+  });
+  // LOC-1218 review (reviewer-opus-1, 16 Dec): the line called changes "ready to apply" that the screen
+  // drew no Apply for. Each case below failed on b23f71c51.
+  test('F-071: a change the screen does not offer an Apply for is never "ready to apply"', () => {
+    const week = { weekStart: 1000, volumeSignal: 0, adjustments: { calories: { change: -150 } } };
+    const open = { suppressed: false };
+    // A calorie change held at the floor: the screen offers no Apply, so it is not waiting.
+    expect(decisionVerdictLine(week, { ...open, offered: [] })).toBe('A change is suggested');
+    // No offer recorded yet (the screen has not drawn this decision): nothing is claimed as waiting.
+    expect(decisionVerdictLine(week, open)).toBe('A change is suggested');
+    // The new planner's own +1 climb draws no Apply.
+    const climb = { weekStart: 1000, volumeSignal: 1, adjustments: { calories: null } };
+    expect(decisionVerdictLine(climb, { ...open, offered: [] })).toBe('A change is suggested');
+    // A new-planner hold the card does offer (signal 0) waits for its Apply.
+    const hold = { weekStart: 1000, volumeSignal: 0, adjustments: { calories: null } };
+    expect(decisionVerdictLine(hold, { ...open, offered: ['training'] })).toBe('A change is ready to apply');
+    // A training change turned down with "Keep as is" is no longer waiting.
+    expect(decisionVerdictLine({ ...climb, declinedAdjustments: { training: {} } }, { ...open, offered: ['training'] })).toBe('No changes this week');
   });
   test('F-069: the check-in row names its real due day', () => {
     const now = new Date(2026, 11, 1, 9).getTime();
