@@ -76,17 +76,18 @@ function WorkoutBottomSheet({
 }
 
 /** One hairline row: icon, label, optional detail, optional trailing mark. */
-function OptionRow({ icon, label, detail, onPress, a11y, testID, selected, accessibilityRole = 'button', trailing, lockup }) {
+function OptionRow({ icon, label, detail, onPress, a11y, testID, selected, accessibilityRole = 'button', trailing, lockup, disabled = false }) {
   return (
     <Press
       testID={testID}
-      style={styles.row}
+      style={[styles.row, disabled && styles.rowOff]}
       onPress={onPress}
+      disabled={disabled}
       visual={56}
       label={a11y || label}
       accessibilityHint={detail || undefined}
       accessibilityRole={accessibilityRole}
-      accessibilityState={selected != null ? { selected } : undefined}
+      accessibilityState={disabled ? { disabled: true, ...(selected != null ? { selected } : null) } : (selected != null ? { selected } : undefined)}
     >
       {icon ? <View style={styles.rowIcon}><Icon name={icon} role="row" /></View> : null}
       <View style={styles.rowText}>
@@ -561,6 +562,7 @@ function SessionSheets({
                     detail={row.detail}
                     a11y={row.a11y}
                     testID={row.testID}
+                    disabled={!!row.disabled}
                     onPress={() => { setShowOverflow(false); row.onPress(); }}
                   />
                 ))}
@@ -1014,6 +1016,7 @@ const styles = StyleSheet.create({
   chevrons: { flexDirection: 'row' },
   moveControl: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   chevronOff: { opacity: 0.3 },
+  rowOff: { opacity: 0.5 },
   swapSafe: { flex: 1, backgroundColor: pv.color.paper },
   swapHeader: {
     flexDirection: 'row',
