@@ -105,7 +105,8 @@ describe('the ramp survives a return to the exercise or a relaunch', () => {
 
   test('no queue comes back for a working entry, a draft without one, or a broken ramp', () => {
     const queue = buildQueue();
-    expect(restoreWarmupQueue({ ...savedDraft(queue), setType: 'straight' }, 'x')).toBeNull();
+    // LOC-1197: a working entry keeps its outstanding warm-ups, so it restores too.
+    expect(restoreWarmupQueue({ ...savedDraft(queue), setType: 'straight' }, queue.exerciseId)).toEqual(queue);
     expect(restoreWarmupQueue({ setType: 'warmup', weight: 60, reps: 5 }, 'x')).toBeNull();
     expect(restoreWarmupQueue(null, 'x')).toBeNull();
     expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: 'x', resume: queue.resume } }, 'x')).toBeNull();
@@ -121,8 +122,8 @@ describe('the ramp survives a return to the exercise or a relaunch', () => {
     expect(advanceWarmupQueue(back, 'x')).toEqual({ handled: true, next: null, resume, queue: null });
   });
 
-  test('the draft saves the queue beside a warm-up entry and the load restores it', () => {
-    expect(SCREEN).toMatch(/currentSet\.setType === 'warmup' && warmupQueue && warmupQueue\.exerciseId === exercise\.id\s*\?\s*\{ warmupQueue: \{ rows: warmupQueue\.rows, resume: warmupQueue\.resume \} \}/);
+  test('the draft saves the queue beside the entry, warm-up or working, and the load restores it', () => {
+    expect(SCREEN).toMatch(/\(warmupQueue && warmupQueue\.exerciseId === exercise\.id\s*\?\s*\{ warmupQueue: \{ rows: warmupQueue\.rows, resume: warmupQueue\.resume \} \}/);
     expect(SCREEN).toMatch(/\[currentSet, loggedSets, warmupQueue, activeWorkout\?\.id, exercise\?\.id, exercise\?\.exerciseType\]/);
     expect(SCREEN).toMatch(/const restoredQueue = restoreWarmupQueue\(draft, exercise\.id\);\s*if \(restoredQueue\) \{\s*setWarmupQueue\(restoredQueue\);/);
   });

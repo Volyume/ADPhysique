@@ -259,6 +259,11 @@ function buildPlan(ctx) {
       { suffix: 'last', viewport: true, storeOverride: { currentExerciseIndex: 5, restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger on the last exercise (no Next exercise) with a rest running' },
       // LOC-1170: the warm-up ramp queued on an exercise with nothing logged: "Skip warm-ups" joins the row under the table.
       { suffix: 'warmups', viewport: true, interactKey: 'queueWarmups', storeOverride: { currentExerciseIndex: 2 }, note: 'the logger with the warm-up ramp queued: Skip warm-ups, Add set, Notes and Swap exercise under the table' },
+      // LOC-1197 (R116, R250): the warm-ups that stay after a working set is logged.
+      { suffix: 'warmups-after-working', viewport: true, interactKey: 'warmupsAfterWorking', storeOverride: { currentExerciseIndex: 2 }, note: 'a working set logged with the ramp outstanding: the next warm-up is the entry, the rest still lined up, Skip warm-ups under the table' },
+      { suffix: 'warmups-last-logged', viewport: true, interactKey: 'warmupsLastLogged', storeOverride: { currentExerciseIndex: 2 }, note: 'the last outstanding warm-up logged: the working entry is back and Skip warm-ups is gone' },
+      { suffix: 'warmups-skipped', viewport: true, interactKey: 'warmupsSkipped', storeOverride: { currentExerciseIndex: 2 }, note: 'Skip warm-ups tapped after a working set: the working entry is back' },
+      { suffix: 'warmups-superset', viewport: true, interactKey: 'warmupsSuperset', storeOverride: { currentExerciseIndex: 2 }, note: 'a superset: the working set jumps to the partner, and back on the first exercise the warm-up entry and ramp are still there' },
       // LOC-1162: the same exercise the exercise detail journey is about (Barbell Bench Press), at a phone-height viewport.
       { suffix: 'bench', viewport: true, storeOverride: { currentExerciseIndex: 0 }, note: 'the logger on Barbell Bench Press (the journey exercise), first set logged' },
       { suffix: 'bench-pr', viewport: true, storeOverride: { currentExerciseIndex: 0 }, interactKey: 'typeAndLogPersonalBest', realToast: true, note: 'the logger on Barbell Bench Press the moment a personal best is logged' },

@@ -619,10 +619,94 @@ async function queueWarmups(tree) {
   await settle();
   const find = () => tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string'
     && n.props.accessibilityLabel.startsWith('Add warm-up sets before') && typeof n.props.onPress === 'function');
-  if (!find().length) throw new Error('queueWarmups: no "Add warm-up sets" control on this exercise');
-  await ENV.TestRenderer.act(async () => { await find()[0].props.onPress(); });
-  await settle();
+  // A ramp already lined up (the logger restores the exercise's saved draft) leaves nothing to add: the state is reached.
+  if (!find().length && !pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('queueWarmups: no "Add warm-up sets" control on this exercise');
+  if (find().length) {
+    await ENV.TestRenderer.act(async () => { await find()[0].props.onPress(); });
+    await settle();
+  }
   if (!pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('queueWarmups: no "Skip warm-ups" after the ramp was queued');
+}
+// LOC-1197 (R116, R250): the warm-up ramp is queued, then the person flips the entry to Working (the set type picker's
+// own option) and logs a working set with the ramp outstanding. The warm-ups stay: the next one loads as the entry.
+// Each step taps only the screen's own controls and fails loudly when one is missing.
+async function logWorkingSetWithWarmupsOutstanding(tree, afterQueued) {
+  await queueWarmups(tree);
+  if (afterQueued) await afterQueued();
+  const marker = pressAll(tree, 'volyume-set-type-btn');
+  if (!marker.length) throw new Error('warmups after working set: no set type marker on the entry');
+  await ENV.TestRenderer.act(async () => { await marker[0].props.onPress(); });
+  await settle();
+  const working = tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string'
+    && n.props.accessibilityLabel.startsWith('Working. ') && typeof n.props.onPress === 'function');
+  if (!working.length) throw new Error('warmups after working set: no Working option in the set type picker');
+  await ENV.TestRenderer.act(async () => { await working[0].props.onPress(); });
+  await settle();
+  // the first tap on numbers the screen filled in only confirms them; the second logs the set
+  for (let tap = 0; tap < 2; tap += 1) {
+    const buttons = pressAll(tree, 'volyume-btn-complete-set');
+    if (!buttons.length) throw new Error('warmups after working set: no Log set button');
+    // eslint-disable-next-line no-await-in-loop
+    await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+    // eslint-disable-next-line no-await-in-loop
+    await settle();
+  }
+  if (!pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups after working set: Skip warm-ups is gone, the ramp was dropped');
+}
+// (a) the picture is taken here: the warm-up is the entry, the rest still lined up, Skip warm-ups under the table.
+const warmupsAfterWorking = logWorkingSetWithWarmupsOutstanding;
+// (b) every outstanding warm-up logged in turn: the working entry comes back and Skip warm-ups is gone.
+async function warmupsLastLogged(tree) {
+  await logWorkingSetWithWarmupsOutstanding(tree);
+  for (let guard = 0; guard < 8 && pressAll(tree, 'volyume-btn-skip-warmups').length; guard += 1) {
+    for (let tap = 0; tap < 2; tap += 1) {
+      const buttons = pressAll(tree, 'volyume-btn-complete-set');
+      if (!buttons.length) throw new Error('warmups last logged: no Log set button');
+      // eslint-disable-next-line no-await-in-loop
+      await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+      // eslint-disable-next-line no-await-in-loop
+      await settle();
+    }
+  }
+  if (pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups last logged: warm-ups still outstanding after logging them all');
+}
+// (c) Skip warm-ups tapped with warm-ups outstanding after a working set.
+async function warmupsSkipped(tree) {
+  await logWorkingSetWithWarmupsOutstanding(tree);
+  await ENV.TestRenderer.act(async () => { await pressAll(tree, 'volyume-btn-skip-warmups')[0].props.onPress(); });
+  await settle();
+  if (pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups skipped: Skip warm-ups is still drawn');
+}
+// (d) a superset: A and the next exercise share a group; the working set on A jumps to the partner; back on A the
+// warm-up entry and the rest of the ramp are there.
+async function warmupsSuperset(tree) {
+  const start = ENV.useAppStore.getState().currentExerciseIndex;
+  // The ramp is queued first ("Add warm-up sets" is not offered on a superset member), then the exercise and the next
+  // are put in one group, as a person's ramp from the exercise menu would meet a superset.
+  const group = async () => {
+    await ENV.TestRenderer.act(async () => {
+      ENV.useAppStore.setState((st) => ({
+        workoutExercises: st.workoutExercises.map((we, i) => (i === start || i === start + 1 ? { ...we, supersetGroupId: 'ss-1197' } : we)),
+      }));
+    });
+    await settle();
+  };
+  try {
+    await logWorkingSetWithWarmupsOutstanding(tree, group);
+  } catch (e) {
+    // the jump leaves the partner on screen, so Skip warm-ups is absent there by design; any other failure is real
+    if (!/Skip warm-ups is gone/.test(String(e && e.message))) throw e;
+  }
+  if (ENV.useAppStore.getState().currentExerciseIndex === start) throw new Error('warmups superset: the working set did not jump to the partner');
+  await ENV.TestRenderer.act(async () => { ENV.useAppStore.setState({ currentExerciseIndex: start }); });
+  await settle();
+  // The screen's own "Superset coming up" sheet opens when the group is first met; the person taps "Got it, start".
+  const headsUp = () => tree.root.findAll((n) => n.props && typeof n.props.onPrimary === 'function' && n.props.primaryLabel === 'Got it, start');
+  if (headsUp().length) {
+    await ENV.TestRenderer.act(async () => { await headsUp()[0].props.onPrimary(); });
+    await settle();
+  }
+  if (!pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups superset: back on the first exercise the warm-ups are gone');
 }
 // LOC-1086: the workout summary with a toast showing. Taps the screen's own "Save this workout to reuse", then
 // confirms the name sheet it opens (its onConfirm), so the app's own "saved to Saved workouts" toast is on screen.
@@ -638,7 +722,7 @@ async function saveSummaryTemplate(tree) {
   const texts = JSON.stringify(tree.toJSON());
   if (!/saved to Saved workouts|Could not save this workout/.test(texts)) throw new Error('saveSummaryTemplate: no toast is showing');
 }
-const VARIANT_INTERACT = { queueWarmups, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showSuggestionToast, saveSummaryTemplate };
+const VARIANT_INTERACT = { queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showSuggestionToast, saveSummaryTemplate };
 
 // LOC-1162: a phone-height picture (a first view, or the view scrolled to the end) instead of one full-length
 // page. PAPER_RENDER_PHONE_HEIGHT (the phone's height in CSS px, 640 to 1000) turns it on for a variant that sets
