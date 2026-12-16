@@ -92,7 +92,7 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { resolveFoodRef, resolveFoodRefs } from '../lib/food/sources/localCache';
 import { getNutritionTargets, getOpenEdPatternFlag, getLatestBodyWeight, getLatestBodyComposition, getLatestCoachOutput } from '../lib/database';
 import { computeFFMFloor } from '../lib/nutritionEngine';
-import { getCuratedCandidates } from '../lib/food/curatedMeals';
+import { getCuratedCandidates, CURATED_MEALS, mealItems } from '../lib/food/curatedMeals';
 import { rankSuggestions, mealsLeftToday } from '../lib/food/mealSuggest';
 import { safeDayFloorKcal, displayBankedDelta, bankBreachesFloor, bankableDays } from '../lib/food/calorieBank';
 import { recipeEntryPortion, recipeServingGOnEntryBasis } from '../lib/food/recipeWeight';
@@ -139,6 +139,7 @@ import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
+import { confirmFoodBeforeLogging, confirmItemsBeforeLogging, confirmPlannedBeforeEating } from '../lib/food/allergenGuard';
 import { deleteEntries, restoreEntries, moveEntriesToSlot, copyEntriesToDate, entryToPatch } from '../lib/food/bulkEntryOps';
 import { shouldShowOffConsentCard, dismissOffConsentCard } from '../lib/food/writeback';
 import { buildMealSlots, foldedMealSlot, highestLoggedMeal, inferMealSlotForHour, mealSlotLabel, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
@@ -519,14 +520,18 @@ export default function DiaryScreen({ navigation, route }) {
   );
   const isFutureDay = selectedDate > isoDate(new Date());
 
+  const confirmingPlannedRef = useRef(false); // one allergen ask at a time, however fast the taps
   const handleConfirmPlanned = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || confirmingPlannedRef.current) return;
+    confirmingPlannedRef.current = true;
     try {
       // The toast counts MEALS (slots), as the planned-meals line does, not
       // the rows the write changed: one meal of three foods is "1 planned
       // meal", not 3.
       // plannedCount is read before the confirm; n (rows) still gates the rest.
       const mealsConfirmed = Math.max(1, plannedCount);
+      // LOC-1207 (F-260): planned food becomes logged food here, so the allergen check applies.
+      if (!(await confirmPlannedBeforeEating(userId, selectedDate, mealPlanExcludeTags))) return;
       const n = await confirmPlannedDay(userId, selectedDate);
       await load();
       if (n > 0) trackPlannedConfirmed('day', n);
@@ -534,8 +539,10 @@ export default function DiaryScreen({ navigation, route }) {
     } catch (e) {
       logError('DiaryScreen.confirmPlannedDay', e, { userId, plannedCount });
       toast.show('Your planned meals were not marked as eaten. Try again in a moment.', { variant: 'error' });
+    } finally {
+      confirmingPlannedRef.current = false;
     }
-  }, [userId, selectedDate, plannedCount, load, toast]);
+  }, [userId, selectedDate, plannedCount, load, toast, mealPlanExcludeTags]);
 
   // Food audit item 1 ("mark planned meal eaten", one tap): confirm just ONE
   // meal's planned rows, not the whole day, so staging a plan into the diary
@@ -544,8 +551,10 @@ export default function DiaryScreen({ navigation, route }) {
   // meal_slot; MealSection only renders the button when that slot actually
   // holds planned rows.
   const handleConfirmPlannedSlot = useCallback(async (slotKey) => {
-    if (!userId || !slotKey) return;
+    if (!userId || !slotKey || confirmingPlannedRef.current) return;
+    confirmingPlannedRef.current = true;
     try {
+      if (!(await confirmPlannedBeforeEating(userId, selectedDate, mealPlanExcludeTags, { mealSlot: slotKey }))) return;
       const n = await confirmPlannedDay(userId, selectedDate, slotKey);
       await load();
       if (n > 0) {
@@ -555,8 +564,10 @@ export default function DiaryScreen({ navigation, route }) {
     } catch (e) {
       logError('DiaryScreen.confirmPlannedSlot', e, { userId, slotKey });
       toast.show('That meal was not marked as eaten. Try again in a moment.', { variant: 'error' });
+    } finally {
+      confirmingPlannedRef.current = false;
     }
-  }, [userId, selectedDate, load, toast]);
+  }, [userId, selectedDate, load, toast, mealPlanExcludeTags]);
 
   const handleClearPlanned = useCallback(async () => {
     if (!userId) return;
@@ -1072,6 +1083,8 @@ export default function DiaryScreen({ navigation, route }) {
     if (loggingUsualRef.current) return; // a fast double tap logs once
     loggingUsualRef.current = true;
     try {
+      // LOC-1207 (F-260): a usual whose name matches an allergen the person set is confirmed first.
+      if (!(await confirmFoodBeforeLogging(userId, food, mealPlanExcludeTags))) return;
       audit('food.add', {
         source: food.source ?? 'unknown',
         mealSlot: slotKey,
@@ -1115,7 +1128,7 @@ export default function DiaryScreen({ navigation, route }) {
     } finally {
       loggingUsualRef.current = false;
     }
-  }, [userId, selectedDate, applyInPlace, reconcileInBackground, toast, onEditUsual]);
+  }, [userId, selectedDate, applyInPlace, reconcileInBackground, toast, onEditUsual, mealPlanExcludeTags]);
 
   // D138 item 2: yesterday's rows for THIS day's view, bucketed by meal and
   // limited to real intake. A planned-but-unconfirmed row was never eaten, so
@@ -1157,6 +1170,8 @@ export default function DiaryScreen({ navigation, route }) {
     const rows = yesterdayLeftToCopy[slotKey] ?? [];
     if (!userId || !rows.length) return;
     try {
+      // LOC-1207 (F-260): yesterday's meal is checked against the person's allergens before it is copied.
+      if (!(await confirmItemsBeforeLogging(userId, rows, mealPlanExcludeTags, { groupName: slotLabel }))) return;
       // A row that could never be logged is left out and counted (`skipped`);
       // the rest land together. Nothing here is retried: if every row was left
       // out, trying again will not help, so the sentence says so.
@@ -1186,7 +1201,7 @@ export default function DiaryScreen({ navigation, route }) {
       logError('DiaryScreen.copyYesterdaySlot', e, { userId, slotKey });
       toast.show("That meal was not copied. Try again in a moment.", { variant: 'error' });
     }
-  }, [userId, selectedDate, yesterdayLeftToCopy, load, toast]);
+  }, [userId, selectedDate, yesterdayLeftToCopy, load, toast, mealPlanExcludeTags]);
 
   // Founder must-fix #6 phase 2: a genuine meal suggestion for an empty
   // pre/post-workout slot, not just a visible-but-empty card. Reuses the
@@ -1272,6 +1287,10 @@ export default function DiaryScreen({ navigation, route }) {
     loggingMealSuggestionRef.current = true;
     audit('food.suggestMeal', { surface: 'diary_periworkout', mealId: suggestion.id, mealSlot: slotKey });
     try {
+      // LOC-1207 (F-260): the suggestion's foods are checked against the person's allergens before it is logged.
+      const meal = CURATED_MEALS.find((m) => m.id === suggestion.id);
+      const items = meal ? mealItems(meal) : [];
+      if (!(await confirmItemsBeforeLogging(userId, items, mealPlanExcludeTags, { groupName: suggestion.name }))) return;
       const logged = await applyCuratedMealToDiary(userId, suggestion.id, { mealSlot: slotKey, entryDate: selectedDate });
       if (!logged) { toast.show('That meal was not added. Try again in a moment.', { variant: 'error' }); return; }
       await load();
@@ -1282,7 +1301,7 @@ export default function DiaryScreen({ navigation, route }) {
     } finally {
       loggingMealSuggestionRef.current = false;
     }
-  }, [userId, selectedDate, load, toast]);
+  }, [userId, selectedDate, load, toast, mealPlanExcludeTags]);
 
   // Haptics completion pass (2026-07-10): the haptic lives INSIDE the
   // handler (not wrapped at the JSX callsite) so the swipe gesture, which
@@ -1461,6 +1480,7 @@ export default function DiaryScreen({ navigation, route }) {
     if (sel.length === 0) return;
     const today = isoDate(new Date());
     try {
+      if (!(await confirmItemsBeforeLogging(userId, sel, mealPlanExcludeTags))) return;
       const { ids, skipped } = await copyEntriesToDate(userId, sel, today);
       exitSelection();
       if (selectedDate === today) await load();
@@ -1487,7 +1507,7 @@ export default function DiaryScreen({ navigation, route }) {
       logError('DiaryScreen.copyToToday', e, { userId, count: sel.length });
       toast.show('Those entries were not copied. Try again in a moment.', { variant: 'error' });
     }
-  }, [selectedEntries, userId, selectedDate, exitSelection, load, toast]);
+  }, [selectedEntries, userId, selectedDate, exitSelection, load, toast, mealPlanExcludeTags]);
 
   // Food Diary audit 2026-10-16, item 6: a move says what it did, with an
   // Undo that puts each row back in the meal it came from (one batched
@@ -1767,6 +1787,7 @@ export default function DiaryScreen({ navigation, route }) {
       return;
     }
     try {
+      if (!(await confirmItemsBeforeLogging(userId, srcEntries, mealPlanExcludeTags))) return;
       const { ids, skipped } = await copyEntriesToDate(userId, srcEntries, selectedDate);
       await load();
       if (ids.length === 0) {
@@ -1798,7 +1819,7 @@ export default function DiaryScreen({ navigation, route }) {
       logError('DiaryScreen.copyFromDate', e, { userId, sourceDate });
       toast.show('That day was not copied. Try again in a moment.', { variant: 'error' });
     }
-  }, [userId, selectedDate, load, toast]);
+  }, [userId, selectedDate, load, toast, mealPlanExcludeTags]);
 
   // "Copy a previous day" picker (food audit F-3): open a list of recent days
   // with food logged, before the day in view, newest first (so the day before

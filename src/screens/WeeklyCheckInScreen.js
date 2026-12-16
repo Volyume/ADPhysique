@@ -61,6 +61,7 @@ import Chip from '../components/Chip';
 import TextField from '../components/TextField';
 import { SkeletonPage } from '../components/States';
 import { getRollupsForRange, getPlannedDaysInRange, confirmPlannedDay } from '../lib/food/db';
+import { confirmPlannedBeforeEating, allergenTagsOf } from '../lib/food/allergenGuard';
 import { getCycleTracking, shouldShowCycleQuestion } from '../lib/cyclePrefs';
 import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -306,8 +307,10 @@ export default function WeeklyCheckInScreen({ navigation }) {
   const t = useTheme();
   const toast = useToast();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user, bodyWeightUnits, energyUnit, scoffScore } = useAppStore(useShallow(s => ({
+  const { user, bodyWeightUnits, energyUnit, scoffScore, mealPlanExcludeTags } = useAppStore(useShallow(s => ({
     user: s.user,
+    // LOC-1207: the allergens the planned-meals confirm asks about.
+    mealPlanExcludeTags: allergenTagsOf(s.userProfile),
     // LOC-787: the screening score the weight-reminder prompt is gated on.
     scoffScore: s.userProfile?.scoffScore,
     bodyWeightUnits: s.bodyWeightUnits,
@@ -1032,6 +1035,11 @@ export default function WeeklyCheckInScreen({ navigation }) {
     if (!user?.id || confirmingPlanned || unconfirmedPlannedDays.length === 0) return;
     setConfirmingPlanned(true);
     try {
+      // LOC-1207 (F-260): one allergen ask covers every planned day about to count as eaten.
+      if (!(await confirmPlannedBeforeEating(user.id, unconfirmedPlannedDays, mealPlanExcludeTags))) {
+        setConfirmingPlanned(false);
+        return;
+      }
       for (const day of unconfirmedPlannedDays) {
         // eslint-disable-next-line no-await-in-loop
         await confirmPlannedDay(user.id, day);
@@ -1056,7 +1064,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
       setUnconfirmedPlannedDays([]);
     } catch (_) { /* leave the prompt up so it can be retried */ }
     setConfirmingPlanned(false);
-  }, [user?.id, confirmingPlanned, unconfirmedPlannedDays, autoDerived.calsMeta, weekAnchorMs]);
+  }, [user?.id, confirmingPlanned, unconfirmedPlannedDays, autoDerived.calsMeta, weekAnchorMs, mealPlanExcludeTags]);
 
   const handleSubmit = useCallback(async () => {
     if (busy || submitSuccess) return;

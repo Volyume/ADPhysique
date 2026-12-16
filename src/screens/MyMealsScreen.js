@@ -66,6 +66,7 @@ import {
 import { resolveFoodRefs } from '../lib/food/sources/localCache';
 import { draftFromFood, draftsToEntries } from '../lib/food/savedMealItems';
 import useAppStore from '../store/useAppStore';
+import { confirmItemsBeforeLogging, allergenTagsOf } from '../lib/food/allergenGuard';
 import { useShallow } from 'zustand/react/shallow';
 import { audit } from '../lib/observability';
 import { logError } from '../lib/errorLog';
@@ -74,7 +75,7 @@ import * as haptics from '../lib/haptics';
 import { plural } from '../lib/displayFormat';
 
 export default function MyMealsScreen({ navigation, route }) {
-  const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
+  const { user, allergenTags } = useAppStore(useShallow((s) => ({ user: s.user, allergenTags: allergenTagsOf(s.userProfile) })));
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   const userId = user?.id;
   const toast = useToast();
@@ -168,8 +169,24 @@ export default function MyMealsScreen({ navigation, route }) {
       toast.show('This meal has no foods in it.', { variant: 'info' });
       return;
     }
+    // LOC-1207 (F-260): the foods as shown (a removed food is not in `entries`) are checked against the
+    // person's allergens before the meal is written.
+    const stored = new Map((meal.items ?? []).map((it) => [it?.foodRef, it?.name]));
+    const asked = entries.map((e) => ({ foodRef: e.foodRef, name: stored.get(e.foodRef) ?? null }));
+    // Claim the tap before the ask: the lookup is async, so a second tap must not pass the guard above.
     loggingRef.current = meal.id;
     setLogging(true);
+    let go = false;
+    try {
+      go = await confirmItemsBeforeLogging(userId, asked, allergenTags, { groupName: meal.name });
+    } catch (e) {
+      logError('MyMeals.allergenCheck', e, { mealSlot });
+    }
+    if (!go) {
+      loggingRef.current = null;
+      setLogging(false);
+      return;
+    }
     audit('food.savedMeal', { mealId: meal.id, mealSlot, itemCount: entries.length });
     try {
       const entryIds = await logFoodEntries(userId, entries);
@@ -217,7 +234,7 @@ export default function MyMealsScreen({ navigation, route }) {
       loggingRef.current = null;
       setLogging(false);
     }
-  }, [opened, userId, mealSlot, entryDate, navigation, route?.key, toast]);
+  }, [opened, userId, mealSlot, entryDate, navigation, route?.key, toast, allergenTags]);
 
   // "Edit this meal": the list as shown becomes the editor's starting state.
   function startEdit(drafts) {

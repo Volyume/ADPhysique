@@ -286,6 +286,8 @@ function buildPlan(ctx) {
     FoodSearchScreen: [
       // LOC-1119 (R143): the amount sheet, opened the way a scan opens it (a routed food).
       { suffix: 'amount', params: { mealSlot: 'lunch', scannedFood: { food_ref: 'off:egg', name: 'Egg', source: 'off', serving_g: 50, serving_label: 'egg', kcal_100g: 140, protein_100g: 12, carbs_100g: 1, fat_100g: 10 } }, note: 'the amount sheet for one food (portion editing and meal)' },
+      // LOC-1207 (F-260): milk set as an allergen; a scanned milk food opens the sheet with the allergen line.
+      { suffix: 'allergen', prepareKey: 'allergenMilk', params: { mealSlot: 'lunch', scannedFood: { food_ref: 'off:milk', name: 'Semi-skimmed milk', source: 'off', serving_g: 200, serving_label: 'glass', kcal_100g: 46, protein_100g: 3.4, carbs_100g: 4.8, fat_100g: 1.7 } }, note: 'the amount sheet for a food whose name matches an allergen the person set' },
     ],
     ScanBarcodeScreen: [
       { suffix: 'permission', prepareKey: 'cameraPermission', note: 'before camera access is given' },

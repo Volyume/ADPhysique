@@ -66,10 +66,9 @@ import { resolveFoodRefs } from '../lib/food/sources/localCache';
 import { foodRefExcluded } from '../lib/food/foodRoles';
 import { LOOKUP_DISCLOSURE } from '../lib/food/lookupDisclosure';
 import {
-  allergenHits, allergenRowLine, allergenConfirmCopy, splitByAllergen,
+  allergenHits, allergenRowLine, splitByAllergen,
   ALLERGEN_SEARCH_NOTE_FILTERED, ALLERGEN_SEARCH_NOTE_PLAIN,
 } from '../lib/food/allergenMatch';
-import { appAlert } from '../components/AppAlert';
 import { audit } from '../lib/observability';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
@@ -82,6 +81,7 @@ import { ToastSlot } from '../components/toastSlot';
 import ModalHeader from '../components/ModalHeader';
 import Button from '../components/Button';
 import FoodDetailSheet from '../components/food/FoodDetailSheet';
+import { confirmFoodBeforeLogging, confirmItemsBeforeLogging } from '../lib/food/allergenGuard';
 import FoodLineReviewSheet from '../components/food/FoodLineReviewSheet';
 import QuickAddSheet from '../components/food/QuickAddSheet';
 import CuratedMealSheet from '../components/food/CuratedMealSheet';
@@ -554,20 +554,9 @@ export default function FoodSearchScreen({ navigation, route }) {
   // "Add again" recents list does), so one-tap re-add uses the remembered
   // portion, matching the prefill the detail sheet already shows, instead of a
   // generic serving. Falls back to the default serving, then 100 g.
-  // LOC-1024 (F-260): a food whose name matches an allergen the person set is confirmed before it is
-  // logged or added. Resolves true to go on. The wording says it is the name that matched, never that
-  // a food without a match is safe.
-  function confirmAllergen(food) {
-    const hits = allergenHits(food, allergenTags);
-    if (hits.length === 0) return Promise.resolve(true);
-    const copy = allergenConfirmCopy(food, hits);
-    return new Promise((resolve) => {
-      appAlert(copy.title, copy.message, [
-        { text: copy.cancel, style: 'cancel', onPress: () => resolve(false) },
-        { text: copy.confirm, onPress: () => resolve(true) },
-      ], { onDismiss: () => resolve(false) });
-    });
-  }
+  // LOC-1024 / LOC-1207 (F-260): a food that matches an allergen the person set (a recipe by its
+  // ingredients) is confirmed before it is logged or added, through the one shared guard.
+  const confirmAllergen = (food) => confirmFoodBeforeLogging(userId, food, allergenTags);
 
   async function addToPlate(food) {
     if (!(await confirmAllergen(food))) return;
@@ -793,6 +782,8 @@ export default function FoodSearchScreen({ navigation, route }) {
     if (!rows.length || lineAdding) return;
     setLineAdding(true);
     try {
+      // LOC-1207 (F-260): typed lines are foods too; any whose name matches an allergen is confirmed first.
+      if (!(await confirmFoodBeforeLogging(userId, rows.map((r) => r.food), allergenTags))) return;
       // Foods already on the plate go in the same write (fresh-eyes review
       // 2026-10-16: the screen closes after the add, so the plate must never
       // be dropped on the way out).
@@ -947,6 +938,12 @@ export default function FoodSearchScreen({ navigation, route }) {
     setLoggingMealId(s.id);
     try {
       audit('food.suggestMeal', { mealId: s.id, mealSlot, itemCount: s.itemCount });
+      // LOC-1207 (F-260): a suggested meal's foods are checked against the person's allergens before it is logged.
+      const toCheck = CURATED_MEALS.find((m) => m.id === s.id);
+      if (!(await confirmItemsBeforeLogging(userId, toCheck ? mealItems(toCheck) : [], allergenTags, { groupName: s.name }))) {
+        setLoggingMealId(null);
+        return;
+      }
       const pending = pendingItems();
       if (pending.length > 0) {
         const meal = CURATED_MEALS.find((m) => m.id === s.id);
@@ -992,6 +989,11 @@ export default function FoodSearchScreen({ navigation, route }) {
     if (!cand) return;
     setLoggingMealId(s.foodRef);
     try {
+      // LOC-1207 (F-260): a suggested food is confirmed like a searched one.
+      if (!(await confirmFoodBeforeLogging(userId, { food_ref: s.foodRef, name: cand.name }, allergenTags))) {
+        setLoggingMealId(null);
+        return;
+      }
       const per100 = {
         kcal_100g: cand.kcal100,
         protein_100g: cand.protein100,

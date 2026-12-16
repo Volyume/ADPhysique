@@ -56,6 +56,7 @@ import {
 } from '../lib/food/db';
 import { resolveFoodRef } from '../lib/food/sources/localCache';
 import useAppStore from '../store/useAppStore';
+import { confirmItemsBeforeLogging, allergenTagsOf } from '../lib/food/allergenGuard';
 import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
 import { mealSlotLabel } from '../lib/food/mealSlots';
@@ -64,7 +65,7 @@ import { parseDecimalInput } from '../lib/parseDecimalInput';
 import * as haptics from '../lib/haptics';
 
 export default function MyRecipesScreen({ navigation, route }) {
-  const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
+  const { user, allergenTags } = useAppStore(useShallow((s) => ({ user: s.user, allergenTags: allergenTagsOf(s.userProfile) })));
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   const userId = user?.id;
   const toast = useToast();
@@ -228,6 +229,13 @@ export default function MyRecipesScreen({ navigation, route }) {
     if (!recipe || loggingId || !canLog) return;
     setLoggingId(recipe.id);
     try {
+      // LOC-1207 (F-260): the guard expands a `recipe:` ref into its ingredients, so the recipe name and
+      // every ingredient are checked against the person's allergens before it is logged.
+      const asked = [{ foodRef: `recipe:${recipe.id}`, name: recipe.name }];
+      if (!(await confirmItemsBeforeLogging(userId, asked, allergenTags, { groupName: recipe.name }))) {
+        setLoggingId(null);
+        return;
+      }
       const id = await applyRecipeToDiary(
         userId,
         recipe.id,
