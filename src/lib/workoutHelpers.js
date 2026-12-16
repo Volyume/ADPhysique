@@ -525,3 +525,25 @@ export function suggestionNeedsConfirmation({
   const sameWeight = Number(entry.weight) === Number(lastWorking.weight) && !_blankEntry(entry.weight);
   return !(sameWeight && _sameReps(entry.reps, lastReps));
 }
+
+/**
+ * The numbers an untouched (ghost) next entry shows. The engine's prescription
+ * wins where it has numbers to give (prefill). Where it has none (an excluded
+ * set type, no starting load), the new set inherits the preceding working
+ * set's weight and reps, never the prescription's minimum rep placeholder.
+ * Only a working set counts as "preceding" (a warm-up never seeds it), and
+ * nothing of the logged set but weight and reps is carried.
+ *
+ * @param {{prefill?:boolean, weight?:(number|string|null), repsTarget?:(number|null)}} live
+ * @param {{weight?:any, actualReps?:any, reps?:any}|null} lastWorking
+ * @returns {{weight:any, reps:any, isGhost:boolean}}
+ */
+export function nextEntrySeed({ live, lastWorking = null, swapCarriedWeight = null, defaultReps }) {
+  const carriedWeight = lastWorking && lastWorking.weight != null && lastWorking.weight !== '' ? lastWorking.weight : swapCarriedWeight;
+  const carriedReps = lastWorking ? (lastWorking.actualReps ?? lastWorking.reps ?? null) : null;
+  const weight = live.prefill ? (live.weight ?? carriedWeight ?? '') : (carriedWeight ?? '');
+  const reps = live.prefill && live.repsTarget != null
+    ? live.repsTarget
+    : (carriedReps ?? live.repsTarget ?? defaultReps);
+  return { weight, reps, isGhost: !!live.prefill && live.weight != null };
+}

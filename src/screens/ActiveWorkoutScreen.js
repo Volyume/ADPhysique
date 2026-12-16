@@ -133,6 +133,7 @@ import {
   canRemovePendingSet,
   removeSetState,
   lastWorkingSetAt,
+  nextEntrySeed,
   renumberSetsByKind,
   deriveEntryTyped,
   suggestionNeedsConfirmation,
@@ -3329,7 +3330,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const carriedWeight = lastWorking && lastWorking.weight != null && lastWorking.weight !== '' ? lastWorking.weight : null;
       const carriedReps = lastWorking ? (lastWorking.actualReps ?? lastWorking.reps ?? null) : null;
       const seededWeight = seedPrescription.prefill ? (seedPrescription.weight ?? carriedWeight ?? '') : (carriedWeight ?? '');
-      const seededReps = seedPrescription.repsTarget != null ? seedPrescription.repsTarget : (carriedReps ?? DEFAULT_SET.reps);
+      // Where the engine gives no numbers (not prefilled), the set inherits the preceding working set's reps.
+      const seededReps = seedPrescription.prefill && seedPrescription.repsTarget != null ? seedPrescription.repsTarget : (carriedReps ?? seedPrescription.repsTarget ?? DEFAULT_SET.reps);
       const seeded = {
         weight: seededWeight,
         reps: seededReps,
@@ -5655,12 +5657,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const lastWorking = [...loggedSets].reverse().find(isWorkingSetRow) || null;
     const swapCarried = swapCarryRef.current && swapCarryRef.current.exerciseId === (exercise?.id ?? null)
       ? swapCarryRef.current.weight : null;
-    const carriedWeight = lastWorking && lastWorking.weight != null && lastWorking.weight !== '' ? lastWorking.weight : swapCarried;
-    const w = live.prefill ? (live.weight ?? carriedWeight ?? '') : (carriedWeight ?? '');
-    const carriedReps = lastWorking ? (lastWorking.actualReps ?? lastWorking.reps ?? null) : null;
-    const r = live.repsTarget != null ? live.repsTarget : (carriedReps ?? DEFAULT_SET.reps);
+    // The engine's numbers where it has them; otherwise the preceding working set's weight and reps.
+    const seed = nextEntrySeed({ live, lastWorking, swapCarriedWeight: swapCarried, defaultReps: DEFAULT_SET.reps });
+    const w = seed.weight;
+    const r = seed.reps;
     if (String(w) === String(currentSet.weight) && r === currentSet.reps) return;
-    setCurrentSet(cs => ({ ...cs, weight: w, reps: r, isGhost: live.prefill && live.weight != null }));
+    setCurrentSet(cs => ({ ...cs, weight: w, reps: r, isGhost: seed.isGhost }));
     seededEntryRef.current = { weight: w, reps: r };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prescriptions, workingLogged]);
