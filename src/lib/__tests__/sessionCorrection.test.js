@@ -40,7 +40,7 @@ const { enqueueSyncOp } = require('../syncQueue');
 const { buildExerciseLookup } = require('../exercise/lookup');
 const { pastWorkoutPRs } = require('../pastWorkoutPRs');
 const {
-  applySessionCorrection, logPastWorkout, planSetChanges, validateSessionDraft, draftFromRows,
+  applySessionCorrection, logPastWorkout, planSetChanges, validateSessionDraft, draftFromRows, removeExerciseFromDraft,
 } = require('../sessionCorrection');
 
 const EX = [
@@ -314,5 +314,44 @@ describe('review fixes: set types and evidence class match what the logger store
     const plan = planSetChanges(stored, draft, { lookup: BALLISTIC });
     expect(plan.updates).toEqual([{ id: 's2', fields: { setType: 'dropset', evidenceClass: 'circuit_ballistic' } }]);
     expect(plan.creates[0].evidenceClass).toBe('circuit_ballistic');
+  });
+});
+
+describe('H1/H2: length and removing an exercise', () => {
+  test('a corrected length is stored as duration and end time, and blank leaves it alone', async () => {
+    rows = [row('s1', 'bench', 80, 5)];
+    const originalRows = rows.map((r) => ({ ...r }));
+    const draft = { startedAt: T0, notes: '', durationMinutes: '45', sets: draftFromRows(rows) };
+    await applySessionCorrection({ userId: 'u1', supabaseUserId: 'sb1', workout: { ...WORKOUT, durationMinutes: 400 }, originalRows, draft });
+    expect(workoutPatch).toMatchObject({ durationMinutes: 45, endedAt: T0 + 45 * 60000 });
+    await applySessionCorrection({ userId: 'u1', supabaseUserId: 'sb1', workout: { ...WORKOUT, durationMinutes: 400 }, originalRows, draft: { ...draft, durationMinutes: '' } });
+    expect(workoutPatch).not.toHaveProperty('durationMinutes');
+    expect(SYNC.syncWorkout).toHaveBeenCalledWith('sb1', 'w1');
+  });
+
+  test('a length that is not whole minutes is refused before anything is written', () => {
+    const draft = { startedAt: T0, notes: '', durationMinutes: '4.5', sets: draftFromRows([row('s1', 'bench', 80, 5)]) };
+    expect(validateSessionDraft(draft, { lookup: LOOKUP }).ok).toBe(false);
+    expect(validateSessionDraft({ ...draft, durationMinutes: '' }, { lookup: LOOKUP }).ok).toBe(true);
+  });
+
+  test('removing an exercise deletes its sets, keeps the rest, and drops a false record with it', async () => {
+    rows = [row('s1', 'bench', 100, 5), row('s2', 'bench', 100, 5, { setNumber: 2 }), row('p1', 'plank', 0, 60)];
+    expect(recordsNow().length).toBeGreaterThan(0);
+    const originalRows = rows.map((r) => ({ ...r }));
+    const draft = { startedAt: T0, notes: '', sets: removeExerciseFromDraft(draftFromRows(rows), 'bench') };
+    const out = await applySessionCorrection({ userId: 'u1', supabaseUserId: 'sb1', workout: WORKOUT, originalRows, draft });
+    expect(DB.deleteWorkoutSet).toHaveBeenCalledWith('u1', 's1');
+    expect(DB.deleteWorkoutSet).toHaveBeenCalledWith('u1', 's2');
+    expect(DB.deleteWorkoutSet).not.toHaveBeenCalledWith('u1', 'p1');
+    expect(SYNC.deleteWorkoutSetFromCloud).toHaveBeenCalledWith('sb1', 's1');
+    expect(recordsNow()).toEqual([]);
+    expect(out.totalVolume).toBe(0);
+    expect(workoutPatch.name).toBe('Plank');
+  });
+
+  test('removing the only exercise leaves no sets, which the draft check refuses', () => {
+    const draft = { startedAt: T0, notes: '', sets: removeExerciseFromDraft(draftFromRows([row('s1', 'bench', 80, 5)]), 'bench') };
+    expect(validateSessionDraft(draft, { lookup: LOOKUP }).ok).toBe(false);
   });
 });

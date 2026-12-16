@@ -37,6 +37,7 @@ import { validateSetEntryValue } from './workoutHelpers';
 import { enqueueSyncOp } from './syncQueue';
 import { logError } from './errorLog';
 import { SET_TYPE_VALUES } from './setTypes';
+import { parseCorrectedMinutes } from './durationGap';
 
 // The logger's own list (lib/setTypes.js), never a second hand-written one.
 export const SESSION_SET_TYPES = SET_TYPE_VALUES;
@@ -68,6 +69,18 @@ export function draftFromRows(rows) {
 }
 
 /**
+ * Take every set of one exercise out of a draft (H2). Stored sets in it are then
+ * deleted by the same plan that deletes a single removed set; a set that was
+ * only added in this edit simply disappears. Pure.
+ * @param {DraftSet[]} sets
+ * @param {string} exerciseId
+ * @returns {DraftSet[]}
+ */
+export function removeExerciseFromDraft(sets, exerciseId) {
+  return (Array.isArray(sets) ? sets : []).filter((s) => s.exerciseId !== exerciseId);
+}
+
+/**
  * Check a draft before anything is written. One message, first problem first,
  * in the logger's own words for a bad weight or reps.
  * @param {{ sets: DraftSet[], startedAt: number }} draft
@@ -81,6 +94,10 @@ export function validateSessionDraft(draft, { lookup = null, units = 'kg', now =
   }
   if (sets.length === 0) {
     return { ok: false, title: 'No sets', message: 'A workout needs at least one set. To remove the whole session, delete it from its options.' };
+  }
+  const typedDuration = draft?.durationMinutes;
+  if (typedDuration != null && String(typedDuration).trim() !== '' && parseCorrectedMinutes(typedDuration) == null) {
+    return { ok: false, title: 'Duration needed', message: 'Enter the workout length as a whole number of minutes, or leave it blank.' };
   }
   for (const s of sets) {
     if (!SESSION_SET_TYPES.includes(s.setType)) {
@@ -235,7 +252,7 @@ async function reportFor(workoutId) {
  * @param {string|null} args.supabaseUserId
  * @param {object} args.workout  the stored workouts row (camelCase)
  * @param {Array<object>} args.originalRows  the stored set rows when the screen opened
- * @param {{ startedAt: number, notes: string, sets: DraftSet[] }} args.draft
+ * @param {{ startedAt: number, notes: string, durationMinutes?: string|number|null, sets: DraftSet[] }} args.draft
  * @returns {Promise<{ setCount: number, totalVolume: number }>}
  */
 export async function applySessionCorrection({ userId, supabaseUserId = null, workout, originalRows, draft }) {
@@ -248,6 +265,13 @@ export async function applySessionCorrection({ userId, supabaseUserId = null, wo
   if (delta !== 0) {
     fields.startedAt = newStart;
     fields.endedAt = Number.isFinite(Number(workout.endedAt)) && workout.endedAt != null ? Number(workout.endedAt) + delta : newStart;
+  }
+  // A corrected length (H1), stored as the finish stores it: duration_minutes, with the end of the session at its start
+  // plus that length (as logPastWorkout / createCompletedWorkout do). Blank leaves the stored length alone.
+  const minutes = parseCorrectedMinutes(draft.durationMinutes);
+  if (minutes != null && minutes !== Number(workout.durationMinutes)) {
+    fields.durationMinutes = minutes;
+    fields.endedAt = newStart + minutes * 60000;
   }
   const notes = (draft.notes || '').trim();
   if (notes !== String(workout.notes || '').trim()) fields.notes = notes || null;
@@ -298,7 +322,7 @@ export async function logPastWorkout({ userId, supabaseUserId = null, draft }) {
   try {
     const w = await createCompletedWorkout(userId, {
       startedAt: start,
-      durationMinutes: Number.isFinite(draft.durationMinutes) ? draft.durationMinutes : null,
+      durationMinutes: parseCorrectedMinutes(draft.durationMinutes),
       notes: (draft.notes || '').trim() || null,
     });
     workoutId = w.id;
