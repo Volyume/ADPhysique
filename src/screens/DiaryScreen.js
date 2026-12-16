@@ -1362,6 +1362,11 @@ export default function DiaryScreen({ navigation, route }) {
   const [saveMealItems, setSaveMealItems] = useState(null); // captured items | null
   const [saveMealName, setSaveMealName] = useState('');
   const [breakdownVisible, setBreakdownVisible] = useState(false);
+  // F-257 (LOC-1214): the breakdown lists the day's figures; when the wider
+  // chain starts withholding them, an open breakdown closes.
+  useEffect(() => {
+    if (figuresWithheld) setBreakdownVisible(false);
+  }, [figuresWithheld]);
   // F-6: jump from the macro breakdown sheet to a meal card. We capture each
   // meal section's y in the scroll content and scrollTo it.
   const scrollRef = useRef(null);
@@ -2268,6 +2273,9 @@ export default function DiaryScreen({ navigation, route }) {
       <FoodDetailSheet
         visible={!!editSheet}
         mode="edit"
+        // F-257 (LOC-1214): the row this sheet opens from withholds its
+        // figures under the wider chain, so the sheet withholds them too.
+        figuresWithheld={figuresWithheld}
         food={editSheet?.food}
         initialQuantityG={editSheet?.entry?.quantity_g}
         initialMealSlot={editSheet?.entry?.meal_slot ?? 'snack'}
@@ -2397,6 +2405,7 @@ export default function DiaryScreen({ navigation, route }) {
         onClose={() => setCopyDays(null)}
         onPick={(day) => { setCopyDays(null); copyFromDate(day); }}
         energyUnit={energyUnit}
+        figuresWithheld={figuresWithheld}
       />
       <CalorieBankSheet
         visible={bankSheetVisible}
