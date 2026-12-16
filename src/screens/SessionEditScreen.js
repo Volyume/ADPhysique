@@ -4,7 +4,7 @@
  *
  * `edit` opens a stored session from its id: the date, the note, every set's
  * weight, reps (or time) and type, a set added to an exercise, a set removed,
- * and an exercise added. `log` starts empty on a day the person picks and takes
+ * an exercise added or removed, and the workout length in minutes. `log` starts empty on a day the person picks and takes
  * the same rows, so a session done away from the phone joins history, volume and
  * records on its own date. Both save through lib/sessionCorrection.js, which
  * writes with the logger's own set writers, recomputes the stored totals from
@@ -44,7 +44,7 @@ import useAppStore from '../store/useAppStore';
 import { getWorkoutById, getWorkoutSetsForWorkout, getExerciseLookup, uid } from '../lib/database';
 import { exerciseTypeOf } from '../lib/exercise/lookup';
 import {
-  draftFromRows, validateSessionDraft, applySessionCorrection, logPastWorkout, SESSION_SET_TYPES,
+  draftFromRows, validateSessionDraft, removeExerciseFromDraft, applySessionCorrection, logPastWorkout, SESSION_SET_TYPES,
 } from '../lib/sessionCorrection';
 import { logError } from '../lib/errorLog';
 
@@ -86,6 +86,7 @@ export default function SessionEditScreen({ navigation, route }) {
   const [lookup, setLookup] = useState(null);
   const [startedAt, setStartedAt] = useState(() => withTimeOfDay(Date.now(), null));
   const [notes, setNotes] = useState('');
+  const [durationText, setDurationText] = useState('');
   const [sets, setSets] = useState([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
@@ -111,6 +112,7 @@ export default function SessionEditScreen({ navigation, route }) {
         setOriginalRows(rows);
         setStartedAt(Number(w.startedAt) || Date.now());
         setNotes(typeof w.notes === 'string' ? w.notes : '');
+        setDurationText(Number(w.durationMinutes) > 0 ? String(Math.round(Number(w.durationMinutes))) : '');
         setSets(draftFromRows(rows));
         setLoadState('ready');
       } catch (e) {
@@ -175,9 +177,20 @@ export default function SessionEditScreen({ navigation, route }) {
     setSets((prev) => prev.filter((x) => x.key !== s.key));
   }
 
+  function removeExercise(g) {
+    appAlert(
+      `Remove ${g.name}?`,
+      'Its sets are taken out of this session when you save changes. The rest of the session stays as it is.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove', style: 'destructive', onPress: () => setSets((prev) => removeExerciseFromDraft(prev, g.exerciseId)) },
+      ],
+    );
+  }
+
   async function save() {
     if (saving) return;
-    const draft = { startedAt, notes, sets };
+    const draft = { startedAt, notes, sets, durationMinutes: durationText };
     const check = validateSessionDraft(draft, { lookup, units });
     if (!check.ok) { appAlert(check.title, check.message); return; }
     setSaving(true);
@@ -236,6 +249,19 @@ export default function SessionEditScreen({ navigation, route }) {
           </View>
         </Press>
 
+        <View style={[styles.row, line]}>
+          <Type role="label">Length (minutes)</Type>
+          <View style={styles.durationField}>
+            <TextField
+              value={durationText}
+              onChangeText={setDurationText}
+              keyboardType="number-pad"
+              placeholder="Minutes"
+              accessibilityLabel="Workout length in minutes"
+            />
+          </View>
+        </View>
+
         {groups.map((g) => {
           const f = fieldsFor(g.exerciseType, units);
           let working = 0;
@@ -286,6 +312,7 @@ export default function SessionEditScreen({ navigation, route }) {
                 );
               })}
               <Button title="Add a set" variant="tertiary" size="sm" icon="add" onPress={() => addSet(g)} accessibilityLabel={`Add a set to ${g.name}`} />
+              <Button title="Remove exercise" variant="tertiary" size="sm" onPress={() => removeExercise(g)} accessibilityLabel={`Remove ${g.name} from this session`} />
             </View>
           );
         })}
@@ -350,6 +377,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: touchTarget.minimum, borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  durationField: { width: 120 },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   group: { gap: S.sm },
   setRow: { gap: S.sm, paddingBottom: S.md, borderBottomWidth: StyleSheet.hairlineWidth },
