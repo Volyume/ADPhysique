@@ -33,9 +33,6 @@ export const STRENGTH_EXPLAINER = 'Exercises where your best set improved in the
 /** The headline's label beside its ring. */
 export const STRENGTH_LABEL = 'Exercises getting stronger';
 
-/** Review item 53: one line where the live screen drew four "Hidden" cells. Names no reason. */
-export const PHOTO_FIGURES_HIDDEN_LINE = 'The score, leanness, change and confidence figures are hidden.';
-
 /** The label the approved card carries (review item 18). */
 export const PERSONAL_BEST_LABEL = 'Personal best';
 

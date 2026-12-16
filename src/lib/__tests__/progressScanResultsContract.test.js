@@ -11,7 +11,12 @@ import {
   confidenceChipLabel,
   confidenceTierWord,
   isRecalibratedAssessment,
+  photoFiguresOffLine,
   resolveConfidenceTier,
+  SCAN_CHANGE_SENTENCE,
+  SCAN_CHANGE_WORD,
+  scanChangeWord,
+  scanDeltaChangeSentence,
 } from '../progressScanResultsContract';
 import { SCAN_CALIBRATION_NOTE } from '../progressScanAnalysis';
 
@@ -53,70 +58,97 @@ describe('confidenceChipLabel / resolveConfidenceTier', () => {
   });
 });
 
-describe('buildScoreTierContract: the rendered contract per tier (scoring blueprint §5 table)', () => {
-  test('High: score, band and trend direction/size are all shown', () => {
-    const c = buildScoreTierContract(scanWith({ assessment: { scanConfidenceTier: 'high' } }));
-    expect(c.tier).toBe('high');
-    expect(c.chipLabel).toBe('High confidence');
-    expect(c.showScore).toBe(true);
-    expect(c.scoreText).toBe('74/100');
-    expect(c.showBand).toBe(true);
-    expect(c.showTrendDirection).toBe(true);
-    expect(c.showTrendSize).toBe(true);
-    expect(c.requiresRevealAffordance).toBe(false);
-    expect(c.accessibilityLabel).toBe('Volyume Score 74/100, High confidence.');
-  });
-
-  test('Moderate: score and band shown, trend size softened (no exact-size headline)', () => {
-    const c = buildScoreTierContract(scanWith({ assessment: { scanConfidenceTier: 'moderate' } }));
-    expect(c.tier).toBe('moderate');
-    expect(c.showScore).toBe(true);
-    expect(c.showTrendDirection).toBe(true);
-    expect(c.showTrendSize).toBe(false);
-    expect(c.requiresRevealAffordance).toBe(false);
-  });
-
-  test('Low: band and reasons lead; the integer is gated behind a reveal affordance', () => {
-    const scan = scanWith({ assessment: { scanConfidenceTier: 'low' } });
-    const hidden = buildScoreTierContract(scan);
-    expect(hidden.tier).toBe('low');
-    expect(hidden.chipLabel).toBe('Low confidence');
-    expect(hidden.showBand).toBe(true);
-    expect(hidden.bandLabel).toBe('Defined');
-    expect(hidden.showScore).toBe(false);
-    expect(hidden.showTrendDirection).toBe(false);
-    expect(hidden.requiresRevealAffordance).toBe(true);
-    expect(hidden.accessibilityLabel).not.toContain('74/100');
-    expect(hidden.accessibilityLabel).toContain('Low confidence');
-
-    const revealed = buildScoreTierContract(scan, { revealed: true });
-    expect(revealed.showScore).toBe(true);
-    expect(revealed.scoreText).toBe('74/100');
-    expect(revealed.caveatText).toMatch(/low confidence/i);
-    expect(revealed.accessibilityLabel).toBe('Volyume Score 74/100, Low confidence.');
-  });
-
-  test('Not enough: only the withhold receipt is implied; no score, band or trend', () => {
-    const c = buildScoreTierContract(scanWith({ assessment: { visualLeannessScore: null, scanConfidenceTier: 'not_enough' } }));
-    expect(c.tier).toBe('not_enough');
-    expect(c.chipLabel).toBe('Not enough confidence');
+// LOC-1217 (owner answer 11 Dec 2026, s3 and s4; register F-102, F-105 to F-108, F-110). These fail on the code before
+// LOC-1217: the contract handed out "74/100", the band label "Defined" and a Low-tier reveal, and there was no change
+// word or reason line at all.
+describe('buildScoreTierContract: no number, no band, no reveal at any tier (F-105, F-106, F-108, F-110)', () => {
+  test.each(['high', 'moderate', 'low', 'not_enough', 'nonsense'])('%s: nothing score-shaped is handed out', (tierIn) => {
+    const c = buildScoreTierContract(scanWith({ assessment: { scanConfidenceTier: tierIn } }));
     expect(c.showScore).toBe(false);
     expect(c.showBand).toBe(false);
-    expect(c.scoreText).toBeNull();
+    expect(c.showTrendDirection).toBe(false);
+    expect(c.showTrendSize).toBe(false);
+    expect(c).not.toHaveProperty('scoreText');
+    expect(c).not.toHaveProperty('bandLabel');
+    expect(c).not.toHaveProperty('requiresRevealAffordance');
+    expect(c).not.toHaveProperty('revealed');
+    const text = JSON.stringify(c);
+    expect(text).not.toMatch(/74|\/100|Defined|Show anyway|Volyume Score/);
   });
 
-  test('a numeric score with an unrecognised tier renders as Not-enough, never as if the tier were real', () => {
-    const c = buildScoreTierContract(scanWith({ assessment: { scanConfidenceTier: 'nonsense' } }));
-    expect(c.tier).toBe('not_enough');
+  test('the tier and its chip still render, and a reveal request is ignored', () => {
+    const c = buildScoreTierContract(scanWith({ assessment: { scanConfidenceTier: 'low' } }), { revealed: true });
+    expect(c.tier).toBe('low');
+    expect(c.chipLabel).toBe('Low confidence');
+    expect(c.tierWord).toBe('Low');
+    expect(c.accessibilityLabel).toBe('Low confidence.');
     expect(c.showScore).toBe(false);
   });
 
-  test('suppression hides everything, including the chip, and never leaks the score', () => {
+  test('an unrecognised tier renders as Not enough, never as if it were real', () => {
+    expect(buildScoreTierContract(scanWith({ assessment: { scanConfidenceTier: 'nonsense' } })).tier).toBe('not_enough');
+  });
+
+  test('suppression hides the chip too', () => {
     const c = buildScoreTierContract(scanWith({ assessment: { scanConfidenceTier: 'high' } }), { suppressed: true });
-    expect(c.showScore).toBe(false);
     expect(c.chipLabel).toBeNull();
-    expect(c.scoreText).toBeNull();
-    expect(c.accessibilityLabel).toBe('Score hidden.');
+    expect(c.tierWord).toBeNull();
+    expect(c.accessibilityLabel).toBe('Photo figures are off.');
+  });
+
+  test('the module has no "N/100" formatter left to call (F-108)', () => {
+    // eslint-disable-next-line global-require
+    expect(require('../progressScanDisplay').formatVolyumeScore).toBeUndefined();
+  });
+});
+
+describe('scanChangeWord: a change is named, never ranked or sized (F-107, F-108)', () => {
+  const withSignal = (progressSignal, tier = 'high', comparisonStatus = 'comparable', extra = {}) => scanWith({
+    assessment: { scanConfidenceTier: tier, progressSignal, progressSignalLabel: 'Slight drift' },
+    deltaExplanation: { comparisonStatus, trendSummary: 'Visual progress change shows a drift to watch', summary: 'Volyume Score is down 3 points', ...extra },
+  });
+
+  test('a rise and a fall read the same, for every goal: "Change seen"', () => {
+    for (const signal of ['clear_positive', 'slight_positive', 'slight_drift', 'clear_drift']) {
+      expect(scanChangeWord(withSignal(signal))).toBe('Change seen');
+    }
+  });
+
+  test('steady, baseline, setup change and low confidence each have their own calm word', () => {
+    expect(scanChangeWord(withSignal('holding_steady'))).toBe('Looks steady');
+    expect(scanChangeWord(withSignal('baseline', 'high', 'baseline'))).toBe('Starting set');
+    expect(scanChangeWord(withSignal('slight_drift', 'high', 'not_comparable'))).toBe('Not compared');
+    expect(scanChangeWord(withSignal('clear_drift', 'low'))).toBe('Not clear yet');
+    expect(scanChangeWord(withSignal('inconclusive'))).toBe('Not clear yet');
+    expect(scanChangeWord(scanWith({ assessment: { visualLeannessScore: null } }))).toBe('Not read');
+  });
+
+  test('a legacy set whose stored text says "Slight drift" and "down 3 points" never shows it', () => {
+    const word = scanChangeWord(withSignal('slight_drift'));
+    expect(Object.values(SCAN_CHANGE_WORD)).toContain(word);
+    for (const w of Object.values(SCAN_CHANGE_WORD)) expect(w).not.toMatch(/drift|positive|lean|points|\d/i);
+  });
+
+  test('the pairwise sentence comes from codes, never the engine sentence with its point delta', () => {
+    const delta = { comparisonStatus: 'comparable', pairConfidenceTier: 'high', progressSignal: 'clear_drift', summary: 'Volyume Score is down 6 points', trendSummary: 'drift to watch' };
+    expect(scanDeltaChangeSentence(delta)).toBe(SCAN_CHANGE_SENTENCE.changed);
+    expect(scanDeltaChangeSentence({ ...delta, pairConfidenceTier: 'low' })).toBe(SCAN_CHANGE_SENTENCE.unclear);
+    expect(scanDeltaChangeSentence({ ...delta, progressSignal: 'holding_steady' })).toBe(SCAN_CHANGE_SENTENCE.steady);
+    expect(scanDeltaChangeSentence({ comparisonStatus: 'not_comparable' })).toBe(SCAN_CHANGE_SENTENCE.not_compared);
+    expect(scanDeltaChangeSentence(null)).toBeNull();
+    for (const line of Object.values(SCAN_CHANGE_SENTENCE)) expect(line).not.toMatch(/drift|points|\d|leaner|softer/i);
+  });
+});
+
+describe('photoFiguresOffLine: the withheld figures say why (F-102)', () => {
+  test('calm mode uses the register wording verbatim', () => {
+    expect(photoFiguresOffLine({ calm: true })).toBe('Scores are off while you have calmer mode on.');
+  });
+
+  test('a flag or a failed read gets the plain line, which names nothing more', () => {
+    const line = photoFiguresOffLine({ calm: false });
+    expect(line).toBe('Scores are off for now, to keep this space calm.');
+    expect(line).not.toMatch(/eating|disorder|flag|Beat/i);
   });
 });
 
@@ -152,15 +184,16 @@ describe('buildScanReceipt: one calm sentence + Why? lines per outcome', () => {
     ]);
   });
 
-  test('scored: the sentence never repeats the figures the screen draws beside it (F-116)', () => {
+  test('scored: the sentence reads neither the stored figures nor the stored comparison (F-116, F-108)', () => {
     const { progressScanAssessmentCopy } = require('../progressScanAnalysis');
-    const base = scanWith({ deltaExplanation: { comparisonStatus: 'comparable', summary: 'Your waist signal is narrower than last time.' } });
+    // LOC-1217: the stored comparison summary spells out "up 3 points" and a weight change, so it is no longer read.
+    const base = scanWith({ deltaExplanation: { comparisonStatus: 'comparable', summary: 'Volyume Score is up 3 points from the last comparable photo set. Weight for this photo set is down 0.8 kg.' } });
     const scan = { ...base, copySummary: progressScanAssessmentCopy(base.signals.physiqueAssessment) };
     expect(scan.copySummary).toMatch(/Volyume Score \d+\/100.*Scan Confidence:.*Progress Signal:/);
     const receipt = buildScanReceipt(scan);
     expect(receipt.outcome).toMatch(/^scored/);
-    expect(receipt.sentence).toBe('Your waist signal is narrower than last time.');
-    expect(receipt.sentence).not.toMatch(/Volyume Score|Scan Confidence|Progress Signal|\d+\/100/);
+    expect(receipt.sentence).toBe('');
+    expect(receipt.sentence).not.toMatch(/Volyume Score|Scan Confidence|Progress Signal|\d+\/100|points|kg/);
   });
 
   test('scored with nothing the figures do not say: an empty sentence, and the calibration line when the anchor engaged', () => {
@@ -189,15 +222,15 @@ describe('buildScanReceipt: one calm sentence + Why? lines per outcome', () => {
     expect(receipt.whyLines).toEqual([]);
   });
 
-  test('not comparable: sentence from the engine, Why? lines from setup drift codes', () => {
+  test('not comparable: one fixed sentence (a stored one can carry a delta), Why? lines from setup drift codes', () => {
     const previousScan = { id: 'prev', assets: [{ pose: 'front', lightingScore: 0.8 }] };
     const scan = scanWith({
-      deltaExplanation: { comparisonStatus: 'not_comparable', summary: 'This scan is saved, but the setup changed too much for a fair comparison.' },
+      deltaExplanation: { comparisonStatus: 'not_comparable', summary: 'Volyume Score is down 4 points.' },
       assets: [{ pose: 'front', lightingScore: 0.2 }],
     });
     const receipt = buildScanReceipt(scan, { previousScan });
     expect(receipt.outcome).toBe('not_comparable');
-    expect(receipt.sentence).toBe('This scan is saved, but the setup changed too much for a fair comparison.');
+    expect(receipt.sentence).toBe('This photo set is saved, but the setup changed too much for a fair comparison.');
     expect(receipt.whyLines).toEqual(['Confidence is lower this time because the lighting changed between sets.']);
   });
 

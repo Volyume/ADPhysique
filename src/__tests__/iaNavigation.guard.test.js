@@ -101,8 +101,9 @@ describe('premium tab IA', () => {
     // Strength level: Training (Lift Progress).
     expect(LIFT_PROGRESS).toContain('getStrengthLevel');
     expect(LIFT_PROGRESS).toContain('strengthRowSub');
-    // Volyume Score: Progress photos, with its explanation.
-    expect(PROGRESS_PHOTOS).toContain('formatVolyumeScore');
+    // The photo reading: Progress photos, with its explanation. Since LOC-1217 (owner answer 11 Dec 2026, s4) it shows
+    // the change word and confidence, never the 0-100 number (progressScanResultsContract.test.js pins that).
+    expect(PROGRESS_PHOTOS).toContain('scanChangeWord');
     expect(PROGRESS_PHOTOS).toContain('GLOSSARY.volyumeScore');
   });
 });

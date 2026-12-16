@@ -140,9 +140,8 @@ function utf8ByteLength(value) {
 // The restore-time verdict per reference, and why:
 //  - progress_scan_assets.uri / .photo_name  ROW NOT RESTORED when the file is
 //    absent. Both columns are NOT NULL and the row exists only to point at one
-//    photo; every consumer of an asset row renders it (a thumbnail plus a
-//    tap-to-open in ProgressScanHistoryCard, a compare cell in
-//    ProgressScanCompare), so there is no image-free remainder worth keeping.
+//    photo; every consumer of an asset row renders it (a photo in the
+//    timeline, a compare cell in ProgressScanCompare), so there is no image-free remainder worth keeping.
 //    Its per-photo quality numbers are already summarised into the session's
 //    signals_json.
 //  - progress_photo_meta.name  ROW NOT RESTORED when the file is absent. The

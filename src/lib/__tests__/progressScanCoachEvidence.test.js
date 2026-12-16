@@ -120,8 +120,9 @@ describe('ProgressScanCoachEvidence v1 shape', () => {
     expect(evidence).toMatchObject({
       source: 'photo_scan',
       capturedAt: baseScan.capturedAt,
-      score: 66,
-      band: 'Lean',
+      // LOC-1217 (s4, F-105): the resolver never carries the band, so neither does the evidence, nor the score.
+      score: null,
+      band: null,
       confidenceTier: 'moderate',
       validityStatus: 'scored',
       withholdReasons: [],

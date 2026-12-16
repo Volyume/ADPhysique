@@ -31,7 +31,9 @@ import {
   orderedScanEntries,
 } from '../lib/progressScanCompareViewModel';
 import { progressScanAssessmentForDisplay } from '../lib/progressScanDisplay';
-import { buildScoreTierContract, confidenceChipLabel, resolveConfidenceTier } from '../lib/progressScanResultsContract';
+import {
+  buildScoreTierContract, confidenceChipLabel, resolveConfidenceTier, scanChangeWord, scanDeltaChangeSentence,
+} from '../lib/progressScanResultsContract';
 import { formatBodyWeight } from '../lib/units';
 
 export { defaultScanPair, orderedScanEntries } from '../lib/progressScanCompareViewModel';
@@ -44,33 +46,20 @@ function finiteNumber(value) {
   return Number.isFinite(n) ? n : null;
 }
 
-// S7-3 (progress-tab audit second pass, 2026-09-25, register D200 item 7,
-// report §8): a Low-tier score used to print outright here at any
-// confidence tier, while the timeline holds it behind "Show anyway"
-// (buildScoreTierContract) and the Trend view withholds it entirely. This
-// now goes through the SAME tier contract, with `revealed` the caller's
-// per-scan "Show anyway" state (never persisted -- see the component's own
-// revealedIds below). The band stays visible either way
-// (tierContract.showBand), matching the tier contract's own semantics; only
-// the exact number sits behind the affordance.
-export function scanRangeLabel(scan, { hideExact = false, revealed = false } = {}) {
+// s4 (owner answer 11 Dec 2026, F-105, F-108, F-110): a panel shows the
+// shared change word, never the number or band, and there is no reveal. The
+// confidence chip sits beside it. hideExact no longer has a number to hide
+// here; it still withholds the set's weight (scanWeightLabel below).
+export function scanRangeLabel(scan) {
   const assessment = progressScanAssessmentForDisplay(scan);
-  if (hideExact) return assessment?.progressSignalLabel || 'Progress update';
-  const tierContract = buildScoreTierContract(scan, { revealed });
-  if (tierContract.hasNumericScore) {
-    const band = tierContract.bandLabel || 'Scored';
-    // Identical wording to the timeline's own score cell (ProgressPhotosScreen.js
-    // libraryScanSummary): the exact string 'Show anyway' stands in for the
-    // number until this scan is revealed for the session.
-    return tierContract.showScore ? `${band} ${tierContract.scoreText}` : `${band} Show anyway`;
-  }
+  if (buildScoreTierContract(scan).hasNumericScore) return scanChangeWord(scan);
   const reasons = new Set([
     ...(Array.isArray(scan?.abstentionReasons) ? scan.abstentionReasons : []),
     ...(Array.isArray(scan?.signals?.abstentionReasons) ? scan.signals.abstentionReasons : []),
   ]);
   if ([...reasons].some((reason) => /model_|source_unavailable|source_unusable/.test(String(reason)))) return 'Analysis unavailable';
   if (assessment?.scanConfidenceTier === 'not_enough') return 'Not enough confidence';
-  return scan?.analysisStatus === 'measured' ? 'Measured only' : 'Not scored';
+  return scan?.analysisStatus === 'measured' ? 'Measured only' : 'Not read';
 }
 
 // S7-4 (same audit pass): used to return a hard-coded `${kg} kg` regardless
@@ -98,42 +87,27 @@ export function scanWeightLabel(scan, { hideExact = false } = {}) {
 // numeric score, never for an unscored/measured-only/baseline panel (those
 // already say so via scanRangeLabel and carry no tier to show).
 function scanConfidenceChipText(scan) {
-  const assessment = progressScanAssessmentForDisplay(scan);
-  if (assessment?.visualLeannessScore == null) return null;
+  if (!buildScoreTierContract(scan).hasNumericScore) return null;
   return confidenceChipLabel(resolveConfidenceTier(scan));
 }
 
-function ScanSummary({ scan, label, hideExact, revealed = false, onRevealLowScore }) {
+function ScanSummary({ scan, label, hideExact }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
   const weight = scanWeightLabel(scan, { hideExact });
   const confidenceChip = scanConfidenceChipText(scan);
-  const rangeText = scanRangeLabel(scan, { hideExact, revealed });
-  // S7-3: the reveal affordance only applies to a real Low-tier score, and
-  // never under hideExact (which already withholds every number outright).
-  const tierContract = !hideExact ? buildScoreTierContract(scan, { revealed }) : null;
-  const showsRevealAffordance = !!tierContract?.requiresRevealAffordance && !tierContract.revealed;
+  const rangeText = scanRangeLabel(scan);
   return (
     <View style={[styles.summaryPanel, live.summaryPanel]}>
       <Text style={[styles.summaryLabel, live.summaryLabel]}>{label}</Text>
       <Text style={[styles.summaryDate, live.summaryDate]}>{formatProgressPhotoDay(scan?.capturedAt)}</Text>
-      {showsRevealAffordance ? (
-        <TouchableOpacity
-          onPress={onRevealLowScore}
-          accessibilityRole="button"
-          accessibilityLabel={tierContract.accessibilityLabel}
-        >
-          <Text style={[styles.summaryRange, live.summaryRange]}>{rangeText}</Text>
-        </TouchableOpacity>
-      ) : (
-        <Text
-          style={[styles.summaryRange, live.summaryRange]}
-          accessibilityLabel={tierContract?.hasNumericScore ? tierContract.accessibilityLabel : undefined}
-        >
-          {rangeText}
-        </Text>
-      )}
+      <Text
+        style={[styles.summaryRange, live.summaryRange]}
+        accessibilityLabel={confidenceChip ? `${rangeText}, ${confidenceChip}` : undefined}
+      >
+        {rangeText}
+      </Text>
       {confidenceChip ? <Text style={[styles.summaryConfidence, live.summaryConfidence]}>{confidenceChip}</Text> : null}
       <Text style={[styles.summaryMeta, live.summaryMeta]}>
         {[scan?.qualityLabel || 'saved', weight, `${scan?.assets?.length || 0} photos`].filter(Boolean).join(' | ')}
@@ -179,11 +153,6 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
   useAppStore((s) => s.bodyWeightUnits);
   const entries = useMemo(() => orderedScanEntries(scans), [scans]);
   const [selected, setSelected] = useState([]);
-  // S7-3: per-scan "Show anyway" reveal, for this session only (never
-  // persisted, never affects the engine's own tier decision) -- the same
-  // contract and naming as ProgressPhotosScreen.js's revealedLowScoreIds.
-  const [revealedIds, setRevealedIds] = useState(() => new Set());
-
   useEffect(() => {
     setSelected((prev) => normaliseScanCompareSelection(prev, entries));
   }, [entries]);
@@ -192,26 +161,18 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
     setSelected((prev) => nextScanCompareSelection(prev, id));
   }
 
-  function toggleRevealLowScore(scanId) {
-    setRevealedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(scanId)) next.delete(scanId); else next.add(scanId);
-      return next;
-    });
-  }
-
   const { earlier, later, rows, delta } = useMemo(
     () => buildProgressScanCompareModel(entries, selected),
     [entries, selected],
   );
-  const deltaText = hideExact
-    ? delta?.trendSummary
-    : (delta?.summary || delta?.trendSummary);
+  // s4 (F-107, F-108): built from the comparison's codes; its own sentences
+  // carry point deltas, weight changes and "drift".
+  const deltaText = scanDeltaChangeSentence(delta);
   const renderHeader = () => (
     <View style={styles.header}>
       <View style={styles.headerCopy}>
         <Text style={[styles.title, live.title]}>Compare photo sets</Text>
-        <Text style={[styles.subtitle, live.subtitle]}>Compare two photo sets by score, confidence and matched poses.</Text>
+        <Text style={[styles.subtitle, live.subtitle]}>Compare two photo sets by change, confidence and matched poses.</Text>
       </View>
       <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close photo-set comparison">
         <Ionicons name="close" size={26} color={t.colors.textPrimary} />
@@ -225,7 +186,7 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
         {renderHeader()}
         <View style={styles.placeholder}>
           <Ionicons name="leaf-outline" size={32} color={t.colors.textMuted} />
-          <Text style={[styles.placeholderText, live.placeholderText]}>Score comparison is hidden for now.</Text>
+          <Text style={[styles.placeholderText, live.placeholderText]}>Photo comparison is hidden for now.</Text>
         </View>
       </SafeAreaView>
     );
@@ -245,11 +206,11 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
                 onPress={() => toggleSelect(scan.id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={`Photo score from ${formatProgressPhotoDay(scan.capturedAt)}${active ? ', chosen' : ''}`}
+                accessibilityLabel={`Photo set from ${formatProgressPhotoDay(scan.capturedAt)}${active ? ', chosen' : ''}`}
                 style={[styles.scanChip, live.scanChip, active && [styles.scanChipActive, live.scanChipActive]]}
               >
                 <Text style={[styles.scanChipDate, live.scanChipDate, active && [styles.scanChipDateActive, live.scanChipDateActive]]}>{formatProgressPhotoDay(scan.capturedAt)}</Text>
-                <Text style={[styles.scanChipRange, live.scanChipRange, active && [styles.scanChipRangeActive, live.scanChipRangeActive]]}>{scanRangeLabel(scan, { hideExact, revealed: revealedIds.has(scan.id) })}</Text>
+                <Text style={[styles.scanChipRange, live.scanChipRange, active && [styles.scanChipRangeActive, live.scanChipRangeActive]]}>{scanRangeLabel(scan)}</Text>
               </TouchableOpacity>
             );
           })}
@@ -258,7 +219,7 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
         {!(earlier && later) ? (
           <View style={styles.placeholder}>
             <Ionicons name="scan-outline" size={32} color={t.colors.textMuted} />
-            <Text style={[styles.placeholderText, live.placeholderText]}>Two scored photo sets are needed.</Text>
+            <Text style={[styles.placeholderText, live.placeholderText]}>Two photo sets with a reading are needed.</Text>
           </View>
         ) : (
           <>
@@ -267,15 +228,11 @@ export default function ProgressScanCompare({ scans = [], onClose, hideExact = f
                 scan={earlier}
                 label="Earlier"
                 hideExact={hideExact}
-                revealed={revealedIds.has(earlier.id)}
-                onRevealLowScore={() => toggleRevealLowScore(earlier.id)}
               />
               <ScanSummary
                 scan={later}
                 label="Later"
                 hideExact={hideExact}
-                revealed={revealedIds.has(later.id)}
-                onRevealLowScore={() => toggleRevealLowScore(later.id)}
               />
             </View>
 

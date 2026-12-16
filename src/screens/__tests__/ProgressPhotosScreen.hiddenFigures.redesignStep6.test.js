@@ -161,11 +161,11 @@ async function flush() {
   await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
 }
 
-async function render(photos, { tier = 'pro', suppressed = false, scans = [] } = {}) {
+async function render(photos, { tier = 'pro', suppressed = false, scans = [], mode = 'unspecified' } = {}) {
   useAppStore.mockImplementation((sel) => sel({ accessibility: { reduceMotion: false }, tier, user: { id: 'u-test' } }));
   useAppStore.getState = () => ({ tier, user: { id: 'u-test' } });
   usePhotoSuppression.mockReturnValue(suppressed);
-  await AsyncStorage.setItem(WELLBEING_KEY, 'unspecified');
+  await AsyncStorage.setItem(WELLBEING_KEY, mode);
   await AsyncStorage.setItem(PROGRESS_SCAN_HIDE_EXACT_KEY, 'false');
   listProgressPhotos.mockResolvedValue(photos);
   listProgressScanEntries.mockResolvedValue(scans);
@@ -181,7 +181,13 @@ function checkInFor(tree, photo) {
 }
 
 
-const { PHOTO_FIGURES_HIDDEN_LINE } = require('../../lib/progress/progressHome');
+// F-102 (LOC-1217, owner answer 11 Dec 2026): the withheld figures are replaced by a line that says why. Before
+// LOC-1217 it was "The score, leanness, change and confidence figures are hidden.", which names no reason and says
+// figures exist. The hook-only withhold here stands for an open flag (or a failed read): the plain line.
+const {
+  PHOTO_FIGURES_OFF_CALM, PHOTO_FIGURES_OFF_PAUSED,
+} = require('../../lib/progressScanResultsContract');
+const PHOTO_FIGURES_HIDDEN_LINE = PHOTO_FIGURES_OFF_PAUSED;
 
 const scans = () => [eligibleScan('scan-new', NEW)];
 const cardJson = (tree) => JSON.stringify(checkInFor(tree, NEW));
@@ -215,7 +221,7 @@ describe('an Earlier sets row under the withhold', () => {
     const tree = await render([NEW, OLD], { scans: [scoredScan('s-new', NEW, 66), scoredScan('s-old', OLD, 42)], suppressed: true });
     const text = flattenText(setJson(tree, OLD.ts));
     expect(text).toContain(PHOTO_FIGURES_HIDDEN_LINE);
-    expect(text).not.toMatch(/Score|Leanness|Confidence|Lean\b|42|81|\d+\s*st|\d+\s*lb|narrower than last time|Hidden/);
+    expect(text.replace(PHOTO_FIGURES_HIDDEN_LINE, '')).not.toMatch(/Score|Leanness|Confidence|Change|Lean\b|42|81|\d+\s*st|\d+\s*lb|narrower than last time|Hidden/);
   });
 
   test('not suppressed: the same row draws its figures, its weight and its receipt', async () => {
@@ -223,9 +229,12 @@ describe('an Earlier sets row under the withhold', () => {
     const tree = await render([NEW, OLD], { scans: [scoredScan('s-new', NEW, 66), scoredScan('s-old', OLD, 42)], suppressed: false });
     const text = flattenText(setJson(tree, OLD.ts));
     expect(text).not.toContain(PHOTO_FIGURES_HIDDEN_LINE);
-    expect(text).toContain('Score 42/100');
+    expect(text).toContain('Change Not clear yet');
+    expect(text).toContain('Confidence High');
+    expect(text).not.toMatch(/Score|42|Leanness|Lean\b/);
     expect(text).toMatch(/\d+\s*st\s*\d+\s*lb|\d+(\.\d)?\s*kg/); // the weight, in the person's unit
-    expect(text).toContain('narrower than last time');
+    // LOC-1217 (F-108): the stored comparison summary is no longer printed (it carried point deltas and weight change).
+    expect(text).not.toContain('narrower than last time');
   });
 });
 
@@ -250,12 +259,26 @@ describe('hidden photo figures (review item 53)', () => {
   test('not suppressed with the redesign on: the figures are drawn and the line is absent', async () => {
     const json = cardJson(await render([NEW, OLD], { scans: scans(), suppressed: false }));
     expect(json).not.toContain(PHOTO_FIGURES_HIDDEN_LINE);
+    expect(json).not.toContain(PHOTO_FIGURES_OFF_CALM);
     expect(hiddenCells(json)).toBe(0);
-    expect(json).toContain('Lean');
+    expect(json).toContain('"Moderate"');
+    expect(json).not.toMatch(/"Lean"|"66"|\/100/);
   });
 
-  test('the line is one fixed sentence that names no reason (calm mode, flag and failed read read alike)', () => {
-    expect(PHOTO_FIGURES_HIDDEN_LINE).toBe('The score, leanness, change and confidence figures are hidden.');
-    expect(PHOTO_FIGURES_HIDDEN_LINE).not.toMatch(/calm|flag|eating|screening|failed/i);
+  test('calm mode switched on by the person: the register line names calmer mode', async () => {
+    const json = cardJson(await render([NEW, OLD], { scans: scans(), suppressed: false, mode: 'calm' }));
+    expect(json).toContain('Scores are off while you have calmer mode on.');
+    expect(json).not.toMatch(/"Moderate"|"Change"|"66"/);
+  });
+
+  test('a failed wellbeing read withholds too, and is never described as calmer mode', async () => {
+    const json = cardJson(await render([NEW, OLD], { scans: scans(), suppressed: false, mode: 'read_failed' }));
+    expect(json).toContain(PHOTO_FIGURES_OFF_PAUSED);
+    expect(json).not.toContain('calmer mode');
+  });
+
+  test('the flag line gives a reason without naming the flag', () => {
+    expect(PHOTO_FIGURES_OFF_PAUSED).toBe('Scores are off for now, to keep this space calm.');
+    expect(PHOTO_FIGURES_OFF_PAUSED).not.toMatch(/eating|disorder|flag|screening|failed/i);
   });
 });

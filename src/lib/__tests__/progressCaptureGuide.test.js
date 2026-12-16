@@ -38,17 +38,17 @@ describe('progress capture guide copy', () => {
     expect(getPoseCaptureGuidance('unknown').title).toBe('Progress photo');
   });
 
-  test('keeps scan copy constrained to leanness, progress and confidence', () => {
+  // LOC-1217 (owner answer 11 Dec 2026, s4): no score, band or progress signal is shown, so the copy promises none.
+  test('keeps scan copy constrained to change and confidence, with no score, band or signal promised', () => {
     const prompt = buildProgressStudioCapturePromptCopy();
     const how = buildProgressStudioHowItWorksCopy();
     expect(prompt).toContain('Add clear front, back and side photos');
-    expect(prompt).toContain('Volyume scans the set for a Score');
-    expect(prompt).toContain('progress signal');
-    expect(prompt).toContain('leanness band');
+    expect(prompt).toContain('broad change');
     expect(prompt).toContain('confidence');
+    expect(`${prompt}\n${how}`).not.toMatch(/Volyume Score|leanness band|progress signal|a Score/);
+    expect(how).toContain('It gives no score and no body rating.');
     expect(prompt).not.toContain('not a body fat estimate');
     expect(prompt).toContain(QUALITY_FIRST_CAPTURE_NOTE);
-    expect(how).toContain('Volyume Score is our own progress read from repeatable photos');
     expect(how).toContain('still save it to the photo library');
     expect(how).toContain('cannot use one photo as proof of readiness');
     expect(how).toContain('once a week');

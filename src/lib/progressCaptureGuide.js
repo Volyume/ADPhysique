@@ -51,7 +51,7 @@ export const BASELINE_FIRST_POSE_SENTENCE = 'These become your reference set.';
 // A flagged first-ever pose gets a firmer (still advisory, never blocking)
 // retake nudge on top of the existing analysis copy, because a poorly framed
 // first photo propagates its own error into every future comparison. Offered
-// as an invitation, not a warning; "Save without score" stays available.
+// as an invitation, not a warning; "Save without a reading" stays available.
 export function firstPoseRetakeCopy(baseCopy) {
   if (!baseCopy) return baseCopy;
   return `This first photo becomes your reference for every future comparison, so it is worth getting right. ${baseCopy}`;
@@ -107,7 +107,8 @@ export function getPoseCaptureGuidance(pose) {
 export function buildProgressStudioCapturePromptCopy() {
   return [
     'Add clear front, back and side photos from the camera or your photo library.',
-    'Volyume scans the set for a Score, leanness band, progress signal and confidence.',
+    // s4 (LOC-1217, owner answer 11 Dec 2026): no score or band is shown, so none is promised.
+    'Volyume reads the set for broad change, with a confidence level for that reading.',
     'Repeat the same room, light, distance and camera height each week.',
     QUALITY_FIRST_CAPTURE_NOTE,
   ].join('\n\n');
@@ -232,8 +233,8 @@ export function buildProgressStudioHowItWorksCopy() {
     `Useful photo standard: ${SETUP_STANDARD.join(', ')}.`,
     `Photo set sequence: ${PROGRESS_SCAN_SEQUENCE.join(', ')}.`,
     `Avoid ${PROGRESS_STUDIO_AVOID.join(', ')}.`,
-    'Volyume Score is our own progress read from repeatable photos. It shows a score, leanness band, progress signal, confidence and the reason confidence changed.',
-    'If a set is not clear enough for a score, Volyume should still save it to the photo library.',
+    'The photo reading is our own read of change between repeatable photos. It shows whether a change was seen, how confident that is and the reason confidence changed. It gives no score and no body rating.',
+    'If a set is not clear enough to read, Volyume should still save it to the photo library.',
     'The coach may use broad trend direction as low-confidence context. It cannot use one photo as proof of readiness or a reason to make aggressive changes.',
     'Use progress photos once a week. Retake sooner only when you are fixing a poor photo set.',
   ].join('\n\n');

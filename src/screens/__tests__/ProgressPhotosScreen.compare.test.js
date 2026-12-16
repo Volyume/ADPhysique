@@ -134,7 +134,7 @@ import { WELLBEING_KEY } from '../../lib/wellbeing';
 import { listProgressPhotos, deleteProgressPhoto } from '../../lib/progressPhotos';
 import { deletePhotoMeta, getPhotoMetaMap } from '../../lib/progressPhotoMeta';
 import { deleteProgressScanSession, listProgressScanEntries } from '../../lib/progressScanStore';
-import { PROGRESS_SCAN_HIDE_EXACT_KEY } from '../../lib/progressScanPreferences';
+import { PROGRESS_PHOTO_DISCLOSURE_AGREED_KEY, PROGRESS_SCAN_HIDE_EXACT_KEY } from '../../lib/progressScanPreferences';
 import usePhotoSuppression from '../../hooks/usePhotoSuppression';
 import ProgressPhotosScreen, { filterAndSort } from '../ProgressPhotosScreen';
 import PhotoDateRangeSheet from '../../components/PhotoDateRangeSheet';
@@ -172,6 +172,8 @@ async function render(photos = [NEW, MID, OLD], {
   usePhotoSuppression.mockReturnValue(suppressed);
   await AsyncStorage.setItem(WELLBEING_KEY, mode);
   await AsyncStorage.setItem(PROGRESS_SCAN_HIDE_EXACT_KEY, 'false');
+  // p9 / F-100 (LOC-1217): these flows run after the photo disclosure has been agreed.
+  await AsyncStorage.setItem(PROGRESS_PHOTO_DISCLOSURE_AGREED_KEY, 'true');
   listProgressPhotos.mockResolvedValue(photos); // newest first, like the lib
   listProgressScanEntries.mockResolvedValue(scans);
   let tree;
@@ -482,7 +484,7 @@ describe('ProgressPhotosScreen compare entry', () => {
     expect(text).not.toContain('Compare Volyume Scores');
   });
 
-  test('same-day photo sets show the score from the scan that owns the cover photo', async () => {
+  test('same-day photo sets show the figures from the scan that owns the cover photo, never a number', async () => {
     const day = new Date(2026, 5, 20).getTime();
     const early = { name: `${day + 3600000}.jpg`, uri: `file:///photos/${day + 3600000}.jpg`, ts: day + 3600000 };
     const late = { name: `${day + 7200000}.jpg`, uri: `file:///photos/${day + 7200000}.jpg`, ts: day + 7200000 };
@@ -491,15 +493,17 @@ describe('ProgressPhotosScreen compare entry', () => {
       [late.name]: { name: late.name, takenAt: late.ts, pose: 'front', weightKg: null, note: null },
     });
     const scans = [
-      { id: 'scan-early', status: 'complete', requiredPosesComplete: true, capturedAt: early.ts, signals: { physiqueAssessment: { visualLeannessScore: 22 } }, assets: [{ id: 'early-front', pose: 'front', photoName: early.name, uri: early.uri, takenAt: early.ts }] },
-      { id: 'scan-late', status: 'complete', requiredPosesComplete: true, capturedAt: late.ts, signals: { physiqueAssessment: { visualLeannessScore: 88 } }, assets: [{ id: 'late-front', pose: 'front', photoName: late.name, uri: late.uri, takenAt: late.ts }] },
+      { id: 'scan-early', status: 'complete', requiredPosesComplete: true, capturedAt: early.ts, signals: { physiqueAssessment: { visualLeannessScore: 22, scanConfidenceTier: 'low' } }, assets: [{ id: 'early-front', pose: 'front', photoName: early.name, uri: early.uri, takenAt: early.ts }] },
+      { id: 'scan-late', status: 'complete', requiredPosesComplete: true, capturedAt: late.ts, signals: { physiqueAssessment: { visualLeannessScore: 88, scanConfidenceTier: 'high' } }, assets: [{ id: 'late-front', pose: 'front', photoName: late.name, uri: late.uri, takenAt: late.ts }] },
     ];
     const tree = await render([late, early], { scans });
     const cardText = JSON.stringify(setJson(tree, late.ts));
 
-    expect(cardText).toContain('"Score"');
-    expect(cardText).toContain('"88/100"');
-    expect(cardText).not.toContain('22/100');
+    // LOC-1217 (s4): the cells are Change and Confidence; the owning scan's tier shows, and no number at all.
+    expect(cardText).toContain('"Confidence"');
+    expect(cardText).toContain('"High"');
+    expect(cardText).not.toContain('"Low"');
+    expect(cardText).not.toMatch(/\/100|"Score"|"88"|"22"/);
   });
 
   test('withheld-score photo sets fall back to normal photo comparison', async () => {

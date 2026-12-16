@@ -13,10 +13,7 @@
 import {
   scanSetupStability, SCAN_CALIBRATION_NOTE,
 } from './progressScanAnalysis';
-import {
-  formatVolyumeScore,
-  progressScanAssessmentForDisplay,
-} from './progressScanDisplay';
+import { progressScanAssessmentForDisplay } from './progressScanDisplay';
 
 // Fixed chip label set (results-ui-and-copy-blueprint.md §2). An unknown or
 // missing tier renders as "Not enough confidence" (scoring blueprint §5: "A
@@ -55,123 +52,124 @@ export function resolveConfidenceTier(scan) {
   return KNOWN_TIERS.has(tier) ? tier : 'not_enough';
 }
 
-// The rendered contract for a single scan's score (scoring-accuracy-and-
+// The rendered contract for a single scan (scoring-accuracy-and-
 // validation-blueprint.md §5 table), reflected here as booleans a caller
-// checks before rendering, plus the accessibility label that always carries
-// the tier alongside the score (results blueprint §8).
+// checks before rendering, plus the accessibility label.
 //
-// `revealed` is caller-owned state (per-scan "Show score anyway" toggle for
-// the Low tier); this function never persists it.
-export function buildScoreTierContract(scan, { suppressed = false, revealed = false } = {}) {
+// s4 (owner answer 11 Dec 2026, register F-105, F-106, F-108, F-110): no
+// surface shows the 0-100 number, the band ladder, the display floor or a
+// point delta, at any confidence tier, and nothing can reveal them. The
+// engine still computes and stores its own figures (the maths is untouched);
+// this contract is the one place a surface learns what it may draw, so it no
+// longer hands out score text, a band label or a reveal affordance at all.
+// What a surface may draw is the confidence tier and the change word below.
+export function buildScoreTierContract(scan, { suppressed = false } = {}) {
   const assessment = progressScanAssessmentForDisplay(scan);
   const hasNumericScore = assessment?.visualLeannessScore != null;
-  const bandLabel = assessment?.leannessBandLabel || null;
-  const scoreText = hasNumericScore ? formatVolyumeScore(assessment.visualLeannessScore) : null;
+  const hidden = {
+    showScore: false,
+    showBand: false,
+    showTrendDirection: false,
+    showTrendSize: false,
+  };
 
   if (suppressed) {
     return {
+      ...hidden,
       tier: null,
       chipLabel: null,
       tierWord: null,
       hasNumericScore,
-      bandLabel: null,
-      scoreText: null,
-      showScore: false,
-      showBand: false,
-      showTrendDirection: false,
-      showTrendSize: false,
-      requiresRevealAffordance: false,
-      revealed: false,
-      caveatText: null,
-      accessibilityLabel: 'Score hidden.',
+      accessibilityLabel: 'Photo figures are off.',
     };
   }
 
-  if (!hasNumericScore) {
-    const chipLabel = confidenceChipLabel('not_enough');
-    return {
-      tier: 'not_enough',
-      chipLabel,
-      tierWord: confidenceTierWord('not_enough'),
-      hasNumericScore: false,
-      bandLabel: null,
-      scoreText: null,
-      showScore: false,
-      showBand: false,
-      showTrendDirection: false,
-      showTrendSize: false,
-      requiresRevealAffordance: false,
-      revealed: false,
-      caveatText: null,
-      accessibilityLabel: `${chipLabel}. No score available.`,
-    };
-  }
-
-  const tier = resolveConfidenceTier(scan);
-
-  if (tier === 'not_enough') {
-    const chipLabel = confidenceChipLabel('not_enough');
-    return {
-      tier,
-      chipLabel,
-      tierWord: confidenceTierWord(tier),
-      hasNumericScore: true,
-      bandLabel,
-      scoreText: null,
-      showScore: false,
-      showBand: false,
-      showTrendDirection: false,
-      showTrendSize: false,
-      requiresRevealAffordance: false,
-      revealed: false,
-      caveatText: null,
-      accessibilityLabel: `${chipLabel}. No score available.`,
-    };
-  }
-
-  if (tier === 'low') {
-    const chipLabel = confidenceChipLabel('low');
-    const show = !!revealed;
-    return {
-      tier,
-      chipLabel,
-      tierWord: confidenceTierWord(tier),
-      hasNumericScore: true,
-      bandLabel,
-      scoreText,
-      showScore: show,
-      showBand: true,
-      showTrendDirection: false,
-      showTrendSize: false,
-      requiresRevealAffordance: true,
-      revealed: show,
-      caveatText: show
-        ? 'This score has low confidence. The band and reasons above are a more reliable guide.'
-        : null,
-      accessibilityLabel: show
-        ? `Volyume Score ${scoreText}, ${chipLabel}.`
-        : `${bandLabel ? `${bandLabel} band. ` : ''}${chipLabel}. Score hidden until you choose Show anyway.`,
-    };
-  }
-
+  const tier = hasNumericScore ? resolveConfidenceTier(scan) : 'not_enough';
   const chipLabel = confidenceChipLabel(tier);
-  const showTrendSize = tier === 'high';
   return {
+    ...hidden,
     tier,
     chipLabel,
     tierWord: confidenceTierWord(tier),
-    hasNumericScore: true,
-    bandLabel,
-    scoreText,
-    showScore: true,
-    showBand: true,
-    showTrendDirection: true,
-    showTrendSize,
-    requiresRevealAffordance: false,
-    revealed: true,
-    caveatText: null,
-    accessibilityLabel: `Volyume Score ${scoreText}, ${chipLabel}.`,
+    hasNumericScore,
+    accessibilityLabel: `${chipLabel}.`,
   };
+}
+
+// ── Change word (register F-107, F-108) ────────────────────────────────────
+// The one wording for "what changed" on every photo surface. It is built from
+// the engine's stored CODES, never from its stored sentences, because sets
+// saved before this change carry "Slight drift", "up 3 points" and "N/100" in
+// their stored text. A higher leanness read is not progress for someone
+// building, so no direction word is shown for anyone: a change is named as a
+// change, never as better or worse, and never with a size.
+export const SCAN_CHANGE_WORD = {
+  not_read: 'Not read',
+  baseline: 'Starting set',
+  not_compared: 'Not compared',
+  unclear: 'Not clear yet',
+  steady: 'Looks steady',
+  changed: 'Change seen',
+};
+
+const CHANGED_SIGNALS = new Set(['clear_positive', 'slight_positive', 'slight_drift', 'clear_drift']);
+
+export function scanChangeKey(scan) {
+  const assessment = progressScanAssessmentForDisplay(scan);
+  if (assessment?.visualLeannessScore == null) return 'not_read';
+  const status = scan?.deltaExplanation?.comparisonStatus ?? null;
+  const signal = assessment?.progressSignal ?? scan?.deltaExplanation?.progressSignal ?? null;
+  if (status === 'baseline' || signal === 'baseline') return 'baseline';
+  if (status === 'not_comparable') return 'not_compared';
+  const tier = resolveConfidenceTier(scan);
+  if (tier === 'low' || tier === 'not_enough') return 'unclear';
+  if (signal === 'holding_steady') return 'steady';
+  if (CHANGED_SIGNALS.has(signal)) return 'changed';
+  const direction = scan?.deltaExplanation?.trendDirection ?? null;
+  if (direction === 'steady') return 'steady';
+  if (direction === 'up' || direction === 'down') return 'changed';
+  return 'unclear';
+}
+
+export function scanChangeWord(scan) {
+  return SCAN_CHANGE_WORD[scanChangeKey(scan)];
+}
+
+// The same rule for a fresh pairwise comparison (explainMeasuredScanDelta's
+// codes), as one calm sentence. Never its stored or returned sentences, which
+// carry point deltas and weight changes.
+export const SCAN_CHANGE_SENTENCE = {
+  not_compared: 'The setup changed too much between these sets for a fair comparison.',
+  unclear: 'Confidence is too low to say whether anything changed between these sets.',
+  steady: 'These sets look broadly the same.',
+  changed: 'A change was seen between these sets. It is a broad visual change, not an exact number, and not a judgement of better or worse.',
+};
+
+export function scanDeltaChangeKey(delta) {
+  if (!delta) return null;
+  if (delta.comparisonStatus !== 'comparable') return 'not_compared';
+  const tier = delta.pairConfidenceTier;
+  if (tier !== 'high' && tier !== 'moderate') return 'unclear';
+  if (delta.progressSignal === 'holding_steady') return 'steady';
+  if (CHANGED_SIGNALS.has(delta.progressSignal)) return 'changed';
+  if (delta.trendDirection === 'steady') return 'steady';
+  if (delta.trendDirection === 'up' || delta.trendDirection === 'down') return 'changed';
+  return 'unclear';
+}
+
+export function scanDeltaChangeSentence(delta) {
+  const key = scanDeltaChangeKey(delta);
+  return key ? SCAN_CHANGE_SENTENCE[key] : null;
+}
+
+// ── Why the figures are off (register F-102) ───────────────────────────────
+// Under the shared withhold the figures are not drawn, and the line that
+// stands in for them says why. The calm wording is the register's own.
+export const PHOTO_FIGURES_OFF_CALM = 'Scores are off while you have calmer mode on.';
+export const PHOTO_FIGURES_OFF_PAUSED = 'Scores are off for now, to keep this space calm.';
+
+export function photoFiguresOffLine({ calm = false } = {}) {
+  return calm ? PHOTO_FIGURES_OFF_CALM : PHOTO_FIGURES_OFF_PAUSED;
 }
 
 // ── Receipts (scoring-accuracy-and-validation-blueprint.md §9) ─────────────
@@ -266,7 +264,7 @@ export function buildScanReceipt(scan, { previousScan = null } = {}) {
     return {
       outcome: 'withheld',
       sentence: scan?.copySummary
-        || 'Progress photos saved. Volyume could not create a useful score from them yet.',
+        || 'Progress photos saved. Volyume could not make a useful reading from them yet.',
       whyLines: reasonCodesToLines(abstentionReasons.length ? abstentionReasons : qualityWarnings),
     };
   }
@@ -283,8 +281,8 @@ export function buildScanReceipt(scan, { previousScan = null } = {}) {
     const setup = previousScan ? scanSetupStability(scan, previousScan) : null;
     return {
       outcome: 'not_comparable',
-      sentence: scan?.deltaExplanation?.summary
-        || 'This photo set is saved, but the setup changed too much for a fair comparison.',
+      // Fixed wording: a stored summary can carry a point delta (F-108).
+      sentence: 'This photo set is saved, but the setup changed too much for a fair comparison.',
       whyLines: setup?.issues?.length ? setupIssuesToLines(setup.issues) : [],
     };
   }
@@ -302,10 +300,10 @@ export function buildScanReceipt(scan, { previousScan = null } = {}) {
   // ("Volyume Score 66/100. Lean band. Scan Confidence: High confidence. Progress Signal: ..."). So the receipt sentence
   // for a scored set carries only what the figures do not: what the measured comparison found, and the calibration
   // honesty line when the provisional anchor engaged. It can be empty, and a caller draws nothing then.
-  const sentence = [
-    scan?.deltaExplanation?.summary || null,
-    assessment?.anchorEngaged === true ? SCAN_CALIBRATION_NOTE : null,
-  ].filter(Boolean).join(' ');
+  // s4 (F-108): the stored comparison summary is no longer read. It spells out the point delta ("up 3 points") and a
+  // weight change, both exact figures the owner asked to take off the photo surfaces; the change word carries the
+  // comparison instead.
+  const sentence = assessment?.anchorEngaged === true ? SCAN_CALIBRATION_NOTE : '';
   return {
     outcome: downgraded ? 'scored_downgraded' : 'scored',
     sentence,
@@ -325,10 +323,17 @@ export function isRecalibratedAssessment(assessment) {
   ));
 }
 
-export const RECALIBRATION_NOTE_TEXT = 'Scores were recalibrated in an update. Your photos are unchanged.';
+export const RECALIBRATION_NOTE_TEXT = 'Photo readings were recalibrated in an update. Your photos are unchanged.';
 
-// ── Meaning moment (results-ui-and-copy-blueprint.md §1, exact copy) ───────
-export const MEANING_MOMENT_TITLE = 'Before your first score';
-export const MEANING_MOMENT_BODY = 'The Volyume Score is worked out from your own photos, combined with your height and weight, to show your progress. '
-  + 'It is not a body fat measurement, a medical assessment, or a comparison with anyone else.';
-export const MEANING_MOMENT_BUTTON = 'Understood';
+// ── Before your first photos (register F-100, p9) ───────────────────────────
+// The meaning text, shown BEFORE the first capture as the photo feature's own
+// point-of-use disclosure, with its own agreement. It adds to the Article 9
+// consent and never replaces or weakens it. It can be re-read at any time
+// from the photo menu and from the info tip on Latest set.
+export const MEANING_MOMENT_TITLE = 'Before your first photos';
+export const MEANING_MOMENT_BODY = 'Volyume reads your own photos, with your height and weight, to show broad change between photo sets taken the same way. '
+  + 'It gives no score and no body rating. It is not a body fat measurement, a medical assessment, or a comparison with anyone else. '
+  + 'You can delete any photo set at any time.';
+export const MEANING_MOMENT_BUTTON = 'Agree and continue';
+export const MEANING_MOMENT_DECLINE = 'Not now';
+export const MEANING_MOMENT_CLOSE = 'Close';
