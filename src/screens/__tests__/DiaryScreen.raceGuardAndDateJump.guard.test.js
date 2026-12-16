@@ -182,7 +182,7 @@ describe('DiaryScreen diary tools', () => {
   // one door to a place. The sheet is still one clear tools sheet opened from
   // the day pager, never a generic alert.
   test('copy lives in a clear tools sheet, not a generic alert, and Trends is not repeated in it', () => {
-    expect(SRC).toMatch(/accessibilityLabel="Open diary tools"/);
+    expect(SRC).toMatch(/onLongPress=\{openDiaryActions\}/);
     expect(SRC).toMatch(/<DayToolsSheet\s+visible=\{diaryToolsOpen\}/);
     expect(DAY_TOOLS_SRC).toMatch(/accessibilityLabel="Diary tools"/);
     expect(DAY_TOOLS_SRC).toMatch(/<SectionLabel heading style=\{styles\.title\}>Day tools<\/SectionLabel>/);
