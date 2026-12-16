@@ -13,7 +13,7 @@
  */
 import { localDayKey } from '../dayKey';
 import { formatDate, joinSep, plural } from '../displayFormat';
-import { formatNumber, formatWithUnit } from '../format';
+import { loadTotal } from '../format';
 
 const DAY_MS = 86400000;
 
@@ -41,7 +41,7 @@ export function lastWorkoutRow(workout, now = Date.now(), lifted = null) {
   const sets = Number(lifted?.setCount > 0 ? lifted.setCount : (workout.setCount ?? workout.set_count));
   const tonnage = Number(lifted?.tonnage);
   const liftedFact = Number.isFinite(tonnage) && Math.round(tonnage) > 0
-    ? `${formatWithUnit(formatNumber(Math.round(tonnage)), lifted?.units === 'lbs' ? 'lbs' : 'kg')} lifted`
+    ? `${loadTotal(tonnage, lifted?.units === 'lbs' ? 'lbs' : 'kg')} lifted`
     : null;
   return {
     id: workout.id,

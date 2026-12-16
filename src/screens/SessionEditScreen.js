@@ -43,6 +43,7 @@ import { useToast } from '../components/Toast';
 import useAppStore from '../store/useAppStore';
 import { getWorkoutById, getWorkoutSetsForWorkout, getExerciseLookup, uid } from '../lib/database';
 import { exerciseTypeOf } from '../lib/exercise/lookup';
+import { gymUnitFor, kgToEntryText, entryTextToKg } from '../lib/gymLoad';
 import {
   draftFromRows, validateSessionDraft, applySessionCorrection, logPastWorkout, SESSION_SET_TYPES,
 } from '../lib/sessionCorrection';
@@ -57,9 +58,27 @@ function fieldsFor(exerciseType, units) {
   switch (exerciseType) {
     case 'reps_only': return { weight: null, reps: 'Reps' };
     case 'duration': return { weight: null, reps: 'Seconds' };
-    case 'distance': return { weight: `Distance (${units === 'kg' ? 'm' : 'yd'})`, reps: 'Seconds' };
+    case 'distance': return { weight: 'Distance (m)', reps: 'Seconds' };
     default: return { weight: `Weight (${units === 'lbs' ? 'lb' : 'kg'})`, reps: 'Reps' };
   }
+}
+
+// F-174: the weight boxes are typed and shown in the gym unit (pounds for a pound user) while every row stays
+// kilograms. Only a load-carrying exercise converts; distance (metres), time and reps-only boxes are not loads.
+const isLoadType = (exerciseType) => !['reps_only', 'duration', 'distance'].includes(exerciseType || 'weight_reps');
+function setTypeIn(s, lookup) {
+  const ex = lookup?.resolve?.({ exerciseId: s.exerciseId, exerciseName: s.exerciseName });
+  return ex ? exerciseTypeOf(ex) : (s.exerciseType || 'weight_reps');
+}
+function draftSetsToEntry(sets, lookup, unit) {
+  return sets.map((s) => (isLoadType(setTypeIn(s, lookup)) ? { ...s, weight: kgToEntryText(s.weight, unit) } : s));
+}
+function draftSetsToStored(sets, lookup, unit) {
+  return sets.map((s) => {
+    if (!isLoadType(setTypeIn(s, lookup)) || unit !== 'lbs' || String(s.weight ?? '').trim() === '') return s;
+    const kgValue = entryTextToKg(s.weight, unit);
+    return Number.isFinite(kgValue) ? { ...s, weight: String(kgValue) } : s;
+  });
 }
 
 // The picked day at the session's own time of day (so editing the date never moves the clock time), or midday for a
@@ -75,6 +94,7 @@ export default function SessionEditScreen({ navigation, route }) {
   const { workoutId = null, mode: modeParam = null } = route?.params || {};
   const mode = modeParam === 'log' || !workoutId ? 'log' : 'edit';
   const { user, session, units = 'kg' } = useAppStore(useShallow(s => ({ user: s.user, session: s.session, units: s.units })));
+  const entryUnit = gymUnitFor(units);
   const t = useTheme();
   const side = usePageSide();
   const toast = useToast();
@@ -111,7 +131,7 @@ export default function SessionEditScreen({ navigation, route }) {
         setOriginalRows(rows);
         setStartedAt(Number(w.startedAt) || Date.now());
         setNotes(typeof w.notes === 'string' ? w.notes : '');
-        setSets(draftFromRows(rows));
+        setSets(draftSetsToEntry(draftFromRows(rows), lk, entryUnit));
         setLoadState('ready');
       } catch (e) {
         logError('SessionEdit.load', e, { workoutId });
@@ -119,7 +139,7 @@ export default function SessionEditScreen({ navigation, route }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [mode, workoutId, retryTick]);
+  }, [mode, workoutId, retryTick, entryUnit]);
 
   // The exercises in the order the person did them, each with its sets in order.
   const groups = useMemo(() => {
@@ -177,8 +197,8 @@ export default function SessionEditScreen({ navigation, route }) {
 
   async function save() {
     if (saving) return;
-    const draft = { startedAt, notes, sets };
-    const check = validateSessionDraft(draft, { lookup, units });
+    const draft = { startedAt, notes, sets: draftSetsToStored(sets, lookup, entryUnit) };
+    const check = validateSessionDraft(draft, { lookup, units: 'kg' });
     if (!check.ok) { appAlert(check.title, check.message); return; }
     setSaving(true);
     try {

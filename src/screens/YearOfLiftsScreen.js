@@ -48,7 +48,7 @@ import { VolyumeMark } from '../components/BrandMark';
 import EmptyState from '../components/EmptyState';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
-import { joinDot, int, kg, unitLabel } from '../lib/format';
+import { joinDot, int, kg, loadTotal, unitLabel } from '../lib/format';
 
 // How long each story card holds before auto-advancing (Instagram-story feel).
 const STORY_MS = 5000;
@@ -208,7 +208,7 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
       tone: 'primary',
       value: lifetime.sessions.toLocaleString('en-GB'),
       unit: lifetime.sessions === 1 ? 'session, lifetime' : 'sessions, lifetime',
-      caption: `${kg(lifetime.tonnage, { units: u })} lifted and ${lifetime.reps.toLocaleString('en-GB')} reps, all time.`,
+      caption: `${loadTotal(lifetime.tonnage, u)} lifted and ${lifetime.reps.toLocaleString('en-GB')} reps, all time.`,
     });
   }
 
@@ -459,7 +459,7 @@ export function buildBlockCards(data, units) {
     type: 'stat', icon: 'layers', tone: 'primary',
     value: data.totalSessions.toLocaleString('en-GB'),
     unit: data.totalSessions === 1 ? 'session' : 'sessions',
-    caption: `${joinDot(`${int(data.totalSets)} sets`, `${kg(Math.round(Number(data.tonnage) || 0), { units: u })} moved`)}.`,
+    caption: `${joinDot(`${int(data.totalSets)} sets`, `${loadTotal(Number(data.tonnage) || 0, u)} moved`)}.`,
   });
 
   // FB-23 (D96): "Recover well, then go again" told a user who had just

@@ -30,7 +30,7 @@ jest.mock('@expo/vector-icons/Ionicons', () => (props) => {
 });
 
 import {
-  joinDot, int, pct, minutes, kg, signedKg, kgByReps,
+  joinDot, int, pct, minutes, kg, signedKg, kgByReps, loadIn,
   NBSP, GAP, TIMES, MIDDLE_DOT, DOT_JOIN, MINUS,
 } from '../format';
 import { formatLoggedSet } from '../workoutHelpers';
@@ -93,7 +93,9 @@ describe('kg / signedKg', () => {
     expect(kg('90.0')).toBe(`90${NBSP}kg`);
     expect(kg(1.25)).toBe(`1.25${NBSP}kg`);
     expect(kg(1625)).toBe(`1,625${NBSP}kg`);
-    expect(kg(72.5, { units: 'lbs' })).toBe(`72.5${NBSP}lb`);
+    // F-174: kg() takes STORED kilograms and converts for pounds (72.5 kg is 159.8 lb).
+    expect(kg(72.5, { units: 'lbs' })).toBe(`159.8${NBSP}lb`);
+    expect(kg(61.235, { units: 'lbs' })).toBe(`135${NBSP}lb`);
     expect(kg(123.456, { maxDp: 1 })).toBe(`123.5${NBSP}kg`);
   });
   test('a missing weight prints the fallback, never NaN or undefined', () => {
@@ -114,7 +116,8 @@ describe('kgByReps', () => {
   test('the one way to write a set', () => {
     expect(kgByReps(72.5, 8)).toBe(SET);
     expect(kgByReps('72.5', '8')).toBe(SET);
-    expect(kgByReps(70, 8, { units: 'lbs' })).toBe(`70${NBSP}lb${TIMES}8`);
+    expect(kgByReps(70, 8, { units: 'lbs' })).toBe(`154.3${NBSP}lb${TIMES}8`);
+    expect(kgByReps(61.235, 8, { units: 'lb' })).toBe(`135${NBSP}lb${TIMES}8`);
   });
   test('bodyweight, assistance, no reps and nothing at all', () => {
     expect(kgByReps(0, 12)).toBe(`BW${TIMES}12`);
@@ -170,7 +173,8 @@ describe('AC-2: one set, one string, whichever surface writes it', () => {
 
   test('the share card mirror (which cannot import format.js) writes what kgByReps writes', () => {
     for (const [weight, reps, units] of [[72.5, 8, 'kg'], [100, 5, 'kg'], [1.25, 10, 'kg'], [1625, 1, 'kg'], [225, 3, 'lbs'], [90, 0, 'kg']]) {
-      expect(setString(weight, reps, units)).toBe(kgByReps(weight, reps, { units }));
+      // The card is handed the figure already in the reader's unit (ShareCardScreen converts, F-174).
+      expect(setString(loadIn(weight, units), reps, units)).toBe(kgByReps(weight, reps, { units }));
     }
   });
 });
@@ -178,7 +182,7 @@ describe('AC-2: one set, one string, whichever surface writes it', () => {
 describe('AC-2: the PR share card hero draws the same set (review of e830ac4f3, finding 1)', () => {
   test('the hero runs, joined end to end, are exactly what kgByReps writes', () => {
     for (const [weight, reps, units] of [[72.5, 8, 'kg'], [1002.5, 3, 'kg'], [100, 5, 'kg'], [225, 3, 'lbs'], [1.25, 10, 'kg'], [90, 0, 'kg']]) {
-      const joined = prHeroRuns(weight, reps, units, true).map((r) => r.t).join('');
+      const joined = prHeroRuns(loadIn(weight, units), reps, units, true).map((r) => r.t).join('');
       expect(joined).toBe(kgByReps(weight, reps, { units }));
     }
   });
@@ -213,7 +217,7 @@ describe('AC-2: the PR share card hero draws the same set (review of e830ac4f3, 
   // hand in that file (the PR caption and the two stickers were).
   test('weightString writes what kg() writes', () => {
     for (const [weight, units] of [[1002.5, 'kg'], [1000, 'kg'], [72.333333, 'kg'], [225, 'lbs'], [1080, 'lbs'], [1.25, 'kg'], [92.5, 'kg']]) {
-      expect(weightString(weight, units)).toBe(kg(weight, { units }));
+      expect(weightString(loadIn(weight, units), units)).toBe(kg(weight, { units }));
     }
     expect(weightString(1002.5, 'kg')).toBe('1,002.5\u00a0kg');
     expect(weightString('-', 'kg')).toBe('-\u00a0kg');

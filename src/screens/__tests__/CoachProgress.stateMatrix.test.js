@@ -1063,7 +1063,7 @@ describe('State matrix — O: lb-unit user, unit strings correct throughout', ()
     const { tree, errors } = await mountAnalytics({});
     expect(errors).toEqual([]);
     const training = pillarRow(tree, 'Training');
-    expect(training[0].props.accessibilityLabel).toMatch(/85 lb for 5 reps/);
+    expect(training[0].props.accessibilityLabel).toMatch(/187\.4 lb for 5 reps/); // F-174: 85 stored kg read in pounds
     expect(training[0].props.accessibilityLabel).not.toMatch(/\bkg\b/);
     const body = pillarRow(tree, 'Body');
     // The EWMA weight figure correctly follows bodyWeightUnits (formatBodyWeight).

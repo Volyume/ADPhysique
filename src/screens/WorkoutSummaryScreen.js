@@ -77,7 +77,7 @@ import { syncWorkout } from '../lib/sync';
 import { incrementSessionCount, shouldPromptReview, requestReview } from '../lib/storeReview';
 import { workoutDayMs } from '../lib/workoutDate';
 import { localWeekStartMs, localWeekEndMs } from '../lib/dayKey';
-import { formatNumber, formatWithUnit, DOT_JOIN } from '../lib/format';
+import { loadTotal, DOT_JOIN } from '../lib/format';
 import { formatLoad } from '../lib/displayFormat';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { logError } from '../lib/errorLog';
@@ -1762,7 +1762,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             // regardless of the store's units, mislabelling an lbs user's
             // total. Matches the already-fixed ShareCard sibling (R8/M5,
             // :936: `units === 'lbs' ? 'lbs' : 'kg'`).
-            value={formatWithUnit(formatNumber(Math.round(tonnage || 0)), units === 'lbs' ? 'lbs' : 'kg')}
+            value={loadTotal(tonnage || 0, units === 'lbs' ? 'lbs' : 'kg')}
             label="Total weight lifted"
             tooltip={'Sets × reps × weight, added together. It is a rough guide to how much work you did, and more is not always better.'}
             animateOrder={0}

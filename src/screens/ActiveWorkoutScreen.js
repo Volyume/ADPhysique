@@ -61,7 +61,7 @@ import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { plateCaption } from '../lib/plateCaption';
-import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
+import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet, unitWord } from '../lib/gymLoad';
 import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, barKgFor } from '../lib/warmupRamp';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
@@ -168,7 +168,7 @@ import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import FeatureSeen from '../components/FeatureSeen';
-import { joinDot, kgByReps, unitLabel } from '../lib/format';
+import { joinDot, kgByReps, unitLabel, formatWithUnit, weightFigure } from '../lib/format';
 
 // FQ-3 (D96): rir defaults to NULL. The per-set RIR picker is permanently
 // removed (D14/D19), so no set carries a genuine per-set effort rating, and
@@ -329,7 +329,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // need to participate in the shallow compare, we still pull them
   // off the store via the selector.
   const store = useAppStore(useShallow(s => ({
-    user: s.user, units: s.units,
+    user: s.user,
     activeWorkout: s.activeWorkout,
     workoutExercises: s.workoutExercises,
     currentExerciseIndex: s.currentExerciseIndex,
@@ -357,7 +357,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     bodyWeightUnits: s.bodyWeightUnits,
   })));
   const {
-    user, units, activeWorkout, workoutExercises, currentExerciseIndex,
+    user, activeWorkout, workoutExercises, currentExerciseIndex,
     setCurrentExerciseIndex, addExerciseToWorkout, addSetToCurrentExercise,
     updateSetInCurrentExercise, removeSetFromCurrentExercise, session,
     startRestTimer: startRestTimerStore, defaultRestSeconds, autoStartRestTimer, openRestViewAfterLog, workoutPrefsLoaded, loadWorkoutPrefs,
@@ -370,6 +370,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // sets, the records and the engine all hold kg text/numbers. The conversion happens at the edges of
   // the logger: the open well's text, the wells, the Last cells, the steps and the figures drawn.
   const entryUnit = gymUnitFor(bodyWeightUnits);
+  // F-174: the logger's own `units` is the STORAGE unit (always kilograms, metres for distance), whatever the
+  // person reads in: the store's gym unit now follows the body unit, and the logger converts through
+  // entryUnit / loadLb at its edges instead. Engine, records and distance wording keep this value.
+  const units = 'kg';
   // Growth telemetry: every rest timer start is counted for the session summary.
   const startRestTimer = (seconds) => {
     bumpSessionCount('rest_timer_uses', activeWorkout?.id);
@@ -1415,8 +1419,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // (layoff, consecutive miss). Shown ONLY in the Exercise info sheet, never
   // on the set card (founder order 2026-08-17).
   const prescriptionReason = useMemo(
-    () => (packet ? prescriptionReasonCopy(explainPrescription(packet)) : null),
-    [packet],
+    () => (packet ? prescriptionReasonCopy(explainPrescription(packet), entryUnit) : null),
+    [packet, entryUnit],
   );
 
   // The Wave-3 readinessDrivesTarget seniority flag retired with the
@@ -1691,7 +1695,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       if (setTableKind === 'distance') return `${e.weight || 0} ${units === 'kg' ? 'm' : 'yd'}, ${formatSeconds(Number(e.reps))}`;
       const repsWord = `${e.reps} ${plural(Number(e.reps), 'rep')}`;
       if (setTableKind === 'reps_only') return repsWord;
-      return `${showLoad(parseDecimalInput(e.weight), units)} for ${repsWord}`;
+      // e.weight is the typed text, already in the entry unit: written, not converted.
+      return `${formatWithUnit(weightFigure(parseDecimalInput(e.weight), 1), unitWord(entryUnit))} for ${repsWord}`;
     };
     const phrases = plan.map(phrase);
     const same = phrases.every((x) => x === phrases[0]);
@@ -6402,7 +6407,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (!Array.isArray(groups) || groups.length === 0) return null;
     const parts = groups
       .filter((g) => Array.isArray(g?.sets) && g.sets.length > 0)
-      .map((g) => `${g.exercise?.name ?? 'Earlier exercise'}: ${g.sets.map((x) => formatLoggedSet(x, units, g.exercise?.exerciseType).text).join(', ')}`);
+      .map((g) => `${g.exercise?.name ?? 'Earlier exercise'}: ${g.sets.map((x) => formatLoggedSet(x, entryUnit, g.exercise?.exerciseType).text).join(', ')}`);
     return parts.length ? `Logged before the swap. ${parts.join('. ')}` : null;
   })();
   const firstTimeLine = (!isWarmupEntry && workingLogged === 0 && prevWorkingSets.length === 0 && setTableKind === 'weight_reps')

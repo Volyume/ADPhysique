@@ -47,6 +47,7 @@
  */
 
 import { defaultIncrement, calculate1RM } from './algorithms';
+import { kg as formatKg } from './format';
 
 // ── Provenance vocabulary (§17) — exactly 13 codes, one per prescription ──
 export const PROVENANCE = Object.freeze({
@@ -1233,11 +1234,12 @@ export function explainPrescription(packet) {
 /**
  * G2 / item 17: the Exercise info sheet's wording for explainPrescription's
  * output, in the "Eased for today" style (title, reason, signal). Returns
- * null when nothing needs explaining. Kilograms only (gym weights).
+ * null when nothing needs explaining. The weights are stored kilograms; `units`
+ * ('kg' | 'lbs') is the unit the person reads them in (F-174).
  * @returns {({title:string, reason:string, signal:string}|null)}
  */
-export function prescriptionReasonCopy(reasons) {
-  const kg = (n) => `${Number(Number(n).toFixed(2))} kg`;
+export function prescriptionReasonCopy(reasons, units = 'kg') {
+  const kg = (n) => (units === 'lbs' ? formatKg(n, { units: 'lbs' }) : `${Number(Number(n).toFixed(2))} kg`);
   if (reasons?.layoff) {
     const { days, fromWeight, toWeight } = reasons.layoff;
     return {

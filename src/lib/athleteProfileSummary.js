@@ -5,7 +5,6 @@ import {
   matchStandardKey,
   summariseStrengthStanding,
 } from './strengthStandards';
-import { kgToLbs } from './units';
 
 function completedWorkoutRows(workouts) {
   return (workouts || []).filter(w => !!(w?.isCompleted ?? w?.is_completed));
@@ -18,10 +17,11 @@ function latestCompletedWorkoutAt(workouts) {
     .sort((a, b) => b - a)[0] ?? null;
 }
 
-function bodyweightForLiftUnits(weightKg, units) {
+// Lifts are stored in kilograms whatever unit they are read in (F-174), so the
+// standards ratio is kilograms over kilograms: bodyweight never converts here.
+function bodyweightForLiftUnits(weightKg) {
   if (!weightKg) return null;
-  const value = units === 'lbs' ? kgToLbs(weightKg) : weightKg;
-  return Math.round(value * 10) / 10;
+  return Math.round(weightKg * 10) / 10;
 }
 
 export function buildAthleteProfileSummary({
@@ -33,11 +33,11 @@ export function buildAthleteProfileSummary({
   metrics,
   scan,
   userProfile,
-  units,
+  units: _units,
 }) {
   const rows = buildLiftProgressRows(sets, exercises);
   const bwKg = latestWeight?.weightKg ?? userProfile?.weightKg ?? userProfile?.bodyWeightKg ?? null;
-  const bwForLiftUnits = bodyweightForLiftUnits(bwKg, units);
+  const bwForLiftUnits = bodyweightForLiftUnits(bwKg);
   const liftEntries = [];
 
   if (bwForLiftUnits) {

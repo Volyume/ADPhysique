@@ -96,7 +96,7 @@ describe('BlockReflectionScreen tonnage/volume figures respect the store unit (l
   test('the "Total weight lifted" stat tile shows lbs, never kg, for an lbs user', async () => {
     const tree = await render();
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('42,000\u00a0lb');
+    expect(text).toContain('92,594\u00a0lb');
     expect(text).not.toContain('42,000\u00a0kg');
   });
 
@@ -109,13 +109,13 @@ describe('BlockReflectionScreen tonnage/volume figures respect the store unit (l
     const tree = await render();
     const text = flattenText(tree.toJSON());
     expect(text).not.toContain('lifted in total');
-    expect(text.match(/42,000/g) || []).toHaveLength(1);
+    expect(text.match(/92,594/g) || []).toHaveLength(1);
   });
 
   test('the "Best session" volume shows lbs, never kg, for an lbs user', async () => {
     const tree = await render();
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('5,000\u00a0lb');
+    expect(text).toContain('11,023\u00a0lb');
     expect(text).not.toContain('5,000\u00a0kg');
   });
 });

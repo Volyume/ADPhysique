@@ -270,9 +270,9 @@ describe('formatLoggedSet — exercise_type aware read-back', () => {
     expect(formatLoggedSet({ weight: 400, actualReps: 90 }, 'kg', 'distance'))
       .toEqual({ text: '400m · 1:30', showE1RM: false });
   });
-  test('distance uses yards for a non-metric unit', () => {
+  test('distance stays in metres whatever unit gym weights are read in (F-174: a distance is not a load)', () => {
     expect(formatLoggedSet({ weight: 400, actualReps: 90 }, 'lbs', 'distance'))
-      .toEqual({ text: '400yd · 1:30', showE1RM: false });
+      .toEqual({ text: '400m · 1:30', showE1RM: false });
   });
   test('snake_case actual_reps is read when actualReps is absent', () => {
     expect(formatLoggedSet({ weight: 80, actual_reps: 10 }, 'kg', 'weight_reps'))

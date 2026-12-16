@@ -225,6 +225,67 @@ export function minutes(n, opts = {}) {
   return `${formatDecimal(m, 0)}${NBSP}min`;
 }
 
+// ─── Gym load unit (kg ⇄ lb), converted HERE, at the producer (F-174) ───────
+// Every gym weight is STORED in kilograms (database, store, sync, engine).
+// `units` on kg(), kgByReps(), setParts() and loadIn() is the unit the person
+// reads gym weights in ('kg', or 'lbs'/'lb' for a pound user: gymUnitFor in
+// gymLoad.js maps the body-weight unit to it). A caller always hands in the
+// STORED kilograms; this file converts for pounds, so no screen, share card or
+// post has to remember to. Pounds are shown to one decimal at most.
+export const KG_PER_LB = 0.45359237;
+
+/** True for either spelling the app uses for pounds: 'lbs' (stored) or 'lb' (written). */
+export function isPoundUnit(units) {
+  return units === 'lbs' || units === 'lb';
+}
+
+/** Kilograms to a pound figure, one decimal (the one rounding for every pound figure). */
+export function kgToLb(kgValue) {
+  return Math.round((Number(kgValue) / KG_PER_LB) * 10) / 10;
+}
+
+/**
+ * A STORED kilogram load as a number in the unit it is read in. Kilograms are
+ * returned as they came; non-numeric input is returned unchanged.
+ * @param {number|string} kgValue
+ * @param {string} [units]
+ */
+export function loadIn(kgValue, units) {
+  if (!isPoundUnit(units)) return kgValue;
+  const n = Number(kgValue);
+  if (kgValue == null || kgValue === '' || !Number.isFinite(n)) return kgValue;
+  return kgToLb(n);
+}
+
+/**
+ * A figure labelled in a unit back to STORED kilograms: pounds are converted,
+ * kilograms returned as they came. For data that carries its own unit label
+ * (a Community post's payload), so the reader can show it in THEIR unit.
+ * @param {number|string} value
+ * @param {string} [units] the unit the figure is labelled in
+ */
+export function toStoredKg(value, units) {
+  if (!isPoundUnit(units)) return value;
+  const n = Number(value);
+  if (value == null || value === '' || !Number.isFinite(n)) return value;
+  return Math.round(n * KG_PER_LB * 1000) / 1000;
+}
+
+/**
+ * A total of STORED kilograms (tonnage, volume) written in the unit it is read
+ * in, as a whole number: "1,625 kg", "3,583 lb". It rounds AFTER converting, so
+ * a caller hands in the raw kilograms (rounding first would drift a pound
+ * total by one). Non-finite input returns the fallback.
+ * @param {number|string} kgValue
+ * @param {string} [units]
+ * @param {{ fallback?: string }} [opts]
+ */
+export function loadTotal(kgValue, units, opts = {}) {
+  const n = Number(loadIn(kgValue, units));
+  if (kgValue == null || kgValue === '' || !Number.isFinite(n)) return opts.fallback ?? '';
+  return formatWithUnit(formatDecimal(Math.round(n), 0), units || 'kg');
+}
+
 // The weight figure alone: whole numbers stay whole, otherwise up to two
 // decimals with no trailing zero (92.5 keeps its half plate, 1.25 its
 // microplate, 90 is "90"), en-GB grouped above a thousand ("1,625").
@@ -235,16 +296,17 @@ export function weightFigure(n, maxDp = 2) {
 }
 
 /**
- * A weight with its unit ("72.5 kg"). `units` is whatever label the caller
- * already shows ('kg', 'lbs', written "lb"); no conversion happens here. Non-finite input
- * returns the fallback (default '').
+ * A weight with its unit ("72.5 kg"). `value` is the STORED kilograms;
+ * `units` is the unit it is read in ('kg', or 'lbs' written "lb"), and pounds
+ * are converted here (loadIn). Non-finite input returns the fallback (default '').
  * `maxDp` caps the decimals (default 2, so a 1.25 kg plate keeps its second
  * decimal; an estimated max passes 1).
  * @param {number|string} value
  * @param {{ units?: string, fallback?: string, maxDp?: number }} [opts]
  */
 export function kg(value, opts = {}) {
-  const fig = weightFigure(value, opts.maxDp);
+  const lb = isPoundUnit(opts.units);
+  const fig = weightFigure(loadIn(value, opts.units), opts.maxDp ?? (lb ? 1 : undefined));
   if (!fig) return opts.fallback ?? '';
   return formatWithUnit(fig, opts.units || 'kg');
 }
@@ -320,7 +382,7 @@ export function setParts(weight, reps, opts = {}) {
   let figure = '';
   let unit = '';
   if (hasWeight) {
-    figure = weightFigure(w);
+    figure = weightFigure(loadIn(w, opts.units), isPoundUnit(opts.units) ? 1 : undefined);
     const shownUnit = opts.showUnit === false ? '' : units;
     unit = opts.assisted ? `${shownUnit} assistance`.trim() : shownUnit;
   } else if (r && opts.noLoad !== null) {

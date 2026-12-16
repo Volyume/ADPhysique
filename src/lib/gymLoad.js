@@ -15,13 +15,13 @@
  * decimal, so kg -> lb -> kg returns the stored value and a set edited and
  * saved again never drifts.
  *
- * Pure, no I/O, deterministic. This module does NOT change lib/format.js:
- * every other surface keeps showing kilograms with a kg label until 20c-3
- * makes the formatter convert at its producer.
+ * Pure, no I/O, deterministic. lib/format.js is the producer that converts
+ * (kg(), kgByReps(), setParts(), loadIn(), loadTotal()): every surface hands
+ * it stored kilograms and the person's gym unit (F-174, LOC-1210).
  */
-import { kg as formatKg, kgByReps as formatKgByReps } from './format';
+import { kg as formatKg, kgByReps as formatKgByReps, KG_PER_LB, kgToLb, isPoundUnit } from './format';
 
-export const KG_PER_LB = 0.45359237;
+export { KG_PER_LB, kgToLb, isPoundUnit };
 
 const roundTo = (n, dp) => {
   const f = 10 ** dp;
@@ -34,11 +34,6 @@ const roundTo = (n, dp) => {
  */
 export function gymUnitFor(bodyWeightUnits) {
   return bodyWeightUnits === 'lbs' ? 'lbs' : 'kg';
-}
-
-/** Kilograms to a pound figure, one decimal. */
-export function kgToLb(kg) {
-  return roundTo(Number(kg) / KG_PER_LB, 1);
 }
 
 /** Pounds to kilograms, three decimals (what is stored). */
@@ -84,9 +79,7 @@ export function kgToUnit(kg, unit) {
 }
 
 /** True for either spelling the app uses for pounds: 'lbs' (stored) or 'lb' (written). */
-export function isPounds(unit) {
-  return unit === 'lbs' || unit === 'lb';
-}
+export const isPounds = isPoundUnit;
 
 /** The unit as written next to a figure: "lb" or "kg". */
 export function unitWord(unit) {
@@ -105,10 +98,11 @@ export function loadFigure(kg, unit) {
 /** "135 lb" or "61.2 kg": a stored kg load written in the gym unit (pounds to one decimal, kg exactly as before). */
 export function showLoad(kgValue, unit, opts = {}) {
   const lb = isPounds(unit);
-  return formatKg(loadFigure(kgValue, unit), { ...opts, units: unitWord(unit), maxDp: opts.maxDp ?? (lb ? 1 : undefined) });
+  // format.js converts the stored kilograms for pounds (F-174).
+  return formatKg(kgValue, { ...opts, units: unitWord(unit), maxDp: opts.maxDp ?? (lb ? 1 : undefined) });
 }
 
 /** "135 lb × 8" or "61.2 kg × 8": a stored kg set written in the gym unit. */
 export function showSet(kgValue, reps, unit, opts = {}) {
-  return formatKgByReps(loadFigure(kgValue, unit), reps, { ...opts, units: unitWord(unit) });
+  return formatKgByReps(kgValue, reps, { ...opts, units: unitWord(unit) });
 }

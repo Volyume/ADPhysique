@@ -46,11 +46,15 @@ export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
  * block on track", opening the block-shape sheet, the production chip's own tap),
  * the two review rows, and the coach's brief when it has a real signal (one plain
  * row with its Dismiss, no longer standing between the workout and Start).
+ * When the weekly check-in IS open (F-127) its row is the one unmistakable entry: it carries its own
+ * "Check in" action, as the Nutrition row carries "Log food" (a row with a trailing action has no
+ * chevron), so it cannot be lost behind a dismissed or outranked "needs you" line. Until then it
+ * stays the plain row the approved frame draws.
  * "Next check-in" reads the one set of check-in words ("In 5 days", "Tomorrow",
  * "Check-in is open") and nothing else; the weigh-in count is stated once, in "Your week".
  *
  * @param {{ latestReview: {date:string,onPress:Function}|null,
- *   nextCheckIn: {countdown:string,onPress:Function}|null,
+ *   nextCheckIn: {countdown:string,onPress:Function,open?:boolean}|null,
  *   block?: {line:string,onPress:Function}|null,
  *   brief?: {text:string,onDismiss:Function}|null }} props
  */
@@ -61,7 +65,24 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
     <View testID="today-coaching">
       <SectionHeader title="Coaching" linkLabel={block?.line} onLinkPress={block?.onPress} />
       {latestReview ? <TodayRow first label="Latest review" detail={latestReview.date} onPress={latestReview.onPress} testID="today-latest-review" /> : null}
-      {nextCheckIn ? (
+      {nextCheckIn && nextCheckIn.open ? (
+        <TodayRow
+          first={!latestReview}
+          chevron={false}
+          label="Next check-in"
+          detail={nextCheckIn.countdown}
+          trailing={(
+            <TodayTextAction
+              label="Check in"
+              icon={null}
+              accessibilityLabel="Weekly check-in is open. Check in"
+              onPress={nextCheckIn.onPress}
+              testID="today-checkin-action"
+            />
+          )}
+          testID="today-next-checkin"
+        />
+      ) : nextCheckIn ? (
         <TodayRow
           first={!latestReview}
           label="Next check-in"

@@ -4,6 +4,7 @@ import { A11Y_PREFS_KEY, loadA11yPrefs } from '../lib/accessibilityPrefs';
 import { USAGE_DATA_CONSENT_KEY, loadPrivacyPrefs, usageDataConsentValue } from '../lib/privacyPrefs';
 import { safeIntInRange } from '../lib/nativeSafe';
 import { clampBarKg } from '../lib/warmupRamp';
+import { gymUnitFor } from '../lib/gymLoad';
 
 // Auto-instrumentation lives in observability.js. Wrapping the store
 // once at module evaluation means every action call gets a
@@ -1228,7 +1229,7 @@ const useAppStore = create((set, get) => ({
         trainingFocus: cloudData.training_focus ?? 'bodybuilding',
         trainingAgeYears: cloudData.training_age ?? null,
         primaryEquipment: cloudData.primary_equipment ?? null,
-        units: 'kg', // kg-only; ignore any legacy lbs value from the cloud
+        units: gymUnitFor(get().bodyWeightUnits), // the gym unit follows the body-weight unit (F-174)
         barWeight: cloudData.bar_weight ?? 20,
         // Trial cascade fields. The Subscription / ProUpgrade / CoachOutput
         // screens resolve a user's paid/trial stage off userProfile via
@@ -1256,7 +1257,7 @@ const useAppStore = create((set, get) => ({
       if (staleUid()) return;
       set({
         userProfile: profile,
-        units: profile.units,
+        units: gymUnitFor(get().bodyWeightUnits),
         barWeight: profile.barWeight,
         userProfileFieldUpdatedAt: hydratedTimestamps,
       });
@@ -2258,34 +2259,29 @@ const useAppStore = create((set, get) => ({
   // here until D220 addendum 36; the record is a line of the exercise card
   // now (RecordLine), with no store state.
 
-  // Gym weight units (barbells, dumbbells). kg-only (UK): lbs was removed,
-  // so this is always 'kg'. setUnits coerces anything else to 'kg' and any
-  // legacy cloud/profile value is forced to 'kg' on load, so no historical
-  // lbs setting survives.
+  // Gym weight unit the person READS gym weights in ('kg' | 'lbs'), F-174. It is
+  // never chosen on its own: it follows the body-weight unit (gymUnitFor, the
+  // rule on LOC-1096) and is re-derived after every state change by the
+  // subscription at the foot of this file, so a profile hydrate, a cloud
+  // pull or setBodyWeightUnits cannot leave it stale. Stored loads stay
+  // kilograms; lib/format.js converts for pounds at display.
   units: 'kg',
+  // Kept for the legacy callers: there is no separate gym-unit setting, so
+  // this re-derives from the body-weight unit and writes nothing else.
   setUnits: async (_units) => {
-    const units = 'kg';
-    set({ units });
-    const { user, userProfile, _stampProfileFields } = get();
-    if (user?.id) {
-      const updated = { ...(userProfile || {}), units };
-      const key = PROFILE_KEY_PFX + user.id;
-      const value = JSON.stringify(updated);
-      try { await AsyncStorage.setItem(key, value); } catch (_) {}
-      set({ userProfile: updated });
-      _stampProfileFields(['units']);
-      await _persistProfileTimestamps(user.id, get().userProfileFieldUpdatedAt);
-      pushPrefSoon(user.id, key, value);
-    }
+    set({ units: gymUnitFor(get().bodyWeightUnits) });
   },
 
   // Body weight units, 'st' | 'kg' | 'lbs'. Default 'st' (UK convention).
   bodyWeightUnits: 'st',
   setBodyWeightUnits: async (bwu) => {
-    set({ bodyWeightUnits: bwu });
+    // The gym unit is written WITH the body unit, in one set, so no listener or
+    // render between the two ever reads the old one (F-174).
+    const gymUnit = gymUnitFor(bwu);
+    set({ bodyWeightUnits: bwu, units: gymUnit });
     const { user, userProfile, _stampProfileFields } = get();
     if (user?.id) {
-      const updated = { ...(userProfile || {}), bodyWeightUnits: bwu };
+      const updated = { ...(userProfile || {}), bodyWeightUnits: bwu, units: gymUnit };
       const key = PROFILE_KEY_PFX + user.id;
       const value = JSON.stringify(updated);
       try { await AsyncStorage.setItem(key, value); } catch (_) {}
@@ -2633,6 +2629,16 @@ useAppStore.subscribe((state, prev) => {
   if (was === now) return;
   applyTelemetryEnabled(false);
   useAppStore.setState({ privacy: { analyticsConsent: false }, privacyLoaded: false });
+});
+
+// GUARD, not the producer (F-174): every writer sets `units` from the
+// body-weight unit itself (setBodyWeightUnits here, the session-restore hydrate
+// in RootNavigator, onboarding, the profile push in sync/tables/profiles.js).
+// This only catches a future writer that sets bodyWeightUnits on its own;
+// unitsEverywhere.loc1210.round3.test.js pins each writer without it.
+useAppStore.subscribe((state) => {
+  const derived = gymUnitFor(state.bodyWeightUnits);
+  if (state.units !== derived) useAppStore.setState({ units: derived });
 });
 
 export default useAppStore;

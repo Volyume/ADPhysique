@@ -230,7 +230,8 @@ describe('part 2: plain-language trend interpretation', () => {
 
   test('pounds labelling follows the units flag, written "lb"', () => {
     const r = build({ units: 'lbs' });
-    expect(r.interpretation).toContain('0.4 lb');
+    // F-174: the trend delta is stored kilograms; a pound reader reads it converted (0.4 kg is 0.9 lb).
+    expect(r.interpretation).toContain('0.9 lb');
   });
 
   test('no trend data: honest fallback, nothing fabricated', () => {
