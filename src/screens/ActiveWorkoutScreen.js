@@ -5133,8 +5133,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const report = buildSessionReport(allSets, exerciseLookup ?? loggerExercises);
       // Brief section 7 / decision 5: after a gap of 3 hours or more with no
       // logged set, offer once to keep or correct the duration. Normal
-      // workouts get no prompt. Nothing is ended or discarded either way.
+      // workouts get no prompt. Nothing is ended or discarded either way. The
+      // workout is saved first with the recorded duration (below); the prompt
+      // comes after, so quitting or dismissing it leaves a finished workout.
       let durationMinutes = Math.round(snapshotElapsed / 60);
+      let durationOfferToShow = null;
       try {
         const finishedAt = Date.now();
         const setTimes = allSets.map((r) => r?.createdAt ?? r?.created_at).filter((n) => Number.isFinite(Number(n)) && Number(n) > 0);
@@ -5143,13 +5146,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           setTimes,
           endTime: finishedAt,
         }) : null;
-        if (offer?.needsPrompt) {
-          durationMinutes = await new Promise((resolve) => {
-            durationChoiceRef.current = resolve;
-            setDurationOffer(offer);
-          });
-          setDurationOffer(null);
-        }
+        if (offer?.needsPrompt) durationOfferToShow = offer;
       } catch (_) { /* the duration check never blocks the finish */ }
       const { setCount: totalSets, workingSetCount, tonnage } = report;
       const exerciseNames = report.allExerciseNames;
@@ -5185,6 +5182,30 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         );
       } else {
         await updateWorkout(activeWorkout.id, workoutUpdate);
+      }
+      // The workout is stored with its recorded duration. Now ask about the gap;
+      // a chosen correction is written as an update (the end moves with it, as the
+      // session editor does), and closing the sheet keeps the recorded duration.
+      if (durationOfferToShow) {
+        try {
+          const chosen = await new Promise((resolve) => {
+            durationChoiceRef.current = resolve;
+            setDurationOffer(durationOfferToShow);
+          });
+          const minutes = Number(chosen);
+          if (Number.isInteger(minutes) && minutes >= 1 && minutes !== durationOfferToShow.recordedMinutes) {
+            const startMs = Number(activeWorkout.startedAt) || Number(workoutStartTime);
+            const correction = { durationMinutes: minutes };
+            if (Number.isFinite(startMs) && startMs > 0) correction.endedAt = startMs + minutes * 60000;
+            await updateWorkout(activeWorkout.id, correction);
+            durationMinutes = minutes;
+          }
+        } catch (e) {
+          logError('ActiveWorkoutScreen.durationCorrection', e, { workoutId: activeWorkout.id });
+        } finally {
+          durationChoiceRef.current = null;
+          setDurationOffer(null);
+        }
       }
       // The workout is stored; only now may the lifter turn its structure into a routine.
       try {
