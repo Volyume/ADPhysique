@@ -76,7 +76,7 @@ describe('1. Your plan week: the shared card, from the one view-model (moved to 
     // RE-ANCHORED D214 addendum 6 (lane 4 review S2): the finished flag rides along.
     // RE-ANCHORED addendum 9 (census 6.13): so do the grid's own days
     // (`completedDays`, calValues' dates), which the seven cells light on.
-    expect(TRAIN_HOOK).toMatch(/buildPlanWeekSummary\(\{ position: planContext\.position, sets: allSets, completedDays, finished: !!currentMesoWeek\?\.awaitingDecision \}\)/);
+    expect(TRAIN_HOOK).toMatch(/buildPlanWeekSummary\(\{ position: planContext\.position, sets: allSets, completedDays, finished: !!currentMesoWeek\?\.awaitingDecision, calendarCount: calendarWeekCount \}\)/);
     expect(TRAIN_HOOK).toContain('const completedDays = useMemo(() => calValues.map((v) => v.date), [calValues]);');
     const card = PLANS.indexOf('<WorkoutSequence items={sequence}');
     const start = PLANS.indexOf("title={weekComplete ? 'Do another session' : 'Start workout'}");

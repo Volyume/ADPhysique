@@ -114,6 +114,19 @@ jest.mock('../../components/Chip', () => {
     </TouchableOpacity>
   );
 });
+// The add action ("+ Log weight") is Today's own text action (a Pressable, LOC-1116); here it is the same plain button
+// as the doubles around it, so the suite finds and presses it by its label.
+jest.mock('../../components/home/TodayDesign', () => {
+  const { Text: RNText, TouchableOpacity } = require('react-native');
+  return {
+    ...jest.requireActual('../../components/home/TodayDesign'),
+    TodayTextAction: ({ label, onPress, accessibilityLabel }) => (
+      <TouchableOpacity accessibilityLabel={accessibilityLabel || label} onPress={onPress}>
+        <RNText>{label}</RNText>
+      </TouchableOpacity>
+    ),
+  };
+});
 jest.mock('../../components/Button', () => {
   const { Text: RNText, TouchableOpacity } = require('react-native');
   return ({ title, onPress, disabled, accessibilityLabel }) => (
