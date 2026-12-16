@@ -50,6 +50,7 @@ import {
   subscribePendingChallenge, readInstallReferrerOnce,
 } from '../lib/challenges/pending';
 import { initDatabase, cleanupOrphanRoutineExercises } from '../lib/database';
+import { markStart, markEnd, takeReport as takeBootReport } from '../lib/boot/bootTimeline';
 import { REDESIGN_ENABLED } from '../lib/redesign';
 import { getShellTabs, getTabIcon } from './shellTabs';
 import Icon from '../components/Icon';
@@ -2063,12 +2064,16 @@ export default function RootNavigator() {
         // immediately so a rejection during initDatabase can't surface
         // as unhandled.
         checkFirstRun().catch((e) => _bootLog('warn', 'RootNavigator.bootstrap.checkFirstRun', e));
-        const tierPromise = checkTier().catch((e) => _bootLog('warn', 'RootNavigator.bootstrap.checkTier', e));
+        markStart('tier');
+        const tierPromise = checkTier()
+          .catch((e) => _bootLog('warn', 'RootNavigator.bootstrap.checkTier', e))
+          .finally(() => markEnd('tier'));
 
         // Await the SQLite init so subsequent reads (the getSession-
         // driven hydrators below) can't race against a half-open
         // database.
-        await attemptDbInit();
+        markStart('db');
+        await attemptDbInit().finally(() => markEnd('db'));
 
         // AWAIT checkTier so the local 'pro' value is in the store before
         // refreshTierFromCloud (below) reads it for the beta-demotion
@@ -2093,11 +2098,13 @@ export default function RootNavigator() {
             // state holds (classifyAuthBoot), and the next successful
             // refresh (TOKEN_REFRESHED) publishes the user and lifts it.
             let sessionResult;
+            markStart('session');
             try {
               sessionResult = await client.auth.getSession();
             } catch (readErr) {
               sessionResult = { data: { session: null }, error: readErr };
             }
+            markEnd('session');
             if (classifySessionRead(sessionResult) === 'unresolved') {
               _bootLog('warn', 'RootNavigator.bootstrap.sessionUnresolved', sessionResult?.error);
               setAuthLoading(false);
@@ -2776,6 +2783,12 @@ export default function RootNavigator() {
   const nativeFrameLifts = bootGateResolved || freshInstallOpen;
   useEffect(() => {
     if (!nativeFrameLifts) return;
+    // F-397: one report of where the boot time went, at the moment the
+    // splash lifts (report only).
+    const bootReport = takeBootReport();
+    if (bootReport) {
+      try { require('../lib/errorLog').logInfo('RootNavigator.bootTimeline', 'boot stages', bootReport); } catch (_) {}
+    }
     try {
       // eslint-disable-next-line global-require
       require('expo-splash-screen').hideAsync().catch(() => {});
