@@ -672,8 +672,8 @@ export default function NotificationSettingsScreen({ route }) {
         </AttentionLine>
       )}
 
-      {/* Weigh-in (moved here from Coaching reminders, F-039). Optional, default on: turning it off stops the
-          nudge, never the logging. */}
+      {/* Weigh-in (moved here from Coaching reminders, F-039). Optional, off until the person says yes (F-144):
+          turning it off stops the nudge, never the logging. */}
       <View {...sec('weighin')}><SectionHeader title="Weigh-in" /></View>
       <View style={[styles.section, live.section]}>
         <SettingRow
