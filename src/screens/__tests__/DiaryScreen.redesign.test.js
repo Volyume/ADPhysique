@@ -16,9 +16,10 @@
  *    floating button;
  *  - THE S15 STATE MATRIX on this screen: an open ED flag withholds the
  *    "Higher-calorie day" door and (through the lib's own gate, tested here)
- *    the reminder offer, and does NOT withhold the day's figures (the figures
- *    have no calm or flag gate today, so none is added); a failed flag read
- *    fails closed;
+ *    the reminder offer; since LOC-1214 (F-257, D234, the owner's Yes of
+ *    11 Dec 2026 superseding D75 for these states) calm mode, an open flag
+ *    and a positive SCOFF score also withhold the day's figures (the withheld
+ *    panel, no ring, no "to go"); a failed flag read fails closed;
  *  - the legacy path is untouched: MacroRings, no summary.
  */
 import { create, act } from 'react-test-renderer';
@@ -287,12 +288,50 @@ describe('the legacy rings card is gone from the Diary (LOC-1119, D2)', () => {
 });
 
 describe('S15 matrix on the redesigned Diary', () => {
-  test('open ED flag: no higher-calorie door, the day figures are still shown (no new gate added)', async () => {
+  // LOC-1214 (F-257): the wider chain withholds the day's figures on the mounted screen.
+  const expectWithheld = (tree) => {
+    expect(byId(tree, 'nutrition-summary-withheld').length).toBeGreaterThan(0);
+    expect(byId(tree, 'nutrition-summary-compact')).toHaveLength(0);
+    expect(textOf(tree)).not.toContain('to go');
+    expect(textOf(tree)).not.toMatch(/\bkcal\b/);
+  };
+
+  test('open ED flag: no higher-calorie door, and the day figures are withheld (F-257)', async () => {
     mockGetOpenEdPatternFlag.mockResolvedValue(true);
     getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
     const tree = await mountDiary();
     expect(bankButtons(tree)).toHaveLength(0);
+    expectWithheld(tree);
+  });
+
+  test('calm mode: the day figures are withheld and the higher-calorie door is closed (F-257)', async () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const { WELLBEING_KEY } = require('../../lib/wellbeing');
+    await AsyncStorage.setItem(WELLBEING_KEY, 'calm');
+    try {
+      getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
+      const tree = await mountDiary();
+      expect(bankButtons(tree)).toHaveLength(0);
+      expectWithheld(tree);
+    } finally {
+      await AsyncStorage.removeItem(WELLBEING_KEY);
+    }
+  });
+
+  test('a positive SCOFF score: the day figures are withheld and the door is closed (F-257, F-104 chain)', async () => {
+    useAppStore.setState({ userProfile: { ...useAppStore.getState().userProfile, scoffScore: 2 } });
+    getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
+    const tree = await mountDiary();
+    expect(bankButtons(tree)).toHaveLength(0);
+    expectWithheld(tree);
+  });
+
+  test('a SCOFF score under 2 changes nothing: the figures show (control)', async () => {
+    useAppStore.setState({ userProfile: { ...useAppStore.getState().userProfile, scoffScore: 1 } });
+    getRollupForDay.mockResolvedValue(LOGGED_ROLLUP);
+    const tree = await mountDiary();
     expect(textOf(tree)).toContain('100 g to go');
+    expect(byId(tree, 'nutrition-summary-withheld')).toHaveLength(0);
   });
 
   test('a failed flag read fails closed: no higher-calorie door', async () => {

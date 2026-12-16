@@ -103,6 +103,28 @@ export function withholdsWeightFigures(state) {
 }
 
 /**
+ * The wider chain (owner answer 11 Dec 2026, s2 rows F-257 and F-104; register
+ * fix: "hidden under the wider chain (calm, positive SCOFF, open flag, failed
+ * read)"). The Diary's calorie and macro figures and the Progress Bodyweight
+ * figure are withheld under calm mode, a positive SCOFF score, an open flag, a
+ * failed read, or the unknown state. Wider than withholdsWeightFigures (which
+ * calm alone does not trip) on purpose: these two surfaces print the day's
+ * food numbers and the body's number, the figures the register names.
+ * This supersedes D75's "the ring is visible from day one" for these states
+ * only (decisions register, D75 owner supersession); with none of them, the
+ * ring and figures draw as before.
+ *
+ * Fail closed: no state, the unknown state and a failed read all withhold.
+ *
+ * @param {object|null|undefined} state a deriveSafetyState() result
+ * @returns {boolean}
+ */
+export function withholdsFiguresWiderChain(state) {
+  if (!state || !state.known) return true;
+  return !!state.suppressed || !!state.scoffPositive;
+}
+
+/**
  * May the app ask the person to switch on daily weight reminders?
  * (Founder 2026-11-29, LOC-784 question be108931: hide the prompt in calm
  * mode, under an open eating-concern flag and on a positive screening score.)

@@ -39,6 +39,9 @@ export function EntryRow({
   // navigation, so the row exposes delete as a screen-reader custom action
   // (TalkBack actions menu) when the parent provides a delete handler.
   onAccessibilityDelete = null,
+  // s2 / F-257 (owner answer 11 Dec 2026): under the wider safety chain the
+  // row shows and says the food and its amount only, no calorie or macro figure.
+  figuresWithheld = false,
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
@@ -95,7 +98,11 @@ export function EntryRow({
   // is kept: the P / C / F figures and the time move into the entry sheet that a tap opens (and the row's
   // spoken label still says the macros); the planned, raw / cooked, brand and note facts sit on one quiet
   // second line only when the row has them.
-  const figure = [amountText, `${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`].filter(Boolean).join(' \u00b7 ');
+  const figure = [amountText, figuresWithheld ? null : `${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`].filter(Boolean).join(' \u00b7 ');
+  // What the row says: the food, then its figures unless they are withheld (then its amount, if it has one).
+  const spokenFigures = figuresWithheld
+    ? (amountText ? `, ${amountText}` : '')
+    : `, ${energy}, ${spokenMacros}`;
   const facts = [isPlanned ? 'Planned' : null, weightStateLabel, brand, noteLine, mealLabel].filter(Boolean).join(' \u00b7 ');
   return (
     <Press
@@ -121,10 +128,10 @@ export function EntryRow({
       // A quick add's note is already its name, so it is not said twice.
       label={
         readOnly
-          ? `${name}, ${energy}, ${spokenMacros}.${spokenPlanned}${spokenNote}`
+          ? `${name}${spokenFigures}.${spokenPlanned}${spokenNote}`
           : selectionMode
-            ? `${name}, ${energy}, ${spokenMacros}.${spokenPlanned}${spokenNote} ${selected ? 'Selected' : 'Not selected'}. Tap to toggle.`
-            : `${name}, ${energy}, ${spokenMacros}.${spokenPlanned}${spokenNote} Tap to edit.`
+            ? `${name}${spokenFigures}.${spokenPlanned}${spokenNote} ${selected ? 'Selected' : 'Not selected'}. Tap to toggle.`
+            : `${name}${spokenFigures}.${spokenPlanned}${spokenNote} Tap to edit.`
       }
       // D94 (Campaign 3, Phase 10): the long press is now an accelerator
       // (the edit sheet carries the visible route), but screen-reader users
@@ -155,6 +162,7 @@ export function SwipeableEntryRow({
   selectionMode = false, selected = false, onLongPress, onToggleSelect,
   readOnly = false,
   mealLabel = null,
+  figuresWithheld = false,
 }) {
   const t = useTheme();
   const ref = useRef(null);
@@ -186,6 +194,7 @@ export function SwipeableEntryRow({
         onToggleSelect={onToggleSelect}
         readOnly={readOnly}
         mealLabel={mealLabel}
+        figuresWithheld={figuresWithheld}
         onAccessibilityDelete={() => onDelete?.(entry, () => ref.current?.close?.())}
       />
     </Swipeable>

@@ -10,8 +10,8 @@
  *  - the remaining figures are the one subtraction (target less eaten) in
  *    plain neutral words, and a kilojoule setting is honoured;
  *  - presentation only: nothing here reads the wellbeing, flag or engine
- *    state, so calm mode and an open flag change nothing about the figures
- *    (the S15 table: the figures carry no calm or flag gate today).
+ *    state; the Diary decides the wider-chain withhold and passes `withheld`
+ *    (F-257, D234; pinned in NutritionSummary.withheld.f257.test.js).
  */
 import { create, act } from 'react-test-renderer';
 import { Dimensions } from 'react-native';

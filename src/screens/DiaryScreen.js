@@ -148,6 +148,7 @@ import { parseLocalDay } from '../lib/dayKey';
 import { touchTarget } from '../styles/layout';
 import { getRecentIntakeSummary } from '../lib/food/db';
 import { WELLBEING_KEY, isCalm } from '../lib/wellbeing';
+import { deriveSafetyState, withholdsFiguresWiderChain } from '../lib/safetyState';
 import { resolveMealReminderOfferEligible, MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR } from '../lib/food/mealReminderOffer';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { plural } from '../lib/displayFormat';
@@ -238,12 +239,13 @@ export default function DiaryScreen({ navigation, route }) {
   // and the data effects below stand down so nothing is read or written.
   const coachingSetUp = useCoachingSetUp();
   const {
-    user, calorieBank, sex, energyUnit, periWorkoutSlots,
+    user, calorieBank, sex, energyUnit, periWorkoutSlots, scoffScore,
     dietPreference, mealPlanExcludeFoods, mealPlanExcludeTags,
   } = useAppStore(useShallow((s) => ({
     user: s.user,
     calorieBank: s.userProfile?.calorieBank ?? null,
     sex: s.userProfile?.sex ?? null,
+    scoffScore: s.userProfile?.scoffScore,
     energyUnit: s.accessibility?.energyUnit ?? 'kcal',
     // Pre/Post-workout meal cards are opt-in (off by default, 2026-07-11
     // fix): the same "Around training" preference the meal-plan generator
@@ -311,6 +313,12 @@ export default function DiaryScreen({ navigation, route }) {
   // s2 / F-256 (owner answer 11 Dec 2026): calm mode also closes banking, as
   // it already closes the meal-reminder offer. Fails CLOSED on a read error.
   const [calmOn, setCalmOn] = useState(false);
+  // s2 / F-257 (owner answer 11 Dec 2026, superseding D75 for these states):
+  // the day's calorie and macro figures (the panel's ring and numbers, each
+  // meal's subtotal, each food's figures) are withheld under the wider chain
+  // (calm, a positive SCOFF score, an open flag, a failed read). Starts
+  // withheld, so nothing is drawn before the reads resolve (fail CLOSED).
+  const [figuresWithheld, setFiguresWithheld] = useState(true);
   const [bankSheetVisible, setBankSheetVisible] = useState(false);
   // The safe per-day floor banking must never breach: max(sex floor, FFM floor)
   // (CB-1 blueprint line 90). Computed on load from latest weight + body comp.
@@ -425,6 +433,7 @@ export default function DiaryScreen({ navigation, route }) {
       setTargets(targetsRow);
       setEdFlagOpen(!!edFlag);
       setCalmOn(calmRaw === 'read_failed' || isCalm(calmRaw));
+      setFiguresWithheld(withholdsFiguresWiderChain(deriveSafetyState({ mode: calmRaw, edFlag, scoffScore })));
       setFloorKcal(floor);
       // Only meaningful when the fetch actually ran (see needYesterday).
       setYesterdayEntries(yEntries ?? []);
@@ -442,7 +451,7 @@ export default function DiaryScreen({ navigation, route }) {
       // never leave the skeleton spinning forever (EP-07/UI-02).
       if (loadGuardRef.current.isCurrent(loadToken)) setLoaded(true);
     }
-  }, [userId, selectedDate, sex]);
+  }, [userId, selectedDate, sex, scoffScore]);
 
   // D230 R17, "load once, update in place". After a SINGLE-entry write (a usual
   // chip, a swipe delete and its Undo, the edit sheet's save) the rows and the
@@ -577,8 +586,9 @@ export default function DiaryScreen({ navigation, route }) {
   // there is nothing left for it to collide with.) This single gate governs
   // BOTH whether the control appears AND whether a persisted bank is allowed
   // to display, so a stale bank can never apply once a carve-out closes
-  // banking (review fix #2).
-  const bankingAvailable = !!targets && !targetWasFloored(targets) && !edFlagOpen && !calmOn;
+  // banking (review fix #2). s2 / F-257 sweep: the wider chain (a positive
+  // SCOFF score too) also closes it, as it withholds the day's figures.
+  const bankingAvailable = !!targets && !targetWasFloored(targets) && !edFlagOpen && !calmOn && !figuresWithheld;
 
   // The banked delta to show for the day in view. Zero unless banking is
   // currently allowed, even if a bank is still persisted.
@@ -1920,7 +1930,7 @@ export default function DiaryScreen({ navigation, route }) {
               coaching is set up and targets exist, the totals form (eaten, nothing remaining) otherwise. The
               legacy rings card is gone from the Diary. Nothing is painted before the day has loaded, so the
               approved loading frame is the pager and the skeleton only. A new user still sees the ring and the
-              macro figures (founder device verdict 2026-07-12, D75); a no-target user is offered the way out below.
+              macro figures (founder device verdict 2026-07-12, D75), except under the wider safety chain, where the panel withholds them (owner answer 11 Dec 2026, F-257); a no-target user is offered the way out below.
               The "by meal" breakdown opens from a tap on the panel once anything is logged. */}
           {/* A day that failed to load and has nothing cached draws no summary: "0 kcal, nothing logged yet" would be
               false about a day that never loaded; the load-error state below says so instead. */}
@@ -1932,6 +1942,7 @@ export default function DiaryScreen({ navigation, route }) {
               dayTypeLabel={coachingSetUp ? dayTypeChip : null}
               onOpenBreakdown={viewEntries.length ? () => setBreakdownVisible(true) : undefined}
               footer={summaryFooter}
+              withheld={figuresWithheld}
             />
           ) : null}
           {/* D138 item 4: a user with no nutrition targets sees rings with
@@ -2092,6 +2103,7 @@ export default function DiaryScreen({ navigation, route }) {
                     // readOnly is a MealSection prop outside this screen's
                     // lane; Volyume is fully free, so it is always false.
                     readOnly={false}
+                    figuresWithheld={figuresWithheld}
                     // One-tap "mark eaten" per meal (food audit item 1). Only
                     // offered when the day has happened; MealSection itself
                     // decides whether THIS slot has any planned rows to
