@@ -87,19 +87,20 @@ export default function GoalLockConsentScreen({ navigation, route }) {
     }
   }
 
-  // F-142 (LOC-1027): layout only. The radio sits LEFT of its words, in one row, and the long intro is short
-  // paragraphs. Every word is what it was (goalLockConsent.lockedCopy.guard.test.js pins them): this is an ED-safety
-  // screen and the register says a wording change needs safety-owner sign-off, which has not been given. The two
-  // phrases the register called out ("You" for the tab, "Precision Coaching") are a question for ceo-fable-1.
+  // F-142: layout (LOC-1027) and, since LOC-1211, the two phrases the register called out. The old brand term
+  // is now "your coach" (as on the other coach surfaces, F-138) and the closing line names the
+  // real path: the Coach tab, Safety checks, Goal lock. Owner ticked the row 11 Dec 2026 and the ceo-fable-1 ruling
+  // of 16 Dec treats that as the safety-owner decision. The mechanism, both choices, the at-risk line and the
+  // never-below-the-minimum promise are unchanged (goalLockConsent.lockedCopy.guard.test.js pins them).
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
       <Page header={<BackHeader title="Goal lock" />}>
         <Type role="section" style={styles.title}>A note on aggressive cuts</Type>
         <Type role="body" tone="muted" paragraph style={styles.para}>
-          You picked a goal that involves an aggressive cut. Precision Coaching can support that, with one tradeoff you should know about.
+          You picked a goal that involves an aggressive cut. Your coach can support that, with one tradeoff you should know about.
         </Type>
         <Type role="body" tone="muted" paragraph style={styles.para}>
-          Volyume has safety checks: if signs of under-eating and rapid weight loss show up together, Precision Coaching holds the calorie target so the cut doesn't get sharper.
+          Volyume has safety checks: if signs of under-eating and rapid weight loss show up together, your coach holds the calorie target so the cut doesn't get sharper.
         </Type>
         {/* Founder device order 2026-08-18: plain understandable British
             English throughout this screen - "threshold"/"signals" jargon
@@ -136,7 +137,7 @@ export default function GoalLockConsentScreen({ navigation, route }) {
         </Type>
 
         <Type role="sub" tone="muted" paragraph style={styles.para}>
-          You can change this any time from You → Goal lock.
+          You can change this any time from the Coach tab, under Safety checks, in Goal lock.
         </Type>
 
         <Button variant="emphatic"

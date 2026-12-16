@@ -43,4 +43,11 @@ describe('GoalLockConsentScreen carries the locked Surface 4 copy', () => {
     // The locked doc rejects "recommended" framing on either option.
     expect(SRC).not.toMatch(/[Rr]ecommended/);
   });
+
+  // F-142 (LOC-1211): the screen never names a "You" tab (there is none) or the retired brand term.
+  test('no "You → Goal lock" path and no "Precision Coaching" brand term', () => {
+    expect(SRC).not.toMatch(/You (→|->) Goal lock/);
+    expect(SRC).not.toMatch(/Precision Coaching/);
+    expect(SRC).toMatch(/from the Coach tab, under Safety checks, in Goal lock\./);
+  });
 });
