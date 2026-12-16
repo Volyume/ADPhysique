@@ -370,12 +370,12 @@ physique_competition or advanced_recomp goal selections. Patterns:
 ```
 Title:  A note on aggressive cuts
 Body:   You picked a goal that involves an aggressive cut.
-        Precision Coaching can support that, with one tradeoff
-        you should know about.
+        Your coach can support that, with one tradeoff you
+        should know about.
 
         Volyume has safety checks. If signs of under-eating and
-        rapid weight loss show up together, Precision Coaching
-        holds the calorie target so the cut doesn't get sharper.
+        rapid weight loss show up together, your coach holds
+        the calorie target so the cut doesn't get sharper.
         These checks are there for the at-risk users that
         calorie-tracking apps have historically harmed.
 
@@ -395,7 +395,9 @@ Body:   You picked a goal that involves an aggressive cut.
         Whichever you choose, one limit never moves: Volyume
         will never coach you below the minimum amount of food
         your body needs.
-        You can change this any time from You -> Goal lock.
+        You can change this any time from the Coach tab, under
+        Safety checks, in Goal lock.
+        (Amended 2026-12-16, LOC-1211, register D234.)
 
 CTAs:   [ Continue ]
 ```
