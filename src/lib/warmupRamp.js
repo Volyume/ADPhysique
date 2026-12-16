@@ -244,3 +244,31 @@ export function loadWarmupRamp({ exerciseId, rows, index = 0, resume = null } = 
     },
   };
 }
+
+/**
+ * Add ONE empty warm-up row for the exercise on screen (the exercise menu's
+ * "Add warm-up set"). The lifter types the warm-up's own weight and reps; no
+ * percentage or rep count is suggested. The working entry the lifter had is
+ * kept as the queue's `resume`, so logging (or skipping) the warm-up hands it
+ * back untouched, and the warm-up never takes a working-set position (it is
+ * numbered within its own kind). Any number can be added, one at a time.
+ *
+ * An entry that is already a warm-up is its own empty row to fill in, so there
+ * is nothing to add and `null` comes back.
+ *
+ * @param {{weight: *, reps: *, setType?: string, isGhost?: boolean}} entry the entry on screen
+ * @param {*} exerciseId
+ * @returns {?{entry: {weight: string, reps: string},
+ *   queue: {exerciseId: *, rows: [], resume: {weight: *, reps: *, isGhost: boolean}}}}
+ */
+export function startManualWarmup(entry, exerciseId) {
+  if (!entry || (entry.setType ?? 'straight') === 'warmup') return null;
+  return {
+    entry: { weight: '', reps: '' },
+    queue: {
+      exerciseId,
+      rows: [],
+      resume: { weight: entry.weight, reps: entry.reps, isGhost: !!entry.isGhost },
+    },
+  };
+}
