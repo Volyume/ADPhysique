@@ -162,7 +162,11 @@ describe('the second logger audit stays fixed', () => {
     // screen reader.
     expect(SRC).toContain("actions={[{ label: 'Cancel', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}");
     expect(SRC).toContain("AccessibilityInfo.announceForAccessibility('Set deleted')");
-    expect(SRC).toContain('const r = live.repsTarget != null ? live.repsTarget : (carriedReps ?? DEFAULT_SET.reps);');
+    // RE-PINNED (logger enhancements, e73be72af): the live-set reseed goes through
+    // nextEntrySeed, which keeps the engine's reps where it prefills and otherwise
+    // inherits the preceding working set's reps (src/lib/workoutHelpers.js).
+    expect(SRC).toContain('const seed = nextEntrySeed({ live, lastWorking, swapCarriedWeight: swapCarried, defaultReps: DEFAULT_SET.reps });');
+    expect(SRC).toContain('const r = seed.reps;');
     expect(SRC).toMatch(/function handleInputLog\(\) \{\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(!cluster && !perSide && !validateSetEntryValue\(\{ value: currentSet, exercise, units \}\)\.ok\) \{/);
     expect(SRC).toContain('&& countProgressSets([{ setType: currentSet.setType }]) > 0');
     expect(SRC).toContain('handleCompleteSetPressRef.current = cluster ? finishCluster : handleCompleteSetPress;');

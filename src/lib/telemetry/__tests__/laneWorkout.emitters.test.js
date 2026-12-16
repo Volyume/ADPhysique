@@ -40,8 +40,12 @@ describe('lane workout emitters', () => {
   test('swap scope and cause literals are schema values', () => {
     const f = SCHEMA_BY_NAME.exercise_swapped.fields;
     const body = bodyOf(read(WORKOUT), "trackNow('exercise_swapped'", 600);
+    // A swap in a workout is for that workout only (logger enhancements brief,
+    // section 6), so the emitter writes scope 'session' alone; 'programme' stays
+    // a valid schema value for the plan-wide swap paths.
+    for (const v of ['session', 'style', 'choice']) expect(body).toContain(`'${v}'`);
+    expect(body).not.toContain("'programme'");
     for (const v of ['programme', 'session', 'style', 'choice']) {
-      expect(body).toContain(`'${v}'`);
       expect(JSON.stringify(f)).toContain(`"${v}"`);
     }
   });
