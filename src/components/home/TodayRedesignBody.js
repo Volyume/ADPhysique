@@ -27,11 +27,13 @@ const pv = redesignTokens;
 export const LOAD_ERROR_TEXT = 'Some of Today did not load.';
 
 /**
- * @param {{ navigation: any, loading: boolean, line: any, hero: any, weighIn: any,
- *   offer: any, week: any, coaching: any, lastWorkout: any, community: any, plateau: any,
- *   loadError?: boolean, onRetry?: (() => void)|null, now?: Date }} props
+ * The page's regions as keyed sections, in the approved order, so a lazy page
+ * (VirtualPage, F-168) can build each one as its own row. The first carries
+ * the page's testID. A region that is null is left out and leaves no gap.
+ * @param {Parameters<typeof TodayRedesignBody>[0]} props
+ * @returns {any[]}
  */
-export default function TodayRedesignBody({
+export function todayRedesignSections({
   navigation, loading, line, hero, weighIn, offer, week, coaching, lastWorkout, community, plateau, loadError = false, onRetry = null, now,
 }) {
   const blocks = [
@@ -39,8 +41,8 @@ export default function TodayRedesignBody({
     { key: 'coaching', node: coaching },
     { key: 'last', node: lastWorkout },
   ].filter((b) => b.node);
-  return (
-    <View testID="today-redesign">
+  return [
+    <View key="today-head" testID="today-redesign">
       <ScreenHeader
         title="Today"
         date={formatDate(now || new Date())}
@@ -66,19 +68,28 @@ export default function TodayRedesignBody({
           <SkeletonCard height={160} />
         </View>
       ) : null}
-      {hero ? <View style={line ? styles.afterLine : styles.top}>{hero}</View> : null}
-      {weighIn ? <View style={styles.gap}>{weighIn}</View> : null}
-      {offer && !line ? <View style={styles.gap}>{offer}</View> : null}
-      {plateau ? <View style={styles.gap}>{plateau}</View> : null}
-      {community ? <View style={styles.gap}>{community}</View> : null}
-      {/* Each block is a heading and one panel; the section gap alone separates them (no rule on the page). */}
-      {blocks.map((block) => (
-        <View key={block.key} style={styles.gapLg}>
-          {block.node}
-        </View>
-      ))}
-    </View>
-  );
+    </View>,
+    hero ? <View key="today-hero" style={line ? styles.afterLine : styles.top}>{hero}</View> : null,
+    weighIn ? <View key="today-weigh" style={styles.gap}>{weighIn}</View> : null,
+    offer && !line ? <View key="today-offer" style={styles.gap}>{offer}</View> : null,
+    plateau ? <View key="today-plateau" style={styles.gap}>{plateau}</View> : null,
+    community ? <View key="today-community" style={styles.gap}>{community}</View> : null,
+    // Each block is a heading and one panel; the section gap alone separates them (no rule on the page).
+    ...blocks.map((block) => (
+      <View key={`today-${block.key}`} style={styles.gapLg}>
+        {block.node}
+      </View>
+    )),
+  ].filter(Boolean);
+}
+
+/**
+ * @param {{ navigation: any, loading: boolean, line: any, hero: any, weighIn: any,
+ *   offer: any, week: any, coaching: any, lastWorkout: any, community: any, plateau: any,
+ *   loadError?: boolean, onRetry?: (() => void)|null, now?: Date }} props
+ */
+export default function TodayRedesignBody(props) {
+  return <View>{todayRedesignSections(props)}</View>;
 }
 
 const styles = StyleSheet.create({

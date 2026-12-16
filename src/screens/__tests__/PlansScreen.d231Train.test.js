@@ -482,7 +482,7 @@ const programmePosition = require('../../lib/programmePosition');
 const blockAdvisor = require('../../lib/blockAdvisor');
 const { SESSION_STATE } = require('../../lib/blockProgression');
 const { RECOVERY_STATE } = require('../../lib/recoveryState');
-const { StyleSheet, ScrollView } = require('react-native');
+const { StyleSheet } = require('react-native');
 
 let dbOriginals = null;
 function applyFixture({ db = {} } = {}) {
@@ -614,7 +614,8 @@ const STRIP_LABEL = /^This week so far: /;
 const swatchFills = (tree) => hostNodes(tree, (n) => n.props.testID === 'legend-swatch')
   .map((n) => StyleSheet.flatten(n.props.style)?.backgroundColor)
   .filter(Boolean);
-const pullToRefresh = (tree) => tree.root.findByType(ScrollView).props.refreshControl.props.onRefresh();
+// The page's scroller carries the pull-to-refresh (a VirtualPage since F-168, a ScrollView before).
+const pullToRefresh = (tree) => tree.root.find((n) => typeof n.type === 'string' && n.props?.refreshControl).props.refreshControl.props.onRefresh();
 
 // LOC-397: load PlansScreen and the modules it requires lazily here, while
 // Jest collects the file, not inside the first test's 20 s budget. After every

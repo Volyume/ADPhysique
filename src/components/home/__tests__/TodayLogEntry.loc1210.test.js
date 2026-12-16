@@ -24,9 +24,10 @@ describe('F-127: the log entry is in every Today state', () => {
     expect(REDESIGN).not.toMatch(/const (weighIn|foodRow) = [^\n]*emptyToday/);
   });
   test('the panel is drawn above every block that follows it, and a failed load does not remove it', () => {
-    expect(BODY.indexOf('{weighIn ?')).toBeGreaterThan(-1);
-    expect(BODY.indexOf('{weighIn ?')).toBeLessThan(BODY.indexOf('blocks.map'));
-    expect(BODY.split('\n').find((l) => l.includes('{weighIn ?'))).not.toMatch(/loadError|loading/);
+    // F-168: each region is its own keyed section (`weighIn ? <View key=...`).
+    expect(BODY.indexOf('weighIn ? <View')).toBeGreaterThan(-1);
+    expect(BODY.indexOf('weighIn ? <View')).toBeLessThan(BODY.indexOf('blocks.map'));
+    expect(BODY.split('\n').find((l) => l.includes('weighIn ? <View'))).not.toMatch(/loadError|loading/);
   });
   test('the Nutrition row has a Log food action that opens food search for today', () => {
     expect(REDESIGN).toMatch(/label="Log food"/);

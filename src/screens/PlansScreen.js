@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { appAlert } from '../components/AppAlert';
 import {
-  View, StyleSheet, ScrollView, RefreshControl,
+  View, StyleSheet, RefreshControl,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -86,6 +86,8 @@ import { logError, logInfo } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { DOT_JOIN, NBSP } from '../lib/format';
+import VirtualPage from '../components/VirtualPage';
+import useFirstPaintTiming from '../hooks/useFirstPaintTiming';
 
 // Design round 6 (V6-003 / V5-016, 2026-12-20): a saved workout's auto-title ("Barbell Bench Press & Barbell Row (Bent Over)")
 // wrapped to leave "Over)" alone on its last line. The bracketed qualifier, and the last two words of a title without one,
@@ -159,6 +161,7 @@ function capabilityBlockedNote(n) {
 }
 
 export default function PlansScreen({ navigation, route }) {
+  useFirstPaintTiming('Plans'); // F-168: measure before changing
   const coachingPaused = useCoachingPause().paused;
   const toast = useToast();
   // Selector-scoped subscription: only re-render when these specific
@@ -182,8 +185,6 @@ export default function PlansScreen({ navigation, route }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const pageSide = usePageSide();
-  // The y of the Manage programme section, so "Switch programme" in the programme options can bring the list into view.
-  const manageYRef = useRef(0);
   const [activePlan, setActivePlanData] = useState(null);
   const [myPlans, setMyPlans] = useState([]);
   // Plan folders (Hevy teardown R1): organise the My plans list. FREE, no Pro gate.
@@ -1250,7 +1251,7 @@ export default function PlansScreen({ navigation, route }) {
   function handleSwitchProgramme() {
     if (myPlans.length === 0) { navigation.navigate('PlanLibrary'); return; }
     setPreviousExpanded(true);
-    setTimeout(() => scrollRef.current?.scrollTo({ y: manageYRef.current, animated: true }), 0);
+    setTimeout(() => scrollRef.current?.scrollToKey('manage'), 0);
   }
 
   async function handlePlanOptions(plan) {
@@ -1475,7 +1476,7 @@ export default function PlansScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-      <ScrollView
+      <VirtualPage
         ref={scrollRef}
         contentContainerStyle={[styles.content, { paddingHorizontal: pageSide }, tabRootContentStyle(t)]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />}
@@ -1718,7 +1719,7 @@ export default function PlansScreen({ navigation, route }) {
           {/* Design audit r8 V-012: the eight-row list is two panels under two headings. "Programme" is what you do to
               the plan you are on; "Library and setup" is where plans come from, the plans you have set aside, and the
               limits the plan works around. (With no programme the one "Plans" list stays, as before.) */}
-          <View style={styles.section} onLayout={(e) => { manageYRef.current = e.nativeEvent.layout.y; }}>
+          <View key="manage" style={styles.section}>
             <SectionHeader title={activePlan ? 'Plan' : 'Plans'} />
             <NavGroup>
               {activePlan ? (
@@ -1870,7 +1871,7 @@ export default function PlansScreen({ navigation, route }) {
           </>
         ) : null}
         </View>
-      </ScrollView>
+      </VirtualPage>
       <PeekMenu ref={peekRef} />
 
       {/* F-296: the readiness ask for every Train start (the plan's next workout, a saved
