@@ -197,6 +197,17 @@ export function canRemovePendingSet(targetSets, workingLogged) {
 }
 
 /**
+ * The Remove set row's state. The row is always shown; when nothing can be
+ * removed it is disabled and says why in plain words.
+ *
+ * @returns {{ enabled: boolean, reason: string|null }}
+ */
+export function removeSetState(targetSets, workingLogged) {
+  if (canRemovePendingSet(targetSets, workingLogged)) return { enabled: true, reason: null };
+  return { enabled: false, reason: 'Only your next set is left, so there is nothing to remove.' };
+}
+
+/**
  * The Last cell's source: the previous session's working set at this exact
  * position, or null. A row with no matching set shows the empty indicator; a
  * value from a different set is never carried over to it.
