@@ -207,7 +207,7 @@ async function mountDiary(nav = makeNav()) {
 // and taps "Yesterday"; no confirm sits between the tap and the copy.
 async function copyYesterdayViaPicker(tree, days) {
   mockGetRecentLoggedDays.mockResolvedValue(days);
-  await act(async () => { byLabel(tree, 'Open diary tools')[0].props.onPress(); });
+  await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
   await act(async () => { await byLabelStart(tree, 'Copy from another day. ')[0].props.onPress(); });
   await flush();
   await act(async () => { await byLabelStart(tree, 'Yesterday. ')[0].props.onPress(); });
@@ -217,6 +217,12 @@ async function copyYesterdayViaPicker(tree, days) {
 // The shallowest node with this label that is pressable.
 const byLabel = (tree, label) => tree.root.findAll(
   (n) => n.props?.accessibilityLabel === label && typeof n.props?.onPress === 'function',
+  { deep: false },
+);
+// LOC-1198 (R138): the Day tools row is gone from the Diary; the same sheet opens from a hold on the date.
+const dayToolsPress = (tree) => tree.root.findAll(
+  (n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.endsWith('Jump to a date')
+    && typeof n.props?.onLongPress === 'function',
   { deep: false },
 );
 const byLabelStart = (tree, start) => tree.root.findAll(
@@ -452,7 +458,7 @@ describe('D230 R16: headings', () => {
     const tree = await mountDiary(nav);
     expect(headers(tree)).not.toContain('Day tools');
 
-    await act(async () => { byLabel(tree, 'Open diary tools')[0].props.onPress(); });
+    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
     expect(headers(tree)).toContain('Day tools');
 
     // Meals (R11) opens its own sheet, titled as a header.
@@ -462,7 +468,7 @@ describe('D230 R16: headings', () => {
     expect(headers(tree)).toContain('Meal names');
 
     // Copy from another day, via Day tools again.
-    await act(async () => { byLabel(tree, 'Open diary tools')[0].props.onPress(); });
+    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
     await act(async () => { await byLabelStart(tree, 'Copy from another day. ')[0].props.onPress(); });
     await flush();
     expect(headers(tree)).toContain('Copy from another day');
@@ -476,7 +482,7 @@ describe('D230 R11 and R19: Day tools rows', () => {
   test('"Nutrition targets" is no longer a Day tools row', async () => {
     const nav = makeNav();
     const tree = await mountDiary(nav);
-    await act(async () => { byLabel(tree, 'Open diary tools')[0].props.onPress(); });
+    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
     expect(byLabelStart(tree, 'Nutrition targets. ')).toHaveLength(0);
     expect(byLabelStart(tree, 'Trends. ')).toHaveLength(0);
     expect(byLabelStart(tree, 'Meals. ')).toHaveLength(1);

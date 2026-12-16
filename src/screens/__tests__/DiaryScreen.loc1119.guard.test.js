@@ -36,10 +36,11 @@ describe('one side margin', () => {
 });
 
 describe('date pager and Day tools', () => {
-  test('the pager holds no tools glyph; Day tools is a labelled row after Nutrition targets', () => {
+  // LOC-1198 (R138): the approved Diary frame has no Day tools row; the sheet opens from a hold on the date.
+  test('the pager holds no tools glyph and the list holds no Day tools row; the date opens the tools on a hold', () => {
     expect(DIARY).not.toMatch(/dayTools\b/);
-    expect(DIARY).toMatch(/<NavRow first=\{!loaded\} label="Day tools"[^>]*accessibilityLabel="Open diary tools" onPress=\{openDiaryActions\}/);
-    expect(DIARY.indexOf('label="Day tools"')).toBeGreaterThan(DIARY.indexOf('label="Nutrition targets"'));
+    expect(DIARY).not.toMatch(/label="Day tools"/);
+    expect(DIARY).toMatch(/onLongPress=\{openDiaryActions\}/);
   });
   test('Trends, the first row of the list, draws no rule above it', () => {
     expect(DIARY).toMatch(/label="Trends"\s+accessibilityLabel="Open nutrition trends and export"\s+first/);

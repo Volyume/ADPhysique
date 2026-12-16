@@ -1899,6 +1899,10 @@ export default function DiaryScreen({ navigation, route }) {
           <Press
             label={`${dateSubCopy ? `${dateHeading}, ${dateSubCopy}` : dateHeading}. Jump to a date`}
             onPress={openDatePicker}
+            onLongPress={openDiaryActions}
+            accessibilityHint="Hold for day tools: copy from another day, and meals."
+            accessibilityActions={[{ name: 'diaryTools', label: 'Day tools' }]}
+            onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'diaryTools') openDiaryActions(); }}
             style={styles.dateRow}
           >
             {pagerLarge ? null : <Icon name="calendar" role="inline" scale={textIconScale(pagerFontScale)} color={t.colors.textMuted} />}
@@ -2182,9 +2186,6 @@ export default function DiaryScreen({ navigation, route }) {
               />
             ) : null}
             {loaded && coachingSetUp ? <NavRow label="Nutrition targets" onPress={openNutritionTargets} /> : null}
-            {/* The pager's tools cog, moved (LOC-1119, D4, R233): Copy from another day and Meals, a labelled row.
-                It stays reachable while the day loads and after a load error, as the cog was. */}
-            <NavRow first={!loaded} label="Day tools" sub="Copy from another day, Meals" accessibilityLabel="Open diary tools" onPress={openDiaryActions} />
           </View>
         ) : null}
 
