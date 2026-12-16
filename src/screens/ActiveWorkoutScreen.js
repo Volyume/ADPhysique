@@ -5014,7 +5014,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           userId: user.id, routineId, original: baseline, finished: finishedForUpdate, exercises, workoutId: activeWorkout.id, changes: changeLines,
         });
         const outcome = updateOutcomeMessage(res);
-        toast.show(outcome.text, outcome.warning ? { variant: 'warning', duration: 8000 } : { duration: 6000 });
+        toast.show(outcome.text, outcome.caution ? { variant: 'warning', duration: 8000 } : { duration: 6000 });
       } else if (choice.mode === 'new') {
         const saved = await saveAsNewRoutine({ userId: user.id, name: choice.name, originalRows: rows, finished, exercises });
         toast.show(`Saved as ${saved.name}.`);
