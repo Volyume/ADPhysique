@@ -13,7 +13,7 @@
  */
 import {
   routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability,
-  buildRoutineUpdate, buildNewRoutine, describeStructureChanges,
+  buildRoutineUpdate, buildNewRoutine, describeStructureChanges, describeStructureChangeItems, excludeChanges,
 } from '../workoutStructure';
 
 const row = (id, exerciseId, extra = {}) => ({
@@ -230,5 +230,33 @@ describe('buildNewRoutine: independent and prescription-preserving', () => {
     const finished = finishedStructure({ slots: [slot(null, 'squat'), slot(null, 'rdl')], workingLogged: { squat: 5, rdl: 3 } });
     const made = buildNewRoutine([], finished, { name: 'Legs' });
     expect(made.entries.map((e) => [e.exerciseId, e.sets])).toEqual([['squat', 5], ['rdl', 3]]);
+  });
+});
+
+describe('excludeChanges: a blocked change is left out of the update', () => {
+  const baseline = routineBaseline(ROWS);
+  const { comparison, finished } = (() => {
+    const f = finishedStructure({ slots: [slot('r1', 'bench'), slot('r2', 'row'), slot(null, 'curl')], baseline, adjustments: { bench: 1 }, workingLogged: { curl: 3 } });
+    return { finished: f, comparison: compareWorkoutStructure(baseline, f) };
+  })();
+  const byKind = (k) => comparison.changes.filter((c) => c.kind === k);
+
+  test('describeStructureChangeItems pairs each line with its change and keeps the lines', () => {
+    const items = describeStructureChangeItems(comparison, { finished, nameOf: (id) => id });
+    expect(items.map((i) => i.line)).toEqual(describeStructureChanges(comparison, { finished, nameOf: (id) => id }));
+    expect(items.map((i) => i.change.kind)).toEqual(comparison.changes.map((c) => c.kind));
+  });
+  test('a blocked removal keeps the row, a blocked set count keeps the old count, a blocked addition is dropped', () => {
+    const kept = excludeChanges(baseline, finished, [...byKind('removed'), ...byKind('setCount'), ...byKind('added')]);
+    expect(kept.map((f) => [f.rowId, f.exerciseId, f.sets])).toEqual([['r1', 'bench', 3], ['r2', 'row', 3], ['r3', 'fly', 3]]);
+    expect(compareWorkoutStructure(baseline, kept).changed).toBe(false);
+    expect(buildRoutineUpdate(baseline, kept)).toEqual([]);
+  });
+  test('only the blocked change goes; the others stay in the update', () => {
+    const kept = excludeChanges(baseline, finished, byKind('removed'));
+    const ops = buildRoutineUpdate(baseline, kept);
+    expect(ops.some((o) => o.op === 'remove')).toBe(false);
+    expect(ops.some((o) => o.op === 'sets' && o.rowId === 'r1' && o.sets === 4)).toBe(true);
+    expect(ops.some((o) => o.op === 'add' && o.exerciseId === 'curl')).toBe(true);
   });
 });
