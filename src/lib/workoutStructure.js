@@ -196,20 +196,59 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  * @param {{finished?: Array, nameOf?: (exerciseId: *) => string}} [opts]
  * @returns {string[]}
  */
-export function describeStructureChanges(comparison, { finished = [], nameOf = (id) => String(id) } = {}) {
+export function describeStructureChanges(comparison, opts = {}) {
+  return describeStructureChangeItems(comparison, opts).map((i) => i.line);
+}
+
+/**
+ * The same lines, each with the comparison change it describes, so a caller can
+ * check one change at a time (the finish sheet's pre-check of the plan's rules).
+ * @returns {Array<{line: string, change: object}>}
+ */
+export function describeStructureChangeItems(comparison, { finished = [], nameOf = (id) => String(id) } = {}) {
   const finByRow = new Map((Array.isArray(finished) ? finished : []).filter((f) => f.rowId != null).map((f) => [f.rowId, f]));
   const nm = (id) => nameOf(id) || 'exercise';
-  const lines = [];
+  const items = [];
   for (const c of comparison?.changes ?? []) {
-    if (c.kind === 'added') lines.push(`Added ${nm(c.exerciseId)}`);
-    else if (c.kind === 'removed') lines.push(`Removed ${nm(c.exerciseId)}`);
-    else if (c.kind === 'swapped') lines.push(`Swapped ${nm(c.fromExerciseId)} for ${nm(c.toExerciseId)}`);
+    if (c.kind === 'added') items.push({ line: `Added ${nm(c.exerciseId)}`, change: c });
+    else if (c.kind === 'removed') items.push({ line: `Removed ${nm(c.exerciseId)}`, change: c });
+    else if (c.kind === 'swapped') items.push({ line: `Swapped ${nm(c.fromExerciseId)} for ${nm(c.toExerciseId)}`, change: c });
     else if (c.kind === 'setCount') {
       const f = finByRow.get(c.rowId);
-      lines.push(`${nm(f?.exerciseId)}: ${plural(c.from, 'set', 'sets')} to ${c.to}`);
-    } else if (c.kind === 'reordered') lines.push('New exercise order');
+      items.push({ line: `${nm(f?.exerciseId)}: ${plural(c.from, 'set', 'sets')} to ${c.to}`, change: c });
+    } else if (c.kind === 'reordered') items.push({ line: 'New exercise order', change: c });
   }
-  return lines;
+  return items;
+}
+
+/**
+ * The finished structure with some changes left out, as if the lifter had not
+ * made them: a removed exercise stays (at its place), a set count goes back,
+ * an added exercise is dropped. Used for the changes the plan's rules block, so
+ * the update carries only what can be applied. Pure.
+ * @param {Array} original routineBaseline output
+ * @param {Array} finished finishedStructure output
+ * @param {Array<object>} changes compareWorkoutStructure changes to leave out
+ */
+export function excludeChanges(original, finished, changes = []) {
+  let out = (Array.isArray(finished) ? finished : []).map((f) => ({ ...f }));
+  const orig = Array.isArray(original) ? original : [];
+  const origIds = new Set(orig.map((o) => o.rowId));
+  for (const c of changes) {
+    if (c.kind === 'setCount') {
+      const o = orig.find((x) => x.rowId === c.rowId);
+      out = out.map((f) => (f.rowId === c.rowId && o ? { ...f, sets: o.sets } : f));
+    } else if (c.kind === 'removed') {
+      const o = orig.find((x) => x.rowId === c.rowId);
+      if (o && !out.some((f) => f.rowId === o.rowId)) {
+        out.splice(Math.min(orig.indexOf(o), out.length), 0, { ...o });
+      }
+    } else if (c.kind === 'added') {
+      const i = out.findIndex((f) => f.exerciseId === c.exerciseId && (f.rowId == null || !origIds.has(f.rowId)));
+      if (i >= 0) out.splice(i, 1);
+    }
+  }
+  return out;
 }
 
 /**

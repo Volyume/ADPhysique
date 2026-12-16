@@ -14,7 +14,10 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn(), logInfo: jest.fn() }));
 
-const mockStore = { rows: [], programmeId: null, log: [], nextId: 100 };
+const mockStore = {
+  rows: [], programmeId: null, log: [], nextId: 100, programmeCreatedAt: 100, mesocycleId: 'm1', facts: null,
+  blocked: () => false, judge: () => null,
+};
 const sorted = () => [...mockStore.rows].sort((a, b) => a.orderInRoutine - b.orderInRoutine);
 
 jest.mock('../database', () => ({
@@ -32,6 +35,9 @@ jest.mock('../database', () => ({
   updateRoutineExerciseOrder: jest.fn(async (id, o) => { mockStore.log.push('order'); mockStore.rows.find((r) => r.id === id).orderInRoutine = o; }),
   updateRoutineExerciseExercise: jest.fn(async (id, ex) => { mockStore.log.push('swapRow'); const r = mockStore.rows.find((x) => x.id === id); r.exerciseId = ex; r.startingWeight = null; }),
   recordTypedSetCount: jest.fn(async () => true),
+  getProgrammeById: jest.fn(async (id) => ({ id, createdAt: mockStore.programmeCreatedAt })),
+  getActiveBlock: jest.fn(async () => ({ id: mockStore.mesocycleId })),
+  getProgrammePlanFacts: jest.fn(async () => mockStore.facts),
   createRoutine: jest.fn(), runInTransaction: jest.fn(), db: jest.fn(), uid: jest.fn(),
 }));
 jest.mock('../exercise/swapApply', () => ({
@@ -42,7 +48,11 @@ jest.mock('../exercise/swapApply', () => ({
   }),
 }));
 jest.mock('../structurePlanChange', () => ({
-  confirmStructureChange: jest.fn(async () => ({ proceed: true, structure: { verdict: 'confirm' } })),
+  confirmStructureChange: jest.fn(async (_p, change) => (mockStore.blocked(change)
+    ? { proceed: false, structure: { verdict: 'blocked' } }
+    : { proceed: true, structure: { verdict: 'confirm' } })),
+  judgeStructureChange: jest.fn(async (_p, change) => mockStore.judge(change)),
+  restorePlanFacts: jest.fn(async () => ({})),
   saveStructureAdd: jest.fn(async () => ({})),
   saveStructureRemove: jest.fn(async () => ({})),
   keepTypedStructureCount: jest.fn(async () => ({})),
@@ -54,7 +64,9 @@ const AsyncStorage = require('@react-native-async-storage/async-storage').defaul
 const db = require('../database');
 const plan = require('../structurePlanChange');
 const { applyExerciseSwap } = require('../exercise/swapApply');
-const { updateRoutineStructure, restorePreviousVersion } = require('../routineStructureSave');
+const {
+  updateRoutineStructure, restorePreviousVersion, precheckStructureChanges, updateOutcomeMessage,
+} = require('../routineStructureSave');
 const { routineBaseline, finishedStructure } = require('../workoutStructure');
 const snap = require('../routineVersionSnapshot');
 
@@ -79,6 +91,11 @@ beforeEach(async () => {
   mockStore.rows = [mkRow('r1', 'bench', 0), mkRow('r2', 'row', 1, { supersetGroupId: 'g', groupKind: null }), mkRow('r3', 'fly', 2)];
   mockStore.log = [];
   mockStore.programmeId = null;
+  mockStore.facts = null;
+  mockStore.mesocycleId = 'm1';
+  mockStore.programmeCreatedAt = 100;
+  mockStore.blocked = () => false;
+  mockStore.judge = () => null;
 });
 
 describe('update on a programme routine goes through the plan screen functions', () => {
@@ -195,5 +212,143 @@ describe('where the notice shows', () => {
   });
   test('the date reads as day and month', () => {
     expect(snap.updatedOnLabel(s())).toBe('16 Dec');
+  });
+});
+
+describe('restore brings back the plan facts of what it re-adds (review 1)', () => {
+  const FACTS = { version: 2, typed: { r3: 5 }, structure: { version: 3 } };
+  test('the snapshot keeps the programme facts from before the update', async () => {
+    mockStore.facts = FACTS;
+    await finishWith([slot('r1', 'bench'), slot('r2', 'row')], { programmeId: 'p1' });
+    const s = await snap.loadSnapshot('u1', 'rt');
+    expect(s.planFacts).toEqual(FACTS);
+    expect(s.identity).toEqual({ programmeId: 'p1', programmeCreatedAt: 100, mesocycleId: 'm1' });
+  });
+  test('an exercise removed by the update and re-added by restore gets its old facts on its new row', async () => {
+    mockStore.facts = FACTS;
+    await finishWith([slot('r1', 'bench'), slot('r2', 'row')], { programmeId: 'p1' });
+    await restorePreviousVersion({ userId: 'u1', routineId: 'rt' });
+    const newId = structure().find((r) => r.exerciseId === 'fly').id;
+    expect(newId).not.toBe('r3');
+    expect(plan.restorePlanFacts).toHaveBeenCalledTimes(1);
+    const [pid, facts, idMap] = plan.restorePlanFacts.mock.calls[0];
+    expect(pid).toBe('p1');
+    expect(facts).toEqual(FACTS);
+    expect([...idMap.entries()]).toEqual([['r3', newId]]);
+  });
+  test('a set count restore also puts the facts (ladder and typed counts) back', async () => {
+    mockStore.facts = FACTS;
+    await finishWith([slot('r1', 'bench'), slot('r2', 'row'), slot('r3', 'fly')], { programmeId: 'p1', adjustments: { bench: 1 } });
+    await restorePreviousVersion({ userId: 'u1', routineId: 'rt' });
+    expect(structure()[0].recommendedSets).toBe(3);
+    expect(plan.restorePlanFacts).toHaveBeenCalledWith('p1', FACTS, expect.any(Map));
+  });
+  test('a routine with no programme restores without touching plan facts', async () => {
+    await finishWith([slot('r1', 'bench'), slot('r2', 'row')]);
+    await restorePreviousVersion({ userId: 'u1', routineId: 'rt' });
+    expect(plan.restorePlanFacts).not.toHaveBeenCalled();
+  });
+});
+
+describe('blocked or skipped changes are reported honestly (review 2)', () => {
+  const P = { programmeId: 'p1' };
+  test('an update where the plan blocks one change applies the rest and names it', async () => {
+    mockStore.blocked = (c) => c.kind === 'removeExercise';
+    const res = await finishWith([slot('r1', 'bench'), slot('r2', 'row')], { ...P, adjustments: { bench: 1 } });
+    expect(res).toMatchObject({ applied: true, skipped: 2, notApplied: ['Removed fly', 'New exercise order'] });
+    expect(structure().map((r) => r.id)).toEqual(['r1', 'r2', 'r3']);
+    expect(structure()[0].recommendedSets).toBe(4);
+    const msg = updateOutcomeMessage(res);
+    expect(msg.text).toBe('Routine partly updated. Not applied: Removed fly and New exercise order. You can restore the previous version from the plan.');
+    expect(msg.warning).toBe(true);
+  });
+  test('a clean update says so, with no warning', async () => {
+    const res = await finishWith([slot('r1', 'bench'), slot('r2', 'row')], P);
+    expect(updateOutcomeMessage(res)).toEqual({ text: 'Routine updated. You can restore the previous version from the plan.', warning: false });
+  });
+  test('an op that throws is named, the others still run', async () => {
+    db.removeExerciseFromRoutine.mockRejectedValueOnce(new Error('disk'));
+    const res = await finishWith([slot('r1', 'bench'), slot('r2', 'row')], { adjustments: { bench: 1 } });
+    expect(res.notApplied).toEqual(['Removed fly', 'New exercise order']);
+    expect(structure()[0].recommendedSets).toBe(4);
+  });
+  test('when nothing at all could be applied the routine is not changed and no snapshot is kept', async () => {
+    mockStore.blocked = () => true;
+    const res = await finishWith([slot('r1', 'bench'), slot('r2', 'row')], P);
+    expect(res.applied).toBe(false);
+    expect(updateOutcomeMessage(res).text).toBe('Your workout is saved. Your routine was not changed. Not applied: Removed fly and New exercise order.');
+    expect(await snap.loadSnapshot('u1', 'rt')).toBeNull();
+  });
+  test('restore that skips something keeps the snapshot, says partial, and notes it on the snapshot', async () => {
+    mockStore.facts = { version: 2 };
+    await finishWith([slot('r1', 'bench'), slot('r2', 'row')], P);
+    mockStore.blocked = (c) => c.kind === 'addExercise';
+    const res = await restorePreviousVersion({ userId: 'u1', routineId: 'rt' });
+    expect(res).toMatchObject({ restored: false, partial: true });
+    expect(res.notRestored).toContain('Added fly');
+    expect(plan.restorePlanFacts).not.toHaveBeenCalled();
+    const s = await snap.loadSnapshot('u1', 'rt');
+    expect(s.partialRestore).toEqual(res.notRestored);
+    expect(snap.noticeState(s)).toEqual({ plan: true, startLine: false });
+  });
+  test('the finish sheet pre-check marks a blocked change, shows the reason of a questioned one, and checks nothing for another plan', async () => {
+    const items = [
+      { line: 'Removed fly', change: { kind: 'removed', rowId: 'r3', exerciseId: 'fly' } },
+      { line: 'bench: 3 sets to 4', change: { kind: 'setCount', rowId: 'r1', from: 3, to: 4 } },
+      { line: 'New exercise order', change: { kind: 'reordered' } },
+    ];
+    mockStore.judge = (c) => (c.kind === 'removeExercise'
+      ? { verdict: 'blocked', reason: 'With this change the plan would break one of its checks.' }
+      : { verdict: 'confirm', reason: 'With this change chest would go under its minimum.' });
+    const out = await precheckStructureChanges({ routine: { id: 'rt', programmeId: 'p1' }, items, exercises: EX });
+    expect(out.map((o) => o.verdict)).toEqual(['blocked', 'confirm', 'ok']);
+    expect(out[0].reason).toBe('With this change the plan would break one of its checks.');
+    expect(out[1].reason).toBe('With this change chest would go under its minimum.');
+    expect(plan.judgeStructureChange).toHaveBeenCalledWith('p1', { kind: 'removeExercise', ref: { routineExerciseId: 'r3' } });
+    plan.judgeStructureChange.mockClear();
+    const plain = await precheckStructureChanges({ routine: { id: 'rt', programmeId: null }, items, exercises: EX });
+    expect(plain.every((o) => o.verdict === 'ok')).toBe(true);
+    expect(plan.judgeStructureChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('no snapshot, no update (review 3)', () => {
+  test('if the previous version cannot be stored the routine is not touched', async () => {
+    const before = structure();
+    AsyncStorage.setItem.mockRejectedValueOnce(new Error('full'));
+    const res = await finishWith([slot('r1', 'bench'), slot('r2', 'row')], { adjustments: { bench: 1 } });
+    expect(res).toMatchObject({ applied: false, snapshotSaved: false });
+    expect(structure()).toEqual(before);
+    expect(db.removeExerciseFromRoutine).not.toHaveBeenCalled();
+    expect(db.updateRoutineExercise).not.toHaveBeenCalled();
+    expect(updateOutcomeMessage(res).text).toBe('Your workout is saved. Your routine was not changed, because its previous version could not be kept to restore.');
+  });
+});
+
+describe('a snapshot of a plan that has moved on is not offered (review 5)', () => {
+  const P = { programmeId: 'p1' };
+  const MOVED = [
+    ['the block advanced', () => { mockStore.mesocycleId = 'm2'; }],
+    ['the plan was regenerated', () => { mockStore.programmeCreatedAt = 999; }],
+    ['the routine moved to another programme', () => { mockStore.programmeId = 'p2'; }],
+  ];
+  test.each(MOVED)('%s: the notice loader clears the snapshot quietly', async (_n, move) => {
+    await finishWith([slot('r1', 'bench'), slot('r2', 'row')], P);
+    move();
+    expect(await snap.loadCurrentSnapshot('u1', 'rt')).toBeNull();
+    expect(await snap.loadSnapshot('u1', 'rt')).toBeNull();
+  });
+  test.each(MOVED)('%s: restore refuses, changes nothing and clears the snapshot', async (_n, move) => {
+    await finishWith([slot('r1', 'bench'), slot('r2', 'row')], P);
+    const after = structure();
+    move();
+    const res = await restorePreviousVersion({ userId: 'u1', routineId: 'rt' });
+    expect(res).toMatchObject({ restored: false, stale: true });
+    expect(structure()).toEqual(after);
+    expect(await snap.loadSnapshot('u1', 'rt')).toBeNull();
+  });
+  test('a current snapshot is still offered', async () => {
+    await finishWith([slot('r1', 'bench'), slot('r2', 'row')], P);
+    expect(await snap.loadCurrentSnapshot('u1', 'rt')).not.toBeNull();
   });
 });

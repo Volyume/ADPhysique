@@ -80,8 +80,8 @@ import {
   restAfterSwap, carriedSetCount, slotMuscleOf,
 } from '../lib/exercise/swapCarry';
 import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getCurrentMesocycleWeek, getWeek1SetsForExercise, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect } from '../lib/database';
-import { routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability, describeStructureChanges } from '../lib/workoutStructure';
-import { updateRoutineStructure, saveAsNewRoutine } from '../lib/routineStructureSave';
+import { routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability, describeStructureChangeItems, excludeChanges } from '../lib/workoutStructure';
+import { updateRoutineStructure, saveAsNewRoutine, precheckStructureChanges, updateOutcomeMessage } from '../lib/routineStructureSave';
 import RoutineStructureSheet from '../components/RoutineStructureSheet';
 import { buildSessionReport } from '../lib/sessionReport';
 import { localDayKey } from '../lib/dayKey';
@@ -4982,34 +4982,48 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const exercises = {};
     rows.forEach((r) => { if (r?.exercise?.id != null) exercises[r.exercise.id] = r.exercise; });
     (slots ?? []).forEach((sl) => { if (sl?.exercise?.id != null) exercises[sl.exercise.id] = sl.exercise; });
-    const changeLines = routine
-      ? describeStructureChanges(comparison, { finished, nameOf: (id) => exercises[id]?.name ?? '' })
+    const changeItems = routine
+      ? describeStructureChangeItems(comparison, { finished, nameOf: (id) => exercises[id]?.name ?? '' })
       : [];
+    // Each change goes past the plan's own gate before it is shown: one its
+    // rules block is listed as not applicable and left out of the update, and
+    // one it only questions shows the plan's reason under it.
+    let checked = changeItems.map((i) => ({ ...i, verdict: 'ok', reason: null }));
+    try {
+      if (routine) checked = await precheckStructureChanges({ routine, items: changeItems, exercises });
+    } catch (e) { logError('ActiveWorkoutScreen.precheckStructureChanges', e, { workoutId: activeWorkout.id }); }
+    const blockedChanges = checked.filter((c) => c.verdict === 'blocked').map((c) => c.change);
+    const finishedForUpdate = blockedChanges.length ? excludeChanges(baseline, finished, blockedChanges) : finished;
+    const changeLines = checked.filter((c) => c.verdict !== 'blocked').map((c) => c.line);
+    const canUpdate = availability.canUpdate && changeLines.length > 0;
     const choice = await new Promise((resolve) => {
       structureChoiceRef.current = resolve;
       setStructureOffer({
         hasRoutine: !!routine,
-        canUpdate: availability.canUpdate,
+        canUpdate,
         defaultName: routine ? `${routine.name} copy` : '',
         routineName: routine?.name ?? '',
-        changes: changeLines,
+        changes: checked.map((c) => ({ line: c.line, reason: c.reason, blocked: c.verdict === 'blocked' })),
       });
     });
     setStructureOffer(null);
     if (!choice || choice.mode === 'session') return;
     try {
-      if (choice.mode === 'update' && availability.canUpdate) {
-        await updateRoutineStructure({
-          userId: user.id, routineId, original: baseline, finished, exercises, workoutId: activeWorkout.id, changes: changeLines,
+      if (choice.mode === 'update' && canUpdate) {
+        const res = await updateRoutineStructure({
+          userId: user.id, routineId, original: baseline, finished: finishedForUpdate, exercises, workoutId: activeWorkout.id, changes: changeLines,
         });
-        toast.show('Routine updated. You can restore the previous version from the plan.', { duration: 6000 });
+        const outcome = updateOutcomeMessage(res);
+        toast.show(outcome.text, outcome.warning ? { variant: 'warning', duration: 8000 } : { duration: 6000 });
       } else if (choice.mode === 'new') {
         const saved = await saveAsNewRoutine({ userId: user.id, name: choice.name, originalRows: rows, finished, exercises });
         toast.show(`Saved as ${saved.name}.`);
       }
     } catch (e) {
       logError('ActiveWorkoutScreen.routineStructureSave', e, { workoutId: activeWorkout.id, mode: choice.mode });
-      toast.show('Your workout is saved. The routine could not be changed just now.', { variant: 'warning' });
+      toast.show(choice.mode === 'update'
+        ? 'Your workout is saved. The routine may be only partly updated. You can restore the previous version from the plan.'
+        : 'Your workout is saved. The routine could not be changed just now.', { variant: 'warning' });
     }
   }
 

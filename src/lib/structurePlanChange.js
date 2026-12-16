@@ -128,13 +128,30 @@ export function askToKeepChange(reason) {
  * verdict proceeds without asking again; a 'blocked' verdict still refuses.
  */
 export async function confirmStructureChange(programmeId, change, { consented = false } = {}) {
-  let preview = null;
+  const preview = await judgeStructureChange(programmeId, change);
+  if (!preview) return { proceed: true, structure: null };
+  if (preview.verdict === 'ok') return { proceed: true, structure: preview };
+  if (preview.verdict === 'blocked') return { proceed: false, structure: preview };
+  if (consented) return { proceed: true, structure: preview };
+  const keep = await askToKeepChange(preview.reason);
+  return { proceed: keep, structure: preview };
+}
+
+/**
+ * The gate's verdict on a change, read only: the one check confirmStructureChange
+ * runs, and the finish sheet's pre-check of each proposed change. Null for any
+ * plan the structure engine did not build, a row it did not build, or a plan
+ * that cannot be read (the change is then served as today).
+ * @returns {Promise<?{ verdict: string, faults: object[], reason: ?string, plan: object, facts: object }>}
+ */
+export async function judgeStructureChange(programmeId, change) {
   try {
     const s = await readStructurePlan(programmeId);
     // A row the engine did not build (added by hand) is served as today: the
     // gate has nothing of it to judge.
-    if (!s || (change?.ref && !findExercise(s.plan, change.ref))) return { proceed: true, structure: null };
+    if (!s || (change?.ref && !findExercise(s.plan, change.ref))) return null;
     const fromWeek = Number.isInteger(change?.fromWeek) ? change.fromWeek : await structureChangeFromWeek(programmeId);
+    let preview;
     if (change?.kind === 'addExercise' && !change.exercise) {
       // An exercise the rulebook cannot check never joins the structure; the
       // person is told so and may still add it (it is served as today).
@@ -144,15 +161,11 @@ export async function confirmStructureChange(programmeId, change, { consented = 
       preview = { ...r, facts: s.facts };
     }
     preview.reason = changeReason(preview.faults);
+    return preview;
   } catch (e) {
     logError('structurePlanChange.preview', e, { programmeId, kind: change?.kind });
-    return { proceed: true, structure: null };
+    return null;
   }
-  if (preview.verdict === 'ok') return { proceed: true, structure: preview };
-  if (preview.verdict === 'blocked') return { proceed: false, structure: preview };
-  if (consented) return { proceed: true, structure: preview };
-  const keep = await askToKeepChange(preview.reason);
-  return { proceed: keep, structure: preview };
 }
 
 /**
@@ -237,6 +250,39 @@ export async function restoreStructureRemove(programmeId, factsBefore, oldRoutin
   const at = findExercise(plan, { routineExerciseId: oldRoutineExerciseId });
   if (at) plan.sessions[at.si].exercises[at.ei].routineExerciseId = newRoutineExerciseId ?? null;
   return saveStructurePlan(programmeId, now, plan);
+}
+
+/**
+ * Restoring a routine's previous version: the plan's facts from before the
+ * update (the ladder, the typed counts and every fact keyed to a row), with
+ * each row the restore had to add back mapped from its old routine exercise
+ * id to its new one, as restoreStructureRemove does for one row. A structure
+ * plan is saved through saveStructurePlan (the weekly rows follow); any other
+ * plan's facts are written as they were. Returns the saved facts, or null when
+ * there was nothing to put back.
+ * @param {Map<string,string>|Record<string,string>} idMap old id to new id
+ */
+export async function restorePlanFacts(programmeId, factsBefore, idMap = new Map()) {
+  if (!programmeId || !factsBefore || typeof factsBefore !== 'object') return null;
+  const map = idMap instanceof Map ? idMap : new Map(Object.entries(idMap ?? {}));
+  const now = await getProgrammePlanFacts(programmeId);
+  if (!now) return null;
+  const typedBefore = factsBefore.typed && typeof factsBefore.typed === 'object' && !Array.isArray(factsBefore.typed) ? factsBefore.typed : null;
+  const typed = typedBefore
+    ? Object.fromEntries(Object.entries(typedBefore).map(([k, v]) => [map.get(k) ?? k, v]))
+    : undefined;
+  if (isStructureFacts(factsBefore) && isStructureFacts(now)) {
+    const plan = planFromFacts(factsBefore);
+    for (const [oldId, newId] of map) {
+      const at = findExercise(plan, { routineExerciseId: oldId });
+      if (at) plan.sessions[at.si].exercises[at.ei].routineExerciseId = newId ?? null;
+    }
+    return saveStructurePlan(programmeId, now, plan, { typed });
+  }
+  const next = { ...factsBefore };
+  if (typed) next.typed = typed; else delete next.typed;
+  await setProgrammePlanFacts(programmeId, next);
+  return next;
 }
 
 /**
