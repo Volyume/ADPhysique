@@ -1,0 +1,102 @@
+/**
+ * LOC-1214 (s2, F-104; owner answer 11 Dec 2026, register: "hidden under the
+ * wider chain (calm, positive SCOFF, open flag, failed read)"): the Progress
+ * Bodyweight figure comes from this hook. Calm, an open flag and a failed
+ * read already withheld it; a positive SCOFF score did not. Pins against the
+ * REAL hook (I/O mocked):
+ *  1. a SCOFF score of 2 or more (from the body profile, or the store when
+ *     that read gives none) withholds the figure and the rate, with the calm
+ *     line, which names no reason;
+ *  2. a score under 2 changes nothing (control);
+ *  3. an open flag with a positive score keeps the flag's own line.
+ */
+import { useEffect } from 'react';
+import { create, act } from 'react-test-renderer';
+
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (cb) => { const R = require('react'); R.useEffect(cb, [cb]); },
+}));
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: { getItem: jest.fn(async () => 'unspecified'), setItem: jest.fn(async () => {}) },
+}));
+jest.mock('../../lib/database', () => ({
+  getMorningWeights: jest.fn(async () => []),
+  getNutritionTargets: jest.fn(async () => null),
+  getOpenEdPatternFlag: jest.fn(async () => null),
+  getLatestCoachOutput: jest.fn(async () => null),
+  getUserBodyProfile: jest.fn(async () => null),
+  getLatestBodyComposition: jest.fn(async () => null),
+}));
+jest.mock('../../lib/food/db', () => ({ getRecentIntakeSummary: jest.fn(async () => null) }));
+jest.mock('../../lib/effectiveMaintenanceService', () => ({
+  resolveEffectiveMaintenanceForUser: jest.fn(async () => ({ resolved: { source: 'formula_prior' } })),
+}));
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getMorningWeights, getOpenEdPatternFlag, getUserBodyProfile } from '../../lib/database';
+import { CALM_INSIGHT } from '../../lib/weightTrend';
+import { BODY_METRICS_FLAG_LINE } from '../../lib/bodyMetricsPolicy';
+import { bodyweightSection } from '../../lib/progress/progressHome';
+import useAppStore from '../../store/useAppStore';
+import useWeightTrend from '../useWeightTrend';
+
+function twentyWeighIns() {
+  const now = Date.now();
+  return Array.from({ length: 20 }, (_, i) => ({ loggedAt: now - (19 - i) * 86400000, weightKg: 80 - i * 0.05 }));
+}
+
+let latest = null;
+function Probe() {
+  const vm = useWeightTrend('u1');
+  useEffect(() => { latest = vm; });
+  return null;
+}
+async function mountAndSettle() {
+  latest = null;
+  await act(async () => { create(<Probe />); });
+  await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+  return latest;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  AsyncStorage.getItem.mockResolvedValue('unspecified');
+  getMorningWeights.mockResolvedValue(twentyWeighIns());
+  getOpenEdPatternFlag.mockResolvedValue(null);
+  getUserBodyProfile.mockResolvedValue(null);
+  useAppStore.setState({ userProfile: null });
+});
+
+test('control: a SCOFF score under 2 shows the figure', async () => {
+  getUserBodyProfile.mockResolvedValue({ scoffScore: 1 });
+  const vm = await mountAndSettle();
+  expect(vm.ewmaNow).not.toBeNull();
+  expect(bodyweightSection(vm, 'kg').figure).not.toBeNull();
+});
+
+test('a positive SCOFF score on the body profile withholds the figure and the rate', async () => {
+  getUserBodyProfile.mockResolvedValue({ scoffScore: 2 });
+  const vm = await mountAndSettle();
+  expect(vm.ewmaNow).toBeNull();
+  expect(vm.showRate).toBe(false);
+  expect(vm.insight).toBe(CALM_INSIGHT);
+  const section = bodyweightSection(vm, 'kg');
+  expect(section.figure).toBeNull();
+  expect(section.withheld).toBe(true);
+});
+
+test('a positive SCOFF score in the store withholds when the profile read gives none', async () => {
+  useAppStore.setState({ userProfile: { scoffScore: 3 } });
+  const vm = await mountAndSettle();
+  expect(vm.ewmaNow).toBeNull();
+  expect(bodyweightSection(vm, 'kg').figure).toBeNull();
+});
+
+test('an open flag with a positive score keeps the flag line', async () => {
+  getUserBodyProfile.mockResolvedValue({ scoffScore: 4 });
+  getOpenEdPatternFlag.mockResolvedValue({ id: 'f1' });
+  const vm = await mountAndSettle();
+  expect(vm.insight).toBe(BODY_METRICS_FLAG_LINE);
+  expect(bodyweightSection(vm, 'kg').figure).toBeNull();
+});

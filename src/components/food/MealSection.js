@@ -136,6 +136,10 @@ export default function MealSection({
   // currently possible (read-only, a future day); the button only ever
   // renders when this slot actually holds planned rows.
   onConfirmPlanned,
+  // s2 / F-257 (owner answer 11 Dec 2026): under the wider safety chain the
+  // Diary withholds the day's figures, so this meal draws no subtotal and its
+  // foods draw no calorie or macro figure (the amount eaten stays).
+  figuresWithheld = false,
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
@@ -215,7 +219,7 @@ export default function MealSection({
     for (const r of tagged) if (r.oldName && !names.includes(r.oldName)) names.push(r.oldName);
     return { rows: tagged.map((r) => r.entry), oldNames: names };
   }, [entries, slot.key, slot.label]);
-  const subtotalText = eatenEntries.length > 0
+  const subtotalText = eatenEntries.length > 0 && !figuresWithheld
     ? `${formatEnergy(slotKcal, energyUnit)} ${energyUnitLabel(energyUnit)} \u00b7 ${formatNumber(slotProtein)} g protein`
     : null;
   const detailLine = [oldNames.length ? `Includes ${oldNames.join(' and ')}` : null, subtotalText].filter(Boolean).join(' \u00b7 ');
@@ -231,7 +235,7 @@ export default function MealSection({
               role="detail"
               tone="muted"
               style={styles.detail}
-              accessibilityLabel={`${oldNames.length ? `Includes ${oldNames.join(' and ')}. ` : ''}${eatenEntries.length > 0 ? `${spokenEnergy(slotKcal, energyUnit)}, ${formatNumber(slotProtein)} ${plural(slotProtein, 'gram')} of protein` : ''}`.trim()}
+              accessibilityLabel={`${oldNames.length ? `Includes ${oldNames.join(' and ')}. ` : ''}${subtotalText ? `${spokenEnergy(slotKcal, energyUnit)}, ${formatNumber(slotProtein)} ${plural(slotProtein, 'gram')} of protein` : ''}`.trim()}
             >
               {detailLine}
             </Type>
@@ -317,6 +321,7 @@ export default function MealSection({
             onLongPress={() => onLongPressEntry?.(e)}
             onToggleSelect={() => onToggleSelect?.(e)}
             readOnly={readOnly}
+            figuresWithheld={figuresWithheld}
           />
         </AnimatedRow>
       ))}

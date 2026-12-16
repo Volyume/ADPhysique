@@ -12755,3 +12755,14 @@ Written under the owner's approval of F-394 on 11 Dec 2026 (document `owner-answ
 5. **Version bumps.** D203 says a bump happens on the founder's word naming the number; CLAUDE.md section 4 has a standing "bump the minor version before every build" and, separately, "changes only when the founder bumps the main version". Which governs, and who names the number?
 6. **Tab count in the approved PNGs.** The register row says the approved PNGs "now show six tabs again"; D232 and the code say five. Confirm the tab bar the owner approved before CLAUDE.md or D232 is changed further.
 7. **The "stale amber statement"** in the same row was not located in this pass; it needs the LOC-353 baseline-inventory item to be named before it can be checked.
+
+### D234 (2026-12-16, LOC-1214, owner answer 11 Dec 2026): D75 superseded for the wider safety chain (F-257, F-104)
+
+Source: LOC-855 document `owner-answers` (the owner ticked s2 "Hide calorie numbers where the safety rules already hide them elsewhere" Yes on 11 Dec 2026, covering F-257 and F-104); `docs/design/volyume-fixes-register.md` rows F-257 and F-104; ceo-fable-1 ruling on LOC-1214 ("That tick IS the owner decision").
+
+**The owner's Yes supersedes D75 for these two rows.** D75 ("MacroRings renders unconditionally ... never re-propose") stands for every person outside the wider chain. Under the wider chain (calm mode, a positive SCOFF score of 2 or more, an open eating-disorder flag, a failed read of either input, or the unknown state before the reads resolve) the app withholds:
+
+- F-257, the Diary: the day panel draws no ring, no calorie or macro figure, no "By meal" door and no footer; one line in their place ("The day's numbers are set aside for now. Your food is listed below, ready when you want it."), naming no reason and never saying "Hidden". Each meal draws no subtotal; each food row shows and says its name and amount only. The "Higher-calorie day" offer closes under the same chain.
+- F-104, the Progress Bodyweight block (and the Coach progress card that reads the same hook): a positive SCOFF score now withholds the figure and rate as calm already did; calm, an open flag and a failed read already did.
+
+One helper composes the chain: `withholdsFiguresWiderChain` in `src/lib/safetyState.js`. Only a withhold is added; no floor, gate, threshold or tier read moves. Choices left open by the register, taken at the most conservative reading: meal subtotals and food-row figures are included in "calorie numbers"; the panel starts withheld until its reads resolve.

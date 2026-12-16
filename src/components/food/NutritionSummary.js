@@ -24,11 +24,17 @@
  * bodyweight today" line and the macro split in words. The compact form keeps
  * the planned kcal.
  *
+ * WITHHELD (`withheld`, s2 / F-257, owner answer 11 Dec 2026): under the
+ * wider safety chain (calm, a positive SCOFF score, an open flag, a failed
+ * read; safetyState.withholdsFiguresWiderChain, decided by the Diary) the
+ * panel draws no ring, no calorie or macro figure, no breakdown door and no
+ * footer: one quiet line in their place, which names no reason and never says
+ * "Hidden". This supersedes D75 for those states only.
+ *
  * Presentational and read-only. It does the one subtraction `MacroRings`
  * already does (target less eaten) and nothing else: no target is derived,
  * floored, raised or lowered here, and nothing is gated by calm mode or an
- * open ED flag that `MacroRings` did not gate (the S15 table: the figures have
- * no calm or flag gate in the screen). The energy unit setting (kcal or kJ)
+ * open ED flag beyond the `withheld` form above. The energy unit setting (kcal or kJ)
  * is honoured as `MacroRings` honours it.
  */
 import { useState } from 'react';
@@ -137,10 +143,22 @@ export function macroSplit({ protein, carbs, fat }) {
  * }} props `targets` null or absent draws the totals form: with no target
  *   there is nothing to be remaining of, so the figures are what was eaten.
  */
-export default function NutritionSummary({ rollup, targets, planned, dayTypeLabel, onOpenBreakdown, onTargetPress, footer = null }) {
+/** The one line the withheld panel draws (F-257): no figure, no reason, no "Hidden". */
+export const WITHHELD_SUMMARY_LINE = 'The day\'s numbers are set aside for now. Your food is listed below, ready when you want it.';
+
+export default function NutritionSummary({ rollup, targets, planned, dayTypeLabel, onOpenBreakdown, onTargetPress, footer = null, withheld = false }) {
   const [open, setOpen] = useState(false);
   const stacked = useStackAtLargeText();
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
+
+  if (withheld) {
+    return (
+      <View style={styles.panel} testID="nutrition-summary-withheld" accessible accessibilityLabel={`Daily nutrition. ${WITHHELD_SUMMARY_LINE}`}>
+        <Label role="label">Daily nutrition</Label>
+        <Label muted style={styles.withheldLine}>{WITHHELD_SUMMARY_LINE}</Label>
+      </View>
+    );
+  }
 
   const kcal = Math.round(rollup?.kcal_total ?? 0);
   const eaten = {
@@ -332,6 +350,7 @@ const styles = StyleSheet.create({
   fullActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginTop: 4 },
   footer: { marginTop: 6, alignItems: 'flex-start' },
   tight: { marginTop: 2 },
+  withheldLine: { marginTop: 4, marginBottom: 4 },
   split: { marginTop: 8 },
   plannedCompact: { marginTop: 6 },
   compactPress: { minHeight: 48 },
