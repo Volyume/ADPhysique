@@ -28,6 +28,8 @@ import HomeCommunityIntroCard from '../HomeCommunityIntroCard';
 import HomeCommunityTodayRow from '../HomeCommunityTodayRow';
 import TodayRedesignBody from './TodayRedesignBody';
 import TodayHero from './TodayHero';
+import RoutineVersionNotice from '../RoutineVersionNotice';
+import useAppStore from '../../store/useAppStore';
 import { TodayRow, TodayTextAction, TodayPanel } from './TodayDesign';
 import { TodayWeekStats, TodayCoaching, TodayLastWorkout } from './TodayWeek';
 import * as haptics from '../../lib/haptics';
@@ -51,6 +53,7 @@ import { logWarn } from '../../lib/errorLog';
 import { openLiveWorkout } from '../../navigation/navigateCrossTab';
 
 export default function TodayRedesign({ v }) {
+  const userId = useAppStore((st) => st.user?.id ?? null);
   const {
     navigation,
     route,
@@ -221,6 +224,20 @@ export default function TodayRedesign({ v }) {
           testID: 'today-start',
         }}
       />
+    );
+    // After a finished workout updated this routine: one quiet line to put the
+    // previous version back, until the routine is next started. Never blocks the start.
+    hero = (
+      <View>
+        {hero}
+        <RoutineVersionNotice
+          variant="start"
+          userId={userId}
+          routineId={displayWorkout?.routine?.id}
+          routineName={displayWorkout?.routine?.name}
+          onChanged={retryLoad}
+        />
+      </View>
     );
   } else if (activePlan && planHasNoSessions) {
     hero = (

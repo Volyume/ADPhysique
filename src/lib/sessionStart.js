@@ -17,6 +17,7 @@ import { createWorkout } from './database';
 import { resolveProgrammePosition } from './programmePosition';
 import { SESSION_STATE } from './blockProgression';
 import { logError } from './errorLog';
+import { markSnapshotStarted } from './routineVersionSnapshot';
 import { computeAndLogSessionAdjustments } from './sessionAdjustments';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 
@@ -80,6 +81,9 @@ export async function commitSessionStart({
     mesocycleWeekId,
   });
   startWorkout(workout, pending.initialExercises);
+  // The routine has now been started since any update that kept a previous
+  // version: its "restore" line on the start surface goes. Never blocks or fails a start.
+  markSnapshotStarted(userId, pending.routineId).catch(() => { /* best effort */ });
   // Always pass starterSession explicitly so a normal start can never inherit
   // a stale starterSession:true param on a reused ActiveWorkout instance.
   // ActiveWorkout is registered in the Today and Train stacks (F-295), so this

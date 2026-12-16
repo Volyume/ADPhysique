@@ -13,9 +13,10 @@ import { spacing } from '../styles/theme';
 
 /**
  * @param {{ visible: boolean, hasRoutine: boolean, canUpdate: boolean, defaultName?: string,
+ *   routineName?: string, changes?: string[],
  *   onChoose: (choice: { mode: 'session'|'update'|'new', name?: string }) => void }} props
  */
-export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, defaultName = '', onChoose }) {
+export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, defaultName = '', routineName = '', changes = [], onChoose }) {
   const [mode, setMode] = useState('session');
   const [name, setName] = useState(defaultName);
   useEffect(() => {
@@ -43,7 +44,7 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
           <OptionCard
             icon="refresh-outline"
             label="Update existing routine"
-            detail="Use these exercises, order and set counts next time. Your rep ranges stay as they are."
+            detail={`Future sessions of ${routineName || 'this routine'} use this version. You can restore the previous one from the plan.`}
             active={mode === 'update'}
             onPress={() => setMode('update')}
           />
@@ -51,11 +52,19 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
         <OptionCard
           icon="add-circle-outline"
           label="Save as new routine"
-          detail={hasRoutine ? 'Keep your original and add this as a separate routine.' : 'Keep this workout as a routine to use again.'}
+          detail={hasRoutine ? `${routineName || 'Your routine'} stays as it is.` : 'Keep this workout as a routine to use again.'}
           active={mode === 'new'}
           onPress={() => setMode('new')}
         />
       </View>
+      {hasRoutine && changes.length > 0 ? (
+        <View style={styles.changes} accessible accessibilityLabel={`What changed. ${changes.join('. ')}`}>
+          <Type role="label" tone="muted">What changed</Type>
+          {changes.map((line) => (
+            <Type key={line} role="sub" style={styles.change}>{line}</Type>
+          ))}
+        </View>
+      ) : null}
       {mode === 'new' ? (
         <View style={styles.field}>
           <TextField
@@ -81,6 +90,8 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
 const styles = StyleSheet.create({
   sub: { marginTop: spacing.xs },
   options: { marginTop: spacing.md, gap: spacing.sm },
+  changes: { marginTop: spacing.md, gap: spacing.xs },
+  change: { marginTop: 2 },
   field: { marginTop: spacing.md },
   buttons: { marginTop: spacing.md, gap: spacing.sm },
 });
