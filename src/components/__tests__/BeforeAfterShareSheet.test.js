@@ -189,9 +189,10 @@ describe('buildBeforeAfterParams', () => {
     },
   });
 
-  test('scan score is included only when a scan has a physique assessment', () => {
+  // LOC-1217 (owner answer 11 Dec 2026, s4, F-105 and F-108): before, a scored set shared as "Lean 66/100".
+  test('a shared card never carries the photo score or its band, scored or not', () => {
     expect(formatShareScanRange({ estimateRangeLow: 10, estimateRangeHigh: 23.6 })).toBe('');
-    expect(formatShareScanRange(scoredScan(66))).toBe('Lean 66/100');
+    expect(formatShareScanRange(scoredScan(66))).toBe('');
     expect(formatShareScanRange({ analysisStatus: 'measured' })).toBe('');
     const p = buildBeforeAfterParams({
       olderTakenAt: older,
@@ -200,8 +201,9 @@ describe('buildBeforeAfterParams', () => {
       newerScan: scoredScan(66, 'Lean'),
       showWeight: false,
     });
-    expect(p.before.scanRange).toBe('Defined 54/100');
-    expect(p.after.scanRange).toBe('Lean 66/100');
+    expect(p.before.scanRange).toBeUndefined();
+    expect(p.after.scanRange).toBeUndefined();
+    expect(JSON.stringify(p)).not.toMatch(/\/100|Lean|Defined/);
     expect(p.before.weight).toBe('');
     expect(p.after.weight).toBe('');
   });

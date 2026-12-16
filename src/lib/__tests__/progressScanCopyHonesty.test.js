@@ -13,9 +13,10 @@ const vision = fs.readFileSync(path.join(__dirname, '..', 'progressScanVision.js
 
 describe('photo score copy honesty', () => {
   it('F-109: the meaning moment and glossary name height and weight', () => {
-    expect(MEANING_MOMENT_BODY).toMatch(/combined with your height and weight/);
-    expect(glossary).toMatch(/worked out from your own photos, combined with your height and weight/);
-    expect(glossary).not.toMatch(/worked out from your own photos to show/);
+    // LOC-1217 reworded both for the photo reading with no score (s4, p9); F-109's point stands: every input is named.
+    expect(MEANING_MOMENT_BODY).toMatch(/reads your own photos, with your height and weight/);
+    expect(glossary).toMatch(/reads your own photos, with your height and weight/);
+    expect(glossary).not.toMatch(/reads your own photos to show/);
   });
 
   it('F-112: no pose asks for a visible waistline', () => {
