@@ -66,7 +66,7 @@ import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { plateCaption } from '../lib/plateCaption';
 import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet, unitWord } from '../lib/gymLoad';
-import { warmupRamp, advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, barKgFor } from '../lib/warmupRamp';
+import { warmupRamp, advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, startManualWarmup, barKgFor } from '../lib/warmupRamp';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { bump as bumpSessionCount, take as takeSessionCounts } from '../lib/telemetry/workoutSession';
@@ -6354,6 +6354,26 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     rampAnchorRef.current = warmupEntryWeight;
     loadWarmupRows(rows, 0);
   }
+  // Brief section 5: one individual warm-up set, empty, chosen by the lifter
+  // from the exercise menu. Nothing is suggested and the working entry is
+  // handed back after it is logged or skipped, as with the ramp above.
+  const canAddManualWarmup = !!exercise?.id
+    && setTableKind === 'weight_reps'
+    && !isWarmupEntry
+    && currentSGI == null && !cluster && !perSide
+    && !isClusterType(currentSet.setType)
+    && !unilateralExercises.has(exercise.id);
+  function handleAddManualWarmup() {
+    if (!canAddManualWarmup) return;
+    const started = startManualWarmup(currentSet, exercise.id);
+    if (!started) return;
+    hapticsVocab.selection();
+    bumpSessionCount('warmups_added', activeWorkout?.id, 1);
+    setGhostSet(null);
+    setWarmupQueue(started.queue);
+    setCurrentSet((cs) => ({ ...cs, weight: started.entry.weight, reps: started.entry.reps, setType: 'warmup', isGhost: false }));
+    seededEntryRef.current = { weight: started.entry.weight, reps: started.entry.reps };
+  }
   // R116 (LOC-1120 D3): the lined-up warm-ups stay until each is logged or the
   // person skips them. Skip drops the whole ramp, this entry included, and puts
   // the working entry back exactly as it was before the ramp was lined up.
@@ -6709,6 +6729,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       : null,
     // Always present; disabled with its reason when no set can be removed.
     { key: 'remove-set', label: 'Remove set', icon: 'remove', onPress: handleRemoveSet, testID: 'volyume-btn-remove-set', a11y: `Remove a set from ${exercise?.name ?? 'this exercise'}`, disabled: !removeSetState(targetSets, workingLogged).enabled, detail: removeSetState(targetSets, workingLogged).reason },
+    // Brief section 5: one warm-up set with the lifter's own weight and reps. The card's ramp shortcut stays optional.
+    canAddManualWarmup ? { key: 'add-warmup-set', label: 'Add warm-up set', detail: 'One warm-up set with your own weight and reps.', icon: 'flame-outline', onPress: handleAddManualWarmup, testID: 'volyume-btn-add-warmup-set', a11y: `Add a warm-up set to ${exercise?.name ?? 'this exercise'}` } : null,
     { key: 'rest', label: 'Rest timer', icon: 'timer-outline', onPress: () => setShowRestSheet(true), testID: 'volyume-tool-rest' },
     // Brief section 10 / decision 4: the explanation is on demand only, from this labelled row, never on the set card.
     // No packet yet (history still loading) means no row; once there is one the sheet states plainly when there is
