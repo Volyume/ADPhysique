@@ -31,7 +31,27 @@ const RefreshControl = passthrough('RefreshControl');
 const StatusBar = passthrough('StatusBar');
 const Button = passthrough('Button');
 const InputAccessoryView = passthrough('InputAccessoryView');
-const VirtualizedList = passthrough('VirtualizedList');
+// The base list draws every item through renderItem, inside its cell wrapper when it has one, as the real list
+// does once it has settled; its ref answers the scroll calls. (FlatList and SectionList stay bare: their tests
+// mount the slots they check themselves.) Used by VirtualPage (F-168), so a screen test sees the whole page.
+const VirtualizedList = React.forwardRef((props, ref) => {
+  React.useImperativeHandle(ref, () => ({
+    scrollToOffset: () => {}, scrollToIndex: () => {}, scrollToEnd: () => {}, scrollToItem: () => {},
+  }), []);
+  const { data, getItem, getItemCount, renderItem, keyExtractor, CellRendererComponent } = props;
+  const count = getItemCount ? getItemCount(data) : 0;
+  const rows = [];
+  for (let index = 0; index < count; index += 1) {
+    const item = getItem(data, index);
+    const key = keyExtractor ? keyExtractor(item, index) : String(index);
+    const node = renderItem({ item, index, separators: {} });
+    rows.push(CellRendererComponent
+      ? React.createElement(CellRendererComponent, { key, cellKey: key, index, item }, node)
+      : React.createElement(React.Fragment, { key }, node));
+  }
+  return React.createElement('VirtualizedList', { ...props }, rows);
+});
+VirtualizedList.displayName = 'VirtualizedList';
 const DrawerLayoutAndroid = passthrough('DrawerLayoutAndroid');
 const ProgressBarAndroid = passthrough('ProgressBarAndroid');
 const ToolbarAndroid = passthrough('ToolbarAndroid');

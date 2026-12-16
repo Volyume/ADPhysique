@@ -56,7 +56,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { AppState, View, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
+import { AppState, View, StyleSheet, RefreshControl, useWindowDimensions } from 'react-native';
+import VirtualPage from '../components/VirtualPage';
+import useFirstPaintTiming from '../hooks/useFirstPaintTiming';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -249,6 +251,7 @@ export function editFoodFromEntry(entry, currentFood) {
 const DAY_TOOLS_SPOKEN = 'Day tools. Copy from another day, and meals.';
 
 export default function DiaryScreen({ navigation, route }) {
+  useFirstPaintTiming('Diary'); // F-168: measure before changing
   const insets = useSafeAreaInsets();
   // Founder brief 2026-10-19 (coaching-first onboarding with an optional quick
   // start): until coaching is set up the Nutrition tab shows only the setup
@@ -1565,15 +1568,13 @@ export default function DiaryScreen({ navigation, route }) {
   useEffect(() => {
     if (figuresWithheld) setBreakdownVisible(false);
   }, [figuresWithheld]);
-  // F-6: jump from the macro breakdown sheet to a meal card. We capture each
-  // meal section's y in the scroll content and scrollTo it.
+  // F-6: jump from the macro breakdown sheet to a meal card.
   const scrollRef = useRef(null);
   useScrollToTop(scrollRef);
-  const mealLayoutY = useRef({});
   const jumpToMeal = useCallback((slotKey) => {
     setBreakdownVisible(false);
-    const y = mealLayoutY.current[slotKey];
-    if (Number.isFinite(y)) scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
+    // Each meal card is its own section of the virtualised page (F-168), keyed by its slot.
+    scrollRef.current?.scrollToKey(slotKey, { inset: 8 });
   }, []);
   const [copyDays, setCopyDays] = useState(null); // recent logged days | null (picker hidden)
   const [diaryToolsOpen, setDiaryToolsOpen] = useState(false);
@@ -2159,7 +2160,7 @@ export default function DiaryScreen({ navigation, route }) {
           inside are untouched, Fling only wins the gesture race on a fast
           horizontal flick, so ordinary taps/scrolls pass straight through. */}
       <GestureDetector gesture={daySwipe}>
-      <ScrollView
+      <VirtualPage
         ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingHorizontal: t.screenPadding }, tabRootContentStyle(t)]}
@@ -2447,10 +2448,7 @@ export default function DiaryScreen({ navigation, route }) {
               </View>
             ) : null}
             {visibleSlots.map((slot, i) => (
-              <View
-                key={slot.key}
-                onLayout={(e) => { mealLayoutY.current[slot.key] = e.nativeEvent.layout.y; }}
-              >
+              <View key={slot.key}>
                 <AnimatedEntrance index={i}>
                   <MealSection
                     slot={slot}
@@ -2672,7 +2670,7 @@ export default function DiaryScreen({ navigation, route }) {
             testID="diary-tracker-prompt"
           />
         ) : null}
-      </ScrollView>
+      </VirtualPage>
       </GestureDetector>
 
       <OwnTargetsSheet
