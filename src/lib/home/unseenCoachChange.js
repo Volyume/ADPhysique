@@ -34,6 +34,39 @@ export function COACH_OUTPUT_VIEWED_KEY_FOR(userId) {
 }
 
 /**
+ * F-071: per-user key for the decision screen's offer record, the changes it
+ * drew an Apply for on its last render ({ weekStart, keys }, keys from
+ * offeredChangeKeys in lib/coachOutput/applyAll.js). Written by
+ * CoachOutputScreen, read by HomeScreen and YouScreen, so the home line and
+ * the badge only call a change waiting when the screen really offers it.
+ *
+ * @param {string|null|undefined} userId
+ * @returns {string}
+ */
+export function COACH_OFFERED_APPLY_KEY_FOR(userId) {
+  return `@volyume_coach_offered_apply_${userId ?? 'anon'}`;
+}
+
+/**
+ * The offered keys recorded for THIS decision, or null when the record is
+ * missing, unreadable or belongs to another week (nothing is then waiting).
+ *
+ * @param {string|null} raw the stored JSON
+ * @param {number|null|undefined} weekStart the decision's weekStart
+ * @returns {string[]|null}
+ */
+export function readOfferedApplyKeys(raw, weekStart) {
+  if (!raw || weekStart == null) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Number(parsed?.weekStart) !== Number(weekStart) || !Array.isArray(parsed?.keys)) return null;
+    return parsed.keys.filter((k) => typeof k === 'string');
+  } catch (_) {
+    return null; // a corrupt record reads as "nothing recorded"
+  }
+}
+
+/**
  * Decide whether the You-tab badge should show.
  *
  * @param {object} args
@@ -49,6 +82,17 @@ export function COACH_OUTPUT_VIEWED_KEY_FOR(userId) {
  *   resolver returns false rather than guessing "unread" -- the CALLER is
  *   responsible for keeping the store's previous value in that state
  *   instead of writing this false through (see HomeScreen's guard).
+ * @param {boolean} [args.pendingApply]
+ *   F-071 (owner answer 11 Dec 2026): a change in the latest decision still
+ *   waits for the person's Apply (decisionChangeState(...).pending in
+ *   lib/coachOutput/applyAll.js). The badge then stays lit after viewing,
+ *   until the change is applied or turned down, so leaving the decision
+ *   without tapping Apply does not lose it.
+ * @param {boolean} [args.safetyClear]
+ *   true only when the safety state is KNOWN to be clear (no calm mode, no
+ *   open ED flag, no positive screening score, no failed read). A waiting
+ *   change may be weight-adjacent, so it keeps the badge lit only then; the
+ *   You line withholds it under the same states. Defaults to false (fail closed).
  * @returns {boolean}
  */
 export function resolveHasUnseenCoachChange({
@@ -56,11 +100,14 @@ export function resolveHasUnseenCoachChange({
   latestDecisionComplete,
   viewedWeekStart,
   markerLoaded,
+  pendingApply = false,
+  safetyClear = false,
 }) {
   if (!markerLoaded) return false;
   if (!latestOutput || !latestDecisionComplete) return false;
   const latestWeekStart = Number(latestOutput.weekStart);
   if (!Number.isFinite(latestWeekStart)) return false;
+  if (pendingApply && safetyClear) return true;
   if (viewedWeekStart == null) return true;
   return latestWeekStart > Number(viewedWeekStart);
 }

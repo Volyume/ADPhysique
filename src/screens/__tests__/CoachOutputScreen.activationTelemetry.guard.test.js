@@ -68,7 +68,8 @@ describe('coach_recommendation_accepted / declined kind enum', () => {
 
   test('the payload is exactly the kind enum, never a magnitude or resulting number', () => {
     const matches = SRC.match(/trackEngineEvent\(user\.id, 'coach_recommendation_(accepted|declined)', (\{[^}]*\})\)/g) || [];
-    expect(matches.length).toBe(5);
+    // RE-PINNED (LOC-1218, F-071): the combined "Keep as is" records the same calorie decline.
+    expect(matches.length).toBe(6);
     for (const m of matches) {
       expect(m).toMatch(/\{ kind: '(calories|volume|deload|other)' \}/);
     }

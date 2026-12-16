@@ -16,8 +16,8 @@
  * Presentation only: every handler and every gate reaches these parts as a
  * prop from the code that already owned it.
  */
-import { Pressable, StyleSheet, View } from 'react-native';
-import Icon from '../Icon';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Icon, { ICON_MEANING, ICON_ROLES, textIconScale } from '../Icon';
 import Text from '../Text';
 import PressableCard from '../PressableCard';
 import { designRole } from '../../styles/designRole';
@@ -25,6 +25,7 @@ import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../styles/theme';
 
 const pv = redesignTokens;
+const ICON_ROLE_INLINE = ICON_ROLES.inline;
 
 /** Text in one of the approved roles, at the role's own text-size cap. */
 export function DesignText({ role = 'body', muted, color, style, children, ...rest }) {
@@ -80,11 +81,17 @@ export function TodayTextAction({ label, icon = 'add', onPress, accessibilityLab
  * target is its trailing action; a row never carries both (item 7). At large
  * text (1.3x and over) a trailing action drops under the label instead of
  * squeezing it (S2).
+ *
+ * `info` ({ onPress, accessibilityLabel }) draws a small info control right after the label that opens
+ * an explanation on demand (F-203: the reason behind a target). It sits inside the label line, so the
+ * row keeps its height and its one trailing action; it is its own 44pt tap target, never the row's.
  */
 export function TodayRow({
-  label, detail, leadingIcon, leading, trailing, chevron = true, onPress, onLongPress, delayLongPress, first, inPanel, accessibilityLabel, accessibilityState, accessibilityActions, onAccessibilityAction, testID,
+  label, detail, leadingIcon, leading, trailing, info, chevron = true, onPress, onLongPress, delayLongPress, first, inPanel, accessibilityLabel, accessibilityState, accessibilityActions, onAccessibilityAction, testID,
 }) {
   const stackAtLargeText = useStackAtLargeText();
+  // The info glyph sits beside the label, so it grows with the words (LOC-1017, N7).
+  const { fontScale } = useWindowDimensions();
   const stacked = Boolean(trailing) && stackAtLargeText;
   const Wrap = onPress ? PressableCard : View;
   const wrapProps = onPress
@@ -106,7 +113,21 @@ export function TodayRow({
     >
       {leading || (leadingIcon ? <Icon name={leadingIcon} role="row" color={pv.color.muted} /> : null)}
       <View style={styles.rowCopy}>
-        <DesignText role="label">{label}</DesignText>
+        {info ? (
+          <View style={styles.labelLine}>
+            <DesignText role="label" style={styles.labelText}>{label}</DesignText>
+            <Pressable
+              onPress={info.onPress}
+              hitSlop={pv.hit.slop(ICON_ROLE_INLINE)}
+              accessibilityRole="button"
+              accessibilityLabel={info.accessibilityLabel}
+              testID={testID ? `${testID}-info` : undefined}
+              style={styles.info}
+            >
+              <Icon name={ICON_MEANING.targetReason} role="inline" color={pv.color.muted} scale={textIconScale(fontScale)} />
+            </Pressable>
+          </View>
+        ) : <DesignText role="label">{label}</DesignText>}
         {detail ? <DesignText role="detail" muted style={styles.rowDetail}>{detail}</DesignText> : null}
         {stacked ? <View style={styles.rowTrailingStack}>{trailing}</View> : null}
       </View>
@@ -178,6 +199,9 @@ const styles = StyleSheet.create({
   rowRuleInPanel: { borderTopColor: pv.color.lineInPanel },
   rowCopy: { flex: 1, minWidth: 0 },
   rowDetail: { marginTop: pv.space.hair * 2 },
+  labelLine: { flexDirection: 'row', alignItems: 'center', gap: pv.space.xs },
+  labelText: { flexShrink: 1 },
+  info: { justifyContent: 'center', alignItems: 'center' },
   rowTrailingStack: { alignItems: 'flex-start', marginTop: pv.space.hair * 2 },
   attentionWrap: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth * 2, borderBottomWidth: StyleSheet.hairlineWidth * 2, borderColor: pv.color.line },
   attention: { flex: 1, minHeight: 52, paddingVertical: pv.space.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm },

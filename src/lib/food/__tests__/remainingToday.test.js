@@ -28,6 +28,8 @@ jest.mock('../../errorLog', () => ({ logWarn: jest.fn(), logError: jest.fn() }))
 const { readRemainingToday, effectiveTargetsForDay } = require('../remainingToday');
 
 const TARGET = { targetKcal: 2400, proteinG: 180, carbsG: 250, fatG: 70 };
+// F-203 (LOC-1218): the stored target the figure starts from, for Today's on-demand reason.
+const STORED = { phase: null, targetKcal: 2400, floored: false };
 const DAY = '2026-12-04';
 const BANK = { bigDayKey: DAY, appliedAt: 1, perDayDeltaKcal: { [DAY]: 300 } };
 
@@ -43,7 +45,7 @@ beforeEach(() => {
 
 describe('remaining calories on Today', () => {
   test('the stored target less today\'s rollup', async () => {
-    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200 });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200, target: STORED });
   });
 
   test('past the target the figure is negative (the row words it as over)', async () => {
@@ -53,12 +55,12 @@ describe('remaining calories on Today', () => {
 
   test('nothing logged is zero eaten, not a missing figure', async () => {
     mockRollup.mockResolvedValue(undefined);
-    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ eatenKcal: 0, targetKcal: 2400, remainingKcal: 2400 });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ eatenKcal: 0, targetKcal: 2400, remainingKcal: 2400, target: STORED });
   });
 
   test('no stored target: eaten only, no remaining figure', async () => {
     mockTargets.mockResolvedValue(null);
-    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ eatenKcal: 1200, targetKcal: null, remainingKcal: null });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ eatenKcal: 1200, targetKcal: null, remainingKcal: null, target: null });
   });
 
   test('a failed rollup read is no figure, never zero eaten', async () => {
@@ -80,13 +82,13 @@ describe('remaining calories on Today', () => {
   // R23 (LOC-1201): Today follows the Diary's gate (DiaryScreen bankingAvailable).
   test('normal state: the bank moves Today\'s figure, as in the Diary', async () => {
     expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
-      .toEqual({ eatenKcal: 1200, targetKcal: 2700, remainingKcal: 1500 });
+      .toEqual({ eatenKcal: 1200, targetKcal: 2700, remainingKcal: 1500, target: STORED });
   });
 
   test('calm mode on: no bank on Today, as in the Diary; the figure itself still shows', async () => {
     mockCalm.mockResolvedValue('calm');
     expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
-      .toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200 });
+      .toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200, target: STORED });
   });
 
   test('a failed calm-mode read reads as calm (fail closed)', async () => {
@@ -97,7 +99,7 @@ describe('remaining calories on Today', () => {
   test('open ED flag: no bank on Today, the figure itself still shows', async () => {
     mockFlag.mockResolvedValue({ id: 'f' });
     expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
-      .toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200 });
+      .toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200, target: STORED });
   });
 
   test('a bank that would put a day under the safe floor is not shown', async () => {

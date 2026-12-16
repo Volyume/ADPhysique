@@ -99,4 +99,56 @@ describe('resolveHasUnseenCoachChange', () => {
       markerLoaded: true,
     })).toBe(false);
   });
+
+  // F-071 (owner answer 11 Dec 2026, LOC-1218): viewing a decision no longer clears the badge while a change
+  // in it still waits for its Apply; applying or turning it down does.
+  test('F-071: a viewed decision with a change still waiting keeps the badge lit until applied or turned down', () => {
+    const { decisionChangeState } = require('../../coachOutput/applyAll');
+    const output = { weekStart: WEEK_1, volumeSignal: 0, adjustments: { calories: { change: -150 } } };
+    const badge = (o) => resolveHasUnseenCoachChange({
+      latestOutput: o,
+      latestDecisionComplete: true,
+      viewedWeekStart: WEEK_1,
+      markerLoaded: true,
+      pendingApply: decisionChangeState(o, { liveWeekStartMs: WEEK_1, offered: ['calories'] }).pending.length > 0,
+      safetyClear: true,
+    });
+    expect(badge(output)).toBe(true);
+    expect(badge({ ...output, appliedAdjustments: { calories: {} } })).toBe(false);
+    expect(badge({ ...output, declinedAdjustments: { calories: {} } })).toBe(false);
+    // The waiting change never lights the badge for a held or incomplete decision, or before the marker loads.
+    expect(resolveHasUnseenCoachChange({ latestOutput: output, latestDecisionComplete: false, viewedWeekStart: WEEK_1, markerLoaded: true, pendingApply: true })).toBe(false);
+    expect(resolveHasUnseenCoachChange({ latestOutput: output, latestDecisionComplete: true, viewedWeekStart: WEEK_1, markerLoaded: false, pendingApply: true })).toBe(false);
+  });
+
+  // LOC-1218 review: the badge stayed lit under calm mode or an open ED flag for a change the screen
+  // itself will not name, and for a change the screen draws no Apply for (a floor hold).
+  test('F-071: a waiting change lights the badge only when the safety state is known to be clear', () => {
+    const lit = (over) => resolveHasUnseenCoachChange({
+      latestOutput: { weekStart: WEEK_1 }, latestDecisionComplete: true, viewedWeekStart: WEEK_1, markerLoaded: true,
+      pendingApply: true, ...over,
+    });
+    expect(lit({ safetyClear: true })).toBe(true);
+    expect(lit({ safetyClear: false })).toBe(false);
+    expect(lit({})).toBe(false); // unknown safety state fails closed
+  });
+  test('F-071: a floor-held calorie change (no Apply offered) does not keep the badge lit', () => {
+    const { decisionChangeState } = require('../../coachOutput/applyAll');
+    const output = { weekStart: WEEK_1, volumeSignal: 0, adjustments: { calories: { change: -150 } } };
+    expect(decisionChangeState(output, { liveWeekStartMs: WEEK_1, offered: [] }).pending).toEqual([]);
+    expect(decisionChangeState(output, { liveWeekStartMs: WEEK_1 }).pending).toEqual([]);
+  });
+  test('the offer record is read only for its own decision', () => {
+    const { readOfferedApplyKeys } = require('../unseenCoachChange');
+    expect(readOfferedApplyKeys(JSON.stringify({ weekStart: WEEK_1, keys: ['calories'] }), WEEK_1)).toEqual(['calories']);
+    expect(readOfferedApplyKeys(JSON.stringify({ weekStart: WEEK_1 - 1, keys: ['calories'] }), WEEK_1)).toBeNull();
+    expect(readOfferedApplyKeys('{bad', WEEK_1)).toBeNull();
+    expect(readOfferedApplyKeys(null, WEEK_1)).toBeNull();
+  });
+  test('F-071: Today passes the waiting state of the latest decision to the badge', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../../screens/HomeScreen.js'), 'utf8');
+    expect(src).toMatch(/pendingApply: decisionChangeState\(latestCoachOutput, \{/);
+    expect(src).toMatch(/offered: readOfferedApplyKeys\(coachOfferedRaw, latestCoachOutput\?\.weekStart\)/);
+    expect(src).toMatch(/safetyClear: !!firstReviewFacts && firstReviewFacts\.edFlagOpen === false/);
+  });
 });

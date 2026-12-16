@@ -38,12 +38,28 @@ const WEEK_MS = 7 * 86400000;
  *   and the buttons cannot disagree.
  * @returns {Array<'deload'|'training'|'calories'|'dietBreak'>}
  */
-export function pendingApplyKeys(output, {
+export function pendingApplyKeys(output, ctx = {}) {
+  if (!output) return [];
+  if (output.autoApplyHoldActive) return [];
+  return offeredChangeKeys(output, ctx);
+}
+
+/**
+ * Every change the decision screen offers an Apply for right now, whether the
+ * combined Apply carries it or (under a safety hold) its own row does. This is
+ * the one reading of "waiting for the person's tap" (F-071): the screen saves
+ * it (COACH_OFFERED_APPLY_KEY_FOR) so the Coach home line, the Coach tab badge
+ * and the timing line can never call a change "ready to apply" that the
+ * screen draws no Apply for (a floor hold, the new planner's own climb, a
+ * Manual-mode or older decision). Same ctx as pendingApplyKeys.
+ *
+ * @returns {Array<'deload'|'training'|'calories'|'dietBreak'>}
+ */
+export function offeredChangeKeys(output, {
   autonomy = 'collaborative', nextTrainingWeekId = null, nextWeekIsDeload = false,
   liveWeekStartMs, fallbackWeekStart = null, offers = {},
 } = {}) {
   if (!output || autonomy === 'manual') return [];
-  if (output.autoApplyHoldActive) return [];
   const outWeek = Number(output.weekStart ?? fallbackWeekStart);
   if (Number.isFinite(outWeek) && Number.isFinite(liveWeekStartMs) && liveWeekStartMs - outWeek > WEEK_MS) return [];
 
@@ -96,8 +112,8 @@ export function combinedApplyRow(keys, heroKind) {
  * card's own describeCheckin verdict decides (no Apply for the plan's own +1
  * climb, Apply for a hold it offers); otherwise any step that can land.
  */
-export function trainingOffersApply({ checkin = null, canApply, signal = 0, applied = false, upwardBlocked = false }) {
-  if (applied || !canApply) return false;
+export function trainingOffersApply({ checkin = null, canApply, signal = 0, applied = false, upwardBlocked = false, declined = false }) {
+  if (applied || declined || !canApply) return false;
   if (checkin) return !!checkin.showApply;
   return signal !== 0 && !upwardBlocked;
 }
@@ -107,7 +123,48 @@ export function caloriesOfferApply({ calories, hold = false, declined = false })
   return !!calories && calories.change !== 0 && !calories.applied && !hold && !declined;
 }
 
-/** Does the diet break card draw an Apply? */
-export function dietBreakOffersApply({ applied = false, notice = null, allowApplyWithNotice = false }) {
-  return !applied && (!notice || !!allowApplyWithNotice);
+/** Does the diet break card draw an Apply? Not once applied or turned down. */
+export function dietBreakOffersApply({ applied = false, declined = false, notice = null, allowApplyWithNotice = false }) {
+  return !applied && !declined && (!notice || !!allowApplyWithNotice);
+}
+
+/**
+ * Where each of the decision's changes stands: applied, turned down, still
+ * waiting for the person's tap, or only suggested (F-071, owner answer 11 Dec
+ * 2026: "The pending decision stays surfaced until applied or dismissed").
+ * Pure; it reads the saved output and the screen's saved offer record.
+ *
+ * "Waiting" means exactly "the decision screen offered an Apply for it"
+ * (offeredChangeKeys, saved by the screen as `offered`), and every such
+ * change has a "Keep as is" beside its Apply, so it can always be dismissed.
+ * A change the screen drew no Apply for (held at the calorie floor, the new
+ * planner's own climb, Manual mode, an older decision), or one the screen has
+ * not recorded an offer for yet, is only suggested: never "ready to apply".
+ *
+ * @param {object|null} output the stored coach output
+ * @param {{ autonomy?: string, liveWeekStartMs?: number, offered?: string[]|null }} [ctx]
+ *   offered: the keys the decision screen last offered for THIS decision
+ *   (readOfferedApplyKeys in lib/home/unseenCoachChange.js), or null if none
+ *   is recorded.
+ * @returns {{ applied: string[], declined: string[], pending: string[], suggested: string[] }}
+ */
+export function decisionChangeState(output, { autonomy = 'collaborative', liveWeekStartMs, offered = null } = {}) {
+  const state = { applied: [], declined: [], pending: [], suggested: [] };
+  if (!output) return state;
+  const offeredKeys = Array.isArray(offered) ? offered : [];
+  const keys = [];
+  if (output.deloadSuggested) keys.push('deload');
+  else if (Number(output.volumeSignal) > 0 || Number(output.volumeSignal) < 0
+    || offeredKeys.includes('training') || isApplied(output, 'training')) keys.push('training');
+  if (output.adjustments?.calories && Number(output.adjustments.calories.change) !== 0) keys.push('calories');
+  if (output.dietBreakSuggested) keys.push('dietBreak');
+  const outWeek = Number(output.weekStart);
+  const stale = Number.isFinite(outWeek) && Number.isFinite(liveWeekStartMs) && liveWeekStartMs - outWeek > WEEK_MS;
+  for (const key of keys) {
+    if (isApplied(output, key)) state.applied.push(key);
+    else if (isDeclined(output, key)) state.declined.push(key);
+    else if (autonomy !== 'manual' && !stale && offeredKeys.includes(key)) state.pending.push(key);
+    else state.suggested.push(key);
+  }
+  return state;
 }
