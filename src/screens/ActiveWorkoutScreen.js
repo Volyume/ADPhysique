@@ -131,6 +131,7 @@ import {
   missedNamesPhrase,
   everyExerciseHasWorkingSet,
   canRemovePendingSet,
+  removeSetState,
   lastWorkingSetAt,
   renumberSetsByKind,
   deriveEntryTyped,
@@ -6614,9 +6615,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     clipsSuppressed === false
       ? { key: 'film', label: 'Film a set', detail: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : 'A video of your next set.', icon: 'videocam-outline', onPress: handleRecordClip, testID: 'volyume-btn-film-set', a11y: CLIP_STRINGS.rowA11y }
       : null,
-    canRemovePendingSet(targetSets, workingLogged)
-      ? { key: 'remove-set', label: 'Remove set', icon: 'remove', onPress: handleRemoveSet, testID: 'volyume-btn-remove-set', a11y: `Remove a set from ${exercise?.name ?? 'this exercise'}` }
-      : null,
+    // Always present; disabled with its reason when no set can be removed.
+    { key: 'remove-set', label: 'Remove set', icon: 'remove', onPress: handleRemoveSet, testID: 'volyume-btn-remove-set', a11y: `Remove a set from ${exercise?.name ?? 'this exercise'}`, disabled: !removeSetState(targetSets, workingLogged).enabled, detail: removeSetState(targetSets, workingLogged).reason },
     { key: 'rest', label: 'Rest timer', icon: 'timer-outline', onPress: () => setShowRestSheet(true), testID: 'volyume-tool-rest' },
   ].filter(Boolean);
 

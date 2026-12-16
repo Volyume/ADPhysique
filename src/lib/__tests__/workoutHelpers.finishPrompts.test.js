@@ -145,3 +145,17 @@ describe('lastWorkingSetAt (the Last cell shows only the set at its own position
     expect(lastWorkingSetAt(prev, 1.5)).toBeNull();
   });
 });
+
+describe('removeSetState (the Remove set row is always shown)', () => {
+  const { removeSetState } = require('../workoutHelpers');
+  test('enabled with no reason while a set can be removed', () => {
+    expect(removeSetState(4, 0)).toEqual({ enabled: true, reason: null });
+  });
+  test('disabled with a plain reason when it cannot', () => {
+    for (const [t, l] of [[4, 3], [4, 4], [1, 0]]) {
+      const s = removeSetState(t, l);
+      expect(s.enabled).toBe(false);
+      expect(s.reason).toMatch(/^[A-Z][^—–]+\.$/);
+    }
+  });
+});

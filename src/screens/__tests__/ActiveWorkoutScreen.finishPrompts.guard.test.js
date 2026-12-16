@@ -127,7 +127,10 @@ describe('Remove set (item 3)', () => {
     // prop; Remove set is a row in the exercise menu (exerciseMenuRows), and
     // that row exists only while canRemovePendingSet allows it, wired to the
     // same handleRemoveSet.
-    expect(SRC).toContain('canRemovePendingSet(targetSets, workingLogged)\n      ? { key: \'remove-set\', label: \'Remove set\', icon: \'remove\', onPress: handleRemoveSet,');
+    // The row is always present; it is disabled (with its reason) when removeSetState says no.
+    expect(SRC).toContain("{ key: 'remove-set', label: 'Remove set', icon: 'remove', onPress: handleRemoveSet,");
+    expect(SRC).toContain('disabled: !removeSetState(targetSets, workingLogged).enabled');
+    expect(SRC).not.toMatch(/canRemovePendingSet\(targetSets, workingLogged\)\n\s+\? \{ key: 'remove-set'/);
     expect(SRC).not.toContain('onRemoveSet=');
   });
 
