@@ -37,12 +37,13 @@
  * set on the page and marks a record only with the row's own "Personal best"
  * marker, so no fold hides logged rows behind a count line.
  */
+import { useRef } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import { redesignTokens } from '../../../styles/theme';
-import SetRow, { SET_COLUMNS, LARGE_TEXT } from './SetRow';
+import { MemoSetRow, SET_COLUMNS, LARGE_TEXT } from './SetRow';
 
 const pv = redesignTokens;
 
@@ -60,6 +61,31 @@ export default function SetTable({
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale >= LARGE_TEXT;
   const list = Array.isArray(rows) ? rows : [];
+
+  // F-167: each row's handlers, resolved against this render, live in a ref;
+  // the row gets proxies that are created once per row and call the latest
+  // one. With MemoSetRow this keeps an unchanged row from redrawing.
+  const latest = useRef({});
+  const proxies = useRef({});
+  const resolved = (row) => ({
+    ...row,
+    kind: row.kind ?? kind,
+    units: row.units ?? units,
+    onLayout: onRowLayout ? (e) => onRowLayout(row.id, e?.nativeEvent?.layout?.y ?? 0) : row.onLayout,
+    onPressWell: onPressWell ? (field) => onPressWell(row.id, field) : row.onPressWell,
+    onCheck: onCheck ? () => onCheck(row.id) : row.onCheck,
+  });
+  const stableRowProps = (key, props) => {
+    latest.current[key] = props;
+    const out = {};
+    Object.keys(props).forEach((name) => {
+      if (typeof props[name] !== 'function') { out[name] = props[name]; return; }
+      const id = `${key}\u0000${name}`;
+      if (!proxies.current[id]) proxies.current[id] = (...args) => latest.current[key]?.[name]?.(...args);
+      out[name] = proxies.current[id];
+    });
+    return out;
+  };
 
   // One label over each field, on the row's own grid.
   const weightLabel = (columnsLabel && columnsLabel.weight) || 'kg';
@@ -82,17 +108,10 @@ export default function SetTable({
         <View style={styles.colCheck} />
       </View>
 
-      {list.map((row, i) => (
-        <SetRow
-          key={row.id ?? `row-${i}`}
-          {...row}
-          kind={row.kind ?? kind}
-          units={row.units ?? units}
-          onLayout={onRowLayout ? (e) => onRowLayout(row.id, e?.nativeEvent?.layout?.y ?? 0) : row.onLayout}
-          onPressWell={onPressWell ? (field) => onPressWell(row.id, field) : row.onPressWell}
-          onCheck={onCheck ? () => onCheck(row.id) : row.onCheck}
-        />
-      ))}
+      {list.map((row, i) => {
+        const key = row.id ?? `row-${i}`;
+        return <MemoSetRow key={key} {...stableRowProps(key, resolved(row))} />;
+      })}
 
       {onLogRemaining ? (
         <View style={styles.remaining}>

@@ -65,6 +65,7 @@ import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { kg, unitLabel } from '../lib/format';
 import { formatCount, formatRange } from '../lib/displayFormat';
 import { summariseExerciseSets } from '../lib/sessionSetFormat';
+import useFirstPaintTiming from '../hooks/useFirstPaintTiming';
 
 // Loose date parser, accepts "Dec 2025", "December 2025", "2025-12", "12/2025" etc.
 // Returns unix timestamp (ms) for the 1st of the parsed month, or null.
@@ -290,6 +291,7 @@ export function splitInstructionSteps(text) {
 }
 
 export default function ExerciseDetailScreen({ navigation, route }) {
+  useFirstPaintTiming('ExerciseDetail'); // F-168: measure before changing
   const { exerciseId: routeExerciseId } = route.params || {};
   // D218 (founder order 2026-10-03, audit F-6): a retired exercise id in the
   // route (a stale link, a stored reference) is read as the exercise it
@@ -856,7 +858,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
-      <Page header={<ScreenHeader variant="stack" title={exercise.name} onBack={() => navigation.goBack()} />}>
+      <Page virtual header={<ScreenHeader variant="stack" title={exercise.name} onBack={() => navigation.goBack()} />}>
         {/* A stand-in (D218, F-5: sets logged on an exercise the library
             cannot resolve) has no muscle, equipment or ratings to show, so it
             carries one muted line saying why instead of invented placeholders. */}

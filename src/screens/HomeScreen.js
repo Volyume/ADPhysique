@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import {
-  View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform, AppState,
+  View, StyleSheet, TouchableOpacity, RefreshControl, Platform, AppState,
 } from 'react-native';
 import Text from '../components/Text';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,6 +10,7 @@ import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 
 import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, circle, iconSize, fontFamily } from '../styles/theme';
 import { tabRootContentStyle } from '../components/Page';
+import VirtualPage from '../components/VirtualPage';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
 import HomeCommunityIntroCard from '../components/HomeCommunityIntroCard';
@@ -105,7 +106,7 @@ import { WELLBEING_KEY } from '../lib/wellbeing';
 // the single unified P1 "Today line" and its pure priority arbiter.
 import TodayLine from '../components/home/TodayLine';
 // LOC-742 Step 4: the redesigned Today, drawn only while the redesign flag is on (t.redesign).
-import TodayRedesign from '../components/home/TodayRedesign';
+import { todayRedesignPageSections } from '../components/home/TodayRedesign';
 import { resolveTodayLine } from '../lib/home/todayLineArbiter';
 // D231 (app layout rework, batch 1): one offer at a time under the main card.
 import { resolveOfferSlot } from '../lib/home/offerSlot';
@@ -146,6 +147,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import useScreenReady from '../lib/telemetry/useScreenReady';
+import useFirstPaintTiming from '../hooks/useFirstPaintTiming';
 // Campaign 22 Phase 2 Stage 1 copy contract item 5: the check-in nudge's
 // optional scan subline is retired from Home (it moves to the check-in
 // screen it belongs to), so the photo-suppression hook this line fed is no
@@ -170,6 +172,7 @@ function capabilityBlockedNote(n) {
 }
 
 export default function HomeScreen({ navigation, route }) {
+  useFirstPaintTiming('Home'); // F-168: measure before changing
   const toast = useToast();
   // Coaching-first onboarding (founder brief 2026-10-19): a quick-start
   // person has given no baseline, so Home never asks for a daily weigh-in
@@ -2370,78 +2373,78 @@ export default function HomeScreen({ navigation, route }) {
   // LOC-742 Step 4: with the redesign flag on, Today is drawn by TodayRedesign
   // from the same facts, gates and handlers; the legacy render below is
   // untouched and is what renders while the flag is off.
-  const redesignContent = t.redesign ? (
-    <TodayRedesign
-      v={{
-        latestCoachOutput,
-        latestCoachDecisionComplete,
-        navigation,
-        route,
-        displayWorkout,
-        programmePosition,
-        calendarWeekCount,
-        effectiveSessionCount,
-        exerciseCounts,
-        readinessSummary,
-        setShowBlockShape,
-        setShowChangeWorkout,
-        hasActiveWorkout,
-        blockAwaitingDecision,
-        currentMesoWeek,
-        weekComplete,
-        planAllWorkouts,
-        activePlan,
-        recoveryLabel,
-        circuitLine,
-        isStartingWorkout,
-        handleStartNextWorkout,
-        coachBrief,
-        dismissBrief,
-        planHasNoSessions,
-        initialLoading,
-        startBlankSession,
-        user,
-        coachingSetUp,
-        todayWeight,
-        bwu,
-        recentWeights,
-        userProfile,
-        firstReviewFacts,
-        savingWeight,
-        handleLogWeight,
-        hasEverLoggedWeight,
-        shownOfferKey,
-        dismissHytOffer,
-        dismissCommunityIntro,
-        activationNudge,
-        dismissActivationNudge,
-        evidencePanelItem,
-        openFirstReviewSurface,
-        communityRowVisible,
-        communityFriendsCount,
-        communityFollowingNone,
-        communityInviteProfile,
-        showPlateauBanner,
-        plateauBanner,
-        dismissPlateauBanner,
-        todayLineItem,
-        lastSession,
-        lastSessionParams,
-        units,
-        remainingToday,
-        energyUnit,
-        loadFailed,
-        retryLoad: () => { haptics.selection(); loadDataRef.current?.().catch(() => { /* best-effort: the row stays and can be tried again */ }); },
-      }}
-    />
-  ) : null;
+  // F-168: one lazy row per Today region, not one row for the whole page.
+  const redesignContent = t.redesign ? todayRedesignPageSections({
+    latestCoachOutput,
+    latestCoachDecisionComplete,
+    navigation,
+    route,
+    displayWorkout,
+    programmePosition,
+    calendarWeekCount,
+    effectiveSessionCount,
+    exerciseCounts,
+    readinessSummary,
+    setShowBlockShape,
+    setShowChangeWorkout,
+    hasActiveWorkout,
+    blockAwaitingDecision,
+    currentMesoWeek,
+    weekComplete,
+    planAllWorkouts,
+    activePlan,
+    recoveryLabel,
+    circuitLine,
+    isStartingWorkout,
+    handleStartNextWorkout,
+    coachBrief,
+    dismissBrief,
+    planHasNoSessions,
+    initialLoading,
+    startBlankSession,
+    user,
+    coachingSetUp,
+    todayWeight,
+    bwu,
+    recentWeights,
+    userProfile,
+    firstReviewFacts,
+    savingWeight,
+    handleLogWeight,
+    hasEverLoggedWeight,
+    shownOfferKey,
+    dismissHytOffer,
+    dismissCommunityIntro,
+    activationNudge,
+    dismissActivationNudge,
+    evidencePanelItem,
+    openFirstReviewSurface,
+    communityRowVisible,
+    communityFriendsCount,
+    communityFollowingNone,
+    communityInviteProfile,
+    showPlateauBanner,
+    plateauBanner,
+    dismissPlateauBanner,
+    todayLineItem,
+    lastSession,
+    lastSessionParams,
+    units,
+    remainingToday,
+    energyUnit,
+    loadFailed,
+    retryLoad: () => { haptics.selection(); loadDataRef.current?.().catch(() => { /* best-effort: the row stays and can be tried again */ }); },
+  }) : null;
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-      <ScrollView
+      <VirtualPage
         ref={scrollRef}
         style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }, tabRootContentStyle(t)]}
+        // F-168: each Today region is its own list cell, a direct child of
+        // this container, so the redesign drops the legacy gap; the regions
+        // keep their own margins, as when they shared one parent View.
+        contentContainerStyle={[styles.content, t.redesign && styles.contentRedesign, { paddingHorizontal: t.screenPadding }, tabRootContentStyle(t)]}
         // 'interactive' on iOS: iOS fires 'on-drag' for the PROGRAMMATIC
         // auto-scroll that keeps the focused input visible, so the keyboard
         // dropped after one keystroke (founder device report 2026-07-13).
@@ -3069,7 +3072,7 @@ export default function HomeScreen({ navigation, route }) {
             Today-line occupants since batch 1. */}
 
         </>)}
-      </ScrollView>
+      </VirtualPage>
 
       {/* Change Workout Sheet */}
       {/* COMP-010: the shape of the current training block, opened from the
@@ -3202,6 +3205,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   scroll: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
+  contentRedesign: { gap: 0 },
 
   // (Morning-weight card styles retired with COMP-027 Part B, the weight cell
   //  now lives in TodayStrip.)

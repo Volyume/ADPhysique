@@ -98,7 +98,9 @@ describe('ActiveWorkoutScreen: the swap sheet asks, the one-off leaves the plan 
     expect(sheet).toContain('<SegmentedControl');
     expect(sheet).toContain('options={SWAP_SCOPE_OPTIONS}');
     expect(sheet).toContain('swapScopeHint(swapScope');
-    expect(ACTIVE).toContain('const [swapScope, setSwapScope] = useState(SWAP_SCOPE.SESSION);');
+    // F-167: the swap sheet state moved to its own hook, unchanged.
+    expect(read(path.join(__dirname, '../activeWorkout'), 'useSwapSheetState.js')).toContain('const [swapScope, setSwapScope] = useState(SWAP_SCOPE.SESSION);');
+    expect(ACTIVE).toContain('} = useSwapSheetState();');
     expect(open).toContain('if (!relaxStyle) chooseSwapScope(SWAP_SCOPE.SESSION);');
   });
 

@@ -71,7 +71,9 @@ describe('ActiveWorkoutScreen in-session exercise reorder (L07-F9, re-pinned D43
   });
 
   test('D32: the overflow menu opens the reorder sheet (only when there is more than one exercise)', () => {
-    expect(ACTIVE_WORKOUT).toContain('const [showReorderSheet, setShowReorderSheet] = useState(false);');
+    // F-167: the flag moved, unchanged, into the logger's sheets hook.
+    expect(ACTIVE_WORKOUT).toContain('showReorderSheet, setShowReorderSheet,');
+    expect(fs.readFileSync(path.join(__dirname, '../activeWorkout/useLoggerSheets.js'), 'utf8')).toContain('const [showReorderSheet, setShowReorderSheet] = useState(false);');
     // RE-PINNED (LOC-1120, D2): the row is a kit OptionRow behind the same condition.
     expect(SHEETS).toContain('{workoutExercises.length > 1 ? (');
     expect(SHEETS).toContain('onPress={() => { setShowOverflow(false); setShowReorderSheet(true); }}');

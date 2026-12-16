@@ -335,7 +335,10 @@ describe('SetTable rows and callbacks', () => {
   test('without onRowLayout a row\'s own onLayout still reaches its view', () => {
     const own = jest.fn();
     const tree = render({ rows: [row('r1', 1, 'next', { onLayout: own, testIDs: { row: 'row-1' } })] });
-    expect(one(byId(tree, 'row-1')).props.onLayout).toBe(own);
+    // F-167: the row gets a stable stand-in that calls the row's own handler.
+    const ev = { nativeEvent: { layout: { y: 5 } } };
+    one(byId(tree, 'row-1')).props.onLayout(ev);
+    expect(own).toHaveBeenCalledWith(ev);
   });
 });
 
@@ -417,14 +420,16 @@ describe('SetTable kinds (column labels and row pass-through)', () => {
 
   test('kind, units, inputField, onLongPressRow and checkLabel reach every SetRow', () => {
     const inputField = { field: 'weight', value: '70', onChangeText: () => {}, keyboardType: 'decimal-pad', testID: 'in' };
-    const onLongPressRow = () => {};
+    const onLongPressRow = jest.fn();
     const rows = [row('a', 1, 'next', { kind: 'distance', units: 'lb', inputField, onLongPressRow, checkLabel: 'Start cluster' })];
     const tree = render({ rows });
     const p = rowsShown(tree)[0].props;
     expect(p.kind).toBe('distance');
     expect(p.units).toBe('lb');
     expect(p.inputField).toBe(inputField);
-    expect(p.onLongPressRow).toBe(onLongPressRow);
+    // F-167: a stable stand-in that calls the row's own handler.
+    p.onLongPressRow();
+    expect(onLongPressRow).toHaveBeenCalled();
     expect(p.checkLabel).toBe('Start cluster');
     expect(byLabel(tree, 'Start cluster')).toHaveLength(1);
   });

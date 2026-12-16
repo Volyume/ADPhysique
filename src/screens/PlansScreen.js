@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { appAlert } from '../components/AppAlert';
 import {
-  View, StyleSheet, ScrollView, RefreshControl,
+  View, StyleSheet, RefreshControl,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ import { designRole } from '../styles/designRole';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import { usePageSide, tabRootContentStyle } from '../components/Page';
+import VirtualPage from '../components/VirtualPage';
 import { SegmentBar } from '../components/WorkoutMarks';
 import SectionHeader from '../components/SectionHeader';
 import { ProgrammeOptionsRow, WorkoutSequence } from '../components/train/TrainParts';
@@ -81,6 +82,7 @@ import { logError, logInfo } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { DOT_JOIN } from '../lib/format';
+import useFirstPaintTiming from '../hooks/useFirstPaintTiming';
 
 // C6 F8 (D97): per-user, matching every sibling dismissal key - a second
 // account on the same device must not inherit the first account's snooze.
@@ -137,6 +139,7 @@ function capabilityBlockedNote(n) {
 }
 
 export default function PlansScreen({ navigation }) {
+  useFirstPaintTiming('Plans'); // F-168: measure before changing
   const toast = useToast();
   // Selector-scoped subscription: only re-render when these specific
   // fields change. Without useShallow, the previous `useAppStore()` call
@@ -160,7 +163,6 @@ export default function PlansScreen({ navigation }) {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const pageSide = usePageSide();
   // The y of the Manage programme section, so "Switch plan" in the programme options can bring the list into view.
-  const manageYRef = useRef(0);
   const [activePlan, setActivePlanData] = useState(null);
   const [myPlans, setMyPlans] = useState([]);
   // Plan folders (Hevy teardown R1): organise the My plans list. FREE, no Pro gate.
@@ -1176,7 +1178,7 @@ export default function PlansScreen({ navigation }) {
         onPress: () => {
           if (myPlans.length === 0) { navigation.navigate('PlanLibrary'); return; }
           setPreviousExpanded(true);
-          setTimeout(() => scrollRef.current?.scrollTo({ y: manageYRef.current, animated: true }), 0);
+          setTimeout(() => scrollRef.current?.scrollToKey('manage'), 0);
         },
       });
     } else {
@@ -1375,7 +1377,7 @@ export default function PlansScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-      <ScrollView
+      <VirtualPage
         ref={scrollRef}
         contentContainerStyle={[styles.content, { paddingHorizontal: pageSide }, tabRootContentStyle(t)]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />}
@@ -1557,7 +1559,7 @@ export default function PlansScreen({ navigation }) {
         {/* Programme management: one entry per destination, each under a name of its own. */}
         {!planUnknown ? (
           <>
-          <View style={styles.section} onLayout={(e) => { manageYRef.current = e.nativeEvent.layout.y; }}>
+          <View key="manage" style={styles.section}>
             <SectionHeader title={activePlan ? 'Manage programme' : 'Plans'} />
             <NavGroup>
               {activePlan ? (
@@ -1642,7 +1644,7 @@ export default function PlansScreen({ navigation }) {
           </>
         ) : null}
 
-      </ScrollView>
+      </VirtualPage>
       <PeekMenu ref={peekRef} />
 
       {/* F-296: the readiness ask for every Train start (the plan's next workout, a saved

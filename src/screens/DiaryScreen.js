@@ -56,7 +56,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, RefreshControl, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -121,6 +121,7 @@ import MealSection, { usualPortionText } from '../components/food/MealSection';
 import { friendlyFoodName } from '../components/food/EntryRow';
 import ScreenHeader from '../components/ScreenHeader';
 import { tabRootContentStyle } from '../components/Page';
+import VirtualPage from '../components/VirtualPage';
 import Button, { TextAction, SecondaryButton } from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
@@ -151,6 +152,7 @@ import { WELLBEING_KEY, isCalm } from '../lib/wellbeing';
 import { resolveMealReminderOfferEligible, MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR } from '../lib/food/mealReminderOffer';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { plural } from '../lib/displayFormat';
+import useFirstPaintTiming from '../hooks/useFirstPaintTiming';
 
 // D138 item 6: the diary resolves its food refs in ONE batched read (the
 // day's entries, and the usual chips per slot) via resolveFoodRefs.
@@ -231,6 +233,7 @@ export function editFoodFromEntry(entry, currentFood) {
 }
 
 export default function DiaryScreen({ navigation, route }) {
+  useFirstPaintTiming('Diary'); // F-168: measure before changing
   const insets = useSafeAreaInsets();
   // Founder brief 2026-10-19 (coaching-first onboarding with an optional quick
   // start): until coaching is set up the Nutrition tab shows only the setup
@@ -1352,14 +1355,12 @@ export default function DiaryScreen({ navigation, route }) {
   const [saveMealItems, setSaveMealItems] = useState(null); // captured items | null
   const [saveMealName, setSaveMealName] = useState('');
   const [breakdownVisible, setBreakdownVisible] = useState(false);
-  // F-6: jump from the macro breakdown sheet to a meal card. We capture each
-  // meal section's y in the scroll content and scrollTo it.
+  // F-6: jump from the macro breakdown sheet to a meal card.
   const scrollRef = useRef(null);
-  const mealLayoutY = useRef({});
   const jumpToMeal = useCallback((slotKey) => {
     setBreakdownVisible(false);
-    const y = mealLayoutY.current[slotKey];
-    if (Number.isFinite(y)) scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
+    // Each meal card is its own section of the virtualised page (F-168), keyed by its slot.
+    scrollRef.current?.scrollToKey(slotKey, { inset: 8 });
   }, []);
   const [copyDays, setCopyDays] = useState(null); // recent logged days | null (picker hidden)
   const [diaryToolsOpen, setDiaryToolsOpen] = useState(false);
@@ -1864,7 +1865,7 @@ export default function DiaryScreen({ navigation, route }) {
           inside are untouched, Fling only wins the gesture race on a fast
           horizontal flick, so ordinary taps/scrolls pass straight through. */}
       <GestureDetector gesture={daySwipe}>
-      <ScrollView
+      <VirtualPage
         ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingHorizontal: t.screenPadding }, tabRootContentStyle(t)]}
@@ -2060,10 +2061,7 @@ export default function DiaryScreen({ navigation, route }) {
               />
             ) : null}
             {visibleSlots.map((slot, i) => (
-              <View
-                key={slot.key}
-                onLayout={(e) => { mealLayoutY.current[slot.key] = e.nativeEvent.layout.y; }}
-              >
+              <View key={slot.key}>
                 <AnimatedEntrance index={i}>
                   <MealSection
                     slot={slot}
@@ -2251,7 +2249,7 @@ export default function DiaryScreen({ navigation, route }) {
             </View>
           </Card>
         ) : null}
-      </ScrollView>
+      </VirtualPage>
       </GestureDetector>
 
       <FoodDetailSheet

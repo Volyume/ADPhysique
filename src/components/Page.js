@@ -11,6 +11,7 @@
 import { createContext, useContext } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import useTheme from '../hooks/useTheme';
+import VirtualPage from './VirtualPage';
 import { redesignTokens, spacing } from '../styles/theme';
 
 /**
@@ -79,23 +80,25 @@ export function usePageSide() {
 /**
  * Scrolling page on the page colour with the approved side padding.
  * `scrollRef` reaches the ScrollView for a screen that scrolls to the top on a re-tap of its tab.
- * @param {{ children?: any, header?: any, footer?: any, testID?: string, scrollRef?: any }} props
+ * `virtual` builds the sections lazily (VirtualPage, F-168) for a long page; the look is the same.
+ * @param {{ children?: any, header?: any, footer?: any, testID?: string, scrollRef?: any, virtual?: boolean }} props
  */
-export default function Page({ children, header, footer, testID, scrollRef }) {
+export default function Page({ children, header, footer, testID, scrollRef, virtual }) {
+  const Scroller = virtual ? VirtualPage : ScrollView;
   const t = useTheme();
   const side = usePageSide();
   return (
     <PageSideContext.Provider value={side}>
       <View style={[styles.page, { backgroundColor: t.colors.background }]} testID={testID}>
         {header}
-        <ScrollView
+        <Scroller
           ref={scrollRef}
           style={footer ? styles.scroll : undefined}
           contentContainerStyle={[styles.content, { paddingHorizontal: side }]}
           showsVerticalScrollIndicator={false}
         >
           {children}
-        </ScrollView>
+        </Scroller>
         {footer}
       </View>
     </PageSideContext.Provider>

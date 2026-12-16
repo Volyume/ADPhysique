@@ -63,7 +63,7 @@
  * own line under the set number (the kit's large-text rule), so no column is
  * cut at 360 wide and 2.0x text (F-192). Nothing on the row fit-scales.
  */
-import { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import TextInput from '../../TextInput';
 import Type from '../../Type';
@@ -485,6 +485,36 @@ export default function SetRow({
     </View>
   );
 }
+
+// F-167: a row redraws only when what it shows changes. The logger rebuilds
+// every row object (and its handlers) on each render, so typing a weight
+// used to redraw every set on the screen. Handlers compare by presence only
+// (whether a button is drawn and announced); SetTable hands each row stable
+// handlers that call the latest closure, so skipping a redraw never runs a
+// stale one. Plain-object props (wells, last, testIDs) compare one level deep.
+function shallowEqualObject(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && a[k] === b[k]);
+}
+
+export function setRowPropsEqual(prev, next) {
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+  for (const k of keys) {
+    const a = prev[k];
+    const b = next[k];
+    if (typeof a === 'function' || typeof b === 'function') {
+      if ((typeof a === 'function') !== (typeof b === 'function')) return false;
+    } else if (a !== b && !(k !== 'inputField' && shallowEqualObject(a, b))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export const MemoSetRow = React.memo(SetRow, setRowPropsEqual);
 
 const styles = StyleSheet.create({
   // A row of the table: a hairline above it, the active one on the surface tint.

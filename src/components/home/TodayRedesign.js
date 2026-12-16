@@ -26,7 +26,7 @@ import TodayStrip from '../TodayStrip';
 import HomeHowYouTrainOfferCard from '../HomeHowYouTrainOfferCard';
 import HomeCommunityIntroCard from '../HomeCommunityIntroCard';
 import HomeCommunityTodayRow from '../HomeCommunityTodayRow';
-import TodayRedesignBody from './TodayRedesignBody';
+import TodayRedesignBody, { todayRedesignSections } from './TodayRedesignBody';
 import TodayHero from './TodayHero';
 import { TodayRow, TodayTextAction, TodayPanel } from './TodayDesign';
 import { TodayWeekStats, TodayCoaching, TodayLastWorkout } from './TodayWeek';
@@ -50,7 +50,12 @@ import { todayLocalKey } from '../../lib/dayKey';
 import { logWarn } from '../../lib/errorLog';
 import { openLiveWorkout } from '../../navigation/navigateCrossTab';
 
-export default function TodayRedesign({ v }) {
+/**
+ * The regions TodayRedesignBody lays out, built from HomeScreen's facts. Pure:
+ * no hooks, so HomeScreen can hand the sections to its lazy page directly.
+ * @param {any} v
+ */
+export function todayRedesignBodyProps(v) {
   const {
     navigation,
     route,
@@ -452,21 +457,29 @@ export default function TodayRedesign({ v }) {
   // One extra row at a time under the panel, as the approved frame draws (R33): the offer, else the
   // plateau note, else the Community row. The others wait; none is dismissed by waiting.
   const extra = resolveTodayExtra({ offer: !!offer, plateau: !!plateau, community: !!community });
-  return (
-    <TodayRedesignBody
-      navigation={navigation}
-      loading={initialLoading}
-      line={todayLineItem}
-      hero={hero}
-      weighIn={panel}
-      offer={extra === 'offer' ? offer : null}
-      week={week}
-      coaching={coaching}
-      lastWorkout={lastWorkout}
-      community={extra === 'community' ? community : null}
-      plateau={extra === 'plateau' ? plateau : null}
-      loadError={!!loadFailed}
-      onRetry={retryLoad}
-    />
-  );
+  return {
+    navigation,
+    loading: initialLoading,
+    line: todayLineItem,
+    hero,
+    weighIn: panel,
+    offer: extra === 'offer' ? offer : null,
+    week,
+    coaching,
+    lastWorkout,
+    community: extra === 'community' ? community : null,
+    plateau: extra === 'plateau' ? plateau : null,
+    loadError: !!loadFailed,
+    onRetry: retryLoad,
+  };
 }
+
+export default function TodayRedesign({ v }) {
+  return <TodayRedesignBody {...todayRedesignBodyProps(v)} />;
+}
+
+/** Today's sections for a lazy page (F-168): one row per region. */
+export function todayRedesignPageSections(v) {
+  return todayRedesignSections(todayRedesignBodyProps(v));
+}
+
