@@ -34,7 +34,7 @@ describe('one interaction, one haptic', () => {
   });
   test('the tick fires after the record check and in the finally', () => {
     const after = SCREEN.indexOf('      fireSetHaptic();\n\n      // The first-warm-up hint');
-    const noteIdx = SCREEN.indexOf("noteRecord({ ...prs[0], units, setId: setData.id");
+    const noteIdx = SCREEN.indexOf('        noteRecord(earned);');
     expect(noteIdx).toBeGreaterThan(0);
     expect(after).toBeGreaterThan(noteIdx);
     expect(SCREEN).toMatch(/fireSetHaptic\(\); \/\/ a stored set whose record check ended early/);
