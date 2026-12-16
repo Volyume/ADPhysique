@@ -456,10 +456,14 @@ function pillarRow(tree, label) {
 
 // ─── Fixture builders ───────────────────────────────────────────────────────
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const { addLocalCalendarDays } = require('../../lib/dayKey');
+
 const NOW = Date.now();
 
-function daysAgo(n, hourOffset = 0) { return NOW - n * DAY_MS + hourOffset * 3600000; }
+// n UK calendar days back, same local time of day. A fixed n * 24h step is not
+// a calendar day across a clock change (60 days back from mid-December crosses
+// the October change) and slips a day near midnight UTC (LOC-1290).
+function daysAgo(n, hourOffset = 0) { return addLocalCalendarDays(NOW, -n).getTime() + hourOffset * 3600000; }
 
 function workout(id, { daysAgoN = 1, durationMinutes = 45, sessionDifficulty = null, isCompleted = true } = {}) {
   const at = daysAgo(daysAgoN);
@@ -495,7 +499,7 @@ function morningWeights(startKg, endKg) {
 
 function scanSummary({
   confidence = 'moderate', comparisonStatus = 'comparable', trendDirection = 'down',
-  comparableCount = 4, capturedAt = NOW - 2 * DAY_MS, trendMagnitudePctPoints = null,
+  comparableCount = 4, capturedAt = daysAgo(2), trendMagnitudePctPoints = null,
 } = {}) {
   return {
     source: 'photo_scan',
