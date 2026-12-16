@@ -58,6 +58,7 @@ import useClipRecorder from '../components/clips/useClipRecorder';
 import { CLIP_STRINGS, isFull, prVideoFor } from '../lib/clips/rules';
 import SetRowSheet from '../components/workout/session/SetRowSheet';
 import ExerciseRestSheet from '../components/workout/session/ExerciseRestSheet';
+import WhyTargetSheet from '../components/workout/session/WhyTargetSheet';
 import { publishWorkoutDetailContext } from '../lib/workoutDetailBridge';
 import { celebrateRecord, toastRecord, withSetRecords } from '../components/workout/session/recordFeedback';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
@@ -114,6 +115,7 @@ import {
   resolveBarLoadStep,
   assembleEvidencePacket,
   explainPrescription,
+  explainRecommendation,
   prescriptionReasonCopy,
   detectLoadOverride,
   detectRepsOverride,
@@ -689,6 +691,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // the same column the summary screen reads and writes, seeded from the
   // row on mount so a restored session shows the note it already has.
   const [showRestSheet, setShowRestSheet] = useState(false);
+  const [showWhyTarget, setShowWhyTarget] = useState(false);
   const [showNotesSheet, setShowNotesSheet] = useState(false);
   // LOC-863: the three sheets that hold what the approved layout takes off the main table.
   const [showLeaveSheet, setShowLeaveSheet] = useState(false);
@@ -6707,7 +6710,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // Always present; disabled with its reason when no set can be removed.
     { key: 'remove-set', label: 'Remove set', icon: 'remove', onPress: handleRemoveSet, testID: 'volyume-btn-remove-set', a11y: `Remove a set from ${exercise?.name ?? 'this exercise'}`, disabled: !removeSetState(targetSets, workingLogged).enabled, detail: removeSetState(targetSets, workingLogged).reason },
     { key: 'rest', label: 'Rest timer', icon: 'timer-outline', onPress: () => setShowRestSheet(true), testID: 'volyume-tool-rest' },
+    // Brief section 10 / decision 4: the explanation is on demand only, from this labelled row, never on the set card.
+    // No packet yet (history still loading) means no row; once there is one the sheet states plainly when there is
+    // no recommendation to explain.
+    packet ? { key: 'why-target', label: 'Why this target', detail: 'What the recommendation is based on.', icon: 'help-circle-outline', onPress: () => setShowWhyTarget(true), testID: 'volyume-btn-why-target', a11y: `Why this target for ${exercise?.name ?? 'this exercise'}` } : null,
   ].filter(Boolean);
+  // Built only while the sheet is open, from the same live packet the set card is prescribed from.
+  const whyTarget = showWhyTarget && packet
+    ? explainRecommendation(packet, { index: workingLogged + 1, evidenceClass: currentEvidenceClass })
+    : null;
 
   if (!exercise) {
     return (
@@ -7365,6 +7376,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             (noteText, cleared on log as before); a logged row offers Edit set
             (the keypad on its weight well) and Delete set (the existing
             confirm-then-remove flow via openDeleteFromMenu). */}
+        <WhyTargetSheet visible={showWhyTarget} explanation={whyTarget} onClose={() => setShowWhyTarget(false)} />
         <ExerciseRestSheet
           visible={showRestLengthFor != null}
           value={showRestLengthFor != null ? restSecondsForEntry(workoutExercises[showRestLengthFor]) : 90}

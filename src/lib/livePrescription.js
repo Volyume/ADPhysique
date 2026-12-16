@@ -1290,6 +1290,199 @@ export function prescriptionReasonCopy(reasons, units = 'kg') {
   return null;
 }
 
+// ── On-demand "Why this target" (brief section 10, decision 4) ────────────
+//
+// Pure copy builder. Calls resolveSetPrescription for the recommendation and
+// READS the same helpers it used (never changes them), so every figure in the
+// text is the packet's own: the recommendation, the prescribed range, the
+// previous sets the engine judged, and any readiness, layoff, deload or
+// session adjustment that applied. Shown only when the person asks, from the
+// "Why this target" row; never on the set card. No I/O, no AI, no network.
+//
+// Returns { available, title, sections: [{ heading, lines: string[] }] }.
+// `available: false` is the plain "nothing to explain" state: the title says
+// so and the one section says why. Nothing is invented there.
+export const WHY_NO_RECOMMENDATION_TITLE = 'No recommendation to explain';
+
+function whyNone(line) {
+  return { available: false, title: WHY_NO_RECOMMENDATION_TITLE, sections: [{ heading: null, lines: [line] }] };
+}
+
+export function explainRecommendation(packet, position = 1) {
+  const p = normalizePacket(packet);
+  const pos = normalizePosition(position);
+  const u = p.exercise.units;
+  const num = (n) => `${Number(Number(n).toFixed(2))}`;
+  const wt = (n) => `${num(n)} ${u}`;
+  const reps = (n) => `${num(n)} ${Number(n) === 1 ? 'rep' : 'reps'}`;
+  const band = p.prescription;
+  const range = band.repsMin === band.repsMax ? `${band.repsMin}` : `${band.repsMin}–${band.repsMax}`;
+
+  const t = p.exercise.exerciseType;
+  if (t === 'duration' || t === 'distance' || t === 'reps_only') {
+    return whyNone('Volyume does not suggest a weight for this kind of exercise.');
+  }
+  if (pos.setType !== 'straight' && pos.setType !== 'amrap') {
+    return whyNone('Volyume only sets targets for working sets, so there is nothing to explain for this one.');
+  }
+  if (pos.evidenceClass != null) {
+    return whyNone('Volyume does not set an automatic target inside a circuit or on a ballistic exercise.');
+  }
+
+  const rx = resolveSetPrescription(p, pos);
+  const prov = rx.provenance;
+  const comparable = p.history.filter((s) => s.comparable);
+  const usable = discountOutliers(comparable);
+  const last = usable.length ? usable[0] : null;
+  const top = last ? topLoadAndReps(last) : null;
+
+  if (prov === PROVENANCE.INSUFFICIENT_EVIDENCE || rx.weight == null) {
+    if (prov === PROVENANCE.FIRST_TIME_BAND) {
+      return whyNone('You have not logged this exercise before, and your plan gives no starting weight, so Volyume has no weight to suggest yet.');
+    }
+    const lines = ['Volyume does not have enough recent, comparable sets to recommend a target for this exercise. Sessions older than 45 days, or logged against a very different rep range, are not used.'];
+    return { available: false, title: WHY_NO_RECOMMENDATION_TITLE, sections: [{ heading: null, lines }] };
+  }
+
+  const W = rx.weight;
+  const baseW = top ? top.W : null;
+  const tweak = p.senior.readinessTweak;
+  const deloadNow = p.senior.isDeload && Array.isArray(p.senior.deloadTargets) && p.senior.deloadTargets.length > 0;
+  const trimPct = tweak && tweak.reduces && Number.isFinite(tweak.loadFactor) && tweak.loadFactor < 1 && !deloadNow
+    ? Math.round((1 - tweak.loadFactor) * 100) : null;
+  const todaySets = p.today.working;
+  const lastToday = todaySets.length ? todaySets[todaySets.length - 1] : null;
+  const authored = p.authored;
+  const why = [];
+  let title;
+
+  switch (prov) {
+    case PROVENANCE.FIRST_TIME_BAND:
+      title = `Start at ${wt(W)}`;
+      why.push(`You have not logged this exercise before, so there is no history to build on. Your plan sets the starting weight at ${wt(W)}.`);
+      break;
+    case PROVENANCE.MATCH_LOAD_ADD_REP:
+      title = `Keep ${wt(W)} and add a rep`;
+      if (todaySets.length) {
+        why.push(`Your sets so far today are in line with your history, so the weight stays at ${wt(W)} and the rep target follows how today is going.`);
+      } else if (authored && authored.phase !== 'growth') {
+        why.push(`This is a ramp week in your plan, so the weight matches last time (${wt(W)}) while your reps build.`);
+      } else if (top) {
+        why.push(`Your best sets last time were ${reps(top.R_top)} at ${wt(top.W)}, inside your ${range} rep range. Volyume keeps the weight and asks for one more rep before it increases the load.`);
+      }
+      break;
+    case PROVENANCE.HOLD_BUILDING_RANGE:
+      title = `Keep ${wt(W)} and build your reps`;
+      if (authored && authored.phase === 'reduction') {
+        why.push(`This is a reduction week in your plan, so the weight stays at ${wt(W)} and your reps restart from ${band.repsMin}.`);
+      } else if (top) {
+        why.push(`Your best set last time was ${reps(top.R_top)} at ${wt(top.W)}, below the bottom of your ${range} range. One session below the range holds the weight so you can build back up. Volyume only lowers it after two in a row.`);
+      }
+      break;
+    case PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED:
+      title = `Increase to ${wt(W)}`;
+      if (top) {
+        why.push(`You reached the top of your rep range at ${wt(top.W)} last time, and the effort you recorded supported a step up of ${wt(W - top.W)}. Your reps restart from ${band.repsMin} at the new weight.`);
+      }
+      break;
+    case PROVENANCE.HOLD_EFFORT_UNKNOWN:
+      title = `Keep ${wt(W)}`;
+      if (top) {
+        why.push(`You reached the top of your rep range at ${wt(top.W)} last time, but no effort rating was recorded for that session, so the weight is held rather than increased.`);
+      }
+      break;
+    case PROVENANCE.HOLD_EFFORT_VERY_HARD:
+      title = `Keep ${wt(W)}`;
+      if (top) {
+        const d = last && Number.isFinite(last.difficulty) ? ` (you rated it ${num(last.difficulty)} out of 5)` : '';
+        why.push(`You reached the top of your rep range at ${wt(top.W)} last time, but you recorded that session as very hard${d}, so the weight is held rather than increased.`);
+      }
+      break;
+    case PROVENANCE.LOAD_DROP_CONSECUTIVE_MISS:
+      title = `Reduce to ${wt(W)}`;
+      if (top) {
+        const prior = usable[1] ? topLoadAndReps(usable[1]) : null;
+        const priorBit = prior ? ` (${reps(top.R_top)} last time and ${reps(prior.R_top)} the time before)` : '';
+        why.push(`Your best set at ${wt(top.W)} fell below the bottom of your ${range} range in your last two sessions${priorBit}. The weight steps down by ${wt(top.W - W)} so you can build your reps back up.`);
+      }
+      break;
+    case PROVENANCE.CURRENT_SESSION_STRONGER: {
+      const up = adjustStronger({ today: p.today, band: { min: band.repsMin, max: band.repsMax }, senior: p.senior });
+      if (up.changed && lastToday) {
+        title = `Increase to ${wt(W)}`;
+        why.push(`Your last set today was ${reps(lastToday.reps)} at ${wt(lastToday.weight)}, at least two above the top of your ${range} range. The weight steps up and your reps restart from ${band.repsMin}.`);
+      } else {
+        title = `Keep ${wt(W)}`;
+        why.push(`You are lifting more today than your history shows at this set, so the weight holds at ${wt(W)}, what you have shown today.`);
+      }
+      break;
+    }
+    case PROVENANCE.CURRENT_SESSION_FATIGUE_ADJUST: {
+      const dn = adjustWeaker({ today: p.today, band: { min: band.repsMin, max: band.repsMax }, comparableHistory: comparable, category: p.exercise.category });
+      if (dn.changed && dn.drop && lastToday) {
+        title = `Reduce to ${wt(W)}`;
+        why.push(`Your last set today was ${reps(lastToday.reps)} at ${wt(lastToday.weight)}, below the bottom of your ${range} range, so the weight steps down to ${wt(W)}.`);
+      } else if (lastToday) {
+        title = `Keep ${wt(W)}`;
+        why.push(`Your last set today was ${reps(lastToday.reps)}, at least three below what your history suggests for that set. The weight holds at ${wt(W)} and the rep target is lowered to ${num(rx.repsTarget)}.`);
+      }
+      break;
+    }
+    case PROVENANCE.STABLE_BACKOFF_PATTERN: {
+      title = `${wt(W)} for set ${pos.index}`;
+      const bo = stableBackoffRatio(comparable, pos.index);
+      if (bo && baseW) {
+        why.push(`In ${bo.support} of your recent sessions, set ${pos.index} was lighter than your top weight of ${wt(baseW)}, at about ${Math.round(bo.ratio * 100)}% of it. Volyume follows that pattern.`);
+      }
+      break;
+    }
+    case PROVENANCE.SENIOR_RECOVERY_HOLD:
+      if (deloadNow) {
+        title = `Deload: ${wt(W)}`;
+        why.push(`This is a deload week, so this set comes from your deload plan: ${wt(W)} for ${reps(rx.repsTarget)}.`);
+      } else if (isLayoff(p.senior)) {
+        title = `Ease to ${wt(W)}`;
+        why.push(`It has been ${p.senior.layoffDays} days since you last did this exercise. The weight is capped at what you used last time${baseW ? ` (${wt(baseW)})` : ''} and reduced by about 10% to ${wt(W)}. Your reps ask for what you did last time, no more.`);
+      } else {
+        title = `Hold at ${wt(W)}`;
+        why.push(`Your training block has finished, so the weight is held at no more than last time${baseW ? ` (${wt(baseW)})` : ''} and your reps restart from ${band.repsMin}.`);
+      }
+      break;
+    case PROVENANCE.USER_CHOICE_RESPECTED:
+      title = `Your weight: ${wt(W)}`;
+      why.push(`You changed the weight to ${wt(W)} today, so Volyume keeps your choice for the rest of this exercise.`);
+      break;
+    default:
+      return whyNone('Volyume has no recommendation for this exercise to explain.');
+  }
+  if (!why.length) {
+    // The branch fired but the data to describe it is not in the packet: say
+    // nothing invented.
+    return whyNone('Volyume has no recommendation for this exercise to explain.');
+  }
+  if (trimPct != null && prov !== PROVENANCE.USER_CHOICE_RESPECTED) {
+    why.push(tweak.because === 'athlete_reentry_choice'
+      ? `You chose to ease back in, so the weight is reduced by about ${trimPct}%.`
+      : `Your readiness answer today reduced the weight by about ${trimPct}%.`);
+    if (prov !== PROVENANCE.SENIOR_RECOVERY_HOLD) title = `Ease to ${wt(W)}`;
+  }
+
+  const targetLines = [`Your prescribed range is ${range} reps.`];
+  targetLines.push(rx.repsTarget != null
+    ? `Target for set ${pos.index}: ${reps(rx.repsTarget)} at ${wt(W)}.`
+    : `Target for set ${pos.index}: ${wt(W)}.`);
+  const sections = [{ heading: 'Target', lines: targetLines }];
+  if (last && !deloadNow) {
+    const rows = (last.working || []).filter((s) => CAPABILITY_TYPES.has(s.setType));
+    if (rows.length) sections.push({ heading: 'Last time', lines: rows.map((s) => `Set ${s.pos}: ${reps(s.reps)} at ${wt(s.weight)}`) });
+  }
+  if (todaySets.length) {
+    sections.push({ heading: 'Today so far', lines: todaySets.map((s) => `Set ${s.pos}: ${reps(s.reps)} at ${wt(s.weight)}`) });
+  }
+  sections.push({ heading: 'Why', lines: why });
+  return { available: true, title, sections };
+}
+
 /**
  * PURE, deterministic. Same packet + position in, same Prescription out,
  * always. Implements the §9.3 precedence pipeline exactly: senior deload
