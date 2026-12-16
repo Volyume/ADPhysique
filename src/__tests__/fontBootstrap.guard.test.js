@@ -13,9 +13,12 @@ describe('premium app font bootstrap', () => {
     expect(app).toContain("import * as Font from 'expo-font';");
     expect(app).toContain("import { appFonts, installTextDefaults } from './src/styles/fonts';");
     expect(app).toContain('async function bootstrapVisualSystem()');
-    expect(app).toContain('await bootstrapAccessibility();');
-    expect(app).toContain('await Font.loadAsync(appFonts);');
-    expect(app).toContain('installTextDefaults();');
+    // F-397: prefs and fonts load in parallel through runVisualBoot, which
+    // installs the text defaults only after both (src/lib/boot/visualBoot.js).
+    expect(app).toContain('await runVisualBoot({');
+    expect(app).toContain('bootstrapAccessibility,');
+    expect(app).toContain('loadFonts: () => Font.loadAsync(appFonts),');
+    expect(app).toContain('installTextDefaults,');
     expect(app.indexOf('bootstrapVisualSystem()')).toBeLessThan(app.indexOf("require('./src/navigation/RootNavigator')"));
   });
 
