@@ -149,11 +149,11 @@ describe('Add warm-up sets chip (founder decision 2026-10-19)', () => {
   });
 
   test('after the last warm-up the working entry returns as it was seeded', () => {
-    expect(advance).toMatch(/setType: 'straight', isGhost: resume\.isGhost/);
+    expect(advance).toMatch(/setType: resume\.setType \|\| 'straight', isGhost: resume\.isGhost/);
   });
 
-  test('a working set or a new exercise clears the lined-up warm-ups', () => {
-    expect(SCREEN).toMatch(/if \(currentSet\.setType !== 'warmup'\) \{\s*\/\/[^\n]*\n\s*if \(warmupQueue\) setWarmupQueue\(null\);/);
+  test('a new exercise clears the lined-up warm-ups; a working set does not (LOC-1197)', () => {
+    expect(SCREEN).not.toMatch(/if \(currentSet\.setType !== 'warmup'\) \{\s*\/\/[^\n]*\n\s*(?:\/\/[^\n]*\n\s*)*if \(warmupQueue\) setWarmupQueue\(null\);/);
     expect(SCREEN).toMatch(/rampAnchorRef\.current = null;\s*setWarmupQueue\(null\);\s*\}, \[currentExerciseIndex\]\);/);
   });
 });
