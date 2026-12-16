@@ -127,3 +127,21 @@ describe('renumberSetsByKind', () => {
     expect(renumberSetsByKind(null)).toEqual([]);
   });
 });
+
+describe('lastWorkingSetAt (the Last cell shows only the set at its own position)', () => {
+  const { lastWorkingSetAt } = require('../workoutHelpers');
+  const prev = [{ id: 'a', weight: 60 }, { id: 'b', weight: 62.5 }, { id: 'c', weight: 65 }];
+  test('returns the set at the same position', () => {
+    expect(lastWorkingSetAt(prev, 1)).toBe(prev[1]);
+  });
+  test('returns null, never the last working set, when last time had no set there', () => {
+    expect(lastWorkingSetAt(prev, 3)).toBeNull();
+    expect(lastWorkingSetAt(prev, 7)).toBeNull();
+  });
+  test('returns null for no history or a bad index', () => {
+    expect(lastWorkingSetAt([], 0)).toBeNull();
+    expect(lastWorkingSetAt(undefined, 0)).toBeNull();
+    expect(lastWorkingSetAt(prev, -1)).toBeNull();
+    expect(lastWorkingSetAt(prev, 1.5)).toBeNull();
+  });
+});

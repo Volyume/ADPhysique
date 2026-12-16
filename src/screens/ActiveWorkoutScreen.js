@@ -131,6 +131,7 @@ import {
   missedNamesPhrase,
   everyExerciseHasWorkingSet,
   canRemovePendingSet,
+  lastWorkingSetAt,
   renumberSetsByKind,
   deriveEntryTyped,
   suggestionNeedsConfirmation,
@@ -6043,7 +6044,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   inputOpenRef.current = inputOpen;
 
   // Section 2a: last session at each position (the most recent earlier one,
-  // marked stale, when last session had no set there), the coach's numbers
+  // none when last session had no set there), the coach's numbers
   // over the coach's rule, and the smallest set that would be a record at the
   // row's weight. Warm-ups and working sets number independently (D1 #2).
   const prevWorkingSets = prevSets.filter(isWorkingSetRow);
@@ -6069,11 +6070,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     return kgByReps(loadLb ? kgToUnit(set.weight ?? 0, 'lbs') : (set.weight ?? 0), reps, { showUnit: false, compact: t.textScaled, noLoad: '0' });
   }
   function lastCellFor(workingIndex) {
-    if (prevWorkingSets.length === 0) return null;
-    const exact = prevWorkingSets[workingIndex];
-    if (exact) return { text: shortSetText(exact), stale: false, set: exact, index: workingIndex, sessionKey: sessionKeyOf(exact) };
-    const carried = prevWorkingSets[prevWorkingSets.length - 1];
-    return { text: shortSetText(carried), stale: true, set: carried, index: prevWorkingSets.length - 1, sessionKey: sessionKeyOf(carried) };
+    // No set at this position last time: no cell (the empty indicator), never another set's value.
+    const exact = lastWorkingSetAt(prevWorkingSets, workingIndex);
+    if (!exact) return null;
+    return { text: shortSetText(exact), stale: false, set: exact, index: workingIndex, sessionKey: sessionKeyOf(exact) };
   }
   // The single-cell "Use" and "Use last session" share this: last session's
   // set into the wells, counted as typed (Law A: history, never the target).
