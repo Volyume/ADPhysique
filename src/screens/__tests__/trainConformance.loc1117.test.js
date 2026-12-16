@@ -42,7 +42,7 @@ describe('Q1: no plan yet', () => {
     expect(PLANS).not.toMatch(/\{!activePlan \? \(\s*<NavRow label="Training blocks"/);
   });
   test('Q4: the no-plan rows carry no description', () => {
-    expect(PLANS).toContain("label=\"Create your own\" sub={activePlan ? 'Build a plan from scratch' : undefined}");
+    expect(PLANS).toContain('label="Create your own" onPress');
   });
 });
 
