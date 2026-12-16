@@ -196,6 +196,16 @@ export function canRemovePendingSet(targetSets, workingLogged) {
   return Number.isFinite(targetSets) && targetSets - (workingLogged ?? 0) > 1;
 }
 
+/**
+ * The Last cell's source: the previous session's working set at this exact
+ * position, or null. A row with no matching set shows the empty indicator; a
+ * value from a different set is never carried over to it.
+ */
+export function lastWorkingSetAt(prevWorkingSets, workingIndex) {
+  if (!Array.isArray(prevWorkingSets) || !Number.isInteger(workingIndex) || workingIndex < 0) return null;
+  return prevWorkingSets[workingIndex] ?? null;
+}
+
 // getBestAnchorSet (best-working-set seed) and prefillRepsForTarget
 // (beat-anchor-by-one-rep) were RETIRED in Campaign 20 Phase 2 Stage 12
 // (docs/live-prescription-campaign-20-2026-08-16/

@@ -56,9 +56,10 @@ describe('every LAST cell opens its exact session (defect 14)', () => {
     expect(ACTIVE).toContain("session: lc?.sessionKey ?? 'latest',");
   });
 
-  test('the cell carries the workout it came from and its own index (a carried cell its carried set)', () => {
+  test('the cell carries the workout it came from and its own index (no cell is carried from another set)', () => {
     expect(ACTIVE).toContain('sessionKey: sessionKeyOf(exact)');
-    expect(ACTIVE).toContain('index: prevWorkingSets.length - 1, sessionKey: sessionKeyOf(carried)');
+    expect(ACTIVE).not.toContain('sessionKeyOf(carried)');
+    expect(ACTIVE).toContain('lastWorkingSetAt(prevWorkingSets, workingIndex)');
     expect(ACTIVE).toContain('warmup: true, sessionKey: sessionKeyOf(w)');
   });
 });
