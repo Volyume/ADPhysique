@@ -314,7 +314,7 @@ describe('the route params of every plan entry and variant (screenPlan.js)', () 
   }).plan;
   const cases = plan.flatMap((p) => [
     { label: p.name, component: p.name, params: p.params },
-    ...p.variants.filter((v) => v.params).map((v) => ({ label: `${p.name}-${v.suffix}`, component: p.name, params: v.params })),
+    ...p.variants.filter((v) => v.params).map((v) => ({ label: `${p.name}-${v.suffix}`, component: p.name, params: v.params, prepareKey: v.prepareKey })),
   ]);
 
   const SCREEN_REQUIRED = new Map();
@@ -341,6 +341,9 @@ describe('the route params of every plan entry and variant (screenPlan.js)', () 
   });
   test.each(cases.map((c) => [c.label, c]))('%s: every param value is defined and the named screen reads each param it is given', (_label, c) => {
     const { src } = requiredFor(c.component);
+    // LOC-1162: a journey variant's params are the ones the real logger sent when its control was tapped (read at
+    // render time, paper-render.test.js runJourney); the render fails loudly if the tap opens nothing.
+    if (c.params === 'journey') { expect(c.prepareKey).toMatch(/^journey/); return; }
     for (const [k, v] of Object.entries(c.params || {})) {
       expect([k, v === undefined]).toEqual([k, false]);
       if (typeof v === 'string') expect([k, v]).not.toEqual([k, expect.stringMatching(/undefined|NaN/)]);

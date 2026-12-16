@@ -230,6 +230,18 @@ function buildPlan(ctx) {
       { suffix: 'records-before-reset', prepareKey: 'recordsReset', params: { exerciseId: bench.id, exerciseName: bench.name, tab: 'records', viewBefore: true }, note: 'Records from before the reset (view-before-reset)' },
       { suffix: 'empty', params: { exerciseId: 'paper-render-no-history', exerciseName: 'Cable Crossover', tab: 'history' }, note: 'an exercise with no sessions yet' },
       { suffix: 'empty-records', params: { exerciseId: 'paper-render-no-history', exerciseName: 'Cable Crossover', tab: 'records' }, note: 'Records for an exercise with no sessions yet' },
+      // LOC-1162: one journey on one exercise (Barbell Bench Press). The real logger is mounted on bench and its own control
+      // is tapped (paper-render.test.js runJourney); the sheet mounts with the route params the logger sent and the context
+      // it published, behind the logger's route (the back control reads "Workout"), at a phone-height viewport
+      // (PAPER_RENDER_PHONE_HEIGHT, PAPER_RENDER_SCROLL=end for the scrolled view).
+      ...[
+        { suffix: 'journey-guide', prepareKey: 'journeyGuide', note: 'the Guide button on the logger card' },
+        { suffix: 'journey-history', prepareKey: 'journeyHistory', note: 'the History button on the logger card' },
+        { suffix: 'journey-strip', prepareKey: 'journeyStrip', note: 'the "Last session · best set" strip on the logger card' },
+        { suffix: 'history-lastcell', prepareKey: 'journeyLastCell', note: 'the LAST value in the second set row of the logger card' },
+        { suffix: 'journey-records', prepareKey: 'journeyRecords', note: 'the Records button on the logger card' },
+        { suffix: 'journey-record-line', prepareKey: 'journeyRecordLine', note: 'the record line under a logged personal best (the set is logged first, so the rest timer is running)' },
+      ].map((v) => ({ ...v, params: 'journey', behind: ['ActiveWorkout'], viewport: true, storeOverride: { currentExerciseIndex: 0 } })),
     ],
     ManageRecordsScreen: [
       { suffix: 'reset', prepareKey: 'recordsReset', note: 'Manage records after a reset: view earlier records and undo' },
@@ -242,6 +254,9 @@ function buildPlan(ctx) {
       { suffix: 'first', storeOverride: { currentExerciseIndex: 2 }, note: 'the logger on an exercise with nothing logged yet and no rest running' },
       // LOC-1100 (PDF p02): the rest card with the countdown running, Previous and Next exercise docked under it.
       { suffix: 'rest', storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with a rest running: the rest card (Rest timer, countdown, Adjust) above Previous and Next exercise' },
+      // LOC-1162: the same exercise the exercise detail journey is about (Barbell Bench Press), at a phone-height viewport.
+      { suffix: 'bench', viewport: true, storeOverride: { currentExerciseIndex: 0 }, note: 'the logger on Barbell Bench Press (the journey exercise), first set logged' },
+      { suffix: 'bench-pr', viewport: true, storeOverride: { currentExerciseIndex: 0 }, interactKey: 'typeAndLogPersonalBest', realToast: true, note: 'the logger on Barbell Bench Press the moment a personal best is logged' },
       { suffix: 'toast', interactKey: 'showSuggestionToast', realToast: true, storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with the app own toast showing over a running rest: it covers neither the rest card nor Previous / Next exercise (LOC-1100 defect 15)' },
       { suffix: 'pr', interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the "Personal best" row marker (the toast comes only with a saved video, so none here)' },
     ],

@@ -274,13 +274,13 @@ function treeSignals(json) {
 // ── mountScreen: screen-mount.test.js's own helper, verbatim behaviour,
 // paths adjusted, flush loop lengthened (real SQLite reads chain through
 // more promise turns than the mocked DB screen-mount was written against).
-function makeNav() {
+function makeNav(state) {
   const nav = {
     navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn(), push: jest.fn(), pop: jest.fn(),
     popToTop: jest.fn(), reset: jest.fn(), setOptions: jest.fn(), setParams: jest.fn(), dispatch: jest.fn(),
     addListener: jest.fn(() => () => {}), removeListener: jest.fn(), canGoBack: jest.fn(() => true),
     isFocused: jest.fn(() => true), getId: jest.fn(() => 'test-route'),
-    getState: jest.fn(() => ({ routes: [], index: 0 })),
+    getState: jest.fn(() => state || { routes: [], index: 0 }),
   };
   nav.getParent = jest.fn(() => nav);
   return nav;
@@ -294,8 +294,11 @@ async function mountScreen(Screen, props = {}) {
     if (/wrap.*act|environment has been torn down|Cannot log after tests|Each child in a list|Function components cannot be given refs|forwardRef|inside StrictMode|react-test-renderer is deprecated/i.test(text)) return;
     errors.push(text);
   };
-  const navigation = makeNav();
   const route = { params: props.params || {}, name: props.routeName || 'Test', key: `${props.routeName || 'Test'}-1` };
+  // LOC-1162: `behind` names the routes under this one in its stack (a screen pushed over the logger), so
+  // navigation.getState() is what a pushed screen sees on a device and its back control names the screen before it.
+  const stackRoutes = [...(props.behind || []).map((name) => ({ key: `${name}-0`, name })), { key: route.key, name: route.name }];
+  const navigation = makeNav(props.behind && props.behind.length ? { routes: stackRoutes, index: stackRoutes.length - 1 } : null);
   // useNavigation() / useRoute() read these (mockPreamble.js).
   global.__PAPER_RENDER_NAV__ = navigation;
   global.__PAPER_RENDER_ROUTE__ = route;
@@ -322,7 +325,7 @@ async function mountScreen(Screen, props = {}) {
   } finally {
     console.error = origErr;
   }
-  return { tree, errors };
+  return { tree, errors, navigation };
 }
 function Wrap(props) { return ENV.React.createElement(ENV.React.Fragment, null, props.children); }
 
@@ -442,7 +445,17 @@ async function clearRecordsReset(seed) {
   await saveRecordsResets(EMPTY_RECORDS_RESETS, seed.userId);
   await clearWorkoutDetailContext();
 }
-const VARIANT_CLEANUP = { cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks };
+// LOC-1162: a set the logger logs is saved to the database (the screen's own save), so the next render would find it in
+// the exercise's history: a personal best logged once is no record the second time. Every variant that logs a set removes
+// what it saved (the app's own deleteWorkoutSet), so each picture starts from the persona's seeded history.
+async function clearLoggedSets(seed) {
+  const database = require('../../src/lib/database');
+  for (const set of await database.getWorkoutSetsForWorkout('paper-render-active')) {
+    await database.deleteWorkoutSet(seed.userId, set.id);
+  }
+}
+const INTERACT_CLEANUP = { logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, showSuggestionToast: clearLoggedSets };
+const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks };
 // LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
 // isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
 async function prepareCoachingNotSet() {
@@ -529,6 +542,44 @@ async function logPersonalBest(tree) {
     if (!texts.includes(want)) throw new Error(`logPersonalBest: the logged set drew no "${want}" (the row's "Personal best" marker is the state this variant renders)`);
   }
 }
+// LOC-1162: the logger on Barbell Bench Press with a heavier set typed in and logged: the open set's weight and reps
+// wells are tapped (the screen's own onPress), the numbers go in through the field the well becomes, and the set is
+// logged by the screen's own Log set button. 85 kg for 7 beats the persona's heaviest bench (82.5 kg) and best estimated 1RM, so the row earns
+// "Personal best" and the rest timer starts (the screen's own startRest), exactly as a person's would.
+async function typeAndLogPersonalBest(tree) {
+  const find = (testID) => tree.root.findAll((n) => n.props && n.props.testID === testID && typeof n.props.onPress === 'function');
+  const typeInto = async (testID, value) => {
+    const well = find(testID);
+    if (!well.length) throw new Error(`typeAndLogPersonalBest: no well ${testID}`);
+    await ENV.TestRenderer.act(async () => { await well[0].props.onPress(); });
+    await settle();
+    const fields = tree.root.findAll((n) => n.props && typeof n.props.onChangeText === 'function' && n.props.selectTextOnFocus);
+    if (!fields.length) throw new Error(`typeAndLogPersonalBest: tapping ${testID} opened no field`);
+    await ENV.TestRenderer.act(async () => { await fields[0].props.onChangeText(String(value)); });
+    await settle();
+  };
+  await typeInto('volyume-well-weight', '85');
+  await typeInto('volyume-well-reps', '7');
+  const logOnce = async () => {
+    const buttons = pressAll(tree, 'volyume-btn-complete-set');
+    if (!buttons.length) throw new Error('typeAndLogPersonalBest: no "Log set" button');
+    await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+    await settle();
+  };
+  await logOnce();
+  // The typed wells leave the keyboard bar up, which a phone shows only with its keyboard. The person taps OK (the
+  // bar's own dismiss) so the keyboard is down: the rest card shows Adjust again and the record line stays (LOC-1168).
+  const ok = pressAll(tree, 'volyume-bar-ok');
+  if (ok.length) {
+    await ENV.TestRenderer.act(async () => { await ok[0].props.onPress(); });
+    await settle();
+  }
+  const texts = JSON.stringify(tree.toJSON());
+  if (!texts.includes('Personal best')) {
+    const leaves = []; const walk = (n) => { if (typeof n === 'string') leaves.push(n); else if (n && n.children) n.children.forEach(walk); }; walk(tree.toJSON());
+    throw new Error(`typeAndLogPersonalBest: the logged set drew no "Personal best" marker :: ${leaves.join('|').slice(0, 900)}`);
+  }
+}
 // LOC-1119: a barcode read on the Scan barcode screen, with the lookup left pending, so the screen draws its
 // "Looking it up" state. The camera mock's code scanner is the screen's own `onCodeScanned`.
 async function scanResolving(tree) {
@@ -564,7 +615,89 @@ async function saveSummaryTemplate(tree) {
   const texts = JSON.stringify(tree.toJSON());
   if (!/saved to Saved workouts|Could not save this workout/.test(texts)) throw new Error('saveSummaryTemplate: no toast is showing');
 }
-const VARIANT_INTERACT = { logPersonalBest, scanResolving, showSuggestionToast, saveSummaryTemplate };
+const VARIANT_INTERACT = { logPersonalBest, typeAndLogPersonalBest, scanResolving, showSuggestionToast, saveSummaryTemplate };
+
+// LOC-1162: a phone-height picture (a first view, or the view scrolled to the end) instead of one full-length
+// page. PAPER_RENDER_PHONE_HEIGHT (the phone's height in CSS px, 640 to 1000) turns it on for a variant that sets
+// `viewport`; PAPER_RENDER_SCROLL=end starts the screen's scroll view at its foot. A pinned footer stays where it
+// is on the phone, and the scroll view clips (treeToHtml.js opts.phone).
+function viewportPhone(variant) {
+  const raw = process.env.PAPER_RENDER_PHONE_HEIGHT;
+  if (!variant.viewport || !raw) return null;
+  const height = Number(raw);
+  if (!Number.isInteger(height) || height < 640 || height > 1000) throw new Error(`paper-render: PAPER_RENDER_PHONE_HEIGHT must be a whole number from 640 to 1000, got ${JSON.stringify(raw)}`);
+  const scroll = process.env.PAPER_RENDER_SCROLL;
+  if (scroll && scroll !== 'end') throw new Error(`paper-render: PAPER_RENDER_SCROLL must be end, got ${JSON.stringify(scroll)}`);
+  return { height, ...(scroll === 'end' ? { scrollTo: 'end' } : {}) };
+}
+
+// LOC-1162: the exercise detail as the logger opens it. The journey mounts the REAL logger on the exercise
+// (Barbell Bench Press), taps the logger's own control, and keeps what the logger sent: the route params it
+// navigated with and the context it published for the detail (workoutDetailBridge.js). The detail then mounts with
+// exactly those, behind the logger's route, so the sheet shows what that tap opens and the logger's numbers (LAST
+// values, best set, the record line, the rest timer) are the ones the sheet is about. Nothing here types a record
+// or a focus into the sheet. A step that finds no such control fails loudly.
+const journeyTaps = {
+  // Guide / History / Records buttons (the card's own labelled buttons) and the strip's two taps.
+  guide: (tree) => propFns(tree, 'onGuide')[0],
+  history: (tree) => propFns(tree, 'onHistory')[0],
+  records: (tree) => propFns(tree, 'onRecords')[0],
+  strip: (tree) => stripFns(tree, 'onBest')[0],
+  estimate: (tree) => stripFns(tree, 'onEstimate')[0],
+};
+function propFns(tree, prop) {
+  return tree.root.findAll((n) => n.props && typeof n.props[prop] === 'function').map((n) => n.props[prop]);
+}
+// The card's strip (Estimated 1RM, Last session · best set) is one `strip` prop carrying both taps.
+function stripFns(tree, prop) {
+  return tree.root.findAll((n) => n.props && n.props.strip && typeof n.props.strip[prop] === 'function').map((n) => n.props.strip[prop]);
+}
+async function runJourney(seed, kind, { logFirst } = {}) {
+  const Screen = require('../../src/screens/ActiveWorkoutScreen').default;
+  const { getWorkoutDetailContext } = require('../../src/lib/workoutDetailBridge');
+  const mounted = await mountScreen(Screen, { Screen, params: {}, routeName: 'ActiveWorkout' });
+  const { tree, navigation } = mounted;
+  if (!tree) throw new Error(`journey ${kind}: the logger did not mount`);
+  try {
+    if (logFirst) await VARIANT_INTERACT[logFirst](tree);
+    let tap;
+    if (journeyTaps[kind]) tap = journeyTaps[kind](tree);
+    else if (kind === 'lastCell') {
+      // The LAST value in the second set's row: tap every LAST cell the card draws and keep the one that opens set 2.
+      for (const fn of propFns(tree, 'onPressLast')) {
+        navigation.navigate.mockClear();
+        // eslint-disable-next-line no-await-in-loop
+        await ENV.TestRenderer.act(async () => { await fn(); });
+        const call = navigation.navigate.mock.calls[0];
+        if (call && call[1] && call[1].focus && call[1].focus.workingIndex === 1) { tap = fn; break; }
+      }
+    } else if (kind === 'recordLine') tap = propFns(tree, 'onPressRecord')[0];
+    if (!tap) throw new Error(`journey ${kind}: the logger draws no such control`);
+    navigation.navigate.mockClear();
+    await ENV.TestRenderer.act(async () => { await tap(); });
+    await settle();
+    const call = navigation.navigate.mock.calls[0];
+    if (!call || call[0] !== 'WorkoutExerciseDetail') throw new Error(`journey ${kind}: the tap did not open the exercise detail (${JSON.stringify(call)})`);
+    return { params: call[1], context: getWorkoutDetailContext(), store: ENV.useAppStore.getState() };
+  } finally {
+    await ENV.TestRenderer.act(async () => { tree.unmount(); });
+  }
+}
+let journeyResult = null;
+const journeyPrepare = (kind, opts) => async (seed) => {
+  journeyResult = await runJourney(seed, kind, opts);
+  // The logger's unmount cleared the bridge; the detail reads what the logger published, as it does while the logger stays mounted underneath.
+  require('../../src/lib/workoutDetailBridge').publishWorkoutDetailContext(journeyResult.context);
+};
+const journeyParams = async () => journeyResult.params;
+const VARIANT_JOURNEY = {
+  journeyGuide: journeyPrepare('guide'),
+  journeyHistory: journeyPrepare('history'),
+  journeyStrip: journeyPrepare('strip'),
+  journeyLastCell: journeyPrepare('lastCell'),
+  journeyRecords: journeyPrepare('records'),
+  journeyRecordLine: journeyPrepare('recordLine', { logFirst: 'typeAndLogPersonalBest' }),
+};
 // The real, deterministic day-plan generator, from the persona's saved
 // nutrition target (fixed seed so the plan is the same on every run).
 async function prepareDayMealPlan(seed) {
@@ -613,9 +746,11 @@ async function processScreen(config, seed, theme, variant = {}) {
     const tabBar = variant.tabBar !== undefined ? variant.tabBar : config.tabBar;
     const tabBarEl = tabBar ? buildTabBarElement(tabBar.index, tabBar.nested) : null;
 
-    const params = variant.params !== undefined ? variant.params : (config.params || {});
+    const rawParams = variant.params !== undefined ? variant.params : (config.params || {});
+    // A journey variant's params are what the logger itself sent when its control was tapped (journeyParams).
+    const params = typeof rawParams === 'function' ? await rawParams(seed) : rawParams;
     global.__PAPER_RENDER_REAL_TOAST__ = !!variant.realToast;
-    const mounted = await mountScreen(Screen, { Screen, params, extra: tabBarEl, routeName: variant.route || config.route });
+    const mounted = await mountScreen(Screen, { Screen, params, extra: tabBarEl, routeName: variant.route || config.route, behind: variant.behind });
     tree = mounted.tree;
     const { errors } = mounted;
     if (!tree) { entry.error = `mount produced no tree${errors.length ? `: ${errors.join(' | ')}` : ''}`; return entry; }
@@ -636,7 +771,7 @@ async function processScreen(config, seed, theme, variant = {}) {
       ? (theme === 'light' ? themeMod.resolveTheme({ theme: 'light' }).colors.background : themeMod.colors.background)
       : themeMod.resolveTheme({ ...A11Y.prefs, theme }).colors.background;
     const { html, stats } = treeToHtml(json, {
-      theme, title: label, backgroundColor: bg, phone: variant.phone || null, fontScale: A11Y.fontScale, width: A11Y.width, sampleMarker: !!variant.sampleMarker,
+      theme, title: label, backgroundColor: bg, phone: variant.phone || viewportPhone(variant), fontScale: A11Y.fontScale, width: A11Y.width, sampleMarker: !!variant.sampleMarker,
       ...(Number.isFinite(config.minHeight) ? { minHeight: config.minHeight } : {}),
     });
     mergeConverterStats(stats);
@@ -1062,16 +1197,16 @@ test('seed the persona and paper-render every registered screen in dark theme', 
     for (const v of config.variants) {
       // The not-set-up state is a profile change on top of the screen's own set-up (its decision fixture, say), not
       // instead of it: run the screen's own prepare first.
-      const own = VARIANT_PREPARE[v.prepareKey];
+      const own = VARIANT_PREPARE[v.prepareKey] || VARIANT_JOURNEY[v.prepareKey];
       const prepare = own && v.prepareKey === 'coachingNotSet' && config.prepare
         ? async (seed2) => { await config.prepare(seed2); await own(seed2); }
         : (own || config.prepare);
       // eslint-disable-next-line no-await-in-loop
       REPORT.screens.push(await processScreen(
-        { ...config, route: v.route || config.route, cleanup: VARIANT_CLEANUP[v.prepareKey] || config.cleanup },
+        { ...config, route: v.route || config.route, cleanup: VARIANT_CLEANUP[v.prepareKey] || INTERACT_CLEANUP[v.interactKey] || config.cleanup },
         seed, A11Y.prefs.theme,
         {
-          suffix: `-${v.suffix}`, params: v.params, prepare, tabBar: v.tabBar, note: v.note,
+          suffix: `-${v.suffix}`, params: v.params === 'journey' ? journeyParams : v.params, prepare, behind: v.behind, viewport: !!v.viewport, tabBar: v.tabBar, note: v.note,
           interact: VARIANT_INTERACT[v.interactKey], realToast: !!v.realToast, storeOverride: v.storeOverride,
         },
       ));

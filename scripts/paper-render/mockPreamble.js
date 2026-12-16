@@ -493,7 +493,7 @@ jest.mock('react-native', () => {
   const React = require('react');
   const base = jest.requireActual('../../__mocks__/react-native.js');
   const a11y = require('./a11yParams').readA11yParams();
-  const WINDOW = { width: a11y.width, height: 915, scale: 2, fontScale: a11y.fontScale };
+  const WINDOW = { width: a11y.width, height: Number(process.env.PAPER_RENDER_PHONE_HEIGHT) || 915, scale: 2, fontScale: a11y.fontScale };
   const scheme = a11y.prefs.theme === 'light' ? 'light' : 'dark';
   const slot = (s) => {
     if (s == null) return null;
