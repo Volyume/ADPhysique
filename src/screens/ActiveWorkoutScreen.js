@@ -50,6 +50,8 @@ import SessionNotesSheet from '../components/workout/session/SessionNotesSheet';
 import SetTable from '../components/workout/session/SetTable';
 import KeyboardBar from '../components/workout/session/KeyboardBar';
 import SessionSheets from '../components/workout/session/SessionSheets';
+import DurationCorrectionSheet from '../components/DurationCorrectionSheet';
+import { durationCorrectionOffer } from '../lib/durationGap';
 // D229 addendum 5 (video shares): "Record a video of this set" in the exercise More sheet.
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import useClipRecorder from '../components/clips/useClipRecorder';
@@ -615,6 +617,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const [supersetHeadsUp, setSupersetHeadsUp] = useState(null);
   // shape: { groupId, memberNames: string[] } | null (2+ members: pair or giant set)
   const [saving, setSaving] = useState(false);
+  // Finish-time duration check (brief section 7): the offer shown, and the resolver of the choice.
+  const [durationOffer, setDurationOffer] = useState(null);
+  const durationChoiceRef = useRef(null);
   // Myo-rep / rest-pause cluster in progress. null when not clustering.
   // shape: { setType, weight, reps: [activation, mini1, ...] }
   const [cluster, setCluster] = useState(null);
@@ -5026,6 +5031,26 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         snapshotExercises.filter(e => e.exercise?.id).map(e => [e.exercise.id, e.exercise]),
       );
       const report = buildSessionReport(allSets, exerciseLookup ?? loggerExercises);
+      // Brief section 7 / decision 5: after a gap of 3 hours or more with no
+      // logged set, offer once to keep or correct the duration. Normal
+      // workouts get no prompt. Nothing is ended or discarded either way.
+      let durationMinutes = Math.round(snapshotElapsed / 60);
+      try {
+        const finishedAt = Date.now();
+        const setTimes = allSets.map((r) => r?.createdAt ?? r?.created_at).filter((n) => Number.isFinite(Number(n)) && Number(n) > 0);
+        const offer = workoutStartTime && setTimes.length ? durationCorrectionOffer({
+          startTime: workoutStartTime,
+          setTimes,
+          endTime: finishedAt,
+        }) : null;
+        if (offer?.needsPrompt) {
+          durationMinutes = await new Promise((resolve) => {
+            durationChoiceRef.current = resolve;
+            setDurationOffer(offer);
+          });
+          setDurationOffer(null);
+        }
+      } catch (_) { /* the duration check never blocks the finish */ }
       const { setCount: totalSets, workingSetCount, tonnage } = report;
       const exerciseNames = report.allExerciseNames;
       // Founder device report 2026-08-24: a session done from a named
@@ -5046,7 +5071,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const sessionName = shareSessionName(finishedRoutineName, exerciseNames);
       const workoutUpdate = {
         endedAt: Date.now(),
-        durationMinutes: Math.round(snapshotElapsed / 60),
+        durationMinutes,
         isCompleted: true,
         name: sessionName,
         setCount: workingSetCount,
@@ -5195,7 +5220,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         routineId: activeWorkout.routineId || null,
         startedAt: activeWorkout.startedAt,
         endedAt: Date.now(),
-        durationMinutes: Math.round(snapshotElapsed / 60),
+        durationMinutes,
         exerciseCount: report.exerciseCount,
         setCount: totalSets,
         workingSetCount,
@@ -7321,6 +7346,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           planOptional={pickerMode === 'swap' ? undefined : planOptionalIds}
         />
 
+        <DurationCorrectionSheet
+          visible={!!durationOffer}
+          recordedMinutes={durationOffer?.recordedMinutes ?? 0}
+          suggestedMinutes={durationOffer?.suggestedMinutes ?? 1}
+          gapMinutes={durationOffer?.gapMinutes ?? 0}
+          onChoose={(m) => { const r = durationChoiceRef.current; durationChoiceRef.current = null; r?.(m); }}
+        />
         <SessionSheets
           clipCount={clipFlow.count}
           onOpenClips={() => clipFlow.openClips()}
