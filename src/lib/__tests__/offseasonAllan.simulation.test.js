@@ -100,6 +100,10 @@ const { buildEvidencePacket, resolveSetPrescription } = require('../livePrescrip
 const NAME = 'Mens Physique Off Season - Allan';
 const U = 'user-d227-sim';
 const DAY = 24 * 60 * 60 * 1000;
+const { addLocalCalendarDays } = require('../dayKey');
+// n UK calendar days back, same local time of day (a fixed n * 24h step slips a
+// day across a clock change or near midnight UTC; LOC-1290).
+const calendarDaysAgo = (n) => addLocalCalendarDays(Date.now(), -n).getTime();
 
 // The A5 table, typed in from the spec by hand: [key, H, Ramp 1, Ramp 2, Growth, Reduction].
 const A5 = [
@@ -124,7 +128,7 @@ const localDay = (ms) => {
 };
 // Put "now" in week n of the block.
 async function setWeek(blockId, n) {
-  await conn.runAsync('UPDATE mesocycles SET start_date = ? WHERE id = ?', [localDay(Date.now() - (n - 1) * 7 * DAY), blockId]);
+  await conn.runAsync('UPDATE mesocycles SET start_date = ? WHERE id = ?', [localDay(calendarDaysAgo((n - 1) * 7)), blockId]);
 }
 const activeBlockId = async (userId) => (await conn.getFirstAsync('SELECT id FROM mesocycles WHERE user_id = ? AND is_active = 1', [userId])).id;
 
@@ -187,7 +191,7 @@ let workoutSeq = 0;
 async function logSession({ routineId, weekId, mesocycleId, daysAgo, exerciseId, sets = [], difficulty = 3, joint = null, repsMin = 8 }) {
   workoutSeq += 1;
   const id = `sim_w${workoutSeq}`;
-  const at = Date.now() - daysAgo * DAY;
+  const at = calendarDaysAgo(daysAgo);
   await conn.runAsync(
     `INSERT INTO workouts (id, user_id, routine_id, mesocycle_id, mesocycle_week_id, started_at, ended_at, session_difficulty,
        joint_discomfort, is_completed, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
@@ -426,7 +430,7 @@ test('G1 addendum (lead ruling): a side-delt episode is held by the capability l
   const plan = await copyPlanFromLibrary(libPlan.id, E);
   const blockId = await activatePlanWithBlock(E, plan.id, NAME, { allowLearnedCarry: false });
   const weeks = await getMesocycleWeeks(blockId);
-  await conn.runAsync('UPDATE mesocycles SET start_date = ? WHERE id = ?', [localDay(Date.now() - 2 * 7 * DAY), blockId]); // week 3, Growth
+  await conn.runAsync('UPDATE mesocycles SET start_date = ? WHERE id = ?', [localDay(calendarDaysAgo(2 * 7)), blockId]); // week 3, Growth
   const facts = await getProgrammePlanFacts(plan.id);
   const lateralIds = [...new Set(facts.authored.sessions.flatMap((s) => s.exercises).filter((x) => x.muscle === 'side_delts').map((x) => x.exerciseId))];
   const routines = [];
@@ -470,7 +474,7 @@ test('G1 addendum (lead ruling): a side-delt episode is held by the capability l
   // Every other muscle stays on the ladder (A5 minus side delts: 55, 62, 73 x 5, 37).
   expect(table.map((x) => x.other)).toEqual([55, 62, 73, 73, 73, 73, 73, 37]);
   // A check-in raise in week 4 keeps the ramp rows: side delts still capped.
-  await conn.runAsync('UPDATE mesocycles SET start_date = ? WHERE id = ?', [localDay(Date.now() - 3 * 7 * DAY), blockId]);
+  await conn.runAsync('UPDATE mesocycles SET start_date = ? WHERE id = ?', [localDay(calendarDaysAgo(3 * 7)), blockId]);
   weekStartSeq += 7 * DAY;
   const resolved = await resolveCheckinPlan({ userId: E, signal: 3, holdMuscles: [] });
   await writeCheckinPlan(resolved);
