@@ -78,9 +78,11 @@ import { SWAP_SCOPE } from '../lib/exercise/swapScope';
 import { applyExerciseSwap } from '../lib/exercise/swapApply';
 import {
   restAfterSwap, carriedSetCount, slotMuscleOf,
-  swapMuscleDoneNote,
 } from '../lib/exercise/swapCarry';
-import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getCurrentMesocycleWeek, getWeek1SetsForExercise, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid } from '../lib/database';
+import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getCurrentMesocycleWeek, getWeek1SetsForExercise, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect } from '../lib/database';
+import { routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability } from '../lib/workoutStructure';
+import { updateRoutineStructure, saveAsNewRoutine } from '../lib/routineStructureSave';
+import RoutineStructureSheet from '../components/RoutineStructureSheet';
 import { buildSessionReport } from '../lib/sessionReport';
 import { localDayKey } from '../lib/dayKey';
 import { styleKeyFromTags, stylePoolFor } from '../lib/exercise/stylePools';
@@ -626,6 +628,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // Finish-time duration check (brief section 7): the offer shown, and the resolver of the choice.
   const [durationOffer, setDurationOffer] = useState(null);
   const durationChoiceRef = useRef(null);
+  // Finish-time structure prompt (brief section 6): the offer shown, and the resolver of the choice.
+  const [structureOffer, setStructureOffer] = useState(null);
+  const structureChoiceRef = useRef(null);
   // Myo-rep / rest-pause cluster in progress. null when not clustering.
   // shape: { setType, weight, reps: [activation, mini1, ...] }
   const [cluster, setCluster] = useState(null);
@@ -765,31 +770,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const [swapClosedList, setSwapClosedList] = useState(false);
   // Review fix 4: true when the plan's kind or facts could not be read, so no swap is offered.
   const [swapUnavailable, setSwapUnavailable] = useState(false);
-  // D219 lane A4 (design 4.12, founder R10): every swap asks once, "Just this
-  // session" or "From now on". swapScope is the choice (the segmented control
-  // reads the state); the refs are what handleConfirmSwap reads, because the
-  // sheet's FlashList cells and the full-library picker call it from closures
-  // that outlive a re-render. swapScopeOffered is false where a permanent swap
-  // has no plan row to write (a freeform exercise) and on the "I can't do
-  // this" route, which already asked "just for today, or from now on".
+  // Brief section 6 / decision 2: a swap in a workout is for this workout only;
+  // the finish prompt (RoutineStructureSheet) is where it can become permanent.
   // swapPlanFactsRef holds the plan's facts (version 2 only), read when the
-  // sheet opens, for the muscle note and the focus allowance.
-  const [swapScope, setSwapScope] = useState(SWAP_SCOPE.SESSION);
-  const [swapScopeOffered, setSwapScopeOffered] = useState(false);
-  const swapScopeRef = useRef(SWAP_SCOPE.SESSION);
+  // sheet opens, for the focus allowance on the slot's carried set count.
   // LOC-860 (F-179): the weight a swapped-in exercise starts from when it has
   // no history of its own: { exerciseId, weight }.
   const swapCarryRef = useRef(null);
   // F-180 (LOC-860): the numbers the lifter confirmed with the first tap, and where.
   const confirmedSuggestionRef = useRef(null);
-  const swapScopeOfferedRef = useRef(false);
   const swapPlanFactsRef = useRef(null);
   // D222 phase 7 (R75): the open swap sheet's structure-plan filter, or null.
   const swapStructureFilterRef = useRef(null);
-  function chooseSwapScope(value) {
-    swapScopeRef.current = value;
-    setSwapScope(value);
-  }
   // D107-2: exercise-intent state kept at screen scope (not just inside
   // handleOpenSwap's local read) so the logger can show a quiet notice when
   // the CURRENT exercise's movement pattern is being avoided - "never
@@ -2103,14 +2095,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     } catch (_) { styleKey = null; swapPlanUnreadable = !!activeWorkout?.routineId; }
     setSwapStylePoolKey(styleKey);
     setSwapStyleShowAll(relaxStyle);
-    // D219 lane A4 (design 4.12): offer "From now on" where the slot has a plan
-    // row to write, and read the plan's facts (the new planner's only) for the
-    // muscle note and the focus allowance. A re-open to show every exercise
-    // keeps the choice already made; a fresh open starts at "Just this session".
+    // Read the plan's facts (the new planner's only) for the focus allowance on
+    // the slot's carried set count where the slot has a plan row.
     const offerScope = !workAroundSwapRef.current && !!routineExercise?.id && !!activeWorkout?.routineId;
-    swapScopeOfferedRef.current = offerScope;
-    setSwapScopeOffered(offerScope);
-    if (!relaxStyle) chooseSwapScope(SWAP_SCOPE.SESSION);
     swapPlanFactsRef.current = null;
     if (offerScope && swapProgrammeId) {
       try {
@@ -2263,12 +2250,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const carriedRoutineEx = rebuiltRoutineEx && rebuiltRoutineEx.restSeconds !== undefined
       ? { ...rebuiltRoutineEx, restSeconds: restAfterSwap({ oldExercise: exercise, newExercise, restSeconds: rebuiltRoutineEx.restSeconds }) }
       : rebuiltRoutineEx;
-    // The choice the person made on the sheet: only an offered "From now on",
-    // for a slot with a plan row, writes the plan. Anything else is a one-off.
-    const swapToPlan = swapScopeOfferedRef.current
-      && swapScopeRef.current === SWAP_SCOPE.PROGRAMME
-      && !!prevRoutineEx?.id
-      && !!newExercise?.id && newExercise.id !== exercise?.id;
     // The zero-history seed below wants the same band floor the rebuild
     // chose (the slot's own, carried); with no routineExercise to rebuild,
     // fall to the new exercise's own defaults exactly as before.
@@ -2357,7 +2338,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // the plan's facts; it is an edit of the plan, as on the routine screen.
     if (user?.id && exercise?.id && newExercise?.id) {
       // Growth telemetry (exercise_swapped). The scope is the one the person
-      // chose (swapToPlan). Q4 ruling (2026-08-21, no-outside-party law;
+      // chose (always session now). Q4 ruling (2026-08-21, no-outside-party law;
       // src/lib/planAutoGen.js): "no capability-derived event leaving the
       // device at all". A Work-around-sheet swap (an injury or limitation the
       // person declared) is capability derived, so the telemetry NEVER sends
@@ -2369,15 +2350,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       try {
         bumpSessionCount('swaps', activeWorkout?.id);
         trackNow('exercise_swapped', {
-          scope: swapToPlan ? 'programme' : 'session',
+          scope: 'session',
           cause: (!workAroundSwapRef.current && swapStylePoolKey && !swapStyleShowAll) ? 'style' : 'choice',
         });
       } catch (_) { /* telemetry never blocks the swap */ }
       applyExerciseSwap({
         userId: user.id,
-        scope: swapToPlan ? SWAP_SCOPE.PROGRAMME : SWAP_SCOPE.SESSION,
+        // A swap in a workout is for this workout only (brief section 6): the
+        // plan is written, if at all, by the finish prompt.
+        scope: SWAP_SCOPE.SESSION,
         routineId: activeWorkout?.routineId ?? null,
-        routineExerciseId: swapToPlan ? prevRoutineEx.id : null,
+        routineExerciseId: null,
         fromExercise: exercise,
         toExercise: newExercise,
         // T2-28a: a Work-around-sheet swap is capability-motivated by the
@@ -2388,26 +2371,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         causeOverride: workAroundSwapRef.current ? 'constraint'
           : (swapStylePoolKey && !swapStyleShowAll) ? 'style'
           : null,
-      }).then((res) => {
-        if (!res?.plan) return;
-        // The plan changed: say so calmly, with what moved when the new
-        // exercise trains another muscle (D204: describes, never advises).
-        toast.show(`${newExercise.name} now replaces ${exercise.name} in your plan.${res.muscleChange ? ` ${swapMuscleDoneNote(res.muscleChange)}` : ''}`);
-        // On a plan the new planner built the planner re-solves the week for
-        // the new slot: show the number the plan screens will show.
-        if (planServedV2) {
-          getSessionWeeklyAllocation({ workout: activeWorkout, exercises: useAppStore.getState().workoutExercises })
-            .then(({ allocation }) => { if (allocation) setWeeklyAllocation(allocation); })
-            .catch(() => {});
-        }
       }).catch((e) => {
-        logError('ActiveWorkoutScreen.swapIntoPlan', e, { routineExerciseId: prevRoutineEx?.id ?? null });
-        toast.show('Swapped for this session. Your plan could not be updated just now.', { variant: 'warning' });
+        // Best effort: the swap itself has already happened for this workout.
+        logError('ActiveWorkoutScreen.recordSwap', e, { routineExerciseId: prevRoutineEx?.id ?? null });
       });
     }
     workAroundSwapRef.current = false;
-    swapScopeOfferedRef.current = false;
-    chooseSwapScope(SWAP_SCOPE.SESSION);
     setSwapCandidates([]);
     setSwapStylePoolKey(null);
     setSwapStyleShowAll(false);
@@ -5021,6 +4990,76 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     );
   }
 
+  // Brief section 6 / decision 2: ask once, at finish, whether a structural
+  // change stays for this workout or becomes a routine. Runs AFTER the
+  // completed workout is saved, so nothing chosen (or failing) here can lose it.
+  // Different weights or reps never prompt; a blank workout is offered only the
+  // new-routine route. Routine writes carry structure, never achieved numbers.
+  async function offerRoutineStructureSave(allSets, slots) {
+    if (!user?.id || !activeWorkout?.id) return;
+    const routineId = activeWorkout.routineId ?? null;
+    let routine = null;
+    let rows = [];
+    if (routineId) {
+      routine = await getRoutineById(routineId);
+      if (!routine) return;
+      rows = await getRoutineExercisesWithDetails(routineId);
+    }
+    // Rows the app served around a limitation, or the lifter swapped away from
+    // for today because of one, are not the lifter's edit to the routine.
+    let ignoreRowIds = [];
+    try {
+      const record = await getSessionConstraintEffect(user.id, activeWorkout.id);
+      ignoreRowIds = (record?.effects ?? []).map((e) => e?.rowId).filter(Boolean);
+    } catch (_) { /* no record: nothing is excluded */ }
+    const workingLogged = {};
+    const layoutRows = {};
+    (allSets ?? []).forEach((r) => {
+      const id = r?.exerciseId ?? r?.exercise_id;
+      if (id == null) return;
+      (layoutRows[id] = layoutRows[id] ?? []).push(r);
+    });
+    const layout = {};
+    Object.entries(layoutRows).forEach(([id, list]) => {
+      workingLogged[id] = countProgressSets(list);
+      layout[id] = {
+        warmupSets: list.filter((r) => (r.setType ?? r.set_type ?? 'straight') === 'warmup').length,
+        setTypes: list.map((r) => r.setType ?? r.set_type ?? 'straight'),
+      };
+    });
+    const baseline = routineBaseline(rows, { ignoreRowIds });
+    let finished = finishedStructure({
+      slots, baseline, workingLogged, adjustments: targetAdjustments, layout, ignoreRowIds, defaultSets: DEFAULT_FREEFORM_TARGET_SETS,
+    });
+    if (!routine) finished = finished.filter((f) => (workingLogged[f.exerciseId] ?? 0) > 0);
+    const comparison = routine
+      ? compareWorkoutStructure(baseline, finished)
+      : { changed: finished.length > 0, kinds: {}, changes: [] };
+    if (!comparison.changed) return;
+    const availability = updateAvailability({ routine, userId: user.id, comparison, original: baseline });
+    const choice = await new Promise((resolve) => {
+      structureChoiceRef.current = resolve;
+      setStructureOffer({ hasRoutine: !!routine, canUpdate: availability.canUpdate, defaultName: routine ? `${routine.name} copy` : '' });
+    });
+    setStructureOffer(null);
+    if (!choice || choice.mode === 'session') return;
+    const exercises = {};
+    rows.forEach((r) => { if (r?.exercise?.id != null) exercises[r.exercise.id] = r.exercise; });
+    (slots ?? []).forEach((sl) => { if (sl?.exercise?.id != null) exercises[sl.exercise.id] = sl.exercise; });
+    try {
+      if (choice.mode === 'update' && availability.canUpdate) {
+        await updateRoutineStructure({ userId: user.id, routineId, original: baseline, finished, exercises });
+        toast.show('Routine updated.');
+      } else if (choice.mode === 'new') {
+        const saved = await saveAsNewRoutine({ userId: user.id, name: choice.name, originalRows: rows, finished, exercises });
+        toast.show(`Saved as ${saved.name}.`);
+      }
+    } catch (e) {
+      logError('ActiveWorkoutScreen.routineStructureSave', e, { workoutId: activeWorkout.id, mode: choice.mode });
+      toast.show('Your workout is saved. The routine could not be changed just now.', { variant: 'warning' });
+    }
+  }
+
   async function handleFinishWorkout() {
     if (!activeWorkout) { navigation.goBack(); return; }
     // A set save in flight has not reached the database yet: finishing now
@@ -5146,6 +5185,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         );
       } else {
         await updateWorkout(activeWorkout.id, workoutUpdate);
+      }
+      // The workout is stored; only now may the lifter turn its structure into a routine.
+      try {
+        await offerRoutineStructureSave(allSets, snapshotExercises);
+      } catch (e) {
+        setStructureOffer(null);
+        logError('ActiveWorkoutScreen.offerRoutineStructureSave', e, { workoutId: activeWorkout.id });
       }
       // C18 re-entry amendment: this finish (full completion OR ended-early,
       // both land here) resolves the required session activeWorkout was
@@ -7449,6 +7495,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           gapMinutes={durationOffer?.gapMinutes ?? 0}
           onChoose={(m) => { const r = durationChoiceRef.current; durationChoiceRef.current = null; r?.(m); }}
         />
+        <RoutineStructureSheet
+          visible={!!structureOffer}
+          hasRoutine={!!structureOffer?.hasRoutine}
+          canUpdate={!!structureOffer?.canUpdate}
+          defaultName={structureOffer?.defaultName ?? ''}
+          onChoose={(c) => { const r = structureChoiceRef.current; structureChoiceRef.current = null; r?.(c); }}
+        />
         <SessionSheets
           clipCount={clipFlow.count}
           onOpenClips={() => clipFlow.openClips()}
@@ -7514,15 +7567,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           setSwapStylePoolKey={setSwapStylePoolKey}
           setSwapStyleShowAll={setSwapStyleShowAll}
           setShowSwapModal={setShowSwapModal}
-          swapScopeOffered={swapScopeOffered}
-          swapScope={swapScope}
-          chooseSwapScope={chooseSwapScope}
           swapNarrowedCount={swapNarrowedCount}
           swapStylePoolKey={swapStylePoolKey}
           swapStyleShowAll={swapStyleShowAll}
           swapClosedList={swapClosedList}
           swapCandidates={swapCandidates}
-          swapPlanFactsRef={swapPlanFactsRef}
           activeWorkout={activeWorkout}
           handleConfirmSwap={handleConfirmSwap}
           swapUnavailable={swapUnavailable}

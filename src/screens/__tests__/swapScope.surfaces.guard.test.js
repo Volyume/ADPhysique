@@ -13,7 +13,8 @@
  *    writes a swap and is not on the list fails by name, so a new swap surface
  *    cannot ship without a decision about the choice.
  *      ActiveWorkoutScreen   the logger's swap sheet and its full-library route:
- *                            asks "Just this session" (default) or "From now on"
+ *                            a swap is for this workout only (no scope control since
+ *                            brief section 6); the finish prompt makes it permanent
  *      RoutineDetailScreen   the plan's routine screen: asks the same (default
  *                            "From now on"); a one-off reaches the workout started
  *                            from there; re-linking a broken row is always permanent
@@ -58,7 +59,7 @@ const fnWindow = (src, signature, indent = '  ') => {
 describe('every swap surface is listed, each with its answer about scope', () => {
   const WRITER = /\b(updateRoutineExerciseExercise|recordExerciseSwap|applyExerciseSwap)\(/;
   const ALLOWED = {
-    'ActiveWorkoutScreen.js': 'asks (SegmentedControl on the swap sheet, applyExerciseSwap)',
+    'ActiveWorkoutScreen.js': 'session only (applyExerciseSwap with session scope; the finish prompt makes it permanent)',
     'RoutineDetailScreen.js': 'asks (SegmentedControl on the swap sheet, applyExerciseSwap)',
     'PlanLibraryScreen.js': 'exempt: install-time repair of a copied plan, no session exists',
   };
@@ -74,14 +75,13 @@ describe('every swap surface is listed, each with its answer about scope', () =>
     expect(offenders).toEqual([]);
   });
 
-  test('the two surfaces that ask import the one-off-safe path, not the plan write', () => {
+  test('the two swap surfaces import the one-off-safe path, not the plan write', () => {
     for (const src of [ACTIVE, ROUTINE]) {
       expect(src).toContain("import { applyExerciseSwap } from '../lib/exercise/swapApply';");
     }
-    // The logger's swap Modal (SegmentedControl and the scope options) now
-    // lives in SessionSheets.js; its import paths are relative to that file.
-    expect(SHEETS).toContain("import SegmentedControl from '../../SegmentedControl';");
-    expect(SHEETS).toContain('SWAP_SCOPE_OPTIONS');
+    // The logger's swap sheet no longer carries the scope control (brief section 6, decision 2).
+    expect(SHEETS).not.toContain('SegmentedControl');
+    expect(SHEETS).not.toContain('SWAP_SCOPE_OPTIONS');
     expect(ROUTINE).toContain("import SegmentedControl from '../components/SegmentedControl';");
     expect(ROUTINE).toContain('SWAP_SCOPE_OPTIONS');
     // The logger has no way to write the plan except through applyExerciseSwap.
@@ -89,36 +89,23 @@ describe('every swap surface is listed, each with its answer about scope', () =>
   });
 });
 
-describe('ActiveWorkoutScreen: the swap sheet asks, the one-off leaves the plan alone', () => {
+describe('ActiveWorkoutScreen: a swap is for this workout only; the finish prompt decides the routine', () => {
   const confirm = fnWindow(ACTIVE, 'function handleConfirmSwap(newExercise) {');
   const open = fnWindow(ACTIVE, 'async function handleOpenSwap(');
   const sheet = SHEETS.match(/\{\/\* Exercise Swap Modal \*\/\}[\s\S]*?<\/Modal>/)?.[0] ?? '';
 
-  test('the sheet carries the choice, and a fresh open starts at "Just this session"', () => {
-    expect(sheet).toContain('<SegmentedControl');
-    expect(sheet).toContain('options={SWAP_SCOPE_OPTIONS}');
-    expect(sheet).toContain('swapScopeHint(swapScope');
-    expect(ACTIVE).toContain('const [swapScope, setSwapScope] = useState(SWAP_SCOPE.SESSION);');
-    expect(open).toContain('if (!relaxStyle) chooseSwapScope(SWAP_SCOPE.SESSION);');
+  test('the swap sheet has no "Just this session / From now on" control and no scope state', () => {
+    expect(sheet).not.toContain('<SegmentedControl');
+    expect(sheet).not.toContain('swapScope');
+    expect(ACTIVE).not.toMatch(/swapScopeRef|swapScopeOffered|chooseSwapScope|setSwapScope|const \[swapScope/);
+    expect(open).not.toContain('chooseSwapScope');
   });
 
-  test('the choice is offered only where there is a plan row to write, and never on the "I can\'t do this" route', () => {
-    expect(open).toContain('const offerScope = !workAroundSwapRef.current && !!routineExercise?.id && !!activeWorkout?.routineId;');
-    expect(sheet).toContain('{swapScopeOffered ? (');
-  });
-
-  test('handleConfirmSwap writes the plan only for an offered "From now on" on a slot with a routine row', () => {
-    expect(confirm).toContain('const swapToPlan = swapScopeOfferedRef.current');
-    expect(confirm).toContain('swapScopeRef.current === SWAP_SCOPE.PROGRAMME');
-    expect(confirm).toContain('!!prevRoutineEx?.id');
-    expect(confirm).toContain('scope: swapToPlan ? SWAP_SCOPE.PROGRAMME : SWAP_SCOPE.SESSION,');
-    expect(confirm).toContain('routineExerciseId: swapToPlan ? prevRoutineEx.id : null,');
+  test('handleConfirmSwap never writes the plan: session scope, no routine row', () => {
+    expect(confirm).toContain('scope: SWAP_SCOPE.SESSION,');
+    expect(confirm).toContain('routineExerciseId: null,');
+    expect(confirm).not.toContain('SWAP_SCOPE.PROGRAMME');
     expect(confirm).not.toContain('updateRoutineExerciseExercise');
-  });
-
-  test('a failed plan write is a calm toast and the swap stands for the session', () => {
-    expect(confirm).toContain("logError('ActiveWorkoutScreen.swapIntoPlan'");
-    expect(confirm).toContain("toast.show('Swapped for this session. Your plan could not be updated just now.', { variant: 'warning' });");
   });
 
   test('sets and reps carry: the helper no longer takes the new exercise\'s band, the served week moves with the slot, rest follows', () => {
@@ -132,17 +119,15 @@ describe('ActiveWorkoutScreen: the swap sheet asks, the one-off leaves the plan 
     expect(confirm).toContain('[newExercise.id]: carriedSets');
   });
 
-  test('another muscle: the note before it is confirmed, and the plan swap says what moved after', () => {
-    expect(sheet).toContain('swapMuscleNote(muscleMove)');
-    expect(sheet).toContain('swapScope === SWAP_SCOPE.PROGRAMME && swapScopeOffered');
-    expect(confirm).toContain('swapMuscleDoneNote(res.muscleChange)');
+  test('the picker route still confirms through handleConfirmSwap', () => {
+    expect(fnWindow(ACTIVE, 'function handlePickerSelect(ex) {')).toContain('handleConfirmSwap(ex);');
   });
 
-  test('the sheet\'s list re-renders when the choice changes, and the picker route keeps the choice', () => {
-    expect(sheet).toContain('extraData={swapScope}');
-    // The choice lives in refs for the closures that outlive a render (list cells, the picker).
-    expect(ACTIVE).toContain('const swapScopeRef = useRef(SWAP_SCOPE.SESSION);');
-    expect(fnWindow(ACTIVE, 'function handlePickerSelect(ex) {')).toContain('handleConfirmSwap(ex);');
+  test('the finish prompt is where a swap can become permanent: structure only, after the workout is saved', () => {
+    const finish = ACTIVE.slice(ACTIVE.indexOf('async function offerRoutineStructureSave('));
+    expect(finish).toContain('updateRoutineStructure(');
+    expect(ACTIVE.indexOf('await offerRoutineStructureSave(allSets, snapshotExercises)'))
+      .toBeGreaterThan(ACTIVE.indexOf('await updateWorkout(activeWorkout.id, workoutUpdate);'));
   });
 });
 

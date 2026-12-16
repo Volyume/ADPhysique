@@ -12,9 +12,6 @@ import Button, { TextAction } from '../../Button';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
-import { SWAP_SCOPE } from '../../../lib/exercise/swapScope';
-import { SWAP_SCOPE_OPTIONS, swapScopeHint, slotMuscleChange, swapMuscleNote } from '../../../lib/exercise/swapCarry';
-import SegmentedControl from '../../SegmentedControl';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';
 import { swapAdjacentBlocks } from '../../../lib/reorder';
 import { GLOSSARY } from '../../../lib/coachGlossary';
@@ -264,16 +261,11 @@ function SessionSheets({
   setSwapStylePoolKey,
   setSwapStyleShowAll,
   setShowSwapModal,
-  swapScopeOffered,
-  swapScope,
-  chooseSwapScope,
   swapNarrowedCount,
   swapStylePoolKey,
   swapStyleShowAll,
   swapClosedList,
   swapCandidates,
-  swapPlanFactsRef,
-  activeWorkout,
   handleConfirmSwap,
   swapUnavailable,
   setPickerMode,
@@ -841,27 +833,11 @@ function SessionSheets({
               </Press>
             </View>
             <View style={styles.swapNotes}>
-              {/* D219 lane A4 (design 4.12): where a permanent swap is possible the sheet asks
-                  once, "Just this session" or "From now on"; the note keeps the
-                  founder's NA-wr-3 clause (logged sets count towards the new
-                  exercise's own muscle) in both forms, and says the plan is
-                  unchanged only where it cannot change. */}
-              <Type role="sub" tone="muted" paragraph>{swapScopeOffered
-                ? "Choose a close match. It keeps this slot's sets and reps, and sets you log count towards the new exercise's own muscle in your weekly volume."
-                : "Choose a close match for today. Your plan is not changed, and sets you log count towards the new exercise's own muscle in your weekly volume."}</Type>
-              {swapScopeOffered ? (
-                <>
-                  <SegmentedControl
-                    options={SWAP_SCOPE_OPTIONS}
-                    value={swapScope}
-                    onChange={chooseSwapScope}
-                    accessibilityLabel="Swap just for this session, or from now on"
-                  />
-                  <Type role="sub" tone="muted" paragraph>
-                    {swapScopeHint(swapScope, { fromName: exercise?.name, surface: 'workout' })}
-                  </Type>
-                </>
-              ) : null}
+              {/* Brief section 6 / decision 2: a swap in a workout is for this workout only.
+                  Whether it becomes part of the routine is asked once, at finish. The note keeps
+                  the founder's NA-wr-3 clause (logged sets count towards the new exercise's own
+                  muscle). */}
+              <Type role="sub" tone="muted" paragraph>Choose a close match for today. Your plan is not changed, and sets you log count towards the new exercise's own muscle in your weekly volume.</Type>
               {/* T2-08 (D112 R5, closes audit T2-08): the ranked list narrows
                   silently against the user's capability rules (rankPersonalised
                   -> isEligibleExercise); this says so instead, visibility only -
@@ -885,15 +861,9 @@ function SessionSheets({
             </View>
             <FlashList
               data={swapCandidates}
-              extraData={swapScope}
               keyExtractor={(item) => item.exercise.id}
               contentContainerStyle={styles.swapListContent}
               renderItem={({ item }) => {
-                // D219 lane A4 (design 4.12): choosing "From now on" for an exercise that
-                // trains another primary muscle says what moves, before it is confirmed.
-                const muscleMove = swapScope === SWAP_SCOPE.PROGRAMME && swapScopeOffered
-                  ? slotMuscleChange({ facts: swapPlanFactsRef.current, routineId: activeWorkout?.routineId, oldExercise: exercise, newExercise: item.exercise })
-                  : null;
                 return (
                   <Press
                     style={styles.swapItem}
@@ -906,7 +876,6 @@ function SessionSheets({
                           and only when it is genuinely true of this user. */}
                       {item.personal?.tag ? <Type role="detail" tone="muted">{item.personal.tag}</Type> : null}
                       <Type role="detail" tone="muted">{item.reason}</Type>
-                      {muscleMove ? <Type role="detail" tone="muted">{swapMuscleNote(muscleMove)}</Type> : null}
                     </View>
                     <Icon name="chevron" role="inline" />
                   </Press>

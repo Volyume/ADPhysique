@@ -1,0 +1,86 @@
+// Finish-time prompt for a workout whose structure differs from its routine
+// (brief section 6). One decision, three choices, "This workout only" first and
+// chosen by default. Closing the sheet is the same as that default. The
+// completed workout is saved before this opens and whatever is chosen.
+import { useState, useEffect } from 'react';
+import { View, StyleSheet } from 'react-native';
+import BottomSheet from './BottomSheet';
+import Button from './Button';
+import OptionCard from './OptionCard';
+import TextField from './TextField';
+import Type from './Type';
+import { spacing } from '../styles/theme';
+
+/**
+ * @param {{ visible: boolean, hasRoutine: boolean, canUpdate: boolean, defaultName?: string,
+ *   onChoose: (choice: { mode: 'session'|'update'|'new', name?: string }) => void }} props
+ */
+export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, defaultName = '', onChoose }) {
+  const [mode, setMode] = useState('session');
+  const [name, setName] = useState(defaultName);
+  useEffect(() => {
+    if (visible) { setMode('session'); setName(defaultName); }
+  }, [visible, defaultName]);
+  const trimmed = name.trim();
+  const needsName = mode === 'new' && !trimmed;
+  return (
+    <BottomSheet visible={visible} onClose={() => onChoose({ mode: 'session' })} accessibilityLabel="Keep these changes">
+      <Type role="section">Keep these changes?</Type>
+      <Type role="sub" tone="muted" style={styles.sub}>
+        {hasRoutine
+          ? 'You changed the exercises or sets in this workout. Your workout is saved either way. Choose what happens to your routine.'
+          : 'Your workout is saved either way. You can also keep it as a routine to use again.'}
+      </Type>
+      <View style={styles.options}>
+        <OptionCard
+          icon="today-outline"
+          label="This workout only"
+          detail={hasRoutine ? 'Your routine stays as it is.' : 'Do not save a routine.'}
+          active={mode === 'session'}
+          onPress={() => setMode('session')}
+        />
+        {hasRoutine && canUpdate ? (
+          <OptionCard
+            icon="refresh-outline"
+            label="Update existing routine"
+            detail="Use these exercises, order and set counts next time. Your rep ranges stay as they are."
+            active={mode === 'update'}
+            onPress={() => setMode('update')}
+          />
+        ) : null}
+        <OptionCard
+          icon="add-circle-outline"
+          label="Save as new routine"
+          detail={hasRoutine ? 'Keep your original and add this as a separate routine.' : 'Keep this workout as a routine to use again.'}
+          active={mode === 'new'}
+          onPress={() => setMode('new')}
+        />
+      </View>
+      {mode === 'new' ? (
+        <View style={styles.field}>
+          <TextField
+            label="Routine name"
+            value={name}
+            onChangeText={setName}
+            maxLength={60}
+            accessibilityLabel="Routine name"
+          />
+        </View>
+      ) : null}
+      <View style={styles.buttons}>
+        <Button
+          title={mode === 'update' ? 'Update routine' : mode === 'new' ? 'Save routine' : 'Continue'}
+          disabled={needsName}
+          onPress={() => onChoose(mode === 'new' ? { mode, name: trimmed } : { mode })}
+        />
+      </View>
+    </BottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  sub: { marginTop: spacing.xs },
+  options: { marginTop: spacing.md, gap: spacing.sm },
+  field: { marginTop: spacing.md },
+  buttons: { marginTop: spacing.md, gap: spacing.sm },
+});

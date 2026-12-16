@@ -119,8 +119,10 @@ describe('LAW 1 a session substitution is not a statement about the exercise', (
       expect(src).toMatch(/applyExerciseSwap\(/);
       expect(src).not.toMatch(/recordExerciseSwap\(/);
     }
-    // The logger: the scope is the choice, defaulting to a one-off.
-    expect(active).toMatch(/scope: swapToPlan \? SWAP_SCOPE\.PROGRAMME : SWAP_SCOPE\.SESSION/);
+    // The logger: a swap in a workout is always a one-off (brief section 6, decision 2);
+    // the finish prompt is the only route to a permanent change.
+    expect(active).toMatch(/scope: SWAP_SCOPE\.SESSION,/);
+    expect(active).not.toMatch(/swapToPlan/);
     // The routine screen: a permanent swap is PROGRAMME, a one-off is SESSION.
     expect(routine).toMatch(/scope: SWAP_SCOPE\.PROGRAMME,/);
     expect(routine).toMatch(/scope: SWAP_SCOPE\.SESSION,/);
