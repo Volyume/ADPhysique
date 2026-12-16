@@ -80,7 +80,7 @@ import {
   restAfterSwap, carriedSetCount, slotMuscleOf,
 } from '../lib/exercise/swapCarry';
 import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWorkoutById, getRoutineById, getProgrammeById, createWorkoutSet, updateWorkout, deleteIncompleteWorkout, getAllExercises, getCurrentMesocycleWeek, getWeek1SetsForExercise, getLastNWorkoutSets, getNextTimeNotes, markNoteShown, getWorkoutSetsForWorkout, updateWorkoutSet, deleteWorkoutSet, renumberWorkoutSets, getProgrammePlanFacts, getActiveBlock, EXERCISE_INTENT, getExerciseLookup, updateRoutineExercise, uid, getRoutineExercisesWithDetails, getSessionConstraintEffect } from '../lib/database';
-import { routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability } from '../lib/workoutStructure';
+import { routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability, describeStructureChanges } from '../lib/workoutStructure';
 import { updateRoutineStructure, saveAsNewRoutine } from '../lib/routineStructureSave';
 import RoutineStructureSheet from '../components/RoutineStructureSheet';
 import { buildSessionReport } from '../lib/sessionReport';
@@ -4979,19 +4979,30 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       : { changed: finished.length > 0, kinds: {}, changes: [] };
     if (!comparison.changed) return;
     const availability = updateAvailability({ routine, userId: user.id, comparison, original: baseline });
-    const choice = await new Promise((resolve) => {
-      structureChoiceRef.current = resolve;
-      setStructureOffer({ hasRoutine: !!routine, canUpdate: availability.canUpdate, defaultName: routine ? `${routine.name} copy` : '' });
-    });
-    setStructureOffer(null);
-    if (!choice || choice.mode === 'session') return;
     const exercises = {};
     rows.forEach((r) => { if (r?.exercise?.id != null) exercises[r.exercise.id] = r.exercise; });
     (slots ?? []).forEach((sl) => { if (sl?.exercise?.id != null) exercises[sl.exercise.id] = sl.exercise; });
+    const changeLines = routine
+      ? describeStructureChanges(comparison, { finished, nameOf: (id) => exercises[id]?.name ?? '' })
+      : [];
+    const choice = await new Promise((resolve) => {
+      structureChoiceRef.current = resolve;
+      setStructureOffer({
+        hasRoutine: !!routine,
+        canUpdate: availability.canUpdate,
+        defaultName: routine ? `${routine.name} copy` : '',
+        routineName: routine?.name ?? '',
+        changes: changeLines,
+      });
+    });
+    setStructureOffer(null);
+    if (!choice || choice.mode === 'session') return;
     try {
       if (choice.mode === 'update' && availability.canUpdate) {
-        await updateRoutineStructure({ userId: user.id, routineId, original: baseline, finished, exercises });
-        toast.show('Routine updated.');
+        await updateRoutineStructure({
+          userId: user.id, routineId, original: baseline, finished, exercises, workoutId: activeWorkout.id, changes: changeLines,
+        });
+        toast.show('Routine updated. You can restore the previous version from the plan.', { duration: 6000 });
       } else if (choice.mode === 'new') {
         const saved = await saveAsNewRoutine({ userId: user.id, name: choice.name, originalRows: rows, finished, exercises });
         toast.show(`Saved as ${saved.name}.`);
@@ -7459,6 +7470,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           hasRoutine={!!structureOffer?.hasRoutine}
           canUpdate={!!structureOffer?.canUpdate}
           defaultName={structureOffer?.defaultName ?? ''}
+          routineName={structureOffer?.routineName ?? ''}
+          changes={structureOffer?.changes ?? []}
           onChoose={(c) => { const r = structureChoiceRef.current; structureChoiceRef.current = null; r?.(c); }}
         />
         <SessionSheets

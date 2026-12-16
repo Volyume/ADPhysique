@@ -123,8 +123,11 @@ export function askToKeepChange(reason) {
  * R71 (the person's own change): the gate's verdict, asked of the person on a
  * hard fail. Resolves { proceed, structure } where `structure` is the gate's
  * result (null for any other plan, which proceeds as today).
+ * `consented`: the person has already chosen the change as a whole (the
+ * finish prompt's "Update existing routine", or a restore), so a 'confirm'
+ * verdict proceeds without asking again; a 'blocked' verdict still refuses.
  */
-export async function confirmStructureChange(programmeId, change) {
+export async function confirmStructureChange(programmeId, change, { consented = false } = {}) {
   let preview = null;
   try {
     const s = await readStructurePlan(programmeId);
@@ -147,6 +150,7 @@ export async function confirmStructureChange(programmeId, change) {
   }
   if (preview.verdict === 'ok') return { proceed: true, structure: preview };
   if (preview.verdict === 'blocked') return { proceed: false, structure: preview };
+  if (consented) return { proceed: true, structure: preview };
   const keep = await askToKeepChange(preview.reason);
   return { proceed: keep, structure: preview };
 }

@@ -158,13 +158,14 @@ export function compareWorkoutStructure(original, finished) {
  *
  * - No routine (a blank workout): nothing to update.
  * - A library or sample routine, or one the lifter does not own: never.
- * - A programme routine (coached): only when every change is a swap, because a
- *   swap is the one structural edit with an existing programme pathway that
- *   needs no further question (applyExerciseSwap, scope programme). An added,
- *   removed or reordered exercise, or a changed set count, would alter the
- *   plan's volume and block structure, which only the plan screens may do.
+ * - Every other routine, coached (programme) or not, for every structural
+ *   change: added, removed, swapped, reordered, a changed set count. A
+ *   programme routine's changes run through the same functions the plan
+ *   screens use for each edit (src/lib/routineStructureSave.js), so the
+ *   plan's facts and planned volume follow. The lifter's choice at finish is
+ *   the consent those screens ask for one change at a time.
  * - Removing an exercise that sits in a superset or circuit would leave a
- *   partial group, so it is not offered either.
+ *   partial group, so it is not offered.
  *
  * @param {{routine: ?{programmeId?: *, isLibrary?: *, isSample?: *, userId?: *}, userId: *,
  *   comparison: ReturnType<typeof compareWorkoutStructure>, original: Array}} input
@@ -175,17 +176,40 @@ export function updateAvailability({ routine, userId, comparison, original = [] 
   if (routine.isLibrary || routine.isSample) return { canUpdate: false, reason: 'library' };
   if (routine.userId != null && userId != null && routine.userId !== userId) return { canUpdate: false, reason: 'not-owner' };
   const k = comparison?.kinds ?? {};
-  if (routine.programmeId) {
-    const nonSwap = k.added || k.removed || k.reordered || k.setCount || k.warmups || k.classifications;
-    if (nonSwap || !k.swapped) return { canUpdate: false, reason: 'programme' };
-    return { canUpdate: true, reason: null };
-  }
   if (k.removed) {
     const groupOf = new Map(original.map((o) => [o.rowId, o.groupId ?? null]));
-    const hitsGroup = comparison.changes.some((c) => c.kind === 'removed' && groupOf.get(c.rowId));
+    const hitsGroup = (comparison.changes ?? []).some((c) => c.kind === 'removed' && groupOf.get(c.rowId));
     if (hitsGroup) return { canUpdate: false, reason: 'group' };
   }
   return { canUpdate: true, reason: null };
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The structural changes in plain words, for the finish sheet and the
+ * "Updated after your workout" notice. Built from compareWorkoutStructure's
+ * changes; warm-up and classification layout are not routine structure, so
+ * they are not listed.
+ *
+ * @param {ReturnType<typeof compareWorkoutStructure>} comparison
+ * @param {{finished?: Array, nameOf?: (exerciseId: *) => string}} [opts]
+ * @returns {string[]}
+ */
+export function describeStructureChanges(comparison, { finished = [], nameOf = (id) => String(id) } = {}) {
+  const finByRow = new Map((Array.isArray(finished) ? finished : []).filter((f) => f.rowId != null).map((f) => [f.rowId, f]));
+  const nm = (id) => nameOf(id) || 'exercise';
+  const lines = [];
+  for (const c of comparison?.changes ?? []) {
+    if (c.kind === 'added') lines.push(`Added ${nm(c.exerciseId)}`);
+    else if (c.kind === 'removed') lines.push(`Removed ${nm(c.exerciseId)}`);
+    else if (c.kind === 'swapped') lines.push(`Swapped ${nm(c.fromExerciseId)} for ${nm(c.toExerciseId)}`);
+    else if (c.kind === 'setCount') {
+      const f = finByRow.get(c.rowId);
+      lines.push(`${nm(f?.exerciseId)}: ${plural(c.from, 'set', 'sets')} to ${c.to}`);
+    } else if (c.kind === 'reordered') lines.push('New exercise order');
+  }
+  return lines;
 }
 
 /**
@@ -214,14 +238,17 @@ export function buildRoutineUpdate(original, finished, { exerciseDefaults = {} }
   finished.forEach((f, i) => {
     if (f.rowId != null && origIds.has(f.rowId)) return;
     const d = exerciseDefaults[f.exerciseId] ?? {};
-    ops.push({
+    const add = {
       op: 'add',
       exerciseId: f.exerciseId,
       sets: f.sets,
       repsMin: d.defaultRepMin || FALLBACK_REPS_MIN,
       repsMax: d.defaultRepMax || FALLBACK_REPS_MAX,
       key: i,
-    });
+    };
+    // A restore re-adds a row from its saved copy, prescription and all.
+    if (f.row) add.row = f.row;
+    ops.push(add);
   });
   if (cmp.kinds.reordered || cmp.kinds.added || cmp.kinds.removed) {
     // The final order: an existing row by id, an added one by its key.

@@ -8,11 +8,12 @@
  * Routine writes carry structure only: a row's rep range, notes, rest and
  * starting weight survive, nothing achieved is written, and a new routine is
  * independent of the original. A coached (programme) routine is offered an
- * update only for swaps; library and sample routines never.
+ * update for every structural change, like any routine the lifter owns;
+ * library, sample and other people's routines never.
  */
 import {
   routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability,
-  buildRoutineUpdate, buildNewRoutine,
+  buildRoutineUpdate, buildNewRoutine, describeStructureChanges,
 } from '../workoutStructure';
 
 const row = (id, exerciseId, extra = {}) => ({
@@ -110,16 +111,56 @@ describe('updateAvailability', () => {
     expect(mk({ ...own, isSample: 1 }, SLOTS.slice(0, 2)).canUpdate).toBe(false);
     expect(mk({ userId: 'someone', programmeId: null }, SLOTS.slice(0, 2)).canUpdate).toBe(false);
   });
-  test('a programme routine is offered an update for swaps only', () => {
+  test('a programme routine is offered an update for every kind of change', () => {
     const prog = { userId: 'u1', programmeId: 'p1' };
+    // swap
     expect(mk(prog, [slot('r1', 'dbbench'), SLOTS[1], SLOTS[2]]).canUpdate).toBe(true);
-    expect(mk(prog, SLOTS.slice(0, 2)).canUpdate).toBe(false);
-    expect(mk(prog, [...SLOTS, slot(null, 'curl')]).canUpdate).toBe(false);
-    expect(mk(prog, [SLOTS[1], SLOTS[0], SLOTS[2]]).canUpdate).toBe(false);
+    // removal
+    expect(mk(prog, SLOTS.slice(0, 2)).canUpdate).toBe(true);
+    // addition
+    expect(mk(prog, [...SLOTS, slot(null, 'curl')]).canUpdate).toBe(true);
+    // reorder
+    expect(mk(prog, [SLOTS[1], SLOTS[0], SLOTS[2]]).canUpdate).toBe(true);
+    // set count
+    const { baseline } = run();
+    const cmp = compareWorkoutStructure(baseline, finishedStructure({ slots: SLOTS, baseline, adjustments: { bench: 1 } }));
+    expect(cmp.kinds.setCount).toBe(true);
+    expect(updateAvailability({ routine: prog, userId: 'u1', comparison: cmp, original: baseline }).canUpdate).toBe(true);
+  });
+  test('a programme routine that is not the lifter\'s, or is a library copy, is still never offered', () => {
+    expect(mk({ userId: 'someone', programmeId: 'p1' }, SLOTS.slice(0, 2)).canUpdate).toBe(false);
+    expect(mk({ userId: 'u1', programmeId: 'p1', isLibrary: 1 }, SLOTS.slice(0, 2)).canUpdate).toBe(false);
   });
   test('removing a superset member is not offered', () => {
     const rows = [row('r1', 'bench', { supersetGroupId: 'g' }), row('r2', 'row', { supersetGroupId: 'g' }), row('r3', 'fly')];
     expect(mk(own, [SLOTS[1], SLOTS[2]], rows).canUpdate).toBe(false);
+    expect(mk({ ...own, programmeId: 'p1' }, [SLOTS[1], SLOTS[2]], rows).canUpdate).toBe(false);
+  });
+});
+
+describe('describeStructureChanges: the changes in plain words', () => {
+  const NAMES = { bench: 'Bench press', row: 'Barbell row', fly: 'Cable fly', dbbench: 'Dumbbell bench', curl: 'Curl' };
+  const nameOf = (id) => NAMES[id];
+  const words = (slots, adjustments = {}, workingLogged = {}) => {
+    const { finished, cmp } = run({ slots, adjustments, workingLogged });
+    return describeStructureChanges(cmp, { finished, nameOf });
+  };
+  test('added, removed, swapped, set count and order each read as one plain line', () => {
+    expect(words([...SLOTS, slot(null, 'curl')], {}, { curl: 3 })).toEqual(['Added Curl']);
+    expect(words(SLOTS.slice(0, 2))).toEqual(['Removed Cable fly']);
+    expect(words([slot('r1', 'dbbench'), SLOTS[1], SLOTS[2]])).toEqual(['Swapped Bench press for Dumbbell bench']);
+    expect(words(SLOTS, { bench: 1 })).toEqual(['Bench press: 3 sets to 4']);
+    expect(words(SLOTS, { bench: -2 })).toEqual(['Bench press: 3 sets to 1']);
+    expect(words([SLOTS[1], SLOTS[0], SLOTS[2]])).toEqual(['New exercise order']);
+  });
+  test('one set reads as singular, and no change reads as nothing', () => {
+    const { baseline, finished } = run({ rows: [row('r1', 'bench', { recommendedSets: 1 })], slots: [SLOTS[0]], adjustments: { bench: 1 } });
+    const cmp = compareWorkoutStructure(baseline, finished);
+    expect(describeStructureChanges(cmp, { finished, nameOf })).toEqual(['Bench press: 1 set to 2']);
+    expect(words(SLOTS)).toEqual([]);
+  });
+  test('uses no em dash', () => {
+    expect(words([SLOTS[1], slot('r1', 'dbbench')]).join(' ')).not.toMatch(/\u2014/);
   });
 });
 
@@ -144,6 +185,16 @@ describe('buildRoutineUpdate: structure only', () => {
     const ops = buildRoutineUpdate(baseline, finished);
     expect(ops).toEqual([{ op: 'remove', rowId: 'r3' }, { op: 'order', sequence: [{ rowId: 'r1' }, { rowId: 'r2' }] }]);
     expect(JSON.stringify(ops)).not.toMatch(/reps|weight|rest|notes/i);
+  });
+
+  test('a programme routine gets the same ops for add, remove, set count and reorder', () => {
+    const baseline = routineBaseline(ROWS);
+    const finished = finishedStructure({
+      slots: [slot('r2', 'row'), slot('r1', 'bench'), slot(null, 'curl')],
+      baseline, workingLogged: { curl: 4 }, adjustments: { bench: 1 },
+    });
+    const kinds = buildRoutineUpdate(baseline, finished).map((o) => o.op).sort();
+    expect(kinds).toEqual(['add', 'order', 'remove', 'sets']);
   });
 
   test('no change writes nothing', () => {
