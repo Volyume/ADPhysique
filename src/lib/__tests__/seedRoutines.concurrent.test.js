@@ -20,6 +20,7 @@ jest.mock('../seedExercises', () => ({ exercisesReady: jest.fn(async () => {}) }
 const mockLib = [];
 jest.mock('../database', () => ({
   getAllExercises: jest.fn(async () => []),
+  renameLegacyAuthoredPlans: jest.fn(async () => 0),
   getLibraryPlans: jest.fn(async () => { await new Promise((r) => setTimeout(r, 5)); return mockLib.slice(); }),
   getRoutinesForPlan: jest.fn(async () => []),
   getRoutineExercisesWithDetails: jest.fn(async () => []),

@@ -27,7 +27,7 @@
  *      within 2 weeks.
  *   8. H8 optional serving, H9 effort line, F2 spacing line, H5 block copy.
  */
-const { OFFSEASON_ALLAN } = require('../offseasonAllan');
+const { OFFSEASON_PLAN } = require('../offseasonPlan');
 const {
   authoredServedWeek, authoredWeeklyTargets, authoredOptionalFor, authoredWeekEffortLine, authoredBlockPhases,
 } = require('../authored');
@@ -45,11 +45,11 @@ const LIBRARY = CORPUS.map((e) => ({ id: canonicalExerciseId(e.name), ...corpusE
 const BY_NAME = Object.fromEntries(LIBRARY.map((r) => [r.name, r]));
 
 function buildFacts() {
-  const routines = OFFSEASON_ALLAN.sessions.map((s, i) => ({
+  const routines = OFFSEASON_PLAN.sessions.map((s, i) => ({
     routineId: `r${i + 1}`,
     rows: s.exercises.map((e, j) => ({ routineExerciseId: `re${i + 1}_${j + 1}`, exerciseId: BY_NAME[e.name]?.id ?? null })),
   }));
-  return factsForAuthoredBlock(buildAuthoredFacts(OFFSEASON_ALLAN, { routines, exerciseByName: BY_NAME }).facts,
+  return factsForAuthoredBlock(buildAuthoredFacts(OFFSEASON_PLAN, { routines, exerciseByName: BY_NAME }).facts,
     { blockNumber: 1, mesocycleId: 'm1' });
 }
 
@@ -397,7 +397,7 @@ describe('H8, H9, F2, H5', () => {
 
   test('H5: the activation copy says the true block length for this plan only', () => {
     expect(AUTHORED_BLOCK_START_SENTENCE).toBe('This starts an eight-week training block: two ramp weeks that build, five Growth weeks, then a lighter reduction week.');
-    expect(blockStartSentenceFor({ tags: OFFSEASON_ALLAN.tags })).toBe(AUTHORED_BLOCK_START_SENTENCE);
+    expect(blockStartSentenceFor({ tags: OFFSEASON_PLAN.tags })).toBe(AUTHORED_BLOCK_START_SENTENCE);
     expect(blockStartSentenceFor({ tags: 'gender:men goal:mens_physique' })).toBe(BLOCK_START_SENTENCE);
     expect(blockStartSentenceFor(null)).toBe(BLOCK_START_SENTENCE);
   });

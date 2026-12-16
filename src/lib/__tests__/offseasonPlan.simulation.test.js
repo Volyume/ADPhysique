@@ -1,6 +1,6 @@
 /**
- * offseasonAllan.simulation.test.js -- register D227, spec G1: a 16-week
- * simulated off-season on "Mens Physique Off Season - Allan", run through the
+ * offseasonPlan.simulation.test.js -- register D227, spec G1: a 16-week
+ * simulated off-season on "Mens Physique Off Season", run through the
  * REAL coach code on real SQLite (node:sqlite, the real init path, the real
  * exercise and plan seeds, the logger's own resolver, the check-in's own
  * resolve and Apply writes, the coach's atomic apply, the reduction triggers'
@@ -97,7 +97,7 @@ const {
 const { authoredSwapOptions } = require('../library/authored');
 const { buildEvidencePacket, resolveSetPrescription } = require('../livePrescription');
 
-const NAME = 'Mens Physique Off Season - Allan';
+const NAME = 'Mens Physique Off Season';
 const U = 'user-d227-sim';
 const DAY = 24 * 60 * 60 * 1000;
 

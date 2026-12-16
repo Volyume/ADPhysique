@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   getAllExercises, createRoutine, addExerciseToRoutine,
-  createProgramme, getLibraryPlans, getRoutinesForPlan, getRoutineExercisesWithDetails,
+  createProgramme, getLibraryPlans, renameLegacyAuthoredPlans, getRoutinesForPlan, getRoutineExercisesWithDetails,
   getProgrammePlanFacts, setProgrammePlanFacts,
 } from './database';
 import { logError, logWarn, logInfo } from './errorLog';
@@ -13,7 +13,8 @@ import { exercisesReady } from './seedExercises';
 import { BAND_LIBRARY_PLANS } from './seedRoutines.bandPlans';
 // Register D227: the authored off-season plan is defined once, as pure data,
 // and its LIBRARY_PLANS entry and plan facts are both derived from it.
-import { OFFSEASON_ALLAN } from './library/offseasonAllan';
+import { OFFSEASON_PLAN, LEGACY_AUTHORED_PLAN_NAMES } from './library/offseasonPlan';
+import { PROTECTED_PROGRAMME_IDS } from './structure/release';
 import { authoredLibraryEntry, isAuthoredFacts } from './library/authored';
 import { buildAuthoredFacts } from './library/authoredFacts';
 
@@ -36,8 +37,10 @@ import { buildAuthoredFacts } from './library/authoredFacts';
 // routine that lacks a template exercise, and keeps repairing on later
 // launches while anything is still missing.
 // v18 (register D227, 2026-10-12): adds the authored plan "Mens Physique Off
-// Season - Allan" (src/lib/library/offseasonAllan.js) with its plan facts.
-const SEED_KEY = '@volyume_routines_seeded_v18';
+// Season" (src/lib/library/offseasonPlan.js) with its plan facts.
+// v19 (F-059, LOC-1206): that plan no longer carries a personal name; the library row and the
+// unedited copies are renamed once (renameLegacyAuthoredPlans) before the names are read.
+const SEED_KEY = '@volyume_routines_seeded_v19';
 // Set when a run left a template exercise unresolved; cleared once a repair
 // pass finds nothing missing. Read on every launch so the repair reruns
 // without waiting for the next SEED_KEY bump.
@@ -2590,6 +2593,14 @@ async function seedRoutinesOnce(userId) {
     // every seed, and there's no upsert path through createProgramme.
     stage = 'readLibrary';
     stageDetail = null;
+    // F-059: rename first, so the name check below sees the product name and the seed does not
+    // add a second copy of a plan the library already holds under its old name.
+    try {
+      await renameLegacyAuthoredPlans(LEGACY_AUTHORED_PLAN_NAMES, PROTECTED_PROGRAMME_IDS);
+    } catch (e) {
+      // A failed rename must never stop the seed: the plan keeps its old name until the next bump.
+      logWarn('seedRoutines.renameLegacyPlans', e?.message ?? 'rename failed');
+    }
     const existingLibrary = await getLibraryPlans().catch(() => []);
     const existingNames = new Set(existingLibrary.map(p => p.name));
 
@@ -2675,7 +2686,7 @@ async function seedRoutinesOnce(userId) {
 // at module load, before any seed call.
 // Its entry carries `authored`, the definition the seed writes the plan's
 // facts from (ensureAuthoredLibraryFacts below).
-LIBRARY_PLANS.push(authoredLibraryEntry(OFFSEASON_ALLAN));
+LIBRARY_PLANS.push(authoredLibraryEntry(OFFSEASON_PLAN));
 
 /**
  * Register D227 (spec A1, C2): every authored library plan carries its facts

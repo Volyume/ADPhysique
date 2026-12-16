@@ -88,9 +88,11 @@ describe('every screen that asks renders the shared list and nothing else', () =
   test.each([
     ['ProOnboardingScreen.js', onboarding],
     ['PlanUpdateScreen.js', planUpdate],
-  ])('%s imports the shared list and passes it to its picker', (_file, source) => {
-    expect(source).toMatch(/import \{ EQUIPMENT_OPTIONS \} from '\.\.\/lib\/equipmentOptions'/);
-    expect(source).toMatch(/options=\{EQUIPMENT_OPTIONS\}/);
+  ])('%s asks through the shared checklist and nothing else', (_file, source) => {
+    // LOC-1206 (F-061): the question is a checklist (src/components/EquipmentChecklist.js over
+    // src/lib/equipmentItems.js); its answer is still one value of the shared EQUIPMENT_OPTIONS list.
+    expect(source).toMatch(/import EquipmentChecklist from '\.\.\/components\/EquipmentChecklist'/);
+    expect(source).toMatch(/<EquipmentChecklist\b/);
     // No private copy, whole or partial.
     expect(source).not.toMatch(/const EQUIPMENT_OPTIONS = \[/);
     expect(source).not.toMatch(/value: 'machines_cables'/);

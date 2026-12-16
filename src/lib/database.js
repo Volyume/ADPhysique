@@ -6602,6 +6602,33 @@ export async function getPlanWorkoutCounts() {
   return Object.fromEntries(rows.map(r => [r.programme_id, r.cnt]));
 }
 
+/**
+ * F-059 (LOC-1206): rename the authored plans that shipped under a personal name, once. The
+ * library row and every copy that still carries the legacy name AND the `authored` tag (an
+ * unedited copy: a person's own rename never matches) take the product name. A programme listed
+ * in `skipIds` is never touched (the protected set, R67). Idempotent: after it runs nothing
+ * matches. Returns how many rows were renamed.
+ * @param {Record<string,string>} legacyNames legacy name -> product name
+ * @param {string[]} [skipIds]
+ */
+export async function renameLegacyAuthoredPlans(legacyNames, skipIds = []) {
+  const d = await db();
+  let renamed = 0;
+  for (const [oldName, newName] of Object.entries(legacyNames || {})) {
+    const rows = await d.getAllAsync(
+      "SELECT id FROM programmes WHERE name = ? AND tags LIKE '%authored%'",
+      [oldName],
+    );
+    for (const r of rows ?? []) {
+      if (skipIds.includes(r.id)) continue;
+      await d.runAsync('UPDATE programmes SET name = ?, updated_at = ? WHERE id = ?', [newName, Date.now(), r.id]);
+      renamed += 1;
+    }
+  }
+  if (renamed > 0) _scheduleSync();
+  return renamed;
+}
+
 export async function updateProgrammeName(id, name) {
   const d = await db();
   await d.runAsync('UPDATE programmes SET name = ?, updated_at = ? WHERE id = ?', [name, Date.now(), id]);

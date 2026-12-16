@@ -21,11 +21,13 @@ describe('F-430 the intro and the goal row agree', () => {
     expect(SRC).toContain('Adjust your training setup and rebuild the plan around it.');
     // The old intro opened with the sentence that sent the goal to another tab, then offered a button for it.
     expect(SRC).not.toMatch(/Adjust your training setup and rebuild the plan around it\. Your goal/);
-    // LOC-1117 Q12 (owner ruling): a plain Goal field, no icon and no paragraph, opening the same goal setting.
-    expect(SRC).toMatch(/<FieldRow\s+label="Goal"/);
+    // LOC-1206 (F-141, owner decision 11 Dec 2026, replacing the LOC-1117 Q12 pointer row): Goal is
+    // a field on this screen, changed in the same flow as the days and saved by the Coach tab's own
+    // producer, so there is no row that sends the person to the other tab for it.
+    expect(SRC).toMatch(/<Dropdown\s+label="Goal"/);
+    expect(SRC).not.toMatch(/<FieldRow\s+label="Goal"/);
     expect(SRC).not.toMatch(/title="Update goal and phase"/);
-    expect(SRC).not.toContain('are set on the Coach tab.');
-    expect(SRC).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'ProGoalSetup'\)/);
+    expect(SRC).toMatch(/saveGoalPhase\(/);
   });
 
   test('the header is "Adjust training plan", the name the Train and Coach rows use', () => {

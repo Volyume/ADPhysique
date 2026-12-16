@@ -39,8 +39,10 @@ describe('the Coach form never rebuilds the plan', () => {
   });
 
   test('the saved profile carries only the fields this screen owns', () => {
-    const block = coach.slice(coach.indexOf('const updatedProfile = {'), coach.indexOf('goalStartDate,\n    };'));
-    expect(block).toMatch(/useAppStore\.getState\(\)\.userProfile/);
+    // LOC-1206 (F-141): built in the shared producer src/lib/goalPhaseSave.js.
+    const phaseSave = lib('goalPhaseSave.js');
+    const block = phaseSave.slice(phaseSave.indexOf('const updatedProfile = {'), phaseSave.indexOf('goalStartDate,\n    };'));
+    expect(block).toMatch(/getStoreState\(\)\.userProfile/);
     for (const k of ['trainingGoal', 'daysPerWeek', 'experience', 'equipment', 'recoveryRating', 'planWeakPoints', 'trainingArchetype', 'sessionLengthMinutes']) {
       expect(block).not.toMatch(new RegExp('\\b' + k + ':'));
     }
@@ -51,7 +53,7 @@ describe('the Coach form never rebuilds the plan', () => {
       'await saveLocalProfile(user.id, updatedProfile);',
       'await saveNutritionTargets(user.id, nextTargets);',
       'await AsyncStorage.setItem(NUTRITION_KEY, JSON.stringify(nextTargets));',
-    ]) expect(coach).toContain(call);
+    ]) expect(coach + lib('goalPhaseSave.js')).toContain(call);
     expect(coach).toMatch(/const primaryLabel = 'Review and save';/);
   });
 
@@ -63,7 +65,7 @@ describe('the Coach form never rebuilds the plan', () => {
 
 describe('the two screens link to each other with the owner\'s words', () => {
   test('Coach shows the training read-out and the Adjust training plan link', () => {
-    expect(coach).toMatch(/Your category, training style, experience, days, equipment and recovery are set on the Train tab\./);
+    expect(coach).toMatch(/Your category, training style, experience, days and equipment are set on the Train tab, which also changes your goal\./);
     // RE-PINNED (LOC-866, F-140): the big secondary button mid-form is now a hairline NavRow named
     // after the screen it opens ("Adjust training"); the route is unchanged.
     expect(coach).toMatch(/<NavRow\s+icon="train"\s+label="Adjust training plan"/);
@@ -71,15 +73,17 @@ describe('the two screens link to each other with the owner\'s words', () => {
   });
 
   test('Train points at the Coach form and says what it owns', () => {
-    // RE-PINNED (LOC-1117 Q12, owner ruling): the pointer is a plain FieldRow named "Goal", no icon and no paragraph;
-    // its accessible name says where it goes and what the Coach tab owns.
-    expect(train).toMatch(/<FieldRow\s+label="Goal"/);
-    expect(train).toContain('Opens goal and phase on the Coach tab.');
+    // RE-PINNED (LOC-1206, F-141, owner decision 11 Dec 2026): Goal is a field on this screen, saved by the same
+    // producer as the Coach form; the Coach tab still owns the protein target and the show date, and the
+    // "Update now" link below still opens it.
+    expect(train).toMatch(/<Dropdown\s+label="Goal"/);
+    expect(train).toContain('Protein target and show date are set on the Coach tab.');
     expect(train).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'ProGoalSetup'\)/);
   });
 
   test('a days or experience change on Train keeps the targets and offers Update now', () => {
-    expect(train).toMatch(/targetsMayBeOutOfStep = daysPerWeek !== \(userProfile\?\.daysPerWeek \?\? 4\)\s*\n\s*\|\| experience !== \(userProfile\?\.experience \?\? 'intermediate'\)/);
+    // LOC-1206 (F-141): not when the goal changes in the same flow, because that save recalculates the targets.
+    expect(train).toMatch(/targetsMayBeOutOfStep = !phaseChanged && \(daysPerWeek !== \(userProfile\?\.daysPerWeek \?\? 4\)\s*\n\s*\|\| experience !== \(userProfile\?\.experience \?\? 'intermediate'\)\)/);
     expect(train).toMatch(/Your coach will update them at your next check-in on \$\{nextCheckinLabel\}\./);
     expect(train).toMatch(/title="Update now"/);
     // Train never recalculates targets.

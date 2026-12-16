@@ -1,0 +1,129 @@
+/**
+ * F-141 (LOC-1206, owner decision 11 Dec 2026): "switch to 5 days and cut" is one flow.
+ *
+ * What this suite pins: the phase save is ONE producer (src/lib/goalPhaseSave.js) that both
+ * Update goal and phase (Coach tab) and Adjust training plan (Train tab) call; that it writes the
+ * phase fields, the phase clock and the deficit start date; that the calorie floor in the engine is
+ * what bounds the saved targets (the producer adds no path round it); and that it never invents
+ * body data (an incomplete profile saves the phase but leaves the stored targets as they were).
+ */
+const mockSaveTargets = jest.fn(async () => {});
+let mockStoreProfile;
+let mockTargetsRow = null;
+jest.mock('../database', () => ({
+  saveNutritionTargets: (...a) => mockSaveTargets(...a),
+  getNutritionTargets: async () => mockTargetsRow,
+  getMorningWeightsLast14Days: async () => [],
+  getLatestBodyComposition: async () => null,
+  getUserBodyProfile: async () => null,
+}));
+jest.mock('../effectiveMaintenanceService', () => ({
+  resolveEffectiveMaintenanceForUser: async () => ({ resolved: { appliedResidualKcal: 0 } }),
+}));
+jest.mock('../../store/useAppStore', () => ({
+  __esModule: true,
+  default: { getState: () => ({ userProfile: mockStoreProfile }) },
+}));
+jest.mock('@react-native-async-storage/async-storage', () => {
+  const m = new Map();
+  return { __esModule: true, default: {
+    getItem: async (k) => (m.has(k) ? m.get(k) : null),
+    setItem: async (k, v) => { m.set(k, v); },
+  } };
+});
+
+const fs = require('fs');
+const path = require('path');
+const { saveGoalPhase, currentProteinApproach } = require('../goalPhaseSave');
+
+const COMPLETE = {
+  sex: 'female', age: 30, heightCm: 165, weightKg: 58, daysPerWeek: 5, experience: 'intermediate',
+  trainingGoal: 'general', trainingPhase: 'lean_gain', proteinApproach: 'optimised',
+};
+const user = { id: 'u1' };
+
+beforeEach(() => {
+  mockSaveTargets.mockClear();
+  mockTargetsRow = null;
+  mockStoreProfile = { ...COMPLETE };
+});
+
+async function run(over = {}, profile = COMPLETE) {
+  const saved = [];
+  const notices = [];
+  const out = await saveGoalPhase({
+    user, userProfile: profile, selectedPhase: 'cut', proteinApproach: 'optimised',
+    saveLocalProfile: async (id, p) => { saved.push([id, p]); },
+    notify: (m, o) => notices.push([m, o]),
+    ...over,
+  });
+  return { out, saved, notices };
+}
+
+test('a change to cut writes the phase, the phase clock and the deficit start date, then the targets', async () => {
+  const { out, saved } = await run();
+  expect(saved).toHaveLength(1);
+  const p = saved[0][1];
+  expect(p.trainingPhase).toBe('cut');
+  expect(typeof p.phaseStartedAt).toBe('number');
+  expect(typeof p.goalStartDate).toBe('string');
+  expect(p.daysPerWeek).toBe(5);
+  expect(mockSaveTargets).toHaveBeenCalledTimes(1);
+  expect(out.nextTargets.targetKcal).toBeGreaterThan(0);
+});
+
+test('the saved calories never sit below the 1,200 kcal floor for a woman, the engine bound the producer relies on', async () => {
+  const { out } = await run({}, { ...COMPLETE, weightKg: 45, heightCm: 150, age: 50, daysPerWeek: 2 });
+  mockStoreProfile = { ...COMPLETE, weightKg: 45, heightCm: 150, age: 50, daysPerWeek: 2 };
+  const again = await run({}, mockStoreProfile);
+  expect(out.nextTargets.targetKcal).toBeGreaterThanOrEqual(1200);
+  expect(again.out.nextTargets.targetKcal).toBeGreaterThanOrEqual(1200);
+});
+
+test('a phase that is not a deficit clears the deficit start date and the phase clock only moves when the phase moves', async () => {
+  mockStoreProfile = { ...COMPLETE, trainingPhase: 'cut', goalStartDate: '2026-01-01T00:00:00.000Z', phaseStartedAt: 5 };
+  const { saved } = await run({ selectedPhase: 'cut' }, mockStoreProfile);
+  expect(saved[0][1].goalStartDate).toBe('2026-01-01T00:00:00.000Z');
+  expect(saved[0][1].phaseStartedAt).toBe(5);
+  const { saved: leaving } = await run({ selectedPhase: 'lean_gain' }, mockStoreProfile);
+  expect(leaving[0][1].goalStartDate).toBeNull();
+  expect(leaving[0][1].phaseStartedAt).not.toBe(5);
+});
+
+test('an incomplete profile saves the phase and invents no body: stored targets stay, the person is told', async () => {
+  mockStoreProfile = { ...COMPLETE, sex: undefined };
+  const { out, saved, notices } = await run({}, mockStoreProfile);
+  expect(saved[0][1].trainingPhase).toBe('cut');
+  expect(mockSaveTargets).not.toHaveBeenCalled();
+  expect(out.nextTargets).toBeNull();
+  expect(notices.some(([m]) => /calorie targets were not updated/.test(m))).toBe(true);
+});
+
+test('currentProteinApproach reads the saved targets row first, then the profile, then the category default', async () => {
+  mockTargetsRow = { proteinApproach: 'advanced' };
+  expect(await currentProteinApproach('u1', { proteinApproach: 'standard' })).toBe('advanced');
+  mockTargetsRow = null;
+  expect(await currentProteinApproach('u1', { proteinApproach: 'standard' })).toBe('standard');
+  expect(await currentProteinApproach('u1', { trainingGoal: 'general' })).toBe('optimised');
+});
+
+describe('one producer: both setup screens use it and neither keeps a private copy', () => {
+  const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
+  test('Update goal and phase and Adjust training plan both call saveGoalPhase', () => {
+    expect(read('screens', 'ProGoalSetupScreen.js')).toMatch(/await saveGoalPhase\(\{/);
+    expect(read('screens', 'PlanUpdateScreen.js')).toMatch(/await saveGoalPhase\(\{/);
+  });
+  test('neither screen calculates or saves nutrition targets itself', () => {
+    for (const f of ['ProGoalSetupScreen.js', 'PlanUpdateScreen.js']) {
+      expect(read('screens', f)).not.toMatch(/calculateNutritionTargets|saveNutritionTargets|buildNutritionEngineInputs/);
+    }
+  });
+  test('Adjust training plan saves the phase only after the plan is in place (rebuild first)', () => {
+    const src = read('screens', 'PlanUpdateScreen.js');
+    const confirm = src.slice(src.indexOf('async function handleConfirmRebuild'));
+    expect(confirm.indexOf('await generateAndSavePlan(')).toBeGreaterThan(-1);
+    expect(confirm.indexOf('await generateAndSavePlan(')).toBeLessThan(confirm.indexOf('await savePhaseIfChanged('));
+    const kit = src.slice(src.indexOf('async function handleInstallKitPlan'));
+    expect(kit.indexOf('await installLibraryPlanForKit(')).toBeLessThan(kit.indexOf('await savePhaseIfChanged('));
+  });
+});

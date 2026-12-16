@@ -115,9 +115,10 @@ describe('Q5-A: the profile still gets its recovery key, with the default every 
   });
 
   test('the edit screen still lets the person set it, from the same profile field', () => {
-    // Item 10 (Option B): Adjust training plan owns recovery; the Coach form
-    // no longer edits it.
-    expect(read('PlanUpdateScreen.js')).toMatch(/useState\(userProfile\?\.recoveryRating \?\? 'average'\)/);
+    // LOC-1206 (F-151, owner decision 11 Dec 2026): the Recovery screen owns it, where its effect is
+    // shown; neither setup form edits it any more.
+    expect(read('RecoveryScreen.js')).toMatch(/recoveryRating: value/);
+    expect(read('PlanUpdateScreen.js')).not.toMatch(/setRecoveryRating|RECOVERY_OPTIONS/);
     expect(read('ProGoalSetupScreen.js')).not.toMatch(/recoveryRating/);
   });
 });

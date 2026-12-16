@@ -3,7 +3,7 @@
  * exercises, per-phase sets, effort, blocks and substitutions are written by
  * its author and served exactly as written (register D227 and addenda; build
  * spec docs/audit/offseason-allan-2026-10-12/01-SPEC.md sections A, B, C and
- * F1). The first and only authored plan is ./offseasonAllan.js.
+ * F1). The first and only authored plan is ./offseasonPlan.js.
  *
  * Pure, no I/O, deterministic. The serving path (sessionAdjustments) imports
  * this module, so it imports nothing heavy.

@@ -39,16 +39,17 @@ describe('one field-label role', () => {
     expect(fieldRow).toMatch(/designRole\(FIELD_VALUE_ROLE, t\.colors\.textPrimary\)/);
   });
 
-  test('Adjust training plan draws Goal, Training style and Focus muscles as FieldRow, not NavRow', () => {
+  test('Adjust training plan draws Training style and Focus muscles as FieldRow, not NavRow', () => {
     expect(planUpdate).not.toMatch(/NavRow/);
-    for (const name of ['Goal', 'Training style', 'Focus muscles']) {
+    // LOC-1206 (F-141): Goal is a Dropdown field now (the phase is changed here); F-151: no Recovery field.
+    for (const name of ['Training style', 'Focus muscles']) {
       expect(planUpdate).toMatch(new RegExp(`<FieldRow[^>]*label="${name}"`));
     }
   });
 
   test('Adjust training plan labels every field with the one role (no SectionLabel titles)', () => {
     expect(planUpdate).not.toMatch(/SectionLabel/);
-    for (const name of ['Experience', 'Equipment', 'Recovery', 'Competing in a category?']) {
+    for (const name of ['Goal', 'Experience', 'Equipment', 'Competing in a category?']) {
       expect(planUpdate).toContain(`label="${name}"`);
     }
     for (const name of ['Training days per week', 'Session length']) {

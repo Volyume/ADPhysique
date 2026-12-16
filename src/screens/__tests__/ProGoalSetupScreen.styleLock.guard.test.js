@@ -41,7 +41,9 @@ describe('a goal or phase change never regenerates a style plan (structurally)',
   });
 
   test('goal, phase, protein and nutrition save unconditionally', () => {
-    const save = source.slice(source.indexOf('async function handleSave()'));
+    // LOC-1206 (F-141): the phase save is the shared producer src/lib/goalPhaseSave.js.
+    const save = source.slice(source.indexOf('async function handleSave()'))
+      + fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'goalPhaseSave.js'), 'utf8');
     for (const call of [
       'await saveLocalProfile(user.id, updatedProfile);',
       'await saveNutritionTargets(user.id, nextTargets);',
