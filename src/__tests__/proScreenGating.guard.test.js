@@ -30,16 +30,16 @@ const NAV = expandSharedScreens(fs.readFileSync(
 ));
 
 // Isolate the fenced "Formerly Pro-only screens" block: from its header
-// comment to the `heroZoomTransition` declaration that immediately follows
-// it (same anchor the pre-D137 guard used).
+// comment to the hero-zoom comment that follows (F-332 moved the hero
+// options to navigation/heroZoom.js).
 const blockStart = NAV.indexOf('// Formerly Pro-only screens.');
-const blockEnd = NAV.indexOf('\nconst heroZoomTransition', blockStart);
+const blockEnd = NAV.indexOf('\n// Hero-zoom transition for screens', blockStart);
 if (blockStart === -1 || blockEnd === -1) {
   throw new Error(
     'proScreenGating.guard.test.js: could not locate the fenced "Formerly ' +
     'Pro-only screens" block in RootNavigator.js (expected between the ' +
-    '"// Formerly Pro-only screens." comment and the `heroZoomTransition` ' +
-    'declaration). Has it been renamed or restructured? Update this guard ' +
+    '"// Formerly Pro-only screens." comment and the hero-zoom ' +
+    'comment). Has it been renamed or restructured? Update this guard ' +
     'to match before trusting it.'
   );
 }
