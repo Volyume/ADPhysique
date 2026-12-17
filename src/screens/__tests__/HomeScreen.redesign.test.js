@@ -867,7 +867,8 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
       expect({ name, errors }).toEqual({ name, errors: [] });
       const row = foodRow(tree);
       expect({ name, shown: !!row }).toEqual({ name, shown: true });
-      expect(rowText(row)).toBe('Nutrition|No food logged today|Log food'); // no stored target and nothing logged: a plain line, no figure (R23)
+      // no stored target and nothing logged: a plain line, no figure (R23); an open flag withholds the line's figures (s2 / F-257).
+      expect(rowText(row)).toBe(name === 'an open ED flag' ? 'Nutrition|Open your food diary|Log food' : 'Nutrition|No food logged today|Log food');
       await TestRenderer.act(async () => { row.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Log food')[0].props.onPress(); });
       const calls = [...nav.navigate.mock.calls, ...nav.getParent().navigate.mock.calls];
       const food = calls.find((c) => c[0] === 'DiaryTab');
@@ -879,12 +880,12 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     }
   });
 
-  test('the Nutrition row shows the calories remaining, the Nutrition tab\'s own figure (also under an open flag: the Diary has no gate)', async () => {
+  test('the Nutrition row shows the calories remaining, the Nutrition tab\'s own figure (and withholds it under an open flag, as the Diary does: s2 / F-257)', async () => {
     for (const flag of [false, true]) {
       useAppStore.setState(PRO_USER);
       trainingFixture({ getNutritionTargets: async () => TARGETS, getRollupForDay: async () => ({ kcal_total: 1250 }), getOpenEdPatternFlag: async () => flag });
       const { tree } = await mountHome({});
-      expect({ flag, row: rowText(foodRow(tree)) }).toEqual({ flag, row: 'Nutrition|1,150 kcal remaining|Log food' });
+      expect({ flag, row: rowText(foodRow(tree)) }).toEqual({ flag, row: flag ? 'Nutrition|Open your food diary|Log food' : 'Nutrition|1,150 kcal remaining|Log food' });
       TestRenderer.act(() => { tree.unmount(); });
       currentTree = null;
       restoreFixture();

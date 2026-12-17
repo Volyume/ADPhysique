@@ -601,7 +601,7 @@ export default function DiaryScreen({ navigation, route }) {
   // R23 (LOC-1201): the one gate Today's remaining figure also uses.
   // s2 / F-257 sweep: the wider chain (a positive SCOFF score too) also
   // closes it, as it withholds the day's figures.
-  const bankingAvailable = bankingAvailableFor(targets, { edFlagOpen, calmOn }) && !figuresWithheld;
+  const bankingAvailable = bankingAvailableFor(targets, { edFlagOpen, calmOn, figuresWithheld });
 
   // The banked delta to show for the day in view. Zero unless banking is
   // currently allowed, even if a bank is still persisted.
