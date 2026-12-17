@@ -45,7 +45,7 @@ beforeEach(() => {
 
 describe('remaining calories on Today', () => {
   test('the stored target less today\'s rollup', async () => {
-    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200, target: STORED });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).toEqual({ withheld: false, eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200, target: STORED });
   });
 
   test('past the target the figure is negative (the row words it as over)', async () => {
@@ -55,12 +55,12 @@ describe('remaining calories on Today', () => {
 
   test('nothing logged is zero eaten, not a missing figure', async () => {
     mockRollup.mockResolvedValue(undefined);
-    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ eatenKcal: 0, targetKcal: 2400, remainingKcal: 2400, target: STORED });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ withheld: false, eatenKcal: 0, targetKcal: 2400, remainingKcal: 2400, target: STORED });
   });
 
   test('no stored target: eaten only, no remaining figure', async () => {
     mockTargets.mockResolvedValue(null);
-    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ eatenKcal: 1200, targetKcal: null, remainingKcal: null, target: null });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ withheld: false, eatenKcal: 1200, targetKcal: null, remainingKcal: null, target: null });
   });
 
   test('a failed rollup read is no figure, never zero eaten', async () => {
@@ -73,33 +73,60 @@ describe('remaining calories on Today', () => {
   });
 
   test('an open flag, or a flag read that failed, shows no bank (fail closed)', async () => {
-    mockFlag.mockResolvedValue({ id: 'f' });
-    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK })).targetKcal).toBe(2400);
+    // The bank closes on its own gate (effectiveTargetsForDay), whatever Today then draws.
+    expect(effectiveTargetsForDay(TARGET, { calorieBank: BANK, edFlagOpen: true, floorKcal: 1500, dayKey: DAY }).targetKcal).toBe(2400);
     mockFlag.mockRejectedValue(new Error('read'));
-    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK })).targetKcal).toBe(2400);
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK })).withheld).toBe(true);
   });
 
   // R23 (LOC-1201): Today follows the Diary's gate (DiaryScreen bankingAvailable).
   test('normal state: the bank moves Today\'s figure, as in the Diary', async () => {
     expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
-      .toEqual({ eatenKcal: 1200, targetKcal: 2700, remainingKcal: 1500, target: STORED });
+      .toEqual({ withheld: false, eatenKcal: 1200, targetKcal: 2700, remainingKcal: 1500, target: STORED });
   });
 
-  test('calm mode on: no bank on Today, as in the Diary; the figure itself still shows', async () => {
+  test('calm mode on: Today withholds the figure, as the Diary does (s2)', async () => {
     mockCalm.mockResolvedValue('calm');
     expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
-      .toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200, target: STORED });
+      .toEqual({ withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, target: STORED });
   });
 
   test('a failed calm-mode read reads as calm (fail closed)', async () => {
     mockCalm.mockRejectedValue(new Error('read'));
-    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK })).targetKcal).toBe(2400);
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK })).withheld).toBe(true);
+    expect(effectiveTargetsForDay(TARGET, { calorieBank: BANK, calmOn: true, floorKcal: 1500, dayKey: DAY }).targetKcal).toBe(2400);
   });
 
-  test('open ED flag: no bank on Today, the figure itself still shows', async () => {
+  test('open ED flag: Today withholds the figure, as the Diary does (s2)', async () => {
     mockFlag.mockResolvedValue({ id: 'f' });
     expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
-      .toEqual({ eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200, target: STORED });
+      .toEqual({ withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, target: STORED });
+  });
+
+  test('a positive screening score (2 or more) withholds the figure (s2 wider chain)', async () => {
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK, scoffScore: 2 })).toEqual({ withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, target: STORED });
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', scoffScore: 1 })).withheld).toBe(false);
+  });
+
+  test('a failed flag read withholds the figure, and so does a failed calm-mode read', async () => {
+    mockFlag.mockRejectedValue(new Error('read'));
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).withheld).toBe(true);
+    mockFlag.mockResolvedValue(null);
+    mockCalm.mockRejectedValue(new Error('read'));
+    const r = await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' });
+    expect(r).toMatchObject({ withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null });
+  });
+
+  test('a withheld day carries no calorie figure of any kind', async () => {
+    mockCalm.mockResolvedValue('calm');
+    const r = await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' });
+    expect([r.eatenKcal, r.targetKcal, r.remainingKcal]).toEqual([null, null, null]);
+  });
+
+  test('the bank gate closes under the wider chain, the one gate the Diary and Today share', () => {
+    const { bankingAvailableFor } = require('../remainingToday');
+    expect(bankingAvailableFor(TARGET, {})).toBe(true);
+    expect(bankingAvailableFor(TARGET, { figuresWithheld: true })).toBe(false);
   });
 
   test('a bank that would put a day under the safe floor is not shown', async () => {
@@ -129,8 +156,8 @@ describe('the one chain (source guard)', () => {
   test('R23: both decide banking through the one shared gate, which includes calm mode and the flag', () => {
     const diary = read('screens/DiaryScreen.js');
     const mine = read('lib/food/remainingToday.js');
-    expect(diary).toMatch(/const bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn \}\)/);
-    expect(mine).toMatch(/bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn \}\)/);
+    expect(diary).toMatch(/const bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld \}\)/);
+    expect(mine).toMatch(/bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld \}\)/);
     expect(mine).toMatch(/!edFlagOpen && !calmOn/);
   });
   test('it derives no target and writes nothing', () => {

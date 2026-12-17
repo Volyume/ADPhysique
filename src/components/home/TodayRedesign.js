@@ -296,12 +296,15 @@ export default function TodayRedesign({ v }) {
   ) : null;
   // The Nutrition row (CEO ruling on LOC-894, 2 Dec, item 8, which replaced
   // ruling B2): it opens FOOD SEARCH for today, not the Diary, and shows the
-  // figure the Nutrition tab shows. remainingToday is the Diary's own chain
-  // (lib/food/remainingToday.js), so the two cannot disagree. No stored target
+  // figure the Nutrition tab shows, and none where it shows none. remainingToday is the Diary's own chain
+  // (lib/food/remainingToday.js), withhold included, so the two cannot disagree. No stored target
   // reads as what was logged, or nothing; a failed read draws no figure.
   const energy = energyUnit || 'kcal';
   let nutritionDetail = null;
-  if (remainingToday?.remainingKcal != null) {
+  if (remainingToday?.withheld) {
+    // s2 / F-257: the Diary draws no calorie figure under calm mode, an open flag, a positive screen or a failed read, so Today draws none.
+    nutritionDetail = 'Open your food diary';
+  } else if (remainingToday?.remainingKcal != null) {
     const left = remainingToday.remainingKcal;
     nutritionDetail = `${formatEnergy(Math.abs(left), energy)} ${energyUnitLabel(energy)} ${left < 0 ? 'over' : 'remaining'}`;
   } else if (remainingToday?.eatenKcal > 0) {

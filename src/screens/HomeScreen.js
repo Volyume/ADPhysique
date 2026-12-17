@@ -624,6 +624,7 @@ export default function HomeScreen({ navigation, route }) {
       dayKey: todayLocalKey(),
       sex: userProfile?.sex ?? null,
       calorieBank: userProfile?.calorieBank ?? null,
+      scoffScore: userProfile?.scoffScore,
     }));
   }
 
