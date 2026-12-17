@@ -85,13 +85,16 @@ describe('D44: group-driven focus change gets a cue (source guard)', () => {
 
   test('warm-ups still never trigger the group jump (sgi/pairIdx stay gated on non-warmup)', () => {
     expect(fn).toMatch(
-      /let sgi = null;\s*\n\s*let pairIdx = -1;\s*\n\s*if \(currentSet\.setType !== 'warmup'\) \{\s*\n\s*sgi = workoutExercises\[currentExerciseIndex\]\?\.supersetGroupId;/,
+      /let supersetGroupNow = null;\s*\n\s*let supersetPartnerIdx = -1;\s*\n\s*if \(!isWarmupSet\) \{\s*\n\s*supersetGroupNow = workoutExercises\[currentExerciseIndex\]\?\.supersetGroupId \?\? null;/,
+    );
+    expect(fn).toMatch(
+      /let sgi = null;\s*\n\s*let pairIdx = -1;\s*\n\s*if \(currentSet\.setType !== 'warmup'\) \{\s*\n\s*(\/\/[^\n]*\n\s*)?sgi = supersetGroupNow;\s*\n\s*pairIdx = supersetPartnerIdx;/,
     );
   });
 
   test('the forward-only jump rule itself is unchanged (rest-parity source pin, same as supersetRest/giantSet guards)', () => {
     expect(fn).toMatch(
-      /findIndex\(\(e, i\) => i > currentExerciseIndex && e\.supersetGroupId === sgi\)/,
+      /findIndex\(\(e, i\) => i > currentExerciseIndex && e\.supersetGroupId === supersetGroupNow\)/,
     );
   });
 

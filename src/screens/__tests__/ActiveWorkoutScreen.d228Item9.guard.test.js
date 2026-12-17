@@ -82,11 +82,14 @@ describe('tick-all for a superset member', () => {
   });
 
   test('while a run is on for this exercise the partner jump and round-return cannot fire', () => {
-    expect(SRC).toContain('if (tickAllRemainingRef.current > 0 && tickAllRunRef.current?.exerciseId === (exercise?.id ?? null)) {\n          sgi = null;\n          pairIdx = -1;');
+    expect(SRC).toContain('if (tickAllRemainingRef.current > 0 && tickAllRunRef.current?.exerciseId === (exercise?.id ?? null)) {\n          supersetGroupNow = null;\n          supersetPartnerIdx = -1;');
     // After the forward-only rule and before the jump itself.
-    const rule = SRC.indexOf('i > currentExerciseIndex && e.supersetGroupId === sgi');
-    const reset = SRC.indexOf('sgi = null;\n          pairIdx = -1;');
+    const rule = SRC.indexOf('i > currentExerciseIndex && e.supersetGroupId === supersetGroupNow');
+    const reset = SRC.indexOf('supersetGroupNow = null;\n          supersetPartnerIdx = -1;');
     const jump = SRC.indexOf('if (pairIdx >= 0) {\n          setCurrentExerciseIndex(pairIdx);');
+    // The jump takes its group and partner from the gated block above, so the
+    // nulled values are what it sees.
+    expect(SRC).toContain('sgi = supersetGroupNow;\n        pairIdx = supersetPartnerIdx;');
     expect(rule).toBeLessThan(reset);
     expect(reset).toBeLessThan(jump);
   });

@@ -26,13 +26,13 @@ const SRC = fs.readFileSync(
 describe('superset between-round rest (K-1) is not regressed', () => {
   test('the superset auto-jump only targets a LATER partner (i > currentExerciseIndex)', () => {
     expect(SRC).toMatch(
-      /findIndex\(\(e, i\) => i > currentExerciseIndex && e\.supersetGroupId === sgi\)/,
+      /findIndex\(\(e, i\) => i > currentExerciseIndex && e\.supersetGroupId === supersetGroupNow\)/,
     );
   });
 
   test('the old order-agnostic match that suppressed all rest is gone', () => {
     expect(SRC).not.toMatch(
-      /findIndex\(\(e, i\) => i !== currentExerciseIndex && e\.supersetGroupId === sgi\)/,
+      /findIndex\(\(e, i\) => i !== currentExerciseIndex && e\.supersetGroupId === supersetGroupNow\)/,
     );
   });
 });

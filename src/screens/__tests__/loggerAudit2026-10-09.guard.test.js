@@ -30,6 +30,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const SRC = read('screens/ActiveWorkoutScreen.js');
+const WARMUP_SRC = read('lib/warmupRamp.js');
 const ROW = read('components/workout/session/SetRow.js');
 const TABLE = read('components/workout/session/SetTable.js');
 const BUTTON = read('components/Button.js');
@@ -128,7 +129,9 @@ describe('the second logger audit stays fixed', () => {
     expect(SRC).toMatch(/function handleUseHistorySet\(\{ weight, reps \}\) \{[\s\S]{0,600}?if \(targetComplete && !extraSetArmed\) \{ setExtraSetArmed\(true\); \}/);
     // D228 item 9: the Last cell's tap and "Use last session" share one writer;
     // the no-weight rule moved with it, unchanged.
-    expect(SRC).toContain("weight: lastNoWeight ? '' : String(lc.set.weight ?? 0)");
+    // LOC-1197: the writer is the shared lastSessionEntry; the rule itself is unchanged.
+    expect(SRC).toContain('const next = { ...cs, ...lastSessionEntry(lc, lastNoWeight, cs.reps) };');
+    expect(WARMUP_SRC).toContain("weight: noWeight ? '' : String(lc.set.weight ?? 0)");
     expect(SRC).toContain('applyLastSetToEntry(nextLast);');
   });
 
