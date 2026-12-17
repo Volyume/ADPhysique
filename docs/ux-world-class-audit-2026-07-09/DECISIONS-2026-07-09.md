@@ -12755,3 +12755,13 @@ Written under the owner's approval of F-394 on 11 Dec 2026 (document `owner-answ
 5. **Version bumps.** D203 says a bump happens on the founder's word naming the number; CLAUDE.md section 4 has a standing "bump the minor version before every build" and, separately, "changes only when the founder bumps the main version". Which governs, and who names the number?
 6. **Tab count in the approved PNGs.** The register row says the approved PNGs "now show six tabs again"; D232 and the code say five. Confirm the tab bar the owner approved before CLAUDE.md or D232 is changed further.
 7. **The "stale amber statement"** in the same row was not located in this pass; it needs the LOC-353 baseline-inventory item to be named before it can be checked.
+
+### D234 (2026-12-17, LOC-1212 F-332): `@react-navigation/native-stack` adopted under D23
+
+Recorded under the D23 standing approval and the owner's Yes to F-332 (11 Dec 2026), which names this dependency.
+- **Name and version:** `@react-navigation/native-stack` 6.11.0 (^6.11.0 in package.json). It replaces `@react-navigation/stack`, which is removed; nothing else imported it.
+- **Purpose:** every stack's screen pushes run on the platform's own animator (react-native-screens, already installed at 4.16.0) instead of the JS card stack. The hero zoom is kept by `src/navigation/heroZoom.js`.
+- **Licence:** MIT (checked in its package.json).
+- **Maintenance health:** published by the React Navigation project, which still releases actively (7.x was last published 16 Dec 2026). 6.11.0 (25 Jul 2024) is the newest 6.x and matches the app's `@react-navigation/native` ^6.1.18 and `bottom-tabs` ^6.6.1. Its peers (react-native-screens >= 3, safe-area-context >= 3, @react-navigation/native ^6) are already met.
+- **Lockfile:** regenerated in the same commit as the package.json change.
+- **Native:** react-native-screens is native, so a new EAS build is needed before this reaches a device, on both Android and iOS. Hero screens are plain pushes, never modal presentations: on iOS, a push that follows a modal opens underneath it (guarded in `heroZoom.test.js`). The Diary stack's existing `presentation: 'modal'` screens (FoodSearch, AddCustomFood, ScanBarcode, ScanLabel, FoodInsights, MyRecipes, MyMeals, RecipeBuilder) only navigate to each other, or back to Diary, so none of them pushes a card behind a modal.

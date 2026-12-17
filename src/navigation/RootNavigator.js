@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createStackNavigator } from '@react-navigation/stack';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StackActions } from '@react-navigation/native';
 import { safeGetStateFromPath } from './safeGetStateFromPath';
 export const navigationRef = createNavigationContainerRef();
@@ -14,7 +14,7 @@ import Button from '../components/Button';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { resetHubSegmentToFeed } from '../lib/community/hubSegment';
 
-import { colors, spacing, motion, fontSize, fontWeight, fontFamily } from '../styles/theme';
+import { colors, spacing, fontSize, fontWeight, fontFamily } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 // CP-10 stage 2 (docs/ux-world-class-audit-2026-07-09/
 // CP-10-restart-free-theming-plan.md, "Stage 2 — Root chrome"): the
@@ -223,6 +223,7 @@ const CommunityConnectionsScreen = lazyScreen(() => require('../screens/Communit
 // registration in the relevant stack(s)) only on a deliberate future
 // monetisation decision, never incidentally.
 import { withScreenBoundaries } from '../components/ScreenBoundary';
+import { withHeroZoomScreens, heroZoomTransition, heroZoomOptions } from './heroZoom';
 import VolyumeTabBar from '../components/VolyumeTabBar';
 // CP-7 (design-usability audit 2026-07-09, coverage-06-competitive-hps.md):
 // opt-in biometric app lock. See src/lib/biometricLock.js's file header for
@@ -250,7 +251,10 @@ import BiometricLockScreen from '../components/BiometricLockScreen';
 // the fallback INSIDE the still-mounted consent stack, so the gate
 // cannot be skipped (it fails closed, as required).
 const Tab = withScreenBoundaries(createBottomTabNavigator());
-const Stack = withScreenBoundaries(createStackNavigator());
+// F-332 (LOC-1212): every stack is a native-stack (react-native-screens), so
+// pushes run on the platform's own animator. Hero screens keep the zoom
+// through withHeroZoomScreens (./heroZoom.js).
+const Stack = withHeroZoomScreens(withScreenBoundaries(createNativeStackNavigator()));
 
 // AUTH-4 (I2): supabase fires SIGNED_IN and INITIAL_SESSION for the same
 // session on one launch (and rapid sign-out/sign-in produces repeats). The
@@ -325,95 +329,16 @@ const RecipeBuilderScreen    = lazyScreen(() => require('../screens/RecipeBuilde
 // live theme change with no restart.
 
 // Hero-zoom transition for screens that "expand" out of a card on the
-// previous screen (ActiveWorkout opening from the Continue / Next
-// Session hero on Home, WorkoutSummary appearing after a finished
-// session, and the PlanDetail / RoutineDetail / ExerciseDetail screens
-// opening from their list cards, design audit D2, applied to every
-// registration of those screens across the stacks below).
-// The destination fades in while scaling from 0.92 to 1.0
-// so it reads as the source card growing into a full screen rather
-// than a flat slide. Matches the Whoop / Apple Health pattern of
-// "tap a card → it expands".
-// Shared timing for every hero-zoom registration (calm enter, quicker exit).
-const heroZoomTransitionSpec = {
-  open: { animation: 'timing', config: { duration: motion.enter } },
-  close: { animation: 'timing', config: { duration: motion.exit } },
-};
-
-// Builds the card interpolator for a hero-zoom push. When `origin` is a
-// measured rect ({ x, y, width, height } in window coords, supplied by the
-// tapping card via PressableCard's measure API in the destination route's
-// __heroOrigin param, D31), the incoming screen grows FROM that rect: it
-// starts scaled down and offset so it reads as the tapped card expanding
-// into the full screen, then settles to identity. When `origin` is absent
-// (cross-tab pushes, programmatic navigation) this is byte-identical to the
-// original centre zoom (opacity 0->1, scale 0.92->1).
-function makeHeroZoomCardStyle(origin) {
-  return ({ current, layouts }) => {
-    // Defensive: react-navigation can call this with current.progress
-    // missing during certain pop/back gestures, which throws an
-    // "interpolate of undefined" the user reads as an app crash on
-    // first session-start. Fall back to the default opacity behaviour
-    // so the transition still completes cleanly.
-    if (!current?.progress) {
-      return { cardStyle: { opacity: 1 } };
-    }
-    const opacity = current.progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: [0, 1],
-    });
-    const screen = layouts?.screen;
-    if (origin && Number.isFinite(origin.width) && origin.width > 0 && screen?.width && screen?.height) {
-      const originCx = origin.x + origin.width / 2;
-      const originCy = origin.y + origin.height / 2;
-      // Uniform scale kept in a calm band so the screen always grows a little
-      // (never a distant, tiny-far zoom, never an overshoot past 1); the
-      // translate carries that growth out of the card's real position on the
-      // previous screen.
-      const startScale = Math.min(0.95, Math.max(0.85, origin.width / screen.width));
-      const translateX = current.progress.interpolate({
-        inputRange: [0, 1],
-        outputRange: [originCx - screen.width / 2, 0],
-      });
-      const translateY = current.progress.interpolate({
-        inputRange: [0, 1],
-        outputRange: [originCy - screen.height / 2, 0],
-      });
-      const scale = current.progress.interpolate({
-        inputRange: [0, 1],
-        outputRange: [startScale, 1],
-      });
-      return { cardStyle: { opacity, transform: [{ translateX }, { translateY }, { scale }] } };
-    }
-    const scale = current.progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: [0.92, 1],
-    });
-    return { cardStyle: { opacity, transform: [{ scale }] } };
-  };
-}
-
-// Static centre-zoom transition: every registration that never supplies an
-// origin (ActiveWorkout / WorkoutSummary / PlanDetail / RoutineDetail) keeps
-// exactly this behaviour.
-const heroZoomTransition = {
-  cardStyleInterpolator: makeHeroZoomCardStyle(null),
-  transitionSpec: heroZoomTransitionSpec,
-};
-
-// Origin-aware screen options for hero-zoom destinations that CAN receive a
-// tapped-card origin (ExerciseDetail and, D188 / D221 V12, CommunityProfile,
-// CommunityGroup and CommunityPost). Reads the destination
-// route's __heroOrigin and builds the growing interpolator; with no origin
-// present it produces the identical centre zoom, so this is a safe drop-in
-// for any hero-zoom registration.
-function heroZoomOptions(extra) {
-  return ({ route }) => ({
-    ...(extra || {}),
-    transitionSpec: heroZoomTransitionSpec,
-    cardStyleInterpolator: makeHeroZoomCardStyle(route?.params?.__heroOrigin || null),
-  });
-}
+// previous screen (ActiveWorkout opening from the Continue / Next Session
+// hero on Home, WorkoutSummary appearing after a finished session, and the
+// PlanDetail / RoutineDetail / ExerciseDetail / Community screens opening
+// from their cards, design audit D2, D31, D188). The destination fades in
+// while it grows from 0.92, or from the tapped card's rect when the route
+// carries __heroOrigin, with motion.enter in and motion.exit out. On
+// native-stack the zoom is drawn by HeroZoomEnter (./heroZoom.js, F-332):
+// `heroZoomTransition` for screens that never get an origin,
+// `heroZoomOptions` for those that can; both mark the registration so
+// withHeroZoomScreens wraps it.
 
 // F-334: every route hosted by more than one stack is defined ONCE here
 // (component and options) and each hosting stack mounts it with
@@ -469,7 +394,7 @@ function sharedScreen(name) {
 // override merged into the per-stack screenOptions in each navigator.
 function useStackMotionOverride() {
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
-  return reduceMotion ? { animationEnabled: false } : null;
+  return reduceMotion ? { animation: 'none' } : null;
 }
 
 function DiaryStack({ navigation }) {
@@ -2055,7 +1980,11 @@ export default function RootNavigator() {
         // driven hydrators below) can't race against a half-open
         // database.
         markStart('db');
-        await attemptDbInit().finally(() => markEnd('db'));
+        try {
+          await attemptDbInit();
+        } finally {
+          markEnd('db');
+        }
 
         // AWAIT checkTier so the local 'pro' value is in the store before
         // refreshTierFromCloud (below) reads it for the beta-demotion
@@ -2740,16 +2669,16 @@ export default function RootNavigator() {
   const nativeFrameLifts = bootGateResolved || freshInstallOpen;
   useEffect(() => {
     if (!nativeFrameLifts) return;
-    // F-397: one report of where the boot time went, at the moment the
-    // splash lifts (report only).
-    const bootReport = takeBootReport();
-    if (bootReport) {
-      try { require('../lib/errorLog').logInfo('RootNavigator.bootTimeline', 'boot stages', bootReport); } catch (_) {}
-    }
     try {
       // eslint-disable-next-line global-require
       require('expo-splash-screen').hideAsync().catch(() => {});
     } catch (_) { /* tolerate */ }
+    // F-397: one report of where the boot time went, at the moment the
+    // splash lifts (report only, after the hide so it never delays it).
+    const bootReport = takeBootReport();
+    if (bootReport) {
+      try { require('../lib/errorLog').logInfo('RootNavigator.bootTimeline', 'boot stages', bootReport); } catch (_) {}
+    }
   }, [nativeFrameLifts]);
 
   // Report only (Android spinner report, 2026-10-18): new Android accounts

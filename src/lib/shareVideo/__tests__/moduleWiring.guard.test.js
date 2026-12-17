@@ -29,7 +29,7 @@ const DEPENDENCIES = [
   '@react-native-community/datetimepicker', '@react-native-community/netinfo',
   '@react-native-google-signin/google-signin', '@react-native-menu/menu',
   '@react-native-ml-kit/text-recognition', '@react-navigation/bottom-tabs', '@react-navigation/native',
-  '@react-navigation/stack', '@sentry/react-native', '@shopify/flash-list', '@shopify/react-native-skia',
+  '@react-navigation/native-stack', '@sentry/react-native', '@shopify/flash-list', '@shopify/react-native-skia',
   '@supabase/supabase-js', 'date-fns', 'expo', 'expo-apple-authentication', 'expo-asset', 'expo-av',
   'expo-background-fetch', 'expo-build-properties', 'expo-camera', 'expo-constants', 'expo-crypto',
   'expo-document-picker', 'expo-file-system', 'expo-font', 'expo-haptics', 'expo-image',

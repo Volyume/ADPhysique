@@ -65,7 +65,8 @@ describe('item 23: the reminder offer is gated by the lib and drawn last', () =>
     const offer = DIARY.indexOf('{mealReminderOfferVisible ? (');
     expect(offer).toBeGreaterThan(DIARY.indexOf('title="Higher-calorie day"'));
     const afterOffer = DIARY.slice(offer);
-    const scrollEnd = afterOffer.indexOf('</ScrollView>');
+    // F-168: the Diary's scroll is a VirtualPage (sections built lazily).
+    const scrollEnd = afterOffer.indexOf('</VirtualPage>');
     expect(scrollEnd).toBeGreaterThan(0);
     // Between the offer block's end and the scroll's end there is only the barcode offer's own branch.
     const tail = afterOffer.slice(0, scrollEnd);
