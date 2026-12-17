@@ -155,14 +155,14 @@ describe('useStackOptions: live header/card colours, matches resolveTheme at eve
     expect(captured.headerStyle.backgroundColor).toBe(resolved.colors.surface);
     expect(captured.headerStyle.borderBottomColor).toBe(resolved.colors.border);
     expect(captured.headerTintColor).toBe(resolved.colors.textPrimary);
-    expect(captured.cardStyle.backgroundColor).toBe(resolved.colors.background);
+    expect(captured.contentStyle.backgroundColor).toBe(resolved.colors.background);
     const before = JSON.stringify(captured);
 
     setTheme('light', { appearance: 'light' });
     act(() => { tree.update(<Probe />); });
     const lightResolved = resolveTheme({ appearance: 'light', theme: 'light' });
     expect(captured.headerStyle.backgroundColor).toBe(lightResolved.colors.surface);
-    expect(captured.cardStyle.backgroundColor).toBe(lightResolved.colors.background);
+    expect(captured.contentStyle.backgroundColor).toBe(lightResolved.colors.background);
     expect(captured.headerStyle.backgroundColor).toBe(resolved.colors.surface);
     expect(JSON.stringify(captured)).toBe(before);
   });
