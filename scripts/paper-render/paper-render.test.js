@@ -167,7 +167,7 @@ const registry = require('./registry');
 const ONLY = (process.env.PAPER_RENDER_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
 // PAPER_RENDER_SET=kit-trial: the kit trial's three surfaces only.
 const SET = process.env.PAPER_RENDER_SET || '';
-if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b', 'today-states', 'welcome'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a, preview-2b, today-states or welcome, got ${JSON.stringify(SET)}`);
+if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b', 'today-states', 'safety-figures', 'welcome'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a, preview-2b, today-states, safety-figures or welcome, got ${JSON.stringify(SET)}`);
 const QUICK = ONLY.length > 0 || SET !== '';
 const full = QUICK ? test.skip : test;
 if (!A11Y.isDefault && !QUICK) {
@@ -455,11 +455,17 @@ async function clearLoggedSets(seed) {
   }
 }
 const INTERACT_CLEANUP = { logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, typeAndLogCompanionSet: clearLoggedSets, showSuggestionToast: clearLoggedSets };
-const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks };
+const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks, progressScans: clearProgressScans };
 // LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
 // isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
 async function prepareCoachingNotSet() {
   ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, coachingDeferred: true } });
+}
+
+// LOC-1207 (F-260): the person has set milk as an allergen, so the food detail sheet draws its allergen line.
+// The next screen's setState replaces the profile whole, so nothing leaks onward.
+async function prepareAllergenMilk() {
+  ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, mealPlanExcludeTags: ['milk'] } });
 }
 
 // LOC-1117: Training blocks in the two states the stored persona does not reach: the block has run its length
@@ -496,7 +502,55 @@ async function clearPastBlocks(seed) {
   const d = await require('../../src/lib/database').db();
   await d.runAsync("DELETE FROM mesocycles WHERE user_id = ? AND id LIKE 'paper-render-past-%'", [seed.userId]);
 }
-const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks };
+// LOC-1217 (F-105..F-110, F-261): the photos screen with two saved, scored check-ins, the state the persona does not
+// reach (it has no saved photos). Rows go in through SQL in the shape finishProgressScanSession stores, and the photo
+// folder listing is answered for this user only; the cleanup removes both, so no later screen sees them.
+const SCAN_POSES = ['front', 'side', 'back'];
+async function prepareProgressScans(seed) {
+  const d = await require('../../src/lib/database').db();
+  const fs = require('expo-file-system/legacy');
+  const { upsertPhotoMeta } = require('../../src/lib/progressPhotoMeta');
+  const names = [];
+  const sets = [[28, 64, 'Lean', 'medium'], [7, 66, 'Lean', 'high']];
+  for (let i = 0; i < sets.length; i += 1) {
+    const [ago, score, band, tier] = sets[i];
+    const t = NOW_MS - ago * NOW_DAYS;
+    const signals = { physiqueAssessment: { visualLeannessScore: score, leannessBandLabel: band, scanConfidenceTier: tier } };
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync(
+      `INSERT INTO progress_scan_sessions (id, user_id, captured_at, status, analysis_status, required_poses_complete,
+        trend_direction, trend_magnitude_pct_points, quality_label, signals_json, created_at, updated_at)
+       VALUES (?, ?, ?, 'complete', 'measured', 1, ?, ?, 'good', ?, ?, ?)`,
+      [`paper-render-scan-${i}`, seed.userId, t, i ? 'leaner' : null, i ? -0.6 : null, JSON.stringify(signals), t, t],
+    );
+    for (let p = 0; p < SCAN_POSES.length; p += 1) {
+      const name = `${t + p}.jpg`;
+      names.push(name);
+      // eslint-disable-next-line no-await-in-loop
+      await d.runAsync(
+        'INSERT INTO progress_scan_assets (id, scan_id, user_id, pose, photo_name, uri, taken_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [`paper-render-scan-${i}-${p}`, `paper-render-scan-${i}`, seed.userId, SCAN_POSES[p], name, `/tmp/${name}`, t + p, t + p],
+      );
+      // eslint-disable-next-line no-await-in-loop
+      await upsertPhotoMeta(seed.userId, name, { pose: SCAN_POSES[p], takenAt: t + p });
+    }
+  }
+  global.__PAPER_RENDER_SCAN_NAMES__ = names.slice();
+  fs.readDirectoryAsync.mockImplementation((dir) => Promise.resolve(String(dir).includes('/users/') ? names.slice() : []));
+}
+async function clearProgressScans(seed) {
+  const { deletePhotoMeta } = require('../../src/lib/progressPhotoMeta');
+  const d = await require('../../src/lib/database').db();
+  await d.runAsync("DELETE FROM progress_scan_assets WHERE user_id = ? AND id LIKE 'paper-render-scan-%'", [seed.userId]);
+  await d.runAsync("DELETE FROM progress_scan_sessions WHERE user_id = ? AND id LIKE 'paper-render-scan-%'", [seed.userId]);
+  for (const name of global.__PAPER_RENDER_SCAN_NAMES__ || []) {
+    // eslint-disable-next-line no-await-in-loop
+    await deletePhotoMeta(seed.userId, name);
+  }
+  global.__PAPER_RENDER_SCAN_NAMES__ = null;
+  require('expo-file-system/legacy').readDirectoryAsync.mockImplementation(() => Promise.reject(new Error('paper-render: no folder listing')));
+}
+const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, allergenMilk: prepareAllergenMilk, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the
@@ -619,10 +673,94 @@ async function queueWarmups(tree) {
   await settle();
   const find = () => tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string'
     && n.props.accessibilityLabel.startsWith('Add warm-up sets before') && typeof n.props.onPress === 'function');
-  if (!find().length) throw new Error('queueWarmups: no "Add warm-up sets" control on this exercise');
-  await ENV.TestRenderer.act(async () => { await find()[0].props.onPress(); });
-  await settle();
+  // A ramp already lined up (the logger restores the exercise's saved draft) leaves nothing to add: the state is reached.
+  if (!find().length && !pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('queueWarmups: no "Add warm-up sets" control on this exercise');
+  if (find().length) {
+    await ENV.TestRenderer.act(async () => { await find()[0].props.onPress(); });
+    await settle();
+  }
   if (!pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('queueWarmups: no "Skip warm-ups" after the ramp was queued');
+}
+// LOC-1197 (R116, R250): the warm-up ramp is queued, then the person flips the entry to Working (the set type picker's
+// own option) and logs a working set with the ramp outstanding. The warm-ups stay: the next one loads as the entry.
+// Each step taps only the screen's own controls and fails loudly when one is missing.
+async function logWorkingSetWithWarmupsOutstanding(tree, afterQueued) {
+  await queueWarmups(tree);
+  if (afterQueued) await afterQueued();
+  const marker = pressAll(tree, 'volyume-set-type-btn');
+  if (!marker.length) throw new Error('warmups after working set: no set type marker on the entry');
+  await ENV.TestRenderer.act(async () => { await marker[0].props.onPress(); });
+  await settle();
+  const working = tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string'
+    && n.props.accessibilityLabel.startsWith('Working. ') && typeof n.props.onPress === 'function');
+  if (!working.length) throw new Error('warmups after working set: no Working option in the set type picker');
+  await ENV.TestRenderer.act(async () => { await working[0].props.onPress(); });
+  await settle();
+  // the first tap on numbers the screen filled in only confirms them; the second logs the set
+  for (let tap = 0; tap < 2; tap += 1) {
+    const buttons = pressAll(tree, 'volyume-btn-complete-set');
+    if (!buttons.length) throw new Error('warmups after working set: no Log set button');
+    // eslint-disable-next-line no-await-in-loop
+    await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+    // eslint-disable-next-line no-await-in-loop
+    await settle();
+  }
+  if (!pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups after working set: Skip warm-ups is gone, the ramp was dropped');
+}
+// (a) the picture is taken here: the warm-up is the entry, the rest still lined up, Skip warm-ups under the table.
+const warmupsAfterWorking = logWorkingSetWithWarmupsOutstanding;
+// (b) every outstanding warm-up logged in turn: the working entry comes back and Skip warm-ups is gone.
+async function warmupsLastLogged(tree) {
+  await logWorkingSetWithWarmupsOutstanding(tree);
+  for (let guard = 0; guard < 8 && pressAll(tree, 'volyume-btn-skip-warmups').length; guard += 1) {
+    for (let tap = 0; tap < 2; tap += 1) {
+      const buttons = pressAll(tree, 'volyume-btn-complete-set');
+      if (!buttons.length) throw new Error('warmups last logged: no Log set button');
+      // eslint-disable-next-line no-await-in-loop
+      await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+      // eslint-disable-next-line no-await-in-loop
+      await settle();
+    }
+  }
+  if (pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups last logged: warm-ups still outstanding after logging them all');
+}
+// (c) Skip warm-ups tapped with warm-ups outstanding after a working set.
+async function warmupsSkipped(tree) {
+  await logWorkingSetWithWarmupsOutstanding(tree);
+  await ENV.TestRenderer.act(async () => { await pressAll(tree, 'volyume-btn-skip-warmups')[0].props.onPress(); });
+  await settle();
+  if (pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups skipped: Skip warm-ups is still drawn');
+}
+// (d) a superset: A and the next exercise share a group; the working set on A jumps to the partner; back on A the
+// warm-up entry and the rest of the ramp are there.
+async function warmupsSuperset(tree) {
+  const start = ENV.useAppStore.getState().currentExerciseIndex;
+  // The ramp is queued first ("Add warm-up sets" is not offered on a superset member), then the exercise and the next
+  // are put in one group, as a person's ramp from the exercise menu would meet a superset.
+  const group = async () => {
+    await ENV.TestRenderer.act(async () => {
+      ENV.useAppStore.setState((st) => ({
+        workoutExercises: st.workoutExercises.map((we, i) => (i === start || i === start + 1 ? { ...we, supersetGroupId: 'ss-1197' } : we)),
+      }));
+    });
+    await settle();
+  };
+  try {
+    await logWorkingSetWithWarmupsOutstanding(tree, group);
+  } catch (e) {
+    // the jump leaves the partner on screen, so Skip warm-ups is absent there by design; any other failure is real
+    if (!/Skip warm-ups is gone/.test(String(e && e.message))) throw e;
+  }
+  if (ENV.useAppStore.getState().currentExerciseIndex === start) throw new Error('warmups superset: the working set did not jump to the partner');
+  await ENV.TestRenderer.act(async () => { ENV.useAppStore.setState({ currentExerciseIndex: start }); });
+  await settle();
+  // The screen's own "Superset coming up" sheet opens when the group is first met; the person taps "Got it, start".
+  const headsUp = () => tree.root.findAll((n) => n.props && typeof n.props.onPrimary === 'function' && n.props.primaryLabel === 'Got it, start');
+  if (headsUp().length) {
+    await ENV.TestRenderer.act(async () => { await headsUp()[0].props.onPrimary(); });
+    await settle();
+  }
+  if (!pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups superset: back on the first exercise the warm-ups are gone');
 }
 // LOC-1086: the workout summary with a toast showing. Taps the screen's own "Save this workout to reuse", then
 // confirms the name sheet it opens (its onConfirm), so the app's own "saved to Saved workouts" toast is on screen.
@@ -638,7 +776,7 @@ async function saveSummaryTemplate(tree) {
   const texts = JSON.stringify(tree.toJSON());
   if (!/saved to Saved workouts|Could not save this workout/.test(texts)) throw new Error('saveSummaryTemplate: no toast is showing');
 }
-const VARIANT_INTERACT = { queueWarmups, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showSuggestionToast, saveSummaryTemplate };
+const VARIANT_INTERACT = { queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showSuggestionToast, saveSummaryTemplate };
 
 // LOC-1162: a phone-height picture (a first view, or the view scrolled to the end) instead of one full-length
 // page. PAPER_RENDER_PHONE_HEIGHT (the phone's height in CSS px, 640 to 1000) turns it on for a variant that sets
@@ -935,6 +1073,30 @@ const TODAY_STATES = [
   { file: 'today-empty', note: 'Today with no programme: a brand-new account', dayZero: true },
 ];
 
+// ── The figure withholds (PAPER_RENDER_SET=safety-figures, LOC-1214) ──
+// Nutrition (the Diary, today's three logged meals) and Progress under each
+// state of the wider safety chain (F-257, F-104): normal (the control), calm
+// mode, a positive SCOFF score (2) and an open ED flag. Each state is set
+// through the app's own writers (setWellbeingMode, raiseEdPatternFlag, the
+// store's userProfile.scoffScore) and put back to normal after its render.
+async function resetSafetyState(seed) {
+  const { setWellbeingMode } = require('../../src/lib/wellbeing');
+  const database = require('../../src/lib/database');
+  await setWellbeingMode('unspecified');
+  await database.clearEdPatternFlag(seed.userId);
+  ENV.useAppStore.setState((st) => ({ userProfile: { ...st.userProfile, scoffScore: 0 } }));
+}
+const SAFETY_STATES = [
+  { key: 'normal', note: 'normal: no calm, SCOFF 0, no flag (control)', set: async () => {} },
+  { key: 'calm', note: 'calm mode on', set: async () => { await require('../../src/lib/wellbeing').setWellbeingMode('calm'); } },
+  { key: 'scoff2', note: 'SCOFF score 2 (positive)', set: async () => { ENV.useAppStore.setState((st) => ({ userProfile: { ...st.userProfile, scoffScore: 2 } })); } },
+  { key: 'flag', note: 'an open ED flag', set: async (seed) => { await require('../../src/lib/database').raiseEdPatternFlag(seed.userId, { reason: 'paper-render', signals: [] }); } },
+];
+const SAFETY_SCREENS = [
+  { name: 'DiaryScreen', file: 'nutrition', states: ['normal', 'calm', 'scoff2', 'flag'] },
+  { name: 'ProgressScreen', file: 'progress', states: ['normal', 'calm', 'scoff2', 'flag'] },
+];
+
 // ── The preview kit sheet (PAPER_RENDER_SET=preview-kit, LOC-764) ──
 // src/preview/KitGallery.js: every shared building block of the Stage 2
 // design on one page, at PAPER_RENDER_WIDTH and PAPER_RENDER_FONT_SCALE. The
@@ -1167,6 +1329,21 @@ test('seed the persona and paper-render every registered screen in dark theme', 
       }
       // eslint-disable-next-line no-await-in-loop
       REPORT.screens.push(await processScreen({ ...planByName('HomeScreen'), label: `${st.file}${A11Y.suffix || ''}`, prepare: st.prepare }, useSeed, 'light', { note: st.note, suffix: '', storeOverride, skipCommunityMe: !!st.dayZero }));
+    }
+  }
+
+  if (SET === 'safety-figures') {
+    for (const screen of SAFETY_SCREENS) {
+      for (const key of screen.states) {
+        const st = SAFETY_STATES.find((x) => x.key === key);
+        // eslint-disable-next-line no-await-in-loop
+        REPORT.screens.push(await processScreen({
+          ...planByName(screen.name),
+          label: `${screen.file}-${st.key}${A11Y.suffix || ''}`,
+          prepare: async (sd) => { await resetSafetyState(sd); await st.set(sd); },
+          cleanup: resetSafetyState,
+        }, seed, 'light', { note: `${screen.name}, ${st.note}`, suffix: '' }));
+      }
     }
   }
 

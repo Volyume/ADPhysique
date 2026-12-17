@@ -31,16 +31,21 @@ describe('Progress Scan out-of-engine coach resolver', () => {
       rangeHigh: null,
       affectsTargets: false,
       usedFor: 'visual_trend_context_only',
-      leannessBandLabel: 'Lean',
+      // LOC-1217 (owner answer 11 Dec 2026, s4, F-105): the band ladder never reaches a coach surface.
+      leannessBand: null,
+      leannessBandLabel: null,
     });
   });
 
-  test('trend-only preference hides score and band without ever showing ranges', () => {
+  test('neither preference shows a band, a score or a range; trend-only also hides the confidence (F-105, F-261)', () => {
     const ranged = { ...scan, rangeLow: 10, rangeHigh: 23.6 };
     const visible = resolveProgressScanCoachNote({ scan: ranged, trendOnly: false });
     const hidden = resolveProgressScanCoachNote({ scan: ranged, trendOnly: true });
 
-    expect(visible.body).toMatch(/Lean band/i);
+    expect(visible.body).not.toMatch(/Lean|band|66/i);
+    expect(visible.body).toMatch(/moderate confidence/);
+    expect(hidden.body).not.toMatch(/confidence/);
+    expect(hidden.body).toMatch(/Progress photos menu/);
     expect(visible.body).not.toMatch(/10-23.6%/);
     expect(visible.rangeLow).toBeNull();
     expect(visible.rangeHigh).toBeNull();
@@ -55,11 +60,14 @@ describe('Progress Scan out-of-engine coach resolver', () => {
     const down = resolveProgressScanCoachNote({ scan, output: { primary: { domain: 'calories' }, adjustments: { calories: { change: -150 } } } });
     const up = resolveProgressScanCoachNote({ scan: { ...scan, trendDirection: 'up' }, output: { primary: { domain: null }, adjustments: {} } });
 
-    // D86 plain-voice copy: same ED-safe meaning, human wording.
-    expect(down.coachLine).toMatch(/not a reason to push the cut harder/i);
+    // LOC-1217 (owner answer 11 Dec 2026, s4, F-107): a rise and a fall read the same, for every goal. Before, a fall
+    // read "progress" and a rise "a small shift worth keeping an eye on", which rewards cutting and warns on growth.
+    const firstSentence = (text) => text.split('. ')[0];
+    expect(firstSentence(down.coachLine)).toBe(firstSentence(up.coachLine));
+    expect(firstSentence(down.body)).toBe(firstSentence(up.body));
+    expect(down.coachLine).toMatch(/visible change.*not a reason to change your targets/i);
+    expect(`${down.body} ${up.body} ${down.coachLine}`).not.toMatch(/progress since|shift|keep(ing)? an eye|cut harder|drift|nudge/i);
     expect(down.body).toMatch(/not from your photos/i);
-    expect(up.coachLine).toMatch(/nudge on consistency/i);
-    expect(up.coachLine).toMatch(/not a reason to change your calories/i);
     expect(up.affectsTargets).toBe(false);
     expect(JSON.stringify(up)).not.toMatch(/floorKcal|ffm|katch|deeper cut/i);
   });
@@ -83,7 +91,7 @@ describe('Progress Scan out-of-engine coach resolver', () => {
     );
 
     expect(response.interpretation).toContain('Your 7-day average is level with last week.');
-    expect(response.interpretation).toContain('Your photos also show progress');
+    expect(response.interpretation).toContain('Your photos show a visible change.');
     expect(response.progressScanContext).toEqual({
       usedFor: 'visual_trend_context_only',
       affectsTargets: false,

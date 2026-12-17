@@ -1,5 +1,4 @@
 import { formatProgressPhotoDay } from '../progressPhotoDates';
-import { formatVolyumeScore, progressScanAssessmentForDisplay } from '../progressScanDisplay';
 import { formatBodyWeight } from '../units';
 
 const DAY_MS = 86400000;
@@ -95,11 +94,10 @@ export function finiteNumber(value) {
   return Number.isFinite(n) ? n : null;
 }
 
-export function formatShareScanRange(scan) {
-  const assessment = progressScanAssessmentForDisplay(scan);
-  if (assessment?.visualLeannessScore != null) {
-    return `${assessment.leannessBandLabel || 'Scan'} ${formatVolyumeScore(assessment.visualLeannessScore)}`;
-  }
+// s4 (owner answer 11 Dec 2026, F-105, F-108): a shared card never carries the
+// photo score or its band ("Lean 82/100"), on any tier. The share sheet and
+// the card builder still ask this one place, so it answers with nothing.
+export function formatShareScanRange() {
   return '';
 }
 

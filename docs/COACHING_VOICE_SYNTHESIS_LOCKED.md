@@ -370,32 +370,31 @@ physique_competition or advanced_recomp goal selections. Patterns:
 ```
 Title:  A note on aggressive cuts
 Body:   You picked a goal that involves an aggressive cut.
-        Precision Coaching can support that, with one tradeoff
-        you should know about.
+        Your coach can support that. Here is how its
+        safety checks work.
 
         Volyume has safety checks. If signs of under-eating and
-        rapid weight loss show up together, Precision Coaching
-        holds the calorie target so the cut doesn't get sharper.
+        rapid weight loss show up together, your coach holds
+        the calorie target so the cut doesn't get sharper.
         These checks are there for the at-risk users that
         calorie-tracking apps have historically harmed.
 
-        If you know what you are doing, you can ask Volyume to
-        wait for one more warning sign before it steps in, so a
-        planned hard cut is not paused earlier than it needs to
-        be.
+        Whichever option you choose, these checks step in at
+        the same point for everyone. Goal lock never delays them.
 
         Choose one:
 
         (•) I've done hard cuts safely before, or I'm working
-            with a coach. Wait for three warning signs instead
-            of two before pausing my cut.
+            with a coach.
         ( ) I'm new to this and want Volyume's standard safety
             checks to apply.
 
         Whichever you choose, one limit never moves: Volyume
         will never coach you below the minimum amount of food
         your body needs.
-        You can change this any time from You -> Goal lock.
+        You can change this any time from the Coach tab, under
+        Safety checks, in Goal lock.
+        (Amended 2026-12-16, LOC-1211, register D234.)
 
 CTAs:   [ Continue ]
 ```
@@ -409,6 +408,16 @@ threshold)" for "the minimum amount of food your body needs". The
 MECHANISM is unchanged - the detector's 2-signal gate moves to 3 on
 the experienced choice and the FFM floor never moves - only the
 words changed. Guard: goalLockConsent.lockedCopy.guard.test.js.
+
+AMENDED 2026-12-16 (F-120, owner "Yes" 11 Dec 2026, LOC-1216): Goal
+lock no longer raises the ED-pattern threshold; the detector fires on
+2 signals for every user (edPatternDetector.js). The tradeoff line,
+the "one more warning sign" paragraph and the advanced option's
+"three warning signs instead of two" sentence would now be false, so
+they are replaced by the statement that the checks step in at the
+same point for everyone. The hold card's Goal lock line
+(whyThisTemplates.js bodyGoalLockExtension) is corrected the same
+way. The floor promise is unchanged.
 
 Rejected: "unhealthy patterns" (banned moral label, Claude's
 inconsistency in its own pass). "We can apply a Goal Lock" (Claude

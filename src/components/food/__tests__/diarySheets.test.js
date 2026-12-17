@@ -107,7 +107,7 @@ describe('CopyFromDaySheet', () => {
   ];
 
   test('its title is a heading, and each row reads "n entries · kcal" with a middle dot', () => {
-    const tree = render(<CopyFromDaySheet days={days} onClose={() => {}} onPick={() => {}} />);
+    const tree = render(<CopyFromDaySheet figuresWithheld={false} days={days} onClose={() => {}} onPick={() => {}} />);
     expect(headers(tree)).toEqual(['Copy from another day']);
     const rows = tree.root.findAllByType(NavRow);
     expect(rows.map((r) => r.props.sub)).toEqual(['3 entries · 1,850 kcal', '1 entry · 420 kcal']);
@@ -126,7 +126,7 @@ describe('CopyFromDaySheet', () => {
       { entry_date: shiftDate(today, -2), count: 3, kcal: 900 },
       { entry_date: shiftDate(today, -5), count: 1, kcal: 300 },
     ];
-    const tree = render(<CopyFromDaySheet days={rowsIn} onClose={() => {}} onPick={() => {}} />);
+    const tree = render(<CopyFromDaySheet figuresWithheld={false} days={rowsIn} onClose={() => {}} onPick={() => {}} />);
     const rows = tree.root.findAllByType(NavRow);
     expect(rows).toHaveLength(3);
     expect(rows[0].props.label).toBe('Yesterday');
@@ -136,7 +136,7 @@ describe('CopyFromDaySheet', () => {
 
   test('a tap hands the day back, with no haptic: it writes the diary', () => {
     const onPick = jest.fn();
-    const tree = render(<CopyFromDaySheet days={days} onClose={() => {}} onPick={onPick} />);
+    const tree = render(<CopyFromDaySheet figuresWithheld={false} days={days} onClose={() => {}} onPick={onPick} />);
     const rows = tree.root.findAllByType(NavRow);
     expect(rows.every((r) => r.props.haptic === false)).toBe(true);
     const pressable = byLabel(tree, `${rows[0].props.label}. 3 entries · 1,850 kcal`);
@@ -147,9 +147,9 @@ describe('CopyFromDaySheet', () => {
   });
 
   test('no earlier days says so; a null list keeps the sheet closed', () => {
-    const empty = render(<CopyFromDaySheet days={[]} onClose={() => {}} onPick={() => {}} />);
+    const empty = render(<CopyFromDaySheet figuresWithheld={false} days={[]} onClose={() => {}} onPick={() => {}} />);
     expect(JSON.stringify(empty.toJSON())).toContain('No earlier days with food logged yet.');
-    const closed = render(<CopyFromDaySheet days={null} onClose={() => {}} onPick={() => {}} />);
+    const closed = render(<CopyFromDaySheet figuresWithheld={false} days={null} onClose={() => {}} onPick={() => {}} />);
     expect(headers(closed)).toEqual([]);
   });
 });

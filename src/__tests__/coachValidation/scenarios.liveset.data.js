@@ -275,7 +275,30 @@ export const SCENARIOS = [
     id: 'LSO-09',
     family: 'liveSet',
     rules: ['T-LIVESET-02'],
-    why: 'ORACLE T-LIVESET-02 (topped but difficulty null: HOLD_EFFORT_UNKNOWN)',
+    // F-063 (owner 11 Dec 2026, LOC-1216): the prior session is not topped,
+    // so the rep fallback has no corroboration and the unrated top holds.
+    why: 'ORACLE T-LIVESET-02 (topped once but difficulty null, prior not topped: HOLD_EFFORT_UNKNOWN)',
+    run: 'liveSet',
+    facts: {
+      packet: packet({
+        rawHistory: [
+          hSession(NOW - 7 * DAY, [{ weight: 80, reps: 12 }], { difficulty: null }),
+          hSession(NOW - 14 * DAY, [{ weight: 80, reps: 10 }], { difficulty: null }),
+        ],
+      }),
+      position: 1,
+    },
+    must: [
+      { kind: 'equals', path: 'weight', equals: 80 },
+      { kind: 'equals', path: 'provenance', equals: 'HOLD_EFFORT_UNKNOWN' },
+    ],
+  },
+
+  {
+    id: 'LSO-09b',
+    family: 'liveSet',
+    rules: ['T-LIVESET-02'],
+    why: 'ORACLE T-LIVESET-02 amended F-063: two consecutive unrated sessions topped at the same load advance by the rep fallback',
     run: 'liveSet',
     facts: {
       packet: packet({
@@ -287,8 +310,8 @@ export const SCENARIOS = [
       position: 1,
     },
     must: [
-      { kind: 'equals', path: 'weight', equals: 80 },
-      { kind: 'equals', path: 'provenance', equals: 'HOLD_EFFORT_UNKNOWN' },
+      { kind: 'equals', path: 'weight', equals: 82.5 },
+      { kind: 'equals', path: 'provenance', equals: 'LOAD_ADVANCE_RANGE_TOPPED' },
     ],
   },
 

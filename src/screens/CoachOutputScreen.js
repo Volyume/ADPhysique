@@ -21,7 +21,7 @@ import { contextFacts } from '../lib/coachContext';
 import { buildRampPositionLine } from '../lib/blockExplain';
 import { buildHoldReceipt } from '../lib/coachLedger';
 import { isCompletedCoachDecision } from '../lib/coachDecision';
-import { COACH_OUTPUT_VIEWED_KEY_FOR } from '../lib/home/unseenCoachChange';
+import { COACH_OUTPUT_VIEWED_KEY_FOR, COACH_OFFERED_APPLY_KEY_FOR } from '../lib/home/unseenCoachChange';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   getLatestCheckin,
@@ -135,7 +135,7 @@ import { GLOSSARY } from '../lib/coachGlossary';
 // idle → loading → success morph; the settle wrappers below animate the
 // swap into the settled row state (Applied chip, or the NU-3 hold line).
 import Button from '../components/Button';
-import { pendingApplyKeys, combinedApplyRow, trainingOffersApply, caloriesOfferApply, dietBreakOffersApply } from '../lib/coachOutput/applyAll';
+import { pendingApplyKeys, offeredChangeKeys, combinedApplyRow, decisionChangeState, trainingOffersApply, caloriesOfferApply, dietBreakOffersApply } from '../lib/coachOutput/applyAll';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import SectionLabel from '../components/SectionLabel';
@@ -410,6 +410,9 @@ function NextWeekCard({
 function TrainingNextWeekCard({
   output, onApply, canApply, applyStateFor, onApplySettled,
   deloadSuggested, deloadNote, onApplyDeload, hero, navigation,
+  // F-071: "Keep as is" beside each Apply this card draws, so every change
+  // the coach calls waiting can be turned down.
+  onDecline, onDeclineDeload,
   blockFinished = false,
   nextWeekIsDeload = false,
   currentWeekIsDeload = false,
@@ -448,12 +451,14 @@ function TrainingNextWeekCard({
   const v2 = !applied && !deloadSuggested ? checkin : null;
   const appliedHeading = applied ? (output.appliedAdjustments?.training?.checkinHeading ?? null) : null;
   const shownLabel = v2 ? v2.heading : (appliedHeading ?? label);
-  const applyable = trainingOffersApply({ checkin: v2, canApply, signal, applied, upwardBlocked });
+  const declined = isDeclined(output, 'training');
+  const applyable = trainingOffersApply({ checkin: v2, canApply, signal, applied, upwardBlocked, declined });
 
   // When the coach calls a deload, the recovery week IS the training
   // decision, so it replaces the incremental volume row. Applying brings
   // it forward to next week.
   const deloadApplied = isApplied(output, 'deload');
+  const deloadDeclined = isDeclined(output, 'deload');
   const deloadNeedsNote = deloadSuggested && !canApply && !deloadApplied;
 
   return (
@@ -473,7 +478,9 @@ function TrainingNextWeekCard({
               : deloadNote}
             tooltip={GLOSSARY.deload}
             applied={deloadApplied}
-            onApply={canApply && !deloadApplied ? onApplyDeload : undefined}
+            onApply={canApply && !deloadApplied && !deloadDeclined ? onApplyDeload : undefined}
+            onDecline={canApply && !deloadApplied && !deloadDeclined ? onDeclineDeload : undefined}
+            declined={deloadDeclined}
             applyState={applyStateFor('deload')}
             onApplySettled={() => onApplySettled('deload')}
             emphasis={hero}
@@ -496,6 +503,8 @@ function TrainingNextWeekCard({
             note={note}
             applied={applied}
             onApply={applyable ? onApply : undefined}
+            onDecline={applyable ? onDecline : undefined}
+            declined={declined}
             applyState={applyStateFor('training')}
             onApplySettled={() => onApplySettled('training')}
             emphasis={hero}
@@ -563,7 +572,7 @@ function TrainingNextWeekCard({
 // NU-4: the button drops the old "week" claim (the write has no expiry) and
 // the card states the post-tap absolute + honest duration before the tap.
 // NU-3: a tap-time null renders its reason (notice) instead of silence.
-function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, onApply, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null }) {
+function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, declined = false, onApply, onDecline, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null }) {
   const combinedApplyCtx = useContext(CombinedApplyContext);
   const settling = applyState === 'success';
   const applyProps = {
@@ -599,9 +608,25 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, on
           <Type role="label">{notice}</Type>
         </HoldEnter>
       ) : null}
-      {((onApply && dietBreakOffersApply({ applied, notice, allowApplyWithNotice })) || settling) && (
+      {declined && !applied ? (
+        <Type role="detail" tone="muted">
+          You chose to keep this as it is.
+        </Type>
+      ) : null}
+      {((onApply && dietBreakOffersApply({ applied, declined, notice, allowApplyWithNotice })) || settling) && (
         <ApplyExit style={styles.applySlot}>
           {hero ? <MainAction {...applyProps} /> : <Button {...applyProps} variant="secondary" />}
+          {onDecline && !settling ? (
+            <Button
+              title="Keep as is"
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={onDecline}
+              style={styles.keepAsIs}
+              accessibilityLabel="Keep as is, do not set maintenance calories"
+            />
+          ) : null}
         </ApplyExit>
       )}
       {applied && !settling ? (
@@ -996,6 +1021,10 @@ export default function CoachOutputScreen({ navigation, route }) {
   const [applyAllRequested, setApplyAllRequested] = useState(false);
   // The cards' current Apply offers, read by the combined-Apply walk effect.
   const applyOffersRef = useRef({});
+  // F-071: the offer record (offeredChangeKeys) of the latest render, saved
+  // by the effect below whenever it changes.
+  const offeredRecordRef = useRef(null);
+  const savedOfferedRecordRef = useRef(null);
   // RB-10 (D96, Review B): applyingKey is state, so the guard in each Apply
   // handler is one render behind a same-frame double tap. Today both
   // invocations converge (every handler re-reads its base and writes
@@ -1323,13 +1352,50 @@ export default function CoachOutputScreen({ navigation, route }) {
   // tap. Without an explicit control Volyume could not tell "they said no"
   // from "they never opened the screen", and only the first of those is a
   // decision worth remembering.
+  //
+  // F-071: every change the screen offers an Apply for has a "Keep as is",
+  // so "ready to apply" can always end in applied or turned down. Beside the
+  // combined Apply it turns down every change that Apply would make. Only a
+  // calorie decline carries a decline record (the evidence later weeks read)
+  // and its telemetry; turning down training, a recovery week or a diet break
+  // is only remembered on this decision, so the engine reads nothing new.
   async function handleDeclineCalories() {
     if (applyingRef.current || applyingKey || !user?.id || !output) return;
     if (isApplied(output, 'calories') || isDeclined(output, 'calories')) return;
-    const change = output?.adjustments?.calories?.change;
-    if (!change) return;
+    if (!output?.adjustments?.calories?.change) return;
     try {
-      const updated = markDeclined(output, 'calories', {
+      const updated = withDeclines(['calories']);
+      await saveCoachOutput(user.id, { weekStart, ...updated });
+      setOutput(updated);
+      trackEngineEvent(user.id, 'coach_recommendation_declined', { kind: 'calories' }).catch(() => {});
+    } catch (e) {
+      logError('CoachOutputScreen.handleDeclineCalories', e, { userId: user?.id });
+    }
+  }
+  // "Keep as is" beside the combined Apply: every change it would apply.
+  async function handleDecline(keys) {
+    if (applyingRef.current || applyingKey || !user?.id || !output) return;
+    const open = (keys || []).filter((k) => !isApplied(output, k) && !isDeclined(output, k));
+    if (!open.length) return;
+    try {
+      const updated = withDeclines(open);
+      await saveCoachOutput(user.id, { weekStart, ...updated });
+      setOutput(updated);
+      if (open.includes('calories')) {
+        trackEngineEvent(user.id, 'coach_recommendation_declined', { kind: 'calories' }).catch(() => {});
+      }
+    } catch (e) {
+      logError('CoachOutputScreen.handleDecline', e, { userId: user?.id, keys: open });
+    }
+  }
+  // The decision with each key turned down. Only a calorie decline carries a
+  // decline record (the evidence later weeks read); turning down training, a
+  // recovery week or a diet break is only remembered on this decision, so the
+  // engine reads nothing new.
+  function withDeclines(keys) {
+    const change = output?.adjustments?.calories?.change;
+    let updated = keys.includes('calories') && change
+      ? markDeclined(output, 'calories', {
         decline: buildDeclineRecord({
           domain: 'nutrition',
           kind: 'calorie_target',
@@ -1340,13 +1406,12 @@ export default function CoachOutputScreen({ navigation, route }) {
           signature: output?.evidenceSignature ?? null,
           declinedAtMs: Date.now(),
         }),
-      });
-      await saveCoachOutput(user.id, { weekStart, ...updated });
-      setOutput(updated);
-      trackEngineEvent(user.id, 'coach_recommendation_declined', { kind: 'calories' }).catch(() => {});
-    } catch (e) {
-      logError('CoachOutputScreen.handleDeclineCalories', e, { userId: user?.id });
+      })
+      : output;
+    for (const key of keys) {
+      if (key !== 'calories') updated = markDeclined(updated, key);
     }
+    return updated;
   }
 
   // Confirm-then-apply for the weekly training volume signal (founder
@@ -2719,6 +2784,18 @@ export default function CoachOutputScreen({ navigation, route }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applyAllRequested, coachAutonomy, output, applyingKey, nextTrainingWeekId, nextWeekIsDeload, user?.id]);
 
+  // F-071: save what this screen offers an Apply for (offeredChangeKeys,
+  // computed in the render below), so the Coach home line and the Coach tab
+  // badge read the same "waiting" the buttons show. Written only when it
+  // changes; best-effort, a failed write leaves the last record (or none,
+  // which reads as nothing waiting).
+  useEffect(() => {
+    const record = offeredRecordRef.current;
+    if (!user?.id || !record || record === savedOfferedRecordRef.current) return;
+    savedOfferedRecordRef.current = record;
+    AsyncStorage.setItem(COACH_OFFERED_APPLY_KEY_FOR(user.id), record).catch(() => {});
+  });
+
   function handleClose() {
     // The user arrived here from the Coach tab via WeeklyCheckIn. Closing
     // the coach output should land them back on the You root, not on the
@@ -2989,6 +3066,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       signal: output?.volumeSignal ?? 0,
       applied: isApplied(output, 'training'),
       upwardBlocked: (output?.volumeSignal ?? 0) > 0 && nextWeekIsDeload,
+      declined: isDeclined(output, 'training'),
     }),
     calories: caloriesOfferApply({
       calories: adjustments?.calories ? { ...adjustments.calories, applied: isApplied(output, 'calories') } : null,
@@ -2997,6 +3075,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     }),
     dietBreak: dietBreakOffersApply({
       applied: isApplied(output, 'dietBreak'),
+      declined: isDeclined(output, 'dietBreak'),
       notice: applyNotice.dietBreak ?? null,
       allowApplyWithNotice: dietBreakPreviewChanged,
     }),
@@ -3038,10 +3117,18 @@ export default function CoachOutputScreen({ navigation, route }) {
   // "Only N weigh-ins" clause is part of the same sentence now.
   const confidenceLine = buildConfidenceLine(displayConfidence, weighInsThisWeek);
   // Item 15: when the decision starts and when it is looked at again.
-  const hasPendingChange = (output?.adjustments?.calories && output.adjustments.calories.change !== 0 && !isApplied(output, 'calories'))
-    || (Number(output?.volumeSignal) !== 0 && !isApplied(output, 'training'))
-    || (!!output?.deloadSuggested && !isApplied(output, 'deload'))
-    || (!!output?.dietBreakSuggested && !isApplied(output, 'dietBreak'));
+  // F-071: "pending" is exactly the changes this screen offers an Apply for (offeredChangeKeys), the
+  // same record the Coach home line and the Coach tab badge read, so a change held at the floor, the
+  // plan's own climb or a change turned down with "Keep as is" is never called pending anywhere.
+  const offeredKeys = offeredChangeKeys(output, {
+    autonomy: coachAutonomy, nextTrainingWeekId, nextWeekIsDeload,
+    liveWeekStartMs: localWeekStartMs(), fallbackWeekStart: weekStart,
+    offers: applyOffers,
+  });
+  offeredRecordRef.current = output ? JSON.stringify({ weekStart: Number(output.weekStart ?? weekStart), keys: offeredKeys }) : null;
+  const hasPendingChange = decisionChangeState(output, {
+    autonomy: coachAutonomy, liveWeekStartMs: localWeekStartMs(), offered: offeredKeys,
+  }).pending.length > 0;
   const timingLine = buildTimingLine({ checkinDayName, pending: !!hasPendingChange && !applyDisabled });
   // s5 / F-071, F-072: with no safety hold open, the week's pending changes
   // are applied together by ONE Apply in the decision footer, and the rows
@@ -3064,6 +3151,13 @@ export default function CoachOutputScreen({ navigation, route }) {
     if (applyDisabled) return undefined;
     if (!combinedApply) return handler;
     return kind === heroApplyKind ? handleApplyAll : undefined;
+  };
+  // F-071: "Keep as is" sits beside whichever Apply a row draws; beside the
+  // combined Apply it turns down every change that Apply would make.
+  const rowDecline = (key, kind) => {
+    if (applyDisabled) return undefined;
+    if (!combinedApply) return key === 'calories' ? handleDeclineCalories : () => handleDecline([key]);
+    return kind === heroApplyKind ? () => handleDecline(applyAllKeys) : undefined;
   };
   const handleApplyAll = () => {
     if (applyAllRequested || applyingKey) return;
@@ -3109,6 +3203,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     <TrainingNextWeekCard
       output={output}
       onApply={rowApply(handleApplyTraining, 'training')}
+      onDecline={rowDecline('training', 'training')}
       canApply={!!nextTrainingWeekId}
       blockFinished={blockAwaitingDecision}
       nextWeekIsDeload={nextWeekIsDeload}
@@ -3131,6 +3226,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       deloadSuggested={deloadSuggested}
       deloadNote={deloadNote}
       onApplyDeload={rowApply(handleApplyDeload, 'training')}
+      onDeclineDeload={rowDecline('deload', 'training')}
       hero={zones.heroKind === 'training'}
       eyebrow={zones.heroKind === 'training' ? decisionEyebrow : null}
       footer={zones.heroKind === 'training' ? decisionFooter : null}
@@ -3141,7 +3237,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     <NextWeekCard
       adjustments={adjustments}
       onApplyCalories={rowApply(handleApplyCalories, 'calories')}
-      onDeclineCalories={applyDisabled ? undefined : handleDeclineCalories}
+      onDeclineCalories={rowDecline('calories', 'calories')}
       declined={isDeclined(output, 'calories')}
       applyStateFor={applyStateFor}
       onApplySettled={onApplySettled}
@@ -3160,6 +3256,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       continuityEvidenced={output?.dietBreakContinuityEvidenced !== false}
       applied={isApplied(output, 'dietBreak')}
       onApply={rowApply(handleApplyDietBreak, 'dietBreak')}
+      onDecline={rowDecline('dietBreak', 'dietBreak')}
+      declined={isDeclined(output, 'dietBreak')}
       applyState={applyStateFor('dietBreak')}
       onApplySettled={() => onApplySettled('dietBreak')}
       energyUnit={energyUnit}

@@ -26,7 +26,6 @@ import {
 import { joinSep } from '../lib/displayFormat';
 import { colors, spacing, radius, type, iconSize, motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { PHOTO_FIGURES_HIDDEN_LINE } from '../lib/progress/progressHome';
 import { useToast } from '../components/Toast';
 import useAppStore from '../store/useAppStore';
 import { logError } from '../lib/errorLog';
@@ -99,23 +98,22 @@ import PhotoDateRangeSheet from '../components/PhotoDateRangeSheet';
 import PhotoDatePicker from '../components/PhotoDatePicker';
 import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
-import {
-  formatVolyumeScore,
-  progressScanAssessmentForDisplay,
-  progressScanScoreForDisplay,
-} from '../lib/progressScanDisplay';
+import { progressScanAssessmentForDisplay } from '../lib/progressScanDisplay';
 import {
   buildScanReceipt,
   buildScoreTierContract,
   isRecalibratedAssessment,
+  photoFiguresOffLine,
   RECALIBRATION_NOTE_TEXT,
+  scanChangeWord,
 } from '../lib/progressScanResultsContract';
 import {
+  getProgressPhotoDisclosureAgreed,
   getProgressScanHideExactPreference,
-  getProgressScanMeaningMomentSeen,
   getSeenRecalibrationScanIds,
   markRecalibrationNoteSeen,
-  setProgressScanMeaningMomentSeen,
+  setProgressPhotoDisclosureAgreed,
+  setProgressScanHideExactPreference,
 } from '../lib/progressScanPreferences';
 
 // expo-image-picker is a native module; lazy-require so the screen imports in
@@ -196,6 +194,9 @@ export default function ProgressPhotosScreen({ navigation }) {
   const [loadError, setLoadError] = useState(false);
   const [, setBusy] = useState(false);
   const [calm, setCalm] = useState(false);
+  // F-102: only a calm mode the person switched on is named as the reason the figures are off; a failed read also
+  // withholds (`calm` above), but is never described as calmer mode.
+  const [calmModeOn, setCalmModeOn] = useState(false);
   const suppressed = photoSuppressed || calm;
   // s3 / F-101, F-102 (owner answer 11 Dec 2026): photos are for adults only
   // (an unknown date of birth fails closed), and a set is analysed and scored
@@ -249,16 +250,18 @@ export default function ProgressPhotosScreen({ navigation }) {
   const [hideExactScans, setHideExactScans] = useState(true);
   const [trendOpen, setTrendOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  // Wave 3 results contract: the Low-tier "Show score anyway" affordance is
-  // per-scan and resets on refresh (a reveal is a viewing choice, never
-  // persisted).
-  const [revealedLowScoreIds, setRevealedLowScoreIds] = useState(() => new Set());
-  // The recalibration note and the meaning moment each render at most once
-  // ever (device-local, progressScanPreferences.js). `meaningMomentSeen` is
-  // null until the persisted flag is read, so the moment never flashes open
-  // before that read resolves.
+  // The recalibration note renders at most once per scan (device-local,
+  // progressScanPreferences.js).
   const [seenRecalibrationIds, setSeenRecalibrationIds] = useState([]);
-  const [meaningMomentSeen, setMeaningMomentSeen] = useState(null);
+  // p9 / F-100 (owner answer 11 Dec 2026): the photo feature's own disclosure
+  // and agreement, shown BEFORE the first capture. Null until the stored
+  // answer is read; capture stays closed until it is true. `disclosureMode`
+  // is 'agree' when Add opened it, 'read' when it is opened to re-read.
+  const [photoDisclosureAgreed, setPhotoDisclosureAgreed] = useState(null);
+  const [disclosureMode, setDisclosureMode] = useState(null);
+  // F-099: the inline banner the camera shows after a pose is saved, in place
+  // of the old "Front saved" and "Back saved" alerts.
+  const [captureBanner, setCaptureBanner] = useState(null);
   // Founder walk (2026-07-13): the baseline "Your starting set is saved..."
   // receipt bloated the day block (date + photos + score). It now renders as
   // one dismissible HintCaption line instead of the receipt block, once ever
@@ -334,6 +337,7 @@ export default function ProgressPhotosScreen({ navigation }) {
       setPhotos(rows);
       setScans(scanRows || []);
       setCalm(isCalm(mode) || mode === 'read_failed');
+      setCalmModeOn(isCalm(mode));
       setLoadError(false);
       if (map) setMetaMap(map);
       // A dangling reference must never point at a photo that no longer exists.
@@ -355,15 +359,15 @@ export default function ProgressPhotosScreen({ navigation }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [ids, seenMeaningMoment, hideExact] = await Promise.all([
+      const [ids, disclosureAgreed, hideExact] = await Promise.all([
         getSeenRecalibrationScanIds(),
-        getProgressScanMeaningMomentSeen(),
+        getProgressPhotoDisclosureAgreed(),
         getProgressScanHideExactPreference(),
       ]);
       if (!alive) return;
       setHideExactScans(hideExact !== false);
       setSeenRecalibrationIds(ids);
-      setMeaningMomentSeen(seenMeaningMoment);
+      setPhotoDisclosureAgreed(disclosureAgreed === true);
     })();
     return () => { alive = false; };
   }, []);
@@ -414,6 +418,12 @@ export default function ProgressPhotosScreen({ navigation }) {
         quality: PROGRESS_SCAN_IMAGE_QUALITY,
       });
       if (result?.canceled) {
+        // F-099: the side photo is optional, so cancelling it finishes the set.
+        if (pose === 'side') {
+          setScanFlow(null);
+          await finishScan(flow.scanId);
+          return;
+        }
         await abandonLapsedScanFlow(flow);
         return;
       }
@@ -664,7 +674,7 @@ export default function ProgressPhotosScreen({ navigation }) {
     const capturedAt = Number.isFinite(opts.capturedAt) ? opts.capturedAt : Date.now();
     const cadence = shouldGateProgressScanStart(scans, capturedAt, PROGRESS_SCAN_MIN_INTERVAL_MS);
     if (cadence.gated && !opts.skipCadence) {
-      appAlert('Best about a week apart', 'Volyume spots change best when photo sets are about a week apart. You can still save photos today, and retake sooner if you are fixing photo quality, but the score may be less useful.', [
+      appAlert('Best about a week apart', 'Volyume spots change best when photo sets are about a week apart. You can still save photos today, and retake sooner if you are fixing photo quality, but the reading may be less useful.', [
         { text: 'Save photos anyway', onPress: () => openProgressScan(mode, { ...opts, skipCadence: true }) },
         { text: 'OK', style: 'cancel' },
       ]);
@@ -732,7 +742,7 @@ export default function ProgressPhotosScreen({ navigation }) {
         finished = true;
       } catch (e) {
         logError('ProgressPhotos.finishScan', e, { userId, scanId });
-        toast.show('The photo set was saved, but the Volyume Score could not be created.', { variant: 'warning' });
+        toast.show('The photo set was saved, but the photo reading could not be made.', { variant: 'warning' });
       }
       try {
         setScans(await listProgressScanEntries(userId, PROGRESS_SCAN_LIBRARY_LIMIT));
@@ -749,48 +759,71 @@ export default function ProgressPhotosScreen({ navigation }) {
     }
   }
 
+  // F-099 (owner answer 11 Dec 2026): after a pose is approved the flow moves
+  // straight on to the next pose. The camera reopens on it with an inline
+  // banner saying what was saved; nothing blocks with an alert. From the
+  // library the next picker opens at once, and cancelling the optional side
+  // photo finishes the set with front and back.
   async function continueScanAfterPose(flow, pose, isFirstPose = false) {
+    const fromLibrary = flow?.mode === 'library';
     if (pose === 'front') {
       const nextFlow = { ...flow, pose: 'back' };
       setScanFlow(nextFlow);
       setCapturePose('back');
-      const frontSavedBody = isFirstPose
-        ? `Turn around for the back photo. Use the timer if you need to step into position. ${BASELINE_FIRST_POSE_SENTENCE}`
-        : 'Turn around for the back photo. Use the timer if you need to step into position.';
-      appAlert('Front saved', frontSavedBody, [
-        {
-          text: 'Continue',
-          onPress: () => {
-            if (flow?.mode === 'library') pickScanPoseFromLibrary(nextFlow, 'back');
-            else setCaptureOpen(true);
-          },
-        },
-      ], { cancelable: false });
+      const text = isFirstPose
+        ? `Front saved. Turn around for the back photo. ${BASELINE_FIRST_POSE_SENTENCE}`
+        : 'Front saved. Turn around for the back photo.';
+      if (fromLibrary) {
+        toast.show(text, { variant: 'success' });
+        pickScanPoseFromLibrary(nextFlow, 'back');
+      } else {
+        setCaptureBanner({ text });
+        setCaptureOpen(true);
+      }
       return;
     }
     if (pose === 'back') {
       const nextFlow = { ...flow, pose: 'side' };
-      const continueToSide = () => {
-        setScanFlow(nextFlow);
-        setCapturePose('side');
-        if (flow?.mode === 'library') pickScanPoseFromLibrary(nextFlow, 'side');
-        else setCaptureOpen(true);
-      };
-      const backSavedBody = isFirstPose
-        ? `Now add the side photo to complete the set. ${BASELINE_FIRST_POSE_SENTENCE}`
-        : 'Now add the side photo to complete the set.';
-      appAlert('Back saved', backSavedBody, [
-        {
-          text: flow?.mode === 'library' ? 'Import side' : 'Take side',
-          onPress: continueToSide,
-        },
-        { text: 'Finish without side', onPress: () => { setScanFlow(null); finishScan(flow.scanId); } },
-      ], { cancelable: false });
+      setScanFlow(nextFlow);
+      setCapturePose('side');
+      const text = isFirstPose
+        ? `Back saved. Add the side photo, or finish without it. ${BASELINE_FIRST_POSE_SENTENCE}`
+        : 'Back saved. Add the side photo, or finish without it.';
+      if (fromLibrary) {
+        toast.show(text, { variant: 'success' });
+        pickScanPoseFromLibrary(nextFlow, 'side');
+      } else {
+        setCaptureBanner({
+          text,
+          actionLabel: 'Finish without side',
+          onAction: () => finishWithoutSide(nextFlow),
+        });
+        setCaptureOpen(true);
+      }
       return;
     }
     if (isFirstPose) toast.show(`Saved. ${BASELINE_FIRST_POSE_SENTENCE}`, { variant: 'success' });
     setScanFlow(null);
     await finishScan(flow.scanId);
+  }
+
+  // The side photo is optional: leaving at the side pose keeps the front and
+  // back already saved and finishes the set with them.
+  function finishWithoutSide(flow) {
+    setCaptureOpen(false);
+    setCaptureBanner(null);
+    setScanFlow(null);
+    finishScan(flow.scanId);
+  }
+
+  // Closing the camera mid-set: at the optional side pose the set finishes
+  // with what it has; before that the draft is discarded as before.
+  function closeCapture() {
+    setCaptureOpen(false);
+    setCaptureBanner(null);
+    if (!scanFlow) return;
+    if (capturePose === 'side') finishWithoutSide(scanFlow);
+    else discardScanDraft(scanFlow);
   }
 
   async function saveScanAssetAndContinue(flow, pose, name, saved, vision, isFirstPose = false) {
@@ -887,6 +920,7 @@ export default function ProgressPhotosScreen({ navigation }) {
     const flow = flowOverride || scanFlow;
     const pose = poseOverride || capturePose;
     setCaptureOpen(false);
+    setCaptureBanner(null);
     if (!flow?.scanId || !pose || !saved?.uri) {
       openDetailsForCaptured(name, pose);
       return;
@@ -922,7 +956,7 @@ export default function ProgressPhotosScreen({ navigation }) {
         appAlert('Retake this photo?', isFirstPose ? firstPoseRetakeCopy(retakeCopy) : retakeCopy, [
           { text: 'Retake', onPress: () => retakeScanPose(flow, pose, name, saved) },
           {
-            text: 'Save without score',
+            text: 'Save without a reading',
             onPress: () => {
               setBusy(true);
               saveScanAssetAndContinue(flow, pose, name, saved, vision, isFirstPose).catch((e) => {
@@ -950,6 +984,10 @@ export default function ProgressPhotosScreen({ navigation }) {
 
   function onAdd() {
     if (!captureAllowed) return; // F-101: adults only
+    // p9 / F-100: the photo disclosure is agreed before the first capture.
+    // Until the stored answer is read (null) nothing opens.
+    if (photoDisclosureAgreed == null) return;
+    if (!photoDisclosureAgreed) { setDisclosureMode('agree'); return; }
     setCaptureRouteOpen(true);
   }
 
@@ -961,6 +999,11 @@ export default function ProgressPhotosScreen({ navigation }) {
 
   function openCheckInPoseCapture(item, pose) {
     if (!item?.cover?.uri || !pose) return;
+    // p9 / F-100: adding a missing pose is a capture too, so it asks first.
+    if (photoDisclosureAgreed !== true) {
+      if (photoDisclosureAgreed === false && captureAllowed) setDisclosureMode('agree');
+      return;
+    }
     setScanFlow(null);
     setCaptureReference({
       uri: item.cover.uri,
@@ -1078,15 +1121,13 @@ export default function ProgressPhotosScreen({ navigation }) {
   function openTrend() { setTrendOpen(true); }
   function openShare() { setShareOpen(true); }
 
-  // Low-tier "Show score anyway" (results-ui-and-copy-blueprint.md §1): a
-  // per-scan viewing toggle, never persisted, never affects the engine's own
-  // tier decision.
-  function toggleRevealLowScore(scanId) {
-    setRevealedLowScoreIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(scanId)) next.delete(scanId); else next.add(scanId);
-      return next;
-    });
+  // F-261 (owner answer 11 Dec 2026): the hide-exact preference's control.
+  // The same device preference the Coach screen reads; this screen's cells,
+  // the set weight and the compare panel all follow it.
+  function toggleHideExactScans() {
+    const next = !hideExactScans;
+    setHideExactScans(next);
+    setProgressScanHideExactPreference(next).catch(() => {}); // device preference, best effort
   }
 
   // NEW high-risk surfaces are withheld under the shared suppression gate
@@ -1127,15 +1168,17 @@ export default function ProgressPhotosScreen({ navigation }) {
   // matching the Compare entry above); the component self-suppresses too.
   const canShowTrend = !loading && visibleScans.length > 0 && !suppressed;
 
-  // Meaning moment (results-ui-and-copy-blueprint.md §1): shown once, before
-  // the first time this device ever renders a score. `meaningMomentSeen` is
-  // null until the persisted flag is read; the moment is never shown to a
-  // suppressed session (nothing score-shaped is on screen to explain yet).
-  const meaningMomentOpen = meaningMomentSeen === false && scoredScans.length > 0 && !suppressed;
-  function dismissMeaningMoment() {
-    setMeaningMomentSeen(true);
-    setProgressScanMeaningMomentSeen().catch(() => {});
+  // p9 / F-100: the disclosure is answered before the first capture. Agree
+  // stores the answer and carries on to the capture choice; Not now closes it
+  // and nothing is captured. Opened to re-read, it only closes.
+  function agreePhotoDisclosure() {
+    const carryOn = disclosureMode === 'agree';
+    setPhotoDisclosureAgreed(true);
+    setDisclosureMode(null);
+    setProgressPhotoDisclosureAgreed().catch(() => {}); // fails soft: asked again next time
+    if (carryOn) setCaptureRouteOpen(true);
   }
+  function closePhotoDisclosure() { setDisclosureMode(null); }
 
   // Recalibration note (results-ui-and-copy-blueprint.md §1): renders for the
   // whole of this first encounter (this mount/session), then is persisted as
@@ -1232,45 +1275,22 @@ export default function ProgressPhotosScreen({ navigation }) {
       toast.show('Could not export scan signals. Please try again.', { variant: 'error' });
     }
   }, [canExportCalibration, latestScan, toast, userId, userSex]);
+  // s4 (owner answer 11 Dec 2026, F-105 to F-108, F-110): a set's cells are
+  // the change word and, unless hide-exact is on, the confidence tier. No
+  // number, no band, no direction, no size, and nothing to reveal: the shared
+  // contract hands none of them out. F-261: hide-exact is read here, so the
+  // cells follow the same preference the Coach screen and Compare follow.
   function libraryScanSummary(scan) {
     if (!scan) return null;
-    const assessment = progressScanAssessmentForDisplay(scan);
-    const score = progressScanScoreForDisplay(scan);
-    // Tier rendered contract (scoring-accuracy-and-validation-blueprint.md §5):
-    // a Low-tier score sits behind a "Show score anyway" affordance; every
-    // other tier shows the integer directly, same as before this wave.
-    const tierContract = buildScoreTierContract(scan, {
-      suppressed,
-      revealed: revealedLowScoreIds.has(scan.id),
-    });
-    const scoreValue = suppressed ? 'Hidden' : (tierContract.requiresRevealAffordance && !tierContract.revealed
-      ? 'Show anyway'
-      : (score != null ? formatVolyumeScore(score) : 'Not scored'));
-    // S7-1 (progress-tab audit second pass, 2026-09-25): the leanness band is
-    // a body-composition judgement ("Lean", "Very Lean"), so it is withheld
-    // under suppression exactly like the score, change and confidence cells
-    // beside it. It used to render regardless, next to three "Hidden" cells.
-    const bandValue = suppressed
-      ? 'Hidden'
-      : (assessment?.leannessBandLabel || (score == null ? 'Not scored' : 'Baseline'));
-    const signalValue = suppressed
-      ? 'Hidden'
-      : (assessment?.progressSignalLabel || scan?.deltaExplanation?.trendSummary || (score == null ? 'Not scored' : 'Baseline'));
-    // One word under the "Confidence" label; the spoken label still carries the whole chip wording.
-    const confidenceValue = suppressed ? 'Hidden' : tierContract.tierWord;
-    return [
-      {
-        label: 'Score',
-        value: scoreValue,
-        // A score never renders without its tier, and the accessible label
-        // always carries both together (results-ui-and-copy-blueprint.md §8).
-        interactive: !suppressed && tierContract.requiresRevealAffordance && !tierContract.revealed,
-        accessibilityLabel: tierContract.accessibilityLabel,
-      },
-      { label: 'Leanness', value: bandValue },
-      { label: 'Change', value: signalValue },
-      { label: 'Confidence', value: confidenceValue },
+    const tierContract = buildScoreTierContract(scan, { suppressed });
+    const cells = [
+      { label: 'Change', value: scanChangeWord(scan), accessibilityLabel: `Change, ${scanChangeWord(scan)}. ${tierContract.accessibilityLabel}` },
     ];
+    if (!hideExactScans) {
+      // One word under the "Confidence" label; the spoken label still carries the whole chip wording.
+      cells.push({ label: 'Confidence', value: tierContract.tierWord, accessibilityLabel: tierContract.chipLabel });
+    }
+    return cells;
   }
   // One photo set, as both the Latest set block and an Earlier sets row read it: the same facts, the same gates.
   function setModel(item) {
@@ -1281,7 +1301,8 @@ export default function ProgressPhotosScreen({ navigation }) {
     // WAVE-D-FINDINGS.md UNIT_DEFECT (:1263): the weight caption reads the person's own unit. It is a bodyweight
     // display (usePhotoSuppression's own scope), so it is withheld under calm mode or an open ED flag like every
     // other bodyweight figure on this tab.
-    const weightText = (!suppressed && Number.isFinite(item.weightKg))
+    // F-261: an exact bodyweight figure follows the hide-exact preference too.
+    const weightText = (!suppressed && !hideExactScans && Number.isFinite(item.weightKg))
       ? formatBodyWeight(item.weightKg, bodyWeightUnits)
       : null;
     const scanForDay = scanForCheckIn(item);
@@ -1304,10 +1325,11 @@ export default function ProgressPhotosScreen({ navigation }) {
     };
   }
 
-  // The four figures are one line, "hidden", under the shared withhold: what is withheld is the same four figures
-  // (the same `suppressed` gate decides), and the line names no reason (LOC-742 Step 6, review item 53).
+  // Under the shared withhold the figures are not drawn, and one line says why (F-102, owner answer 11 Dec 2026):
+  // calm mode names itself; an open flag or a failed read gets the plain "for now" line, which names nothing more.
+  // Calm mode wins when both apply, since it is the reason the person chose themselves.
   function hiddenFiguresLine() {
-    return <Role testID="photo-figures-hidden" role="detail" muted>{PHOTO_FIGURES_HIDDEN_LINE}</Role>;
+    return <Role testID="photo-figures-hidden" role="detail" muted>{photoFiguresOffLine({ calm: calmModeOn })}</Role>;
   }
 
   // The receipt sentence, the one-ever baseline hint, the recalibration note and the check-in value line.
@@ -1423,7 +1445,6 @@ export default function ProgressPhotosScreen({ navigation }) {
         label: part.label,
         value: part.value,
         accessibilityLabel: part.accessibilityLabel,
-        onPress: part.interactive ? () => toggleRevealLowScore(m.scanForDay.id) : undefined,
       }))
       : null;
     const compareLabel = canCompareScans || canCompare;
@@ -1432,10 +1453,10 @@ export default function ProgressPhotosScreen({ navigation }) {
         <SectionHeader
           title={joinSep('Latest set', m.dateLabel)}
           linkLabel={canShowTrend ? 'View trend' : null}
-          linkHint="Opens your score trend"
+          linkHint="Opens your photo trend"
           onLinkPress={openTrend}
-          // O2: the persistent "how this works" explanation for the Volyume Score, beside the figures it explains (the
-          // one-time meaning moment is never reachable again once dismissed), so it is there with one set or many.
+          // O2 and F-100: the persistent "how this works" explanation beside the figures it explains; it repeats the
+          // before-your-first-photos text, so that text can be read again at any time.
           info={<InfoTooltip text={GLOSSARY.volyumeScore} size={13} />}
         />
         {/* The set's own content: what a suite reads for one set, apart from the heading's (i) text. */}
@@ -1478,14 +1499,13 @@ export default function ProgressPhotosScreen({ navigation }) {
     );
   }
 
-  // An Earlier sets row: the date, what the set holds, its figures in one line, and a tap to open it. The actions a set
-  // can still need (reveal a low-confidence score, add a missing photo) sit under the row, never inside the tap.
+  // An Earlier sets row: the date, what the set holds, its figures in one line, and a tap to open it. The action a set
+  // can still need (add a missing photo) sits under the row, never inside the tap.
   function renderEarlierSet(item, index) {
     const m = setModel(item);
     const cells = m.scanSummary && !suppressed ? m.scanSummary : null;
-    const reveal = cells ? cells.find((part) => part.interactive) : null;
     const held = item.poses.map((pose) => POSE_LABEL[pose]).filter(Boolean);
-    const figures = cells ? joinSep(cells.filter((part) => !part.interactive).map((part) => `${part.label} ${part.value}`)) : null;
+    const figures = cells ? joinSep(cells.map((part) => `${part.label} ${part.value}`)) : null;
     return (
       <View key={item.key} testID={`set-${item.key}`}>
         <HairlineRow
@@ -1500,9 +1520,6 @@ export default function ProgressPhotosScreen({ navigation }) {
           {renderReceipt(m)}
           {item.note ? <Role role="detail" muted>{item.note}</Role> : null}
         </HairlineRow>
-        {reveal ? (
-          <AddAction label="Show score anyway" icon="eye-outline" accessibilityLabel={reveal.accessibilityLabel} onPress={() => toggleRevealLowScore(m.scanForDay.id)} />
-        ) : null}
         {renderMissing(m)}
       </View>
     );
@@ -1521,6 +1538,39 @@ export default function ProgressPhotosScreen({ navigation }) {
         <Icon name="shield-checkmark-outline" role="inline" color={t.colors.textMuted} />
         <Role role="detail" muted>Private on this device</Role>
       </PressableCard>
+    );
+  }
+
+  // F-261 and F-100: the photo readings' own two controls. Show or hide the exact figures (the set weight and the
+  // confidence tier; the Coach screen follows the same choice), and re-read the before-your-first-photos text.
+  // The figures control is not drawn while they are off for calm mode or a flag; there is nothing to show then.
+  function renderPhotoReadingControls() {
+    if (loading || !captureAllowed) return null;
+    return (
+      <View style={styles.dates}>
+        {!suppressed && photos.length > 0 ? (
+          <Button
+            title={hideExactScans ? 'Show weight and confidence' : 'Hide weight and confidence'}
+            icon={hideExactScans ? 'eye-outline' : 'eye-off-outline'}
+            variant="tertiary"
+            size="sm"
+            fullWidth={false}
+            onPress={toggleHideExactScans}
+            accessibilityLabel={hideExactScans ? 'Show weight and confidence on your photo sets' : 'Hide weight and confidence on your photo sets'}
+            testID="photo-hide-exact-toggle"
+          />
+        ) : null}
+        <Button
+          title="About photo readings"
+          icon="information-circle-outline"
+          variant="tertiary"
+          size="sm"
+          fullWidth={false}
+          onPress={() => setDisclosureMode('read')}
+          accessibilityLabel="About photo readings"
+          testID="photo-disclosure-open"
+        />
+      </View>
     );
   }
 
@@ -1574,7 +1624,7 @@ export default function ProgressPhotosScreen({ navigation }) {
       <View style={styles.page}>
         {loadError && photos.length > 0 ? (
           <View style={styles.section}>
-            <CalmNote title="Could not refresh photos">Your saved photos are still here. Try again to refresh the library and latest score.</CalmNote>
+            <CalmNote title="Could not refresh photos">Your saved photos are still here. Try again to refresh the library and latest set.</CalmNote>
             <View style={styles.sectionAction}>
               <Button
                 title="Try again"
@@ -1604,6 +1654,7 @@ export default function ProgressPhotosScreen({ navigation }) {
             <AddAction label="Add a new set" icon="camera-outline" onPress={onAdd} />
           )}
           {renderPrivacyLine()}
+          {renderPhotoReadingControls()}
         </View>
 
         {showControls ? (
@@ -1722,8 +1773,8 @@ export default function ProgressPhotosScreen({ navigation }) {
         />
       ) : null}
 
-      {/* Volyume Score comparison. This is the scan-specific over-time view:
-          dated entries, score/band context, measured deltas, and
+      {/* Photo-set comparison. This is the scan-specific over-time view:
+          dated entries, the change word and confidence, and
           pose-matched photos. It self-suppresses through usePhotoSuppression
           too. */}
       <Modal
@@ -1738,7 +1789,7 @@ export default function ProgressPhotosScreen({ navigation }) {
         />
       </Modal>
 
-      {/* Score trend (results-ui-and-copy-blueprint.md §4): comparable scans
+      {/* Photo trend (results-ui-and-copy-blueprint.md §4): comparable scans
           only, gaps shown honestly. Self-suppresses; the entry above is ALSO
           gated, the same double guard as Compare. */}
       <Modal
@@ -1752,15 +1803,18 @@ export default function ProgressPhotosScreen({ navigation }) {
         />
       </Modal>
 
-      {/* One-time meaning moment (results-ui-and-copy-blueprint.md §1): shown
-          before this device's first-ever score render, then never again.
-          Blocks nothing else; the timeline behind it keeps working. */}
+      {/* p9 / F-100: the photo disclosure and agreement, before the first
+          capture (Add opens it until agreed), and re-readable at any time. */}
       <Modal
-        visible={meaningMomentOpen}
+        visible={disclosureMode != null}
         animationType={reduceMotion ? 'none' : 'fade'}
-        onRequestClose={() => {}}
+        onRequestClose={closePhotoDisclosure}
       >
-        <ProgressScanMeaningMoment onDismiss={dismissMeaningMoment} />
+        <ProgressScanMeaningMoment
+          mode={disclosureMode === 'agree' ? 'agree' : 'read'}
+          onAgree={agreePhotoDisclosure}
+          onClose={closePhotoDisclosure}
+        />
       </Modal>
 
       {/* Comparison. Self-contained selection + three modes; self-suppresses
@@ -1937,9 +1991,10 @@ export default function ProgressPhotosScreen({ navigation }) {
         animationType={reduceMotion ? 'none' : 'slide'}
         statusBarTranslucent={false}
         navigationBarTranslucent={false}
-        onRequestClose={() => { setCaptureOpen(false); if (scanFlow) discardScanDraft(scanFlow); }}
+        onRequestClose={closeCapture}
       >
         <ProgressGhostCapture
+          banner={scanFlow ? captureBanner : null}
           referencePhoto={captureReference}
           pose={capturePose}
           title={scanFlow ? (POSE_LABEL[capturePose] || 'Progress photo') : undefined}
@@ -1948,7 +2003,7 @@ export default function ProgressPhotosScreen({ navigation }) {
             if (scanFlow) onScanCaptured(name, saved);
             else { setCaptureOpen(false); openDetailsForCaptured(name, capturePose); }
           }}
-          onClose={() => { setCaptureOpen(false); if (scanFlow) discardScanDraft(scanFlow); }}
+          onClose={closeCapture}
           onFallback={() => { setCaptureOpen(false); if (scanFlow) pickScanPoseFromLibrary(scanFlow, capturePose); else pickFrom('library'); }}
         />
       </Modal>

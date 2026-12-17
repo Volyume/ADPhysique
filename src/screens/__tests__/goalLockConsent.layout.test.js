@@ -1,9 +1,8 @@
 /**
  * F-142 (LOC-1027, owner-approved): the Goal lock consent screen's LAYOUT. The
- * register found the radio above its label and a wall-of-text intro. Words are
- * unchanged: this is an ED-safety screen and a wording change needs safety-owner
- * sign-off (not given), so "You → Goal lock" and "Precision Coaching" stay for
- * now. The two choices, the three-versus-two mechanism and the floor promise are
+ * register found the radio above its label and a wall-of-text intro. The two
+ * phrases the register called out are fixed (F-142, LOC-1211): no "You → Goal lock"
+ * (there is no You tab) and no brand term "Precision Coaching". The two choices, the three-versus-two mechanism and the floor promise are
  * pinned word for word by goalLockConsent.lockedCopy.guard.test.js; this pins the
  * layout and that no word moved, against the REAL screen.
  */
@@ -94,16 +93,18 @@ describe('the words', () => {
     for (const p of paragraphs) expect(p.length).toBeLessThan(260);
   });
 
-  test('no word moved: the two phrases awaiting a safety-owner ruling are as they were', async () => {
+  test('F-142: the closing line names the real path and the brand term is gone', async () => {
     const all = strings((await mount()).toJSON()).join(' ');
-    expect(all).toContain('You can change this any time from You → Goal lock.');
-    expect(all).toContain('Precision Coaching can support that');
-    expect(all).toContain('Precision Coaching holds the calorie target');
+    expect(all).toContain('You can change this any time from the Coach tab, under Safety checks, in Goal lock.');
+    expect(all).not.toContain('You → Goal lock');
+    expect(all).not.toContain('Precision Coaching');
+    expect(all).toContain('Your coach can support that');
+    expect(all).toContain('your coach holds the calorie target');
   });
 
   test('the consent meaning is untouched: both choices and the floor promise are still there', async () => {
     const all = strings((await mount()).toJSON()).join(' ');
-    expect(all).toContain("I've done hard cuts safely before, or I'm working with a coach. Wait for three warning signs instead of two before pausing my cut.");
+    expect(all).toContain("I've done hard cuts safely before, or I'm working with a coach.");
     expect(all).toContain("I'm new to this and want Volyume's standard safety checks to apply.");
     expect(all).toContain('Whichever you choose, one limit never moves: Volyume will never coach you below the minimum amount of food your body needs.');
     expect(all).toContain('These checks are there for the at-risk users that calorie-tracking apps have historically harmed.');

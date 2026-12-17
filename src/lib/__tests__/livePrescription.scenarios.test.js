@@ -82,11 +82,24 @@ describe('§18 scenario matrix', () => {
     expect(rx.provenance).toBe(PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED);
   });
 
-  test('6. Same, difficulty skipped — MUST NOT auto-add; MUST NOT tell user to log RIR', () => {
-    const hist = [1, 2].map((n) => hSession(NOW - n * 7 * DAY, [{ weight: 80, reps: 12 }], { difficulty: null }));
+  // F-063 (owner 11 Dec 2026, LOC-1216): the rep-based fallback. One unrated
+  // topped session still holds; two consecutive unrated sessions topped at
+  // the same load advance one capped increment. Still never a log-RIR line.
+  test('6. Same, difficulty skipped once — MUST NOT auto-add; MUST NOT tell user to log RIR', () => {
+    const hist = [
+      hSession(NOW - 7 * DAY, [{ weight: 80, reps: 12 }], { difficulty: null }),
+      hSession(NOW - 14 * DAY, [{ weight: 80, reps: 10 }], { difficulty: null }),
+    ];
     const rx = resolveSetPrescription(packet({ rawHistory: hist }), 1);
     expect(rx.weight).toBe(80);
     expect(rx.provenance).toBe(PROVENANCE.HOLD_EFFORT_UNKNOWN);
+  });
+
+  test('6b. F-063: difficulty skipped twice, range topped at the same load both times — advances one capped increment', () => {
+    const hist = [1, 2].map((n) => hSession(NOW - n * 7 * DAY, [{ weight: 80, reps: 12 }], { difficulty: null }));
+    const rx = resolveSetPrescription(packet({ rawHistory: hist }), 1);
+    expect(rx.weight).toBe(82.5);
+    expect(rx.provenance).toBe(PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED);
   });
 
   test('7. Same, difficulty 5 — MUST hold with honest copy', () => {
@@ -375,14 +388,18 @@ describe('§18 scenario matrix', () => {
   });
 
   test('32e. G2 / item 17: topped range, effort unknown or very hard — load holds and reps go up to last time\'s reps, not capped at band max', () => {
+    // F-063 (LOC-1216): two unrated topped sessions now advance by the rep
+    // fallback, so the unrated hold is exercised on ONE topped session.
     for (const difficulty of [null, 5]) {
-      const hist = [1, 2].map((n) => hSession(NOW - n * 7 * DAY, [{ weight: 72.5, reps: 15 }], { difficulty }));
+      const hist = difficulty == null
+        ? [hSession(NOW - 7 * DAY, [{ weight: 72.5, reps: 15 }], { difficulty })]
+        : [1, 2].map((n) => hSession(NOW - n * 7 * DAY, [{ weight: 72.5, reps: 15 }], { difficulty }));
       const rx = resolveSetPrescription(packet({ rawHistory: hist }), 1);
       expect(rx.weight).toBe(72.5);
       expect(rx.repsTarget).toBe(15);
     }
     // At or under the band max nothing changes (12 stays 12).
-    const same = [1, 2].map((n) => hSession(NOW - n * 7 * DAY, [{ weight: 72.5, reps: 12 }], { difficulty: null }));
+    const same = [hSession(NOW - 7 * DAY, [{ weight: 72.5, reps: 12 }], { difficulty: null })];
     expect(resolveSetPrescription(packet({ rawHistory: same }), 1).repsTarget).toBe(12);
   });
 

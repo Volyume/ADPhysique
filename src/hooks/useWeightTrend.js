@@ -24,6 +24,7 @@ import { getRecentIntakeSummary } from '../lib/food/db';
 import { computeEWMA, computeWeeklyWeightChange } from '../lib/nutritionEngine';
 import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
 import { deriveWeightTrend } from '../lib/weightTrend';
+import { deriveSafetyState } from '../lib/safetyState';
 import { buildMaintenanceInputs, latestWeighIn } from '../lib/maintenanceInputs';
 
 const EMPTY = { render: false, state: 0, ewmaData: [], rawData: [], loading: true };
@@ -55,7 +56,19 @@ export default function useWeightTrend(userId) {
         // same fail-closed read usePhotoSuppression performs.
         AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified').catch(() => 'read_failed'),
       ]);
-      const calm = isCalm(wellbeingMode) || wellbeingMode === 'read_failed';
+      // F-104 (owner answer 11 Dec 2026): the Bodyweight figure follows the
+      // wider chain, so a positive SCOFF score withholds it as calm does (the
+      // calm branch: no figure, no rate, a line that names no reason). An open
+      // flag keeps its own branch and line. The score is the body profile's,
+      // or the store's when that read failed.
+      // eslint-disable-next-line global-require
+      const storeScoff = require('../store/useAppStore').default.getState()?.userProfile?.scoffScore;
+      const safety = deriveSafetyState({
+        mode: wellbeingMode,
+        edFlag,
+        scoffScore: Number.isFinite(profile?.scoffScore) ? profile.scoffScore : storeScoff,
+      });
+      const calm = isCalm(wellbeingMode) || wellbeingMode === 'read_failed' || (safety.scoffPositive && !edFlag);
       const nowMs = Date.now();
       // D214 addendum 4 (BM-3): the newest weigh-in of ANY age, read before
       // the windows below empty the series, so a trend that lapsed reads as

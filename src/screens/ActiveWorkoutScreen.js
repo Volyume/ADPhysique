@@ -62,7 +62,7 @@ import { recordsFloor, setsSince } from '../lib/recordsResets';
 import { loggedSetFields, editedSetFields } from '../lib/loggedSetFields';
 import { plateCaption } from '../lib/plateCaption';
 import { gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, kgToUnit, showLoad, showSet } from '../lib/gymLoad';
-import { warmupRamp, advanceWarmupQueue, restoreWarmupQueue, loadWarmupRamp, barKgFor } from '../lib/warmupRamp';
+import { warmupRamp, advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry, restoreWarmupQueue, loadWarmupRamp, barKgFor } from '../lib/warmupRamp';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { bump as bumpSessionCount, take as takeSessionCounts } from '../lib/telemetry/workoutSession';
@@ -3469,7 +3469,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         rir: currentSet.rir,
         setType: currentSet.setType,
         // The lined-up warm-ups still to come travel with the warm-up entry.
-        ...(currentSet.setType === 'warmup' && warmupQueue && warmupQueue.exerciseId === exercise.id
+        ...(warmupQueue && warmupQueue.exerciseId === exercise.id
           ? { warmupQueue: { rows: warmupQueue.rows, resume: warmupQueue.resume } }
           : {}),
       };
@@ -3565,6 +3565,22 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // is the number a video recorded for it carries. `setNumber` above is
       // the stored one, numbered within its kind, not the number on screen.
       const shownSetNumber = countProgressSets(loggedSets) + 1;
+      // The superset partner this working set jumps to, decided up front so the
+      // warm-up hand-back below knows whether this exercise stays on screen
+      // (LOC-1197). Tick-all on a superset member logs THIS exercise's
+      // remaining sets only: no partner jump while the run is on.
+      let supersetGroupNow = null;
+      let supersetPartnerIdx = -1;
+      if (!isWarmupSet) {
+        supersetGroupNow = workoutExercises[currentExerciseIndex]?.supersetGroupId ?? null;
+        supersetPartnerIdx = supersetGroupNow != null
+          ? workoutExercises.findIndex((e, i) => i > currentExerciseIndex && e.supersetGroupId === supersetGroupNow)
+          : -1;
+        if (tickAllRemainingRef.current > 0 && tickAllRunRef.current?.exerciseId === (exercise?.id ?? null)) {
+          supersetGroupNow = null;
+          supersetPartnerIdx = -1;
+        }
+      }
 
       const savedSet = await createWorkoutSet({
         userId: user.id,
@@ -3808,8 +3824,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // has a genuine reason (back-off position, fatigue adjust, overshoot
       // add, senior recovery), and the provenance line then explains why.
       if (currentSet.setType !== 'warmup') {
-        // A working set ends any lined-up warm-ups (the user moved on).
-        if (warmupQueue) setWarmupQueue(null);
+        // LOC-1197 (R116, R250): logging a working set does NOT end lined-up
+        // warm-ups. They stay until each is logged or the person skips them
+        // (handleSkipWarmups); a new exercise still drops them (effect above).
         // The ordinal position the just-logged set occupies among eligible
         // working rows (design section 15's NEVER_ELIGIBLE_TYPES) - matches
         // `presented.pos` exactly whenever the just-logged set is the
@@ -3846,6 +3863,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           }
         }
 
+        // The working entry as it will show for the next set, worked out once
+        // for the warm-up hand-back below (LOC-1197).
+        let nextWorkingEntry = null;
         if (packetBase) {
           const nextPacket = assembleEvidencePacket({
             exercise: packetBase.exercise,
@@ -3882,10 +3902,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             const r = nextPrescription.repsTarget != null ? nextPrescription.repsTarget : setData.actualReps;
             setCurrentSet(cs => ({ ...cs, weight: w, reps: r, isGhost: nextPrescription.weight != null }));
             seededEntryRef.current = { weight: w, reps: r };
+            nextWorkingEntry = { weight: w, reps: r, isGhost: nextPrescription.weight != null };
           } else {
             // Same fallback the old unconditional carry-forward always used.
             setCurrentSet(cs => ({ ...cs, weight: setData.weight, reps: setData.actualReps }));
             seededEntryRef.current = { weight: setData.weight, reps: setData.actualReps };
+            nextWorkingEntry = { weight: setData.weight, reps: setData.actualReps, isGhost: !!currentSet.isGhost };
           }
         } else {
           // Defensive: packetBase should always be set by the time a set is
@@ -3896,6 +3918,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           // unsaved work. This is the state that made the finish confirm
           // claim an unlogged set for the whole rest of every session.
           seededEntryRef.current = { weight: setData.weight, reps: setData.actualReps };
+          nextWorkingEntry = { weight: setData.weight, reps: setData.actualReps, isGhost: !!currentSet.isGhost };
         }
         // "Use last session" is on for this exercise: the next entry follows
         // last session's set at its position instead of the resolver's
@@ -3903,7 +3926,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         // entry reads as typed, exactly as a tap on the Last cell does.
         if (useLastRunId != null && useLastRunId === (exercise?.id ?? null) && !isClusterType(currentSet.setType)) {
           const lc = lastCellFor(seedPosForCompletedSet);
-          if (lc) applyLastSetToEntry(lc);
+          if (lc) {
+            applyLastSetToEntry(lc);
+            nextWorkingEntry = lastSessionEntry(lc, setTableKind === 'reps_only' || setTableKind === 'duration', nextWorkingEntry?.reps ?? currentSet.reps);
+          }
         }
         // R111: while a "Log remaining sets" run is mid-flight the entry stays
         // on the numbers the person confirmed in its dialog, not the next
@@ -3913,6 +3939,39 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           const nextPlanned = tickRun.plan?.[tickRun.total - tickAllRemainingRef.current + 1] ?? tickRun.entry;
           setCurrentSet(cs => ({ ...cs, weight: nextPlanned.weight, reps: nextPlanned.reps }));
           seededEntryRef.current = { weight: nextPlanned.weight, reps: nextPlanned.reps };
+          nextWorkingEntry = { weight: nextPlanned.weight, reps: nextPlanned.reps, isGhost: !!currentSet.isGhost };
+        }
+        // LOC-1197 (R116, R117): warm-ups still outstanding are not dropped by
+        // a working set. The next one loads as the entry, so it can be logged
+        // at its own weight, and the working entry seeded just above is what
+        // comes back after the last one. A "Log remaining sets" run is left alone.
+        if (tickAllRemainingRef.current <= 1) {
+          // The hand-back is the working entry exactly as worked out above
+          // (ghost state and Use last session included), not the resolver seed.
+          const afterWorking = warmupAfterWorkingSet(warmupQueue, exercise?.id ?? null, nextWorkingEntry && { ...nextWorkingEntry, setType: currentSet.setType }, seededEntryRef.current);
+          if (afterWorking && supersetPartnerIdx >= 0) {
+            // The superset jump below moves to the partner, which clears the
+            // in-memory queue. The outstanding warm-ups are saved as this
+            // exercise's draft instead, and come back as its entry when it is
+            // next shown. The partner's entry is left alone meanwhile.
+            const nw = afterWorking.next;
+            const draftKey = `@volyume_setdraft_${activeWorkout?.id}_${exercise?.id}`;
+            // A typed draft still pending for this exercise must not flush over it.
+            if (draftSaveTimer.current) { clearTimeout(draftSaveTimer.current); draftSaveTimer.current = null; }
+            AsyncStorage.setItem(draftKey, JSON.stringify({
+              workingCount: countProgressSets(newLoggedSets),
+              weight: nw.weight,
+              reps: nw.reps,
+              rir: currentSet.rir,
+              setType: 'warmup',
+              warmupQueue: { rows: afterWorking.queue.rows, resume: afterWorking.queue.resume },
+            })).catch(() => {}); // best-effort, like every draft write
+          } else if (afterWorking) {
+            const nw = afterWorking.next;
+            setCurrentSet(cs => ({ ...cs, weight: nw.weight, reps: nw.reps, setType: 'warmup', isGhost: false }));
+            seededEntryRef.current = { weight: nw.weight, reps: nw.reps };
+            setWarmupQueue(afterWorking.queue);
+          }
         }
       } else if (warmupAdvance.handled) {
         // A lined-up warm-up was logged: the next one loads, and after the
@@ -3924,8 +3983,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           setWarmupQueue(warmupAdvance.queue);
         } else {
           const { resume } = warmupAdvance;
-          setCurrentSet(cs => ({ ...cs, weight: resume.weight, reps: resume.reps, setType: 'straight', isGhost: resume.isGhost }));
-          seededEntryRef.current = { weight: resume.weight, reps: resume.reps };
+          setCurrentSet(cs => ({ ...cs, weight: resume.weight, reps: resume.reps, setType: resume.setType || 'straight', isGhost: resume.isGhost }));
+          seededEntryRef.current = resume.seed
+            ? { weight: resume.seed.weight, reps: resume.seed.reps }
+            : { weight: resume.weight, reps: resume.reps };
           setWarmupQueue(null);
         }
       }
@@ -3955,17 +4016,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       let sgi = null;
       let pairIdx = -1;
       if (currentSet.setType !== 'warmup') {
-        sgi = workoutExercises[currentExerciseIndex]?.supersetGroupId;
-        pairIdx = sgi != null
-          ? workoutExercises.findIndex((e, i) => i > currentExerciseIndex && e.supersetGroupId === sgi)
-          : -1;
-        // Tick-all on a superset member logs THIS exercise's remaining sets
-        // only: no partner jump and no round-return while the run is on, so
-        // the run stays on the exercise it was confirmed for.
-        if (tickAllRemainingRef.current > 0 && tickAllRunRef.current?.exerciseId === (exercise?.id ?? null)) {
-          sgi = null;
-          pairIdx = -1;
-        }
+        // Decided before the post-save work (supersetPartnerIdx above).
+        sgi = supersetGroupNow;
+        pairIdx = supersetPartnerIdx;
         if (pairIdx >= 0) {
           setCurrentExerciseIndex(pairIdx);
           scrollToActiveSection(true);
@@ -6052,7 +6105,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   function applyLastSetToEntry(lc) {
     const lastNoWeight = setTableKind === 'reps_only' || setTableKind === 'duration';
     setCurrentSet((cs) => {
-      const next = { ...cs, weight: lastNoWeight ? '' : String(lc.set.weight ?? 0), reps: lc.set.actualReps ?? lc.set.reps ?? cs.reps, isGhost: false };
+      const next = { ...cs, ...lastSessionEntry(lc, lastNoWeight, cs.reps) };
       confirmedSuggestionRef.current = { key: confirmationKey(), weight: next.weight, reps: next.reps };
       return next;
     });
@@ -6245,8 +6298,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     hapticsVocab.selection();
     setWarmupQueue(null);
     if (resume) {
-      setCurrentSet((cs) => ({ ...cs, weight: resume.weight, reps: resume.reps, setType: 'straight', isGhost: !!resume.isGhost }));
-      seededEntryRef.current = { weight: resume.weight, reps: resume.reps };
+      setCurrentSet((cs) => ({ ...cs, weight: resume.weight, reps: resume.reps, setType: resume.setType || 'straight', isGhost: !!resume.isGhost }));
+      // Same seed choice as the advance hand-back: Use last session numbers
+      // stay "chosen", not "untouched".
+      seededEntryRef.current = resume.seed
+        ? { weight: resume.seed.weight, reps: resume.seed.reps }
+        : { weight: resume.weight, reps: resume.reps };
     } else {
       setCurrentSet((cs) => ({ ...cs, setType: 'straight', isGhost: false }));
     }

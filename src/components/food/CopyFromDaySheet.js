@@ -29,14 +29,17 @@ import { colors, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { plural } from '../../lib/displayFormat';
 
-// "3 entries · 1,850 kcal"
-export function copyDayMeta(day, energyUnit = 'kcal') {
+// "3 entries · 1,850 kcal"; "3 entries" alone while the Diary withholds its
+// figures under the wider chain (F-257, LOC-1214): a day's total is the same
+// figure the withheld panel sets aside.
+export function copyDayMeta(day, energyUnit = 'kcal', figuresWithheld = false) {
   const count = Number(day?.count) || 0;
+  if (figuresWithheld) return `${count} ${plural(count, 'entry', 'entries')}`;
   const energy = formatEnergy(Math.round(day?.kcal ?? 0), energyUnit);
   return `${count} ${plural(count, 'entry', 'entries')} · ${energy} ${energyUnitLabel(energyUnit)}`;
 }
 
-export default function CopyFromDaySheet({ days, onClose, onPick, energyUnit = 'kcal' }) {
+export default function CopyFromDaySheet({ days, onClose, onPick, energyUnit = 'kcal', figuresWithheld = true }) {
   const t = useTheme();
   const live = buildLiveStyles(t);
   return (
@@ -56,7 +59,7 @@ export default function CopyFromDaySheet({ days, onClose, onPick, energyUnit = '
               key={d.entry_date}
               icon="calendar-outline"
               label={friendlyDate(d.entry_date)}
-              sub={copyDayMeta(d, energyUnit)}
+              sub={copyDayMeta(d, energyUnit, figuresWithheld)}
               haptic={false}
               onPress={() => onPick?.(d.entry_date)}
             />

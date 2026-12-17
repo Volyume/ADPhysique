@@ -107,15 +107,22 @@ describe('buildTrendPoints', () => {
     expect(byId.none.shape).toBe('unscored');
   });
 
-  test('a Low-tier point never renders its numeric score, only the chip label', () => {
+  test('a Low-tier point carries its chip label and no number', () => {
     const { points } = buildTrendPoints([scan('a', 1, { tier: 'low' })]);
-    expect(points[0].scoreText).toBeNull();
+    expect(points[0]).not.toHaveProperty('scoreText');
     expect(points[0].chipLabel).toBe('Low confidence');
   });
 
-  test('a High/Moderate point renders the formatted score', () => {
+  // LOC-1217 (owner answer 11 Dec 2026, s4, F-105 and F-108): before, a High or Moderate point carried "66/100".
+  test('no point carries the score, at any tier; each carries the shared change word instead', () => {
     const { points } = buildTrendPoints([scan('a', 1), scan('b', 10)]);
-    expect(points[1].scoreText).toBe('66/100');
+    for (const point of points) {
+      expect(point).not.toHaveProperty('scoreText');
+      expect(point).not.toHaveProperty('score');
+      expect(point).not.toHaveProperty('progressSignalLabel');
+      expect(typeof point.changeWord).toBe('string');
+      expect(JSON.stringify(point)).not.toMatch(/\/100|66/);
+    }
   });
 });
 

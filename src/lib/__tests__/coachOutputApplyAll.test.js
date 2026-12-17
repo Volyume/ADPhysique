@@ -155,3 +155,36 @@ describe('the combined Apply only carries what a card offers, and every offer', 
     expect(caloriesOfferApply({ calories: { change: 0 } })).toBe(false);
   });
 });
+
+// LOC-1218 review (F-071): every change the screen calls waiting can be
+// turned down, and "waiting" is the screen's own offer (offeredChangeKeys).
+describe('F-071: what the screen offers is what is waiting, and every offer can be turned down', () => {
+  const { offeredChangeKeys, decisionChangeState } = require('../coachOutput/applyAll');
+  test('under a safety hold the rows still offer their own Apply, so those changes are waiting', () => {
+    const out = base({ autoApplyHoldActive: true });
+    const offers = { training: true, calories: true };
+    expect(pendingApplyKeys(out, ctx({ offers }))).toEqual([]);
+    expect(offeredChangeKeys(out, ctx({ offers }))).toEqual(['training', 'calories']);
+  });
+  test('a declined training change or diet break draws no Apply and is not offered', () => {
+    expect(trainingOffersApply({ canApply: true, signal: 1, declined: true })).toBe(false);
+    expect(trainingOffersApply({ checkin: { showApply: true }, canApply: true, declined: true })).toBe(false);
+    expect(dietBreakOffersApply({ declined: true })).toBe(false);
+    const out = base({ declinedAdjustments: { training: {} } });
+    expect(offeredChangeKeys(out, ctx({ offers: { training: true, calories: true } }))).toEqual(['calories']);
+    expect(decisionChangeState(out, { liveWeekStartMs: LIVE, offered: ['calories'] }).declined).toEqual(['training']);
+  });
+  test('the screen draws "Keep as is" beside the training, recovery week and diet break Apply', () => {
+    const SCREEN = require('fs').readFileSync(require('path').resolve(__dirname, '../../screens/CoachOutputScreen.js'), 'utf8');
+    expect(SCREEN).toMatch(/onDecline=\{applyable \? onDecline : undefined\}/);
+    expect(SCREEN).toMatch(/onDecline=\{canApply && !deloadApplied && !deloadDeclined \? onDeclineDeload : undefined\}/);
+    expect(SCREEN).toMatch(/accessibilityLabel="Keep as is, do not set maintenance calories"/);
+    expect(SCREEN).toMatch(/onDecline=\{rowDecline\('training', 'training'\)\}/);
+    expect(SCREEN).toMatch(/onDeclineDeload=\{rowDecline\('deload', 'training'\)\}/);
+    expect(SCREEN).toMatch(/onDecline=\{rowDecline\('dietBreak', 'dietBreak'\)\}/);
+    // Beside the combined Apply, "Keep as is" turns down everything it would apply.
+    expect(SCREEN).toMatch(/kind === heroApplyKind \? \(\) => handleDecline\(applyAllKeys\) : undefined/);
+    // The screen saves its offer record for the home line and the badge.
+    expect(SCREEN).toMatch(/AsyncStorage\.setItem\(COACH_OFFERED_APPLY_KEY_FOR\(user\.id\), record\)/);
+  });
+});

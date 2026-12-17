@@ -43,7 +43,10 @@ describe('locked ED and rapid-loss templates are unchanged', () => {
 });
 
 const PINNED = {
-  lockout: '2ebc559b62a4dec13d9a1309b5aedd249592c08cbf9f0c6d77f95436af524da7',
+  // Re-pinned 2026-12-16 (F-120, owner "Yes" 11 Dec 2026, LOC-1216): only
+  // bodyGoalLockExtension changed, because Goal lock no longer waits for a
+  // third sign. Every other lockout field is byte-identical.
+  lockout: '17e6570f0ceca79df42047cfd3237076c705007b15e2e012f2bc733b335e51b4',
   cleared: '14a7c0cfd9e127066405535c2f20ee00d5d6396abc846e63b040928e105cfd68',
   rapid: '77a08ddbbca040c809e81cf8a4de1b5699d5f6a370c12b48163bb87d4d6e6ec3',
 };

@@ -15,13 +15,17 @@ import path from 'path';
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'ProgressPhotosScreen.js'), 'utf8');
 
 describe('S7-1: the timeline card withholds the leanness band and the weight under suppression', () => {
-  test('the Leanness cell reads "Hidden" under suppression, like Score, Change and Confidence', () => {
-    expect(SOURCE).toMatch(/const bandValue = suppressed\s*\?\s*'Hidden'\s*:\s*\(assessment\?\.leannessBandLabel/);
-    expect(SOURCE).not.toMatch(/const bandValue = assessment\?\.leannessBandLabel/);
+  // LOC-1217 (owner answer 11 Dec 2026, s4): there is no Leanness cell any more (the band ladder is not shown at all).
+  // Under suppression no cell is drawn on either set layout; the reason line stands in for them.
+  test('no Leanness cell exists, and no cell is drawn under suppression on either layout', () => {
+    expect(SOURCE).not.toMatch(/leannessBandLabel/);
+    expect(SOURCE).not.toMatch(/label: 'Leanness'/);
+    expect(SOURCE).toMatch(/const fields = m\.scanSummary && !suppressed/);
+    expect(SOURCE).toMatch(/const cells = m\.scanSummary && !suppressed \? m\.scanSummary : null;/);
   });
 
   test('the card weight caption is null under suppression', () => {
-    expect(SOURCE).toMatch(/const weightText = \(!suppressed && Number\.isFinite\(item\.weightKg\)\)/);
+    expect(SOURCE).toMatch(/const weightText = \(!suppressed && !hideExactScans && Number\.isFinite\(item\.weightKg\)\)/);
     expect(SOURCE).not.toMatch(/const weightText = Number\.isFinite\(item\.weightKg\) \? formatBodyWeight/);
   });
 

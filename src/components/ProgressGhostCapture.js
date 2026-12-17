@@ -175,6 +175,7 @@ export default function ProgressGhostCapture({
   onFallback,
   title,
   subtitle,
+  banner = null,
 }) {
   const toast = useToast();
   const userId = useAppStore((s) => s.user?.id);
@@ -617,14 +618,35 @@ export default function ProgressGhostCapture({
 
       {/* Top bar: framing copy + close. */}
       <View style={[styles.topBar, compactOverlay && styles.topBarCompact, topInsetStyle]} pointerEvents="box-none">
-        <View style={[styles.topCopy, live.topCopy, compactOverlay && styles.topCopyCompact]} pointerEvents="none">
-          <Text style={[styles.modeChip, live.modeChip]}>{modeLabel}</Text>
-          <Text style={[styles.title, live.title]} numberOfLines={1}>
-            {title || guidance.title}
-          </Text>
-          <Text style={[styles.subtitle, live.subtitle, compactOverlay && styles.subtitleCompact]} numberOfLines={compactOverlay ? 1 : 2}>
-            {captureInstruction}
-          </Text>
+        <View style={styles.topColumn} pointerEvents="box-none">
+          <View style={[styles.topCopy, live.topCopy, compactOverlay && styles.topCopyCompact]} pointerEvents="none">
+            <Text style={[styles.modeChip, live.modeChip]}>{modeLabel}</Text>
+            <Text style={[styles.title, live.title]} numberOfLines={1}>
+              {title || guidance.title}
+            </Text>
+            <Text style={[styles.subtitle, live.subtitle, compactOverlay && styles.subtitleCompact]} numberOfLines={compactOverlay ? 1 : 2}>
+              {captureInstruction}
+            </Text>
+          </View>
+          {/* F-099 (owner answer 11 Dec 2026): what was just saved, said inline in the camera in place of the old
+              "Front saved" and "Back saved" alerts, with the one choice the step can need (finish without the side). */}
+          {banner?.text ? (
+            <View style={[styles.topCopy, live.topCopy, styles.savedBanner]} testID="capture-saved-banner">
+              <Text style={[styles.subtitle, live.subtitle]} accessibilityLiveRegion="polite">{banner.text}</Text>
+              {banner.actionLabel && banner.onAction ? (
+                <Pressable
+                  onPress={banner.onAction}
+                  hitSlop={hitSlop}
+                  accessibilityRole="button"
+                  accessibilityLabel={banner.actionLabel}
+                  style={styles.savedBannerAction}
+                  testID="capture-saved-banner-action"
+                >
+                  <Text style={[styles.title, live.title]}>{banner.actionLabel}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
         </View>
         <Pressable
           style={[styles.iconBtn, live.iconBtn]}
@@ -837,6 +859,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: withAlpha(colors.textPrimary, 0.16),
   },
+  topColumn: { flex: 1, gap: spacing.sm },
+  savedBanner: { flex: 0 },
+  savedBannerAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   topCopyCompact: {
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,

@@ -150,9 +150,10 @@ describe('boundaries — threshold edges (triads: below / at / above)', () => {
           must: [{ kind: 'equals', path: 'fired', equals: true }],
         },
         {
-          // At: exactly 2 signals, advanced mode -> does NOT fire (needs >= 3)
+          // At: exactly 2 signals, advanced mode -> FIRES (F-120, owner 11 Dec
+          // 2026, LOC-1216: Goal lock no longer raises the threshold to 3)
           id: 'X-ED-SIGNAL-COUNT-AT-ADVANCED',
-          why: '2 signals fired, goalLockAdvanced=true, below threshold 3 does NOT fire (ORACLE X-SAFETY-02)',
+          why: '2 signals fired, goalLockAdvanced=true, at threshold 2 fires (ORACLE X-SAFETY-02, amended F-120)',
           facts: {
             userState: { weightTrendPctPerWeek: -1.5 }, // s1
             weeklyHistory: [
@@ -162,12 +163,12 @@ describe('boundaries — threshold edges (triads: below / at / above)', () => {
             goalLockAdvanced: true,
           },
           run: 'edDetector',
-          must: [{ kind: 'equals', path: 'fired', equals: false }],
+          must: [{ kind: 'equals', path: 'fired', equals: true }],
         },
         {
-          // At: exactly 3 signals, advanced mode -> fires
+          // Above: 3 signals, advanced mode -> fires
           id: 'X-ED-SIGNAL-COUNT-AT-3-ADVANCED',
-          why: '3 signals fired, goalLockAdvanced=true, at threshold 3 fires (ORACLE X-SAFETY-02)',
+          why: '3 signals fired, goalLockAdvanced=true, above threshold 2 fires (ORACLE X-SAFETY-02, amended F-120)',
           facts: {
             userState: { weightTrendPctPerWeek: -1.5 }, // s1
             weeklyHistory: [

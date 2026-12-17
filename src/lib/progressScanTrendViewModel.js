@@ -9,8 +9,8 @@
 // pairwise pattern the engine itself already uses.
 import { orderedScanEntries } from './progressScanCompareViewModel';
 import { resolveComparablePrevious, comparableChainCount } from './progressScanChain';
-import { progressScanAssessmentForDisplay, progressScanScoreForDisplay, formatVolyumeScore } from './progressScanDisplay';
-import { resolveConfidenceTier, confidenceChipLabel } from './progressScanResultsContract';
+import { progressScanScoreForDisplay } from './progressScanDisplay';
+import { resolveConfidenceTier, confidenceChipLabel, scanChangeWord } from './progressScanResultsContract';
 
 export const TREND_EMPTY_STATE_TEXT = 'Trends appear after three comparable photo sets.';
 
@@ -21,16 +21,6 @@ function markerShapeForTier(tier) {
   if (tier === 'high' || tier === 'moderate') return 'solid';
   if (tier === 'low') return 'hollow';
   return 'unscored';
-}
-
-// One display value per point, respecting the tier contract: a Low-tier
-// point never shows its number here (the trend view has no per-point
-// "show anyway" affordance; the timeline score row is where that lives), a
-// not-enough/withheld point shows no score at all.
-function pointValueText(score, tier) {
-  if (score == null) return null;
-  if (tier === 'high' || tier === 'moderate') return formatVolyumeScore(score);
-  return null;
 }
 
 // Builds the ordered point list plus the count of scans that landed a
@@ -48,7 +38,6 @@ export function buildTrendPoints(scans = []) {
   const ordered = orderedScanEntries(scans);
 
   const points = ordered.map((scan, index) => {
-    const assessment = progressScanAssessmentForDisplay(scan);
     const score = progressScanScoreForDisplay(scan);
     const tier = score != null ? resolveConfidenceTier(scan) : 'not_enough';
     const isBaseline = index === 0;
@@ -63,15 +52,14 @@ export function buildTrendPoints(scans = []) {
     return {
       scanId: scan.id,
       capturedAt: scan.capturedAt,
-      score,
-      scoreText: pointValueText(score, tier),
       tier,
       chipLabel: confidenceChipLabel(tier),
       shape: markerShapeForTier(score != null ? tier : 'not_enough'),
       comparable: !!comparability.comparable,
       isBaseline,
       gapReason: !isBaseline && !comparability.comparable ? comparability.reason : null,
-      progressSignalLabel: assessment?.progressSignalLabel ?? null,
+      // s4 (F-105, F-107, F-108): no number and no direction word; the shared change word only.
+      changeWord: scanChangeWord(scan),
     };
   });
 

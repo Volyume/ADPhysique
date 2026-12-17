@@ -115,8 +115,9 @@ jest.mock('../../lib/progressScanPreferences', () => ({
   setProgressScanHideExactPreference: jest.fn(async () => {}),
   getSeenRecalibrationScanIds: jest.fn(async () => []),
   markRecalibrationNoteSeen: jest.fn(async () => {}),
-  getProgressScanMeaningMomentSeen: jest.fn(async () => true),
-  setProgressScanMeaningMomentSeen: jest.fn(async () => {}),
+  // p9 / F-100 (LOC-1217): the photo disclosure is agreed in these flows unless a test says otherwise.
+  getProgressPhotoDisclosureAgreed: jest.fn(async () => true),
+  setProgressPhotoDisclosureAgreed: jest.fn(async () => {}),
 }));
 jest.mock('../../lib/database', () => ({
   // LOC-876 s3: photos are for adults; the fixture person is one.
@@ -226,6 +227,50 @@ test('add photos sheet presents guided capture and import as the two scan paths'
   expect(hasPressableLabel(tree, 'Start photo set')).toBe(true);
   expect(hasPressableLabel(tree, 'Import photo set')).toBe(true);
   expect(hasPressableLabel(tree, 'Choose from photos')).toBe(false);
+});
+
+// p9 / F-100 (LOC-1217, owner answer 11 Dec 2026). Before LOC-1217, Add went straight to the capture sheet and the
+// explainer only appeared after a set had been scored.
+describe('the photo disclosure is agreed before the first capture (F-100)', () => {
+  const prefs = require('../../lib/progressScanPreferences');
+
+  test('not yet agreed: Add opens the disclosure, not the capture sheet; Not now captures nothing', async () => {
+    prefs.getProgressPhotoDisclosureAgreed.mockResolvedValueOnce(false);
+    mockAppAlert.mockImplementation(() => {});
+    const tree = await render();
+    await pressLabel(tree, 'Add photos');
+    await flush();
+    expect(hasPressableLabel(tree, 'Agree and continue')).toBe(true);
+    expect(hasPressableLabel(tree, 'Start photo set')).toBe(false);
+    expect(allTexts(tree).join(' ')).toContain('It gives no score and no body rating.');
+    await pressLabel(tree, 'Not now');
+    await flush();
+    expect(prefs.setProgressPhotoDisclosureAgreed).not.toHaveBeenCalled();
+    expect(hasPressableLabel(tree, 'Start photo set')).toBe(false);
+    expect(createProgressScanSession).not.toHaveBeenCalled();
+  });
+
+  test('agreeing stores the answer and carries on to the capture choice', async () => {
+    prefs.getProgressPhotoDisclosureAgreed.mockResolvedValueOnce(false);
+    mockAppAlert.mockImplementation(() => {});
+    const tree = await render();
+    await pressLabel(tree, 'Add photos');
+    await flush();
+    await pressLabel(tree, 'Agree and continue');
+    await flush();
+    expect(prefs.setProgressPhotoDisclosureAgreed).toHaveBeenCalledTimes(1);
+    expect(hasPressableLabel(tree, 'Start photo set')).toBe(true);
+    expect(hasPressableLabel(tree, 'Agree and continue')).toBe(false);
+  });
+
+  test('once agreed, the text can still be re-read, with nothing to agree to', async () => {
+    mockAppAlert.mockImplementation(() => {});
+    const tree = await render();
+    await pressLabel(tree, 'About photo readings');
+    await flush();
+    expect(hasPressableLabel(tree, 'Close')).toBe(true);
+    expect(hasPressableLabel(tree, 'Agree and continue')).toBe(false);
+  });
 });
 
 test('importing photos asks for the photo set date before touching the library', async () => {
@@ -345,7 +390,7 @@ test('retake warning save action cannot insert the same scan asset twice', async
 
   const retakeAlert = mockAppAlert.mock.calls.find((call) => call[0] === 'Retake this photo?');
   expect(retakeAlert).toBeTruthy();
-  const saveButton = retakeAlert[2].find((button) => button.text === 'Save without score');
+  const saveButton = retakeAlert[2].find((button) => button.text === 'Save without a reading');
   await act(async () => {
     saveButton.onPress();
     saveButton.onPress();
@@ -538,30 +583,29 @@ test('finishScan re-entrancy guard: rapid double-tap on Finish without side prod
   await pressLabel(tree, 'Use photo');
   await flush();
 
-  const frontSavedAlert = mockAppAlert.mock.calls.find((call) => call[0] === 'Front saved');
-  expect(frontSavedAlert).toBeTruthy();
-  await act(async () => {
-    frontSavedAlert[2].find((b) => b.text === 'Continue').onPress();
-    await Promise.resolve();
-  });
-  await flush();
+  // F-099 (LOC-1217): no "Front saved" alert. The camera stays on, now on the back pose, with an inline banner.
+  const captureNow = () => tree.root.findAll((n) => n.type === 'ProgressGhostCapture')[0];
+  expect(mockAppAlert.mock.calls.find((call) => call[0] === 'Front saved')).toBeUndefined();
+  expect(captureNow().props.pose).toBe('back');
+  expect(captureNow().props.banner.text).toMatch(/^Front saved\. Turn around for the back photo\./);
 
   await act(async () => {
-    capture.props.onCaptured('back.jpg', { name: 'back.jpg', uri: 'file:///photos/back.jpg', ts: 1700000000001 });
+    captureNow().props.onCaptured('back.jpg', { name: 'back.jpg', uri: 'file:///photos/back.jpg', ts: 1700000000001 });
     await Promise.resolve();
   });
   await flush();
   await pressLabel(tree, 'Use photo');
   await flush();
 
-  const backSavedAlert = mockAppAlert.mock.calls.find((call) => call[0] === 'Back saved');
-  expect(backSavedAlert).toBeTruthy();
-  const finishButton = backSavedAlert[2].find((b) => b.text === 'Finish without side');
-  expect(finishButton).toBeTruthy();
+  expect(mockAppAlert.mock.calls.find((call) => call[0] === 'Back saved')).toBeUndefined();
+  expect(captureNow().props.pose).toBe('side');
+  const { banner } = captureNow().props;
+  expect(banner.text).toMatch(/^Back saved\./);
+  expect(banner.actionLabel).toBe('Finish without side');
 
   await act(async () => {
-    finishButton.onPress();
-    finishButton.onPress();
+    banner.onAction();
+    banner.onAction();
     await Promise.resolve();
     await Promise.resolve();
   });
@@ -587,30 +631,21 @@ test('the continue-after-pose entry path (final pose double-tap) also produces e
   await flush();
   await pressLabel(tree, 'Use photo');
   await flush();
-  const frontSavedAlert = mockAppAlert.mock.calls.find((call) => call[0] === 'Front saved');
+  // F-099: the flow moves straight on to the back pose, then the side pose, with no alert in between.
+  const captureNow = () => tree.root.findAll((n) => n.type === 'ProgressGhostCapture')[0];
+  expect(captureNow().props.pose).toBe('back');
   await act(async () => {
-    frontSavedAlert[2].find((b) => b.text === 'Continue').onPress();
-    await Promise.resolve();
-  });
-  await flush();
-
-  await act(async () => {
-    capture.props.onCaptured('back.jpg', { name: 'back.jpg', uri: 'file:///photos/back.jpg', ts: 1700000000001 });
+    captureNow().props.onCaptured('back.jpg', { name: 'back.jpg', uri: 'file:///photos/back.jpg', ts: 1700000000001 });
     await Promise.resolve();
   });
   await flush();
   await pressLabel(tree, 'Use photo');
   await flush();
-  const backSavedAlert = mockAppAlert.mock.calls.find((call) => call[0] === 'Back saved');
-  const continueToSide = backSavedAlert[2].find((b) => b.text === 'Take side');
-  await act(async () => {
-    continueToSide.onPress();
-    await Promise.resolve();
-  });
-  await flush();
+  expect(captureNow().props.pose).toBe('side');
+  expect(mockAppAlert).not.toHaveBeenCalled();
 
   await act(async () => {
-    capture.props.onCaptured('side.jpg', { name: 'side.jpg', uri: 'file:///photos/side.jpg', ts: 1700000000002 });
+    captureNow().props.onCaptured('side.jpg', { name: 'side.jpg', uri: 'file:///photos/side.jpg', ts: 1700000000002 });
     await Promise.resolve();
   });
   await flush();

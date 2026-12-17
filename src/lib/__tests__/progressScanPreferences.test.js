@@ -3,13 +3,13 @@ import {
   getProgressScanHideExactPreference,
   PROGRESS_SCAN_HIDE_EXACT_KEY,
   setProgressScanHideExactPreference,
-  getProgressScanMeaningMomentSeen,
+  getProgressPhotoDisclosureAgreed,
   getSeenRecalibrationScanIds,
   markRecalibrationNoteSeen,
   nextSeenRecalibrationIds,
-  PROGRESS_SCAN_MEANING_MOMENT_SEEN_KEY,
+  PROGRESS_PHOTO_DISCLOSURE_AGREED_KEY,
   PROGRESS_SCAN_RECALIBRATION_SEEN_KEY,
-  setProgressScanMeaningMomentSeen,
+  setProgressPhotoDisclosureAgreed,
   getProgressScanCapturePreferences,
   setProgressScanCameraFacingPreference,
   setProgressScanTimerPreference,
@@ -126,14 +126,22 @@ describe('recalibration-seen persistence', () => {
   });
 });
 
-describe('meaning-moment-seen persistence', () => {
-  test('new installs have not seen the meaning moment', async () => {
-    expect(await getProgressScanMeaningMomentSeen()).toBe(false);
+// p9 / F-100 (LOC-1217): the photo disclosure's own agreement, asked before the first capture.
+describe('photo disclosure agreement', () => {
+  test('a new install has not agreed, and the old after-capture meaning-moment flag does not count', async () => {
+    await AsyncStorage.setItem('@volyume_progress_scan_meaning_moment_seen', 'true');
+    expect(await getProgressPhotoDisclosureAgreed()).toBe(false);
   });
 
-  test('setting it persists true, forever (no un-set path)', async () => {
-    await setProgressScanMeaningMomentSeen();
-    expect(await AsyncStorage.getItem(PROGRESS_SCAN_MEANING_MOMENT_SEEN_KEY)).toBe('true');
-    expect(await getProgressScanMeaningMomentSeen()).toBe(true);
+  test('agreeing persists true', async () => {
+    await setProgressPhotoDisclosureAgreed();
+    expect(await AsyncStorage.getItem(PROGRESS_PHOTO_DISCLOSURE_AGREED_KEY)).toBe('true');
+    expect(await getProgressPhotoDisclosureAgreed()).toBe(true);
+  });
+
+  test('a failed read fails closed: not agreed, so the person is asked again', async () => {
+    const spy = jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('read failed'));
+    expect(await getProgressPhotoDisclosureAgreed()).toBe(false);
+    spy.mockRestore();
   });
 });

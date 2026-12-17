@@ -130,6 +130,8 @@ describe('Progress Scan coach isolation guard', () => {
     expect(PHOTOS_SCREEN).toMatch(/usePhotoSuppression\(userId\)/);
     // The score cell is withheld by the hook's verdict OR the screen's own raw calm read.
     expect(PHOTOS_SCREEN).toMatch(/const suppressed = photoSuppressed \|\| calm;/);
-    expect(PHOTOS_SCREEN).toMatch(/const scoreValue = suppressed \? 'Hidden'/);
+    // LOC-1217: the cells go through the shared contract with the same verdict, and are not drawn under it.
+    expect(PHOTOS_SCREEN).toMatch(/buildScoreTierContract\(scan, \{ suppressed \}\)/);
+    expect(PHOTOS_SCREEN).toMatch(/const fields = m\.scanSummary && !suppressed/);
   });
 });
