@@ -469,7 +469,8 @@ describe('P0-7: permissive-default defects are closed', () => {
     expect(coach).toMatch(/readFailed: true/);
     expect(coach).toMatch(/intakeReadFailed: !!intake\.readFailed/);
     // D2: evidence-free rows never terminate the poor-recovery run.
-    expect(coach).toMatch(/if \(e == null && s == null\) continue;/);
+    // RE-POINTED (LOC-1205): the week counters moved to offTargetChain.js, where the same skip reads as `skipNoEvidence`.
+    expect(read('lib/offTargetChain.js')).toMatch(/skipNoEvidence: \(ci\) => ci\.energyScore == null && ci\.sorenessScore == null/);
     // D3: unknown soreness counts as grade-3 territory.
     expect(coach).toMatch(/ci\.sorenessScore == null \|\| ci\.sorenessScore >= 3/);
     // D12: both scoff reads fail closed on a missing profile.

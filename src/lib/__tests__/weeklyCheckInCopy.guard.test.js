@@ -7,15 +7,13 @@ const COACH_HUB = read('../../screens/YouScreen.js');
 const { CHECKIN_OPEN_LINE } = require('../coachLedger');
 
 describe('weekly check-in copy stays aligned with the gate rules', () => {
-  test('too-soon copy never labels a mid-week baseline date as the chosen check-in day', () => {
-    expect(CHECKIN).toMatch(/firstReviewUnlockDate\(earliestTs,\s*scheduledDay,\s*Date\.now\(\)\)/);
-    expect(CHECKIN).toMatch(/firstCheckinLabel/);
-    expect(CHECKIN).toMatch(/const parsedCheckinDay = Number\(prefs\.checkinDay\)/);
-    expect(CHECKIN).toMatch(/const safeFirstCheckinLabel = firstCheckinLabel\?\.startsWith\(scheduledDayName\)/);
-    // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(CHECKIN).toMatch(/Volyume waits for your next \{scheduledDayName\} after that, so each check-in compares like for like/);
+  // RE-POINTED (LOC-1205, F-066): the too-soon gate page and its mid-week baseline date copy are gone; the form
+  // always opens and says why it is early (earlyCheckin.js).
+  test('the too-soon gate page and its baseline-date copy are gone', () => {
+    expect(CHECKIN).not.toMatch(/firstReviewUnlockDate|firstCheckinLabel|safeFirstCheckinLabel/);
+    expect(CHECKIN).not.toMatch(/Volyume waits for your next/);
     expect(CHECKIN).not.toMatch(/your chosen day/);
-    expect(CHECKIN).not.toMatch(/first check-in lands on \{nextDayLabel\}/);
+    expect(CHECKIN).toMatch(/earlyCheckinNote/);
   });
 
   // RE-POINTED (D231, app layout rework batch 4): the "Weekly check-in" row and the
@@ -39,7 +37,7 @@ describe('weekly check-in copy stays aligned with the gate rules', () => {
     // numeric DD/MM/YYYY. The explanatory sentence (pendingCoachCopy.body) is
     // not shown there; it lives on WeeklyCheckInScreen. Pin the one-line title
     // shape and that the body is not appended.
-    expect(COACH_HUB).toMatch(/`First check-in \$\{formatShortDate\(readiness\.unlockDateMs\)\}`/);
+    expect(COACH_HUB).toMatch(/`First review \$\{formatShortDate\(readiness\.unlockDateMs\)\}`/);
     expect(COACH_HUB).toMatch(/day: 'numeric', month: 'long'/);
     expect(COACH_HUB).not.toMatch(/First check-in: /);
     // D231 lead review: a person past their first check-in reads the old row's
@@ -60,7 +58,7 @@ describe('weekly check-in copy stays aligned with the gate rules', () => {
     expect(COACH_HUB).toMatch(/title: CHECKIN_OPEN_LINE,\s*\n\s*open: true/);
     expect(COACH_HUB).not.toMatch(/title: 'Check-in is open'/);
     expect(COACH_HUB).not.toMatch(/title: 'Weekly check-in is open'/);
-    expect(COACH_HUB).toMatch(/First check-in starts after your first morning weight/);
+    expect(COACH_HUB).toMatch(/First review starts after your first morning weight/);
     expect(COACH_HUB).not.toMatch(/label="This week's review"/);
     expect(COACH_HUB).not.toMatch(/Ready for your first weekly review/);
     expect(COACH_HUB).not.toMatch(/Ready for your first check-in/);

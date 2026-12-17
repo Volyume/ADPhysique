@@ -31,15 +31,15 @@ const SCREEN = fs.readFileSync(path.resolve(__dirname, '../CoachOutputScreen.js'
 
 describe('D15: consecutiveExceededWeeks derivation + threading', () => {
   test('derived from recentCheckins with the same iterate-and-break style as consecutivePoorRecoveryWeeks', () => {
-    const fnMatch = SCREEN.match(
-      /const consecutiveExceededWeeks = \(\(\) => \{[\s\S]*?\}\)\(\);/,
-    );
-    expect(fnMatch).toBeTruthy();
-    const fn = fnMatch[0];
-    expect(fn).toMatch(/for \(const ci of recentCheckins\)/);
+    // LOC-1205: the walk moved to lib/offTargetChain.js and is shared with the poor-recovery counter.
+    expect(SCREEN).toContain('const consecutiveExceededWeeks = consecutiveExceededWeeksFor(recentCheckins);');
+    const chain = fs.readFileSync(path.resolve(__dirname, '../../lib/offTargetChain.js'), 'utf8');
+    const fn = chain.match(/export function consecutiveExceededWeeksFor[\s\S]*?\n\}/)[0];
     expect(fn).toMatch(/ci\.trainingPerformance === 'exceeded'/);
-    expect(fn).toMatch(/count\+\+/);
-    expect(fn).toMatch(/else break;/);
+    const walk = chain.match(/function weekRun[\s\S]*?\n\}/)[0];
+    expect(walk).toMatch(/for \(const ci of markEarlyRepeats\(rows\)\)/);
+    expect(walk).toMatch(/count\+\+/);
+    expect(walk).toMatch(/else break;/);
   });
 
   test('both consecutiveExceededWeeks and calmMode are passed into runWeeklyCoach', () => {

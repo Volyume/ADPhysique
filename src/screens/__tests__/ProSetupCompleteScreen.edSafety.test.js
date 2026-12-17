@@ -59,7 +59,7 @@ import ProSetupCompleteScreen from '../ProSetupCompleteScreen';
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'ProSetupCompleteScreen.js'), 'utf8');
 const FALLBACK_COPY = 'At the end of your training week, review how it went.';
-const DATED_COPY = 'Keep logging your morning weight. Your first weekly check-in opens on Sunday 12 July';
+const DATED_COPY = 'Keep logging your morning weight. You can check in any time, and your first review is ready from Sunday 12 July';
 
 const store = {
   user: { id: 'u1' },
