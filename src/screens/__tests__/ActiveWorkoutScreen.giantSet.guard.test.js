@@ -40,7 +40,7 @@ const SHEETS = fs.readFileSync(
 
 // Independent re-derivation of the screen's superset auto-jump rule
 // (ActiveWorkoutScreen.js: findIndex((e, i) => i > currentExerciseIndex &&
-// e.supersetGroupId === sgi)). Returns the next index to jump to, or -1 when the
+// e.supersetGroupId === <group id local>)). Returns the next index to jump to, or -1 when the
 // current exercise is the last member of its group (which is when rest fires).
 function nextGroupMember(exercises, currentIndex) {
   const sgi = exercises[currentIndex]?.supersetGroupId;
@@ -77,7 +77,7 @@ describe('giant-set session cycling order and rest parity', () => {
 
   test('the forward-only jump rule the screen uses is intact (rest parity source pin)', () => {
     expect(SRC).toMatch(
-      /findIndex\(\(e, i\) => i > currentExerciseIndex && e\.supersetGroupId === sgi\)/,
+      /findIndex\(\(e, i\) => i > currentExerciseIndex && e\.supersetGroupId === \w+\)/,
     );
   });
 
