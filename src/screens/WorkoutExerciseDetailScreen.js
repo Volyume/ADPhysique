@@ -210,9 +210,11 @@ export default function WorkoutExerciseDetailScreen() {
   const recordFocus = useMemo(() => {
     if (focus?.record) return focus.record;
     if (viewBefore || !activeWorkout?.id) return null;
+    // The stored unit key (never a display word); the shape the p15 guard and the gymLoad guard both read.
+    const loadLb = kind === 'weight_reps' && unit === 'lbs';
     return sessionRecordFocus({
       todaySets, priorSets, loadSemantics, units: kind === 'weight_reps' ? 'kg' : unit, floorMs,
-      displayUnits: kind === 'weight_reps' && unit === 'lbs' ? 'lbs' : null,
+      displayUnits: loadLb ? 'lbs' : null,
     });
   }, [focus, viewBefore, activeWorkout?.id, todaySets, priorSets, loadSemantics, kind, unit, floorMs]);
 

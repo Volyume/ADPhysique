@@ -76,7 +76,16 @@ describe('1. Your plan week: the shared card, from the one view-model (moved to 
     // RE-ANCHORED D214 addendum 6 (lane 4 review S2): the finished flag rides along.
     // RE-ANCHORED addendum 9 (census 6.13): so do the grid's own days
     // (`completedDays`, calValues' dates), which the seven cells light on.
-    expect(TRAIN_HOOK).toMatch(/buildPlanWeekSummary\(\{ position: planContext\.position, sets: allSets, completedDays, finished: !!currentMesoWeek\?\.awaitingDecision \}\)/);
+    // LOC-1349: pins the intent (built ONCE, from the position, the sets, the grid's days and the finished flag), not the
+    // literal argument list, so a further input (LOC-1163's calendarCount) does not break it.
+    const BUILD_CALLS = HOOK_CODE.match(/buildPlanWeekSummary\(/g) || [];
+    expect(BUILD_CALLS).toHaveLength(1); // the import is not a call; exactly one call site
+    const BUILD_CALL = HOOK_CODE.slice(HOOK_CODE.lastIndexOf('buildPlanWeekSummary('));
+    const BUILD_ARGS = BUILD_CALL.slice(0, BUILD_CALL.indexOf('\n'));
+    expect(BUILD_ARGS).toMatch(/position: planContext\.position/);
+    expect(BUILD_ARGS).toMatch(/sets: allSets/);
+    expect(BUILD_ARGS).toMatch(/completedDays/);
+    expect(BUILD_ARGS).toMatch(/finished: !!currentMesoWeek\?\.awaitingDecision/);
     expect(TRAIN_HOOK).toContain('const completedDays = useMemo(() => calValues.map((v) => v.date), [calValues]);');
     const card = PLANS.indexOf('<WorkoutSequence items={sequence}');
     const start = PLANS.indexOf("title={weekComplete ? 'Do another session' : 'Start workout'}");

@@ -33,14 +33,19 @@ export const PROGRESS_TAB_SCREENS = Object.freeze([
 
 /**
  * Resolve { tab, screen, params } for the active shell. Only a jump into the
- * Coach tab is ever remapped, and only when the flag is on:
+ * Coach tab is ever remapped (flag on: to the Progress tab; the Progress landing
+ * jump is also folded onto the Coach root with the flag off):
  *   - a Progress-tab screen goes to the Progress tab, same screen;
  *   - the Coach root arriving with `focusWeightTrend` (Today's weigh-in trend
  *     door) goes to the Progress root, which carries the Body row.
  * Everything else, and every jump with the flag off, comes back unchanged.
  */
 export function resolveTabTarget({ tab, screen, params }, redesign = REDESIGN_ENABLED) {
+  // The Progress landing from Today's "View progress" (LOC-1116): named through the Coach tab like every other
+  // caller. Flag off, Progress is not a tab and its rows are drawn on the Coach root (D231), so it lands there.
+  if (!redesign && tab === 'ProfileTab' && screen === PROGRESS_ROOT) return { tab, screen: 'You', params };
   if (!redesign || tab !== 'ProfileTab') return { tab, screen, params };
+  if (screen === PROGRESS_ROOT) return { tab: 'ProgressTab', screen: PROGRESS_ROOT, params };
   if (screen === 'You' && params && params.focusWeightTrend) {
     return { tab: 'ProgressTab', screen: PROGRESS_ROOT, params };
   }

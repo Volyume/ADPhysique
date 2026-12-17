@@ -317,13 +317,16 @@ function texts(tree) {
 }
 /** The copy a person reads: everything except the (i) help text behind the info buttons. */
 const visible = (tree) => texts(tree).filter((t) => !t.startsWith('(i) '));
+// LOC-1349: the "+ Log weight" and "+ Add measurements" actions are Pressables (TodayTextAction, LOC-1116), the rest are
+// the mocked TouchableOpacity; both are a button to press.
+const PRESS_TYPES = ['TouchableOpacity', 'Pressable'];
 const controls = (tree, label) => tree.root.findAll(
-  (n) => (n.type === 'TouchableOpacity' || n.type === 'TextInput') && n.props.accessibilityLabel === label,
+  (n) => (PRESS_TYPES.includes(n.type) || n.type === 'TextInput') && n.props.accessibilityLabel === label,
 );
 async function press(tree, label, index = 0) {
   const epoch = owned.epoch();
   if (!owned.owns(tree)) throw new owned.StaleTestBody();
-  const nodes = controls(tree, label).filter((n) => n.type === 'TouchableOpacity');
+  const nodes = controls(tree, label).filter((n) => PRESS_TYPES.includes(n.type));
   if (!nodes.length) throw new Error(`no control labelled "${label}"`);
   await act(async () => { nodes[index].props.onPress(); });
   owned.guard(epoch);
@@ -430,8 +433,8 @@ describe('the two add actions at the largest text size (no clipping at 2.0x)', (
   const { Dimensions, StyleSheet } = require('react-native');
   const rowHoldingBoth = (tree) => tree.root.findAll((n) => n.type === 'View'
     && StyleSheet.flatten(n.props.style)?.flexDirection === 'row'
-    && n.findAll((c) => c.type === 'TouchableOpacity' && c.props.accessibilityLabel === 'Log weight').length === 1
-    && n.findAll((c) => c.type === 'TouchableOpacity' && c.props.accessibilityLabel === 'Add measurements').length === 1);
+    && n.findAll((c) => PRESS_TYPES.includes(c.type) && c.props.accessibilityLabel === 'Log weight').length === 1
+    && n.findAll((c) => PRESS_TYPES.includes(c.type) && c.props.accessibilityLabel === 'Add measurements').length === 1);
   async function mountAt(fontScale) {
     const orig = Dimensions.get;
     Dimensions.get = (k) => ({ ...orig(k), width: 360, fontScale });
@@ -440,8 +443,8 @@ describe('the two add actions at the largest text size (no clipping at 2.0x)', (
 
   test.each([[2], [1]])('at %sx both are on the screen and never in one row', async (scale) => {
     const { tree } = await mountAt(scale);
-    expect(tree.root.findAll((n) => n.type === 'TouchableOpacity' && n.props.accessibilityLabel === 'Log weight')).toHaveLength(1);
-    expect(tree.root.findAll((n) => n.type === 'TouchableOpacity' && n.props.accessibilityLabel === 'Add measurements')).toHaveLength(1);
+    expect(tree.root.findAll((n) => PRESS_TYPES.includes(n.type) && n.props.accessibilityLabel === 'Log weight')).toHaveLength(1);
+    expect(tree.root.findAll((n) => PRESS_TYPES.includes(n.type) && n.props.accessibilityLabel === 'Add measurements')).toHaveLength(1);
     expect(rowHoldingBoth(tree)).toHaveLength(0);
   });
 

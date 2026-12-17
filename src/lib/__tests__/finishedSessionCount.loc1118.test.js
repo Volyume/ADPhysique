@@ -33,7 +33,9 @@ describe('LOC-1118: a finished session counts', () => {
     ['src/screens/WeeklyCheckInScreen.js', /sessions\?\.finished/],
     ['src/screens/CoachOutputScreen.js', /sessionStats\.finished/],
     ['src/screens/CoachOutputScreen.js', /completedSessions: sessionStats\.finished/],
-    ['src/components/home/TodayRedesign.js', /execution\.finished/],
+    // RE-POINTED (LOC-1349): since LOC-1163 Today draws the shared weekly count, whose one calendar reader takes the finished figure.
+    ['src/lib/progress/calendarWeekWorkouts.js', /stats\?\.finished \?\? stats\?\.completed/],
+    ['src/components/home/TodayRedesign.js', /weeklyWorkoutCount\(/],
   ])('%s reads the lifter-facing count', (file, re) => {
     expect(read(file)).toMatch(re);
   });

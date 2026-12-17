@@ -148,7 +148,9 @@ describe('the logger\'s mount suites load their screens before their tests and g
     // 30: main already carried 29 (the pin read 27, so this test was failing on main); LOC-970 added
     // screen-mount.exerciseDetailEntryPoints (the card's entry points to the full-screen exercise detail).
     // 31: LOC-1120 added screen-mount.loggerLoc1120 (Skip warm-ups, Log remaining sets numbers, the note panel).
-    expect(mountSuites.length).toBe(31);
+    // LOC-1349: an exact count went stale every time a group was added (32 now); the intent is that the one file stays
+    // split, so the pin is a floor, and each file's own structure is pinned by the test.each below.
+    expect(mountSuites.length).toBeGreaterThanOrEqual(31);
   });
 
   test.each(mountSuites)('%s requires the shared harness first and preloads its screens', (file) => {

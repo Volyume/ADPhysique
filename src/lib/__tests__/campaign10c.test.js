@@ -99,7 +99,9 @@ describe('in-app rest sounds are a separate control from the OS rest alert', () 
   test('both switches are present and separately worded', () => {
     expect(screen).toMatch(/label="Rest finished alert"/);
     expect(screen).toMatch(/label="Rest timer sounds"/);
-    expect(screen).toMatch(/The timer and its vibration keep working either way\./);
+    // LOC-1349: LOC-1100 (owner PDF, page 06) cut the "keep working either way" sentence, and ActiveWorkoutScreen.loc1100.guard
+    // pins it absent; the two rows stay separate controls with their own labels (above).
+    expect(screen).not.toMatch(/keep working either way/);
   });
 });
 

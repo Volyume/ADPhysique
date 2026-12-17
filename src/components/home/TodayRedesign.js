@@ -370,7 +370,7 @@ export default function TodayRedesign({ v }) {
     <TodayWeekStats
       sessions={weekCount.hasPlan || calendarWeekCount != null ? weekCount : null}
       weighIns={weighInsAllowed ? { done: firstReviewFacts.weighIns7d ?? 0, of: Math.max(daysIntoWeek, firstReviewFacts.weighIns7d ?? 0) } : null}
-      onViewProgress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProgressTab', 'Progress'); }}
+      onViewProgress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'Progress'); }}
     />
   ) : null;
   // Coaching rows (CEO ruling D2): "Latest review" is its title and a date and

@@ -10,9 +10,13 @@ const redesign = read('components/home/TodayRedesign.js');
 const week = read('components/home/TodayWeek.js');
 
 describe('Today, LOC-1116 conformance', () => {
-  test('"View progress" opens the Progress tab, not the Coach tab (R33, R290)', () => {
-    expect(redesign).toMatch(/onViewProgress=\{\(\) => \{[^}]*navigateCrossTab\(navigation, 'ProgressTab', 'Progress'\)/);
-    expect(redesign).not.toMatch(/onViewProgress=\{\(\) => \{[^}]*'ProfileTab'/);
+  test('"View progress" opens the Progress tab, not the Coach tab (R33, R290), and the flag-off shell has a landing too', () => {
+    // LOC-1349: the call names the Progress landing through the Coach tab like every other caller (the flag-off shell has no
+    // ProgressTab route, so naming it here sent that shell nowhere); shellRouting resolves it per shell.
+    expect(redesign).toMatch(/onViewProgress=\{\(\) => \{[^}]*navigateCrossTab\(navigation, 'ProfileTab', 'Progress'\)/);
+    const { resolveTabTarget } = require('../../../navigation/shellRouting');
+    expect(resolveTabTarget({ tab: 'ProfileTab', screen: 'Progress' }, true)).toMatchObject({ tab: 'ProgressTab', screen: 'Progress' });
+    expect(resolveTabTarget({ tab: 'ProfileTab', screen: 'Progress' }, false)).toMatchObject({ tab: 'ProfileTab', screen: 'You' });
   });
   test('the Next check-in row is the countdown alone: no second weigh-in target (R27, R231)', () => {
     expect(redesign).not.toMatch(/weighInNeed|need:/);
