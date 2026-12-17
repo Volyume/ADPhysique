@@ -122,11 +122,11 @@ describe('F-174: the readers hand kilograms to the producer', () => {
 
 describe('F-174: the typed boxes convert, and the logger keeps its storage unit', () => {
   test('session edit, routine edit, build workout and the target weight convert at the box', () => {
-    expect(read('screens/SessionEditScreen.js')).toMatch(/draftSetsToStored\(sets, lookup, entryUnit\)/);
-    expect(read('screens/SessionEditScreen.js')).toMatch(/draftSetsToEntry\(draftFromRows\(rows\), lk, entryUnit\)/);
+    expect(read('screens/SessionEditScreen.js')).toMatch(/draftSetsToStored\(sets, lookup, entryUnit, openedKgRef\.current\)/);
+    expect(read('screens/SessionEditScreen.js')).toMatch(/draftSetsToEntry\(opened, lk, entryUnit\)/);
     expect(read('screens/RoutineDetailScreen.js')).toMatch(/startWeightKg\(editStartWeight\)/);
     expect(read('screens/BuildWorkoutScreen.js')).toMatch(/lbToKg\(startingWeight\)/);
-    expect(read('screens/ExerciseDetailScreen.js')).toMatch(/lbToKg\(typed\)/);
+    expect(read('screens/ExerciseDetailScreen.js')).toMatch(/entryTextToStoredKg\(goalWeightInput, unit, goal\?\.targetWeight\)/);
   });
   test('distance is metres whatever the gym unit', () => {
     expect(read('lib/workoutHelpers.js')).toMatch(/const distUnit = 'm';/);

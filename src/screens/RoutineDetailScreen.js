@@ -75,7 +75,7 @@ import { GLOSSARY } from '../lib/coachGlossary';
 import * as haptics from '../lib/haptics';
 import { kg, unitLabel } from '../lib/format';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
-import { gymUnitFor, kgToEntryText, lbToKg } from '../lib/gymLoad';
+import { gymUnitFor, kgToEntryText, entryTextToStoredKg } from '../lib/gymLoad';
 
 /**
  * T2-32 (D112 R5, closes audit T2-32): the plan-view marker for one routine
@@ -651,9 +651,12 @@ export default function RoutineDetailScreen({ navigation, route }) {
   }
 
   // Typed in the gym unit (pounds for a pound reader), stored in kilograms (F-174).
+  // An untouched box keeps the stored kilograms (no display rounding round trip).
   function startWeightKg(text) {
+    const unit = gymUnitFor(units);
+    const stored = editingExercise?.routineExercise?.startingWeight;
     const typed = parseDecimalInput(text);
-    return gymUnitFor(units) === 'lbs' ? lbToKg(typed) : typed;
+    return unit === 'lbs' ? entryTextToStoredKg(text, unit, stored) : typed;
   }
 
   function openEdit(routineExercise, exercise) {

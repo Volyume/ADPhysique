@@ -71,6 +71,23 @@ export function entryTextToKg(text, unit) {
   return unit === 'lbs' ? lbToKg(n) : n;
 }
 
+/**
+ * The kilograms to store for a weight box. A box whose text is still exactly what the stored load showed when the
+ * box was opened keeps the stored kilograms: a stored load never goes through display rounding (0.1 lb) and back
+ * (0.001 kg) without an edit, or an untouched 100 kg set saves as 100.017. Only a box the person changed converts.
+ * @param {number|string} text the box text, in the gym unit
+ * @param {'kg'|'lbs'} unit
+ * @param {number|string|null|undefined} storedKg the stored load the box was opened with, if any
+ * @returns {number}
+ */
+export function entryTextToStoredKg(text, unit, storedKg) {
+  if (unit === 'lbs' && storedKg != null && storedKg !== '' && String(text ?? '').trim() === kgToEntryText(storedKg, unit)) {
+    const n = Number(storedKg);
+    if (Number.isFinite(n)) return n;
+  }
+  return entryTextToKg(text, unit);
+}
+
 /** A stored kg load as a number in the gym unit (for figures drawn as numbers). */
 export function kgToUnit(kg, unit) {
   const n = Number(kg);

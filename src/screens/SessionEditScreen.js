@@ -43,7 +43,7 @@ import { useToast } from '../components/Toast';
 import useAppStore from '../store/useAppStore';
 import { getWorkoutById, getWorkoutSetsForWorkout, getExerciseLookup, uid } from '../lib/database';
 import { exerciseTypeOf } from '../lib/exercise/lookup';
-import { gymUnitFor, kgToEntryText, entryTextToKg } from '../lib/gymLoad';
+import { gymUnitFor, kgToEntryText, entryTextToStoredKg } from '../lib/gymLoad';
 import {
   draftFromRows, validateSessionDraft, applySessionCorrection, logPastWorkout, SESSION_SET_TYPES,
 } from '../lib/sessionCorrection';
@@ -73,10 +73,10 @@ function setTypeIn(s, lookup) {
 function draftSetsToEntry(sets, lookup, unit) {
   return sets.map((s) => (isLoadType(setTypeIn(s, lookup)) ? { ...s, weight: kgToEntryText(s.weight, unit) } : s));
 }
-function draftSetsToStored(sets, lookup, unit) {
+function draftSetsToStored(sets, lookup, unit, openedKg = new Map()) {
   return sets.map((s) => {
     if (!isLoadType(setTypeIn(s, lookup)) || unit !== 'lbs' || String(s.weight ?? '').trim() === '') return s;
-    const kgValue = entryTextToKg(s.weight, unit);
+    const kgValue = entryTextToStoredKg(s.weight, unit, openedKg.get(s.key));
     return Number.isFinite(kgValue) ? { ...s, weight: String(kgValue) } : s;
   });
 }
@@ -95,6 +95,8 @@ export default function SessionEditScreen({ navigation, route }) {
   const mode = modeParam === 'log' || !workoutId ? 'log' : 'edit';
   const { user, session, units = 'kg' } = useAppStore(useShallow(s => ({ user: s.user, session: s.session, units: s.units })));
   const entryUnit = gymUnitFor(units);
+  // The stored kilograms each opened row showed, so a box nobody touched saves back as exactly what it held.
+  const openedKgRef = useRef(new Map());
   const t = useTheme();
   const side = usePageSide();
   const toast = useToast();
@@ -131,7 +133,9 @@ export default function SessionEditScreen({ navigation, route }) {
         setOriginalRows(rows);
         setStartedAt(Number(w.startedAt) || Date.now());
         setNotes(typeof w.notes === 'string' ? w.notes : '');
-        setSets(draftSetsToEntry(draftFromRows(rows), lk, entryUnit));
+        const opened = draftFromRows(rows);
+        openedKgRef.current = new Map(opened.map((s) => [s.key, s.weight]));
+        setSets(draftSetsToEntry(opened, lk, entryUnit));
         setLoadState('ready');
       } catch (e) {
         logError('SessionEdit.load', e, { workoutId });
@@ -197,7 +201,7 @@ export default function SessionEditScreen({ navigation, route }) {
 
   async function save() {
     if (saving) return;
-    const draft = { startedAt, notes, sets: draftSetsToStored(sets, lookup, entryUnit) };
+    const draft = { startedAt, notes, sets: draftSetsToStored(sets, lookup, entryUnit, openedKgRef.current) };
     const check = validateSessionDraft(draft, { lookup, units: 'kg' });
     if (!check.ok) { appAlert(check.title, check.message); return; }
     setSaving(true);
