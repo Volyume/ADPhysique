@@ -11,9 +11,10 @@
  * resolveEffectiveTargets), less today's logged calories from the same rollup
  * row the Diary reads. It derives no target, raises or lowers nothing, and the
  * floors stay where they are (safeDayFloorKcal and the engine's FFM floor are
- * only READ, to decide whether a bank may show). The Diary's day card shows its
- * figure with no calm-mode or flag gate (NutritionSummary, S15 table); this
- * adds none and removes none, so Today and Nutrition cannot disagree.
+ * only READ, to decide whether a bank may show). s2 / F-257 (LOC-1214): the
+ * Diary withholds the day's figures under the wider chain, and so does this
+ * (the same withholdsFiguresWiderChain verdict), so Today and Nutrition cannot
+ * disagree.
  *
  * R23 (LOC-1201, owner decision s2): calm mode and an open flag each close the
  * bank, on Today exactly as in the Diary. Both screens decide that through
@@ -35,15 +36,19 @@ import { targetWasFloored } from './mealPlanAssembler';
 import { logWarn } from '../errorLog';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WELLBEING_KEY, isCalm } from '../wellbeing';
+import { deriveSafetyState, withholdsFiguresWiderChain } from '../safetyState';
 
 /**
  * May a bank move a day? The single gate the Diary and Today share: a target,
- * not floored, no open flag, not calm mode.
+ * not floored, no open flag, not calm mode, and the day's figures not withheld
+ * under the wider chain (s2 / F-257: a positive screening score, a failed read
+ * or the unknown state also close it; withholdsFiguresWiderChain in
+ * lib/safetyState.js is the one producer of that verdict).
  * @param {object|null} targets
- * @param {{ edFlagOpen?: boolean, calmOn?: boolean }} safety
+ * @param {{ edFlagOpen?: boolean, calmOn?: boolean, figuresWithheld?: boolean }} safety
  */
-export function bankingAvailableFor(targets, { edFlagOpen = false, calmOn = false } = {}) {
-  return !!targets && !targetWasFloored(targets) && !edFlagOpen && !calmOn;
+export function bankingAvailableFor(targets, { edFlagOpen = false, calmOn = false, figuresWithheld = false } = {}) {
+  return !!targets && !targetWasFloored(targets) && !edFlagOpen && !calmOn && !figuresWithheld;
 }
 
 /**
@@ -51,8 +56,8 @@ export function bankingAvailableFor(targets, { edFlagOpen = false, calmOn = fals
  * @param {object|null} targets - the stored nutrition target
  * @param {{ calorieBank?: object|null, edFlagOpen?: boolean, calmOn?: boolean, floorKcal?: number|null, dayKey: string }} ctx
  */
-export function effectiveTargetsForDay(targets, { calorieBank = null, edFlagOpen = false, calmOn = false, floorKcal = null, dayKey }) {
-  const bankingAvailable = bankingAvailableFor(targets, { edFlagOpen, calmOn });
+export function effectiveTargetsForDay(targets, { calorieBank = null, edFlagOpen = false, calmOn = false, figuresWithheld = false, floorKcal = null, dayKey }) {
+  const bankingAvailable = bankingAvailableFor(targets, { edFlagOpen, calmOn, figuresWithheld });
   const bankedDelta = displayBankedDelta({
     bankingAvailable, calorieBank, dayKey, baseTargetKcal: targets?.targetKcal ?? null, floorKcal,
   });
@@ -60,14 +65,16 @@ export function effectiveTargetsForDay(targets, { calorieBank = null, edFlagOpen
 }
 
 /**
- * @param {{ userId: string, dayKey: string, sex?: string|null, calorieBank?: object|null }} args
- * @returns {Promise<{ eatenKcal: number, targetKcal: number|null, remainingKcal: number|null,
+ * @param {{ userId: string, dayKey: string, sex?: string|null, calorieBank?: object|null, scoffScore?: number }} args
+ * @returns {Promise<{ withheld: boolean, eatenKcal: number, targetKcal: number|null, remainingKcal: number|null,
  *   target: { phase: string|null, targetKcal: number|null, floored: boolean }|null }|null>}
  *   null when today's rollup could not be read. `target` is the stored target the figure starts
  *   from (its goal, its own kcal before any bank, whether a floor held it), for the on-demand
  *   reason Today offers (F-203, lib/home/todayTargetReason.js); null with no stored target.
+ *   `withheld` (s2 / F-257): calm mode, an open flag, a positive screening score or a failed read;
+ *   the eaten, target and remaining figures are then null and Today draws none of them.
  */
-export async function readRemainingToday({ userId, dayKey, sex = null, calorieBank = null }) {
+export async function readRemainingToday({ userId, dayKey, sex = null, calorieBank = null, scoffScore }) {
   if (!userId) return null;
   try {
     const [rollup, targets, edFlag, bodyWeight, bodyComp, calmRaw] = await Promise.all([
@@ -89,9 +96,10 @@ export async function readRemainingToday({ userId, dayKey, sex = null, calorieBa
         floorKcal = safeDayFloorKcal({ sex, ffmFloorKcal: ffm?.floorKcal });
       } catch (_) { /* keep the sex floor, as the Diary does */ }
     }
+    const withheld = withholdsFiguresWiderChain(deriveSafetyState({ mode: calmRaw, edFlag, scoffScore }));
     const eatenKcal = Math.round(rollup?.kcal_total ?? 0);
     const effective = effectiveTargetsForDay(targets, {
-      calorieBank, edFlagOpen: !!edFlag, calmOn: calmRaw === 'read_failed' || isCalm(calmRaw), floorKcal, dayKey,
+      calorieBank, edFlagOpen: !!edFlag, calmOn: calmRaw === 'read_failed' || isCalm(calmRaw), figuresWithheld: withheld, floorKcal, dayKey,
     });
     const targetKcal = Number.isFinite(Number(effective?.targetKcal)) && Number(effective.targetKcal) > 0
       ? Math.round(Number(effective.targetKcal))
@@ -102,7 +110,8 @@ export async function readRemainingToday({ userId, dayKey, sex = null, calorieBa
       targetKcal: Number.isFinite(storedKcal) && storedKcal > 0 ? Math.round(storedKcal) : null,
       floored: targetWasFloored(targets),
     } : null;
-    return { eatenKcal, targetKcal, remainingKcal: targetKcal == null ? null : targetKcal - eatenKcal, target };
+    if (withheld) return { withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, target };
+    return { withheld: false, eatenKcal, targetKcal, remainingKcal: targetKcal == null ? null : targetKcal - eatenKcal, target };
   } catch (e) {
     logWarn('remainingToday.read', e?.message);
     return null;
