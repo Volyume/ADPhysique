@@ -87,11 +87,10 @@ describe('ProgressScanCompare helpers', () => {
     expect(defaultScanPair(scans)).toEqual(['old', 'new']);
   });
 
-  test('score and weight labels hide exact values on request', () => {
+  test('weight labels hide exact values on request; the range label is the change word, never a number', () => {
     useAppStore.setState({ bodyWeightUnits: 'kg' });
     const s = scan('a', 1, 66);
-    expect(scanRangeLabel(s)).toBe('Lean 66/100');
-    expect(scanRangeLabel(s, { hideExact: true })).toBe('Baseline set');
+    expect(scanRangeLabel(s)).toBe('Starting set');
     expect(scanWeightLabel(s)).toBe('81 kg');
     expect(scanWeightLabel(s, { hideExact: true })).toBeNull();
     expect(scanRangeLabel(scan('m', 2, null))).toBe('Measured only');
@@ -110,45 +109,43 @@ describe('ProgressScanCompare helpers', () => {
     expect(scanWeightLabel(s, { hideExact: true })).toBeNull();
   });
 
-  // S7-3 (same audit pass): a Low-tier score used to print outright here at
-  // any confidence tier; it now goes through buildScoreTierContract, same
-  // as the timeline (identical 'Show anyway' wording).
-  test('scanRangeLabel holds a Low-tier score behind "Show anyway" until revealed; the band still shows', () => {
-    const low = scan('low', 1, 40, { tier: 'low' });
-    expect(scanRangeLabel(low)).toBe('Defined Show anyway');
-    expect(scanRangeLabel(low, { revealed: true })).toBe('Defined 40/100');
-    // hideExact overrides the reveal state entirely (a stronger, orthogonal
-    // preference): still trend-only copy, never a number.
-    expect(scanRangeLabel(low, { hideExact: true, revealed: true })).toBe('Baseline set');
-  });
-
-  test('scanRangeLabel shows High/Moderate scores outright, with no reveal step', () => {
-    expect(scanRangeLabel(scan('hi', 1, 90, { tier: 'high' }))).toBe('Lean 90/100');
-    expect(scanRangeLabel(scan('mid', 1, 66, { tier: 'moderate' }))).toBe('Lean 66/100');
+  // LOC-1217 (owner answer 11 Dec 2026, s4, F-105, F-108, F-110). Before: "Lean 90/100" outright, and a Low tier
+  // read "Defined Show anyway" until revealed as "Defined 40/100".
+  test('scanRangeLabel shows no number and no band at any tier, and nothing can reveal one', () => {
+    for (const tier of ['high', 'moderate', 'low']) {
+      const label = scanRangeLabel(scan(tier, 20, 40, { tier }), { revealed: true });
+      expect(label).not.toMatch(/\d|\/100|Lean|Defined|Show anyway/);
+    }
+    expect(scanRangeLabel(scan('hi', 20, 90, { tier: 'high' }))).toBe('Change seen');
+    expect(scanRangeLabel(scan('lo', 20, 40, { tier: 'low' }))).toBe('Not clear yet');
   });
 });
 
 describe('ProgressScanCompare component', () => {
-  test('renders selected scan score/band and measured delta text', async () => {
+  test('renders the change word, confidence and a code-built comparison line; never a number, band or point delta', async () => {
     usePhotoSuppression.mockReturnValue(false);
     const tree = await render([scan('new', 20, 66), scan('old', 1, 54)]);
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Compare photo sets');
-    expect(text).toContain('matched poses');
+    expect(text).toContain('by change, confidence and matched poses');
     expect(text).not.toContain('Not body fat');
-    expect(text).toContain('Defined 54/100');
-    expect(text).toContain('Lean 66/100');
-    expect(text).toContain('Volyume Score is up 12 points');
+    expect(text).toContain('Starting set');
+    expect(text).toContain('Change seen');
+    expect(text).toContain('Moderate confidence');
+    expect(text).toContain('A change was seen between these sets.');
+    expect(text).not.toMatch(/\/100|Lean|Defined|points|drift|Volyume Score/);
     expect(text).not.toContain('Stored delta should not render');
     expect(text).not.toMatch(/\d+-\d+%|BF est|body fat range/i);
   });
 
-  test('hideExact switches to trend-only copy and removes score values', async () => {
+  test('hideExact withholds the set weight and still shows no number', async () => {
     usePhotoSuppression.mockReturnValue(false);
+    useAppStore.setState({ bodyWeightUnits: 'kg' });
+    const shown = flattenText((await render([scan('new', 20, 66), scan('old', 1, 54)])).toJSON());
+    expect(shown).toMatch(/81\s*kg/);
     const tree = await render([scan('new', 20, 66), scan('old', 1, 54)], { hideExact: true });
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('Slight positive trend');
-    expect(text).toContain('Visual progress change is positive against the last comparable photo set.');
+    expect(text).not.toMatch(/\d\s*kg/);
     expect(text).not.toContain('Stored trend should not render');
     expect(text).not.toContain('54/100');
     expect(text).not.toContain('66/100');
@@ -158,40 +155,25 @@ describe('ProgressScanCompare component', () => {
     usePhotoSuppression.mockReturnValue(true);
     const tree = await render([scan('new', 20), scan('old', 1)]);
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('Score comparison is hidden for now.');
+    expect(text).toContain('Photo comparison is hidden for now.');
     expect(text).not.toContain('66/100');
   });
 
-  test('legacy v1 scan labels are recalibrated before display', () => {
+  test('a legacy v1 scan shows neither its stored nor its recalibrated number', () => {
     const legacy = scan('legacy', 1, 37);
     legacy.signals.physiqueAssessment.assessmentVersion = 'volyume_physique_scan_score_v1';
     legacy.signals.physiqueAssessment.leannessBandLabel = 'Athletic';
-    expect(scanRangeLabel(legacy)).toBe('Defined 71/100');
-    expect(scanRangeLabel(legacy)).not.toContain('37');
+    expect(scanRangeLabel(legacy)).not.toMatch(/37|71|Athletic|Defined/);
   });
 
-  // S7-3: a Low-tier scan pair holds its numbers behind "Show anyway" until
-  // tapped, then reveals for the rest of this session (never persisted).
-  test('a Low-tier pair holds both numbers behind "Show anyway", tapping one reveals only that scan', async () => {
+  test('a Low-tier pair has no reveal control and no number anywhere', async () => {
     usePhotoSuppression.mockReturnValue(false);
     const tree = await render([scan('new', 20, 66, { tier: 'low' }), scan('old', 1, 54, { tier: 'low' })]);
-    let text = flattenText(tree.toJSON());
-    expect(text).toContain('Lean Show anyway');
-    expect(text).toContain('Defined Show anyway');
-    expect(text).not.toContain('66/100');
-    expect(text).not.toContain('54/100');
-
-    // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
+    const text = flattenText(tree.toJSON());
+    expect(text).not.toMatch(/Show anyway|66\/100|54\/100/);
     const revealButtons = tree.root.findAllByType(TouchableOpacity).filter(
-      (node) => /Score hidden until you choose Show anyway\./.test(node.props.accessibilityLabel || ''),
+      (node) => /Show anyway/.test(node.props.accessibilityLabel || ''),
     );
-    expect(revealButtons).toHaveLength(2);
-    await act(async () => { revealButtons[0].props.onPress(); });
-
-    text = flattenText(tree.toJSON());
-    // Exactly one of the two scans is revealed; the other stays hidden.
-    const revealedCount = [text.includes('66/100'), text.includes('54/100')].filter(Boolean).length;
-    expect(revealedCount).toBe(1);
-    expect(text).toContain('Show anyway');
+    expect(revealButtons).toHaveLength(0);
   });
 });

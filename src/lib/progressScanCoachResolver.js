@@ -26,42 +26,39 @@ function trendOnlyLabel(scan) {
   const direction = scan?.trendDirection || 'uncertain';
   if (scan?.comparisonStatus === 'not_comparable') return 'Your progress photos are saved. This set was not compared because the photo setup changed.';
   if (scan?.comparisonStatus !== 'comparable') return 'Your progress photos are saved as a starting point. The next set taken the same way will be compared against it.';
-  if (direction === 'down') return 'Your progress photos show visible progress since your last comparable set.';
-  if (direction === 'up') return 'Your progress photos show a small shift worth keeping an eye on.';
+  // s4 (F-107): a change is named as a change for every goal, never as
+  // progress or a shift to watch.
+  if (direction === 'down' || direction === 'up') return 'Your progress photos show a visible change since your last comparable set.';
   if (direction === 'steady') return 'Your progress photos look steady since your last comparable set.';
   return 'Your progress photos are saved as a starting point. The next set taken the same way will be compared against it.';
 }
 
+// s4 (F-105): the band ladder is never named; the label is the confidence only.
 function scanLabel(scan) {
-  const band = scan?.leannessBandLabel || null;
   const confidence = scan?.confidence || null;
   const confidenceCopy = confidence === 'moderate' ? 'moderate confidence'
     : confidence === 'high' ? 'high confidence'
       : confidence === 'low' ? 'low confidence'
         : null;
-  if (!band && !confidenceCopy) return null;
-  return [band ? `${band} band` : null, confidenceCopy].filter(Boolean).join(', ');
+  return confidenceCopy;
 }
 
 function trendLine(scan, label, trendOnly = false) {
   if (trendOnly || !label) return trendOnlyLabel(scan);
   const direction = scan?.trendDirection || 'uncertain';
   if (scan?.comparisonStatus === 'not_comparable') {
-    return `Your progress photos read as ${label}. This set was not compared because the photo setup changed.`;
+    return `Your progress photos are read with ${label}. This set was not compared because the photo setup changed.`;
   }
   if (scan?.comparisonStatus !== 'comparable') {
-    return `Your progress photos read as ${label}. This is your starting point until another set is taken the same way.`;
+    return `Your progress photos are read with ${label}. This is your starting point until another set is taken the same way.`;
   }
-  if (direction === 'down') {
-    return `Your progress photos read as ${label}, with visible progress since your last comparable set.`;
-  }
-  if (direction === 'up') {
-    return `Your progress photos read as ${label}, with a small shift worth keeping an eye on.`;
+  if (direction === 'down' || direction === 'up') {
+    return `Your progress photos, read with ${label}, show a visible change since your last comparable set.`;
   }
   if (direction === 'steady') {
-    return `Your progress photos read as ${label}, holding steady since your last comparable set.`;
+    return `Your progress photos, read with ${label}, look steady since your last comparable set.`;
   }
-  return `Your progress photos read as ${label}. This is your starting point until another set is taken the same way.`;
+  return `Your progress photos are read with ${label}. This is your starting point until another set is taken the same way.`;
 }
 
 function coachLine(scan, label, trendOnly = false) {
@@ -76,8 +73,7 @@ function coachLine(scan, label, trendOnly = false) {
   // trendLine already carries it; this line's job is the ED-safe framing,
   // never a score readout.
   void label; void trendOnly;
-  if (direction === 'down') return 'Your photos also show progress. That is context, not a reason to push the cut harder.';
-  if (direction === 'up') return 'Your photos show a small shift. It reads as a nudge on consistency, not a reason to change your calories.';
+  if (direction === 'down' || direction === 'up') return 'Your photos show a visible change. That is context, not a reason to change your targets.';
   if (direction === 'steady') return 'Your photos look steady. That supports holding things as they are.';
   return 'Your photos are saved as a starting point. Future sets are compared once they are taken the same way.';
 }
@@ -108,11 +104,9 @@ export function resolveProgressScanCoachNote({
     trendLine(scan, label, trendOnly),
     // D86: the "This is photo context from repeatable progress photos." filler
     // sentence is gone; the trend line and the targets line carry everything.
-    // D94 (Campaign 3): "as you chose" was FALSE - the hide-exact
-    // preference has no UI writer and defaults on for everyone, so no
-    // user ever chose it. State the fact, claim no choice. Whether a
-    // control should exist is a recorded founder ruling (CONTROL-GAPS).
-    trendOnly && label ? 'Detailed scores stay hidden here; the trend is a more reliable guide.' : null,
+    // F-261 (owner answer 11 Dec 2026): the hide-exact preference now has
+    // its control in the Progress photos menu, so the line says where it is.
+    trendOnly && label ? 'Photo details stay hidden here. You can show them from the Progress photos menu.' : null,
     decisionLine(output),
   ].filter(Boolean).join(' '));
 
@@ -137,8 +131,10 @@ export function resolveProgressScanCoachNote({
     coachLine: foldedCoachLine,
     trendDirection: scan.trendDirection || 'uncertain',
     confidence: scan.confidence || 'low',
-    leannessBand: trendOnly ? null : (scan.leannessBand ?? null),
-    leannessBandLabel: trendOnly ? null : (scan.leannessBandLabel ?? null),
+    // s4 (F-105): never carried to a coach surface, whatever the hide-exact
+    // preference says.
+    leannessBand: null,
+    leannessBandLabel: null,
     progressSignal: scan.progressSignal ?? null,
     rangeLow: null,
     rangeHigh: null,

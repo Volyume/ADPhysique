@@ -9,7 +9,6 @@ const CONTROLLER = fs.readFileSync(path.resolve(__dirname, '../../lib/progressPh
 // in its scanStatsCopy). That module is deleted; the four live sites below
 // are read directly so the law stays pinned on the code that actually ships.
 const COMPARE = fs.readFileSync(path.resolve(__dirname, '../../components/ProgressScanCompare.js'), 'utf8');
-const HISTORY_CARD = fs.readFileSync(path.resolve(__dirname, '../../components/ProgressScanHistoryCard.js'), 'utf8');
 const BEFORE_AFTER_PARAMS = fs.readFileSync(path.resolve(__dirname, '../../lib/shareCard/beforeAfterParams.js'), 'utf8');
 
 describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
@@ -17,32 +16,35 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     expect(SCREEN).toMatch(/listProgressScanEntries/);
     expect(SCREEN).toMatch(/PROGRESS_SCAN_LIBRARY_LIMIT\s*=\s*100/);
     expect(SCREEN).toMatch(/listProgressScanEntries\(userId, PROGRESS_SCAN_LIBRARY_LIMIT\)/);
-    expect(SCREEN).toMatch(/formatVolyumeScore\(score\)/);
+    // LOC-1217 (owner answer 11 Dec 2026, s4): no N/100 on this screen; the cells read the shared change word.
+    expect(SCREEN).not.toMatch(/formatVolyumeScore|\/100/);
+    expect(SCREEN).toMatch(/scanChangeWord\(scan\)/);
     expect(SCREEN).not.toMatch(/`index \$\{score\}`/);
     expect(SCREEN).not.toMatch(/latestScanScoreLabel/);
     expect(SCREEN).not.toMatch(/const scanStatusLabel/);
     expect(SCREEN).not.toMatch(/label: 'Last photo'/);
     expect(SCREEN).not.toMatch(/progressSignal === 'baseline' \? 'baseline'/);
     expect(SCREEN).toMatch(/function libraryScanSummary\(scan\)/);
-    expect(SCREEN).toMatch(/label: 'Score'/);
-    expect(SCREEN).toMatch(/label: 'Leanness'/);
+    expect(SCREEN).not.toMatch(/label: 'Score'/);
+    expect(SCREEN).not.toMatch(/label: 'Leanness'/);
     expect(SCREEN).toMatch(/label: 'Change'/);
+    expect(SCREEN).toMatch(/label: 'Confidence'/);
     expect(SCREEN).not.toMatch(/label: 'Signal'/);
     expect(SCREEN).not.toMatch(/Latest scan|Latest score/);
   });
 
-  test('has no score-hiding switch and keeps one-week scan cadence', () => {
-    // F-261 (LOC-876, owner s2 11 Dec 2026): the screen now READS the shared
-    // hide-exact preference so Coach and Progress photos follow one rule. The
-    // ban on a switch on this screen (no setter, no "Hide score") stands.
-    expect(SCREEN).not.toMatch(/setProgressScanHideExactPreference/);
+  test('has the hide-exact control (F-261) and keeps one-week scan cadence', () => {
+    // F-261 (owner answer 11 Dec 2026, s2): the register's fix is a control for the hide-exact preference, which had
+    // no writer anywhere. LOC-1217 puts it on this screen; it writes the shared preference the Coach screen reads.
+    expect(SCREEN).toMatch(/setProgressScanHideExactPreference\(next\)/);
+    expect(SCREEN).toMatch(/Show weight and confidence/);
     expect(SCREEN).not.toMatch(/Hide score/);
     expect(SCREEN).toMatch(/PROGRESS_SCAN_MIN_INTERVAL_MS\s*=\s*7 \* 86400000/);
     expect(SCREEN).toMatch(/Best about a week apart/);
     expect(SCREEN).toMatch(/about a week apart/);
     expect(SCREEN).toMatch(/retake sooner if you are fixing photo quality/);
     expect(SCREEN).toMatch(/save photos today/);
-    expect(SCREEN).toMatch(/score may be less useful/);
+    expect(SCREEN).toMatch(/reading may be less useful/);
     expect(SCREEN).toMatch(/Use front, back and side photos/);
     expect(SCREEN).not.toMatch(/Save without estimate/);
     expect(SCREEN).not.toMatch(/at least a week apart|at least 1 week apart/);
@@ -72,9 +74,11 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     expect(SCREEN).toMatch(/Share comparison/);
   });
 
-  test('suppression gates scan deltas while scores stay visible otherwise', () => {
-    expect(SCREEN).toMatch(/const scoreValue = suppressed \? 'Hidden'/);
-    expect(SCREEN).toMatch(/assessment\?\.progressSignalLabel \|\| scan\?\.deltaExplanation\?\.trendSummary/);
+  // LOC-1217 (s4, F-107, F-108): the screen never reads the engine's stored sentences or labels (they carry "Slight
+  // drift" and point deltas); it reads the contract's change word, and suppression still withholds every cell.
+  test('suppression gates the cells, and no stored signal label or summary is read', () => {
+    expect(SCREEN).toMatch(/const fields = m\.scanSummary && !suppressed/);
+    expect(SCREEN).not.toMatch(/progressSignalLabel|trendSummary|deltaExplanation\?\.summary/);
   });
 
   // Weight-privacy law (moved from the deleted src/lib/progressScanCopy.js,
@@ -89,9 +93,8 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     // "it self-suppresses too" contract at the call site).
     expect(COMPARE).toMatch(/export function scanWeightLabel\(scan, \{ hideExact = false \} = \{\}\) \{\s*\n\s*if \(hideExact\) return null;/);
 
-    // ProgressScanHistoryCard.weightLabel: both suppressed and hideExact
-    // withhold it directly.
-    expect(HISTORY_CARD).toMatch(/function weightLabel\(scan, \{ suppressed = false, hideExact = false \} = \{\}\) \{\s*\n\s*if \(suppressed \|\| hideExact\) return 'Hidden';/);
+    // ProgressScanHistoryCard was retired and is deleted (LOC-1217: it
+    // drew the "N/100" score and band the owner removed, s4).
 
     // beforeAfterParams.buildBeforeAfterParams: showWeight is the founder-
     // approved Pro before/after exception's own gate; a suppressed caller
@@ -118,7 +121,7 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     // printed on every dated card beside three "Hidden" cells. Gating more
     // under suppression strengthens the weight-privacy law this test pins.
     expect(SCREEN).toMatch(
-      /const weightText = \(!suppressed && Number\.isFinite\(item\.weightKg\)\)\s*\?\s*formatBodyWeight\(item\.weightKg, bodyWeightUnits\)\s*:\s*null;/,
+      /const weightText = \(!suppressed && !hideExactScans && Number\.isFinite\(item\.weightKg\)\)\s*\?\s*formatBodyWeight\(item\.weightKg, bodyWeightUnits\)\s*:\s*null;/,
     );
     expect(SCREEN).toMatch(/import \{ formatBodyWeight \} from '\.\.\/lib\/units';/);
     expect(SCREEN).toMatch(/const bodyWeightUnits = useAppStore\(\(s\) => s\.bodyWeightUnits\);/);
@@ -135,9 +138,9 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     expect(SCREEN).toMatch(/setScanReview\(\{\s*name,\s*saved,\s*flow,\s*pose,\s*\}\);/);
     expect(SCREEN).toMatch(/previewApproved/);
     expect(SCREEN).not.toMatch(/Use this photo\?/);
-    expect(SCREEN).toMatch(/cancelable: false/);
-    expect(SCREEN).toMatch(/Front saved[\s\S]*cancelable: false/);
-    expect(SCREEN).toMatch(/Back saved[\s\S]*cancelable: false/);
+    // F-099 (LOC-1217): the "Front saved" and "Back saved" alerts are gone; the camera's inline banner says it.
+    expect(SCREEN).not.toMatch(/appAlert\('Front saved'|appAlert\('Back saved'/);
+    expect(SCREEN).toMatch(/setCaptureBanner\(\{/);
     expect(SCREEN).toMatch(/Retake/);
     expect(SCREEN).toMatch(/const deleted = await deleteProgressScanSession\(userId, scanId, \{ deleteFiles: true \}\)/);
     expect(SCREEN).toMatch(/if \(!deleted\) throw new Error\('progress_scan_discard_failed'\)/);
@@ -161,7 +164,8 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     expect(SCREEN).toMatch(/async function abandonLapsedScanFlow\(flow, name = null, saved = null\) \{/);
     expect(SCREEN).not.toMatch(/canWrite/);
     // Still called for a genuinely cancelled/failed pick, not a tier flip.
-    expect(SCREEN).toMatch(/if \(result\?\.canceled\) \{\s*await abandonLapsedScanFlow\(flow\);/);
+    // F-099: cancelling the optional side photo finishes the set instead.
+    expect(SCREEN).toMatch(/if \(result\?\.canceled\) \{[\s\S]{0,260}if \(pose === 'side'\)[\s\S]{0,120}await finishScan\(flow\.scanId\);[\s\S]{0,60}\}\s*await abandonLapsedScanFlow\(flow\);/);
   });
 
   test('viewer delete detaches scan analysis before deleting the source photo', () => {

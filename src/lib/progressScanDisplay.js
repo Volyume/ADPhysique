@@ -23,7 +23,6 @@ export function progressScanScoreForDisplay(scanOrAssessment = null) {
   return clampedDisplayScore(assessment?.visualLeannessScore);
 }
 
-export function formatVolyumeScore(value) {
-  const n = clampedDisplayScore(value);
-  return n == null ? null : `${n}/100`;
-}
+// s4 (owner answer 11 Dec 2026, F-105, F-108): there is deliberately no
+// "N/100" formatter. No surface shows the number; the score above is read
+// only by internal comparison and export code, never drawn.

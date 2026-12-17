@@ -40,7 +40,6 @@ const TOUCHED = [
   'screens/ProgressPhotosScreen.js',
   'components/ProgressPhotoViewer.js',
   'components/ProgressPhotoCompare.js',
-  'components/ProgressScanHistoryCard.js',
   'components/ProgressScanCompare.js',
   'components/BeforeAfterShareSheet.js',
   'components/PhotoDetailsSheet.js',

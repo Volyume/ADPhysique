@@ -455,7 +455,7 @@ async function clearLoggedSets(seed) {
   }
 }
 const INTERACT_CLEANUP = { logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, typeAndLogCompanionSet: clearLoggedSets, showSuggestionToast: clearLoggedSets };
-const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks };
+const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks, progressScans: clearProgressScans };
 // LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
 // isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
 async function prepareCoachingNotSet() {
@@ -502,7 +502,55 @@ async function clearPastBlocks(seed) {
   const d = await require('../../src/lib/database').db();
   await d.runAsync("DELETE FROM mesocycles WHERE user_id = ? AND id LIKE 'paper-render-past-%'", [seed.userId]);
 }
-const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, allergenMilk: prepareAllergenMilk, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks };
+// LOC-1217 (F-105..F-110, F-261): the photos screen with two saved, scored check-ins, the state the persona does not
+// reach (it has no saved photos). Rows go in through SQL in the shape finishProgressScanSession stores, and the photo
+// folder listing is answered for this user only; the cleanup removes both, so no later screen sees them.
+const SCAN_POSES = ['front', 'side', 'back'];
+async function prepareProgressScans(seed) {
+  const d = await require('../../src/lib/database').db();
+  const fs = require('expo-file-system/legacy');
+  const { upsertPhotoMeta } = require('../../src/lib/progressPhotoMeta');
+  const names = [];
+  const sets = [[28, 64, 'Lean', 'medium'], [7, 66, 'Lean', 'high']];
+  for (let i = 0; i < sets.length; i += 1) {
+    const [ago, score, band, tier] = sets[i];
+    const t = NOW_MS - ago * NOW_DAYS;
+    const signals = { physiqueAssessment: { visualLeannessScore: score, leannessBandLabel: band, scanConfidenceTier: tier } };
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync(
+      `INSERT INTO progress_scan_sessions (id, user_id, captured_at, status, analysis_status, required_poses_complete,
+        trend_direction, trend_magnitude_pct_points, quality_label, signals_json, created_at, updated_at)
+       VALUES (?, ?, ?, 'complete', 'measured', 1, ?, ?, 'good', ?, ?, ?)`,
+      [`paper-render-scan-${i}`, seed.userId, t, i ? 'leaner' : null, i ? -0.6 : null, JSON.stringify(signals), t, t],
+    );
+    for (let p = 0; p < SCAN_POSES.length; p += 1) {
+      const name = `${t + p}.jpg`;
+      names.push(name);
+      // eslint-disable-next-line no-await-in-loop
+      await d.runAsync(
+        'INSERT INTO progress_scan_assets (id, scan_id, user_id, pose, photo_name, uri, taken_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [`paper-render-scan-${i}-${p}`, `paper-render-scan-${i}`, seed.userId, SCAN_POSES[p], name, `/tmp/${name}`, t + p, t + p],
+      );
+      // eslint-disable-next-line no-await-in-loop
+      await upsertPhotoMeta(seed.userId, name, { pose: SCAN_POSES[p], takenAt: t + p });
+    }
+  }
+  global.__PAPER_RENDER_SCAN_NAMES__ = names.slice();
+  fs.readDirectoryAsync.mockImplementation((dir) => Promise.resolve(String(dir).includes('/users/') ? names.slice() : []));
+}
+async function clearProgressScans(seed) {
+  const { deletePhotoMeta } = require('../../src/lib/progressPhotoMeta');
+  const d = await require('../../src/lib/database').db();
+  await d.runAsync("DELETE FROM progress_scan_assets WHERE user_id = ? AND id LIKE 'paper-render-scan-%'", [seed.userId]);
+  await d.runAsync("DELETE FROM progress_scan_sessions WHERE user_id = ? AND id LIKE 'paper-render-scan-%'", [seed.userId]);
+  for (const name of global.__PAPER_RENDER_SCAN_NAMES__ || []) {
+    // eslint-disable-next-line no-await-in-loop
+    await deletePhotoMeta(seed.userId, name);
+  }
+  global.__PAPER_RENDER_SCAN_NAMES__ = null;
+  require('expo-file-system/legacy').readDirectoryAsync.mockImplementation(() => Promise.reject(new Error('paper-render: no folder listing')));
+}
+const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, allergenMilk: prepareAllergenMilk, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the

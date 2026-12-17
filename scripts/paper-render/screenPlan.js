@@ -289,6 +289,10 @@ function buildPlan(ctx) {
       // LOC-1207 (F-260): milk set as an allergen; a scanned milk food opens the sheet with the allergen line.
       { suffix: 'allergen', prepareKey: 'allergenMilk', params: { mealSlot: 'lunch', scannedFood: { food_ref: 'off:milk', name: 'Semi-skimmed milk', source: 'off', serving_g: 200, serving_label: 'glass', kcal_100g: 46, protein_100g: 3.4, carbs_100g: 4.8, fat_100g: 1.7 } }, note: 'the amount sheet for a food whose name matches an allergen the person set' },
     ],
+    // LOC-1217: two saved, scored check-ins (the persona has none), so the score, band, drift and reveal rows show.
+    ProgressPhotosScreen: [
+      { suffix: 'with-scans', prepareKey: 'progressScans', note: 'two saved check-ins with readings: no score, band, drift or reveal is drawn' },
+    ],
     ScanBarcodeScreen: [
       { suffix: 'permission', prepareKey: 'cameraPermission', note: 'before camera access is given' },
       // LOC-1119: the lookup state, the "Looking it up" badge drawn beside the torch.

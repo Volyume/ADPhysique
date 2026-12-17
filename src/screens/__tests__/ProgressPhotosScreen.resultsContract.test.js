@@ -177,14 +177,13 @@ function photosFor(scanEntry) {
 }
 
 async function render(scans, {
-  tier = 'pro', suppressed = false, meaningMomentSeen = true,
+  tier = 'pro', suppressed = false, hideExact = false,
 } = {}) {
   useAppStore.mockImplementation((sel) => sel({ accessibility: { reduceMotion: false }, tier, user: { id: 'u-test' } }));
   useAppStore.getState = () => ({ tier, user: { id: 'u-test' } });
   usePhotoSuppression.mockReturnValue(suppressed);
   await AsyncStorage.clear();
-  if (meaningMomentSeen) await AsyncStorage.setItem('@volyume_progress_scan_meaning_moment_seen', 'true');
-  await AsyncStorage.setItem(PROGRESS_SCAN_HIDE_EXACT_KEY, 'false');
+  await AsyncStorage.setItem(PROGRESS_SCAN_HIDE_EXACT_KEY, hideExact ? 'true' : 'false');
   const photos = scans.flatMap(photosFor);
   listProgressPhotos.mockResolvedValue(photos);
   listProgressScanEntries.mockResolvedValue(scans);
@@ -196,44 +195,27 @@ async function render(scans, {
 
 afterEach(() => jest.clearAllMocks());
 
-describe('Tier rendered contract on the score row (scoring blueprint §5 table)', () => {
-  test('High: score, band, confidence chip and trend all render', async () => {
-    const s = scan('s-high', { ts: TS, tier: 'high', score: 74 });
+// LOC-1217 (owner answer 11 Dec 2026, s4: F-105, F-106, F-108, F-110). Before LOC-1217 the card printed "74/100" for
+// High and Moderate and held a Low-tier number behind a "Show anyway" reveal.
+describe('Tier rendered contract on the set: no number, no band, no reveal, at any tier', () => {
+  test.each([
+    ['high', 'High'],
+    ['moderate', 'Moderate'],
+    ['low', 'Low'],
+  ])('%s: the change word and the tier word render; no number, band or reveal', async (tier, word) => {
+    const s = scan(`s-${tier}`, { ts: TS, tier, score: 61 });
     const tree = await render([s]);
     const cardText = flattenText(checkInFor(tree, TS));
-    expect(cardText).toContain('74/100');
+    expect(cardText).toContain('ChangeStarting set');
     // LOC-867: the cell is labelled "Confidence", so its value is the one word, never "Confidence High confidence".
-    expect(cardText).toContain('ConfidenceHigh');
-    expect(cardText).not.toContain('High confidence');
+    expect(cardText).toContain(`Confidence${word}`);
+    expect(cardText).not.toMatch(/61|\/100|Defined|Show anyway|Score/);
+    const reveal = setInstance(tree, TS).findAll((n) => typeof n.props?.accessibilityLabel === 'string'
+      && /Show anyway|Score hidden/.test(n.props.accessibilityLabel));
+    expect(reveal).toHaveLength(0);
   });
 
-  test('Moderate: score and confidence chip render', async () => {
-    const s = scan('s-mod', { ts: TS, tier: 'moderate', score: 61 });
-    const tree = await render([s]);
-    const cardText = flattenText(checkInFor(tree, TS));
-    expect(cardText).toContain('61/100');
-    expect(cardText).toContain('ConfidenceModerate');
-  });
-
-  test('Low: the integer is gated behind "Show anyway"; tapping it reveals the score', async () => {
-    const s = scan('s-low', { ts: TS, tier: 'low', score: 61 });
-    const tree = await render([s]);
-    let cardText = flattenText(checkInFor(tree, TS));
-    expect(cardText).toContain('ConfidenceLow');
-    expect(cardText).not.toContain('61/100');
-    expect(cardText).toContain('Show anyway');
-
-    // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    const revealButton = setInstance(tree, TS).findAll((n) => typeof n.props?.accessibilityLabel === 'string'
-      && n.props.accessibilityLabel.includes('Score hidden until you choose Show anyway')
-      && typeof n.props.onPress === 'function')[0];
-    expect(revealButton).toBeTruthy();
-    await act(async () => { revealButton.props.onPress(); });
-    cardText = flattenText(checkInFor(tree, TS));
-    expect(cardText).toContain('61/100');
-  });
-
-  test('Not enough: no score, no band claim, confidence chip says so', async () => {
+  test('Not enough: no number, and the confidence cell says so', async () => {
     const s = scan('s-none', { ts: TS, score: null });
     const tree = await render([s]);
     const cardText = flattenText(checkInFor(tree, TS));
@@ -242,24 +224,41 @@ describe('Tier rendered contract on the score row (scoring blueprint §5 table)'
   });
 });
 
-describe('Confidence chip regression guard: a score never renders without its tier', () => {
-  test.each([
-    ['high', 'High'],
-    ['moderate', 'Moderate'],
-  ])('when the %s tier score renders, its tier word renders under the Confidence label in the same card', async (tier, word) => {
-    const s = scan(`s-${tier}`, { ts: TS, tier, score: 68 });
-    const tree = await render([s]);
-    const cardText = flattenText(checkInFor(tree, TS));
-    expect(cardText).toContain('68/100');
-    // This assertion is the guard: if the Confidence cell were ever removed
-    // or the chip label demoted (e.g. rendered empty), this fails while the
-    // score assertion above keeps passing.
-    expect(cardText).toContain(`Confidence${word}`);
+// F-261 (owner answer 11 Dec 2026, s2): the hide-exact preference had no control and this screen ignored it. Its
+// control now sits on this screen, and the set's exact figures (the weight and the confidence) follow it.
+describe('the hide-exact control (F-261)', () => {
+  test('on: no confidence cell and no weight; the control turns it off and stores the choice', async () => {
+    const s = scan('s-hide', { ts: TS, tier: 'high', score: 61 });
+    const tree = await render([s], { hideExact: true });
+    let cardText = flattenText(checkInFor(tree, TS));
+    expect(cardText).toContain('ChangeStarting set');
+    expect(cardText).not.toContain('Confidence');
+    const toggle = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Show weight and confidence on your photo sets'
+      && typeof n.props.onPress === 'function')[0];
+    expect(toggle).toBeTruthy();
+    await act(async () => { toggle.props.onPress(); });
+    await flush();
+    expect(await AsyncStorage.getItem(PROGRESS_SCAN_HIDE_EXACT_KEY)).toBe('false');
+    cardText = flattenText(checkInFor(tree, TS));
+    expect(cardText).toContain('ConfidenceHigh');
+  });
+
+  test('off: the control reads Hide, and turning it on stores true', async () => {
+    const tree = await render([scan('s-show', { ts: TS, tier: 'high', score: 61 })]);
+    const toggle = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Hide weight and confidence on your photo sets'
+      && typeof n.props.onPress === 'function')[0];
+    await act(async () => { toggle.props.onPress(); });
+    await flush();
+    expect(await AsyncStorage.getItem(PROGRESS_SCAN_HIDE_EXACT_KEY)).toBe('true');
+    expect(flattenText(checkInFor(tree, TS))).not.toContain('Confidence');
+  });
+
+  test('under the withhold the control is not drawn', async () => {
+    const tree = await render([scan('s-supp2', { ts: TS, tier: 'high', score: 61 })], { suppressed: true });
+    expect(tree.root.findAll((n) => n.props?.testID === 'photo-hide-exact-toggle')).toHaveLength(0);
   });
 });
 
-// LOC-867 (F-116, the brief's "without repetition"): the stored copySummary of a scored set is the four figures written out
-// as templated copy. The set already draws them as fields, so the receipt must not print them a second time.
 describe('A scored set prints its figures once (F-116)', () => {
   const { progressScanAssessmentCopy } = require('../../lib/progressScanAnalysis');
   const withRealCopy = (id, opts) => {
@@ -272,8 +271,7 @@ describe('A scored set prints its figures once (F-116)', () => {
     expect(s.copySummary).toMatch(/Scan Confidence:.*Progress Signal:/); // the producer's real wording
     const tree = await render([s]);
     const text = flattenText(checkInFor(tree, TS));
-    expect(text.match(/74\/100/g)).toHaveLength(1);
-    expect(text).not.toMatch(/Scan Confidence|Progress Signal|Volyume Score 74|Lean band|Defined band/);
+    expect(text).not.toMatch(/\/100|Scan Confidence|Progress Signal|Volyume Score|Lean band|Defined band/);
   });
 
   test('the calibration honesty line still shows when the anchor engaged', async () => {
@@ -281,12 +279,13 @@ describe('A scored set prints its figures once (F-116)', () => {
     const tree = await render([s]);
     const text = flattenText(checkInFor(tree, TS));
     expect(text).toContain('Scoring is still being calibrated for your build');
-    expect(text.match(/61\/100/g)).toHaveLength(1);
+    expect(text).not.toMatch(/\/100/);
   });
 
-  test('the Volyume Score (i) is there with one set, beside the figures it explains', async () => {
+  test('the (i) is there with one set, beside the figures it explains, and repeats the disclosure (F-100)', async () => {
     const tree = await render([scan('s-one', { ts: TS, tier: 'high', score: 74 })]);
-    expect(flattenText(tree.toJSON())).toContain('The Volyume Score is worked out from your own photos');
+    expect(flattenText(tree.toJSON())).toContain('Volyume reads your own photos, with your height and weight');
+    expect(flattenText(tree.toJSON())).toContain('It gives no score and no body rating.');
   });
 });
 
@@ -331,7 +330,7 @@ describe('Recalibration note: renders once for a migrated assessment, never agai
   test('first encounter: the note renders and the scan id is persisted as seen', async () => {
     const tree = await render([legacyScan()]);
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('Scores were recalibrated in an update. Your photos are unchanged.');
+    expect(text).toContain('Photo readings were recalibrated in an update. Your photos are unchanged.');
     await flush();
     const stored = JSON.parse((await AsyncStorage.getItem('@volyume_progress_scan_recalibration_seen_ids')) || '[]');
     expect(stored).toContain('s-legacy');
@@ -340,7 +339,6 @@ describe('Recalibration note: renders once for a migrated assessment, never agai
   test('a future mount (already marked seen in storage) never shows the note again', async () => {
     await AsyncStorage.clear();
     await AsyncStorage.setItem('@volyume_progress_scan_recalibration_seen_ids', JSON.stringify(['s-legacy']));
-    await AsyncStorage.setItem('@volyume_progress_scan_meaning_moment_seen', 'true');
     await AsyncStorage.setItem(PROGRESS_SCAN_HIDE_EXACT_KEY, 'false');
     const s = legacyScan();
     listProgressPhotos.mockResolvedValue(photosFor(s));
@@ -351,43 +349,19 @@ describe('Recalibration note: renders once for a migrated assessment, never agai
     let tree;
     await act(async () => { tree = create(<ProgressPhotosScreen navigation={nav} />); });
     await flush();
-    expect(flattenText(tree.toJSON())).not.toContain('Scores were recalibrated in an update.');
+    expect(flattenText(tree.toJSON())).not.toContain('Photo readings were recalibrated in an update.');
   });
 });
 
-describe('Meaning moment: shown once before the first score render, persists dismissal, blocks nothing else', () => {
-  test('shown when a score exists and it has never been seen', async () => {
-    const s = scan('s-meaning', { ts: TS, tier: 'high', score: 74 });
-    const tree = await render([s], { meaningMomentSeen: false });
+// p9 / F-100 (LOC-1217): the explainer used to open on its own after the first score. It is now the disclosure asked
+// before the first capture (ProgressPhotosScreen.addFlow.test.js pins that), so a scored set never opens it.
+describe('the disclosure never opens on its own after a set is read', () => {
+  test('a scored set on a device that never agreed: the disclosure stays closed until Add or About is pressed', async () => {
+    const tree = await render([scan('s-meaning', { ts: TS, tier: 'high', score: 74 })]);
+    expect(meaningMomentOpen(tree)).toBe(false);
+    const about = tree.root.findAll((n) => n.props?.accessibilityLabel === 'About photo readings' && typeof n.props.onPress === 'function')[0];
+    await act(async () => { about.props.onPress(); });
     expect(meaningMomentOpen(tree)).toBe(true);
-    const text = flattenText(tree.toJSON());
-    expect(text).toContain('Before your first score');
-    expect(text).toContain('It is not a body fat measurement, a medical assessment, or a comparison with anyone else.');
-  });
-
-  test('pressing Understood persists the dismissal and closes the moment; the timeline stays usable underneath', async () => {
-    const s = scan('s-meaning2', { ts: TS, tier: 'high', score: 74 });
-    const tree = await render([s], { meaningMomentSeen: false });
-    const understood = tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string'
-      && n.props.accessibilityLabel === 'Understood' && typeof n.props.onPress === 'function')[0];
-    expect(understood).toBeTruthy();
-    await act(async () => { understood.props.onPress(); });
-    await flush();
-    expect(await AsyncStorage.getItem('@volyume_progress_scan_meaning_moment_seen')).toBe('true');
-    expect(meaningMomentOpen(tree)).toBe(false);
-    // The scored timeline card is still there and interactive underneath.
-    expect(flattenText(checkInFor(tree, TS))).toContain('74/100');
-  });
-
-  test('never shown once already seen, even with a score present', async () => {
-    const s = scan('s-meaning3', { ts: TS, tier: 'high', score: 74 });
-    const tree = await render([s], { meaningMomentSeen: true });
-    expect(meaningMomentOpen(tree)).toBe(false);
-  });
-
-  test('never shown with no scored scans yet', async () => {
-    const s = scan('s-unscored', { ts: TS, score: null });
-    const tree = await render([s], { meaningMomentSeen: false });
-    expect(meaningMomentOpen(tree)).toBe(false);
+    expect(flattenText(tree.toJSON())).toContain('Before your first photos');
   });
 });

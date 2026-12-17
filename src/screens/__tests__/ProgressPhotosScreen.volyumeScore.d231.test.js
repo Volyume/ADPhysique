@@ -172,9 +172,10 @@ afterEach(() => jest.clearAllMocks());
 // card says once, in one line and naming no reason, that those four figures
 // are hidden. Same protection as the old four "Hidden" cells: no figure, no
 // cell, only the one line.
-function expectFiguresHiddenOnce(card) {
+// LOC-1217 (F-102): the one line now says why: calm mode by the register's words, anything else by the plain line.
+function expectFiguresHiddenOnce(card, line = 'Scores are off for now, to keep this space calm.') {
   expect(card).toContain('testID":"photo-figures-hidden"');
-  expect(card.split('The score, leanness, change and confidence figures are hidden.')).toHaveLength(2);
+  expect(card.split(line)).toHaveLength(2);
   for (const label of ['Score', 'Leanness', 'Change', 'Confidence']) expect(card).not.toContain(`"${label}"`);
   expect(card).not.toContain('"Hidden"'); // the word as a cell's value (an icon's accessibilityElementsHidden is not a cell)
 }
@@ -191,13 +192,14 @@ function tooltips(tree) {
 }
 
 describe('D231: the Volyume Score lives on Progress photos, with its show rule', () => {
-  test('the newest set card prints Score, Leanness, Change and Confidence from the scan', async () => {
+  // LOC-1217 (owner answer 11 Dec 2026, s4): the number and the band ladder are no longer shown (F-105, F-108).
+  test('the newest set card prints Change and Confidence from the scan, and no score or band', async () => {
     const scans = [eligibleScan('scan-new', NEW)];
     const tree = await render([NEW, OLD], { scans });
     const card = JSON.stringify(checkInFor(tree, NEW));
-    expect(card).toContain('66/100');
-    expect(card).toContain('Lean');
-    for (const label of ['Score', 'Leanness', 'Change', 'Confidence']) expect(card).toContain(`"${label}"`);
+    expect(card).not.toMatch(/66|\/100|"Lean"/);
+    for (const label of ['Change', 'Confidence']) expect(card).toContain(`"${label}"`);
+    for (const label of ['Score', 'Leanness']) expect(card).not.toContain(`"${label}"`);
     expect(card).not.toContain('"Hidden"'); // the word as a cell's value (an icon's accessibilityElementsHidden is not a cell)
   });
 
@@ -229,7 +231,7 @@ describe('D231: the Volyume Score lives on Progress photos, with its show rule',
     await flush();
     const card = JSON.stringify(checkInFor(tree, NEW));
     expect(card).not.toContain('66/100');
-    expectFiguresHiddenOnce(card);
+    expectFiguresHiddenOnce(card, 'Scores are off while you have calmer mode on.');
   });
 
   test('this screen never reads or prints a body fat percentage (the old tile\'s fall-through has no counterpart)', () => {
@@ -241,8 +243,9 @@ describe('D231: the Volyume Score lives on Progress photos, with its show rule',
     expect(SOURCE).toMatch(/import usePhotoSuppression from '\.\.\/hooks\/usePhotoSuppression'/);
     expect(SOURCE).toMatch(/const photoSuppressed = usePhotoSuppression\(userId\);/);
     expect(SOURCE).toMatch(/const suppressed = photoSuppressed \|\| calm;/);
-    expect(SOURCE).toMatch(/const scoreValue = suppressed \? 'Hidden'/);
-    expect(SOURCE).toMatch(/const signalValue = suppressed\s*\?\s*'Hidden'/);
-    expect(SOURCE).toMatch(/const confidenceValue = suppressed \? 'Hidden'/);
+    // LOC-1217: the cells are built through the contract under the same verdict and drawn only outside it.
+    expect(SOURCE).toMatch(/buildScoreTierContract\(scan, \{ suppressed \}\)/);
+    expect(SOURCE).toMatch(/const fields = m\.scanSummary && !suppressed/);
+    expect(SOURCE).toMatch(/const cells = m\.scanSummary && !suppressed \? m\.scanSummary : null;/);
   });
 });
