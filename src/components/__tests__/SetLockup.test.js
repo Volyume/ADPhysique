@@ -205,9 +205,9 @@ describe('the sites that write or draw a set use the one helper and the one comp
     expect(read('screens/ExerciseDetailScreen.js')).toContain('kg(Math.round(raw), { units })');
     // RE-POINTED (LOC-868, F-245): the narrative's own `kg(tonnage, { units })` sentence is gone (it
     // restated the stat); the "Total weight lifted" stat is the one tonnage figure.
-    expect(read('screens/BlockReflectionScreen.js')).toContain('kg(data.tonnage, { units })');
+    expect(read('screens/BlockReflectionScreen.js')).toContain('loadTotal(data.tonnage, units)');
     expect(read('screens/LiftProgressScreen.js')).toContain('kg(Math.max(0, level.nextTarget - Number(bestE1rm)), { units, maxDp: 1 })');
-    expect(read('screens/YearOfLiftsScreen.js')).toContain('kg(lifetime.tonnage, { units: u })');
+    expect(read('screens/YearOfLiftsScreen.js')).toContain('loadTotal(lifetime.tonnage, u)');
     // RE-POINTED (LOC-1090, F-174): the warm-up words go through showLoad (gymLoad), which writes with kg().
     expect(read('components/workout/session/SessionSheets.js')).toContain('showLoad(working, units)');
     expect(read('screens/ActiveWorkoutScreen.js')).toContain('showLoad(warmupEntryWeight, loadUnit)');
@@ -245,17 +245,17 @@ describe('the sites that write or draw a set use the one helper and the one comp
   // highlight, the routine's starting weight and the recomp hero figure were
   // the last lifted-weight displays that joined a number and a unit by hand.
   test('block lift gains, the share highlight and the routine start weight go through kg()', () => {
-    expect(read('components/community/PostCard.js')).toContain("+${kg(l?.deltaKg ?? 0, { units: l?.units ?? 'kg' })}");
-    expect(read('components/community/PostRow.js')).toContain('+${kg(l?.deltaKg ?? 0,');
+    expect(read('components/community/PostCard.js')).toContain('+${kg(w(l?.deltaKg ?? 0, l?.units)');
+    expect(read('components/community/PostRow.js')).toContain('+${kg(viewerUnits ?');
     expect(read('lib/sessionShareData.js')).toContain('Lifted ${kg(more,');
-    expect(read('screens/RoutineDetailScreen.js')).toContain('Start: {kg(routineExercise.startingWeight)}');
+    expect(read('screens/RoutineDetailScreen.js')).toContain('Start: {kg(routineExercise.startingWeight, { units })}');
     expect(read('screens/RoutineDetailScreen.js')).not.toContain('startingWeight} kg');
     expect(read('lib/recompReframe.js')).toContain('heroValue: weightFigure(');
   });
 
   test('weight-only strings in Community and History go through kg()', () => {
-    expect(read('components/community/PostCard.js')).toContain('kg(p.previousBest');
-    expect(read('components/community/PostRow.js')).toContain('kg(p.previousBest');
+    expect(read('components/community/PostCard.js')).toContain('kg(w(p.previousBest)');
+    expect(read('components/community/PostRow.js')).toContain('kg(w(p.previousBest)');
     // RE-POINTED (LOC-1090, F-174): the exercise detail's one producer is showLoad (gymLoad), which writes with kg().
     expect(read('components/workout/exerciseDetail/parts.js')).toContain('showLoad(weight, units)');
   });

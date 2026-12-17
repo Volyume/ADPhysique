@@ -48,7 +48,7 @@ import {
 } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import { todayLocalKey, localDayKey } from '../../lib/dayKey';
-import { formatNumber, formatWithUnit, kg, kgByReps } from '../../lib/format';
+import { formatNumber, formatWithUnit, kg, kgByReps, loadTotal, toStoredKg } from '../../lib/format';
 import { postTimeLabel } from '../../lib/community/postTime';
 import { respectFailureLine } from '../../lib/community/restriction';
 import { useInPage } from './pageContext';
@@ -82,16 +82,20 @@ function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
  *
  * @returns {{achievement: string, stats: string, extra: string, record: boolean, noteRest: string}}
  */
-export function postRowLines(post, { detail = false } = {}) {
+export function postRowLines(post, { detail = false, viewerUnits = null } = {}) {
   const p = post?.payload ?? {};
   const caption = typeof post?.caption === 'string' ? post.caption.trim() : '';
-  const units = p.units === 'lbs' ? 'lbs' : 'kg';
+  const payloadUnits = p.units === 'lbs' ? 'lbs' : 'kg';
+  // F-174: with a viewer unit, every figure is read as its payload's own unit and
+  // written in the viewer's (a kilogram post reads in pounds for a pound reader).
+  const units = viewerUnits ?? payloadUnits;
+  const w = (v) => (viewerUnits ? toStoredKg(v, payloadUnits) : v);
   switch (post?.kind) {
     case 'pr': {
-      const lift = `${p.exerciseName ?? 'Lift'} ${kgByReps(p.weight, p.reps, { units, noLoad: null })}`.trim();
+      const lift = `${p.exerciseName ?? 'Lift'} ${kgByReps(w(p.weight), p.reps, { units, noLoad: null })}`.trim();
       return {
         achievement: lift,
-        stats: p.previousBest ? `was ${kg(p.previousBest, { units })}` : '',
+        stats: p.previousBest ? `was ${kg(w(p.previousBest), { units })}` : '',
         extra: '',
         record: true,
         noteRest: caption,
@@ -105,7 +109,7 @@ export function postRowLines(post, { detail = false } = {}) {
       const stats = [
         minutes > 0 ? `${minutes} min` : null,
         sets > 0 ? plural(sets, 'set', 'sets') : null,
-        volume > 0 ? formatWithUnit(formatNumber(Math.round(volume)), units) : null,
+        volume > 0 ? (viewerUnits ? loadTotal(w(volume), units) : formatWithUnit(formatNumber(Math.round(volume)), units)) : null,
         prCount > 0 ? plural(prCount, 'PR', 'PRs') : null,
       ].filter(Boolean).join(MIDDOT);
       return {
@@ -125,7 +129,7 @@ export function postRowLines(post, { detail = false } = {}) {
       ].filter(Boolean).join(MIDDOT);
       const lifts = detail && Array.isArray(p.lifts) ? p.lifts.slice(0, 3) : [];
       const gains = lifts
-        .map((l) => `${l?.exerciseName ?? 'Lift'} +${kg(l?.deltaKg ?? 0, { units: l?.units === 'lbs' ? 'lbs' : 'kg' })}`)
+        .map((l) => `${l?.exerciseName ?? 'Lift'} +${kg(viewerUnits ? toStoredKg(l?.deltaKg ?? 0, l?.units) : (l?.deltaKg ?? 0), { units: viewerUnits ?? (l?.units === 'lbs' ? 'lbs' : 'kg') })}`)
         .join(MIDDOT);
       return { achievement: p.planName || 'Block complete', stats, extra: gains, record: false, noteRest: caption };
     }
@@ -164,6 +168,7 @@ export default function PostRow({
   const inPage = useInPage();
   const toast = useToast();
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
+  const viewerUnits = useAppStore((s) => s.units) === 'lbs' ? 'lbs' : 'kg';
   const post = item?.post;
   const serverMine = !!item?.myReaction;
   const serverCount = count(post?.reaction_count);
@@ -180,7 +185,7 @@ export default function PostRow({
   const name = author ? (author.display_name || author.handle || 'A lifter') : 'A lifter';
   const {
     achievement, stats, extra, record, noteRest,
-  } = postRowLines(post, { detail });
+  } = postRowLines(post, { detail, viewerUnits });
   const mine = local ? local.mine : serverMine;
   const respects = local ? local.count : serverCount;
   const comments = count(post.comment_count);

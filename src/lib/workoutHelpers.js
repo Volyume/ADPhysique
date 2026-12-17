@@ -351,7 +351,7 @@ export function formatSeconds(total) {
  * one set grammar (kgByReps: "72.5 kg × 8") with the 1RM estimate shown.
  *
  * @param {object} set            logged set ({ weight, actualReps|reps })
- * @param {string} units          the user's gym unit label (kg)
+ * @param {string} units          the unit the person reads gym weights in ('kg' | 'lbs'); the set's weight is stored kg
  * @param {string} exerciseType   the parent exercise's type
  * @returns {{ text: string, showE1RM: boolean }}
  */
@@ -366,7 +366,8 @@ export function formatLoggedSet(set, units, exerciseType = 'weight_reps') {
   }
   if (type === 'distance') {
     // Distance unit mirrors SetEntry: metric users get metres, others yards.
-    const distUnit = units === 'kg' ? 'm' : 'yd';
+    // Distance is stored in metres whatever unit gym weights are read in.
+    const distUnit = 'm';
     const dist = set.weight ?? 0;
     return { text: `${dist}${distUnit} · ${formatSeconds(reps)}`, showE1RM: false };
   }

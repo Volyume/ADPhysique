@@ -106,9 +106,11 @@ describe('scope: the logger only', () => {
   const FORMAT = read('lib/format.js');
   const SCREEN = read('screens/ActiveWorkoutScreen.js');
 
-  test('the store gym unit is still kilograms for every other surface, and format.js is untouched by this piece', () => {
-    expect(STORE).toMatch(/\n  units: 'kg',\n/);
-    expect(FORMAT).not.toMatch(/gymLoad/);
+  // LOC-1210 (F-174, 20c-3) supersedes the "logger only" scope: the store gym unit follows the body
+  // unit and format.js converts at the producer. LOC-1210's own suite pins both.
+  test('the store gym unit follows the body unit and format.js owns the kg to lb conversion', () => {
+    expect(STORE).toMatch(/gymUnitFor\(state\.bodyWeightUnits\)/);
+    expect(FORMAT).toMatch(/export const KG_PER_LB = 0\.45359237/);
   });
   test('the logger types and stores through the one helper: pounds typed become kilograms in the entry', () => {
     expect(SCREEN).toMatch(/const entryUnit = gymUnitFor\(bodyWeightUnits\)/);

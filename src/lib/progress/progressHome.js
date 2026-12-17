@@ -15,12 +15,11 @@
  *     reads.
  * No target, floor or coaching verdict is produced here.
  *
- * Gym loads are stored in the person's own unit (`units`, kg or lbs) and are
- * drawn as such with a no-break space ("100 kg"), never converted: the
- * kg-to-lb `formatLoad` of displayFormat.js is for values held in kg, which
- * body weight is (`formatBodyWeight` in units.js) and a gym load is not.
+ * Gym loads are STORED in kilograms and written in the person's own unit (`units`, kg or lbs), converted by format.loadIn, and are
+ * drawn with a no-break space ("100 kg", "220.5 lb"). Body weight is a
+ * separate path: `formatBodyWeight` in units.js, not the gym-load producer.
  */
-import { formatNumber, NBSP } from '../format';
+import { formatNumber, loadIn, NBSP } from '../format';
 import { formatCount, formatDate, joinFigureUnit } from '../displayFormat';
 import { formatBodyWeight, formatApproxBodyWeightRate } from '../units';
 import { bodyPillarCopy } from './pillars';
@@ -45,7 +44,8 @@ const unitWord = (units) => (units === 'lbs' ? 'lb' : 'kg');
  */
 export function formatGymLoad(value, units = 'kg') {
   if (value == null || !Number.isFinite(Number(value))) return '';
-  return `${formatNumber(Number(value))}${NBSP}${unitWord(units)}`;
+  // `value` is stored kilograms; pounds are converted here (F-174).
+  return `${formatNumber(Number(loadIn(value, units)))}${NBSP}${unitWord(units)}`;
 }
 
 /**

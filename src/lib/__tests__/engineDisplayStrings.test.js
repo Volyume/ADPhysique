@@ -178,7 +178,7 @@ if (process.env.GEN_GOLDEN === '1') {
     });
     test('record labels', () => {
       expect(now.prs.heaviestKg.labels).toContain(`New heaviest weight: ${set(80, 5)}`);
-      expect(now.prs.heaviestLbs.labels).toContain(`New heaviest weight: ${set(185, 5, 'lb')}`);
+      expect(now.prs.heaviestLbs.labels).toContain(`New heaviest weight: ${set(407.9, 5, 'lb')}` /* F-174: 185 stored kg read in pounds */);
       expect(now.prs.plate.labels).toContain(`New heaviest weight: ${set(72.25, 6)}`);
       expect(now.prs.mostReps.labels).toContain(`Most reps at 60${NB}kg: 12 reps`);
       expect(now.prs.assisted.labels).toContain(`New best: 30${NB}kg assistance${GAP}×${GAP}8 reps`);

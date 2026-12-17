@@ -82,5 +82,13 @@ describe('Coaching (D2)', () => {
     expect(render(<TodayCoaching latestReview={null} nextCheckIn={null} />).toJSON()).toBeNull();
     const r = render(<TodayCoaching latestReview={null} nextCheckIn={{ countdown: 'Check-in is open', onPress: () => {} }} />);
     expect(text(r)).toBe('Coaching|Next check-in|Check-in is open');
+    // F-127: the plain row until the check-in is flagged open; then it carries its own "Check in" action.
+    expect(hosts(r, (n) => n.props.testID === 'today-checkin-action')).toHaveLength(0);
+    const open = render(<TodayCoaching latestReview={null} nextCheckIn={{ countdown: 'Check-in is open', open: true, onPress: () => {} }} />);
+    expect(text(open)).toBe('Coaching|Next check-in|Check-in is open|Check in');
+    const pressed = jest.fn();
+    const action = render(<TodayCoaching latestReview={null} nextCheckIn={{ countdown: 'Check-in is open', open: true, onPress: pressed }} />);
+    act(() => hosts(action, (n) => n.props.testID === 'today-checkin-action')[0].props.onPress());
+    expect(pressed).toHaveBeenCalledTimes(1);
   });
 });

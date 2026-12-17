@@ -32,7 +32,7 @@
 import { buildLiftProgressRows } from './liftProgress';
 import { computeEWMA } from './nutritionEngine';
 import { kgToLbs } from './units';
-import { kg, weightFigure, unitLabel } from './format';
+import { kg, weightFigure, unitLabel, formatWithUnit } from './format';
 import {
   isSteadyMove, DIRECTION_MIN_POINTS, DIRECTION_MIN_SPAN_DAYS,
 } from './weightTrend';
@@ -226,7 +226,7 @@ export function recompLines(vm, units = 'kg') {
   const lines = [];
   if (vm.lift) {
     // One unit, the gym's own (F-098): "up 20 kg (44 lbs)" said the same amount twice.
-    const amount = units === 'lbs' ? kg(vm.lift.deltaLb, { units: 'lbs' }) : kg(vm.lift.deltaKg);
+    const amount = units === 'lbs' ? formatWithUnit(weightFigure(vm.lift.deltaLb), 'lb') /* already pounds: written, not converted */ : kg(vm.lift.deltaKg);
     const span = vm.weeks === 1 ? 'week' : `${vm.weeks} weeks`;
     lines.push(`Estimated one-rep max on ${vm.lift.name} up ${amount} over the last ${span}.`);
   }

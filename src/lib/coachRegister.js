@@ -38,7 +38,7 @@
  */
 
 import { trendInBand } from './trendInBand';
-import { unitLabel } from './format';
+import { kgToLb, unitLabel } from './format';
 import { checkJargon } from './whyThisTemplates';
 import { buildCoachResponse, preCommitmentFacts, commitmentOutcomeFacts, withScience } from './coachResponse';
 
@@ -162,7 +162,8 @@ function preciseInterpretation({ output, history, units, showScience = false }) 
   }
 
   const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
-  const abs = Math.abs(delta);
+  // The delta is kilograms; a pound user (gym unit 'lbs' follows the body unit, F-174) reads it in pounds.
+  const abs = units === 'lbs' ? kgToLb(Math.abs(delta)) : Math.abs(delta);
   // T15: same science opt-in as the supportive register's interpretation.
   const avgTerm = withScience('7-day average', 'EWMA', showScience);
   const lead = abs <= 0.01

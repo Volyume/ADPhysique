@@ -85,7 +85,7 @@ import { getClip, getKeepDays, listClipsForWorkout, subscribeClips } from '../li
 import { clipDisplayName, clipMatchesPR, formatClipDuration, settingsKeepSub, CLIP_STRINGS } from '../lib/clips/rules';
 import useClipRecorder from '../components/clips/useClipRecorder';
 import useAppStore from '../store/useAppStore';
-import { kgByReps } from '../lib/format';
+import { kgByReps, loadIn } from '../lib/format';
 import { plural } from '../lib/displayFormat';
 
 // A share's video is this long at the longest (D229 addendum 4); a longer
@@ -355,8 +355,8 @@ function sessionLiftOptions(sessionData) {
 // "90 kg × 8", or the weight alone when no reps were logged.
 function setLabel(o, unit) {
   if (!o) return '';
-  const u = o.units || unit || 'kg';
-  return kgByReps(o.weight, o.reps, { units: u, noLoad: null });
+  // The lift's weight is stored kilograms; `unit` is the unit the person reads in (F-174).
+  return kgByReps(o.weight, o.reps, { units: unit || 'kg', noLoad: null });
 }
 
 export default function ShareCardScreen({ navigation, route }) {
@@ -406,9 +406,10 @@ export default function ShareCardScreen({ navigation, route }) {
     // The week's standout lift (src/lib/bestLift.js), or null. Featured on the
     // recap card.
     bestLift = null,
-    // Gym unit label ('kg') for the best lift, and the person's own body
-    // weight unit ('st'|'kg'|'lbs') for the weekly progress hero (D228 item 3).
-    units = 'kg',
+    // The person's own body weight unit ('st'|'kg'|'lbs') for the weekly
+    // progress hero (D228 item 3). The gym unit is NOT a route param: every
+    // lift on every card is stored kilograms, converted here for the reader
+    // from the store (F-174), so a caller cannot label kilograms as pounds.
     bodyWeightUnits = 'st',
     // Set by CoachOutputScreen when an ED-pattern flag is open OR calm mode is
     // active: all weight/progress language is stripped from the recap card.
@@ -556,6 +557,7 @@ export default function ShareCardScreen({ navigation, route }) {
     if (typeof uri === 'string' && cache && uri.startsWith(cache)) scratchVideosRef.current.add(uri);
   }, []);
   const userId = useAppStore((st) => st.user?.id ?? null);
+  const units = useAppStore((st) => st.units) === 'lbs' ? 'lbs' : 'kg';
   // The latest chosen video and safety state, for the async paths that must
   // read them after an await.
   const clipRef = useRef(null);
@@ -648,7 +650,7 @@ export default function ShareCardScreen({ navigation, route }) {
   const [captionDraft, setCaptionDraft] = useState('');
   const prName = (pr) => (pr && (pr.exerciseName || pr.exercise)) || 'Exercise';
   const prDetail = (pr) => (pr && pr.weight
-    ? kgByReps(pr.weight, pr.reps, { units: pr.units || 'kg', noLoad: null })
+    ? kgByReps(pr.weight, pr.reps, { units, noLoad: null })
     : '');
   const selectedPr = prs[Math.min(selectedPrIndex, Math.max(0, prs.length - 1))] || null;
   const selectedPrName = prName(selectedPr);
@@ -848,12 +850,12 @@ export default function ShareCardScreen({ navigation, route }) {
         sessionName: s.sessionName || 'Workout complete',
         workingSets: s.workingSets || 0,
         duration: s.duration || 0,
-        tonnage: s.tonnage || 0,
+        tonnage: Math.round(Number(loadIn(s.tonnage || 0, units)) || 0),
         exerciseCount: s.exerciseCount || 0,
         prCount: s.prCount || 0,
         // The lifts the athlete chose, none included. No exercise-name
         // list reaches the card (founder order 2026-09-26).
-        topLifts: chosenLifts,
+        topLifts: chosenLifts.map((l) => ({ ...l, weight: loadIn(l.weight, units), units })),
         // Only the highlights the athlete switched on.
         highlights: chosenHighlights,
         intensityTier: s.intensityTier || 'solid',
@@ -862,7 +864,7 @@ export default function ShareCardScreen({ navigation, route }) {
         // (set at the WorkoutSummaryScreen call site) wins; the route-level
         // `units` (already used by the weekly recap) is the fallback for any
         // other caller.
-        units: s.units || units || 'kg',
+        units,
       };
     }
     const p = prs[Math.min(selectedPrIndex, Math.max(0, prs.length - 1))] || prData || {};
@@ -870,10 +872,10 @@ export default function ShareCardScreen({ navigation, route }) {
       cardType: 'pr', isSquare, showDate, showPRWeight, showPrevBest, photoLook, photoLookStrength, theme: shareTheme,
       date: showDate ? formatLongDate(p.date) : '',
       exerciseName: p.exerciseName || 'Exercise',
-      weight: p.weight || '',
+      weight: p.weight ? loadIn(p.weight, units) : '',
       reps: p.reps || '',
-      units: p.units || 'kg',
-      previousBest: p.previousBest || '',
+      units,
+      previousBest: p.previousBest ? loadIn(p.previousBest, units) : '',
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSquare, showDate, showVolume, showPlanName, showPRWeight, showPrevBest, showProgress, showBestLift, suppress, units, bodyWeightUnits, sessionData, prData, prs, selectedPrIndex, milestoneData, weeklyRecapData, bestLift, chosenLifts, chosenHighlights, photoLook, photoLookStrength, shareTheme]);
@@ -925,7 +927,7 @@ export default function ShareCardScreen({ navigation, route }) {
       return known[i];
     };
   }, [liftSheetOpen, liftPicks, liftOptions, liftsFitting]);
-  const liftUnit = sessionData?.units || units;
+  const liftUnit = units;
   const liftRowValue = chosenLifts.length === 0 ? 'Not shown'
     : chosenLifts.length === 1 ? chosenLifts[0].exerciseName : `${chosenLifts.length} lifts`;
   const liftRowSub = chosenLifts.length === 0 ? 'Your image has no top lift.'

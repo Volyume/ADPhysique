@@ -27,6 +27,6 @@ describe('lastWorkoutRow', () => {
     expect(lastWorkoutRow(w, now, { tonnage: 0.2 }).facts).not.toContain('lifted');
   });
   test('a pound person reads pounds', () => {
-    expect(lastWorkoutRow(w, now, { tonnage: 5000, units: 'lbs' }).facts).toContain(`5,000${NB}lb lifted`);
+    expect(lastWorkoutRow(w, now, { tonnage: 5000, units: 'lbs' }).facts).toContain(`11,023${NB}lb lifted`); // F-174: 5,000 stored kg read in pounds
   });
 });

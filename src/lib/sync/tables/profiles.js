@@ -20,6 +20,7 @@
  */
 
 import { logSyncError } from '../telemetry';
+import { gymUnitFor } from '../../gymLoad';
 import { withClockSkewRetry } from '../../supabase';
 import { resolve as resolveConflict } from '../conflict';
 
@@ -101,7 +102,7 @@ function _writeStore(profile) {
 function _profilesEqual(a, b) {
   const norm = (p) => ({
     firstName:        p?.firstName ?? null,
-    units:            p?.units ?? 'kg',
+    units:            _gymUnit(p, p?.units),
     trainingFocus:    p?.trainingFocus ?? 'bodybuilding',
     trainingAgeYears: p?.trainingAgeYears ?? null,
     primaryEquipment: p?.primaryEquipment ?? null,
@@ -123,6 +124,13 @@ function _profilesEqual(a, b) {
     && x.allergenExcludes === y.allergenExcludes;
 }
 
+// The gym unit follows the body-weight unit (F-174). A profile blob can still
+// hold an older literal 'kg' beside bodyWeightUnits 'lbs', so derive it here
+// rather than send or compare the stale value.
+function _gymUnit(p, fallback) {
+  return p?.bodyWeightUnits ? gymUnitFor(p.bodyWeightUnits) : (fallback ?? 'kg');
+}
+
 function _profileToCloudPayload(userId, profile, fieldUpdatedAt) {
   const payload = {
     id: userId,
@@ -131,7 +139,7 @@ function _profileToCloudPayload(userId, profile, fieldUpdatedAt) {
   const columnUpdatesAt = {};
   for (const [camel, snake] of FIELD_MAP) {
     if (camel === 'firstName')        payload[snake] = profile.firstName ?? null;
-    else if (camel === 'units')       payload[snake] = profile.units ?? 'kg';
+    else if (camel === 'units')       payload[snake] = _gymUnit(profile, profile.units);
     else if (camel === 'trainingFocus') payload[snake] = profile.trainingFocus ?? 'bodybuilding';
     else if (camel === 'trainingAgeYears') payload[snake] = profile.trainingAgeYears ?? null;
     else if (camel === 'primaryEquipment') payload[snake] = profile.primaryEquipment ?? null;
@@ -244,7 +252,7 @@ export async function pullProfiles(sb, { userId } = {}) {
     const mergedProfile = {
       ...localProfile,
       firstName:        merged.first_name ?? null,
-      units:            merged.units ?? 'kg',
+      units:            _gymUnit(localProfile, merged.units),
       trainingFocus:    merged.training_focus ?? 'bodybuilding',
       trainingAgeYears: merged.training_age ?? null,
       primaryEquipment: merged.primary_equipment ?? null,

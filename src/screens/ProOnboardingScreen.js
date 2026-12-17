@@ -106,6 +106,7 @@ import { deferCoachingSetup } from '../lib/onboarding/deferCoachingSetup';
 import { FIRST_CHECKIN_MIN_DAYS } from '../lib/trialActivation';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { DOT_JOIN, unitLabel } from '../lib/format';
+import { gymUnitFor } from '../lib/gymLoad';
 import { keepRangeUnbroken } from '../lib/displayFormat';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
@@ -823,7 +824,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
   const hideNameField = appleUser;
 
 
-  const localUnits = 'kg';
   // F-031 (owner decision 11 Dec 2026) supersedes F-403's region-based starting
   // units: NO unit is pre-selected, on any phone. A unit the person has already
   // chosen is kept (the profile holds it, or the store holds something other
@@ -2092,7 +2092,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
     // case every write below runs exactly as it always did.
     const priorBuild = user?.id ? await loadBuildProgress(user.id) : null;
     try {
-      if (setUnits) setUnits(localUnits);
+      if (setUnits) setUnits(gymUnitFor(localBWUnits));
       if (setBodyWeightUnits) setBodyWeightUnits(localBWUnits);
 
       const bwKg = localBWUnits === 'st'
@@ -2161,7 +2161,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       const isDeficit = trainingPhase === 'cut';
       const merged = {
         ...(userProfile || {}),
-        units: localUnits,
+        units: gymUnitFor(localBWUnits),
         bodyWeightUnits: localBWUnits,
         sex,
         age: safeAge,

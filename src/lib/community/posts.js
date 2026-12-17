@@ -36,16 +36,6 @@ const MAX_BLOCK_LIFTS = 3;
 const MAX_MILESTONE_STATS = 3;
 const PRIOR_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
 
-function unitsFromStore() {
-  try {
-    // eslint-disable-next-line global-require
-    const u = require('../../store/useAppStore').default.getState().units;
-    return u === 'lbs' ? 'lbs' : 'kg';
-  } catch (_e) {
-    return 'kg';
-  }
-}
-
 /** Keep only the allow-listed keys, dropping anything undefined. The
  * belt to `validatePostPayload`'s braces: a builder cannot leak a key by
  * accident because the payload is rebuilt from the list. */
@@ -72,13 +62,15 @@ function round(value, dp = 0) {
  * @returns {object} a `pr` payload
  */
 export function buildPrPayload({
-  exerciseName, weight, reps, units, previousBest = null, date = null,
+  exerciseName, weight, reps, units: _units, previousBest = null, date = null,
 } = {}) {
   return pick('pr', {
     exerciseName: exerciseName ? String(exerciseName) : null,
     weight: round(weight, 2),
     reps: round(reps),
-    units: units === 'lbs' ? 'lbs' : 'kg',
+    // The numbers in a payload are always stored kilograms (F-174): the reader
+    // converts for their own unit, so a post never carries pounds-labelled kilograms.
+    units: 'kg',
     previousBest: previousBest == null ? null : round(previousBest, 2),
     date: date == null ? null : Number(date),
   });
@@ -128,7 +120,7 @@ export async function buildSessionPayload(workoutId, { userId = null, units = nu
   let prs = (prCount != null && Number.isFinite(Number(prCount))) ? Number(prCount) : null;
   if (prs == null) prs = await countSessionPRs(workout, sets, lookup, userId ?? workout.userId, units).catch(() => 0);
 
-  const unitsOut = units === 'lbs' ? 'lbs' : (units === 'kg' ? 'kg' : unitsFromStore());
+  const unitsOut = 'kg'; // payload numbers are stored kilograms; readers convert (F-174)
   return pick('session', {
     sessionName: shareSessionName(routineName, order),
     workingSets: workingSetCount ?? 0,
@@ -190,7 +182,7 @@ async function countSessionPRs(workout, sets, lookup, userId, units) {
  * @param {{userId?: string, units?: string}} [opts]
  * @returns {Promise<object|null>} a `block` payload
  */
-export async function buildBlockPayload(mesocycleId, { userId = null, units = null } = {}) {
+export async function buildBlockPayload(mesocycleId, { userId = null, units: _units = null } = {}) {
   if (!userId) return null;
   const mesos = await getAllMesocyclesForUser(userId);
   const meso = (mesos ?? []).find((m) => m.id === mesocycleId) ?? null;
@@ -214,7 +206,7 @@ export async function buildBlockPayload(mesocycleId, { userId = null, units = nu
     logError('Community.buildBlockPayload', e, { step: 'lifts' });
     lifts = [];
   }
-  const unitsOut = units === 'lbs' ? 'lbs' : (units === 'kg' ? 'kg' : unitsFromStore());
+  const unitsOut = 'kg'; // payload numbers are stored kilograms; readers convert (F-174)
 
   return pick('block', {
     planName: meso.name ?? null,

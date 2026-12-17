@@ -1341,8 +1341,8 @@ function sessionParts(Skia, W, p, s, font) {
   const pad = Math.round(W * 0.074);
   const cw = W - pad * 2;
   const z = cardSizes(bodyFormat(p), hasPhoto());
-  // Gym weights are stored in the user's chosen unit (kg|lbs), never assumed
-  // (share-card audit R8/M5).
+  // The payload carries figures already converted for the reader, with their
+  // unit label (kg|lb); never assumed (share-card audit R8/M5).
   const unit = p.units || 'kg';
   const hero = sessionHeroInfo(p, unit);
 

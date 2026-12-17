@@ -20,8 +20,9 @@ const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'WorkoutSummaryScreen.
 
 describe('WorkoutSummaryScreen "Total lifted" hero respects the store unit (Wave A UNIT_DEFECT)', () => {
   test('the hero StatBox derives its unit from `units`, not a hard-coded kg literal', () => {
+    // RE-POINTED (LOC-1210): the same unit choice, now through format.js's loadTotal, which converts the stored kilograms.
     expect(SOURCE).toContain(
-      "value={formatWithUnit(formatNumber(Math.round(tonnage || 0)), units === 'lbs' ? 'lbs' : 'kg')}"
+      "value={loadTotal(tonnage || 0, units === 'lbs' ? 'lbs' : 'kg')}"
     );
     // The old defect: the exact hard-coded call, single-quoted literal unit.
     expect(SOURCE).not.toContain(

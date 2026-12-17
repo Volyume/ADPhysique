@@ -45,7 +45,8 @@ import Card from '../Card';
 import ProfileAvatarMark from '../ProfileAvatarMark';
 import useTheme from '../../hooks/useTheme';
 import { spacing, type, hitSlop, iconSize } from '../../styles/theme';
-import { formatNumber, formatWithUnit, kg, kgByReps } from '../../lib/format';
+import { formatNumber, formatWithUnit, kg, kgByReps, loadTotal, toStoredKg } from '../../lib/format';
+import useAppStore from '../../store/useAppStore';
 
 /** A short, calm relative day. Never a clock time: a story is a day's work. */
 export function postDayLabel(ms) {
@@ -67,15 +68,19 @@ function number(value) {
  * explicitly; there is no spread of the payload anywhere in this file.
  * `facts` is the session kind's headline figures (what was lifted, and any
  * PRs), rendered ahead of `line`; every other kind returns it null. */
-export function bodyForKind(post) {
+export function bodyForKind(post, viewerUnits = null) {
   const p = post?.payload ?? {};
+  // F-174: with a viewer unit every figure is read as its payload's own unit and
+  // written in the viewer's (a kilogram post reads in pounds for a pound reader).
+  const w = (v, from) => (viewerUnits ? toStoredKg(v, from ?? p.units) : v);
+  const unitFor = (from) => viewerUnits ?? from ?? p.units ?? 'kg';
   switch (post?.kind) {
     case 'pr':
       return {
         eyebrow: p.exerciseName ? `New PR · ${p.exerciseName}` : 'New PR',
-        hero: kgByReps(p.weight, p.reps, { units: p.units ?? 'kg', noLoad: null }),
+        hero: kgByReps(w(p.weight), p.reps, { units: unitFor(p.units), noLoad: null }),
         facts: null,
-        line: p.previousBest ? `Previous best ${kg(p.previousBest, { units: p.units ?? 'kg' })}` : null,
+        line: p.previousBest ? `Previous best ${kg(w(p.previousBest), { units: unitFor(p.units) })}` : null,
       };
     case 'session': {
       // Founder order 2026-09-22: a session story leads with the total
@@ -87,11 +92,11 @@ export function bodyForKind(post) {
       // session, or one with no new best, still reads as a session. The
       // total is worded exactly as the workout summary's own hero ("Total
       // lifted"), through the same en-GB number helper.
-      const units = p.units === 'lbs' ? 'lbs' : 'kg';
+      const units = viewerUnits ?? (p.units === 'lbs' ? 'lbs' : 'kg');
       const tonnage = number(p.tonnage);
       const prCount = number(p.prCount);
       const facts = [
-        tonnage > 0 ? `${formatWithUnit(formatNumber(Math.round(tonnage)), units)} lifted` : null,
+        tonnage > 0 ? `${viewerUnits ? loadTotal(w(tonnage), units) : formatWithUnit(formatNumber(Math.round(tonnage)), units)} lifted` : null,
         prCount > 0 ? `${prCount} PR${prCount === 1 ? '' : 's'}` : null,
       ].filter(Boolean).join(' · ');
       const stats = [
@@ -113,7 +118,7 @@ export function bodyForKind(post) {
         hero: `${number(p.weeks)} weeks · ${number(p.sessions)} sessions`,
         facts: null,
         line: lifts.length
-          ? lifts.map((l) => `${l?.exerciseName ?? 'Lift'} +${kg(l?.deltaKg ?? 0, { units: l?.units ?? 'kg' })}`).join(' · ')
+          ? lifts.map((l) => `${l?.exerciseName ?? 'Lift'} +${kg(w(l?.deltaKg ?? 0, l?.units), { units: unitFor(l?.units) })}`).join(' · ')
           : null,
       };
     }
@@ -140,7 +145,8 @@ export default function PostCard({
   post, author, myReaction = false, onPress, onReact, onOpenAuthor, onMessageAuthor,
 }) {
   const t = useTheme();
-  const { eyebrow, hero, facts, line } = bodyForKind(post);
+  const viewerUnits = useAppStore((s) => s.units) === 'lbs' ? 'lbs' : 'kg';
+  const { eyebrow, hero, facts, line } = bodyForKind(post, viewerUnits);
   const handle = author?.handle ? `@${author.handle}` : '';
   const day = postDayLabel(post?.created_at);
 

@@ -22,7 +22,7 @@ import { warmupRamp, barKgFor } from '../../../lib/warmupRamp';
 import { parseDecimalInput } from '../../../lib/parseDecimalInput';
 import { plural } from '../../../lib/displayFormat';
 import SetLockup from '../../SetLockup';
-import { showLoad, loadFigure, unitWord, isPounds } from '../../../lib/gymLoad';
+import { showLoad, unitWord, isPounds } from '../../../lib/gymLoad';
 
 // LOC-1120 (D2, rows R89, R90, R216, R228, R233, R287, R289): the logger's
 // secondary surfaces on the approved kit. Every sheet here is a bottom sheet of
@@ -487,7 +487,7 @@ function SessionSheets({
                 a11y={`${row.isBar ? 'Empty bar' : showLoad(row.weight, units)}, ${row.reps} reps. Load as a warm-up set.`}
                 onPress={() => { hapticsVocab.selection(); onPick(); setShowWarmupRamp(false); }}
                 trailing={row.isBar ? <Type role="detail" tone="muted">Empty bar</Type> : null}
-                lockup={<SetLockup weight={loadFigure(row.weight, units)} reps={row.reps} units={unitWord(units)} style={pv.text.valueSmall} />}
+                lockup={<SetLockup weight={row.weight} reps={row.reps} units={unitWord(units)} style={pv.text.valueSmall} />}
               />
             );
             if (!Number.isFinite(working) || working <= 0) {
