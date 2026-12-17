@@ -7,7 +7,7 @@
  * module-scope `stackOptions` const every Stack.Navigator's screenOptions
  * used to spread -- live in this small standalone module instead of inline
  * in RootNavigator.js, for exactly one reason: testability. RootNavigator.js
- * itself imports @react-navigation/bottom-tabs and @react-navigation/stack
+ * itself imports @react-navigation/bottom-tabs and @react-navigation/native-stack
  * at module scope, which touch native modules this jest config does not
  * mock (see src/__tests__/appLockGateRouting.guard.test.js's header
  * comment: "RootNavigator is not importable under this jest config"). This
@@ -64,9 +64,11 @@ export function useStackOptions() {
   const t = useTheme();
   return useMemo(() => ({
     headerStyle: { backgroundColor: t.colors.surface, borderBottomColor: t.colors.border },
+    // F-332: native-stack calls the screen background contentStyle (the JS
+    // stack's cardStyle).
     headerTintColor: t.colors.textPrimary,
     headerTitleStyle: { fontFamily: fontFamily.bold, fontWeight: '700', color: t.colors.textPrimary },
-    cardStyle: { backgroundColor: t.colors.background },
+    contentStyle: { backgroundColor: t.colors.background },
     // No header sync indicator. Founder call 2026-05-31: sync is automatic and
     // failures surface in logs and Sentry, so a permanent status badge in the
     // header was noise (and its transient red "error" state was alarming).

@@ -39,7 +39,7 @@ import { usePageSide } from '../components/Page';
 import { FlashList } from '@shopify/flash-list';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, StackActions } from '@react-navigation/native';
 import { spacing, redesignTokens, withAlpha } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
@@ -1773,13 +1773,15 @@ export default function FoodSearchScreen({ navigation, route }) {
     if (!suggestions.length) {
       // The meal builder is closed until coaching is set up, so neither the sentence nor the button is drawn then.
       const builder = isCoachingSetUp(userProfile);
+      // MealPlan is a card in the Diary stack and this screen is a modal: on iOS native-stack a card pushed after a
+      // modal opens UNDER it (LOC-1212 review 3f126fde), so the search is replaced by the meal plan instead.
       return (
         <View style={{ paddingHorizontal: side }}>
           <EmptyState
             icon="restaurant-outline"
             text={builder ? 'No suggestions ready for this meal. Try search, or create meals from your targets.' : 'No suggestions ready for this meal. Try search.'}
             actionLabel={builder ? 'Open meal builder' : undefined}
-            onAction={builder ? () => navigation.navigate('MealPlan', { entryDate }) : undefined}
+            onAction={builder ? () => navigation.dispatch(StackActions.replace('MealPlan', { entryDate })) : undefined}
           />
         </View>
       );
