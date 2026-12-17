@@ -41,11 +41,20 @@ describe('F-059: the founder is not in the product', () => {
     expect(readers).toEqual(['lib/library/offseasonPlan.js', 'lib/seedRoutines.js']);
   });
 
-  test('the library is reseeded once under the new key, and the rename runs before the names are read', () => {
+  test('the library is reseeded once under the new key; the rename and the removal run before the names are read', () => {
     const seed = src('lib', 'seedRoutines.js');
-    expect(seed).toMatch(/const SEED_KEY = '@volyume_routines_seeded_v19';/);
-    expect(seed.indexOf('await renameLegacyAuthoredPlans(')).toBeGreaterThan(-1);
-    expect(seed.indexOf('await renameLegacyAuthoredPlans(')).toBeLessThan(seed.indexOf('const existingNames = new Set('));
+    expect(seed).toMatch(/const SEED_KEY = '@volyume_routines_seeded_v20';/);
+    for (const call of ['await renameLegacyAuthoredPlans(', 'await removeAuthoredLibraryPlans(']) {
+      expect(seed.indexOf(call)).toBeGreaterThan(-1);
+      expect(seed.indexOf(call)).toBeLessThan(seed.indexOf('const existingNames = new Set('));
+    }
+  });
+
+  test('ruling 2: the authored plan is never pushed into the public library list, and the removal skips the protected set', () => {
+    const seed = src('lib', 'seedRoutines.js');
+    expect(seed).not.toMatch(/LIBRARY_PLANS\.push\(authoredLibraryEntry\(/);
+    expect(seed).toMatch(/removeAuthoredLibraryPlans\(\[[^\]]*\], PROTECTED_PROGRAMME_IDS\)/);
+    expect(src('lib', 'database.js')).toMatch(/AND is_library = 1 AND tags LIKE '%authored%'/);
   });
 
   test('R67 stands: the protected programme order is unchanged and still skips a rebuild', () => {
@@ -81,7 +90,7 @@ describe('F-141: days and phase in one flow', () => {
   });
   test('a changed phase is saved by the shared producer on both ways of confirming', () => {
     expect((s.match(/await savePhaseIfChanged\(/g) || [])).toHaveLength(2);
-    expect(s).toMatch(/import \{ saveGoalPhase, currentProteinApproach \} from '\.\.\/lib\/goalPhaseSave'/);
+    expect(s).toMatch(/import \{ saveGoalPhase, currentProteinApproach, goalChangeSummaryParams \} from '\.\.\/lib\/goalPhaseSave'/);
   });
   test('the Coach form still says where the training setup lives, with the goal now on both', () => {
     expect(src('screens', 'ProGoalSetupScreen.js')).toContain('Your category, training style, experience, days and equipment are set on the Train tab, which also changes your goal.');
@@ -106,5 +115,26 @@ describe('F-151: Recovery has one place, where its effect is shown', () => {
   test('neither setup form watches recovery for a reload', () => {
     const { TRAIN_FORM_FIELDS, COACH_FORM_FIELDS } = require('../../lib/setupFormSeed');
     expect([...TRAIN_FORM_FIELDS, ...COACH_FORM_FIELDS]).not.toContain('recoveryRating');
+  });
+});
+
+describe('F-141 reviewer round: the goal reaches the one preview and a goal-only change never rebuilds', () => {
+  test('the staged preview carries the goal change, and the goal-only path has its own handler', () => {
+    const u = src('screens', 'PlanUpdateScreen.js');
+    expect(u).toMatch(/goalChange: phaseChanged \? goalChangeLine\(\) : null/);
+    expect(u).toMatch(/const goalOnly = phaseChanged && !planInputsChanged/);
+    expect(u).toMatch(/async function handleGoalOnlySave/);
+    expect(u).toMatch(/goalChangeSummaryParams\(/);
+  });
+  test('the phase save is gated at the producer and the Goal field is closed for a deferred person', () => {
+    expect(src('lib', 'goalPhaseSave.js')).toMatch(/coaching_deferred/);
+    const u = src('screens', 'PlanUpdateScreen.js');
+    expect(u).toMatch(/useCoachingSetUp\(\)/);
+    expect(u).toMatch(/COACHING_SETUP_COPY\.closedNote/);
+  });
+  test('one seed for the equipment answer and ticks, initial state and reload', () => {
+    const u = src('screens', 'PlanUpdateScreen.js');
+    expect((u.match(/seedEquipment\(/g) || []).length).toBeGreaterThanOrEqual(3);
+    expect(u).not.toMatch(/setEquipment\(p\.equipment/);
   });
 });

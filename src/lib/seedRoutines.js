@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   getAllExercises, createRoutine, addExerciseToRoutine,
-  createProgramme, getLibraryPlans, renameLegacyAuthoredPlans, getRoutinesForPlan, getRoutineExercisesWithDetails,
+  createProgramme, getLibraryPlans, renameLegacyAuthoredPlans, removeAuthoredLibraryPlans, getRoutinesForPlan, getRoutineExercisesWithDetails,
   getProgrammePlanFacts, setProgrammePlanFacts,
 } from './database';
 import { logError, logWarn, logInfo } from './errorLog';
@@ -40,7 +40,7 @@ import { buildAuthoredFacts } from './library/authoredFacts';
 // Season" (src/lib/library/offseasonPlan.js) with its plan facts.
 // v19 (F-059, LOC-1206): that plan no longer carries a personal name; the library row and the
 // unedited copies are renamed once (renameLegacyAuthoredPlans) before the names are read.
-const SEED_KEY = '@volyume_routines_seeded_v19';
+const SEED_KEY = '@volyume_routines_seeded_v20';
 // Set when a run left a template exercise unresolved; cleared once a repair
 // pass finds nothing missing. Read on every launch so the repair reruns
 // without waiting for the next SEED_KEY bump.
@@ -2601,6 +2601,13 @@ async function seedRoutinesOnce(userId) {
       // A failed rename must never stop the seed: the plan keeps its old name until the next bump.
       logWarn('seedRoutines.renameLegacyPlans', e?.message ?? 'rename failed');
     }
+    // F-059: the plan leaves the public library for everyone who was already seeded it. Library
+    // rows only; an installed copy (not is_library) and the protected programme are never touched.
+    try {
+      await removeAuthoredLibraryPlans([OFFSEASON_PLAN.name, ...Object.keys(LEGACY_AUTHORED_PLAN_NAMES)], PROTECTED_PROGRAMME_IDS);
+    } catch (e) {
+      logWarn('seedRoutines.removeAuthoredLibraryPlans', e?.message ?? 'remove failed');
+    }
     const existingLibrary = await getLibraryPlans().catch(() => []);
     const existingNames = new Set(existingLibrary.map(p => p.name));
 
@@ -2680,13 +2687,11 @@ async function seedRoutinesOnce(userId) {
   }
 }
 
-// Register D227 (spec A1): appended at the end of the module, after the seed
-// function, so the source-slicing guards (seedRoutinesLibraryData.test.js,
-// corpus.guard.test.js) keep evaluating the literal alone; the push still runs
-// at module load, before any seed call.
-// Its entry carries `authored`, the definition the seed writes the plan's
-// facts from (ensureAuthoredLibraryFacts below).
-LIBRARY_PLANS.push(authoredLibraryEntry(OFFSEASON_PLAN));
+// F-059 (owner decision 11 Dec 2026, LOC-1206, ruled by ceo-fable-1): the authored plan is NOT in
+// LIBRARY_PLANS, so no new user is ever seeded it or can install it. Its entry (the definition
+// the plan's facts are written from, register D227 spec A1) stays available to the authored
+// coach and to tests; an installed copy keeps its own facts and its protection (R67).
+export const AUTHORED_PRIVATE_PLAN_ENTRY = authoredLibraryEntry(OFFSEASON_PLAN);
 
 /**
  * Register D227 (spec A1, C2): every authored library plan carries its facts

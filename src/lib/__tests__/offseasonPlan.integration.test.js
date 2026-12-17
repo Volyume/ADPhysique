@@ -72,7 +72,10 @@ const {
   getAllExercises, getRoutinesForPlan, getRoutineExercisesWithDetails, getMesocycleWeeks,
 } = require('../database');
 const { seedExercisesIfNeeded } = require('../seedExercises');
-const { seedRoutinesIfNeeded } = require('../seedRoutines');
+const { seedRoutinesIfNeeded, LIBRARY_PLANS, AUTHORED_PRIVATE_PLAN_ENTRY } = require('../seedRoutines');
+// F-059: the production library does not hold this plan, so every test below that needs the plan
+// puts it in the library the way the old seed did, and the F-059 tests take it out again.
+const PRODUCTION_PLAN_NAMES = LIBRARY_PLANS.map((p) => p.name);
 const { ensureActivePlanRebuilt, __resetPlanRebuildForTests } = require('../planRebuild');
 const { getSessionWeeklyAllocation } = require('../sessionAdjustments');
 const { loadSubstituteScope } = require('../sessionEffective');
@@ -93,6 +96,7 @@ let libPlan;
 beforeAll(async () => {
   conn = await db();
   await seedExercisesIfNeeded();
+  LIBRARY_PLANS.push(AUTHORED_PRIVATE_PLAN_ENTRY);
   await seedRoutinesIfNeeded('user-d227-seed');
   library = await getAllExercises();
   libPlan = (await getLibraryPlans()).find((p) => p.name === NAME);
@@ -264,51 +268,54 @@ test('every other library plan is unchanged: no facts on the copy, the 6-week te
   expect(sources.map((r) => r.source)).toEqual(['template']);
 });
 
-// F-059 (LOC-1206, owner decision 11 Dec 2026): the plan ships under a product name. A device that
-// seeded it under the personal name it used to carry is renamed once, not given a second copy.
-describe('F-059: no personal name in the public library', () => {
+// F-059 (LOC-1206, owner decision 11 Dec 2026; ruled by ceo-fable-1 17 Dec): the plan is not in
+// the public library. A new user is never seeded it; a device that was seeded it loses the library
+// row once; an installed copy and the protected programme keep everything (R67).
+describe('F-059: the plan is not in the public library', () => {
   const { LEGACY_AUTHORED_PLAN_NAMES } = require('../library/offseasonPlan');
   const LEGACY = Object.keys(LEGACY_AUTHORED_PLAN_NAMES)[0];
   const { PROTECTED_PROGRAMME_IDS } = require('../structure/release');
+  const { removeAuthoredLibraryPlans, renameLegacyAuthoredPlans } = require('../database');
   const AsyncStorage = require('@react-native-async-storage/async-storage');
-
-  test('the seeded library holds the plan once, under the product name, and none under the old name', async () => {
-    const lib = await getLibraryPlans();
-    expect(lib.filter((p) => p.name === NAME)).toHaveLength(1);
-    expect(lib.filter((p) => p.name === LEGACY)).toHaveLength(0);
-    expect(lib.some((p) => /allan/i.test(p.name) || /allan/i.test(p.description ?? ''))).toBe(false);
-  });
-
-  test('a device seeded under the old name is renamed in place by the seed: no duplicate, facts kept', async () => {
-    const before = (await getLibraryPlans()).length;
-    const copy = await copyPlanFromLibrary(libPlan.id, 'user-f059-unedited');
-    const edited = await copyPlanFromLibrary(libPlan.id, 'user-f059-edited');
-    await conn.runAsync('UPDATE programmes SET name = ? WHERE id IN (?, ?)', [LEGACY, libPlan.id, copy.id]);
-    await conn.runAsync('UPDATE programmes SET name = ? WHERE id = ?', ['My own name', edited.id]);
+  const reseed = async (user) => {
     const seedKey = [...AsyncStorage.default.__store.keys()].find((k) => k.startsWith('@volyume_routines_seeded_'));
     await AsyncStorage.default.removeItem(seedKey);
-    await seedRoutinesIfNeeded('user-f059');
-    const lib = await getLibraryPlans();
-    expect(lib).toHaveLength(before);
-    expect(lib.find((p) => p.id === libPlan.id).name).toBe(NAME);
-    expect(lib.some((p) => p.name === LEGACY)).toBe(false);
-    expect(isAuthoredFacts(await getProgrammePlanFacts(libPlan.id))).toBe(true);
-    const names = Object.fromEntries((await conn.getAllAsync('SELECT id, name FROM programmes WHERE id IN (?, ?)', [copy.id, edited.id])).map((r) => [r.id, r.name]));
-    expect(names[copy.id]).toBe(NAME);
-    expect(names[edited.id]).toBe('My own name');
+    await seedRoutinesIfNeeded(user);
+  };
+
+  test('the production library list holds no such plan, under either name', () => {
+    expect(PRODUCTION_PLAN_NAMES).not.toContain(NAME);
+    expect(PRODUCTION_PLAN_NAMES).not.toContain(LEGACY);
+    expect(PRODUCTION_PLAN_NAMES.some((n) => /allan/i.test(n))).toBe(false);
   });
 
-  test('a protected programme is never renamed, and a plan that is not authored is never matched', async () => {
-    const { renameLegacyAuthoredPlans } = require('../database');
-    const plain = await conn.getFirstAsync("SELECT id FROM programmes WHERE is_library = 1 AND (tags IS NULL OR tags NOT LIKE '%authored%') LIMIT 1");
-    await conn.runAsync('UPDATE programmes SET name = ? WHERE id = ?', [LEGACY, plain.id]);
-    expect(await renameLegacyAuthoredPlans(LEGACY_AUTHORED_PLAN_NAMES, [])).toBe(0);
-    expect((await conn.getFirstAsync('SELECT name FROM programmes WHERE id = ?', [plain.id])).name).toBe(LEGACY);
-    const unedited = await copyPlanFromLibrary(libPlan.id, 'user-f059-protected');
-    await conn.runAsync('UPDATE programmes SET name = ? WHERE id = ?', [LEGACY, unedited.id]);
-    expect(await renameLegacyAuthoredPlans(LEGACY_AUTHORED_PLAN_NAMES, [unedited.id])).toBe(0);
-    expect((await conn.getFirstAsync('SELECT name FROM programmes WHERE id = ?', [unedited.id])).name).toBe(LEGACY);
-    // The founder's standing order (R67) is untouched by the rename.
+  test('a device seeded the plan loses the library row at the next seed; an installed copy keeps its facts and name', async () => {
+    const copy = await copyPlanFromLibrary(libPlan.id, 'user-f059-installed');
+    expect((await getLibraryPlans()).some((p) => p.id === libPlan.id)).toBe(true);
+    LIBRARY_PLANS.splice(LIBRARY_PLANS.indexOf(AUTHORED_PRIVATE_PLAN_ENTRY), 1); // the production list
+    await reseed('user-f059');
+    const lib = await getLibraryPlans();
+    expect(lib.some((p) => p.name === NAME || p.name === LEGACY)).toBe(false);
+    expect(await conn.getFirstAsync('SELECT id FROM routines WHERE programme_id = ?', [libPlan.id])).toBeFalsy();
+    const kept = await conn.getFirstAsync('SELECT name, is_library FROM programmes WHERE id = ?', [copy.id]);
+    expect(kept.name).toBe(NAME);
+    expect(kept.is_library).toBeFalsy();
+    expect(isAuthoredFacts(await getProgrammePlanFacts(copy.id))).toBe(true);
+    // Idempotent: a second seed finds nothing to remove and does not bring it back.
+    await reseed('user-f059');
+    expect((await getLibraryPlans()).some((p) => p.name === NAME)).toBe(false);
+  });
+
+  test('the protected programme is never removed or renamed, and a plan that is not authored is never matched', async () => {
+    const plain = await conn.getFirstAsync("SELECT id, name FROM programmes WHERE is_library = 1 AND (tags IS NULL OR tags NOT LIKE '%authored%') LIMIT 1");
+    expect(await removeAuthoredLibraryPlans([plain.name], [])).toBe(0);
+    expect(await renameLegacyAuthoredPlans({ [plain.name]: 'X' }, [])).toBe(0);
+    // A library row carrying the authored tag, listed as protected, survives.
+    await conn.runAsync("INSERT INTO programmes (id, user_id, name, is_library, tags, created_at, updated_at) VALUES ('prot-1', 'u', ?, 1, 'authored', 1, 1)", [NAME]);
+    expect(await removeAuthoredLibraryPlans([NAME], ['prot-1'])).toBe(0);
+    expect(await conn.getFirstAsync("SELECT id FROM programmes WHERE id = 'prot-1'")).toBeTruthy();
+    expect(await removeAuthoredLibraryPlans([NAME], [])).toBe(1);
+    // The founder's standing order (R67) is untouched.
     expect(PROTECTED_PROGRAMME_IDS).toHaveLength(1);
   });
 });

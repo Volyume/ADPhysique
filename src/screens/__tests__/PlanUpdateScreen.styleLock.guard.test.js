@@ -103,12 +103,10 @@ describe('F-15: circuit rounds are not flattened silently', () => {
   });
 
   test('it is shown on the screen before the preview is ever opened', () => {
-    // `!libraryKit`: a Kettlebells/Bands answer replaces the plan outright
-    // through the library (F-16 REVISED point 1, its own line on the form)
-    // and never rebuilds, so the rebuild wording is not shown for it. For
-    // every generating answer the disclosure stands exactly as before.
+    // LOC-1206 ruling 1: a Kettlebells/Bands tick rebuilds like every other answer, so the
+    // disclosure is shown for every answer.
     // RE-POINTED (LOC-866, F-430): the notice is drawn through Type (a role) instead of the raw Text.
-    expect(source).toMatch(/\{hasCircuitGroups && !libraryKit \? \(\s*<Type[^>]*>\{CIRCUIT_FLATTEN_NOTICE\}<\/Type>/);
+    expect(source).toMatch(/\{hasCircuitGroups \? \(\s*<Type[^>]*>\{CIRCUIT_FLATTEN_NOTICE\}<\/Type>/);
   });
 
   test('and answered explicitly before anything is written', () => {

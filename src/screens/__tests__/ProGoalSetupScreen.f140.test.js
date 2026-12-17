@@ -88,6 +88,6 @@ describe('F-140 hard bounds: the save is untouched', () => {
       'await saveNutritionTargets(user.id, nextTargets);',
     ]) expect(PHASE_SAVE).toContain(call);
     expect(SRC).toContain('await saveGoalPhase({');
-    expect(SRC).toContain("navigation.replace('GoalChangeSummary', {");
+    expect(SRC).toContain("navigation.replace('GoalChangeSummary', goalChangeSummaryParams({");
   });
 });

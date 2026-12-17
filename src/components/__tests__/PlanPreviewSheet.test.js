@@ -134,6 +134,21 @@ describe('PlanPreviewSheet: first-plan mode', () => {
   });
 });
 
+describe('PlanPreviewSheet: F-141, a goal changed in the same flow is named in the one preview', () => {
+  test('the goal line and the recalculation are shown when the preview carries one', () => {
+    const goalChange = 'From Build muscle (bulk) to Lose fat (cut). Your calorie and protein targets are recalculated when you confirm.';
+    const { tree } = render({ preview: { ...REBUILD_PREVIEW, goalChange }, confirmLabel: 'Confirm and rebuild' });
+    const text = flattenText(tree.toJSON());
+    expect(text).toContain('Your goal changes too');
+    expect(text).toContain(goalChange);
+  });
+
+  test('nothing about a goal is shown when the goal did not change', () => {
+    const { tree } = render({ preview: REBUILD_PREVIEW, confirmLabel: 'Confirm and rebuild' });
+    expect(flattenText(tree.toJSON())).not.toContain('Your goal changes too');
+  });
+});
+
 describe('PlanPreviewSheet: rebuild mode', () => {
   test('renders the Now/After diff and the reason-coded receipt', () => {
     const { tree } = render({ preview: REBUILD_PREVIEW, confirmLabel: 'Confirm and rebuild' });

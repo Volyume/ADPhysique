@@ -1,5 +1,5 @@
 /**
- * offseasonPlan.test.js -- register D227, "Mens Physique Off Season - Allan".
+ * offseasonPlan.test.js -- register D227, "Mens Physique Off Season".
  *
  * What this suite pins, against the REAL definition, corpus and serve code
  * (no stand-ins), and why each fails loudly:

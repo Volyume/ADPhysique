@@ -127,3 +127,43 @@ describe('one producer: both setup screens use it and neither keeps a private co
     expect(kit.indexOf('await installLibraryPlanForKit(')).toBeLessThan(kit.indexOf('await savePhaseIfChanged('));
   });
 });
+
+describe('F-141: coaching not set up (quick start) refuses the phase save', () => {
+  test('a deferred profile writes no targets and no profile', async () => {
+    const deferred = { ...COMPLETE, coachingDeferred: true };
+    mockStoreProfile = deferred;
+    const saved = [];
+    await expect(saveGoalPhase({
+      user, userProfile: deferred, selectedPhase: 'cut', proteinApproach: 'optimised',
+      saveLocalProfile: async (id, p) => { saved.push([id, p]); },
+      notify: () => {},
+    })).rejects.toMatchObject({ code: 'coaching_deferred' });
+    expect(mockSaveTargets).not.toHaveBeenCalled();
+    expect(saved).toHaveLength(0);
+  });
+
+  test('refused when only the store copy is deferred (a stale render copy)', async () => {
+    mockStoreProfile = { ...COMPLETE, coachingDeferred: true };
+    await expect(saveGoalPhase({
+      user, userProfile: COMPLETE, selectedPhase: 'cut', proteinApproach: 'optimised',
+      saveLocalProfile: async () => {}, notify: () => {},
+    })).rejects.toMatchObject({ code: 'coaching_deferred' });
+    expect(mockSaveTargets).not.toHaveBeenCalled();
+  });
+});
+
+describe('goalChangeSummaryParams', () => {
+  test('one builder: previous and next phase, targets, and the plan stays as it is', () => {
+    const { goalChangeSummaryParams } = require('../goalPhaseSave');
+    const p = goalChangeSummaryParams({
+      previousProfile: { goal: 'g', phase: 'lean_gain', approach: 'optimised' },
+      previousTargets: { targetKcal: 2800, proteinG: 170 },
+      nextTargets: { targetKcal: 2200, proteinG: 180 },
+      selectedPhase: 'cut', proteinApproach: 'optimised',
+    });
+    expect(p.previous.kcal).toBe(2800);
+    expect(p.next).toMatchObject({ phase: 'cut', kcal: 2200, protein: 180 });
+    expect(p.planRerolled).toBe(false);
+    expect(p.planKeptReason).toBe('training_on_train');
+  });
+});

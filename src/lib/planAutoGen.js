@@ -115,6 +115,13 @@ const DEFAULT_DAYS_PER_WEEK = 4;
  * Exported so tests can verify the default-back-fill rules without
  * touching the database.
  */
+function kitOnlyAnswer(profile) {
+  // eslint-disable-next-line global-require
+  const { answerFromItems } = require('./equipmentItems');
+  const answer = answerFromItems(profile?.equipmentItems);
+  return answer === 'kettlebells' || answer === 'bands' ? answer : null;
+}
+
 export function buildPlanInputs(profile, nowMs = Date.now()) {
   if (!profile?.trainingGoal) return null;
   // Migrate legacy IDs (general_hypertrophy / strength_hypertrophy /
@@ -130,7 +137,10 @@ export function buildPlanInputs(profile, nowMs = Date.now()) {
     experience: migrated.experience ?? 'intermediate',
     daysPerWeek: migrated.daysPerWeek ?? DEFAULT_DAYS_PER_WEEK,
     sessionLengthMinutes: migrated.sessionLengthMinutes ?? 60,
-    equipment: migrated.equipment ?? 'full_gym',
+    // F-061: the ticked kit decides the engine's kit, so a kettlebell-only or band-only answer
+    // reaches the engine as itself (and is refused visibly there) instead of the profile it is
+    // stored as (home_gym / bodyweight), which would build a barbell plan nobody can follow.
+    equipment: kitOnlyAnswer(profile) ?? migrated.equipment ?? 'full_gym',
     goal: migrated.trainingGoal,
     // phase is now the load-bearing question post-merge: it drives nutrition,
     // weak_point overlay, and strength_size's isolation reduction. Engine

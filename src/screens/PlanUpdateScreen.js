@@ -19,11 +19,13 @@ import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import useCoachingSetUp from '../hooks/useCoachingSetUp';
+import { COACHING_SETUP_COPY } from '../lib/coachingSetup';
 import Chip from '../components/Chip';
 import ArchetypePicker from '../components/ArchetypePicker';
 import { trackNow, trackFeatureSeen } from '../lib/telemetry/growth';
 import { TRAINING_PHASES } from '../lib/coachingGoals';
-import { saveGoalPhase, currentProteinApproach } from '../lib/goalPhaseSave';
+import { saveGoalPhase, currentProteinApproach, goalChangeSummaryParams } from '../lib/goalPhaseSave';
 import { archetypeApplies, normaliseArchetype, ARCHETYPE_OPTIONS } from '../lib/trainingArchetypes';
 import BottomSheet from '../components/BottomSheet';
 import FieldLabel from '../components/FieldLabel';
@@ -61,12 +63,12 @@ import { profileWithOption } from '../lib/structure/adapt';
 // copy as ProOnboardingScreen, so the two screens cannot drift.
 import {
   readActivePlanSummary, installLibraryPlanForKit, libraryKitForEquipment,
-  generationEquipmentFor, libraryKitInstalledLine, libraryKitOfferLine, libraryKitWord,
+  generationEquipmentFor, libraryKitInstalledLine, libraryKitExtraOfferLine, libraryKitWord,
 } from '../lib/startWithPlan';
 // F-061: equipment is a checklist of the kit the person has, shared with onboarding
 // (the answers it yields are still the one list in src/lib/equipmentOptions.js).
 import EquipmentChecklist from '../components/EquipmentChecklist';
-import { itemsFromAnswer, normaliseItems } from '../lib/equipmentItems';
+import { normaliseItems, seedEquipment } from '../lib/equipmentItems';
 import { confirmPlanSwitchMidBlock, readActiveBlockStatus } from '../lib/planSwitch';
 
 // Training setup options, mirror the lists in ProOnboardingScreen and
@@ -135,12 +137,10 @@ export default function PlanUpdateScreen({ navigation, route }) {
   const [experience, setExperience] = useState(userProfile?.experience ?? 'intermediate');
   const [daysPerWeek, setDaysPerWeek] = useState(userProfile?.daysPerWeek ?? 4);
   const [sessionLengthMinutes, setSessionLengthMinutes] = useState(userProfile?.sessionLengthMinutes ?? 60);
-  const [equipment, setEquipment] = useState(userProfile?.equipment ?? 'full_gym');
-  // F-061: the ticked kit. A profile saved before the checklist existed holds only the answer,
-  // so the ticks that give that answer back seed it.
-  const [equipmentItems, setEquipmentItems] = useState(
-    () => normaliseItems(userProfile?.equipmentItems ?? itemsFromAnswer(userProfile?.equipment ?? 'full_gym').items),
-  );
+  // F-061: the ticked kit, and the answer the ticks give. One seed (seedEquipment) for both, so
+  // the checklist and the plan that is built can never name different kit.
+  const [equipment, setEquipment] = useState(() => seedEquipment(userProfile).answer);
+  const [equipmentItems, setEquipmentItems] = useState(() => seedEquipment(userProfile).items);
   // F-141: the phase, changed in the same flow as days and equipment.
   const [selectedPhase, setSelectedPhase] = useState(userProfile?.trainingPhase ?? null);
   // D228 item 5: "Allow more equipment" in a refusal closes the sheet and
@@ -176,15 +176,32 @@ export default function PlanUpdateScreen({ navigation, route }) {
     setExperience(p.experience ?? 'intermediate');
     setDaysPerWeek(p.daysPerWeek ?? 4);
     setSessionLengthMinutes(p.sessionLengthMinutes ?? 60);
-    setEquipment(p.equipment ?? 'full_gym');
-    setEquipmentItems(normaliseItems(p.equipmentItems ?? itemsFromAnswer(p.equipment ?? 'full_gym').items));
+    const kit = seedEquipment(p);
+    setEquipment(kit.answer);
+    setEquipmentItems(kit.items);
     setSelectedPhase(p.trainingPhase ?? null);
     setSetupReloaded(true);
   }, [userProfile]));
   // Days and experience feed the calorie calculation, which this screen never
   // runs (item 10, owner answer): say so once either differs from what is
   // saved. "Update now" opens the Coach form, whose save recalculates targets.
-  const phaseChanged = selectedPhase != null && selectedPhase !== (userProfile?.trainingPhase ?? null);
+  // A person whose coaching is not set up has no goal field here: goal and phase write nutrition
+  // targets, which stay closed until coaching is set up (the same gate ProGoalSetupScreen holds).
+  const coachingSetUp = useCoachingSetUp();
+  const phaseChanged = coachingSetUp && selectedPhase != null && selectedPhase !== (userProfile?.trainingPhase ?? null);
+  // F-141: true when anything the plan is built from differs from what is saved. When only the
+  // goal changed there is nothing to rebuild: the goal saves on its own and the Coach tab's
+  // "what changed" summary shows it.
+  const savedKit = seedEquipment(userProfile);
+  const planInputsChanged = selectedGoal !== (userProfile?.trainingGoal ?? null)
+    || JSON.stringify(planWeakPoints) !== JSON.stringify(userProfile?.planWeakPoints ?? [])
+    || trainingArchetype !== (normaliseArchetype(userProfile?.trainingArchetype) ?? 'balanced')
+    || experience !== (userProfile?.experience ?? 'intermediate')
+    || daysPerWeek !== (userProfile?.daysPerWeek ?? 4)
+    || sessionLengthMinutes !== (userProfile?.sessionLengthMinutes ?? 60)
+    || equipment !== savedKit.answer
+    || JSON.stringify(normaliseItems(equipmentItems)) !== JSON.stringify(savedKit.items);
+  const goalOnly = phaseChanged && !planInputsChanged;
   // A phase change recalculates the targets when this is confirmed (saveGoalPhase), and that
   // calculation reads the new days and experience, so the "targets stay" line is for the other case.
   const targetsMayBeOutOfStep = !phaseChanged && (daysPerWeek !== (userProfile?.daysPerWeek ?? 4)
@@ -314,6 +331,46 @@ export default function PlanUpdateScreen({ navigation, route }) {
     }
   }
 
+  function phaseLabel(value) {
+    return TRAINING_PHASES.find((ph) => ph.value === value)?.label ?? null;
+  }
+  function goalChangeLine() {
+    const from = phaseLabel(userProfile?.trainingPhase);
+    const to = phaseLabel(selectedPhase);
+    return `${from ? `From ${from} to ${to}` : `To ${to}`}. Your calorie and protein targets are recalculated when you confirm.`;
+  }
+
+  // F-141: only the goal changed, so there is no plan to rebuild or preview. It saves through the
+  // Coach tab's own producer and opens the same "what changed" summary the Coach tab shows.
+  async function handleGoalOnlySave() {
+    if (previewing || saving || !phaseChanged || !user?.id) return;
+    setSaving(true);
+    try {
+      const saved = await saveGoalPhase({
+        user,
+        userProfile,
+        selectedPhase,
+        proteinApproach: await currentProteinApproach(user.id, userProfile),
+        saveLocalProfile,
+        notify: (message, opts) => toast.show(message, opts),
+      });
+      seededSigRef.current = setupFormSignature(saved.updatedProfile, TRAIN_FORM_FIELDS);
+      setSetupReloaded(false);
+      navigateCrossTab(navigation, 'ProfileTab', 'GoalChangeSummary', goalChangeSummaryParams({
+        previousProfile: saved.previousProfile,
+        previousTargets: saved.previousTargets,
+        nextTargets: saved.nextTargets,
+        selectedPhase,
+        proteinApproach: saved.updatedProfile.proteinApproach,
+      }));
+    } catch (e) {
+      logError('PlanUpdateScreen.saveGoalOnly', e, { userId: user?.id });
+      toast.show('Your goal could not be updated. Please try again, or set it on the Coach tab.', { variant: 'warning', duration: 6000 });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   // Read the current active plan into a comparable summary (NA-coaching-13:
   // getActivePlan → getRoutinesForPlan → getRoutineExercisesWithDetails).
   // Returns null when there is no active plan or the read fails; the diff then
@@ -419,6 +476,8 @@ export default function PlanUpdateScreen({ navigation, route }) {
         keepBlock: keepsBlockOnRebuild({ diff: nextDiff, receipt, blockStatus }),
         currentPlanName: nowSummary?.planName ?? null,
         otherPlansCount: Array.isArray(otherPlans) ? otherPlans.length : 0,
+        // F-141: the one preview names the goal change when there is one.
+        goalChange: phaseChanged ? goalChangeLine() : null,
         partial: !!dry.partial,
         missedCount: dry.missedCount ?? 0,
         blockedCount: afterSummary.blockedCount ?? 0,
@@ -631,11 +690,10 @@ export default function PlanUpdateScreen({ navigation, route }) {
     navigation.goBack();
   }
 
-  // The primary action names what it does: a review of a rebuild for the
-  // six profile answers, the library install for the two kit answers.
-  const primaryLabel = libraryKit
-    ? `Add the ${libraryKitWord(libraryKit)} plan`
-    : 'Review my plan changes';
+  // The primary action names what it does. F-061 (ruled 17 Dec): every tick, a kettlebell-only or
+  // band-only one included, reviews a rebuild from what is ticked; the engine's own refusal says
+  // so when the kit cannot carry a week. The library kit plan is an extra, separate action.
+  const primaryLabel = goalOnly ? 'Update my goal' : 'Review my plan changes';
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
@@ -689,17 +747,23 @@ export default function PlanUpdateScreen({ navigation, route }) {
             days, so "switch to 5 days and cut" is one screen. It is saved after the plan, by the
             Coach tab's own producer. Protein target and show date stay on the Coach tab. */}
         <View style={styles.firstField}>
-          <Dropdown
-            label="Goal"
-            value={selectedPhase}
-            options={TRAINING_PHASES.map((ph) => ({ value: ph.value, label: ph.label, sub: ph.detail }))}
-            onChange={setSelectedPhase}
-            placeholder="Choose your goal"
-          />
+          {coachingSetUp ? (
+            <Dropdown
+              label="Goal"
+              value={selectedPhase}
+              options={TRAINING_PHASES.map((ph) => ({ value: ph.value, label: ph.label, sub: ph.detail }))}
+              onChange={setSelectedPhase}
+              placeholder="Choose your goal"
+            />
+          ) : (
+            <Type role="detail" tone="muted" testID="plan-update-goal-closed">{COACHING_SETUP_COPY.closedNote}</Type>
+          )}
         </View>
         {phaseChanged ? (
           <Type role="detail" tone="muted" style={styles.sectionSub}>
-            Changing your goal also updates your calorie and protein targets when you confirm. Protein target and show date are set on the Coach tab.
+            {goalOnly
+              ? 'Your plan stays as it is. Saving updates your goal and recalculates your calorie and protein targets. Protein target and show date are set on the Coach tab.'
+              : 'Changing your goal also updates your calorie and protein targets when you confirm. Protein target and show date are set on the Coach tab.'}
           </Type>
         ) : null}
 
@@ -803,8 +867,8 @@ export default function PlanUpdateScreen({ navigation, route }) {
         {/* F-16 REVISED: said as soon as a kit answer is chosen, because the
             copy at the top of this form and the button below otherwise
             promise a rebuild, and these two answers never rebuild. */}
-        {libraryKit ? (
-          <Type role="detail" tone="muted" style={styles.sectionSub}>{libraryKitOfferLine(libraryKit)}</Type>
+        {libraryKit && !goalOnly ? (
+          <Type role="detail" tone="muted" style={styles.sectionSub}>{libraryKitExtraOfferLine(libraryKit)}</Type>
         ) : null}
 
         {/* F-15 (evidence A3): the circuit grouping is not carried across a
@@ -812,19 +876,29 @@ export default function PlanUpdateScreen({ navigation, route }) {
             as an explicit answer before anything is written. A kit answer
             replaces the plan outright rather than rebuilding it (its own
             line above says so), so the rebuild wording is not shown for it. */}
-        {hasCircuitGroups && !libraryKit ? (
+        {hasCircuitGroups ? (
           <Type role="detail" tone="muted" style={styles.circuitNotice}>{CIRCUIT_FLATTEN_NOTICE}</Type>
         ) : null}
 
         <View style={styles.cta}>
           <Button
             title={primaryLabel}
-            onPress={libraryKit ? handleInstallKitPlan : handleRebuildPress}
-            loading={libraryKit ? saving : previewing}
+            onPress={goalOnly ? handleGoalOnlySave : handleRebuildPress}
+            loading={goalOnly ? saving : previewing}
             disabled={previewing || saving || !equipment}
             disabledReason={equipment ? 'Your plan is being prepared' : 'Tick the equipment you have to continue'}
             accessibilityLabel={primaryLabel}
           />
+          {libraryKit && !goalOnly ? (
+            <Button
+              title={`Add the ${libraryKitWord(libraryKit)} plan instead`}
+              variant="secondary"
+              onPress={handleInstallKitPlan}
+              loading={saving}
+              disabled={previewing || saving}
+              accessibilityLabel={`Add the ${libraryKitWord(libraryKit)} plan instead`}
+            />
+          ) : null}
         </View>
         </>
         ) : null}

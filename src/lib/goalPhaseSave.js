@@ -27,6 +27,7 @@ import {
 } from './database';
 import { ageYearsFromDateOfBirth } from './profileAge';
 import { computeEWMA } from './weeklyCoach';
+import { isCoachingSetUp } from './coachingSetup';
 
 const NUTRITION_KEY = '@volyume_nutrition_targets';
 
@@ -54,9 +55,45 @@ export async function currentProteinApproach(userId, profile) {
     ?? (ADVANCED_PROTEIN_GOALS.includes(profile?.trainingGoal) ? 'advanced' : 'optimised');
 }
 
+/**
+ * The route params of the "What changed" summary after a phase save. One builder for both
+ * surfaces (Update goal and phase, and Adjust training plan's goal-only save), so the summary
+ * a person sees cannot differ by where they changed the goal.
+ */
+export function goalChangeSummaryParams({ previousProfile, previousTargets, nextTargets, selectedPhase, proteinApproach }) {
+  return {
+    previous: {
+      goal: previousProfile.goal,
+      phase: previousProfile.phase,
+      approach: previousProfile.approach,
+      kcal: previousTargets?.targetKcal ?? null,
+      protein: previousTargets?.proteinG ?? null,
+      carbs: previousTargets?.carbsG ?? null,
+      fat: previousTargets?.fatG ?? null,
+    },
+    next: {
+      goal: previousProfile.goal,
+      phase: selectedPhase,
+      approach: proteinApproach,
+      kcal: nextTargets?.targetKcal ?? null,
+      protein: nextTargets?.proteinG ?? null,
+      carbs: nextTargets?.carbsG ?? null,
+      fat: nextTargets?.fatG ?? null,
+    },
+    planRerolled: false,
+    planKeptReason: 'training_on_train',
+  };
+}
+
 export async function saveGoalPhase({
   user, userProfile, selectedPhase, proteinApproach, saveLocalProfile, notify,
 }) {
+    // A person whose coaching is not set up (quick start) has no required baseline, and goal and
+    // phase write nutrition targets (coachingSetup.js: targets stay closed while deferred). The
+    // screens close the field, and this is the producer, so no caller can write targets past it.
+    if (!isCoachingSetUp(userProfile) || !isCoachingSetUp(getStoreState().userProfile)) {
+      throw Object.assign(new Error('coaching not set up'), { code: 'coaching_deferred' });
+    }
     const goalPhase = phaseToCoachingKey(selectedPhase);
 
     // Capture the previous state for the change-summary screen.

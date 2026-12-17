@@ -97,3 +97,27 @@ describe('normaliseItems and the note', () => {
     expect(copy).not.toMatch(/—/);
   });
 });
+
+describe('seedEquipment (the one seed for Adjust training plan)', () => {
+  const { seedEquipment } = require('../equipmentItems');
+
+  test('saved ticks win over the stored profile: kettlebells stored as home_gym stay kettlebells', () => {
+    expect(seedEquipment({ equipment: 'home_gym', equipmentItems: ['kettlebells'] }))
+      .toEqual({ items: ['kettlebells'], answer: 'kettlebells' });
+  });
+
+  test('bands stored as bodyweight stay bands', () => {
+    expect(seedEquipment({ equipment: 'bodyweight', equipmentItems: ['bands'] }))
+      .toEqual({ items: ['bands'], answer: 'bands' });
+  });
+
+  test('a profile saved before the checklist seeds the ticks that give its answer back', () => {
+    expect(seedEquipment({ equipment: 'home_gym' })).toEqual({ items: ['barbell', 'dumbbells'], answer: 'home_gym' });
+    expect(seedEquipment({})).toEqual({ items: ['barbell', 'dumbbells', 'cables', 'machines'], answer: 'full_gym' });
+    expect(seedEquipment(null).answer).toBe('full_gym');
+  });
+
+  test('"No equipment" (no ticks, bodyweight) stays bodyweight', () => {
+    expect(seedEquipment({ equipment: 'bodyweight', equipmentItems: [] })).toEqual({ items: [], answer: 'bodyweight' });
+  });
+});

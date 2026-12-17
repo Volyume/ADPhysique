@@ -77,7 +77,10 @@ describe('F-430 session length matches Workout settings', () => {
 
 describe('F-430 hard bounds: the rebuild path is untouched', () => {
   test('the same primary action and sheet wiring', () => {
-    expect(SRC).toMatch(/onPress=\{libraryKit \? handleInstallKitPlan : handleRebuildPress\}/);
+    // LOC-1206 ruling 1: every tick, a kettlebell-only one included, reviews a rebuild; the library
+    // kit plan is its own secondary button.
+    expect(SRC).toMatch(/onPress=\{goalOnly \? handleGoalOnlySave : handleRebuildPress\}/);
+    expect(SRC).toMatch(/onPress=\{handleInstallKitPlan\}/);
     expect(SRC).toMatch(/<PlanPreviewSheet/);
     expect(SRC).toMatch(/onConfirm=\{handleConfirmRebuild\}/);
   });

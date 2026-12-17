@@ -87,7 +87,7 @@ const {
 const { computePlanEffectiveLines } = require('../sessionEffective');
 const { applyReintroductionRamp } = require('../capability/reintroduction');
 const { seedExercisesIfNeeded } = require('../seedExercises');
-const { seedRoutinesIfNeeded } = require('../seedRoutines');
+const { seedRoutinesIfNeeded, LIBRARY_PLANS, AUTHORED_PRIVATE_PLAN_ENTRY } = require('../seedRoutines');
 const { getSessionWeeklyAllocation } = require('../sessionAdjustments');
 const { resolveCheckinPlan, writeCheckinPlan } = require('../checkinPlan');
 const {
@@ -208,6 +208,7 @@ async function logSession({ routineId, weekId, mesocycleId, daysAgo, exerciseId,
 beforeAll(async () => {
   conn = await db();
   await seedExercisesIfNeeded();
+  LIBRARY_PLANS.push(AUTHORED_PRIVATE_PLAN_ENTRY); // F-059: not in the production library
   await seedRoutinesIfNeeded('user-d227-sim-seed');
   const libPlan = (await getLibraryPlans()).find((p) => p.name === NAME);
   copy = await copyPlanFromLibrary(libPlan.id, U);

@@ -87,7 +87,9 @@ describe('Adjust training plan owns the lock and the circuit disclosure', () => 
 
 describe('the change summary never overclaims', () => {
   test('the Coach form tells the summary the plan is set on Train, so it is never reported as a failed rebuild', () => {
-    expect(source).toMatch(/planKeptReason: 'training_on_train',/);
+    // LOC-1206: the summary's params come from the one builder both surfaces use (goalPhaseSave.js).
+    expect(source).toMatch(/goalChangeSummaryParams\(/);
+    expect(fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'goalPhaseSave.js'), 'utf8')).toMatch(/planKeptReason: 'training_on_train',/);
     expect(summarySource).toMatch(/const planOnTrain = planKeptReason === 'training_on_train';/);
     expect(summarySource).toMatch(/\{planOnTrain\s*\n\s*\? 'Your training plan stays as it is\./);
   });

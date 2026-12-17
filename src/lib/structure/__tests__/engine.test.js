@@ -944,3 +944,16 @@ describe('the round 8 coach and user audits', () => {
   });
 });
 
+
+describe('F-061 (LOC-1206): a week from one small kit is refused in plain words', () => {
+  test.each([['kettlebells', 'kettlebells'], ['bands', 'resistance bands']])('%s alone is refused with the kit named, never built from another profile', (kit, word) => {
+    const r = buildStructurePlan({ goal: 'mens_physique', days: 4, lengthMinutes: 75, equipment: kit, experience: 'intermediate', focus: [], library: LIBRARY });
+    expect(r.ok).toBe(false);
+    expect(r.refusal.reason).toBe('kit_too_small');
+    expect(r.refusal.detail).toContain(word);
+  });
+
+  test('the ordinary kits still build', () => {
+    expect(build({ equipment: 'dumbbells_only' }).ok).toBe(true);
+  });
+});

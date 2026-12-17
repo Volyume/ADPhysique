@@ -118,3 +118,20 @@ export function equipmentItemsNote(items, { none = false } = {}) {
   }
   return null;
 }
+
+/**
+ * The checklist and the answer for a saved profile: the ONE seed for Adjust
+ * training plan's first render and its reload. The profile's `equipment` holds
+ * the engine's profile (kettlebells are stored as home_gym, bands as
+ * bodyweight, see generationEquipmentFor), so when ticks were saved the answer
+ * comes from them, never from the stored profile; otherwise the checklist
+ * would show one kit and rebuild another. A profile saved before the
+ * checklist existed has no ticks, so its answer seeds them.
+ * @returns {{items: string[], answer: string}}
+ */
+export function seedEquipment(profile) {
+  const saved = normaliseItems(profile?.equipmentItems);
+  if (saved.length > 0) return { items: saved, answer: answerFromItems(saved) };
+  const answer = profile?.equipment ?? 'full_gym';
+  return { items: normaliseItems(itemsFromAnswer(answer).items), answer };
+}

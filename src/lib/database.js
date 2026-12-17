@@ -6629,6 +6629,32 @@ export async function renameLegacyAuthoredPlans(legacyNames, skipIds = []) {
   return renamed;
 }
 
+/**
+ * F-059 (LOC-1206): take the authored plan out of the public library. Deletes the LIBRARY row
+ * (is_library = 1, `authored` tag) of each named plan with its routines, once; an installed copy
+ * (is_library = 0) is never matched, and a programme in `skipIds` (the protected set, R67) is
+ * never touched. Idempotent. Returns how many library plans were removed.
+ * @param {string[]} names
+ * @param {string[]} [skipIds]
+ */
+export async function removeAuthoredLibraryPlans(names, skipIds = []) {
+  const d = await db();
+  let removed = 0;
+  for (const name of names || []) {
+    const rows = await d.getAllAsync(
+      "SELECT id FROM programmes WHERE name = ? AND is_library = 1 AND tags LIKE '%authored%'",
+      [name],
+    );
+    for (const r of rows ?? []) {
+      if (skipIds.includes(r.id)) continue;
+      await deleteProgrammeCascade(r.id, { scheduleSync: false });
+      removed += 1;
+    }
+  }
+  if (removed > 0) _scheduleSync();
+  return removed;
+}
+
 export async function updateProgrammeName(id, name) {
   const d = await db();
   await d.runAsync('UPDATE programmes SET name = ?, updated_at = ? WHERE id = ?', [name, Date.now(), id]);

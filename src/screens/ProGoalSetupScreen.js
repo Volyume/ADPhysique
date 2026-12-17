@@ -34,7 +34,7 @@ import {
 } from '../lib/coachingGoals';
 import { parseShowDate } from '../lib/contestCountdown';
 import { PROTEIN_APPROACHES, ADVANCED_PROTEIN_GOALS } from '../lib/nutritionEngine';
-import { saveGoalPhase } from '../lib/goalPhaseSave';
+import { saveGoalPhase, goalChangeSummaryParams } from '../lib/goalPhaseSave';
 import {
   getNutritionTargets, getMorningWeightsLast14Days, getActivePeakWeekPlan, setPeakWeekShowDate,
 } from '../lib/database';
@@ -221,28 +221,9 @@ export default function ProGoalSetupScreen({ navigation }) {
     // The plan is not part of this save: the phase is no input to the plan
     // builder, and the category and every training field are set on Adjust
     // training plan, which previews and rebuilds. The summary says so.
-    navigation.replace('GoalChangeSummary', {
-      previous: {
-        goal: previousProfile.goal,
-        phase: previousProfile.phase,
-        approach: previousProfile.approach,
-        kcal: previousTargets?.targetKcal ?? null,
-        protein: previousTargets?.proteinG ?? null,
-        carbs: previousTargets?.carbsG ?? null,
-        fat: previousTargets?.fatG ?? null,
-      },
-      next: {
-        goal: previousProfile.goal,
-        phase: selectedPhase,
-        approach: proteinApproach,
-        kcal: nextTargets?.targetKcal ?? null,
-        protein: nextTargets?.proteinG ?? null,
-        carbs: nextTargets?.carbsG ?? null,
-        fat: nextTargets?.fatG ?? null,
-      },
-      planRerolled: false,
-      planKeptReason: 'training_on_train',
-    });
+    navigation.replace('GoalChangeSummary', goalChangeSummaryParams({
+      previousProfile, previousTargets, nextTargets, selectedPhase, proteinApproach,
+    }));
   }
 
   // The save writes the goal, phase, protein target and targets, then opens the summary of what
