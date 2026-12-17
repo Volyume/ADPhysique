@@ -267,7 +267,7 @@ describe('review fixes: set types and evidence class match what the logger store
     rows = [row('s1', 'bench', 80, 5, { setType: 'myo_reps' }), row('s2', 'bench', 80, 5, { setType: 'rest_pause', setNumber: 2 })];
     const originalRows = rows.map((r) => ({ ...r }));
     const draft = { startedAt: T0, notes: 'felt strong', sets: draftFromRows(rows) };
-    expect(validateSessionDraft(draft, { lookup: LOOKUP })).toEqual({ ok: true });
+    expect(validateSessionDraft(draft, { lookup: LOOKUP, now: T0 + 1 })).toEqual({ ok: true });
     await applySessionCorrection({ userId: 'u1', supabaseUserId: null, workout: WORKOUT, originalRows, draft });
     expect(workoutPatch).toMatchObject({ notes: 'felt strong' });
     expect(DB.updateWorkoutSet).not.toHaveBeenCalled();
@@ -275,7 +275,7 @@ describe('review fixes: set types and evidence class match what the logger store
 
   test('a value no other reader knows is refused', () => {
     const draft = { startedAt: T0, notes: '', sets: draftFromRows([row('s1', 'bench', 80, 5, { setType: 'failure' })]) };
-    expect(validateSessionDraft(draft, { lookup: LOOKUP }).ok).toBe(false);
+    expect(validateSessionDraft(draft, { lookup: LOOKUP, now: T0 + 1 }).ok).toBe(false);
   });
 
   const BALLISTIC = buildExerciseLookup([{ id: 'swing', name: 'Kettlebell Swing', exerciseType: 'weight_reps', primaryMuscle: 'glutes', loadCharacter: 'ballistic' }]);

@@ -76,7 +76,7 @@ jest.mock('../../lib/sessionCorrection', () => ({
 }));
 
 import { create, act } from 'react-test-renderer';
-import SessionEditScreen from '../SessionEditScreen';
+import SessionEditScreen, { withTimeOfDay } from '../SessionEditScreen';
 import * as database from '../../lib/database';
 import { buildExerciseLookup } from '../../lib/exercise/lookup';
 
@@ -111,6 +111,12 @@ beforeEach(() => {
 require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 describe('edit mode', () => {
+  // The stored session starts on the fixed T0; the save guard reads Date.now(). Pin it to the day after T0
+  // so these tests mean the same whatever the real date is (before or after T0).
+  let nowSpy;
+  beforeEach(() => { nowSpy = jest.spyOn(Date, 'now').mockReturnValue(T0 + 86_400_000); });
+  afterEach(() => { nowSpy.mockRestore(); });
+
   test('opens the stored session with its sets in the boxes and its note', async () => {
     const { tree } = await mount({ workoutId: 'w1' });
     expect(field(tree, 'Set 1 of Bench Press, Weight (kg)').props.value).toBe('100');
@@ -175,5 +181,39 @@ describe('log mode (F-172)', () => {
     expect(mockAppAlert).toHaveBeenCalledWith('No sets', expect.any(String));
     expect(mockLog).not.toHaveBeenCalled();
     expect(navigation.dispatch).not.toHaveBeenCalled();
+  });
+});
+
+// Regression: the default day is today at midday, which is still ahead before noon, so the save check answered "Date
+// needed" to anyone logging a workout in the morning. The result depends on the real clock, so pin it at both ends of a day.
+describe('log mode never defaults to a future start, whatever the time of day', () => {
+  afterEach(() => { jest.restoreAllMocks(); });
+  test.each([['06:00', 6], ['11:59', 11], ['12:00', 12], ['23:30', 23]])('at %s today the empty log refuses for no sets, not for the date', async (_l, hour) => {
+    const now = new Date(2026, 11, 17, hour, hour === 11 ? 59 : hour === 23 ? 30 : 0, 0).getTime();
+    jest.spyOn(Date, 'now').mockReturnValue(now);
+    mockAppAlert.mockClear();
+    const { tree } = await mount({ mode: 'log' });
+    await press(tree, 'Save workout');
+    expect(mockAppAlert).toHaveBeenCalledWith('No sets', expect.any(String));
+  });
+  test('withTimeOfDay never returns a moment after now, and still reaches midday on a past day', () => {
+    const morning = new Date(2026, 11, 17, 8, 0, 0).getTime();
+    expect(withTimeOfDay(morning, null, morning)).toBe(morning);
+    const past = new Date(2026, 11, 10, 8, 0, 0).getTime();
+    expect(withTimeOfDay(past, null, morning)).toBe(new Date(2026, 11, 10, 12, 0, 0).getTime());
+    const tomorrow = new Date(2026, 11, 18, 9, 0, 0).getTime();
+    expect(withTimeOfDay(tomorrow, null, morning)).toBe(morning);
+  });
+  test('an explicit time of day is not rewritten, so an edit that lands ahead of now is still refused', async () => {
+    const now = new Date(2026, 11, 17, 10, 0, 0).getTime();
+    const evening = new Date(2026, 11, 16, 18, 30, 0).getTime();
+    expect(withTimeOfDay(now, evening, now)).toBe(new Date(2026, 11, 17, 18, 30, 0).getTime());
+    jest.spyOn(Date, 'now').mockReturnValue(now);
+    database.getWorkoutById.mockResolvedValue({ ...WORKOUT, startedAt: new Date(2026, 11, 17, 18, 30, 0).getTime() });
+    mockAppAlert.mockClear();
+    const { tree } = await mount({ workoutId: 'w1' });
+    await press(tree, 'Save changes');
+    expect(mockAppAlert).toHaveBeenCalledWith('Date needed', expect.any(String));
+    expect(mockApply).not.toHaveBeenCalled();
   });
 });

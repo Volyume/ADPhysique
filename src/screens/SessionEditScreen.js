@@ -63,12 +63,14 @@ function fieldsFor(exerciseType, units) {
 }
 
 // The picked day at the session's own time of day (so editing the date never moves the clock time), or midday for a
-// workout logged from scratch.
-function withTimeOfDay(dayMs, timeMs) {
+// workout logged from scratch. The midday default is never later than now: midday today is still ahead before noon,
+// and the save check refuses a start in the future, so today is held at the present moment instead. An explicit time
+// of day is left as it is, so the save check still refuses it when it is ahead.
+export function withTimeOfDay(dayMs, timeMs, now = Date.now()) {
   const day = new Date(dayMs);
   const time = timeMs ? new Date(timeMs) : null;
   day.setHours(time ? time.getHours() : 12, time ? time.getMinutes() : 0, 0, 0);
-  return day.getTime();
+  return time ? day.getTime() : Math.min(day.getTime(), now);
 }
 
 export default function SessionEditScreen({ navigation, route }) {
