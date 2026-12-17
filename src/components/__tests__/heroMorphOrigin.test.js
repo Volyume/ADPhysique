@@ -92,25 +92,29 @@ describe('RootNavigator heroZoom origin-aware extension (D31)', () => {
     path.join(__dirname, '..', '..', 'navigation', 'RootNavigator.js'),
     'utf8',
   ));
+  const HERO = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'navigation', 'heroZoom.js'),
+    'utf8',
+  );
 
-  test('the defensive current.progress fallback is intact', () => {
-    expect(NAV).toContain("if (!current?.progress) {\n      return { cardStyle: { opacity: 1 } };");
+  // F-332: the zoom moved from the JS stack's card interpolator to
+  // navigation/heroZoom.js (HeroZoomEnter on the native driver); its maths is
+  // exercised against the real module in navigation/__tests__/heroZoom.test.js.
+  test('the stacks are hero-aware native-stacks', () => {
+    expect(NAV).toContain('withHeroZoomScreens(withScreenBoundaries(createNativeStackNavigator()))');
   });
 
-  test('centre zoom (opacity 0->1, scale 0.92->1) is the exact fallback when no origin is present', () => {
-    // The origin branch is guarded on a real measured rect; when it is absent
-    // the interpolator returns the byte-identical centre zoom it always had.
-    expect(NAV).toContain('outputRange: [0.92, 1],');
-    expect(NAV).toContain('return { cardStyle: { opacity, transform: [{ scale }] } };');
+  test('centre zoom (scale 0.92) is the exact fallback when no origin is present', () => {
+    expect(HERO).toContain('return { scale: 0.92, translateX: 0, translateY: 0 };');
   });
 
   test('the origin branch grows from the tapped rect only when a finite rect is supplied', () => {
-    expect(NAV).toContain('if (origin && Number.isFinite(origin.width) && origin.width > 0 && screen?.width && screen?.height) {');
-    expect(NAV).toContain('const startScale = Math.min(0.95, Math.max(0.85, origin.width / screen.width));');
+    expect(HERO).toContain('if (origin && Number.isFinite(origin.width) && origin.width > 0 && screen?.width && screen?.height) {');
+    expect(HERO).toContain('scale: Math.min(0.95, Math.max(0.85, origin.width / screen.width)),');
   });
 
-  test('heroZoomOptions reads the destination route __heroOrigin param', () => {
-    expect(NAV).toContain('cardStyleInterpolator: makeHeroZoomCardStyle(route?.params?.__heroOrigin || null),');
+  test('HeroZoomEnter reads the destination route __heroOrigin param', () => {
+    expect(HERO).toContain('const origin = route?.params?.__heroOrigin || null;');
   });
 
   test('ExerciseDetail registrations use the origin-aware options', () => {
