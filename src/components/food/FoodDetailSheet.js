@@ -150,11 +150,14 @@ export function portionNoun(label) {
  *                    undefined: only the meal, the time and the note change.
  *                    (Wave 4 review, item 3: scaling a quick add from 100 g of
  *                    a 0 kcal stand-in food saved it as 0 kcal.)
+ *   figuresWithheld  optional, edit mode from the Diary: true under the wider
+ *                    safety chain (F-257, LOC-1214); the energy and macro line
+ *                    and "More about this food" are not shown.
  */
 export default function FoodDetailSheet({
   visible, food, mode = 'add',
   initialQuantityG, initialMealSlot = 'snack', initialEntryDate, initialWeightState, initialEatenAt = null, initialNote = null,
-  onSave, onDelete, onSelectEntries, onClose, saveTitle = null, fixedMacros = null, mealSlots = null,
+  onSave, onDelete, onSelectEntries, onClose, saveTitle = null, fixedMacros = null, mealSlots = null, figuresWithheld = false,
 }) {
   const t = useTheme();
   const toast = useToast();
@@ -549,7 +552,10 @@ export default function FoodDetailSheet({
           </View>
           )}
 
-          {/* (3) What this amount is, on one wrapping line. */}
+          {/* (3) What this amount is, on one wrapping line. F-257 (LOC-1214):
+              withheld with the "More" block when the Diary row it opens from
+              withholds its figures; amount, meal, time, note and the actions stay. */}
+          {figuresWithheld ? null : (
           <View
             testID="food-sheet-summary"
             accessible
@@ -558,11 +564,12 @@ export default function FoodDetailSheet({
           >
             <Type role="sub">{summaryLine}</Type>
           </View>
+          )}
 
           {/* D230 R8: the rest, on demand, closed on every open. It sits before
               the meal and the actions (the lead's ruling on lane 2B's note 4):
               content first, the action last, as every house sheet reads. */}
-          {fixedMacros ? null : (
+          {fixedMacros || figuresWithheld ? null : (
           <View testID="food-sheet-more">
             <CollapsibleSection
               title="More about this food"
