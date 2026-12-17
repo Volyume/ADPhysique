@@ -339,14 +339,17 @@ const info = (tree) => texts(tree).filter((t) => t.startsWith('(i) '));
 // Flag on (review item 60): a History row's control label carries U+00A0 between
 // a figure and its unit; the lookup compares with plain spaces, the control found
 // and pressed is the same tappable button with its Edit label.
+// LOC-1349: the "+ Log weight" and "+ Add measurements" actions are Pressables (TodayTextAction, LOC-1116), the rest are
+// the mocked TouchableOpacity; both are a button to press.
+const PRESS_TYPES = ['TouchableOpacity', 'Pressable'];
 const controls = (tree, label) => tree.root.findAll(
-  (n) => (n.type === 'TouchableOpacity' || n.type === 'TextInput')
+  (n) => (PRESS_TYPES.includes(n.type) || n.type === 'TextInput')
     && typeof n.props.accessibilityLabel === 'string' && plain(n.props.accessibilityLabel) === plain(label),
 );
 async function press(tree, label, index = 0) {
   const epoch = owned.epoch();
   if (!owned.owns(tree)) throw new owned.StaleTestBody();
-  const nodes = controls(tree, label).filter((n) => n.type === 'TouchableOpacity');
+  const nodes = controls(tree, label).filter((n) => PRESS_TYPES.includes(n.type));
   if (!nodes.length) throw new Error(`no control labelled "${label}"`);
   await act(async () => { nodes[index].props.onPress(); });
   owned.guard(epoch);
