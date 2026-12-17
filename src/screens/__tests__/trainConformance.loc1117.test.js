@@ -102,7 +102,8 @@ describe('Q10: Injuries and limitations', () => {
 
 describe('Q12 to Q16: Adjust training plan', () => {
   test('Goal, Training style and Focus muscles are fields that open their pickers', () => {
-    expect(UPDATE).toMatch(/label="Goal"[\s\S]{0,200}ProGoalSetup/);
+    // LOC-1206 (F-141): Goal is a field that opens its picker here and is saved by the shared phase producer.
+    expect(UPDATE).toMatch(/<Dropdown\s+label="Goal"[\s\S]{0,400}onChange=\{setSelectedPhase\}/);
     expect(UPDATE).toContain('label="Training style"');
     expect(UPDATE).toContain('label="Focus muscles"');
     expect(UPDATE).toContain('<ArchetypePicker');

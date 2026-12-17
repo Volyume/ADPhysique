@@ -58,7 +58,9 @@ describe('ARTICLE 9: the legacy pull honours the same fail-closed gate as the ru
 
 describe('NO INVENTED BIOLOGY: the goal-setup recalc never fabricates sex/height/age (C5-P5-02, D96)', () => {
   test('the silent male/175cm/28y fallbacks are gone; incomplete biology skips the recalc', () => {
-    const src = stripComments(read('screens/ProGoalSetupScreen.js'));
+    // LOC-1206 (F-141): the recalculation moved, unchanged, to src/lib/goalPhaseSave.js (one producer
+    // for both setup screens); the screen is read with it.
+    const src = stripComments(read('screens/ProGoalSetupScreen.js') + read('lib/goalPhaseSave.js'));
     expect(src).not.toMatch(/wp\.sex === 'female' \? 'female' : 'male'/);
     expect(src).not.toMatch(/: 175;/);
     expect(src).not.toMatch(/: 28;/);

@@ -45,9 +45,10 @@ const equipmentBlock = equipmentSource.slice(
 );
 
 describe('F-16 REVISED: the equipment step offers Kettlebells and Bands', () => {
-  test('the step renders the shared list, not a private copy', () => {
-    expect(source).toMatch(/import \{ EQUIPMENT_OPTIONS \} from '\.\.\/lib\/equipmentOptions'/);
-    expect(source).toMatch(/options=\{EQUIPMENT_OPTIONS\}/);
+  test('the step renders the shared checklist, not a private copy', () => {
+    // LOC-1206 (F-061): the shared checklist yields one value of the shared EQUIPMENT_OPTIONS list.
+    expect(source).toMatch(/import EquipmentChecklist from '\.\.\/components\/EquipmentChecklist'/);
+    expect(source).toMatch(/<EquipmentChecklist\b/);
     expect(source).not.toMatch(/const EQUIPMENT_OPTIONS = \[/);
   });
 

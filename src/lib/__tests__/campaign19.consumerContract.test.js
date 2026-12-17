@@ -17,7 +17,7 @@ describe('Campaign 19 live consumer chain', () => {
   test('goal and target regeneration apply the canonical residual exactly once', () => {
     for (const file of [
       'src/screens/NutritionTargetsScreen.js',
-      'src/screens/ProGoalSetupScreen.js',
+      'src/lib/goalPhaseSave.js', // LOC-1206 (F-141): the goal recalculation, shared by both setup screens
       'src/screens/ProOnboardingScreen.js',
     ]) {
       const screen = read(file);

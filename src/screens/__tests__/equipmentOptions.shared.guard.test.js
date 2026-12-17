@@ -88,9 +88,11 @@ describe('every screen that asks renders the shared list and nothing else', () =
   test.each([
     ['ProOnboardingScreen.js', onboarding],
     ['PlanUpdateScreen.js', planUpdate],
-  ])('%s imports the shared list and passes it to its picker', (_file, source) => {
-    expect(source).toMatch(/import \{ EQUIPMENT_OPTIONS \} from '\.\.\/lib\/equipmentOptions'/);
-    expect(source).toMatch(/options=\{EQUIPMENT_OPTIONS\}/);
+  ])('%s asks through the shared checklist and nothing else', (_file, source) => {
+    // LOC-1206 (F-061): the question is a checklist (src/components/EquipmentChecklist.js over
+    // src/lib/equipmentItems.js); its answer is still one value of the shared EQUIPMENT_OPTIONS list.
+    expect(source).toMatch(/import EquipmentChecklist from '\.\.\/components\/EquipmentChecklist'/);
+    expect(source).toMatch(/<EquipmentChecklist\b/);
     // No private copy, whole or partial.
     expect(source).not.toMatch(/const EQUIPMENT_OPTIONS = \[/);
     expect(source).not.toMatch(/value: 'machines_cables'/);
@@ -150,15 +152,19 @@ describe('Adjust training treats a kit answer exactly as first run does', () => 
 
   test('the form says what a kit answer does as soon as it is chosen, in the shared words', () => {
     // RE-POINTED (LOC-866, F-430): drawn through Type (a role) instead of the raw Text.
-    expect(planUpdate).toMatch(/\{libraryKit \? \(\s*<Type[^>]*>\{libraryKitOfferLine\(libraryKit\)\}<\/Type>/);
+    // LOC-1206 ruling 1 (17 Dec): the library plan is an extra beside the rebuild, said in the
+    // shared startWithPlan module's own extra-offer words.
+    expect(planUpdate).toMatch(/\{libraryKit && !goalOnly \? \(\s*<Type[^>]*>\{libraryKitExtraOfferLine\(libraryKit\)\}<\/Type>/);
     expect(planUpdate).toMatch(/from '\.\.\/lib\/startWithPlan'/);
     // No screen-local rewording of the kit copy.
     expect(planUpdate).not.toMatch(/plans built for this kit/);
   });
 
   test('the primary action routes by answer and names what it does', () => {
-    expect(planUpdate).toMatch(/onPress=\{libraryKit \? handleInstallKitPlan : handleRebuildPress\}/);
-    expect(planUpdate).toMatch(/\? `Add the \$\{libraryKitWord\(libraryKit\)\} plan`\s*: 'Review my plan changes'/);
+    // LOC-1206 ruling 1: every tick reviews a rebuild; the kit plan is its own secondary button.
+    expect(planUpdate).toMatch(/onPress=\{goalOnly \? handleGoalOnlySave : handleRebuildPress\}/);
+    expect(planUpdate).toMatch(/onPress=\{handleInstallKitPlan\}/);
+    expect(planUpdate).toMatch(/goalOnly \? 'Update my goal' : 'Review my plan changes'/);
     expect(planUpdate).toMatch(/title=\{primaryLabel\}/);
     expect(planUpdate).toMatch(/accessibilityLabel=\{primaryLabel\}/);
   });

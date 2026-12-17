@@ -40,6 +40,7 @@
  *                                    to `onChooseOption` (the caller prepares
  *                                    again with the changed days, length or
  *                                    focus); the 'keep' choice is the confirm
+ *   preview.goalChange - F-141: one plain line naming a goal changed in the same flow (optional)
  *   currentPlanName  - the plan being replaced, when there is one
  *   otherPlansCount  - how many other non-archived plans the athlete has
  *   confirmLabel     - the confirm button's title
@@ -408,6 +409,14 @@ export default function PlanPreviewSheet({
             </Text>
           );
         })()
+      ) : null}
+      {/* F-141: a goal changed in the same flow is named in this one preview, so the person never
+          confirms "5 days and cut" without seeing the goal and that the targets are recalculated. */}
+      {preview.goalChange ? (
+        <View style={styles.diffMoves}>
+          <Text style={[styles.diffMovesLabel, live.diffMovesLabel]}>Your goal changes too</Text>
+          <Text style={[styles.diffShortfall, live.diffShortfall]}>{preview.goalChange}</Text>
+        </View>
       ) : null}
       {/* Schedule fit, from the shared resolver. The caller decides whether
           the fit is worth surfacing at all (only the two states that mean

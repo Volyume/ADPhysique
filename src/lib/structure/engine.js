@@ -347,6 +347,12 @@ function buildWith(args, strategy) {
     return { ok: false, refusal: { reason: 'days_out_of_range', detail: `the rulebook covers 2 to 6 days, not ${days}` } };
   }
   const equipment = args.equipment || 'full_gym';
+  // F-061: a week built from kettlebells alone or bands alone. The rulebook needs a loaded pattern
+  // for every muscle it trains, and neither kit carries one for legs, chest or back, so the week
+  // is refused in plain words rather than built from a profile the person does not have.
+  if (SINGLE_ITEM_KITS[equipment]) {
+    return { ok: false, refusal: { reason: 'kit_too_small', detail: `a week of training cannot be built from ${SINGLE_ITEM_KITS[equipment]} alone; tick a dumbbell, barbell, cable or machine as well, or add the library plan for this kit` } };
+  }
   // R45: none given means intermediate; a value the rulebook does not know
   // is refused, never read silently as intermediate.
   if (args.experience != null && !EXPERIENCE[args.experience]) {
@@ -2370,6 +2376,8 @@ const STRATEGIES = Object.freeze(['credit', 'preference'].flatMap((patterns) => 
  * @param {object} args  see buildWith
  * @returns {{ ok: true, plan: object, report: object } | { ok: false, refusal: object }}
  */
+const SINGLE_ITEM_KITS = Object.freeze({ kettlebells: 'kettlebells', bands: 'resistance bands' });
+
 export function buildStructurePlan(args) {
   let last = null;
   for (const strategy of STRATEGIES) {
