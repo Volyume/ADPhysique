@@ -54,7 +54,8 @@ describe('coaching setup gating', () => {
     expect(src).toMatch(/\{loaded && coachingSetUp && !effectiveTargets \? \(/);
     // Safety reads are untouched.
     // LOC-876 F-256: calm mode now also withholds banking (a stricter withhold, never a weaker one).
-    expect(src).toMatch(/const bankingAvailable = !!targets && !targetWasFloored\(targets\) && !edFlagOpen && !calmOn;/);
+    // LOC-1214 F-257: the wider chain (figuresWithheld, a positive SCOFF score too) also closes it.
+    expect(src).toMatch(/const bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn \}\) && !figuresWithheld;/);
   });
 
   it('DiaryScreen stands its only writing effect (the calorie bank clean-up) down when not set up', () => {

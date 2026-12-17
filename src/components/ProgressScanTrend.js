@@ -51,13 +51,10 @@ function MarkerIcon({ shape }) {
 }
 
 function pointAccessibilityLabel(point, dateLabel) {
-  if (point.scoreText) {
-    const connection = point.isBaseline
-      ? ' Your starting point.'
-      : point.comparable ? '' : ' Not connected to the previous set.';
-    return `${dateLabel}. Volyume Score ${point.scoreText}, ${point.chipLabel}.${connection}`;
-  }
-  return `${dateLabel}. ${point.chipLabel}. No score available.`;
+  const connection = point.isBaseline
+    ? ' Your starting point.'
+    : point.comparable ? '' : ' Not connected to the previous set.';
+  return `${dateLabel}. ${point.changeWord}, ${point.chipLabel}.${connection}`;
 }
 
 export default function ProgressScanTrend({ scans = [], onClose }) {
@@ -77,7 +74,7 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
   // below the header, in every branch (suppressed/empty/populated), rather
   // than inside the chrome itself.
   function renderHeader() {
-    return <ModalHeader title="Score trend" onClose={onClose} />;
+    return <ModalHeader title="Photo trend" onClose={onClose} />;
   }
 
   function renderSubheader() {
@@ -86,9 +83,8 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
         <Text style={[styles.subtitle, live.subtitle]}>
           Comparable photo sets only. Gaps are shown, never smoothed over.
         </Text>
-        {/* O2: persistent explanation of the score itself and what the
-            marker shapes (filled/hollow/dashed) encode -- the one-time
-            meaning moment never comes back once dismissed. */}
+        {/* O2: persistent explanation of the photo reading and what the
+            marker shapes (filled/hollow/dashed) encode. */}
         <InfoTooltip text={GLOSSARY.volyumeScore} size={13} />
       </View>
     );
@@ -134,14 +130,12 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
           const dateLabel = formatProgressPhotoDay(point.capturedAt);
           const expanded = expandedId === point.scanId;
           const showsGap = !point.isBaseline && !point.comparable;
-          // S7-9 (same audit pass): the comparable branch used to ignore
-          // the point's own computed progressSignalLabel (e.g. "Leaner"),
-          // falling straight to the generic sentence even when the engine
-          // had already named the direction.
+          // s4 (F-107): the detail names the comparison, never a direction
+          // ("drift") and never a size; the row itself carries the change word.
           const detailText = point.isBaseline
             ? 'Your starting point.'
             : point.comparable
-              ? (point.progressSignalLabel || 'Comparable with the previous set.')
+              ? 'Comparable with the previous set.'
               : (point.gapReason || 'Not compared with the previous set.');
           return (
             <View key={point.scanId} style={styles.row}>
@@ -159,7 +153,7 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
                 <View style={styles.pointCopy}>
                   <Text style={[styles.pointDate, live.pointDate]}>{dateLabel}</Text>
                   <Text style={[styles.pointValue, live.pointValue]} numberOfLines={1}>
-                    {point.scoreText || point.chipLabel}
+                    {`${point.changeWord}. ${point.chipLabel}`}
                   </Text>
                 </View>
                 <Ionicons

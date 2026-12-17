@@ -32,7 +32,8 @@ const homeSrc = fs.readFileSync(
 describe('Item 6: CoachOutputScreen writes the durable "last viewed" marker on real view', () => {
   test('imports the shared key builder from the pure helper module', () => {
     expect(coachOutputSrc).toMatch(
-      /import \{ COACH_OUTPUT_VIEWED_KEY_FOR \} from '\.\.\/lib\/home\/unseenCoachChange';/,
+      // RE-PINNED (LOC-1218, F-071): the screen also writes its offer record.
+      /import \{ COACH_OUTPUT_VIEWED_KEY_FOR, COACH_OFFERED_APPLY_KEY_FOR \} from '\.\.\/lib\/home\/unseenCoachChange';/,
     );
   });
 
@@ -53,7 +54,8 @@ describe('Item 6: HomeScreen badge no longer gated on the 7-day window', () => {
 
   test('the store-flag effect derives from resolveHasUnseenCoachChange, not from showCoachBanner', () => {
     expect(homeSrc).toMatch(
-      /import \{ resolveHasUnseenCoachChange, COACH_OUTPUT_VIEWED_KEY_FOR \} from '\.\.\/lib\/home\/unseenCoachChange';/,
+      // RE-PINNED (LOC-1218, F-071): Today also reads the offer record.
+      /import \{ resolveHasUnseenCoachChange, COACH_OUTPUT_VIEWED_KEY_FOR, COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys \} from '\.\.\/lib\/home\/unseenCoachChange';/,
     );
     expect(homeSrc).toMatch(
       /useAppStore\.getState\(\)\.setHasUnseenCoachChange\(resolveHasUnseenCoachChange\(\{/,

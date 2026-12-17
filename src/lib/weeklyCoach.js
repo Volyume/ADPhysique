@@ -795,8 +795,8 @@ export function runWeeklyCoach(inputs) {
     // ED-pattern detector context (Move #2). Optional: when not
     // supplied the detector is skipped. recentWeeklyHistory is
     // most-recent-first, each entry { energy, adherence, hasCheckin,
-    // hasFoodData }. goalLockAdvanced raises the firing threshold
-    // from 2 signals to 3. edPatternOpen is the current open flag
+    // hasFoodData }. goalLockAdvanced no longer changes the firing
+    // threshold (F-120): two signals fire for everyone. edPatternOpen is the current open flag
     // state read from the DB (so we know whether to check for
     // clearance instead of for a fresh raise).
     recentWeeklyHistory = null,
@@ -1500,9 +1500,17 @@ export function runWeeklyCoach(inputs) {
   let stepModifier = { gain: 0.5, active: false, direction: 0, reason: 'not_evaluated' };
   let stepTrendApplied = false;
   if (currentMaintenanceKcal && currentCalTarget && Array.isArray(morningWeights) && morningWeights.length >= 14) {
-    const adherenceFactor = calsAdherence === 'under' ? 0.9
+    const scaledAdherenceFactor = calsAdherence === 'under' ? 0.9
       : calsAdherence === 'over' ? 1.1
       : 1.0; // 'hit'
+    // F-081 (owner 11 Dec, register s7): cap the adherence-scaled cut when
+    // the diary holds fewer than 5 logged days. A thin diary cannot evidence
+    // under-eating, so the factor may not fall below 1.0 (which would size a
+    // larger cut). An 'over' week keeps its 1.1, which can only soften a cut.
+    const diaryDaysThin = !(Number(recentIntakeDaysLogged) >= 5);
+    const adherenceFactor = diaryDaysThin
+      ? Math.max(1.0, scaledAdherenceFactor)
+      : scaledAdherenceFactor;
     const series = morningWeights
       // F3 (EN-6): > 0, matching computeEWMA — a corrupt 0 kg row here fed
       // computeFFMFloor (which throws on non-positive weight) with no

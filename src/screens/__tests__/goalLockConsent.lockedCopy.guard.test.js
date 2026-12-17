@@ -23,8 +23,14 @@ describe('GoalLockConsentScreen carries the locked Surface 4 copy', () => {
   // the advanced option must still state the concrete mechanism (three
   // warning signs instead of two) and the closing line must still promise
   // the un-movable floor. The MECHANISM is unchanged; only the words are.
-  test('the advanced option states the threshold mechanism in user copy', () => {
-    expect(SRC).toMatch(/Wait for three warning signs instead of two before pausing my cut\./);
+  // F-120 (owner 11 Dec 2026, LOC-1216): Goal lock no longer delays the ED
+  // checks, so the screen must say so and must never promise a later pause.
+  test('the screen states Goal lock never delays the safety checks', () => {
+    expect(SRC).toMatch(/these checks step in at the same point for everyone\. Goal lock never delays them\./);
+  });
+
+  test('no option promises waiting for more warning signs (F-120)', () => {
+    expect(SRC).not.toMatch(/three warning signs|one more warning sign|tradeoff/);
   });
 
   test('the closing line promises the absolute safety floor survives either choice', () => {
@@ -42,5 +48,12 @@ describe('GoalLockConsentScreen carries the locked Surface 4 copy', () => {
   test('the standard option never reads as recommended (locked rejection note)', () => {
     // The locked doc rejects "recommended" framing on either option.
     expect(SRC).not.toMatch(/[Rr]ecommended/);
+  });
+
+  // F-142 (LOC-1211): the screen never names a "You" tab (there is none) or the retired brand term.
+  test('no "You → Goal lock" path and no "Precision Coaching" brand term', () => {
+    expect(SRC).not.toMatch(/You (→|->) Goal lock/);
+    expect(SRC).not.toMatch(/Precision Coaching/);
+    expect(SRC).toMatch(/from the Coach tab, under Safety checks, in Goal lock\./);
   });
 });

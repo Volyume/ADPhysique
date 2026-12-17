@@ -178,6 +178,56 @@ export function advanceWarmupQueue(queue, exerciseId) {
 }
 
 /**
+ * What a logged WORKING set does to a ramp that still has warm-ups outstanding
+ * (LOC-1197, R116/R117). The outstanding warm-ups are not dropped: the next one
+ * loads as the entry so it can be logged at its own weight and reps, and the
+ * working entry just seeded for the next set becomes the queue's `resume`, so
+ * it comes back after the last warm-up. `resume` is always the entry seeded
+ * AFTER the working set, never the one from before the ramp was lined up.
+ *
+ * @param {{exerciseId: *, rows: {weight: *, reps: *}[]}|null} queue
+ * @param {*} exerciseId the exercise the working set was logged on
+ * @param {?{weight: *, reps: *, isGhost?: boolean, setType?: string}} entry the working entry exactly as it
+ *   would show for the next working set (resolver, tick-run plan and Use last session applied)
+ * @param {?{weight: *, reps: *}} seed what `seededEntryRef` should hold when it comes back
+ *   (Use last session leaves the resolver's numbers there so the entry reads as typed)
+ * @returns {?{next: {weight: *, reps: *}, queue: object}} null when nothing is outstanding
+ */
+export function warmupAfterWorkingSet(queue, exerciseId, entry = null, seed = null) {
+  if (!queue || queue.exerciseId !== exerciseId) return null;
+  const [next, ...rest] = Array.isArray(queue.rows) ? queue.rows : [];
+  if (!next) return null;
+  const resume = entry && typeof entry === 'object'
+    ? { weight: entry.weight, reps: entry.reps, isGhost: !!entry.isGhost }
+    : null;
+  // The person's own working set type (back-off, failure...) comes back too.
+  if (resume && typeof entry.setType === 'string' && entry.setType !== 'warmup') resume.setType = entry.setType;
+  if (resume && seed && typeof seed === 'object') resume.seed = { weight: seed.weight, reps: seed.reps };
+  return {
+    next: { weight: next.weight, reps: next.reps },
+    queue: { exerciseId, rows: rest, resume },
+  };
+}
+
+/**
+ * The entry "Use last session" puts in the wells for one last-session set
+ * (history counted as typed, never the target). Shared by the tap and by the
+ * working-set hand-back so both compute the same numbers.
+ *
+ * @param {{set: object}} lc the last-session cell
+ * @param {boolean} noWeight reps-only or timed work
+ * @param {*} fallbackReps reps when the last set has none
+ * @returns {{weight: string, reps: *, isGhost: false}}
+ */
+export function lastSessionEntry(lc, noWeight, fallbackReps) {
+  return {
+    weight: noWeight ? '' : String(lc.set.weight ?? 0),
+    reps: lc.set.actualReps ?? lc.set.reps ?? fallbackReps,
+    isGhost: false,
+  };
+}
+
+/**
  * Rebuild the lined-up warm-up ramp from a saved set draft. The draft carries
  * `warmupQueue: { rows, resume }` beside a warm-up entry (LOC-832); a draft
  * without it, one for a working entry, or one with a malformed ramp restores
@@ -188,7 +238,7 @@ export function advanceWarmupQueue(queue, exerciseId) {
  * @returns {{exerciseId: *, rows: {weight: *, reps: *}[], resume: object}|null}
  */
 export function restoreWarmupQueue(draft, exerciseId) {
-  const saved = draft && draft.setType === 'warmup' ? draft.warmupQueue : null;
+  const saved = draft ? draft.warmupQueue : null;
   // An empty `rows` is valid: the entry is the last (or only) warm-up, and the
   // queue still owns handing the working entry back after it is logged.
   if (!saved || !Array.isArray(saved.rows)) return null;
@@ -202,7 +252,15 @@ export function restoreWarmupQueue(draft, exerciseId) {
   return {
     exerciseId,
     rows: rows.map((r) => ({ weight: r.weight, reps: r.reps })),
-    resume: resume ? { weight: resume.weight, reps: resume.reps, isGhost: !!resume.isGhost } : null,
+    resume: resume
+      ? {
+        weight: resume.weight,
+        reps: resume.reps,
+        isGhost: !!resume.isGhost,
+        ...(typeof resume.setType === 'string' && resume.setType !== 'warmup' ? { setType: resume.setType } : {}),
+        ...(resume.seed ? { seed: { weight: resume.seed.weight, reps: resume.seed.reps } } : {}),
+      }
+      : null,
   };
 }
 

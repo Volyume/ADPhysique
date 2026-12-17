@@ -3,12 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export const PROGRESS_SCAN_HIDE_EXACT_KEY = '@volyume_progress_scan_hide_exact_numbers';
 export const PROGRESS_SCAN_CAMERA_FACING_KEY = '@volyume_progress_scan_camera_facing';
 export const PROGRESS_SCAN_TIMER_SECONDS_KEY = '@volyume_progress_scan_timer_seconds';
-// Wave 3 (results-ui-and-copy-blueprint.md §1): the recalibration note and the
-// meaning moment each render at most once. Both flags are device-local
-// preferences, same fail-soft pattern as the rest of this module (a failed
-// read/write never blocks scan use).
+// Wave 3 (results-ui-and-copy-blueprint.md §1): the recalibration note renders
+// at most once per scan. Device-local, same fail-soft pattern as the rest of
+// this module (a failed read/write never blocks scan use).
 export const PROGRESS_SCAN_RECALIBRATION_SEEN_KEY = '@volyume_progress_scan_recalibration_seen_ids';
-export const PROGRESS_SCAN_MEANING_MOMENT_SEEN_KEY = '@volyume_progress_scan_meaning_moment_seen';
+export const PROGRESS_PHOTO_DISCLOSURE_AGREED_KEY = '@volyume_progress_photo_disclosure_agreed';
 const RECALIBRATION_SEEN_ID_CAP = 500;
 
 // Launch capture defaults (founder 2026-07-12): a NEW user meets the
@@ -128,18 +127,24 @@ export async function markRecalibrationNoteSeen(scanId) {
   }
 }
 
-export async function getProgressScanMeaningMomentSeen() {
+// p9 / F-100 (owner answer 11 Dec 2026): the photo feature's own disclosure
+// and agreement, answered before the first capture. A NEW key: the old
+// meaning-moment flag recorded only that a score explainer had been seen
+// after a capture, which is not an agreement to this text. A failed read
+// fails closed (not agreed, so the person is asked again), and a failed
+// write means they are asked again next time; nothing is ever assumed.
+export async function getProgressPhotoDisclosureAgreed() {
   try {
-    return (await AsyncStorage.getItem(PROGRESS_SCAN_MEANING_MOMENT_SEEN_KEY)) === 'true';
+    return (await AsyncStorage.getItem(PROGRESS_PHOTO_DISCLOSURE_AGREED_KEY)) === 'true';
   } catch (_) {
     return false;
   }
 }
 
-export async function setProgressScanMeaningMomentSeen() {
+export async function setProgressPhotoDisclosureAgreed() {
   try {
-    await AsyncStorage.setItem(PROGRESS_SCAN_MEANING_MOMENT_SEEN_KEY, 'true');
+    await AsyncStorage.setItem(PROGRESS_PHOTO_DISCLOSURE_AGREED_KEY, 'true');
   } catch (_) {
-    // Device preference only. A failed write must not block scan use.
+    // Device preference only; the person is asked again next time.
   }
 }

@@ -106,9 +106,11 @@ describe('the card words (design 4.10, 6; D204)', () => {
     // trainingOffersApply so the combined Apply and this button read one
     // rule; the rule itself is unchanged and pinned here and behaviourally
     // in coachOutputApplyAll.test.js.
-    expect(CARD).toMatch(/const applyable = trainingOffersApply\(\{ checkin: v2, canApply, signal, applied, upwardBlocked \}\);/);
+    // RE-PINNED (LOC-1218 review, F-071): a training change turned down with
+    // "Keep as is" draws no Apply either; the rule is otherwise unchanged.
+    expect(CARD).toMatch(/const applyable = trainingOffersApply\(\{ checkin: v2, canApply, signal, applied, upwardBlocked, declined \}\);/);
     const LIB = fs.readFileSync(path.resolve(__dirname, '../../lib/coachOutput/applyAll.js'), 'utf8');
-    expect(LIB).toMatch(/if \(applied \|\| !canApply\) return false;\s*if \(checkin\) return !!checkin\.showApply;\s*return signal !== 0 && !upwardBlocked;/);
+    expect(LIB).toMatch(/if \(applied \|\| declined \|\| !canApply\) return false;\s*if \(checkin\) return !!checkin\.showApply;\s*return signal !== 0 && !upwardBlocked;/);
   });
 
   test('the heading and every line are the model\'s: the screen holds no check-in sentence of its own', () => {

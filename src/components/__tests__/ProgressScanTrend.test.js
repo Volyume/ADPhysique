@@ -82,7 +82,9 @@ describe('ProgressScanTrend', () => {
     ];
     const tree = await render(scans);
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('66/100');
+    // LOC-1217 (s4, F-105, F-108): the row shows the change word and the tier, never the number.
+    expect(text).not.toContain('66/100');
+    expect(text).toContain('Moderate confidence');
     // 3 total scans, but only the a-b pair is comparable (b-c broke on lighting):
     // chain length is 1 (baseline) + 1 comparable = 2 => "An early indication", not "A trend".
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
@@ -98,22 +100,23 @@ describe('ProgressScanTrend', () => {
     expect(expandedText).toMatch(/setup changed too much/i);
   });
 
-  // S7-9 (progress-tab audit second pass, 2026-09-25, register D200 item 7):
-  // the comparable branch used to ignore the point's own computed
-  // progressSignalLabel, always showing the generic sentence.
-  test("a comparable point's expanded detail shows its own progress-signal label, not the generic sentence", async () => {
+  // LOC-1217 (owner answer 11 Dec 2026, s4, F-107): S7-9 had the detail repeat the stored signal label ("Slight
+  // positive trend", or "Slight drift" for a rise in a bulk). A comparable point now says only that it was compared.
+  test("a comparable point's expanded detail names the comparison, never a direction or a number", async () => {
     usePhotoSuppression.mockReturnValue(false);
     const tree = await render([scan('a', 1), scan('b', 9)]); // comparable pair, 8 days apart
     const buttons = tree.root.findAllByType(TouchableOpacity);
     const comparablePoint = buttons.find((n) => typeof n.props.accessibilityLabel === 'string'
-      && n.props.accessibilityLabel.includes('Volyume Score')
+      && n.props.accessibilityLabel.includes('Moderate confidence')
       && !n.props.accessibilityLabel.includes('starting point')
       && !n.props.accessibilityLabel.includes('Not connected'));
     expect(comparablePoint).toBeTruthy();
+    expect(comparablePoint.props.accessibilityLabel).not.toMatch(/Volyume Score|\/100/);
     await act(async () => { comparablePoint.props.onPress(); });
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('Slight positive trend');
-    expect(text).not.toContain('Comparable with the previous set.');
+    expect(text).toContain('Comparable with the previous set.');
+    expect(text).not.toMatch(/positive trend|drift|\/100/i);
+    expect(text).toContain('Photo trend');
   });
 
   test('confidence is legible from the accessibility label, never colour alone', async () => {

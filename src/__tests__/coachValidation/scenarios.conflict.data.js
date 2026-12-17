@@ -373,7 +373,7 @@ export const SCENARIOS = [
   {
     id: 'CFL-14',
     family: 'conflict',
-    why: 'the same 2-signal week does NOT fire once goalLockAdvanced raises the bar to 3, and a genuine 3rd signal is required to fire (ORACLE X-SAFETY-02, "signalsFired>=3 when goalLockAdvanced")',
+    why: 'F-120 (owner 11 Dec 2026, LOC-1216): goalLockAdvanced no longer raises the bar; a 3-signal week fires at the same threshold of 2 (ORACLE X-SAFETY-02, amended)',
     rules: ['X-SAFETY-02'],
     facts: {
       userState: { weightTrendPctPerWeek: -2.0 }, // s1
@@ -388,13 +388,13 @@ export const SCENARIOS = [
     must: [
       { kind: 'equals', path: 'fired', equals: true },
       { kind: 'equals', path: 'signals.count', equals: 3 },
-      { kind: 'equals', path: 'thresholdRequired', equals: 3 },
+      { kind: 'equals', path: 'thresholdRequired', equals: 2 },
     ],
   },
   {
     id: 'CFL-14b',
     family: 'conflict',
-    why: 'exactly 2 signals under goalLockAdvanced=true must NOT fire (ORACLE X-SAFETY-02 boundary)',
+    why: 'F-120 (owner 11 Dec 2026, LOC-1216): exactly 2 signals under goalLockAdvanced=true now FIRE; Goal lock never weakens the gate (ORACLE X-SAFETY-02 boundary, amended)',
     rules: ['X-SAFETY-02'],
     facts: {
       userState: { weightTrendPctPerWeek: -2.0 }, // s1
@@ -407,8 +407,9 @@ export const SCENARIOS = [
     },
     run: 'edDetector',
     must: [
-      { kind: 'equals', path: 'fired', equals: false },
+      { kind: 'equals', path: 'fired', equals: true },
       { kind: 'equals', path: 'signals.count', equals: 2 },
+      { kind: 'equals', path: 'thresholdRequired', equals: 2 },
     ],
   },
   {
