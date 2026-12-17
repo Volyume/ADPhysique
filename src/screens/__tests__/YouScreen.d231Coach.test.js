@@ -27,7 +27,7 @@
  *      coaching setup, Safety checks; and what left: the subtitle, the profile
  *      card, "Weekly coaching decision", the three "This week" rows, "Your
  *      body" (Injuries & limitations), the Community row, Coaching reminders.
- *   2. The ONE This week card's three states: the countdown ("First check-in
+ *   2. The ONE This week card's three states: the countdown ("First review
  *      <date>"), "Check-in is open" (it was "Weekly check-in is open"), and
  *      "This week's decision · See why", each opening its screen; the check-in
  *      titles keep their neutral variants under calm mode, an open ED flag and a
@@ -568,9 +568,9 @@ describe('Coach: the This week card changes through the week', () => {
     const tomorrow = localMidnight(1);
     await arrange({ checkinDay: new Date(tomorrow).getDay() });
     const { tree, nav } = await mountCoach();
-    expect(cardText(tree)).toBe(`Weekly check-in. First check-in ${shortDate(tomorrow)}`);
+    expect(cardText(tree)).toBe(`Weekly check-in. First review ${shortDate(tomorrow)}`);
     const text = flattenText(tree);
-    expect(text).toContain(`First check-in ${shortDate(tomorrow)}`);
+    expect(text).toContain(`First review ${shortDate(tomorrow)}`);
     expect(text).not.toContain('Check-in is open');
     expect(text).not.toContain("This week's decision");
     press(tree, THIS_WEEK_CARD);
@@ -591,7 +591,7 @@ describe('Coach: the This week card changes through the week', () => {
     patch(database, 'getCoachOutputHistory', () => new Promise(() => {})); // never settles
     const { tree } = await mountCoach();
     expect(cardText(tree)).toBeUndefined();
-    expect(flattenText(tree)).not.toMatch(/First check-in|Check-in is open|This week's decision/);
+    expect(flattenText(tree)).not.toMatch(/First review|Check-in is open|This week's decision/);
     // The rest of the screen is there.
     expect(flattenText(tree)).toContain('Your week');
     expect(flattenText(tree)).toContain('Safety checks');
@@ -601,14 +601,14 @@ describe('Coach: the This week card changes through the week', () => {
     await arrange({ checkinDay: new Date().getDay() });
     patch(database, 'getMorningWeightsLast14Days', async () => [{ weightKg: 80, loggedAt: Date.now() - 10 * DAY }]);
     const { tree } = await mountCoach();
-    expect(cardText(tree)).toBe('Weekly check-in. First check-in needs more morning weights');
+    expect(cardText(tree)).toBe('Weekly check-in. First review needs more morning weights');
   });
 
   test('no weigh-in at all: the first-weight title', async () => {
     await arrange();
     patch(database, 'getMorningWeightsLast14Days', async () => []);
     const { tree } = await mountCoach();
-    expect(cardText(tree)).toBe('Weekly check-in. First check-in starts after your first morning weight');
+    expect(cardText(tree)).toBe('Weekly check-in. First review starts after your first morning weight');
   });
 
   test('state 3, this week\'s decision exists: "This week\'s decision · See why", opening CoachOutput for that week', async () => {
@@ -620,7 +620,7 @@ describe('Coach: the This week card changes through the week', () => {
     // F-069: the row says whether the plan changed (this fixture's decision changes nothing).
     expect(flattenText(tree)).toContain('No changes this week');
     expect(flattenText(tree)).not.toContain('Check-in is open');
-    expect(flattenText(tree)).not.toMatch(/First check-in/);
+    expect(flattenText(tree)).not.toMatch(/First review/);
     press(tree, THIS_WEEK_CARD);
     expect(nav.navigate).toHaveBeenCalledWith('CoachOutput', { weekStart: THIS_WEEK });
   });
@@ -654,7 +654,7 @@ describe('Coach: the This week card changes through the week', () => {
       await arrange({ checkinDay: new Date().getDay(), ...safety });
       const { tree, nav } = await mountCoach();
       const text = flattenText(tree);
-      expect(cardText(tree)).toBe(`Weekly check-in. First check-in ${shortDate(localMidnight(0))}`);
+      expect(cardText(tree)).toBe(`Weekly check-in. First review ${shortDate(localMidnight(0))}`);
       expect(text).not.toContain('Check-in is open');
       // The card itself (Your week's own sub line names weigh-ins and is unchanged).
       expect(cardText(tree)).not.toMatch(/morning weight|weigh-in|open/i);
@@ -666,7 +666,7 @@ describe('Coach: the This week card changes through the week', () => {
       await arrange({ ...safety });
       patch(database, 'getMorningWeightsLast14Days', async () => []);
       const { tree } = await mountCoach();
-      expect(cardText(tree)).toBe('Weekly check-in. First check-in not open yet');
+      expect(cardText(tree)).toBe('Weekly check-in. Your first review sets a baseline');
       expect(flattenText(tree)).not.toMatch(/morning weight/i);
     });
   });
@@ -716,20 +716,20 @@ describe('Coach: Your week and Past decisions sit under the card', () => {
     expect(nav.navigate).toHaveBeenCalledWith('CoachHeldHistory');
   });
 
-  test('a person past their first check-in never reads "First check-in": before the check-in opens the card asks about the week', async () => {
+  test('a person past their first check-in never reads "First review": before the check-in opens the card asks about the week', async () => {
     const tomorrow = localMidnight(1);
     await arrange({ history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)], checkinDay: new Date(tomorrow).getDay() });
     const { tree } = await mountCoach();
     // The real due day, not a long sentence (F-069).
     expect(cardText(tree)).toBe('Weekly check-in. Due tomorrow');
-    expect(flattenText(tree)).not.toContain('First check-in');
+    expect(flattenText(tree)).not.toContain('First review');
   });
 
   test('the same under an open ED flag: the established line, never a date or weigh-in wording', async () => {
     await arrange({ history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)], checkinDay: new Date().getDay(), edFlag: { id: 'f1', userId: 'u1' } });
     const { tree } = await mountCoach();
     expect(cardText(tree)).toBe('Weekly check-in. Due today');
-    expect(cardText(tree)).not.toMatch(/weigh-in|morning weight|First check-in/i);
+    expect(cardText(tree)).not.toMatch(/weigh-in|morning weight|First review/i);
     expect(flattenText(tree)).not.toContain('Check-in is open');
   });
 

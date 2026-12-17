@@ -39,7 +39,6 @@ import { composeScanEvidencePacket } from '../lib/progressScanCheckInEvidence';
 import { recordScanClassification } from '../lib/progressScanClassificationHistory';
 import { confidenceChipLabel } from '../lib/progressScanResultsContract';
 import { localDayKey, localWeekStartMs, localWeekEndMs } from '../lib/dayKey';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
   formatWeekRange, hasLoggedToday, earliestWeightTs,
   deriveTrainingPerformance, deriveCalsAdherence, stripAutoNotes,
@@ -78,7 +77,8 @@ export const LEGS_QUESTION_HINT = 'If you do, your plan adds 1 set each to quads
 // COMP-023: the first-check-in gate constants live in trialActivation.js as the
 // single source of truth, so the day-3 unlock date this screen gates on and the
 // date the trial moment promises can never drift apart.
-import { FIRST_CHECKIN_MIN_DAYS, MIN_WEIGH_INS, firstReviewUnlockDate } from '../lib/trialActivation';
+import { FIRST_CHECKIN_MIN_DAYS, MIN_WEIGH_INS } from '../lib/trialActivation';
+import { earlyCheckinReason, earlyCheckinNote, recordEarlyCheckin } from '../lib/earlyCheckin';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
@@ -357,7 +357,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   const [weightReminderAsk, setWeightReminderAsk] = useState(false);
 
   // --- Gate state --------------------------------------------------------------
-  // 'loading' | 'wrong_day' | 'day_late' | 'too_soon' | 'need_weights' | 'open' | 'load_error'
+  // 'loading' | 'already_done' | 'open' | 'load_error'. No gate page stands between the person and their check-in (F-066).
   const [gateState, setGateState] = useState('loading');
   // OB-7: when the user is exactly one day past their scheduled day, every
   // week window anchors to yesterday so the check-in reviews the week they
@@ -367,15 +367,8 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // PIPE-006: bump to re-run the loader after a load failure, so the error
   // state is recoverable rather than failing open into the form.
   const [reloadKey, setReloadKey] = useState(0);
-  // For 'too_soon': how much baseline data is missing, plus the first
-  // scheduled check-in day after that baseline is ready. These are different
-  // dates when the data floor clears mid-week, so keep them separate.
-  const [tooSoonCtx, setTooSoonCtx] = useState({
-    daysToWait: 0,
-    firstCheckinLabel: null,
-    scheduledDayName: DAYS_FULL[0],
-    hasStartedBaseline: false,
-  });
+  // LOC-1205 (F-066): why this check-in is early (see lib/earlyCheckin.js), or null. It never blocks the form.
+  const [earlyReason, setEarlyReason] = useState(null);
   // Auto-derivation context: PR count, planned/completed sessions,
   // and the food-rollup-derived calorie adherence verdict. Populated
   // in the same load() that runs the gate evaluation so step 1 and
@@ -515,16 +508,6 @@ export default function WeeklyCheckInScreen({ navigation }) {
         const dayLate = (todayDay - scheduledDay + 7) % 7 === 1;
         const anchorMs = dayLate ? Date.now() - 86400000 : Date.now();
         if (dayLate && !cancelled) setWeekAnchorMs(anchorMs);
-
-        // Wrong-day gate resolved FIRST, before any throwable data load.
-        // The day check needs no data, so settling it up front means a
-        // later read that throws (e.g. the morning-weights query) can't
-        // skip to the catch below and fail OPEN, which previously let a
-        // user check in on a day that wasn't their scheduled one.
-        if (todayDay !== scheduledDay && !dayLate) {
-          if (!cancelled) setGateState('wrong_day');
-          return;
-        }
 
         const weights = await getMorningWeightsLast14Days(user.id);
         if (cancelled) return;
@@ -799,44 +782,18 @@ export default function WeeklyCheckInScreen({ navigation }) {
           }
         }
 
-        // Gate evaluation. Order: wrong day -> first check-in too
-        // soon (< 5 days since first weight log) -> need more weight
-        // readings -> open. The too_soon gate sits between wrong_day
-        // and need_weights because a brand-new user without any
-        // weights still satisfies "today is chosen day" but hasn't
-        // earned enough rhythm to check in yet.
-        if (todayDay !== scheduledDay && !dayLate) {
-          setGateState('wrong_day');
-        } else if (dayLate && alreadyDone) {
-          // Founder device report 2026-08-03 (audit X10): checked in on Sunday,
-          // opened this screen on Monday, and was told "You're one day late...
-          // Check in anyway". alreadyDone was computed above but the ladder
-          // never consulted it, so a completed cycle fell through to
-          // 'day_late' -- or even 'need_weights' -- for a review that already
-          // exists. Resolved BEFORE the data gates: none of them can apply to
-          // a check-in that has already been submitted. Same-day re-entry is
-          // untouched -- on the scheduled day this stays false for dayLate and
-          // the ladder still opens the form in edit mode.
+        // No gate page (F-066, LOC-1205). The only states left are 'already_done' (a one-day-late visit to a week
+        // that is already reviewed) and 'open'. When the check-in is early (off its day, a first week, thin weights)
+        // the form opens with a calm note and the reason is stored for the week on submit. The coach is untouched:
+        // weeklyCoach.js still holds the calorie target on fewer than three weigh-in days and the first review still
+        // sets a baseline. A load failure still lands in 'load_error' below, never open.
+        setEarlyReason(earlyCheckinReason({
+          todayDay, scheduledDay, dayLate, daysToWait, distinctMornings, minWeighIns: MIN_WEIGH_INS,
+        }));
+        if (dayLate && alreadyDone) {
+          // Founder device report 2026-08-03 (audit X10): checked in on Sunday, opened this screen on Monday, and
+          // was told "You're one day late". A completed cycle reads as done, not as a late review.
           setGateState('already_done');
-        } else if (daysToWait > 0) {
-          const firstCheckinDate = earliestTs
-            ? firstReviewUnlockDate(earliestTs, scheduledDay, Date.now())
-            : null;
-          setTooSoonCtx({
-            daysToWait,
-            firstCheckinLabel: firstCheckinDate
-              ? firstCheckinDate.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
-              : null,
-            scheduledDayName: DAYS_FULL[scheduledDay],
-            hasStartedBaseline: !!earliestTs,
-          });
-          setGateState('too_soon');
-        } else if (distinctMornings < MIN_WEIGH_INS) {
-          setGateState('need_weights');
-        } else if (dayLate) {
-          // OB-7: the stricter data gates above still win; a day-late user
-          // with enough data must still explicitly choose "Check in anyway".
-          setGateState('day_late');
         } else {
           setGateState('open');
           // Activation funnel (lead activation ruling, 2026-09-03): the form
@@ -1123,6 +1080,9 @@ export default function WeeklyCheckInScreen({ navigation }) {
         ].filter(Boolean).join(' ') || null,
       });
 
+      // F-066: store why this check-in was early (or clear it on a re-save that is no longer early). Best effort.
+      await recordEarlyCheckin(userId, weekStart.getTime(), earlyReason);
+
       // Growth telemetry: the check-in landed. `first` = no coach review has
       // ever been produced (hasPriorReview === false, read by this screen
       // already); unread (null) or true counts as not first. Duration is
@@ -1256,7 +1216,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   }, [
     busy, submitSuccess, user?.id, energyScore, sorenessScore, stressScore, sleepHours,
     calsAdherence, stepsAdherence, trainingPerformance, trainingPerfChosen, jointPain, notes, weekStart, navigation,
-    hasActiveEpisode, restrictionWeek, legsQuestionDue, legsFlat, hasPriorReview,
+    hasActiveEpisode, restrictionWeek, legsQuestionDue, legsFlat, hasPriorReview, earlyReason,
   ]);
 
   // Growth telemetry: leaving the open form without submitting is an abandon.
@@ -1812,30 +1772,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
     );
   }
 
-  if (gateState === 'wrong_day') {
-    const dayName = DAYS_FULL[checkinDayNum];
-    return (
-      <GateView
-        title={checkinDayLabel}
-        onBack={leave}
-        icon="calendar"
-        heading={`Come back on ${dayName}`}
-        primary={{ title: 'Got it', onPress: leave }}
-        quiet={{ title: 'Change check-in day', onPress: () => navigation.navigate('NotificationSettings', { section: 'checkin' }) }}
-      >
-        <Type role="body" tone="muted">
-          Your check-in day is {dayName}. Coaching runs on a weekly rhythm tied to that day, so the numbers compare like for like each time.
-        </Type>
-        <Type role="body" tone="muted">
-          You can change the day in your coaching reminder settings. In the meantime, log your weight each morning from the Today tab. Every reading makes the trend more accurate.
-        </Type>
-      </GateView>
-    );
-  }
-
-  // OB-7: exactly one day late. The same week is still reviewable, so offer
-  // the override with the same softer-accuracy framing the weights gate uses,
-  // rather than costing the user a whole coaching cycle.
+  // A one-day-late visit to a week that is already reviewed: nothing to do here.
   if (gateState === 'already_done') {
     const dayName = DAYS_FULL[checkinDayNum];
     return (
@@ -1851,93 +1788,6 @@ export default function WeeklyCheckInScreen({ navigation }) {
         </Type>
         <Type role="body" tone="muted">
           Your next check-in is on {dayName} as normal.
-        </Type>
-      </GateView>
-    );
-  }
-
-  if (gateState === 'day_late') {
-    const dayName = DAYS_FULL[checkinDayNum];
-    return (
-      <GateView
-        title={checkinDayLabel}
-        onBack={leave}
-        icon="calendar"
-        heading={`Your check-in day was ${dayName}`}
-        primary={{ title: 'Check in anyway', onPress: () => setGateState('open') }}
-        quiet={{ title: `Wait for ${dayName}`, onPress: leave }}
-      >
-        <Type role="body" tone="muted">
-          You&apos;re one day late, so the week you missed can still be reviewed. If travel or illness pushed you off your day, check in now rather than lose the week.
-        </Type>
-        <Type role="body" tone="muted">
-          A day&apos;s delay makes this check-in slightly less accurate than checking in on {dayName}. Your next check-in is back on {dayName} as normal.
-        </Type>
-      </GateView>
-    );
-  }
-
-  if (gateState === 'too_soon') {
-    const { daysToWait, firstCheckinLabel, scheduledDayName, hasStartedBaseline } = tooSoonCtx;
-    const safeFirstCheckinLabel = firstCheckinLabel?.startsWith(scheduledDayName)
-      ? firstCheckinLabel
-      : `your next ${scheduledDayName}`;
-    return (
-      <GateView
-        title={checkinDayLabel}
-        onBack={leave}
-        icon="clock"
-        heading="First check-in needs more data"
-        primary={{ title: 'Got it', onPress: leave }}
-      >
-        {hasStartedBaseline ? (
-          <Type role="body" tone="muted">
-            Your coach needs at least {FIRST_CHECKIN_MIN_DAYS} days of data before the first weekly check-in. Right now there {daysToWait === 1 ? 'is 1 day' : `are ${daysToWait} days`} to go.
-            {'\n\n'}
-            Volyume waits for your next {scheduledDayName} after that, so each check-in compares like for like. Keep logging your morning weight each day, and food if you use the food diary. Your first check-in opens on {safeFirstCheckinLabel}.
-            {'\n\n'}
-            {/* PM-07 (D96): "the first review sets your baseline" was true,
-                honest and said only AFTER the first check-in, inside the
-                hold receipt. Said here too, before the work. */}
-            That first review sets your starting point, so your coach may keep your targets the same rather than change them.
-          </Type>
-        ) : (
-          <Type role="body" tone="muted">
-            Your coach needs at least {FIRST_CHECKIN_MIN_DAYS} days of data before the first weekly check-in.
-            {'\n\n'}
-            Log your first morning weight from the Today tab to get started. Once there are enough days of data, your first check-in opens on your scheduled day: {scheduledDayName}.
-            {'\n\n'}
-            That first review sets your starting point, so your coach may keep your targets the same rather than change them.
-          </Type>
-        )}
-      </GateView>
-    );
-  }
-
-  if (gateState === 'need_weights') {
-    const dayName = DAYS_FULL[checkinDayNum];
-    const remaining = MIN_WEIGH_INS - weighInsThisWeek;
-    return (
-      <GateView
-        title={checkinDayLabel}
-        onBack={leave}
-        icon="weight"
-        heading="A few more weight readings needed"
-        // OB-8: the label promises an action, so perform it. Deep-link to
-        // the Today tab's weight cell (TodayStrip) and pop its input open.
-        // This screen lives in ProfileStack, so a bare navigate('Home')
-        // would be silently dropped in production (the F4 bug class);
-        // route via the parent tab navigator. The fresh param value means
-        // a repeat visit re-opens the input.
-        primary={{ title: 'Log my weight first', onPress: () => navigateCrossTab(navigation, 'HomeTab', 'Home', { openWeightLog: Date.now() }) }}
-        quiet={{ title: 'Check in anyway', onPress: () => setGateState('open') }}
-      >
-        <Type role="body" tone="muted">
-          You have logged {weighInsThisWeek} {weighInsThisWeek === 1 ? 'morning' : 'mornings'} in the last 7 days. Your coach needs at least {MIN_WEIGH_INS} to calculate a reliable trend.
-          {'\n\n'}
-          Body weight shifts naturally each day due to fluid, food, and hormones. Logging every other day gives enough readings to smooth out those daily ups and downs and see what is actually changing. With fewer readings, the coaching adjustments will not be as accurate.
-          {'\n\n'}
-          Log {remaining} more {remaining === 1 ? 'morning' : 'mornings'} from the Today tab and come back on {dayName}.
         </Type>
       </GateView>
     );
@@ -1982,6 +1832,13 @@ export default function WeeklyCheckInScreen({ navigation }) {
       {/* F-076: the header says "Weekly check-in" once; the quick card's own
           heading ("Quick check-in") sits once in the body. */}
       {!fastEligible && <StepBar current={step} total={TOTAL_STEPS} />}
+
+      {/* LOC-1205 (F-066): an early check-in is allowed, said once and calmly; there is no gate page and no second tap. */}
+      {earlyReason ? (
+        <Type role="body" tone="muted" style={styles.earlyNote} testID="checkin-early-note">
+          {earlyCheckinNote(earlyReason, { dayName: DAYS_FULL[checkinDayNum], minWeighIns: MIN_WEIGH_INS, firstCheckinMinDays: FIRST_CHECKIN_MIN_DAYS })}
+        </Type>
+      ) : null}
 
       {/* Ritual intro, only on the wizard's first step */}
       {!fastEligible && step === 0 && (
@@ -2085,6 +1942,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   scrollContent: { paddingTop: S.md, paddingBottom: S.xl },
+  earlyNote: { marginBottom: S.md },
 
   // -- Gate screens ------------------------------------------------------------
   gateCard: { alignItems: 'flex-start', gap: S.md, marginTop: S.md },

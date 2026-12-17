@@ -302,6 +302,22 @@ function buildPlan(ctx) {
     ProOnboardingScreen: [
       { suffix: 'coaching', route: 'CoachingSetup', tabBarStack: 'ProfileStack', params: { mode: 'coaching' }, note: 'the coaching set-up (CoachingSetup route, Coach stack)' },
     ],
+    // LOC-1205 (F-066): the check-in opens for an early one, with one calm note saying why (no gate page).
+    WeeklyCheckInScreen: [
+      { suffix: 'early-off-day', prepareKey: 'earlyOffDay', note: 'not the check-in day: the form opens with the early note' },
+      { suffix: 'early-first-week', prepareKey: 'earlyFirstWeek', note: 'under five days of data: the form opens, targets stay the same' },
+      { suffix: 'early-few-weights', prepareKey: 'earlyFewWeights', note: 'fewer than three morning weights: the form opens, the calorie target stays the same' },
+      { suffix: 'early-day-late', prepareKey: 'earlyDayLate', note: 'the day after the check-in day: the form opens for that week' },
+    ],
+    // LOC-1205: the This week card and Coach history say what a check-in now does.
+    YouScreen: [
+      { suffix: 'early-first-week', prepareKey: 'noReviewsFirstWeek', note: 'no review yet, under five days of data: the This week card' },
+      { suffix: 'early-few-weights', prepareKey: 'noReviewsFewWeights', note: 'no review yet, fewer than three morning weights: the This week card' },
+      { suffix: 'no-reviews', prepareKey: 'noReviewsPlain', note: 'no review yet: the This week card' },
+    ],
+    CoachHeldHistoryScreen: [
+      { suffix: 'no-reviews', prepareKey: 'noCoachHistory', note: 'no review yet: the empty state' },
+    ],
     // LOC-1117: Training blocks once the block has run its length, and with earlier blocks listed.
     MesocycleBuilderScreen: [
       { suffix: 'block-ended', prepareKey: 'blockEnded', note: 'the block has run its length: "Block finished", View block summary and Start next block' },

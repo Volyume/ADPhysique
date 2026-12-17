@@ -22,6 +22,7 @@ const COACH = read('../../screens/CoachOutputScreen.js');
 const CHECKIN = read('../../screens/WeeklyCheckInScreen.js');
 const ONBOARD = read('../../screens/ProOnboardingScreen.js');
 const COACH_COPY = read('../coachOutput/viewCopy.js');
+const EARLY = read('../earlyCheckin.js');
 
 describe('NU-1: coach narration speaks the engine adherence vocabulary', () => {
   test('the mapped check-in is what goes into screen state', () => {
@@ -69,8 +70,9 @@ describe('OB-7: a one-day-late check-in is allowed, same review week', () => {
   test('lateness is exactly one day past the scheduled day', () => {
     expect(CHECKIN).toMatch(/\(todayDay - scheduledDay \+ 7\) % 7 === 1/);
   });
-  test('the fail-closed wrong-day return spares the day-late case', () => {
-    expect(CHECKIN).toMatch(/todayDay !== scheduledDay && !dayLate/);
+  test('an off-day check-in is early, not refused; a day-late one is its own reason (LOC-1205, F-066)', () => {
+    expect(CHECKIN).not.toMatch(/setGateState\('wrong_day'\)/);
+    expect(EARLY).toMatch(/todayDay !== scheduledDay && !dayLate/);
   });
   test('every week window anchors to yesterday when a day late', () => {
     expect(CHECKIN).toMatch(/anchorMs = dayLate \? Date\.now\(\) - 86400000 : Date\.now\(\)/);
@@ -80,17 +82,14 @@ describe('OB-7: a one-day-late check-in is allowed, same review week', () => {
     // No unanchored week start may remain in the screen.
     expect(CHECKIN).not.toMatch(/localWeekStartMs\(\)/);
   });
-  test('the override is explicit and framed as less accurate', () => {
-    expect(CHECKIN).toMatch(/setGateState\('day_late'\)/);
-    expect(CHECKIN).toMatch(/gateState === 'day_late'/);
-    expect(CHECKIN).toMatch(/Check in anyway/);
-    expect(CHECKIN).toMatch(/slightly less accurate/);
+  test('the day-late reason is said calmly and opens the form (LOC-1205, F-066)', () => {
+    expect(CHECKIN).not.toMatch(/setGateState\('day_late'\)/);
+    expect(EARLY).toMatch(/'day_late'/);
+    expect(EARLY).toMatch(/You can still review that week now/);
   });
-  test('the stricter data gates still win over the day-late notice', () => {
-    const needWeights = CHECKIN.indexOf("setGateState('need_weights')");
-    const dayLate = CHECKIN.indexOf("setGateState('day_late')");
-    expect(needWeights).toBeGreaterThan(-1);
-    expect(dayLate).toBeGreaterThan(needWeights);
+  test('the data reasons still read distinct mornings and the engine still holds the calories', () => {
+    expect(CHECKIN).toMatch(/distinctMornings, minWeighIns: MIN_WEIGH_INS/);
+    expect(EARLY).toMatch(/distinctMornings < minWeighIns/);
   });
 });
 

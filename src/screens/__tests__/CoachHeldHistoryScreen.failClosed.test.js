@@ -88,7 +88,7 @@ describe('CoachHeldHistoryScreen fail-closed loading', () => {
     const text = flattenText(tree.toJSON());
     expect(text).toContain('After your first weekly check-in');
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(text).toMatch(/opens once your coach has a few days of training and weigh-ins to go on/);
+    expect(text).toMatch(/keeps your targets the same while your coach builds a baseline/);
     expect(text).not.toContain('Start check-in');
     expect(navigation.navigate).not.toHaveBeenCalled();
   });

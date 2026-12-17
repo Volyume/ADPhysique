@@ -74,7 +74,7 @@ const CARD_SKELETON_HEIGHT = 74;
 const THIS_WEEK_DECISION_TITLE = "This week's decision";
 
 // D231 lead review: a person with an earlier completed decision is past their
-// first check-in, so the card never says "First check-in" to them. Until this
+// first check-in, so the card never says "First review" to them. Until this
 // week's check-in is open they read the line the old Weekly check-in row gave
 // them (`latestReview` branch), which is neutral under calm mode and an ED flag.
 
@@ -128,21 +128,21 @@ function localMidnightMs(ms = Date.now()) {
 function buildPendingCoachCopy(readiness) {
   if (!readiness) {
     return {
-      title: 'First check-in not open yet',
-      body: 'Keep logging your morning weight and training as normal. Your first check-in opens once you have logged enough days of morning weights.',
+      title: 'Your first review sets a baseline',
+      body: 'Keep logging your morning weight and training as normal. You can check in any time: a check-in now keeps your targets the same while your coach builds your baseline.',
     };
   }
   if (readiness.edSuppressed) {
     return {
       title: readiness.unlockDateMs
-        ? `First check-in ${formatShortDate(readiness.unlockDateMs)}`
-        : 'First check-in not open yet',
-      body: 'Volyume is keeping this calm and will not push weigh-in counts here. Use the check-in when it opens.',
+        ? `First review ${formatShortDate(readiness.unlockDateMs)}`
+        : 'Your first review sets a baseline',
+      body: 'Volyume is keeping this calm and will not push weigh-in counts here. Use the check-in whenever you are ready.',
     };
   }
   if (!readiness.firstWeightAt) {
     return {
-      title: 'First check-in starts after your first morning weight',
+      title: 'First review starts after your first morning weight',
       body: "Log your first morning weight on the Today tab. Your coach will not change your targets until there are enough weigh-ins to go on.",
     };
   }
@@ -162,15 +162,15 @@ function buildPendingCoachCopy(readiness) {
   }
   if (daysReady && !weighInsReady) {
     return {
-      title: 'First check-in needs more morning weights',
-      body: 'Keep logging your morning weight. A few more and there will be enough for your first weekly review, since one morning on its own moves about too much to tell you anything.',
+      title: 'First review needs more morning weights',
+      body: 'Keep logging your morning weight. A few more and there will be enough for your first weekly review, since one morning on its own moves about too much to tell you anything. A check-in now keeps your targets the same.',
     };
   }
   return {
     title: readiness.unlockDateMs
-      ? `First check-in ${formatShortDate(readiness.unlockDateMs)}`
-      : 'First check-in not open yet',
-    body: 'Keep logging your morning weight and training. Your coach waits until there are enough weigh-ins before changing your targets.',
+      ? `First review ${formatShortDate(readiness.unlockDateMs)}`
+      : 'Your first review sets a baseline',
+    body: 'Keep logging your morning weight and training. A check-in now keeps your targets the same; your coach waits until there are enough weigh-ins before changing them.',
   };
 }
 
@@ -193,7 +193,7 @@ export default function YouScreen({ navigation }) {
   const [pastDecision, setPastDecision] = useState(null);
   const [coachReadiness, setCoachReadiness] = useState(null);
   // False until the first read settles (success or failure), so the This week
-  // card never flashes a state ("First check-in not open yet") that the read is
+  // card never flashes a state ("First review not ready yet") that the read is
   // about to replace with this week's decision.
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);

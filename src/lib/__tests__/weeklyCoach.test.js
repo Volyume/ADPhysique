@@ -148,6 +148,69 @@ describe('adaptive TDEE sizes the calorie change when confident (#9)', () => {
   });
 });
 
+describe('an early check-in does not advance the off-target weeks (LOC-1205, F-066)', () => {
+  const { consecutiveOffTargetWeeksFor } = require('../offTargetChain');
+  const DAY = 86400000;
+  const weekStart = new Date(2026, 11, 14).getTime();
+  const lastWeek = weekStart - 7 * DAY;
+  // Completion times of the two check-ins (weekly_checkins.created_at), `gapDays` apart; the earlier review was
+  // first OPENED `openedLateDays` after its check-in, which must not matter.
+  const run = (gapDays, now = Date.now(), openedLateDays = 0) => {
+    const lastOutput = {
+      weekStart: lastWeek, trend: { onTarget: false }, consecutiveOffTargetWeeks: 1,
+      createdAt: now - gapDays * DAY + openedLateDays * DAY,
+    };
+    const checkins = [
+      { weekStart, createdAt: now },
+      { weekStart: lastWeek, createdAt: now - gapDays * DAY },
+    ];
+    const consecutiveOffTargetWeeks = consecutiveOffTargetWeeksFor({ lastOutput, weekStart, nowMs: now, checkins });
+    const out = runWeeklyCoach(baseInputs({
+      goalPhase: 'mild_cut',
+      morningWeights: trendSharp(85, -0.15),
+      nowMs: now,
+      consecutiveOffTargetWeeks,
+      lastCalAdjustmentWeeksAgo: 2,
+      currentCalTarget: 2260,
+      currentMaintenanceKcal: 2600,
+      bodyweightKg: 85,
+      checkin: checkin({ calsAdherence: 'hit' }),
+    }));
+    return { consecutiveOffTargetWeeks, out };
+  };
+
+  test('a normal check-in a week after the last still chains and changes calories', () => {
+    const { consecutiveOffTargetWeeks, out } = run(7);
+    expect(consecutiveOffTargetWeeks).toBe(2);
+    expect(out.adjustments.calories).not.toBeNull();
+  });
+
+  test('a check-in two days after the last, in the next calendar week, holds the count and the calories', () => {
+    const { consecutiveOffTargetWeeks, out } = run(2);
+    expect(consecutiveOffTargetWeeks).toBe(1);
+    expect(out.adjustments.calories).toBeNull();
+  });
+
+  test('a review opened late does not hold the chain: check-ins seven days apart still chain', () => {
+    const { consecutiveOffTargetWeeks, out } = run(7, Date.now(), 2);
+    expect(consecutiveOffTargetWeeks).toBe(2);
+    expect(out.adjustments.calories).not.toBeNull();
+  });
+
+  test('the first review sets a baseline: no earlier output, enough weigh-in days, no calorie change', () => {
+    const out = runWeeklyCoach(baseInputs({
+      goalPhase: 'mild_cut',
+      morningWeights: trendSharp(85, -0.15),
+      nowMs: Date.now(),
+      consecutiveOffTargetWeeks: consecutiveOffTargetWeeksFor({ lastOutput: null, weekStart, nowMs: Date.now() }),
+      lastCalAdjustmentWeeksAgo: 99,
+      currentCalTarget: 2260,
+      checkin: checkin({ calsAdherence: 'hit' }),
+    }));
+    expect(out.adjustments.calories).toBeNull();
+  });
+});
+
 describe("goalPhase 'bulk' is coached as a bulk, not maintenance (#24)", () => {
   test("the 'bulk' coaching-phase key maps to a real bulk config", () => {
     // coachingGoals emits coachingPhaseKey 'bulk' for "Build muscle (bulk)"
