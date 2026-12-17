@@ -134,6 +134,32 @@ function validate(plan, ctx, violations) {
   }
 }
 
+// Both sweeps below cover the identical goal x days x experience x equipment x
+// phase x weak-point matrix, and generatePlan is deterministic, so each
+// combination's plan is built ONCE and shared (LOC-1356: building it twice
+// doubled a ~500 s file). Errors are cached too so a throw is reported by
+// both sweeps exactly as before. planBuilds counts real generatePlan calls;
+// the last test in this file pins that it equals the distinct combinations.
+const planCache = new Map();
+let planBuilds = 0;
+function buildPlanOnce(experience, days, equipment, goal, phase, weakPoints) {
+  const key = [goal, days, experience, equipment, phase, weakPoints.join('+')].join('|');
+  let hit = planCache.get(key);
+  if (!hit) {
+    planBuilds += 1;
+    try {
+      hit = { plan: generatePlan({
+        experience, daysPerWeek: days, sessionLengthMinutes: 75,
+        equipment, goal, phase, weakPoints, recoveryRating: 'average',
+      }) };
+    } catch (e) {
+      hit = { error: e };
+    }
+    planCache.set(key, hit);
+  }
+  return hit;
+}
+
 describe('Plan-builder exercise placement audit (full combination sweep)', () => {
   test('every exercise lands on a day that trains its movement pattern', () => {
     const violations = [];
@@ -145,16 +171,12 @@ describe('Plan-builder exercise placement audit (full combination sweep)', () =>
             for (const phase of PHASES) {
               for (const weakPoints of WEAKPOINTS) {
                 combos += 1;
-                let plan;
-                try {
-                  plan = generatePlan({
-                    experience, daysPerWeek: days, sessionLengthMinutes: 75,
-                    equipment, goal, phase, weakPoints, recoveryRating: 'average',
-                  });
-                } catch (e) {
-                  violations.push(`THREW ${goal}/${days}d/${experience}/${equipment}/phase=${phase}/wp=[${weakPoints.join('+')}]: ${e.message}`);
+                const built = buildPlanOnce(experience, days, equipment, goal, phase, weakPoints);
+                if (built.error) {
+                  violations.push(`THREW ${goal}/${days}d/${experience}/${equipment}/phase=${phase}/wp=[${weakPoints.join('+')}]: ${built.error.message}`);
                   continue;
                 }
+                const plan = built.plan;
                 if (!plan?.workouts?.length) {
                   violations.push(`EMPTY ${goal}/${days}d/${experience}/${equipment}/phase=${phase}/wp=[${weakPoints.join('+')}]`);
                   continue;
@@ -250,17 +272,12 @@ describe('D8: per-exercise set cap sweep (full combination sweep)', () => {
               for (const weakPoints of WEAKPOINTS) {
                 combos += 1;
                 const ctx = `${goal}/${days}d/${experience}/${equipment}/phase=${phase}/wp=[${weakPoints.join('+')}]`;
-                let plan;
-                try {
-                  plan = generatePlan({
-                    experience, daysPerWeek: days, sessionLengthMinutes: 75,
-                    equipment, goal, phase, weakPoints, recoveryRating: 'average',
-                  });
-                } catch (e) {
-                  violations.push(`THREW ${ctx}: ${e.message}`);
+                const built = buildPlanOnce(experience, days, equipment, goal, phase, weakPoints);
+                if (built.error) {
+                  violations.push(`THREW ${ctx}: ${built.error.message}`);
                   continue;
                 }
-                violations.push(...capViolationsForPlan(plan, ctx));
+                violations.push(...capViolationsForPlan(built.plan, ctx));
               }
             }
           }
@@ -293,5 +310,16 @@ describe('D8: per-exercise set cap sweep (full combination sweep)', () => {
       }
     }
     expect(violations).toEqual([]);
+  });
+});
+
+// LOC-1356 guard: the two sweeps above share one build per combination. If a
+// sweep goes back to calling generatePlan itself, or a combination is built
+// twice, planBuilds stops equalling the distinct combinations and this fails.
+describe('sweep builds each combination once', () => {
+  test('generatePlan ran once per distinct combination across both sweeps', () => {
+    const expected = GOALS.length * DAYS.length * EXPERIENCE.length * EQUIPMENT.length * PHASES.length * WEAKPOINTS.length;
+    expect(planCache.size).toBe(expected);
+    expect(planBuilds).toBe(expected);
   });
 });
