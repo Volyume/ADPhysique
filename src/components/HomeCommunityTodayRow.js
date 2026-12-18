@@ -25,19 +25,21 @@ import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import Button from './Button';
 import { friendsTrainedTodayLine } from '../lib/community/homeFriendsRow';
-import { inviteLabel } from '../lib/community/earlyDays';
-import { TodayRow, TodayTextAction } from './home/TodayDesign';
+import { TodayRow } from './home/TodayDesign';
 
 /** L10 (D221): the line when the member follows nobody, so "nobody you
  * follow has trained" never greets someone with no one to follow. */
 export const FIND_PEOPLE_LINE = 'Find people to follow';
 
 export default function HomeCommunityTodayRow({
-  count, gymLabel, onOpen, onInvite, followingNone = false, onFindPeople,
+  count, onOpen, followingNone = false, onFindPeople,
 }) {
   const t = useTheme();
   const n = Math.max(0, Number(count) || 0);
   const findPeople = followingNone && n === 0;
+  // Founder order 2026-12-18: when nobody followed has trained there is no row
+  // (no empty line, no Invite): nothing is drawn in that place.
+  if (n === 0 && !findPeople) return null;
   const line = findPeople ? FIND_PEOPLE_LINE : friendsTrainedTodayLine(n);
 
   if (t.redesign) {
@@ -53,11 +55,8 @@ export default function HomeCommunityTodayRow({
         leadingIcon="community"
         label={line}
         accessibilityLabel={line}
-        chevron={n > 0 || findPeople}
-        onPress={n > 0 ? onOpen : findPeople ? onFindPeople : undefined}
-        trailing={n === 0 && !findPeople ? (
-          <TodayTextAction label="Invite" icon={null} onPress={onInvite} accessibilityLabel={inviteLabel({ gymLabel })} />
-        ) : null}
+        chevron
+        onPress={n > 0 ? onOpen : onFindPeople}
       />
     );
   }
@@ -77,7 +76,7 @@ export default function HomeCommunityTodayRow({
       </Text>
       {n > 0 ? (
         <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-      ) : findPeople ? (
+      ) : (
         <Button
           variant="tertiary"
           size="sm"
@@ -86,16 +85,6 @@ export default function HomeCommunityTodayRow({
           hitSlop={8}
           onPress={(e) => { e?.stopPropagation?.(); onFindPeople?.(); }}
           accessibilityLabel="Find people to follow"
-        />
-      ) : (
-        <Button
-          variant="tertiary"
-          size="sm"
-          fullWidth={false}
-          title="Invite"
-          hitSlop={8}
-          onPress={(e) => { e?.stopPropagation?.(); onInvite(); }}
-          accessibilityLabel={inviteLabel({ gymLabel })}
         />
       )}
     </Card>

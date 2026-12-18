@@ -3,9 +3,9 @@
  * 2026-09-22 item 2).
  *
  * Pins: a non-zero count renders the "N people you follow trained today"
- * line with a chevron and no Invite action; a zero count renders the
- * honest zero line with an Invite button whose press calls onInvite and
- * never onOpen; pressing the row itself calls onOpen. All gating
+ * line with a chevron and no Invite action; a zero count renders nothing
+ * (owner order 2026-12-18: the "nobody you follow has trained" row is gone);
+ * pressing the row itself calls onOpen. All gating
  * (membership, ED/calm, visibility) lives in HomeScreen.js, not here --
  * see HomeScreen.communityRow.guard.test.js for that.
  */
@@ -74,23 +74,10 @@ describe('HomeCommunityTodayRow', () => {
     expect(inviteActions(tree).length).toBe(0);
   });
 
-  test('count 0 renders the zero line with an Invite button; pressing it calls onInvite, not onOpen', () => {
-    const onOpen = jest.fn();
-    const onInvite = jest.fn();
-    const tree = render({ count: 0, onOpen, onInvite });
-
-    expect(flattenText(tree.toJSON())).toContain('Nobody you follow has trained yet today');
-
-    expect(hasText(tree, 'Invite')).toBe(true);
-    // The zero line has no chevron and no whole-row press: Invite is its one action.
-    expect(tree.root.findAll((n) => n.type === Icon && n.props.name === 'chevron').length).toBe(0);
+  test('count 0 (following people, none has trained) renders nothing: no row, no line, no Invite', () => {
+    const tree = render({ count: 0, onOpen: jest.fn(), onInvite: jest.fn() });
+    expect(tree.toJSON()).toBeNull();
     expect(rowsOf(tree).length).toBe(0);
-    const inviteButtons = inviteActions(tree);
-    expect(inviteButtons.length).toBeGreaterThan(0);
-
-    act(() => { inviteButtons[0].props.onPress(); });
-    expect(onInvite).toHaveBeenCalledTimes(1);
-    expect(onOpen).not.toHaveBeenCalled();
   });
 
   test('pressing the row calls onOpen', () => {
@@ -137,11 +124,10 @@ describe('following nobody', () => {
     expect(onInvite).not.toHaveBeenCalled();
   });
 
-  test('following people who have not trained keeps the honest zero line and Invite', () => {
+  test('following people who have not trained draws nothing in that place', () => {
     const tree = render({ count: 0, followingNone: false, onOpen: jest.fn(), onInvite: jest.fn(), onFindPeople: jest.fn() });
-    expect(flattenText(tree.toJSON())).toContain('Nobody you follow has trained yet today');
-    expect(hasText(tree, 'Invite')).toBe(true);
-    expect(inviteActions(tree).length).toBeGreaterThan(0);
+    expect(tree.toJSON()).toBeNull();
+    expect(inviteActions(tree).length).toBe(0);
   });
 
   test('HomeScreen opens the Community tab People segment', () => {

@@ -96,6 +96,7 @@ export function shouldRefreshHomeFriendsRow(cached, today, now = Date.now()) {
  */
 export function friendsTrainedTodayLine(count) {
   const n = Math.max(0, Number(count) || 0);
-  if (n === 0) return 'Nobody you follow has trained yet today';
+  // Nobody followed has trained: there is no row and so no line (owner order 2026-12-18).
+  if (n === 0) return '';
   return `${n} ${plural(n, 'person', 'people')} you follow trained today`;
 }

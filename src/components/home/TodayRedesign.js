@@ -453,7 +453,9 @@ export default function TodayRedesign({ v }) {
     navigation.navigate('WorkoutSummary', params);
   };
   const lastWorkout = last ? <TodayLastWorkout name={last.name} when={last.when} facts={last.facts} onPress={openLast} /> : null;
-  const community = !initialLoading && communityRowVisible ? (
+  // Nothing to say (follows people, none has trained yet): no row at all, so no empty slot.
+  const communityHasContent = (Number(communityFriendsCount) || 0) > 0 || !!communityFollowingNone;
+  const community = !initialLoading && communityRowVisible && communityHasContent ? (
     <HomeCommunityTodayRow
       count={communityFriendsCount}
       followingNone={communityFollowingNone}

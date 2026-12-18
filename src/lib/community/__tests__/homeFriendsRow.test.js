@@ -222,15 +222,15 @@ describe('shouldRefreshHomeFriendsRow', () => {
 
 describe('friendsTrainedTodayLine', () => {
   test('returns correct line for 0 friends', () => {
-    expect(friendsTrainedTodayLine(0)).toBe('Nobody you follow has trained yet today');
+    expect(friendsTrainedTodayLine(0)).toBe('');
   });
 
   test('returns correct line for negative count (treated as 0)', () => {
-    expect(friendsTrainedTodayLine(-5)).toBe('Nobody you follow has trained yet today');
+    expect(friendsTrainedTodayLine(-5)).toBe('');
   });
 
   test('returns correct line for NaN (treated as 0)', () => {
-    expect(friendsTrainedTodayLine(NaN)).toBe('Nobody you follow has trained yet today');
+    expect(friendsTrainedTodayLine(NaN)).toBe('');
   });
 
   test('returns correct line for 1 friend (singular)', () => {
