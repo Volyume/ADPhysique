@@ -90,7 +90,8 @@ async function withScreen(state, fn) {
 }
 
 describe('slice 2: set rows swipe and tap', () => {
-  beforeEach(() => mockToastShow.mockClear());
+  // The saved adjustments (slice 3) outlive a test in the AsyncStorage mock: start each test clean.
+  beforeEach(async () => { mockToastShow.mockClear(); await require('@react-native-async-storage/async-storage').default.clear(); });
 
   test('every row, logged and pending, is in a swipe wrapper', async () => {
     await withScreen(baseState(1, 4), async (tree) => {
@@ -234,6 +235,68 @@ describe('slice W: the one warm-up action', () => {
       await press(more);
       const labels = tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string' && typeof n.props.onPress === 'function').map((n) => n.props.accessibilityLabel);
       expect(labels.some((l) => /^Warm-up sets$|^Add a warm-up set/.test(l))).toBe(false);
+    });
+  });
+});
+
+// ─── Slice 3 (2026-12-18): training in any order ─────────────────────────────────────────────────────────────────────
+// A machine is taken: the lifter moves on and comes back. Typed-but-unlogged numbers and the sets added or removed per
+// exercise must be there when they do, and after the app is killed in between. Jumping is a navigation, not a skip.
+describe('slice 3: jump away and back, and a restart', () => {
+  beforeEach(async () => { mockToastShow.mockClear(); await require('@react-native-async-storage/async-storage').default.clear(); });
+
+  const byId = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
+  const input = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onChangeText === 'function')[0];
+  const act = async (fn) => { await TestRenderer.act(async () => { fn(); for (let i = 0; i < 20; i++) await Promise.resolve(); }); };
+  const wellText = (tree) => byId(tree, 'volyume-well-weight').findAll((n) => n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('');
+
+  test('typed but unlogged weight is still there after going to the next exercise and back', async () => {
+    await withScreen(baseState(0, 3), async (tree) => {
+      await act(() => byId(tree, 'volyume-well-weight').props.onPress());
+      await act(() => input(tree, 'volyume-weight-input').props.onChangeText('67'));
+      await act(() => byId(tree, 'volyume-bar-ok').props.onPress());
+      expect(wellText(tree)).toContain('67');
+      await act(() => byId(tree, 'volyume-btn-next-exercise').props.onPress());
+      expect(useAppStore.getState().currentExerciseIndex).toBe(1);
+      await act(() => byId(tree, 'volyume-btn-previous-exercise').props.onPress());
+      expect(useAppStore.getState().currentExerciseIndex).toBe(0);
+      expect(wellText(tree)).toContain('67');
+      expect(useAppStore.getState().workoutExercises[0].sets).toHaveLength(0); // nothing was logged by going
+    });
+  });
+
+  test('a set removed from an exercise stays removed after jumping away and back', async () => {
+    await withScreen(baseState(1, 4), async (tree) => {
+      await pressAction(tree, 3, 'volyume-swipe-delete');
+      expect(rowCount(tree)).toBe(3);
+      await act(() => byId(tree, 'volyume-btn-next-exercise').props.onPress());
+      await act(() => byId(tree, 'volyume-btn-previous-exercise').props.onPress());
+      expect(rowCount(tree)).toBe(3);
+    });
+  });
+
+  test('the added and removed sets are saved with the workout, so an app kill and relaunch keeps them', async () => {
+    const AS = require('@react-native-async-storage/async-storage').default;
+    await withScreen(baseState(1, 4), async (tree) => {
+      await pressAction(tree, 3, 'volyume-swipe-delete');
+      expect(rowCount(tree)).toBe(3);
+      await TestRenderer.act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
+      expect(JSON.parse(await AS.getItem('@volyume_setdraft_w-swipe_targets'))).toEqual({ exA: -1 });
+    });
+    // A new mount of the same workout (the app was killed): the row is still gone.
+    await withScreen(baseState(1, 4), async (tree) => {
+      await TestRenderer.act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
+      expect(rowCount(tree)).toBe(3);
+    });
+  });
+
+  test('Undo of the removal clears the saved adjustment', async () => {
+    const AS = require('@react-native-async-storage/async-storage').default;
+    await withScreen(baseState(1, 4), async (tree) => {
+      await pressAction(tree, 3, 'volyume-swipe-delete');
+      const call = mockToastShow.mock.calls.find((c) => c[0] === 'Set removed');
+      await TestRenderer.act(async () => { call[1].action.onPress(); for (let i = 0; i < 20; i++) await Promise.resolve(); });
+      expect(await AS.getItem('@volyume_setdraft_w-swipe_targets')).toBeNull();
     });
   });
 });

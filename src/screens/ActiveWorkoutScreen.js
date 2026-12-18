@@ -3477,6 +3477,42 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (pending.payload) AsyncStorage.setItem(pending.key, JSON.stringify(pending.payload)).catch(() => {});
     else AsyncStorage.removeItem(pending.key).catch(() => {});
   }, [activeWorkout?.id, exercise?.id]);
+  // Slice 3 (2026-12-18): the sets a lifter added or removed per exercise (targetAdjustments) must survive an app kill, as the
+  // typed-but-unlogged numbers do. Same store as the set drafts, under the same per-workout prefix
+  // (`@volyume_setdraft_<workoutId>_targets`), so the finish and the discard that remove every draft of the workout remove this
+  // too, and draftsClearedForRef stops a write after that. Read once per workout; what the lifter did before the read came
+  // back wins over what was saved.
+  const targetsLoadedForRef = useRef(null);
+  useEffect(() => {
+    const workoutId = activeWorkout?.id;
+    if (!workoutId) return undefined;
+    let cancelled = false;
+    AsyncStorage.getItem(`@volyume_setdraft_${workoutId}_targets`)
+      .then((raw) => {
+        if (cancelled) return;
+        let saved = null;
+        try { saved = raw ? JSON.parse(raw) : null; } catch (_) { saved = null; }
+        if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+          const clean = {};
+          Object.keys(saved).forEach((id) => { if (Number.isFinite(saved[id]) && saved[id] !== 0) clean[id] = saved[id]; });
+          setTargetAdjustments((now) => ({ ...clean, ...now }));
+        }
+      })
+      .catch(() => { /* best-effort: no saved adjustments is the ordinary case */ })
+      .finally(() => { if (!cancelled) targetsLoadedForRef.current = workoutId; });
+    return () => { cancelled = true; };
+  }, [activeWorkout?.id]);
+  useEffect(() => {
+    const workoutId = activeWorkout?.id;
+    // Not before the saved map has been read: writing the empty initial map would erase it.
+    if (!workoutId || targetsLoadedForRef.current !== workoutId) return;
+    if (draftsClearedForRef.current === workoutId) return;
+    const key = `@volyume_setdraft_${workoutId}_targets`;
+    const live = {};
+    Object.keys(targetAdjustments).forEach((id) => { if (targetAdjustments[id]) live[id] = targetAdjustments[id]; });
+    if (Object.keys(live).length) AsyncStorage.setItem(key, JSON.stringify(live)).catch(() => {});
+    else AsyncStorage.removeItem(key).catch(() => {});
+  }, [targetAdjustments, activeWorkout?.id]);
   useEffect(() => {
     if (!activeWorkout?.id || !exercise?.id) { draftRef.current = null; return undefined; }
     // Not before this exercise's load has had its chance to restore (audit
