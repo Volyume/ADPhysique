@@ -455,7 +455,7 @@ async function clearLoggedSets(seed) {
     await database.deleteWorkoutSet(seed.userId, set.id);
   }
 }
-const INTERACT_CLEANUP = { logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, typeAndLogCompanionSet: clearLoggedSets, showSuggestionToast: clearLoggedSets };
+const INTERACT_CLEANUP = { logOneMoreSet: clearLoggedSets, warmupAmongRows: clearLoggedSets, logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, typeAndLogCompanionSet: clearLoggedSets, showSuggestionToast: clearLoggedSets };
 const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks, progressScans: clearProgressScans, earlyOffDay: clearEarlyCheckin, earlyDayLate: clearEarlyCheckin, earlyFirstWeek: clearEarlyCheckin, earlyFewWeights: clearEarlyCheckin, noCoachHistory: clearNoCoachHistory, noReviewsFewWeights: clearNoReviewsEarly, noReviewsFirstWeek: clearNoReviewsEarly, noReviewsPlain: clearNoCoachHistory };
 // LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
 // isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
@@ -836,7 +836,55 @@ async function saveSummaryTemplate(tree) {
   const texts = JSON.stringify(tree.toJSON());
   if (!/saved to Saved workouts|Could not save this workout/.test(texts)) throw new Error('saveSummaryTemplate: no toast is showing');
 }
-const VARIANT_INTERACT = { queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showSuggestionToast, saveSummaryTemplate };
+// Slice 2, W and 4 (2026-12-18): the logger's own taps for the new states. Each step fails loudly when its control is missing.
+const press1 = async (tree, testID, why) => {
+  const found = pressAll(tree, testID);
+  if (!found.length) throw new Error(`${why}: no control with testID ${testID}`);
+  await ENV.TestRenderer.act(async () => { await found[0].props.onPress(); });
+  await settle();
+};
+const openExercisesSheet = (tree) => press1(tree, 'volyume-exercise-position', 'openExercisesSheet');
+const openMoreSheet = (tree) => press1(tree, 'volyume-section-more', 'openMoreSheet');
+const nextRowSheet = (tree) => press1(tree, 'volyume-set-type-btn', 'nextRowSheet');
+async function pendingRowSheet(tree) {
+  const marks = tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string' && /^Set \d+ options$/.test(n.props.accessibilityLabel) && typeof n.props.onPress === 'function');
+  if (!marks.length) throw new Error('pendingRowSheet: no set number to press');
+  // the highest set number is a row still to come
+  const last = marks.reduce((a, b) => (Number(b.props.accessibilityLabel.match(/\d+/)[0]) > Number(a.props.accessibilityLabel.match(/\d+/)[0]) ? b : a));
+  await ENV.TestRenderer.act(async () => { await last.props.onPress(); });
+  await settle();
+}
+async function logOneMoreSet(tree) {
+  // the first tap on numbers the screen filled in only confirms them; the second logs the set
+  for (let tap = 0; tap < 2; tap += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await press1(tree, 'volyume-btn-complete-set', 'logOneMoreSet');
+  }
+}
+async function queueWarmupsIsolation(tree) {
+  await ENV.TestRenderer.act(async () => {
+    ENV.useAppStore.setState((st) => ({
+      workoutExercises: st.workoutExercises.map((we, i) => (i === st.currentExerciseIndex ? { ...we, exercise: { ...we.exercise, compoundIsolation: 'isolation' } } : we)),
+    }));
+  });
+  await settle();
+  await press1(tree, 'volyume-btn-add-warmups', 'queueWarmupsIsolation');
+}
+async function warmupsAddAnother(tree) {
+  await queueWarmupsIsolation(tree);
+  await press1(tree, 'volyume-btn-add-warmups', 'warmupsAddAnother');
+}
+async function warmupAmongRows(tree) {
+  await queueWarmups(tree);
+  await logOneMoreSet(tree);
+}
+async function oneExerciseWorkout(tree) {
+  await ENV.TestRenderer.act(async () => {
+    ENV.useAppStore.setState((st) => ({ workoutExercises: [st.workoutExercises[st.currentExerciseIndex]], currentExerciseIndex: 0 }));
+  });
+  await settle();
+}
+const VARIANT_INTERACT = { openExercisesSheet, openMoreSheet, nextRowSheet, pendingRowSheet, logOneMoreSet, queueWarmupsIsolation, warmupsAddAnother, warmupAmongRows, oneExerciseWorkout, queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showSuggestionToast, saveSummaryTemplate };
 
 // LOC-1162: a phone-height picture (a first view, or the view scrolled to the end) instead of one full-length
 // page. PAPER_RENDER_PHONE_HEIGHT (the phone's height in CSS px, 640 to 1000) turns it on for a variant that sets
