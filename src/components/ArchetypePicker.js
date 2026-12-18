@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import PressableCard from './PressableCard';
+import Icon from './Icon';
 import BodyDiagramHeatmap from './BodyDiagramHeatmap';
 import { spacing, radius, withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -70,6 +71,12 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
               testID={`archetype-${opt.value}`}
             >
               <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                {selected ? (
+                  // Kit selected grammar: a tick that is not a colour, as well as the heavier edge.
+                  <View style={styles.tick} testID="archetype-selected-tick">
+                    <Icon name="check" role="control" color={t.colors.textPrimary} />
+                  </View>
+                ) : null}
                 <BodyDiagramHeatmap compact volumeByMuscle={paint} />
                 <Text style={[styles.name, live.name]}>{opt.label}</Text>
                 <Text style={[styles.desc, live.desc]}>{opt.description}</Text>
@@ -90,6 +97,7 @@ const styles = StyleSheet.create({
   cardHalf: { width: '48%' },
   cardFull: { width: '100%' },
   cardSelected: { borderWidth: 2 },
+  tick: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
   name: { marginTop: spacing.xs },
   desc: {},
   error: {},

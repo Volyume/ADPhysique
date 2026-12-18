@@ -100,6 +100,20 @@ describe('ArchetypePicker, redesigned', () => {
   });
 });
 
+describe('ArchetypePicker, selected state (kit pass 2, finding 6)', () => {
+  beforeEach(() => { mockRedesign = true; });
+  const card = (tree, v) => tree.root.findAll((n) => n.props?.testID === `archetype-${v}`)[0];
+  test('the chosen card carries the kit tick, a mark that is not a colour; the others do not', () => {
+    let tree;
+    const pick = ARCHETYPE_OPTIONS[1].value;
+    act(() => { tree = create(<ArchetypePicker value={pick} onChange={() => {}} />); });
+    expect(card(tree, pick).props.accessibilityState).toEqual({ checked: true });
+    expect(card(tree, pick).findAll((n) => n.props?.testID === 'archetype-selected-tick').length).toBeGreaterThan(0);
+    const other = ARCHETYPE_OPTIONS[0].value;
+    expect(card(tree, other).findAll((n) => n.props?.testID === 'archetype-selected-tick')).toHaveLength(0);
+  });
+});
+
 describe('ArchetypePicker, flag off', () => {
   test('360 wide at 1.0x text keeps the old two columns (the layout rule is unchanged)', () => {
     mockRedesign = false;
