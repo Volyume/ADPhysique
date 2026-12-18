@@ -1458,15 +1458,16 @@ describe('LOGGER: the first session states its effort target and its own words (
     expect(src).toContain('accessibilityLabel="More actions for this exercise"');
   });
 
-  test('the warm-up sheet helps the user with no working weight (C5-P13-04)', () => {
-    // D228 item 9 (monolith first cut): the warm-up sheet moved to SessionSheets.js.
-    const src = read('components/workout/session/SessionSheets.js');
-    // The branch aimed at the first-timer used to be a dead end.
+  // RE-POINTED (slice W, 2026-12-18): the warm-up sheet is gone. The same promise (no dead end for the user with no working
+  // weight) is kept by the one action: it lines up one empty warm-up and says why.
+  test('the warm-up action helps the user with no working weight (C5-P13-04)', () => {
+    const src = read('screens/ActiveWorkoutScreen.js');
+    const sheets = read('components/workout/session/SessionSheets.js');
     expect(src).not.toContain('Enter your working weight first, then come back for warm-up sets.');
-    expect(src).toContain('No working weight yet. Start with the empty bar');
-    // B8 stands: still pull, never push. Nothing auto-suggests a warm-up.
-    expect(src).toContain('<WorkoutBottomSheet\n          visible={showWarmupRamp}');
-    expect(src).toContain('setShowWarmupRamp(true)');
+    expect(src).toContain('No working weight yet, so there is no ramp to suggest.');
+    expect(src).toContain('One empty warm-up is lined up for you to fill in.');
+    // B8 stands: still pull, never push. Nothing auto-suggests a warm-up, and no sheet opens one.
+    expect(sheets).not.toContain('setShowWarmupRamp');
   });
 
   test('a first-ever set is anchored to the bottom of the rep band (C5-P14-02)', () => {

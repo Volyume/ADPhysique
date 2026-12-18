@@ -120,8 +120,10 @@ describe('ActiveWorkoutScreen: "Film" is a row of the exercise menu, for every s
   test('addendum 14: the exercise options sheet has a "Your videos · N" door, only once there is one to find, that opens the videos sheet', () => {
     // RE-PINNED (LOC-1120, D2): the door is a kit OptionRow with the same condition, name and handler.
     expect(SHEETS).toMatch(/\{clipCount > 0 && onOpenClips \? \(\s*<OptionRow[\s\S]*?icon="videocam-outline"[\s\S]*?label=\{`Your videos · \$\{clipCount\}`\}[\s\S]*?a11y=\{`Your videos, \$\{clipCount\}`\}[\s\S]*?testID="volyume-row-your-videos"[\s\S]*?onPress=\{\(\) => \{ setShowOverflow\(false\); onOpenClips\(\); \}\}/);
-    // The door sits above Remove exercise, the sheet's last and destructive row.
-    expect(SHEETS.indexOf('testID="volyume-row-your-videos"')).toBeLessThan(SHEETS.indexOf('a11y="Remove exercise from workout"'));
+    // RE-PINNED (slice 4, 2026-12-18; was: above Remove exercise): the door is in the This workout group, after Remove exercise
+    // (the last row of This exercise) and before the Help group.
+    expect(SHEETS.indexOf('testID="volyume-row-your-videos"')).toBeGreaterThan(SHEETS.indexOf('a11y="Remove exercise from workout"'));
+    expect(SHEETS.indexOf('testID="volyume-row-your-videos"')).toBeLessThan(SHEETS.indexOf('>Help</Type>'));
     // The logger hands it the count and the opener ALWAYS: viewing, keeping
     // and deleting your own videos is never withheld (calm mode and an open
     // ED flag included). Only Film keeps the explicit-false gate.

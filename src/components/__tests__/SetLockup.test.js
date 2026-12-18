@@ -120,7 +120,7 @@ describe('SetLockup draws exactly what kgByReps writes', () => {
       'components/workout/summary/SummaryExerciseRows.js', 'screens/LiftProgressScreen.js',
       // RE-POINTED (LOC-970): HistorySheet is retired; the exercise detail's History tab draws its sets through the
       // kit's numeral lockup (SetCell in exerciseDetail/parts.js: the figure at display size, the unit smaller beside it).
-      'components/workout/session/SessionSheets.js',
+      // RE-POINTED (slice W, 2026-12-18): SessionSheets left this list; its only SetLockup was the warm-up ramp sheet, now gone.
     ];
     for (const f of files) {
       const src = read(f);
@@ -209,7 +209,7 @@ describe('the sites that write or draw a set use the one helper and the one comp
     expect(read('screens/LiftProgressScreen.js')).toContain('kg(Math.max(0, level.nextTarget - Number(bestE1rm)), { units, maxDp: 1 })');
     expect(read('screens/YearOfLiftsScreen.js')).toContain('loadTotal(lifetime.tonnage, u)');
     // RE-POINTED (LOC-1090, F-174): the warm-up words go through showLoad (gymLoad), which writes with kg().
-    expect(read('components/workout/session/SessionSheets.js')).toContain('showLoad(working, units)');
+    // (Slice W: the ramp sheet in SessionSheets is gone; the screen's own line is the one that remains.)
     expect(read('screens/ActiveWorkoutScreen.js')).toContain('showLoad(warmupEntryWeight, loadUnit)');
   });
 
@@ -276,7 +276,7 @@ describe('the sites that write or draw a set use the one helper and the one comp
   test.each([
     'components/workout/summary/SummaryExerciseRows.js',
     // RE-POINTED (LOC-868, F-236): ExerciseDetailScreen left this list, see the note above.
-    'components/workout/session/SessionSheets.js',
+    // RE-POINTED (slice W): SessionSheets left this list with the warm-up ramp sheet, its only SetLockup.
     // RE-POINTED (LOC-970): HistorySheet left this list (retired); the detail's sets are drawn by SetCell.
   ])('%s draws a set with SetLockup', (file) => {
     expect(read(file)).toMatch(/<SetLockup\b/);
