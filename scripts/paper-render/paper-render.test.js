@@ -88,7 +88,8 @@ require('./mockPreamble');
 // screen or component module (their StyleSheet.create calls read it at module
 // load), exactly as App.js does at boot. Left alone in the default run.
 const A11Y = require('./a11yParams').readA11yParams();
-if (!A11Y.isDefault) require('../../src/styles/theme').applyAccessibility(A11Y.prefs);
+// Always applied: the redesign resolves Graphite dark by default, so even the default run sets the palette.
+require('../../src/styles/theme').applyAccessibility(A11Y.prefs);
 
 // ChallengeScreen: the challenge RPC layer is the one network edge the
 // screen has (src/lib/challenges/api.js -> Community transport -> Supabase),
@@ -948,7 +949,7 @@ async function processScreen(config, seed, theme, variant = {}) {
   try {
     const storeOverride = { ...(config.storeOverride || {}), ...(variant.storeOverride || {}) };
     ENV.useAppStore.setState(personaStoreState(seed, storeOverride));
-    if (theme === 'light') ENV.useAppStore.setState({ accessibility: { ...ENV.useAppStore.getState().accessibility, theme: 'light' } });
+    if (theme === 'light') ENV.useAppStore.setState({ accessibility: { ...ENV.useAppStore.getState().accessibility, theme: 'light', appearance: 'light' } });
 
     // Earlier mounts' background refresh overwrites the seeded Community "me"
     // cache with the mocked-empty server answer; write it back before every
@@ -984,7 +985,7 @@ async function processScreen(config, seed, theme, variant = {}) {
     // The default run's colours exactly as before; a variant's from the same
     // resolveTheme() the app resolves through.
     const bg = variant.backgroundColor ? variant.backgroundColor : A11Y.isDefault
-      ? (theme === 'light' ? themeMod.resolveTheme({ theme: 'light' }).colors.background : themeMod.colors.background)
+      ? (theme === 'light' ? themeMod.resolveTheme({ theme: 'light', appearance: 'light' }).colors.background : themeMod.colors.background)
       : themeMod.resolveTheme({ ...A11Y.prefs, theme }).colors.background;
     const { html, stats } = treeToHtml(json, {
       theme, title: label, backgroundColor: bg, phone: variant.phone || viewportPhone(variant), fontScale: A11Y.fontScale, width: A11Y.width, sampleMarker: !!variant.sampleMarker,
@@ -1726,7 +1727,7 @@ async function reloadModules(seed, themeName) {
   // reads it statically is required for the first time this pass.
   await require('../../src/lib/database').initDatabase();
   if (themeName === 'light') {
-    require('../../src/styles/theme').applyAccessibility({ theme: 'light', higherContrast: false, colorBlindSafe: false, largerText: false });
+    require('../../src/styles/theme').applyAccessibility({ theme: 'light', appearance: 'light', higherContrast: false, colorBlindSafe: false, largerText: false });
   }
   await seedClientState(seed.userId);
 }

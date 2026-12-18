@@ -516,7 +516,7 @@ export default function YouScreen({ navigation }) {
 const S = redesignTokens.space;
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  status: { paddingTop: S.xs },
+  status: { paddingTop: S.xxs },
   statusTitle: { marginTop: S.xs, marginBottom: S.sm },
   statusAction: { marginTop: S.lg, marginBottom: S.lg },
   panel: { marginTop: S.xs, paddingVertical: S.xs },

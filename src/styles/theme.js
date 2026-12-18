@@ -400,7 +400,7 @@ const designColorDark = Object.freeze({
   ink: '#EAE6DD',
   cream: '#F2E9DA',
   muted: '#ADA89C',
-  line: '#33332F',
+  line: '#2C2C28',
   lineInPanel: '#33332F',
   surface: '#262623',
   paper: '#1B1B19',
@@ -1285,6 +1285,9 @@ export const redesignTokens = Object.freeze({
     // frames and Coach do; a root that pads its scroller by a step on top sits that step lower
     // (LOC-975, D2/C1: about 16 px).
     tabRootTop: 0,
+    // The one gap between a tab root's title and its first block, on all five tabs (owner order
+    // 18 Dec 2026; it was 4 to 36 px more, per screen). The title block adds none of its own below it.
+    tabTitleToContent: 16,
   }),
   // `track` rounds a 5 high bar, `badge` a count badge (the kit's own two off-scale radii).
   round: Object.freeze({ secondary: 8, button: 10, panel: 12, sheet: 18, pill: 999, track: 3, badge: 9 }),

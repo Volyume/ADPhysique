@@ -196,7 +196,7 @@ export default function ScreenHeader({ title, subtitle, right, date, variant = '
     const date_ = designRole('link', t.colors.textMuted);
     const sub_ = designRole('sub', t.colors.textMuted);
     return (
-      <View style={[styles.wrap, { paddingHorizontal: pageSide }]}>
+      <View style={[styles.designWrap, { paddingHorizontal: pageSide }]}>
         <View style={styles.designRow}>
           <Text
             accessibilityRole="header"
@@ -245,6 +245,11 @@ const styles = StyleSheet.create({
   wrap: {
     gap: spacing.xxs,
     paddingBottom: spacing.xs,
+  },
+  // The redesign's tab title adds no space below itself: the one gap between the title and the first block
+  // is `redesignTokens.space.tabTitleToContent`, set by the screen (owner order 18 Dec 2026).
+  designWrap: {
+    gap: spacing.xxs,
   },
   titleRow: {
     flexDirection: 'row',

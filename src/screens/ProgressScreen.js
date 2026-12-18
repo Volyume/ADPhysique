@@ -79,5 +79,7 @@ export default function ProgressScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
+  // The gap under the title comes from the page's own first block (its first row is a 44 dp heading), so
+  // the scroller adds none of its own: one title-to-content distance on all five tabs.
+  content: { padding: spacing.lg, paddingBottom: spacing.xxxl },
 });

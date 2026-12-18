@@ -6,6 +6,8 @@
  * dark theme, neither higher contrast nor colour-blind safe, font scale 1.
  *
  *   PAPER_RENDER_THEME=dark|light          the app's Appearance setting
+ *   PAPER_RENDER_APPEARANCE=dark|light     the same choice under the redesign's own name (the saved
+ *                                          `appearance` key); wins over PAPER_RENDER_THEME; default dark
  *   PAPER_RENDER_HIGHER_CONTRAST=1         Settings > Accessibility > Higher contrast
  *   PAPER_RENDER_COLOR_BLIND_SAFE=1        Settings > Accessibility > Colour-blind safe (Okabe-Ito)
  *   PAPER_RENDER_FONT_SCALE=2              the phone's own text size (Android font scale)
@@ -36,7 +38,7 @@ function flag(name, env) {
 }
 
 function readA11yParams(env = process.env) {
-  const theme = env.PAPER_RENDER_THEME || 'dark';
+  const theme = env.PAPER_RENDER_APPEARANCE || env.PAPER_RENDER_THEME || 'dark';
   if (!THEMES.includes(theme)) {
     throw new Error(`paper-render: PAPER_RENDER_THEME must be one of ${THEMES.join(', ')}, got ${JSON.stringify(theme)}`);
   }
@@ -54,7 +56,8 @@ function readA11yParams(env = process.env) {
   if (!Number.isInteger(width) || width < 320 || width > 480) {
     throw new Error(`paper-render: PAPER_RENDER_WIDTH must be a whole number from 320 to 480, got ${JSON.stringify(rawWidth)}`);
   }
-  const prefs = { theme, higherContrast, colorBlindSafe, largerText: false };
+  // `appearance` is the redesign's own saved key (Graphite dark by default); `theme` is the old one.
+  const prefs = { theme, appearance: theme, higherContrast, colorBlindSafe, largerText: false };
   const isDefault = theme === 'dark' && !higherContrast && !colorBlindSafe && fontScale === 1 && width === 412;
   // The file-name suffix of a non-default render: -light, -hc, -cvd, -fs2.
   const parts = [];

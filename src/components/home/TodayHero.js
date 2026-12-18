@@ -47,7 +47,7 @@ export default function TodayHero({
             accessibilityRole="button"
             accessibilityLabel={optionsLabel}
             accessibilityHint={OPTIONS_HINT}
-            hitSlop={pv.hit.slop(44)}
+            hitSlop={pv.hit.slop(24)}
             onPress={onOptions}
             style={styles.more}
             testID="today-options"
@@ -87,7 +87,8 @@ export default function TodayHero({
 const styles = StyleSheet.create({
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm },
   eyebrow: { flexShrink: 1 },
-  more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -pv.space.md },
+  // Drawn at the icon's size and grown to the 44 hit area by hitSlop, so the row is as tall as its words.
+  more: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   name: { marginTop: pv.space.hair * 2 },
   // The approved empty block (EmptyBlock, tag loc742-samples) opens with a 13 dp inset under the page title;
   // the populated block's name sits 2 dp under its eyebrow row. LOC-1018: the heading was 12 px too close.

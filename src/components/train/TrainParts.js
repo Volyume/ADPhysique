@@ -24,7 +24,7 @@ export function ProgrammeOptionsRow({ label, onOptions, optionsLabel = 'Programm
   return (
     <View style={styles.eyebrowRow}>
       <SectionLabel>{label}</SectionLabel>
-      <Press label={optionsLabel} onPress={onOptions} visual={44} style={styles.more}>
+      <Press label={optionsLabel} onPress={onOptions} visual={24} style={styles.more}>
         <Icon name="more" role="control" color={t.colors.textPrimary} />
       </Press>
     </View>
@@ -57,6 +57,6 @@ export function WorkoutSequence({ items, onOpen }) {
 
 const styles = StyleSheet.create({
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  more: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', marginRight: -spacing.md },
+  more: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   panel: { paddingHorizontal: spacing.lg },
 });

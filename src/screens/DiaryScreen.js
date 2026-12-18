@@ -2481,7 +2481,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   // The approved date row (item 21): chevron, calendar, "Today, Tue 24 Nov", chevron, and the day tools glyph, all
   // plain (no boxes), each a 48 dp target.
-  dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: redesignTokens.space.lg, marginBottom: redesignTokens.space.sm },
+  dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: redesignTokens.space.sm },
   dayPagerNav: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.sm },
   jumpTodayRow: { alignItems: 'center', marginBottom: redesignTokens.space.sm },

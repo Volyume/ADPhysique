@@ -65,14 +65,22 @@ function readPngSize(filePath) {
 
 function runChrome(args) {
   return new Promise((resolve) => {
-    const child = spawn(CHROME, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    // On Windows a headless Chrome shares the user's own profile unless told otherwise, so a second
+    // launch hands off to the running one and exits with no picture (exit 21). A private, throwaway
+    // profile per launch makes every shot independent. Not added elsewhere, so the Linux run is unchanged.
+    const profile = process.platform === 'win32'
+      ? fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'paper-render-chrome-'))
+      : null;
+    const fullArgs = profile ? [`--user-data-dir=${profile}`, ...args] : args;
+    const child = spawn(CHROME, fullArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const cleanProfile = () => { if (profile) { try { fs.rmSync(profile, { recursive: true, force: true }); } catch (_) { /* best-effort */ } } };
     let stdout = '';
     let stderr = '';
     const timer = setTimeout(() => { child.kill('SIGKILL'); }, CHROME_TIMEOUT_MS);
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
-    child.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, stdout, stderr: String(e.message) }); });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
+    child.on('error', (e) => { clearTimeout(timer); cleanProfile(); resolve({ code: -1, stdout, stderr: String(e.message) }); });
+    child.on('close', (code) => { clearTimeout(timer); cleanProfile(); resolve({ code, stdout, stderr }); });
   });
 }
 
