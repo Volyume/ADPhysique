@@ -33,6 +33,9 @@ import {
 } from '../lib/quickSession';
 import { readQuickKit, writeQuickKit } from '../lib/quickSessionKit';
 import useAppStore from '../store/useAppStore';
+import { refuseStartWhileLive } from '../lib/sessionStart';
+import { appAlert } from '../components/AppAlert';
+import { openLiveWorkout } from '../navigation/navigateCrossTab';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
@@ -52,8 +55,9 @@ const DEFAULT_REST = 90;
 export default function BuildWorkoutScreen({ navigation }) {
   const toast = useToast();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user, startWorkout, units, defaultRestSeconds, workoutPrefsLoaded, loadWorkoutPrefs } = useAppStore(useShallow(s => ({
+  const { user, activeWorkout, startWorkout, units, defaultRestSeconds, workoutPrefsLoaded, loadWorkoutPrefs } = useAppStore(useShallow(s => ({
     user: s.user,
+    activeWorkout: s.activeWorkout,
     startWorkout: s.startWorkout,
     units: s.units,
     defaultRestSeconds: s.defaultRestSeconds,
@@ -188,7 +192,14 @@ export default function BuildWorkoutScreen({ navigation }) {
     }));
   }
 
+  // F-006 (release audit): one live logger at a time. startWorkout replaces the live workout in the store, which
+  // orphans it, so every start from here asks the same question the other doors ask (sessionStart.refuseStartWhileLive).
+  function refuseIfWorkoutLive() {
+    return refuseStartWhileLive({ activeWorkout, alert: appAlert, openLive: () => openLiveWorkout(navigation) });
+  }
+
   async function handleStartTraining() {
+    if (refuseIfWorkoutLive()) return;
     if (exercises.length === 0) {
       toast.show('Add at least one exercise, or start a blank workout from the footer.', { variant: 'warning' });
       return;
@@ -247,6 +258,7 @@ export default function BuildWorkoutScreen({ navigation }) {
   }
 
   async function handleSkip() {
+    if (refuseIfWorkoutLive()) return;
     setStarting(true);
     try {
       const workout = await createWorkout(user.id);

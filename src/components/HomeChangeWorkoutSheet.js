@@ -8,6 +8,10 @@ import SectionLabel from './SectionLabel';
 import BottomSheet from './BottomSheet';
 import { TodayRow, DesignText } from './home/TodayDesign';
 import { joinSep } from '../lib/displayFormat';
+import useAppStore from '../store/useAppStore';
+import { appAlert } from './AppAlert';
+import { refuseStartWhileLive } from '../lib/sessionStart';
+import { openLiveWorkout } from '../navigation/navigateCrossTab';
 
 // Extracted from HomeScreen.js (behaviour-preserving decomposition).
 //
@@ -36,6 +40,14 @@ function HomeChangeWorkoutSheet({
   // as batch 1. `styles` stays frozen; `live` carries the colour-bearing
   // keys only.
   const t = useTheme();
+  // F-006 (release audit): a blank start while a workout is running would replace and orphan it, so it asks first,
+  // exactly as "Start a blank workout" on Today and Train does (sessionStart.refuseStartWhileLive).
+  const activeWorkout = useAppStore((s) => s.activeWorkout);
+  const startBlank = () => {
+    onClose();
+    if (refuseStartWhileLive({ activeWorkout, alert: appAlert, openLive: () => openLiveWorkout(navigation) })) return;
+    navigation.navigate('BuildWorkout');
+  };
   const live = {
     sheetTitle: { ...t.type.h3, color: t.colors.textPrimary },
     sheetSub: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
@@ -92,7 +104,7 @@ function HomeChangeWorkoutSheet({
             label="Blank workout"
             detail="Log freely without changing your plan."
             accessibilityLabel="Start a blank workout"
-            onPress={go(() => { onClose(); navigation.navigate('BuildWorkout'); })}
+            onPress={go(startBlank)}
           />
           {onSkip ? (
             <TodayRow
@@ -176,10 +188,7 @@ function HomeChangeWorkoutSheet({
           ) : null}
           <TouchableOpacity
             style={styles.sheetActionRow}
-            onPress={() => {
-              onClose();
-              navigation.navigate('BuildWorkout');
-            }}
+            onPress={startBlank}
             accessibilityRole="button"
             accessibilityLabel="Start a blank workout"
           >
