@@ -77,7 +77,7 @@ export function NavRow({
           <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{label}</Text>
           {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designDetail]}>{sub}</Text> : null}
         </View>
-        {chevron && !action ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : null}
+        {chevron && (!action || actionKind === 'button') ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : null}
       </>
     );
     const rowStyle = [styles.designRow, first ? styles.designRowFirst : { borderTopColor: ruleColour }];

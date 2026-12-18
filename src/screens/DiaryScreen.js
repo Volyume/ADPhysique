@@ -2550,7 +2550,7 @@ const styles = StyleSheet.create({
   offCardText: { marginTop: redesignTokens.space.xs },
   offCardRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: redesignTokens.space.sm, flexWrap: 'wrap' },
   // D230 R11: layout only; the house outline Button owns its look.
-  addMealRow: { alignSelf: 'flex-start' },
+  addMealRow: { alignSelf: 'flex-start', marginBottom: redesignTokens.space.md },
   actionRow: { marginBottom: redesignTokens.space.md },
 });
 

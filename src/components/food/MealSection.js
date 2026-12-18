@@ -3,6 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import Type from '../Type';
 import { redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import Chip from '../Chip';
 import Button from '../Button';
 import { formatEnergy, formatNumber, energyUnitLabel, spokenEnergy } from '../../lib/format';
@@ -143,6 +144,8 @@ export default function MealSection({
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
+  // One look for every meal: the name and "Add food" share a line, and only at large text does the button drop under the name.
+  const stackHeader = useStackAtLargeText();
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   const hasEntries = entries.length > 0;
   // Food Diary audit 2026-10-16, item 3 (data wrong): planned is not eaten.
@@ -225,7 +228,7 @@ export default function MealSection({
   const detailLine = [oldNames.length ? `Includes ${oldNames.join(' and ')}` : null, subtotalText].filter(Boolean).join(' \u00b7 ');
   return (
     <View style={[styles.meal, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.borderSubtle }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, !stackHeader && styles.headerOneLine]}>
         {/* D230 R16: the meal name is a heading, so the screen-reader
             heading rotor walks the Diary meal by meal. */}
         <View style={styles.titleBlock}>
@@ -365,6 +368,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
     columnGap: pv.space.md, minHeight: pv.hit.min,
   },
+  headerOneLine: { flexWrap: 'nowrap' },
   titleBlock: { flexShrink: 1, minWidth: 0, paddingVertical: pv.space.sm },
   // Tabular figures for the meal's kcal and protein totals (D230 4.3, pinned by numerals.p107.guard.test.js).
   detail: { marginTop: pv.space.xs / 2, fontVariant: ['tabular-nums'] },
