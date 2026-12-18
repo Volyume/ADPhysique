@@ -12790,3 +12790,7 @@ One helper composes the chain: `withholdsFiguresWiderChain` in `src/lib/safetySt
 6. **F-099, F-100 (p9).** Capture moves straight on after each approved pose, with an inline banner in the camera in place of the "Front saved" and "Back saved" alerts; the side photo stays optional. The photo feature's own disclosure is shown and agreed before the first capture, and can be re-read from "About photo readings" and the info tip. It adds to the Article 9 gate and never replaces it.
 
 Nothing in this entry changes a calorie floor, the FFM floor, the rapid-loss gate, Beat UK signposting, calm mode or any withhold, and the engine's maths is unchanged.
+
+## Owner order 2026-12-18: Graphite dark is the default, light is selectable (supersedes D1)
+
+The owner ruling D1 ("light only", recorded above under D232) is superseded by an owner order of 18 Dec 2026: the redesign ships two palettes of the same design, **Graphite dark as the default** and the existing light palette selectable in Settings > Display > Appearance. The choice is its own saved key (`accessibility.appearance`, `dark` or `light`, absent reads as dark); the old `theme` key is never read under the redesign. Higher contrast and the colour-blind switch stay retired. The older paragraph above is left as written, as a record of that day.

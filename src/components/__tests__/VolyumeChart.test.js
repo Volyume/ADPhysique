@@ -28,6 +28,8 @@
  * cannot run in the node test env); react-native-reanimated is auto-mocked
  * globally via __mocks__/react-native-reanimated.js.
  */
+// Pins the LIGHT palette's values: applied before the modules below are built (owner order 18 Dec 2026).
+import '../../__tests__/helpers/lightAppearance';
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
@@ -74,7 +76,7 @@ const VolyumeChart = require('../VolyumeChart').default;
 const { colors, applyAccessibility } = require('../../styles/theme');
 const { plotPoints, paddedDomain } = require('../../lib/chartGeometry');
 
-afterEach(() => applyAccessibility({}));
+afterEach(() => applyAccessibility({ appearance: 'light' }));
 
 describe('LT-6: gridline contrast', () => {
   // CP-10 stage 4 (theming, Skia/chart consumers, 2026-07-10): `rulesColor`
@@ -111,18 +113,18 @@ describe('LT-6: gridline contrast', () => {
   // so the old dark/light pair collapses to "the theme choice does not change
   // the gridline colour" plus the contrast bars on that one palette.
   test('flag on: one light palette, the theme choice does not change the gridline token', () => {
-    applyAccessibility({ theme: 'dark' });
+    applyAccessibility({ appearance: 'light', theme: 'dark' });
     const darkBorder = colors.border;
     const darkSurface = colors.surface;
     const darkBackground = colors.background;
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     expect(colors.border).toBe(darkBorder);
     expect(colors.surface).toBe(darkSurface);
     expect(colors.background).toBe(darkBackground);
   });
 
   test('flag on: theme.border clears the 3:1 non-text bar against the plain background', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     const r2 = ratio(colors.border, colors.background);
     expect(r2).toBeGreaterThanOrEqual(3);
     // Pin the computed value so a token change is a deliberate, visible diff.
@@ -131,7 +133,7 @@ describe('LT-6: gridline contrast', () => {
   });
 
   test('flag on: theme.border clears the 3:1 non-text bar against surface', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     const r1 = ratio(colors.border, colors.surface);
     expect(r1).toBeGreaterThanOrEqual(3);
   });
@@ -151,10 +153,10 @@ describe('LT-6: gridline contrast', () => {
       const b2 = mix(fb, bb).toString(16).padStart(2, '0');
       return `#${r}${g}${b2}`;
     }
-    applyAccessibility({ theme: 'dark' });
+    applyAccessibility({ appearance: 'light', theme: 'dark' });
     const darkBlended = blend(colors.border, 0.5, colors.surface);
     expect(ratio(darkBlended, colors.surface)).toBeLessThan(3);
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     const lightBlended = blend(colors.border, 0.5, colors.surface);
     expect(ratio(lightBlended, colors.surface)).toBeLessThan(3);
   });

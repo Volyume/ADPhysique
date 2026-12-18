@@ -63,12 +63,14 @@ function flat(node) {
 }
 
 describe('CP-10 stage 3 (Settings family): useSettingsStyles() reads the live theme, one light palette, no remount', () => {
-  const lightColors = theme.resolveTheme({ theme: 'light' }).colors;
+  // Owner order 18 Dec 2026: no saved appearance is Graphite dark; a stale `theme` is never read.
+  const lightColors = theme.resolveTheme({}).colors;
 
   test('flag on: the saved theme choice does not change what resolveTheme gives', () => {
     expect(theme.resolveTheme({ theme: 'dark' }).colors).toEqual(lightColors);
     expect(theme.resolveTheme({ theme: 'system' }).colors).toEqual(lightColors);
-    expect(theme.resolveTheme({ theme: 'dark' }).resolvedTheme).toBe('light');
+    expect(theme.resolveTheme({ theme: 'light' }).colors).toEqual(lightColors);
+    expect(theme.resolveTheme({ theme: 'dark' }).resolvedTheme).toBe('dark');
   });
 
   test('useSettingsStyles() itself derives its colours from the live theme, and a theme choice does not change them', () => {

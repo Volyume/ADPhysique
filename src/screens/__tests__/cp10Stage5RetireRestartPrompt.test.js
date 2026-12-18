@@ -36,8 +36,11 @@ describe('CP-10 stage 5: SettingsDisplayScreen no longer prompts for a restart',
 
   test('the reload plumbing it used (appAlert, expo-updates) is gone with it', () => {
     expect(SOURCE).not.toMatch(/appAlert/);
-    expect(SOURCE).not.toMatch(/expo-updates/);
     expect(SOURCE).not.toMatch(/Updates\.reloadAsync/);
+    // Owner order 18 Dec 2026: ONE restart is back, for the redesign's Appearance choice only (the colours several
+    // screens are built with are fixed at start). It is a confirmation in chooseAppearance, never after a toggle.
+    expect((SOURCE.match(/expo-updates/g) || []).length).toBe(1);
+    expect(SOURCE).toMatch(/const chooseAppearance = \(opt\) =>/);
   });
 
   test('none of the four toggles call a restart prompt after persisting', () => {

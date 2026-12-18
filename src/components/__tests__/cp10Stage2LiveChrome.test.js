@@ -132,36 +132,39 @@ function AppChromeHarness() {
   );
 }
 
-describe('flag on (LOC-852): one light palette, the chrome agrees and a theme choice changes nothing', () => {
+describe('flag on (owner order 18 Dec 2026): two palettes, dark by default, the chrome agrees and a stale theme choice changes nothing', () => {
   beforeEach(() => setFlag(true));
 
-  test('status bar, nav theme and Card all read the same light snapshot before and after a theme write', () => {
-    setTheme('dark');
+  // The chrome (status bar, nav theme, Card) for one appearance: read before and after stale writes.
+  function chromeFor(appearance, expected) {
+    setTheme('dark', appearance ? { appearance } : {});
     let tree;
     act(() => { tree = create(<AppChromeHarness />); });
-
-    const light = theme.resolveTheme({ theme: 'light' });
+    const want = theme.resolveTheme(appearance ? { appearance } : {});
     const read = () => ({
       statusBar: tree.root.findByProps({ testID: 'statusbar-probe' }).props.accessibilityValue.text,
       nav: JSON.parse(tree.root.findByProps({ testID: 'nav-theme-probe' }).props.accessibilityValue.text),
       cardBg: flat(findHostByTestID(tree.root, 'probe-card')).backgroundColor,
     });
-
     const before = read();
-    expect(before.statusBar).toBe('dark'); // light ground -> dark status-bar icons
-    expect(before.nav.dark).toBe(false);
-    expect(before.nav.colors.background).toBe(light.colors.background);
-    expect(before.cardBg).toBe(light.colors.surface);
-
-    setTheme('light');
-    expect(read()).toEqual(before);
-    setTheme('system');
-    expect(read()).toEqual(before);
-    // A retired contrast palette cannot tear the chrome either.
-    setTheme('dark', { higherContrast: true, colorBlindSafe: true });
-    expect(read()).toEqual(before);
-
+    expect(before.statusBar).toBe(expected.statusBar);
+    expect(before.nav.dark).toBe(expected.navDark);
+    expect(before.nav.colors.background).toBe(want.colors.background);
+    expect(before.cardBg).toBe(want.colors.surface);
+    // A stale theme choice (the pre-redesign key) and the retired contrast palettes cannot tear the chrome.
+    for (const stale of ['light', 'system', 'dark']) {
+      setTheme(stale, { ...(appearance ? { appearance } : {}), higherContrast: true, colorBlindSafe: true });
+      expect(read()).toEqual(before);
+    }
     act(() => { tree.unmount(); });
+  }
+
+  test('no saved appearance: Graphite dark, light status-bar icons, nav dark flag true', () => {
+    chromeFor(undefined, { statusBar: 'light', navDark: true });
+  });
+
+  test('appearance light: the light ground, dark status-bar icons, nav dark flag false', () => {
+    chromeFor('light', { statusBar: 'dark', navDark: false });
   });
 });
 

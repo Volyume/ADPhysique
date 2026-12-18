@@ -29,6 +29,8 @@
  * shadow, live flips) still describe the flag-off path, which stays on disk
  * until the flag is on for good, so they run with the flag mocked false.
  */
+// Pins the LIGHT palette's values: applied before the modules below are built (owner order 18 Dec 2026).
+import '../../__tests__/helpers/lightAppearance';
 import { create, act } from 'react-test-renderer';
 import { StyleSheet, Text } from 'react-native';
 import useAppStore from '../../store/useAppStore';
@@ -45,7 +47,7 @@ jest.mock('../../lib/redesign', () => ({
 }));
 
 function renderCardStyle(themeName) {
-  const prefs = themeName ? { theme: themeName } : {};
+  const prefs = themeName ? { appearance: 'light', theme: themeName } : { appearance: 'light' };
   act(() => {
     // Keeps the legacy singleton in sync so `theme.colors`/`theme.shadow`
     // below reflect the same prefs the store now drives Card with (belt and
@@ -55,6 +57,7 @@ function renderCardStyle(themeName) {
       accessibility: {
         ...useAppStore.getState().accessibility,
         theme: prefs.theme ?? 'dark',
+        appearance: prefs.appearance,
         higherContrast: false,
         colorBlindSafe: false,
         largerText: false,
@@ -74,7 +77,7 @@ function setPrefs(extra) {
     useAppStore.setState({
       accessibility: {
         ...useAppStore.getState().accessibility,
-        theme: 'dark', higherContrast: false, colorBlindSafe: false, largerText: false,
+        theme: 'dark', appearance: 'light', higherContrast: false, colorBlindSafe: false, largerText: false,
         ...extra,
       },
     });
@@ -85,7 +88,7 @@ describe('flag on (LOC-852): Card is the flat panel on ONE light palette', () =>
   beforeEach(() => { setFlag(true); });
 
   const NO_SHADOW_KEYS = ['shadowColor', 'shadowOffset', 'shadowOpacity', 'shadowRadius', 'elevation'];
-  const live = () => theme.resolveTheme({ theme: 'light' });
+  const live = () => theme.resolveTheme({ appearance: 'light', theme: 'light' });
 
   test.each([['dark'], ['light'], ['system'], [undefined]])(
     'theme choice %s: the same light surface, 12 radius panel, no border width, no shadow',

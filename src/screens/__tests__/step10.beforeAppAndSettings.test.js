@@ -229,9 +229,12 @@ describe('Settings landing and the retired palette options (D1)', () => {
     expect(textsOf(r)).toContain('Appearance, text size, contrast, colour-blind palette, motion and haptics');
   });
 
-  test('the Display screen hides Appearance, Higher contrast and the colour-blind palette while the flag is on (source)', () => {
+  test('the Display screen shows the two-option Appearance row and hides Higher contrast and the colour-blind palette while the flag is on (source)', () => {
     const src = read('screens/SettingsDisplayScreen.js');
-    expect((src.match(/!REDESIGN_ENABLED &&/g) || []).length).toBe(3);
+    // Owner order 18 Dec 2026 (supersedes D1): Dark or Light on the redesign's own `appearance` key.
+    expect((src.match(/!REDESIGN_ENABLED &&/g) || []).length).toBe(2);
+    expect(src).toMatch(/APPEARANCE_OPTIONS = \[\s*\{ value: 'dark', label: 'Dark' \},\s*\{ value: 'light', label: 'Light' \},\s*\]/);
+    expect(src).toMatch(/setAccessibilityPref\('appearance', opt\.value\)/);
   });
 });
 

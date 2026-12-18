@@ -1,6 +1,8 @@
 /**
  * Mount + behaviour tests for the shared Button and Card primitives.
  */
+// Pins the LIGHT palette's values: applied before the modules below are built (owner order 18 Dec 2026).
+import '../../__tests__/helpers/lightAppearance';
 import { Text, ActivityIndicator } from 'react-native';
 import { create, act } from 'react-test-renderer';
 
@@ -23,7 +25,7 @@ import { resolveTheme, withAlpha } from '../../styles/theme';
 // LOC-852: the redesign is on in 4.0.0, so these primitives read the ONE live light
 // palette (owner ruling D1) through useTheme; the expected colours are the same
 // resolver's tokens, not the frozen boot-time dark `colors` export.
-const colors = resolveTheme({}).colors;
+const colors = resolveTheme({ appearance: 'light',}).colors;
 // The label's style is a nested array (role style, colour, caller overrides): last colour wins.
 const flattenStyle = (st) => (Array.isArray(st) ? Object.assign({}, ...st.map(flattenStyle)) : (st || {}));
 const labelColor = (label) => flattenStyle(label.props.style).color;

@@ -4,6 +4,8 @@
  * a 1 dp `primary` ring while focused; absent the prop, the field is
  * unchanged for every other caller (surface2, 1.5 dp `border`, 50 dp).
  */
+// Pins the LIGHT palette's values: applied before the modules below are built (owner order 18 Dec 2026).
+import '../../__tests__/helpers/lightAppearance';
 import { create, act } from 'react-test-renderer';
 // D104-1 phase 2b (2026-10-09): Text/TextInput are the house primitives
 import TextInput from '../TextInput';
@@ -15,7 +17,7 @@ import { resolveTheme, radius } from '../../styles/theme';
 // Redesign flag on (4.0.0): one light palette, read from the live theme (the
 // static `colors` singleton is the retired dark palette). The exact new-look
 // values are also pinned below: white field, ink focus ring, #E7E8E9 edge.
-const colors = resolveTheme({ theme: 'dark' }).colors;
+const colors = resolveTheme({ appearance: 'light', theme: 'dark' }).colors;
 
 function render(el) {
   let tree;

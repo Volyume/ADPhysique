@@ -17,6 +17,8 @@
  *    nothing imported from the preview kit, and Start workout is the only
  *    place a filled button is drawn.
  */
+// Pins the LIGHT palette's values: applied before the modules below are built (owner order 18 Dec 2026).
+import '../../../__tests__/helpers/lightAppearance';
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
@@ -33,7 +35,7 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 jest.mock('../../../store/useAppStore', () => {
-  const fn = (selector) => selector({ accessibility: { reduceMotion: true } });
+  const fn = (selector) => selector({ accessibility: { reduceMotion: true, appearance: 'light' } });
   return { __esModule: true, default: fn };
 });
 jest.mock('../../../lib/database', () => ({}));
@@ -52,7 +54,7 @@ jest.mock('@react-native-community/netinfo', () => ({
 }));
 jest.mock('../../../hooks/useTheme', () => ({
   __esModule: true,
-  default: () => require('../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' }),
+  default: () => require('../../../styles/theme').resolveTheme({ appearance: 'light', redesign: true, theme: 'dark' }),
 }));
 
 const TodayLine = require('../TodayLine').default;
@@ -84,7 +86,7 @@ const mergeStyle = (s) => {
 const hosts = (r, pred) => r.root.findAll((n) => typeof n.type === 'string' && pred(n));
 const allText = (r) => hosts(r, (n) => n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join(' | ');
 const byLabel = (r, label) => hosts(r, (n) => n.props.accessibilityLabel === label);
-const filledInk = (r) => hosts(r, (n) => n.props.accessibilityRole === 'button' && mergeStyle(n.props.style).backgroundColor === dt.color.ink);
+const filledInk = (r) => hosts(r, (n) => n.props.accessibilityRole === 'button' && mergeStyle(n.props.style).backgroundColor === dt.color.cream);
 
 const SRC = path.join(__dirname, '..', '..', '..');
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
@@ -321,11 +323,9 @@ describe('offers and Community are plain rows, never a second dark button', () =
     expect(allText(r)).toContain('3 people you follow trained today');
     act(() => hosts(r, (n) => n.props.testID === 'home-community-today-row')[0].props.onPress());
     expect(onOpen).toHaveBeenCalled();
-    const onInvite = jest.fn();
-    r = render(<HomeCommunityTodayRow count={0} onOpen={onOpen} onInvite={onInvite} />);
-    act(() => hosts(r, (n) => /^Invite/.test(String(n.props.accessibilityLabel)) && typeof n.props.onPress === 'function')[0].props.onPress());
-    expect(onInvite).toHaveBeenCalled();
-    expect(r.root.findAll((n) => n.props.name === 'chevron-forward')).toHaveLength(0);
+    // Nobody followed has trained (owner order 2026-12-18): no row at all, so no empty line and no Invite.
+    r = render(<HomeCommunityTodayRow count={0} onOpen={onOpen} onInvite={jest.fn()} />);
+    expect(r.toJSON()).toBeNull();
     expect(filledInk(r)).toHaveLength(0);
   });
 

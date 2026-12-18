@@ -13,6 +13,9 @@
  * Each assertion fails on the code before this change (success was #2E7D32 beside error #C62828,
  * 19 and 16 apart under protan and deutan; the chrome cap was 1.3 on every navigation role).
  */
+// This file pins the LIGHT palette (owner order 18 Dec 2026: two palettes, dark by default; the dark pins are in
+// graphiteDark.test.js): theme calls here default to appearance 'light'.
+jest.mock('../theme', () => require('../../__tests__/helpers/lightThemeMock')(jest.requireActual('../theme')));
 import fs from 'fs';
 import path from 'path';
 import { resolveTheme, redesignTokens as dt, fontScaleCaps } from '../theme';

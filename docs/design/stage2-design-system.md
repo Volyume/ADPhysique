@@ -2,7 +2,11 @@
 
 LOC-764 (LOC-742 stage 2, piece 1). Written 2026-11-28. Builds to the approved prototype (`volyume_tabs_reviewed.html`) and the six approved screens; no design decision reopened. Code: `src/preview/` and `index.preview.js`. Tokens: `src/preview/kit/tokens.js` (the one place a colour or size is written down).
 
-## Colours (light only, as approved)
+## Colours (two palettes: Graphite dark by default, light selectable)
+
+**Owner order 18 Dec 2026 supersedes D1 ("light only").** The app ships two palettes of the one design: Graphite dark is the DEFAULT and light is selectable in Settings > Display > Appearance (saved under its own key, `accessibility.appearance`, never the old `theme`, so a stale `light` or `system` left by an older install still opens in dark). Same layout, type and components; only colours change. Graphite: background `#1b1b19`, card `#262623`, raised and input `#30302c` (owner-given), warm-neutral greys, warm off-white ink `#eae6dd`, muted `#ada89c`, a cream primary fill `#f2e9da` with graphite ink on it (the brightest thing on a screen), control outline `#8a867b` (3:1 or better on all three surfaces), the amber marker `#f5a623` unchanged and never text. Elevation is by surface step and outline, with no shadow. The table below is the LIGHT palette, unchanged and still pinned. The dark table is `designColorDark` and `redesignColorsDark` in `src/styles/theme.js`, pinned in `src/styles/__tests__/graphiteDark.test.js`.
+
+### Light palette
 
 | Token | Value | Use | Contrast |
 |---|---|---|---|

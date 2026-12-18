@@ -33,6 +33,9 @@
  * chartFill) laid over a surface, dark theme under the redesign (the flag
  * resolves the one light palette), and any colour a screen computes at run time.
  */
+// This file pins the LIGHT palette (owner order 18 Dec 2026: two palettes, dark by default; the dark pins are in
+// graphiteDark.test.js): theme calls here default to appearance 'light'.
+jest.mock('../theme', () => require('../../__tests__/helpers/lightThemeMock')(jest.requireActual('../theme')));
 import { resolveTheme } from '../theme';
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);

@@ -29,6 +29,8 @@
  * spoken-value assertions therefore read it from the Press element, which is
  * what SetRow decides; see the report with this change.
  */
+// Pins the LIGHT palette's values: applied before the modules below are built (owner order 18 Dec 2026).
+import '../../../../__tests__/helpers/lightAppearance';
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
@@ -47,7 +49,7 @@ jest.mock('../../../../hooks/useTheme', () => ({
   default: () => {
     const theme = require('../../../../styles/theme');
     const { width } = require('react-native').Dimensions.get('window');
-    return theme.resolveTheme({ redesign: true, theme: 'dark', narrow: width < theme.NARROW_WIDTH_DP });
+    return theme.resolveTheme({ appearance: 'light', redesign: true, theme: 'dark', narrow: width < theme.NARROW_WIDTH_DP });
   },
 }));
 

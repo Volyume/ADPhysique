@@ -14,6 +14,9 @@
  *   F-308, F-309  the tab bar cell clears 48 dp; its new-update dot is ink, not amber
  *   F-324  the spacing scale the sweep checks against is the theme's own
  */
+// This file pins the LIGHT palette (owner order 18 Dec 2026: two palettes, dark by default; the dark pins are in
+// graphiteDark.test.js): theme calls here default to appearance 'light'.
+jest.mock('../theme', () => require('../../__tests__/helpers/lightThemeMock')(jest.requireActual('../theme')));
 import fs from 'fs';
 import path from 'path';
 import { resolveTheme, redesignTokens as dt, spacing } from '../theme';

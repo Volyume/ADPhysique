@@ -6,6 +6,9 @@
  * dark, match-phone, higher-contrast or colour-blind choice. Ports the contrast, type and touch-target cases of the
  * approved kit's previewTokens.test.js to `redesignTokens` in styles/theme.js.
  */
+// This file pins the LIGHT palette (owner order 18 Dec 2026: two palettes, dark by default; the dark pins are in
+// graphiteDark.test.js): theme calls here default to appearance 'light'.
+jest.mock('../theme', () => require('../../__tests__/helpers/lightThemeMock')(jest.requireActual('../theme')));
 import fs from 'fs';
 import path from 'path';
 import { resolveTheme, redesignTokens as dt, fontScaleCaps } from '../theme';
@@ -204,10 +207,12 @@ describe('touch targets and spacing', () => {
 describe('the Display settings follow the flag', () => {
   // RE-ANCHORED (LOC-870, F-044): the Appearance title now sits inside the padded
   // `local.block`; the hide-while-flag-on rule is unchanged.
-  test('the Appearance, Higher contrast and Colour-blind controls are hidden while the flag is on', () => {
+  test('Higher contrast and Colour-blind are hidden while the flag is on; Appearance is the two-option Dark or Light row', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../screens/SettingsDisplayScreen.js'), 'utf8');
     expect(src).toMatch(/import \{ REDESIGN_ENABLED \} from '\.\.\/lib\/redesign';/);
-    expect(src).toMatch(/\{!REDESIGN_ENABLED && \(\s*<View style=\{\[styles\.section, live\.section\]\}>\s*<View style=\{local\.block\}>\s*<Text style=\{\[local\.title, liveText\.title\]\}>Appearance</);
+    // Owner order 18 Dec 2026 (supersedes D1): the Appearance row is shown, with Dark and Light on the `appearance` key.
+    expect(src).toMatch(/<View style=\{\[styles\.section, live\.section\]\}>\s*<View style=\{local\.block\}>\s*<Text style=\{\[local\.title, liveText\.title\]\}>Appearance</);
+    expect(src).not.toMatch(/\{!REDESIGN_ENABLED && \(\s*<View style=\{\[styles\.section, live\.section\]\}>\s*<View style=\{local\.block\}>\s*<Text style=\{\[local\.title, liveText\.title\]\}>Appearance</);
     expect(src).toMatch(/\{!REDESIGN_ENABLED && \(\s*<SettingRow\s+icon="contrast-outline"/);
     expect(src).toMatch(/\{!REDESIGN_ENABLED && \(\s*<SettingRow\s+icon="eye-outline"/);
   });

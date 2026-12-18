@@ -278,6 +278,8 @@ const restoreClock = pinClock();
 afterAll(restoreClock);
 // (The module-scope preload sits below, after every mock; the LOC-1095 combine kept that one, not a second.)
 
+// Pins the LIGHT palette's values (owner order 18 Dec 2026): applied before the screen graph is built.
+require('../../__tests__/helpers/lightAppearance');
 const React = require('react');
 const TestRenderer = require('react-test-renderer');
 const useAppStore = require('../../store/useAppStore').default;
@@ -510,7 +512,7 @@ jest.mock('@react-native-community/netinfo', () => ({
 let mockRedesign = true;
 jest.mock('../../hooks/useTheme', () => ({
   __esModule: true,
-  default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+  default: () => require('../../styles/theme').resolveTheme({ appearance: 'light', redesign: mockRedesign, theme: 'dark' }),
 }));
 
 // ─── Tree helpers (flattenText comes from the scaffold above) ──────────────
@@ -529,7 +531,7 @@ const mergeStyle = (s) => {
   return StyleSheet.flatten(s) || {};
 };
 /** Pressable hosts that are filled with the ink colour: the dark buttons on the page. */
-const darkButtons = (tree) => hosts(tree, (n) => n.props?.accessibilityRole === 'button' && mergeStyle(n.props.style).backgroundColor === dt.color.ink);
+const darkButtons = (tree) => hosts(tree, (n) => n.props?.accessibilityRole === 'button' && mergeStyle(n.props.style).backgroundColor === dt.color.cream);
 const NOT_LOGGED = /Not logged today/;
 const nodeText = (node) => node.findAll((n) => typeof n.type === 'string' && n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|').replace(/\u00A0/g, ' ');
 

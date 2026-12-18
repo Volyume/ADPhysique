@@ -11,6 +11,8 @@
  * labelled bars (items 45, 57, 58). It also pins that nothing changes with the
  * redesign off.
  */
+// Pins the LIGHT palette's values: applied before the modules below are built (owner order 18 Dec 2026).
+import '../../__tests__/helpers/lightAppearance';
 import { create, act } from 'react-test-renderer';
 import { StyleSheet, Dimensions, View } from 'react-native';
 
@@ -30,7 +32,7 @@ jest.mock('expo-haptics', () => ({
 let mockRedesign = true;
 jest.mock('../../hooks/useTheme', () => ({
   __esModule: true,
-  default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
+  default: () => require('../../styles/theme').resolveTheme({ appearance: 'light', redesign: mockRedesign, theme: 'dark' }),
 }));
 
 const Button = require('../Button').default;
@@ -174,7 +176,7 @@ describe('Card, NavRow, ScreenHeader, SectionLabel', () => {
   test('a NavRow trailing text action is the approved ink action role, never the muted link role (LOC-976 D4)', () => {
     const r = render(<NavGroup><NavRow label="Upper A" sub="Yesterday" onPress={() => {}} action="Repeat" onAction={() => {}} /></NavGroup>);
     const word = textNodes(r).find((n) => [].concat(n.props.children).join('') === 'Repeat');
-    const t = require('../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' });
+    const t = require('../../styles/theme').resolveTheme({ appearance: 'light', redesign: true, theme: 'dark' });
     expect(flat(word).color).toBe(t.colors.textPrimary);
     expect(flat(word).color).not.toBe(t.colors.textMuted);
     expect(flat(word).fontSize).toBe(dt.text.action.fontSize);

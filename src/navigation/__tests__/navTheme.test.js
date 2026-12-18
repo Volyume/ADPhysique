@@ -34,6 +34,7 @@ function setTheme(themeName, extra = {}) {
       accessibility: {
         ...useAppStore.getState().accessibility,
         theme: themeName,
+        appearance: undefined,
         higherContrast: false,
         colorBlindSafe: false,
         largerText: false,
@@ -80,11 +81,12 @@ describe('buildNavTheme: pure parity with resolveTheme across every preference c
     });
   });
 
-  test('flag on: the dark flag is always false, whatever the saved theme, HC, CVD or larger text', () => {
-    // Owner ruling D1: the redesign ships one light palette, so the saved dark
-    // / match-phone choice and the accessibility palettes are not read.
+  test('flag on: the dark flag follows the appearance only: true by default, false for light, whatever the saved theme, HC, CVD or larger text', () => {
+    // Owner order 18 Dec 2026 (supersedes D1): two palettes, dark by default. The old saved theme
+    // choice and the accessibility palettes are not read.
     for (const prefs of PREF_COMBOS) {
-      expect(buildNavTheme(resolveTheme(prefs)).dark).toBe(false);
+      expect(buildNavTheme(resolveTheme(prefs)).dark).toBe(true);
+      expect(buildNavTheme(resolveTheme({ ...prefs, appearance: 'light' })).dark).toBe(false);
     }
   });
 
@@ -140,7 +142,7 @@ describe('useNavTheme: live hook, no remount, matches resolveTheme at every flip
 
 describe('useStackOptions: live header/card colours, matches resolveTheme at every flip', () => {
   test('flag on: one light palette, so a theme change on the same mounted instance does not change the colours', () => {
-    setTheme('dark');
+    setTheme('dark', { appearance: 'light' });
     let captured;
     function Probe() {
       captured = useStackOptions();
@@ -148,7 +150,7 @@ describe('useStackOptions: live header/card colours, matches resolveTheme at eve
     }
     let tree;
     act(() => { tree = create(<Probe />); });
-    const resolved = resolveTheme({ theme: 'dark' });
+    const resolved = resolveTheme({ appearance: 'light', theme: 'dark' });
     expect(resolved.resolvedTheme).toBe('light');
     expect(captured.headerStyle.backgroundColor).toBe(resolved.colors.surface);
     expect(captured.headerStyle.borderBottomColor).toBe(resolved.colors.border);
@@ -156,9 +158,9 @@ describe('useStackOptions: live header/card colours, matches resolveTheme at eve
     expect(captured.cardStyle.backgroundColor).toBe(resolved.colors.background);
     const before = JSON.stringify(captured);
 
-    setTheme('light');
+    setTheme('light', { appearance: 'light' });
     act(() => { tree.update(<Probe />); });
-    const lightResolved = resolveTheme({ theme: 'light' });
+    const lightResolved = resolveTheme({ appearance: 'light', theme: 'light' });
     expect(captured.headerStyle.backgroundColor).toBe(lightResolved.colors.surface);
     expect(captured.cardStyle.backgroundColor).toBe(lightResolved.colors.background);
     expect(captured.headerStyle.backgroundColor).toBe(resolved.colors.surface);

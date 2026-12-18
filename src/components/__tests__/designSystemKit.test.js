@@ -15,6 +15,8 @@
  *   ScreenHeader      F-128, F-129, F-337  one family
  *   Chip, TextField, InfoTooltip, HeaderAction, TabBar  F-323, F-012, F-365, F-410, F-308, F-309
  */
+// Pins the LIGHT palette's values: applied before the modules below are built (owner order 18 Dec 2026).
+import '../../__tests__/helpers/lightAppearance';
 import { create, act } from 'react-test-renderer';
 import { StyleSheet, Dimensions } from 'react-native';
 
@@ -32,7 +34,7 @@ jest.mock('../../hooks/useTheme', () => ({
   default: () => {
     const theme = require('../../styles/theme');
     const { width } = require('react-native').Dimensions.get('window');
-    return theme.resolveTheme({ redesign: mockRedesign, theme: 'dark', narrow: width < theme.NARROW_WIDTH_DP });
+    return theme.resolveTheme({ appearance: 'light', redesign: mockRedesign, theme: 'dark', narrow: width < theme.NARROW_WIDTH_DP });
   },
 }));
 
@@ -85,7 +87,7 @@ const textNodes = (r) => hosts(r, (n) => n.type === 'Text');
 const allText = (r) => textNodes(r).map((n) => [].concat(n.props.children).join('')).join(' | ');
 const byRole = (r, role) => hosts(r, (n) => n.props.accessibilityRole === role);
 const svgs = (r) => hosts(r, (n) => n.props.viewBox === '0 0 24 24');
-const live = () => resolveTheme({ redesign: true, theme: 'dark' });
+const live = () => resolveTheme({ appearance: 'light', redesign: true, theme: 'dark' });
 
 beforeEach(() => { mockRedesign = true; });
 

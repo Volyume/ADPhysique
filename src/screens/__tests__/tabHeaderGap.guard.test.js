@@ -63,9 +63,26 @@ describe('every tab root leaves the same gap under ScreenHeader', () => {
     // RE-POINTED (LOC-1119): the token step is the same 16 as the legacy `spacing.lg` it replaced.
     expect(src).toMatch(/dayPagerNav/);
     // One-line styles: pin the line itself, not a slice to the next closing brace.
-    expect(src).toMatch(/^ {2}dayPagerCard: \{[^\n]*marginTop: redesignTokens\.space\.lg,/m);
-    // The scroll content has no gap of its own, which is why the margin is
-    // needed. If a gap is ever added there, this margin must be revisited.
+    // CHANGED (owner order 18 Dec 2026, tab title gap): the title block adds no space below itself any more
+    // (ScreenHeader's redesign wrap had spacing.xs), and the pager's 48 dp row already holds about 14 px above its
+    // words, so the margin it carried (spacing.lg, 16) is gone: the visible gap under the title is the same as on
+    // the other four tabs (about 32 px glyph to glyph, was about 50).
+    expect(src).toMatch(/^ {2}dayPagerCard: \{(?![^\n]*marginTop: redesignTokens\.space\.lg)[^\n]*\}/m);
+    // The scroll content has no gap of its own. If a gap is ever added there, the pager must be revisited.
     expect(src).toMatch(/^ {2}scrollContent: \{ padding: redesignTokens\.space\.lg, paddingBottom:/m);
+  });
+});
+
+describe('one title-to-content gap (owner order 18 Dec 2026)', () => {
+  const { redesignTokens } = require('../../styles/theme');
+  test('the token is 16 and the redesign title block adds no space of its own below the title', () => {
+    expect(redesignTokens.space.tabTitleToContent).toBe(16);
+    const header = fs.readFileSync(path.resolve(__dirname, '..', '..', 'components', 'ScreenHeader.js'), 'utf8');
+    expect(header).toMatch(/designWrap: \{\s*gap: spacing\.xxs,\s*\}/);
+    expect(header).toMatch(/styles\.designWrap/);
+  });
+  test('Today opens its first block at the token', () => {
+    const body = read('../components/home/TodayRedesignBody.js');
+    expect(body).toMatch(/top: \{ marginTop: pv\.space\.tabTitleToContent \}/);
   });
 });

@@ -96,21 +96,32 @@ describe('useTheme: reacts live to a preference change (the point of CP-10)', ()
   // a theme change reaches the hook live (it still recomputes, no reload) and changes
   // no colour. Liveness of a preference that still matters is pinned just below
   // (largerText flips fontSize).
-  test('flag on: one light palette, a store theme change changes no colour and resolvedTheme stays light, no reload', () => {
-    setAccessibility({ theme: 'dark', higherContrast: false, colorBlindSafe: false, largerText: false });
+  test('flag on: no saved appearance is Graphite dark, and a stale `theme` of light or system changes no colour, no reload', () => {
+    setAccessibility({ theme: 'dark', appearance: undefined, higherContrast: false, colorBlindSafe: false, largerText: false });
     const { ref } = renderThemeHook();
-    expect(ref.current.resolvedTheme).toBe('light');
+    expect(ref.current.resolvedTheme).toBe('dark');
     const firstColors = ref.current.colors;
-    expect(firstColors.surface).toBe(resolveTheme({ theme: 'light' }).colors.surface);
+    expect(firstColors.surface).toBe(resolveTheme({}).colors.surface);
 
     setAccessibility({ theme: 'light' });
-    expect(ref.current.resolvedTheme).toBe('light');
+    expect(ref.current.resolvedTheme).toBe('dark');
     expect(ref.current.colors).toEqual(firstColors);
-    expect(ref.current.colors.surface).toBe(resolveTheme({ theme: 'light' }).colors.surface);
 
     setAccessibility({ theme: 'system' });
-    expect(ref.current.resolvedTheme).toBe('light');
+    expect(ref.current.resolvedTheme).toBe('dark');
     expect(ref.current.colors).toEqual(firstColors);
+  });
+
+  test('flag on: a store appearance change flips the palette live (light, then back to dark), no reload', () => {
+    setAccessibility({ theme: 'dark', appearance: 'dark', higherContrast: false, colorBlindSafe: false, largerText: false });
+    const { ref } = renderThemeHook();
+    const darkColors = ref.current.colors;
+    setAccessibility({ appearance: 'light' });
+    expect(ref.current.resolvedTheme).toBe('light');
+    expect(ref.current.colors.surface).toBe(resolveTheme({ appearance: 'light' }).colors.surface);
+    expect(ref.current.colors.surface).not.toBe(darkColors.surface);
+    setAccessibility({ appearance: 'dark' });
+    expect(ref.current.colors).toEqual(darkColors);
   });
 
   test('flips fontSize when largerText toggles', () => {

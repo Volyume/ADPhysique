@@ -41,6 +41,21 @@ describe('the decisions register', () => {
   });
 });
 
+describe('the palettes: Graphite dark by default, light selectable (owner order 18 Dec 2026, supersedes D1)', () => {
+  const REGISTER = read('docs', 'ux-world-class-audit-2026-07-09', 'DECISIONS-2026-07-09.md');
+  const SYSTEM = read('docs', 'design', 'stage2-design-system.md');
+  test('the register records the order and that it supersedes D1', () => {
+    expect(REGISTER).toContain('## Owner order 2026-12-18: Graphite dark is the default, light is selectable (supersedes D1)');
+    expect(REGISTER).toContain('`accessibility.appearance`');
+  });
+  test('the design system doc says two palettes, dark default, light selectable, and names the dark values', () => {
+    expect(SYSTEM).toContain('## Colours (two palettes: Graphite dark by default, light selectable)');
+    expect(SYSTEM).toContain('Owner order 18 Dec 2026 supersedes D1');
+    for (const hex of ['#1b1b19', '#262623', '#30302c']) expect(SYSTEM).toContain(hex);
+    expect(SYSTEM).not.toContain('## Colours (light only, as approved)');
+  });
+});
+
 describe('the year-of-lifts notification copy follows the tab move (applied in S3-3, LOC-808)', () => {
   const { yearOfLiftsBody } = require('../lib/notifications/yearOfLiftsCopy');
   const { routeForNotificationType } = require('../lib/notifications/notificationRoute');

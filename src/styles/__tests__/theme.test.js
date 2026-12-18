@@ -16,6 +16,9 @@
  * Every test that reads the live `colors` singleton sets its palette first, so
  * none depends on the order of the tests before it.
  */
+// This file pins the LIGHT palette (owner order 18 Dec 2026: two palettes, dark by default; the dark pins are in
+// graphiteDark.test.js): theme calls here default to appearance 'light'.
+jest.mock('../theme', () => require('../../__tests__/helpers/lightThemeMock')(jest.requireActual('../theme')));
 import {
   colors,
   fontSize,
@@ -345,12 +348,12 @@ describe('AY-2 on-tint ink tokens (successBg/errorBg text)', () => {
   });
 
   test('light: onSuccessBg clears 4.5:1 on successBg at every elevation (was 4.36:1 on surface, failed at every step)', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     expectInkClearsAtEveryElevation(colors.onSuccessBg, colors.successBg);
   });
 
   test('light: onErrorBg clears 4.5:1 on errorBg at every elevation', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     expectInkClearsAtEveryElevation(colors.onErrorBg, colors.errorBg);
   });
 
@@ -412,7 +415,7 @@ describe('COMP-029 light theme', () => {
   });
 
   test('flag on: one light palette, whatever theme was chosen (dark and match-phone included)', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     expect(resolvedTheme).toBe('light');
     expect(colors.background).toBe('#FFFFFF');
     const light = { ...colors };
@@ -427,7 +430,7 @@ describe('COMP-029 light theme', () => {
   });
 
   test('light text roles clear their WCAG bars on every surface', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     const { surface, background, surface2, surface3 } = colors;
     const surfaces = [surface, background, surface2, surface3];
     // Body text AAA-ish.
@@ -442,7 +445,7 @@ describe('COMP-029 light theme', () => {
   });
 
   test('light status + trophy inks clear 4.5:1 on white', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     for (const role of ['success', 'warning', 'error', 'gold']) {
       expect(ratio(colors[role], '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
     }
@@ -451,7 +454,7 @@ describe('COMP-029 light theme', () => {
   });
 
   test('onPrimary ink clears the bright amber FILL in both themes', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     expect(ratio(colors.onPrimary, colors.primaryFill)).toBeGreaterThanOrEqual(4.5);
     applyAccessibility({});
     expect(ratio(colors.onPrimary, colors.primaryFill)).toBeGreaterThanOrEqual(4.5);
@@ -464,11 +467,11 @@ describe('COMP-029 light theme', () => {
     // onError clears 4.5:1 in dark, light and both colour-blind palettes.
     applyAccessibility({});
     expect(ratio(colors.onError, colors.errorFill)).toBeGreaterThanOrEqual(4.5);
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     expect(ratio(colors.onError, colors.errorFill)).toBeGreaterThanOrEqual(4.5);
     applyAccessibility({ theme: 'dark', colorBlindSafe: true });
     expect(ratio(colors.onError, colors.errorFill)).toBeGreaterThanOrEqual(4.5);
-    applyAccessibility({ theme: 'light', colorBlindSafe: true });
+    applyAccessibility({ appearance: 'light', theme: 'light', colorBlindSafe: true });
     expect(ratio(colors.onError, colors.errorFill)).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -480,7 +483,7 @@ describe('COMP-029 light theme', () => {
   });
 
   test('flag on: the outline and the chart line clear 3:1 on the white ground and the outline clears it on the grey panel', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     expect(ratio(colors.border, colors.background)).toBeGreaterThanOrEqual(3);
     expect(ratio(colors.chartLine, '#FFFFFF')).toBeGreaterThanOrEqual(3);
     expect(ratio(colors.border, colors.surface)).toBeGreaterThanOrEqual(3);
@@ -493,7 +496,7 @@ describe('COMP-029 light theme', () => {
   // executable contract behind the comment in theme.js.
   test('macro category tints clear 3:1 on the bar track and are never a state colour', () => {
     const macros = ['macroProtein', 'macroCarb', 'macroFat', 'macroFibre'];
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     for (const m of macros) expect(ratio(colors[m], colors.surface2)).toBeGreaterThanOrEqual(3);
     applyAccessibility({});
     for (const m of macros) expect(ratio(colors[m], colors.surface2)).toBeGreaterThanOrEqual(3);
@@ -512,9 +515,9 @@ describe('COMP-029 light theme', () => {
   });
 
   test('flag on: higher contrast is retired, so light + higher-contrast is the one light palette unchanged', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     const plain = { ...colors };
-    applyAccessibility({ theme: 'light', higherContrast: true });
+    applyAccessibility({ appearance: 'light', theme: 'light', higherContrast: true });
     expect({ ...colors }).toEqual(plain);
     expect(colors.background).toBe('#FFFFFF');
     expect(ratio(colors.textSecondary, colors.background)).toBeGreaterThanOrEqual(4.5);
@@ -531,11 +534,11 @@ describe('COMP-029 light theme', () => {
   // LOC-1024 (F-314, F-368): the one palette IS the colour-vision-safe one, so the saved switch is
   // still not read (the palette is the same either way) but success is now the Okabe-Ito blue.
   test('flag on: the one palette is the colour-vision-safe one whatever the saved switch says, and success and error clear 4.5:1 on white', () => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     const plain = { ...colors };
-    applyAccessibility({ theme: 'light', colorBlindSafe: true });
+    applyAccessibility({ appearance: 'light', theme: 'light', colorBlindSafe: true });
     expect({ ...colors }).toEqual(plain);
-    applyAccessibility({ theme: 'light', colorBlindSafe: false });
+    applyAccessibility({ appearance: 'light', theme: 'light', colorBlindSafe: false });
     expect({ ...colors }).toEqual(plain);
     expect(colors.success).toBe('#0068A3');
     expect(ratio(colors.success, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
@@ -615,7 +618,7 @@ describe('D214 recovery and volume-minimum tokens', () => {
   // clears 3:1 on the white ground and on the grey card panel, which is what the
   // figure hairline sits on.
   test.each(palettes)('flag on, $name: the same light palette; the figure hairline clears 3:1 on the white ground and on the card', ({ prefs }) => {
-    applyAccessibility({ theme: 'light' });
+    applyAccessibility({ appearance: 'light', theme: 'light' });
     const one = { ...colors };
     applyAccessibility(prefs);
     expect({ ...colors }).toEqual(one);
