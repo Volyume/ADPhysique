@@ -63,7 +63,9 @@ async function flush() {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 }
 function switches(tree) {
-  return tree.root.findAll((n) => typeof n.props.onValueChange === 'function' && typeof n.type !== 'string');
+  return tree.root.findAll((n) => typeof n.props.onValueChange === 'function' && typeof n.type !== 'string'
+    // The app's Switch wrapper and the platform Switch inside it carry the same handler: count the wrapper once.
+    && !(n.parent && n.parent.props && n.parent.props.onValueChange === n.props.onValueChange));
 }
 function emailSwitch(tree) { return switches(tree)[3]; }
 function weeklySwitch(tree) { return switches(tree)[4]; }

@@ -2481,7 +2481,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   // The approved date row (item 21): chevron, calendar, "Today, Tue 24 Nov", chevron, and the day tools glyph, all
   // plain (no boxes), each a 48 dp target.
-  dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: redesignTokens.space.sm },
+  // The pager row is 48 tall and its first glyph (the chevron) sits 2 dp nearer the title than a heading's text, so
+  // it takes 2 dp on top: the title-to-content gap is then the same as the other four tabs.
+  dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: redesignTokens.space.xxs, marginBottom: redesignTokens.space.sm },
   dayPagerNav: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.sm },
   jumpTodayRow: { alignItems: 'center', marginBottom: redesignTokens.space.sm },
@@ -2508,7 +2510,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   // Bottom padding clears the 56pt scan FAB (bottom: redesignTokens.space.sm) plus a gap,
   // so the water card / last food rows always scroll out from under it.
-  scrollContent: { padding: redesignTokens.space.lg, paddingBottom: redesignTokens.space.sm + 56 + redesignTokens.space.xl },
+  scrollContent: { padding: redesignTokens.space.lg, paddingBottom: redesignTokens.space.tabBottom },
   macroRingsWrap: { marginBottom: redesignTokens.space.lg },
   // D138 item 4: the no-targets way out, tucked under the rings.
   noTargetsWrap: { marginTop: redesignTokens.space.md },

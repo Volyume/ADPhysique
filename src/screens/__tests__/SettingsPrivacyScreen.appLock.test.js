@@ -65,7 +65,9 @@ function findAppLockSwitch(tree) {
   // entry per logical switch. Row order is: Open Food Facts share, Share
   // usage data, then the App lock row -- take the third.
   return tree.root.findAll(
-    (n) => typeof n.props.onValueChange === 'function' && typeof n.type !== 'string',
+    (n) => typeof n.props.onValueChange === 'function' && typeof n.type !== 'string'
+      // The app's Switch wrapper and the platform Switch inside it carry the same handler: count the wrapper once.
+      && !(n.parent && n.parent.props && n.parent.props.onValueChange === n.props.onValueChange),
   )[2];
 }
 

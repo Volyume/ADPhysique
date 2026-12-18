@@ -30,7 +30,7 @@ import { tabRootContentStyle } from '../components/Page';
 import CoachProgress from '../components/coach/CoachProgress';
 import ProgressHome from '../components/progress/ProgressHome';
 import useProgressTab from '../hooks/useProgressTab';
-import { colors, spacing } from '../styles/theme';
+import { colors, spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 
 // The redesigned landing reads its own single load; the flag-off landing leaves the loading to CoachProgress.
@@ -81,5 +81,5 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   // The gap under the title comes from the page's own first block (its first row is a 44 dp heading), so
   // the scroller adds none of its own: one title-to-content distance on all five tabs.
-  content: { padding: spacing.lg, paddingBottom: spacing.xxxl },
+  content: { padding: spacing.lg, paddingBottom: redesignTokens.space.tabBottom },
 });

@@ -35,9 +35,11 @@ describe('every tab root leaves the same gap under ScreenHeader', () => {
 
   // LOC-864 (piece 7): Train takes its side padding from the page token (usePageSide: 24, or 16 at 360 and under),
   // so its content style carries no side padding of its own; the gap under the header is the same spacing.lg.
-  test('PlansScreen.js spaces its content with spacing.lg and takes its sides from the page token', () => {
+  test('PlansScreen.js spaces its content with the rhythm tokens and takes its sides from the page token', () => {
     const src = read('PlansScreen.js');
-    expect(src).toMatch(/^ {2}content: \{ paddingTop: spacing\.lg, gap: spacing\.lg,/m);
+    // The title-to-first-block gap and the section gap are tokens (owner polish 18 Dec 2026), on a body view under the header.
+    expect(src).toMatch(/^ {2}content: \{ paddingBottom: redesignTokens\.space\.tabBottom \},/m);
+    expect(src).toMatch(/body: \{ marginTop: redesignTokens\.space\.tabTitleToContent - redesignTokens\.space\.eyebrowRowInset, gap: redesignTokens\.space\.sectionGap \}/);
     expect(src).toMatch(/paddingHorizontal: pageSide/);
   });
 
@@ -83,6 +85,7 @@ describe('one title-to-content gap (owner order 18 Dec 2026)', () => {
   });
   test('Today opens its first block at the token', () => {
     const body = read('../components/home/TodayRedesignBody.js');
-    expect(body).toMatch(/top: \{ marginTop: pv\.space\.tabTitleToContent \}/);
+    // Less the eyebrow row's own inset, so the visible gap equals the other four tabs'.
+    expect(body).toMatch(/top: \{ marginTop: pv\.space\.tabTitleToContent - pv\.space\.eyebrowRowInset \}/);
   });
 });

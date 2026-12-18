@@ -51,7 +51,7 @@ export default function TodayRedesignBody({
       {loadError && !loading ? (
         <TodayAttentionRow text={LOAD_ERROR_TEXT} actionLabel="Try again" onPress={onRetry ?? undefined} accessibilityLabel="Some of Today did not load. Try again." testID="today-load-error" />
       ) : null}
-      <View style={styles.lineTop}><TodayLine item={line} testID="today-line" /></View>
+      {line ? <View style={styles.lineTop}><TodayLine item={line} testID="today-line" /></View> : null}
       {loading ? (
         <View style={styles.skeleton}>
           <SkeletonCard height={64} />
@@ -75,11 +75,11 @@ export default function TodayRedesignBody({
 }
 
 const styles = StyleSheet.create({
-  top: { marginTop: pv.space.tabTitleToContent },
+  top: { marginTop: pv.space.tabTitleToContent - pv.space.eyebrowRowInset },
   lineTop: { marginTop: pv.space.xs },
   afterLine: { marginTop: pv.space.lg },
   gap: { marginTop: pv.space.lg },
-  gapLg: { marginTop: pv.space.xl },
+  gapLg: { marginTop: pv.space.sectionGap },
   ruleGap: { marginBottom: pv.space.lg },
   skeleton: { gap: pv.space.md, marginTop: pv.space.lg },
 });

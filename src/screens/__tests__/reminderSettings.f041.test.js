@@ -110,6 +110,7 @@ jest.mock('../../components/Toast', () => {
   };
 });
 
+import '../../__tests__/helpers/lightAppearance';
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Switch } from 'react-native';
@@ -192,7 +193,7 @@ describe.each(SCREENS)('F-041 %s: shared settings rows', (file) => {
 require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 describe('F-041 rendered switches: ON is primary, OFF is the muted ink, never amber', () => {
-  const colors = resolveTheme({ theme: 'light' }).colors;
+  const colors = resolveTheme({ appearance: 'light' }).colors;
 
   test.each([
     ['NotificationSettingsScreen', '../NotificationSettingsScreen'],

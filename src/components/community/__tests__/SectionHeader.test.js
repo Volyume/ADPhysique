@@ -30,13 +30,15 @@ describe('SectionHeader', () => {
     expect(flat.some((s) => s && s.minHeight === 44)).toBe(true);
   });
 
-  test('the trailing action is a button, 48 dp, and fires', () => {
+  test('the trailing action is a button, 48 dp reach, and fires', () => {
     const onPress = jest.fn();
     const tree = render({ title: 'Host', trailing: { label: 'Not now', onPress } });
     const button = tree.root.findAll((n) => n.props?.accessibilityRole === 'button' && typeof n.props.onPress === 'function')[0];
     expect(button.props.accessibilityLabel).toBe('Not now');
     const flat = [].concat(button.props.style);
-    expect(flat.some((s) => s && s.minHeight === 48 && s.minWidth === 48)).toBe(true);
+    // Drawn 28 tall and 48 wide; the hitSlop makes up the 48 dp reach (was a 48 dp box, which left dead space above and below every heading).
+    expect(flat.some((s) => s && s.minHeight === 28 && s.minWidth === 48)).toBe(true);
+    expect(28 + 2 * (button.props.hitSlop?.top ?? 0)).toBeGreaterThanOrEqual(48);
     act(() => { button.props.onPress(); });
     expect(onPress).toHaveBeenCalled();
   });

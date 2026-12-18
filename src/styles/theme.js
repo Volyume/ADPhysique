@@ -1319,6 +1319,19 @@ export const redesignTokens = Object.freeze({
     // The one gap between a tab root's title and its first block, on all five tabs (owner order
     // 18 Dec 2026; it was 4 to 36 px more, per screen). The title block adds none of its own below it.
     tabTitleToContent: 16,
+    // The vertical rhythm of a tab root (owner polish 18 Dec 2026): one gap between one section and the next,
+    // one smaller gap between a heading and its content. Tab screens read these two and no other number.
+    sectionGap: 24,
+    headingGap: 12,
+    // A tab root whose first block is an eyebrow row (Today's next workout, Train's active programme) draws
+    // its first glyph this much lower than a root that starts with a heading (the row centres its text in a 24 dp
+    // control); the root takes it off its top gap so the visible gap from the title is the same on all five.
+    eyebrowRowInset: 4,
+    // A tab root that starts with a heading row (Progress's Strength): the row is 28 tall and centres its title,
+    // so the first glyph sits this much below the row top; the root takes it off its top gap.
+    headingRowInset: 6,
+    // The scroller's bottom padding on a tab root: the last block clears the tab bar and no more.
+    tabBottom: 32,
   }),
   // `track` rounds a 5 high bar, `badge` a count badge (the kit's own two off-scale radii).
   round: Object.freeze({ secondary: 8, button: 10, panel: 12, sheet: 18, pill: 999, track: 3, badge: 9 }),

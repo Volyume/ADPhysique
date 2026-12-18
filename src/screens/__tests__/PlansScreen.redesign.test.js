@@ -609,7 +609,8 @@ describe('Train under the redesign: the block bar and the workout marks (item 9)
     expect(bg(next[0])).toBe(dt.color.amber);
     const done = byTestID(tree, 'status-mark-done');
     expect(done).toHaveLength(2);
-    expect(bg(done[0])).toBe(dt.color.ink);
+    // Done is quiet: the track tone in dark (the ink in light), never the cream fill.
+    expect(bg(done[0])).toBe(dt.color.doneFill);
     expect(findLabelledRows(tree, /^Upper B\. Next/)).toHaveLength(1);
   });
 

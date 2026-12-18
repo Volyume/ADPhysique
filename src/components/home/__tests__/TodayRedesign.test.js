@@ -96,14 +96,21 @@ beforeEach(() => { mockNavigateCrossTab.mockClear(); mockNetListener = null; });
 describe('the attention row (items 46 and 50)', () => {
   const item = { key: 'plan_choice', text: 'Your plan has an update waiting for your choice.', onPress: jest.fn(), onDismiss: null, accessibilityLabel: 'Your plan can be updated' };
 
-  test('words, action word and chevron between two hairlines: no fill, no underline', () => {
+  test('words, action word and chevron on a card (card colour, panel radius, no rules): no underline', () => {
     const r = render(<TodayLine item={item} testID="today-line" />);
     const all = r.root.findAll(() => true).map((n) => mergeStyle(n.props.style));
-    expect(all.some((s) => s.backgroundColor)).toBe(false);
+    // Owner polish 18 Dec 2026: the notice is a card, not a table row between two full-width rules.
+    const card = all.filter((s) => s.backgroundColor);
+    expect(card.length).toBeGreaterThan(0);
+    for (const s of card) {
+      expect(s.backgroundColor).toBe(dt.color.surface);
+      expect(s.borderRadius).toBe(dt.round.panel);
+    }
+    expect(all.some((s) => s.borderTopWidth || s.borderBottomWidth)).toBe(false);
     expect(all.some((s) => s.textDecorationLine)).toBe(false);
     expect(allText(r)).toContain('Update');
     expect(r.root.findAll((n) => n.props.name === 'chevron').length).toBeGreaterThan(0);
-    const wrap = hosts(r, (n) => mergeStyle(n.props.style).borderTopWidth && mergeStyle(n.props.style).borderBottomWidth)[0];
+    const wrap = hosts(r, (n) => mergeStyle(n.props.style).backgroundColor === dt.color.surface && mergeStyle(n.props.style).borderRadius === dt.round.panel)[0];
     expect(wrap).toBeTruthy();
   });
 

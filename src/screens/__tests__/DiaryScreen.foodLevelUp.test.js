@@ -41,6 +41,7 @@
  * shim) are taken from DiaryScreen.bankingAvailable.test.js and
  * DiaryScreen.dailyWorkspace.test.js in this directory.
  */
+import '../../__tests__/helpers/lightAppearance';
 import { create, act } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -150,7 +151,7 @@ import { isoDate, shiftDate } from '../../lib/food/diaryDates';
 import { resolveTheme } from '../../styles/theme';
 
 // Flag on (LOC-852): the redesign's one amber is the `marker` token; `primary` is the ink.
-const colors = resolveTheme({}).colors;
+const colors = resolveTheme({ appearance: 'light' }).colors;
 import { touchTarget } from '../../styles/layout';
 import { setMealLabelOverrides } from '../../lib/food/mealSlots';
 

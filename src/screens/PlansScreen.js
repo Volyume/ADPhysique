@@ -9,7 +9,7 @@ import { planHeadingName } from '../lib/planDisplay';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { colors, fontSize, spacing, radius } from '../styles/theme';
+import { colors, fontSize, spacing, radius, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
 import { SkeletonPage, AttentionLine } from '../components/States';
@@ -1381,6 +1381,7 @@ export default function PlansScreen({ navigation }) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />}
       >
         <ScreenHeader title="Train" />
+        <View style={styles.body}>
 
         {/* First-load skeleton, so the screen does not flash an empty state before data arrives. Refreshes (pull to
             refresh, focus) keep the real content, since `loaded` stays true after the first pass. */}
@@ -1641,7 +1642,7 @@ export default function PlansScreen({ navigation }) {
         ) : null}
           </>
         ) : null}
-
+        </View>
       </ScrollView>
       <PeekMenu ref={peekRef} />
 
@@ -1916,8 +1917,10 @@ export default function PlansScreen({ navigation }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   // The side padding comes from the page token (usePageSide), set where the scroller is drawn.
-  content: { paddingTop: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  section: { gap: spacing.md },
+  content: { paddingBottom: redesignTokens.space.tabBottom },
+  // Everything under the title: the one title-to-first-block gap, then one section gap between sections.
+  body: { marginTop: redesignTokens.space.tabTitleToContent - redesignTokens.space.eyebrowRowInset, gap: redesignTokens.space.sectionGap },
+  section: { gap: redesignTokens.space.headingGap },
   weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
 
   // Previous and archived plans, listed in place under their Manage rows (hairline rows, no box).

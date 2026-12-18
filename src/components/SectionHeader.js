@@ -52,9 +52,13 @@ export default function SectionHeader({ title, linkLabel, onLinkPress, linkAcces
   );
 }
 
+const HEAD_LINK_HEIGHT = 28;
+
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
   title: { flexShrink: 1 },
-  link: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, justifyContent: 'center' },
+  // The drawn link is 28 tall; Press (visual 20) grows its hit area to 48 dp with a hitSlop, so the heading row
+  // no longer carries 20 dp of dead space above and below the title (owner polish 18 Dec 2026).
+  link: { minHeight: HEAD_LINK_HEIGHT, minWidth: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, justifyContent: 'center' },
   group: { paddingTop: spacing.lg, paddingBottom: spacing.sm },
 });

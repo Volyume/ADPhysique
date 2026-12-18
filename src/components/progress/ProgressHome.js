@@ -302,7 +302,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
 }
 
 const styles = StyleSheet.create({
-  page: { gap: pv.space.lg },
+  page: { gap: pv.space.sectionGap, marginTop: pv.space.tabTitleToContent - pv.space.headingRowInset },
   strengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md, marginTop: pv.space.sm },
   strengthText: { flex: 1, minWidth: 0 },
   tight: { marginTop: pv.space.xs },

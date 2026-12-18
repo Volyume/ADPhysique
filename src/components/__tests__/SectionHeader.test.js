@@ -72,12 +72,13 @@ describe('the link: muted, regular weight, with a chevron, everywhere (the appro
     expect(chevron.props.color).toBe(t.colors.textMuted);
   });
 
-  test('it is one 48 dp press target with its own spoken name, and fires', () => {
+  test('it is one 48 dp press target (drawn 28 plus its hit slop) with its own spoken name, and fires', () => {
     const onLinkPress = jest.fn();
     const tree = render({ title: 'Bodyweight', linkLabel: 'View trend', linkHint: 'Opens Body metrics', onLinkPress });
     const press = tree.root.findAll((n) => n.props?.accessibilityRole === 'button' && typeof n.props.onPress === 'function')[0];
     expect(press.props.accessibilityLabel).toBe('View trend. Opens Body metrics');
-    expect(flat(press).minHeight).toBeGreaterThanOrEqual(48);
+    // The drawn link is 28 tall (was 48: dead space above and below every heading); the hitSlop makes up the 48.
+    expect(flat(press).minHeight + 2 * (press.props.hitSlop?.top ?? 0)).toBeGreaterThanOrEqual(48);
     act(() => { press.props.onPress(); });
     expect(onLinkPress).toHaveBeenCalledTimes(1);
   });

@@ -203,7 +203,8 @@ const styles = StyleSheet.create({
   labelText: { flexShrink: 1 },
   info: { justifyContent: 'center', alignItems: 'center' },
   rowTrailingStack: { alignItems: 'flex-start', marginTop: pv.space.hair * 2 },
-  attentionWrap: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: pv.color.line },
+  // The notice is a card (the card colour, the panel radius and inset of every other card), not a table row between rules.
+  attentionWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: pv.space.md },
   attention: { flex: 1, minHeight: 52, paddingVertical: pv.space.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm },
   attentionText: { flexShrink: 1 },
   attentionAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs },
