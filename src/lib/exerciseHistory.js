@@ -417,7 +417,7 @@ export function buildExerciseHistory({
   const sessions = groupBySession(rows).sort((a, b) => b.latest - a.latest);
   const history = sessions.map((g) => {
     const ordered = loggedOrder(g.rows);
-    const best = weightKind ? pickBestOfSession(ordered) : pickBestOfSessionForKind(kind, ordered);
+    const best = weightKind ? pickBestOfSession(ordered, assisted) : pickBestOfSessionForKind(kind, ordered);
     const notes = [];
     for (const s of ordered) if (s.note && !notes.includes(s.note)) notes.push(s.note);
     return {
@@ -468,7 +468,7 @@ export function buildExerciseHistory({
   // (when asked) the top weight of the last session (D10).
   let weightForBest = isPositive(today) ? today : null;
   if (weightForBest === null && fallbackToLastWeight) {
-    const top = pickBestOfSession(loggedOrder(sessions[0].rows));
+    const top = pickBestOfSession(loggedOrder(sessions[0].rows), assisted);
     if (top) weightForBest = top.weight;
   }
   const atWeight = weightForBest ?? NaN;
@@ -539,12 +539,17 @@ export function buildExerciseHistory({
   };
 }
 
-/** The session's best valid set: heaviest, ties by most reps, then first logged. */
-function pickBestOfSession(ordered) {
+/**
+ * The session's best valid set: heaviest, ties by most reps, then first logged. On an ASSISTED exercise the entered
+ * weight is the machine's help, so the best set is the one with the LEAST assistance (D107-2), ties by most reps
+ * (release audit N-04).
+ */
+function pickBestOfSession(ordered, assisted = false) {
   let best = null;
   for (const s of ordered) {
     if (!s.valid) continue;
-    if (!best || s.weight > best.weight || (s.weight === best.weight && s.reps > best.reps)) best = s;
+    const beats = !best || (assisted ? s.weight < best.weight : s.weight > best.weight);
+    if (beats || (best && s.weight === best.weight && s.reps > best.reps)) best = s;
   }
   return best;
 }

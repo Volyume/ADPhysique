@@ -73,12 +73,12 @@ describe('N3 assisted movements: more assistance must never read as more strengt
     expect(h.bests.heaviest.weight).toBe(30);
   });
 
-  // RELEASE AUDIT FINDING N-04
+  // RELEASE AUDIT FINDING N-04 (repaired: pickBestOfSession takes the assisted ordering)
   // buildExerciseHistory picks each session's "best set" with pickBestOfSession, which prefers the HIGHEST weight
   // and ignores loadSemantics. On an assistance machine the "best" set of a session is therefore the one with the MOST
   // help. The history row says "best 50 kg x 6" (HistoryBody) and the logger's header strip shows the same. The session
   // here: 40 x 8, 30 x 8, 50 x 6; by D107-2 the best set is 30 x 8 (least assistance).
-  test.failing('FINDING N-04: the best set of an assisted session is the one with the LEAST assistance', () => {
+  test('FINDING N-04: the best set of an assisted session is the one with the LEAST assistance', () => {
     const sets = [
       set('a', 'ap', 'w1', 40, 8, T0), set('b', 'ap', 'w1', 30, 8, T0 + 1000), set('c', 'ap', 'w1', 50, 6, T0 + 2000),
     ];
