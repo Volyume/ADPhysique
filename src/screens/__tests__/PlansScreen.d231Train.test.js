@@ -747,7 +747,7 @@ describe('D231 Train: the order and the cut text', () => {
     expect(findByLabel(tree, /block|what is a block/i).length).toBeGreaterThan(0);
   });
 
-  test('View full plan and Start workout keep their destinations; Programme options opens the plan menu', async () => {
+  test('View full plan and Start workout keep their destinations; Manage programme opens the plan menu', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition());
@@ -757,7 +757,9 @@ describe('D231 Train: the order and the cut text', () => {
     pressByLabel(tree, 'View full plan');
     expect(nav.navigate).toHaveBeenCalledWith('PlanDetail', { planId: 'p1', isLibrary: false });
     expect(findByLabel(tree, 'Start workout').length).toBeGreaterThan(0);
-    expect(findByLabel(tree, 'Programme options').length).toBeGreaterThan(0);
+    expect(findByLabel(tree, 'Manage programme').length).toBeGreaterThan(0);
+    // The control says what it does: three dots said nothing (owner, 4.2.0).
+    expect(flattenText(tree)).toContain('Manage');
   });
 });
 
@@ -1457,7 +1459,7 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(text.indexOf('Your setup')).toBeLessThan(text.indexOf('Injuries & limitations'));
   });
 
-  test('LOC-975 D11: with no plan Train offers a blank workout (the empty Today does not), and with a plan it does not', async () => {
+  test('LOC-975 D11: with no plan Train offers a blank workout (the empty Today does not), and with a plan it offers it under Start workout', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const nav = makeNav();
@@ -1470,7 +1472,50 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const withPlan = await mountTrain({});
-    expect(flattenText(withPlan.tree)).not.toContain('Start a blank workout');
+    // Owner, 4.2.0: "no clear way to start an ad hoc workout". With a plan the link is always there, once.
+    expect(flattenText(withPlan.tree)).toContain('Start a blank workout');
+    expect(findByLabel(withPlan.tree, 'Start a blank workout').filter((n) => typeof n.props.onPress === 'function')).toHaveLength(1);
+  });
+
+  test('with a plan, "Start a blank workout" sits under Start workout, is a quiet link, and starts the blank session Today starts', async () => {
+    useAppStore.setState(USER);
+    const createWorkout = jest.fn(async () => ({ id: 'new-workout', startedAt: Date.now() }));
+    applyFixture({ db: planDb({ createWorkout }) });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const nav = makeNav();
+    const { tree } = await mountTrain({ navigation: nav });
+    const text = flattenText(tree);
+    expect(text.indexOf('Start workout')).toBeLessThan(text.indexOf('Start a blank workout'));
+    const Button = require('../../components/Button').default;
+    const link = tree.root.findAll((n) => n.type === Button && n.props.title === 'Start a blank workout')[0];
+    expect(link.props.variant).toBe('tertiary');
+    // One filled primary on the screen: Start workout.
+    expect(tree.root.findAll((n) => n.type === Button && (n.props.variant === 'primary' || n.props.variant === undefined) && n.props.title)).toHaveLength(1);
+    await pressAsync(tree, 'Start a blank workout');
+    // Today's startBlankSession: no routine, no intent, no exercises, no readiness ask.
+    expect(createWorkout).toHaveBeenCalledWith('u1', null, { intent: null });
+    expect(mockStartWorkout).toHaveBeenCalledTimes(1);
+    expect(mockStartWorkout.mock.calls[0][0]).toEqual(expect.objectContaining({ id: 'new-workout' }));
+    expect(mockStartWorkout.mock.calls[0][1]).toEqual([]);
+    expect(nav.navigate).toHaveBeenCalledWith('ActiveWorkout');
+    expect(flattenText(tree)).not.toContain('How are you feeling today?');
+  });
+
+  test('with a workout already running, "Start a blank workout" refuses and offers the way back, as every Train start does', async () => {
+    useAppStore.setState({ ...USER, activeWorkout: { id: 'live', startedAt: Date.now() } });
+    const createWorkout = jest.fn(async () => ({ id: 'new-workout', startedAt: Date.now() }));
+    applyFixture({ db: planDb({ createWorkout }) });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const alertSpy = jest.fn();
+    patchModule(require('../../components/AppAlert'), 'appAlert', alertSpy);
+    const { tree } = await mountTrain({});
+    await pressAsync(tree, 'Start a blank workout');
+    expect(alertSpy).toHaveBeenCalledWith('A workout is already running', expect.any(String), expect.any(Array));
+    expect(createWorkout).not.toHaveBeenCalled();
+    expect(mockStartWorkout).not.toHaveBeenCalled();
+    useAppStore.setState({ activeWorkout: null });
   });
 
   test('Previous plans and Archived plans are rows with their counts; their lists open in place and stay collapsed until asked', async () => {
