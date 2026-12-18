@@ -167,16 +167,16 @@ describe('N1 week boundary: Monday 00:00 UK-local, the same helper everywhere', 
 });
 
 describe('N1 findings: surfaces that do not read the one count', () => {
-  // RELEASE AUDIT FINDING N-01
+  // RELEASE AUDIT FINDING N-01 (repaired; the stored coach output keeps the engine evidence count, history is not rewritten)
   // LOC-1118 says a finished session counts as done "on every surface". The weekly recap SHARE CARD is built from the
   // stored coach output (`weeklyRecapData: output`), whose sessionsCompleted is the engine's evidence count
   // (`sessionStats.completed`, which drops an ended-early session), not `finished`. A four-session week with one session
   // cut short reads "4 of 4" on Today and "3/4" on the share card ("You hit 3 of your 4 sessions").
-  test.failing('FINDING N-01: the share card is handed the lifter-facing finished count', () => {
+  test('FINDING N-01: the share card is handed the lifter-facing finished count', () => {
     const src = read('src/screens/CoachOutputScreen.js');
     const m = src.match(/navigation\.navigate\('ShareCard', \{[\s\S]*?\}\);/);
     expect(m).not.toBeNull();
-    expect(m[0]).toMatch(/sessionsFinished|finished/);
+    expect(m[0]).toMatch(/sessionsCompleted: sessionsFinished/);
   });
 
   // RELEASE AUDIT FINDING N-02

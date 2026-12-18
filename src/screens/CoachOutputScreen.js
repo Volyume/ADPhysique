@@ -2999,7 +2999,9 @@ export default function CoachOutputScreen({ navigation, route }) {
       logError('CoachOutputScreen.handleShareWeek', e, { userId: user?.id });
     }
     navigation.navigate('ShareCard', {
-      weeklyRecapData: output,
+      // N-01 (release audit): the card shows the lifter-facing finished count (LOC-1118), the same figure the week
+      // rows above print, not the stored engine evidence count that drops an ended-early session.
+      weeklyRecapData: sessionsFinished != null ? { ...output, sessionsCompleted: sessionsFinished } : output,
       bestLift,
       units: units || 'kg',
       bodyWeightUnits: bodyWeightUnits || 'st',
