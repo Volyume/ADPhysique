@@ -61,7 +61,7 @@ function isValidForKind(kind, weight, reps) {
   return isPositive(weight) && isPositive(reps);
 }
 
-function normaliseRow(row, index, kind = 'weight_reps') {
+function normaliseRow(row, index, kind = 'weight_reps', assisted = false) {
   if (!row || typeof row !== 'object') return null;
   const setType = row.setType ?? row.set_type ?? 'straight';
   if (setType === 'warmup') return null;
@@ -89,7 +89,8 @@ function normaliseRow(row, index, kind = 'weight_reps') {
     setNumber: Number.isFinite(toNumber(row.setNumber ?? row.set_number)) ? toNumber(row.setNumber ?? row.set_number) : null,
     // A failed set is shown in history but is never a record (D220: a miss is
     // not an effort the record system counts).
-    valid: !failed && isValidForKind(kind, weight, reps),
+    // Assisted: zero assistance with reps is valid (the best outcome); a missing assistance is not.
+    valid: !failed && (assisted ? (Number.isFinite(weight) && weight >= 0 && isPositive(reps)) : isValidForKind(kind, weight, reps)),
     // A cluster row's reps are a summed total and a ballistic row is not a
     // strength effort: neither may feed an estimated max (the same rule the
     // record system applies, algorithms.isE1rmEligibleRow).
@@ -404,7 +405,7 @@ export function buildExerciseHistory({
 
   const rows = [];
   sets.forEach((raw, i) => {
-    const r = normaliseRow(raw, i, weightKind ? 'weight_reps' : kind);
+    const r = normaliseRow(raw, i, weightKind ? 'weight_reps' : kind, assisted);
     if (r) rows.push(r);
   });
   if (rows.length === 0) return empty;

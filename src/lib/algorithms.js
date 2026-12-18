@@ -1749,9 +1749,11 @@ function sessionRepresentative(sets, loadSemantics) {
   let best = null;
   for (const s of Array.isArray(sets) ? sets : []) {
     if (!isTrendEligibleRow(s)) continue;
-    const weight = Number(s?.weight) || 0;
+    // Zero assistance is the BEST outcome (no help needed); a null or missing assistance is unknown and ignored.
+    if (s?.weight == null || s.weight === '') continue;
+    const weight = Number(s.weight);
     const reps = Number(s?.actualReps ?? s?.actual_reps) || 0;
-    if (weight <= 0 || reps <= 0) continue;
+    if (!Number.isFinite(weight) || weight < 0 || reps <= 0) continue;
     if (!best || weight < best.weight - 0.001 || (Math.abs(weight - best.weight) <= 0.001 && reps > best.reps)) {
       best = { weight, reps };
     }
@@ -1844,6 +1846,14 @@ export function detectPlateau(exerciseSessions = [], _repMin = 6, _repMax = 12, 
 
   if (consecutiveStalls < 2) {
     return { ...NONE, consecutiveStalls };
+  }
+  // Assisted: less assistance across the stalled run is progress even when reps slipped on the way, so a run whose
+  // assistance FELL is inconclusive, never a stall (no plateau, no swap advice).
+  if (loadSemantics === 'assisted') {
+    const run0 = recent.slice(0, consecutiveStalls + 1);
+    const newestRep = sessionRepresentative(run0[0], loadSemantics);
+    const oldestRep = sessionRepresentative(run0[run0.length - 1], loadSemantics);
+    if (newestRep && oldestRep && newestRep.weight < oldestRep.weight - 0.001) return { ...NONE, consecutiveStalls };
   }
 
   // ── C12 job 2: the run must span real time, in LOCAL weeks ──────────────
