@@ -17,7 +17,7 @@ jest.mock('../haptics', () => ({ __esModule: true }));
 import fs from 'fs';
 import path from 'path';
 import {
-  gymUnitFor, kgToLb, lbToKg, kgToEntryText, entryTextToKg, showLoad, showSet, loadFigure,
+  gymUnitFor, gymUnitOfProfile, kgToLb, lbToKg, kgToEntryText, entryTextToKg, showLoad, showSet, loadFigure,
 } from '../gymLoad';
 import { kg, kgByReps } from '../format';
 import { weightText, setText } from '../../components/workout/exerciseDetail/parts';
@@ -25,9 +25,16 @@ import { recordText, recordSetText } from '../../components/workout/session/reco
 
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../../', rel), 'utf8');
 
-describe('the unit rule: pounds only when the body unit is lb', () => {
-  test.each([['st', 'kg'], ['kg', 'kg'], ['lbs', 'lbs'], [undefined, 'kg'], ['nonsense', 'kg']])('body unit %s gives gym unit %s', (body, gym) => {
-    expect(gymUnitFor(body)).toBe(gym);
+describe('the unit rule: kilograms unless Pounds is chosen for the gym (18 Dec 2026 ruling)', () => {
+  test.each([['kg', 'kg'], ['lbs', 'lbs'], ['lb', 'lbs'], [undefined, 'kg'], [null, 'kg'], ['st', 'kg'], ['nonsense', 'kg']])('chosen gym unit %s gives %s', (chosen, gym) => {
+    expect(gymUnitFor(chosen)).toBe(gym);
+  });
+  test('the gym unit of a profile is its gymUnits only: the body unit and the old units never count', () => {
+    expect(gymUnitOfProfile({ gymUnits: 'lbs' })).toBe('lbs');
+    expect(gymUnitOfProfile({ bodyWeightUnits: 'lbs' })).toBe('kg');
+    expect(gymUnitOfProfile({ bodyWeightUnits: 'lbs', units: 'lbs' })).toBe('kg');
+    expect(gymUnitOfProfile({ bodyWeightUnits: 'kg', gymUnits: 'lbs' })).toBe('lbs');
+    expect(gymUnitOfProfile(null)).toBe('kg');
   });
 });
 
@@ -106,14 +113,15 @@ describe('scope: the logger only', () => {
   const FORMAT = read('lib/format.js');
   const SCREEN = read('screens/ActiveWorkoutScreen.js');
 
-  // LOC-1210 (F-174, 20c-3) supersedes the "logger only" scope: the store gym unit follows the body
-  // unit and format.js converts at the producer. LOC-1210's own suite pins both.
-  test('the store gym unit follows the body unit and format.js owns the kg to lb conversion', () => {
-    expect(STORE).toMatch(/gymUnitFor\(state\.bodyWeightUnits\)/);
+  // LOC-1210 (F-174, 20c-3) supersedes the "logger only" scope: the store gym unit is the profile's
+  // own gymUnits choice (never the body unit) and format.js converts at the producer.
+  test('the store gym unit is the explicit gymUnits choice and format.js owns the kg to lb conversion', () => {
+    expect(STORE).toMatch(/gymUnitFor\(state\.userProfile\.gymUnits\)/);
+    expect(STORE).not.toMatch(/gymUnitFor\([^)]*bodyWeightUnits/);
     expect(FORMAT).toMatch(/export const KG_PER_LB = 0\.45359237/);
   });
   test('the logger types and stores through the one helper: pounds typed become kilograms in the entry', () => {
-    expect(SCREEN).toMatch(/const entryUnit = gymUnitFor\(bodyWeightUnits\)/);
+    expect(SCREEN).toMatch(/const entryUnit = gymUnitFor\(gymUnits\)/);
     expect(SCREEN).toMatch(/const kgNum = entryTextToKg\(text, 'lbs'\)/);
     expect(SCREEN).toMatch(/writeActiveField\('weight', kgText\)/);
     expect(SCREEN).toMatch(/String\(lbToKg\(nextLb\)\)/);
@@ -126,6 +134,6 @@ describe('scope: the logger only', () => {
   });
   test('a distance keeps its metres: only weight-by-reps work converts', () => {
     expect(SCREEN).toMatch(/const loadUnit = setTableKind === 'weight_reps' \? entryUnit : 'kg'/);
-    expect(read('screens/WorkoutExerciseDetailScreen.js')).toMatch(/const unit = kind === 'weight_reps' \? gymUnitFor\(bodyWeightUnits\) : 'kg'/);
+    expect(read('screens/WorkoutExerciseDetailScreen.js')).toMatch(/const unit = kind === 'weight_reps' \? gymUnitFor\(gymUnits\) : 'kg'/);
   });
 });

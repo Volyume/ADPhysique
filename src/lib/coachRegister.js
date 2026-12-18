@@ -162,7 +162,7 @@ function preciseInterpretation({ output, history, units, showScience = false }) 
   }
 
   const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
-  // The delta is kilograms; a pound user (gym unit 'lbs' follows the body unit, F-174) reads it in pounds.
+  // The delta is kilograms; a pound user (the gym unit is 'lbs' only when chosen, F-174) reads it in pounds.
   const abs = units === 'lbs' ? kgToLb(Math.abs(delta)) : Math.abs(delta);
   // T15: same science opt-in as the supportive register's interpretation.
   const avgTerm = withScience('7-day average', 'EWMA', showScience);

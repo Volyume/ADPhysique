@@ -3,8 +3,10 @@
  * stores and the pounds a lifter may type and read (LOC-1090, F-174; ruling on
  * LOC-1096).
  *
- * RULE (one helper for both pieces): gym weights show in pounds only when the
- * person's BODY unit is pounds. Stone and kg users see kilograms.
+ * RULE (owner's ruling, 18 Dec 2026, superseding LOC-1096): gym weights are
+ * kilograms for everyone. Pounds are an explicit, separate choice (profile field
+ * `gymUnits`, 'kg' | 'lbs', absent means 'kg'). The body-weight unit never
+ * decides it, and the gym unit never changes the body-weight unit.
  *
  * STORAGE never changes: every set, record and target is kilograms in the
  * database, the store, the sync layer and the engine. Pounds exist only at the
@@ -29,11 +31,25 @@ const roundTo = (n, dp) => {
 };
 
 /**
- * @param {string} [bodyWeightUnits] 'st' | 'kg' | 'lbs'
+ * Normalise a CHOSEN gym unit to the one the logger uses. Only an explicit
+ * 'lbs' (or 'lb') gives pounds; absent, null or anything else is kilograms.
+ * Never pass the body-weight unit here.
+ * @param {string} [gymUnits] 'kg' | 'lbs'
  * @returns {'kg'|'lbs'} the unit gym weights are typed and shown in
  */
-export function gymUnitFor(bodyWeightUnits) {
-  return bodyWeightUnits === 'lbs' ? 'lbs' : 'kg';
+export function gymUnitFor(gymUnits) {
+  return gymUnits === 'lbs' || gymUnits === 'lb' ? 'lbs' : 'kg';
+}
+
+/**
+ * The gym unit a saved profile holds. The old `units` field is ignored on
+ * purpose: from 18 Dec 2026 morning it could hold 'lbs' that was only derived
+ * from the body-weight unit, never chosen.
+ * @param {object|null|undefined} profile
+ * @returns {'kg'|'lbs'}
+ */
+export function gymUnitOfProfile(profile) {
+  return gymUnitFor(profile?.gymUnits);
 }
 
 /** Pounds to kilograms, three decimals (what is stored). */

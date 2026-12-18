@@ -364,7 +364,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     revertSessionAdjustment: s.revertSessionAdjustment,
     dismissReadinessTweak: s.dismissReadinessTweak,
     barWeight: s.barWeight,
-    bodyWeightUnits: s.bodyWeightUnits,
+    gymUnits: s.gymUnits,
   })));
   const {
     user, activeWorkout, workoutExercises, currentExerciseIndex,
@@ -373,15 +373,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     startRestTimer: startRestTimerStore, defaultRestSeconds, autoStartRestTimer, openRestViewAfterLog, workoutPrefsLoaded, loadWorkoutPrefs,
     endWorkout, workoutStartTime,
     lastActivityAt, updateLastActivity, sessionAdjustments, revertSessionAdjustment, dismissReadinessTweak,
-    barWeight, bodyWeightUnits,
+    barWeight, gymUnits,
   } = store;
-  // LOC-1090 (F-174): the unit gym weights are TYPED and SHOWN in (pounds only when the body unit is lb).
+  // LOC-1090 (F-174): the unit gym weights are TYPED and SHOWN in (kg unless the person chose Pounds under Settings > Units; never the body unit).
   // Everything stored, computed or synced stays kilograms; `currentSet.weight`, the edit value, the
   // sets, the records and the engine all hold kg text/numbers. The conversion happens at the edges of
   // the logger: the open well's text, the wells, the Last cells, the steps and the figures drawn.
-  const entryUnit = gymUnitFor(bodyWeightUnits);
+  const entryUnit = gymUnitFor(gymUnits);
   // F-174: the logger's own `units` is the STORAGE unit (always kilograms, metres for distance), whatever the
-  // person reads in: the store's gym unit now follows the body unit, and the logger converts through
+  // person reads in: the store's gym unit may be pounds (the person's choice), and the logger converts through
   // entryUnit / loadLb at its edges instead. Engine, records and distance wording keep this value.
   const units = 'kg';
   // Growth telemetry: every rest timer start is counted for the session summary.

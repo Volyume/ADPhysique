@@ -1055,7 +1055,8 @@ describe('State matrix — N: multiple PR events; only the best 2-3 are named, t
 // ─── State O — lb-unit user ────────────────────────────────────────────────
 describe('State matrix — O: lb-unit user, unit strings correct throughout', () => {
   test('Training pillar shows lbs; Body pillar weight AND rate show lbs (single-system, §15)', async () => {
-    useAppStore.setState({ ...PRO_USER, units: 'lbs', bodyWeightUnits: 'lbs' });
+    // Gym weights are pounds only by explicit choice (profile gymUnits), separate from the body unit.
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, gymUnits: 'lbs' }, bodyWeightUnits: 'lbs' });
     applyFixture({
       db: {
         getAllWorkouts: threeWorkouts,

@@ -4,8 +4,9 @@
  *     there was converted twice: 100 kg read "486.1 lb");
  *  2. the weekly recap's best-lift feature block is converted for a pound
  *     reader (the card draws a figure with its label and never converts);
- *  3. the store writes the gym unit WITH the body unit at every writer, so the
- *     subscription at the foot of the file is only a guard.
+ *  3. the store writes the gym unit from its own explicit choice at every
+ *     writer (18 Dec 2026: never from the body unit), so the subscription at the
+ *     foot of the file is only a guard.
  * Plus a source guard: no converting formatter is ever handed the output of
  * another converter.
  */
@@ -47,9 +48,11 @@ describe('weekly recap best-lift block', () => {
 
 describe('the store writes the gym unit at every writer', () => {
   const store = read('store/useAppStore.js');
-  test('setBodyWeightUnits sets units in the same set and in the profile', () => {
-    expect(store).toMatch(/set\(\{ bodyWeightUnits: bwu, units: gymUnit \}\)/);
-    expect(store).toMatch(/bodyWeightUnits: bwu, units: gymUnit \}/);
+  test('setGymUnits sets the copy, the alias and the profile in one set; setBodyWeightUnits touches none of them', () => {
+    expect(store).toMatch(/set\(\{ gymUnits: gymUnit, units: gymUnit, \.\.\.\(updated \? \{ userProfile: updated \} : \{\}\) \}\)/);
+    expect(store).toMatch(/const updated = userProfile \? \{ \.\.\.userProfile, gymUnits: gymUnit, units: gymUnit \}/);
+    const body = store.slice(store.indexOf('setBodyWeightUnits: async'), store.indexOf('// Diet preference for curated meal'));
+    expect(body).not.toMatch(/gymUnit|units:/);
   });
   test('no writer puts a literal kg or a stale profile unit into units', () => {
     expect(store).not.toMatch(/units: 'kg', \/\/ overwritten/);

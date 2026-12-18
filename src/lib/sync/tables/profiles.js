@@ -20,7 +20,7 @@
  */
 
 import { logSyncError } from '../telemetry';
-import { gymUnitFor } from '../../gymLoad';
+import { gymUnitOfProfile } from '../../gymLoad';
 import { withClockSkewRetry } from '../../supabase';
 import { resolve as resolveConflict } from '../conflict';
 
@@ -102,7 +102,7 @@ function _writeStore(profile) {
 function _profilesEqual(a, b) {
   const norm = (p) => ({
     firstName:        p?.firstName ?? null,
-    units:            _gymUnit(p, p?.units),
+    units:            gymUnitOfProfile(p),
     trainingFocus:    p?.trainingFocus ?? 'bodybuilding',
     trainingAgeYears: p?.trainingAgeYears ?? null,
     primaryEquipment: p?.primaryEquipment ?? null,
@@ -124,12 +124,13 @@ function _profilesEqual(a, b) {
     && x.allergenExcludes === y.allergenExcludes;
 }
 
-// The gym unit follows the body-weight unit (F-174). A profile blob can still
-// hold an older literal 'kg' beside bodyWeightUnits 'lbs', so derive it here
-// rather than send or compare the stale value.
-function _gymUnit(p, fallback) {
-  return p?.bodyWeightUnits ? gymUnitFor(p.bodyWeightUnits) : (fallback ?? 'kg');
-}
+// The gym unit is the profile's own explicit `gymUnits` choice (absent means
+// kg); the `units` column mirrors it. It is never the body-weight unit, and the
+// cloud's `units` value (or the blob's old `units`) is never trusted: since
+// 18 Dec 2026 morning either could hold a 'lbs' that was only derived from the
+// body-weight unit. The choice itself travels in the profile blob
+// (gymUnits), which is a document that accepts new keys, so there is no
+// migration: users_profile has no gym_units column and none is needed.
 
 function _profileToCloudPayload(userId, profile, fieldUpdatedAt) {
   const payload = {
@@ -139,7 +140,7 @@ function _profileToCloudPayload(userId, profile, fieldUpdatedAt) {
   const columnUpdatesAt = {};
   for (const [camel, snake] of FIELD_MAP) {
     if (camel === 'firstName')        payload[snake] = profile.firstName ?? null;
-    else if (camel === 'units')       payload[snake] = _gymUnit(profile, profile.units);
+    else if (camel === 'units')       payload[snake] = gymUnitOfProfile(profile);
     else if (camel === 'trainingFocus') payload[snake] = profile.trainingFocus ?? 'bodybuilding';
     else if (camel === 'trainingAgeYears') payload[snake] = profile.trainingAgeYears ?? null;
     else if (camel === 'primaryEquipment') payload[snake] = profile.primaryEquipment ?? null;
@@ -252,7 +253,7 @@ export async function pullProfiles(sb, { userId } = {}) {
     const mergedProfile = {
       ...localProfile,
       firstName:        merged.first_name ?? null,
-      units:            _gymUnit(localProfile, merged.units),
+      units:            gymUnitOfProfile(localProfile),
       trainingFocus:    merged.training_focus ?? 'bodybuilding',
       trainingAgeYears: merged.training_age ?? null,
       primaryEquipment: merged.primary_equipment ?? null,

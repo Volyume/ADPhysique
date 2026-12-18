@@ -1,39 +1,46 @@
 /**
- * LOC-1210 round 3 (reviewer finding 1, F-174). The gym unit is derived from
- * the body-weight unit AT EVERY WRITER, so the subscription at the foot of the
- * store is only a guard. Pins the writers outside the store that round 2
- * could not see: the session-restore hydrate, onboarding's profile save and
- * the profile push to the cloud. Plus a sweep: no file under src writes a
- * literal 'kg' (or a stored profile unit) into store or profile `units`.
+ * LOC-1210 round 3 (reviewer finding 1, F-174), rewritten for the owner's
+ * 18 Dec 2026 ruling. The gym unit is the profile's explicit `gymUnits` choice
+ * (absent means kg) AT EVERY WRITER, never the body-weight unit and never the
+ * old saved `units`, so the subscription at the foot of the store is only a
+ * guard. Pins the writers outside the store: the session-restore hydrate,
+ * onboarding's profile save and the profile push to the cloud. Plus a sweep:
+ * no file under src writes a stored profile unit into store or profile `units`.
  */
 const fs = require('fs');
 const path = require('path');
-const { gymUnitFor } = require('../../lib/gymLoad');
+const { gymUnitFor, gymUnitOfProfile } = require('../../lib/gymLoad');
 
 const SRC = path.join(__dirname, '..', '..');
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 
-describe('writers derive the gym unit from the body unit', () => {
-  test('RootNavigator hydrate sets units from the hydrated body unit', () => {
+describe('writers take the gym unit from the explicit gymUnits choice', () => {
+  test('RootNavigator hydrate sets units from the profile gymUnits, not the body unit', () => {
     const src = read('navigation/RootNavigator.js');
-    expect(src).toMatch(/units: gymUnitFor\(hydratedBodyUnits\)/);
+    expect(src).toMatch(/const hydratedGymUnit = gymUnitOfProfile\(profile\)/);
+    expect(src).toMatch(/units: hydratedGymUnit/);
+    expect(src).not.toMatch(/gymUnitFor\(hydratedBodyUnits\)/);
     expect(src).not.toMatch(/units: profile\?\.units/);
   });
-  test('onboarding saves the gym unit of the chosen body unit, not a literal kg', () => {
+  test('onboarding keeps the gym choice and never derives it from the chosen body unit', () => {
     const src = read('screens/ProOnboardingScreen.js');
-    expect(src).toMatch(/units: gymUnitFor\(localBWUnits\)/);
-    expect(src).toMatch(/setUnits\(gymUnitFor\(localBWUnits\)\)/);
+    expect(src).toMatch(/units: gymUnitOfProfile\(userProfile\)/);
+    expect(src).not.toMatch(/gymUnitFor\(localBWUnits\)/);
+    expect(src).not.toMatch(/setUnits\(/);
     expect(src).not.toMatch(/const localUnits = 'kg'/);
   });
-  test('the cloud profile push and pull derive units from bodyWeightUnits', () => {
+  test('the cloud profile push and pull take units from the profile gymUnits, never the body unit or the cloud units', () => {
     const src = read('lib/sync/tables/profiles.js');
-    expect(src).toMatch(/payload\[snake\] = _gymUnit\(profile, profile\.units\)/);
-    expect(src).toMatch(/units:\s+_gymUnit\(localProfile, merged\.units\)/);
+    expect(src).toMatch(/payload\[snake\] = gymUnitOfProfile\(profile\)/);
+    expect(src).toMatch(/units:\s+gymUnitOfProfile\(localProfile\)/);
+    expect(src).not.toMatch(/gymUnitFor\(p\.bodyWeightUnits\)/);
     expect(src).not.toMatch(/profile\.units \?\? 'kg'/);
   });
-  test('a pound user saved by onboarding holds lbs', () => {
+  test('only an explicit lbs choice holds lbs; the body unit never does', () => {
     expect(gymUnitFor('lbs')).toBe('lbs');
     expect(gymUnitFor('st')).toBe('kg');
+    expect(gymUnitOfProfile({ bodyWeightUnits: 'lbs' })).toBe('kg');
+    expect(gymUnitOfProfile({ gymUnits: 'lbs' })).toBe('lbs');
   });
 });
 
