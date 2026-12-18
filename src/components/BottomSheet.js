@@ -72,6 +72,13 @@ import { useBodySide } from './Page';
 // component's reduce-motion branch (synchronous mount/unmount, no tween).
 const REDUCE_MOTION_CONFIG = { duration: 0 };
 
+// The library's own INITIAL modal status (BottomSheetModal/constants.ts,
+// @gorhom/bottom-sheet 5.2.x), read through the ref's `status`: "the library
+// has not started this sheet" (before its first frame, or after it unmounted
+// and reset). A ref without `status` (the unit test mocks) reads as undefined
+// and matches nothing.
+const MODAL_STATUS_INITIAL = 0;
+
 export default function BottomSheet({
   visible,
   onClose,
@@ -114,6 +121,19 @@ export default function BottomSheet({
   // Set just before this component itself calls dismiss() in reaction to
   // `visible` becoming false, so the resulting onDismiss knows the consumer
   // already knows the sheet is closing (see file header).
+  // "The close in flight is one the consumer already knows about." Set when
+  // this component dismisses because `visible` went false, and when a user
+  // close (swipe, backdrop) is announced to the consumer the moment it starts
+  // (handleAnimate). The onDismiss that ends that close then must not report
+  // it a second time (and, if the consumer has reopened meanwhile, must put
+  // the sheet back). It is NOT cleared by anything the library reports when
+  // a close is cancelled by a reopen: the library says nothing then (no
+  // onDismiss, and no onAnimate or onChange either, because the sheet's
+  // index never changed). So a flag left over from a cancelled close is
+  // normal, and every NEW close re-decides it in handleAnimate rather than
+  // trusting it; otherwise it would swallow the next genuine close and
+  // leave the consumer's `visible` true with nothing on screen, so the next
+  // press of its button changes nothing (the dead "..." menu).
   const dismissingFromPropRef = useRef(false);
   // Whether THIS component believes the modal is currently presented (set on
   // present(), cleared when the library reports onDismiss). R2-16 (founder
@@ -130,14 +150,26 @@ export default function BottomSheet({
   // closure (onChange below).
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
+  // This presentation's close has already been reported to the consumer's
+  // onClose (backdrop tap, hardware back, or the first moment of a swipe), so
+  // the next report of the same close is dropped. Reset when it is opened.
+  const closeReportedRef = useRef(false);
 
   useEffect(() => {
     const was = prevVisibleRef.current;
     prevVisibleRef.current = visible;
     if (visible) {
       presentedRef.current = true;
+      closeReportedRef.current = false;
       modalRef.current?.present();
     } else if (was && presentedRef.current) {
+      // The library has not started the sheet (present() is deferred a frame
+      // and the sheet lays out before it animates in): there is nothing to
+      // dismiss, and dismiss() here would strand its status at DISMISSING
+      // with no animation to resolve it, so the sheet never renders again.
+      // The sheet's first animation or settle reports back through
+      // handleAnimate / handleChange, which close it then.
+      if (modalRef.current?.status?.current === MODAL_STATUS_INITIAL) return;
       dismissingFromPropRef.current = true;
       modalRef.current?.dismiss();
     }
@@ -232,12 +264,43 @@ export default function BottomSheet({
     }
   }, []);
 
+  // A close that starts without this component asking for it: the user
+  // dragged the sheet down, or the backdrop's own close() ran. Tell the
+  // consumer NOW, not when the animation ends (the library reports onDismiss
+  // after it, and on a busy JS thread that is seconds later): until then its
+  // `visible` is still true and a press on the button that opens the sheet
+  // changes nothing. The onDismiss that follows is then the second report
+  // of the same close and must not call onClose again.
+  const handleAnimate = useCallback((fromIndex, toIndex) => {
+    if (toIndex >= 0) {
+      // Opening for a consumer that has already closed (its dismiss arrived
+      // before the sheet had started): close it again now rather than wait
+      // for it to settle open.
+      if (!visibleRef.current && presentedRef.current && !dismissingFromPropRef.current) {
+        dismissingFromPropRef.current = true;
+        modalRef.current?.dismiss();
+      }
+      return;
+    }
+    // A new close. If the consumer still has the sheet open this one is the
+    // user's (or the stack's), not ours: report it, and take the flag for it
+    // whatever a cancelled earlier close left behind.
+    dismissingFromPropRef.current = true;
+    if (visibleRef.current && !closeReportedRef.current) {
+      closeReportedRef.current = true;
+      onClose?.();
+    }
+  }, [onClose]);
+
   // Backdrop tap: call onClose directly, synchronously, the same instant as
   // the old Pressable's onPress — never wait for the library's own close
   // animation to complete first (that would delay any consumer side effect,
   // e.g. PostLapseSheet's one-time markLapseSheetShown, until after the
   // panel finishes sliding away).
-  const handleBackdropPress = useCallback(() => { onClose?.(); }, [onClose]);
+  const handleBackdropPress = useCallback(() => {
+    closeReportedRef.current = true;
+    onClose?.();
+  }, [onClose]);
 
   const renderBackdrop = useCallback((props) => (
     <BottomSheetBackdrop
@@ -259,6 +322,7 @@ export default function BottomSheet({
   useEffect(() => {
     if (Platform.OS !== 'android' || !visible) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeReportedRef.current = true;
       onClose?.();
       return true;
     });
@@ -305,6 +369,7 @@ export default function BottomSheet({
       animationConfigs={animationConfigs}
       onDismiss={handleDismiss}
       onChange={handleChange}
+      onAnimate={handleAnimate}
       backdropComponent={renderBackdrop}
       handleComponent={showHandle ? undefined : NoHandle}
       handleIndicatorStyle={[styles.handleIndicator, live.handleIndicator]}
