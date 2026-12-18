@@ -15,7 +15,7 @@ import { logError } from '../errorLog';
 export async function readCalendarWeekWorkouts(userId, now = Date.now()) {
   try {
     const stats = await getWeeklySessionStats(userId, localWeekStartMs(now));
-    return Number(stats?.finished ?? stats?.completed) || 0;
+    return Number(stats?.finishedWorkouts ?? stats?.finished ?? stats?.completed) || 0;
   } catch (e) {
     logError('weeklyWorkoutCount.readCalendarWeekWorkouts', e, { userId });
     return 0;

@@ -25,7 +25,7 @@ describe('LOC-1118: a finished session counts', () => {
     expect(m[0]).toMatch(/workout_sets/);
     // RE-POINTED (release audit N-02): with a plan the count is the distinct plan sessions finished; without one it is
     // still the raw finished count, never below the evidence count.
-    expect(src).toMatch(/: Math\.max\(completed, finishedRow\?\.finished \?\? completed\)/);
+    expect(src).toMatch(/finishedWorkouts = Math\.max\(completed, finishedRow\?\.finished \?\? completed\)/);
   });
 
   test.each([

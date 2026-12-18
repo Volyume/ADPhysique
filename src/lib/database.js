@@ -10147,10 +10147,15 @@ export async function getWeeklySessionStats(userId, weekStart) {
   // RD6-9: display surfaces must not present the trailing-average
   // estimate as though a plan prescribed it; plannedIsEstimate lets
   // them choose honest phrasing. Existing numeric consumers unchanged.
+  const finishedWorkouts = Math.max(completed, finishedRow?.finished ?? completed);
   return {
     completed, planned, plannedIsEstimate: plannedFromPlan == null,
     constraintExcusedSessions, constraintReshapedSessions,
-    finished: finishedPlanSessions != null ? finishedPlanSessions : Math.max(completed, finishedRow?.finished ?? completed),
+    // `finished` is the plan-limited "done of planned" (coach, check-in, weekly story, share card); with no plan it is
+    // the raw count. `finishedWorkouts` is ALWAYS the raw count of finished workouts this week, for the readers that
+    // label it "Workouts this week" because no live plan week is claimed (calendarWeekWorkouts, the widget).
+    finished: finishedPlanSessions != null ? finishedPlanSessions : finishedWorkouts,
+    finishedWorkouts,
   };
 }
 

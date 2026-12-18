@@ -114,7 +114,7 @@ export async function gatherWidgetInputs(userId) {
   const weekCount = weeklyWorkoutCount({
     position,
     finished: !!mesoWeek?.awaitingDecision,
-    calendarCount: stats?.finished ?? stats?.completed ?? 0,
+    calendarCount: stats?.finishedWorkouts ?? stats?.finished ?? stats?.completed ?? 0,
   });
 
   // CR-14 (24-PHASE4-SPEC.md section 1 rule 6): offline-first stays intact
