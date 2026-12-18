@@ -14,7 +14,7 @@ import { View, StyleSheet } from 'react-native';
 import Card from './Card';
 import Press from './Press';
 import Type from './Type';
-import { TextAction, SecondaryButton } from './Button';
+import Button, { SecondaryButton } from './Button';
 import { appAlert } from './AppAlert';
 import { useToast } from './Toast';
 import { spacing } from '../styles/theme';
@@ -82,7 +82,7 @@ export default function RoutineVersionNotice({ userId, routineId, variant, routi
     return (
       <View style={styles.startLine} testID="routine-version-start-line">
         <Type role="sub" tone="muted">This is the version you updated last time.</Type>
-        <TextAction label="Restore previous version" onPress={askRestore} disabled={busy} accessibilityLabel="Restore previous version" />
+        <Button variant="secondary" size="sm" fullWidth={false} title="Restore previous version" onPress={askRestore} disabled={busy} accessibilityLabel="Restore previous version" />
       </View>
     );
   }
@@ -107,7 +107,7 @@ export default function RoutineVersionNotice({ userId, routineId, variant, routi
       ) : null}
       <View style={styles.actions}>
         <SecondaryButton label="Restore previous version" onPress={askRestore} disabled={busy} />
-        <TextAction label="Keep this version" onPress={keep} disabled={busy} accessibilityLabel="Keep this version" />
+        <Button variant="secondary" size="sm" fullWidth={false} title="Keep this version" onPress={keep} disabled={busy} accessibilityLabel="Keep this version" />
       </View>
     </Card>
   );

@@ -24,6 +24,16 @@
  * reduce-motion forced via the store mock so BottomSheet mounts
  * synchronously).
  */
+// RE-POINTED (kit pass on the tab roots): the component now draws the kit Button, which loads the haptics
+// module; the native module is mocked here as every other Button-drawing suite does.
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
 import { create, act } from 'react-test-renderer';
 
 jest.mock('../../store/useAppStore', () => {

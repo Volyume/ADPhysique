@@ -80,7 +80,8 @@ describe('F-272: unit chips for every food, typing stays first-class', () => {
 });
 
 describe('F-273: one delete model, the sheet asks no question', () => {
-  const removeButton = (tree) => tree.root.find((n) => n.props?.accessibilityLabel === 'Remove entry' && typeof n.props.onPress === 'function');
+  // RE-POINTED (kit pass on the tab roots): the sheet's bin icon is now a compact "Delete" button, so its spoken name is "Delete entry" (was "Remove entry").
+  const removeButton = (tree) => tree.root.findAll((n) => n.props?.accessibilityLabel === 'Delete entry' && typeof n.props.onPress === 'function')[0];
 
   test('Remove calls onDelete at once and never opens a confirmation dialog', async () => {
     const onDelete = jest.fn(async () => {});

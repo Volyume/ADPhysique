@@ -487,8 +487,14 @@ describe('ONE planned-meals line', () => {
   test('the actions are 48 dp targets', async () => {
     dayWith({ [TODAY]: [planned('p1', 'meal_1')] });
     const tree = await mountDiary();
-    [byLabel(tree, 'Mark all eaten')[0], byLabel(tree, 'Clear the planned meals')[0]].forEach((a) => {
-      expect(flattenStyle(a.props.style).minHeight).toBeGreaterThanOrEqual(touchTarget.minimum);
+    // RE-POINTED (kit pass on the tab roots): the two actions are compact outlined buttons that draw shorter than 48 dp and
+    // make up the difference in their touch area (the kit Button's shortfall rule).
+    ['Mark all eaten', 'Clear the planned meals'].forEach((label) => {
+      const host = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+      const slop = host.props.hitSlop ?? { top: 0, bottom: 0 };
+      const { fontSize: fs } = require('../../styles/theme');
+      const { buttonDrawnHeight } = require('../../components/Button');
+      expect(buttonDrawnHeight('sm', fs) + slop.top + slop.bottom).toBeGreaterThanOrEqual(touchTarget.minimum);
     });
   });
 });

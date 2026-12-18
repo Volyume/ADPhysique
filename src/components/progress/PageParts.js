@@ -162,7 +162,7 @@ export function HairlineRow({
 }
 
 const styles = StyleSheet.create({
-  action: { marginTop: pv.space.xs, alignSelf: 'flex-start' },
+  action: { marginTop: pv.space.md, alignSelf: 'flex-start' },
   // No side margin of its own (LOC-977, P1, P2). A text action once pulled its 12 dp of side padding back with a
   // negative margin; a bare text action (tertiary, hugging its label) has no side padding any more (LOC-871), so the
   // pull moved it 12 dp OUT of the page margin: a link wrapped under its heading, or "+ Log weight", stood left of

@@ -78,7 +78,7 @@ export default function HomeCommunityTodayRow({
         <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
       ) : (
         <Button
-          variant="tertiary"
+          variant="secondary"
           size="sm"
           fullWidth={false}
           title="Find people"

@@ -10,6 +10,16 @@
  * padding from the page token); the dismiss is found by its spoken name, not by
  * the retired TouchableOpacity.
  */
+// RE-POINTED (kit pass on the tab roots): the component now draws the kit Button, which loads the haptics
+// module; the native module is mocked here as every other Button-drawing suite does.
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
 import { create, act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import { touchTarget } from '../../styles/layout';

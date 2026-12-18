@@ -125,8 +125,9 @@ test('withheld: amount, meal, note, time and every action stay', () => {
   expect(text).toMatch(/Note/);
   expect(text).toMatch(/Eaten at/);
   expect(text).toMatch(/Save changes/);
-  const labelled = tree.root.findAll((n) => typeof n.props.label === 'string').map((n) => n.props.label);
-  expect(labelled).toEqual(expect.arrayContaining(['Remove entry', 'Select entries']));
+  // RE-POINTED (kit pass on the tab roots): Select and Delete are compact buttons now (spoken names on accessibilityLabel).
+  const labelled = tree.root.findAll((n) => typeof n.props.accessibilityLabel === 'string').map((n) => n.props.accessibilityLabel);
+  expect(labelled).toEqual(expect.arrayContaining(['Delete entry', 'Select entries']));
 });
 
 test('withheld, fixed entry (quick add): no figure, the plain line stays', () => {

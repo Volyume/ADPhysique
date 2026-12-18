@@ -30,9 +30,9 @@ jest.mock('../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn
 import MealSection from '../MealSection';
 import Card from '../../Card';
 import Chip from '../../Chip';
-import Button from '../../Button';
+import Button, { buttonDrawnHeight } from '../../Button';
 import PressableCard from '../../PressableCard';
-import { colors } from '../../../styles/theme';
+import { colors, fontSize } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
 
 const SLOT = { key: 'meal_1', label: 'Breakfast' };
@@ -105,11 +105,16 @@ describe('the card, the chips and the add button are house parts', () => {
     expect(buttons).toHaveLength(1);
     const add = buttons[0];
     expect(add.props.title).toBe('Add food');
-    expect(add.props.variant).toBe('tertiary');
+    // RE-POINTED (kit pass on the tab roots): a row-end action is the kit's compact outlined button, not bare words.
+    expect(add.props.variant).toBe('secondary');
+    expect(add.props.size).toBe('sm');
     expect(add.props.icon).toBe('add');
     expect(add.props.accessibilityLabel).toBe('Add food to Breakfast');
     expect(add.props.fullWidth).toBe(false);
-    expect(flattenStyle(add.props.style).minHeight).toBe(touchTarget.minimum);
+    // The 48 dp touch area comes from Button's own shortfall rule now, not a drawn minHeight.
+    const host = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Add food to Breakfast' && typeof n.props.onPress === 'function')[0];
+    const slop = host.props.hitSlop ?? { top: 0, bottom: 0 };
+    expect(buttonDrawnHeight('sm', fontSize) + slop.top + slop.bottom).toBeGreaterThanOrEqual(touchTarget.minimum);
     add.props.onPress();
     expect(onAdd).toHaveBeenCalledTimes(1);
   });

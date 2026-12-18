@@ -292,8 +292,10 @@ describe('N7 (round 2): a day that is not today at 2.0x', () => {
     }
   });
 
-  test('at normal text the Today jump stays inline on the pager row', async () => {
+  // RE-POINTED (kit pass on the tab roots): the Today jump is a compact button on the row under the pager (beside the
+  // "Day tools" link) at every text size, so the pager row keeps its three parts only.
+  test('at normal text the Today jump sits on the row under the pager, beside Day tools', async () => {
     const tree = await mountYesterdayAt(1.0);
-    expect(lcaDirection(hostByLabelStart(tree, 'Jump to today'), hostByLabelStart(tree, 'Previous day'))).toBe('row');
+    expect(lcaDirection(hostByLabelStart(tree, 'Jump to today'), hostByLabelStart(tree, 'Day tools'))).toBe('row');
   });
 });

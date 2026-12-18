@@ -113,6 +113,12 @@ function buildSizes(fs) {
   };
 }
 
+/** The drawn height of a button of `size` at the live font table: padding twice plus one snug line. Tests read it, so the 48 dp proof never hard-codes a height. */
+export function buttonDrawnHeight(size, fs) {
+  const s = buildSizes(fs)[size] || buildSizes(fs).md;
+  return (s.pv * 2) + Math.round(s.font * lineHeight.snug);
+}
+
 /** Side touch slop of a bare text action: half the smallest sibling gap (spacing.sm), so neighbours never overlap. */
 export const TEXT_ACTION_SIDE_SLOP = spacing.sm / 2;
 
@@ -192,7 +198,7 @@ export default function Button({
   // governs. Horizontal padding is usually generous already, so only the
   // vertical shortfall is made up. A caller that passes its own hitSlop
   // keeps it untouched.
-  const drawnHeight = (s.pv * 2) + Math.round(s.font * lineHeight.snug);
+  const drawnHeight = buttonDrawnHeight(size, t.fontSize);
   const shortfall = Math.max(0, touchTarget.minimum - drawnHeight);
   // A tertiary button that hugs its label (the approved TextAction: no fill, no outline) has no box to
   // pad, so it carries no horizontal padding and its first letter sits on the page side like every other

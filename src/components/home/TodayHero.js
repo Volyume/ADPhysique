@@ -9,7 +9,7 @@ import Button from '../Button';
 import ClampedName from '../ClampedName';
 import { SectionLink } from '../SectionHeader';
 import { redesignTokens } from '../../styles/theme';
-import { DesignText, TodayTextAction } from './TodayDesign';
+import { DesignText } from './TodayDesign';
 
 const pv = redesignTokens;
 
@@ -77,7 +77,7 @@ export default function TodayHero({
       ) : null}
       {actions.map((a) => (
         <View key={a.label} style={styles.action}>
-          <TodayTextAction label={a.label} icon={a.icon ?? null} onPress={a.onPress} accessibilityLabel={a.accessibilityLabel} testID={a.testID} />
+          <Button variant="secondary" title={a.label} onPress={a.onPress} accessibilityLabel={a.accessibilityLabel || a.label} testID={a.testID} />
         </View>
       ))}
     </View>
@@ -98,5 +98,5 @@ const styles = StyleSheet.create({
   sub: { marginTop: pv.space.xs },
   detail: { marginTop: pv.space.xs },
   primary: { marginTop: pv.space.lg },
-  action: { marginTop: pv.space.sm, alignSelf: 'flex-start' },
+  action: { marginTop: pv.space.sm },
 });

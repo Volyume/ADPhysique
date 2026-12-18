@@ -37,9 +37,11 @@ describe('one side margin', () => {
 
 describe('date pager and Day tools', () => {
   // LOC-1198 (R138): the approved Diary frame has no Day tools row; the sheet opens from a hold on the date.
-  test('the pager holds no tools glyph and the list holds no Day tools row; the date opens the tools on a hold', () => {
+  // RE-POINTED (kit pass on the tab roots, operability review fault 1): the hold on the date stays, and a visible "Day tools"
+  // link (the sheet's own title) now sits under the pager, so copy-a-day and saved meals are no longer hold-only.
+  test('the pager holds no tools glyph and the list holds no Day tools row; the date opens the tools on a hold and a visible link', () => {
     expect(DIARY).not.toMatch(/dayTools\b/);
-    expect(DIARY).not.toMatch(/label="Day tools"/);
+    expect(DIARY).toMatch(/<SectionLink\s+label="Day tools"/);
     expect(DIARY).toMatch(/onLongPress=\{openDiaryActions\}/);
   });
   test('Trends, the first row of the list, draws no rule above it', () => {
