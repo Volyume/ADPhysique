@@ -166,9 +166,9 @@ describe('N2 (b) volume and set counts', () => {
   // The finish prompt says "You have logged N sets across M exercises" from buildSessionReport().setCount, which
   // INCLUDES warm-ups, while the summary and the stored workouts.set_count use the working-set count. One warm-up
   // plus one working set reads "2 sets" at the prompt and "1 set" on the summary a moment later.
-  test.failing('FINDING N-03: the finish prompt counts working sets, as the summary does', () => {
+  test('FINDING N-03: the finish prompt counts working sets, as the summary does', () => {
     const src = read('src/screens/ActiveWorkoutScreen.js');
-    const m = src.match(/const confirmCountLine = confirmReport\.setCount > 0[\s\S]{0,200}/);
+    const m = src.match(/const confirmCountLine = confirmReport\.workingSetCount > 0[\s\S]{0,200}/);
     expect(m).not.toBeNull();
     expect(m[0]).toMatch(/workingSetCount/);
   });

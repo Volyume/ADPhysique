@@ -5749,10 +5749,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     let confirmLookup = null;
     try { confirmLookup = await getExerciseLookup(); } catch (_) { confirmLookup = null; }
     const confirmReport = buildSessionReport(confirmSets, confirmLookup);
-    const setWord = confirmReport.setCount === 1 ? 'set' : 'sets';
+    // N-03 (release audit): working sets, the count the summary shows and workouts.set_count stores (warm-ups are not counted).
+    const setWord = confirmReport.workingSetCount === 1 ? 'set' : 'sets';
     const exerciseWord = confirmReport.exerciseCount === 1 ? 'exercise' : 'exercises';
-    const confirmCountLine = confirmReport.setCount > 0
-      ? `You have logged ${confirmReport.setCount} ${setWord} across ${confirmReport.exerciseCount} ${exerciseWord}.`
+    const confirmCountLine = confirmReport.workingSetCount > 0
+      ? `You have logged ${confirmReport.workingSetCount} ${setWord} across ${confirmReport.exerciseCount} ${exerciseWord}.`
       : 'The sets for this workout could not be counted just now.';
     appAlert(
       'Finish workout?',
