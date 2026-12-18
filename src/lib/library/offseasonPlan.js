@@ -1,6 +1,5 @@
 /**
- * offseasonAllan.js -- the authored library plan "Mens Physique Off Season -
- * Allan" (register D227 and its addenda; build spec
+ * offseasonPlan.js -- the authored library plan "Mens Physique Off Season" (register D227 and its addenda; build spec
  * docs/audit/offseason-allan-2026-10-12/01-SPEC.md sections A1 to A6, B1, B2,
  * C1 and F1; the founder's document, verbatim, is
  * docs/audit/offseason-allan-2026-10-12/00-FOUNDER-PLAN.md).
@@ -56,10 +55,18 @@ const WARM_UP = 'Warm up with 2 light sets of cable external rotation and 1 to 2
 const PARTIALS = 'In Growth weeks, the final set may finish with a few partial reps in the stretched position.';
 const CABLE_LATERAL = 'Cable at hand height, the handle crossing in front of or behind your body, whichever is pain-free. Raise in the scapular plane, about 30 degrees forward of straight out to the side, to about shoulder height. Lead with the elbow and keep the thumb neutral or slightly up. Take 2 to 3 seconds to lower.';
 
-export const OFFSEASON_ALLAN_NAME = 'Mens Physique Off Season - Allan';
+export const OFFSEASON_PLAN_NAME = 'Mens Physique Off Season';
 
-export const OFFSEASON_ALLAN = Object.freeze({
-  name: OFFSEASON_ALLAN_NAME,
+// F-059 (owner decision 11 Dec 2026, LOC-1206): the plan used to ship under a personal name. The
+// library row and the unedited copies carrying it are renamed to OFFSEASON_PLAN_NAME once, by
+// renameLegacyAuthoredPlans (database.js, run by the seed). This is the ONLY place the old name
+// is kept, and only so that migration can find the rows it renames.
+export const LEGACY_AUTHORED_PLAN_NAMES = Object.freeze({
+  'Mens Physique Off Season - Allan': OFFSEASON_PLAN_NAME,
+});
+
+export const OFFSEASON_PLAN = Object.freeze({
+  name: OFFSEASON_PLAN_NAME,
   description: 'Four upper-biased sessions a week for men\'s physique, built from machines and cables only. Lats are trained in three sessions, side delts in all four, and legs get one complete session. Suggested days are Monday, Tuesday, Thursday and Saturday, resting on Wednesday, Friday and Sunday. The exercises stay the same throughout; only the sets and the effort change. The plan starts with two ramp weeks that add sets in a set order: lats and side delts first, then rear delts and upper back, then chest and arms, then legs. Then come the full Growth weeks, and each block ends with a reduction week at about half the sets. Shoulder-friendly rules apply to every session: no flat pressing, dips, upright rows, behind-the-neck work, deep fly stretches or heavy overhead pressing. Lateral raises are done in the scapular plane to about shoulder height, and every exercise is worked in a pain-free range. In Growth weeks, 2 sets of a machine shoulder press may be trialled at 2 or more reps in reserve, only if it is completely pain-free. Progress by adding reps until every set reaches the top of the range, then add the smallest load step and start again at the bottom.',
   tags: 'gender:men goal:mens_physique equipment:machines_cables authored',
   difficulty: 2,

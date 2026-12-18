@@ -63,7 +63,10 @@ import { toBucket } from '../lib/telemetry/schema';
 // The equipment answers themselves live in ONE shared list, so this screen
 // and Adjust training (PlanUpdateScreen) can never offer different answers or
 // different wording for the same answer.
-import { EQUIPMENT_OPTIONS } from '../lib/equipmentOptions';
+// F-061: the equipment question is a checklist of the kit the person has (the answer it yields is
+// still one of the values in src/lib/equipmentOptions.js).
+import EquipmentChecklist from '../components/EquipmentChecklist';
+import { itemsFromAnswer, normaliseItems } from '../lib/equipmentItems';
 import { capabilityPreflight, offerCapabilityPreflightChoice } from '../lib/capability/preflight';
 import {
   PLAN_FIT, fitCopy, alternativeCopy, keepChoiceCopy, coverageCopy,
@@ -103,6 +106,7 @@ import { deferCoachingSetup } from '../lib/onboarding/deferCoachingSetup';
 import { FIRST_CHECKIN_MIN_DAYS } from '../lib/trialActivation';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { DOT_JOIN, unitLabel } from '../lib/format';
+import { gymUnitFor } from '../lib/gymLoad';
 import { keepRangeUnbroken } from '../lib/displayFormat';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
@@ -820,7 +824,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
   const hideNameField = appleUser;
 
 
-  const localUnits = 'kg';
   // F-031 (owner decision 11 Dec 2026) supersedes F-403's region-based starting
   // units: NO unit is pre-selected, on any phone. A unit the person has already
   // chosen is kept (the profile holds it, or the store holds something other
@@ -882,6 +885,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // answers it. See DAYS_PER_WEEK_OPTIONS above.
   const [daysPerWeek, setDaysPerWeek] = useState(null);
   const [equipment, setEquipment] = useState(null);
+  const [equipmentItems, setEquipmentItems] = useState([]);
   // Defaults to 'general' (not competing). Users tap into the optional
   // "Competing in a category?" dropdown to pick a physique category.
   const [trainingGoal, setTrainingGoal] = useState('general');
@@ -1100,6 +1104,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       num(a.sessionLengthMinutes, setSessionLengthMinutes);
       num(a.daysPerWeek, setDaysPerWeek);
       str(a.equipment, setEquipment);
+      setEquipmentItems(normaliseItems(a.equipmentItems ?? itemsFromAnswer(a.equipment).items));
       str(a.trainingGoal, setTrainingGoal);
       if (normaliseArchetype(a.trainingArchetype)) setTrainingArchetype(a.trainingArchetype);
       str(a.trainingPhase, setTrainingPhase);
@@ -1147,7 +1152,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
     return {
       firstName, localBWUnits, bodyWeightSt, bodyWeightStLbs, bodyWeight,
       bodyFat, bfSource, localHeightUnits, sex, age, heightCm, heightFt,
-      heightIn, experience, sessionLengthMinutes, daysPerWeek, equipment,
+      heightIn, experience, sessionLengthMinutes, daysPerWeek, equipment, equipmentItems,
       trainingGoal, trainingArchetype, trainingPhase, planWeakPoints, proteinOverride,
       morningHour, checkinDay,
       gymVenue, gymChoice, communityHandle, communityDisplayName, communityJoin,
@@ -1168,7 +1173,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
     user, step, firstName, localBWUnits, bodyWeightSt, bodyWeightStLbs,
     bodyWeight, bodyFat, bfSource, localHeightUnits, sex, age, heightCm,
     heightFt, heightIn, experience, sessionLengthMinutes, daysPerWeek,
-    equipment, trainingGoal, trainingArchetype, trainingPhase, planWeakPoints, proteinOverride,
+    equipment, equipmentItems, trainingGoal, trainingArchetype, trainingPhase, planWeakPoints, proteinOverride,
     morningHour, checkinDay,
     gymVenue, gymChoice, communityHandle, communityDisplayName, communityJoin,
   ]);
@@ -2087,7 +2092,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
     // case every write below runs exactly as it always did.
     const priorBuild = user?.id ? await loadBuildProgress(user.id) : null;
     try {
-      if (setUnits) setUnits(localUnits);
+      if (setUnits) setUnits(gymUnitFor(localBWUnits));
       if (setBodyWeightUnits) setBodyWeightUnits(localBWUnits);
 
       const bwKg = localBWUnits === 'st'
@@ -2156,7 +2161,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       const isDeficit = trainingPhase === 'cut';
       const merged = {
         ...(userProfile || {}),
-        units: localUnits,
+        units: gymUnitFor(localBWUnits),
         bodyWeightUnits: localBWUnits,
         sex,
         age: safeAge,
@@ -2176,6 +2181,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         // F-16 REVISED: stored as an equipment PROFILE, never as the raw
         // 'kettlebells'/'bands' answer - see planProfileNow above for why.
         equipment: generationEquipmentFor(equipment),
+        equipmentItems: normaliseItems(equipmentItems),
         recoveryRating,
         planWeakPoints,
         proteinApproach,
@@ -3084,13 +3090,12 @@ export default function ProOnboardingScreen({ navigation, route }) {
               </View>
 
               <View style={styles.sectionLast} onLayout={markY('equipment')}>
-                <Dropdown
+                <EquipmentChecklist
                   label="Equipment"
-                  hint="Choose what you normally have access to, so swaps and exercise choices make sense."
-                  value={equipment}
-                  options={EQUIPMENT_OPTIONS}
-                  onChange={setEquipment}
-                  placeholder="Choose your equipment"
+                  hint="Tick everything you normally have access to, so swaps and exercise choices make sense."
+                  items={equipmentItems}
+                  answer={equipment}
+                  onChange={(nextItems, answer) => { setEquipmentItems(nextItems); setEquipment(answer); }}
                   error={errors4.equipment}
                 />
               </View>

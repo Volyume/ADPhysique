@@ -1076,7 +1076,7 @@ describe('Today, redesigned: the approved frame (LOC-869)', () => {
 
   test('owner brief: the card says "Next workout" and the programme name is not the eyebrow (programme and workout are distinct)', async () => {
     useAppStore.setState(PRO_USER);
-    planned({ getActivePlan: async () => ({ id: 'p1', name: 'Mens Physique Off Season - Allan' }) });
+    planned({ getActivePlan: async () => ({ id: 'p1', name: 'Mens Physique Off Season' }) });
     const { tree } = await mountHome({});
     const text = flattenText(tree);
     expect(text).toContain('Next workout');

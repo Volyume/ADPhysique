@@ -41,17 +41,18 @@ describe('the one display word for pounds is "lb" (runtime)', () => {
   });
 
   test('kg() and signedKg() print "lb" for stored lbs, singular and plural', () => {
-    expect(kg(70, { units: 'lbs' })).toBe(`70${NBSP}lb`);
-    expect(kg(1, { units: 'lbs' })).toBe(`1${NBSP}lb`);
+    // F-174: values are STORED kilograms, converted to pounds at the producer (31.751 kg is 70 lb).
+    expect(kg(31.751, { units: 'lbs' })).toBe(`70${NBSP}lb`);
+    expect(kg(0.4536, { units: 'lbs' })).toBe(`1${NBSP}lb`);
     expect(kg(72.5, { units: 'kg' })).toBe(`72.5${NBSP}kg`);
-    expect(signedKg(2.5, { units: 'lbs' })).toBe(`+2.5${NBSP}lb`);
-    expect(signedKg(-2.5, { units: 'lbs' })).toBe(`−2.5${NBSP}lb`);
+    expect(signedKg(1.134, { units: 'lbs' })).toBe(`+2.5${NBSP}lb`);
+    expect(signedKg(-1.134, { units: 'lbs' })).toBe(`−2.5${NBSP}lb`);
   });
 
   test('kgByReps() and setParts() print "70 lb × 8" for stored lbs', () => {
-    expect(kgByReps(70, 8, { units: 'lbs' })).toBe(setParts(70, 8, { units: 'lbs' }).text);
-    expect(kgByReps(70, 8, { units: 'lbs' })).toMatch(/^70\u00A0lb\s?\u00D7\s?8$/);
-    const parts = setParts(70, 8, { units: 'lbs' });
+    expect(kgByReps(31.751, 8, { units: 'lbs' })).toBe(setParts(31.751, 8, { units: 'lbs' }).text);
+    expect(kgByReps(31.751, 8, { units: 'lbs' })).toMatch(/^70\u00A0lb\s?\u00D7\s?8$/);
+    const parts = setParts(31.751, 8, { units: 'lbs' });
     expect(parts.unit).toBe('lb');
     expect(parts.text).not.toMatch(/lbs/);
     expect(setParts(40, 8, { units: 'lbs', assisted: true }).unit).toBe('lb assistance');
@@ -91,11 +92,11 @@ describe('the one display word for pounds is "lb" (runtime)', () => {
   });
 
   test('a logged set and a pillar line read "lb"', () => {
-    expect(JSON.stringify(describeSet({ weight: 70, reps: 8, id: 's1' }, 'lbs', 'weight_reps'))).not.toMatch(/lbs/);
-    expect(JSON.stringify(describeSet({ weight: 70, reps: 8, id: 's1' }, 'lbs', 'weight_reps'))).toMatch(/70.{1,8}lb/);
+    expect(JSON.stringify(describeSet({ weight: 31.751, reps: 8, id: 's1' }, 'lbs', 'weight_reps'))).not.toMatch(/lbs/);
+    expect(JSON.stringify(describeSet({ weight: 31.751, reps: 8, id: 's1' }, 'lbs', 'weight_reps'))).toMatch(/70.{1,8}lb/);
     const pillar = trainingPillarCopy({
       completedWorkoutCount: 3,
-      summary: { trainedCount: 2, comparedCount: 2, improvedCount: 1, featuredBest: { exerciseName: 'Bench', weight: 70, reps: 5 } },
+      summary: { trainedCount: 2, comparedCount: 2, improvedCount: 1, featuredBest: { exerciseName: 'Bench', weight: 31.751, reps: 5 } },
       lastSessionAt: Date.now(),
       unitsLabel: 'lbs',
     });
@@ -106,7 +107,7 @@ describe('the one display word for pounds is "lb" (runtime)', () => {
     const row = lastWorkoutRow(
       { id: 'w1', startedAt: Date.now(), durationMinutes: 40 },
       Date.now(),
-      { tonnage: 12400, setCount: 12, units: 'lbs' },
+      { tonnage: 5624.545, setCount: 12, units: 'lbs' },
     );
     expect(row.facts).toContain(`12,400${NBSP}lb lifted`);
     expect(row.facts).not.toMatch(/lbs/);

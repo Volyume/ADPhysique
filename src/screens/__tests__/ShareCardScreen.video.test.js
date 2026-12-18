@@ -201,7 +201,7 @@ function makeNavigation() {
 // they run, so a video opened from the route is given that moment, and
 // Share and Save are pressed once the tone is read, as a person meets them.
 async function settleTone() {
-  await TestRenderer.act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+  await TestRenderer.act(async () => { jest.advanceTimersByTime(400); });
   await flush();
 }
 async function mount(params, navigation = makeNavigation()) {
@@ -250,7 +250,12 @@ const CLIP_LONG = {
 };
 const frameOf = (row, ms) => ({ image: FAKE_FRAME, width: 1080, height: 1920, durationMs: row.durationMs, ms });
 
+afterEach(() => { jest.useRealTimers(); });
+
 beforeEach(() => {
+  // Timers are held; the promise queue, the macrotask flush and the clock run
+  // for real. Time moves only when a test advances it.
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'Date', 'performance'] });
   jest.clearAllMocks();
   mockClipListeners.clear();
   Object.keys(mockAsyncStore).forEach((k) => { delete mockAsyncStore[k]; });

@@ -35,9 +35,8 @@ import GettingStronger from '../components/progress/GettingStronger';
 import { buildLoadSemanticsById, muscleDisplayName } from '../lib/algorithms';
 import { getStrengthLevel, summariseStrengthStanding, matchStandardKey } from '../lib/strengthStandards';
 import { describeSet } from '../lib/sessionSetFormat';
-import { kgToLbs } from '../lib/units';
 import { buildWeeklyLoadSeries, getWeeklyLoadWindow, DEFAULT_LOAD_WEEKS } from '../lib/progressSeries';
-import { formatNumber, kg, unitLabel } from '../lib/format';
+import { formatNumber, isPoundUnit, kg, loadIn, loadTotal, unitLabel } from '../lib/format';
 import { joinSep, plural } from '../lib/displayFormat';
 import Sparkline from '../components/Sparkline';
 import useAppStore from '../store/useAppStore';
@@ -291,13 +290,12 @@ export default function LiftProgressScreen({ navigation }) {
       setWeeklyLoadSessionCount(inWindowWorkoutIds.size);
 
       if (bw?.weightKg) {
-        // Bodyweight is canonical kg; estimated maxes come from logged gym
-        // weight in the display unit. Compare like with like by converting
-        // bodyweight into the display unit (A2-043: a lbs user's ratio was
-        // once lbs/kg, inflated ~2.2x, so everyone read as Elite).
-        const bwValue = units === 'lbs'
-          ? Math.round(kgToLbs(bw.weightKg) * 10) / 10
-          : Math.round(bw.weightKg * 10) / 10;
+        // Bodyweight is canonical kg and so are the estimated maxes (gym weight
+        // is stored in kilograms whatever unit it is read in, F-174), so the
+        // ratio is kg over kg. Compare like with like (A2-043: a lbs user's
+        // ratio was once lbs/kg, inflated ~2.2x, so everyone read as Elite).
+        // The "Based on X body weight" line converts for pounds at display.
+        const bwValue = Math.round(bw.weightKg * 10) / 10;
         setBodyWeight(bwValue);
         // B4 (progress-tab audit 2026-09-24): the STANDARD's category
         // (bench/squat/deadlift/ohp/row) is the identity, not the exercise's
@@ -359,9 +357,9 @@ export default function LiftProgressScreen({ navigation }) {
       milestoneData: {
         eyebrow: 'Weight lifted',
         title: 'Your weight lifted',
-        heroValue: Math.round(latest).toLocaleString('en-GB'),
+        heroValue: Math.round(loadIn(latest, u)).toLocaleString('en-GB'),
         heroUnit: `${u} lifted, this week`,
-        caption: `Averaging ${kg(avg, { units: u })} a week over the last ${weeklyLoad.length} weeks.`,
+        caption: `Averaging ${loadTotal(avg, u)} a week over the last ${weeklyLoad.length} weeks.`,
         date: Date.now(),
         stats: [],
       },
@@ -856,7 +854,7 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
     <Card accessibilityLabel={`Weight lifted. ${weekLabel}: ${kg(active.value, { units: unit })}.`}>
       <Type role="label" tone="muted">Weight lifted</Type>
       <View style={styles.heroValueRow}>
-        <Type role="stat">{formatNumber(active.value)}</Type>
+        <Type role="stat">{formatNumber(isPoundUnit(unit) ? Math.round(loadIn(active.value, unit)) : active.value)}</Type>
         <Type role="value" tone="muted">{unit}</Type>
       </View>
       <Type role="detail" tone="muted">{weekLabel}</Type>

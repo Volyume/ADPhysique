@@ -61,8 +61,9 @@ import { adaptedSetupFor } from '../lib/exercise/adaptedSetup';
 import InfoTooltip from '../components/InfoTooltip';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import BottomSheet from '../components/BottomSheet';
-import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { kg, unitLabel } from '../lib/format';
+import { parseDecimalInput } from '../lib/parseDecimalInput';
+import { gymUnitFor, kgToEntryText, entryTextToStoredKg } from '../lib/gymLoad';
 import { formatCount, formatRange } from '../lib/displayFormat';
 import { summariseExerciseSets } from '../lib/sessionSetFormat';
 
@@ -594,7 +595,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
 
   function openGoalSheet() {
     if (goal) {
-      setGoalWeightInput(String(goal.targetWeight));
+      setGoalWeightInput(kgToEntryText(goal.targetWeight, gymUnitFor(units)));
       setGoalDateInput(
         goal.targetDate
           ? safeFormatDate(goal.targetDate, 'MMM yyyy', '')
@@ -608,8 +609,11 @@ export default function ExerciseDetailScreen({ navigation, route }) {
   }
 
   async function handleSaveGoal() {
-    const w = parseDecimalInput(goalWeightInput);
-    if (!w || w <= 0) return;
+    // Typed in the gym unit, stored in kilograms (F-174).
+    const typed = parseDecimalInput(goalWeightInput);
+    const unit = gymUnitFor(units);
+    const w = unit === 'kg' ? typed : entryTextToStoredKg(goalWeightInput, unit, goal?.targetWeight);
+    if (!w || !(w > 0)) return;
     const targetDate = parseLooseDate(goalDateInput);
     setGoalSaving(true);
     try {

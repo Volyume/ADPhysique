@@ -134,7 +134,8 @@ describe('C15-16 nutrition targets: the mirror and the engine row own different 
     // presentation object: goal recalculation writes the immutable canonical
     // maintenance receipt alongside the targets, while nutrition_targets is
     // only the engine row and has no column for that receipt.
-    expect(SRC('../../screens/ProGoalSetupScreen.js')).toMatch(/maintenanceAuthority/);
+    // LOC-1206 (F-141): the goal recalculation lives in the shared phase producer.
+    expect(SRC('../goalPhaseSave.js')).toMatch(/maintenanceAuthority/);
 
     const schema = DB_SRC.slice(
       DB_SRC.indexOf('CREATE TABLE IF NOT EXISTS nutrition_targets'),

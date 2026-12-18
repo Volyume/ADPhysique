@@ -150,7 +150,7 @@ describe('groupSetRuns and the history line (F-229)', () => {
   });
 
   test('pounds read the same way (the logged figures are already in the person\'s unit)', () => {
-    expect(flat(summariseExerciseSets(top, { units: 'lbs', exerciseType: 'weight_reps' }))).toBe('100 lb × 5 · 80 lb × 8, 8');
+    expect(flat(summariseExerciseSets(top, { units: 'lbs', exerciseType: 'weight_reps' }))).toBe('220.5 lb × 5 · 176.4 lb × 8, 8'); // F-174: stored kilograms read in pounds
   });
 
   test('the line never carries a slash between weights', () => {

@@ -62,9 +62,10 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
 
   test('the headline says what the figure is, with the person\'s unit', () => {
     const kg = texts(create(<LoadCard bars={bars} unit="kg" comparison={comparison} average={average} />));
+    // F-174: the bars are stored kilograms; a pound reader reads each converted (9,598 kg is 21,160 lb).
     expect(kg).toContain('9,598 kg so far this week');
     const lbs = texts(create(<LoadCard bars={bars} unit="lbs" comparison={comparison} average={average} />));
-    expect(lbs).toContain('9,598 lb so far this week');
+    expect(lbs).toContain('21,160 lb so far this week');
     expect(lbs.join(' | ')).not.toMatch(/\bkg\b/);
   });
 
@@ -72,7 +73,7 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
     const tree = create(<LoadCard bars={bars} unit="lbs" comparison={comparison} average={average} />);
     expect(texts(tree).join(' | ')).not.toMatch(/\bkg\b/i);
     const spoken = tree.root.findAll((n) => n.props.accessibilityRole === 'image')[0].props.accessibilityLabel;
-    expect(plain(spoken)).toContain('this week so far 9,598 lb');
+    expect(plain(spoken)).toContain('this week so far 21,160 lb');
     expect(plain(spoken)).not.toMatch(/\bkg\b/i);
   });
 
@@ -106,7 +107,7 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
     expect(texts(create(<LoadCard bars={bars} unit="kg" comparison={comparison} average={average} />)))
       .toContain('4-week average: 16,406 kg a week');
     expect(texts(create(<LoadCard bars={bars} unit="lbs" comparison={comparison} average={{ ...average, weeksOfData: 2 }} />)))
-      .toContain('2-week average: 16,406 lb a week');
+      .toContain('2-week average: 36,169 lb a week');
   });
 
   // D214 addendum 9 (census K5): the four bars print bare figures ("12,430"), so ONE line under

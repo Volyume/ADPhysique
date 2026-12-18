@@ -19,15 +19,12 @@ describe('Coach and weekly check-in copy polish', () => {
   test('weekly check-in avoids fragile punctuation and gives a direct reminders action', () => {
     expect(weeklyCheckInSource).not.toMatch(/\u2026|\u2192/);
     expect(weeklyCheckInSource).toContain('Anything Volyume should take into account this week...');
-    expect(weeklyCheckInSource).toContain('your coaching reminder settings');
     expect(weeklyCheckInSource).not.toContain('Settings &gt; Coaching reminders');
-    // LOC-1027 (F-039): one Reminders screen; the action opens it at the Check-in section.
-    expect(weeklyCheckInSource).toContain("navigation.navigate('NotificationSettings', { section: 'checkin' })");
-    expect(weeklyCheckInSource).toContain('Change check-in day');
+    // LOC-1205 (F-066): the 'Change check-in day' gate page is gone with the gate; no check-in gate page offers it.
+    expect(weeklyCheckInSource).not.toContain('Change check-in day');
     // RE-POINTED (LOC-866, F-077): the gate's quiet action is a text action built from
     // the gate's `quiet={{ title, onPress }}`, and it keeps its spoken name.
     expect(weeklyCheckInSource).toMatch(/<TextAction label=\{quietAction\.title\} onPress=\{quietAction\.onPress\} accessibilityLabel=\{quietAction\.title\} \/>/);
-    expect(weeklyCheckInSource).toContain("quiet={{ title: 'Change check-in day'");
   });
 
   test('fast check-in detail escape is a contained secondary action, not an amber text link', () => {

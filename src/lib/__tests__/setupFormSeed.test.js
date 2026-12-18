@@ -21,7 +21,9 @@ describe('setupFormSignature', () => {
   test('each form watches only the fields it owns (Option B)', () => {
     const base = { daysPerWeek: 4, trainingPhase: 'cut' };
     expect(setupFormSignature(base, COACH_FORM_FIELDS)).toBe(setupFormSignature({ ...base, daysPerWeek: 6 }, COACH_FORM_FIELDS));
-    expect(setupFormSignature(base, TRAIN_FORM_FIELDS)).toBe(setupFormSignature({ ...base, trainingPhase: 'bulk' }, TRAIN_FORM_FIELDS));
+    // LOC-1206 (F-141): the phase is edited on both forms, so both watch it; recovery is on neither (F-151).
+    expect(setupFormSignature(base, TRAIN_FORM_FIELDS)).not.toBe(setupFormSignature({ ...base, trainingPhase: 'bulk' }, TRAIN_FORM_FIELDS));
+    expect(setupFormSignature(base, TRAIN_FORM_FIELDS)).toBe(setupFormSignature({ ...base, recoveryRating: 'poor' }, TRAIN_FORM_FIELDS));
     expect(setupFormSignature(base, COACH_FORM_FIELDS)).not.toBe(setupFormSignature({ ...base, trainingPhase: 'bulk' }, COACH_FORM_FIELDS));
   });
   test('weight never triggers a reseed', () => {
@@ -47,7 +49,8 @@ describe('setup screens source guards', () => {
 });
 
 describe('F2: the Coach form does not write the enrolment weight back', () => {
-  const goal = read('ProGoalSetupScreen.js');
+  // LOC-1206 (F-141): the save lives in goalPhaseSave.js, the one producer both setup screens call.
+  const goal = require('fs').readFileSync(require('path').join(__dirname, '..', 'goalPhaseSave.js'), 'utf8');
   test('the profile saved by the form carries the latest weigh-in', () => {
     const at = goal.indexOf('updatedProfile.weightKg = latestWeightKg');
     expect(at).toBeGreaterThan(-1);

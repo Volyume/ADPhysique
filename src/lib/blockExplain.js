@@ -28,7 +28,7 @@
 import { muscleDisplayName } from './algorithms';
 import { BLOCK_PLANNED_WEEKS } from './mesocycle';
 // Register D227 lane B (H5): pure data, no imports of its own.
-import { OFFSEASON_ALLAN } from './library/offseasonAllan';
+import { OFFSEASON_PLAN } from './library/offseasonPlan';
 import { plural } from './displayFormat';
 
 const num = (v, fallback) => {
@@ -65,7 +65,7 @@ export const BLOCK_START_SENTENCE =
  * eight-week training block: two ramp weeks that build, five Growth weeks,
  * then a lighter reduction week."
  */
-const AUTHORED_FIRST_BLOCK = OFFSEASON_ALLAN.blocks.first;
+const AUTHORED_FIRST_BLOCK = OFFSEASON_PLAN.blocks.first;
 const countOf = (list, p) => list.filter((x) => x === p).length;
 const smallWord = (n) => ({ 1: 'one', 2: 'two' }[n] ?? numberWord(n));
 export const AUTHORED_BLOCK_START_SENTENCE =

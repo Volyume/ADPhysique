@@ -35,7 +35,7 @@ import { selection as hapticSelection } from '../lib/haptics';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
-import { kg, minutes } from '../lib/format';
+import { kg, loadTotal, minutes } from '../lib/format';
 import { formatDate, formatDateRange, formatCount, joinSep } from '../lib/displayFormat';
 import { redesignTokens } from '../styles/theme';
 
@@ -273,7 +273,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
             <StatGrid items={[
               { value: formatCount(data.totalSessions), label: 'Workouts done' },
               // WAVE-A-FINDINGS.md UNIT_DEFECT (:262): the store's units, never a hard-coded kg.
-              { value: kg(data.tonnage, { units }), label: 'Total weight lifted', tooltip: GLOSSARY.tonnage },
+              { value: loadTotal(data.tonnage, units), label: 'Total weight lifted', tooltip: GLOSSARY.tonnage },
             ]}
             />
             <StatGrid items={[
@@ -334,7 +334,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
                 <Divider />
                 <LabelValueRow
                   label={joinSep('Best session', dateText(data.bestSession.startedAt))}
-                  value={kg(Math.round(data.bestSession.volume), { units })}
+                  value={loadTotal(data.bestSession.volume, units)}
                 />
                 <Divider />
               </View>

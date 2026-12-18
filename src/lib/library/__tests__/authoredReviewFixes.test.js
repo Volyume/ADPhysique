@@ -16,7 +16,7 @@
  *      unknown (fail closed) without ever treating an unreadable row as
  *      "not authored".
  */
-const { OFFSEASON_ALLAN } = require('../offseasonAllan');
+const { OFFSEASON_PLAN } = require('../offseasonPlan');
 const { authoredPlanLimits, authoredSwapOptions, authoredPlanState } = require('../authored');
 const { buildAuthoredFacts } = require('../authoredFacts');
 const { CORPUS, corpusEntryToSeedRow } = require('../../exerciseCorpus');
@@ -26,11 +26,11 @@ const LIBRARY = CORPUS.map((e) => ({ id: canonicalExerciseId(e.name), ...corpusE
 const BY_NAME = Object.fromEntries(LIBRARY.map((r) => [r.name, r]));
 
 function buildFacts() {
-  const routines = OFFSEASON_ALLAN.sessions.map((s, i) => ({
+  const routines = OFFSEASON_PLAN.sessions.map((s, i) => ({
     routineId: `r${i + 1}`,
     rows: s.exercises.map((e, j) => ({ routineExerciseId: `re${i + 1}_${j + 1}`, exerciseId: BY_NAME[e.name]?.id ?? null })),
   }));
-  return buildAuthoredFacts(OFFSEASON_ALLAN, { routines, exerciseByName: BY_NAME }).facts;
+  return buildAuthoredFacts(OFFSEASON_PLAN, { routines, exerciseByName: BY_NAME }).facts;
 }
 
 describe('review fix 1: the session +1 keeps lats inside the plan\'s per-session ceiling', () => {

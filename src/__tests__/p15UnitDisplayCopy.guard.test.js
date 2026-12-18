@@ -67,17 +67,17 @@ describe('Workout Summary hero tonnage uses the central formatter (P-15)', () =>
   // (central formatter, never bare toLocaleString + no-space unit) is
   // unchanged and still asserted.
   test('routes through formatNumber + formatWithUnit, matching Workout History and the recap', () => {
-    expect(WORKOUT_SUMMARY).toMatch(/import \{ formatNumber, formatWithUnit(?:, \w+)* \} from '\.\.\/lib\/format';/);
-    expect(WORKOUT_SUMMARY).toMatch(
-      /value=\{formatWithUnit\(formatNumber\(Math\.round\(tonnage \|\| 0\)\), units === 'lbs' \? 'lbs' : 'kg'\)\}/,
-    );
+    // F-174: the one producer (format.loadTotal) groups with the en-GB formatter and joins the unit with
+    // formatWithUnit, converting stored kilograms for a pound reader.
+    expect(WORKOUT_SUMMARY).toMatch(/import \{ loadTotal(?:, \w+)* \} from '\.\.\/lib\/format';/);
+    expect(WORKOUT_SUMMARY).toMatch(/value=\{loadTotal\(tonnage \|\| 0, units === 'lbs' \? 'lbs' : 'kg'\)\}/);
     expect(WORKOUT_SUMMARY).not.toMatch(/\$\{Math\.round\(tonnage \|\| 0\)\.toLocaleString\('en-GB'\)\} kg/);
   });
 });
 
 describe('Recap share-card payload aligns tonnage/count formatting to the shared helper (P-15)', () => {
   test('imports and uses formatNumber for every stat value, no direct toLocaleString', () => {
-    expect(RECAP_PAYLOAD).toMatch(/import \{ formatNumber, unitLabel \} from '\.\.\/format';/);
+    expect(RECAP_PAYLOAD).toMatch(/import \{ formatNumber, isPoundUnit, loadIn, unitLabel \} from '\.\.\/format';/);
     expect(RECAP_PAYLOAD).not.toMatch(/toLocaleString/);
     // Share-card audit R8/M5: the tonnage stat used to hard-code 'kg lifted'
     // regardless of the user's chosen unit; it now threads `units` (kg|lbs)

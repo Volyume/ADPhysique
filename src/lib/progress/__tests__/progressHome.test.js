@@ -98,11 +98,11 @@ describe('computeStrengthLifts is the one pass behind the headline and the list'
 });
 
 describe('weights are written in the person\'s own unit, kept with the figure (S13, review item 60)', () => {
-  test('a gym load is never converted: a lbs setting prints the stored figure as lb', () => {
-    expect(formatGymLoad(225, 'lbs')).toBe(`225${NBSP}lb`);
+  test('a gym load is stored kilograms: a lbs setting converts it and prints lb (F-174)', () => {
+    expect(formatGymLoad(102.058, 'lbs')).toBe(`225${NBSP}lb`);
     expect(formatGymLoad(102.5, 'kg')).toBe(`102.5${NBSP}kg`);
     expect(formatGymLoad(null, 'kg')).toBe('');
-    expect(formatBestSet({ weight: 80, reps: 8 }, 'lbs')).toBe(`80${NBSP}lb × 8`);
+    expect(formatBestSet({ weight: 80, reps: 8 }, 'lbs')).toBe(`176.4${NBSP}lb × 8`);
   });
 
   test.each([

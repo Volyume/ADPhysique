@@ -506,7 +506,7 @@ export default [
     execution: "Extend your arms forward and up until they straighten, then return slowly.",
     watch: "Letting the elbows wing out to the sides takes work off the triceps.",
   },
-  // Register D227 (2026-10-12, "Mens Physique Off Season - Allan", spec A3):
+  // Register D227 (2026-10-12, "Mens Physique Off Season", spec A3):
   // a substitution the founder's plan lists that the library lacked. Held at
   // the specialist tier in the canonicality registry, so the generators never
   // reach for it without a programming reason.
@@ -1291,7 +1291,7 @@ export default [
     execution: "Push the rope down and spread the ends apart as your arms straighten, then return slowly.",
     watch: "Letting the elbows drift away from your body is the common fault.",
   },
-  // Register D227 (2026-10-12, "Mens Physique Off Season - Allan", spec A3):
+  // Register D227 (2026-10-12, "Mens Physique Off Season", spec A3):
   // the seated cable press the founder's plan lists as a stand-in for the
   // converging press. Specialist tier, as the other D227 rows.
   {
@@ -1433,7 +1433,7 @@ export default [
     execution: "Curl your wrist up towards you, then lower it fully to stretch the forearm.",
     watch: "Lifting the elbow off your thigh moves the work from the wrist to the arm.",
   },
-  // Register D227 (2026-10-12, "Mens Physique Off Season - Allan", spec A3):
+  // Register D227 (2026-10-12, "Mens Physique Off Season", spec A3):
   // the single-arm seated row from a high pulley the founder's plan lists as
   // a stand-in for the iso-lateral pulldown. Specialist tier.
   {

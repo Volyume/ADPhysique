@@ -596,7 +596,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                 <Text style={[styles.routineTitle, live.routineTitle]}>{`${nutritionSummary?.targetKcal ? 4 : 3}. Check in once a week`}</Text>
                 <Text style={[styles.routineBody, live.routineBody]}>
                   {firstReviewLabel
-                    ? `Keep logging your morning weight. Your first weekly check-in opens on ${firstReviewLabel} and takes about two minutes. That first review mostly sets your baseline; your coach then explains any calorie or training change before you apply it.`
+                    ? `Keep logging your morning weight. You can check in any time, and your first review is ready from ${firstReviewLabel}. It takes about two minutes. That first review mostly sets your baseline; your coach then explains any calorie or training change before you apply it.`
                     : 'At the end of your training week, review how it went. Your coach then explains any calorie or training change before you apply it.'}
                 </Text>
                 {/* D15 (founder ruling 2026-07-09, plan-G section 2.2/4, Q3

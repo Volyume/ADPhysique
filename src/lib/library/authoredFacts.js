@@ -11,11 +11,11 @@ import { allocateExerciseVolume } from '../algorithms';
 import {
   AUTHORED_KIND, appMuscleOf, authoredWeeklyTargets, authoredRirLadder, isAuthoredFacts,
 } from './authored';
-import { OFFSEASON_ALLAN } from './offseasonAllan';
+import { OFFSEASON_PLAN } from './offseasonPlan';
 
 /** Every authored definition, by its library plan name. */
 export const AUTHORED_DEFINITIONS = Object.freeze({
-  [OFFSEASON_ALLAN.name]: OFFSEASON_ALLAN,
+  [OFFSEASON_PLAN.name]: OFFSEASON_PLAN,
 });
 
 /** The authored definition a library plan of this name carries, or null. */
@@ -24,7 +24,9 @@ export function authoredDefinitionFor(name) {
     ? AUTHORED_DEFINITIONS[name] : null;
 }
 
-const PLAN_KEYS = Object.freeze({ [OFFSEASON_ALLAN.name]: 'offseason_allan' });
+// The key is stored in every existing copy's facts (family 'authored:<key>'), so it is kept as it
+// was written; it is internal and never shown. The plan's display name is OFFSEASON_PLAN.name.
+const PLAN_KEYS = Object.freeze({ [OFFSEASON_PLAN.name]: 'offseason_allan' });
 
 // The fractional credit one set of the exercise gives other muscles, in app
 // keys (buildPlanSessions' own derivation: the corpus secondaries at 0.5
@@ -47,7 +49,7 @@ const v2KindOf = (kind) => (kind === 'isolation' ? 'isolation' : 'machine');
  * The facts of an authored plan whose routines are already written (the
  * library programme at seed time, or a copy that arrived without facts).
  *
- * @param {object} def  the authored definition (./offseasonAllan.js)
+ * @param {object} def  the authored definition (./offseasonPlan.js)
  * @param {object} args
  * @param {Array<{routineId: string, rows: Array<{routineExerciseId: ?string, exerciseId: ?string}>}>} args.routines
  *        the plan's routines in session order, each with its rows in order

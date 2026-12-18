@@ -478,7 +478,7 @@ describe('LiftProgressScreen — last-time line (C1, F-230)', () => {
       await mountScreen();
       const benchRow = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
       const text = renderedText(capturedListProps.renderItem({ item: benchRow, index: 0 }));
-      expect(text).toMatch(/Last time 60\s*lb\s*\u00D7\s*8/);
+      expect(text).toMatch(/Last time 132\.3\s*lb\s*\u00D7\s*8/); // F-174: 60 stored kg read in pounds
     } finally {
       store.units = 'kg';
     }
@@ -937,7 +937,7 @@ describe('strengthRowSub (pure; the rule the profile\'s liftBaselineSub carried,
   });
 
   test('withheld: the ratio goes and the distance stays, in the lift\'s unit; none left is no line', () => {
-    expect(strengthRowSub({ level, bestE1rm: 120, units: 'lbs', withheld: true })).toBe('20\u00a0lb to Advanced');
+    expect(strengthRowSub({ level, bestE1rm: 120, units: 'lbs', withheld: true })).toBe('44.1\u00a0lb to Advanced'); // F-174: 20 stored kg read in pounds
     expect(strengthRowSub({ level: { ...level, nextLabel: null, nextTarget: null }, bestE1rm: 120, units: 'kg', withheld: true }))
       .toBeNull();
   });

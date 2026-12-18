@@ -17,12 +17,15 @@
 // Option B ownership (proposal 10): "Adjust training plan" owns the training
 // fields, "Update goal and phase" owns phase and protein. Each form watches only
 // its own, so a save on the other screen never overwrites an unsaved edit here.
+// F-141 (LOC-1206): the phase is now edited on BOTH forms (one flow for "5 days
+// and cut"), so both watch it. Recovery moved to the Recovery screen (F-151) and
+// is no longer a field of either form.
 export const TRAIN_FORM_FIELDS = Object.freeze([
   'trainingGoal', 'trainingArchetype', 'planWeakPoints', 'experience',
-  'daysPerWeek', 'sessionLengthMinutes', 'equipment', 'recoveryRating',
+  'daysPerWeek', 'sessionLengthMinutes', 'equipment', 'equipmentItems', 'trainingPhase',
 ]);
 export const COACH_FORM_FIELDS = Object.freeze(['trainingPhase', 'proteinApproach']);
-export const SETUP_FORM_FIELDS = Object.freeze([...TRAIN_FORM_FIELDS, ...COACH_FORM_FIELDS]);
+export const SETUP_FORM_FIELDS = Object.freeze([...new Set([...TRAIN_FORM_FIELDS, ...COACH_FORM_FIELDS])]);
 
 export const SETUP_CHANGED_NOTICE = 'Your setup was changed on another screen. This shows the latest.';
 

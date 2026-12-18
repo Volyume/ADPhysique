@@ -49,6 +49,7 @@ import { lastWorkoutRow } from '../../lib/home/lastWorkoutRow';
 import { sessionSummaryParams } from '../../lib/sessionReport';
 import { getWorkoutSetsForWorkoutIds, getExerciseLookup } from '../../lib/database';
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
+import { CHECKIN_OPEN_LINE } from '../../lib/coachLedger';
 import { todayLocalKey } from '../../lib/dayKey';
 import { logWarn } from '../../lib/errorLog';
 import { openLiveWorkout } from '../../navigation/navigateCrossTab';
@@ -406,7 +407,7 @@ export default function TodayRedesign({ v }) {
   // count is stated once on Today, under "Your week" (R27, R231); the check-in's own minimum is said on
   // the readiness surface this row opens.
   const nextCheckIn = weeklyShown && evidencePanelItem?.countdown
-    ? { countdown: evidencePanelItem.countdown, onPress: openFirstReviewSurface }
+    ? { countdown: evidencePanelItem.countdown, onPress: openFirstReviewSurface, open: evidencePanelItem.countdown === CHECKIN_OPEN_LINE }
     : null;
   // The coach's brief is not drawn on Today (LOC-855 Q1); it is read in full from the "Latest review" row when that row is drawn, and is otherwise left off Today (CEO ruling, LOC-1154).
   const brief = coachBrief && !hasActiveWorkout && !blockAwaitingDecision && !weekComplete

@@ -73,8 +73,9 @@ import BottomSheet from '../components/BottomSheet';
 import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
 import * as haptics from '../lib/haptics';
-import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { kg, unitLabel } from '../lib/format';
+import { parseDecimalInput } from '../lib/parseDecimalInput';
+import { gymUnitFor, kgToEntryText, entryTextToStoredKg } from '../lib/gymLoad';
 
 /**
  * T2-32 (D112 R5, closes audit T2-32): the plan-view marker for one routine
@@ -649,6 +650,15 @@ export default function RoutineDetailScreen({ navigation, route }) {
     await loadRoutine();
   }
 
+  // Typed in the gym unit (pounds for a pound reader), stored in kilograms (F-174).
+  // An untouched box keeps the stored kilograms (no display rounding round trip).
+  function startWeightKg(text) {
+    const unit = gymUnitFor(units);
+    const stored = editingExercise?.routineExercise?.startingWeight;
+    const typed = parseDecimalInput(text);
+    return unit === 'lbs' ? entryTextToStoredKg(text, unit, stored) : typed;
+  }
+
   function openEdit(routineExercise, exercise) {
     setEditingExercise({ routineExercise, exercise });
     setEditSets(String(routineExercise.recommendedSets ?? 3));
@@ -656,7 +666,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
     setEditRepsMax(String(routineExercise.recommendedRepsMax ?? 12));
     setEditRest(String(routineExercise.restSeconds ?? ''));
     setEditRoundRest(String(routineExercise.roundRestSeconds ?? ''));
-    setEditStartWeight(String(routineExercise.startingWeight ?? ''));
+    setEditStartWeight(kgToEntryText(routineExercise.startingWeight ?? '', gymUnitFor(units)));
   }
 
   // F-17 (evidence A9): the members of the circuit this edit belongs to, in
@@ -700,7 +710,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
         recommendedRepsMin: repsMin,
         recommendedRepsMax: repsMax,
         roundRestSeconds: roundRest,
-        startingWeight: editStartWeight ? parseDecimalInput(editStartWeight) : null,
+        startingWeight: editStartWeight ? startWeightKg(editStartWeight) : null,
       });
       for (const member of editingCircuitMembers) {
         if (member.id === editingExercise.routineExercise.id) continue;
@@ -728,7 +738,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
         recommendedRepsMin: repsMin,
         recommendedRepsMax: repsMax,
         restSeconds: editRest ? parseInt(editRest, 10) : null,
-        startingWeight: editStartWeight ? parseDecimalInput(editStartWeight) : null,
+        startingWeight: editStartWeight ? startWeightKg(editStartWeight) : null,
       });
       // D219 (design 4.3): a set count the person typed themselves is theirs for
       // the rest of the block. On a plan the new planner built it is recorded in
@@ -1460,7 +1470,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
               </Text>
               {routineExercise.startingWeight > 0 ? (
                 <Text style={[styles.exerciseStartWeight, live.exerciseStartWeight]}>
-                  Start: {kg(routineExercise.startingWeight)}
+                  Start: {kg(routineExercise.startingWeight, { units })}
                 </Text>
               ) : null}
               <Type role="detail" tone="muted">

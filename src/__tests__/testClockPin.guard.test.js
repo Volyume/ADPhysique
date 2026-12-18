@@ -78,10 +78,16 @@ describe('the suites that were flaky stay deterministic', () => {
     expect(src.indexOf('pinClock()')).toBeLessThan(src.search(/\bDate\.now\(\)\s*-\s*\d/));
   });
 
-  test('ShareCardScreen.videoAudit2 holds timers instead of racing the 350 ms tone debounce', () => {
-    const src = read('screens/__tests__/ShareCardScreen.videoAudit2.test.js');
-    expect(src).toMatch(/beforeEach\(\(\) => \{[\s\S]{0,300}jest\.useFakeTimers\(/);
+  test.each([
+    'videoAudit',
+    'videoAudit2',
+    'video',
+    'filmNowAnywhere',
+    'cleanupAndPolish',
+  ])('ShareCardScreen.%s holds timers instead of racing the 350 ms tone debounce', (name) => {
+    const src = read(`screens/__tests__/ShareCardScreen.${name}.test.js`);
+    expect(src).toMatch(/beforeEach\(\(\) => \{[\s\S]{0,400}jest\.useFakeTimers\(/);
     expect(src).toMatch(/async function settleTone\(\) \{\s*await TestRenderer\.act\(async \(\) => \{ jest\.advanceTimersByTime\(/);
-    expect(src).not.toMatch(/new Promise\(\(r\) => setTimeout\(r, 450\)\)/);
+    expect(src).not.toMatch(/new Promise\(\(r\) => setTimeout\(r, \d+\)\)/);
   });
 });

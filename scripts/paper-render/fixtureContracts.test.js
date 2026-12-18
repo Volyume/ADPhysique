@@ -264,7 +264,10 @@ describe('the share card\'s route params (ShareCardScreen reads every one with a
   test('the record card reads the engine\'s record fields, and prData / prList carry them', () => {
     const branch = screen.slice(screen.indexOf("const p = prs[Math.min(selectedPrIndex"), screen.indexOf('// eslint-disable-next-line react-hooks/exhaustive-deps', screen.indexOf("const p = prs[Math.min(selectedPrIndex")));
     for (const k of ['exerciseName', 'weight', 'reps', 'units']) {
-      expect(branch).toMatch(new RegExp(`p\\.${k}\\s*\\|\\|`));
+      // weight is read `p.weight ? loadIn(p.weight, units) : ''` (F-174: the card draws pounds for a pound reader).
+      // units is the reader's own gym unit (the card converts the stored kg to it), not the record's.
+      if (k === 'units') expect(branch).toMatch(/\bunits,/);
+      else expect(branch).toMatch(new RegExp(`p\\.${k}\\s*(\\|\\||\\?)`));
       expect(params.prData).toHaveProperty([k]);
     }
     expect(params.prList).toEqual([params.prData]);

@@ -17,7 +17,8 @@
 // cards draw it through `afterByMuscle`, so they stay navigation-agnostic),
 // and the screen is registered in the Progress stack so Back returns here.
 import { useRef } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useShallow } from 'zustand/react/shallow';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -26,10 +27,30 @@ import ReadinessCards from '../components/ReadinessCards';
 import { NavRow, NavGroup } from '../components/NavRow';
 import { usePageSide, PageHeader } from '../components/Page';
 import useAppStore from '../store/useAppStore';
+import Dropdown from '../components/Dropdown';
+import { useToast } from '../components/Toast';
+import { RECOVERY_OPTIONS } from '../lib/recoveryOptions';
+import { logError } from '../lib/errorLog';
+
+// F-151 (LOC-1206): the recovery level lives here, where the estimates it starts are shown. It was
+// a dropdown on Adjust training plan, which the plan builder never reads. Saved on choosing, like
+// the other single settings; the muscle recovery model reads it from the profile.
 
 export default function RecoveryScreen({ navigation }) {
   const t = useTheme();
-  const user = useAppStore((s) => s.user);
+  const toast = useToast();
+  const { user, userProfile, saveLocalProfile } = useAppStore(useShallow((s) => ({
+    user: s.user, userProfile: s.userProfile, saveLocalProfile: s.saveLocalProfile,
+  })));
+  async function chooseRecovery(value) {
+    if (!user?.id || value === (userProfile?.recoveryRating ?? 'average')) return;
+    try {
+      await saveLocalProfile(user.id, { ...(userProfile || {}), recoveryRating: value });
+    } catch (e) {
+      logError('RecoveryScreen.saveRecoveryRating', e, { userId: user?.id });
+      toast.show('Could not save that. Please try again.', { variant: 'error' });
+    }
+  }
   const scrollRef = useRef(null);
   // F-432: page side padding from the token, never typed here.
   const side = usePageSide();
@@ -53,6 +74,16 @@ export default function RecoveryScreen({ navigation }) {
             </NavGroup>
           )}
         />
+        <View testID="recovery-rating-section">
+          <Dropdown
+            label="How you recover"
+            hint="Your starting estimate for the recovery times above. Your own sessions refine it over time."
+            value={userProfile?.recoveryRating ?? 'average'}
+            options={RECOVERY_OPTIONS}
+            onChange={chooseRecovery}
+            placeholder="Choose your recovery"
+          />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
