@@ -42,6 +42,8 @@ export function useTheme() {
   // accessibility.* write (e.g. showFibre/showSodium toggles, energyUnit).
   const prefs = useAppStore(useShallow((s) => ({
     theme: s.accessibility?.theme,
+    // Owner order 18 Dec 2026: the redesign's own choice, 'dark' (absent) or 'light'.
+    appearance: s.accessibility?.appearance,
     largerText: s.accessibility?.largerText,
     higherContrast: s.accessibility?.higherContrast,
     colorBlindSafe: s.accessibility?.colorBlindSafe,
@@ -64,7 +66,7 @@ export function useTheme() {
     // survives even if that upstream stabilisation ever changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [prefs.theme, prefs.largerText, prefs.higherContrast, prefs.colorBlindSafe, narrow, fontScale, width],
+    [prefs.theme, prefs.appearance, prefs.largerText, prefs.higherContrast, prefs.colorBlindSafe, narrow, fontScale, width],
   );
 }
 

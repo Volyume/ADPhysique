@@ -369,7 +369,7 @@ const lightCVD = {
 // Status colours (success, warning, error and their tints, trophy, recovery,
 // volume bands) keep the existing light values: the design system defines no
 // others and a status must stay readable without amber.
-const designColor = Object.freeze({
+const designColorLight = Object.freeze({
   ink: '#191B1E',
   muted: '#5C6269',
   line: '#E7E8E9',
@@ -385,37 +385,92 @@ const designColor = Object.freeze({
   scrim: 'rgba(25, 27, 30, 0.33)',
   onInk: '#FFFFFF',
 });
+// Graphite: the DARK palette of the same design (owner order 18 Dec 2026, which
+// supersedes ruling D1 "light only": two palettes, dark by default, light chosen
+// in Settings). Three surface steps only: background #1B1B19, card #262623,
+// raised and input #30302C (owner-given); every other value is derived.
+// Warm-neutral greys (never blue). The brightest thing on a screen is the one
+// cream primary button (`cream`, brighter than the warm off-white `ink`). Amber
+// stays a MARKER. Contrast (WCAG 2.x) on background / card / raised:
+// ink 13.9 / 12.2 / 10.6; muted 7.3 / 6.4 / 5.6; outline 4.8 / 4.2 / 3.7 (the
+// control bar is 3:1); cream with `onInk` ink 14.3. `line` is a quiet hairline
+// (decoration, not a control edge); `track` is the one track tone (rings, bars,
+// gridlines, skeletons). Elevation is the surface step plus outline, never a shadow.
+const designColorDark = Object.freeze({
+  ink: '#EAE6DD',
+  cream: '#F2E9DA',
+  muted: '#ADA89C',
+  line: '#33332F',
+  lineInPanel: '#33332F',
+  surface: '#262623',
+  paper: '#1B1B19',
+  raised: '#30302C',
+  amber: '#F5A623',
+  outline: '#8A867B',
+  outlineQuiet: '#45453F',
+  track: '#3A3A35',
+  ringTrack: '#3A3A35',
+  amberTint: '#3F2E12',
+  scrim: 'rgba(12, 10, 6, 0.6)',
+  onInk: '#1B1B19',
+});
+
+// The palette the app resolved at boot (applyAccessibility). The static
+// `designColor` below reads it through getters, so a module-level StyleSheet
+// built after boot gets the right palette in either appearance, and the object
+// stays frozen. Dark until a boot says otherwise (the default); the app always
+// boots through applyAccessibility before any screen module loads.
+let activeDesign = designColorDark;
+const designColor = Object.freeze({
+  get ink() { return activeDesign.ink; },
+  get cream() { return activeDesign.cream ?? activeDesign.ink; },
+  get muted() { return activeDesign.muted; },
+  get line() { return activeDesign.line; },
+  get lineInPanel() { return activeDesign.lineInPanel; },
+  get surface() { return activeDesign.surface; },
+  get paper() { return activeDesign.paper; },
+  get raised() { return activeDesign.raised ?? activeDesign.surface; },
+  get amber() { return activeDesign.amber; },
+  get outline() { return activeDesign.outline; },
+  get outlineQuiet() { return activeDesign.outlineQuiet; },
+  get track() { return activeDesign.track; },
+  get ringTrack() { return activeDesign.ringTrack; },
+  get amberTint() { return activeDesign.amberTint; },
+  get scrim() { return activeDesign.scrim; },
+  get onInk() { return activeDesign.onInk; },
+});
+
 
 const redesignColors = Object.freeze({
-  background: designColor.paper,
-  surface: designColor.surface,
-  surfaceElevated: designColor.paper,
-  surface2: designColor.line,
-  surface3: designColor.track,
-  border: designColor.outline,
-  borderLight: designColor.outline,
-  borderSubtle: designColor.line,
-  primary: designColor.ink,
-  primaryFill: designColor.ink,
-  primaryDim: designColor.muted,
+  background: designColorLight.paper,
+  surface: designColorLight.surface,
+  surfaceElevated: designColorLight.paper,
+  surface2: designColorLight.line,
+  surface3: designColorLight.track,
+  border: designColorLight.outline,
+  borderLight: designColorLight.outline,
+  borderSubtle: designColorLight.line,
+  primary: designColorLight.ink,
+  primaryFill: designColorLight.ink,
+  primaryDim: designColorLight.muted,
   primaryBg: 'rgba(25, 27, 30, 0.06)',
-  marker: designColor.amber,
-  markerTint: designColor.amberTint,
-  onPrimary: designColor.onInk,
-  textPrimary: designColor.ink,
-  textSecondary: designColor.muted,
-  textMuted: designColor.muted,
-  textDisabled: designColor.outline,
-  tabBar: designColor.paper,
-  tabBarBorder: designColor.line,
-  inputBg: designColor.surface,
-  chartLine: designColor.ink,
+  marker: designColorLight.amber,
+  markerTint: designColorLight.amberTint,
+  onPrimary: designColorLight.onInk,
+  textPrimary: designColorLight.ink,
+  textSecondary: designColorLight.muted,
+  textMuted: designColorLight.muted,
+  textDisabled: designColorLight.outline,
+  tabBar: designColorLight.paper,
+  tabBarBorder: designColorLight.line,
+  inputBg: designColorLight.surface,
+  chartLine: designColorLight.ink,
   chartFill: 'rgba(25, 27, 30, 0.08)',
-  macroProtein: designColor.ink,
-  macroCarb: designColor.ink,
-  macroFat: designColor.ink,
-  macroFibre: designColor.muted,
-  scrim: designColor.scrim,
+  macroProtein: designColorLight.ink,
+  macroCarb: designColorLight.ink,
+  macroFat: designColorLight.ink,
+  macroFibre: designColorLight.muted,
+  scrim: designColorLight.scrim,
   // LOC-861 (F-315): the warning ink moves away from the trophy ink (`gold`,
   // #8A6D00). With the amber ink retired from text, those two olive-yellow inks
   // were the pair a colour-blind user could not tell apart (6.5 apart under
@@ -446,6 +501,59 @@ const redesignColors = Object.freeze({
   successBg: lightCVD.successBg,
   onSuccessBg: lightCVD.onSuccessBg,
   volumeMinimum: lightCVD.volumeMinimum,
+});
+
+// Graphite colours under the same token names as `redesignColors`: every key of
+// the light table is here (a test pins it), plus the status and trophy tokens the
+// light table takes from `lightColors`, which are light-tuned and so are given
+// dark values here. Status inks are calm (no neon), each at least 4.5:1 on the
+// background, the card and the raised step, and apart from one another under
+// protan and deutan vision (pinned in designSystemRules.test.js and theme.test.js).
+// A status is still carried by its words and a glyph, never by colour alone.
+const redesignColorsDark = Object.freeze({
+  background: designColorDark.paper,
+  surface: designColorDark.surface,
+  surfaceElevated: designColorDark.surface,
+  surface2: designColorDark.raised,
+  surface3: designColorDark.track,
+  border: designColorDark.outline,
+  borderLight: designColorDark.outline,
+  borderSubtle: designColorDark.line,
+  primary: designColorDark.ink,
+  primaryFill: designColorDark.cream,
+  primaryDim: designColorDark.muted,
+  primaryBg: 'rgba(234, 230, 221, 0.08)',
+  marker: designColorDark.amber,
+  markerTint: designColorDark.amberTint,
+  onPrimary: designColorDark.onInk,
+  textPrimary: designColorDark.ink,
+  textSecondary: designColorDark.muted,
+  textMuted: designColorDark.muted,
+  textDisabled: '#7D796F',
+  tabBar: designColorDark.paper,
+  tabBarBorder: designColorDark.line,
+  inputBg: designColorDark.raised,
+  chartLine: designColorDark.ink,
+  chartFill: 'rgba(234, 230, 221, 0.10)',
+  macroProtein: designColorDark.ink,
+  macroCarb: designColorDark.ink,
+  macroFat: designColorDark.ink,
+  macroFibre: designColorDark.muted,
+  scrim: designColorDark.scrim,
+  warning: '#C2B341',
+  warningBg: 'rgba(194, 179, 65, 0.14)',
+  error: '#E27C86',
+  errorBg: 'rgba(226, 124, 134, 0.14)',
+  errorFill: '#A23541',
+  onError: '#F2E9DA',
+  onErrorBg: '#EE9AA2',
+  success: '#6BB4E0',
+  successBg: 'rgba(107, 180, 224, 0.14)',
+  onSuccessBg: '#8CC4E8',
+  volumeMinimum: '#4DB8A2',
+  volumeBeyond: '#A894F0',
+  recovery: '#E08A6E',
+  gold: '#F2C58A',
 });
 
 // Inter at the three weights the design uses: 600 headings, values and
@@ -536,6 +644,7 @@ const designHit = Object.freeze({
 // the opacities change (blueprint §4a "Shadows become real").
 const baseShadowOpacity = { sm: 0.3, md: 0.4, lg: 0.5 };
 const lightShadowOpacity = { sm: 0.10, md: 0.14, lg: 0.18 };
+const flatShadowOpacity = { sm: 0, md: 0, lg: 0 };
 
 // Shape (offset/radius/elevation) for shadow.sm/md/lg — only the OPACITY
 // differs between themes (applyAccessibility swaps it in place below).
@@ -553,6 +662,7 @@ const shadowShape = {
 // opacity is never mutated by applyAccessibility, unlike sm/md/lg above — so
 // it is safe to share the same object by reference between the legacy
 // `shadow.card` export and resolveTheme()'s returned shadow table.
+const flatCardShadow = Object.freeze({ shadowColor: '#000', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0, shadowRadius: 0, elevation: 0 });
 const cardShadow = {
   shadowColor: '#000',
   shadowOffset: { width: 0, height: 1 },
@@ -565,13 +675,18 @@ const cardShadow = {
 // binding so the StatusBar + NavigationContainer chrome can follow it. Default
 // 'dark' so no existing user's appearance changes.
 export let resolvedTheme = 'dark';
+// Whether the redesign's Graphite dark is the live palette (set by applyAccessibility).
+let flatShadows = false;
 
 // Resolve prefs.theme ('dark' | 'light' | 'system' | absent) to a concrete
 // palette. 'system' reads the OS scheme at call time; absent => 'dark'.
 function resolveThemeChoice(prefs, redesign = REDESIGN_ENABLED) {
-  // Owner ruling D1: the redesign is light only. The saved choice (dark,
-  // match phone) is kept in the store but not read while the flag is on.
-  if (redesign) return 'light';
+  // Owner order 18 Dec 2026 (supersedes ruling D1, "light only"): the redesign
+  // has two palettes, Graphite dark by DEFAULT and light when chosen in
+  // Settings. The choice is its own key, `appearance`, so a stale `theme`
+  // ('light', 'system') left on a phone by the pre-redesign app is never read
+  // here and the phone still opens in dark.
+  if (redesign) return prefs?.appearance === 'light' ? 'light' : 'dark';
   const t = prefs?.theme;
   if (t === 'light') return 'light';
   if (t === 'dark') return 'dark';
@@ -708,9 +823,9 @@ export function resolveTheme(prefs) {
   const resolvedColors = { ...baseColors };
   if (isLight) Object.assign(resolvedColors, lightColors);
   if (redesign) {
-    // D1: one palette. Higher contrast and the colour-blind swaps are retired
-    // with the dark theme, so the saved preferences are not read here.
-    Object.assign(resolvedColors, redesignColors);
+    // Two palettes (dark by default, light chosen). Higher contrast and the
+    // colour-blind swaps are retired, so the saved preferences are not read here.
+    Object.assign(resolvedColors, isLight ? redesignColors : redesignColorsDark);
   } else {
     if (prefs?.higherContrast) Object.assign(resolvedColors, isLight ? lightHC : darkHC);
     if (prefs?.colorBlindSafe) Object.assign(resolvedColors, isLight ? lightCVD : darkCVD);
@@ -732,23 +847,28 @@ export function resolveTheme(prefs) {
     });
   }
 
-  const opacity = isLight ? lightShadowOpacity : baseShadowOpacity;
+  // Graphite carries elevation by surface step and outline: no shadow at all
+  // (opacity 0 and, for Android, elevation 0), so nothing paints a smudge on
+  // dark or a glow of the light ink.
+  const flatDark = redesign && !isLight;
+  const opacity = flatDark ? flatShadowOpacity : isLight ? lightShadowOpacity : baseShadowOpacity;
+  const flat = (shape) => (flatDark ? { ...shape, elevation: 0 } : shape);
   const resolvedShadow = {
-    sm: { ...shadowShape.sm, shadowOpacity: opacity.sm },
-    md: { ...shadowShape.md, shadowOpacity: opacity.md },
-    lg: { ...shadowShape.lg, shadowOpacity: opacity.lg },
+    sm: { ...flat(shadowShape.sm), shadowOpacity: opacity.sm },
+    md: { ...flat(shadowShape.md), shadowOpacity: opacity.md },
+    lg: { ...flat(shadowShape.lg), shadowOpacity: opacity.lg },
     // Theme-invariant (LT-3) — same static object the legacy `shadow.card`
     // export uses below, never mutated by either system.
-    card: cardShadow,
+    card: flatDark ? flatCardShadow : cardShadow,
     // Getter (same pattern as the legacy `shadow.glow`) so shadowColor tracks
     // resolvedColors.primary, which the HC/CVD tables above may have changed.
     get glow() {
       return {
         shadowColor: resolvedColors.primary,
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.18,
+        shadowOpacity: flatDark ? 0 : 0.18,
         shadowRadius: 16,
-        elevation: 8,
+        elevation: flatDark ? 0 : 8,
       };
     },
   };
@@ -812,6 +932,12 @@ export function applyAccessibility(prefs) {
   shadow.sm.shadowOpacity = resolved.shadow.sm.shadowOpacity;
   shadow.md.shadowOpacity = resolved.shadow.md.shadowOpacity;
   shadow.lg.shadowOpacity = resolved.shadow.lg.shadowOpacity;
+  shadow.sm.elevation = resolved.shadow.sm.elevation;
+  shadow.md.elevation = resolved.shadow.md.elevation;
+  shadow.lg.elevation = resolved.shadow.lg.elevation;
+  flatShadows = resolved.redesign && resolved.resolvedTheme !== 'light';
+  // The static design colours follow the palette resolved here (boot).
+  activeDesign = resolved.redesign && resolved.resolvedTheme === 'light' ? designColorLight : designColorDark;
   resolvedTheme = resolved.resolvedTheme;
 }
 
@@ -1123,6 +1249,8 @@ export const fontScaleCaps = Object.freeze({ reading: 2.0, chrome: 1.3, numeral:
  * before the flag is on. `colors` (above) carries the same palette under the
  * old token names while the flag is on.
  */
+export { designColorLight, designColorDark, redesignColors, redesignColorsDark };
+
 export const redesignTokens = Object.freeze({
   // LOC-861 (piece 4): the shared rules every later piece reads, written once.
   // Icon roles: the only four sizes an icon may be drawn at (F-325). `row` is
@@ -1202,9 +1330,9 @@ export const shadow = {
     return {
       shadowColor: colors.primary,
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.18,
+      shadowOpacity: flatShadows ? 0 : 0.18,
       shadowRadius: 16,
-      elevation: 8,
+      elevation: flatShadows ? 0 : 8,
     };
   },
 };

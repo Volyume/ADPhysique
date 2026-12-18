@@ -2489,6 +2489,10 @@ const useAppStore = create((set, get) => ({
     reduceMotion: false,          // skips PRCelebration particles, RestTimer pulse, big spring anims
     reduceMotionUserPref: false, // the user's own in-app toggle; Settings reads/writes THIS
     hapticsEnabled: true,  // item 11: own switch, default on; Reduce motion no longer silences haptics
+    // Owner order 18 Dec 2026: the redesign's appearance, 'dark' (Graphite, the default) or 'light'.
+    // Its own key on purpose: the redesign never reads `theme`, which an older install may hold as
+    // 'light' or 'system'. Absent reads as dark.
+    appearance: 'dark',
     theme: 'dark',         // COMP-029: 'dark' | 'light' | 'system'. Default dark, no existing user changes
     energyUnit: 'kcal',    // food-UI energy DISPLAY unit: 'kcal' | 'kj'. Display-only (read reactively,
                            // no reload); stored values, targets + the coaching engine stay in kcal.
