@@ -152,15 +152,16 @@ describe('N3 per-hand and per-side volume, consistently', () => {
     expect(summariseWorkoutSets(sets, { loadSemanticsById: { db: 'per_hand' } }).tonnage).toBe(1200);
   });
 
-  // RELEASE AUDIT FINDING N-06
+  // RELEASE AUDIT FINDING N-06 (repaired: history volume uses loadMultiplierFor)
   // Exercise history (the History tab's per-session volume and its "% vs prior" change, and the best-session-volume
   // record) multiplies weight x reps only; it has no per-hand factor. The same dumbbell session reads 1200 on the
   // workout summary and the Lift Progress chart but 600 in Exercise history. Hand: 20 * 10 * 3 = 600 per implement;
   // by the load-semantics spec the real load is x 2 = 1200.
-  test.failing('FINDING N-06: Exercise history volume for a per-hand exercise matches the summary (1200)', () => {
+  test('FINDING N-06: Exercise history volume for a per-hand exercise matches the summary (1200)', () => {
     const sets = [1, 2, 3].map((n) => set(`d${n}`, 'db', 'w1', 20, 10, T0 + n));
     const h = buildExerciseHistory({ sets, now: T0 + DAY, loadSemantics: 'per_hand' });
     expect(h.history[0].volume).toBe(1200);
+    expect(h.records.lifetime.bestSessionVolume.value).toBe(1200);
   });
 
   test('unilateral: the engine sees the LOWER side, one working set, volume not doubled', () => {

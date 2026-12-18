@@ -23,7 +23,7 @@
  * recordsResets.js) that only the records and bests honour: history, the
  * chart and liftProgress are never filtered by it, and no set is deleted.
  */
-import { calculate1RM, isE1rmEligibleRow, isBallisticEvidenceRow } from './algorithms';
+import { calculate1RM, isE1rmEligibleRow, isBallisticEvidenceRow, loadMultiplierFor } from './algorithms';
 import { countsAfterFloor } from './recordsResets';
 import { formatDate } from './displayFormat';
 
@@ -134,7 +134,7 @@ function loggedOrder(rows) {
   return rows.slice().sort((a, b) => a.createdAt - b.createdAt || b.index - a.index);
 }
 
-function computeRecords(rows, todayWeight, now) {
+function computeRecords(rows, todayWeight, now, loadMultiplier = 1) {
   const valid = rows.filter((r) => r.valid);
   if (valid.length === 0) {
     return { heaviest: null, mostRepsAtWeight: null, bestEstimatedMax: null, bestSessionVolume: null };
@@ -172,7 +172,8 @@ function computeRecords(rows, todayWeight, now) {
 
   let v = null;
   for (const g of groupBySession(valid)) {
-    const volume = g.rows.reduce((sum, s) => sum + s.weight * s.reps, 0);
+    // N-06: per-hand load counts twice, as the workout summary and Lift Progress count it (loadMultiplierFor).
+    const volume = g.rows.reduce((sum, s) => sum + s.weight * s.reps, 0) * loadMultiplier;
     if (!v || volume > v.volume || (volume === v.volume && g.latest > v.latest)) {
       v = { volume, latest: g.latest };
     }
@@ -361,8 +362,8 @@ function computeAssistedRecords(rows, todayWeight, now) {
   };
 }
 
-function sessionVolume(rows) {
-  return rows.reduce((sum, s) => (s.valid ? sum + s.weight * s.reps : sum), 0);
+function sessionVolume(rows, loadMultiplier = 1) {
+  return rows.reduce((sum, s) => (s.valid ? sum + s.weight * s.reps : sum), 0) * loadMultiplier;
 }
 
 /** The session's heaviest estimated max, from its eligible sets (null when none). */
@@ -425,7 +426,7 @@ export function buildExerciseHistory({
       workoutId: ordered[0]?.workoutId ?? null,
       startedAt: g.latest,
       dateLabel: formatDateLabel(g.latest, nowMs),
-      volume: weightKind && !assisted ? Math.round(sessionVolume(ordered)) : null,
+      volume: weightKind && !assisted ? Math.round(sessionVolume(ordered, loadMultiplierFor(loadSemantics))) : null,
       workingSetCount: ordered.filter((s) => s.valid).length,
       bestEstimatedMax: weightKind && !assisted ? sessionE1rm(ordered) : null,
       notes,
@@ -494,8 +495,8 @@ export function buildExerciseHistory({
     };
   }
 
-  const lifetime = computeRecords(recordRows, atWeight, nowMs);
-  const threeMonths = computeRecords(recent, atWeight, nowMs);
+  const lifetime = computeRecords(recordRows, atWeight, nowMs, loadMultiplierFor(loadSemantics));
+  const threeMonths = computeRecords(recent, atWeight, nowMs, loadMultiplierFor(loadSemantics));
 
   // Best reps at each distinct weight, heaviest first: the last 90 days
   // (`repsAtWeight`, as before) and everything since the floor (the Records tab
