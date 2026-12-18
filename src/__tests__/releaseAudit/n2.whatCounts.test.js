@@ -31,7 +31,7 @@ import {
 import { pastWorkoutPRs } from '../../lib/pastWorkoutPRs';
 import { buildExerciseHistory } from '../../lib/exerciseHistory';
 import { buildExerciseMetricSeries } from '../../lib/liftProgress';
-import { buildSessionReport } from '../../lib/sessionReport';
+import { buildSessionReport, finishCountLine } from '../../lib/sessionReport';
 
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../../..', rel), 'utf8');
 
@@ -166,11 +166,22 @@ describe('N2 (b) volume and set counts', () => {
   // The finish prompt says "You have logged N sets across M exercises" from buildSessionReport().setCount, which
   // INCLUDES warm-ups, while the summary and the stored workouts.set_count use the working-set count. One warm-up
   // plus one working set reads "2 sets" at the prompt and "1 set" on the summary a moment later.
-  test('FINDING N-03: the finish prompt counts working sets, as the summary does', () => {
-    const src = read('src/screens/ActiveWorkoutScreen.js');
-    const m = src.match(/const confirmCountLine = confirmReport\.workingSetCount > 0[\s\S]{0,200}/);
-    expect(m).not.toBeNull();
-    expect(m[0]).toMatch(/workingSetCount/);
+  test('FINDING N-03: the finish prompt says "2 sets" for one warm-up and two working sets (behaviour)', () => {
+    const rows = [
+      { exerciseId: 'bench', weight: 60, actualReps: 5, setType: 'warmup', createdAt: T0 },
+      { exerciseId: 'bench', weight: 100, actualReps: 10, setType: 'straight', createdAt: T0 + 1 },
+      { exerciseId: 'bench', weight: 100, actualReps: 9, setType: 'straight', createdAt: T0 + 2 },
+    ];
+    // Hand: working sets = 2 (the warm-up is not counted), 1 exercise.
+    expect(finishCountLine(buildSessionReport(rows, null))).toBe('You have logged 2 sets across 1 exercise.');
+    // One working set reads singular.
+    expect(finishCountLine(buildSessionReport(rows.slice(0, 2), null))).toBe('You have logged 1 set across 1 exercise.');
+  });
+
+  test('N-03 follow-up: a warm-up-only workout is not "could not be counted"', () => {
+    const warmOnly = [{ exerciseId: 'bench', weight: 60, actualReps: 5, setType: 'warmup', createdAt: T0 }];
+    expect(finishCountLine(buildSessionReport(warmOnly, null))).toBe('You have logged warm-up sets only and no working sets yet.');
+    expect(finishCountLine(buildSessionReport([], null))).toBe('The sets for this workout could not be counted just now.');
   });
 });
 

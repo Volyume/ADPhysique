@@ -33,7 +33,7 @@ jest.mock('../../../../hooks/useTheme', () => ({
 
 const SetTable = require('../SetTable').default;
 const { detectPR } = require('../../../../lib/algorithms');
-const { buildSessionReport, sessionSummaryParams } = require('../../../../lib/sessionReport');
+const { buildSessionReport, sessionSummaryParams, finishCountLine } = require('../../../../lib/sessionReport');
 const { buildExerciseLookup } = require('../../../../lib/exercise/lookup');
 
 const EX = { id: 'incline', name: 'Incline Dumbbell Press', primaryMuscle: 'chest', exerciseType: 'weight_reps', loadSemantics: 'total' };
@@ -119,9 +119,7 @@ describe('journey: ticked sets, the finish dialog and the summary agree', () => 
 
     // The dialog's sentence is built by this template in ActiveWorkoutScreen.js (pinned below).
     // RE-POINTED (release audit N-03): the prompt counts working sets, as the summary does (here 2 either way).
-    const setWord = report.workingSetCount === 1 ? 'set' : 'sets';
-    const exerciseWord = report.exerciseCount === 1 ? 'exercise' : 'exercises';
-    expect(`You have logged ${report.workingSetCount} ${setWord} across ${report.exerciseCount} ${exerciseWord}.`).toBe('You have logged 2 sets across 1 exercise.');
+    expect(finishCountLine(report)).toBe('You have logged 2 sets across 1 exercise.');
 
     const summary = sessionSummaryParams({ id: 'w1' }, TICKED, LOOKUP);
     expect(summary.setCount).toBe(report.setCount);
@@ -134,6 +132,6 @@ describe('journey: ticked sets, the finish dialog and the summary agree', () => 
   test('the finish dialog counts the logged sets with the template the journey uses', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'screens', 'ActiveWorkoutScreen.js'), 'utf8');
     expect(src).toMatch(/const confirmReport = buildSessionReport\(confirmSets, confirmLookup\);/);
-    expect(src).toMatch(/`You have logged \$\{confirmReport\.workingSetCount\} \$\{setWord\} across \$\{confirmReport\.exerciseCount\} \$\{exerciseWord\}\.`/);
+    expect(src).toMatch(/const confirmCountLine = finishCountLine\(confirmReport\);/);
   });
 });

@@ -83,7 +83,7 @@ import { getAllCompletedSetsForExercise, getRecordsResets, exerciseIdsFor, getWo
 import { routineBaseline, finishedStructure, compareWorkoutStructure, updateAvailability, describeStructureChangeItems, excludeChanges } from '../lib/workoutStructure';
 import { updateRoutineStructure, saveAsNewRoutine, precheckStructureChanges, updateOutcomeMessage } from '../lib/routineStructureSave';
 import RoutineStructureSheet from '../components/RoutineStructureSheet';
-import { buildSessionReport } from '../lib/sessionReport';
+import { buildSessionReport, finishCountLine } from '../lib/sessionReport';
 import { localDayKey } from '../lib/dayKey';
 import { styleKeyFromTags, stylePoolFor } from '../lib/exercise/stylePools';
 import {
@@ -5749,12 +5749,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     let confirmLookup = null;
     try { confirmLookup = await getExerciseLookup(); } catch (_) { confirmLookup = null; }
     const confirmReport = buildSessionReport(confirmSets, confirmLookup);
-    // N-03 (release audit): working sets, the count the summary shows and workouts.set_count stores (warm-ups are not counted).
-    const setWord = confirmReport.workingSetCount === 1 ? 'set' : 'sets';
-    const exerciseWord = confirmReport.exerciseCount === 1 ? 'exercise' : 'exercises';
-    const confirmCountLine = confirmReport.workingSetCount > 0
-      ? `You have logged ${confirmReport.workingSetCount} ${setWord} across ${confirmReport.exerciseCount} ${exerciseWord}.`
-      : 'The sets for this workout could not be counted just now.';
+    // N-03 (release audit): working sets, the count the summary shows and workouts.set_count stores (sessionReport.finishCountLine).
+    const confirmCountLine = finishCountLine(confirmReport);
     appAlert(
       'Finish workout?',
       `${confirmCountLine}${inProgressNote}`,

@@ -276,3 +276,20 @@ export function uncreditedSetNotes(counts) {
   }
   return notes;
 }
+
+/**
+ * The count sentence in the "Finish workout?" prompt (release audit N-03). It counts WORKING sets, the figure the
+ * summary shows and workouts.set_count stores, so a warm-up is never counted as a set. A workout holding warm-ups
+ * only says so, and only a report with nothing at all says the sets could not be counted.
+ * @param {{ workingSetCount?: number, setCount?: number, exerciseCount?: number }} report buildSessionReport's result
+ * @returns {string}
+ */
+export function finishCountLine(report) {
+  const working = Number(report?.workingSetCount) || 0;
+  if (working > 0) {
+    const exercises = Number(report?.exerciseCount) || 0;
+    return `You have logged ${working} ${working === 1 ? 'set' : 'sets'} across ${exercises} ${exercises === 1 ? 'exercise' : 'exercises'}.`;
+  }
+  if ((Number(report?.setCount) || 0) > 0) return 'You have logged warm-up sets only and no working sets yet.';
+  return 'The sets for this workout could not be counted just now.';
+}
