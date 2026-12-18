@@ -137,6 +137,13 @@ async function flush() {
   });
 }
 
+// Every tree a mount creates is unmounted after each test, so the screen's
+// 20 s poll is cleared and Jest can exit (CI hang, 2026-12).
+const mountedTrees = [];
+afterEach(() => {
+  act(() => { mountedTrees.splice(0).forEach((t) => { try { t.unmount(); } catch (_e) { /* already unmounted */ } }); });
+});
+
 async function mount(params) {
   const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
   let tree = null;
@@ -148,6 +155,7 @@ async function mount(params) {
       />,
     );
   });
+  mountedTrees.push(tree);
   await flush();
   return { tree, navigation };
 }

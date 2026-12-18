@@ -42,6 +42,8 @@ jobs:
   test:
     name: Jest unit + integration tests
     runs-on: ubuntu-latest
+    # A leaked timer once kept Jest alive until the 6 h runner limit; a healthy run takes about 40 min.
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
