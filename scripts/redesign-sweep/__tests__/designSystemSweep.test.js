@@ -230,8 +230,8 @@ describe('sweep-allow: an allowance is visible and needs a reason', () => {
 describe('F-337: Settings has one door', () => {
   test('only the Coach screen opens Settings', () => {
     const { found, violations } = doorsReport(ROOT);
-    expect(found.Settings.map((x) => toPosix(x.file))).toEqual(['src/screens/YouScreen.js']);
-    expect(violations.filter((x) => toPosix(x.file) !== 'src/screens/YouScreen.js')).toEqual([]);
+    expect(found.Settings.map((x) => x.file)).toEqual(['src/screens/YouScreen.js']);
+    expect(violations).toEqual([]);
   });
 
   // RE-POINTED (LOC-866, piece 9): the legacy gear branch was removed with the dead old look; the pin is the
