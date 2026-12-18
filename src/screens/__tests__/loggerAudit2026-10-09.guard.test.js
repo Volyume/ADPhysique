@@ -82,7 +82,12 @@ describe('the second logger audit stays fixed', () => {
     expect(SRC).toContain("const openLoggedRowSheet = () => { Keyboard.dismiss(); setRowSheet({ kind: 'logged'");
     expect(SRC).toContain('onCheck: openLoggedRowSheet,');
     expect(SRC).toContain('onPressMarker: openLoggedRowSheet,');
-    expect(SRC).not.toContain('onLongPressRow:');
+    // RE-PINNED (slice 2, 2026-12-18; was: no row carries a hold): a hold on any set row now opens that row's options sheet
+    // (owner: every swipe action must be reachable without the gesture). The hold is off while a well is open (holdOff), so the
+    // 2026-10-11 rule that notes never pop up while typing still holds.
+    expect(SRC).toContain('onLongPressRow: openLoggedRowSheet,');
+    expect(SRC).toContain('onLongPressRow: openNextRowSheet,');
+    expect(SRC.match(/holdOff: inputOpen,/g)).toHaveLength(3);
   });
 
   test('D5: the logged row carries its note and a saved note stays in the row', () => {

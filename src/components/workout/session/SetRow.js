@@ -52,8 +52,10 @@
  *   clip       true marks a set with a filmed clip: a camera glyph on the row
  *   markerLabel a string that replaces the marker button's spoken name
  *   onPressLast    makes the Last cell a 48 dp button, "Open last session" (it shows that session; it never writes into the set)
- *   onPressMarker  makes the set number a button (the set type, or a logged
- *                  set's options, F-181)
+ *   onPressMarker  makes the set number a button (every row's options sheet: the set type, add, remove or delete)
+ *   rowActions     { onAdd, onDelete, deleteLabel } | undefined. The swipe's two actions as accessibility actions on the
+ *                  set number ("Delete set", "Add set"), for a reader that cannot swipe
+ *   opaque     true draws a pending row on the page colour: a row inside a swipe wrapper must hide the actions behind it
  *   onPressWell    called with 'weight' or 'reps'
  *   onCheck        called with no arguments
  *   testIDs        { row, marker, last, weight, reps, check }. The check of the
@@ -201,7 +203,7 @@ function wellsFor(kind, units) {
   ];
 }
 
-function MarkerCell({ marker, onPress, testID, hint, label }) {
+function MarkerCell({ marker, onPress, testID, hint, label, rowActions }) {
   const text = <Type role="valueSmall" numberOfLines={1}>{String(marker)}</Type>;
   if (!onPress) {
     if (hint) {
@@ -222,6 +224,12 @@ function MarkerCell({ marker, onPress, testID, hint, label }) {
       visual={24}
       label={label || `Set type for ${markerName(marker)}`}
       accessibilityHint={hint}
+      accessibilityActions={rowActions ? [{ name: 'delete', label: rowActions.deleteLabel || 'Delete set' }, { name: 'add', label: 'Add set' }] : undefined}
+      onAccessibilityAction={rowActions ? (e) => {
+        const action = e?.nativeEvent?.actionName;
+        if (action === 'delete') rowActions.onDelete?.();
+        else if (action === 'add') rowActions.onAdd?.();
+      } : undefined}
     >
       {text}
     </Press>
@@ -366,6 +374,8 @@ export default function SetRow({
   clip = false,
   onPressLast,
   onPressMarker,
+  rowActions,
+  opaque = false,
   onPressWell,
   onCheck,
   onLongPressRow,
@@ -397,6 +407,7 @@ export default function SetRow({
           onPress={onPressMarker}
           testID={ids.marker}
           label={markerLabel}
+          rowActions={rowActions}
           hint={onLongPressRow && !onPressMarker ? LONG_PRESS_HINT : undefined}
         />
         {stacked ? null : <LastCell last={last} onPress={onPressLast} testID={ids.last} kind={kind} units={units} stacked={false} />}
@@ -469,6 +480,7 @@ export default function SetRow({
     styles.row,
     check === 'next' ? styles.rowActive : null,
     check === 'logged' ? styles.rowDone : null,
+    opaque && check === 'pending' ? styles.rowOpaque : null,
     // One block: the outer corners only, a hairline between the rows inside it.
     blockEdge ? styles[`edge_${blockEdge}`] : null,
   ];
@@ -508,6 +520,8 @@ const styles = StyleSheet.create({
     borderTopColor: pv.color.line,
     paddingHorizontal: pv.space.xs,
   },
+  // A pending row inside a swipe wrapper: the page colour, so the actions behind it stay hidden until it slides.
+  rowOpaque: { backgroundColor: pv.color.paper },
   rowActive: { backgroundColor: pv.color.surface, borderTopColor: pv.color.surface },
   // F-202: a finished set colours the whole row, so completion reads at arm's
   // length and not only from the tick. The hairline tone is the fill (darker

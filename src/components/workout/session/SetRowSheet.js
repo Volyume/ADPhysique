@@ -29,6 +29,14 @@
  *   setType      the logged set's current type value (the checked option)
  *   onChangeType optional. Called with the chosen option's value, then onClose.
  *                Choosing the current type just closes the list.
+ *   onAddSet     optional. "Add set": one more set on this exercise (the swipe's Add), then onClose
+ *   onMarkNotDone optional, logged rows. "Mark as not done": the set is taken out of the log and its weight and reps wait in
+ *                the next row to log again (the delete path, with its Undo), then onClose
+ *   onRemove  optional, pending rows. "Remove set": one fewer set on this exercise (the swipe's Delete), then onClose
+ *   removeReason optional. When given, "Remove set" is shown disabled with this plain reason under it
+ *
+ * Every set row opens this sheet from its set number, and from a hold on the row, so each swipe action is also
+ * reachable without a gesture.
  *
  * The draft is seeded from `note` each time the sheet opens, so a half-typed
  * edit never comes back, and a `note` that changes while the sheet is open does
@@ -50,16 +58,17 @@ import { redesignTokens } from '../../../styles/theme';
 const pv = redesignTokens;
 
 /** One hairline row of the sheet: glyph, label, optional detail, optional trailing text or tick. */
-function Row({ icon, label, detail, trailing, onPress, a11y, testID, selected, accessibilityRole = 'button', accessibilityState }) {
+function Row({ icon, label, detail, trailing, onPress, a11y, testID, selected, accessibilityRole = 'button', accessibilityState, disabled = false }) {
   return (
     <Press
-      style={styles.row}
-      onPress={onPress}
+      style={[styles.row, disabled ? styles.rowDisabled : null]}
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
       visual={56}
       label={a11y || label}
       testID={testID}
       accessibilityRole={accessibilityRole}
-      accessibilityState={accessibilityState ?? (selected != null ? { selected } : undefined)}
+      accessibilityState={accessibilityState ?? (disabled ? { disabled: true } : (selected != null ? { selected } : undefined))}
     >
       {icon ? <View style={styles.rowIcon}><Icon name={icon} role="row" /></View> : null}
       <View style={styles.rowGrow}>
@@ -84,6 +93,10 @@ export default function SetRowSheet({
   typeOptions,
   setType,
   onChangeType,
+  onAddSet,
+  onMarkNotDone,
+  onRemove,
+  removeReason = null,
 }) {
   const saved = note ?? '';
   const [draft, setDraft] = useState(saved);
@@ -118,6 +131,21 @@ export default function SetRowSheet({
   function handleChooseType(value) {
     setTypeOpen(false);
     if (value !== currentType) onChangeType?.(value);
+    onClose?.();
+  }
+
+  function handleAdd() {
+    onAddSet?.();
+    onClose?.();
+  }
+
+  function handleMarkNotDone() {
+    onMarkNotDone?.();
+    onClose?.();
+  }
+
+  function handleRemove() {
+    onRemove?.();
     onClose?.();
   }
 
@@ -196,6 +224,22 @@ export default function SetRowSheet({
         {onEdit ? (
           <Row icon="create-outline" label="Edit set" onPress={handleEdit} testID="volyume-setrow-sheet-edit" />
         ) : null}
+        {onAddSet ? (
+          <Row icon="add" label="Add set" a11y="Add a set to this exercise" onPress={handleAdd} testID="volyume-setrow-sheet-add" />
+        ) : null}
+        {onMarkNotDone ? (
+          <Row icon="arrow-undo-outline" label="Mark as not done" detail="The set leaves your log. Its weight and reps wait in the next row." onPress={handleMarkNotDone} testID="volyume-setrow-sheet-not-done" />
+        ) : null}
+        {onRemove ? (
+          <Row
+            icon="remove"
+            label="Remove set"
+            detail={removeReason || undefined}
+            disabled={!!removeReason}
+            onPress={handleRemove}
+            testID="volyume-setrow-sheet-remove"
+          />
+        ) : null}
         {onDelete ? (
           <Row icon="trash-outline" label="Delete set" onPress={handleDelete} testID="volyume-setrow-sheet-delete" />
         ) : null}
@@ -217,6 +261,7 @@ const styles = StyleSheet.create({
     borderTopColor: pv.color.line,
     paddingVertical: pv.space.sm,
   },
+  rowDisabled: { opacity: 0.5 },
   rowIcon: { width: 24, alignItems: 'center' },
   rowGrow: { flex: 1, minWidth: 0 },
 });

@@ -23,3 +23,16 @@ global.__DEV__ = true;
 jest.mock('expo/virtual/env', () => ({ env: process.env }));
 // react-test-renderer / React 19 expects this flag set so act() warnings behave.
 global.IS_REACT_ACT_ENVIRONMENT = true;
+
+// The set rows of the workout logger sit in a swipe wrapper (react-native-gesture-handler/Swipeable), and the library's own
+// module asks the native side for a handler at import time, which does not exist under Jest. This stand-in draws the row
+// where it is and hands the Swipeable's props (renderRightActions and the rest) to the test as a host element named
+// 'Swipeable'. A test that wants its own version mocks the same path itself and wins over this one.
+jest.mock('react-native-gesture-handler/Swipeable', () => {
+  const React = require('react');
+  const Swipeable = React.forwardRef((props, ref) => {
+    React.useImperativeHandle(ref, () => ({ close: () => {}, openRight: () => {}, reset: () => {} }));
+    return React.createElement('Swipeable', props, props.children);
+  });
+  return { __esModule: true, default: Swipeable };
+});

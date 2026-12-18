@@ -29,6 +29,8 @@
  *                   label, and handed to every row for its spoken unit
  *   onRowLayout     (id, y) with each row's y inside the table, so the screen
  *                   can scroll the row being typed into above the keypad
+ *                   A row may carry `swipe` ({ enabled, onAdd, onDelete, deleteLabel }): it is then drawn inside
+ *                   SwipeableSetRow (swipe left for Add and Delete) and the measure is the wrapper's
  *
  * At a text size of 1.3x and over the Last column label goes (each row carries
  * its own "Last" line under it), the same rule as SetRow.
@@ -37,12 +39,14 @@
  * set on the page and marks a record only with the row's own "Personal best"
  * marker, so no fold hides logged rows behind a count line.
  */
+import React from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import { redesignTokens } from '../../../styles/theme';
 import SetRow, { SET_COLUMNS, LARGE_TEXT } from './SetRow';
+import SwipeableSetRow from './SwipeableSetRow';
 
 const pv = redesignTokens;
 
@@ -95,18 +99,27 @@ export default function SetTable({
         <View style={styles.colCheck}><Type role="detailSmall" tone="muted" style={styles.colDone} numberOfLines={1}>Done</Type></View>
       </View>
 
-      {list.map((row, i) => (
-        <SetRow
-          key={row.id ?? `row-${i}`}
-          {...row}
-          blockEdge={blockEdgeOf(list, i)}
-          kind={row.kind ?? kind}
-          units={row.units ?? units}
-          onLayout={onRowLayout ? (e) => onRowLayout(row.id, e?.nativeEvent?.layout?.y ?? 0) : row.onLayout}
-          onPressWell={onPressWell ? (field) => onPressWell(row.id, field) : row.onPressWell}
-          onCheck={onCheck ? () => onCheck(row.id) : row.onCheck}
-        />
-      ))}
+      {list.map((row, i) => {
+        const edge = blockEdgeOf(list, i);
+        const measure = onRowLayout ? (e) => onRowLayout(row.id, e?.nativeEvent?.layout?.y ?? 0) : row.onLayout;
+        const { swipe, ...rowProps } = row;
+        const line = (
+          <SetRow
+            {...rowProps}
+            blockEdge={edge}
+            kind={row.kind ?? kind}
+            units={row.units ?? units}
+            opaque={!!swipe}
+            onLayout={swipe ? undefined : measure}
+            onPressWell={onPressWell ? (field) => onPressWell(row.id, field) : row.onPressWell}
+            onCheck={onCheck ? () => onCheck(row.id) : row.onCheck}
+          />
+        );
+        // A row with swipe actions sits in the wrapper that clips and slides it; the wrapper takes the row's measure.
+        return swipe ? (
+          <SwipeableSetRow key={row.id ?? `row-${i}`} swipe={swipe} blockEdge={edge} onLayout={measure}>{line}</SwipeableSetRow>
+        ) : React.cloneElement(line, { key: row.id ?? `row-${i}` });
+      })}
 
       {onLogRemaining ? (
         <View style={styles.remaining}>

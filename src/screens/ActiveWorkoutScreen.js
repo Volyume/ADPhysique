@@ -1508,7 +1508,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // per-exercise map; the clamp on targetSets and canRemovePendingSet keep it
   // from ever dropping below the sets already logged plus the next row.
   function adjustTargetSets(delta) {
-    const id = exercise?.id;
+    adjustTargetSetsFor(exercise?.id, delta);
+  }
+  // By exercise id, so an Undo that arrives after the lifter has jumped to another exercise still puts the set back on
+  // the exercise it was taken from.
+  function adjustTargetSetsFor(id, delta) {
     if (id == null) return;
     setTargetAdjustments((m) => ({ ...m, [id]: (m[id] ?? 0) + delta }));
   }
@@ -1528,7 +1532,54 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   function armExtraSet() {
     hapticsVocab.selection();
     if (!targetComplete) { adjustTargetSets(+1); return; }
+    // A set the lifter took off earlier (Remove set lowered the target to what is logged): Add set raises the target
+    // again, so the row is a planned one and the count reads true. Otherwise it is an extra past the plan, as before.
+    if ((targetAdjustments[exercise?.id] ?? 0) < 0) { adjustTargetSets(+1); return; }
     setExtraSetArmed(true);
+  }
+
+  // Slice 2 (2026-12-18): Delete on a row still to come, from the swipe or the row sheet. Pending rows are a COUNT, not
+  // objects: only the next row holds typed values (currentSet), and every later row is drawn from the prescription for
+  // its position, so removing any of them is simply the target minus one and nothing typed has to move. A row that
+  // exists only because Add set armed it past the target is disarmed instead. Toast with Undo; the Undo closes over the
+  // exercise id, so it still works after a jump. Nothing here logs, advances or finishes anything.
+  function removePendingRow() {
+    const id = exercise?.id;
+    if (id == null) return;
+    const name = exercise?.name ?? 'this exercise';
+    if (targetComplete && extraSetArmed) {
+      hapticsVocab.selection();
+      setExtraSetArmed(false);
+      try { AccessibilityInfo.announceForAccessibility('Set removed'); } catch (_) { /* best-effort */ }
+      toast.show('Set removed', { key: `set-remove-${id}`, variant: 'undo', action: { label: 'Undo', onPress: () => setExtraSetArmed(true) } });
+      return;
+    }
+    const state = removeSetState(targetSets, workingLogged);
+    if (!state.enabled) {
+      toast.show(state.reason, { key: `set-remove-refused-${id}`, variant: 'info' });
+      return;
+    }
+    hapticsVocab.selection();
+    adjustTargetSetsFor(id, -1);
+    try { AccessibilityInfo.announceForAccessibility(`One set removed from ${name}.`); } catch (_) { /* best-effort */ }
+    toast.show('Set removed', {
+      key: `set-remove-${id}`,
+      variant: 'undo',
+      action: { label: 'Undo', onPress: () => { hapticsVocab.selection(); adjustTargetSetsFor(id, +1); } },
+    });
+  }
+
+  // "Mark as not done": the logged set leaves the log (the delete path, with its Undo) and its weight and reps wait in the
+  // next row to log again. Weight is kg text, as handleUseHistorySet writes it.
+  function markLoggedNotDone(set) {
+    if (!set?.id) return;
+    const noWeight = setTableKind === 'reps_only' || setTableKind === 'duration';
+    const weight = noWeight ? '' : String(set.weight ?? '');
+    const reps = set.actualReps ?? set.reps ?? '';
+    const type = set.setType ?? set.set_type ?? 'straight';
+    handleDeleteSetWithUndo(set);
+    setCurrentSet((cs) => ({ ...cs, weight, reps, setType: type, isGhost: false }));
+    confirmedSuggestionRef.current = { key: `${exercise?.id ?? ''}|${Math.max(0, loggedSets.length - 1)}`, weight, reps };
   }
 
   // Logger redesign phase 2: tap on a workout-list row = JUMP ONLY.
@@ -6497,6 +6548,20 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       : isWarmupEntry ? 'Log warm-up'
         : (isClusterType(currentSet.setType) && !(exercise && unilateralExercises.has(exercise.id))) ? 'Start cluster'
           : undefined;
+  // Slice 2 (2026-12-18): every set row can be swiped left for Add and Delete, and every row's set number (or a hold on the
+  // row) opens the row sheet with the same actions, so no action is gesture-only. A row still to come is a count: Delete
+  // lowers the target (removePendingRow); the keypad being open, or a cluster or per-side pair mid-flight on the next row,
+  // turns the swipe off for that row.
+  const armedExtraRow = targetComplete && extraSetArmed;
+  const removeState = armedExtraRow ? { enabled: true, reason: null } : removeSetState(targetSets, workingLogged);
+  const swipeFor = (onDelete, deleteLabel = 'Delete set', { pending = false } = {}) => ({
+    enabled: !inputOpen && !(pending && (cluster || perSide)),
+    onAdd: armExtraSet,
+    onDelete,
+    deleteLabel,
+  });
+  const actionsFor = (onDelete, deleteLabel = 'Delete set') => ({ onAdd: armExtraSet, onDelete, deleteLabel });
+  const openNextRowSheet = () => { Keyboard.dismiss(); setRowSheet({ kind: 'next', title: 'Next set' }); };
   const setTableRows = [];
   loggedSets.forEach((s, i) => {
     const warm = !isWorkingSetRow(s);
@@ -6536,6 +6601,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // only a hold. The hold on the row stays as a second route.
       onPressMarker: openLoggedRowSheet,
       markerLabel: `${rowSheetTitleFor(s, warm, progressNum)} options`,
+      onLongPressRow: openLoggedRowSheet,
+      holdOff: inputOpen,
+      swipe: swipeFor(() => handleDeleteSetWithUndo(s)),
+      rowActions: actionsFor(() => handleDeleteSetWithUndo(s)),
       testIDs: { row: `volyume-set-row-${i}`, weight: `volyume-well-weight-${i}`, reps: `volyume-well-reps-${i}`, check: `volyume-set-check-${i}` },
     });
   });
@@ -6565,7 +6634,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     checkLabel: nextCheckLabel,
     busy: saving,
     inputField: !editingSet ? activeInputField : null,
-    onPressMarker: () => setShowSetTypePicker(true),
+    // The set number is the row's options (set type, add, remove), as on every other row.
+    onPressMarker: openNextRowSheet,
+    markerLabel: isWarmupEntry ? 'Warm-up options' : `Set ${workingLogged + 1} options`,
+    onLongPressRow: openNextRowSheet,
+    holdOff: inputOpen,
+    // A warm-up entry is not a working set: its own delete comes with the warm-up controls, not the set target's.
+    swipe: isWarmupEntry ? undefined : swipeFor(removePendingRow, 'Remove set', { pending: true }),
+    rowActions: isWarmupEntry ? undefined : actionsFor(removePendingRow, 'Remove set'),
     onPressLast: nextLast ? () => openLast(nextLast) : undefined,
     onPressWell: (field) => openWell(field),
     onCheck: cluster ? finishCluster : handleCompleteSetPress,
@@ -6608,6 +6684,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       },
       check: 'pending',
       onPressLast: lc ? () => openLast(lc) : undefined,
+      onPressMarker: () => { Keyboard.dismiss(); setRowSheet({ kind: 'pending', title: `Set ${n}` }); },
+      markerLabel: `Set ${n} options`,
+      onLongPressRow: () => { Keyboard.dismiss(); setRowSheet({ kind: 'pending', title: `Set ${n}` }); },
+      holdOff: inputOpen,
+      swipe: swipeFor(removePendingRow, 'Remove set', { pending: true }),
+      rowActions: actionsFor(removePendingRow, 'Remove set'),
       testIDs: { row: `volyume-pending-row-${n}` },
     });
   }
@@ -7534,7 +7616,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           onClose={() => setRowSheet(null)}
           title={rowSheet?.title ?? ''}
           note={rowSheet?.kind === 'next' ? noteText : (rowSheet?.set?.notes ?? null)}
-          canEditNote
+          canEditNote={rowSheet?.kind !== 'pending'}
           onSaveNote={(text) => {
             // A logged set's note saves to the set (D220 addendum 34, audit
             // D15); the next set's note is the entry's draft as before.
@@ -7552,9 +7634,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           }}
           onEdit={rowSheet?.kind === 'logged' ? () => openWell((setTableKind === 'weight_reps' || setTableKind === 'distance') ? 'weight' : 'reps', rowSheet.set) : undefined}
           onDelete={rowSheet?.kind === 'logged' ? () => openDeleteFromMenu(rowSheet.set) : undefined}
-          typeOptions={rowSheet?.kind === 'logged' ? SET_TYPE_OPTIONS : undefined}
-          setType={rowSheet?.set?.setType ?? rowSheet?.set?.set_type ?? 'straight'}
-          onChangeType={rowSheet?.kind === 'logged' ? (value) => handleChangeLoggedSetType(rowSheet.set, value) : undefined}
+          // Set type: a logged set's, or the next row's (the entry's type). A later pending row has no type of its own: it is
+          // a count of sets still to come, and takes its type when it becomes the next row.
+          typeOptions={rowSheet?.kind === 'logged' || rowSheet?.kind === 'next' ? SET_TYPE_OPTIONS : undefined}
+          setType={rowSheet?.kind === 'next' ? (currentSet.setType ?? 'straight') : (rowSheet?.set?.setType ?? rowSheet?.set?.set_type ?? 'straight')}
+          onChangeType={rowSheet?.kind === 'logged'
+            ? (value) => handleChangeLoggedSetType(rowSheet.set, value)
+            : rowSheet?.kind === 'next'
+              ? (value) => { hapticsVocab.selection(); setCurrentSet((cs) => ({ ...cs, setType: value })); }
+              : undefined}
+          onAddSet={rowSheet && !(rowSheet.kind === 'next' && isWarmupEntry) ? armExtraSet : undefined}
+          onMarkNotDone={rowSheet?.kind === 'logged' ? () => markLoggedNotDone(rowSheet.set) : undefined}
+          onRemove={(rowSheet?.kind === 'pending' || (rowSheet?.kind === 'next' && !isWarmupEntry)) ? removePendingRow : undefined}
+          removeReason={removeState.enabled ? null : removeState.reason}
         />
 
         {/* Exercise Picker Modal, shared by Add and Swap (see pickerMode) */}

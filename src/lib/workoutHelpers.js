@@ -184,16 +184,22 @@ export function missedNamesPhrase(missed) {
 }
 
 /**
- * Whether the "Remove set" control is offered: the exercise must keep at least
- * one unlogged row after the next one, i.e. the target is more than one
- * working set above what is already logged. Removing never takes the target
- * below the logged working count plus one.
+ * Whether a set still to come can be removed (the swipe's Delete on a pending row, the row sheet's Remove set and the
+ * exercise menu's Remove set).
+ *
+ * The floor (2026-12-18, owner: "I am done with this exercise at two sets"): once at least one WORKING set is logged,
+ * every unlogged row may go, the last one included; the target then equals the sets logged and the exercise counts as
+ * complete (Add set brings a row back). With nothing logged the exercise keeps its last row, because removing it would
+ * leave an exercise with no set at all: that is "Remove exercise" in the More sheet.
  *
  * @param {number} targetSets     the exercise's current target
  * @param {number} workingLogged  working sets already logged
  */
 export function canRemovePendingSet(targetSets, workingLogged) {
-  return Number.isFinite(targetSets) && targetSets - (workingLogged ?? 0) > 1;
+  if (!Number.isFinite(targetSets)) return false;
+  const logged = workingLogged ?? 0;
+  const pending = targetSets - logged;
+  return logged > 0 ? pending >= 1 : pending > 1;
 }
 
 /**
@@ -204,7 +210,9 @@ export function canRemovePendingSet(targetSets, workingLogged) {
  */
 export function removeSetState(targetSets, workingLogged) {
   if (canRemovePendingSet(targetSets, workingLogged)) return { enabled: true, reason: null };
-  return { enabled: false, reason: 'Only your next set is left, so there is nothing to remove.' };
+  const logged = workingLogged ?? 0;
+  if (logged > 0) return { enabled: false, reason: 'Every set is logged, so there is no set left to remove.' };
+  return { enabled: false, reason: 'This is your only set. To drop the exercise, use More, then Remove exercise.' };
 }
 
 /**

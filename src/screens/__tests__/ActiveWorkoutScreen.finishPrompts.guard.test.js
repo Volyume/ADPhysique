@@ -142,7 +142,8 @@ describe('Remove set (item 3)', () => {
 describe('change a logged set\'s type (item 4) and renumber (item 5)', () => {
   test('the sheet is given the same options the next row\'s picker uses', () => {
     const sheet = between('<SetRowSheet', 'Exercise Picker Modal');
-    expect(sheet).toContain("typeOptions={rowSheet?.kind === 'logged' ? SET_TYPE_OPTIONS : undefined}");
+    // RE-PINNED (slice 2, 2026-12-18): the next row's set number opens this sheet too, so the same options serve it.
+    expect(sheet).toContain("typeOptions={rowSheet?.kind === 'logged' || rowSheet?.kind === 'next' ? SET_TYPE_OPTIONS : undefined}");
     expect(sheet).toContain('handleChangeLoggedSetType(rowSheet.set, value)');
   });
 

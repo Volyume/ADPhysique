@@ -9,7 +9,7 @@
  *   - everyExerciseHasWorkingSet: every kept exercise has a non-warm-up set (a
  *     warm-up alone is not "done"); a dropped slot is ignored; an empty list
  *     is never "everything";
- *   - canRemovePendingSet: offered only while the target is more than one
+ *   - canRemovePendingSet: with a working set logged, any unlogged row may go; with none, the last row stays
  *     working set above what is logged, so it never goes below logged + 1;
  *   - renumberSetsByKind: set numbers per kind in the order given (warm-ups
  *     on their own; every other type together), the SAME split as
@@ -82,18 +82,30 @@ describe('everyExerciseHasWorkingSet', () => {
 });
 
 describe('canRemovePendingSet', () => {
-  test('offered only while more than one unlogged row remains', () => {
+  // RE-PINNED (slice 2, 2026-12-18; was "only while more than one unlogged row remains", the floor logged + 1): once
+  // a working set is logged the last pending row may go too, so the lifter can be done at two sets.
+  test('with nothing logged, offered only while more than one row remains', () => {
     expect(canRemovePendingSet(4, 0)).toBe(true);
-    expect(canRemovePendingSet(4, 2)).toBe(true);
-    expect(canRemovePendingSet(4, 3)).toBe(false); // only the next row is left
-    expect(canRemovePendingSet(4, 4)).toBe(false);
-    expect(canRemovePendingSet(1, 0)).toBe(false);
+    expect(canRemovePendingSet(2, 0)).toBe(true);
+    expect(canRemovePendingSet(1, 0)).toBe(false); // the only set: Remove exercise is the way out
   });
-  test('removing down to logged + 1 is the floor', () => {
+  test('with a working set logged, every unlogged row may go, the last one included', () => {
+    expect(canRemovePendingSet(4, 2)).toBe(true);
+    expect(canRemovePendingSet(4, 3)).toBe(true); // the last pending row
+    expect(canRemovePendingSet(2, 1)).toBe(true);
+    expect(canRemovePendingSet(4, 4)).toBe(false); // nothing pending: nothing to remove
+  });
+  test('removing down to the sets logged is the floor, and the exercise is then complete', () => {
     let target = 5;
     const logged = 2;
     while (canRemovePendingSet(target, logged)) target -= 1;
-    expect(target).toBe(logged + 1);
+    expect(target).toBe(logged);
+    expect(logged >= target).toBe(true);
+  });
+  test('with nothing logged the floor is one set', () => {
+    let target = 5;
+    while (canRemovePendingSet(target, 0)) target -= 1;
+    expect(target).toBe(1);
   });
   test('a non-number target never offers it', () => {
     expect(canRemovePendingSet(undefined, 0)).toBe(false);
@@ -150,9 +162,14 @@ describe('removeSetState (the Remove set row is always shown)', () => {
   const { removeSetState } = require('../workoutHelpers');
   test('enabled with no reason while a set can be removed', () => {
     expect(removeSetState(4, 0)).toEqual({ enabled: true, reason: null });
+    expect(removeSetState(4, 3)).toEqual({ enabled: true, reason: null });
+  });
+  test('the refusals say why in plain words, and the only-set one points at More then Remove exercise', () => {
+    expect(removeSetState(1, 0).reason).toBe('This is your only set. To drop the exercise, use More, then Remove exercise.');
+    expect(removeSetState(4, 4).reason).toBe('Every set is logged, so there is no set left to remove.');
   });
   test('disabled with a plain reason when it cannot', () => {
-    for (const [t, l] of [[4, 3], [4, 4], [1, 0]]) {
+    for (const [t, l] of [[4, 4], [1, 0]]) {
       const s = removeSetState(t, l);
       expect(s.enabled).toBe(false);
       expect(s.reason).toMatch(/^[A-Z][^—–]+\.$/);

@@ -389,7 +389,9 @@ describe('Campaign 20 Phase 2: live set prescription resolver wired into ActiveW
       // time when I don't press the notes button alongside Log"): a row is a
       // plain view, so a tap on its blank space puts the keyboard away. On
       // the set's last box the bar carries Note and OK beside Log set.
-      const holds = () => tree.root.findAll((n) => typeof n.type !== 'string' && n.props.delayLongPress && /^volyume-(next-)?set-row/.test(String(n.props.testID)));
+      const holds = () => tree.root.findAll((n) => typeof n.type !== 'string' && n.props.delayLongPress && /^volyume-(next-)?set-row/.test(String(n.props.testID)) && !n.props.disabled);
+      // RE-PINNED (slice 2, 2026-12-18): a hold on a row now opens its options sheet, so the hold exists, but it is
+      // disabled while a well is open: with the keyboard up no hold is live, which is what this pin guards.
       expect(holds()).toHaveLength(0);
       expect(host(tree, 'volyume-bar-ok')).toBeTruthy();
       expect(host(tree, 'volyume-bar-note')).toBeTruthy();
@@ -400,7 +402,8 @@ describe('Campaign 20 Phase 2: live set prescription resolver wired into ActiveW
       expect(textInput(tree, 'volyume-reps-input')).toBeUndefined(); // the input closed
       expect(textInput(tree, 'volyume-weight-input')).toBeUndefined();
 
-      expect(holds()).toHaveLength(0);
+      // RE-PINNED (slice 2, 2026-12-18): with the keyboard away the rows' holds are live (a hold opens the row's options).
+      expect(holds().length).toBeGreaterThan(0);
 
       // OK puts the keyboard away and keeps what was typed, logging nothing.
       await actFlush(() => pressable(tree, 'volyume-well-weight').props.onPress());

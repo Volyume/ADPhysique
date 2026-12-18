@@ -50,6 +50,12 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
 
   const host = (tree, id) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === id)[0];
   const pressable = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
+  // Slice 2 (2026-12-18), RE-PINNED: the next row's set number opens the row sheet, not the type list itself; the type list is
+  // the sheet's Set type row. These tests used to press the marker and land on the list.
+  const openSetTypeList = async (tree) => {
+    await actFlush(() => pressable(tree, 'volyume-set-type-btn').props.onPress());
+    await actFlush(() => pressable(tree, 'volyume-setrow-sheet-type').props.onPress());
+  };
   // A control found by its spoken label (the sheets' rows carry no test ids).
   const pressableByLabel = (tree, test) => tree.root.findAll(
     (n) => n.props && typeof n.props.onPress === 'function' && typeof n.props.accessibilityLabel === 'string' && test(n.props.accessibilityLabel),
@@ -205,7 +211,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
         if (modal) modal.props.onRequestClose();
       });
       // The lifter changes the entry's type to Warm-up themselves.
-      await actFlush(() => pressable(tree, 'volyume-set-type-btn').props.onPress());
+      await openSetTypeList(tree);
       await actFlush(() => pressableByLabel(tree, (l) => /^Warm-up\. /.test(l)).props.onPress());
       // Then picks row one from the sheet: there is no working entry to hand back.
       await openWarmupSheet(tree);
@@ -324,7 +330,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
   test('F-180: a warm-up typed at 40 x 5 then logged: the working entry it hands over (40, prescribed reps) needs a confirming tap', async () => {
     await withMountedLogger('exC1', async ({ tree, calls }) => {
       // The lifter sets the entry to Warm-up and types the warm-up themselves.
-      await actFlush(() => pressable(tree, 'volyume-set-type-btn').props.onPress());
+      await openSetTypeList(tree);
       await actFlush(() => pressableByLabel(tree, (l) => /^Warm-up\. /.test(l)).props.onPress());
       await typeField(tree, 'weight', 40);
       await typeField(tree, 'reps', 5);
@@ -395,7 +401,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
     const AsyncStorage = require('@react-native-async-storage/async-storage');
     const store = AsyncStorage.default || AsyncStorage;
     await withMountedLogger('exD1', async ({ tree, calls }) => {
-      await actFlush(() => pressable(tree, 'volyume-set-type-btn').props.onPress());
+      await openSetTypeList(tree);
       await actFlush(() => pressableByLabel(tree, (l) => /^Warm-up\. /.test(l)).props.onPress());
       await typeField(tree, 'weight', 40);
       await typeField(tree, 'reps', 5);

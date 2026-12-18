@@ -746,6 +746,11 @@ async function logWorkingSetWithWarmupsOutstanding(tree, afterQueued) {
   if (!marker.length) throw new Error('warmups after working set: no set type marker on the entry');
   await ENV.TestRenderer.act(async () => { await marker[0].props.onPress(); });
   await settle();
+  // the marker now opens the row sheet (slice 2): its Set type row opens the list
+  const typeRow = pressAll(tree, 'volyume-setrow-sheet-type');
+  if (!typeRow.length) throw new Error('warmups after working set: no Set type row in the row sheet');
+  await ENV.TestRenderer.act(async () => { await typeRow[0].props.onPress(); });
+  await settle();
   const working = tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string'
     && n.props.accessibilityLabel.startsWith('Working. ') && typeof n.props.onPress === 'function');
   if (!working.length) throw new Error('warmups after working set: no Working option in the set type picker');
