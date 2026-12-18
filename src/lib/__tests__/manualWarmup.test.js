@@ -69,9 +69,12 @@ describe('warm-up numbering', () => {
 });
 
 describe('the logger wiring', () => {
-  test('the exercise menu offers Add warm-up set, and the ramp stays an optional card action', () => {
-    expect(SCREEN).toMatch(/key: 'add-warmup-set', label: 'Add warm-up set'/);
+  // RE-POINTED (slice W, 2026-12-18): was "the exercise menu offers Add warm-up set". The menu row is gone; the one action above
+  // the table does both jobs (the ramp when there is one, else one empty warm-up).
+  test('the exercise menu no longer has a warm-up row; the one card action lines up the ramp or one empty warm-up', () => {
+    expect(SCREEN).not.toMatch(/key: 'add-warmup-set'/);
     expect(SCREEN).toMatch(/startManualWarmup\(currentSet, exercise\.id\)/);
     expect(SCREEN).toMatch(/canAddWarmups \? \(/);
+    expect(SCREEN).toMatch(/handleAddManualWarmup\(\);\s*toast\.show/);
   });
 });

@@ -143,19 +143,10 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
     }
   }
 
-  // RE-PINNED (LOC-1100): the exercise's menu control opens the ONE overflow sheet itself (no second menu in
-  // front of it), and that sheet still carries "Warm-up sets".
-  const openWarmupSheet = async (tree) => {
-    await actFlush(() => pressable(tree, 'volyume-section-more').props.onPress());
-    await actFlush(() => pressableByLabel(tree, (l) => l === 'Warm-up sets').props.onPress());
-  };
-  const pickSheetRow = (tree, index) => actFlush(() => {
-    const rows = tree.root.findAll(
-      (n) => n.props && typeof n.props.onPress === 'function' && typeof n.props.accessibilityLabel === 'string'
-        && /Load as a warm-up set\.$/.test(n.props.accessibilityLabel),
-    );
-    return rows[index].props.onPress();
-  });
+  // RE-POINTED (slice W, 2026-12-18): the overflow sheet's "Warm-up sets" row, and the ramp sheet behind it, are gone: the one
+  // "Add warm-up sets" action above the table lines the ramp up in a tap. The tests that picked a row from that sheet now
+  // use the action (see the two re-pointed tests below).
+  const addWarmupsAction = (tree) => pressableByLabel(tree, (l) => /^Add (warm-up sets|another warm-up) before /.test(l));
 
   // The ramp the screen offers for an 80 kg entry on a machine lift: three rows.
   const RAMP = warmupRamp(80, { isBarbell: false });
@@ -183,13 +174,24 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
     expect(calls.map((c) => c.weight)).toEqual(RAMP.map((r) => r.weight));
   }
 
-  test('the overflow sheet: pick row one, log it: two warm-ups remain and the entry is the second', async () => {
+  // RE-POINTED (slice W): was "the overflow sheet: pick row one, log it". The sheet is gone; the same walk through the ramp now
+  // starts from the action, then "Add another warm-up" lines up one empty warm-up after the ramp, and Skip hands the entry back.
+  test('Add another warm-up lines one empty warm-up up after the ramp; skipping it hands the working entry back', async () => {
     await withMountedLogger('exW1', async ({ tree, calls }) => {
-      await openWarmupSheet(tree);
-      await pickSheetRow(tree, 0);
-      await logRampInOrder(tree, calls);
-      // After the last warm-up the working entry comes back at 80.
+      await actFlush(() => addWarmupsAction(tree).props.onPress());
+      expect(addWarmupsAction(tree).props.accessibilityLabel).toMatch(/^Add another warm-up before /);
+      await actFlush(() => addWarmupsAction(tree).props.onPress());
+      expect(tree.root.findAll((n) => n.props && /^volyume-pending-warmup-row-/.test(String(n.props.testID)) && typeof n.type === 'string')).toHaveLength(3);
+      await tapLog(tree);
+      await tapLog(tree);
+      await tapLog(tree);
+      expect(calls.map((c) => c.setType)).toEqual(['warmup', 'warmup', 'warmup']);
+      expect(calls.map((c) => c.weight)).toEqual(RAMP.map((r) => r.weight));
+      // The fourth warm-up is the empty one: nothing to log until it is filled in; Skip gives the working entry back.
+      expect(wellValue(tree, 'weight')).toBe('');
+      await actFlush(() => pressable(tree, 'volyume-btn-skip-warmups').props.onPress());
       expect(wellValue(tree, 'weight')).toBe('80');
+      expect(calls).toHaveLength(3);
     });
   });
 
@@ -201,22 +203,16 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
     });
   });
 
-  test('an entry the lifter set to Warm-up first, then row one from the sheet: rows two and three still follow', async () => {
+  // RE-POINTED (slice W): was "an entry set to Warm-up by hand, then row one from the sheet". An entry the lifter flips to
+  // Warm-up with no ramp behind it is its own warm-up: the action is not offered for it (nothing to line up, nothing is
+  // suggested uninvited), and flipping it back brings the action back.
+  test('an entry the lifter set to Warm-up by hand is its own warm-up: no warm-up action until it is a working set again', async () => {
     await withMountedLogger('exW3', async ({ tree, calls }) => {
-      // Open the sheet once as a working entry so the ramp anchor is set, then close it.
-      await openWarmupSheet(tree);
-      await actFlush(() => {
-        const modal = tree.root.findAll((n) => n.props && typeof n.props.onRequestClose === 'function'
-          && n.props.visible === true)[0];
-        if (modal) modal.props.onRequestClose();
-      });
-      // The lifter changes the entry's type to Warm-up themselves.
+      expect(addWarmupsAction(tree)).toBeTruthy();
       await openSetTypeList(tree);
       await actFlush(() => pressableByLabel(tree, (l) => /^Warm-up\. /.test(l)).props.onPress());
-      // Then picks row one from the sheet: there is no working entry to hand back.
-      await openWarmupSheet(tree);
-      await pickSheetRow(tree, 0);
-      await logRampInOrder(tree, calls);
+      expect(tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string' && /^Add (warm-up sets|another warm-up) before /.test(n.props.accessibilityLabel))).toHaveLength(0);
+      expect(calls).toHaveLength(0);
     });
   });
 

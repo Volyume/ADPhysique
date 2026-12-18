@@ -462,7 +462,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(SHEETS).toContain('function WorkoutSheetScroll');
     expect(SHEETS).toContain('function WorkoutBottomSheet');
     expect(SHEETS).toContain('<BottomSheet');
-    expect(SHEETS.match(/<WorkoutBottomSheet/g)?.length).toBeGreaterThanOrEqual(4);
+    // RE-PINNED (slice W): the warm-up ramp sheet is gone, so one fewer WorkoutBottomSheet (was 4).
+    expect(SHEETS.match(/<WorkoutBottomSheet/g)?.length).toBeGreaterThanOrEqual(3);
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.sheetOverlay}');
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.sheetHost}');
     expect(ACTIVE_WORKOUT).not.toContain('styles.sheetHandle');
@@ -472,12 +473,11 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(SHEETS).toContain('keyboardShouldPersistTaps="handled"');
   });
 
+  // RE-POINTED (slice W): the ramp sheet and its wording are gone with it; the card action carries the gym-floor words.
   test('warm-up helper uses gym-floor language, not internal ramp wording', () => {
-    expect(SHEETS).toContain('accessibilityLabel="Warm-up sets"');
-    // RE-PINNED (LOC-1120, D2): the title is the shared SheetHead (the sheetTitle role).
-    expect(SHEETS).toContain('title="Warm-up sets"');
-    expect(SHEETS).toContain('Choose a warm-up set to load it, then tap Log warm-up.');
-    expect(SHEETS).toContain('Load as a warm-up set.');
+    expect(SHEETS).not.toContain('accessibilityLabel="Warm-up sets"');
+    expect(ACTIVE_WORKOUT).toContain("label={warmupQueued ? 'Add another warm-up' : 'Add warm-up sets'}");
+    expect(ACTIVE_WORKOUT).toContain('One empty warm-up is lined up for you to fill in.');
     expect(ACTIVE_WORKOUT).not.toContain('Tap a row to load it as a warm-up');
     expect(ACTIVE_WORKOUT).not.toContain('<Text style={styles.sheetOptionLabel}>Warm-up ramp</Text>');
     expect(SHEETS).not.toContain('Tap a row to load it as a warm-up');

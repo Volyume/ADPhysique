@@ -247,7 +247,10 @@ export function restoreWarmupQueue(draft, exerciseId) {
   // still valid. A draft with no `resume` key at all is a broken ramp.
   const resume = saved.resume;
   if (resume === undefined || (resume !== null && typeof resume !== 'object')) return null;
-  const rows = saved.rows.filter((r) => r && Number(r.weight) > 0 && Number(r.reps) > 0);
+  // A row is a real warm-up (weight and reps above zero) or an empty one the lifter lined up to fill in ("Add another
+  // warm-up": both blank). Anything else is a broken ramp.
+  const isEmptyRow = (r) => r && r.weight === '' && r.reps === '';
+  const rows = saved.rows.filter((r) => r && ((Number(r.weight) > 0 && Number(r.reps) > 0) || isEmptyRow(r)));
   if (rows.length !== saved.rows.length) return null;
   return {
     exerciseId,

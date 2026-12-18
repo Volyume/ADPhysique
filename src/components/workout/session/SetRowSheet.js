@@ -33,6 +33,8 @@
  *   onMarkNotDone optional, logged rows. "Mark as not done": the set is taken out of the log and its weight and reps wait in
  *                the next row to log again (the delete path, with its Undo), then onClose
  *   onRemove  optional, pending rows. "Remove set": one fewer set on this exercise (the swipe's Delete), then onClose
+ *   addLabel / removeLabel optional. The words for the add and remove rows ("Add set" and "Remove set" by default; a
+ *                warm-up row says "Add warm-up" and "Remove warm-up")
  *   removeReason optional. When given, "Remove set" is shown disabled with this plain reason under it
  *
  * Every set row opens this sheet from its set number, and from a hold on the row, so each swipe action is also
@@ -97,6 +99,8 @@ export default function SetRowSheet({
   onMarkNotDone,
   onRemove,
   removeReason = null,
+  addLabel = 'Add set',
+  removeLabel = 'Remove set',
 }) {
   const saved = note ?? '';
   const [draft, setDraft] = useState(saved);
@@ -225,7 +229,7 @@ export default function SetRowSheet({
           <Row icon="create-outline" label="Edit set" onPress={handleEdit} testID="volyume-setrow-sheet-edit" />
         ) : null}
         {onAddSet ? (
-          <Row icon="add" label="Add set" a11y="Add a set to this exercise" onPress={handleAdd} testID="volyume-setrow-sheet-add" />
+          <Row icon="add" label={addLabel} a11y={`${addLabel} on this exercise`} onPress={handleAdd} testID="volyume-setrow-sheet-add" />
         ) : null}
         {onMarkNotDone ? (
           <Row icon="arrow-undo-outline" label="Mark as not done" detail="The set leaves your log. Its weight and reps wait in the next row." onPress={handleMarkNotDone} testID="volyume-setrow-sheet-not-done" />
@@ -233,7 +237,7 @@ export default function SetRowSheet({
         {onRemove ? (
           <Row
             icon="remove"
-            label="Remove set"
+            label={removeLabel}
             detail={removeReason || undefined}
             disabled={!!removeReason}
             onPress={handleRemove}

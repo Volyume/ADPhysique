@@ -735,7 +735,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const reorderSheetScroll = useDragAutoScrollBridge();
   // B8 gym basics: the warm-up helper opens ONLY from the exercise overflow menu,
   // pull, never push (the recorded no-auto-suggest decision below stands).
-  const [showWarmupRamp, setShowWarmupRamp] = useState(false);
   // The working weight the ramp is built from. Tapping a ramp row
   // overwrites the entry with the warm-up weight, so without this anchor a
   // reopened ramp would recompute from the WARM-UP weight and collapse
@@ -6456,15 +6455,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       ? plateCaption(kgToLb(warmupEntryWeight), kgToLb(barKgFor(barWeight, 'lbs')), 'lbs')
       : plateCaption(warmupEntryWeight, barKgFor(barWeight, 'kg'), units))
     : null;
+  // Slice W (2026-12-18): ONE visible warm-up action above the table on every weight and reps exercise, compound or not,
+  // until the last working set is logged (or once Add set has armed another). Not where the queue cannot run: supersets,
+  // clusters, per-side and one-arm or one-leg work. It reads "Add warm-up sets" until warm-ups are lined up, then "Add
+  // another warm-up". An entry the lifter set to Warm-up by hand with no ramp behind it is its own warm-up: no action.
   const canAddWarmups = !!exercise?.id
-    && exercise.compoundIsolation === 'compound'
     && setTableKind === 'weight_reps'
-    && loggedSets.length === 0
-    && !isWarmupEntry
+    && (!isWarmupEntry || warmupQueued)
     && currentSGI == null && !cluster && !perSide
     && !isClusterType(currentSet.setType)
     && !unilateralExercises.has(exercise.id)
-    && Number.isFinite(warmupEntryWeight) && warmupEntryWeight > 0;
+    && (!targetComplete || extraSetArmed);
   // The working entry to hand back once the last warm-up is logged: the one
   // the ramp was started from, kept through a restart of the ramp. An entry
   // that is already a warm-up with no queue has none (the logger's own switch
@@ -6486,17 +6487,89 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setCurrentSet((cs) => ({ ...cs, weight: loaded.entry.weight, reps: loaded.entry.reps, setType: 'warmup', isGhost: false }));
     seededEntryRef.current = { weight: loaded.entry.weight, reps: loaded.entry.reps };
   }
+  // The one warm-up action (slice W). One tap, no sheet:
+  //  - warm-ups already lined up: one more EMPTY warm-up after the last lined-up one ("Add another warm-up");
+  //  - otherwise the ramp for the working weight is lined up when there is one (before the first working set, a weight
+  //    above the bar or zero);
+  //  - with no ramp to suggest, ONE empty warm-up is lined up and a line says why, so the tap is never a dead end.
   function handleAddWarmups() {
     if (!canAddWarmups) return;
-    const rows = warmupRamp(warmupEntryWeight, { isBarbell: warmupBarbell, barKg: barKgFor(barWeight, entryUnit), unit: entryUnit });
     hapticsVocab.selection();
-    if (rows.length === 0) {
-      toast.show(`This is light enough to start at ${showLoad(warmupEntryWeight, loadUnit)}. You can begin with your working set today.`, { variant: 'info' });
+    if (warmupQueued) {
+      bumpSessionCount('warmups_added', activeWorkout?.id, 1);
+      setWarmupQueue((q) => (q ? { ...q, rows: [...q.rows, { weight: '', reps: '' }] } : q));
+      try { AccessibilityInfo.announceForAccessibility('Another warm-up added'); } catch (_) { /* best-effort */ }
       return;
     }
-    bumpSessionCount('warmups_added', activeWorkout?.id, rows.length);
-    rampAnchorRef.current = warmupEntryWeight;
-    loadWarmupRows(rows, 0);
+    const hasWeight = Number.isFinite(warmupEntryWeight) && warmupEntryWeight > 0;
+    const rows = hasWeight && loggedSets.length === 0
+      ? warmupRamp(warmupEntryWeight, { isBarbell: warmupBarbell, barKg: barKgFor(barWeight, entryUnit), unit: entryUnit })
+      : [];
+    if (rows.length > 0) {
+      bumpSessionCount('warmups_added', activeWorkout?.id, rows.length);
+      rampAnchorRef.current = warmupEntryWeight;
+      loadWarmupRows(rows, 0);
+      return;
+    }
+    const why = !hasWeight
+      ? 'No working weight yet, so there is no ramp to suggest.'
+      : loggedSets.length > 0
+        ? 'A ramp is only suggested before your first working set.'
+        : `This is light enough to start at ${showLoad(warmupEntryWeight, loadUnit)}, so no ramp is suggested.`;
+    if (!canAddManualWarmup) return;
+    handleAddManualWarmup();
+    toast.show(`${why} One empty warm-up is lined up for you to fill in.`, { variant: 'info' });
+  }
+  // Slice W: a lined-up warm-up (a row still to come) goes, with Undo. The ramp is a list, so this is one row out of it.
+  function removeQueuedWarmup(index) {
+    if (!warmupQueued || index < 0 || index >= warmupQueue.rows.length) return;
+    const removed = warmupQueue.rows[index];
+    const id = exercise?.id ?? null;
+    hapticsVocab.selection();
+    setWarmupQueue((q) => (q ? { ...q, rows: q.rows.filter((_, j) => j !== index) } : q));
+    try { AccessibilityInfo.announceForAccessibility('Warm-up removed'); } catch (_) { /* best-effort */ }
+    toast.show('Warm-up removed', {
+      key: `warmup-remove-${id}`,
+      variant: 'undo',
+      action: {
+        label: 'Undo',
+        onPress: () => setWarmupQueue((q) => {
+          if (!q || q.exerciseId !== id) return q;
+          const rows = q.rows.slice();
+          rows.splice(Math.min(index, rows.length), 0, removed);
+          return { ...q, rows };
+        }),
+      },
+    });
+  }
+  // Slice W: the warm-up the lifter is on (the next row) goes without being logged. The next lined-up one loads in its
+  // place; with none left the working entry comes back, as when the last warm-up is logged or skipped. Undo puts the
+  // whole queue and the typed entry back.
+  function dropCurrentWarmup() {
+    if (!warmupQueued) return;
+    const before = { queue: warmupQueue, entry: { ...currentSet }, seeded: seededEntryRef.current };
+    const advanced = advanceWarmupQueue(warmupQueue, exercise?.id ?? null);
+    hapticsVocab.selection();
+    if (advanced.handled && advanced.next) {
+      setWarmupQueue(advanced.queue);
+      setCurrentSet((cs) => ({ ...cs, weight: advanced.next.weight, reps: advanced.next.reps, setType: 'warmup', isGhost: false }));
+      seededEntryRef.current = { weight: advanced.next.weight, reps: advanced.next.reps };
+    } else {
+      handleSkipWarmups();
+    }
+    try { AccessibilityInfo.announceForAccessibility('Warm-up removed'); } catch (_) { /* best-effort */ }
+    toast.show('Warm-up removed', {
+      key: `warmup-remove-${exercise?.id ?? ''}`,
+      variant: 'undo',
+      action: {
+        label: 'Undo',
+        onPress: () => {
+          setWarmupQueue(before.queue);
+          setCurrentSet((cs) => ({ ...cs, ...before.entry }));
+          seededEntryRef.current = before.seeded;
+        },
+      },
+    });
   }
   // Brief section 5: one individual warm-up set, empty, chosen by the lifter
   // from the exercise menu. Nothing is suggested and the working entry is
@@ -6554,9 +6627,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // turns the swipe off for that row.
   const armedExtraRow = targetComplete && extraSetArmed;
   const removeState = armedExtraRow ? { enabled: true, reason: null } : removeSetState(targetSets, workingLogged);
-  const swipeFor = (onDelete, deleteLabel = 'Delete set', { pending = false } = {}) => ({
+  const swipeFor = (onDelete, deleteLabel = 'Delete set', { pending = false, onAdd = armExtraSet } = {}) => ({
     enabled: !inputOpen && !(pending && (cluster || perSide)),
-    onAdd: armExtraSet,
+    onAdd,
     onDelete,
     deleteLabel,
   });
@@ -6639,9 +6712,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     markerLabel: isWarmupEntry ? 'Warm-up options' : `Set ${workingLogged + 1} options`,
     onLongPressRow: openNextRowSheet,
     holdOff: inputOpen,
-    // A warm-up entry is not a working set: its own delete comes with the warm-up controls, not the set target's.
-    swipe: isWarmupEntry ? undefined : swipeFor(removePendingRow, 'Remove set', { pending: true }),
-    rowActions: isWarmupEntry ? undefined : actionsFor(removePendingRow, 'Remove set'),
+    // A warm-up entry is not a working set: Add adds another warm-up and Delete drops this one (slice W); a warm-up the
+    // lifter set by hand with no ramp behind it has neither.
+    swipe: isWarmupEntry
+      ? (warmupQueued ? swipeFor(dropCurrentWarmup, 'Remove warm-up', { pending: true, onAdd: handleAddWarmups }) : undefined)
+      : swipeFor(removePendingRow, 'Remove set', { pending: true }),
+    rowActions: isWarmupEntry
+      ? (warmupQueued ? { onAdd: handleAddWarmups, onDelete: dropCurrentWarmup, deleteLabel: 'Remove warm-up' } : undefined)
+      : actionsFor(removePendingRow, 'Remove set'),
     onPressLast: nextLast ? () => openLast(nextLast) : undefined,
     onPressWell: (field) => openWell(field),
     onCheck: cluster ? finishCluster : handleCompleteSetPress,
@@ -6654,8 +6732,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         id: `pending-warmup-${i}`,
         marker: markerForSet('warmup', i + 1),
         last: null,
-        wells: { weight: loadLb ? kgToEntryText(row.weight, 'lbs') : String(row.weight), reps: String(row.reps), state: 'pending' },
+        wells: { weight: row.weight === '' ? '' : (loadLb ? kgToEntryText(row.weight, 'lbs') : String(row.weight)), reps: String(row.reps), state: 'pending' },
         check: 'pending',
+        onPressMarker: () => { Keyboard.dismiss(); setRowSheet({ kind: 'pending-warmup', title: `Warm-up ${i + 1}`, index: i }); },
+        markerLabel: `Warm-up ${i + 1} options`,
+        onLongPressRow: () => { Keyboard.dismiss(); setRowSheet({ kind: 'pending-warmup', title: `Warm-up ${i + 1}`, index: i }); },
+        holdOff: inputOpen,
+        swipe: swipeFor(() => removeQueuedWarmup(i), 'Remove warm-up', { onAdd: handleAddWarmups }),
+        rowActions: { onAdd: handleAddWarmups, onDelete: () => removeQueuedWarmup(i), deleteLabel: 'Remove warm-up' },
         testIDs: { row: `volyume-pending-warmup-row-${i}` },
       });
     });
@@ -6909,7 +6993,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // Always present; disabled with its reason when no set can be removed.
     { key: 'remove-set', label: 'Remove set', icon: 'remove', onPress: handleRemoveSet, testID: 'volyume-btn-remove-set', a11y: `Remove a set from ${exercise?.name ?? 'this exercise'}`, disabled: !removeSetState(targetSets, workingLogged).enabled, detail: removeSetState(targetSets, workingLogged).reason },
     // Brief section 5: one warm-up set with the lifter's own weight and reps. The card's ramp shortcut stays optional.
-    canAddManualWarmup ? { key: 'add-warmup-set', label: 'Add warm-up set', detail: 'One warm-up set with your own weight and reps.', icon: 'flame-outline', onPress: handleAddManualWarmup, testID: 'volyume-btn-add-warmup-set', a11y: `Add a warm-up set to ${exercise?.name ?? 'this exercise'}` } : null,
     { key: 'rest', label: 'Rest timer', icon: 'timer-outline', onPress: () => setShowRestSheet(true), testID: 'volyume-tool-rest' },
     // Brief section 10 / decision 4: the explanation is on demand only, from this labelled row, never on the set card.
     // No packet yet (history still loading) means no row; once there is one the sheet states plainly when there is
@@ -7303,10 +7386,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             <View style={styles.warmupAction}>
               <FeatureSeen feature="warmup_chip" />
               <TextAction
-                label="Add warm-up sets"
+                label={warmupQueued ? 'Add another warm-up' : 'Add warm-up sets'}
                 icon="flame-outline"
                 onPress={handleAddWarmups}
-                accessibilityLabel={`Add warm-up sets before ${exercise?.name ?? 'this exercise'}`}
+                testID="volyume-btn-add-warmups"
+                accessibilityLabel={warmupQueued
+                  ? `Add another warm-up before ${exercise?.name ?? 'this exercise'}`
+                  : `Add warm-up sets before ${exercise?.name ?? 'this exercise'}`}
               />
             </View>
           ) : null}
@@ -7314,8 +7400,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           <SetTable
             rows={setTableRows}
             kind={setTableKind}
-            units={loadUnit}
-            columnsLabel={{ weight: loadUnit === 'lbs' ? 'lb' : units }}
+              columnsLabel={{ weight: loadUnit === 'lbs' ? 'lb' : units }}
             onLogRemaining={tickAllCount > 0 ? () => handleLogRemaining(tickAllCount) : undefined}
             remainingCount={tickAllCount}
             onRowLayout={(id, y) => { rowYRef.current[id] = y; }}
@@ -7616,7 +7701,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           onClose={() => setRowSheet(null)}
           title={rowSheet?.title ?? ''}
           note={rowSheet?.kind === 'next' ? noteText : (rowSheet?.set?.notes ?? null)}
-          canEditNote={rowSheet?.kind !== 'pending'}
+          canEditNote={rowSheet?.kind !== 'pending' && rowSheet?.kind !== 'pending-warmup'}
           onSaveNote={(text) => {
             // A logged set's note saves to the set (D220 addendum 34, audit
             // D15); the next set's note is the entry's draft as before.
@@ -7643,10 +7728,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             : rowSheet?.kind === 'next'
               ? (value) => { hapticsVocab.selection(); setCurrentSet((cs) => ({ ...cs, setType: value })); }
               : undefined}
-          onAddSet={rowSheet && !(rowSheet.kind === 'next' && isWarmupEntry) ? armExtraSet : undefined}
+          onAddSet={!rowSheet ? undefined
+            : (rowSheet.kind === 'pending-warmup' || (rowSheet.kind === 'next' && isWarmupEntry))
+              ? (warmupQueued ? handleAddWarmups : undefined)
+              : armExtraSet}
+          addLabel={rowSheet?.kind === 'pending-warmup' || (rowSheet?.kind === 'next' && isWarmupEntry) ? 'Add warm-up' : 'Add set'}
+          removeLabel={rowSheet?.kind === 'pending-warmup' || (rowSheet?.kind === 'next' && isWarmupEntry) ? 'Remove warm-up' : 'Remove set'}
           onMarkNotDone={rowSheet?.kind === 'logged' ? () => markLoggedNotDone(rowSheet.set) : undefined}
-          onRemove={(rowSheet?.kind === 'pending' || (rowSheet?.kind === 'next' && !isWarmupEntry)) ? removePendingRow : undefined}
-          removeReason={removeState.enabled ? null : removeState.reason}
+          onRemove={rowSheet?.kind === 'pending-warmup'
+            ? () => removeQueuedWarmup(rowSheet.index)
+            : (rowSheet?.kind === 'next' && isWarmupEntry)
+              ? (warmupQueued ? dropCurrentWarmup : undefined)
+              : (rowSheet?.kind === 'pending' || rowSheet?.kind === 'next') ? removePendingRow : undefined}
+          removeReason={(rowSheet?.kind === 'pending-warmup' || isWarmupEntry) || removeState.enabled ? null : removeState.reason}
         />
 
         {/* Exercise Picker Modal, shared by Add and Swap (see pickerMode) */}
@@ -7701,11 +7795,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           setShowSetTypePicker={setShowSetTypePicker}
           setCurrentSet={setCurrentSet}
           currentSet={currentSet}
-          showWarmupRamp={showWarmupRamp}
-          setShowWarmupRamp={setShowWarmupRamp}
-          loadWarmupRows={loadWarmupRows}
-          rampAnchorRef={rampAnchorRef}
-          barWeight={barWeight}
           units={loadUnit}
           showOverflow={showOverflow}
           menuRows={exerciseMenuRows}
@@ -7720,7 +7809,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           workoutExercises={workoutExercises}
           setShowReorderSheet={setShowReorderSheet}
           unilateralExercises={unilateralExercises}
-          cluster={cluster}
           canUseLastSession={canUseLastSession}
           handleUseLastSession={handleUseLastSession}
           isLastExercise={isLastExercise}

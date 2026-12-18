@@ -168,3 +168,72 @@ describe('slice 2: set rows swipe and tap', () => {
     });
   });
 });
+
+// ─── Slice W (2026-12-18): one warm-up action, warm-up rows swipe like the rest ──────────────────────────────────────
+describe('slice W: the one warm-up action', () => {
+  // Drafts (a lined-up ramp rides with its entry) outlive a test in the AsyncStorage mock: start each test clean.
+  beforeEach(async () => { mockToastShow.mockClear(); await require('@react-native-async-storage/async-storage').default.clear(); });
+
+  function isolationState(weight) {
+    const st = baseState(0, 3);
+    st.workoutExercises[0].exercise = { id: 'exI', name: 'Cable Fly', equipment: 'Cable', primaryMuscle: 'chest', exerciseType: 'weight_reps', compoundIsolation: 'isolation' };
+    st.workoutExercises[0].routineExercise = { id: 'reI', recommendedSets: 3, recommendedRepsMin: 10, recommendedRepsMax: 12, startingWeight: weight };
+    return st;
+  }
+  const action = (tree) => tree.root.findAll((n) => n.props && n.props.testID === 'volyume-btn-add-warmups' && typeof n.props.onPress === 'function')[0];
+  const press = async (n) => { await TestRenderer.act(async () => { n.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); }); };
+  const warmupRows = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /^volyume-pending-warmup-row-/.test(String(n.props?.testID)));
+
+  test('an isolation exercise has the action, and one tap lines the ramp up with no sheet', async () => {
+    await withScreen(isolationState(60), async (tree) => {
+      expect(action(tree)).toBeTruthy();
+      await press(action(tree));
+      expect(warmupRows(tree).length).toBeGreaterThan(0);
+      expect(action(tree).props.accessibilityLabel).toMatch(/^Add another warm-up before/);
+    });
+  });
+
+  test('Add another warm-up adds one empty warm-up after the lined-up ones', async () => {
+    await withScreen(isolationState(60), async (tree) => {
+      await press(action(tree));
+      const before = warmupRows(tree).length;
+      await press(action(tree));
+      expect(warmupRows(tree).length).toBe(before + 1);
+    });
+  });
+
+  test('with no weight to build a ramp from, one empty warm-up is lined up and a line says why', async () => {
+    await withScreen(isolationState(0), async (tree) => {
+      await press(action(tree));
+      const call = mockToastShow.mock.calls.find((c) => /One empty warm-up is lined up/.test(String(c[0])));
+      expect(call).toBeTruthy();
+      expect(call[0]).not.toMatch(/\u2014/);
+      expect(tree.root.findAll((n) => n.props && n.props.testID === 'volyume-btn-skip-warmups' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
+    });
+  });
+
+  test('a lined-up warm-up swipes: Delete drops that one with an Undo, and nothing is logged', async () => {
+    await withScreen(isolationState(60), async (tree) => {
+      await press(action(tree));
+      const before = warmupRows(tree).length;
+      // rows: the entry (warm-up), the lined-up warm-ups, then the working sets
+      await pressAction(tree, 1, 'volyume-swipe-delete');
+      expect(warmupRows(tree).length).toBe(before - 1);
+      const call = mockToastShow.mock.calls.find((c) => c[0] === 'Warm-up removed');
+      expect(call).toBeTruthy();
+      expect(call[1].variant).toBe('undo');
+      await TestRenderer.act(async () => { call[1].action.onPress(); });
+      expect(warmupRows(tree).length).toBe(before);
+      expect(useAppStore.getState().workoutExercises[0].sets).toHaveLength(0);
+    });
+  });
+
+  test('the More sheet no longer carries a warm-up row', async () => {
+    await withScreen(isolationState(60), async (tree) => {
+      const more = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-section-more' && typeof n.props.onPress === 'function')[0];
+      await press(more);
+      const labels = tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string' && typeof n.props.onPress === 'function').map((n) => n.props.accessibilityLabel);
+      expect(labels.some((l) => /^Warm-up sets$|^Add a warm-up set/.test(l))).toBe(false);
+    });
+  });
+});

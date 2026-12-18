@@ -81,33 +81,30 @@ describe('B8 warm-up helper stays pull-only', () => {
     expect(SCREEN).toMatch(/Warm-ups are no longer auto-suggested/);
   });
 
-  test('the warm-up helper opens only from explicit onPress handlers', () => {
-    const opens = [...SCREEN.matchAll(/setShowWarmupRamp\(true\)/g)].map((m) => [SCREEN, m])
-      .concat([...SHEETS.matchAll(/setShowWarmupRamp\(true\)/g)].map((m) => [SHEETS, m]));
-    expect(opens.length).toBeGreaterThanOrEqual(1);
-    for (const [SRCTEXT, m] of opens) {
-      // Walk back a short window and require an onPress binding — an open
-      // inside an effect or render path has no such binding nearby. (The
-      // window comfortably spans the warm-up anchor lines inside the handler.)
-      const windowBefore = SRCTEXT.slice(Math.max(0, m.index - 400), m.index);
-      expect(windowBefore).toMatch(/onPress=\{/);
-      expect(windowBefore).not.toMatch(/useEffect\s*\(/);
-    }
+  // RE-POINTED (slice W, 2026-12-18): the ramp sheet (setShowWarmupRamp) is gone; warm-ups are lined up only by handleAddWarmups,
+  // which only the card action (and a queued warm-up row's swipe or sheet "Add") calls: never an effect or a render path.
+  test('the warm-up helper is started only by explicit handlers, never by an effect or a render path', () => {
+    expect(SCREEN).not.toContain('setShowWarmupRamp');
+    expect(SHEETS).not.toContain('setShowWarmupRamp');
+    const calls = [...SCREEN.matchAll(/handleAddWarmups/g)].map((m) => m.index);
+    expect(calls.length).toBeGreaterThanOrEqual(1);
+    const fnStart = SCREEN.indexOf('function handleAddWarmups()');
+    expect(fnStart).toBeGreaterThan(-1);
+    // handleAddWarmups is only ever bound as a handler (onPress / onAdd), never called bare from an effect.
+    expect(SCREEN).not.toMatch(/useEffect\([^)]*handleAddWarmups\(\)/);
+    expect(SCREEN.match(/handleAddWarmups\(\)/g)).toHaveLength(1);
   });
 
   test('warm-up choices only prefill the entry as a warm-up; nothing is logged for the user', () => {
     // The row handler loads the picked row (and queues the rows after it)
     // through the screen's loader, which marks the entry setType 'warmup'
     // (LOC-860: it used to set one lone warm-up and drop the rest of the ramp)…
-    expect(SHEETS).toMatch(/loadWarmupRows\(rows, rowIndex\)/);
+    expect(SHEETS).not.toMatch(/loadWarmupRows/);
     expect(SCREEN).toMatch(/setCurrentSet\(\(cs\) => \(\{ \.\.\.cs, weight: loaded\.entry\.weight, reps: loaded\.entry\.reps, setType: 'warmup', isGhost: false \}\)\)/);
     // …and the warm-up helper never calls the set-logging pipeline itself.
-    const sheetStart = SHEETS.indexOf('B8: warm-up set helper');
-    const sheetEnd = SHEETS.indexOf('Exercise overflow sheet');
-    expect(sheetStart).toBeGreaterThanOrEqual(0);
-    expect(sheetEnd).toBeGreaterThan(sheetStart);
-    const sheet = SHEETS.slice(sheetStart, sheetEnd);
-    expect(sheet).not.toMatch(/handleCompleteSetPress|createWorkoutSet|addSetToCurrentExercise/);
+    const handlerFn = SCREEN.slice(SCREEN.indexOf('function handleAddWarmups()'), SCREEN.indexOf('function removeQueuedWarmup('));
+    expect(handlerFn.length).toBeGreaterThan(0);
+    expect(handlerFn).not.toMatch(/handleCompleteSetPress|createWorkoutSet|addSetToCurrentExercise/);
   });
 
   test('the active logger does not surface a plate calculator utility', () => {
@@ -123,10 +120,15 @@ describe('Add warm-up sets chip (founder decision 2026-10-19)', () => {
   const handler = SCREEN.slice(SCREEN.indexOf('function warmupResumeEntry()'), SCREEN.indexOf('// The bar\'s last action on the next row'));
   const advance = SCREEN.slice(SCREEN.indexOf('} else if (warmupAdvance.handled) {'), SCREEN.indexOf('} catch (postSaveError)'));
 
-  test('compound weighted work only, before anything is logged on the exercise', () => {
-    expect(gate).toMatch(/exercise\.compoundIsolation === 'compound'/);
+  // RE-PINNED (slice W, 2026-12-18; was "compound weighted work only, before anything is logged"): every weight and reps
+  // exercise, until the last working set is logged. The ramp itself is still only suggested before the first working set
+  // (handleAddWarmups), else one empty warm-up is lined up.
+  test('every weight and reps exercise, until the last working set is logged', () => {
+    expect(gate).not.toMatch(/compoundIsolation/);
     expect(gate).toMatch(/setTableKind === 'weight_reps'/);
-    expect(gate).toMatch(/loggedSets\.length === 0/);
+    expect(gate).not.toMatch(/loggedSets\.length === 0/);
+    expect(gate).toMatch(/\(!targetComplete \|\| extraSetArmed\)/);
+    expect(handler).toMatch(/loggedSets\.length === 0/);
   });
 
   test('never in a superset, a cluster or per-side work', () => {
@@ -137,7 +139,8 @@ describe('Add warm-up sets chip (founder decision 2026-10-19)', () => {
 
   test('it opens only from a tap', () => {
     // RE-POINTED (LOC-863, piece 6): the chip is the shared TextAction.
-    expect(SCREEN).toMatch(/<TextAction\s+label="Add warm-up sets"[\s\S]{0,80}onPress=\{handleAddWarmups\}/);
+    // RE-POINTED (slice W): the label reads "Add another warm-up" once warm-ups are lined up.
+    expect(SCREEN).toMatch(/<TextAction\s+label=\{warmupQueued \? 'Add another warm-up' : 'Add warm-up sets'\}[\s\S]{0,120}onPress=\{handleAddWarmups\}/);
     expect(SCREEN.match(/handleAddWarmups\(\)/g)).toHaveLength(1); // its definition; no other caller
   });
 

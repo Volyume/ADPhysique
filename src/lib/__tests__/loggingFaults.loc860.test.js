@@ -94,11 +94,18 @@ describe('warm-ups: the ramp stays lined up whichever way it is started', () => 
     expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: [], resume: 'x' } }, 'sq')).toBeNull();
   });
 
-  test('source: the card and the sheet both load through loadWarmupRows, and the sheet no longer sets a lone warm-up', () => {
+  // RE-POINTED (slice W, 2026-12-18): the ramp sheet is gone, so the card action is the only route and no sheet can set a lone
+  // warm-up either.
+  test('source: the card action loads through loadWarmupRows, and no sheet sets a lone warm-up', () => {
     expect(SCREEN).toMatch(/function loadWarmupRows\(/);
     expect(SCREEN).toMatch(/loadWarmupRows\(rows, 0\)/);
-    expect(SHEETS).toMatch(/loadWarmupRows\(rows, rowIndex\)/);
+    expect(SHEETS).not.toMatch(/loadWarmupRows/);
     expect(/setType: 'warmup'/.test(SHEETS)).toBe(false);
+  });
+  test('a restored ramp keeps an empty warm-up the lifter lined up, and still refuses a malformed one', () => {
+    const ok = restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: [{ weight: 40, reps: 5 }, { weight: '', reps: '' }], resume: null } }, 'sq');
+    expect(ok.rows).toEqual([{ weight: 40, reps: 5 }, { weight: '', reps: '' }]);
+    expect(restoreWarmupQueue({ setType: 'warmup', warmupQueue: { rows: [{ weight: '', reps: 5 }], resume: null } }, 'sq')).toBeNull();
   });
 });
 

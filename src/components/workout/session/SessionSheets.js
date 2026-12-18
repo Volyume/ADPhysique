@@ -15,11 +15,7 @@ import Press from '../../Press';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';
 import { swapAdjacentBlocks } from '../../../lib/reorder';
 import { GLOSSARY } from '../../../lib/coachGlossary';
-import { warmupRamp, barKgFor } from '../../../lib/warmupRamp';
-import { parseDecimalInput } from '../../../lib/parseDecimalInput';
 import { plural } from '../../../lib/displayFormat';
-import SetLockup from '../../SetLockup';
-import { showLoad, unitWord, isPounds } from '../../../lib/gymLoad';
 
 // LOC-1120 (D2, rows R89, R90, R216, R228, R233, R287, R289): the logger's
 // secondary surfaces on the approved kit. Every sheet here is a bottom sheet of
@@ -31,7 +27,6 @@ import { showLoad, unitWord, isPounds } from '../../../lib/gymLoad';
 // under the same names; this component only renders.
 
 const pv = redesignTokens;
-const BARBELL_EQUIPMENT = /barbell/i;
 
 // D35: scrollRef/onScroll/onContentSizeChange are optional and undefined
 // for every sheet except the reorder sheet below -- they come straight
@@ -217,12 +212,6 @@ function SessionSheets({
   setShowSetTypePicker,
   setCurrentSet,
   currentSet,
-  showWarmupRamp,
-  setShowWarmupRamp,
-  loadWarmupRows,
-  rampAnchorRef,
-  barWeight,
-  units,
   showOverflow,
   setShowOverflow,
   menuRows = [],
@@ -236,7 +225,6 @@ function SessionSheets({
   workoutExercises,
   setShowReorderSheet,
   unilateralExercises,
-  cluster,
   canUseLastSession,
   handleUseLastSession,
   isLastExercise,
@@ -449,87 +437,9 @@ function SessionSheets({
           ) : null}
         </WorkoutBottomSheet>
 
-        {/* B8: warm-up set helper. Opens ONLY from the overflow menu (the
-            recorded no-auto-suggest decision stands, pull, never push).
-            Choosing one suggested set loads it into the set entry as a
-            Warm-up via the same setType machinery as the manual picker, and
-            lines up the rows after it. Nothing is logged for the user. */}
-        <WorkoutBottomSheet
-          visible={showWarmupRamp}
-          onClose={() => setShowWarmupRamp(false)}
-          accessibilityLabel="Warm-up sets"
-        >
-          {showWarmupRamp ? (() => {
-            // Working weight: the entry while it holds a working set;
-            // the anchor while the entry holds a ramp row (so reopening
-            // mid-ramp shows the SAME ramp, not one computed from the
-            // warm-up weight).
-            const entryWeight = parseDecimalInput(currentSet.weight);
-            const entryIsWorking = (currentSet.setType ?? 'straight') !== 'warmup';
-            const working = (entryIsWorking && Number.isFinite(entryWeight) && entryWeight > 0)
-              ? entryWeight
-              : rampAnchorRef.current;
-            const isBarbellLift = BARBELL_EQUIPMENT.test(exercise?.equipment || '');
-            const rampUnit = isPounds(units) ? 'lbs' : 'kg';
-            const barKg = barKgFor(barWeight, rampUnit);
-            const rampRow = (row, onPick) => (
-              <OptionRow
-                key={`${row.weight}-${row.reps}`}
-                icon="flame-outline"
-                label="Warm-up"
-                a11y={`${row.isBar ? 'Empty bar' : showLoad(row.weight, units)}, ${row.reps} reps. Load as a warm-up set.`}
-                onPress={() => { hapticsVocab.selection(); onPick(); setShowWarmupRamp(false); }}
-                trailing={row.isBar ? <Type role="detail" tone="muted">Empty bar</Type> : null}
-                lockup={<SetLockup weight={row.weight} reps={row.reps} units={unitWord(units)} style={pv.text.valueSmall} />}
-              />
-            );
-            if (!Number.isFinite(working) || working <= 0) {
-              // C5-P13-04 (D96): this branch used to be a dead end aimed at
-              // the one user who most needs a warm-up: the first-timer, whose
-              // weight IS blank. B8 stands (warm-ups are still never suggested
-              // automatically); this is the pulled sheet answering honestly.
-              // For a barbell lift the empty bar needs no working weight, and
-              // it is the same first row warmupRamp itself produces.
-              return (
-                <>
-                  <SheetHead
-                    title="Warm-up sets"
-                    explainer={isBarbellLift
-                      ? 'No working weight yet. Start with the empty bar, then set your working weight and come back for the rest of the ramp. Warm-ups are saved but not counted in your working-set target.'
-                      : 'Set your working weight on the set card and your warm-up sets appear here. Warm-ups are saved but not counted in your working-set target.'}
-                  />
-                  {isBarbellLift ? (
-                    <View style={styles.rows}>
-                      {rampRow({ weight: barKg, reps: 10, isBar: true }, () => loadWarmupRows([{ weight: barKg, reps: 10, isBar: true }], 0))}
-                    </View>
-                  ) : null}
-                </>
-              );
-            }
-            const rows = warmupRamp(working, { isBarbell: isBarbellLift, barKg, unit: rampUnit });
-            if (rows.length === 0) {
-              return (
-                <SheetHead
-                  title="Warm-up sets"
-                  explainer={`This is light enough to start at ${showLoad(working, units)}. You can begin with your working set today.`}
-                />
-              );
-            }
-            return (
-              <>
-                <SheetHead
-                  title="Warm-up sets"
-                  explainer={`Working up to ${showLoad(working, units)}. Choose a warm-up set to load it, then tap Log warm-up. Warm-ups are saved but not counted in your working-set target.`}
-                />
-                <View style={styles.rows}>
-                  {/* The picked row loads and the rows after it are lined up
-                      behind it (LOC-860), as the card does. */}
-                  {rows.map((row, rowIndex) => rampRow(row, () => loadWarmupRows(rows, rowIndex)))}
-                </View>
-              </>
-            );
-          })() : null}
-        </WorkoutBottomSheet>
+        {/* The warm-up ramp sheet that used to sit here is gone (slice W, 2026-12-18): "Add warm-up sets" above the set table
+            lines the ramp up in one tap, so no second route (More, then Warm-up sets) is left. Warm-ups are still pull, never
+            push, and nothing is logged for the user. */}
 
         {/* Exercise overflow sheet (COMP-001): secondary and destructive
             exercise actions, off the permanent surface. Remove keeps its
@@ -648,26 +558,6 @@ function SessionSheets({
                     onPress={() => {
                       setShowOverflow(false);
                       handleUnilateralAnswer(exercise.id, !isUnilateral);
-                    }}
-                  />
-                ) : null}
-                {/* B8 gym basics, strictly pull: the warm-up helper never
-                    auto-appears. Hidden mid-cluster: a ramp-row tap rewrites
-                    the entry's weight AND set type, and finishCluster commits
-                    from the live entry, so the one-tap path would mislog the
-                    whole cluster as a light warm-up. */}
-                {!cluster && (!exercise?.exerciseType || exercise.exerciseType === 'weight_reps' || exercise.exerciseType === 'weighted_bodyweight') ? (
-                  <OptionRow
-                    icon="flame-outline"
-                    label="Warm-up sets"
-                    detail="Suggested light sets up to today's working weight."
-                    onPress={() => {
-                      setShowOverflow(false);
-                      const w = parseDecimalInput(currentSet.weight);
-                      if ((currentSet.setType ?? 'straight') !== 'warmup' && Number.isFinite(w) && w > 0) {
-                        rampAnchorRef.current = w;
-                      }
-                      setShowWarmupRamp(true);
                     }}
                   />
                 ) : null}

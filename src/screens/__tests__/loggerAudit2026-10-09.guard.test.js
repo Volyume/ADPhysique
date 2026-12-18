@@ -87,7 +87,7 @@ describe('the second logger audit stays fixed', () => {
     // 2026-10-11 rule that notes never pop up while typing still holds.
     expect(SRC).toContain('onLongPressRow: openLoggedRowSheet,');
     expect(SRC).toContain('onLongPressRow: openNextRowSheet,');
-    expect(SRC.match(/holdOff: inputOpen,/g)).toHaveLength(3);
+    expect(SRC.match(/holdOff: inputOpen,/g)).toHaveLength(4); // logged, next, pending, queued warm-up
   });
 
   test('D5: the logged row carries its note and a saved note stays in the row', () => {
