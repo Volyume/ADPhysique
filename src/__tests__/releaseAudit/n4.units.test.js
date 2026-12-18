@@ -18,9 +18,9 @@
 const fs = require('fs');
 const path = require('path');
 import {
-  lbToKg, kgToEntryText, entryTextToKg, entryTextToStoredKg, kgToUnit, showLoad, showSet, gymUnitFor,
+  lbToKg, kgToEntryText, entryTextToKg, entryTextToStoredKg, showLoad, showSet, gymUnitFor,
 } from '../../lib/gymLoad';
-import { kgToLb, kg as fmtKg, loadTotal } from '../../lib/format';
+import { kgToLb, loadTotal } from '../../lib/format';
 import { plateCaption } from '../../lib/plateCaption';
 import { barKgFor } from '../../lib/warmupRamp';
 import { formatLoad } from '../../lib/displayFormat';
