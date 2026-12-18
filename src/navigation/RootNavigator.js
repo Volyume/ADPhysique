@@ -2364,6 +2364,19 @@ export default function RootNavigator() {
           } catch (_) {}
           setSession(session);
           setUser(session?.user ?? null);
+          // Release audit 4.3.0 (P2): with no signed-in user the home-screen
+          // widgets must hold the empty snapshot, never the last account's next
+          // routine, weekly count or friends count. SIGNED_OUT covers sign-out,
+          // account switch (A out before B in), account deletion and a session
+          // that died without a clean sign-out; INITIAL_SESSION with no session
+          // covers a cold start while signed out. Fire-and-forget and
+          // best effort: it never throws and never delays sign-out.
+          if (!session?.user?.id && (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION')) {
+            try {
+              // eslint-disable-next-line global-require
+              require('../lib/widgets/storage').clearWidgetSnapshot().catch(() => {});
+            } catch (_) { /* widget bridge unavailable: nothing to clear */ }
+          }
           // B2: a session that comes back through a token refresh (the B1
           // offline recovery) never runs the enter pipeline below, so it
           // never resolved consent. Re-run the same read when it is still
