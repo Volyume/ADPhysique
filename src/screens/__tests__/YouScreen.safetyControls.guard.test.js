@@ -13,10 +13,12 @@ const end = src.indexOf('</View>', start);
 const section = src.slice(start, end);
 
 describe('F-123 safety controls in one place', () => {
-  it('holds Goal lock, Wellbeing check and Calmer coaching together', () => {
+  it('holds Goal lock and Wellbeing check together; Calmer coaching is not a Coach row (LOC-882 D2, R174)', () => {
     expect(section).toMatch(/label="Goal lock"/);
     expect(section).toMatch(/label="Wellbeing check"/);
-    expect(section).toMatch(/label="Calmer coaching"[\s\S]*navigate\('SettingsCoaching'\)/);
+    expect(src).not.toMatch(/label="Calmer coaching"/);
+    const settings = fs.readFileSync(path.join(__dirname, '..', 'SettingsScreen.js'), 'utf8');
+    expect(settings).toMatch(/navigate\('SettingsCoaching'\)/); // calm mode stays one tap from Settings
   });
 
   it('is never gated', () => {

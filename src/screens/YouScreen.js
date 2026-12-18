@@ -14,11 +14,12 @@
  *     screening score and a failed read);
  *   - one grey panel row: the weekly check-in with its real status or due day, or this
  *     week's decision once it exists, with whether the plan changed or a change is waiting to apply;
- *   - Safety checks (Goal lock, Wellbeing check, Calmer coaching), near the top (F-123);
  *   - Your week and Past decisions. There is no Progress row: Progress is its own tab, so a Coach row
  *     that only opened it was a redundant shortcut (LOC-1118, owner brief section 7: "Remove the
  *     redundant Progress shortcut now that Progress has its own dedicated tab");
- *   - Your coaching setup, Community and profile (compact hairline rows).
+ *   - Your coaching setup, then Safety checks (Goal lock, Wellbeing check; LOC-882 D2: Calmer coaching is
+ *     reached from Settings, Coaching, as the approved frame has no row for it), then Community and profile
+ *     (compact hairline rows).
  * The Today weigh-in trend door (`focusWeightTrend`) is routed to the Progress tab by
  * navigation/shellRouting.js, so Coach never receives it.
  */
@@ -429,36 +430,6 @@ export default function YouScreen({ navigation }) {
           </Card>
         )}
 
-        {/* F-123 (owner answer 11 Dec 2026, LOC-876 gap-list: "a visible entry near the top of You"): the
-            safety section sits directly under this week's panel, above Your week and the coaching setup,
-            so the controls are found without scrolling. The rows themselves are unchanged and ungated.
-            W-8 / C5-P7-07 (D96): this section is tier-blind and reachable without coaching set up: both rows
-            are guardrail INPUTS (the SCOFF score the safety system reads, the ED-pattern threshold), and
-            YouScreen is the ONLY route to WellbeingCheckScreen. No screen, question, score, threshold, flag
-            or floor is changed by its wording. */}
-        <View style={styles.section}>
-          <SectionLabel variant="title" heading>Safety checks</SectionLabel>
-          <NavRow
-            first
-            label="Goal lock"
-            sub={GOAL_LOCK_ROW_SUB}
-            onPress={() => navigation.navigate('GoalLockConsent', { editMode: true })}
-          />
-          <NavRow
-            label="Wellbeing check"
-            sub={WELLBEING_ROW_SUB}
-            onPress={() => navigation.navigate('WellbeingCheck')}
-          />
-          {/* F-123 (LOC-876, owner s6): the calm-mode control joins the two safety rows so every safety
-              control is in one visible place. The row opens Coaching settings; the switch and its
-              behaviour stay there unchanged. */}
-          <NavRow
-            label="Calmer coaching"
-            sub="Turn calm mode on or off"
-            onPress={() => navigation.navigate('SettingsCoaching')}
-          />
-        </View>
-
         <View style={styles.rows}>
           <NavRow
             first
@@ -501,6 +472,28 @@ export default function YouScreen({ navigation }) {
             ) : null}
           </View>
         ) : null}
+
+        {/* LOC-882 D2 (R174, "Restore the approved compact grouping"): the safety section sits after the coaching
+            setup, as the approved Coach frame draws it, with its two rows only. Calmer coaching is not a Coach
+            row; calm mode is unchanged and stays reachable from Settings, Coaching. The rows are ungated.
+            W-8 / C5-P7-07 (D96): this section is tier-blind and reachable without coaching set up: both rows
+            are guardrail INPUTS (the SCOFF score the safety system reads, the ED-pattern threshold), and
+            YouScreen is the ONLY route to WellbeingCheckScreen. No screen, question, score, threshold, flag
+            or floor is changed by its wording. */}
+        <View style={styles.section}>
+          <SectionLabel variant="title" heading>Safety checks</SectionLabel>
+          <NavRow
+            first
+            label="Goal lock"
+            sub={GOAL_LOCK_ROW_SUB}
+            onPress={() => navigation.navigate('GoalLockConsent', { editMode: true })}
+          />
+          <NavRow
+            label="Wellbeing check"
+            sub={WELLBEING_ROW_SUB}
+            onPress={() => navigation.navigate('WellbeingCheck')}
+          />
+        </View>
 
         <View style={styles.section}>
           <SectionLabel variant="title" heading>Community and profile</SectionLabel>

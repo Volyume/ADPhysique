@@ -105,16 +105,15 @@ describe('YouScreen coach hub load state', () => {
     expect(FULL_SOURCE.slice(rowAt, rowAt + 200)).toContain('navigateCrossTab(navigation, COMMUNITY_TARGET.tab, COMMUNITY_TARGET.screen)');
   });
 
-  // RE-PINNED (F-123, owner answer 11 Dec 2026, LOC-1218): Safety checks sits directly under the
-  // panel row, "a visible entry near the top of You", above Your week and the coaching setup.
-  test('the sections run in the approved order: status, the panel row, Safety checks, Your week, Your coaching setup, Community and profile', () => {
+  // RE-PINNED (LOC-882 D2, R174 "Restore the approved compact grouping"): the approved Coach frame order.
+  test('the sections run in the approved order: status, the panel row, Your week, Your coaching setup, Safety checks, Community and profile', () => {
     const at = (needle) => source.indexOf(needle);
     const order = [
       at('testID="coach-status"'),
       at('<Card padding="md" style={styles.panel}>'),
-      at('<SectionLabel variant="title" heading>Safety checks</SectionLabel>'),
       at('label="Your week"'),
       at('<SectionLabel variant="title" heading>Your coaching setup</SectionLabel>'),
+      at('<SectionLabel variant="title" heading>Safety checks</SectionLabel>'),
       at('<SectionLabel variant="title" heading>Community and profile</SectionLabel>'),
     ];
     for (const i of order) expect(i).toBeGreaterThan(-1);
