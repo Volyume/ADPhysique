@@ -322,3 +322,24 @@ describe('slice 4: the More sheet groups its rows', () => {
     });
   });
 });
+
+// ─── Gym unit follows the person's own choice (merge of main, 2026-12-18) ───────────────────────────────────────────
+describe('the weight column header follows the gym unit', () => {
+  beforeEach(async () => { await require('@react-native-async-storage/async-storage').default.clear(); });
+  const header = (tree) => {
+    const texts = JSON.stringify(tree.toJSON());
+    return { kg: /"kg"/.test(texts), lb: /"lb"/.test(texts) };
+  };
+  test('kilograms by default', async () => {
+    await withScreen({ ...baseState(1, 3), gymUnits: 'kg' }, async (tree) => {
+      expect(header(tree)).toEqual({ kg: true, lb: false });
+    });
+  });
+  test('pounds when the person chose Pounds: the header says lb, never kg', async () => {
+    await withScreen({ ...baseState(1, 3), gymUnits: 'lbs', userProfile: { firstName: 'A', gymUnits: 'lbs' } }, async (tree) => {
+      const h = header(tree);
+      expect(h.lb).toBe(true);
+      expect(h.kg).toBe(false);
+    });
+  });
+});
