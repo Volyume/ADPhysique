@@ -240,7 +240,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
           <EmptyState
             icon="calendar"
             title="No entries yet"
-            text="After your first weekly check-in, each week's decisions will appear here, including what stayed the same. Your first check-in opens once your coach has a few days of training and weigh-ins to go on."
+            text="After your first weekly check-in, each week's decisions will appear here, including what stayed the same. You can check in any time: a check-in now keeps your targets the same while your coach builds a baseline from a few days of training and weigh-ins."
             compact
           />
         )}

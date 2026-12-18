@@ -466,8 +466,10 @@ describe('Load: one card, the person\'s units, like for like (item 6, CS-1, CS-6
 
   test('a pounds user never reads "kg" in the load card', () => {
     const all = texts(render({}, { units: 'lbs' }));
-    expect(all).toContain('9,598 lb so far this week');
-    expect(all).toContain('4-week average: 16,406 lb a week');
+    // The loads are STORED kilograms; the card converts for pounds (LOC-1210, F-174), so
+    // 9,598 kg reads 21,160 lb. The old figures pinned kilograms printed under a pound label.
+    expect(all).toContain('21,160 lb so far this week');
+    expect(all).toContain('4-week average: 36,169 lb a week');
     expect(all).toContain('Each bar is one week, in lb');
     expect(all.join(' | ')).not.toMatch(/\bkg\b/);
   });

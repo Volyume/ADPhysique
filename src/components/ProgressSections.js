@@ -6,7 +6,7 @@ import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import InfoTooltip from './InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
-import { formatNumber, formatWithUnit, unitLabel } from '../lib/format';
+import { formatNumber, isPoundUnit, loadIn, loadTotal, unitLabel } from '../lib/format';
 import { workloadTakeaway } from '../lib/chartWindows';
 import { LOAD_IN_LINE_MIN, LOAD_ABOVE_MIN } from '../lib/trainingLoad';
 import { localDayKey, localDayKeysEndingAt } from '../lib/dayKey';
@@ -278,7 +278,7 @@ function loadBarLabel(label) {
  * Props:
  *   bars        [{ value, label }] oldest to newest, the last being this week so
  *               far (useProgressData.mesoTonnage); values are in the person's
- *               own unit, because gym weight is stored in it and never converted
+ *               stored kilograms (format.loadTotal converts them for pounds)
  *   unit        'kg' | 'lbs', the person's unit, printed on every kilogram or
  *               pound figure (CS-1)
  *   comparison  trainingLoad.likeForLikeLoad's result, or null
@@ -296,14 +296,14 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
   const weeksN = Number.isFinite(average?.weeksOfData) && average.weeksOfData > 0 ? Math.round(average.weeksOfData) : null;
   const showAverage = weeksN != null && Number.isFinite(average?.chronic) && average.chronic > 0;
   const spoken = `Weight lifted each week, ${list
-    .map((b, i) => `${i === list.length - 1 ? 'this week so far' : loadBarLabel(b.label).toLowerCase()} ${formatWithUnit(formatNumber(b.value), unit)}`)
+    .map((b, i) => `${i === list.length - 1 ? 'this week so far' : loadBarLabel(b.label).toLowerCase()} ${loadTotal(b.value, unit)}`)
     .join(', ')}.`;
 
   return (
     <Card style={styles.loadCard}>
       <View style={styles.rowBetween}>
         <Text style={[styles.loadHeadline, live.loadHeadline]}>
-          {formatWithUnit(formatNumber(current), unit)} so far this week
+          {loadTotal(current, unit)} so far this week
         </Text>
         {/* D204: the plan sets each session; this is a picture of how the load
             is moving. The comparison's words and the average are explained here
@@ -326,7 +326,7 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
           const height = b.value > 0 ? Math.max(LOAD_BAR_MIN, Math.round((b.value / top) * LOAD_BAR_AREA)) : LOAD_BAR_MIN;
           return (
             <View key={b.label ?? i} style={styles.loadBarCol}>
-              <Text style={[styles.loadBarValue, live.loadBarValue]}>{formatNumber(b.value)}</Text>
+              <Text style={[styles.loadBarValue, live.loadBarValue]}>{formatNumber(isPoundUnit(unit) ? Math.round(loadIn(b.value, unit)) : b.value)}</Text>
               <View style={styles.loadBarPlot}>
                 <View style={[styles.loadBar, live.loadBar, { height }]} />
               </View>
@@ -346,7 +346,7 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
       <LoadComparison data={comparison} />
       {showAverage ? (
         <Text style={[styles.loadAverage, live.loadAverage]}>
-          {`${weeksN}-week average: ${formatWithUnit(formatNumber(average.chronic), unit)} a week`}
+          {`${weeksN}-week average: ${loadTotal(average.chronic, unit)} a week`}
         </Text>
       ) : null}
     </Card>

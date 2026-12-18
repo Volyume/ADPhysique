@@ -27,19 +27,20 @@ const SRC = fs.readFileSync(
 
 describe('a submitted check-in can never be reported as late (founder 2026-08-03)', () => {
   test('the ladder consults alreadyDone for the day-late case', () => {
-    expect(SRC).toMatch(/else if \(dayLate && alreadyDone\) \{/);
+    expect(SRC).toMatch(/if \(dayLate && alreadyDone\) \{/);
     expect(SRC).toMatch(/setGateState\('already_done'\)/);
   });
 
   test('it resolves BEFORE every data gate, so none can demand action on a done cycle', () => {
-    // Order in source: the alreadyDone branch must appear before the
-    // too_soon (daysToWait), need_weights and day_late resolutions.
-    const ladderStart = SRC.indexOf("else if (dayLate && alreadyDone)");
+    // LOC-1205 (F-066): the data gates are gone (an early check-in opens the form), so the alreadyDone branch is
+    // the only thing that can stop the form, and it still comes first.
+    const ladderStart = SRC.indexOf("if (dayLate && alreadyDone)");
     expect(ladderStart).toBeGreaterThan(-1);
     const after = SRC.slice(ladderStart);
-    for (const laterGate of ["daysToWait > 0", "setGateState('need_weights')", "setGateState('day_late')"]) {
-      expect(after).toContain(laterGate);
+    for (const goneGate of ["setGateState('need_weights')", "setGateState('day_late')", "setGateState('too_soon')", "setGateState('wrong_day')"]) {
+      expect(SRC).not.toContain(goneGate);
     }
+    expect(after).toContain("setGateState('open')");
   });
 
   test('the already_done state renders a calm confirmation, not a demand', () => {
@@ -50,7 +51,7 @@ describe('a submitted check-in can never be reported as late (founder 2026-08-03
   });
 
   test('it routes to the coach review the submission produced', () => {
-    const block = SRC.split("gateState === 'already_done'")[1].split("gateState === 'day_late'")[0];
+    const block = SRC.split("gateState === 'already_done'")[1].split("gateState === 'load_error'")[0];
     expect(block).toContain("navigation.navigate('CoachOutput'");
     expect(block).toContain('localWeekStartMs(weekAnchorMs)');
   });
@@ -62,8 +63,8 @@ describe('a submitted check-in can never be reported as late (founder 2026-08-03
     expect(SRC).toContain('You have checked in this week. Your answers are loaded. Edit them and resubmit to update.');
   });
 
-  test('the genuinely-missed day_late gate still exists for users who did miss it', () => {
-    expect(SRC).toMatch(/setGateState\('day_late'\)/);
-    expect(SRC).toContain('Check in anyway');
+  test('a one-day-late visit to a week that is not done opens the form, with no gate page (LOC-1205, F-066)', () => {
+    expect(SRC).not.toContain("gateState === 'day_late'");
+    expect(SRC).not.toContain('Wait for {dayName}');
   });
 });

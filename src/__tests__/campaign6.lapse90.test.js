@@ -164,7 +164,7 @@ describe('LAPSE E2E: the coach answers conservatively, with no shame and no fake
 describe('LAPSE E2E: the documented protections hold at the session level', () => {
   test('the 14-day gates from D97-4/5/8/10 are all present (absence is never evidence)', () => {
     expect(read('lib/algorithms.js')).toMatch(/feedbackRecent &&/);
-    expect(read('screens/CoachOutputScreen.js')).toMatch(/isAdjacent/);
+    expect(read('lib/offTargetChain.js')).toMatch(/isAdjacent/); // LOC-1205: moved out of the screen
     expect(read('lib/blockAdvisor.js')).toMatch(/\(isPro && latestIsCurrent\) \? detectSignals\(checkins\) : \[\]/);
     // LOC-876 s5: the walk's one-week bound moved into pendingApplyKeys,
     // which the walk reads; same bound, older outputs yield no key.

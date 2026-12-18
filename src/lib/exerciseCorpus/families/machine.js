@@ -948,7 +948,7 @@ export default [
     execution: "Tilt your head sideways against the pad, then return slowly to the centre.",
     watch: "Turning your head rather than tilting it sideways misses the muscles down the side of the neck.",
   },
-  // Register D227 (2026-10-12, "Mens Physique Off Season - Allan", spec A3):
+  // Register D227 (2026-10-12, "Mens Physique Off Season", spec A3):
   // the neutral-grip pulldown machine the founder's plan lists as a stand-in
   // for the V-bar pulldown. Specialist tier, as the other D227 rows.
   {

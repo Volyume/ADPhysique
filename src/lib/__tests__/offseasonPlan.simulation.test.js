@@ -1,6 +1,6 @@
 /**
- * offseasonAllan.simulation.test.js -- register D227, spec G1: a 16-week
- * simulated off-season on "Mens Physique Off Season - Allan", run through the
+ * offseasonPlan.simulation.test.js -- register D227, spec G1: a 16-week
+ * simulated off-season on "Mens Physique Off Season", run through the
  * REAL coach code on real SQLite (node:sqlite, the real init path, the real
  * exercise and plan seeds, the logger's own resolver, the check-in's own
  * resolve and Apply writes, the coach's atomic apply, the reduction triggers'
@@ -87,7 +87,7 @@ const {
 const { computePlanEffectiveLines } = require('../sessionEffective');
 const { applyReintroductionRamp } = require('../capability/reintroduction');
 const { seedExercisesIfNeeded } = require('../seedExercises');
-const { seedRoutinesIfNeeded } = require('../seedRoutines');
+const { seedRoutinesIfNeeded, LIBRARY_PLANS, AUTHORED_PRIVATE_PLAN_ENTRY } = require('../seedRoutines');
 const { getSessionWeeklyAllocation } = require('../sessionAdjustments');
 const { resolveCheckinPlan, writeCheckinPlan } = require('../checkinPlan');
 const {
@@ -97,7 +97,7 @@ const {
 const { authoredSwapOptions } = require('../library/authored');
 const { buildEvidencePacket, resolveSetPrescription } = require('../livePrescription');
 
-const NAME = 'Mens Physique Off Season - Allan';
+const NAME = 'Mens Physique Off Season';
 const U = 'user-d227-sim';
 const DAY = 24 * 60 * 60 * 1000;
 const { addLocalCalendarDays } = require('../dayKey');
@@ -212,6 +212,7 @@ async function logSession({ routineId, weekId, mesocycleId, daysAgo, exerciseId,
 beforeAll(async () => {
   conn = await db();
   await seedExercisesIfNeeded();
+  LIBRARY_PLANS.push(AUTHORED_PRIVATE_PLAN_ENTRY); // F-059: not in the production library
   await seedRoutinesIfNeeded('user-d227-sim-seed');
   const libPlan = (await getLibraryPlans()).find((p) => p.name === NAME);
   copy = await copyPlanFromLibrary(libPlan.id, U);

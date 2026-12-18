@@ -3,6 +3,7 @@ import { NavigationContainer, createNavigationContainerRef } from '@react-naviga
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import { StackActions } from '@react-navigation/native';
+import { gymUnitFor } from '../lib/gymLoad';
 import { safeGetStateFromPath } from './safeGetStateFromPath';
 export const navigationRef = createNavigationContainerRef();
 import { View, ScrollView, StyleSheet, AppState } from 'react-native';
@@ -2113,11 +2114,14 @@ export default function RootNavigator() {
                   // eslint-disable-next-line global-require
                   const { migrateProfileGoals } = require('../lib/coachingGoals');
                   const profile = migrateProfileGoals(JSON.parse(raw));
+                  // The gym unit is derived from the body unit in the same
+                  // write, never read from the stored profile (F-174).
+                  const hydratedBodyUnits = profile?.bodyWeightUnits || useAppStore.getState().bodyWeightUnits;
                   useAppStore.setState({
                     userProfile: profile,
-                    units: profile?.units || useAppStore.getState().units,
+                    units: gymUnitFor(hydratedBodyUnits),
                     barWeight: profile?.barWeight || useAppStore.getState().barWeight,
-                    bodyWeightUnits: profile?.bodyWeightUnits || useAppStore.getState().bodyWeightUnits,
+                    bodyWeightUnits: hydratedBodyUnits,
                   });
                 }
               } catch (_) {

@@ -1,5 +1,5 @@
 /**
- * offseasonAllan.test.js -- register D227, "Mens Physique Off Season - Allan".
+ * offseasonPlan.test.js -- register D227, "Mens Physique Off Season".
  *
  * What this suite pins, against the REAL definition, corpus and serve code
  * (no stand-ins), and why each fails loudly:
@@ -24,7 +24,7 @@
  *   7. House copy rules: no em dash, no citations, none of the personal items
  *      D227 point 4 keeps out of the library copy.
  */
-const { OFFSEASON_ALLAN } = require('../offseasonAllan');
+const { OFFSEASON_PLAN } = require('../offseasonPlan');
 const {
   authoredServedWeek, authoredRirLadder, authoredWeeklyTargets, authoredWeeklyByMuscle,
   authoredSwapOptions, authoredClosedIds, authoredSubstituteFilter, authoredEffortText,
@@ -89,11 +89,11 @@ const BY_ID = new Map(LIBRARY.map((r) => [r.id, r]));
 // The facts as the seed builds them, against routines whose rows hold the
 // main exercises in order.
 function buildFacts() {
-  const routines = OFFSEASON_ALLAN.sessions.map((s, i) => ({
+  const routines = OFFSEASON_PLAN.sessions.map((s, i) => ({
     routineId: `r${i + 1}`,
     rows: s.exercises.map((e, j) => ({ routineExerciseId: `re${i + 1}_${j + 1}`, exerciseId: BY_NAME[e.name]?.id ?? null })),
   }));
-  return buildAuthoredFacts(OFFSEASON_ALLAN, { routines, exerciseByName: BY_NAME });
+  return buildAuthoredFacts(OFFSEASON_PLAN, { routines, exerciseByName: BY_NAME });
 }
 
 const allSlots = (facts) => facts.authored.sessions.flatMap((s) => s.exercises.map((x) => ({ session: s, slot: x })));
@@ -118,15 +118,15 @@ function servedWeek(facts, { block = 1, week, isDeload = false, mesocycleId = nu
 
 describe('the definition is the founder\'s plan as ruled (A2, A5, A6)', () => {
   test('sessions and exercises in the document\'s order, under the app names', () => {
-    expect(OFFSEASON_ALLAN.name).toBe('Mens Physique Off Season - Allan');
-    expect(OFFSEASON_ALLAN.sessions.map((s) => [s.name, s.exercises.map((e) => e.name)])).toEqual(A2);
-    expect(OFFSEASON_ALLAN.tags.split(' ')).toEqual(expect.arrayContaining(['gender:men', 'goal:mens_physique', 'equipment:machines_cables', 'authored']));
+    expect(OFFSEASON_PLAN.name).toBe('Mens Physique Off Season');
+    expect(OFFSEASON_PLAN.sessions.map((s) => [s.name, s.exercises.map((e) => e.name)])).toEqual(A2);
+    expect(OFFSEASON_PLAN.tags.split(' ')).toEqual(expect.arrayContaining(['gender:men', 'goal:mens_physique', 'equipment:machines_cables', 'authored']));
   });
 
   test('every cell of the A5 set table, exactly', () => {
-    const keys = OFFSEASON_ALLAN.sessions.flatMap((s) => s.exercises.map((e) => e.key));
+    const keys = OFFSEASON_PLAN.sessions.flatMap((s) => s.exercises.map((e) => e.key));
     expect(keys).toEqual(A5.map((r) => r[0]));
-    for (const s of OFFSEASON_ALLAN.sessions) {
+    for (const s of OFFSEASON_PLAN.sessions) {
       for (const e of s.exercises) {
         const row = A5_BY_KEY.get(e.key);
         expect([e.key, e.sets.health, e.sets.ramp1, e.sets.ramp2, e.sets.growth, e.sets.reduction]).toEqual(row);
@@ -137,7 +137,7 @@ describe('the definition is the founder\'s plan as ruled (A2, A5, A6)', () => {
   test('phase totals: Health 63, Ramp 1 71, Ramp 2 80, Growth 93, Reduction 47', () => {
     const sum = (col) => A5.reduce((a, r) => a + r[COL[col]], 0);
     expect([sum('health'), sum('ramp1'), sum('ramp2'), sum('growth'), sum('reduction')]).toEqual([63, 71, 80, 93, 47]);
-    const fromDef = (phase) => OFFSEASON_ALLAN.sessions.flatMap((s) => s.exercises).reduce((a, e) => a + e.sets[phase], 0);
+    const fromDef = (phase) => OFFSEASON_PLAN.sessions.flatMap((s) => s.exercises).reduce((a, e) => a + e.sets[phase], 0);
     expect(['health', 'ramp1', 'ramp2', 'growth', 'reduction'].map(fromDef)).toEqual([63, 71, 80, 93, 47]);
   });
 
@@ -163,10 +163,10 @@ describe('the definition is the founder\'s plan as ruled (A2, A5, A6)', () => {
     const { facts } = buildFacts();
     expect(authoredRirLadder(facts, 1)).toEqual([2, 2, 1, 1, 1, 1, 1, 3]);
     expect(authoredRirLadder(facts, 2)).toEqual([1, 1, 1, 1, 1, 1, 1, 3]);
-    expect(OFFSEASON_ALLAN.phases.ramp1).toMatchObject({ compound: [2, 2], isolation: [1, 2] });
-    expect(OFFSEASON_ALLAN.phases.ramp2).toMatchObject({ compound: [2, 2], isolation: [1, 1] });
-    expect(OFFSEASON_ALLAN.phases.growth).toMatchObject({ compound: [1, 2], isolation: [0, 1] });
-    expect(OFFSEASON_ALLAN.phases.reduction).toMatchObject({ compound: [3, 3], isolation: [2, 3] });
+    expect(OFFSEASON_PLAN.phases.ramp1).toMatchObject({ compound: [2, 2], isolation: [1, 2] });
+    expect(OFFSEASON_PLAN.phases.ramp2).toMatchObject({ compound: [2, 2], isolation: [1, 1] });
+    expect(OFFSEASON_PLAN.phases.growth).toMatchObject({ compound: [1, 2], isolation: [0, 1] });
+    expect(OFFSEASON_PLAN.phases.reduction).toMatchObject({ compound: [3, 3], isolation: [2, 3] });
     expect(authoredEffortText(facts, 'compound', 'ramp1')).toBe('Stop 2 reps before you could not do another.');
     expect(authoredEffortText(facts, 'isolation', 'ramp1')).toBe('Stop 1 to 2 reps before you could not do another.');
     expect(authoredEffortText(facts, 'isolation', 'growth')).toBe('Stop 0 to 1 reps short. The last set may go to failure.');
@@ -176,22 +176,22 @@ describe('the definition is the founder\'s plan as ruled (A2, A5, A6)', () => {
   // legs check-in (D4) can take hamstrings to 5 a week through it; the leg
   // extension's is 4 for the same reason (quads up to 7).
   test('caps (C1, H1): laterals up to 7, leg curl 5, leg extension 4, calves 4, the session caps', () => {
-    const def = OFFSEASON_ALLAN.sessions.flatMap((s) => s.exercises);
+    const def = OFFSEASON_PLAN.sessions.flatMap((s) => s.exercises);
     for (const e of def.filter((x) => x.muscle === 'side_delts')) expect(e.cap).toBe(7);
     expect(def.find((x) => x.key === 'd3.seated_leg_curl').cap).toBe(5);
     expect(def.find((x) => x.key === 'd3.leg_extension').cap).toBe(4);
     expect(def.find((x) => x.key === 'd3.standing_calf').cap).toBe(4);
     // No cap is ever below the founder's own Growth number.
     for (const e of def) expect(e.cap).toBeGreaterThanOrEqual(e.sets.growth);
-    expect(OFFSEASON_ALLAN.sessionCaps).toEqual({ side_delts: { direct: 7 }, back: { direct: 10, fractional: 12 }, chest: { direct: 10 } });
+    expect(OFFSEASON_PLAN.sessionCaps).toEqual({ side_delts: { direct: 7 }, back: { direct: 10, fractional: 12 }, chest: { direct: 10 } });
   });
 });
 
 describe('seeding resolves every name (A3)', () => {
   test('every main exercise, substitution and the optional trial is a LIVE corpus row', () => {
     const names = [
-      ...OFFSEASON_ALLAN.sessions.flatMap((s) => s.exercises.flatMap((e) => [e.name, ...e.subs])),
-      ...OFFSEASON_ALLAN.optional.map((o) => o.name),
+      ...OFFSEASON_PLAN.sessions.flatMap((s) => s.exercises.flatMap((e) => [e.name, ...e.subs])),
+      ...OFFSEASON_PLAN.optional.map((o) => o.name),
     ];
     const bad = names.filter((n) => { const e = CORPUS_BY_NAME.get(n); return !e || e.retiredInto; });
     expect(bad).toEqual([]);
@@ -228,13 +228,13 @@ describe('seeding resolves every name (A3)', () => {
   test('a name the library has not got yet is reported, never silently dropped', () => {
     const byName = { ...BY_NAME };
     delete byName['Cable Preacher Curl'];
-    const routines = OFFSEASON_ALLAN.sessions.map((s, i) => ({ routineId: `r${i}`, rows: [] }));
-    const { unresolved } = buildAuthoredFacts(OFFSEASON_ALLAN, { routines, exerciseByName: byName });
+    const routines = OFFSEASON_PLAN.sessions.map((s, i) => ({ routineId: `r${i}`, rows: [] }));
+    const { unresolved } = buildAuthoredFacts(OFFSEASON_PLAN, { routines, exerciseByName: byName });
     expect(unresolved).toEqual(['Cable Preacher Curl']);
   });
 
   test('the library entry stores Ramp 1 sets, the ranges, rest and notes', () => {
-    const entry = authoredLibraryEntry(OFFSEASON_ALLAN);
+    const entry = authoredLibraryEntry(OFFSEASON_PLAN);
     expect(entry.workouts.map((w) => w.name)).toEqual(A2.map((s) => s[0]));
     const flat = entry.workouts.flatMap((w) => w.exercises);
     expect(flat.map((e) => e.sets)).toEqual(A5.map((r) => r[COL.ramp1]));
@@ -244,7 +244,7 @@ describe('seeding resolves every name (A3)', () => {
       expect(e.rest % 15).toBe(0);
       expect(typeof e.notes).toBe('string');
     }
-    expect(authoredDefinitionFor('Mens Physique Off Season - Allan')).toBe(OFFSEASON_ALLAN);
+    expect(authoredDefinitionFor('Mens Physique Off Season')).toBe(OFFSEASON_PLAN);
     expect(authoredDefinitionFor('Aesthetic Upper Rotation')).toBeNull();
   });
 });
@@ -334,7 +334,7 @@ describe('the closed exercise list (F1)', () => {
 
   test('the closed list is the main exercises, their listed substitutions and the optional trial, nothing else', () => {
     const expected = new Set([
-      ...OFFSEASON_ALLAN.sessions.flatMap((s) => s.exercises.flatMap((e) => [e.name, ...e.subs])),
+      ...OFFSEASON_PLAN.sessions.flatMap((s) => s.exercises.flatMap((e) => [e.name, ...e.subs])),
       'Machine Shoulder Press',
     ].map((n) => BY_NAME[n].id));
     expect([...closed].sort()).toEqual([...expected].sort());
@@ -435,9 +435,9 @@ describe('the plan screen says only what is true of an authored plan', () => {
 
 describe('house copy rules (A4)', () => {
   const texts = [
-    OFFSEASON_ALLAN.description,
-    ...OFFSEASON_ALLAN.sessions.flatMap((s) => [s.name, ...s.exercises.map((e) => e.notes)]),
-    ...OFFSEASON_ALLAN.optional.map((o) => o.notes),
+    OFFSEASON_PLAN.description,
+    ...OFFSEASON_PLAN.sessions.flatMap((s) => [s.name, ...s.exercises.map((e) => e.notes)]),
+    ...OFFSEASON_PLAN.optional.map((o) => o.notes),
   ];
 
   test('no em dash, no citations, no personal items', () => {
@@ -450,16 +450,16 @@ describe('house copy rules (A4)', () => {
 
   test('the warm-up line is on the first exercise of Days 1, 2 and 4, and the partials line only on calves, laterals and leg curls', () => {
     const warm = 'Warm up with 2 light sets of cable external rotation and 1 to 2 very light sets of this exercise.';
-    const firsts = OFFSEASON_ALLAN.sessions.map((s) => s.exercises[0].notes.startsWith(warm));
+    const firsts = OFFSEASON_PLAN.sessions.map((s) => s.exercises[0].notes.startsWith(warm));
     expect(firsts).toEqual([true, true, false, true]);
-    const partials = OFFSEASON_ALLAN.sessions.flatMap((s) => s.exercises)
+    const partials = OFFSEASON_PLAN.sessions.flatMap((s) => s.exercises)
       .filter((e) => /partial reps/.test(e.notes)).map((e) => e.key);
     expect(partials.sort()).toEqual(['d1.cable_lateral', 'd2.machine_lateral', 'd3.cable_lateral', 'd3.seated_leg_curl', 'd3.standing_calf', 'd4.machine_lateral']);
   });
 
   test('the general shoulder rules stay in the description', () => {
-    expect(OFFSEASON_ALLAN.description).toMatch(/no flat pressing, dips, upright rows, behind-the-neck work, deep fly stretches or heavy overhead pressing/);
-    expect(OFFSEASON_ALLAN.description).toMatch(/scapular plane to about shoulder height/);
-    expect(OFFSEASON_ALLAN.description).toMatch(/Monday, Tuesday, Thursday and Saturday/);
+    expect(OFFSEASON_PLAN.description).toMatch(/no flat pressing, dips, upright rows, behind-the-neck work, deep fly stretches or heavy overhead pressing/);
+    expect(OFFSEASON_PLAN.description).toMatch(/scapular plane to about shoulder height/);
+    expect(OFFSEASON_PLAN.description).toMatch(/Monday, Tuesday, Thursday and Saturday/);
   });
 });

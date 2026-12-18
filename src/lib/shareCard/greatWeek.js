@@ -26,7 +26,7 @@
  */
 
 import { trendInBand } from '../trendInBand';
-import { kgByReps } from '../format';
+import { kgByReps, loadIn, isPoundUnit } from '../format';
 
 const HEADLINE = 'Textbook Week';
 
@@ -98,7 +98,7 @@ export function buildWeeklyRecapParams(output, { suppress = false, includeProgre
   const delta = Number(o.trend?.delta);
   const hasWeight = o.trend?.delta != null && Number.isFinite(delta);
   // D228 item 3 (founder, 2026-10-15): the weight change prints in the
-  // person's own body-weight unit. `units` is the gym unit (always kg) and
+  // person's own body-weight unit. `units` is the gym unit (kg or lbs) and
   // labels the best lift; the scale figure follows bodyWeightUnits: kg as
   // kg, stones and lbs both as lbs to one decimal (a week's change is too
   // small to read in stones), the same reading the coach screen's chip gives.
@@ -142,6 +142,13 @@ export function buildWeeklyRecapParams(output, { suppress = false, includeProgre
     bestLiftBlock = null;
   } else if (prs > 0) {
     hero = { heading: prs === 1 ? 'personal record' : 'personal records', value: String(prs), context: 'set this week' };
+  }
+
+  // The feature block keeps its weight in STORED kilograms (bestLift.js); the
+  // card draws a figure with its label and never converts, so a pound reader's
+  // block is converted here, like the hero above (F-174).
+  if (bestLiftBlock && bestLiftBlock.weight && isPoundUnit(units)) {
+    bestLiftBlock = { ...bestLiftBlock, weight: loadIn(bestLiftBlock.weight, units), units: 'lb' };
   }
 
   const stats = [];

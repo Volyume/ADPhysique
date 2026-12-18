@@ -40,6 +40,7 @@ import { logError } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import { touchTarget } from '../styles/layout';
 import { DOT_JOIN, unitLabel } from '../lib/format';
+import { gymUnitFor, lbToKg } from '../lib/gymLoad';
 
 const DEFAULT_SETS = 3;
 // The shipped global default rest (defaultRestSeconds starts at 90, Hevy
@@ -208,7 +209,8 @@ export default function BuildWorkoutScreen({ navigation }) {
           recommendedRepsMin: repsMin,
           recommendedRepsMax: repsMax,
           restSeconds,
-          startingWeight,
+          // The box is typed in the gym unit; the routine slot holds kilograms (F-174).
+          startingWeight: gymUnitFor(units) === 'lbs' && Number(startingWeight) > 0 ? lbToKg(startingWeight) : startingWeight,
           notes: null,
         },
         sets: [],

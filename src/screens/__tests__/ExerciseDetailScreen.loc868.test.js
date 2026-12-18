@@ -355,14 +355,14 @@ describe('F-195: "Edit target" is a 48 dp control with its label kept', () => {
   });
 });
 
-describe('kept: a lbs person\'s loads are never converted a second time, the empty state offers a workout', () => {
-  test('100 lb reads 100 lb everywhere (the gym load is already in their unit)', async () => {
+describe('F-174: a lbs person reads stored kilograms converted once, the empty state offers a workout', () => {
+  test('a 100 kg set reads 220.5 lb everywhere (stored kilograms, converted at the producer)', async () => {
     mockUnits = 'lbs';
     const { tree } = await mount({ sets: FOUR() });
     const text = flattenText(tree.toJSON());
-    expect(host(tree, 'pr-hero-figure').props.accessibilityLabel).toBe('100 lb × 5');
-    expect(text).not.toMatch(/22\d/);
-    expect(text).toContain('100 lb');
+    expect(host(tree, 'pr-hero-figure').props.accessibilityLabel).toBe('220.5 lb × 5'); // stored 100 kg, converted once
+    expect(text).not.toMatch(/48\d\.\d/);
+    expect(text).toMatch(/220\.5\s?lb/);
   });
 
   test('with no sets the empty state keeps its "Start workout" action', async () => {

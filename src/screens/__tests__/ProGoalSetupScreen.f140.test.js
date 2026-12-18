@@ -34,7 +34,7 @@ describe('F-140 headings and the one main action', () => {
   test('the row and the words agree on the destination, and the cross-tab jump still works', () => {
     expect(SRC).toMatch(/navigateCrossTab\(navigation, 'PlansTab', 'PlanUpdate'\)/);
     expect(SRC).toContain('Opens the Train tab');
-    expect(SRC).toContain('are set on the Train tab.');
+    expect(SRC).toContain('are set on the Train tab, which also changes your goal.');
   });
 
   test('a disabled main button says why', () => {
@@ -80,10 +80,14 @@ describe('F-140 weight unit', () => {
 
 describe('F-140 hard bounds: the save is untouched', () => {
   test('the same writes run, and the summary hand-off is unchanged', () => {
+    // LOC-1206 (F-141): the phase save was lifted, unchanged, into src/lib/goalPhaseSave.js so
+    // Adjust training plan runs the very same producer. The writes are pinned where they now live.
+    const PHASE_SAVE = fs.readFileSync(path.resolve(__dirname, '../../lib/goalPhaseSave.js'), 'utf8');
     for (const call of [
       'await saveLocalProfile(user.id, updatedProfile);',
       'await saveNutritionTargets(user.id, nextTargets);',
-      "navigation.replace('GoalChangeSummary', {",
-    ]) expect(SRC).toContain(call);
+    ]) expect(PHASE_SAVE).toContain(call);
+    expect(SRC).toContain('await saveGoalPhase({');
+    expect(SRC).toContain("navigation.replace('GoalChangeSummary', goalChangeSummaryParams({");
   });
 });

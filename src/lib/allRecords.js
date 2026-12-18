@@ -35,7 +35,7 @@ export function headlineRecord({ kind = 'weight_reps', loadSemantics = 'total', 
   }
   if (kind === 'distance') {
     const m = r.farthestSet;
-    const metres = units === 'kg' ? 'm' : 'yd';
+    const metres = 'm'; // distance is stored in metres whatever unit gym weights are read in
     const text = m ? `${Math.round(m.weight * 10) / 10} ${metres} · ${formatSeconds(m.reps)}` : '';
     return m ? { key: 'farthestSet', label: 'Farthest set', figure: text, spoken: text, at: m.at, dateLabel: m.dateLabel } : null;
   }

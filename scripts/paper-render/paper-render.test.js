@@ -455,7 +455,7 @@ async function clearLoggedSets(seed) {
   }
 }
 const INTERACT_CLEANUP = { logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, typeAndLogCompanionSet: clearLoggedSets, showSuggestionToast: clearLoggedSets };
-const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks, progressScans: clearProgressScans };
+const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks, progressScans: clearProgressScans, earlyOffDay: clearEarlyCheckin, earlyDayLate: clearEarlyCheckin, earlyFirstWeek: clearEarlyCheckin, earlyFewWeights: clearEarlyCheckin, noCoachHistory: clearNoCoachHistory, noReviewsFewWeights: clearNoReviewsEarly, noReviewsFirstWeek: clearNoReviewsEarly, noReviewsPlain: clearNoCoachHistory };
 // LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
 // isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
 async function prepareCoachingNotSet() {
@@ -550,7 +550,61 @@ async function clearProgressScans(seed) {
   global.__PAPER_RENDER_SCAN_NAMES__ = null;
   require('expo-file-system/legacy').readDirectoryAsync.mockImplementation(() => Promise.reject(new Error('paper-render: no folder listing')));
 }
-const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, allergenMilk: prepareAllergenMilk, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans };
+// LOC-1205 (F-066): the weekly check-in always opens; an early one says why in one calm note. The persona is on its
+// check-in day with a full week of weigh-ins, so each reason is made by moving ONE input (the check-in day, or which
+// morning weights count) and the cleanup puts it back, so no later screen sees it.
+async function setCheckinDay(day) {
+  const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+  const prefs = JSON.parse((await AsyncStorage.getItem('@volyume_notification_prefs')) || '{}');
+  await AsyncStorage.setItem('@volyume_notification_prefs', JSON.stringify({ ...prefs, checkinDay: day }));
+}
+async function hideWeights(seed, keep) {
+  const d = await require('../../src/lib/database').db();
+  const rows = await d.getAllAsync('SELECT id, logged_at FROM morning_weights WHERE user_id = ? AND deleted_at IS NULL ORDER BY logged_at DESC', [seed.userId]);
+  const hide = rows.filter((r, i) => keep(r, i)).map((r) => r.id);
+  global.__PAPER_RENDER_HIDDEN_WEIGHTS__ = hide;
+  for (const id of hide) {
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync('UPDATE morning_weights SET deleted_at = 1 WHERE id = ?', [id]);
+  }
+}
+async function clearEarlyCheckin(seed) {
+  await setCheckinDay(new Date(NOW_MS).getDay());
+  const ids = global.__PAPER_RENDER_HIDDEN_WEIGHTS__ || [];
+  global.__PAPER_RENDER_HIDDEN_WEIGHTS__ = null;
+  const d = await require('../../src/lib/database').db();
+  for (const id of ids) {
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync('UPDATE morning_weights SET deleted_at = NULL WHERE id = ?', [id]);
+  }
+}
+async function prepareEarlyOffDay() { await setCheckinDay(0); }
+async function prepareEarlyDayLate() { await setCheckinDay((new Date(NOW_MS).getDay() + 6) % 7); }
+// Under 5 days of weigh-ins: only the last three days stay.
+async function prepareEarlyFirstWeek(seed) { await hideWeights(seed, (r) => r.logged_at < NOW_MS - 3 * NOW_DAYS); }
+// Plenty of history but two mornings in the last week: the two newest stay, plus everything older than 8 days.
+async function prepareEarlyFewWeights(seed) { await hideWeights(seed, (r, i) => r.logged_at >= NOW_MS - 8 * NOW_DAYS && i >= 2); }
+// LOC-1205: Coach history with no reviews yet (the empty state names what a check-in now does). Hides the persona's
+// coach outputs for the picture; the cleanup brings them back.
+async function prepareNoCoachHistory(seed) {
+  const d = await require('../../src/lib/database').db();
+  const rows = await d.getAllAsync('SELECT id FROM coach_outputs WHERE user_id = ? AND deleted_at IS NULL', [seed.userId]);
+  global.__PAPER_RENDER_HIDDEN_OUTPUTS__ = rows.map((r) => r.id);
+  await d.runAsync('UPDATE coach_outputs SET deleted_at = 1 WHERE user_id = ? AND deleted_at IS NULL', [seed.userId]);
+}
+async function clearNoCoachHistory() {
+  const ids = global.__PAPER_RENDER_HIDDEN_OUTPUTS__ || [];
+  global.__PAPER_RENDER_HIDDEN_OUTPUTS__ = null;
+  const d = await require('../../src/lib/database').db();
+  for (const id of ids) {
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync('UPDATE coach_outputs SET deleted_at = NULL WHERE id = ?', [id]);
+  }
+}
+async function prepareNoReviewsFewWeights(seed) { await prepareNoCoachHistory(seed); await prepareEarlyFewWeights(seed); }
+async function prepareNoReviewsFirstWeek(seed) { await prepareNoCoachHistory(seed); await prepareEarlyFirstWeek(seed); }
+async function clearNoReviewsEarly(seed) { await clearNoCoachHistory(); await clearEarlyCheckin(seed); }
+const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, allergenMilk: prepareAllergenMilk, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans, earlyOffDay: prepareEarlyOffDay, earlyDayLate: prepareEarlyDayLate, earlyFirstWeek: prepareEarlyFirstWeek, earlyFewWeights: prepareEarlyFewWeights, noCoachHistory: prepareNoCoachHistory, noReviewsFewWeights: prepareNoReviewsFewWeights, noReviewsFirstWeek: prepareNoReviewsFirstWeek, noReviewsPlain: prepareNoCoachHistory };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the

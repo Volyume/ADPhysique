@@ -18,7 +18,7 @@ import { Stat, Stats } from '../progress/PageParts';
 import { joinSep } from '../../lib/displayFormat';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
-import { DesignText, TodayRow } from './TodayDesign';
+import { DesignText, TodayRow, TodayTextAction } from './TodayDesign';
 
 /**
  * @param {{ sessions: {value:string,label:string,ring:?Array}|null, weighIns: {done:number,of:number}|null, onViewProgress: Function }} props
@@ -48,11 +48,15 @@ export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
  * no third row is drawn (CEO ruling A, 15 Dec): when the coach has a real signal, "Latest review" opens the
  * brief in full in a sheet, with "Open review" (the row's own destination) and "Dismiss note". With no brief
  * the row goes straight to the review, as before.
+ * When the weekly check-in IS open (F-127) its row is the one unmistakable entry: it carries its own
+ * "Check in" action, as the Nutrition row carries "Log food" (a row with a trailing action has no
+ * chevron), so it cannot be lost behind a dismissed or outranked "needs you" line. Until then it
+ * stays the plain row the approved frame draws.
  * "Next check-in" reads the one set of check-in words ("In 5 days", "Tomorrow",
  * "Check-in is open") and nothing else; the weigh-in count is stated once, in "Your week".
  *
  * @param {{ latestReview: {date:string,onPress:Function}|null,
- *   nextCheckIn: {countdown:string,onPress:Function}|null,
+ *   nextCheckIn: {countdown:string,onPress:Function,open?:boolean}|null,
  *   block?: {line:string,onPress:Function}|null,
  *   brief?: {text:string,onDismiss:Function}|null }} props
  */
@@ -64,7 +68,24 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
     <View testID="today-coaching">
       <SectionHeader title="Coaching" linkLabel={block?.line} onLinkPress={block?.onPress} />
       {latestReview ? <TodayRow first label="Latest review" detail={latestReview.date} onPress={briefHere ? () => setBriefOpen(true) : latestReview.onPress} testID="today-latest-review" /> : null}
-      {nextCheckIn ? (
+      {nextCheckIn && nextCheckIn.open ? (
+        <TodayRow
+          first={!latestReview}
+          chevron={false}
+          label="Next check-in"
+          detail={nextCheckIn.countdown}
+          trailing={(
+            <TodayTextAction
+              label="Check in"
+              icon={null}
+              accessibilityLabel="Weekly check-in is open. Check in"
+              onPress={nextCheckIn.onPress}
+              testID="today-checkin-action"
+            />
+          )}
+          testID="today-next-checkin"
+        />
+      ) : nextCheckIn ? (
         <TodayRow
           first={!latestReview}
           label="Next check-in"

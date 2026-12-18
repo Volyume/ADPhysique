@@ -6,6 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { runWeeklyCoach, mapCalsAdherence } from '../lib/weeklyCoach';
+import {
+  consecutiveOffTargetWeeksFor, consecutivePoorRecoveryWeeksFor, consecutiveExceededWeeksFor,
+} from '../lib/offTargetChain';
 import { liveSafetyHolds } from '../lib/coachOutput/liveSafetyHolds';
 // Campaign 18: the week as one account, written from the engine's own context.
 import { buildCoachStory } from '../lib/coachStory';
@@ -1860,30 +1863,9 @@ export default function CoachOutputScreen({ navigation, route }) {
       // consecutiveGrade3RecoveryWeeks below is deliberately NOT
       // adjacency-gated: it certifies the ABSENCE of persistent fatigue,
       // and an unknown gap must keep withholding that certification.
-      const WEEK_STEP_MS = 7 * 86400000;
-      const isAdjacent = (expected, ws) =>
-        expected == null || (ws != null && Math.abs(ws - expected) <= 86400000);
-      const consecutivePoorRecoveryWeeks = (() => {
-        // Campaign 1 P0-7 D2: a row with NO recorded scores is no evidence
-        // and must not terminate the run - the old ?? 3 defaults made a
-        // partial row (e.g. the sleep-only row the workout summary writes)
-        // silently reset this counter to 0, and matrixDeload hard-gates on
-        // it. Only recorded values count or end the run.
-        let count = 0;
-        let expected = null;
-        for (const ci of recentCheckins) {
-          const ws = ci.weekStart ?? null;
-          if (!isAdjacent(expected, ws)) break; // a calendar gap ends the run
-          expected = ws != null ? ws - WEEK_STEP_MS
-            : (expected != null ? expected - WEEK_STEP_MS : null);
-          const e = ci.energyScore;
-          const s = ci.sorenessScore;
-          if (e == null && s == null) continue; // no evidence: skip, never break
-          if ((e != null && e <= 2) || (s != null && s >= 4)) count++;
-          else break;
-        }
-        return count;
-      })();
+      // LOC-1205 (F-066): a check-in made under six days after the one before it is not another week of evidence;
+      // the run steps over it (offTargetChain.js, one rule for every week counter).
+      const consecutivePoorRecoveryWeeks = consecutivePoorRecoveryWeeksFor(recentCheckins);
 
       // Stage 4 review remediation: consecutive PRIOR weeks already in
       // grade-3 soreness territory (the poor-recovery counter above only
@@ -1923,11 +1905,9 @@ export default function CoachOutputScreen({ navigation, route }) {
       // the change this very week had only proposed, hiding it. Bounded, a
       // reopen feeds the engine exactly what the first open did.
       const lastOutput = await getLatestCoachOutput(user.id, { beforeWeekStart: weekStart });
-      const lastOutputAdjacent = lastOutput?.weekStart != null
-        && Math.abs(weekStart - lastOutput.weekStart - WEEK_STEP_MS) <= 86400000;
-      const consecutiveOffTargetWeeks = lastOutputAdjacent && lastOutput?.trend?.onTarget === false
-        ? (lastOutput?.consecutiveOffTargetWeeks ?? 0) + 1
-        : 0;
+      // LOC-1205 (F-066): adjacency by calendar week is not enough now that a check-in can be early; the chain
+      // also needs this check-in to be made at least six days after the previous one (offTargetChain.js).
+      const consecutiveOffTargetWeeks = consecutiveOffTargetWeeksFor({ lastOutput, weekStart, nowMs: analysisNowMs, checkins: recentCheckins });
 
       // D15 (founder ruling 2026-07-09, plan-G section 3): consecutiveExceededWeeks,
       // same derivation style as consecutivePoorRecoveryWeeks directly above
@@ -1935,22 +1915,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       // unbroken run, break at the first non-match). "Exceeded" is the
       // check-in's own stored trainingPerformance verdict (checkinDerive.js's
       // over-performance case), not a newly invented metric.
-      const consecutiveExceededWeeks = (() => {
-        let count = 0;
-        let expected = null;
-        for (const ci of recentCheckins) {
-          const ws = ci.weekStart ?? null;
-          // C6 Phase 26 (D97): same adjacency rule - ancient "exceeded"
-          // weeks chained across a gap fed the D15 faster-update path
-          // with false upward evidence.
-          if (!isAdjacent(expected, ws)) break;
-          expected = ws != null ? ws - WEEK_STEP_MS
-            : (expected != null ? expected - WEEK_STEP_MS : null);
-          if (ci.trainingPerformance === 'exceeded') count++;
-          else break;
-        }
-        return count;
-      })();
+      const consecutiveExceededWeeks = consecutiveExceededWeeksFor(recentCheckins);
 
       // Last calorie adjustment direction (from previous output)
       const lastCalAdjustmentDirection = lastOutput?.adjustments?.calories?.change

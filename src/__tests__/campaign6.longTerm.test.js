@@ -87,15 +87,17 @@ describe('PHASES 12 + 26: absence is never converted into evidence (D97)', () =>
   });
 
   test('the consecutive-week counters chain only across ADJACENT calendar weeks', () => {
+    // LOC-1205: the counters moved to lib/offTargetChain.js (one rule shared with the early check-in hold).
     const src = read('screens/CoachOutputScreen.js');
-    expect(src).toMatch(/const isAdjacent = \(expected, ws\) =>/);
+    const chain = read('lib/offTargetChain.js');
+    expect(chain).toMatch(/const isAdjacent = \(expected, ws\) =>/);
     // Off-target chains only from the immediately previous week's output.
-    expect(src).toMatch(/lastOutputAdjacent && lastOutput\?\.trend\?\.onTarget === false/);
-    // Poor-recovery and exceeded both break on a calendar gap.
-    const poor = src.slice(src.indexOf('const consecutivePoorRecoveryWeeks'));
-    expect(poor.slice(0, 1200)).toMatch(/if \(!isAdjacent\(expected, ws\)\) break;/);
-    const exceeded = src.slice(src.indexOf('const consecutiveExceededWeeks'));
-    expect(exceeded.slice(0, 900)).toMatch(/if \(!isAdjacent\(expected, ws\)\) break;/);
+    expect(chain).toMatch(/const adjacent = lastOutput\?\.weekStart != null/);
+    expect(chain).toMatch(/if \(!adjacent \|\| lastOutput\?\.trend\?\.onTarget !== false\) return 0;/);
+    // Poor-recovery and exceeded both break on a calendar gap (one shared walk).
+    expect(chain).toMatch(/if \(!isAdjacent\(expected, ws\)\) break;/);
+    expect(src).toContain('consecutivePoorRecoveryWeeksFor(recentCheckins)');
+    expect(src).toContain('consecutiveExceededWeeksFor(recentCheckins)');
     // The grade-3 counter is deliberately NOT adjacency-gated: it
     // certifies the ABSENCE of persistent fatigue, and an unknown gap
     // must keep withholding that upward-leaning certification.

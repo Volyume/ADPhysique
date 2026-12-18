@@ -35,6 +35,7 @@ export const COACHING_NOTE = 'In the challenge, coaching adds up to 20 more poin
 // Founder decision 2026-10-20 (supersedes 2026-10-19: joining no longer
 // grants it). Free for life is earned by finishing with a final score of 50
 // or more; leaving before the end ends the chance. Says nothing about the
-// rest of the app staying free.
+// rest of the app staying free. F-051 (LOC-1208): the landing page uses this
+// same line; the old lead-in claiming the product is free is gone, so no
+// screen sets a free claim beside a free-for-life offer.
 export const FREE_FOR_LIFE_JOIN_LINE = 'Completing a challenge with a final score of 50 or more earns free for life.';
-export const FREE_FOR_LIFE_LANDING_LINE = 'Volyume is free. Completing a challenge with a final score of 50 or more earns free for life.';

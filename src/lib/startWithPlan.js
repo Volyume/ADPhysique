@@ -345,6 +345,14 @@ export function libraryKitOfferLine(kit) {
 }
 
 /**
+ * F-061: Adjust training plan rebuilds from every tick; the library kit plan is an extra route,
+ * said beside the rebuild and never in place of it.
+ */
+export function libraryKitExtraOfferLine(kit) {
+  return `Your plan is rebuilt from the kit you ticked. If that cannot carry a week, or you would rather have a ready-made plan, Volyume has ${libraryKitWord(kit)} plans for this kit: the one that fits your week replaces your current plan.`;
+}
+
+/**
  * Install and START the library plan that fits a kit answer, through the
  * Plan Library's own two-step (copyPlanFromLibrary -> activatePlanWithBlock),
  * so the athlete lands on an active plan AND a running block exactly as a

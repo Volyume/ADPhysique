@@ -58,7 +58,9 @@ describe('ARTICLE 9: the legacy pull honours the same fail-closed gate as the ru
 
 describe('NO INVENTED BIOLOGY: the goal-setup recalc never fabricates sex/height/age (C5-P5-02, D96)', () => {
   test('the silent male/175cm/28y fallbacks are gone; incomplete biology skips the recalc', () => {
-    const src = stripComments(read('screens/ProGoalSetupScreen.js'));
+    // LOC-1206 (F-141): the recalculation moved, unchanged, to src/lib/goalPhaseSave.js (one producer
+    // for both setup screens); the screen is read with it.
+    const src = stripComments(read('screens/ProGoalSetupScreen.js') + read('lib/goalPhaseSave.js'));
     expect(src).not.toMatch(/wp\.sex === 'female' \? 'female' : 'male'/);
     expect(src).not.toMatch(/: 175;/);
     expect(src).not.toMatch(/: 28;/);
@@ -1669,17 +1671,15 @@ describe('CHECK-IN: the first check-in states its outcome before the work (C5-P2
     expect(src).toContain("hasPriorReview === false ? 'See my first review'");
   });
 
-  test('the baseline statement also appears BEFORE the first check-in, on the gate', () => {
-    const src = read('screens/WeeklyCheckInScreen.js');
-    const gate = src.slice(src.indexOf("gateState === 'too_soon'"), src.indexOf("gateState === 'need_weights'"));
-    // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(gate).toMatch(/first review sets your starting point/);
+  test('the baseline statement also appears BEFORE the first check-in, on the early note (LOC-1205, F-066: no gate page)', () => {
+    const src = read('lib/earlyCheckin.js');
+    expect(src).toMatch(/first review sets your starting point/);
   });
 
   test('neither line promises a hold: on most enrolment days the first review is real', () => {
     const src = read('screens/WeeklyCheckInScreen.js');
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(src).toMatch(/may keep your targets the same/);
+    expect(src + read('lib/earlyCheckin.js')).toMatch(/may keep your targets the same/);
     expect(stripComments(src)).not.toMatch(/your first review will hold/i);
   });
 });
@@ -1691,7 +1691,8 @@ describe('CHECK-IN: one weigh-in cannot become a week of evidence (C5-P22-02, D9
     // inserts by row id), so raw counting let two mornings pass a gate that
     // promises three.
     expect(src).toMatch(/const distinctMornings = new Set\(/);
-    expect(src).toMatch(/distinctMornings < MIN_WEIGH_INS/);
+    expect(src).toMatch(/distinctMornings, minWeighIns: MIN_WEIGH_INS/);
+    expect(read('lib/earlyCheckin.js')).toMatch(/distinctMornings < minWeighIns/);
     expect(stripComments(src)).not.toMatch(/last7Days\.length < MIN_WEIGH_INS/);
     expect(stripComments(src)).not.toMatch(/\{weekWeights\.length\} \{weekWeights\.length === 1/);
   });
