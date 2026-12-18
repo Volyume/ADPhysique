@@ -462,8 +462,8 @@ const designLine = (size, ratio) => Math.round(size * ratio);
  * The design's type roles. Sizes and tracking are the approved prototype's;
  * line heights are its ratios as absolute numbers. `cap` is the largest
  * system text scale a role honours, from `fontScaleCaps` (D104-1): reading
- * text and figures 2.0x, screen titles and the tab labels 2.0x (LOC-1024,
- * F-310), fixed-column switch segments 1.15x. A figure honours 2.0 like the label beside
+ * text and figures 2.0x, screen titles 2.0x (LOC-1024,
+ * F-310), fixed-column tab labels and switch segments 1.15x. A figure honours 2.0 like the label beside
  * it, so it is never smaller than its own label at large text (review item 3).
  * Defined after `fontScaleCaps` below.
  */
@@ -492,12 +492,12 @@ function buildDesignText(cap) {
     action: t(designFace.semibold, 14, 1.3, { cap: cap.reading }),
     link: t(designFace.medium, 13, 1.3, { cap: cap.reading }),
     button: t(designFace.semibold, 16, 1.25, { cap: cap.reading }),
-    // S1: five tabs leave room for 11 at the default text size. LOC-1024
-    // (F-310): the labels follow the phone's text size to 2.0x like every
-    // other label; the bar re-flows (VolyumeTabBar, three cells to a row once
-    // the text is scaled) instead of capping the text so five labels fit.
-    tab: t(designFace.medium, 11, 1.15, { cap: cap.reading }),
-    tabActive: t(designFace.semibold, 11, 1.15, { cap: cap.reading }),
+    // S1: five tabs leave room for 11. Chrome sized to a fixed column, capped
+    // at 1.15 so five labels never touch at 360 wide and 2.0x text, and kept on
+    // one row as the approved kit draws them (LOC-882 ruling, 17 Dec: the
+    // LOC-1024 two-row wrap was never approved by the owner).
+    tab: t(designFace.medium, 11, 1.15, { cap: cap.numeral }),
+    tabActive: t(designFace.semibold, 11, 1.15, { cap: cap.numeral }),
     // Chart axis labels (value gutter and day row). Drawn by react-native-svg,
     // which does not follow the phone's text size, so the size is fixed and
     // the gutter is sized from it (VolyumeChart, review items 45, 57, 58).

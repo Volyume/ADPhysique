@@ -1,10 +1,10 @@
 /**
  * LOC-1024 (LOC-855 piece 20b, p11): the owner's accessibility ruling of 11 Dec 2026.
  *
- *   F-310  navigation and button text follows the phone's text size to 200%: the tab labels, the
- *          screen title, Button, Chip and SectionLabel read the reading cap (2.0), not the 1.3
- *          chrome cap; the tab bar re-flows to three cells a row once text is scaled so a
- *          2.0x label has room; the keypad bar already reads the action role
+ *   F-310  navigation and button text follows the phone's text size to 200%: the screen
+ *          title, Button, Chip and SectionLabel read the reading cap (2.0), not the 1.3
+ *          chrome cap; the keypad bar already reads the action role. The tab labels were
+ *          taken back to one row at 1.15x on the 17 Dec ruling (LOC-882, R244)
  *   F-314  success and error are told apart by a colour-blind user (normal, protan, deutan), and a
  *          status is never carried by hue alone
  *   F-368  the colour-vision-safe palette is on by default: the redesign palette IS that palette,
@@ -16,7 +16,6 @@
 import fs from 'fs';
 import path from 'path';
 import { resolveTheme, redesignTokens as dt, fontScaleCaps } from '../theme';
-import { cellsPerRow, TAB_REFLOW_FONT_SCALE } from '../../components/VolyumeTabBar';
 
 const c = resolveTheme({ redesign: true, theme: 'light' }).colors;
 
@@ -88,13 +87,13 @@ describe('F-368: the colour-vision-safe palette is on by default', () => {
 describe('F-310: navigation and buttons follow the text size to 200%', () => {
   test('every navigation role reads the reading cap', () => {
     expect(fontScaleCaps.reading).toBe(2);
-    for (const role of ['screenTitle', 'tab', 'tabActive', 'action', 'button', 'label']) {
+    for (const role of ['screenTitle', 'action', 'button', 'label']) {
       expect([role, dt.text[role].cap]).toEqual([role, 2]);
     }
   });
 
-  test('Button, Chip, SectionLabel and the tab bar no longer read the 1.3 chrome cap', () => {
-    for (const file of ['Button.js', 'Chip.js', 'SectionLabel.js', 'VolyumeTabBar.js']) {
+  test('Button, Chip and SectionLabel no longer read the 1.3 chrome cap', () => {
+    for (const file of ['Button.js', 'Chip.js', 'SectionLabel.js']) {
       expect([file, /fontScaleCaps\.chrome/.test(read('components', file))]).toEqual([file, false]);
     }
   });
@@ -105,14 +104,5 @@ describe('F-310: navigation and buttons follow the text size to 200%', () => {
 
   test('the stale Chip comment no longer says the default is the 1.3 chrome value', () => {
     expect(read('components', 'Chip.js')).not.toMatch(/chrome value \(fontScaleCaps\.chrome, 1\.3\)/);
-  });
-
-  test('the tab bar lays five cells out three to a row once text is scaled past the reflow line', () => {
-    expect(TAB_REFLOW_FONT_SCALE).toBe(1.15);
-    expect(cellsPerRow(1, 5)).toBe(5);
-    expect(cellsPerRow(1.15, 5)).toBe(5);
-    expect(cellsPerRow(1.3, 5)).toBe(3);
-    expect(cellsPerRow(2, 5)).toBe(3);
-    expect(cellsPerRow(2, 3)).toBe(3);
   });
 });
