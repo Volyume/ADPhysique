@@ -58,12 +58,14 @@ export default function Stepper({
   onValuePress,
   valuePressLabel,
   centre = null,
+  // LOC-882 D5 (R262): the approved water control draws its two buttons outlined on the page's paper, not grey-filled.
+  outlined = false,
 }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const live = buildLiveStyles(t, outlined);
   const clamp = (n) => Math.max(min, Math.min(max, n));
   const dec = () => onChange?.(clamp(value - step));
   const inc = () => onChange?.(clamp(value + step));
@@ -231,10 +233,10 @@ const styles = StyleSheet.create({
 // override" pattern as WorkoutSummaryScreen.js's buildLiveStyles. btnCompact/
 // btnDisabled/row have no colour tokens, so there is nothing to unfreeze for
 // them.
-function buildLiveStyles(t) {
+function buildLiveStyles(t, outlined) {
   return {
     rowCompact: { backgroundColor: t.colors.surface },
-    btn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
+    btn: { backgroundColor: outlined ? t.colors.background : t.colors.surface2, borderColor: t.colors.border },
     value: { ...t.type.numBody, color: t.colors.textPrimary },
   };
 }

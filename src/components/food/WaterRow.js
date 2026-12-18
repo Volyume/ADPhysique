@@ -11,9 +11,8 @@
  * applies it atomically (food/db.js adjustWaterMl) and a second tap inside
  * the first write's await window can never be lost.
  *
- * D230 R2 (one amber on the Diary): the fill keeps its tint: it is a data
- * mark (a chart), like the calorie ring and the macro bars, and the house rule
- * on amber is about chrome, not charts.
+ * LOC-882 D5 (R262): as the approved Diary draws it, the two buttons are outlined on paper and there is no
+ * progress line under the control; the value ("1.5 of 2.5 litres") says the same in words.
  *
  * LOC-865 piece 8 (F-278): compact, as the approved Diary draws it. The droplet
  * is gone, "Water" is a heading on its own line above the control, the panel
@@ -50,7 +49,6 @@ export default function WaterRow({
 }) {
   const t = useTheme();
   const value = waterValueText(ml, targetMl);
-  const progress = targetMl > 0 ? Math.max(0, Math.min(1, ml / targetMl)) : 0;
   // The Stepper reports the next value; the row hands its caller the delta.
   const onStep = (next) => {
     const delta = next - ml;
@@ -78,16 +76,9 @@ export default function WaterRow({
           onIncreaseLongPress={() => onAdd(500)}
           onValuePress={() => { haptics.selection(); onEditTarget?.(); }}
           valuePressLabel={`Water ${value}. Change your daily target.`}
+          outlined
           style={styles.waterStepper}
         />
-      </View>
-      <View
-        style={[styles.waterTrack, { backgroundColor: pv.color.track }]}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Water intake"
-        accessibilityValue={{ min: 0, max: targetMl, now: Math.round(ml) }}
-      >
-        <View testID="water-fill" style={[styles.waterFill, { backgroundColor: t.colors.primary, width: `${Math.round(progress * 100)}%` }]} />
       </View>
       {/* Wave A C7: the hold-for-500 move had no visible affordance
           (accessibilityLabel only). Gone once discovered or dismissed. */}
@@ -113,8 +104,6 @@ const styles = StyleSheet.create({
   controlRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.md },
   // The buttons sit at the two edges and the value fills the space between.
   waterStepper: { flex: 1, minWidth: 200 },
-  waterTrack: { height: pv.space.xs, borderRadius: pv.round.secondary, overflow: 'hidden' },
-  waterFill: { height: '100%', borderRadius: pv.round.secondary },
   // The row already pads/gaps its children; HintCaption's own padding would
   // double up, so this instance is flush.
   waterHint: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },

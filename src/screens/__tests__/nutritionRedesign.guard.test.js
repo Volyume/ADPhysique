@@ -79,8 +79,9 @@ describe('items 24 and 25: one offline design, one meal naming, one modal', () =
     expect(SEARCH.match(/icon=\{searchOffline \? 'cloud-offline-outline' : 'search-outline'\}/g)).toHaveLength(1);
   });
 
-  test('the header names the meal through mealSlotLabel and never a fixed "Meal 2"', () => {
-    expect(SEARCH).toMatch(/`Add to \$\{mealSlotLabel\(mealSlot\)\}`/);
+  test('the header names the meal through slotName (mealSlotLabel over foldedMealSlot) and never a fixed "Meal 2"', () => {
+    expect(SEARCH).toMatch(/`Add to \$\{slotName\(mealSlot\)\}`/);
+    expect(SEARCH).toMatch(/const slotName = useCallback\(\(key\) => mealSlotLabel\(foldedMealSlot\(key, prefMeals\)\)/);
     expect(SEARCH).not.toMatch(/Add to Meal \d/);
     expect(SEARCH).not.toMatch(/Add to Lunch/);
   });

@@ -96,16 +96,25 @@ describe('WaterRow: the house Stepper', () => {
   });
 });
 
-// RE-WRITTEN (LOC-865 piece 8, F-278): the droplet glyph went with the row's own heading line ("Water" now shares
-// the row with the control, so the card is about half as tall). R2 still holds: no amber chrome; the fill keeps its
-// tint because it is a chart mark.
-describe('WaterRow: compact, no glyph, chart fill (R2)', () => {
-  test('there is no droplet glyph and the fill keeps its tint', () => {
+// RE-WRITTEN (LOC-882 D5, R262): the droplet glyph is gone (LOC-865 F-278) and, as the approved Diary draws it,
+// there is no progress line under the control and the two step buttons are outlined on paper, not grey-filled.
+describe('WaterRow: compact, no glyph, no progress line, outlined buttons (R262)', () => {
+  test('there is no droplet glyph and no progress line', () => {
     const { tree } = render();
     expect(tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'water-outline')).toHaveLength(0);
-    const fill = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.testID === 'water-fill')[0];
-    expect(flattenStyle(fill.props.style).backgroundColor).toBe(colors.primary);
-    expect(flattenStyle(fill.props.style).width).toBe('60%');
+    expect(tree.root.findAll((n) => n.props?.testID === 'water-fill')).toHaveLength(0);
+    expect(tree.root.findAll((n) => n.props?.accessibilityRole === 'progressbar')).toHaveLength(0);
+  });
+
+  test('the two step buttons are outlined on the page background, not filled grey', () => {
+    const { tree } = render();
+    const buttons = tree.root.findAll((n) => n.props?.accessibilityRole === 'button' && /millilitres of water/.test(n.props?.accessibilityLabel || '') && n.props?.style);
+    expect(buttons.length).toBeGreaterThanOrEqual(2);
+    for (const b of buttons) {
+      const st = flattenStyle(b.props.style);
+      expect(st.backgroundColor).not.toBe(colors.surface2);
+      expect(st.borderWidth).toBe(1);
+    }
   });
 });
 

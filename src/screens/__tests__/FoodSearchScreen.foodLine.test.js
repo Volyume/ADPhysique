@@ -238,7 +238,7 @@ describe('the review', () => {
     expect(lines).toContain('Toast');
     expect(lines).toContain('toast · 1 slice (36\u00A0g) = 36\u00A0g · 90\u00A0kcal');
     expect(lines).toContain("No match for 'tea'");
-    expect(lines).toContain('Add 2 foods to Breakfast');
+    expect(lines).toContain('Add 2 foods to Meal 1');
     expect(lines.some((l) => /left out/.test(l))).toBe(true);
 
     const title = tree.root.findAll((n) => n.type === 'Text' && n.props.accessibilityRole === 'header'
@@ -259,7 +259,7 @@ describe('the review', () => {
     await press(tree, 'Back to the 2 foods you were checking');
     const lines = textsInOrder(tree);
     expect(lines).toContain('Check these before adding');
-    expect(lines).toContain('Add 2 foods to Breakfast');
+    expect(lines).toContain('Add 2 foods to Meal 1');
     expect(lines).not.toContain("No match for 'tea'");
   });
 
@@ -276,7 +276,7 @@ describe('the review', () => {
     await press(tree, 'Remove Egg');
     const lines = textsInOrder(tree);
     expect(lines).not.toContain('Egg');
-    expect(lines).toContain('Add 1 food to Breakfast');
+    expect(lines).toContain('Add 1 food to Meal 1');
     expect(mockLogFoodEntries).not.toHaveBeenCalled();
   });
 
@@ -287,13 +287,13 @@ describe('the review', () => {
     expect(mockDetailProps.food.food_ref).toBe('off:egg');
     expect(mockDetailProps.initialQuantityG).toBe(100);
     // The sheet changes an amount for a write that comes later, so its button
-    // never says "Add to Breakfast" here.
+    // never says "Add to Meal 1" here.
     expect(mockDetailProps.saveTitle).toBe('Use this amount');
     await act(async () => { await mockDetailProps.onSave({ quantityG: 150, mealSlot: 'snack', entryDate: '2020-01-01' }); });
     await act(async () => { mockDetailProps.onClose(); });
     await flush();
     expect(textsInOrder(tree)).toContain('2 eggs · 150\u00A0g · 210\u00A0kcal');
-    await press(tree, 'Add 2 foods to Breakfast');
+    await press(tree, 'Add 2 foods to Meal 1');
     const entries = mockLogFoodEntries.mock.calls[0][1];
     expect(entries.map((e) => [e.foodRef, e.quantityG, e.mealSlot])).toEqual([
       ['off:egg', 150, 'breakfast'], ['off:bread', 36, 'breakfast'],
@@ -305,7 +305,7 @@ describe('the one button', () => {
   test('writes every remaining matched row in ONE call, shows the undo toast, and clears the box', async () => {
     const { tree, nav } = await mount();
     await openReview(tree);
-    await press(tree, 'Add 2 foods to Breakfast');
+    await press(tree, 'Add 2 foods to Meal 1');
 
     expect(mockLogFoodEntries).toHaveBeenCalledTimes(1);
     const [userId, entries] = mockLogFoodEntries.mock.calls[0];
@@ -318,7 +318,7 @@ describe('the one button', () => {
 
     expect(mockToastShow).toHaveBeenCalledTimes(1);
     const [message, opts] = mockToastShow.mock.calls[0];
-    expect(message).toBe('2 foods added to Breakfast.');
+    expect(message).toBe('2 foods added to Meal 1.');
     expect(opts.variant).toBe('undo');
     await opts.action.onPress();
     expect(mockDeleteFoodEntries).toHaveBeenCalledTimes(1);
@@ -339,7 +339,7 @@ describe('the one button', () => {
     await act(async () => { mockRowProps.Egg.onAdd(); });
     await flush();
     await openReview(tree);
-    await press(tree, 'Add 2 foods to Breakfast');
+    await press(tree, 'Add 2 foods to Meal 1');
     expect(mockLogFoodEntries).toHaveBeenCalledTimes(1);
     const entries = mockLogFoodEntries.mock.calls[0][1];
     expect(entries.map((e) => e.foodRef)).toEqual(['off:egg', 'off:egg', 'off:bread']);
@@ -351,7 +351,7 @@ describe('the one button', () => {
     mockLogFoodEntries.mockRejectedValueOnce(new Error('disk'));
     const { tree, nav } = await mount();
     await openReview(tree);
-    await press(tree, 'Add 2 foods to Breakfast');
+    await press(tree, 'Add 2 foods to Meal 1');
     expect(mockToastShow).toHaveBeenCalledWith('Those foods were not added. Try again in a moment.', expect.objectContaining({ variant: 'error' }));
     expect(nav.goBack).not.toHaveBeenCalled();
     expect(textsInOrder(tree)).toContain('Check these before adding');

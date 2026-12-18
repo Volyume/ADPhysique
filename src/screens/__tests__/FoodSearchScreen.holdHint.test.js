@@ -152,7 +152,8 @@ describe('FoodSearchScreen repeat-row confirmation', () => {
     mountScreen(route);
     await flush();
 
-    expect(mockGetItem).not.toHaveBeenCalled();
+    // LOC-882 D4: the meals-per-day preference is read on every open (the meal name folds like the diary's); no hint key is.
+    expect(mockGetItem.mock.calls.map((c) => c[0])).toEqual(['@volyume_meals_per_day']);
     expect(capturedListProps).toBeTruthy();
     expect(capturedListProps.ListHeaderComponent).toBeUndefined();
   });

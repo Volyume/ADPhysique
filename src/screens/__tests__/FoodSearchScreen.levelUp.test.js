@@ -221,7 +221,7 @@ describe('R7: "Around this time" on the Recent tab', () => {
     const label = lines.indexOf('Around this time');
     const banana = lines.indexOf('row:Clock off:banana');
     const coffee = lines.indexOf('row:Clock off:coffee');
-    const recentsLabel = lines.indexOf('Recent at Breakfast');
+    const recentsLabel = lines.indexOf('Recent at Meal 1');
     const recentOats = lines.indexOf('row:Recent off:oats');
     expect(label).toBeGreaterThan(-1);
     expect(label).toBeLessThan(banana);
@@ -256,7 +256,7 @@ describe('R7: "Around this time" on the Recent tab', () => {
     expect(mockGetEntriesForClockWindow).toHaveBeenCalled();
     const lines = textsInOrder(tree);
     expect(lines).not.toContain('Around this time');
-    expect(lines).not.toContain('Recent at Breakfast');
+    expect(lines).not.toContain('Recent at Meal 1');
     expect(lines).toContain('row:Recent off:oats');
     expect(mockListProps.ListHeaderComponent).toBeUndefined();
   });
@@ -287,7 +287,7 @@ describe('R7: "Around this time" on the Recent tab', () => {
 describe('R5: the header names the meal', () => {
   test('reads "Add to <meal name>", the renamed name when the meal has one', async () => {
     const { tree } = await mount({ mealSlot: 'breakfast', entryDate: todayLocalKey() });
-    expect(textsInOrder(tree)).toContain('Add to Breakfast');
+    expect(textsInOrder(tree)).toContain('Add to Meal 1');
     setMealLabelOverrides({ meal_1: 'Brekkie' });
     const renamed = await mount({ mealSlot: 'meal_1', entryDate: todayLocalKey() });
     expect(textsInOrder(renamed.tree)).toContain('Add to Brekkie');

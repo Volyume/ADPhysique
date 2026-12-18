@@ -197,7 +197,7 @@ describe('item 5: the plate is written with a single add', () => {
     expect(entries).toHaveLength(2);
     expect(entries.map((e) => e.foodRef)).toEqual(['off:egg', 'off:egg']);
     const [message, opts] = mockUndo();
-    expect(message).toBe('2 foods added to Breakfast.');
+    expect(message).toBe('2 foods added to Meal 1.');
     await opts.action.onPress();
     expect(mockDeleteFoodEntries).toHaveBeenCalledWith('u1', ['id1', 'id2']);
     expect(nav.goBack).toHaveBeenCalledTimes(1);

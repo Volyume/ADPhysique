@@ -76,7 +76,8 @@ describe.each([[1.0, 'row'], [1.29, 'row'], [1.3, 'column'], [2.0, 'column']])('
     expect(directionBetween(glyph, input)).toBe('row');
     // The glyph is drawn at the text's scale (16 at 1.0x, up to 32 at 2.0x), and the field is one line.
     expect(Number(glyph.props.width)).toBe(Math.round(16 * Math.min(Math.max(scale, 1), 2)));
-    expect(input.props.multiline).toBe(false);
+    // An empty field lets its placeholder wrap at large text (LOC-882, R143); otherwise it is one line.
+    expect(input.props.multiline).toBe(scale >= 1.3);
   });
 
   test('H4: the clear cross stays on the same row as the field', () => {
@@ -123,5 +124,20 @@ describe('K4: a point scale at large text puts the word and its number on one li
     const low = hostText(tree, /^Low$/);
     const one = tree.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text' && textOf(n) === '1')[0];
     expect(directionBetween(low, one)).toBe('column');
+  });
+});
+
+// LOC-882 (R143): the Add food placeholder was cut mid-word at 360 with 2.0x text; it wraps instead, and typing stays one line.
+describe('SearchBar placeholder at large text (LOC-882)', () => {
+  test.each([[1.0, false], [1.29, false], [1.3, true], [2.0, true]])('empty field at %fx: multiline=%s', (scale, expected) => {
+    const tree = mountAt(scale, <SearchBar value="" onChangeText={() => {}} placeholder="Search foods or brands" />);
+    const input = tree.root.find((n) => typeof n.type === 'string' && n.props.placeholder === 'Search foods or brands');
+    expect(input.props.multiline).toBe(expected);
+    expect(input.props.submitBehavior).toBe('submit');
+  });
+  test('a typed value stays one line at 2.0x', () => {
+    const tree = mountAt(2.0, <SearchBar value="oats" onChangeText={() => {}} placeholder="Search foods or brands" />);
+    const input = tree.root.find((n) => typeof n.type === 'string' && n.props.placeholder === 'Search foods or brands');
+    expect(input.props.multiline).toBe(false);
   });
 });

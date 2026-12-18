@@ -89,7 +89,7 @@ import BottomSheet from '../components/BottomSheet';
 import FoodRow from '../components/food/FoodRow';
 import SearchBar from '../components/SearchBar';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
-import { mealSlotLabel, buildMealSlots, inferMealSlotForHour, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
+import { mealSlotLabel, foldedMealSlot, buildMealSlots, inferMealSlotForHour, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
 import { scaleMacros, resolveServingG } from '../lib/food/macros';
 import { scaleMacrosAsWeighed } from '../lib/food/cookYield';
 import { buildFoodEntryPayload, buildSlotRecentPayload } from '../lib/food/loggingPayloads';
@@ -143,14 +143,13 @@ export default function FoodSearchScreen({ navigation, route }) {
   const routeMealSlot = route?.params?.mealSlot ?? null;
   const [prefMeals, setPrefMeals] = useState(DEFAULT_MEALS_PER_DAY);
   useEffect(() => {
-    if (routeMealSlot) return undefined;
     let active = true;
     AsyncStorage.getItem('@volyume_meals_per_day').then((v) => {
       const n = parseInt(v, 10);
       if (active && Number.isFinite(n) && n >= 1) setPrefMeals(n);
     }).catch(() => {}); // no preference keeps the default ladder, as the diary does
     return () => { active = false; };
-  }, [routeMealSlot]);
+  }, []);
   // Memoised so the default does not drift across an hour boundary while the
   // screen is open (it feeds several effect dependencies below).
   const mealSlot = useMemo(() => {
@@ -158,6 +157,11 @@ export default function FoodSearchScreen({ navigation, route }) {
     const keys = buildMealSlots([], prefMeals, false).map((m) => m.key);
     return entryDate === todayLocalKey() ? inferMealSlotForHour(new Date().getHours(), keys) : keys[0];
   }, [routeMealSlot, prefMeals, entryDate]);
+
+  // LOC-882 D4 (R241): the name of a meal is the one the diary draws. The diary shows a Breakfast, Lunch or Dinner
+  // entry under the numbered card it folds into (foldedMealSlot), so a route that names the old key still reads
+  // "Meal 2", not "Lunch", here. The stored slot key is unchanged.
+  const slotName = useCallback((key) => mealSlotLabel(foldedMealSlot(key, prefMeals)), [prefMeals]);
 
   const [query, setQuery] = useState('');
   // Open straight on a chosen tab when routed in with one (the empty-diary
@@ -634,7 +638,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           quantityG: it.quantityG,
         }).catch((e) => { logError('FoodSearchScreen.logPlate.slotRecent', e, { mealSlot }); }); // derived memory only; never fail the log
       }
-      const where = slots.length === 1 ? ` to ${mealSlotLabel(slots[0])}` : '';
+      const where = slots.length === 1 ? ` to ${slotName(slots[0])}` : '';
       const message = total === 1
         ? `${items[0].food?.name ?? 'Food'} added${where}.`
         : `${total} foods added${where}.`;
@@ -923,7 +927,7 @@ export default function FoodSearchScreen({ navigation, route }) {
     // this path (the sheet's "Add to diary") showed nothing at all. Exact
     // pattern from DiaryScreen.onLogUsual; the toast survives the goBack
     // below because the Toast provider is mounted at the app root.
-    toast.show(`${food.name ?? 'Food'} added to ${mealSlotLabel(chosenSlot)}.`, {
+    toast.show(`${food.name ?? 'Food'} added to ${slotName(chosenSlot)}.`, {
       variant: 'undo',
       action: { label: 'Undo', onPress: async () => { await deleteFoodEntry(entryId, userId); } },
     });
@@ -1402,7 +1406,7 @@ export default function FoodSearchScreen({ navigation, route }) {
       <SectionLabel heading style={styles.sectionLabel}>Around this time</SectionLabel>
       {aroundRows.map((food) => renderFoodRow(food, `around-${food.food_ref}`))}
       {recents.length > 0 ? (
-        <SectionLabel heading style={styles.sectionLabel}>{`Recent at ${mealSlotLabel(mealSlot)}`}</SectionLabel>
+        <SectionLabel heading style={styles.sectionLabel}>{`Recent at ${slotName(mealSlot)}`}</SectionLabel>
       ) : null}
     </View>
   ) : undefined;
@@ -1413,7 +1417,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           own name (mealSlotLabel, so a renamed meal shows its name). */}
       {/* In pick mode (a recipe's or a saved meal's "Add a food") nothing is
           logged from here: the header says so (fresh-eyes review 2026-10-16). */}
-      <ModalHeader title={isRecipePick ? 'Choose a food' : `Add to ${mealSlotLabel(mealSlot)}`} onClose={() => navigation.goBack()} />
+      <ModalHeader title={isRecipePick ? 'Choose a food' : `Add to ${slotName(mealSlot)}`} onClose={() => navigation.goBack()} titleAlign="left" />
 
       {/* LOC-1198 (R143, the approved nutrition-search-default frame): the five tabs are one left-aligned
           row that wraps when the text size needs it, never a sideways scroll that hides a tab off screen. */}
@@ -1458,6 +1462,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         // food is chosen (openPicker), so a person who wants a recent food taps it, and a
         // person who wants to type has the box ready without a first tap.
         autoFocus
+        outlined
         style={[styles.searchBar, { marginHorizontal: side }]}
       />
 
@@ -1554,7 +1559,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             onPress={logPlate}
             variant="primary"
             fullWidth={false}
-            accessibilityLabel={`Log ${plate.length} foods to ${mealSlotLabel(mealSlot)}`}
+            accessibilityLabel={`Log ${plate.length} foods to ${slotName(mealSlot)}`}
           />
         </View>
       ) : null}
@@ -1600,7 +1605,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             variant="primary"
             fullWidth={false}
             style={styles.plateLogWide}
-            accessibilityLabel={`Log ${plate.length} to ${mealSlotLabel(mealSlot)}`}
+            accessibilityLabel={`Log ${plate.length} to ${slotName(mealSlot)}`}
           />
         </View>
       </BottomSheet>
@@ -1627,7 +1632,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           updated; the line's rows are kept the whole time. */}
       <FoodLineReviewSheet
         visible={!!lineReview && !lineEdit}
-        mealName={mealSlotLabel(mealSlot)}
+        mealName={slotName(mealSlot)}
         items={lineReview || []}
         energyUnit={energyUnit}
         adding={lineAdding}

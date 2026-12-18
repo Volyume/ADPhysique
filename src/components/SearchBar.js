@@ -17,6 +17,7 @@ import Press from './Press';
 import { colors, fontSize, spacing, type, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
+import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 
 export default function SearchBar({
   value,
@@ -38,13 +39,18 @@ export default function SearchBar({
   // LOC-1117: Plan library and All sessions draw the kit's hairline field in their frames; every other search keeps
   // the boxed field (the Food search frame draws a boxed one), so the hairline is opt-in, not the redesign default.
   hairline = false,
+  // LOC-882 D3 (R143): the Add food frame draws the field outlined on the page's own paper, not filled grey.
+  outlined = false,
 }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t, hairline);
+  const live = buildLiveStyles(t, hairline, outlined);
   const { fontScale } = useWindowDimensions();
+  // LOC-882 (R143, review 18 Dec): at large text an empty field lets its placeholder wrap onto a second line, as the
+  // approved Add food frame draws it, instead of cutting it mid-word. Typing is still one line: Return submits.
+  const wrapPlaceholder = stackAtFontScale(fontScale) && !value;
   const handleClear = () => (onClear ? onClear() : onChangeText?.(''));
   const trailing = loading ? (
     <ActivityIndicator size="small" color={t.colors.textMuted} />
@@ -62,7 +68,7 @@ export default function SearchBar({
   // LOC-1074 (H4 / M2): the glyph is drawn at the text's scale, so it grows with the words beside it.
   const glyph = <Icon name="search" role="inline" scale={textIconScale(fontScale)} color={t.colors.textMuted} />;
   return (
-    <View style={[styles.bar, live.bar, style]}>
+    <View style={[styles.bar, live.bar, wrapPlaceholder && styles.barWrap, style]}>
       {/* LOC-1074 (H4 / M2): the glyph, the field and the clear cross are ONE row at every text size, as the approved
           frames draw a leading icon. The field takes the room between them on one line (never a second line for the
           icon, never a wrapped placeholder); it is the field's text, not the bar, that has to fit. */}
@@ -77,8 +83,9 @@ export default function SearchBar({
         autoCorrect={false}
         autoFocus={autoFocus}
         returnKeyType="search"
-        multiline={false}
-        numberOfLines={1}
+        multiline={wrapPlaceholder}
+        submitBehavior="submit"
+        numberOfLines={wrapPlaceholder ? undefined : 1}
         onSubmitEditing={onSubmitEditing}
         accessibilityLabel={accessibilityLabel || placeholder}
         testID={testID}
@@ -103,6 +110,7 @@ const styles = StyleSheet.create({
     paddingRight: spacing.xs,
     minHeight: touchTarget.minimum,
   },
+  barWrap: { paddingVertical: spacing.xs },
   clear: {
     width: touchTarget.minimum,
     height: touchTarget.minimum,
@@ -125,14 +133,14 @@ const styles = StyleSheet.create({
 // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
 // override for the frozen `styles` block above, same "frozen base + live
 // override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
-function buildLiveStyles(t, hairlineField) {
+function buildLiveStyles(t, hairlineField, outlined) {
   // The approved field is a hairline (a rule under the value), not a boxed control (LOC-1117, R228; the kit Field), where the screen's frame draws one.
   const hairline = t.redesign && hairlineField ? {
     backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth * 2,
     borderRadius: 0, paddingLeft: 0, borderColor: t.colors.borderSubtle,
   } : null;
   return {
-    bar: { backgroundColor: t.colors.inputBg, borderColor: t.colors.border, ...(hairline || {}) },
+    bar: { backgroundColor: t.redesign && outlined ? t.colors.background : t.colors.inputBg, borderColor: t.colors.border, ...(hairline || {}) },
     input: { ...t.type.body, fontSize: Math.max(16, t.fontSize.md), color: t.colors.textPrimary },
   };
 }

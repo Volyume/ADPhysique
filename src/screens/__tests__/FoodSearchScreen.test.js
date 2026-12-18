@@ -207,16 +207,16 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
     // names the meal, as before.
     // Fresh-eyes review 2026-10-16: in pick mode nothing is logged from here,
     // so the header reads "Choose a food" there and names the meal otherwise.
-    expect(SCREEN_SOURCE).toMatch(/<ModalHeader title=\{isRecipePick \? 'Choose a food' : `Add to \$\{mealSlotLabel\(mealSlot\)\}`\} onClose=\{/);
+    expect(SCREEN_SOURCE).toMatch(/<ModalHeader title=\{isRecipePick \? 'Choose a food' : `Add to \$\{slotName\(mealSlot\)\}`\} onClose=\{/);
     expect(SCREEN_SOURCE).not.toMatch(/<ModalHeader title="Add food"/);
     expect(SCREEN_SOURCE).not.toMatch(/headerSubtitle/);
-    expect(SCREEN_SOURCE).not.toMatch(/>to \{mealSlotLabel\(mealSlot\)\}/);
+    expect(SCREEN_SOURCE).not.toMatch(/>to \{slotName\(mealSlot\)\}/);
     // RE-POINTED (LOC-865): the plate's buttons are the shared Button with no local button or
     // text styles (the sweep forbids them), so the old textStyle pin is replaced by the pin that
     // the button is the shared Button carrying the meal-naming accessibility label.
-    expect(SCREEN_SOURCE).toMatch(/title="Log selected"[\s\S]{0,220}accessibilityLabel=\{`Log \$\{plate\.length\} to \$\{mealSlotLabel\(mealSlot\)\}`\}/);
+    expect(SCREEN_SOURCE).toMatch(/title="Log selected"[\s\S]{0,220}accessibilityLabel=\{`Log \$\{plate\.length\} to \$\{slotName\(mealSlot\)\}`\}/);
     expect(SCREEN_SOURCE).not.toMatch(/textStyle=/);
-    expect(SCREEN_SOURCE).toMatch(/accessibilityLabel=\{`Log \$\{plate\.length\} to \$\{mealSlotLabel\(mealSlot\)\}`\}/);
+    expect(SCREEN_SOURCE).toMatch(/accessibilityLabel=\{`Log \$\{plate\.length\} to \$\{slotName\(mealSlot\)\}`\}/);
     expect(SCREEN_SOURCE).not.toMatch(/<Text style=\{styles\.plateLogText\}>Log \{plate\.length\} to \{mealSlotLabel\(mealSlot\)\}<\/Text>/);
   });
 

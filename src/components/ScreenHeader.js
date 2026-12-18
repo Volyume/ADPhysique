@@ -139,9 +139,24 @@ export function StackHeader({ title, onBack, right, backLabel }) {
   );
 }
 
-export function SheetHeader({ title, onClose, closePosition = 'right', rightAccessory = null }) {
+export function SheetHeader({ title, onClose, closePosition = 'right', rightAccessory = null, titleAlign = 'center' }) {
   const t = useTheme();
   const side = useStackHeaderSide();
+  if (t.redesign && titleAlign === 'left') {
+    // LOC-882 D3 (R143): the approved Add food frame draws the sheet title large and left-aligned with the close
+    // cross at the right and no rule under the bar (the kit's ModalBar), where other sheets centre the title.
+    const lead_ = designRole('pageTitle', t.colors.textPrimary);
+    return (
+      <View style={[styles.sheetHeaderLeft, { paddingHorizontal: side }]}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={lead_.maxFontSizeMultiplier} style={[lead_.style, styles.sheetTitleLeft]}>
+          {title}
+        </Text>
+        <Press label="Close" onPress={onClose} hitSlop={hitSlop} style={styles.side}>
+          <Icon name="close" role="control" color={t.colors.textPrimary} />
+        </Press>
+      </View>
+    );
+  }
   // The redesign never shrinks a label: a text action in the slot ("Save") at the
   // largest text size is wider than the fixed slot, so the slot is a floor, not a width.
   const sideStyle = t.redesign ? [styles.side, styles.sideGrows] : styles.side;
@@ -162,7 +177,7 @@ export function SheetHeader({ title, onClose, closePosition = 'right', rightAcce
   );
 }
 
-export default function ScreenHeader({ title, subtitle, right, date, variant = 'tab', onBack, onClose, closePosition, rightAccessory, backLabel }) {
+export default function ScreenHeader({ title, subtitle, right, date, variant = 'tab', onBack, onClose, closePosition, rightAccessory, backLabel, titleAlign }) {
   // A tab header inside a Page pads its sides by the page token, so the title and the content under it
   // share one edge (LOC-866); outside a Page it has no side padding, as it always drew.
   const pageSide = useHeaderSide(0);
@@ -170,7 +185,7 @@ export default function ScreenHeader({ title, subtitle, right, date, variant = '
   // this shared tab-screen header re-renders correctly on a theme change.
   const t = useTheme();
   if (variant === 'stack') return <StackHeader title={title} onBack={onBack} right={right} backLabel={backLabel} />;
-  if (variant === 'sheet') return <SheetHeader title={title} onClose={onClose} closePosition={closePosition} rightAccessory={rightAccessory} />;
+  if (variant === 'sheet') return <SheetHeader title={title} onClose={onClose} closePosition={closePosition} rightAccessory={rightAccessory} titleAlign={titleAlign} />;
   if (t.redesign) {
     // LOC-742 Step 2 (kit ScreenHeader): the screen title in its own role
     // (25 semibold, follows the phone's text size to 2.0x and wraps rather than crowding the date), an optional
@@ -187,7 +202,7 @@ export default function ScreenHeader({ title, subtitle, right, date, variant = '
             accessibilityRole="header"
             numberOfLines={2}
             maxFontSizeMultiplier={title_.maxFontSizeMultiplier}
-            style={[title_.style, styles.title]}
+            style={[title_.style, styles.designTitle]}
           >
             {title}
           </Text>
@@ -245,8 +260,12 @@ const styles = StyleSheet.create({
   right: {
     marginLeft: spacing.sm,
   },
-  designRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 48 },
-  designExtras: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // LOC-882 (R240, R244): the row wraps, so at 360 wide and 2.0x text the date drops under a title that
+  // would otherwise be squeezed to "Toda"; the title keeps its natural width (basis auto) and only shrinks
+  // when it alone is wider than the row.
+  designRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 48 },
+  designExtras: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginLeft: 'auto' },
+  designTitle: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', maxWidth: '100%' },
   noShrink: { flexShrink: 0 },
   brandMark: {
     width: BRAND_BOX,
@@ -271,4 +290,6 @@ const styles = StyleSheet.create({
   side: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   sideGrows: { width: undefined, minWidth: touchTarget.minimum },
   sheetTitle: { flex: 1, textAlign: 'center', marginHorizontal: spacing.sm },
+  sheetHeaderLeft: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: touchTarget.minimum, paddingTop: spacing.xxs },
+  sheetTitleLeft: { flex: 1, minWidth: 0 },
 });
