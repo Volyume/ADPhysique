@@ -1,7 +1,9 @@
-import { Pressable, View, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import Press from './Press';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, spacing, radius, type } from '../styles/theme';
+import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 
 export default function ConsentCheckboxRow({
@@ -21,21 +23,22 @@ export default function ConsentCheckboxRow({
   const live = buildLiveStyles(t);
   const compact = size === 'sm';
 
+  // Kit tick row (kit pass 2, finding 5): the box, then the label beside it, the whole row one 48 dp press. The row is
+  // the kit's Press with a fixed row style, so the box and its words always sit side by side.
   return (
-    <Pressable
+    <Press
+      label={accessibilityLabel}
       onPress={disabled ? undefined : onPress}
       disabled={disabled}
-      style={({ pressed }) => [
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: !!checked, disabled }}
+      style={[
         styles.row,
         variant === 'card' && [styles.card, live.card],
         compact ? styles.rowSm : styles.rowMd,
         style,
-        pressed && !disabled && styles.pressed,
         disabled && styles.disabled,
       ]}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: !!checked, disabled }}
-      accessibilityLabel={accessibilityLabel}
     >
       <View style={[
         styles.checkbox,
@@ -58,7 +61,7 @@ export default function ConsentCheckboxRow({
       ]}>
         {label}
       </Text>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -66,12 +69,12 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: touchTarget.minimum,
   },
   rowSm: {
     gap: spacing.sm,
   },
   rowMd: {
-    alignItems: 'flex-start',
     gap: spacing.md,
   },
   card: {
@@ -82,7 +85,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  pressed: { opacity: 0.7 },
   disabled: { opacity: 0.55 },
   checkbox: {
     borderRadius: radius.sm,
@@ -100,7 +102,6 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderColor: colors.border,
-    marginTop: spacing.hair,
   },
   checkboxChecked: {
     borderColor: colors.primary,
@@ -120,7 +121,7 @@ const styles = StyleSheet.create({
 
 // CP-10 theming batch (component sweep, 2026-07-10): live override for the
 // frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. row/rowSm/rowMd/pressed/disabled/checkbox/
+// BottomSheet.js's buildLiveStyles. row/rowSm/rowMd/disabled/checkbox/
 // labelSm/labelMd have no colour tokens.
 function buildLiveStyles(t) {
   return {
