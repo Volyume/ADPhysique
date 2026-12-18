@@ -7418,9 +7418,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               pulled from exercise options. Founder decision 2026-10-19
               overturns B8 for compound exercises only: "Add warm-up sets"
               lines up the ramp, and still logs nothing until the user ticks. */}
-          {canAddWarmups ? (
-            <View style={styles.warmupAction}>
+          {canAddWarmups || warmupQueued ? (
+            <View style={[styles.warmupAction, stackAdvance ? styles.warmupActionStacked : null]}>
               <FeatureSeen feature="warmup_chip" />
+              {canAddWarmups ? (
               <TextAction
                 label={warmupQueued ? 'Add another warm-up' : 'Add warm-up sets'}
                 icon="flame-outline"
@@ -7430,6 +7431,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                   ? `Add another warm-up before ${exercise?.name ?? 'this exercise'}`
                   : `Add warm-up sets before ${exercise?.name ?? 'this exercise'}`}
               />
+              ) : <View />}
+              {/* Round 2 (2026-12-18): Skip warm-ups sits on this line, at the right, so the row under the table is always
+                  Add set, Notes, Swap, More. Stacked under the action at large text. */}
+              {warmupQueued ? (
+                <TextAction
+                  label="Skip warm-ups"
+                  onPress={handleSkipWarmups}
+                  testID="volyume-btn-skip-warmups"
+                  accessibilityLabel="Skip the remaining warm-up sets"
+                />
+              ) : null}
             </View>
           ) : null}
           <View onLayout={(e) => { tableYRef.current = e?.nativeEvent?.layout?.y ?? 0; }}>
@@ -7449,14 +7461,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               set, Swap and Film live in the exercise menu, so the four are no
               longer drawn with the same weight. */}
           <View style={[styles.underTable, stackAdvance ? styles.underTableStacked : null]}>
-            {warmupQueued ? (
-              <TextAction
-                label="Skip warm-ups"
-                onPress={handleSkipWarmups}
-                testID="volyume-btn-skip-warmups"
-                accessibilityLabel="Skip the remaining warm-up sets"
-              />
-            ) : null}
             <TextAction
               label="Add set"
               icon="add"
@@ -7565,10 +7569,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             </Notice>
           ) : null}
 
-          {/* LOC-1100: at large text the docked column would take most of a phone screen (rest card, Previous, Next,
-              and a toast), leaving the sets no room. Previous exercise then sits at the foot of the sets
-              and only the rest card and Next exercise stay docked. */}
-          {stackAdvance && previousButton && !inputOpen ? <View style={styles.advance}>{previousButton}</View> : null}
           </View>
         </ScrollView>
         </View>
@@ -7630,6 +7630,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                   />
                 </View>
               )}
+              {/* Round 2 (2026-12-18): at large text the buttons stack, and Previous exercise comes last, directly under
+                  Next exercise (it used to be drawn above the rest timer, on main too). */}
+              {previousExerciseName && stackAdvance ? <View>{previousButton}</View> : null}
             </View>
           </View>
         ) : null}
@@ -7914,7 +7917,8 @@ const styles = StyleSheet.create({
   // inline from usePageSide), at the logger's own vertical rhythm.
   sessionScrollContent: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
   focus: { gap: spacing.md },
-  warmupAction: { alignSelf: 'flex-start' },
+  warmupAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: redesignTokens.space.md },
+  warmupActionStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   platesLine: { marginTop: redesignTokens.space.xs },
   notePanel: { marginTop: redesignTokens.space.md, backgroundColor: redesignTokens.color.surface, borderRadius: redesignTokens.round.panel, padding: redesignTokens.space.md },
   underTable: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: redesignTokens.space.md },

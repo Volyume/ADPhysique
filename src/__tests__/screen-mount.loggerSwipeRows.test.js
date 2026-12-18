@@ -343,3 +343,49 @@ describe('the weight column header follows the gym unit', () => {
     });
   });
 });
+
+// ─── Round 2 (2026-12-18): Skip warm-ups beside the warm-up control; the rest card is one honest control ──────────────
+describe('round 2: layout and the rest card', () => {
+  beforeEach(async () => { mockToastShow.mockClear(); await require('@react-native-async-storage/async-storage').default.clear(); });
+  const byId = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
+  const press = async (n) => { await TestRenderer.act(async () => { n.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); }); };
+  const parentOf = (node) => node.parent;
+
+  test('Skip warm-ups sits with the warm-up control, and the action row is exactly Add set, Notes, Swap, More', async () => {
+    const st = baseState(0, 3);
+    st.workoutExercises[0].routineExercise.startingWeight = 60;
+    await withScreen(st, async (tree) => {
+      await press(byId(tree, 'volyume-btn-add-warmups'));
+      const add = tree.root.findAll((n) => n.props?.testID === 'volyume-btn-add-warmups' && typeof n.type === 'string')[0] || byId(tree, 'volyume-btn-add-warmups');
+      const skip = byId(tree, 'volyume-btn-skip-warmups');
+      expect(skip).toBeTruthy();
+      // the same line: Add another warm-up and Skip warm-ups share the warm-up action row
+      let a = add; const ancestors = [];
+      while (a) { ancestors.push(a); a = parentOf(a); }
+      let s = skip; let shared = null;
+      while (s) { if (ancestors.includes(s)) { shared = s; break; } s = parentOf(s); }
+      expect(shared).toBeTruthy();
+      // the under-table row holds no Skip, and exactly the four actions
+      const addSet = byId(tree, 'volyume-btn-extra-set');
+      const row = (() => { let n = addSet; while (n && !(Array.isArray(n.props.style) ? n.props.style : [n.props.style]).some((x) => x && x.flexWrap === 'wrap' && x.columnGap)) n = parentOf(n); return n; })();
+      expect(row).toBeTruthy();
+      expect(row.findAll((n) => n.props?.testID === 'volyume-btn-skip-warmups')).toHaveLength(0);
+      const ids = ['volyume-btn-extra-set', 'volyume-tool-notes', 'volyume-menu-swap', 'volyume-section-more'];
+      ids.forEach((id) => expect(row.findAll((n) => n.props?.testID === id).length).toBeGreaterThan(0));
+    });
+  });
+
+  test('the rest card is one press target that opens Adjust, labelled with what it does; the controls under it still work', async () => {
+    const st = { ...baseState(1, 3), restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 90 };
+    await withScreen(st, async (tree) => {
+      const card = byId(tree, 'volyume-rest-adjust');
+      expect(card).toBeTruthy();
+      expect(card.props.label).toBe('Rest timer, 1 minute 30 seconds. Adjust');
+      expect(JSON.stringify(tree.toJSON())).toContain('Adjust'); // drawn through the link face
+      expect(tree.root.findAll((n) => n.props && n.props.label === 'Skip rest timer')).toHaveLength(0);
+      await press(card);
+      expect(tree.root.findAll((n) => n.props && n.props.label === 'Skip rest timer' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
+      expect(tree.root.findAll((n) => n.props && typeof n.props.label === 'string' && /^(Add|Take off) 15 seconds|15 seconds/.test(n.props.label)).length).toBeGreaterThan(0);
+    });
+  });
+});

@@ -97,17 +97,24 @@ describe('one record signal, no rest caption, one short settings copy (defects 7
   });
 });
 
-describe('the docked column keeps room for the sets at large text (LOC-1100, reviewer finding 2)', () => {
-  test('at large text Previous exercise leaves the dock and sits at the foot of the sets; only the rest card and Next stay docked', () => {
-    // The dock holds Previous only when the text is not stacked.
+describe('the docked column at large text (LOC-1100, reviewer finding 2; RE-POINTED round 2, 2026-12-18)', () => {
+  // RE-POINTED: was "Previous exercise leaves the dock and sits at the foot of the sets". The owner's review wants one order at
+  // large text: rest timer, Up next, Next exercise, then Previous exercise directly under it (it used to be drawn above the
+  // rest timer while Next was below it, on main too).
+  test('at large text the dock reads rest timer, Up next, Next exercise, Previous exercise; one Previous button', () => {
+    // The dock holds Previous beside Next only when the text is not stacked.
     expect(ACTIVE).toContain('{previousExerciseName && !stackAdvance ? (');
-    // At large text the same button is drawn once, inside the scroll, after the sets.
-    expect(ACTIVE).toContain('{stackAdvance && previousButton && !inputOpen ? <View style={styles.advance}>{previousButton}</View> : null}');
-    const dock = ACTIVE.indexOf('<RestTimer controlsHidden={inputOpen} />');
-    const scrollFoot = ACTIVE.indexOf('{stackAdvance && previousButton && !inputOpen');
-    expect(scrollFoot).toBeGreaterThan(0);
-    expect(scrollFoot).toBeLessThan(dock);
-    // One element, one testID: never two Previous buttons.
+    // At large text the same button follows Next exercise inside the advance column.
+    expect(ACTIVE).toContain('{previousExerciseName && stackAdvance ? <View>{previousButton}</View> : null}');
+    expect(ACTIVE).not.toContain('{stackAdvance && previousButton && !inputOpen ? <View style={styles.advance}>');
+    const rest = ACTIVE.indexOf('<RestTimer controlsHidden={inputOpen} />');
+    const upNext = ACTIVE.indexOf('testID="volyume-up-next"');
+    const next = ACTIVE.indexOf('testID="volyume-btn-next-exercise"');
+    const prev = ACTIVE.indexOf('{previousExerciseName && stackAdvance ? <View>{previousButton}</View> : null}');
+    expect(rest).toBeGreaterThan(0);
+    expect(rest).toBeLessThan(upNext);
+    expect(upNext).toBeLessThan(next);
+    expect(next).toBeLessThan(prev);
     expect((ACTIVE.match(/testID="volyume-btn-previous-exercise"/g) || []).length).toBe(1);
   });
 });

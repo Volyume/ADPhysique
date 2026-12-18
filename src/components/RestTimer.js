@@ -3,6 +3,7 @@ import { View, StyleSheet, AppState, Platform, Animated, Easing, AccessibilityIn
 import Type from './Type';
 import Icon from './Icon';
 import Press from './Press';
+import { SectionLinkFace } from './SectionHeader';
 import { usePageSide } from './Page';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { appAlert } from './AppAlert';
@@ -487,31 +488,50 @@ export default function RestTimer({ controlsHidden = false } = {}) {
           per-second label spoke the whole rest aloud, minute after minute (P9 audit finding 1). It
           stays accessible with a current-value label; the spoken edges are "rest started" (effect
           above) and "rest over" (the 0-tick branch), with beeps + haptics carrying the 3-2-1. */}
-      <View style={styles.row}>
-        <Icon name="timer-outline" role="row" color={pv.color.muted} />
-        <View
-          style={styles.timerReadout}
-          accessible
-          accessibilityLabel={isCountdown
-            ? `Rest, ${restTimerRemaining} second${restTimerRemaining === 1 ? '' : 's'} remaining`
-            : `Rest timer, ${mins} minute${mins === 1 ? '' : 's'} ${secs} second${secs === 1 ? '' : 's'} remaining`}
-        >
-          <Type role="detailSmall" tone="muted" numberOfLines={1}>Rest timer</Type>
-          <Type role="big" testID="volyume-rest-readout">{isCountdown ? String(restTimerRemaining) : timeStr}</Type>
-        </View>
-        {controlsHidden ? null : (
+      {/* Round 2 (2026-12-18, owner review): the card used to look like a button with a bare "Adjust" inside it. Now the
+          whole face (clock, readout and the link) is ONE press target that does what Adjust did (opens or closes the
+          -15 s, +15 s and Skip controls below), and Adjust is drawn as the app's link face (words and a chevron), as
+          "Change" is on Today. The controls below are their own targets, unchanged. With the keypad up (controlsHidden)
+          the face is plain. */}
+      {(() => {
+        const face = (
+          <>
+            <Icon name="timer-outline" role="row" color={pv.color.muted} />
+            <View style={styles.timerReadout}>
+              <Type role="detailSmall" tone="muted" numberOfLines={1}>Rest timer</Type>
+              <Type role="big" testID="volyume-rest-readout">{isCountdown ? String(restTimerRemaining) : timeStr}</Type>
+            </View>
+            {controlsHidden ? null : <SectionLinkFace label="Adjust" />}
+          </>
+        );
+        if (controlsHidden) {
+          return (
+            <View
+              style={styles.row}
+              accessible
+              accessibilityLabel={isCountdown
+                ? `Rest, ${restTimerRemaining} second${restTimerRemaining === 1 ? '' : 's'} remaining`
+                : `Rest timer, ${mins} minute${mins === 1 ? '' : 's'} ${secs} second${secs === 1 ? '' : 's'} remaining`}
+            >
+              {face}
+            </View>
+          );
+        }
+        return (
           <Press
             onPress={() => { hapticSelection(); setAdjustOpen((v) => !v); }}
-            style={styles.adjustLink}
+            style={styles.row}
             visual={48}
-            label={adjustOpen ? 'Hide rest adjustments' : 'Adjust rest timer'}
+            label={isCountdown
+              ? `Rest, ${restTimerRemaining} second${restTimerRemaining === 1 ? '' : 's'}. Adjust`
+              : `Rest timer, ${mins} minute${mins === 1 ? '' : 's'} ${secs} second${secs === 1 ? '' : 's'}. Adjust`}
             accessibilityState={{ expanded: adjustOpen }}
             testID="volyume-rest-adjust"
           >
-            <Type role="action">Adjust</Type>
+            {face}
           </Press>
-        )}
-      </View>
+        );
+      })()}
       {controlsHidden || !adjustOpen ? null : (
         <View style={styles.actions}>
           {TIME_ADJUSTMENTS.map(({ delta, label, spoken, bigSpoken }) => (
@@ -568,7 +588,6 @@ const styles = StyleSheet.create({
   },
   // The readout takes the room between the clock and Adjust and may shrink (minWidth: 0), so Adjust stays on screen.
   timerReadout: { flex: 1, minWidth: 0 },
-  adjustLink: { minHeight: 48, minWidth: 64, alignItems: 'flex-end', justifyContent: 'center' },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
