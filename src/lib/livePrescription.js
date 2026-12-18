@@ -1381,7 +1381,10 @@ export function explainRecommendation(packet, position = 1) {
       break;
     case PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED:
       title = `Increase to ${wt(W)}`;
-      if (top) {
+      if (top && last.difficulty == null) {
+        // The unrated fallback: no effort rating, so two topped sessions in a row carried the increase.
+        why.push(`You reached the top of your rep range at ${wt(top.W)} on every set in your last two sessions. No effort rating was recorded, so the reps alone supported a step up of ${wt(W - top.W)}. Your reps restart from ${band.repsMin} at the new weight.`);
+      } else if (top) {
         why.push(`You reached the top of your rep range at ${wt(top.W)} last time, and the effort you recorded supported a step up of ${wt(W - top.W)}. Your reps restart from ${band.repsMin} at the new weight.`);
       }
       break;

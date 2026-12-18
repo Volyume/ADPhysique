@@ -67,6 +67,19 @@ describe('explainRecommendation', () => {
     expect(text(ex)).toContain('reps restart from 8');
   });
 
+  test('LOAD_ADVANCE_RANGE_TOPPED with no rating: the reps are named as the reason, never a recorded effort', () => {
+    const hist = [7, 14].map((d) => hSession(d, sets3(80, 12, 12, 12), null));
+    const p = packet({ rawHistory: hist });
+    const rx = resolveSetPrescription(p, 1);
+    expect(rx.provenance).toBe(PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED);
+    const ex = explainRecommendation(p, 1);
+    expect(text(ex)).toContain('on every set in your last two sessions');
+    expect(text(ex)).toContain('No effort rating was recorded');
+    expect(text(ex)).toContain(`step up of ${rx.weight - 80} kg`);
+    expect(text(ex)).not.toContain('the effort you recorded');
+    expect(text(ex)).not.toMatch(/—/);
+  });
+
   test('HOLD_EFFORT_UNKNOWN: topped but no effort recorded', () => {
     const hist = [hSession(7, sets3(80, 12, 12, 12), null)];
     const p = packet({ rawHistory: hist });
