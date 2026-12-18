@@ -34,6 +34,7 @@ const { readCalendarWeekWorkouts } = require('../../lib/progress/calendarWeekWor
 const { weeklyWorkoutCount } = require('../../lib/progress/weeklyWorkoutCount');
 const { buildPlanWeekSummary } = require('../../lib/progress/planWeek');
 const { gatherWidgetInputs } = require('../../lib/widgets/writer');
+const { buildWeeklyRecapParams, weeklyRecapDataFor } = require('../../lib/shareCard/greatWeek');
 const { localWeekStartMs } = require('../../lib/dayKey');
 
 const H = 3600000;
@@ -135,5 +136,29 @@ describe('(4) a session ended early counts as finished (LOC-1118) in both figure
     expect(s.completed).toBe(1); // evidence count drops the ended-early session
     expect(s.finished).toBe(2);
     expect(s.finishedWorkouts).toBe(2);
+  });
+});
+
+describe('N-01 behaviour: the share card says 4/4 where Today says 4 of 4 after an ended-early session', () => {
+  const U = 'u-share';
+  beforeAll(async () => {
+    await plan(U, 'ps', ['A', 'B', 'C', 'D']);
+    await done(U, 'A', WEEK + 1 * H);
+    await done(U, 'B', WEEK + 2 * H);
+    await done(U, 'C', WEEK + 3 * H);
+    await done(U, 'D', WEEK + 4 * H, { endedEarly: true });
+  });
+  const sessionsStat = (params) => (params.stats || []).find((x) => x.label === 'Sessions');
+  test('hand-worked: 3 full + 1 ended early of 4 planned', async () => {
+    const stats = await getWeeklySessionStats(U, WEEK);
+    expect(stats.completed).toBe(3); // the engine evidence count drops the ended-early session
+    expect(stats.finished).toBe(4); // Today's "4 of 4"
+    const stored = { sessionsPlanned: 4, sessionsCompleted: stats.completed };
+    // before the repair the card was built from the stored output: "3/4"
+    expect(sessionsStat(buildWeeklyRecapParams(stored)).value).toBe('3/4');
+    // after: the screen hands the card the finished count
+    expect(sessionsStat(buildWeeklyRecapParams(weeklyRecapDataFor(stored, stats.finished))).value).toBe('4/4');
+    // no finished count read: the stored output is used as it stands
+    expect(weeklyRecapDataFor(stored, null)).toBe(stored);
   });
 });

@@ -145,7 +145,7 @@ import SectionLabel from '../components/SectionLabel';
 import { appAlert } from '../components/AppAlert';
 import Reanimated, { FadeIn, FadeOut, FadeInDown } from 'react-native-reanimated';
 import { selectCoachOutputZones } from '../lib/coachOutputZones';
-import { isGreatWeek } from '../lib/shareCard/greatWeek';
+import { isGreatWeek, weeklyRecapDataFor } from '../lib/shareCard/greatWeek';
 import { getTrainingStatus, gainCeilingFor } from '../lib/trainingStatus';
 import { enforceEnergyChoice } from '../lib/energyChoiceEnforce';
 import { colors, motion, redesignTokens } from '../styles/theme';
@@ -3001,7 +3001,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     navigation.navigate('ShareCard', {
       // N-01 (release audit): the card shows the lifter-facing finished count (LOC-1118), the same figure the week
       // rows above print, not the stored engine evidence count that drops an ended-early session.
-      weeklyRecapData: sessionsFinished != null ? { ...output, sessionsCompleted: sessionsFinished } : output,
+      weeklyRecapData: weeklyRecapDataFor(output, sessionsFinished),
       bestLift,
       units: units || 'kg',
       bodyWeightUnits: bodyWeightUnits || 'st',

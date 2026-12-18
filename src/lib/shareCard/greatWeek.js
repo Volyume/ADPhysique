@@ -203,3 +203,12 @@ function buildCoachLine({ completed, planned, prs, recoveryGood, delta, unitWord
 }
 
 export const GREAT_WEEK_HEADLINE = HEADLINE;
+
+/**
+ * The weekly recap data the share card is built from (release audit N-01): the stored engine output with its
+ * completed count replaced by the lifter-facing finished count (LOC-1118, an ended-early session counts), the same
+ * figure the week rows print. Without a finished count the output is used as it stands.
+ */
+export function weeklyRecapDataFor(output, sessionsFinished) {
+  return sessionsFinished != null ? { ...output, sessionsCompleted: sessionsFinished } : output;
+}

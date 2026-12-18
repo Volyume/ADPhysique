@@ -176,7 +176,8 @@ describe('N1 findings: surfaces that do not read the one count', () => {
     const src = read('src/screens/CoachOutputScreen.js');
     const m = src.match(/navigation\.navigate\('ShareCard', \{[\s\S]*?\}\);/);
     expect(m).not.toBeNull();
-    expect(m[0]).toMatch(/sessionsCompleted: sessionsFinished/);
+    // Wiring pin only: the behaviour is asserted in n1c.weekCountReaders.test.js (real database, real param builder).
+    expect(m[0]).toMatch(/weeklyRecapDataFor\(output, sessionsFinished\)/);
   });
 
   // RELEASE AUDIT FINDING N-02
