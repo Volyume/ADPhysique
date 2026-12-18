@@ -331,6 +331,15 @@ describe('F-077: one main action, its reason under it, a quiet text action besid
   });
 });
 
+describe('kit pass 2, finding 1: the two questions that hold the button are marked Required', () => {
+  test('energy and soreness each carry "Required", so the reason under the button points at something visible', async () => {
+    const tree = await mount();
+    expect(count(textOf(tree), 'Required')).toBe(2);
+    // An optional question on the same card is not marked.
+    expect(textOf(tree)).not.toContain('Any joint or tendon pain?Required');
+  });
+});
+
 describe('F-078: one plain footnote naming its coverage', () => {
   test('sessions only: "Based on 3 of 3 planned sessions."', async () => {
     const text = textOf(await mount());

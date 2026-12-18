@@ -132,10 +132,16 @@ function MainAction(props) {
 }
 
 /** One scale or choice question: the question, an optional reason, then the choices. */
-function Question({ label, hint, children }) {
+function Question({ label, hint, required = false, children }) {
   return (
     <View style={styles.question}>
-      <Type role="label">{label}</Type>
+      {required ? (
+        // Kit pass 2: a question that holds the main button says so beside its name.
+        <View style={styles.requiredRow}>
+          <Type role="label" style={styles.requiredLabel}>{label}</Type>
+          <Type role="detail" tone="muted">Required</Type>
+        </View>
+      ) : <Type role="label">{label}</Type>}
       {hint ? <Type role="sub" tone="muted" style={styles.hint}>{hint}</Type> : null}
       <View style={styles.questionBody}>{children}</View>
     </View>
@@ -1298,7 +1304,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         <Type role="section" accessibilityRole="header" style={styles.stepHeading}>How are you feeling?</Type>
         <Type role="sub" tone="muted" style={styles.stepSubtitle}>These answers help your coach understand your week, not just the numbers.</Type>
 
-        <Question label="Energy and motivation this week">
+        <Question required label="Energy and motivation this week">
           <Choices options={ENERGY_OPTIONS} value={energyScore} onChange={setEnergyScore} label="Energy and motivation this week" />
         </Question>
 
@@ -1476,7 +1482,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         <Type role="section" accessibilityRole="header" style={styles.stepHeading}>Recovery and issues</Type>
         <Type role="sub" tone="muted" style={styles.stepSubtitle}>Helps your coach decide whether to keep your training the same, add to it or ease it back.</Type>
 
-        <Question label="Overall muscle soreness this week">
+        <Question required label="Overall muscle soreness this week">
           <Choices options={SORENESS_OPTIONS} value={sorenessScore} onChange={setSorenessScore} label="Overall muscle soreness this week" />
         </Question>
 
@@ -1590,7 +1596,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             : 'How did your sessions go compared to what you expected? This tells your coach whether the current amount of training suits you.'}
         </Type>
 
-        <Question label="This week's training felt like">
+        <Question required label="This week's training felt like">
           {m && m.completed > 0 ? (
             <Type role="sub" tone="muted" style={styles.note}>
               {/* F-078: the count names what it is a share of, as the quick card does. */}
@@ -1696,11 +1702,11 @@ export default function WeeklyCheckInScreen({ navigation }) {
           </Type>
         </Card>
 
-        <Question label="Energy and motivation this week">
+        <Question required label="Energy and motivation this week">
           <Choices options={ENERGY_OPTIONS} value={energyScore} onChange={setEnergyScore} label="Energy and motivation this week" />
         </Question>
 
-        <Question label="Overall muscle soreness this week">
+        <Question required label="Overall muscle soreness this week">
           <Choices options={SORENESS_OPTIONS} value={sorenessScore} onChange={setSorenessScore} label="Overall muscle soreness this week" />
         </Question>
 
@@ -1728,7 +1734,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             is not derived at all and cannot be, so it is asked here too rather
             than being dropped. Same single row, same wording as the wizard. */}
         {calsAsk && (
-          <Question label="Did you mostly eat to your target this week?" hint={thinDiaryEatHint(autoDerived.calsMeta?.daysLogged)}>
+          <Question required label="Did you mostly eat to your target this week?" hint={thinDiaryEatHint(autoDerived.calsMeta?.daysLogged)}>
             <Choices
               options={EAT_OPTIONS}
               value={calsAdherence}
@@ -1964,6 +1970,8 @@ const styles = StyleSheet.create({
   stepSubtitle: { marginTop: S.xs },
 
   question: { marginTop: S.xl },
+  requiredRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.sm },
+  requiredLabel: { flexShrink: 1 },
   hint: { marginTop: S.xs },
   questionBody: { marginTop: S.md },
   note: { marginBottom: S.sm },
