@@ -96,7 +96,9 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(ACTIVE_WORKOUT).toContain('const confirmSets = savedSetsRead && savedSets.length ? savedSets : memorySets;');
     expect(ACTIVE_WORKOUT).not.toContain('if (confirmSets.length === 0) {');
     // The confirm never claims "0 sets" when it could not count them.
-    expect(ACTIVE_WORKOUT).toContain("'The sets for this workout could not be counted just now.'");
+    // RE-POINTED (release audit N-03): the sentence moved with the count into sessionReport.finishCountLine.
+    expect(require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'lib', 'sessionReport.js'), 'utf8')).toContain("'The sets for this workout could not be counted just now.'");
+    expect(ACTIVE_WORKOUT).toContain('const confirmCountLine = finishCountLine(confirmReport);');
     // The empty alert names what was typed (a number or a note), and never
     // says it "will be lost" beside Keep going (review NIT 12).
     expect(ACTIVE_WORKOUT).toContain(' What you typed in for ${exercise?.name || \'this exercise\'} is not logged yet. You can keep going and log it, or discard the workout.');
