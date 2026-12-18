@@ -42,6 +42,10 @@ module.exports = (function build() {
   }
 
   // ---- inner sheet (BottomSheet.tsx) ----
+  // Positions, as the library reports them (y from the top of a 800 tall container): the open detent sits at 500,
+  // the closed position is the container height, the largest there is.
+  const OPEN_POS = 500;
+  const CLOSED_POS = 800;
   function startAnim(me, target, forced) {
     const inner = me.inner;
     if (!inner) return;
@@ -53,7 +57,7 @@ module.exports = (function build() {
     // handleBottomSheetOnAnimate
     const keep = (me.status === S.DISMISSING || me.status === S.MINIMIZING) && target === 'closed';
     if (!keep) me.status = S.ANIMATING;
-    if (a.target !== (inner.index === 0 ? 'open' : 'closed')) me.latest.current.onAnimate?.(inner.index, inner.next);
+    if (a.target !== (inner.index === 0 ? 'open' : 'closed')) me.latest.current.onAnimate?.(inner.index, inner.next, inner.pos, target === 'open' ? OPEN_POS : CLOSED_POS);
   }
   const innerApi = (me) => ({
     snapToIndex(i) {
@@ -83,13 +87,13 @@ module.exports = (function build() {
     inner.anim = null;
     inner.forced = false;
     const nextIndex = a.target === 'open' ? 0 : -1;
-    if (nextIndex !== inner.index) onChange(me, nextIndex);
+    if (nextIndex !== inner.index) onChange(me, nextIndex, a.target === 'open' ? OPEN_POS : CLOSED_POS);
     if (nextIndex === -1) onInnerClose(me);
-    if (me.inner) me.inner.index = nextIndex;
+    if (me.inner) { me.inner.index = nextIndex; me.inner.pos = a.target === 'open' ? OPEN_POS : CLOSED_POS; }
   }
-  function onChange(me, index) {
+  function onChange(me, index, position) {
     me.status = index === -1 ? S.MINIMIZED : S.PRESENTED;
-    me.latest.current.onChange?.(index);
+    me.latest.current.onChange?.(index, position);
   }
   function onInnerClose(me) {
     if (me.status === S.DISMISSING) me.status = S.DISMISSED;
@@ -163,7 +167,7 @@ module.exports = (function build() {
     const renderable = mount && (me.inner || me.status !== S.DISMISSING);
     React.useEffect(() => {
       if (renderable && !me.inner) {
-        me.inner = { index: -1, next: -1, forced: false, anim: null };
+        me.inner = { index: -1, next: -1, forced: false, anim: null, pos: CLOSED_POS };
         startAnim(me, 'open', false); // animateOnMount
       }
     });
@@ -208,6 +212,16 @@ module.exports = (function build() {
       const raf = world.raf; world.raf = [];
       act(() => { raf.forEach((f) => f()); });
     },
+    // Report an animation the library starts that is not one of the model's own (a keyboard move): only the
+    // callback and the resulting position, which is all the wrapper sees of it.
+    __emitAnimate(act, { fromIndex, toIndex, fromPosition, toPosition, settle = false }) {
+      const m = world.modals.find((x) => x.inner) || world.modals[0];
+      act(() => {
+        m.latest.current.onAnimate?.(fromIndex, toIndex, fromPosition, toPosition);
+        if (settle) { m.inner.pos = toPosition; if (toIndex >= 0) m.latest.current.onChange?.(toIndex, toPosition); }
+      });
+    },
+    __setPosition(n) { const m = world.modals.find((x) => x.inner); m.inner.pos = n; },
     __pan(act) { // the user drags the open sheet down
       const m = world.modals.find((x) => x.inner && x.inner.index === 0) || world.modals[0];
       act(() => { startAnim(m, 'closed', false); });

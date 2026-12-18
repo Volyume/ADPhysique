@@ -83,6 +83,11 @@ const MODAL_STATUS_INITIAL = 0;
 // before putting the sheet back (see handleDismiss).
 const CLOSE_GRACE_MS = 120;
 
+const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
+function noteOpenPosition(ref, position) {
+  if (isNum(position) && (ref.current == null || position > ref.current)) ref.current = position;
+}
+
 export default function BottomSheet({
   visible,
   onClose,
@@ -159,6 +164,9 @@ export default function BottomSheet({
   // the next report of the same close is dropped. Reset when it is opened.
   const closeReportedRef = useRef(false);
   const recheckTimerRef = useRef(null);
+  // The lowest on-screen position (largest y) any open snap or keyboard-raised position of this presentation has
+  // reached, from onAnimate and onChange; null until one is seen. A real close always moves below it.
+  const lowestOpenRef = useRef(null);
 
   useEffect(() => {
     const was = prevVisibleRef.current;
@@ -166,6 +174,7 @@ export default function BottomSheet({
     if (visible) {
       presentedRef.current = true;
       closeReportedRef.current = false;
+      lowestOpenRef.current = null;
       modalRef.current?.present();
     } else if (was && presentedRef.current) {
       // The library has not started the sheet (present() is deferred a frame
@@ -259,11 +268,13 @@ export default function BottomSheet({
             recheckTimerRef.current = null;
             if (visibleRef.current && !presentedRef.current) {
               presentedRef.current = true;
+              lowestOpenRef.current = null;
               modalRef.current?.present();
             }
           }, CLOSE_GRACE_MS);
         } else {
           presentedRef.current = true;
+          lowestOpenRef.current = null;
           modalRef.current?.present();
         }
       }
@@ -282,7 +293,8 @@ export default function BottomSheet({
   // onChange fires whenever the sheet settles at an index: settling OPEN
   // while the consumer wants it CLOSED means exactly that lost race, so
   // re-assert the consumer's state and dismiss again.
-  const handleChange = useCallback((index) => {
+  const handleChange = useCallback((index, position) => {
+    if (index >= 0) noteOpenPosition(lowestOpenRef, position);
     if (index >= 0 && !visibleRef.current && presentedRef.current) {
       dismissingFromPropRef.current = true;
       modalRef.current?.dismiss();
@@ -296,8 +308,9 @@ export default function BottomSheet({
   // `visible` is still true and a press on the button that opens the sheet
   // changes nothing. The onDismiss that follows is then the second report
   // of the same close and must not call onClose again.
-  const handleAnimate = useCallback((fromIndex, toIndex) => {
+  const handleAnimate = useCallback((fromIndex, toIndex, fromPosition, toPosition) => {
     if (toIndex >= 0) {
+      noteOpenPosition(lowestOpenRef, toPosition);
       // Opening for a consumer that has already closed (its dismiss arrived
       // before the sheet had started): close it again now rather than wait
       // for it to settle open.
@@ -307,6 +320,13 @@ export default function BottomSheet({
       }
       return;
     }
+    // The library reports -1 for any target that is not a snap point, which is a close but is also what a
+    // keyboard move can look like, and a false close would shut every sheet with a text field. A real close
+    // only ever moves DOWN to the closed position, the largest there is, so it must be below where it started and
+    // below every open position seen. A miss falls back to onDismiss reporting the close. Callers that pass no
+    // positions (the unit-test mocks) skip both checks.
+    if (isNum(fromPosition) && isNum(toPosition) && !(toPosition > fromPosition)) return;
+    if (isNum(toPosition) && lowestOpenRef.current != null && !(toPosition > lowestOpenRef.current)) return;
     // A new close. If the consumer still has the sheet open this one is the
     // user's (or the stack's), not ours: report it, and take the flag for it
     // whatever a cancelled earlier close left behind.

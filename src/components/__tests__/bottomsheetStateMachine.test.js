@@ -309,3 +309,41 @@ describe('a consumer that is slow, missing or refusing on a swipe close', () => 
 });
 
 // ---- the owner's sequence at the screen level lives in HomeScreen.changeSheetReopen.test.js ----
+
+// ---- the library reports toIndex -1 for any target that is not a snap point, not only for a close ----
+describe('a keyboard move that reports index -1 is not a close', () => {
+  // Positions are y from the top of an 800 tall container: the open detent is 500, the keyboard raises the
+  // sheet to 300, the closed position is 800.
+  const emit = (e) => lib.__emitAnimate(act, e);
+  beforeEach(() => { openFirst(); });
+
+  test('(a) the keyboard opens: an upward move reporting -1 closes nothing', () => {
+    emit({ fromIndex: 0, toIndex: -1, fromPosition: 500, toPosition: 300 });
+    expect(controls.A.closes).toBe(0);
+    expect(controls.A.visible).toBe(true);
+    expect(lib.__onScreen(0)).toBe(true);
+  });
+
+  test('(b) the keyboard hides: the move back down to the detent reports index 0 and closes nothing', () => {
+    emit({ fromIndex: 0, toIndex: -1, fromPosition: 500, toPosition: 300, settle: true });
+    emit({ fromIndex: 0, toIndex: 0, fromPosition: 300, toPosition: 500, settle: true });
+    expect(controls.A.closes).toBe(0);
+    expect(controls.A.visible).toBe(true);
+  });
+
+  test('(c) a -1 move to a position between the raised one and the detent is not a close', () => {
+    emit({ fromIndex: 0, toIndex: -1, fromPosition: 300, toPosition: 450 });
+    expect(controls.A.closes).toBe(0);
+    expect(controls.A.visible).toBe(true);
+  });
+
+  test('(d) a real swipe close from the keyboard-raised position reports once, at its start', () => {
+    emit({ fromIndex: 0, toIndex: -1, fromPosition: 500, toPosition: 300, settle: true });
+    lib.__pan(act); // 300 -> 800
+    expect(controls.A.closes).toBe(1);
+    expect(controls.A.visible).toBe(false);
+    settle();
+    expect(controls.A.closes).toBe(1);
+    expectOpensOnPress('A', 0);
+  });
+});
