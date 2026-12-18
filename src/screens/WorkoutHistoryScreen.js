@@ -624,7 +624,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
               <View style={[
                 styles.dayCircle,
                 trained && { backgroundColor: t.colors.primaryBg },
-                isToday && { borderColor: ink, borderWidth: StyleSheet.hairlineWidth * 2 },
+                isToday && { borderColor: ink, borderWidth: StyleSheet.hairlineWidth },
                 isSelected && { backgroundColor: t.colors.primaryFill },
               ]}>
                 <Type role="valueSmall" tone={isSelected ? 'onInk' : trained ? 'ink' : 'muted'}>{dayNum}</Type>

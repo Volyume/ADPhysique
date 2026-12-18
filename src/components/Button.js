@@ -93,7 +93,7 @@ function buildVariants(c) {
 // colour (open point, see the step report).
 function buildRedesignVariants(c) {
   const fill = c.primaryFill; // charcoal in the redesign palette
-  const filled = { bg: fill, fg: c.onPrimary, border: 'transparent', iconFg: c.marker };
+  const filled = { bg: fill, fg: c.onPrimary, border: 'transparent', iconFg: c.markerOnPrimary ?? c.marker };
   const outlined = { bg: c.background, fg: c.textPrimary, border: c.border, iconFg: c.textPrimary };
   return {
     emphatic: filled,

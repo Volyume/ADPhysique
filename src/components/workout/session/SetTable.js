@@ -46,6 +46,19 @@ import SetRow, { SET_COLUMNS, LARGE_TEXT } from './SetRow';
 
 const pv = redesignTokens;
 
+// Rows that are highlighted (the set you are on, finished sets) and sit next to each other read as ONE block:
+// only the block's outer corners are rounded, with a hairline between its rows.
+const isMarked = (row) => row && (row.check === 'logged' || row.check === 'next');
+function blockEdgeOf(list, i) {
+  if (!isMarked(list[i])) return undefined;
+  const up = isMarked(list[i - 1]);
+  const down = isMarked(list[i + 1]);
+  if (up && down) return 'middle';
+  if (up) return 'last';
+  if (down) return 'first';
+  return 'single';
+}
+
 export default function SetTable({
   rows,
   onLogRemaining,
@@ -86,6 +99,7 @@ export default function SetTable({
         <SetRow
           key={row.id ?? `row-${i}`}
           {...row}
+          blockEdge={blockEdgeOf(list, i)}
           kind={row.kind ?? kind}
           units={row.units ?? units}
           onLayout={onRowLayout ? (e) => onRowLayout(row.id, e?.nativeEvent?.layout?.y ?? 0) : row.onLayout}

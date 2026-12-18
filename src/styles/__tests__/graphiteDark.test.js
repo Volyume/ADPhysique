@@ -269,3 +269,32 @@ describe('dark carries elevation by surface step and outline, never by shadow', 
     expect(g).toBeGreaterThanOrEqual(b);
   });
 });
+
+describe('Graphite dark: polish pass tokens (owner polish 18 Dec 2026)', () => {
+  const c = redesignColorsDark;
+  test('the glyph on the cream primary fill reaches 3:1 (plain amber was 1.9:1); light keeps its amber', () => {
+    expect(contrast(c.markerOnPrimary, c.primaryFill)).toBeGreaterThanOrEqual(3);
+    expect(contrast(c.marker, c.primaryFill)).toBeLessThan(3);
+    expect(redesignColors.markerOnPrimary).toBeUndefined();
+  });
+  test('done is quiet: the track tone with an off-white tick, never the cream fill', () => {
+    expect(designColorDark.doneFill).toBe(designColorDark.track);
+    expect(designColorDark.doneFill).not.toBe(c.primaryFill);
+    expect(contrast(designColorDark.onDone, designColorDark.doneFill)).toBeGreaterThanOrEqual(4.5);
+  });
+  test('the notification dot and the chosen edge are amber in dark, ink in light', () => {
+    expect(designColorDark.dot).toBe(designColorDark.amber);
+    expect(designColorDark.selectedEdge).toBe(1);
+    expect(designColorDark.selectedEdgeColor).toBe(designColorDark.amber);
+  });
+  test('a chosen box is the amber tint with a 1 px amber outline and off-white words', () => {
+    const { selectedChoice } = require('../selected');
+    const t = resolveTheme({ appearance: 'dark' });
+    const box = selectedChoice(t, true, { horizontal: 12, vertical: 8 }).box;
+    expect(box.borderWidth).toBe(1);
+    expect(box.borderColor).toBe(c.marker);
+    expect(box.backgroundColor).toBe(c.markerTint);
+    const light = selectedChoice(resolveTheme({ appearance: 'light' }), true, { horizontal: 12, vertical: 8 }).box;
+    expect(light.borderWidth).toBe(2);
+  });
+});

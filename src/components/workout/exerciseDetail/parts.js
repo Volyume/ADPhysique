@@ -133,7 +133,7 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
       <View
         accessible
         accessibilityLabel={label}
-        style={highlighted ? { borderRadius: pv.round.panel, borderWidth: 2, borderColor: pv.color.ink } : { borderRadius: pv.round.panel, borderWidth: 2, borderColor: 'transparent' }}
+        style={highlighted ? { borderRadius: pv.round.panel, borderWidth: pv.color.selectedEdge, borderColor: pv.color.selectedEdgeColor } : { borderRadius: pv.round.panel, borderWidth: pv.color.selectedEdge, borderColor: 'transparent' }}
       >
         <Panel style={{ paddingVertical: pv.space.sm, paddingHorizontal: pv.space.sm }}>
           <Type role="detailSmall" tone="muted">{`Set ${number}`}</Type>

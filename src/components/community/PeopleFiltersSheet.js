@@ -37,7 +37,8 @@
  */
 
 import { useEffect, useState } from 'react';
-import { View, StyleSheet, Switch } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import Switch from '../Switch';
 import Text from '../Text';
 import BottomSheet from '../BottomSheet';
 import ModalHeader from '../ModalHeader';

@@ -73,7 +73,7 @@ export default function EntryRow({
       style={[
         styles.row,
         { paddingHorizontal: gutter, minHeight: ROW_MIN },
-        !first && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth * 2 },
+        !first && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth },
       ]}
     >
       <View style={styles.inner}>

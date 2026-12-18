@@ -30,10 +30,8 @@
  * mounted anywhere on this screen.
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import {
-  View, StyleSheet, ScrollView, Switch, ActivityIndicator, Image, Platform,
-  useWindowDimensions, Share,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator, Image, Platform, useWindowDimensions, Share } from 'react-native';
+import Switch from '../components/Switch';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { colors, spacing, radius, withAlpha, alpha, type, fontScaleCaps } from '../styles/theme';

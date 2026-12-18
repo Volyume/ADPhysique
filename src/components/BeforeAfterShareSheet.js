@@ -34,10 +34,8 @@
 import {
   useState, useEffect, useMemo, useCallback, useRef,
 } from 'react';
-import {
-  View, StyleSheet, ScrollView, TouchableOpacity, Switch, ActivityIndicator, Platform,
-  useWindowDimensions,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Platform, useWindowDimensions } from 'react-native';
+import Switch from './Switch';
 import Text from './Text';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';

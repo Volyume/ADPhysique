@@ -33,7 +33,7 @@ function InboxRow({ label, accessibilityLabel, mark, first, onPress }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={[styles.row, !first && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth * 2 }]}
+      style={[styles.row, !first && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth }]}
     >
       <Type role="label" style={styles.label}>{label}</Type>
       {mark}

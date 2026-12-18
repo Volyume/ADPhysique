@@ -15,7 +15,8 @@
  *   onValueChange, disabled
  *   accessibilityLabel  overrides the title as the switch's label
  */
-import { View, Switch, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import Switch from '../Switch';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import useTheme from '../../hooks/useTheme';

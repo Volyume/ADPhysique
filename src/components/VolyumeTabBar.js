@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
     width: spacing.sm,
     height: spacing.sm,
     borderRadius: circle(spacing.sm),
-    backgroundColor: colors.primaryFill,
+    backgroundColor: redesignTokens.color.dot,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.surfaceElevated,
   },

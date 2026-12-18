@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  panelRowRule: { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: redesignTokens.color.lineInPanel },
+  panelRowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
   panelRowText: { flex: 1 },
   // The decline help: a panel of its own, its words then two shared buttons.
   declineBox: {
@@ -493,7 +493,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
     backgroundColor: colors.background,
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: redesignTokens.color.lineInPanel,
   },
 });

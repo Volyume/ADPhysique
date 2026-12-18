@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t, hairlineField, outlined) {
   // The approved field is a hairline (a rule under the value), not a boxed control (LOC-1117, R228; the kit Field), where the screen's frame draws one.
   const hairline = t.redesign && hairlineField ? {
-    backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth,
     borderRadius: 0, paddingLeft: 0, borderColor: t.colors.borderSubtle,
   } : null;
   return {

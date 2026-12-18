@@ -29,9 +29,9 @@ export const NO_RECORDS_TEXT = 'No records yet for this exercise';
 
 // The record the logger just earned is outlined in ink, as a focused set is in History: a border, never a
 // colour alone, and a spoken "New record" so a screen reader says it too.
-const HIGHLIGHT_BORDER = { borderRadius: pv.round.panel, borderWidth: 2, borderColor: pv.color.ink };
+const HIGHLIGHT_BORDER = { borderRadius: pv.round.panel, borderWidth: pv.color.selectedEdge, borderColor: pv.color.selectedEdgeColor };
 // A highlighted rep row keeps its figures in their columns: the outline sits outside them, in the page margin.
-const HIGHLIGHT_ROW = { ...HIGHLIGHT_BORDER, marginHorizontal: -(2 + pv.space.sm), paddingHorizontal: pv.space.sm };
+const HIGHLIGHT_ROW = { ...HIGHLIGHT_BORDER, marginHorizontal: -(pv.color.selectedEdge + pv.space.sm), paddingHorizontal: pv.space.sm };
 const NO_BORDER = { borderRadius: pv.round.panel, borderWidth: 2, borderColor: 'transparent' };
 
 function RecordCard({ label, value, date, testID, highlighted = false }) {

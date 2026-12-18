@@ -284,6 +284,7 @@ export default function HistoryBody({
                 max={scale.max}
                 sections={2}
                 showDots
+                latestMarker
                 interactive
                 curved={false}
                 showViewData={false}

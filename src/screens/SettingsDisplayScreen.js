@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { View, Switch, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet, Alert } from 'react-native';
+import Switch from '../components/Switch';
 import Text from '../components/Text';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
@@ -72,7 +73,10 @@ export default function SettingsDisplayScreen() {
             try {
               // eslint-disable-next-line global-require
               await require('expo-updates').reloadAsync();
-            } catch (_) { /* a development build cannot reload; the choice applies at next start */ }
+            } catch (_) {
+              // A build that cannot reload (a development build, or the call failing) says so, never silently.
+              Alert.alert('Close and reopen Volyume', `Your choice is saved. Close Volyume and open it again to finish switching to ${opt.label.toLowerCase()}.`);
+            }
           },
         },
       ],
@@ -280,7 +284,7 @@ export default function SettingsDisplayScreen() {
           }
         />
         <Text style={[styles.a11yNote, live.a11yNote]}>
-          All these settings apply straight away. There is no need to restart or reopen Volyume.
+          Apart from Appearance, these settings apply straight away. There is no need to restart or reopen Volyume.
         </Text>
       </View>
     </SettingsPage>

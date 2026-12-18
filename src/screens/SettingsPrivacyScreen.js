@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
-import { View, Switch } from 'react-native';
+import { View } from 'react-native';
+import Switch from '../components/Switch';
 import { useFocusEffect } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';

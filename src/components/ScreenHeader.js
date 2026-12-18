@@ -198,15 +198,17 @@ export default function ScreenHeader({ title, subtitle, right, date, variant = '
     return (
       <View style={[styles.designWrap, { paddingHorizontal: pageSide }]}>
         <View style={styles.designRow}>
-          <Text
-            accessibilityRole="header"
-            numberOfLines={2}
-            maxFontSizeMultiplier={title_.maxFontSizeMultiplier}
-            style={[title_.style, styles.designTitle]}
-          >
-            {title}
-          </Text>
-          <View style={styles.designExtras}>
+          <View style={styles.designTitleBox} testID="screen-header-title-box">
+            <Text
+              accessibilityRole="header"
+              numberOfLines={2}
+              maxFontSizeMultiplier={title_.maxFontSizeMultiplier}
+              style={title_.style}
+            >
+              {title}
+            </Text>
+          </View>
+          <View style={styles.designExtras} testID="screen-header-extras">
             {date ? <Text maxFontSizeMultiplier={date_.maxFontSizeMultiplier} style={[date_.style, styles.noShrink]}>{date}</Text> : null}
             {right}
           </View>
@@ -268,9 +270,13 @@ const styles = StyleSheet.create({
   // LOC-882 (R240, R244): the row wraps, so at 360 wide and 2.0x text the date drops under a title that
   // would otherwise be squeezed to "Toda"; the title keeps its natural width (basis auto) and only shrinks
   // when it alone is wider than the row.
-  designRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 48 },
-  designExtras: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginLeft: 'auto' },
-  designTitle: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', maxWidth: '100%' },
+  // The title's position never depends on what sits beside it: the row aligns its children to the top, the
+  // title box is always at least 48 tall with the title centred in it, and the extras (Today's date and people
+  // icon) are held to the same 48, so they cannot make the row, and so the title, taller or lower on any
+  // tab, device or text size (owner polish 18 Dec 2026: Today sat about 7 pt lower than the other four).
+  designRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
+  designExtras: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginLeft: 'auto', height: 48, overflow: 'visible' },
+  designTitleBox: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', maxWidth: '100%', minHeight: 48, justifyContent: 'center' },
   noShrink: { flexShrink: 0 },
   brandMark: {
     width: BRAND_BOX,

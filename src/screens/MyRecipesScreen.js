@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
   // Hairline rows (the approved list grammar): one rule above each row.
   row: {
     paddingVertical: S.md,
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: redesignTokens.color.line,
     gap: S.sm,
   },

@@ -32,6 +32,6 @@ export default function SettingsChoice({ label, sub, children, testID }) {
 }
 
 const styles = StyleSheet.create({
-  block: { paddingHorizontal: S.lg, paddingVertical: S.md, gap: S.xs, borderTopWidth: StyleSheet.hairlineWidth * 2 },
+  block: { paddingHorizontal: S.lg, paddingVertical: S.md, gap: S.xs, borderTopWidth: StyleSheet.hairlineWidth },
   control: { marginTop: S.sm },
 });

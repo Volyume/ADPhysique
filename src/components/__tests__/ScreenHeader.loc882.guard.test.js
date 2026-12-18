@@ -19,12 +19,13 @@ describe('ScreenHeader redesign row at large text (LOC-882 D1)', () => {
   });
 
   test('the title keeps its natural width and is not flex:1', () => {
-    const r = rule('designTitle');
+    const r = rule('designTitleBox');
     expect(r).toMatch(/flexBasis: 'auto'/);
     expect(r).not.toMatch(/flex: 1/);
   });
 
   test('the redesign title uses the wrapping style, not the legacy flex:1 title', () => {
-    expect(src).toMatch(/style=\{\[title_\.style, styles\.designTitle\]\}/);
+    expect(src).toMatch(/styles\.designTitleBox/);
+    expect(src).toMatch(/style=\{title_\.style\}/);
   });
 });

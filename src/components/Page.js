@@ -111,5 +111,5 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   scroll: { flexGrow: 1, flexShrink: 1 },
   content: { paddingTop: redesignTokens.space.md, paddingBottom: redesignTokens.space.xl },
-  divider: { height: StyleSheet.hairlineWidth * 2 },
+  divider: { height: StyleSheet.hairlineWidth },
 });

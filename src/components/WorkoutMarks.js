@@ -52,10 +52,10 @@ export function SegmentBar({ total, done = 0, current = true, states }) {
  * @param {{ state: 'next'|'done'|'todo', size?: number }} props
  */
 export function StatusMark({ state, size = 28 }) {
-  const fill = state === 'next' ? pv.color.amber : state === 'done' ? pv.color.ink : 'transparent';
+  const fill = state === 'next' ? pv.color.amber : state === 'done' ? pv.color.doneFill : 'transparent';
   let glyph = null;
-  if (state === 'next') glyph = <Ionicons name="play" size={size * 0.55} color={pv.color.ink} />;
-  else if (state === 'done') glyph = <Ionicons name="checkmark" size={size * 0.62} color={pv.color.onInk} />;
+  if (state === 'next') glyph = <Ionicons name="play" size={size * 0.55} color={pv.color.onAmber} />;
+  else if (state === 'done') glyph = <Ionicons name="checkmark" size={size * 0.62} color={pv.color.onDone} />;
   return (
     <View
       testID={`status-mark-${state}`}

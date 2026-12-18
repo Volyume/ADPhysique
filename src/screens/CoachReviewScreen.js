@@ -136,7 +136,7 @@ function MuscleRow({ muscle, data, verdict, first }) {
   const setsText = `${sets} ${plural(sets, 'set')}`;
   return (
     <View
-      style={[styles.muscleRow, !first && { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: redesignTokens.color.lineInPanel }]}
+      style={[styles.muscleRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel }]}
       accessible
       accessibilityLabel={`${name}, ${setsText}, ${verdict}`}
     >
@@ -153,7 +153,7 @@ function MuscleRow({ muscle, data, verdict, first }) {
 function InsightRow({ icon, text, subtext, first }) {
   const t = useTheme();
   return (
-    <View style={[styles.insightRow, !first && { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: redesignTokens.color.lineInPanel }]}>
+    <View style={[styles.insightRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel }]}>
       {icon ? <Icon name={icon} role="inline" color={t.colors.textMuted} /> : null}
       <View style={styles.insightCopy}>
         <Type role="label">{text}</Type>

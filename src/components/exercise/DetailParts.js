@@ -22,7 +22,7 @@ import { touchTarget } from '../../styles/layout';
 
 const S = redesignTokens.space;
 const STACK_AT = 1.3;
-const HAIRLINE = StyleSheet.hairlineWidth * 2;
+const HAIRLINE = StyleSheet.hairlineWidth;
 // A figure written with a no-break space (format.js kg()) is split into figure and unit with plain spaces.
 const lockup = (v) => String(v).replace(/\u00a0/g, ' ');
 

@@ -1687,7 +1687,7 @@ const styles = StyleSheet.create({
     // flexShrink: 0 so the strip keeps its intrinsic height and never gets
     // squished by the list below (which was clipping the tab labels).
     flexGrow: 0, flexShrink: 0,
-    borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   tabBarContent: {
     flexDirection: 'row',
@@ -1746,7 +1746,7 @@ const styles = StyleSheet.create({
   plateBar: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingVertical: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   plateInfo: { flex: 1, minHeight: touchTarget.minimum, justifyContent: 'center' },
   plateKcalLine: { marginTop: spacing.xxs },
@@ -1762,7 +1762,7 @@ const styles = StyleSheet.create({
   plateItem: {
     flexDirection: 'row', alignItems: 'center',
     paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   plateItemText: { flex: 1 },
   plateItemMeta: { marginTop: spacing.xxs },

@@ -168,14 +168,14 @@ const styles = StyleSheet.create({
   // pull moved it 12 dp OUT of the page margin: a link wrapped under its heading, or "+ Log weight", stood left of
   // the 16 dp margin and at 2.0x on the screen edge.
   note: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs },
-  rule: { height: StyleSheet.hairlineWidth * 2, backgroundColor: pv.color.line },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: pv.color.line },
   // No column gap: the approved row spaces its figures by the first one's 8 dp right padding, the rule, then 14 dp
   // of left padding, so the divider sits about 8 dp after the first figure (a 24 dp gap pushed it to 32).
   stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: pv.space.md, marginTop: pv.space.sm },
   stat: { flexGrow: 1, flexBasis: 140, minWidth: 0, flexDirection: 'row', alignItems: 'center', columnGap: pv.space.sm, paddingRight: pv.space.sm },
   statStacked: { flexBasis: '100%' },
   // The approved divider between two figures: a hairline on the second figure's leading side.
-  statRuled: { borderLeftWidth: StyleSheet.hairlineWidth * 2, paddingLeft: pv.space.md },
+  statRuled: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: pv.space.md },
   // The figure and its label may wrap inside their own cell at large text, never run over the next stat.
   statCopy: { flexShrink: 1, minWidth: 0 },
   row: {

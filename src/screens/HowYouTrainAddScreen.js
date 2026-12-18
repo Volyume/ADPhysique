@@ -26,9 +26,8 @@
  * Free tier (CAP-19): registered unguarded beside HowYouTrain.
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import {
-  View, StyleSheet, ScrollView, Switch, AccessibilityInfo, findNodeHandle,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, AccessibilityInfo, findNodeHandle } from 'react-native';
+import Switch from '../components/Switch';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';

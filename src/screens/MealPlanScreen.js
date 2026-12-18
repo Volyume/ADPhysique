@@ -2006,7 +2006,7 @@ export default function MealPlanScreen({ navigation, route }) {
 }
 
 const S = redesignTokens.space;
-const RULE = StyleSheet.hairlineWidth * 2;
+const RULE = StyleSheet.hairlineWidth;
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },

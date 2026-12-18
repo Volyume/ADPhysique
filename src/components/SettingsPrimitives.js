@@ -206,7 +206,8 @@ export function useSettingsStyles() {
       settingLabel: designRole('label', t.colors.textPrimary).style,
       settingSub: designRole('detail', t.colors.textMuted).style,
       dataPrivacyNote: designRole('detail', t.colors.textMuted).style,
-      a11yNote: designRole('detail', t.colors.textMuted).style,
+      // Same left edge as the row text above it (the rows pad with lg).
+      a11yNote: { ...designRole('detail', t.colors.textMuted).style, paddingHorizontal: redesignTokens.space.lg, paddingBottom: redesignTokens.space.md },
     };
   }
   return {
@@ -275,8 +276,8 @@ export const settingsStyles = StyleSheet.create({
     minHeight: DESIGN_ROW_MIN_HEIGHT,
     paddingVertical: redesignTokens.space.row,
     paddingHorizontal: redesignTokens.space.lg,
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
-    marginTop: -StyleSheet.hairlineWidth * 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: -StyleSheet.hairlineWidth,
   },
   designRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 8 },
   designHead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },

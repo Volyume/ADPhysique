@@ -19,7 +19,7 @@ export default function CollapsibleSection({ title, body, open, onToggle, childr
   const t = useTheme();
   const line = inPanel ? redesignTokens.color.lineInPanel : t.colors.borderSubtle;
   return (
-    <View style={!first ? { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: line } : null}>
+    <View style={!first ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line } : null}>
       <Press
         label={title}
         onPress={onToggle}

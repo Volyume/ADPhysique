@@ -22,6 +22,7 @@
  * The exercise header's long-name clamping and "Show full name" (items 11 and
  * 43) moved with the header to ExerciseHeader, which has its own suite.
  */
+import '../../../../__tests__/helpers/lightAppearance';
 import { create, act } from 'react-test-renderer';
 import { Dimensions } from 'react-native';
 

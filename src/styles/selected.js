@@ -30,15 +30,18 @@ import { redesignTokens } from './theme';
  */
 export function selectedChoice(t, selected, pad = {}) {
   const c = t.colors;
-  const edge = selected ? 2 : 1;
+  // Graphite dark: a chosen box is the amber tint with a 1 px amber outline and off-white words (the same idiom as
+  // the chosen "Estimated 1RM" chip); the edge stays 1 px for every box, so nothing moves. Light is unchanged.
+  const dark = t.resolvedTheme === 'dark';
+  const edge = selected && !dark ? 2 : 1;
   return {
     box: {
       borderRadius: redesignTokens.round.button,
       borderWidth: edge,
       paddingHorizontal: Math.max(0, (pad.horizontal || 0) - edge),
       paddingVertical: Math.max(0, (pad.vertical || 0) - edge),
-      borderColor: selected ? c.textPrimary : c.border,
-      backgroundColor: selected ? c.surface : c.background,
+      borderColor: selected ? (dark ? c.marker : c.textPrimary) : c.border,
+      backgroundColor: selected ? (dark ? c.markerTint : c.surface) : c.background,
     },
     label: { color: c.textPrimary },
     tick: !!selected,

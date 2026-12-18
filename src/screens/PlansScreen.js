@@ -1928,7 +1928,7 @@ const styles = StyleSheet.create({
   moreControl: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   compactRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52,
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   compactRowFirst: { borderTopWidth: 0 },
   compactRowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },

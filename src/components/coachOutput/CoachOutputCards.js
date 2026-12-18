@@ -108,7 +108,7 @@ const MARK_WORD = Object.freeze({ good: 'on plan', attention: 'worth a look' });
 export function WeekRow({ label, value, mark = null, first = false }) {
   return (
     <View
-      style={[styles.weekRow, !first && { borderTopColor: redesignTokens.color.lineInPanel, borderTopWidth: StyleSheet.hairlineWidth * 2 }]}
+      style={[styles.weekRow, !first && { borderTopColor: redesignTokens.color.lineInPanel, borderTopWidth: StyleSheet.hairlineWidth }]}
       testID={`week-row-${String(label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
     >
       <View style={styles.weekMain}>
@@ -135,7 +135,7 @@ export function TextRow({ icon = null, title, sub = null, first = false }) {
   const t = useTheme();
   return (
     <View
-      style={[styles.textRow, !first && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth * 2 }]}
+      style={[styles.textRow, !first && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth }]}
       accessible
       accessibilityRole="text"
       accessibilityLabel={[title, sub].filter(Boolean).join(' ')}

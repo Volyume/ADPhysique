@@ -68,7 +68,7 @@ describe('CP-10 stage 5: SettingsDisplayScreen no longer prompts for a restart',
 
   test('the new note tells the honest, calm, restart-free story', () => {
     expect(SOURCE).toMatch(
-      /All these settings apply straight away\. There is no need to restart or reopen Volyume\./,
+      /Apart from Appearance, these settings apply straight away\. There is no need to restart or reopen Volyume\./,
     );
     // British English, calm voice, no em dash, no exclamation (project style
     // rules, CLAUDE.md section 3) -- checked on the note's own line so an

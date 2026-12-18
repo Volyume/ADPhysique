@@ -137,7 +137,7 @@ function buildLiveStyles(t) {
     dropdownValue: { ...roleText(FIELD_VALUE_ROLE), color: t.colors.textPrimary },
     // The same gap under every field as the screens' own field blocks (redesign space.xl).
     dropdownWrap: { marginBottom: redesignTokens.space.xl },
-    dropdownTrigger: { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth * 2, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 0, paddingTop: redesignTokens.space.xxs, paddingBottom: redesignTokens.space.sm },
+    dropdownTrigger: { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 0, paddingTop: redesignTokens.space.xxs, paddingBottom: redesignTokens.space.sm },
     dropdownTriggerFilled: { borderColor: t.colors.borderSubtle },
     dropdownTriggerOpen: { borderColor: t.colors.borderSubtle },
     dropdownList: { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0 },

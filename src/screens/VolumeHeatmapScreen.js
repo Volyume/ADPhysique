@@ -1007,7 +1007,7 @@ const styles = StyleSheet.create({
     borderRadius: S.xs,
   },
   // "No sets" is the legend's own hollow swatch: no fill, a hairline.
-  groupDotNone: { borderWidth: StyleSheet.hairlineWidth * 2 },
+  groupDotNone: { borderWidth: StyleSheet.hairlineWidth },
   groupLabel: { flexShrink: 1 },
   row: {
     gap: S.xs,

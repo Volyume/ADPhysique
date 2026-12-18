@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, Switch, Linking, Platform } from 'react-native';
+import { View, StyleSheet, Linking, Platform } from 'react-native';
+import Switch from '../components/Switch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { spacing, withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';

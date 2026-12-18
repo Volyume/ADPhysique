@@ -1965,7 +1965,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     paddingLeft: spacing.lg,
     paddingRight: spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   exerciseRowFirst: { borderTopWidth: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
   exerciseRowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },

@@ -106,7 +106,7 @@ export default function EngineLog({ userId }) {
   if (adaptationHistory.length === 0 && repWarnings.length === 0) return null;
 
   const count = repWarnings.length + adaptationHistory.length;
-  const rule = { borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: redesignTokens.color.lineInPanel };
+  const rule = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel };
 
   return (
     <Card padding="md" style={styles.card}>

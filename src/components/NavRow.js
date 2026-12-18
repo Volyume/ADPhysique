@@ -192,12 +192,12 @@ const styles = StyleSheet.create({
     gap: redesignTokens.space.md - 1,
     minHeight: 52,
     paddingVertical: redesignTokens.space.row,
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   designRowFirst: { borderTopWidth: 0 },
   // The row of a body and its own action: the container is TextBesideAction's (row at rest, column at large text),
   // so it carries only the row's rule and height.
-  designRowAction: { minHeight: 52, paddingVertical: redesignTokens.space.row, borderTopWidth: StyleSheet.hairlineWidth * 2 },
+  designRowAction: { minHeight: 52, paddingVertical: redesignTokens.space.row, borderTopWidth: StyleSheet.hairlineWidth },
   designBody: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md - 1 },
   designAction: { justifyContent: 'center', alignItems: 'flex-end', paddingLeft: redesignTokens.space.sm },
   // Under the body the action starts at the body's left edge.

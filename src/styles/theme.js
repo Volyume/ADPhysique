@@ -384,6 +384,17 @@ const designColorLight = Object.freeze({
   amberTint: '#FFF4DF',
   scrim: 'rgba(25, 27, 30, 0.33)',
   onInk: '#FFFFFF',
+  // Quiet "done" mark (a ticked set, a completed workout): the ink fill with a white tick, as drawn.
+  doneFill: '#191B1E',
+  onDone: '#FFFFFF',
+  // The glyph on an amber fill, and the amber glyph on the primary fill: as drawn (ink, amber).
+  onAmber: '#191B1E',
+  markerOnPrimary: '#F5A623',
+  // The notification dot (the tab bar's Coach dot): the ink fill, as drawn.
+  dot: '#191B1E',
+  // A chosen box or the best-set tile: the heavier ink edge, as drawn.
+  selectedEdge: 2,
+  selectedEdgeColor: '#191B1E',
 });
 // Graphite: the DARK palette of the same design (owner order 18 Dec 2026, which
 // supersedes ruling D1 "light only": two palettes, dark by default, light chosen
@@ -413,6 +424,18 @@ const designColorDark = Object.freeze({
   amberTint: '#3F2E12',
   scrim: 'rgba(12, 10, 6, 0.6)',
   onInk: '#1B1B19',
+  // Done is quiet: the track tone with an off-white tick (the one cream thing on a screen is the primary action).
+  doneFill: '#3A3A35',
+  onDone: '#EAE6DD',
+  // Graphite ink on amber; on the cream primary fill the amber glyph is a deep amber (4.05:1 on #F2E9DA; plain
+  // amber was 1.9:1).
+  onAmber: '#1B1B19',
+  markerOnPrimary: '#A85F00',
+  // The notification dot is amber, a marker.
+  dot: '#F5A623',
+  // A chosen box and the best-set tile: a 1 px amber edge (on the amber tint for a chosen box).
+  selectedEdge: 1,
+  selectedEdgeColor: '#F5A623',
 });
 
 // The palette the app resolved at boot (applyAccessibility). The static
@@ -438,6 +461,13 @@ const designColor = Object.freeze({
   get amberTint() { return activeDesign.amberTint; },
   get scrim() { return activeDesign.scrim; },
   get onInk() { return activeDesign.onInk; },
+  get doneFill() { return activeDesign.doneFill; },
+  get onDone() { return activeDesign.onDone; },
+  get onAmber() { return activeDesign.onAmber; },
+  get markerOnPrimary() { return activeDesign.markerOnPrimary; },
+  get dot() { return activeDesign.dot; },
+  get selectedEdge() { return activeDesign.selectedEdge; },
+  get selectedEdgeColor() { return activeDesign.selectedEdgeColor; },
 });
 
 
@@ -524,6 +554,7 @@ const redesignColorsDark = Object.freeze({
   primaryDim: designColorDark.muted,
   primaryBg: 'rgba(234, 230, 221, 0.08)',
   marker: designColorDark.amber,
+  markerOnPrimary: designColorDark.markerOnPrimary,
   markerTint: designColorDark.amberTint,
   onPrimary: designColorDark.onInk,
   textPrimary: designColorDark.ink,

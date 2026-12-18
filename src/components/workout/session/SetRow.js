@@ -342,7 +342,7 @@ function CheckButton({ check, onPress, testID, label, busy, onMore }) {
           still to come. Shape and weight differ, so greyscale still tells them
           apart (F-188, F-189). */}
       <View style={[styles.check, logged ? styles.checkDone : next ? styles.checkNext : styles.checkPending]}>
-        {logged ? <Icon name="check" role="control" color={pv.color.onInk} /> : null}
+        {logged ? <Icon name="check" role="control" color={pv.color.onDone} /> : null}
       </View>
     </Press>
   );
@@ -353,6 +353,7 @@ export default function SetRow({
   last,
   wells,
   check = 'pending',
+  blockEdge,
   record = false,
   onPressRecord,
   clip = false,
@@ -458,7 +459,13 @@ export default function SetRow({
     </>
   );
 
-  const rowStyle = [styles.row, check === 'next' ? styles.rowActive : null, check === 'logged' ? styles.rowDone : null];
+  const rowStyle = [
+    styles.row,
+    check === 'next' ? styles.rowActive : null,
+    check === 'logged' ? styles.rowDone : null,
+    // One block: the outer corners only, a hairline between the rows inside it.
+    blockEdge ? styles[`edge_${blockEdge}`] : null,
+  ];
   if (onLongPressRow) {
     // The hold lives on the container with no onPress of its own, so the
     // children keep their plain presses. A Pressable claims every touch on it,
@@ -495,12 +502,18 @@ const styles = StyleSheet.create({
     borderTopColor: pv.color.line,
     paddingHorizontal: pv.space.xs,
   },
-  rowActive: { backgroundColor: pv.color.surface, borderRadius: pv.round.secondary, borderTopColor: pv.color.surface },
+  rowActive: { backgroundColor: pv.color.surface, borderTopColor: pv.color.surface },
   // F-202: a finished set colours the whole row, so completion reads at arm's
   // length and not only from the tick. The hairline tone is the fill (darker
   // than the next row's surface tint, so the two never read alike); ink and the
   // muted ink both clear 4.5:1 on it, and the tick and the spoken state stay.
-  rowDone: { backgroundColor: pv.color.line, borderRadius: pv.round.secondary, borderTopColor: pv.color.line },
+  rowDone: { backgroundColor: pv.color.line, borderTopColor: pv.color.line },
+  // The block's corners: a single row rounds all four, the first its top, the last its bottom, a middle none. A row
+  // below another marked row keeps a quiet hairline on top instead of the fill colour.
+  edge_single: { borderRadius: pv.round.secondary },
+  edge_first: { borderTopLeftRadius: pv.round.secondary, borderTopRightRadius: pv.round.secondary },
+  edge_middle: { borderTopColor: pv.color.lineInPanel },
+  edge_last: { borderBottomLeftRadius: pv.round.secondary, borderBottomRightRadius: pv.round.secondary, borderTopColor: pv.color.lineInPanel },
   line: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, minHeight: 56 },
   markerCol: { width: SET_COLUMNS.marker, alignItems: 'flex-start', justifyContent: 'center' },
   markerPress: { minHeight: 48 },
@@ -543,7 +556,7 @@ const styles = StyleSheet.create({
     borderRadius: pv.round.button,
     backgroundColor: pv.color.paper,
   },
-  checkDone: { backgroundColor: pv.color.ink },
+  checkDone: { backgroundColor: pv.color.doneFill },
   // The outstanding set's check box outline clears 3:1 (F-188).
   checkPending: { borderWidth: 1.5, borderColor: pv.color.outline },
   // The active set's check box outline, heavier than the pending one (F-189).

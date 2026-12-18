@@ -22,12 +22,13 @@
  *   - the Volume heatmap passes it to the trend card's chips and not to the top
  *     control (source guard), and the trend chips read in words.
  */
+import '../../__tests__/helpers/lightAppearance';
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
 import WindowChips from '../WindowChips';
 import { VOLUME_WINDOWS } from '../../lib/chartWindows';
-import { colors, resolveTheme } from '../../styles/theme';
+import { resolveTheme } from '../../styles/theme';
 
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
 // PressableCard animates on the UI thread (Reanimated); here it is a host node so
@@ -54,8 +55,10 @@ const labelStyle = (chip) => merge(chip.findAllByType('Text')[0].props.style);
 // ink (#191B1E), so the Chip's own selected look reads ink too. The static
 // `colors` import is the retired dark palette: its amber is what must never
 // appear on a chip now.
-const live = resolveTheme({}).colors;
-const AMBER = [colors.primary, colors.primaryBg];
+const live = resolveTheme({ appearance: 'light' }).colors;
+// The retired amber chip tokens, written out (the static `colors` now follows the active palette).
+const RETIRED = { primary: '#F5A623', primaryBg: 'rgba(245, 166, 35, 0.12)' };
+const AMBER = [RETIRED.primary, RETIRED.primaryBg];
 
 describe('the default is unchanged: the selected chip is the Chip\'s own primary look', () => {
   // LOC-861 (F-322): with the redesign on the Chip's selected look is the ONE shared grammar
@@ -69,8 +72,8 @@ describe('the default is unchanged: the selected chip is the Chip\'s own primary
     expect(chipStyle(selected).borderWidth).toBe(2);
     // Flag on: that primary is ink, and the retired amber is nowhere on the chip.
     expect(live.primary).toBe(live.textPrimary);
-    expect(labelStyle(selected).color).not.toBe(colors.primary);
-    expect(chipStyle(selected).borderColor).not.toBe(colors.primary);
+    expect(labelStyle(selected).color).not.toBe(RETIRED.primary);
+    expect(chipStyle(selected).borderColor).not.toBe(RETIRED.primary);
   });
 });
 

@@ -127,7 +127,7 @@ export default function RecentSessionCard({
 }
 
 const styles = StyleSheet.create({
-  row: { borderTopWidth: StyleSheet.hairlineWidth * 2 },
+  row: { borderTopWidth: StyleSheet.hairlineWidth },
   rowFirst: { borderTopWidth: 0 },
   line: { flexDirection: 'row', alignItems: 'center' },
   main: {

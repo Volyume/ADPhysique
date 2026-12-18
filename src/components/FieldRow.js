@@ -32,7 +32,7 @@ export default function FieldRow({ label, value, onPress, accessibilityLabel, st
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md,
-    paddingTop: 0, paddingBottom: redesignTokens.space.sm, borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    paddingTop: 0, paddingBottom: redesignTokens.space.sm, borderBottomWidth: StyleSheet.hairlineWidth,
   },
   text: { flex: 1 },
   label: { marginBottom: redesignTokens.space.xxs }, // the same `space.xxs` the shared Dropdown leaves under its label

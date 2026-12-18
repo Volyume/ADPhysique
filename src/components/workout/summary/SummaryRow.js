@@ -27,7 +27,7 @@ export default function SummaryRow({
   // the label is never squeezed by it (the same rule LabelValueRow follows).
   const stackAtLargeText = useStackAtLargeText();
   const stackTrailing = !!trailing && stackAtLargeText;
-  const rule = first ? null : { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth * 2 };
+  const rule = first ? null : { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth };
   const body = (
     <>
       {leading}

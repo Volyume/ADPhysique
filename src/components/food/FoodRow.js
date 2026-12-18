@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center',
     paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth * 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: 64,
   },
   rowMain: { flex: 1, minWidth: 0, paddingRight: spacing.sm },

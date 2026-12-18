@@ -124,6 +124,8 @@ export default function VolyumeChart({
   yAxisSuffix = '',
   sections = 0,
   showDots = false,
+  // The newest point drawn in the amber marker (the History chart): the line and the other points stay ink.
+  latestMarker = false,
   dotRadius = 3,
   curved = true,
   axisColor,
@@ -528,6 +530,9 @@ export default function VolyumeChart({
           {showDots && points.map((p, i) => (
             <Circle key={`dot-${i}`} cx={p.x} cy={p.y} r={dotRadius} fill={resolvedColor} />
           ))}
+          {latestMarker && points.length ? (
+            <Circle testID="chart-latest-marker" cx={points[points.length - 1].x} cy={points[points.length - 1].y} r={dotRadius + 1.5} fill={t.colors.marker} />
+          ) : null}
 
           {/* CP-5 personal-best markers: a ring-and-dot in the gold trophy token,
               bounded by points.length so a stale index (e.g. a narrower window)
