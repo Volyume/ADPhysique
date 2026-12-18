@@ -414,7 +414,9 @@ export default function YouScreen({ navigation }) {
           </View>
         ) : null}
 
-        {user?.id && !loaded ? (
+        {/* Kit pass 2: the check-in is offered only once coaching is set up. Its page for a person who has not set up is
+            a plain gate with no button (src/lib/coachingSetup.js, F-262), and the one set-up offer is the card above. */}
+        {!coachingSetUp ? null : user?.id && !loaded ? (
           <SkeletonCard height={CARD_SKELETON_HEIGHT} />
         ) : (
           <Card padding="md" style={styles.panel}>

@@ -533,9 +533,11 @@ describe('Coach: top to bottom', () => {
     expect(text).not.toContain('Your coaching setup');
     expect(text).not.toContain('Goal and phase');
     expect(text).toContain('Set up coaching');
-    // The rest of the screen stays available (flag on: the check-in is the
-    // "Weekly check-in" row, there is no "This week" label).
-    expect(text).toContain('Weekly check-in');
+    // RE-POINTED (kit pass 2, finding 2): the weekly check-in is not offered until coaching is set up. Its page is a
+    // plain gate with no button (F-262: the one set-up offer is the "Set up coaching" card here), so the row that led
+    // to it is not drawn. The rest of the screen stays available.
+    expect(text).not.toContain('Weekly check-in');
+    expect(byLabel(tree, THIS_WEEK_CARD)).toHaveLength(0);
     expect(text).toContain('Safety checks');
   });
 
