@@ -14,7 +14,7 @@ import ClampedName from '../components/ClampedName';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import SectionLabel from '../components/SectionLabel';
-import SectionHeader from '../components/SectionHeader';
+import SectionHeader, { SectionLink } from '../components/SectionHeader';
 import { NavRow, NavGroup } from '../components/NavRow';
 import { SegmentBar } from '../components/WorkoutMarks';
 import { safeDate, safeFormatDate } from '../lib/safeFormat';
@@ -267,6 +267,15 @@ export default function MesocycleBuilderScreen({ navigation }) {
               </View>
             ) : null}
 
+            {/* Kit pass 2: the screens that already start, change and end a block (the block decision panel and
+                Choose next block are on Plans; Adjust training plan is PlanUpdate). Nothing new is built here. */}
+            {activePlan || activeStats?.active ? (
+              <View style={styles.blockLinks}>
+                <SectionLink label="Adjust training plan" onPress={() => navigation.navigate('PlanUpdate')} />
+                <SectionLink label="Plans" onPress={() => navigation.navigate('Plans')} />
+              </View>
+            ) : null}
+
             {/* The block's weekly load and recovery: plain sections, no card. */}
             {activeStats ? (
               <ActiveMesoDashboard stats={activeStats} currentWeek={getCurrentWeek(activeStats.active)} />
@@ -391,6 +400,7 @@ const styles = StyleSheet.create({
   list:  { paddingBottom: spacing.xxl },
   block: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   weekLine: { marginTop: spacing.xs },
+  blockLinks: { gap: spacing.md, alignItems: 'flex-start', marginTop: spacing.lg },
   dash: { gap: spacing.lg, marginBottom: spacing.lg },
   tonnageWrap: { gap: spacing.xs },
   recovWrap: { gap: spacing.xs },
