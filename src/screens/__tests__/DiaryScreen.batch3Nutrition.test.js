@@ -492,8 +492,9 @@ describe('ONE planned-meals line', () => {
     ['Mark all eaten', 'Clear the planned meals'].forEach((label) => {
       const host = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
       const slop = host.props.hitSlop ?? { top: 0, bottom: 0 };
-      expect(slop.top + slop.bottom).toBeGreaterThan(0);
-      expect((flattenStyle(host.props.style).minHeight ?? 0) + slop.top + slop.bottom).toBeGreaterThan(0);
+      const { fontSize: fs } = require('../../styles/theme');
+      const { buttonDrawnHeight } = require('../../components/Button');
+      expect(buttonDrawnHeight('sm', fs) + slop.top + slop.bottom).toBeGreaterThanOrEqual(touchTarget.minimum);
     });
   });
 });

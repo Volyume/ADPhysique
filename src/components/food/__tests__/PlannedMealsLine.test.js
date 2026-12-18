@@ -27,11 +27,12 @@ jest.mock('expo-haptics', () => ({
 
 import { create, act } from 'react-test-renderer';
 import PlannedMealsLine, { plannedMealsText } from '../PlannedMealsLine';
-import { colors } from '../../../styles/theme';
+import { colors, fontSize } from '../../../styles/theme';
+import { buttonDrawnHeight } from '../../Button';
+import { touchTarget } from '../../../styles/layout';
 
 const textOf = (node) => (typeof node === 'string' ? node : (node.children ?? []).map(textOf).join(''));
 const visibleText = (tree) => tree.toJSON() == null ? '' : textOf(tree.toJSON());
-const flat = (style) => Object.assign({}, ...[].concat(style).flat(Infinity).filter(Boolean));
 
 describe('plannedMealsText', () => {
   test('"1 planned meal" for one, "N planned meals" otherwise', () => {
@@ -69,7 +70,7 @@ describe('PlannedMealsLine', () => {
       expect(b.props.accessibilityRole).toBe('button');
       const slop = b.props.hitSlop ?? { top: 0, bottom: 0 };
       // A compact button draws shorter than 48 and makes up the difference in its touch area.
-      expect((flat(b.props.style).minHeight || 0) + slop.top + slop.bottom).toBeGreaterThan(0);
+      expect(buttonDrawnHeight('sm', fontSize) + slop.top + slop.bottom).toBeGreaterThanOrEqual(touchTarget.minimum);
     });
     expect(mark.props.accessibilityHint).toBe('Marks every planned meal on this day as eaten.');
     act(() => { mark.props.onPress(); });

@@ -30,9 +30,9 @@ jest.mock('../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn
 import MealSection from '../MealSection';
 import Card from '../../Card';
 import Chip from '../../Chip';
-import Button from '../../Button';
+import Button, { buttonDrawnHeight } from '../../Button';
 import PressableCard from '../../PressableCard';
-import { colors } from '../../../styles/theme';
+import { colors, fontSize } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
 
 const SLOT = { key: 'meal_1', label: 'Breakfast' };
@@ -112,7 +112,9 @@ describe('the card, the chips and the add button are house parts', () => {
     expect(add.props.accessibilityLabel).toBe('Add food to Breakfast');
     expect(add.props.fullWidth).toBe(false);
     // The 48 dp touch area comes from Button's own shortfall rule now, not a drawn minHeight.
-    expect(flattenStyle(add.props.style).minHeight ?? 0).toBeLessThan(touchTarget.minimum);
+    const host = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Add food to Breakfast' && typeof n.props.onPress === 'function')[0];
+    const slop = host.props.hitSlop ?? { top: 0, bottom: 0 };
+    expect(buttonDrawnHeight('sm', fontSize) + slop.top + slop.bottom).toBeGreaterThanOrEqual(touchTarget.minimum);
     add.props.onPress();
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
