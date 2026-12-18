@@ -547,3 +547,17 @@ export function nextEntrySeed({ live, lastWorking = null, swapCarriedWeight = nu
     : (carriedReps ?? live.repsTarget ?? defaultReps);
   return { weight, reps, isGhost: !!live.prefill && live.weight != null };
 }
+
+/**
+ * An exercise's target once the lifter's own Add set / Remove set adjustment is applied: the base count
+ * plus the adjustment, never below one set. The one count the exercise list, the segment bar and the
+ * logger table all read.
+ *
+ * @param {number} base        the plan's (or session's) set count for the exercise
+ * @param {number} [adjustment] the net Add set (+1) and Remove set (-1) taps on it
+ */
+export function effectiveTargetSets(base, adjustment = 0) {
+  const b = Number.isFinite(base) ? base : 0;
+  const a = Number.isFinite(adjustment) ? adjustment : 0;
+  return Math.max(1, b + a);
+}

@@ -163,7 +163,7 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // RE-PINNED (LOC-863, piece 6): form tips and info open from the exercise
     // menu's "Exercise info" row (the name is no longer a tap), and the menu
     // control wears a one-word cue until the first-use help has been opened.
-    expect(ACTIVE_WORKOUT).toContain('onMenu={handleOpenOverflow}');
+    expect(ACTIVE_WORKOUT).toContain('onPress={handleOpenOverflow}');
     // LOC-1100: no "More" cue on the control any more.
     expect(ACTIVE_WORKOUT).not.toContain('menuHint');
     // RE-PINNED (LOC-970, LOC-960 plan D4): the "Exercise info" menu row is gone. The Guide is a labelled button on the
@@ -284,7 +284,7 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(EXERCISE_HEADER).not.toMatch(/adjustsFontSizeToFit|minimumFontScale|NAME_MIN_SCALE/);
     // The exercise's info is one tap from the menu control at the end of the
     // name line (see the "Exercise info" row pinned in the education test).
-    expect(ACTIVE_WORKOUT).toContain('onMenu={handleOpenOverflow}');
+    expect(ACTIVE_WORKOUT).toContain('onPress={handleOpenOverflow}');
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.exerciseNameChevron}');
     expect(ACTIVE_WORKOUT).not.toContain('targetRow:');
     expect(ACTIVE_WORKOUT).not.toContain('targetText:');
@@ -345,9 +345,10 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // The exercise's overflow is the menu control at the end of the name line:
     // a 48 dp target (24 dp glyph taken to 48 dp by Press's hitSlop), ending ON the page margin: the row has no
     // minimum width and no negative margin, which pushed the control past the margin (LOC-976 D5).
-    expect(EXERCISE_HEADER).toMatch(/menu: \{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: pv\.space\.xs \}/);
-    expect(EXERCISE_HEADER).not.toMatch(/menu: \{[^}]*(minWidth|marginRight)/);
-    expect(EXERCISE_HEADER).toMatch(/testID="volyume-section-more"[\s\S]*?visual=\{24\}/);
+    // RE-PINNED (slice 1, 2026-12-18): the header no longer carries a menu control; "More" is a labelled action under the
+    // set table (a Button, whose own shortfall rule takes it to 48 dp, pinned above).
+    expect(EXERCISE_HEADER).not.toMatch(/onMenu|menu: \{|volyume-section-more/);
+    expect(ACTIVE_WORKOUT).toMatch(/label="More"[\s\S]*?testID="volyume-section-more"/);
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.swapBtn}');
     expect(ACTIVE_WORKOUT).not.toContain('swapBtnText');
     // R3 rebuild: the header's finish control and the bar's actions moved

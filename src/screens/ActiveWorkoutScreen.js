@@ -138,6 +138,7 @@ import {
   everyExerciseHasWorkingSet,
   canRemovePendingSet,
   removeSetState,
+  effectiveTargetSets,
   lastWorkingSetAt,
   nextEntrySeed,
   renumberSetsByKind,
@@ -6737,12 +6738,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   })();
   // The Exercises sheet: every exercise with its state; the next one that is
   // not left out names the Skip row and the Next exercise button.
+  // Each exercise's target as the lifter has shaped it (Add set and Remove set per exercise), so the list, the
+  // segment bar and the finish prompt all read the same count; the current one is the live targetSets.
   const exerciseSheetItems = outlineItemsShown.map((item, i) => ({
     key: item.key,
     index: i,
     name: item.name,
     done: item.done,
-    total: item.total,
+    total: i === currentExerciseIndex
+      ? (targetSets || item.total)
+      : effectiveTargetSets(item.total, targetAdjustments[workoutExercises[i]?.exercise?.id]),
     skipped: item.skipped,
     groupLabel: item.groupLabel,
     current: i === currentExerciseIndex,
@@ -6870,6 +6875,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           index={currentExerciseIndex}
           count={workoutExercises.length}
           states={exerciseSheetItems.map((it) => (it.current ? 'current' : it.complete ? 'done' : it.skipped ? 'skipped' : 'todo'))}
+          fills={exerciseSheetItems.map((it) => (it.total > 0 ? Math.min(1, it.done / it.total) : 0))}
           startTime={workoutStartTime}
           onClose={() => { Keyboard.dismiss(); setShowLeaveSheet(true); }}
           onExercises={() => { Keyboard.dismiss(); setShowExercisesSheet(true); }}
@@ -6961,7 +6967,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             onHistory={() => openExerciseDetail('history')}
             onRecords={() => openExerciseDetail('records')}
             onPressName={handleOpenExerciseDetails}
-            onMenu={handleOpenOverflow}
           />
 
           {/* D43 S2: the "N notes" accordion is retired. Content-labelled
@@ -7240,7 +7245,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           {/* Add set is the one under-table verb the loop uses often; Remove
               set, Swap and Film live in the exercise menu, so the four are no
               longer drawn with the same weight. */}
-          <View style={styles.underTable}>
+          <View style={[styles.underTable, stackAdvance ? styles.underTableStacked : null]}>
             {warmupQueued ? (
               <TextAction
                 label="Skip warm-ups"
@@ -7264,11 +7269,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               accessibilityLabel="Session note"
             />
             <TextAction
-              label="Swap exercise"
+              label="Swap"
               icon="swap-horizontal-outline"
               onPress={handleOpenSwap}
               testID="volyume-menu-swap"
               accessibilityLabel="Swap exercise"
+            />
+            <TextAction
+              label="More"
+              icon="ellipsis-horizontal"
+              onPress={handleOpenOverflow}
+              testID="volyume-section-more"
+              accessibilityLabel="More actions for this exercise"
+              accessibilityHint="Film a set, remove a set, add warm-ups, rest timer and more"
             />
           </View>
 
@@ -7379,6 +7392,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             (F-183). On the last exercise there is nothing to move
             on to and Finish is the top bar's, so no second finish control is
             drawn (the R3 law). */}
+        {/* So the lifter can see whether that machine is free: the exercise Next will go to. None when Next would not move. */}
+        {!inputOpen && !isLastExercise && nextExerciseName ? (
+          <Type role="detail" tone="muted" numberOfLines={2} style={[styles.upNext, { paddingHorizontal: pageSide }]} testID="volyume-up-next">
+            {`Up next: ${nextExerciseName}`}
+          </Type>
+        ) : null}
         {!inputOpen && (!isLastExercise || (previousExerciseName && !stackAdvance)) ? (
           <View style={[styles.advance, { paddingHorizontal: pageSide }]}>
             {/* LOC-1100 (PDF p02): Previous exercise is a visible button beside Next exercise, not a row in the
@@ -7484,6 +7503,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           sessionName={sessionTitle}
           items={exerciseSheetItems}
           onJump={handleJumpToExercise}
+          onAddExercise={openAddExercisePicker}
+          onReorder={() => setShowReorderSheet(true)}
         />
         {/* Stages B and C (D220, 12-BUILD-SPEC section 4): the row's overflow.
             The next row's note is the one the next logged set carries
@@ -7670,6 +7691,9 @@ const styles = StyleSheet.create({
   platesLine: { marginTop: redesignTokens.space.xs },
   notePanel: { marginTop: redesignTokens.space.md, backgroundColor: redesignTokens.color.surface, borderRadius: redesignTokens.round.panel, padding: redesignTokens.space.md },
   underTable: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: redesignTokens.space.md },
+  // At large text the four actions stand one to a line, as the Previous and Next pair does.
+  underTableStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  upNext: { marginTop: redesignTokens.space.sm },
   planNote: { marginTop: spacing.md, padding: redesignTokens.space.md, borderRadius: redesignTokens.round.panel, gap: redesignTokens.space.xs },
   advance: { marginTop: spacing.sm },
   advanceRow: { flexDirection: 'row', gap: spacing.sm },

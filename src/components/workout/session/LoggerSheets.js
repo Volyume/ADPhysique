@@ -9,8 +9,9 @@
  *   LeaveSheet     the close control: Skip this exercise, Minimise, Finish
  *                  workout now, Discard workout (the approved "Skip or end
  *                  early" frame, with the two capabilities the old X carried)
- *   ExercisesSheet "Exercise n of m": every exercise as a row with its state,
- *                  a tap jumps to it (how an earlier exercise is revisited)
+ *   ExercisesSheet "Exercise n of m": the workout's hub. Every exercise is a row with a plain
+ *                  status (Now, Done, "1 of 3 sets", Not started), a tap jumps to it, and Add
+ *                  exercise and Reorder sit under the list
  *
  * (The exercise's own secondary actions are the rows of the ONE overflow sheet, SessionSheets: LOC-1100 retired the
  * second menu that fronted it.)
@@ -59,7 +60,7 @@ function Row({ row, onClose }) {
 /**
  * @param {{ visible: boolean, onClose: Function, title: string, subtitle?: string, rows: any[], testID?: string }} props
  */
-export function RowsSheet({ visible, onClose, title, subtitle, rows, testID, closeControl = false }) {
+export function RowsSheet({ visible, onClose, title, subtitle, rows, footerRows = [], testID, closeControl = false }) {
   return (
     <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel={title}>
       <View testID={testID} style={styles.sheet}>
@@ -76,6 +77,11 @@ export function RowsSheet({ visible, onClose, title, subtitle, rows, testID, clo
         <ScrollView style={styles.rows} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {rows.map((row) => <Row key={row.key} row={row} onClose={onClose} />)}
         </ScrollView>
+        {footerRows.length > 0 ? (
+          <View style={styles.footer}>
+            {footerRows.map((row) => <Row key={row.key} row={row} onClose={onClose} />)}
+          </View>
+        ) : null}
       </View>
     </BottomSheet>
   );
@@ -98,28 +104,43 @@ export function LeaveSheet({ visible, onClose, nextName = null, onSkip, onMinimi
  * The exercise list.
  * @param {{ visible: boolean, onClose: Function, sessionName?: string, items: { key: string, index: number, name: string, done: number, total: number, skipped: boolean, groupLabel: string | null, current: boolean, complete: boolean }[], onJump: (i: number) => void }} props
  */
-export function ExercisesSheet({ visible, onClose, sessionName, items, onJump }) {
+export function ExercisesSheet({ visible, onClose, sessionName, items, onJump, onAddExercise, onReorder }) {
   const rows = items.map((it) => {
+    // A plain status for every row: Now, Done, "1 of 3 sets", "Not started" (a left-out one says so).
+    let status;
+    if (it.current) status = 'Now';
+    else if (it.skipped) status = 'Left out for time';
+    else if (it.complete) status = 'Done';
+    else if (it.done > 0) status = `${it.done} of ${it.total} sets`;
+    else status = 'Not started';
+    // The detail line keeps what the row has always said about its size.
     let detail;
     if (it.skipped) detail = 'Left out for time';
     else if (it.complete) detail = `${it.done} ${plural(it.done, 'set')} done`;
     else if (it.done > 0) detail = `${it.done} of ${it.total} sets`;
     else detail = `${it.total} ${plural(it.total, 'set')}`;
     if (it.groupLabel) detail = `${it.groupLabel} · ${detail}`;
+    const shown = it.current ? detail : (it.groupLabel ? it.groupLabel : null);
     const state = it.current ? 'current' : it.complete ? 'done' : it.skipped ? 'left out' : 'to do';
     return {
       key: it.key,
       label: `${it.index + 1}. ${it.name}`,
-      detail,
-      a11y: `Exercise ${it.index + 1}, ${it.name}, ${state}, ${detail}`,
+      detail: shown,
+      a11y: `Exercise ${it.index + 1}, ${it.name}, ${state}, ${status}`,
       testID: `volyume-exercise-row-${it.index}`,
-      trailing: it.current
-        ? <Type role="detail" tone="muted">Now</Type>
-        : it.complete ? <StatusMark state="done" size={20} /> : null,
+      trailing: (
+        <View style={styles.status}>
+          <Type role="detail" tone="muted">{status}</Type>
+          {it.complete && !it.current ? <StatusMark state="done" size={20} /> : null}
+        </View>
+      ),
       onPress: it.current ? undefined : () => onJump(it.index),
     };
   });
-  return <RowsSheet visible={visible} onClose={onClose} title="Exercises" subtitle={sessionName} rows={rows} testID="volyume-exercises-sheet" />;
+  const actions = [];
+  if (onAddExercise) actions.push({ key: 'add', label: 'Add exercise', icon: 'add', testID: 'volyume-exercises-add', onPress: onAddExercise });
+  if (onReorder && items.length > 1) actions.push({ key: 'reorder', label: 'Reorder', icon: 'reorder-three-outline', testID: 'volyume-exercises-reorder', onPress: onReorder });
+  return <RowsSheet visible={visible} onClose={onClose} title="Exercises" subtitle={sessionName} rows={rows} footerRows={actions} testID="volyume-exercises-sheet" />;
 }
 
 const styles = StyleSheet.create({
@@ -139,5 +160,7 @@ const styles = StyleSheet.create({
     paddingVertical: pv.space.sm,
   },
   icon: { width: 24, alignItems: 'center' },
+  status: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, flexShrink: 1 },
+  footer: { marginTop: pv.space.xs },
   text: { flex: 1, minWidth: 0, gap: pv.space.hair },
 });

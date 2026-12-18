@@ -76,7 +76,8 @@ describe('jump is jump: tapping another exercise never skips, reorders or advanc
     expect(LOGGER_SHEETS).toContain('onPress: it.current ? undefined : () => onJump(it.index),');
     // RE-PINNED (LOC-1100): the overflow is ONE level. The icon opens the overflow sheet itself (handleOpenOverflow);
     // there is no second menu with a "More options" row in front of it.
-    expect(SRC).toContain('onMenu={handleOpenOverflow}');
+    // RE-PINNED (slice 1, 2026-12-18): "More" under the table opens it; the header's bare icon is gone.
+    expect(SRC).toContain('onPress={handleOpenOverflow}');
     expect(SRC).not.toContain("label: 'More options'");
     expect(SHEETS).toContain('onPress={() => { setShowOverflow(false); setShowReorderSheet(true); }}');
     // Jumping is the only thing the sheet does with a row: it never reorders.

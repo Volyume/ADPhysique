@@ -100,7 +100,8 @@ describe('the approved logger: one focused exercise', () => {
       // RE-PINNED (LOC-1083, X1): the PDF subtitle reads "Back · Barbell · 3 × 6–10 reps": sets × range, en dash.
       expect(text).toMatch(/3\s+×\s+8\u2060–\u206010\s+reps/);
       // The other exercises are not cards on this page (they are in the Exercises sheet).
-      expect(text).not.toMatch(/Seated Leg Curl/);
+      // The "Up next" caption (slice 1) names the exercise Next goes to, and nothing more of the list.
+      expect(text.replace('Up next: Seated Leg Curl', '')).not.toMatch(/Seated Leg Curl/);
       expect(text).not.toMatch(/Hack Squat Machine/);
       expect(tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && /^Exercise 2,/.test(n.props.accessibilityLabel)).length).toBe(0);
       // "ALL" is gone: the tick-all is a labelled row (shown only when there are sets to log as shown).

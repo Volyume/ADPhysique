@@ -23,7 +23,10 @@ const rows = ACTIVE.slice(ACTIVE.indexOf('const exerciseMenuRows = ['), ACTIVE.i
 
 describe('the overflow is one level (defect 2)', () => {
   test('the icon opens the overflow sheet; no second menu, no More options row', () => {
-    expect(ACTIVE).toContain('onMenu={handleOpenOverflow}');
+    // RE-PINNED (slice 1, 2026-12-18): the bare "..." beside the title is gone (owner: not self-explanatory). "More" is one of
+    // four labelled actions under the set table and opens the same overflow sheet.
+    expect(ACTIVE).toContain('onPress={handleOpenOverflow}');
+    expect(ACTIVE).not.toContain('onMenu=');
     expect(ACTIVE).not.toMatch(/showExerciseMenu|handleOpenExerciseMenu|<ExerciseMenu/);
     expect(rows).not.toContain("'More options'");
     expect(ACTIVE).toContain('menuRows={exerciseMenuRows}');

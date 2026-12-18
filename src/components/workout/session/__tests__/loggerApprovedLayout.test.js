@@ -67,6 +67,28 @@ describe('LoggerTopBar: position, progress, a labelled Finish', () => {
     expect(bar).toBeTruthy();
   });
 
+  // Slice 1 (2026-12-18): the whole centre (label with its chevron, clock, in one press) opens the list, and the bar
+  // is its own full-width second row, not a child of the button.
+  test('the label and the clock are inside the one button; the segment bar is a separate full-width row', () => {
+    const tree = render(<LoggerTopBar {...props()} startTime={Date.now() - 65000} />);
+    const press = byId(tree, 'volyume-exercise-position');
+    const inside = press.findAll((n) => typeof n.type === 'string');
+    expect(inside.some((n) => n.props.accessibilityRole === 'timer')).toBe(true);
+    expect(inside.some((n) => n.props.testID === 'volyume-position-text')).toBe(true);
+    expect(inside.some((n) => n.props.testID === 'volyume-segment-bar')).toBe(false);
+    expect(flat(press.props.style).minHeight).toBeGreaterThanOrEqual(48);
+  });
+
+  test('a part-done exercise fills its segment in proportion in the done colour; the current one stays amber', () => {
+    const pv = require('../../../../styles/theme').redesignTokens;
+    const tree = render(<LoggerTopBar {...props()} index={0} count={3} states={['current', 'todo', 'todo']} fills={[1, 0.5, 0]} />);
+    const fill = byId(tree, 'volyume-segment-fill-1');
+    expect(flat(fill.props.style).width).toBe('50%');
+    expect(flat(fill.props.style).backgroundColor).toBe(pv.color.ink);
+    expect(byId(tree, 'volyume-segment-fill-2')).toBeUndefined();
+    expect(flat(byId(tree, 'volyume-segment-0').props.style).backgroundColor).toBe(pv.color.amber);
+  });
+
   // The segment bar reports what is really done (review of LOC-863): jumping ahead must not make the
   // exercises passed on the way read as finished.
   test('segments follow each exercise\'s real state: only a finished exercise is ink, the current one is amber, the rest grey', () => {
@@ -139,7 +161,6 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     onGuide: jest.fn(),
     onHistory: jest.fn(),
     onRecords: jest.fn(),
-    onMenu: jest.fn(),
     onPressName: jest.fn(),
   });
 
@@ -200,14 +221,12 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     expect(heading.props.numberOfLines).toBeGreaterThanOrEqual(2);
   });
 
-  test('the overflow control is named, 48 dp, and opens the exercise menu; the name opens the guide', () => {
+  // RE-PINNED (slice 1, 2026-12-18): the bare "..." on the name line is gone (owner: not self-explanatory). The header has
+  // no menu control; "More" is a labelled action under the set table (screen guards pin it).
+  test('the header draws no overflow control; the name opens the guide', () => {
     const p = base();
-    const tree = render(<ExerciseHeader {...p} />);
-    const menu = byId(tree, 'volyume-section-more');
-    expect(menu.props.accessibilityLabel).toBe('More exercise options');
-    expect(flat(menu.props.style).minHeight).toBeGreaterThanOrEqual(48);
-    act(() => menu.props.onPress());
-    expect(p.onMenu).toHaveBeenCalledTimes(1);
+    const tree = render(<ExerciseHeader {...p} onMenu={jest.fn()} />);
+    expect(byId(tree, 'volyume-section-more')).toBeUndefined();
     const name = hosts(tree, (pr) => pr.accessibilityLabel === 'Incline dumbbell press. Exercise guide')[0];
     act(() => name.props.onPress());
     expect(p.onPressName).toHaveBeenCalledTimes(1);
@@ -215,12 +234,10 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
 
   // LOC-1100 (owner ruling, LOC-960 review section 1): the overflow is icon-only. No visible "More" text in any state,
   // and a caller that still passes a hint cannot draw one.
-  test.each([['no hint', {}], ['a stale hint prop', { menuHint: 'More' }]])('the overflow draws no visible "More" text (%s)', (_n, extra) => {
+  test.each([['no hint', {}], ['a stale hint prop', { menuHint: 'More' }]])('the header draws no "More" text or control (%s)', (_n, extra) => {
     const tree = render(<ExerciseHeader {...base()} {...extra} />);
     expect(allText(tree).join(" ")).not.toMatch(/\bMore\b/);
-    const menu = byId(tree, 'volyume-section-more');
-    expect(menu.props.accessibilityLabel).toBe('More exercise options');
-    expect(menu.props.accessibilityHint).toMatch(/Film a set, remove a set, add warm-ups, rest timer/);
+    expect(byId(tree, 'volyume-section-more')).toBeUndefined();
   });
 
   // LOC-976 D5: the trailing control ended past the page margin (about 10 dp at 412, past the 16 dp margin at 360 and
@@ -228,17 +245,9 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
   // cue beside the glyph the box was wider than 48 and its far edge sat 12 dp over the margin. The row producer now
   // gives a trailing control no negative margin and no minimum width, so it ends on the margin whatever it holds, and
   // the 48 dp target comes from hitSlop.
-  test('D5: the menu control takes no space past the page margin', () => {
+  test('D5: there is no trailing control on the name line to run past the page margin', () => {
     const tree = render(<ExerciseHeader {...base()} />);
-    const menu = byId(tree, 'volyume-section-more');
-    const style = flat(menu.props.style);
-    for (const key of ['margin', 'marginRight', 'marginEnd', 'marginHorizontal', 'marginLeft']) {
-      expect(style[key] === undefined || style[key] >= 0).toBe(true);
-    }
-    expect(style.minWidth).toBeUndefined();
-    expect(style.width).toBeUndefined();
-    expect(style.minHeight).toBeGreaterThanOrEqual(48);
-    expect(menu.props.hitSlop).toEqual({ top: 12, bottom: 12, left: 12, right: 12 });
+    expect(byId(tree, 'volyume-section-more')).toBeUndefined();
   });
 
   test('D5: nothing in the name line (the row that holds the trailing control) uses a negative horizontal margin', () => {
@@ -300,7 +309,8 @@ describe('LoggerSheets', () => {
     const onJump = jest.fn();
     const tree = render(<ExercisesSheet visible onClose={jest.fn()} sessionName="Legs, Delts & Lats" items={ITEMS} onJump={onJump} />);
     const text = allText(tree);
-    expect(text).toEqual(expect.arrayContaining(['Exercises', 'Legs, Delts & Lats', '1. Incline machine press', '3 sets done', 'Superset · 1 of 3 sets', 'Left out for time', '3 sets', 'Now']));
+    // Slice 1 (2026-12-18): a plain status per row (Now, Done, "1 of 3 sets", Not started).
+    expect(text).toEqual(expect.arrayContaining(['Exercises', 'Legs, Delts & Lats', '1. Incline machine press', 'Done', 'Superset · 1 of 3 sets', 'Now', 'Left out for time', 'Not started']));
     expect(byId(tree, 'volyume-exercise-row-0').props.accessibilityLabel).toMatch(/^Exercise 1, Incline machine press, done/);
     expect(byId(tree, 'volyume-exercise-row-1').props.accessibilityLabel).toMatch(/current/);
     expect(byId(tree, 'volyume-exercise-row-2').props.accessibilityLabel).toMatch(/left out/);
@@ -310,5 +320,23 @@ describe('LoggerSheets', () => {
     act(() => byId(tree, 'volyume-exercise-row-1').props.onPress());
     act(() => { jest.runAllTimers(); });
     expect(onJump).toHaveBeenCalledTimes(1);
+  });
+
+  test('ExercisesSheet is the hub: part-done reads "1 of 3 sets", and Add exercise and Reorder close the sheet first', () => {
+    const onClose = jest.fn(); const onAdd = jest.fn(); const onReorder = jest.fn();
+    const items = [
+      { key: 'a', index: 0, name: 'A', done: 1, total: 3, skipped: false, groupLabel: null, current: false, complete: false },
+      { key: 'b', index: 1, name: 'B', done: 0, total: 3, skipped: false, groupLabel: null, current: true, complete: false },
+    ];
+    const tree = render(<ExercisesSheet visible onClose={onClose} items={items} onJump={jest.fn()} onAddExercise={onAdd} onReorder={onReorder} />);
+    expect(allText(tree)).toEqual(expect.arrayContaining(['1 of 3 sets', 'Add exercise', 'Reorder']));
+    act(() => byId(tree, 'volyume-exercises-add').props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onAdd).not.toHaveBeenCalled();
+    act(() => { jest.runAllTimers(); });
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    act(() => byId(tree, 'volyume-exercises-reorder').props.onPress());
+    act(() => { jest.runAllTimers(); });
+    expect(onReorder).toHaveBeenCalledTimes(1);
   });
 });

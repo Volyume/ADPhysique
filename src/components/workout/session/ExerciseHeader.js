@@ -12,10 +12,8 @@
  *     session · best set" (opens that exact session in History). Each cell is
  *     left out when there is nothing true to show.
  *
- * The menu control that remains at the end of the name line is a discreet
- * icon-only overflow for the genuinely rare actions (film a set, remove a set,
- * warm-ups, rest timer, previous exercise, the full list). Swap exercise and Notes
- * sit on the "+ Add set" row under the set table, not here.
+ * There is no menu control on the name line: a bare "..." was not self-explanatory (owner, 2026-12-18).
+ * Add set, Notes, Swap and More are four labelled actions on the row under the set table.
  *
  * This reverses two earlier rulings, by the owner's design, recorded in the
  * LOC-960 plan (D4, D5): the 8 Oct 2026 toolbar ruling (the History shortcut
@@ -33,7 +31,6 @@
  *   onPressName  a tap on the name opens the Guide; when the name is cut, the tap
  *                shows the whole name instead (ClampedName's own control)
  *   onGuide, onHistory, onRecords  open the exercise detail on that tab
- *   onMenu       opens the exercise menu (volyume-section-more)
  *   skipped      a time-crunch skip: "Left out for time" under the name
  */
 import { StyleSheet, View } from 'react-native';
@@ -66,7 +63,7 @@ function StripCell({ label, value, onPress, testID, accessibilityLabel, stacked 
 }
 
 export default function ExerciseHeader({
-  name, groupLabel = null, prescription = null, strip = null, onGuide, onHistory, onRecords, onPressName, onMenu, skipped = false,
+  name, groupLabel = null, prescription = null, strip = null, onGuide, onHistory, onRecords, onPressName, skipped = false,
 }) {
   const t = useTheme();
   // The buttons and the strip stack at the app's one large-text switch.
@@ -88,18 +85,6 @@ export default function ExerciseHeader({
             </Press>
           ) : <ClampedName name={name} role="pageTitle" lines={2} />}
         </View>
-        {onMenu ? (
-          <Press
-            testID="volyume-section-more"
-            label="More exercise options"
-            accessibilityHint="Film a set, remove a set, add warm-ups, rest timer and more"
-            onPress={onMenu}
-            visual={24}
-            style={styles.menu}
-          >
-            <Icon name="more" role="control" />
-          </Press>
-        ) : null}
       </View>
       {groupLabel ? <Type role="detail" tone="muted" style={styles.sub}>{groupLabel}</Type> : null}
       {skipped ? <Type role="detail" tone="muted" style={styles.sub}>Left out for time</Type> : null}
@@ -158,9 +143,6 @@ const styles = StyleSheet.create({
   nameLine: { flexDirection: 'row', alignItems: 'flex-start', gap: pv.space.sm },
   name: { flex: 1, minWidth: 0 },
   namePress: { minHeight: 48, justifyContent: 'center' },
-  // The trailing control ends ON the page margin, whatever it holds: no negative margin and no minimum width. The 48 dp
-  // target comes from the Press hitSlop (`visual`), which grows the touch area and never the layout (LOC-976 D5).
-  menu: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs },
   sub: { marginTop: pv.space.xs },
   buttons: { flexDirection: 'row', gap: pv.space.sm, marginTop: pv.space.md },
   buttonsStacked: { flexDirection: 'column' },

@@ -24,75 +24,117 @@
  *   index, count   the current exercise (0-based) and how many there are
  *   states         one state per exercise ('done', 'current', 'todo', 'skipped'): the
  *                  bar shows what is really done, not how far along the list you are
+ *   fills          optional, one 0 to 1 share per exercise (sets logged over its target): a part-done
+ *                  exercise that is not the current one fills that share of its segment
  *   startTime      epoch ms the session started, for the clock; none, no clock
  *   onClose, onExercises, onFinish
  *   finishBusy
  */
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
-import { SegmentBar } from '../../WorkoutMarks';
 import { usePageSide } from '../../Page';
 import { redesignTokens } from '../../../styles/theme';
 import SessionClock from './SessionClock';
 
 const pv = redesignTokens;
 
-export default function LoggerTopBar({ index, count, states, startTime, onClose, onExercises, onFinish, finishBusy = false }) {
+/**
+ * The segment bar, drawn here because the shared one in WorkoutMarks has no part fill. A finished
+ * exercise is the done colour in full, the current one is amber, and a part-done one fills in
+ * proportion (sets logged over its target) in the done colour.
+ */
+export function ProgressSegments({ count, index = 0, states, fills }) {
+  return (
+    <View style={styles.segments} testID="volyume-segment-bar" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: count }, (_, i) => {
+        // Without states the bar is a prefix: everything before the current one reads done.
+        const state = states ? states[i] : (i < index ? 'done' : i === index ? 'current' : 'todo');
+        if (state === 'done') return <View key={i} testID={`volyume-segment-${i}`} style={[styles.segment, { backgroundColor: pv.color.ink }]} />;
+        if (state === 'current') return <View key={i} testID={`volyume-segment-${i}`} style={[styles.segment, { backgroundColor: pv.color.amber }]} />;
+        const share = Math.max(0, Math.min(1, Number(fills?.[i]) || 0));
+        return (
+          <View key={i} testID={`volyume-segment-${i}`} style={[styles.segment, { backgroundColor: pv.color.ringTrack }]}>
+            {share > 0 ? <View testID={`volyume-segment-fill-${i}`} style={[styles.segmentFill, { width: `${Math.round(share * 100)}%`, backgroundColor: pv.color.ink }]} /> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+export default function LoggerTopBar({ index, count, states, fills, startTime, onClose, onExercises, onFinish, finishBusy = false }) {
   const side = usePageSide();
+  // The app's one large-text switch (never a number of its own).
+  const largeText = useStackAtLargeText();
   const busy = !!finishBusy;
-  const position = `Exercise ${Math.min(index + 1, count)} of ${count}`;
+  const shown = Math.min(index + 1, count);
+  const position = `Exercise ${shown} of ${count}`;
+  // The word "Exercise" is the first thing to go when the block cannot fit (large text): "3 of 7". Nothing
+  // else gives way, and the spoken label always keeps the whole phrase.
+  const short = largeText;
+  const visibleText = short ? `${shown} of ${count}` : position;
   return (
     <View style={[styles.bar, { paddingHorizontal: side }]} testID="volyume-logger-top-bar">
-      <Press
-        testID="volyume-workout-close"
-        label="Leave workout"
-        accessibilityHint="Skip this exercise, minimise, finish now or discard"
-        onPress={onClose}
-        visual={24}
-        style={styles.close}
-      >
-        <Icon name="close" role="control" />
-      </Press>
-      <View style={styles.mid}>
-        <View style={styles.positionLine}>
-          <Press
-            testID="volyume-exercise-position"
-            label={`${position}. Show all exercises`}
-            accessibilityHint="Opens the list of exercises"
-            onPress={onExercises}
-            visual={20}
-            style={styles.positionPress}
-          >
-            <Type role="detail" tone="muted" testID="volyume-position-text">{position}</Type>
-          </Press>
+      <View style={styles.row}>
+        <Press
+          testID="volyume-workout-close"
+          label="Leave workout"
+          accessibilityHint="Skip this exercise, minimise, finish now or discard"
+          onPress={onClose}
+          visual={24}
+          style={styles.close}
+        >
+          <Icon name="close" role="control" />
+        </Press>
+        {/* The centre is one button, both lines of it: the position with its chevron, and the clock under it. */}
+        <Press
+          testID="volyume-exercise-position"
+          label={`${position}. Show all exercises`}
+          accessibilityHint="Opens the list of exercises"
+          onPress={onExercises}
+          style={styles.mid}
+        >
+          <View style={styles.positionLabel}>
+            <Type role="action" testID="volyume-position-text" numberOfLines={1}>{visibleText}</Type>
+            <View style={styles.chevronDown}><Icon name="chevron" role="inline" color={pv.color.ink} /></View>
+          </View>
           {startTime ? <SessionClock startTime={startTime} /> : null}
-        </View>
-        <SegmentBar total={count} done={index} states={states} />
+        </Press>
+        <Press
+          testID="volyume-workout-finish"
+          label="Finish workout"
+          onPress={onFinish}
+          disabled={busy}
+          accessibilityState={{ busy, disabled: busy }}
+          visual={20}
+          style={styles.finish}
+        >
+          {busy ? <ActivityIndicator color={pv.color.ink} /> : <Type role="action">Finish</Type>}
+        </Press>
       </View>
-      <Press
-        testID="volyume-workout-finish"
-        label="Finish workout"
-        onPress={onFinish}
-        disabled={busy}
-        accessibilityState={{ busy, disabled: busy }}
-        visual={20}
-        style={styles.finish}
-      >
-        {busy ? <ActivityIndicator color={pv.color.ink} /> : <Type role="action">Finish</Type>}
-      </Press>
+      {/* Row two: the bar runs margin to margin, like every other block on the screen. */}
+      <ProgressSegments count={count} index={index} states={states} fills={fills} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, minHeight: 56 },
-  // The close glyph sits on the page margin: its 48 dp target reaches left of it.
-  close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', marginLeft: -12 },
-  mid: { flex: 1, minWidth: 0, gap: pv.space.xs },
-  // Wraps at large text: the clock drops under the position rather than being cut.
-  positionLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm },
-  positionPress: { flexShrink: 1, minHeight: 32, justifyContent: 'center' },
-  finish: { minHeight: 48, minWidth: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: pv.space.sm, marginRight: -8 },
+  bar: { gap: pv.space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, minHeight: 56 },
+  // The close glyph's left edge sits on the page margin (the path starts 6 dp inside its 24 dp box); its 48 dp target reaches left of it.
+  close: { width: 48, height: 48, alignItems: 'flex-start', justifyContent: 'center', marginLeft: -6 },
+  mid: { flex: 1, minWidth: 0, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  positionLabel: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs, maxWidth: '100%' },
+  // The right-pointing chevron every row uses, turned to point down: this opens a list below.
+  chevronDown: { transform: [{ rotate: '90deg' }] },
+  // sweep-allow off-token-spacing: the approved segment bar's own 5 dp gap, as WorkoutMarks draws it
+  segments: { flexDirection: 'row', gap: 5 },
+  // sweep-allow off-token-radius: the approved segment's own 3 dp rounding, as WorkoutMarks draws it
+  segment: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
+  segmentFill: { height: 6 },
+  // Finish's text sits on the right page margin; its 48 dp target is the box.
+  finish: { minHeight: 48, minWidth: 56, alignItems: 'flex-end', justifyContent: 'center' },
 });

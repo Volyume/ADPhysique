@@ -1452,8 +1452,10 @@ describe('LOGGER: the first session states its effort target and its own words (
     expect(src).not.toContain('showInfoTipPulse');
     expect(src).not.toContain('menuHint');
     const header = read('components/workout/session/ExerciseHeader.js');
-    expect(header).toContain('label="More exercise options"');
+    // RE-PINNED (slice 1, 2026-12-18): the header's bare icon is gone; "More" is a labelled action under the table.
+    expect(header).not.toContain('More exercise options');
     expect(header).not.toContain('menuHint');
+    expect(src).toContain('accessibilityLabel="More actions for this exercise"');
   });
 
   test('the warm-up sheet helps the user with no working weight (C5-P13-04)', () => {
