@@ -18,10 +18,9 @@ import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
-import Icon from '../components/Icon';
 import Numeral from '../components/Numeral';
 import Page, { Divider } from '../components/Page';
-import Press from '../components/Press';
+import { SectionLink } from '../components/SectionHeader';
 import ScreenHeader from '../components/ScreenHeader';
 import SectionLabel from '../components/SectionLabel';
 import Type from '../components/Type';
@@ -216,13 +215,12 @@ export default function BlockReflectionScreen({ navigation, route }) {
     // block recap was inert (D95, AUDIT-ROUTES 6 row 2). D231 (batch 4):
     // the Progress tab is gone and RecapStory is registered in this
     // stack, so it is a plain in-stack push and Back returns here.
-    <Press
-      label="Play block story"
-      visual={24}
+    // Kit pass 2: the bare triangle is the kit link with its word.
+    <SectionLink
+      label="Play story"
+      accessibilityLabel="Play story"
       onPress={() => { hapticSelection(); navigation.navigate('RecapStory', { variant: 'block', mesocycleId, blockName: data.meso?.name }); }}
-    >
-      <Icon name="play" role="control" color={t.colors.textPrimary} />
-    </Press>
+    />
   ) : null;
 
   return (

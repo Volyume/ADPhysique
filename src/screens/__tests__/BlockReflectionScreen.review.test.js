@@ -151,9 +151,10 @@ describe('the approved Block review frame', () => {
     expect(navigation.goBack).toHaveBeenCalled();
   });
 
-  test('"Play block story" still opens the story', async () => {
+  // RE-POINTED (kit pass 2, finding 3): the bare play triangle is the visible link "Play story".
+  test('"Play story" still opens the story', async () => {
     const { tree, navigation } = await render();
-    const play = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Play block story' && typeof n.props.onPress === 'function');
+    const play = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Play story' && typeof n.props.onPress === 'function');
     expect(play.length).toBeGreaterThan(0);
     await act(async () => { play[0].props.onPress(); });
     expect(navigation.navigate).toHaveBeenCalledWith('RecapStory', { variant: 'block', mesocycleId: 'm1', blockName: 'Hypertrophy block' });
