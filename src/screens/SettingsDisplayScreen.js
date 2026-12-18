@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { colors, withAlpha, alpha, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { logError } from '../lib/errorLog';
 import { SettingsPage, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import Chip from '../components/Chip';
 import * as haptics from '../lib/haptics';
@@ -73,8 +74,9 @@ export default function SettingsDisplayScreen() {
             try {
               // eslint-disable-next-line global-require
               await require('expo-updates').reloadAsync();
-            } catch (_) {
+            } catch (e) {
               // A build that cannot reload (a development build, or the call failing) says so, never silently.
+              logError('SettingsDisplay.reload', e);
               Alert.alert('Close and reopen Volyume', `Your choice is saved. Close Volyume and open it again to finish switching to ${opt.label.toLowerCase()}.`);
             }
           },
