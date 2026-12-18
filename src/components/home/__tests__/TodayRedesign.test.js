@@ -198,9 +198,10 @@ describe('long look-alike names (S10)', () => {
     expect(allText(r)).toMatch(/\bA\b/);
     expect(byLabel(r, next).length + hosts(r, (n) => /Upper Body Strength/.test(String(n.props.accessibilityLabel || ''))).length).toBeGreaterThan(0);
   });
-  test('the options control is an icon button, so Start workout stays the only dark button', () => {
+  test('the options control is a quiet text button reading Change, so Start workout stays the only dark button', () => {
     const r = render(<TodayHero eyebrow="Next workout" onOptions={() => {}} name="Push Day" sub="6 exercises" primary={{ title: 'Start workout', onPress: () => {} }} />);
-    expect(byLabel(r, 'Workout options')).toHaveLength(1);
+    expect(byLabel(r, 'Change workout')).toHaveLength(1);
+    expect(allText(r)).toContain('Change');
     expect(filledInk(r)).toHaveLength(1);
   });
 });

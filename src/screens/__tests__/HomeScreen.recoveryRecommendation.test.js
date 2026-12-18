@@ -362,7 +362,7 @@ function findByLabel(tree, matcher) {
 }
 
 const REGION = {
-  heroPlanned: (tree) => findByLabel(tree, /^Workout options$/).length > 0,
+  heroPlanned: (tree) => findByLabel(tree, /^Change workout$/).length > 0,
 };
 
 // ─── Lib module handles + default (safe/empty) fixtures ───────────────────

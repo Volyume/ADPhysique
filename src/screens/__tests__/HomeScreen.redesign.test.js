@@ -547,7 +547,7 @@ beforeEach(() => { mockRedesign = true; });
 preloadModuleGraph(require.resolve('../HomeScreen'));
 
 describe('Today, redesigned: the main card in each state', () => {
-  test('a training day: header, one Start workout, the options icon, the weigh-in row, no legacy chrome', async () => {
+  test('a training day: header, one Start workout, the Change word, the weigh-in row, no legacy chrome', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({
       db: { ...withPlan(), getAllWorkouts: async () => [completedWorkout('w1', 1)] },
@@ -562,10 +562,11 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(byTestID(tree, 'count-badge')).toHaveLength(0);
     expect(text).toContain('Push Day');
     expect(byLabel(tree, 'Start Push Day').length).toBeGreaterThan(0);
-    expect(byLabel(tree, 'Workout options').length).toBeGreaterThan(0);
+    expect(byLabel(tree, 'Change workout').length).toBeGreaterThan(0);
     expect(text).toContain('Morning weight');
-    // The legacy secondary "Options" button beside Start workout is gone: the options control is an icon.
-    expect(hosts(tree, (n) => n.props?.accessibilityLabel === 'Workout options' && n.props?.accessibilityRole === 'button')).toHaveLength(1);
+    // The legacy secondary "Options" button beside Start workout is gone: the control is the quiet word "Change".
+    expect(hosts(tree, (n) => n.props?.accessibilityLabel === 'Change workout' && n.props?.accessibilityRole === 'button')).toHaveLength(1);
+    expect(text).toContain('Change');
     // Item 50: Start workout is the only dark button on Today.
     expect(darkButtons(tree)).toHaveLength(1);
     expect(mergeStyle(darkButtons(tree)[0].props.style).backgroundColor).toBe(dt.color.ink);
@@ -1091,7 +1092,7 @@ describe('Today, redesigned: the approved frame (LOC-869)', () => {
     planned();
     const { tree } = await mountHome({});
     const btn = byTestID(tree, 'today-options')[0];
-    expect(btn.props.accessibilityLabel).toBe('Workout options');
+    expect(btn.props.accessibilityLabel).toBe('Change workout');
     expect(btn.props.accessibilityHint).toMatch(/view the workout.*skip.*different session/i);
   });
 
