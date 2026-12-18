@@ -6,8 +6,7 @@
  * from roles and colours from the theme, so nothing here types a size or a colour.
  */
 import { StyleSheet, View } from 'react-native';
-import Type from '../Type';
-import Press from '../Press';
+import { SectionLink } from '../SectionHeader';
 import Card from '../Card';
 import SectionLabel from '../SectionLabel';
 import { NavRow } from '../NavRow';
@@ -26,9 +25,7 @@ export function ProgrammeOptionsRow({ label, onOptions, optionsLabel = 'Manage p
   return (
     <View style={styles.eyebrowRow}>
       <SectionLabel>{label}</SectionLabel>
-      <Press label={optionsLabel} onPress={onOptions} visual={24} style={styles.more}>
-        <Type role="sub" tone="muted" numberOfLines={1}>{OPTIONS_WORD}</Type>
-      </Press>
+      <SectionLink label={OPTIONS_WORD} accessibilityLabel={optionsLabel} onPress={onOptions} style={styles.more} />
     </View>
   );
 }
@@ -58,8 +55,8 @@ export function WorkoutSequence({ items, onOpen }) {
 }
 
 const styles = StyleSheet.create({
-  // Baseline, so the word sits on the eyebrow's own line at any text size; it never shrinks, the eyebrow gives way.
-  eyebrowRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
+  // The link never shrinks; the eyebrow gives way.
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   more: { flexShrink: 0 },
   panel: { paddingHorizontal: spacing.lg },
 });

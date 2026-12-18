@@ -7,9 +7,8 @@
 import { StyleSheet, View } from 'react-native';
 import Button from '../Button';
 import ClampedName from '../ClampedName';
-import Press from '../Press';
+import { SectionLink } from '../SectionHeader';
 import { redesignTokens } from '../../styles/theme';
-import { designRoleSize } from '../../styles/designRole';
 import { DesignText, TodayTextAction } from './TodayDesign';
 
 const pv = redesignTokens;
@@ -47,16 +46,14 @@ export default function TodayHero({
       {eyebrow || onOptions ? <View style={styles.eyebrowRow}>
         {eyebrow ? <DesignText role="eyebrow" muted style={styles.eyebrow}>{eyebrow}</DesignText> : <View />}
         {onOptions ? (
-          <Press
-            label={optionsLabel}
+          <SectionLink
+            label={OPTIONS_WORD}
+            accessibilityLabel={optionsLabel}
             accessibilityHint={OPTIONS_HINT}
-            visual={designRoleSize('sub').lineHeight}
             onPress={onOptions}
             style={styles.more}
             testID="today-options"
-          >
-            <DesignText role="sub" muted numberOfLines={1}>{OPTIONS_WORD}</DesignText>
-          </Press>
+          />
         ) : null}
       </View> : null}
       {plainName
@@ -88,8 +85,8 @@ export default function TodayHero({
 }
 
 const styles = StyleSheet.create({
-  // Baseline, so the "Change" word sits on the same line as the eyebrow whatever the text size.
-  eyebrowRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: pv.space.sm },
+  // Centred on the eyebrow's line; the link is the shared SectionLink.
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm },
   eyebrow: { flexShrink: 1 },
   // Drawn at the word's own height and grown to the 48 hit area by hitSlop (Press), so the row is as tall as its words.
   // It never shrinks or wraps: the eyebrow gives way first, and the workout name is on the row below.

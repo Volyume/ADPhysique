@@ -1477,7 +1477,7 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(findByLabel(withPlan.tree, 'Start a blank workout').filter((n) => typeof n.props.onPress === 'function')).toHaveLength(1);
   });
 
-  test('with a plan, "Start a blank workout" sits under Start workout, is a quiet link, and starts the blank session Today starts', async () => {
+  test("with a plan, 'Start a blank workout' sits under Start workout, is the kit outline button, and starts the blank session Today starts", async () => {
     useAppStore.setState(USER);
     const createWorkout = jest.fn(async () => ({ id: 'new-workout', startedAt: Date.now() }));
     applyFixture({ db: planDb({ createWorkout }) });
@@ -1489,7 +1489,7 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(text.indexOf('Start workout')).toBeLessThan(text.indexOf('Start a blank workout'));
     const Button = require('../../components/Button').default;
     const link = tree.root.findAll((n) => n.type === Button && n.props.title === 'Start a blank workout')[0];
-    expect(link.props.variant).toBe('tertiary');
+    expect(link.props.variant).toBe('secondary');
     // One filled primary on the screen: Start workout.
     expect(tree.root.findAll((n) => n.type === Button && (n.props.variant === 'primary' || n.props.variant === undefined) && n.props.title)).toHaveLength(1);
     await pressAsync(tree, 'Start a blank workout');

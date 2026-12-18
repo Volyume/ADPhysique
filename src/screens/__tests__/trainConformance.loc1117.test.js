@@ -36,8 +36,8 @@ describe('Q1: no plan yet', () => {
     const fn = PLANS.slice(PLANS.indexOf('function handleChooseProgramme()'), PLANS.indexOf('async function handleChoosePlanOption'));
     expect(fn.indexOf('handleStartWithPlanPress')).toBeLessThan(fn.indexOf("navigate('PlanLibrary')"));
   });
-  test('Start a blank workout is one quiet link and no Training blocks row in the empty state', () => {
-    expect(PLANS).toMatch(/variant="tertiary"[\s\S]{0,120}title="Start a blank workout"/);
+  test('Start a blank workout is one outline button and no Training blocks row in the empty state', () => {
+    expect(PLANS).toMatch(/variant="secondary"[\s\S]{0,120}title="Start a blank workout"/);
     expect(PLANS).not.toMatch(/<NavRow[^>]*label="Start a blank workout"/);
     expect(PLANS).not.toMatch(/\{!activePlan \? \(\s*<NavRow label="Training blocks"/);
   });
