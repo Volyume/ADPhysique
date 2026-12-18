@@ -273,11 +273,21 @@ jest.mock('../../store/useAppStore', () => {
 const BottomSheet = require('../BottomSheet').default;
 
 const controls = {};
-function Consumer({ id }) {
+// mode: 'sync' (the usual), 'noOnClose' (no handler at all), 'defer' (sets visible false after `delayMs`),
+// 'refuse' (reports the close and keeps the sheet open).
+function Consumer({ id, mode = 'sync', delayMs = 0 }) {
   const [visible, setVisible] = useState(false);
   controls[id] = Object.assign(controls[id] || { closes: 0 }, { open: () => setVisible(true), close: () => setVisible(false), visible });
   return (
-    <BottomSheet visible={visible} onClose={() => { controls[id].closes += 1; setVisible(false); }}>
+    <BottomSheet
+      visible={visible}
+      onClose={mode === 'noOnClose' ? undefined : () => {
+        controls[id].closes += 1;
+        if (mode === 'refuse') return;
+        if (mode === 'defer') { setTimeout(() => setVisible(false), delayMs); return; }
+        setVisible(false);
+      }}
+    >
       <Text>{`body ${id}`}</Text>
     </BottomSheet>
   );
@@ -458,3 +468,68 @@ describe('another sheet takes the stage while this one is open or closing', () =
     if (!controls.A.visible) expectOpensOnPress('A', 0);
   });
 });
+
+// ---- what the sheet does when the consumer does not act on a reported close at once ----
+describe('a consumer that is slow, missing or refusing on a swipe close', () => {
+  function remount(props) {
+    act(() => { tree.unmount(); });
+    Object.keys(controls).forEach((k) => delete controls[k]);
+    lib.__reset();
+    act(() => { tree = create(<Consumer id="A" {...props} />); });
+  }
+  const advance = (ms) => act(() => { jest.advanceTimersByTime(ms); });
+  beforeEach(() => { jest.useFakeTimers(); });
+  afterEach(() => { jest.useRealTimers(); });
+
+  test('(i) the animation ends before the consumer has rendered its close: the sheet does not flash back', () => {
+    remount({ mode: 'defer', delayMs: 10 }); // renders after onDismiss, inside the grace period
+    openFirst();
+    lib.__pan(act);
+    settle(); // onDismiss arrives with visible still true
+    expect(lib.__onScreen(0)).toBe(false);
+    advance(10);
+    expect(controls.A.visible).toBe(false);
+    advance(500);
+    expect(lib.__onScreen(0)).toBe(false);
+    expectOpensOnPress('A', 0);
+  });
+
+  test('a consumer slower than the grace period sees the sheet return, then close again, and ends closed and usable', () => {
+    remount({ mode: 'defer', delayMs: 400 });
+    openFirst();
+    lib.__pan(act);
+    settle();
+    advance(150); // grace over, still visible: the sheet comes back
+    settle();
+    advance(300); // the consumer finally closes
+    settle();
+    expect(controls.A.visible).toBe(false);
+    expect(lib.__onScreen(0)).toBe(false);
+    expectOpensOnPress('A', 0);
+  });
+
+  test('(ii) no onClose at all: the swipe closes, the sheet comes back because its state still says open, and it is never stuck', () => {
+    remount({ mode: 'noOnClose' });
+    openFirst();
+    lib.__pan(act);
+    settle();
+    advance(150);
+    settle();
+    expect(controls.A.visible).toBe(true);
+    expect(lib.__onScreen(0)).toBe(true); // state and screen agree
+  });
+
+  test('(iii) a consumer that refuses the close keeps its sheet: state and screen agree, and one report per swipe', () => {
+    remount({ mode: 'refuse' });
+    openFirst();
+    lib.__pan(act);
+    settle();
+    advance(150);
+    settle();
+    expect(controls.A.closes).toBe(1);
+    expect(controls.A.visible).toBe(true);
+    expect(lib.__onScreen(0)).toBe(true);
+  });
+});
+
+// ---- the owner's sequence at the screen level lives in HomeScreen.changeSheetReopen.test.js ----

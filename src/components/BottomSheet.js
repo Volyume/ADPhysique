@@ -79,6 +79,10 @@ const REDUCE_MOTION_CONFIG = { duration: 0 };
 // and matches nothing.
 const MODAL_STATUS_INITIAL = 0;
 
+// How long after a reported close the sheet waits for the consumer to act on it
+// before putting the sheet back (see handleDismiss).
+const CLOSE_GRACE_MS = 120;
+
 export default function BottomSheet({
   visible,
   onClose,
@@ -154,6 +158,7 @@ export default function BottomSheet({
   // onClose (backdrop tap, hardware back, or the first moment of a swipe), so
   // the next report of the same close is dropped. Reset when it is opened.
   const closeReportedRef = useRef(false);
+  const recheckTimerRef = useRef(null);
 
   useEffect(() => {
     const was = prevVisibleRef.current;
@@ -199,6 +204,7 @@ export default function BottomSheet({
   // moment rather than depending on `visible` (which the effect above
   // already reacts to for every other transition).
   useEffect(() => () => {
+    if (recheckTimerRef.current) clearTimeout(recheckTimerRef.current);
     if (countedRef.current) {
       countedRef.current = false;
       decrementOpenSheets();
@@ -239,8 +245,27 @@ export default function BottomSheet({
       // reads true. Reading through the ref pierces the stale closure: the
       // sheet only re-presents if the consumer WANTS it open right now.
       if (visibleRef.current) {
-        presentedRef.current = true;
-        modalRef.current?.present();
+        if (closeReportedRef.current) {
+          // The consumer was told this close (swipe, backdrop, back) and its
+          // `visible` has not changed yet: either its state update has not
+          // rendered (reduce motion ends the animation before it does) or it
+          // is deferring or refusing the close. Re-presenting at once would
+          // flash the sheet back for the first, so give it a moment; if it
+          // still wants the sheet open then, the sheet comes back (its state
+          // is the truth, and a refused close must not leave it open in
+          // state and gone on screen, where its button does nothing).
+          if (recheckTimerRef.current) clearTimeout(recheckTimerRef.current);
+          recheckTimerRef.current = setTimeout(() => {
+            recheckTimerRef.current = null;
+            if (visibleRef.current && !presentedRef.current) {
+              presentedRef.current = true;
+              modalRef.current?.present();
+            }
+          }, CLOSE_GRACE_MS);
+        } else {
+          presentedRef.current = true;
+          modalRef.current?.present();
+        }
       }
       return;
     }
