@@ -73,7 +73,6 @@ export default function StartChoiceScreen({ navigation }) {
   const [checked, setChecked] = useState(false);
   const [choice, setChoice] = useState(null);
   const [hasDraft, setHasDraft] = useState(false);
-  const [attempted, setAttempted] = useState(false);
   // Gym challenge: set by the join screen. It adds one sentence to the
   // coaching option's description; nothing else depends on it.
   const [inChallenge, setInChallenge] = useState(false);
@@ -125,7 +124,7 @@ export default function StartChoiceScreen({ navigation }) {
   }
 
   function onContinue() {
-    if (!choice) { setAttempted(true); haptics.error(); return; }
+    if (!choice) return;
     if (choice === 'coaching') {
       trackNow('onboarding_path_chosen', { path: 'coaching', plan_source: 'none' });
       navigation.replace('ProOnboarding');
@@ -196,17 +195,13 @@ export default function StartChoiceScreen({ navigation }) {
           })}
         </View>
 
-        {attempted && !choice ? (
-          <Type role="detail" tone="muted" style={styles.continueHint}>
-            Still needed: choose how you want to start.
-          </Type>
-        ) : null}
-
         <View style={styles.cta}>
           <Button
             title="Continue"
             trailingIcon="arrow-forward"
             onPress={onContinue}
+            disabled={!choice}
+            disabledReason="Still needed: choose how you want to start."
             accessibilityLabel="Continue"
             testID="start-choice-continue"
           />
@@ -230,6 +225,5 @@ const styles = StyleSheet.create({
   opt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
   optCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
   optTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  continueHint: { textAlign: 'center', marginTop: -spacing.sm, marginBottom: spacing.md },
   cta: { marginBottom: spacing.md },
 });

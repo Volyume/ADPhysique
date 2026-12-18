@@ -86,13 +86,25 @@ describe('StartChoiceScreen', () => {
     });
   });
 
-  it('Continue with nothing chosen shows the hint and goes nowhere', async () => {
+  // RE-POINTED (kit pass 2, finding 4): Continue used to look live and answer a press with a hint. With nothing
+  // chosen it is now disabled with its reason printed under it (the same words), and live once a card is picked.
+  it('Continue with nothing chosen is disabled, says what is still needed and goes nowhere', async () => {
     const r = await mount();
+    const btn = r.root.findAll((n) => n.props?.testID === 'start-choice-continue' && n.props?.title === 'Continue')[0];
+    expect(btn.props.disabled).toBe(true);
+    expect(btn.props.disabledReason).toBe('Still needed: choose how you want to start.');
     await cont(r);
-    const text = r.root.findAll((n) => typeof n.props?.children === 'string').map((n) => n.props.children).join(' | ');
-    expect(text).toContain('Still needed: choose how you want to start.');
     expect(navigation.replace).not.toHaveBeenCalled();
     expect(mockStore.completeFirstRun).not.toHaveBeenCalled();
+  });
+
+  it('choosing a card marks it selected and makes Continue live', async () => {
+    const r = await mount();
+    await choose(r, 'library');
+    expect(byId(r.root, 'start-choice-library').props.accessibilityState).toEqual({ selected: true });
+    expect(byId(r.root, 'start-choice-coaching').props.accessibilityState).toEqual({ selected: false });
+    const btn = r.root.findAll((n) => n.props?.testID === 'start-choice-continue' && n.props?.title === 'Continue')[0];
+    expect(btn.props.disabled).toBe(false);
   });
 
   it('coaching then Continue replaces to ProOnboarding', async () => {
