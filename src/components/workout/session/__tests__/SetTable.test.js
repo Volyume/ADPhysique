@@ -105,7 +105,9 @@ const markersShown = (tree) => rowsShown(tree).map((r) => r.props.marker);
 const textsIn = (node) => node.findAll((n) => n.type === 'Text');
 // The column-label bar: the one view hidden from the accessibility tree.
 const header = (tree) => one(hosts(tree, (p) => p.accessibilityElementsHidden === true && p.importantForAccessibility === 'no-hide-descendants'));
-const headerLabels = (tree) => textsIn(header(tree)).map((n) => words(n).join(''));
+// The "Done" label over the tick column (slice T2, 2026-12-18) is pinned on its own below; these are the field labels.
+const headerLabels = (tree) => textsIn(header(tree)).map((n) => words(n).join('')).filter((l) => l !== 'Done');
+const doneLabel = (tree) => textsIn(header(tree)).filter((n) => words(n).join('') === 'Done');
 // The labels over the fields, in order (everything between Last and the check).
 const wellLabelsOf = (tree) => {
   const bar = header(tree);
@@ -115,6 +117,16 @@ const wellLabelsOf = (tree) => {
 const labelText = (tree, content) => one(textsIn(header(tree)).filter((n) => words(n).join('') === content));
 
 describe('SetTable column labels', () => {
+  test('slice T2: the tick column has a "Done" label, in the same muted small role, in a column as wide as the tick box', () => {
+    const tree = render({});
+    const done = doneLabel(tree);
+    expect(done).toHaveLength(1);
+    expect(flat(done[0].props.style).color).toBe(pv.color.muted);
+    let up = done[0].parent; let width;
+    while (up && width === undefined) { width = flat(up.props && up.props.style).width; up = up.parent; }
+    expect(width).toBe(48);
+  });
+
   test('Set, Last and one label per field (kg, Reps), in muted ink at the small detail role', () => {
     const tree = render({});
     expect(headerLabels(tree)).toEqual(['Set', 'Last', 'kg', 'Reps']);
@@ -190,7 +202,7 @@ describe('SetTable column labels', () => {
       expect(n.props.adjustsFontSizeToFit).toBeUndefined();
     });
     // The last two labels are the field labels (kg, Reps).
-    textsIn(header(tree)).slice(-2).forEach((n) => expect(n.props.numberOfLines).toBeUndefined());
+    textsIn(header(tree)).slice(-3, -1).forEach((n) => expect(n.props.numberOfLines).toBeUndefined());
   });
 
   test('from 1.3x text the Last label goes (each row carries its own Last line); below it, it stays', () => {
@@ -206,7 +218,7 @@ describe('SetTable log remaining sets (F-193)', () => {
     const tree = render({ rows: [row('a', 1, 'next')], remainingCount: 3 });
     expect(byId(tree, 'volyume-btn-log-remaining')).toHaveLength(0);
     expect(words(tree.toJSON()).join(' ')).not.toMatch(/remaining/i);
-    expect(tree.root.findAllByType(Icon).filter((n) => n.props.name === 'check')).toHaveLength(0);
+    expect(tree.root.findAllByType(Icon).filter((n) => n.props.name === 'check' && n.props.role === 'inline')).toHaveLength(0);
   });
 
   test('with onLogRemaining and a count it reads "Log remaining N sets" and is spoken "Log the remaining N sets as shown"', () => {

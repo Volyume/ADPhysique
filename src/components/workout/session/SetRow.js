@@ -65,6 +65,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import TextInput from '../../TextInput';
 import Type from '../../Type';
 import Icon from '../../Icon';
@@ -258,7 +259,7 @@ function LastCell({ last, onPress, testID, kind, units, stacked }) {
   );
 }
 
-function WellCell({ field, word, text, spoken, wellState, editingField, ghost, input, onPress, testID, name, unitWord, tight }) {
+function WellCell({ field, word, text, spoken, wellState, editingField, ghost, input, onPress, testID, name, unitWord }) {
   const isEditingThis = wellState === 'editing' && editingField === field;
   // Focus through the input's own focus method, not autoFocus: on the new
   // architecture autoFocus makes the field first responder directly and never
@@ -271,10 +272,10 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
     if (el && typeof el.focus === 'function') el.focus();
   }, [hasInput]);
   const label = `${name} ${word}`;
-  // At large text the box gives up some padding so a prescribed range such as "6-10" is drawn whole, never cut to "6-...".
-  // A prescribed range ("6-10") is longer than a number: its box tightens at every text size, so it is drawn on one line (LOC-1100 R68).
-  const isRange = !input && typeof text === 'string' && text.length > 3;
-  const box = [styles.field, tight || isRange ? styles.fieldTight : null, isRange ? styles.fieldRange : null, isEditingThis ? styles.fieldFocused : null];
+  // Slice T (2026-12-18): every box of every row is the SAME box. Both columns share the row equally (flex 1, basis 0), the
+  // padding is one value, and no state, range or text length changes a box's width: "8-12" and "102.5" are drawn in it
+  // on one line, never by growing it. The focused box keeps its outer size (the heavier border takes 1 dp of padding back).
+  const box = [styles.field, isEditingThis ? styles.fieldFocused : null];
   if (input) {
     // The well itself is the field: a plain View, not a button, so the field is
     // its own element for a screen reader. The field fills the whole box and
@@ -312,7 +313,9 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
       accessibilityValue={{ text: text === '' ? 'empty' : `${spoken}${prescribed ? ', prescribed, not logged' : ''}` }}
       accessibilityState={{ selected: isEditingThis, disabled: !onPress }}
     >
-      <Type role="valueSmall" tone={prescribed ? 'muted' : 'ink'}>{text}</Type>
+      {/* Slice T4: a planned number is the muted colour at the regular weight; one the lifter entered or logged is full ink at
+          the stronger weight. Two differences, so they are never a shade apart. */}
+      <Type role={prescribed ? 'body' : 'valueSmall'} tone={prescribed ? 'muted' : 'ink'} numberOfLines={1} style={prescribed ? styles.plannedFigure : undefined}>{text}</Type>
     </Press>
   );
 }
@@ -341,8 +344,12 @@ function CheckButton({ check, onPress, testID, label, busy, onMore }) {
           outline while it is the set you are on, the quiet outline while it is
           still to come. Shape and weight differ, so greyscale still tells them
           apart (F-188, F-189). */}
+      {/* Slice T2: the box always holds a tick, so it says what it is for. Not yet done: a thin muted tick (a touch stronger
+          on the set you are on); done: the box filled, with a bold tick. Fill plus weight, never a shade. */}
       <View style={[styles.check, logged ? styles.checkDone : next ? styles.checkNext : styles.checkPending]}>
-        {logged ? <Icon name="check" role="control" color={pv.color.onDone} /> : null}
+        {logged
+          ? <Ionicons name="checkmark" size={pv.iconRole.feature} color={pv.color.onDone} />
+          : <Icon name="check" role="control" color={next ? pv.color.muted : pv.color.outline} />}
       </View>
     </Press>
   );
@@ -411,7 +418,6 @@ export default function SetRow({
                 testID={spec.field === 'weight' ? ids.weight : ids.reps}
                 name={name}
                 unitWord={unitWord}
-                tight={stacked}
               />
             );
           })}
@@ -532,17 +538,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-start',
-    paddingHorizontal: pv.space.md,
+    paddingHorizontal: pv.space.sm,
     borderWidth: 1,
     borderColor: pv.color.outline,
     borderRadius: pv.round.secondary,
     backgroundColor: pv.color.paper,
   },
-  fieldTight: { paddingHorizontal: pv.space.sm },
-  // A range well takes a larger share of the row than its neighbour, so "6-10" fits on one line at 360 wide.
-  fieldRange: { flex: 1.5 },
   // The field being typed into: a heavier ink outline (the keypad is up for it).
   fieldFocused: {
+    paddingHorizontal: pv.space.sm - 1,
     // The focus outline of the field, heavier than the quiet one (design system rule 9).
     borderWidth: 2,
     borderColor: pv.color.ink,
@@ -562,7 +566,9 @@ const styles = StyleSheet.create({
   // The active set's check box outline, heavier than the pending one (F-189).
   checkNext: { borderWidth: 2, borderColor: pv.color.ink },
   checkCol: { width: SET_COLUMNS.check, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  clipDot: { alignItems: 'center', justifyContent: 'center' },
+  // Out of the row's flow, so a filmed set's row keeps the same columns as every other row.
+  clipDot: { position: 'absolute', top: 2, right: SET_COLUMNS.check, alignItems: 'center', justifyContent: 'center' },
+  plannedFigure: { fontVariant: ['tabular-nums'] },
   pbRow: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingLeft: SET_COLUMNS.marker, paddingBottom: pv.space.sm },
   pbPress: { minHeight: 44 },
   pbDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.amber },

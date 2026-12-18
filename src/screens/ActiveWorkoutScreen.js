@@ -7398,7 +7398,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             {`Up next: ${nextExerciseName}`}
           </Type>
         ) : null}
-        {!inputOpen && (!isLastExercise || (previousExerciseName && !stackAdvance)) ? (
+        {!inputOpen ? (
           <View style={[styles.advance, { paddingHorizontal: pageSide }]}>
             {/* LOC-1100 (PDF p02): Previous exercise is a visible button beside Next exercise, not a row in the
                 overflow. It is left out on the first exercise, and Next is left out on the last. */}
@@ -7415,7 +7415,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     accessibilityLabel={`Next exercise${nextExerciseName ? `, ${nextExerciseName}` : ''}`}
                   />
                 </View>
-              ) : null}
+              ) : (
+                // Slice T3: on the last exercise the slot where Next would be holds a secondary Add exercise, so a
+                // one-exercise (blank) workout is never a dead end. Finish stays the top bar's.
+                <View style={stackAdvance ? null : styles.advanceCell}>
+                  <SecondaryButton
+                    label="Add exercise"
+                    onPress={openAddExercisePicker}
+                    testID="volyume-btn-add-exercise"
+                    accessibilityLabel="Add exercise to this workout"
+                  />
+                </View>
+              )}
             </View>
           </View>
         ) : null}

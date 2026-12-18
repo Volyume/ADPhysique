@@ -89,10 +89,10 @@ export default function SetTable({
         {stacked ? null : <Type role="detailSmall" tone="muted" style={styles.colLast} numberOfLines={1}>Last</Type>}
         <View style={styles.colWells}>
           {wellLabels.map((label) => (
-            <Type key={label} role="detailSmall" tone="muted" style={[styles.colWell, stacked ? styles.colWellTight : null]}>{label}</Type>
+            <Type key={label} role="detailSmall" tone="muted" style={styles.colWell}>{label}</Type>
           ))}
         </View>
-        <View style={styles.colCheck} />
+        <View style={styles.colCheck}><Type role="detailSmall" tone="muted" style={styles.colDone} numberOfLines={1}>Done</Type></View>
       </View>
 
       {list.map((row, i) => (
@@ -138,9 +138,11 @@ const styles = StyleSheet.create({
   colMarker: { width: SET_COLUMNS.marker },
   colLast: { width: SET_COLUMNS.last },
   colWells: { flex: 1, minWidth: 0, flexDirection: 'row', gap: pv.space.sm },
-  colWell: { flex: 1, minWidth: 0, paddingHorizontal: pv.space.md },
-  colWellTight: { paddingHorizontal: pv.space.sm },
-  colCheck: { width: SET_COLUMNS.check },
+  // The label starts where the figure inside the box starts: one border and the box's own padding in. The two columns are
+  // the same flex as the row's boxes, so each label sits exactly over its box.
+  colWell: { flex: 1, minWidth: 0, paddingLeft: pv.space.sm + 1 },
+  colCheck: { width: SET_COLUMNS.check, alignItems: 'center' },
+  colDone: { textAlign: 'center' },
   remaining: { borderTopWidth: 1, borderTopColor: pv.color.line, paddingTop: pv.space.xs },
   remainingPress: {
     minHeight: 48,

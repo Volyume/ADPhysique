@@ -63,7 +63,9 @@ describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one
     // Next stays a PrimaryButton, left out on the last exercise, with the same testID and handler.
     // RE-PINNED (LOC-1100, owner "Build to the PDF", p02): the block is docked under the rest card, OUTSIDE the
     // workspace scroll, so Previous and Next exercise are on screen at 360 and at large text, not below the fold.
-    expect(SRC).toContain('{!inputOpen && (!isLastExercise || (previousExerciseName && !stackAdvance)) ? (\n          <View style={[styles.advance, { paddingHorizontal: pageSide }]}>');
+    // RE-PINNED (slice T3, 2026-12-18): the block is always drawn while no well is open, because the last exercise holds a
+    // secondary Add exercise where Next would be (a one-exercise workout must not be a dead end).
+    expect(SRC).toContain('{!inputOpen ? (\n          <View style={[styles.advance, { paddingHorizontal: pageSide }]}>');
     expect(SRC.indexOf('<View style={[styles.advance, { paddingHorizontal: pageSide }]}>')).toBeGreaterThan(SRC.indexOf('<RestTimer controlsHidden={inputOpen} />'));
     const advIdx = SRC.indexOf('<View style={[styles.advance, { paddingHorizontal: pageSide }]}>');
     const advance = SRC.slice(advIdx, SRC.indexOf('</View>\n        ) : null}', advIdx));
@@ -72,6 +74,11 @@ describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one
     expect(advance).toContain('onPress={handleNextExercise}');
     expect(advance).toContain('testID="volyume-btn-next-exercise"');
     expect(advance).toContain('{!isLastExercise ? (');
+    // Slice T3: where Next would be, the last exercise holds a secondary Add exercise (same handler as the menu's row).
+    expect(advance).toContain('<SecondaryButton');
+    expect(advance).toContain('label="Add exercise"');
+    expect(advance).toContain('onPress={openAddExercisePicker}');
+    expect(advance).toContain('testID="volyume-btn-add-exercise"');
     // RE-PINNED (LOC-1100, large text): the Previous button is one element (previousButton); it is docked here
     // beside Next at normal text and drawn at the foot of the sets at large text.
     expect(advance).toContain('{previousButton}');

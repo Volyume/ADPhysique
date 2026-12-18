@@ -152,29 +152,32 @@ describe('set row: the check box, told apart by shape (item 9)', () => {
     const box = viewsOf(check).map((n) => flat(n.props.style)).find((s) => s.backgroundColor === dt.color.ink);
     expect(box).toBeTruthy();
     expect(box.borderWidth).toBeUndefined();
-    const tick = one(tickOf(check));
-    expect(tick.props.stroke).toBe(dt.color.onInk);
+    // RE-PINNED (slice T2): the logged tick is the bold Ionicons checkmark in the done colour.
+    const bold = check.findAll((n) => n.props && n.props.name === 'checkmark');
+    expect(bold.length).toBeGreaterThan(0);
+    expect(tickOf(check)).toHaveLength(0);
     // No checkmark-circle glyph, no green anywhere on the check.
     expect(check.findAll((n) => n.props && n.props.name === 'checkmark-circle')).toHaveLength(0);
     expect(check.findAll((n) => typeof n.type === 'string' && /success|green/i.test(JSON.stringify(flat(n.props.style))))).toHaveLength(0);
   });
 
-  test('the set you are on is an empty box with a heavy ink outline and no tick', () => {
+  test('the set you are on is an empty box with a heavy ink outline and a muted tick', () => {
     const tree = renderPlain(<SetRow {...ROW} />);
     const check = checkOf(tree, 'Log set 2');
     const styles = viewsOf(check).map((n) => flat(n.props.style));
     const box = styles.find((s) => s.borderWidth === 2);
     expect(box.borderColor).toBe(dt.color.ink);
     expect(box.backgroundColor).toBe(dt.color.paper);
-    expect(tickOf(check)).toHaveLength(0);
+    // RE-PINNED (slice T2): every unlogged box holds a thin muted tick (this one slightly stronger).
+    expect(one(tickOf(check)).props.stroke).toBe(dt.color.muted);
   });
 
-  test('a set still to come has the quiet outline, lighter than the one you are on, and no tick', () => {
+  test('a set still to come has the quiet outline, lighter than the one you are on, and a thin quiet tick', () => {
     const tree = renderPlain(<SetRow {...ROW} wells={{ weight: 70, reps: 8, state: 'pending' }} check="pending" />);
     const check = checkOf(tree, 'Set 2 not logged yet');
     const box = viewsOf(check).map((n) => flat(n.props.style)).find((s) => s.borderWidth === 1.5);
     expect(box.borderColor).toBe(dt.color.outline);
-    expect(tickOf(check)).toHaveLength(0);
+    expect(one(tickOf(check)).props.stroke).toBe(dt.color.outline);
   });
 });
 

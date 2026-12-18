@@ -113,6 +113,10 @@ const lineRow = (tree) => one(hosts(tree, (p) => {
 // The drawn check box (the 48 by 40 view inside the check's button).
 const checkBox = (tree, id = 'c') => one(one(byId(tree, id)).findAll((n) => typeof n.type === 'string' && flat(n.props.style).height === 40));
 const glyphsIn = (host) => host.findAll((n) => n.type === Icon);
+// Slice T2 (2026-12-18): every unlogged box holds a thin Icon tick; a logged box holds the bold Ionicons checkmark.
+const Ionicons = require('@expo/vector-icons/Ionicons').default;
+const boldTicksIn = (host) => host.findAll((n) => n.type === Ionicons);
+const thinTicksIn = (host) => glyphsIn(host).filter((n) => n.props.name === 'check');
 const withCheck = (props) => render({ testIDs: { check: 'c', row: 'r' }, ...props });
 
 describe('SetRow grid', () => {
@@ -172,20 +176,44 @@ describe('SetRow grid', () => {
     // RE-PINNED (LOC-863, piece 6; found by the clip check at 360 wide and 2.0x text): the value was cut
     // to "6-..." by a one-line limit; it now wraps rather than being cut, and the box tightens its padding
     // from 1.3x text.
+    // RE-PINNED (slice T1, 2026-12-18): a box never grows to hold its text, so the figure is one line in a box of fixed
+    // width; it is never fit-scaled.
     const text = textsIn(cell)[0];
-    expect(text.props.numberOfLines).toBeUndefined();
+    expect(text.props.numberOfLines).toBe(1);
     expect(text.props.adjustsFontSizeToFit).toBeUndefined();
     expect(text.props.minimumFontScale).toBeUndefined();
   });
 
-  test('a prescribed range well tightens its padding at normal text, so "6-10" is not broken over two lines (LOC-1100 R68)', () => {
-    const tree = render({ wells: { weight: 70, reps: '6-10', state: 'pending' } });
-    const reps = flat(one(byLabel(tree, 'Set 2 reps')).props.style);
-    expect(reps.paddingHorizontal).toBe(pv.space.sm);
-    expect(reps.flex).toBeGreaterThan(1);
-    const plain = flat(one(byLabel(render({}), 'Set 2 reps')).props.style);
-    expect(plain.paddingHorizontal).toBe(pv.space.md);
-    expect(plain.flex).toBe(1);
+  // RE-PINNED (slice T1, 2026-12-18; was "a prescribed range well tightens its padding", LOC-1100 R68): the owner saw the
+  // weight box narrower and the reps box wider on pending rows. Now every box of every row state is the same box: flex 1,
+  // one padding, no range special case. Jest has no layout, so equality is pinned on the style.
+  test('slice T1: the weight and reps boxes are the same box in every row state, whatever they hold', () => {
+    const boxStyle = (props, label) => {
+      const s = flat(one(byLabel(render(props), label)).props.style);
+      return { flex: s.flex, padding: s.paddingHorizontal, minWidth: s.minWidth, width: s.width, flexGrow: s.flexGrow, flexBasis: s.flexBasis };
+    };
+    const states = [
+      { check: 'pending', wells: { weight: 100, reps: '8-12', state: 'pending' } },
+      { check: 'pending', wells: { weight: 102.5, reps: '6-10', state: 'pending' } },
+      { check: 'next', wells: { weight: 70, reps: 8, state: 'next' } },
+      { check: 'next', wells: { weight: 70, reps: 8, state: 'next', ghost: true } },
+      { check: 'logged', wells: { weight: 102.5, reps: 12, state: 'logged' } },
+      { check: 'next', marker: 'W', wells: { weight: 20, reps: 10, state: 'next' } },
+    ];
+    const reference = boxStyle(states[0], 'Set 2 weight');
+    expect(reference.flex).toBe(1);
+    expect(reference.padding).toBe(pv.space.sm);
+    for (const st of states) {
+      const label = st.marker === 'W' ? 'Warm-up weight' : 'Set 2 weight';
+      const labelReps = st.marker === 'W' ? 'Warm-up reps' : 'Set 2 reps';
+      expect(boxStyle(st, label)).toEqual(reference);
+      expect(boxStyle(st, labelReps)).toEqual(reference);
+    }
+  });
+
+  test('slice T1: a filmed set draws its camera out of the row, so its columns match every other row', () => {
+    const clipStyle = flat(one(byId(render({ clip: true }), 'volyume-set-clip')).props.style);
+    expect(clipStyle.position).toBe('absolute');
   });
 
   test('editing weight: only the weight field takes the 2 dp ink outline and is selected', () => {
@@ -231,9 +259,12 @@ describe('SetRow set states (F-188, F-189)', () => {
     const box = flat(checkBox(tree).props.style);
     expect(box.backgroundColor).toBe(pv.color.ink);
     const glyphs = glyphsIn(one(byId(tree, 'c')));
-    expect(glyphs).toHaveLength(1);
-    expect(glyphs[0].props.name).toBe('check');
-    expect(glyphs[0].props.color).toBe(pv.color.onInk);
+    // RE-PINNED (slice T2): the logged tick is the bold Ionicons checkmark, not the thin line tick.
+    expect(glyphs).toHaveLength(0);
+    const bold = boldTicksIn(one(byId(tree, 'c')));
+    expect(bold).toHaveLength(1);
+    expect(bold[0].props.name).toBe('checkmark');
+    expect(bold[0].props.color).toBe(pv.color.onDone);
     expect(pv.color.onInk.toUpperCase()).toBe('#FFFFFF');
   });
 
@@ -244,8 +275,12 @@ describe('SetRow set states (F-188, F-189)', () => {
     expect(box.backgroundColor).toBe(pv.color.paper);
     expect(box.borderWidth).toBe(2);
     expect(box.borderColor).toBe(pv.color.ink);
-    expect(glyphsIn(one(byId(tree, 'c')))).toHaveLength(0);
-    expect(one(byId(tree, 'c')).findAll((n) => n.type === 'Svg')).toHaveLength(0);
+    // RE-PINNED (slice T2, 2026-12-18; was F-189 "no tick"): the empty box said nothing, so every unlogged box holds a
+    // muted tick; the set you are on has the slightly stronger one, with its heavy outline.
+    const ticks = thinTicksIn(one(byId(tree, 'c')));
+    expect(ticks).toHaveLength(1);
+    expect(ticks[0].props.color).toBe(pv.color.muted);
+    expect(boldTicksIn(one(byId(tree, 'c')))).toHaveLength(0);
   });
 
   test('next: the row sits on the surface tint; pending has no fill', () => {
@@ -261,7 +296,7 @@ describe('SetRow set states (F-188, F-189)', () => {
     expect(logged.backgroundColor).not.toBe(pv.color.surface);
     // The tick and the spoken state stay alongside the fill.
     const tree = withCheck({ check: 'logged', wells: { weight: 70, reps: 8, state: 'logged' } });
-    expect(glyphsIn(one(byId(tree, 'c'))).length).toBeGreaterThan(0);
+    expect(boldTicksIn(one(byId(tree, 'c'))).length).toBeGreaterThan(0);
   });
 
   test('F-202: ink and muted ink clear 4.5:1 on the logged row fill', () => {
@@ -281,7 +316,10 @@ describe('SetRow set states (F-188, F-189)', () => {
     expect(box.backgroundColor).not.toBe(pv.color.ink);
     expect(box.borderWidth).toBe(1.5);
     expect(box.borderColor).toBe(pv.color.outline);
-    expect(glyphsIn(one(byId(tree, 'c')))).toHaveLength(0);
+    // RE-PINNED (slice T2): a thin tick in the quiet outline colour, clearly not yet done.
+    const ticks = thinTicksIn(one(byId(tree, 'c')));
+    expect(ticks).toHaveLength(1);
+    expect(ticks[0].props.color).toBe(pv.color.outline);
     // Not pressable: with no onCheck there is nothing to call, and it says so.
     const check = one(byId(tree, 'c'));
     expect(check.props.accessibilityState.disabled).toBe(true);
@@ -296,7 +334,8 @@ describe('SetRow set states (F-188, F-189)', () => {
         fill: s.backgroundColor,
         width: s.borderWidth,
         colour: s.borderColor,
-        glyph: glyphsIn(one(byId(tree, 'c'))).length,
+        glyph: boldTicksIn(one(byId(tree, 'c'))).length,
+        thin: thinTicksIn(one(byId(tree, 'c'))).length,
       };
     };
     const logged = make('logged');
@@ -306,7 +345,9 @@ describe('SetRow set states (F-188, F-189)', () => {
     expect(key(logged)).not.toBe(key(next));
     expect(key(logged)).not.toBe(key(pending));
     expect(key(next)).not.toBe(key(pending));
+    // Done versus not done is fill plus weight: only logged has the bold tick, the other two a thin one.
     expect([logged.glyph, next.glyph, pending.glyph]).toEqual([1, 0, 0]);
+    expect([logged.thin, next.thin, pending.thin]).toEqual([0, 1, 1]);
     // Next and pending differ by weight and by ink, not by hue alone.
     expect(next.width).toBeGreaterThan(pending.width);
     expect(next.colour).not.toBe(pending.colour);
