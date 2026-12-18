@@ -12,7 +12,7 @@ LOC-873 (LOC-855 piece 16), register rows F-389 and F-390. Created 5 Dec 2026.
 ## Builds
 | Version | Platform | Build commit | Version-bump commit | Source of the build commit |
 |---|---|---|---|---|
-| 4.2.0 | iOS (Apple build 13) | pending | `642ccc0cd212af2d287471a48b8d38765a8e9a46` | not yet cut; row to be filled from the workflow summary |
+| 4.2.0 | iOS (Apple build 100) | `f82feac020e88fde0c4299147dc9b254bf08b2cc` | `642ccc0cd212af2d287471a48b8d38765a8e9a46` | GitHub Actions run 50280588167 (Build iOS (EAS), 18 Dec 2026), EAS build 5d85267e-fe53-4021-aeb2-07e03f3d2a5f; Apple numbers builds itself, so the build is 100, not app.json's 13 |
 | 4.2.0 | Android | pending | `642ccc0cd212af2d287471a48b8d38765a8e9a46` | not yet cut; row to be filled from the workflow summary |
 | 4.1.0 | iOS (Apple build 12) | pending | `e7835aef0b0e2f729fc79924adefb0c897d1ae54` | not yet cut; row to be filled from the workflow summary |
 | 4.1.0 | Android | pending | `e7835aef0b0e2f729fc79924adefb0c897d1ae54` | not yet cut; row to be filled from the workflow summary |
