@@ -142,3 +142,36 @@ describe('MesocycleBuilderScreen malformed restored/legacy startDate (EP-23/UI-1
     expect(text).toContain('Week 1 of 6');
   });
 });
+
+// Kit pass 2, finding 7 (added to this suite so the react-test-renderer file count does not rise).
+const links = (tree) => (tree.toJSON() === null ? [] : tree.root.findAll((n) => typeof n.props?.onPress === 'function' && typeof n.props?.accessibilityLabel === 'string' && /Adjust training plan|Plans/.test(n.props.accessibilityLabel)));
+
+async function header() {
+  await act(async () => { create(<MesocycleBuilderScreen navigation={nav} />); });
+  await flush();
+  const Header = capturedListProps.ListHeaderComponent;
+  let tree;
+  act(() => { tree = create(<>{Header}</>); });
+  return tree;
+}
+
+describe('kit pass 2, finding 7: Training blocks links to the screens that already start, change and end a block', () => {
+  beforeEach(() => { getAllMesocycles.mockResolvedValue([]); });
+  test('with an active programme it links to Adjust training plan and Plans, and each press goes there', async () => {
+    getActivePlan.mockResolvedValue({ id: 'p1', name: 'Push Pull Legs' });
+    const tree = await header();
+    const labels = links(tree).map((n) => n.props.accessibilityLabel);
+    expect(labels).toContain('Adjust training plan');
+    expect(labels).toContain('Plans');
+    links(tree).find((n) => n.props.accessibilityLabel === 'Adjust training plan').props.onPress();
+    expect(nav.navigate).toHaveBeenCalledWith('PlanUpdate');
+    links(tree).find((n) => n.props.accessibilityLabel === 'Plans').props.onPress();
+    expect(nav.navigate).toHaveBeenCalledWith('Plans');
+  });
+
+  test('with no programme and no block there is nothing to adjust, so no links', async () => {
+    getActivePlan.mockResolvedValue(null);
+    const tree = await header();
+    expect(links(tree)).toHaveLength(0);
+  });
+});
