@@ -14,6 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { relPosix } = require('../../__tests__/helpers/posixPath');
 
 const src = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
 const walk = (dir, out = []) => {
@@ -28,7 +29,7 @@ describe('F-059: the founder is not in the product', () => {
   test('no non-test source carries the personal plan name, except the legacy-name key of the one rename', () => {
     const root = path.join(__dirname, '..', '..');
     const hits = walk(root).filter((f) => /Off Season - Allan/.test(fs.readFileSync(f, 'utf8')));
-    expect(hits.map((f) => path.relative(root, f))).toEqual(['lib/library/offseasonPlan.js']);
+    expect(hits.map((f) => relPosix(root, f))).toEqual(['lib/library/offseasonPlan.js']);
     const plan = src('lib', 'library', 'offseasonPlan.js');
     expect(plan.match(/Off Season - Allan/g)).toHaveLength(1);
     expect(plan).toMatch(/LEGACY_AUTHORED_PLAN_NAMES = Object\.freeze\(\{\s*'Mens Physique Off Season - Allan': OFFSEASON_PLAN_NAME,/);
@@ -37,7 +38,7 @@ describe('F-059: the founder is not in the product', () => {
 
   test('the legacy map is read only by the seed\'s one-off rename', () => {
     const readers = walk(path.join(__dirname, '..', '..')).filter((f) => /LEGACY_AUTHORED_PLAN_NAMES/.test(fs.readFileSync(f, 'utf8')))
-      .map((f) => path.relative(path.join(__dirname, '..', '..'), f)).sort();
+      .map((f) => relPosix(path.join(__dirname, '..', '..'), f)).sort();
     expect(readers).toEqual(['lib/library/offseasonPlan.js', 'lib/seedRoutines.js']);
   });
 

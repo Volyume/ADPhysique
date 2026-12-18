@@ -8,6 +8,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
+const { toPosix } = require('../../../src/__tests__/helpers/posixPath');
 const { sweepSource, stripComments, doorsReport, format, RULES, summarise } = require('../design-system-sweep.js');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
@@ -144,7 +145,7 @@ describe('the shared kit files this piece adds return zero', () => {
   });
 
   test('the command line runs, prints a per-file line and exits 0 on the kit (strict)', () => {
-    const out = execFileSync('node', ['scripts/redesign-sweep/design-system-sweep.js', '--strict', ...KIT], { cwd: ROOT, encoding: 'utf8' });
+    const out = toPosix(execFileSync('node', ['scripts/redesign-sweep/design-system-sweep.js', '--strict', ...KIT], { cwd: ROOT, encoding: 'utf8' }));
     expect(out).toContain('src/components/Icon.js: 0 violations');
     expect(out).toContain('Total: 0 violations');
     expect(out).toContain('Not covered:');

@@ -14,6 +14,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { relPosix } = require('../../__tests__/helpers/posixPath');
 
 const SRC = path.join(__dirname, '../..');
 const OWNER = 'hooks/useStackAtLargeText.js';
@@ -58,7 +59,7 @@ const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$
 
 const hits = {};
 for (const file of sources(SRC)) {
-  const rel = path.relative(SRC, file);
+  const rel = relPosix(SRC, file);
   if (rel === OWNER) continue;
   const code = strip(fs.readFileSync(file, 'utf8'));
   const found = DECLARES.filter((d) => d.re.test(code)).map((d) => d.name);

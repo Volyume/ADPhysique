@@ -18,6 +18,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { relPosix } from '../../__tests__/helpers/posixPath';
 
 const SRC = path.join(__dirname, '..', '..');
 
@@ -49,7 +50,7 @@ function platformShortMonthSites() {
   for (const file of walk(SRC)) {
     const src = fs.readFileSync(file, 'utf8');
     const hits = src.match(/toLocaleDateString\([^)]*month:\s*'short'/g);
-    if (hits) found[path.relative(SRC, file)] = hits.length;
+    if (hits) found[relPosix(SRC, file)] = hits.length;
   }
   return found;
 }

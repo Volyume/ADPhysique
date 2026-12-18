@@ -128,10 +128,17 @@ const headingsOf = (tree) => tree.root
 function renderPart(element) {
   let part = null;
   act(() => { part = create(element); });
+  mountedTrees.push(part);
   return part;
 }
 
 const ME = { profile: { user_id: 'u1', handle: 'rowan_lifts', gym_label: null }, is_minor: false };
+
+// Every tree is unmounted after each test so the poll timers are cleared and Jest can exit.
+const mountedTrees = [];
+afterEach(() => {
+  act(() => { mountedTrees.splice(0).forEach((t) => { try { t.unmount(); } catch (_e) { /* already unmounted */ } }); });
+});
 
 async function mountScreen(Screen, params = {}) {
   const navigation = {
@@ -141,6 +148,7 @@ async function mountScreen(Screen, params = {}) {
   await act(async () => {
     tree = create(<Screen navigation={navigation} route={{ params, name: 'Screen' }} />);
   });
+  mountedTrees.push(tree);
   await flush();
   return { tree, navigation };
 }

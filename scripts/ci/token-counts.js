@@ -28,14 +28,19 @@
  *   usage.colorsWarning        reads of `.warning` (the warning ink)
  *   usage.warningBg            reads of `.warningBg`
  *   usage.textMuted            reads of `.textMuted`
- *   usage.durationLiterals     `duration: <number>` (motion tokens are `motion.*`)
+ *   usage.durationLiterals     `duration: <number>` (motion tokens are `motion.*`). A `duration`
+ *                              inside the arguments of `toast.show(...)` is not counted: how
+ *                              long a toast stays up is reading time, not motion
  *   usage.retiredColourKeys    reads of gold, silver, bronze, celebrationEmber,
  *                              celebrationViolet and shadow.glow (the roles docs/rules/
  *                              styling.md retired; src/lib/__tests__/rewardProps.guard
  *                              names the files that may still read them)
  *   a11y.iconOnlyNoSize        icon-only touchables whose own tag shows no 48 dp target (a
- *                              hitSlop, or a style that names a touch-target token or a
- *                              size): F-367. A heuristic over the syntax tree, not a measure;
+ *                              hitSlop, `<Press visual={...}>` which src/components/Press.js
+ *                              turns into a 48 dp hit slop, or a style that names a
+ *                              touch-target token or a size). A text element nested inside a
+ *                              wrapper (a `<View><Type/></View>` row) counts as a label, so the
+ *                              touchable is not icon-only: F-367. A heuristic over the syntax tree, not a measure;
  *                              the shared kit controls are measured in
  *                              src/components/__tests__/iconOnlyTouchTarget.test.js
  *   tests.reactTestRendererFiles   test files that import react-test-renderer (deprecated
@@ -43,6 +48,18 @@
  *
  * Not counted: a style built at run time or read from a variable, a colour behind
  * a name, anything this list does not name. It matches source; it does not render.
+ *
+ * Baseline notes (18 Dec 2026, audit/gates)
+ *   - The ratchet had been red since its first run: the baseline was written below the real
+ *     count on the day it was committed (6459ae489, 2026-12-12), partly because the counter
+ *     had false positives (Press visual, nested text) and counted toast display times.
+ *   - tests.reactTestRendererFiles was 416 in the baseline against 443 real files that day.
+ *     It is set to the real count now (470). Those are test files only, nothing user-visible;
+ *     the renderer is deprecated under React 19 and the migration is planned, not started
+ *     (docs/test-renderer-migration-plan.md). The number may now only fall.
+ *   - Every other count was locked at its real value with --update, so a rise of even one
+ *     fails (several had fallen by hundreds, which used to leave room to climb unseen).
+ *
  * Every motion.* key existing is held by src/styles/__tests__/motionTokens.guard.test.js.
  */
 'use strict';
@@ -80,6 +97,43 @@ const ICON = /^(Icon|Ionicons|Feather|MaterialCommunityIcons|MaterialIcons)$/;
 const TEXTY = /Text|Type|Label|Numeral|Title|Heading|Caption/;
 
 /**
+ * The spans of every `toast.show(...)` call's arguments, so a `duration` there (display time) is
+ * not counted as a motion literal. Quotes and template literals are skipped so a ")" in copy
+ * does not end the span early.
+ * @param {string} code comment-stripped source
+ * @returns {Array<[number, number]>} [start, end) character offsets
+ */
+function toastCallSpans(code) {
+  const spans = [];
+  const open = /\btoast\??\.show\(/g;
+  let m;
+  while ((m = open.exec(code))) {
+    let depth = 1;
+    let i = open.lastIndex;
+    for (; i < code.length && depth > 0; i += 1) {
+      const c = code[i];
+      if (c === "'" || c === '"' || c === '`') {
+        for (i += 1; i < code.length && code[i] !== c; i += 1) if (code[i] === '\\') i += 1;
+      } else if (c === '(') depth += 1;
+      else if (c === ')') depth -= 1;
+    }
+    spans.push([open.lastIndex, i]);
+    open.lastIndex = i;
+  }
+  return spans;
+}
+
+/** Count of `re` matches in `code`, leaving out matches inside a toast.show(...) call. */
+function countOutsideToasts(code, re) {
+  const spans = toastCallSpans(code);
+  let n = 0;
+  for (const hit of code.matchAll(re)) {
+    if (!spans.some(([a, b]) => hit.index >= a && hit.index < b)) n += 1;
+  }
+  return n;
+}
+
+/**
  * Icon-only touchables whose own tag shows no target size. @returns {number[]} line numbers
  * @param {string} src
  */
@@ -100,13 +154,19 @@ function iconOnlyNoSize(src) {
       const kids = p.node.children.filter((c) => !(c.type === 'JSXText' && !c.value.trim()));
       if (!kids.length) return;
       const hasIcon = kids.some((c) => c.type === 'JSXElement' && ICON.test(nameOf(c.openingElement.name)));
+      // A text element deeper in a wrapper (<View><Type>..</Type></View>) is a label too.
+      const nestedText = (node) => (node.children || []).some((c) => (c.type === 'JSXText' && c.value.trim())
+        || (c.type === 'JSXElement' && !ICON.test(nameOf(c.openingElement.name))
+          && (TEXTY.test(nameOf(c.openingElement.name)) || nestedText(c))));
       const hasText = kids.some((c) => c.type === 'JSXText'
         || c.type === 'JSXExpressionContainer'
-        || (c.type === 'JSXElement' && !ICON.test(nameOf(c.openingElement.name)) && TEXTY.test(nameOf(c.openingElement.name))));
+        || (c.type === 'JSXElement' && !ICON.test(nameOf(c.openingElement.name))
+          && (TEXTY.test(nameOf(c.openingElement.name)) || nestedText(c))));
       if (!hasIcon || hasText) return;
       const style = attrs.find((x) => x.type === 'JSXAttribute' && x.name.name === 'style');
       const styleSrc = style ? src.slice(style.start, style.end) : '';
-      const sized = has('hitSlop') || /touchTarget|hitSlop|minimum|\.hit\b|width|height|minWidth|minHeight/.test(styleSrc) || (style && /styles\.\w+/.test(styleSrc));
+      // <Press visual={n}> becomes a 48 dp hit slop in Press.js (hitSlopFor(visual)).
+      const sized = has('hitSlop') || (tag === 'Press' && has('visual')) || /touchTarget|hitSlop|minimum|\.hit\b|width|height|minWidth|minHeight/.test(styleSrc) || (style && /styles\.\w+/.test(styleSrc));
       if (!sized) lines.push(p.node.loc.start.line);
     },
   });
@@ -128,7 +188,9 @@ function countAll(root = ROOT) {
     for (const h of sweepSource(r, source).hits) counts[`sweep.${h.rule}`] += 1;
     if (!/^src\/styles\/theme\.js$/.test(r)) {
       const code = stripComments(source);
-      for (const [k, re] of Object.entries(READS)) counts[k] += (code.match(re) || []).length;
+      for (const [k, re] of Object.entries(READS)) {
+        counts[k] += k === 'usage.durationLiterals' ? countOutsideToasts(code, re) : (code.match(re) || []).length;
+      }
     }
     counts['a11y.iconOnlyNoSize'] += iconOnlyNoSize(source).length;
   }
@@ -188,4 +250,4 @@ function main(argv) {
 
 if (require.main === module) process.exit(main(process.argv));
 
-module.exports = { countAll, compare, iconOnlyNoSize, READS };
+module.exports = { countAll, compare, iconOnlyNoSize, countOutsideToasts, READS };

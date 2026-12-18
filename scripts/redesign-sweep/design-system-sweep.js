@@ -269,7 +269,8 @@ const DOOR_DESTINATIONS = ['PlanLibrary', 'NutritionTargets', 'WeeklyCheckIn', '
 const SETTINGS_DOOR_FILE = 'src/screens/YouScreen.js';
 
 function doorsReport(root) {
-  const files = listFiles(path.join(root, 'src')).map((f) => path.relative(root, f)).filter((f) => !/__tests__|\.test\.js$/.test(f));
+  // Paths are reported with "/" on every platform, so the Settings door comparison below holds on Windows too.
+  const files = listFiles(path.join(root, 'src')).map((f) => path.relative(root, f).split(path.sep).join('/')).filter((f) => !/__tests__|\.test\.js$/.test(f));
   const found = Object.fromEntries(DOOR_DESTINATIONS.map((d) => [d, []]));
   for (const f of files) {
     const code = stripComments(fs.readFileSync(path.join(root, f), 'utf8'));

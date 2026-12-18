@@ -17,6 +17,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { toPosix } = require('../../../src/__tests__/helpers/posixPath');
 const { collectGrowthTotals, main, rpcUrl, RPC_FUNCTIONS } = require('../collect');
 const {
   readCrashCounts, crashQueryUrl, nextPageUrl, sentryConfigFromAppJson, CRASH_QUERY,
@@ -184,7 +185,7 @@ describe('only the filtered totals are written', () => {
     expect(written).toEqual(filterGrowthTotals({ digest: DIGEST, outcomes: OUTCOMES, outcomesStatus: 'ok', crashes }));
     const text = JSON.stringify(written);
     ['safety', 'catalogue', 'notes', DB_KEY, SENTRY_TOKEN].forEach((s) => expect(text).not.toContain(s));
-    expect(log).toEqual([`growth totals: wrote weekly/${date}.json, latest.json; new account outcomes ok; crashes ok`]);
+    expect(log.map(toPosix)).toEqual([`growth totals: wrote weekly/${date}.json, latest.json; new account outcomes ok; crashes ok`]);
     expect(outputs).toEqual({ date, problems: '0' });
   });
 });

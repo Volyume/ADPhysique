@@ -10,6 +10,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { relPosix } = require('../../__tests__/helpers/posixPath');
 
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
 const BUTTON = read('components/Button.js');
@@ -46,7 +47,7 @@ describe('the emphatic set is curated: committing actions only', () => {
       if (!f.endsWith('.js')) continue;
       const src = fs.readFileSync(p, 'utf8');
       const n = (src.match(/variant="emphatic"/g) || []).length;
-      if (n) emphatic.push([path.relative(path.join(__dirname, '..', '..'), p), n]);
+      if (n) emphatic.push([relPosix(path.join(__dirname, '..', '..'), p), n]);
     }
   };
   walk(path.join(__dirname, '..', '..', 'screens'));

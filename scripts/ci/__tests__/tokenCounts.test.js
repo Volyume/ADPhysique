@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { countAll, compare, iconOnlyNoSize } = require('../token-counts.js');
+const { countAll, compare, iconOnlyNoSize, countOutsideToasts, READS } = require('../token-counts.js');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const SCRIPT = path.join(ROOT, 'scripts/ci/token-counts.js');
@@ -62,6 +62,46 @@ describe('counting', () => {
     expect(iconOnlyNoSize(bare)).toHaveLength(1);
     expect(iconOnlyNoSize(slop)).toEqual([]);
     expect(iconOnlyNoSize(withText)).toEqual([]);
+  });
+});
+
+describe('the counter does not flag what the kit already sizes', () => {
+  test('<Press visual={24}> is a 48 dp target (Press.js hit slop); a bare Pressable with the same icon still counts', () => {
+    const press = "const A = () => <Press label='Close' visual={24} onPress={go}><Icon name='close' /></Press>;";
+    const bare = "const A = () => <Pressable onPress={go} accessibilityLabel='x'><Icon name='close' /></Pressable>;";
+    expect(iconOnlyNoSize(press)).toEqual([]); // was a false positive
+    expect(iconOnlyNoSize(bare)).toHaveLength(1); // true positive
+  });
+
+  test('a text element nested in a wrapper is a label; a wrapper holding only an icon is still icon-only', () => {
+    const labelled = "const A = () => <Press label='Open' onPress={go}><View><Type role='label'>Open</Type></View><Icon name='chevron' /></Press>;";
+    const iconInView = "const A = () => <Pressable onPress={go} accessibilityLabel='x'><View><Icon name='close' /></View><Icon name='chevron' /></Pressable>;";
+    expect(iconOnlyNoSize(labelled)).toEqual([]);
+    expect(iconOnlyNoSize(iconInView)).toHaveLength(1);
+  });
+});
+
+describe('toast display times are reading time, not motion', () => {
+  const count = (code) => countOutsideToasts(code, READS['usage.durationLiterals']);
+  test('a duration inside toast.show(...) is not counted; one in an animation beside it is', () => {
+    const code = [
+      "toast.show('Could not save (try again)', { variant: 'error', duration: 5000 });",
+      "toast.show(`Not restored: ${list.join(', ')}`, { duration: 6000 });",
+      'Animated.timing(v, { toValue: 1, duration: 300 });',
+    ].join('\n');
+    expect(count(code)).toBe(1);
+    expect(count("Animated.timing(v, { toValue: 1, duration: 300 });")).toBe(1);
+    expect(count("toast.show('x', { duration: 5000 });")).toBe(0);
+  });
+
+  test('only toast.show is excluded: another call carrying a duration still counts', () => {
+    expect(count("notify('x', { duration: 5000 });")).toBe(1);
+    expect(count("withTiming(1, { duration: 200 });\ntoast.show('x', { duration: 5000 });")).toBe(1);
+  });
+
+  test('a fixture file is counted end to end', () => {
+    write('toast/src/screens/T.js', "export const f = (toast) => { toast.show('x', { duration: 5000 }); return { duration: 250 }; };\n");
+    expect(countAll(path.join(dir, 'toast'))['usage.durationLiterals']).toBe(1);
   });
 });
 
