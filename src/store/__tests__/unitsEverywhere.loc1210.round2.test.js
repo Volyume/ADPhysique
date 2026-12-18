@@ -1,6 +1,6 @@
 /**
  * LOC-1210 round 2 (reviewer findings 1-3, F-174). Pins:
- *  1. the warm-up sheet hands STORED kilograms to SetLockup (a pound figure
+ *  1. a lined-up warm-up row is built from STORED kilograms (a pound figure
  *     there was converted twice: 100 kg read "486.1 lb");
  *  2. the weekly recap's best-lift feature block is converted for a pound
  *     reader (the card draws a figure with its label and never converts);
@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const { setParts } = require('../../lib/format');
-const { loadFigure, showLoad } = require('../../lib/gymLoad');
+const { loadFigure, showLoad, kgToEntryText } = require('../../lib/gymLoad');
 const { buildWeeklyRecapParams } = require('../../lib/shareCard/greatWeek');
 
 const SRC = path.join(__dirname, '..', '..');
@@ -25,9 +25,14 @@ describe('warm-up rows are converted once', () => {
     expect(setParts(100, 5, { units: 'lb' }).text).toMatch(/^220\.5/);
     expect(setParts(loadFigure(100, 'lbs'), 5, { units: 'lb' }).text).toMatch(/^486\.1/);
   });
-  test('SessionSheets passes the stored weight to SetLockup', () => {
-    const src = read('components/workout/session/SessionSheets.js');
-    expect(src).toMatch(/<SetLockup weight=\{row\.weight\}/);
+  // RE-POINTED (18 Dec 2026): the warm-up ramp sheet and its SetLockup are gone; lined-up warm-ups are rows of the
+  // set table now. The pin moves with them: each queued row's weight well is built from the STORED kilograms with
+  // exactly one conversion, and SessionSheets no longer draws a warm-up weight at all.
+  test('a lined-up warm-up row shows the stored weight, converted once', () => {
+    const screen = read('screens/ActiveWorkoutScreen.js');
+    expect(screen).toMatch(/weight: row\.weight === '' \? '' : \(loadLb \? kgToEntryText\(row\.weight, 'lbs'\) : String\(row\.weight\)\)/);
+    expect(kgToEntryText(100, 'lbs')).toMatch(/^220\.5/);
+    expect(read('components/workout/session/SessionSheets.js')).not.toMatch(/SetLockup/);
   });
 });
 
