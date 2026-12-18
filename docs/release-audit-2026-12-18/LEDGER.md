@@ -35,10 +35,11 @@ Status: P pass, F fault found, B blocked, U untested, R running. Evidence kind: 
 
 | ID | Area | Status | Evidence kind | Evidence | Next action |
 |---|---|---|---|---|---|
-| G1 | Whole Jest suite | F | AT | 16 suites, 23 tests fail at the base with the repo's own command (TZ=Europe/London NODE_ENV=test) | Triage running: environment, stale pin or real defect |
+| G1 | Whole Jest suite | P on Linux at an ancestor; F on this Windows PC | AT | Linux: GitHub run 50154375422 (17 Dec, `fd509ca4d`, 62 commits before the base): 2,145 of 2,146 suites and 36,871 tests pass, 1 suite and 17 tests skipped. Windows at the base: 16 suites, 23 tests fail, every one because a guard compares a backslash path with a forward-slash list (triage: 23 environment, 0 stale, 0 real). No Linux run exists at the base itself | Make the 16 guards separator-proof; get one Linux run at the final revision |
 | G2 | Typecheck, lint, imports | P | AT | exit 0 each at the base; imports: 3,236 files | none |
-| G2b | Design-token counts | F | AT | 3 of 22 counts above the baseline (icon-only without size 6 to 12, test-renderer files 416 to 469, duration literals 78 to 83) | Triage running |
-| G3 | GitHub Main CI | F | AT | Jest job hangs about 6 hours per push; token counts, Expo Doctor and web audit fail | Diagnose from the logs; repair on the audit branch |
+| G2b | Design-token counts | F | AT | 3 of 22 counts above the baseline. The baseline was wrong on the day it was committed (`6459ae489`: icon count already 12 against 6, test-renderer files 443 against 416). The 12 icon sites are false positives of the counter (it ignores `<Press visual>`). The 5 new duration literals are toast reading times. Meanwhile other baselines sit far above the real counts (718 against 314, 261 against 107, 274 against 78), so the ratchet protects little | Fix the counter, settle the three, then lock every count at its real value. After the tab-screens work lands, since that moves the counts |
+| G3 | GitHub Main CI | F | AT | Four causes, each read from the log of run 50154375422. Jest: all suites pass in 39 minutes, then the process never exits and is cancelled at 6 hours (the workflow removed --forceExit on purpose in May; something new holds a handle). Lint job: only the token counts (G2b). Expo Doctor: expo-asset 12.0.13 where the SDK expects ~12.0.14. Web job: `pnpm audit --prod` reports a critical Next.js advisory (F-016). Main CI runs only on main and `claude/**` branches | Leak hunt running; other three queued as repairs |
+| G6 | Dependency advisories, app | noted | AT | `npm audit`: 132 advisories in the tree. The critical ones sit in build tooling (cross-spawn, shell-quote, execa under the Expo CLI, Jest, ESLint), not in code shipped to phones; xlsx is a seed-script devDependency. Not analysed one by one | After release: dependency refresh |
 | G4 | iOS build | P (4.2.0 only) | RT | Run 50280588167, Apple build 100. No 4.3.0 build exists | Owner's call |
 | G5 | Android build of the candidate | R | RT | GitHub run 50319382656 at e8ab7f4ce (arm64-v8a, x86_64), approved by the owner 18 Dec | Install on the emulator |
 | M1 | Route and feature inventory | P | SR | 117 routes; 15 deep links, all to registered routes; 4 screens unregistered on purpose (billing) | none |
@@ -74,6 +75,8 @@ Severity P0 to P3 as in the brief. State: open, repaired (commit), retested (how
 | F-013 | P2 | Not proved: no Sign in with Apple token revocation on account deletion (store-review risk) | no revoke call in supabase/functions/delete-account | suspected |
 | F-014 | P3 | "Export everything (CSV)" holds sets, diary and weights only; exported files stay in the cache folder after sign-out | fullExport.js:99 | open |
 | F-015 | P3 | A records reset is not pushed to the server (RECORDS_RESETS_PUSH = false), so it may not survive a reinstall | src/lib/sync/featureFlags.js:215 | to test |
+| F-016 | P1 (website, not the app) | The website code (web/apps/web, a Next.js server app with a Vercel config) pins Next.js 15.5.24. The package audit lists a critical advisory, "Unauthenticated Remote Code Execution in Image Optimization API", patched in 15.5.29 | version pin | open. Whether the live site is exposed was not tested. Repair is a version bump; deploying it is the owner's decision |
+| F-017 | P2 | The local gate on this PC cannot go green: 16 guard suites fail only on Windows | path separators in guards | open; queued behind the tab-screens builder (same files) |
 
 ## Agents used
 
@@ -83,4 +86,5 @@ Severity P0 to P3 as in the brief. State: open, repaired (commit), retested (how
 | Trust and privacy review | Sonnet | medium | read-only |
 | Failing-gates triage | Sonnet | medium | read-only |
 | Numbers fixtures | Sonnet | medium | adds tests only |
+| CI leak hunt | Sonnet | medium | read-only |
 | Tab screens onto one kit (started before the audit) | Sonnet | default | writer |
