@@ -125,11 +125,9 @@ const BARE_ROLES = /role="(action|label|labelStrong|link|detail)"/;
 export function bareWordPresses(src) {
   const hits = [];
   for (const el of elements(src, PRESS_TAGS)) {
-    // A glyph beside the word does not make it a button: drop `<Icon />` and `{cond ? <Icon /> : null}` first.
-    const inner = el.inner
-      .replace(/\{[^{}]*<(?:Icon|Ionicons)\b[^{}]*\/>[^{}]*\}/g, '')
-      .replace(/<(?:Icon|Ionicons)\b(?:[^>{]|\{[^}]*\})*\/>/g, '')
-      .trim();
+    // An optional glyph (`{icon ? <Icon /> : null}`, the old TodayTextAction) does not make a bare word a button. A fixed
+    // glyph with a word (the selection bar's icon over its label) is an icon-and-word control and is not a hit.
+    const inner = el.inner.replace(/\{[^{}]*\?\s*<(?:Icon|Ionicons)\b[^{}]*\/>[^{}]*\}/g, '').trim();
     if (!inner) continue;
     const word = new RegExp(`^<(${WORD_TAGS.join('|')})\\b([^<]*)>([^<]*)</\\1>$`).exec(inner);
     if (!word) continue;
