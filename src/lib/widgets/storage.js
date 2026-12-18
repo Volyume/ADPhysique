@@ -16,6 +16,7 @@
 
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { emptyWidgetSnapshot } from './snapshot';
 
 // Must match the literal the native side uses: LiveActivityModule.swift's
 // "writeWidgetSnapshot" (UserDefaults suiteName) and the entitlement the
@@ -54,6 +55,28 @@ export async function persistWidgetSnapshot(snapshot) {
   const json = JSON.stringify(snapshot);
   // Always stash a sandbox copy the Android widget task handler reads.
   try { await AsyncStorage.setItem(WIDGET_SNAPSHOT_ASYNC_KEY, json); } catch (_) { /* best-effort */ }
+  return writeNativeSnapshot(json);
+}
+
+/**
+ * Overwrite the NATIVE widget stores (iOS App Group, Android widget
+ * preferences) with the signed-out empty snapshot and ask the widgets to
+ * refresh, so a home-screen widget never keeps the previous account's routine
+ * name, weekly count or friends count after sign-out, account switch or
+ * account deletion. Native only: it deliberately writes no AsyncStorage copy,
+ * because the device wipe clears AsyncStorage and verifies it is empty. The
+ * Android task handler renders the empty snapshot when that copy is missing.
+ * Best effort: never throws, never blocks sign-out.
+ */
+export async function clearWidgetSnapshot() {
+  try {
+    return await writeNativeSnapshot(JSON.stringify(emptyWidgetSnapshot()));
+  } catch (_) {
+    return false;
+  }
+}
+
+async function writeNativeSnapshot(json) {
   try {
     if (Platform.OS === 'ios') {
       const bridge = iosWidgetBridge();

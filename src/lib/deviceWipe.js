@@ -113,6 +113,18 @@ export async function wipeAsyncStorageWithRetry({ attempts = 3, delaysMs = [300,
     }
   }
 
+  // The home-screen widgets hold a native copy of the account's snapshot
+  // (iOS App Group, Android widget preferences) that AsyncStorage.clear()
+  // cannot reach. Every sign-out, account switch and account deletion passes
+  // through this wipe, so overwrite it with the empty signed-out snapshot
+  // here. Best effort: clearWidgetSnapshot never throws.
+  try {
+    // eslint-disable-next-line global-require
+    await require('./widgets/storage').clearWidgetSnapshot();
+  } catch (e) {
+    logWarn('deviceWipe.widgetSnapshot', e?.message ?? 'could not clear widget snapshot', {});
+  }
+
   // Verify rather than trust. A clear() that resolved can still have left rows
   // behind on a wedged store, and a clear() that threw may nonetheless have
   // completed, which is the case the D33 verify pass exists to let through.
