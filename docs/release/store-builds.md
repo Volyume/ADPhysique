@@ -12,6 +12,8 @@ LOC-873 (LOC-855 piece 16), register rows F-389 and F-390. Created 5 Dec 2026.
 ## Builds
 | Version | Platform | Build commit | Version-bump commit | Source of the build commit |
 |---|---|---|---|---|
+| 4.1.0 | iOS (Apple build 12) | pending | `e7835aef0b0e2f729fc79924adefb0c897d1ae54` | not yet cut; row to be filled from the workflow summary |
+| 4.1.0 | Android | pending | `e7835aef0b0e2f729fc79924adefb0c897d1ae54` | not yet cut; row to be filled from the workflow summary |
 | 4.0.0 | iOS (Apple build 11) | `541118a9e111b073e3b1dde580adbf66856948f0` | `4cc478bdc31e54e50eb928a8d7f791c45fe52530` | the owner's report on LOC-855: built from main `541118a9e` |
 | 4.0.0 | Android | pending | `4cc478bdc31e54e50eb928a8d7f791c45fe52530` | not yet cut; row to be filled from the workflow summary |
 | 3.4.0 | Android and iOS | `942a44e0d3b282c3f25a9073a95e56c95f956e08` | `e653a1617782cc424a54598d0b3167cd1d1cc9a7` | inferred from the app's own screenshot text on 17 Nov 2026 (register F-389), not from a build record |
