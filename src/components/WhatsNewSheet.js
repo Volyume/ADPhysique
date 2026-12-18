@@ -170,6 +170,9 @@ export const WHATS_NEW = {
   // redesign): new user-facing features only, plain British English, no
   // technical terms and no privacy-policy wording (founder 2026-10-20): the
   // new look and the five tabs (D232: Community is not one of them).
+  // 4.1.0 (2026-12-18): empty on the owner's order ("I don't want what's new
+  // popping up"). An empty list keeps the sheet silent for this version.
+  '4.1.0': [],
   '4.0.0': [
     { icon: 'color-palette-outline', text: 'A fresh new look across the whole app: lighter, calmer and easier to read.' },
     { icon: 'apps-outline', text: 'Five tabs along the bottom: Today, Train, Nutrition, Progress and Coach. Community opens from the people icon on Today and from Coach.' },
