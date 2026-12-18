@@ -68,7 +68,7 @@ describe('explainRecommendation', () => {
   });
 
   test('HOLD_EFFORT_UNKNOWN: topped but no effort recorded', () => {
-    const hist = [7, 14].map((d) => hSession(d, sets3(80, 12, 12, 12), null));
+    const hist = [hSession(7, sets3(80, 12, 12, 12), null)];
     const p = packet({ rawHistory: hist });
     expect(resolveSetPrescription(p, 1).provenance).toBe(PROVENANCE.HOLD_EFFORT_UNKNOWN);
     const ex = explainRecommendation(p, 1);
@@ -258,7 +258,7 @@ describe('explainRecommendation', () => {
     const cases = [
       packet({ rawHistory: [7, 14].map((d) => hSession(d, sets3(40, 11, 10, 9))) }),
       packet({ rawHistory: [7, 14].map((d) => hSession(d, sets3(80, 12, 12, 12), 2)) }),
-      packet({ rawHistory: [7, 14].map((d) => hSession(d, sets3(80, 12, 12, 12), null)) }),
+      packet({ rawHistory: [hSession(7, sets3(80, 12, 12, 12), null)] }),
       packet({ rawHistory: [7, 14].map((d) => hSession(d, sets3(80, 12, 12, 12), 4)) }),
       packet({ rawHistory: [hSession(7, sets3(80, 6, 6, 6)), hSession(14, sets3(80, 10, 9, 9))] }),
       packet({ rawHistory: [hSession(7, sets3(80, 6, 6, 5)), hSession(14, sets3(80, 7, 6, 6))] }),
