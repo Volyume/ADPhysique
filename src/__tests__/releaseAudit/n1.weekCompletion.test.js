@@ -183,11 +183,13 @@ describe('N1 findings: surfaces that do not read the one count', () => {
   // The coach/check-in count is a raw SQL COUNT(*) of workouts in the Monday week (database.js getWeeklySessionStats),
   // not distinct required sessions, while Today/Train/Progress count distinct plan routines. The same session done
   // twice reads "3 of 4" on Today and "4 of 4" in the coach summary; an extra unplanned session reads "5 of 4".
-  test.failing('FINDING N-02: the calendar-week finished count counts distinct sessions, not raw workout rows', () => {
+  // Repaired (release audit): behaviour is pinned against a real in-memory database in n1b.weekCountDb.test.js; this
+  // guard keeps the distinct-routine count in the stats reader.
+  test('FINDING N-02: the calendar-week finished count counts distinct plan sessions, not raw workout rows', () => {
     const src = read('src/lib/database.js');
-    const m = src.match(/SELECT COUNT\([^)]*\) AS finished FROM workouts[\s\S]*?\[userId, weekStartMs, weekEnd\]/);
-    expect(m).not.toBeNull();
-    expect(m[0]).toMatch(/COUNT\(DISTINCT/);
+    const fn = src.slice(src.indexOf('export async function getWeeklySessionStats'), src.indexOf('// True when a workout exists for the given calendar day'));
+    expect(fn).toMatch(/COUNT\(DISTINCT routine_id\) AS n FROM workouts/);
+    expect(fn).toMatch(/finishedPlanSessions != null \? finishedPlanSessions/);
   });
 
   test('every other "this week" boundary reads the shared Monday helper, none uses getDay-Sunday weeks', () => {

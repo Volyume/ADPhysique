@@ -10008,11 +10008,28 @@ export async function getWeeklySessionStats(userId, weekStart) {
   // actually prescribes this week. The trailing-average estimate is only a
   // fallback for users with no active plan to read.
   let plannedFromPlan = null;
+  // N-02 (release audit): with a plan, the lifter-facing count is the number of the plan's own sessions finished,
+  // the same rule Today reads (blockProgression.resolveWeekSessions: one per required routine, a repeat of the same
+  // session or an unplanned extra workout adds nothing), so it can never exceed the plan.
+  let finishedPlanSessions = null;
   try {
     const plan = await getActivePlan(userId);
     if (plan?.id) {
       const routines = await getRoutinesForPlan(plan.id);
-      if (Array.isArray(routines) && routines.length > 0) plannedFromPlan = routines.length;
+      if (Array.isArray(routines) && routines.length > 0) {
+        plannedFromPlan = routines.length;
+        const ids = [...new Set(routines.map((r) => r.id).filter(Boolean))];
+        if (ids.length > 0) {
+          const planned = await d.getFirstAsync(
+            `SELECT COUNT(DISTINCT routine_id) AS n FROM workouts
+             WHERE user_id = ? AND is_completed = 1 AND started_at >= ? AND started_at < ?
+               AND routine_id IN (${ids.map(() => '?').join(',')})
+               AND EXISTS (SELECT 1 FROM workout_sets ws WHERE ws.workout_id = workouts.id)`,
+            [userId, weekStartMs, weekEnd, ...ids],
+          ).catch(() => null);
+          if (planned && Number.isFinite(Number(planned.n))) finishedPlanSessions = Number(planned.n);
+        }
+      }
     }
   } catch (_) { /* fall back to the historical estimate below */ }
 
@@ -10133,7 +10150,7 @@ export async function getWeeklySessionStats(userId, weekStart) {
   return {
     completed, planned, plannedIsEstimate: plannedFromPlan == null,
     constraintExcusedSessions, constraintReshapedSessions,
-    finished: Math.max(completed, finishedRow?.finished ?? completed),
+    finished: finishedPlanSessions != null ? finishedPlanSessions : Math.max(completed, finishedRow?.finished ?? completed),
   };
 }
 
