@@ -111,7 +111,8 @@ describe('C13 job 1: progression and plateau share one session representative', 
 
   test('the two functions use the SAME helper and margin', () => {
     const alg = read('lib/algorithms.js');
-    expect((alg.match(/sessionBestE1rm\(recent\[i\]\)/g) || []).length).toBe(2);
+    // RE-POINTED (release audit N-05): both go through sessionRepresentative, which calls sessionBestE1rm for loaded work.
+    expect((alg.match(/sessionRepresentative\(recent\[i\], loadSemantics\)/g) || []).length).toBe(2);
     expect((alg.match(/E1RM_PROGRESS_MARGIN/g) || []).length).toBeGreaterThanOrEqual(3);
     // C10D eligibility and C10L estimator both still stand.
     expect(alg).toMatch(/if \(r <= 10\) return epley \* 0\.6 \+ brzycki \* 0\.4;\n\s*return epley;/);
@@ -404,7 +405,9 @@ describe('C13 job 7: one representative for strength, raw facts untouched', () =
     const alg = read('lib/algorithms.js');
     expect(alg).toMatch(/export function sessionBestE1rm/);
     // Plateau and progression consistency: the shared helper.
-    expect((alg.match(/sessionBestE1rm\(/g) || []).length).toBeGreaterThanOrEqual(5);
+    // RE-POINTED (release audit N-05): reached through sessionRepresentative.
+    expect((alg.match(/sessionRepresentative\(/g) || []).length).toBeGreaterThanOrEqual(5);
+    expect(alg).toMatch(/const e = sessionBestE1rm\(sets\)/);
     // Lift Progress: the same eligibility + estimator for its e1RM series.
     const lp = read('lib/liftProgress.js');
     expect(lp).toMatch(/if \(isE1rmEligibleRow\(s\)\) \{\s*\n\s*sess\.e1rm = Math\.max\(sess\.e1rm, calculate1RM\(weight, reps\)\)/);

@@ -17,7 +17,7 @@
  */
 import {
   detectPR, detectSetRecords, calculateTonnage, calculate1RM, isEstimatedMaxRow, loadMultiplierFor,
-  summariseWorkoutSets, detectPlateau,
+  summariseWorkoutSets, detectPlateau, detectProgressionConsistency,
 } from '../../lib/algorithms';
 import { buildExerciseHistory } from '../../lib/exerciseHistory';
 import { buildExerciseMetricSeries } from '../../lib/liftProgress';
@@ -87,19 +87,22 @@ describe('N3 assisted movements: more assistance must never read as more strengt
     expect(best.weight).toBe(30);
   });
 
-  // RELEASE AUDIT FINDING N-05
+  // RELEASE AUDIT FINDING N-05 (repaired: detectPlateau and detectProgressionConsistency take loadSemantics)
   // detectPlateau / detectProgressionConsistency (the Home plateau banner, the Exercise screen's plateau card and the
   // exercise-intent progression read) take raw sets with no load semantics. On an assistance machine a lifter who
   // improves every session by taking LESS help (40, 36, 32, 28 kg at 8 reps) has a falling "weight" and a falling
   // estimate, which the detector reads as no progress, so a strengthening lifter can be told they have plateaued.
   // Hand: four sessions, newest first, session average assistance 28, 32, 36, 40 -> each older session is heavier, so a
   // correct assisted reading sees an improvement at every step and no plateau.
-  test.failing('FINDING N-05: an improving assisted lifter (less help each session) is not told they have plateaued', () => {
+  test('FINDING N-05: an improving assisted lifter (less help each session) is not told they have plateaued', () => {
     const sessions = [28, 32, 36, 40].map((w, i) => [
       set(`s${i}a`, 'ap', `w${i}`, w, 8, T0 - i * 7 * DAY), set(`s${i}b`, 'ap', `w${i}`, w, 8, T0 - i * 7 * DAY + 1),
     ]);
-    const result = detectPlateau(sessions);
+    const result = detectPlateau(sessions, 6, 12, { loadSemantics: 'assisted' });
     expect(result.plateau).toBe(false);
+    expect(detectProgressionConsistency(sessions, { loadSemantics: 'assisted' }).status).toBe('progressing');
+    // The opposite direction (MORE help each session) with the same sets is a real stall and is still seen.
+    expect(detectPlateau([...sessions].reverse(), 6, 12, { loadSemantics: 'assisted' }).consecutiveStalls).toBeGreaterThanOrEqual(2);
   });
 });
 

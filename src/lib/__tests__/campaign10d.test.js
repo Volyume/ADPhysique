@@ -149,7 +149,10 @@ describe('RD6-3: only legitimate progression evidence decides a plateau', () => 
     // better-estimated-max margin rather than a new plateau threshold.
     expect(fn).not.toMatch(/prevAvgWeight/);
     expect(fn).not.toMatch(/prevAvgReps/);
-    expect(fn).toMatch(/curr > prev \* E1RM_PROGRESS_MARGIN/);
+    // RE-POINTED (release audit N-05): the comparison moved into representativeProgressed, which keeps the same
+    // margin for loaded work and adds the assisted (less assistance) rule.
+    expect(fn).toMatch(/representativeProgressed\(curr, prev, loadSemantics\)/);
+    expect(src).toMatch(/curr > prev \* E1RM_PROGRESS_MARGIN/);
   });
 });
 

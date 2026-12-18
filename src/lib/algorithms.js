@@ -1734,6 +1734,38 @@ export function sessionBestE1rm(sets = []) {
   return best;
 }
 
+/**
+ * N-05 (release audit): the session representative, by load semantics. For a
+ * normal exercise it is sessionBestE1rm (null when nothing is eligible). On an
+ * ASSISTED exercise the entered weight is the machine's assistance, so there is
+ * no estimated max: the representative is the set with the LEAST assistance,
+ * ties broken by more reps (the same ordering detectPR's assisted branch uses).
+ */
+function sessionRepresentative(sets, loadSemantics) {
+  if (loadSemantics !== 'assisted') {
+    const e = sessionBestE1rm(sets);
+    return e > 0 ? e : null;
+  }
+  let best = null;
+  for (const s of Array.isArray(sets) ? sets : []) {
+    if (!isTrendEligibleRow(s)) continue;
+    const weight = Number(s?.weight) || 0;
+    const reps = Number(s?.actualReps ?? s?.actual_reps) || 0;
+    if (weight <= 0 || reps <= 0) continue;
+    if (!best || weight < best.weight - 0.001 || (Math.abs(weight - best.weight) <= 0.001 && reps > best.reps)) {
+      best = { weight, reps };
+    }
+  }
+  return best;
+}
+
+/** Did `curr` beat `prev`? Same margin as before for loaded work; assisted: less help at no fewer reps, or more reps at the same help (detectPR's assisted rules). */
+function representativeProgressed(curr, prev, loadSemantics) {
+  if (loadSemantics !== 'assisted') return curr > prev * E1RM_PROGRESS_MARGIN;
+  if (curr.weight < prev.weight - 0.001) return curr.reps >= prev.reps;
+  return Math.abs(curr.weight - prev.weight) <= 0.001 && curr.reps > prev.reps;
+}
+
 // C12 job 1: "did this session beat the last one?" uses the app's EXISTING
 // definition of a better estimated max — detectPR's 0.1% margin — rather than
 // a new plateau-specific threshold.
@@ -1761,7 +1793,7 @@ function sessionAt(sets = []) {
 // Plateau detection for a specific exercise across sessions.
 // exerciseSessions: array of sessions newest-first, each an array of sets for that exercise.
 // Returns { plateau, consecutiveStalls, resolution, weeks, sessions, spanDays }
-export function detectPlateau(exerciseSessions = [], _repMin = 6, _repMax = 12) {
+export function detectPlateau(exerciseSessions = [], _repMin = 6, _repMax = 12, { loadSemantics = 'total' } = {}) {
   // C10D RD6-3 (detection-basis half): only rows the app already accepts as
   // comparable progression evidence may decide this. isE1rmEligibleRow is
   // that existing law - the same one detectProgressionConsistency uses -
@@ -1802,11 +1834,11 @@ export function detectPlateau(exerciseSessions = [], _repMin = 6, _repMax = 12) 
     // performance: three back-off sets added to an improving top set pulled
     // the mean down and read as a stall, and dropping back-offs lifted the
     // mean and read as progress.
-    const curr = sessionBestE1rm(recent[i]);
-    const prev = sessionBestE1rm(recent[i + 1]);
-    if (!(curr > 0) || !(prev > 0)) continue;
-    // "Progressed" is the app's existing better-estimated-max test.
-    if (curr > prev * E1RM_PROGRESS_MARGIN) consecutiveStalls = 0;
+    const curr = sessionRepresentative(recent[i], loadSemantics);
+    const prev = sessionRepresentative(recent[i + 1], loadSemantics);
+    if (!curr || !prev) continue;
+    // "Progressed" is the app's existing better-estimated-max test (assisted: less assistance).
+    if (representativeProgressed(curr, prev, loadSemantics)) consecutiveStalls = 0;
     else consecutiveStalls++;
   }
 
@@ -1835,10 +1867,10 @@ export function detectPlateau(exerciseSessions = [], _repMin = 6, _repMax = 12) 
     if (!(olderAt > 0)) break;                       // undated: stop, never guess
     const gap = localDaysElapsed(olderAt, run[run.length - 1]);
     if (gap > PLATEAU_MAX_GAP_DAYS) break;           // the stall is not continuous here
-    const older = sessionBestE1rm(eligibleSessions[i]);
-    const newer = sessionBestE1rm(eligibleSessions[i - 1]);
-    if (!(older > 0) || !(newer > 0)) break;
-    if (newer > older * E1RM_PROGRESS_MARGIN) break; // real progression ends the stall
+    const older = sessionRepresentative(eligibleSessions[i], loadSemantics);
+    const newer = sessionRepresentative(eligibleSessions[i - 1], loadSemantics);
+    if (!older || !newer) break;
+    if (representativeProgressed(newer, older, loadSemantics)) break; // real progression ends the stall
     run.push(olderAt);
   }
   const newest = run[0];
@@ -1932,7 +1964,7 @@ export function detectPlateau(exerciseSessions = [], _repMin = 6, _repMax = 12) 
  *   sets per session, all for the SAME exercise.
  * @returns {{status:'progressing'|'holding'|'insufficient', gains:number, comparisons:number}}
  */
-export function detectProgressionConsistency(exerciseSessions = []) {
+export function detectProgressionConsistency(exerciseSessions = [], { loadSemantics = 'total' } = {}) {
   // EL-7: isTrendEligibleRow - a circuit set is never trend evidence.
   const eligible = (Array.isArray(exerciseSessions) ? exerciseSessions : [])
     .map((sets) => (Array.isArray(sets) ? sets.filter(isTrendEligibleRow) : []))
@@ -1946,11 +1978,11 @@ export function detectProgressionConsistency(exerciseSessions = []) {
   let comparisons = 0;
   for (let i = 0; i < recent.length - 1; i++) {
     // C13 job 1: the SAME representative and margin detectPlateau uses.
-    const curr = sessionBestE1rm(recent[i]);
-    const prev = sessionBestE1rm(recent[i + 1]);
-    if (!(curr > 0) || !(prev > 0)) continue;
+    const curr = sessionRepresentative(recent[i], loadSemantics);
+    const prev = sessionRepresentative(recent[i + 1], loadSemantics);
+    if (!curr || !prev) continue;
     comparisons += 1;
-    if (curr > prev * E1RM_PROGRESS_MARGIN) gains += 1;
+    if (representativeProgressed(curr, prev, loadSemantics)) gains += 1;
   }
   if (comparisons < 2) return { status: 'insufficient', gains, comparisons };
   // A majority of the recent comparisons moved. Anything less is honest

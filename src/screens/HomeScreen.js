@@ -1042,7 +1042,12 @@ export default function HomeScreen({ navigation, route }) {
       // eslint-disable-next-line global-require
       const { filterCapabilityEligibleSetRows } = require('../lib/database');
       const eligibleSets = await filterCapabilityEligibleSetRows(user.id, recentSets);
-      const picked = selectPlateauForBanner(eligibleSets);
+      // N-05: assisted exercises are judged by less assistance, so the banner needs each exercise's semantics.
+      let loadSemanticsById = null;
+      try {
+        loadSemanticsById = (await getExerciseLookup())?.loadSemanticsById ?? null;
+      } catch (_) { loadSemanticsById = null; }
+      const picked = selectPlateauForBanner(eligibleSets, { loadSemanticsById });
       if (!picked) { setPlateauBanner(null); return null; }
       const ex = await getExerciseById(picked.exerciseId);
       if (!ex?.name) { setPlateauBanner(null); return picked; }

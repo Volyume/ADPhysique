@@ -28,7 +28,7 @@ export const PLATEAU_MAX_STALENESS_MS = 14 * 24 * 60 * 60 * 1000;
 //
 // Returns { exerciseId, consecutiveStalls, weeks, latestSessionAt } or null.
 // weeks is the calendar span of the stalled run of sessions, floored at 1.
-export function selectPlateauForBanner(sets = [], { now = Date.now(), maxStalenessMs = PLATEAU_MAX_STALENESS_MS } = {}) {
+export function selectPlateauForBanner(sets = [], { now = Date.now(), maxStalenessMs = PLATEAU_MAX_STALENESS_MS, loadSemanticsById = null } = {}) {
   if (!Array.isArray(sets) || sets.length === 0) return null;
 
   // exerciseId -> Map(workoutId -> sets[])
@@ -60,7 +60,8 @@ export function selectPlateauForBanner(sets = [], { now = Date.now(), maxStalene
 
     if (now - sessions[0].at > maxStalenessMs) continue;
 
-    const result = detectPlateau(sessions.map(s => s.sets));
+    // N-05: an assisted exercise is judged by less assistance (algorithms.detectPlateau).
+    const result = detectPlateau(sessions.map(s => s.sets), 6, 12, { loadSemantics: loadSemanticsById?.[exerciseId] ?? 'total' });
     if (!result.plateau) continue;
 
     // C12 job 3: ONE verdict. The span and session count come from the

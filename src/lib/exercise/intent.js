@@ -36,6 +36,7 @@ import {
   getExerciseSlotDefaults,
   getExerciseUsageStats,
   getExerciseProgressionSessions,
+  getExerciseLookup,
 } from '../database';
 import { SWAP_SCOPE } from './swapScope';
 // C16 quality law 3: the GENERIC judgement of what makes a sensible
@@ -117,9 +118,18 @@ export async function loadExerciseIntentState(userId, { activeMesocycleId = null
     ]);
     // Judged here, once, by the shared law - never re-derived per screen.
     const progression = new Map();
+    // N-05 (release audit): an assisted exercise is judged by LESS assistance, so the shared law needs each
+    // exercise's load semantics. Unreadable library: judged as ordinary load, as before.
+    let semanticsById = {};
+    if (sessions && sessions.size > 0) {
+      try {
+        semanticsById = (await getExerciseLookup())?.loadSemanticsById ?? {};
+      } catch (_e) { semanticsById = {}; }
+    }
     for (const [exerciseId, perSession] of (sessions ?? new Map())) {
-      const consistency = detectProgressionConsistency(perSession);
-      const plateau = detectPlateau(perSession);
+      const loadSemantics = semanticsById[exerciseId] ?? 'total';
+      const consistency = detectProgressionConsistency(perSession, { loadSemantics });
+      const plateau = detectPlateau(perSession, 6, 12, { loadSemantics });
       progression.set(exerciseId, {
         ...consistency,
         plateau: plateau.plateau === true,

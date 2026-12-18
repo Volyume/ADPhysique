@@ -439,7 +439,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
 
       // Plateau detection
       const sessionArrays = sessions.map(s => s.sets ?? s); // newest-first already
-      const plateauResult = detectPlateau(sessionArrays, ex?.defaultRepMin ?? 6, ex?.defaultRepMax ?? 12);
+      const plateauResult = detectPlateau(sessionArrays, ex?.defaultRepMin ?? 6, ex?.defaultRepMax ?? 12, { loadSemantics: loadSemanticsOf(ex) });
       // Register D227 lane B (spec E2): an exercise of an AUTHORED plan is
       // judged by the plan's own stall rule and offered only its listed
       // substitutions; no rep-range change is suggested on that plan.
