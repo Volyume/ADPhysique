@@ -153,6 +153,9 @@ export function EntryRow({
         </View>
         {facts ? <Type role="detail" tone="muted" numberOfLines={1} ellipsizeMode="tail" style={styles.facts}>{facts}</Type> : null}
       </View>
+      {/* A row that opens something carries a chevron (operability review fault 8). In select mode the tick
+          circle on the left is the mark, so the chevron gives way; a view-only row opens nothing. */}
+      {!selectionMode && !readOnly ? <View style={styles.chevron}><Icon name="chevron" role="inline" color={t.colors.textMuted} /></View> : null}
     </Press>
   );
 }
@@ -230,6 +233,7 @@ const styles = StyleSheet.create({
   lineStacked: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'flex-start', rowGap: pv.space.hair },
   figureStacked: { flexShrink: 1, textAlign: 'left' },
   facts: { marginTop: pv.space.xs / 2 },
+  chevron: { marginLeft: pv.space.sm },
   swipeDelete: {
     width: 90,
     justifyContent: 'center',

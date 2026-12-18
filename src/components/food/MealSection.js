@@ -4,7 +4,7 @@ import Type from '../Type';
 import { redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import Chip from '../Chip';
-import { TextAction } from '../Button';
+import Button from '../Button';
 import { formatEnergy, formatNumber, energyUnitLabel, spokenEnergy } from '../../lib/format';
 import { getMealAdditionsForEntries, filterAdditionsForProfile, ADDITIONS_INTRO } from '../../lib/food/mealAdditions';
 import { foldedRowLabel } from '../../lib/food/mealSlots';
@@ -246,8 +246,11 @@ export default function MealSection({
             is TAP #1 of the pinned three-tap log
             (DiaryScreen.foodLogTapCount.guard.test.js). */}
         {showActionHub ? (
-          <TextAction
-            label="Add food"
+          <Button
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            title="Add food"
             icon="add"
             onPress={() => { haptics.selection(); onAdd?.(); }}
             accessibilityLabel={`Add food to ${slot.label}`}
@@ -339,8 +342,11 @@ export default function MealSection({
         <View style={styles.plannedRow}>
           <Type role="detail" tone="muted" style={styles.plannedText}>{plannedLine(plannedCount, entries.length)}</Type>
           {/* D230 R15: one wording, the same as the day's banner. */}
-          <TextAction
-            label="Mark as eaten"
+          <Button
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            title="Mark as eaten"
             onPress={onConfirmPlanned}
             accessibilityLabel={`Mark ${slot.label} as eaten`}
             style={styles.markEaten}
@@ -362,7 +368,7 @@ const styles = StyleSheet.create({
   titleBlock: { flexShrink: 1, minWidth: 0, paddingVertical: pv.space.sm },
   // Tabular figures for the meal's kcal and protein totals (D230 4.3, pinned by numerals.p107.guard.test.js).
   detail: { marginTop: pv.space.xs / 2, fontVariant: ['tabular-nums'] },
-  addFood: { minHeight: pv.hit.min, flexShrink: 0 },
+  addFood: { flexShrink: 0 },
   // One-tap "usuals" chips: a quiet wrap of the foods most logged into this
   // slot, between the header and the foods. Each is the house Chip at the
   // platform touch target (D230 R4, R16).
@@ -374,5 +380,5 @@ const styles = StyleSheet.create({
   // Per-meal "mark eaten" (food audit item 1): a quiet caption and one text action, no colour judgement.
   plannedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm },
   plannedText: { flex: 1 },
-  markEaten: { minHeight: pv.hit.min, flexShrink: 0 },
+  markEaten: { flexShrink: 0 },
 });

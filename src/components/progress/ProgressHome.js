@@ -222,7 +222,11 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
               <Role role="label" style={styles.tight}>{STRENGTH_LABEL}</Role>
               <Role role="detail" muted style={styles.tight}>{STRENGTH_EXPLAINER}</Role>
             </View>
-            <Ring value={headline.improved} max={headline.compared} size={64} />
+            {/* The ring carries a caption like the labelled ring under "Training this week": a shape with no word is not allowed. */}
+            <View style={styles.ringCaption}>
+              <Ring value={headline.improved} max={headline.compared} size={64} />
+              <Role role="detail" muted style={styles.ringCaptionText}>Improved</Role>
+            </View>
           </View>
         ) : !loadError ? (
           // Nothing to compare yet: the pillar's own line, never "0 of 0". After a failed load the error state above speaks alone.
@@ -305,6 +309,8 @@ const styles = StyleSheet.create({
   page: { gap: pv.space.sectionGap, marginTop: pv.space.tabTitleToContent - pv.space.headingRowInset },
   strengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md, marginTop: pv.space.sm },
   strengthText: { flex: 1, minWidth: 0 },
+  ringCaption: { alignItems: 'center', flexShrink: 0, gap: pv.space.xs },
+  ringCaptionText: { textAlign: 'center' },
   tight: { marginTop: pv.space.xs },
   tightBlock: { marginTop: pv.space.sm },
   gap: { marginTop: pv.space.md },

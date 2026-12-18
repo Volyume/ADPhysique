@@ -16,8 +16,9 @@ const DIARY = read('DiaryScreen.js');
 const SEARCH = read('FoodSearchScreen.js');
 
 describe('R138 Diary composition', () => {
+  // RE-POINTED (kit pass on the tab roots): the list still has no Day tools row; the visible "Day tools" link is the J1 link under the pager.
   test('no Day tools row in the list', () => {
-    expect(DIARY).not.toMatch(/label="Day tools"/);
+    expect(DIARY).not.toMatch(/<NavRow[^>]*label="Day tools"/);
     expect(DIARY).not.toMatch(/Open diary tools/);
   });
   test('the tools sheet opens from a hold on the date and a screen-reader action', () => {

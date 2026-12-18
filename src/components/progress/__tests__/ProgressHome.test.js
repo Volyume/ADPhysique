@@ -427,13 +427,15 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
 
   test.each([1, 2])('P1, P2 at %sx: no text action on the page is pulled left of the 16 dp margin', (fontScale) => {
     const { r } = mountAt(fontScale);
+    // RE-POINTED (kit pass on the tab roots): "Log weight" is the kit's compact outlined button now, so it carries
+    // its own padding inside its outline; the margin checks below still hold for it, the bare-text padding check is for links only.
     for (const label of ['View exercises', 'View trend', 'View volume', 'Log weight']) {
       const host = pressable(r, label);
       expect(host).toBeDefined();
       // A bare text action has no side padding of its own, so any negative margin puts it outside the margin.
       const st = flat(host);
       expect(st.marginLeft ?? 0).toBeGreaterThanOrEqual(0);
-      expect(st.paddingLeft ?? st.paddingHorizontal ?? 0).toBe(0);
+      if (label !== 'Log weight') expect(st.paddingLeft ?? st.paddingHorizontal ?? 0).toBe(0);
       // And no wrapper above it adds one (the section head row, the add action's own box).
       let up = host.parent;
       while (up) {

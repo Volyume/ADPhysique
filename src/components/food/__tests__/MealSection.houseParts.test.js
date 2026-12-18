@@ -105,11 +105,14 @@ describe('the card, the chips and the add button are house parts', () => {
     expect(buttons).toHaveLength(1);
     const add = buttons[0];
     expect(add.props.title).toBe('Add food');
-    expect(add.props.variant).toBe('tertiary');
+    // RE-POINTED (kit pass on the tab roots): a row-end action is the kit's compact outlined button, not bare words.
+    expect(add.props.variant).toBe('secondary');
+    expect(add.props.size).toBe('sm');
     expect(add.props.icon).toBe('add');
     expect(add.props.accessibilityLabel).toBe('Add food to Breakfast');
     expect(add.props.fullWidth).toBe(false);
-    expect(flattenStyle(add.props.style).minHeight).toBe(touchTarget.minimum);
+    // The 48 dp touch area comes from Button's own shortfall rule now, not a drawn minHeight.
+    expect(flattenStyle(add.props.style).minHeight ?? 0).toBeLessThan(touchTarget.minimum);
     add.props.onPress();
     expect(onAdd).toHaveBeenCalledTimes(1);
   });

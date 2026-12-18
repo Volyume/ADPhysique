@@ -66,8 +66,8 @@ export default function HomeHowYouTrainOfferCard({ onSetUp, onDismiss }) {
         </View>
       </View>
       <View style={styles.actions}>
-        <Button title="Set it up" onPress={onSetUp} fullWidth={false} style={styles.action} />
-        <Button title="No thanks" variant="secondary" onPress={onDismiss} fullWidth={false} style={styles.action} accessibilityLabel="No thanks. Hides this offer for good." />
+        <Button title="Set it up" size="sm" onPress={onSetUp} fullWidth={false} style={styles.action} />
+        <Button title="No thanks" variant="secondary" size="sm" onPress={onDismiss} fullWidth={false} style={styles.action} accessibilityLabel="No thanks. Hides this offer for good." />
       </View>
     </Card>
   );

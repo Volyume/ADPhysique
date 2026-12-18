@@ -10,9 +10,9 @@
  * (F-316): the words carry the meaning, the action sits at the right with a
  * chevron, two hairlines set the row off, and no colour is the only carrier.
  */
+import { SectionLinkFace } from './SectionHeader';
 import { StyleSheet, View } from 'react-native';
 import Type from './Type';
-import Icon from './Icon';
 import Press from './Press';
 import { Skeleton } from './Skeleton';
 import useTheme from '../hooks/useTheme';
@@ -71,8 +71,7 @@ export function AttentionLine({ children, actionLabel, onAction }) {
       <Type role="sub" style={styles.attentionText}>{children}</Type>
       {actionLabel ? (
         <View style={styles.attentionAction}>
-          <Type role="action">{actionLabel}</Type>
-          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+          <SectionLinkFace label={actionLabel} />
         </View>
       ) : null}
     </Press>

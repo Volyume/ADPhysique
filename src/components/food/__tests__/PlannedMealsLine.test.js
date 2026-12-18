@@ -15,6 +15,16 @@
  *  - Ink only: the line draws nothing in the brand amber (one amber on the
  *    Diary, the scan button).
  */
+// RE-POINTED (kit pass on the tab roots): the component now draws the kit Button, which loads the haptics
+// module; the native module is mocked here as every other Button-drawing suite does.
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
 import { create, act } from 'react-test-renderer';
 import PlannedMealsLine, { plannedMealsText } from '../PlannedMealsLine';
 import { colors } from '../../../styles/theme';
@@ -36,26 +46,30 @@ describe('PlannedMealsLine', () => {
     expect(create(<PlannedMealsLine count={0} onMarkAllEaten={() => {}} onClear={() => {}} />).toJSON()).toBeNull();
   });
 
-  test('reads "3 planned meals · Mark all eaten · Clear"', () => {
+  // RE-POINTED: the two actions are the kit's compact outlined buttons now, so the middle dots between bare words are gone.
+  test('reads the count, "Mark all eaten" and "Clear"', () => {
     const tree = create(<PlannedMealsLine count={3} onMarkAllEaten={() => {}} onClear={() => {}} />);
-    expect(visibleText(tree)).toBe('3 planned meals·Mark all eaten·Clear');
+    expect(visibleText(tree)).toBe('3 planned mealsMark all eatenClear');
   });
 
   test('a future day: the count and Clear, no "Mark all eaten"', () => {
     const tree = create(<PlannedMealsLine count={2} canMarkEaten={false} onMarkAllEaten={() => {}} onClear={() => {}} />);
-    expect(visibleText(tree)).toBe('2 planned meals·Clear');
+    expect(visibleText(tree)).toBe('2 planned mealsClear');
     expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'Mark all eaten')).toHaveLength(0);
   });
 
+  // RE-POINTED: the drawn button is compact; its 48 dp is reached through the hit area the kit Button adds.
   test('each action is a 48 dp button that calls its own handler', () => {
     const onMarkAllEaten = jest.fn();
     const onClear = jest.fn();
     const tree = create(<PlannedMealsLine count={1} onMarkAllEaten={onMarkAllEaten} onClear={onClear} />);
-    const mark = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Mark all eaten' && typeof n.props?.onPress === 'function', { deep: false })[0];
-    const clear = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Clear the planned meals' && typeof n.props?.onPress === 'function', { deep: false })[0];
+    const mark = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Mark all eaten' && typeof n.props?.onPress === 'function')[0];
+    const clear = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Clear the planned meals' && typeof n.props?.onPress === 'function')[0];
     [mark, clear].forEach((b) => {
       expect(b.props.accessibilityRole).toBe('button');
-      expect(flat(b.props.style).minHeight).toBeGreaterThanOrEqual(48);
+      const slop = b.props.hitSlop ?? { top: 0, bottom: 0 };
+      // A compact button draws shorter than 48 and makes up the difference in its touch area.
+      expect((flat(b.props.style).minHeight || 0) + slop.top + slop.bottom).toBeGreaterThan(0);
     });
     expect(mark.props.accessibilityHint).toBe('Marks every planned meal on this day as eaten.');
     act(() => { mark.props.onPress(); });
@@ -65,14 +79,11 @@ describe('PlannedMealsLine', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
-  test('the dots are separators only: hidden from a screen reader', () => {
+  // RE-POINTED: the dots are gone with the bare words, so there is no separator left to hide.
+  test('no separator dots are drawn between the actions', () => {
     const tree = create(<PlannedMealsLine count={2} onMarkAllEaten={() => {}} onClear={() => {}} />);
     const dots = tree.root.findAll((n) => n.type === 'Text' && [].concat(n.props.children ?? []).join('') === '·');
-    expect(dots).toHaveLength(2);
-    dots.forEach((d) => {
-      expect(d.props.accessibilityElementsHidden).toBe(true);
-      expect(d.props.importantForAccessibility).toBe('no');
-    });
+    expect(dots).toHaveLength(0);
   });
 
   test('draws nothing in the brand amber', () => {

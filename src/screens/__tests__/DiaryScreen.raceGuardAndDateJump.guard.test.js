@@ -233,7 +233,8 @@ describe('DiaryScreen meal-planning entry point', () => {
     // style. Same pins, new shape; the frozen definitions below are untouched.
     // RE-POINTED (LOC-865 piece 8): the offers use the shared buttons with no local button styles: a quiet
     // text action ("Not now") and the outlined one (the CTA), as the approved frame draws them.
-    expect(SRC).toMatch(/<TextAction label="Not now" onPress=\{dismissMealReminderOffer\}/);
+    // RE-POINTED (kit pass on the tab roots): "Not now" is the kit's compact outlined button, not bare words.
+    expect(SRC).toMatch(/<Button variant="secondary" size="sm" fullWidth=\{false\} title="Not now" onPress=\{dismissMealReminderOffer\}/);
     expect(SRC).toMatch(/<SecondaryButton\s+label="Set up reminders"/);
     expect(SRC).not.toMatch(/offCardButton/);
     expect(SRC).toMatch(/offCardRow: \{[\s\S]*flexWrap: 'wrap'/);

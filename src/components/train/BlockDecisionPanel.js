@@ -72,12 +72,12 @@ export default function BlockDecisionPanel({
       ) : (
         <View style={styles.links}>
           {hasWhy ? (
-            <Button variant="tertiary" size="sm" fullWidth={false} title="See why" onPress={() => setWhyOpen(true)} accessibilityLabel="See why" />
+            <Button variant="secondary" size="sm" fullWidth={false} title="See why" onPress={() => setWhyOpen(true)} accessibilityLabel="See why" />
           ) : null}
           {action === 'early_deload' ? (
             <Button variant="secondary" size="sm" fullWidth={false} title="Got it" onPress={onSnooze} accessibilityLabel="Got it" />
           ) : (
-            <Button variant="tertiary" size="sm" fullWidth={false} title={snoozeLabel} onPress={onSnooze} accessibilityLabel={snoozeLabel} />
+            <Button variant="secondary" size="sm" fullWidth={false} title={snoozeLabel} onPress={onSnooze} accessibilityLabel={snoozeLabel} />
           )}
         </View>
       )}
@@ -108,7 +108,7 @@ export default function BlockDecisionPanel({
           <View style={styles.links}>
             {advice.nextBlock?.secondaryLabel ? (
               <Button
-                variant="tertiary"
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
                 title={advice.nextBlock.secondaryLabel}
@@ -117,12 +117,12 @@ export default function BlockDecisionPanel({
               />
             ) : null}
             {hasWhy ? (
-              <Button variant="tertiary" size="sm" fullWidth={false} title="See why" onPress={() => { setChooseOpen(false); setWhyOpen(true); }} accessibilityLabel="See why" />
+              <Button variant="secondary" size="sm" fullWidth={false} title="See why" onPress={() => { setChooseOpen(false); setWhyOpen(true); }} accessibilityLabel="See why" />
             ) : null}
             {canShowSummary ? (
-              <Button variant="tertiary" size="sm" fullWidth={false} title="See what this block showed" onPress={() => { setChooseOpen(false); onSummary(); }} accessibilityLabel="See what this block showed" />
+              <Button variant="secondary" size="sm" fullWidth={false} title="See what this block showed" onPress={() => { setChooseOpen(false); onSummary(); }} accessibilityLabel="See what this block showed" />
             ) : null}
-            <Button variant="tertiary" size="sm" fullWidth={false} title={snoozeLabel} onPress={() => { setChooseOpen(false); onSnooze(); }} accessibilityLabel={snoozeLabel} />
+            <Button variant="secondary" size="sm" fullWidth={false} title={snoozeLabel} onPress={() => { setChooseOpen(false); onSnooze(); }} accessibilityLabel={snoozeLabel} />
           </View>
         </View>
       </BottomSheet>

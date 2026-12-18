@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Type from '../Type';
 import Icon from '../Icon';
-import Press from '../Press';
 import { spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { toEnergy, energyUnitLabel } from '../../lib/format';
@@ -13,7 +12,7 @@ import * as haptics from '../../lib/haptics';
 import BottomSheet from '../BottomSheet';
 // M4 (audit 03b §3.3b): the save CTA rides the Button primitive's
 // idle → loading → success morph; the commit haptic is its success beat.
-import Button, { TextAction } from '../Button';
+import Button from '../Button';
 import Chip from '../Chip';
 import CollapsibleSection from '../CollapsibleSection';
 import SectionLabel from '../SectionLabel';
@@ -686,8 +685,11 @@ export default function FoodDetailSheet({
                       : 'Set the time you ate this'}
                   />
                   {eatenAt != null ? (
-                    <TextAction
-                      label="Clear"
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      fullWidth={false}
+                      title="Clear"
                       onPress={() => { haptics.selection(); setEatenAt(null); }}
                       accessibilityLabel="Clear the eaten time"
                     />
@@ -707,20 +709,33 @@ export default function FoodDetailSheet({
                 selection mode with this entry pre-selected (DiaryScreen
                 wires onSelectEntries to enterSelection(editSheet.entry) --
                 no new state, no second selection mechanism). */}
-            {mode === 'edit' && onSelectEntries ? (
-              <Press
-                label="Select entries"
-                onPress={() => { haptics.selection(); onSelectEntries(); }}
-                accessibilityHint="Choose this and other entries to move to a meal, copy to today or save as a meal"
-                style={styles.glyph}
-              >
-                <Icon name="checkbox-outline" role="control" color={t.colors.textSecondary} />
-              </Press>
-            ) : null}
-            {mode === 'edit' && onDelete ? (
-              <Press label="Remove entry" onPress={handleDelete} style={styles.glyph}>
-                <Icon name="trash-outline" role="control" color={t.colors.error} />
-              </Press>
+            {/* Operability review (fault 3): the select and bin icons had no words. Each is now the kit's compact
+                outlined button with its word; Delete keeps the error ink so the destructive one still reads as such. */}
+            {(mode === 'edit' && onSelectEntries) || (mode === 'edit' && onDelete) ? (
+              <View style={styles.tools} testID="food-sheet-tools">
+                {mode === 'edit' && onSelectEntries ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    title="Select"
+                    onPress={() => { haptics.selection(); onSelectEntries(); }}
+                    accessibilityLabel="Select entries"
+                    accessibilityHint="Choose this and other entries to move to a meal, copy to today or save as a meal"
+                  />
+                ) : null}
+                {mode === 'edit' && onDelete ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    title="Delete"
+                    textStyle={{ color: t.colors.error }}
+                    onPress={handleDelete}
+                    accessibilityLabel="Delete entry"
+                  />
+                ) : null}
+              </View>
             ) : null}
             <Button
               title="Cancel"
@@ -790,13 +805,10 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', minHeight: touchTarget.minimum,
   },
   actions: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm,
   },
-  // A bare glyph on a full 48 dp target (select, remove): no box around it.
-  glyph: {
-    width: touchTarget.minimum, height: touchTarget.minimum,
-    alignItems: 'center', justifyContent: 'center',
-  },
+  // Select and Delete sit on their own line above Cancel and Save, so the main pair keeps its room.
+  tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, flexBasis: '100%' },
   cancel: { minHeight: touchTarget.minimum },
   // The primary variant as the house draws it; this only fills the row.
   save: { flex: 1, minHeight: touchTarget.minimum },

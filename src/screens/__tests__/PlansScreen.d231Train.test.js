@@ -1111,10 +1111,10 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     expect(summary.findAll((n) => n.props?.accessibilityLabel === 'Repeat Upper A')).toHaveLength(0);
     const { touchTarget } = require('../../styles/layout');
     const repeat = findByLabel(tree, 'Repeat Upper A').find((n) => typeof n.props.onPress === 'function');
-    // The text action is 20 dp drawn; the rest of the 48 dp is its hit slop.
+    // RE-POINTED (kit pass on the tab roots): "Repeat" is the compact outlined button, 34 dp drawn (was a 20 dp word); the rest of the 48 dp is its hit slop.
     const slop = repeat.props.hitSlop;
     const extra = typeof slop === 'number' ? slop * 2 : ((slop?.top ?? 0) + (slop?.bottom ?? 0));
-    expect(20 + extra).toBeGreaterThanOrEqual(touchTarget.minimum);
+    expect(34 + extra).toBeGreaterThanOrEqual(touchTarget.minimum);
   });
 
   test('Repeat asks the same readiness question as Today\'s Start workout; Skip then starts the routine\'s full exercises', async () => {

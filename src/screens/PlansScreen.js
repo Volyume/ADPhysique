@@ -113,7 +113,7 @@ function CompactPlanRow({
       </Press>
       {onSetActive ? (
         <Button
-          variant="tertiary"
+          variant="secondary"
           size="sm"
           fullWidth={false}
           title="Set active"
@@ -1577,6 +1577,7 @@ export default function PlansScreen({ navigation }) {
                   sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} exercises` : undefined}
                   onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
                   action="Options"
+                  actionKind="link"
                   onAction={() => handleTemplateOptions(routine)}
                 />
               )) : (

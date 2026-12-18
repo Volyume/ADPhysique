@@ -121,9 +121,10 @@ import MealSection, { usualPortionText } from '../components/food/MealSection';
 import { friendlyFoodName } from '../components/food/EntryRow';
 import ScreenHeader from '../components/ScreenHeader';
 import { tabRootContentStyle } from '../components/Page';
-import Button, { TextAction, SecondaryButton } from '../components/Button';
+import Button, { SecondaryButton } from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
+import { SectionLink } from '../components/SectionHeader';
 import Icon, { textIconScale } from '../components/Icon';
 import { NavRow } from '../components/NavRow';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
@@ -1889,9 +1890,14 @@ export default function DiaryScreen({ navigation, route }) {
   // the row; with both inline, "Yesterday," / "Tomorrow," did not fit the room left and broke mid-word.
   const pagerLarge = pagerFontScale > 1.3;
   const jumpToToday = (
-    <Press label="Jump to today" onPress={() => { haptics.selection(); gotoToday(); }} style={styles.dayPagerNav}>
-      <Type role="detail">Today</Type>
-    </Press>
+    <Button
+      variant="secondary"
+      size="sm"
+      fullWidth={false}
+      title="Today"
+      onPress={() => { haptics.selection(); gotoToday(); }}
+      accessibilityLabel="Jump to today"
+    />
   );
 
   return (
@@ -1949,9 +1955,18 @@ export default function DiaryScreen({ navigation, route }) {
           <Press label="Next day" onPress={gotoTomorrow} style={styles.dayPagerNav}>
             <Icon name="chevron" role="control" color={t.colors.textMuted} />
           </Press>
-          {!isViewingToday && !pagerLarge ? jumpToToday : null}
         </View>
-        {!isViewingToday && pagerLarge ? <View style={styles.jumpTodayRow}>{jumpToToday}</View> : null}
+        {/* Operability review (fault 1): copy a day and saved meals were reachable only by holding the date. The link
+            carries the sheet's own title ("Day tools"); the hold stays as the shortcut. "Today" jumps back from another day. */}
+        <View style={styles.jumpTodayRow}>
+          {!isViewingToday ? jumpToToday : <View />}
+          <SectionLink
+            label="Day tools"
+            accessibilityLabel="Day tools. Copy from another day, and meals."
+            onPress={() => { haptics.selection(); openDiaryActions(); }}
+            testID="diary-day-tools-link"
+          />
+        </View>
 
         <View style={styles.macroRingsWrap}>
           {/* The day's summary is the one approved panel in every state (LOC-1119, D2): the target form when
@@ -2090,7 +2105,7 @@ export default function DiaryScreen({ navigation, route }) {
               <Button
                 title="Copy yesterday"
                 icon="copy-outline"
-                variant="tertiary"
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
                 onPress={() => copyFromDate(shiftDate(selectedDate, -1))}
@@ -2146,9 +2161,11 @@ export default function DiaryScreen({ navigation, route }) {
                 meal). It extends today's ladder by one; Day tools -> Meals
                 sets the standing number. */}
             {!selectionMode ? (
-              <TextAction
-                label="Add another meal"
-                icon="add"
+              <Button
+                variant="secondary"
+                size="sm"
+                fullWidth={false}
+                title="Add another meal"
                 onPress={() => { lightTap(); setAddedMeals((n) => n + 1); }}
                 style={styles.addMealRow}
                 accessibilityLabel="Add another meal"
@@ -2249,7 +2266,7 @@ export default function DiaryScreen({ navigation, route }) {
               A gentle reminder at your usual meal times can make logging easier. You choose the times, and you can turn it off any time.
             </Type>
             <View style={styles.offCardRow}>
-              <TextAction label="Not now" onPress={dismissMealReminderOffer} accessibilityLabel="Not now" />
+              <Button variant="secondary" size="sm" fullWidth={false} title="Not now" onPress={dismissMealReminderOffer} accessibilityLabel="Not now" />
               <SecondaryButton
                 label="Set up reminders"
                 // NotificationSettings lives in ProfileStack, so this diary
@@ -2273,7 +2290,7 @@ export default function DiaryScreen({ navigation, route }) {
               Share barcode fixes? This helps food searches improve for everyone. It is off by default and you choose.
             </Type>
             <View style={styles.offCardRow}>
-              <TextAction label="Not now" onPress={onDismissOffCard} accessibilityLabel="Not now" />
+              <Button variant="secondary" size="sm" fullWidth={false} title="Not now" onPress={onDismissOffCard} accessibilityLabel="Not now" />
               <SecondaryButton
                 label="Sharing settings"
                 // F4 (audit NAV-3): SettingsPrivacy lives in ProfileStack; the
@@ -2486,7 +2503,7 @@ const styles = StyleSheet.create({
   dayPagerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: redesignTokens.space.xxs, marginBottom: redesignTokens.space.sm },
   dayPagerNav: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   dateRow: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.sm },
-  jumpTodayRow: { alignItems: 'center', marginBottom: redesignTokens.space.sm },
+  jumpTodayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: redesignTokens.space.sm, marginBottom: redesignTokens.space.sm },
   dateLabel: { flexShrink: 1, textAlign: 'center' },
   selCancel: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   selAction: { flex: 1, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', gap: redesignTokens.space.xs },
@@ -2533,7 +2550,7 @@ const styles = StyleSheet.create({
   offCardText: { marginTop: redesignTokens.space.xs },
   offCardRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: redesignTokens.space.sm, flexWrap: 'wrap' },
   // D230 R11: layout only; the house outline Button owns its look.
-  addMealRow: { minHeight: touchTarget.minimum, alignSelf: 'flex-start' },
+  addMealRow: { alignSelf: 'flex-start' },
   actionRow: { marginBottom: redesignTokens.space.md },
 });
 

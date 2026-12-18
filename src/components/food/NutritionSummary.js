@@ -211,7 +211,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
   const targetAction = onTargetPress ? (
     <Button
       title="Nutrition targets"
-      variant="tertiary"
+      variant="secondary"
       size="sm"
       fullWidth={false}
       onPress={onTargetPress}
@@ -288,11 +288,11 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         ) : null}
         <View style={styles.fullActions}>
           {onOpenBreakdown && loggedAnything ? (
-            <Button title="By meal" variant="tertiary" size="sm" fullWidth={false} onPress={onOpenBreakdown} accessibilityLabel="Show the day's breakdown by meal" />
+            <Button title="By meal" variant="secondary" size="sm" fullWidth={false} onPress={onOpenBreakdown} accessibilityLabel="Show the day's breakdown by meal" />
           ) : null}
           {targetAction}
           {loggedAnything ? (
-            <Button title="Show less" variant="tertiary" size="sm" fullWidth={false} onPress={() => setOpen(false)} accessibilityLabel="Show the short summary" />
+            <Button title="Show less" variant="secondary" size="sm" fullWidth={false} onPress={() => setOpen(false)} accessibilityLabel="Show the short summary" />
           ) : null}
         </View>
         {footer ? <View style={styles.footer}>{footer}</View> : null}

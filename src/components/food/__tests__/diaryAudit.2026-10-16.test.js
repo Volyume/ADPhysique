@@ -252,7 +252,7 @@ describe('items 6, 7 and 13: the edit sheet', () => {
     const onDelete = jest.fn(() => Promise.reject(new Error('disk')));
     const spy = jest.spyOn(require('../../AppAlert'), 'appAlert').mockImplementation(() => {});
     const tree = sheet({ onClose, onDelete });
-    await act(async () => { pressables(tree, (l) => l === 'Remove entry')[0].props.onPress(); });
+    await act(async () => { pressables(tree, (l) => l === 'Delete entry')[0].props.onPress(); });
     expect(spy).not.toHaveBeenCalled();
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
@@ -265,7 +265,7 @@ describe('items 6, 7 and 13: the edit sheet', () => {
     const onDelete = jest.fn(async () => {});
     const spy = jest.spyOn(require('../../AppAlert'), 'appAlert').mockImplementation(() => {});
     const tree = sheet({ onClose, onDelete });
-    await act(async () => { pressables(tree, (l) => l === 'Remove entry')[0].props.onPress(); });
+    await act(async () => { pressables(tree, (l) => l === 'Delete entry')[0].props.onPress(); });
     expect(spy).not.toHaveBeenCalled();
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);

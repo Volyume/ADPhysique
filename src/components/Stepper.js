@@ -133,7 +133,7 @@ export default function Stepper({
         <Ionicons
           name="remove"
           size={sizeStyle.icon}
-          color={atMin ? t.colors.textDisabled : t.colors.textPrimary}
+          color={atMin ? t.colors.textMuted : t.colors.textPrimary}
         />
       </PressableCard>
       {centre ? (
@@ -161,7 +161,7 @@ export default function Stepper({
         <Ionicons
           name="add"
           size={sizeStyle.icon}
-          color={atMax ? t.colors.textDisabled : t.colors.textPrimary}
+          color={atMax ? t.colors.textMuted : t.colors.textPrimary}
         />
       </PressableCard>
     </View>
@@ -210,7 +210,9 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     backgroundColor: 'transparent',
   },
-  btnDisabled: { opacity: 0.5 },
+  // Disabled keeps its glyph legible: the box softens a little and the glyph reads muted, so a stepper at its
+  // limit is a dimmed minus or plus, never an empty square (operability review fault 6).
+  btnDisabled: { opacity: 0.7 },
   // `centre` only: the caller's node fills the space between the buttons.
   centreSlot: { flex: 1, minWidth: touchTarget.minimum * 2, justifyContent: 'center' },
   // onValuePress only: the value is a full-height control between the two

@@ -281,7 +281,8 @@ describe('(b) the primary names the meal', () => {
     expect(text).not.toContain('Add to Meal 1');
     const meal = blockText(hostByTestID(tree, 'food-sheet-meal'));
     expect(meal.indexOf('Eaten at')).toBeGreaterThan(meal.indexOf('Meal 1'));
-    expect(byLabel(tree, 'Remove entry')).toBeTruthy();
+    // RE-POINTED (kit pass on the tab roots): the sheet's bin icon is now a compact "Delete" button, so its spoken name is "Delete entry" (was "Remove entry").
+    expect(byLabel(tree, 'Delete entry')).toBeTruthy();
   });
 });
 

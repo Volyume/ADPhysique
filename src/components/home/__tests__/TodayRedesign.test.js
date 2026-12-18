@@ -396,9 +396,15 @@ describe('source guards', () => {
 
   test('Start workout is the only place the redesigned Today draws a filled button (item 50)', () => {
     // Every Button in the redesigned path: the hero's one primary, the weigh-in sheet's Save weight, EmptyState's own.
-    expect(read('components/home/TodayHero.js').match(/<Button\b/g)).toHaveLength(1);
+    // RE-POINTED (kit pass on the tab roots): the hero's second choice ("Do another session") is the kit's secondary
+    // Button, and TodayTextAction draws the compact secondary Button; neither is filled, so Start workout stays the only one.
+    const hero = read('components/home/TodayHero.js');
+    expect(hero.match(/<Button\b/g)).toHaveLength(2);
+    expect(hero.match(/<Button\s+variant="secondary"/g)).toHaveLength(1);
     expect(read('components/home/TodayRedesign.js')).not.toMatch(/<Button\b/);
-    expect(read('components/home/TodayDesign.js')).not.toMatch(/<Button\b/);
+    const design = read('components/home/TodayDesign.js');
+    expect(design.match(/<Button\b/g)).toHaveLength(1);
+    expect(design).toMatch(/<Button\s+variant="secondary"\s+size="sm"/);
     // The redesigned strip draws no Button in its rows; its one Button is the Morning weight sheet's "Save weight"
     // (the frame's sheet action), inside the BottomSheet and never on the Today page itself (LOC-855 Q3). The other
     // Buttons in the file belong to the flag-off layout's own rows.

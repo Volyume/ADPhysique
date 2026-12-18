@@ -27,6 +27,8 @@ import * as haptics from '../lib/haptics';
 import PressableCard from './PressableCard';
 import Press from './Press';
 import TextBesideAction from './TextBesideAction';
+import Button from './Button';
+import { SectionLinkFace } from './SectionHeader';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 // CP-10 batch G (2026-07-11): sibling function-component scope (not
@@ -42,7 +44,9 @@ export function NavRow({
   // text action on the row's own end (a SIBLING of the pressable body, never nested: AX-11), `chevron={false}` drops
   // the chevron, `first` drops the top hairline of the first row in a list or panel, `inPanel` reads the panel's
   // hairline, `expanded` marks a row that opens a list in place. An absent `icon` draws no glyph, as the approved Manage programme rows do.
-  leading, action, onAction, chevron = true, first = false, inPanel = false, expanded,
+  // `actionKind`: 'button' (default) is an action that does something in place, drawn as the kit's compact outlined
+  // button ("Repeat"); 'link' is a word that goes somewhere, drawn as the kit's link with its chevron ("Options").
+  leading, action, onAction, actionKind = 'button', chevron = true, first = false, inPanel = false, expanded,
   // LOC-866: a spoken name that says more than "label. sub" (a decision row names the week it opens).
   accessibilityLabel,
 }) {
@@ -64,9 +68,7 @@ export function NavRow({
     // the row reflows (text wraps whole) instead of cutting at large text.
     const label_ = designRole('label', t.colors.textPrimary);
     const detail_ = designRole('detail', t.colors.textMuted);
-    // D4 (LOC-881 pass 2): the row's trailing text action is the approved TextAction, the ink `action` role.
-    // A link is muted and an action is ink; this was the muted `link` role, which drew "Repeat" and "Start" as links.
-    const action_ = designRole('action', t.colors.textPrimary);
+    // Kit fix (tab roots): a trailing action is a compact outlined button, a trailing link is the kit link with its chevron.
     const ruleColour = inPanel ? redesignTokens.color.lineInPanel : t.colors.borderSubtle;
     const body = (
       <>
@@ -87,9 +89,22 @@ export function NavRow({
           style={[styles.designRowAction, first ? styles.designRowFirst : { borderTopColor: ruleColour }]}
           gap={redesignTokens.space.md - 1}
           action={(
-            <Press label={`${action} ${label}`} onPress={onAction} visual={20} style={[styles.designAction, stacked && styles.designActionStacked]}>
-              <Text maxFontSizeMultiplier={action_.maxFontSizeMultiplier} style={action_.style}>{action}</Text>
-            </Press>
+            actionKind === 'link' ? (
+              <Press label={`${action} ${label}`} onPress={onAction} visual={20} style={[styles.designAction, stacked && styles.designActionStacked]}>
+                <SectionLinkFace label={action} />
+              </Press>
+            ) : (
+              <View style={[styles.designAction, stacked && styles.designActionStacked]}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  title={action}
+                  onPress={onAction}
+                  accessibilityLabel={`${action} ${label}`}
+                />
+              </View>
+            )
           )}
         >
           <PressableCard

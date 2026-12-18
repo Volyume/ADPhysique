@@ -20,6 +20,8 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Icon, { ICON_MEANING, ICON_ROLES, textIconScale } from '../Icon';
 import Text from '../Text';
 import PressableCard from '../PressableCard';
+import Button from '../Button';
+import { SectionLinkFace } from '../SectionHeader';
 import { designRole } from '../../styles/designRole';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../styles/theme';
@@ -55,22 +57,22 @@ export function TodayPanel({ children, style, testID }) {
 }
 
 /**
- * A quiet inline action ("+ Log weight"): glyph and words, a 44 dp hit area.
- * It wraps under its label when the row is too narrow (S2).
+ * An action that does something in place at the end of a row or card ("Log food", "Edit", "Check in",
+ * "Dismiss"): the kit's one compact outlined button (Button, secondary, small), so a tappable word is never
+ * drawn as bare bold text. Its touch area is grown to 48 dp by Button itself. `icon` is kept for the callers
+ * that still pass it and is not drawn: the words carry the action.
  */
-export function TodayTextAction({ label, icon = 'add', onPress, accessibilityLabel, testID }) {
+export function TodayTextAction({ label, onPress, accessibilityLabel, testID }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel || label}
-      hitSlop={pv.hit.slop(44)}
+    <Button
+      variant="secondary"
+      size="sm"
+      fullWidth={false}
+      title={label}
       onPress={onPress}
+      accessibilityLabel={accessibilityLabel || label}
       testID={testID}
-      style={styles.textAction}
-    >
-      {icon ? <Icon name={icon} role="inline" color={pv.color.ink} /> : null}
-      <DesignText role="action">{label}</DesignText>
-    </Pressable>
+    />
   );
 }
 
@@ -157,8 +159,7 @@ export function TodayAttentionRow({
         <DesignText role="sub" style={styles.attentionText} numberOfLines={wrap ? undefined : 2}>{text}</DesignText>
         {actionLabel ? (
           <View style={styles.attentionAction}>
-            <DesignText role="action">{actionLabel}</DesignText>
-            <Icon name="chevron" role="inline" color={pv.color.muted} />
+            <SectionLinkFace label={actionLabel} />
           </View>
         ) : null}
       </PressableCard>
@@ -193,7 +194,6 @@ export function TodayChip({ line, onPress, accessibilityLabel }) {
 
 const styles = StyleSheet.create({
   panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: pv.space.md, paddingVertical: pv.space.hair * 2 },
-  textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs, flexShrink: 1 },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: pv.space.md, paddingVertical: pv.space.sm },
   rowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: pv.color.line },
   rowRuleInPanel: { borderTopColor: pv.color.lineInPanel },

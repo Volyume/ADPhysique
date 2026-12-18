@@ -1,6 +1,6 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Type from './Type';
-import Press from './Press';
+import Button from './Button';
 import TextBesideAction from './TextBesideAction';
 import { usePageSide } from './Page';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
@@ -35,9 +35,9 @@ export default function HintCaption({ text, onDismiss, style }) {
     <TextBesideAction
       style={[styles.row, { paddingHorizontal: side }, style]}
       action={(
-        <Press onPress={onDismiss} visual={24} label="Got it, dismiss this hint" style={[styles.dismiss, stacked && styles.dismissStacked]}>
-          <Type role="action">Got it</Type>
-        </Press>
+        <View style={[styles.dismiss, stacked && styles.dismissStacked]}>
+          <Button variant="secondary" size="sm" fullWidth={false} title="Got it" onPress={onDismiss} accessibilityLabel="Got it, dismiss this hint" />
+        </View>
       )}
     >
       <Type role="sub" tone="muted">{text}</Type>
@@ -50,8 +50,8 @@ const styles = StyleSheet.create({
     paddingTop: pv.space.xs,
     paddingBottom: pv.space.sm,
   },
-  // The drawn control is 24 tall; Press grows its target to 48 through the hit slop, so the row does not grow.
-  dismiss: { minHeight: 24, paddingHorizontal: pv.space.sm, alignItems: 'center', justifyContent: 'center' },
+  // "Got it" only hides the hint: the kit's compact outlined button. Button grows its own target to 48 dp.
+  dismiss: { alignItems: 'center', justifyContent: 'center' },
   // Under the words the action starts at the text's own left edge.
-  dismissStacked: { paddingHorizontal: 0 },
+  dismissStacked: { alignItems: 'flex-start' },
 });
