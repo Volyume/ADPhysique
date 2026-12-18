@@ -453,6 +453,9 @@ function SessionSheets({
             <>
               <SheetHead title={exercise?.name} />
               <View style={styles.rows}>
+                {/* Slice 4 (2026-12-18): the rows are grouped under three plain headings so a lifter can find a row by what it
+                    acts on. Wording, handlers and the order inside each group are as they were. */}
+                <Type role="detailSmall" tone="muted" accessibilityRole="header" style={styles.groupHead}>This exercise</Type>
                 {/* LOC-1100 (owner: reserve overflow menus for genuinely secondary actions): ONE level. The
                     actions the old second menu held (film, remove a set, the rest timer) are rows of this list,
                     built by the screen from what can act now; Previous exercise is a button on the card. */}
@@ -508,26 +511,6 @@ function SessionSheets({
                   }}
                   a11y={exercise?.name ? `I cannot do ${exercise.name} today` : 'I cannot do this exercise today'}
                 />
-                <OptionRow
-                  icon="add-circle-outline"
-                  label="Add exercise"
-                  a11y="Add exercise to workout"
-                  onPress={() => { setShowOverflow(false); openAddExercisePicker(); }}
-                />
-                {/* R3 rebuild (founder ruling 2026-07-12): beginner education
-                    left the set card for this named row - the card carries the
-                    set, never a lesson. Same glossary copy, on demand. */}
-                <OptionRow
-                  icon="help-circle-outline"
-                  label="How logging works"
-                  onPress={() => {
-                    setShowOverflow(false);
-                    appAlert(
-                      'How logging works',
-                      `${GLOSSARY.rep} ${GLOSSARY.set} Enter weight and reps, then tap the check when done. Tap the exercise name to see its info and form tips. Use exercise options for warm-ups, swaps and session settings.`,
-                    );
-                  }}
-                />
                 {/* D220 addendum 10: the exercise's rest length lives here,
                     off the card (a grouped station rests by the group). */}
                 {currentSGI == null ? (
@@ -536,13 +519,6 @@ function SessionSheets({
                     label="Rest length"
                     a11y={`Rest length for ${exercise?.name ?? 'this exercise'}`}
                     onPress={() => { setShowOverflow(false); setShowRestLengthFor(currentExerciseIndex); }}
-                  />
-                ) : null}
-                {workoutExercises.length > 1 ? (
-                  <OptionRow
-                    icon="reorder-three-outline"
-                    label="Reorder exercises"
-                    onPress={() => { setShowOverflow(false); setShowReorderSheet(true); }}
                   />
                 ) : null}
                 {/* D9: per-exercise "log per side" preference. Shown only for
@@ -577,6 +553,26 @@ function SessionSheets({
                     onPress={() => { setShowOverflow(false); handleTogglePair(); }}
                   />
                 ) : null}
+                <OptionRow
+                  icon="trash-outline"
+                  label="Remove exercise"
+                  a11y="Remove exercise from workout"
+                  onPress={() => { setShowOverflow(false); handleRemoveExercise(); }}
+                />
+                <Type role="detailSmall" tone="muted" accessibilityRole="header" style={styles.groupHead}>This workout</Type>
+                <OptionRow
+                  icon="add-circle-outline"
+                  label="Add exercise"
+                  a11y="Add exercise to workout"
+                  onPress={() => { setShowOverflow(false); openAddExercisePicker(); }}
+                />
+                {workoutExercises.length > 1 ? (
+                  <OptionRow
+                    icon="reorder-three-outline"
+                    label="Reorder exercises"
+                    onPress={() => { setShowOverflow(false); setShowReorderSheet(true); }}
+                  />
+                ) : null}
                 {!timeCrunchActive && workoutExercises.length > currentExerciseIndex + 1 ? (
                   <OptionRow
                     icon="timer-outline"
@@ -605,11 +601,20 @@ function SessionSheets({
                     onPress={() => { setShowOverflow(false); onOpenClips(); }}
                   />
                 ) : null}
+                <Type role="detailSmall" tone="muted" accessibilityRole="header" style={styles.groupHead}>Help</Type>
+                {/* R3 rebuild (founder ruling 2026-07-12): beginner education
+                    left the set card for this named row - the card carries the
+                    set, never a lesson. Same glossary copy, on demand. */}
                 <OptionRow
-                  icon="trash-outline"
-                  label="Remove exercise"
-                  a11y="Remove exercise from workout"
-                  onPress={() => { setShowOverflow(false); handleRemoveExercise(); }}
+                  icon="help-circle-outline"
+                  label="How logging works"
+                  onPress={() => {
+                    setShowOverflow(false);
+                    appAlert(
+                      'How logging works',
+                      `${GLOSSARY.rep} ${GLOSSARY.set} Enter weight and reps, then tap the check when done. Tap the exercise name to see its info and form tips. Use exercise options for warm-ups, swaps and session settings.`,
+                    );
+                  }}
                 />
               </View>
             </>
@@ -834,6 +839,7 @@ const styles = StyleSheet.create({
   sheetScrollBody: { paddingHorizontal: pv.space.lg, paddingBottom: pv.space.lg },
   explainer: { marginTop: pv.space.xs },
   rows: { marginTop: pv.space.sm },
+  groupHead: { marginTop: pv.space.md, marginBottom: pv.space.xs },
   row: {
     minHeight: 56,
     flexDirection: 'row',

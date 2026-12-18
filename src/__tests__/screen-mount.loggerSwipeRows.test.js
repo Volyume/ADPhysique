@@ -300,3 +300,25 @@ describe('slice 3: jump away and back, and a restart', () => {
     });
   });
 });
+
+// ─── Slice 4 (2026-12-18): the More sheet is grouped ────────────────────────────────────────────────────────────────
+describe('slice 4: the More sheet groups its rows', () => {
+  beforeEach(async () => { await require('@react-native-async-storage/async-storage').default.clear(); });
+  test('three headings, in order, with the rows under the right one and Remove exercise last of its group', async () => {
+    await withScreen(baseState(0, 3), async (tree) => {
+      const more = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-section-more' && typeof n.props.onPress === 'function')[0];
+      await TestRenderer.act(async () => { more.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); });
+      const json = JSON.stringify(tree.toJSON());
+      const marks = ['This exercise', 'Swap exercise', 'Remove exercise', 'This workout', 'Add exercise', 'Reorder exercises', 'Help', 'How logging works'].map((t) => [t, json.lastIndexOf('"' + t + '"')]);
+      const pos = Object.fromEntries(marks);
+      expect(pos['This exercise']).toBeGreaterThan(-1);
+      expect(pos['This exercise']).toBeLessThan(pos['Swap exercise']);
+      expect(pos['Swap exercise']).toBeLessThan(pos['Remove exercise']);
+      expect(pos['Remove exercise']).toBeLessThan(pos['This workout']);
+      expect(pos['This workout']).toBeLessThan(pos['Add exercise']);
+      expect(pos['Add exercise']).toBeLessThan(pos['Reorder exercises']);
+      expect(pos['Reorder exercises']).toBeLessThan(pos.Help);
+      expect(pos.Help).toBeLessThan(pos['How logging works']);
+    });
+  });
+});
