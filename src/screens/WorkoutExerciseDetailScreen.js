@@ -221,8 +221,8 @@ export default function WorkoutExerciseDetailScreen() {
   const [metric, setMetric] = useState(null);
   const [rangeKey, setRangeKey] = useState('3m');
   const chart = useMemo(() => buildChartModel({
-    sets: priorSets || [], exerciseId: exerciseId || 'x', loadSemantics, exerciseType: kind === 'weight_reps' ? 'weight_reps' : kind, metric, rangeKey,
-  }), [priorSets, exerciseId, loadSemantics, kind, metric, rangeKey]);
+    sets: priorSets || [], exerciseId: exerciseId || 'x', loadSemantics, exerciseType: kind === 'weight_reps' ? 'weight_reps' : kind, metric, rangeKey, units: unit,
+  }), [priorSets, exerciseId, loadSemantics, kind, metric, rangeKey, unit]);
 
   const resolvedFocus = useMemo(() => resolveFocus(historyModel.history, focus), [historyModel, focus]);
 

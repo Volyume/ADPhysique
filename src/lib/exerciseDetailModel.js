@@ -18,6 +18,7 @@
  * to the logger through workoutDetailBridge.
  */
 import { buildExerciseMetricSeries } from './liftProgress';
+import { isPounds, kgToUnit, unitWord } from './gymLoad';
 import { formatDate, formatRange } from './displayFormat';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -94,13 +95,15 @@ function shortDate(ms) {
  * @param {string} [args.metric]         wanted metric; falls back to the first on offer
  * @param {string} [args.rangeKey]       a CHART_RANGES key (default '3m')
  * @param {number} [args.now]
+ * @param {'kg'|'lbs'} [args.units]       the lifter's GYM unit (gymLoad.gymUnitFor); stored kilograms are converted at display
  * @returns {{
  *   sessionCount: number, enough: boolean, metrics: Array<{ key: string, label: string }>,
  *   metric: string|null, rangeKey: string, points: Array<{ value: number, label: string, sessionKey: string, at: number }>,
- *   latestIndex: number, unit: 'kg'|'reps' }}
+ *   latestIndex: number, unit: 'kg'|'lb'|'reps' }}
  */
 export function buildChartModel({
   sets, exerciseId = 'x', loadSemantics = 'total', exerciseType = 'weight_reps', metric = null, rangeKey = '3m', now = Date.now(),
+  units = 'kg',
 } = {}) {
   const empty = {
     sessionCount: 0, enough: false, metrics: [], metric: null, rangeKey, points: [], latestIndex: -1, unit: 'kg',
@@ -124,11 +127,14 @@ export function buildChartModel({
   const chosen = metrics.find((m) => m.key === metric)?.key ?? metrics[0]?.key ?? null;
   const range = CHART_RANGES.find((r) => r.key === rangeKey) ?? CHART_RANGES[0];
   if (!enough || !chosen) return { ...empty, sessionCount, metrics, metric: chosen, rangeKey: range.key };
+  // N-07: load figures (estimated max, heaviest, volume) are stored in kilograms and shown in the lifter's gym unit,
+  // to one decimal in pounds like the set rows beside the chart; reps are unitless.
+  const asGymUnit = (kg) => (isPounds(units) ? Math.round(kgToUnit(kg, 'lbs') * 10) / 10 : kg);
   const cutoff = range.ms == null ? 0 : now - range.ms;
   const points = [];
   sessions.forEach((session, i) => {
     if (session.at < cutoff) return;
-    points.push({ value: series[chosen][i], label: shortDate(session.at), sessionKey: session.key, at: session.at });
+    points.push({ value: chosen === 'reps' ? series[chosen][i] : asGymUnit(series[chosen][i]), label: shortDate(session.at), sessionKey: session.key, at: session.at });
   });
   return {
     sessionCount,
@@ -138,7 +144,7 @@ export function buildChartModel({
     rangeKey: range.key,
     points,
     latestIndex: points.length - 1,
-    unit: chosen === 'reps' ? 'reps' : 'kg',
+    unit: chosen === 'reps' ? 'reps' : unitWord(units),
   };
 }
 

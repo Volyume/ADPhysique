@@ -25,6 +25,7 @@ import { plateCaption } from '../../lib/plateCaption';
 import { barKgFor } from '../../lib/warmupRamp';
 import { formatLoad } from '../../lib/displayFormat';
 import { buildCoachReportHtml } from '../../lib/coachReport';
+import { buildChartModel } from '../../lib/exerciseDetailModel';
 
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '../../..', rel), 'utf8');
 const plain = (s) => String(s).replace(/[\u00a0\u2009\u202f]/g, ' ');
@@ -167,11 +168,24 @@ describe('N4 every place a pounds user could still see "kg" as a literal', () =>
   // the gym unit nor a converter, and HistoryBody prints `${value} ${chart.unit}` in the tooltip, the caption and the
   // accessibility label. A pounds user reads sets and records in lb on the same screen and the History chart in kg
   // ("100 kg" beside "220.5 lb").
-  test.failing('FINDING N-07: the exercise History chart follows the lifter\'s gym unit', () => {
-    const src = read('src/screens/WorkoutExerciseDetailScreen.js');
-    const call = src.match(/buildChartModel\(\{[\s\S]*?\}\), \[/);
-    expect(call).not.toBeNull();
-    expect(call[0]).toMatch(/units|loadLb|kgToLb|loadIn/);
+  test('FINDING N-07: the exercise History chart follows the lifter\'s gym unit (repaired)', () => {
+    const NOW = Date.UTC(2026, 11, 10, 12);
+    const DAY = 86400000;
+    const rows = [[100, 30], [100, 20], [100, 10], [100, 2]].map(([w, d], i) => ({
+      workoutId: `w${i}`, weight: w, actualReps: 5, createdAt: NOW - d * DAY, setType: 'straight',
+    }));
+    // Hand: heaviest 100 kg = 100 / 0.45359237 = 220.462 lb -> 220.5 lb (one decimal, as the set rows beside it show).
+    const lb = buildChartModel({ sets: rows, now: NOW, rangeKey: 'all', metric: 'heaviest', units: 'lbs' });
+    expect(lb.unit).toBe('lb');
+    expect(lb.points.map((p) => p.value)).toEqual([220.5, 220.5, 220.5, 220.5]);
+    // Kilograms (the default) are exactly as stored; reps are unitless in either unit.
+    const kgModel = buildChartModel({ sets: rows, now: NOW, rangeKey: 'all', metric: 'heaviest' });
+    expect(kgModel.unit).toBe('kg');
+    expect(kgModel.points[0].value).toBe(100);
+    // The screen hands the gym unit (never the body-weight unit) to the model.
+    const screen = read('src/screens/WorkoutExerciseDetailScreen.js');
+    expect(screen).toMatch(/units: unit,/);
+    expect(screen).toMatch(/const unit = kind === 'weight_reps' \? gymUnitFor\(gymUnits\) : 'kg'/);
   });
 
   // Candidate 5: src/lib/settingsSearchIndex.js:45
