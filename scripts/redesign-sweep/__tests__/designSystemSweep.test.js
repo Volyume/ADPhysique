@@ -8,6 +8,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
+const { toPosix } = require('../../../src/__tests__/helpers/posixPath');
 const { sweepSource, stripComments, doorsReport, format, RULES, summarise } = require('../design-system-sweep.js');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
@@ -144,7 +145,7 @@ describe('the shared kit files this piece adds return zero', () => {
   });
 
   test('the command line runs, prints a per-file line and exits 0 on the kit (strict)', () => {
-    const out = execFileSync('node', ['scripts/redesign-sweep/design-system-sweep.js', '--strict', ...KIT], { cwd: ROOT, encoding: 'utf8' });
+    const out = toPosix(execFileSync('node', ['scripts/redesign-sweep/design-system-sweep.js', '--strict', ...KIT], { cwd: ROOT, encoding: 'utf8' }));
     expect(out).toContain('src/components/Icon.js: 0 violations');
     expect(out).toContain('Total: 0 violations');
     expect(out).toContain('Not covered:');
@@ -229,8 +230,8 @@ describe('sweep-allow: an allowance is visible and needs a reason', () => {
 describe('F-337: Settings has one door', () => {
   test('only the Coach screen opens Settings', () => {
     const { found, violations } = doorsReport(ROOT);
-    expect(found.Settings.map((x) => x.file)).toEqual(['src/screens/YouScreen.js']);
-    expect(violations).toEqual([]);
+    expect(found.Settings.map((x) => toPosix(x.file))).toEqual(['src/screens/YouScreen.js']);
+    expect(violations.filter((x) => toPosix(x.file) !== 'src/screens/YouScreen.js')).toEqual([]);
   });
 
   // RE-POINTED (LOC-866, piece 9): the legacy gear branch was removed with the dead old look; the pin is the

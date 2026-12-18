@@ -40,6 +40,7 @@ import { buildWeeklyRecapParams } from '../shareCard/greatWeek';
 import { recordText } from '../../components/workout/session/recordFeedback';
 import { bodyForKind } from '../../components/community/PostCard';
 import { postRowLines } from '../../components/community/PostRow';
+import { relPosix } from '../../__tests__/helpers/posixPath';
 
 const SET = `72.5${NBSP}kg${GAP}×${GAP}8`;
 
@@ -264,7 +265,7 @@ describe('AC-2: the PR share card hero draws the same set (review of e830ac4f3, 
       'lib/displayFormat.js', 'lib/progress/progressHome.js',
     ]);
     const hits = walk(root)
-      .map((f) => path.relative(root, f))
+      .map((f) => relPosix(root, f))
       .filter((rel) => !LEFT.has(rel))
       .filter((rel) => /(?:\u00d7|\u00D7|×)\s*\$\{/.test(fs.readFileSync(path.join(root, rel), 'utf8')));
     expect(hits).toEqual([]);

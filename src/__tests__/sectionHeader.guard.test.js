@@ -16,6 +16,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { relPosix } from './helpers/posixPath';
 
 const SRC = path.resolve(__dirname, '..');
 const SHARED = 'components/SectionHeader.js';
@@ -26,7 +27,7 @@ const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =
   if (e.isDirectory()) return e.name === '__tests__' || e.name === 'node_modules' ? [] : walk(p);
   return /\.js$/.test(e.name) ? [p] : [];
 });
-const rel = (p) => path.relative(SRC, p);
+const rel = (p) => relPosix(SRC, p);
 const code = (p) => fs.readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 const files = walk(SRC);
 

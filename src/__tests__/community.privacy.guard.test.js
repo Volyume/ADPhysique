@@ -39,6 +39,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { relPosix } = require('./helpers/posixPath');
 
 const ROOT = path.resolve(__dirname, '../..');
 const LIB_DIR = path.join(ROOT, 'src/lib/community');
@@ -265,7 +266,7 @@ describe('no Community file reads personal data', () => {
     expect(communityFiles().length).toBeGreaterThan(10);
   });
 
-  test.each(communityFiles().map((f) => [path.relative(ROOT, f), f]))(
+  test.each(communityFiles().map((f) => [relPosix(ROOT, f), f]))(
     '%s reads nothing personal',
     (rel, full) => {
       // validation.js IS the refusal list. It names every forbidden key

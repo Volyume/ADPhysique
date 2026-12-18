@@ -27,6 +27,7 @@
 const nodeCrypto = require('crypto');
 const nodeFs = require('fs');
 const nodePath = require('path');
+const { toPosix } = require('../../__tests__/helpers/posixPath');
 
 const mockStore = { files: new Map(), dirs: new Set() };
 const mockLogs = [];
@@ -478,7 +479,7 @@ describe('source guards: every reader goes through the producer', () => {
     }
     return out;
   }
-  const rel = (p) => nodePath.relative(root, p);
+  const rel = (p) => toPosix(nodePath.relative(root, p));
   const sources = walk(nodePath.join(root, 'src')).map((p) => [rel(p), nodeFs.readFileSync(p, 'utf8')]);
 
   test('only the producer builds a stored photo path (photoDir) besides the known name-only and existence readers', () => {

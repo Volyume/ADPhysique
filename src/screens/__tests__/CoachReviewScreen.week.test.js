@@ -232,8 +232,8 @@ describe('CoachReview week guards (source)', () => {
   test('every other CoachReview caller is a deliberate current-week entry (Recovery only)', () => {
     const { execSync } = require('child_process');
     const root = path.join(__dirname, '..', '..');
-    const hits = execSync(`grep -rn "navigate('CoachReview'" ${root} --include=*.js | grep -v __tests__ || true`, { encoding: 'utf8' })
-      .split('\n').filter(Boolean).map((l) => path.relative(root, l.split(':')[0]));
+    const hits = execSync(`grep -rn "navigate('CoachReview'" . --include=*.js | grep -v __tests__ || true`, { encoding: 'utf8', cwd: root })
+      .split('\n').filter(Boolean).map((l) => path.posix.normalize(l.split(':')[0]));
     expect(hits.sort()).toEqual(['screens/RecoveryScreen.js', 'screens/YouScreen.js']);
   });
 });

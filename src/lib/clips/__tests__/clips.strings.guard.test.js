@@ -27,6 +27,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { toPosix, relPosix } = require('../../../__tests__/helpers/posixPath');
 const {
   CLIP_STRINGS, settingsKeepSub, savedLine, keepRuleLine, primerBody, removeNowTitle, removeNowBody, stopKeepBody, clipRowTitle, clipDisplayName, clipCountLabel,
   summaryClipRowCopy, startA11yLabel, leadInLabel, leadInA11yLabel, lengthLabel,
@@ -135,7 +136,7 @@ describe('the new files', () => {
     expect(NEW_FILES.length).toBeGreaterThan(10);
   });
 
-  test.each(NEW_FILES.map((p) => [path.relative(SRC, p), p]))('%s has no em dash, "posing" or "physique"', (_name, p) => {
+  test.each(NEW_FILES.map((p) => [relPosix(SRC, p), p]))('%s has no em dash, "posing" or "physique"', (_name, p) => {
     const text = fs.readFileSync(p, 'utf8');
     for (const [re, label] of BANNED) {
       expect(`${label}: ${re.test(text)}`).toBe(`${label}: false`);
@@ -181,9 +182,9 @@ describe('video, never clip, in anything a person sees or hears', () => {
     return out;
   }
 
-  const SHOWN_FILES = NEW_FILES.filter((p) => !/\/lib\/clips\/store\.js$/.test(p) && !/\/lib\/clips\/index\.js$/.test(p));
+  const SHOWN_FILES = NEW_FILES.filter((p) => !/\/lib\/clips\/store\.js$/.test(toPosix(p)) && !/\/lib\/clips\/index\.js$/.test(toPosix(p)));
 
-  test.each(SHOWN_FILES.map((p) => [path.relative(SRC, p), p]))('%s: no literal with a space in it says clip', (_name, p) => {
+  test.each(SHOWN_FILES.map((p) => [relPosix(SRC, p), p]))('%s: no literal with a space in it says clip', (_name, p) => {
     const offenders = userFacingLiterals(fs.readFileSync(p, 'utf8')).filter((l) => /clip/i.test(l));
     expect(offenders).toEqual([]);
   });

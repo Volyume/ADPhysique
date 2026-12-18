@@ -12,6 +12,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { toPosix, relPosix } from '../../__tests__/helpers/posixPath';
 import { resolveTheme, redesignTokens, spacing } from '../theme';
 
 const SRC = path.resolve(__dirname, '../..');
@@ -44,8 +45,8 @@ describe('screenPadding is the page token (redesign on)', () => {
 describe('no second page-padding producer', () => {
   test('the token is defined once, and the width rule (360 and under) is written nowhere else', () => {
     const defs = files.filter((f) => /pageSide:\s*\(/.test(text(f)));
-    expect(defs.map((f) => path.relative(SRC, f))).toEqual(['styles/theme.js']);
-    const rule = files.filter((f) => /<=?\s*360\b/.test(text(f))).map((f) => path.relative(SRC, f));
+    expect(defs.map((f) => relPosix(SRC, f))).toEqual(['styles/theme.js']);
+    const rule = files.filter((f) => /<=?\s*360\b/.test(text(f))).map((f) => relPosix(SRC, f));
     expect(rule).toEqual(['styles/theme.js']);
   });
 
@@ -62,9 +63,9 @@ describe('no second page-padding producer', () => {
   test('no screen or component computes a page side of its own from the window width', () => {
     // A screen reads `t.screenPadding` or `usePageSide()`. Nothing else turns a width into a side padding.
     const offenders = files
-      .filter((f) => !/styles\/theme\.js$|components\/Page\.js$/.test(f))
+      .filter((f) => !/styles\/theme\.js$|components\/Page\.js$/.test(toPosix(f)))
       .filter((f) => /paddingHorizontal:\s*(?:width|windowWidth|screenWidth)\s*[<>]/.test(text(f)) || /(?:width|windowWidth)\s*(?:<|<=)\s*3[0-9]{2}\s*\?\s*(?:12|16|spacing\.(?:md|lg))\s*:\s*(?:16|20|24)/.test(text(f)))
-      .map((f) => path.relative(SRC, f));
+      .map((f) => relPosix(SRC, f));
     expect(offenders).toEqual([]);
   });
 });

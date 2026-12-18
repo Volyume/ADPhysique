@@ -16,6 +16,7 @@
 const { expandSharedScreens } = require('../../navigation/expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
+const { relPosix } = require('../../__tests__/helpers/posixPath');
 
 const ROOT = path.resolve(__dirname, '../../..');
 const NAV_PATH = path.join(ROOT, 'src/navigation/RootNavigator.js');
@@ -58,7 +59,7 @@ function collectNavigationTargets() {
           // Find the line number
           const before = text.slice(0, m.index);
           const line = (before.match(/\n/g) || []).length + 1;
-          refs.push({ file: path.relative(ROOT, dir), line, target });
+          refs.push({ file: relPosix(ROOT, dir), line, target });
         }
       }
       return;

@@ -46,6 +46,7 @@
 const { expandSharedScreens } = require('../expandSharedScreens');
 const fs = require('fs');
 const path = require('path');
+const { relPosix } = require('../../__tests__/helpers/posixPath');
 
 const { getShellTabs, getBarTabNames } = require('../shellTabs');
 const { resolveTabTarget, PROGRESS_ROOT } = require('../shellRouting');
@@ -154,7 +155,7 @@ describe('1. Five tabs in each shell', () => {
         if (e.isDirectory()) { if (e.name !== '__tests__' && e.name !== 'node_modules') walk(p); continue; }
         if (!e.name.endsWith('.js')) continue;
         const code = fs.readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-        if (/\bProgressTab\b/.test(code) && !ALLOWED.includes(path.relative(SRC, p).split(path.sep).join('/'))) offenders.push(path.relative(SRC, p));
+        if (/\bProgressTab\b/.test(code) && !ALLOWED.includes(path.relative(SRC, p).split(path.sep).join('/'))) offenders.push(relPosix(SRC, p));
       }
     };
     walk(SRC);
@@ -337,7 +338,7 @@ describe('4. Every jump into a tab names a route that tab registers', () => {
       if (!e.name.endsWith('.js')) continue;
       const code = fs.readFileSync(p, 'utf8');
       for (const m of code.matchAll(/navigateCrossTab\(\s*\w+\s*,\s*'(\w+Tab)'\s*,\s*'(\w+)'/g)) {
-        sites.push({ file: path.relative(SRC, p), tab: m[1], screen: m[2] });
+        sites.push({ file: relPosix(SRC, p), tab: m[1], screen: m[2] });
       }
     }
   };
