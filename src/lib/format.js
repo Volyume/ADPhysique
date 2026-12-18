@@ -228,8 +228,9 @@ export function minutes(n, opts = {}) {
 // ─── Gym load unit (kg ⇄ lb), converted HERE, at the producer (F-174) ───────
 // Every gym weight is STORED in kilograms (database, store, sync, engine).
 // `units` on kg(), kgByReps(), setParts() and loadIn() is the unit the person
-// reads gym weights in ('kg', or 'lbs'/'lb' for a pound user: gymUnitFor in
-// gymLoad.js maps the body-weight unit to it). A caller always hands in the
+// reads gym weights in ('kg', or 'lbs'/'lb' when the person chose Pounds for
+// the gym: the profile's gymUnits, read through gymUnitFor in gymLoad.js; never
+// the body-weight unit). A caller always hands in the
 // STORED kilograms; this file converts for pounds, so no screen, share card or
 // post has to remember to. Pounds are shown to one decimal at most.
 export const KG_PER_LB = 0.45359237;

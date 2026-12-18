@@ -103,6 +103,18 @@ export async function commitSessionStart({
 }
 
 /**
+ * The blank start every door shares (Today's no-programme card, Train's "Start a blank workout"): a workout with no
+ * routine and no exercises, no readiness ask, made the live one, then the logger opened by `openLogger` (the caller
+ * knows which stack's copy to open). Returns the created workout.
+ */
+export async function commitBlankStart({ userId, startWorkout, openLogger }) {
+  const workout = await createWorkout(userId, null, { intent: null });
+  startWorkout(workout, []);
+  openLogger(workout);
+  return workout;
+}
+
+/**
  * One live logger at a time (LOC-1025 review). ActiveWorkout is registered in
  * the Today and Train stacks, so a second start while a session runs would
  * mount a second logger on the same store and orphan the first workout. Every

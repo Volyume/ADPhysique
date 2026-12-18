@@ -14,7 +14,7 @@ import * as haptics from '../lib/haptics';
 // stores, keys and behaviour unchanged. There is no height unit setting
 // (Profile takes feet and inches or cm and saves cm either way, F-043, so the
 // choice there is the unit it is typed in; the metric/imperial switch in
-// onboarding is form-local state only), so no height row. LOC-1090 (F-174): gym weights follow the body unit in the logger: pounds when it is lb, kg for kg and stone.
+// onboarding is form-local state only), so no height row. LOC-1090 (F-174): gym weights have their own choice below (kg unless Pounds is chosen), never the body unit.
 //
 // LOC-742 Step 10 (review items 41 and 44): the unit is written in lower case
 // everywhere else in the app ("204 lb", "kg"), so the labels are "Stone",
@@ -25,16 +25,22 @@ export const BODY_WEIGHT_UNIT_OPTIONS = [
   { value: 'kg', label: 'kg' },
   { value: 'lbs', label: 'lb' },
 ];
+const GYM_UNIT_OPTIONS = [
+  { value: 'kg', label: 'Kilograms' },
+  { value: 'lbs', label: 'Pounds' },
+];
 const ENERGY_OPTIONS = [
   { value: 'kcal', label: 'kcal' },
   { value: 'kj', label: 'kJ' },
 ];
 
 export default function SettingsUnitsScreen() {
-  const { bodyWeightUnits, setBodyWeightUnits, accessibility, setAccessibilityPref, loadAccessibility, accessibilityLoaded } = useAppStore(
+  const { bodyWeightUnits, setBodyWeightUnits, gymUnits, setGymUnits, accessibility, setAccessibilityPref, loadAccessibility, accessibilityLoaded } = useAppStore(
     useShallow(s => ({
       bodyWeightUnits: s.bodyWeightUnits,
       setBodyWeightUnits: s.setBodyWeightUnits,
+      gymUnits: s.gymUnits,
+      setGymUnits: s.setGymUnits,
       accessibility: s.accessibility,
       setAccessibilityPref: s.setAccessibilityPref,
       loadAccessibility: s.loadAccessibility,
@@ -60,7 +66,7 @@ export default function SettingsUnitsScreen() {
         <View style={local.block}>
           <Text style={[local.title, liveText.title]}>Body weight</Text>
           <Text style={[local.sub, liveText.sub]}>
-            How your own body weight is shown. In the workout logger, gym weights follow it: pounds when you choose lb, kg otherwise.
+            How your own body weight is shown.
           </Text>
           <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
             {BODY_WEIGHT_UNIT_OPTIONS.map((opt) => {
@@ -71,6 +77,32 @@ export default function SettingsUnitsScreen() {
                   label={opt.label}
                   selected={active}
                   onPress={() => { if (!active) { haptics.selection(); setBodyWeightUnits(opt.value); } }}
+                  accessibilityRole="radio"
+                  accessibilityLabel={opt.label}
+                  style={local.segChip}
+                  labelStyle={local.segLabel}
+                />
+              );
+            })}
+          </View>
+        </View>
+      </View>
+
+      <View style={[styles.section, live.section]}>
+        <View style={local.block}>
+          <Text style={[local.title, liveText.title]}>Gym weights</Text>
+          <Text style={[local.sub, liveText.sub]}>
+            The weights you lift and log. This is separate from body weight.
+          </Text>
+          <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
+            {GYM_UNIT_OPTIONS.map((opt) => {
+              const active = (gymUnits === 'lbs' ? 'lbs' : 'kg') === opt.value;
+              return (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  selected={active}
+                  onPress={() => { if (!active) { haptics.selection(); setGymUnits(opt.value); } }}
                   accessibilityRole="radio"
                   accessibilityLabel={opt.label}
                   style={local.segChip}

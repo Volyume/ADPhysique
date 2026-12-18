@@ -106,7 +106,7 @@ import { deferCoachingSetup } from '../lib/onboarding/deferCoachingSetup';
 import { FIRST_CHECKIN_MIN_DAYS } from '../lib/trialActivation';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { DOT_JOIN, unitLabel } from '../lib/format';
-import { gymUnitFor } from '../lib/gymLoad';
+import { gymUnitOfProfile } from '../lib/gymLoad';
 import { keepRangeUnbroken } from '../lib/displayFormat';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
@@ -579,14 +579,13 @@ export default function ProOnboardingScreen({ navigation, route }) {
   const planPreviewResolveRef = useRef(null);
   const coachingProfileRef = useRef(null);
   const {
-    user, setUnits, bodyWeightUnits, setBodyWeightUnits, userProfile, saveLocalProfile,
+    user, bodyWeightUnits, setBodyWeightUnits, userProfile, saveLocalProfile,
     proOnboardingAccountCreated, setProOnboardingAccountCreated,
     completeFirstRun, setPostSetupLanding,
   } = useAppStore(useShallow(s => ({
     completeFirstRun: s.completeFirstRun,
     setPostSetupLanding: s.setPostSetupLanding,
     user: s.user,
-    setUnits: s.setUnits,
     bodyWeightUnits: s.bodyWeightUnits,
     setBodyWeightUnits: s.setBodyWeightUnits,
     userProfile: s.userProfile,
@@ -2092,7 +2091,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
     // case every write below runs exactly as it always did.
     const priorBuild = user?.id ? await loadBuildProgress(user.id) : null;
     try {
-      if (setUnits) setUnits(gymUnitFor(localBWUnits));
+      // Gym weights are kilograms unless the person chooses pounds in
+      // Settings > Units. The body-weight unit chosen here never decides it.
       if (setBodyWeightUnits) setBodyWeightUnits(localBWUnits);
 
       const bwKg = localBWUnits === 'st'
@@ -2161,7 +2161,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
       const isDeficit = trainingPhase === 'cut';
       const merged = {
         ...(userProfile || {}),
-        units: gymUnitFor(localBWUnits),
+        // The gym unit is its own choice (gymUnits, kept by the spread above):
+        // kg unless pounds were chosen. Never the body-weight unit.
+        units: gymUnitOfProfile(userProfile),
         bodyWeightUnits: localBWUnits,
         sex,
         age: safeAge,

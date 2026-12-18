@@ -28,11 +28,44 @@ import { spacing } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 
 /**
+ * The drawn face of the end-of-heading link: the muted words and the chevron. Callers that need their own Press
+ * (a row with siblings that guards pin) wrap this; everyone else uses SectionLink.
+ */
+export function SectionLinkFace({ label }) {
+  const t = useTheme();
+  return (
+    <>
+      <Type role="link" tone="muted">{label}</Type>
+      <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+    </>
+  );
+}
+
+/**
+ * The end-of-heading link on its own (Today's "Change", Train's "Manage"): drawn exactly as the link a
+ * SectionHeader carries, words and chevron, 48 dp to touch.
+ * @param {{ label: string, onPress: () => void, accessibilityLabel?: string, accessibilityHint?: string, testID?: string, style?: any }} props
+ */
+export function SectionLink({ label, onPress, accessibilityLabel, accessibilityHint, testID, style }) {
+  return (
+    <Press
+      label={accessibilityLabel || label}
+      accessibilityHint={accessibilityHint}
+      onPress={onPress}
+      visual={20}
+      style={[styles.link, style]}
+      testID={testID}
+    >
+      <SectionLinkFace label={label} />
+    </Press>
+  );
+}
+
+/**
  * @param {{ title: string, linkLabel?: string, onLinkPress?: () => void, linkAccessibilityLabel?: string,
  *   linkHint?: string, info?: any, variant?: 'section'|'group', style?: any }} props
  */
 export default function SectionHeader({ title, linkLabel, onLinkPress, linkAccessibilityLabel, linkHint, info, variant = 'section', style }) {
-  const t = useTheme();
   if (variant === 'group') {
     // A group label over Settings rows: the muted eyebrow, still a heading to a screen reader.
     return <SectionLabel tone="muted" heading style={[styles.group, style]}>{title}</SectionLabel>;
@@ -43,10 +76,7 @@ export default function SectionHeader({ title, linkLabel, onLinkPress, linkAcces
       <SectionLabel variant="title" heading style={styles.title}>{title}</SectionLabel>
       {info ?? null}
       {linkLabel && onLinkPress ? (
-        <Press label={spoken} onPress={onLinkPress} visual={20} style={styles.link}>
-          <Type role="link" tone="muted">{linkLabel}</Type>
-          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
-        </Press>
+        <SectionLink label={linkLabel} accessibilityLabel={spoken} onPress={onLinkPress} />
       ) : null}
     </View>
   );

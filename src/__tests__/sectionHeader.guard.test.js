@@ -34,7 +34,9 @@ describe('one section heading producer', () => {
   test('the shared SectionHeader draws the heading, and its link is muted, regular, with a chevron', () => {
     const src = code(path.join(SRC, SHARED));
     expect(src).toMatch(/<SectionLabel variant="title" heading/);
-    expect(src).toMatch(/<Type role="link" tone="muted">\{linkLabel\}<\/Type>/);
+    // the link's face (words and chevron) is SectionLinkFace in this same file, and the heading renders it through SectionLink
+    expect(src).toMatch(/<Type role="link" tone="muted">\{label\}<\/Type>/);
+    expect(src).toMatch(/<SectionLink label=\{linkLabel\}/);
     expect(src).toMatch(/<Icon name="chevron" role="inline" color=\{t\.colors\.textMuted\}/);
     // never a Button (ink, semibold) and never a bare Pressable
     expect(src).not.toMatch(/<Button\b|<Pressable\b|TouchableOpacity/);
@@ -78,7 +80,7 @@ describe('one section heading producer', () => {
     expect(code(path.join(SRC, 'components/home/TodayWeek.js'))).not.toMatch(/function SectionHead/);
     expect(code(path.join(SRC, 'screens/NutritionTargetsScreen.js'))).not.toMatch(/function SectionHeading|function ResultHead/);
     for (const [file, how] of [
-      ['screens/PlansScreen.js', /import SectionHeader from '\.\.\/components\/SectionHeader'/],
+      ['screens/PlansScreen.js', /import SectionHeader(, \{ SectionLinkFace \})? from '\.\.\/components\/SectionHeader'/],
       ['components/progress/ProgressHome.js', /import SectionHeader from '\.\.\/SectionHeader'/],
       ['components/home/TodayWeek.js', /import SectionHeader from '\.\.\/SectionHeader'/],
       ['screens/BodyMetricsScreen.js', /import SectionHeader from '\.\.\/components\/SectionHeader'/],

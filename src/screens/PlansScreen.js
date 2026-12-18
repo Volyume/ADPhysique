@@ -20,7 +20,7 @@ import Icon from '../components/Icon';
 import Press from '../components/Press';
 import { usePageSide, tabRootContentStyle } from '../components/Page';
 import { SegmentBar } from '../components/WorkoutMarks';
-import SectionHeader from '../components/SectionHeader';
+import SectionHeader, { SectionLinkFace } from '../components/SectionHeader';
 import { ProgrammeOptionsRow, WorkoutSequence } from '../components/train/TrainParts';
 import BlockDecisionPanel from '../components/train/BlockDecisionPanel';
 import { buildWorkoutSequence, blockProgress, recentSessionDetail, noPlanWeekLine } from '../lib/trainDisplay';
@@ -69,7 +69,8 @@ import { prepareStartWithPlanOption, saveChosenProfile } from '../lib/startWithP
 import { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import { beforeStructureBlockStart, afterStructureBlockStart } from '../lib/structurePlanChange';
 import PlanPreviewSheet from '../components/PlanPreviewSheet';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { navigateCrossTab, navigateInStackOrCrossTab, openLiveWorkout } from '../navigation/navigateCrossTab';
+import { commitBlankStart, refuseStartWhileLive } from '../lib/sessionStart';
 // D134 (founder 2026-09-03): the Injuries & limitations row's live line.
 import { loadCapabilityState } from '../lib/capability/store';
 import { howYouTrainSummary } from '../lib/capability/summary';
@@ -121,7 +122,7 @@ function CompactPlanRow({
         />
       ) : null}
       <Press label={archived ? 'Archived plan options' : 'Plan options'} onPress={onOptions} visual={24} style={styles.moreControl}>
-        <Icon name="more" role="control" color={t.colors.textMuted} />
+        <SectionLinkFace label="Options" />
       </Press>
     </View>
   );
@@ -954,6 +955,31 @@ export default function PlansScreen({ navigation }) {
     }
   }
 
+  // "Start a blank workout" under Start workout: the blank session Today's no-programme card starts (no routine, no
+  // readiness ask), through the same one-live-logger rule every Train start obeys (sessionStart.begin).
+  const startingBlankRef = useRef(false);
+  async function handleStartBlankWorkout() {
+    if (!user?.id || startingBlankRef.current) return;
+    if (refuseStartWhileLive({
+      activeWorkout: useAppStore.getState().activeWorkout,
+      alert: appAlert,
+      openLive: () => openLiveWorkout(navigation),
+    })) return;
+    startingBlankRef.current = true;
+    try {
+      await commitBlankStart({
+        userId: user.id,
+        startWorkout,
+        openLogger: () => navigateInStackOrCrossTab(navigation, 'HomeTab', 'ActiveWorkout'),
+      });
+    } catch (e) {
+      logError('PlansScreen.handleStartBlankWorkout', e, { userId: user?.id });
+      toast.show('Could not start that workout. Please try again.', { variant: 'error' });
+    } finally {
+      startingBlankRef.current = false;
+    }
+  }
+
   async function handleSetActive(plan) {
     // C5-P10-01 / C5-P10-08 (D96): "Set as active" was a bare verb. It
     // creates a training block, so it says so before it runs, in the same
@@ -1425,6 +1451,8 @@ export default function PlansScreen({ navigation }) {
             <WorkoutSequence items={sequence} onOpen={(it) => navigation.navigate('RoutineDetail', { routineId: it.routineId })} />
             {/* B-1 (F-18): once every required session this week is resolved there is no "next workout" to start, and
                 the button becomes the choice, as Today's week-complete hero does. One name, the same as Today's. */}
+            {/* Stacked, one filled primary above one outline button (the kit's pair), at every text size. */}
+            <View style={styles.buttonStack}>
             <Button
               variant="primary"
               icon={weekComplete ? 'list-outline' : 'play'}
@@ -1434,6 +1462,15 @@ export default function PlansScreen({ navigation }) {
                 : handleStartNextWorkout(activePlan))}
               accessibilityLabel={weekComplete ? 'Do another session from your plan' : 'Start workout'}
             />
+            {/* Always there with a plan: the kit's outline button, never a second filled one (one primary a screen). */}
+            <Button
+              variant="secondary"
+              title="Start a blank workout"
+              onPress={handleStartBlankWorkout}
+              accessibilityLabel="Start a blank workout"
+              testID="train-start-blank"
+            />
+            </View>
           </View>
         ) : (
           <View style={styles.section}>
@@ -1448,9 +1485,7 @@ export default function PlansScreen({ navigation }) {
               stretch
             />
             <Button
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
+              variant="secondary"
               title="Start a blank workout"
               onPress={() => navigation.navigate('HomeTab', { screen: 'BuildWorkout', initial: false })}
               accessibilityLabel="Start a blank workout"
@@ -1597,7 +1632,7 @@ export default function PlansScreen({ navigation }) {
                             <Type role="detail" tone="muted">{String(filed.length)}</Type>
                           </Press>
                           <Press label={`${folder.name} folder options`} onPress={() => handleFolderOptions(folder)} visual={24} style={styles.moreControl}>
-                            <Icon name="more" role="control" color={t.colors.textMuted} />
+                            <SectionLinkFace label="Options" />
                           </Press>
                         </View>
                         {!collapsed && filed.length > 0 ? renderPlanRows(filed) : null}
@@ -1921,6 +1956,7 @@ const styles = StyleSheet.create({
   // Everything under the title: the one title-to-first-block gap, then one section gap between sections.
   body: { marginTop: redesignTokens.space.tabTitleToContent - redesignTokens.space.eyebrowRowInset, gap: redesignTokens.space.sectionGap },
   section: { gap: redesignTokens.space.headingGap },
+  buttonStack: { gap: redesignTokens.space.sm },
   weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
 
   // Previous and archived plans, listed in place under their Manage rows (hairline rows, no box).
@@ -1928,7 +1964,9 @@ const styles = StyleSheet.create({
   folderHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52 },
   folderPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
   folderName: { flex: 1 },
-  moreControl: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  // The word "Options" (it was three dots, which said nothing of what they open): never shrinks, 48 tall, and the
+  // name beside it gives way first.
+  moreControl: { minWidth: 48, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', columnGap: spacing.xs, flexShrink: 0 },
   compactRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52,
     borderTopWidth: StyleSheet.hairlineWidth,

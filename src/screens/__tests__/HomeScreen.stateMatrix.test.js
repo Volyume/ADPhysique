@@ -440,7 +440,7 @@ const REGION = {
   todayLineText: (tree) => textOf(findByTestID(tree, 'today-line')[0])?.replace(/\u00a0/g, ' ') ?? null,
   firstReviewLine: (tree) => findByTestID(tree, 'first-review-line').length > 0,
   heroActive: (tree) => findByLabel(tree, 'Continue active workout').length > 0,
-  heroPlanned: (tree) => findByLabel(tree, /^Workout options$/).length > 0,
+  heroPlanned: (tree) => findByLabel(tree, /^Change workout$/).length > 0,
   // LOC-869: the approved empty frame says "Choose your programme" (it said "No active plan yet").
   heroNoPlan: (tree) => flattenText(tree).includes('Choose your programme'),
   // F-18 (evidence B-1/B-2/B-3): the three hero states added by the final

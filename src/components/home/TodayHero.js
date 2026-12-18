@@ -4,10 +4,10 @@
  * Kept apart from TodayDesign.js because it draws with the shared Button and
  * ClampedName, which the lighter row parts there do not need to load.
  */
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Button from '../Button';
 import ClampedName from '../ClampedName';
-import Icon from '../Icon';
+import { SectionLink } from '../SectionHeader';
 import { redesignTokens } from '../../styles/theme';
 import { DesignText, TodayTextAction } from './TodayDesign';
 
@@ -16,7 +16,10 @@ const pv = redesignTokens;
 /** The no-programme heading's top inset: the approved empty block's 13 (a 12 and a hairline of the page's own space tokens). */
 export const EMPTY_NAME_TOP = pv.space.md + pv.space.hair;
 
-/** What the options button holds, said to a screen reader (the icon alone says nothing of it). */
+/** The word the options control shows: three dots said nothing of what they open (owner, 4.2.0). */
+export const OPTIONS_WORD = 'Change';
+
+/** What the options button holds, said to a screen reader (the word alone does not list it). */
 export const OPTIONS_HINT = 'View the workout, start a blank one, skip this one or pick a different session';
 
 /**
@@ -24,8 +27,8 @@ export const OPTIONS_HINT = 'View the workout, start a blank one, skip this one 
  * programme and the workout are two different things) with the workout-options
  * control at its right, the workout name (clamped, with the look-alike rule,
  * S10), one muted line, the ONE primary button and quiet text actions under it.
- * The options control is an icon button, so Start workout stays the only dark
- * button on Today. Anything in `children` sits between the muted line and the
+ * The options control is a quiet text button reading "Change", so Start workout
+ * stays the only dark button on Today. Anything in `children` sits between the muted line and the
  * button.
  *
  * @param {{ eyebrow?: string, onOptions?: (() => void)|null, optionsLabel?: string,
@@ -36,24 +39,21 @@ export const OPTIONS_HINT = 'View the workout, start a blank one, skip this one 
  *   testID?: string }} props
  */
 export default function TodayHero({
-  eyebrow, onOptions, optionsLabel = 'Workout options', name, siblings, plainName, empty = false, sub, detail, children, primary, actions = [], testID,
+  eyebrow, onOptions, optionsLabel = 'Change workout', name, siblings, plainName, empty = false, sub, detail, children, primary, actions = [], testID,
 }) {
   return (
     <View style={styles.hero} testID={testID}>
       {eyebrow || onOptions ? <View style={styles.eyebrowRow}>
         {eyebrow ? <DesignText role="eyebrow" muted style={styles.eyebrow}>{eyebrow}</DesignText> : <View />}
         {onOptions ? (
-          <Pressable
-            accessibilityRole="button"
+          <SectionLink
+            label={OPTIONS_WORD}
             accessibilityLabel={optionsLabel}
             accessibilityHint={OPTIONS_HINT}
-            hitSlop={pv.hit.slop(24)}
             onPress={onOptions}
             style={styles.more}
             testID="today-options"
-          >
-            <Icon name="more" role="control" color={pv.color.ink} />
-          </Pressable>
+          />
         ) : null}
       </View> : null}
       {plainName
@@ -85,10 +85,12 @@ export default function TodayHero({
 }
 
 const styles = StyleSheet.create({
+  // Centred on the eyebrow's line; the link is the shared SectionLink.
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm },
   eyebrow: { flexShrink: 1 },
-  // Drawn at the icon's size and grown to the 44 hit area by hitSlop, so the row is as tall as its words.
-  more: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  // Drawn at the word's own height and grown to the 48 hit area by hitSlop (Press), so the row is as tall as its words.
+  // It never shrinks or wraps: the eyebrow gives way first, and the workout name is on the row below.
+  more: { flexShrink: 0 },
   name: { marginTop: pv.space.hair * 2 },
   // The approved empty block (EmptyBlock, tag loc742-samples) opens with a 13 dp inset under the page title;
   // the populated block's name sits 2 dp under its eyebrow row. LOC-1018: the heading was 12 px too close.

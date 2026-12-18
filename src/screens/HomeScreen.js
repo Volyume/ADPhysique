@@ -72,10 +72,11 @@ import { decisionChangeState } from '../lib/coachOutput/applyAll';
 // D214 addendum 4 (Body metrics, lane 7): the quick weigh-in shares the Body
 // metrics form's 20 kg floor (it had none) and its plausibility rule.
 import { BODY_WEIGHT_MIN_KG, BODY_WEIGHT_MAX_KG, BODY_WEIGHT_RANGE_MESSAGE } from '../lib/bodyMetricValidate';
+import { commitBlankStart } from '../lib/sessionStart';
 import {
   getAllWorkouts, getWorkoutSetsSince, getActivePlan, getRoutinesForPlan,
   recordSessionResolution,
-  getAllRoutineExerciseCounts, createWorkout, getRoutineExercisesWithDetails,
+  getAllRoutineExerciseCounts, getRoutineExercisesWithDetails,
   getExerciseById,
   getCurrentMesocycleWeek, getPlannedMuscleVolume, getExerciseLookup, getWorkoutSetsForWorkoutIds,
   getMorningWeightToday, getMorningWeights, logMorningWeight,
@@ -1792,9 +1793,11 @@ export default function HomeScreen({ navigation, route }) {
   async function startBlankSession() {
     if (!user?.id) return;
     try {
-      const workout = await createWorkout(user.id, null, { intent: null });
-      startWorkout(workout, []);
-      navigation.navigate('ActiveWorkout');
+      await commitBlankStart({
+        userId: user.id,
+        startWorkout,
+        openLogger: () => navigation.navigate('ActiveWorkout'),
+      });
     } catch (e) {
       logError('HomeScreen.startBlankSession', e, { userId: user?.id });
       toast.show('Could not start that workout. Please try again.', { variant: 'error' });

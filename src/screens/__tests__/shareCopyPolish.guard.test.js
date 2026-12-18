@@ -73,7 +73,12 @@ describe('share copy polish', () => {
     // RE-POINTED (LOC-864, piece 7): the approved Train draws "All sessions" as the subordinate text link at the
     // end of the Recent sessions head (SectionHeader), not an outlined button; it stays neutral and non-amber.
     expect(analytics).toMatch(/<SectionHeader\s+title="Recent sessions"\s+linkLabel="All sessions"/);
-    expect(fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'SectionHeader.js'), 'utf8')).toMatch(/<Type role="link" tone="muted">\{linkLabel\}<\/Type>/);
+    // RE-POINTED (18 Dec 2026): the link's drawn face moved into SectionLinkFace inside SectionHeader.js, so Today's
+    // "Change" and Train's "Manage" are drawn by the same code; the muted, non-amber words are pinned there, and
+    // SectionHeader must still draw its own link through it.
+    const sectionHeader = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'SectionHeader.js'), 'utf8');
+    expect(sectionHeader).toMatch(/<Type role="link" tone="muted">\{label\}<\/Type>/);
+    expect(sectionHeader).toMatch(/<SectionLink\b[^>]*label=\{linkLabel\}/);;
     expect(analytics).not.toMatch(/seeAllButton:\s*\{/);
     expect(analytics).not.toMatch(/seeAll:\s*\{/);
   });

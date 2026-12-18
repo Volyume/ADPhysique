@@ -124,8 +124,8 @@ export default function WorkoutExerciseDetailScreen() {
   const side = pv.space.pageSide(width);
   const params = route.params || {};
   const exerciseId = params.exerciseId ?? null;
-  const { user, bodyWeightUnits, activeWorkout, workoutStartTime } = useAppStore(useShallow((s) => ({
-    user: s.user, bodyWeightUnits: s.bodyWeightUnits, activeWorkout: s.activeWorkout, workoutStartTime: s.workoutStartTime,
+  const { user, gymUnits, activeWorkout, workoutStartTime } = useAppStore(useShallow((s) => ({
+    user: s.user, gymUnits: s.gymUnits, activeWorkout: s.activeWorkout, workoutStartTime: s.workoutStartTime,
   })));
   const userId = user?.id ?? null;
   const ctx = useWorkoutDetailContext();
@@ -178,9 +178,9 @@ export default function WorkoutExerciseDetailScreen() {
   }, [exerciseId, activeWorkout?.id, userId]));
 
   const kind = ctx?.setTableKind && inWorkout ? ctx.setTableKind : exerciseKindOf(exercise);
-  // LOC-1090 (F-174): loaded work is shown in the gym unit (pounds only when the body unit is lb); a distance
+  // LOC-1090 (F-174): loaded work is shown in the gym unit (kg unless the person chose Pounds under Settings > Units); a distance
   // keeps its metres and yards (RecordsBody reads 'kg' as metres).
-  const unit = kind === 'weight_reps' ? gymUnitFor(bodyWeightUnits) : 'kg';
+  const unit = kind === 'weight_reps' ? gymUnitFor(gymUnits) : 'kg';
   const loadSemantics = exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total';
   const todayWeight = inWorkout ? ctx.todayWeight : null;
   const band = inWorkout ? ctx.prescribedBand : null;

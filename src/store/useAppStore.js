@@ -79,6 +79,9 @@ const PROFILE_FIELDS_TRACKED = [
   'primaryEquipment',
   'barWeight',
   'bodyWeightUnits',
+  // The gym weight unit ('kg' | 'lbs'), a choice of its own. It rides the
+  // profile blob only (no cloud column), like bodyWeightUnits.
+  'gymUnits',
   'dietPreference',
   // U2/E12 step 1: sex syncs via the registry profiles handler now that the
   // legacy syncProfile (its old carrier) is retired.
@@ -1229,7 +1232,9 @@ const useAppStore = create((set, get) => ({
         trainingFocus: cloudData.training_focus ?? 'bodybuilding',
         trainingAgeYears: cloudData.training_age ?? null,
         primaryEquipment: cloudData.primary_equipment ?? null,
-        units: gymUnitFor(get().bodyWeightUnits), // the gym unit follows the body-weight unit (F-174)
+        // Kilograms until the person chooses pounds; the real choice arrives with
+        // the profile blob (gymUnits), never from the body-weight unit.
+        units: 'kg',
         barWeight: cloudData.bar_weight ?? 20,
         // Trial cascade fields. The Subscription / ProUpgrade / CoachOutput
         // screens resolve a user's paid/trial stage off userProfile via
@@ -1257,7 +1262,8 @@ const useAppStore = create((set, get) => ({
       if (staleUid()) return;
       set({
         userProfile: profile,
-        units: gymUnitFor(get().bodyWeightUnits),
+        units: 'kg',
+        gymUnits: 'kg',
         barWeight: profile.barWeight,
         userProfileFieldUpdatedAt: hydratedTimestamps,
       });
@@ -2285,29 +2291,48 @@ const useAppStore = create((set, get) => ({
   // here until D220 addendum 36; the record is a line of the exercise card
   // now (RecordLine), with no store state.
 
-  // Gym weight unit the person READS gym weights in ('kg' | 'lbs'), F-174. It is
-  // never chosen on its own: it follows the body-weight unit (gymUnitFor, the
-  // rule on LOC-1096) and is re-derived after every state change by the
-  // subscription at the foot of this file, so a profile hydrate, a cloud
-  // pull or setBodyWeightUnits cannot leave it stale. Stored loads stay
-  // kilograms; lib/format.js converts for pounds at display.
+  // Gym weight unit the person READS and TYPES gym weights in ('kg' | 'lbs').
+  // Kilograms by default for everyone; pounds only when the person chooses
+  // "Pounds" under Settings > Units > Gym weights. It is its own choice: the
+  // body-weight unit never changes it and it never changes the body-weight
+  // unit. The saved choice is the profile field `gymUnits`; the old `units`
+  // value is never trusted (it could hold a 'lbs' derived from the body unit).
+  // `gymUnits` is the in-memory copy and `units` its alias for the many
+  // readers; the subscription at the foot of this file keeps both equal to the
+  // profile, so a hydrate or a cloud pull cannot leave them stale. Stored loads
+  // stay kilograms; lib/format.js converts for pounds at display.
+  gymUnits: 'kg',
   units: 'kg',
-  // Kept for the legacy callers: there is no separate gym-unit setting, so
-  // this re-derives from the body-weight unit and writes nothing else.
-  setUnits: async (_units) => {
-    set({ units: gymUnitFor(get().bodyWeightUnits) });
+  setGymUnits: async (choice) => {
+    const gymUnit = gymUnitFor(choice);
+    const { user, userProfile, _stampProfileFields } = get();
+    // One set: the copy, the alias and the profile move together.
+    const updated = userProfile ? { ...userProfile, gymUnits: gymUnit, units: gymUnit } : userProfile;
+    set({ gymUnits: gymUnit, units: gymUnit, ...(updated ? { userProfile: updated } : {}) });
+    if (user?.id && updated) {
+      const key = PROFILE_KEY_PFX + user.id;
+      const value = JSON.stringify(updated);
+      try { await AsyncStorage.setItem(key, value); } catch (_) {}
+      _stampProfileFields(['gymUnits']);
+      await _persistProfileTimestamps(user.id, get().userProfileFieldUpdatedAt);
+      try {
+        // eslint-disable-next-line global-require
+        require('../lib/sync').notePrefWrite(key);
+      } catch (_) { /* best effort */ }
+      pushPrefSoon(user.id, key, value);
+    }
   },
+  // Legacy name (onboarding). Now an explicit choice, not a derivation.
+  setUnits: async (choice) => get().setGymUnits(choice),
 
   // Body weight units, 'st' | 'kg' | 'lbs'. Default 'st' (UK convention).
+  // Independent of the gym unit above.
   bodyWeightUnits: 'st',
   setBodyWeightUnits: async (bwu) => {
-    // The gym unit is written WITH the body unit, in one set, so no listener or
-    // render between the two ever reads the old one (F-174).
-    const gymUnit = gymUnitFor(bwu);
-    set({ bodyWeightUnits: bwu, units: gymUnit });
+    set({ bodyWeightUnits: bwu });
     const { user, userProfile, _stampProfileFields } = get();
     if (user?.id) {
-      const updated = { ...(userProfile || {}), bodyWeightUnits: bwu, units: gymUnit };
+      const updated = { ...(userProfile || {}), bodyWeightUnits: bwu };
       const key = PROFILE_KEY_PFX + user.id;
       const value = JSON.stringify(updated);
       try { await AsyncStorage.setItem(key, value); } catch (_) {}
@@ -2661,14 +2686,15 @@ useAppStore.subscribe((state, prev) => {
   useAppStore.setState({ privacy: { analyticsConsent: false }, privacyLoaded: false });
 });
 
-// GUARD, not the producer (F-174): every writer sets `units` from the
-// body-weight unit itself (setBodyWeightUnits here, the session-restore hydrate
-// in RootNavigator, onboarding, the profile push in sync/tables/profiles.js).
-// This only catches a future writer that sets bodyWeightUnits on its own;
-// unitsEverywhere.loc1210.round3.test.js pins each writer without it.
+// GUARD, not the producer: the gym unit is the profile's own `gymUnits`
+// (absent means kilograms), never the body-weight unit and never the old saved
+// `units`. This keeps the in-memory copy (`gymUnits`) and its alias (`units`)
+// equal to the profile after any writer: a session-restore hydrate, a cloud
+// pull, onboarding. With no profile yet (onboarding) the in-memory choice
+// stands. gymUnit.loc-ruling tests pin each writer.
 useAppStore.subscribe((state) => {
-  const derived = gymUnitFor(state.bodyWeightUnits);
-  if (state.units !== derived) useAppStore.setState({ units: derived });
+  const want = state.userProfile ? gymUnitFor(state.userProfile.gymUnits) : gymUnitFor(state.gymUnits);
+  if (state.gymUnits !== want || state.units !== want) useAppStore.setState({ gymUnits: want, units: want });
 });
 
 export default useAppStore;

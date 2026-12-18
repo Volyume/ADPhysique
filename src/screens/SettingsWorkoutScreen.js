@@ -97,7 +97,7 @@ export default function SettingsWorkoutScreen() {
     keepScreenAwake, setKeepScreenAwake,
     accessibility, setAccessibilityPref,
     workoutPrefsLoaded, loadWorkoutPrefs,
-    barWeight, setBarWeight, bodyWeightUnits,
+    barWeight, setBarWeight, gymUnits,
   } = useAppStore(useShallow(s => ({
     user: s.user,
     userProfile: s.userProfile,
@@ -124,7 +124,7 @@ export default function SettingsWorkoutScreen() {
     loadWorkoutPrefs: s.loadWorkoutPrefs,
     barWeight: s.barWeight,
     setBarWeight: s.setBarWeight,
-    bodyWeightUnits: s.bodyWeightUnits,
+    gymUnits: s.gymUnits,
   })));
 
   // E6A exact alarms: Android 12+ batches alarms unless the user grants the
@@ -150,7 +150,7 @@ export default function SettingsWorkoutScreen() {
   }, [workoutPrefsLoaded, loadWorkoutPrefs]);
 
   const restSeconds = Number(defaultRestSeconds) || 90;
-  const barLb = gymUnitFor(bodyWeightUnits) === 'lbs';
+  const barLb = gymUnitFor(gymUnits) === 'lbs';
   const barLbValue = Math.round(kgToLb(barKgFor(barWeight, 'lbs')));
   // CP-10 stage 3: live theme (src/hooks/useTheme.js). `live` is the shared
   // settingsStyles override (SettingsPrimitives.js); 

@@ -184,7 +184,7 @@ function buildInterpretation({ output, history, units, suppress, showScience = f
   }
 
   const u = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
-  // The delta is kilograms; a pound user (gym unit 'lbs' follows the body unit, F-174) reads it in pounds.
+  // The delta is kilograms; a pound user (the gym unit is 'lbs' only when chosen, F-174) reads it in pounds.
   const abs = units === 'lbs' ? kgToLb(Math.abs(delta)) : Math.abs(delta);
   // T15: the "Show the science" opt-in brackets the technical name after the
   // plain one, exactly as the Settings toggle promises. Off by default.

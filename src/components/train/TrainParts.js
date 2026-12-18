@@ -6,27 +6,26 @@
  * from roles and colours from the theme, so nothing here types a size or a colour.
  */
 import { StyleSheet, View } from 'react-native';
-import Icon from '../Icon';
-import Press from '../Press';
+import { SectionLink } from '../SectionHeader';
 import Card from '../Card';
 import SectionLabel from '../SectionLabel';
 import { NavRow } from '../NavRow';
 import { StatusMark } from '../WorkoutMarks';
-import useTheme from '../../hooks/useTheme';
 import { spacing } from '../../styles/theme';
 
+/** The word the programme control shows. */
+export const OPTIONS_WORD = 'Manage';
+
 /**
- * The eyebrow line of the programme with its "Programme options" control (the approved "...", 44 dp and named).
+ * The eyebrow line of the programme with its control, the word "Manage" (it was three dots, which said nothing of
+ * what they open: view or adjust the plan, switch plan, move it, start it again), 48 dp and named.
  * @param {{ label: string, onOptions: () => void, optionsLabel?: string }} props
  */
-export function ProgrammeOptionsRow({ label, onOptions, optionsLabel = 'Programme options' }) {
-  const t = useTheme();
+export function ProgrammeOptionsRow({ label, onOptions, optionsLabel = 'Manage programme' }) {
   return (
     <View style={styles.eyebrowRow}>
       <SectionLabel>{label}</SectionLabel>
-      <Press label={optionsLabel} onPress={onOptions} visual={24} style={styles.more}>
-        <Icon name="more" role="control" color={t.colors.textPrimary} />
-      </Press>
+      <SectionLink label={OPTIONS_WORD} accessibilityLabel={optionsLabel} onPress={onOptions} style={styles.more} />
     </View>
   );
 }
@@ -56,7 +55,8 @@ export function WorkoutSequence({ items, onOpen }) {
 }
 
 const styles = StyleSheet.create({
-  eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  more: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  // The link never shrinks; the eyebrow gives way.
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  more: { flexShrink: 0 },
   panel: { paddingHorizontal: spacing.lg },
 });

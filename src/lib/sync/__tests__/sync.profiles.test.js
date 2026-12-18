@@ -555,3 +555,60 @@ describe('profiles pull (merge)', () => {
     expect(result.count).toBe(1);
   });
 });
+
+// 18 Dec 2026 ruling: the gym unit is the profile's own `gymUnits` choice (kg
+// when absent). It travels in the profile blob, which accepts new keys, so no
+// users_profile column and no migration is involved. The `units` column only
+// mirrors it, and neither the body-weight unit, an old saved `units` nor the
+// cloud's `units` ever decides it.
+describe('profiles: the gym unit is its own choice', () => {
+  test('push: body weight in lbs and an old units "lbs" with no gym choice sends kg', async () => {
+    setStoreState({
+      userProfile: { firstName: 'A', units: 'lbs', bodyWeightUnits: 'lbs' },
+      userProfileFieldUpdatedAt: {},
+    });
+    const sb = makeUpsertSb();
+    await pushProfiles(sb, { userId: 'u1' });
+    expect(sb._calls.upserts[0].row.units).toBe('kg');
+    expect(sb._calls.upserts[0].row).not.toHaveProperty('gym_units');
+  });
+
+  test('push: an explicit Pounds choice sends lbs whatever the body unit is', async () => {
+    setStoreState({
+      userProfile: { firstName: 'A', gymUnits: 'lbs', bodyWeightUnits: 'kg' },
+      userProfileFieldUpdatedAt: {},
+    });
+    const sb = makeUpsertSb();
+    await pushProfiles(sb, { userId: 'u1' });
+    expect(sb._calls.upserts[0].row.units).toBe('lbs');
+  });
+
+  test('pull: a cloud units "lbs" with no local gym choice loads as kg, and a chosen Pounds survives the pull', async () => {
+    const cloud = {
+      first_name: 'Cloud', units: 'lbs', training_focus: 'bodybuilding', training_age: 5,
+      primary_equipment: 'home', bar_weight: 25,
+      updated_at: new Date(Date.UTC(2026, 5, 1)).toISOString(),
+      column_updates_at: { first_name: '2026-05-15T00:00:00.000Z', units: '2026-05-15T00:00:00.000Z' },
+    };
+    const setA = jest.fn();
+    setStoreState({
+      userProfile: { firstName: 'Old', units: 'lbs', bodyWeightUnits: 'lbs', trainingFocus: 'bodybuilding', barWeight: 20 },
+      userProfileFieldUpdatedAt: { firstName: Date.UTC(2026, 0, 1), units: Date.UTC(2026, 0, 1) },
+      setUserProfile: setA,
+    });
+    const sbA = makeMaybeSingleSb({ data: cloud });
+    await pullProfiles(sbA, { userId: 'u1' });
+    expect(setA.mock.calls[0][0].units).toBe('kg');
+    expect(setA.mock.calls[0][0].bodyWeightUnits).toBe('lbs');
+
+    const setB = jest.fn();
+    setStoreState({
+      userProfile: { firstName: 'Old', gymUnits: 'lbs', units: 'lbs', bodyWeightUnits: 'kg', trainingFocus: 'bodybuilding', barWeight: 20 },
+      userProfileFieldUpdatedAt: { firstName: Date.UTC(2026, 0, 1), units: Date.UTC(2026, 0, 1) },
+      setUserProfile: setB,
+    });
+    await pullProfiles(makeMaybeSingleSb({ data: cloud }), { userId: 'u1' });
+    expect(setB.mock.calls[0][0].gymUnits).toBe('lbs');
+    expect(setB.mock.calls[0][0].units).toBe('lbs');
+  });
+});

@@ -2,9 +2,10 @@
  * LOC-1210 (F-174, "20c-3"): a pound user reads pounds everywhere.
  *
  * What this suite pins, and why it fails on the code before this change:
- *  - the store's gym unit `units` is no longer pinned to 'kg': it follows the
- *    body-weight unit (gymUnitFor) after EVERY state change, including a profile
- *    hydrate that writes `units: 'kg'` over it;
+ *  - the store's gym unit `units` is the person's explicit gym choice (profile
+ *    gymUnits, 18 Dec 2026 ruling; it no longer follows the body-weight unit)
+ *    after EVERY state change, including a profile hydrate that writes
+ *    `units: 'kg'` over a chosen Pounds;
  *  - lib/format.js is the producer that converts: kg(), kgByReps(), loadTotal()
  *    take STORED kilograms and write pounds for 'lbs'/'lb' (kg output unchanged);
  *  - the surfaces that read `s.units` hand kilograms to that producer, so none of
@@ -32,28 +33,67 @@ const { postRowLines } = require('../../components/community/PostRow');
 
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'utf8');
 
-describe('F-174: the store gym unit follows the body unit', () => {
-  afterEach(() => useAppStore.setState({ bodyWeightUnits: 'st' }));
+describe('F-174 (ruling 18 Dec 2026): the store gym unit is its own choice, kilograms by default', () => {
+  const reset = () => useAppStore.setState({ bodyWeightUnits: 'st', userProfile: null, gymUnits: 'kg', units: 'kg', user: null });
+  beforeEach(reset);
+  afterEach(reset);
 
-  test('setBodyWeightUnits("lbs") makes the gym unit pounds, and kg and stone make it kilograms', async () => {
-    await useAppStore.getState().setBodyWeightUnits('lbs');
-    expect(useAppStore.getState().units).toBe('lbs');
-    await useAppStore.getState().setBodyWeightUnits('kg');
+  test.each(['lbs', 'kg', 'st'])('body weight in %s leaves the gym unit at kilograms', async (body) => {
+    await useAppStore.getState().setBodyWeightUnits(body);
     expect(useAppStore.getState().units).toBe('kg');
-    await useAppStore.getState().setBodyWeightUnits('st');
+    expect(useAppStore.getState().gymUnits).toBe('kg');
+  });
+
+  test('choosing Pounds makes the gym unit pounds, and back to Kilograms makes it kilograms', async () => {
+    await useAppStore.getState().setGymUnits('lbs');
+    expect(useAppStore.getState().units).toBe('lbs');
+    expect(useAppStore.getState().gymUnits).toBe('lbs');
+    await useAppStore.getState().setGymUnits('kg');
     expect(useAppStore.getState().units).toBe('kg');
   });
 
-  test('a profile hydrate that writes units "kg" over a pound user cannot leave it stale', () => {
-    useAppStore.setState({ bodyWeightUnits: 'lbs' });
+  test('changing the body-weight unit never changes the gym unit, and the reverse', async () => {
+    await useAppStore.getState().setGymUnits('lbs');
+    for (const body of ['kg', 'st', 'lbs']) {
+      await useAppStore.getState().setBodyWeightUnits(body);
+      expect(useAppStore.getState().units).toBe('lbs');
+    }
+    await useAppStore.getState().setBodyWeightUnits('st');
+    await useAppStore.getState().setGymUnits('kg');
+    expect(useAppStore.getState().bodyWeightUnits).toBe('st');
+    await useAppStore.getState().setGymUnits('lbs');
+    expect(useAppStore.getState().bodyWeightUnits).toBe('st');
+  });
+
+  test('a profile hydrate that writes units "kg" over a chosen Pounds cannot leave it stale', () => {
+    useAppStore.setState({ userProfile: { gymUnits: 'lbs' } });
+    expect(useAppStore.getState().units).toBe('lbs');
     useAppStore.setState({ units: 'kg' });
+    expect(useAppStore.getState().units).toBe('lbs');
+  });
+
+  test('a saved profile whose old units is lbs but has no explicit gym choice loads as kg', () => {
+    useAppStore.setState({ bodyWeightUnits: 'lbs', userProfile: { bodyWeightUnits: 'lbs', units: 'lbs' } });
+    expect(useAppStore.getState().units).toBe('kg');
+    expect(useAppStore.getState().gymUnits).toBe('kg');
+  });
+
+  test('the choice is saved in the profile and its stamp, and survives a reload of that profile', async () => {
+    useAppStore.setState({ user: { id: 'u-gym' }, userProfile: { firstName: 'A', units: 'lbs' } });
+    await useAppStore.getState().setGymUnits('lbs');
+    const saved = JSON.parse(await require('@react-native-async-storage/async-storage').getItem('@volyume_user_profile_u-gym'));
+    expect(saved.gymUnits).toBe('lbs');
+    expect(useAppStore.getState().userProfileFieldUpdatedAt.gymUnits).toBeGreaterThan(0);
+    reset();
+    useAppStore.setState({ userProfile: saved });
     expect(useAppStore.getState().units).toBe('lbs');
   });
 
   test('the old pin is gone', () => {
     const store = read('store/useAppStore.js');
     expect(store).not.toMatch(/setUnits: async \(_units\) => \{\s*const units = 'kg';/);
-    expect(store).toMatch(/gymUnitFor\(state\.bodyWeightUnits\)/);
+    expect(store).toMatch(/gymUnitFor\(state\.userProfile\.gymUnits\)/);
+    expect(store).not.toMatch(/gymUnitFor\([^)]*bodyWeightUnits/);
   });
 });
 

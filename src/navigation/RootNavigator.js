@@ -3,7 +3,7 @@ import { NavigationContainer, createNavigationContainerRef } from '@react-naviga
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import { StackActions } from '@react-navigation/native';
-import { gymUnitFor } from '../lib/gymLoad';
+import { gymUnitOfProfile } from '../lib/gymLoad';
 import { safeGetStateFromPath } from './safeGetStateFromPath';
 export const navigationRef = createNavigationContainerRef();
 import { View, ScrollView, StyleSheet, AppState } from 'react-native';
@@ -2114,12 +2114,15 @@ export default function RootNavigator() {
                   // eslint-disable-next-line global-require
                   const { migrateProfileGoals } = require('../lib/coachingGoals');
                   const profile = migrateProfileGoals(JSON.parse(raw));
-                  // The gym unit is derived from the body unit in the same
-                  // write, never read from the stored profile (F-174).
+                  // The gym unit is the profile's explicit gymUnits choice
+                  // (absent means kg), set in the same write. The saved
+                  // `units` and the body-weight unit are never consulted.
                   const hydratedBodyUnits = profile?.bodyWeightUnits || useAppStore.getState().bodyWeightUnits;
+                  const hydratedGymUnit = gymUnitOfProfile(profile);
                   useAppStore.setState({
                     userProfile: profile,
-                    units: gymUnitFor(hydratedBodyUnits),
+                    units: hydratedGymUnit,
+                    gymUnits: hydratedGymUnit,
                     barWeight: profile?.barWeight || useAppStore.getState().barWeight,
                     bodyWeightUnits: hydratedBodyUnits,
                   });
