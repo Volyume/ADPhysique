@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   list:  { paddingBottom: spacing.xxl },
   block: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   weekLine: { marginTop: spacing.xs },
-  blockLinks: { gap: spacing.md, alignItems: 'flex-start', marginTop: spacing.lg },
+  blockLinks: { gap: spacing.md, alignItems: 'flex-start', marginTop: spacing.lg, marginBottom: spacing.lg },
   dash: { gap: spacing.lg, marginBottom: spacing.lg },
   tonnageWrap: { gap: spacing.xs },
   recovWrap: { gap: spacing.xs },
