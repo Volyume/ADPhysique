@@ -25,7 +25,7 @@
     "icon": "./assets/volyume-icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "backgroundColor": "#0D0D0D",
+    "backgroundColor": "#1B1B19",
     "primaryColor": "#F59E0B",
     "ios": {
       "supportsTablet": false,
@@ -201,11 +201,11 @@
         {
           "image": "./assets/volyume-splash-blank.png",
           "imageWidth": 64,
-          "backgroundColor": "#0D0D0D",
+          "backgroundColor": "#1B1B19",
           "resizeMode": "contain",
           "dark": {
             "image": "./assets/volyume-splash-blank.png",
-            "backgroundColor": "#0D0D0D"
+            "backgroundColor": "#1B1B19"
           }
         }
       ],

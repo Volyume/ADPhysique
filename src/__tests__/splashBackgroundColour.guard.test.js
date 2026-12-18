@@ -17,15 +17,19 @@ import path from 'path';
 const APP_JSON = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'app.json'), 'utf8'));
 const APP_JS = fs.readFileSync(path.join(__dirname, '..', '..', 'App.js'), 'utf8');
 
-const CHARCOAL = '#0D0D0D';
+// Owner order 18 Dec 2026: Graphite dark is the default, so the splash, the app background and the
+// pre-theme placeholder are Graphite's background. The adaptive icon's own backing is the icon art
+// and stays the old charcoal.
+const CHARCOAL = '#1B1B19';
+const ICON_BACKING = '#0D0D0D';
 
-describe('Splash and app background colours all match (#0D0D0D, no black flash)', () => {
+describe('Splash and app background colours all match (#1B1B19, no black flash)', () => {
   test('app.json root backgroundColor is the charcoal value', () => {
     expect(APP_JSON.expo.backgroundColor).toBe(CHARCOAL);
   });
 
-  test('app.json android adaptiveIcon backgroundColor matches too', () => {
-    expect(APP_JSON.expo.android.adaptiveIcon.backgroundColor).toBe(CHARCOAL);
+  test('app.json android adaptiveIcon backgroundColor keeps the icon backing', () => {
+    expect(APP_JSON.expo.android.adaptiveIcon.backgroundColor).toBe(ICON_BACKING);
   });
 
   test('the expo-splash-screen plugin config (light and dark) uses the charcoal value, not black', () => {
@@ -41,6 +45,6 @@ describe('Splash and app background colours all match (#0D0D0D, no black flash)'
   });
 
   test('App.js pre-theme placeholder background uses the same charcoal value', () => {
-    expect(APP_JS).toMatch(/#0D0D0D/);
+    expect(APP_JS).toMatch(/backgroundColor: '#1B1B19' \}\} \/>/);
   });
 });

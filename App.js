@@ -1083,7 +1083,7 @@ export default function App() {
     // Minimal pre-theme placeholder. No theme tokens here on purpose — uses
     // hard-coded background that matches the splash so the transition is
     // invisible to the user.
-    return <View style={{ flex: 1, backgroundColor: '#0D0D0D' }} />;
+    return <View style={{ flex: 1, backgroundColor: '#1B1B19' }} />;
   }
 
   // Lazy-require after applyAccessibility has mutated the theme. These

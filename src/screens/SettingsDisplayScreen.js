@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { View, Switch, StyleSheet } from 'react-native';
+import { View, Switch, StyleSheet, Alert } from 'react-native';
 import Text from '../components/Text';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
@@ -16,6 +16,14 @@ const THEME_OPTIONS = [
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
   { value: 'system', label: 'Match phone' },
+];
+
+// Owner order 18 Dec 2026 (supersedes D1, "light only"): the redesign has two
+// palettes, Graphite dark by default and light on choice. It is its own saved
+// key, `appearance`, never the old `theme`.
+const APPEARANCE_OPTIONS = [
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
 ];
 
 // CP-10 stage 5 (docs/ux-world-class-audit-2026-07-09/
@@ -44,7 +52,32 @@ export default function SettingsDisplayScreen() {
     if (!accessibilityLoaded) loadAccessibility();
   }, [accessibilityLoaded, loadAccessibility]);
 
-  const currentTheme = accessibility.theme ?? 'dark';
+  const currentTheme = REDESIGN_ENABLED
+    ? (accessibility.appearance === 'light' ? 'light' : 'dark')
+    : (accessibility.theme ?? 'dark');
+  const themeOptions = REDESIGN_ENABLED ? APPEARANCE_OPTIONS : THEME_OPTIONS;
+  // The colours several screens are built with are fixed when Volyume starts, so a new
+  // appearance is saved and Volyume restarts to apply it in one go, never half and half.
+  const chooseAppearance = (opt) => {
+    Alert.alert(
+      `Switch to ${opt.label.toLowerCase()}?`,
+      'Volyume restarts to apply it. Your data is not affected.',
+      [
+        { text: 'Not now', style: 'cancel' },
+        {
+          text: 'Restart',
+          onPress: async () => {
+            haptics.selection();
+            await setAccessibilityPref('appearance', opt.value);
+            try {
+              // eslint-disable-next-line global-require
+              await require('expo-updates').reloadAsync();
+            } catch (_) { /* a development build cannot reload; the choice applies at next start */ }
+          },
+        },
+      ],
+    );
+  };
   // CP-10 stage 3: live theme (src/hooks/useTheme.js). This screen is where
   // the Appearance/larger-text/contrast/colour-blind toggles themselves
   // live, so its own chrome and section labels flip live the instant a
@@ -60,19 +93,18 @@ export default function SettingsDisplayScreen() {
 
   return (
     <SettingsPage title="Display">
-      {/* LOC-742 owner ruling D1: the redesign is light only, so while the one
-          redesign flag is on the dark, match-phone, higher-contrast and
-          colour-blind palettes are retired and their controls are not shown.
-          Off (today), nothing here changes. */}
-      {!REDESIGN_ENABLED && (
+      {/* Appearance: Dark (the default) or Light. With the redesign on it is the two-option
+          `appearance` choice; the old three-option `theme` choice is shown only with it off. */}
         <View style={[styles.section, live.section]}>
           <View style={local.block}>
             <Text style={[local.title, liveText.title]}>Appearance</Text>
             <Text style={[local.sub, liveText.sub]}>
-              Dark is the Volyume default. Light is easier to read in daylight. Match phone follows your system setting.
+              {REDESIGN_ENABLED
+                ? 'Dark is the Volyume default. Light is easier to read in daylight. Changing it restarts Volyume.'
+                : 'Dark is the Volyume default. Light is easier to read in daylight. Match phone follows your system setting.'}
             </Text>
             <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
-              {THEME_OPTIONS.map((opt) => {
+              {themeOptions.map((opt) => {
                 const active = currentTheme === opt.value;
                 return (
                   <Chip
@@ -81,6 +113,7 @@ export default function SettingsDisplayScreen() {
                     selected={active}
                     onPress={async () => {
                       if (active) return;
+                      if (REDESIGN_ENABLED) { chooseAppearance(opt); return; }
                       haptics.selection();
                       await setAccessibilityPref('theme', opt.value);
                     }}
@@ -94,7 +127,6 @@ export default function SettingsDisplayScreen() {
             </View>
           </View>
         </View>
-      )}
 
       {/* "Show nutrition on Home" row retired (Campaign 24 Wave F, LEAD
           RULING D33 on the showHomeNutrition dead toggle,
