@@ -1621,7 +1621,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         // portion is never carried across a merely similar food.
         initialQuantityG={picker?.food?.last_quantity_g
           ?? (picker?.food?.food_ref ? slotPortions.get(picker.food.food_ref) : undefined)}
-        initialMealSlot={mealSlot}
+        initialMealSlot={foldedMealSlot(mealSlot, prefMeals)}
         initialEntryDate={entryDate}
         onSave={confirmLog}
         onClose={() => setPicker(null)}
@@ -1646,7 +1646,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         mode="add"
         food={lineEdit?.food}
         initialQuantityG={lineEdit?.grams}
-        initialMealSlot={mealSlot}
+        initialMealSlot={foldedMealSlot(mealSlot, prefMeals)}
         initialEntryDate={entryDate}
         saveTitle="Use this amount"
         onSave={onLineEditSave}
@@ -1655,7 +1655,7 @@ export default function FoodSearchScreen({ navigation, route }) {
 
       <QuickAddSheet
         visible={showQuickAdd}
-        initialMealSlot={mealSlot}
+        initialMealSlot={foldedMealSlot(mealSlot, prefMeals)}
         onSave={confirmQuickAdd}
         onClose={() => {
           setShowQuickAdd(false);

@@ -38,6 +38,15 @@ describe('the sheet names the meal as the diary does (D4, R241)', () => {
     expect(uses).toHaveLength(1); // only slotName itself
   });
 
+  // Kit pass 2, finding 8: "Add to Meal 2" on the screen and "Lunch" in the sheet were ONE slot with two names
+  // (the route carries the old key 'lunch'; the screen folds it, the sheet drew it raw). The sheet now opens on the
+  // folded meal, so its chip and its button read as the screen and the diary do.
+  test('both add sheets open on the folded meal, not the raw route key', () => {
+    const opens = search.match(/initialMealSlot=\{[^}]*\}/g) || [];
+    expect(opens.length).toBeGreaterThan(0);
+    opens.forEach((o) => expect(o).toBe('initialMealSlot={foldedMealSlot(mealSlot, prefMeals)}'));
+  });
+
   test('the meals-per-day preference is read whether or not the route names a meal', () => {
     expect(search).not.toMatch(/if \(routeMealSlot\) return undefined;\s*\n\s*let active = true;\s*\n\s*AsyncStorage/);
   });
