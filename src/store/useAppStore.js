@@ -2040,6 +2040,9 @@ const useAppStore = create((set, get) => ({
       restTimerRemaining: seconds,
       restTimerEndsAt: endsAt,
     });
+    // Release audit S2: the rest anchor goes to disk now, not at the next
+    // mutation, so a kill mid-rest restores the running timer.
+    if (get().activeWorkout) _persistActiveWorkout(get());
     // A2: OS-scheduled end-of-rest alert so a locked/pocketed phone still
     // hears rest end (foreground delivery is suppressed in handler.js).
     // Lazy-required, best-effort: the in-app timer never depends on it.
@@ -2065,6 +2068,9 @@ const useAppStore = create((set, get) => ({
   },
   stopRestTimer: () => {
     set({ restTimerActive: false, restTimerRemaining: 0, restTimerEndsAt: null });
+    // Release audit S2: the rest anchor goes to disk now, not at the next
+    // mutation, so a kill mid-rest restores the running timer.
+    if (get().activeWorkout) _persistActiveWorkout(get());
     try {
       // eslint-disable-next-line global-require
       require('../lib/notifications/restEnd').cancelRestEndNotification();
@@ -2103,6 +2109,8 @@ const useAppStore = create((set, get) => ({
     });
     // A2: keep the OS alert in step with the adjusted end time.
     if (nextEndsAt != null) {
+      // Release audit S2: the adjusted end time goes to disk at once.
+      if (get().activeWorkout) _persistActiveWorkout(get());
       try {
         // eslint-disable-next-line global-require
         require('../lib/notifications/restEnd').scheduleRestEndNotification(nextEndsAt);

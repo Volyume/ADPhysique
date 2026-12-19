@@ -34,6 +34,15 @@ test('deletes every volyume_everything_*.csv and nothing else', async () => {
   expect(mockDelete.mock.calls[0][1]).toEqual({ idempotent: true });
 });
 
+test('also deletes the food diary export and the before/after progress image', async () => {
+  mockRead.mockResolvedValue(['volyume_diary_20261201_20261218.csv', 'volyume-progress-4x5-1766000000000.png', 'volyume-other.png', 'diary.csv']);
+  await clearExportedFiles();
+  expect(mockDelete.mock.calls.map(c => c[0]).sort()).toEqual([
+    'file:///cache/volyume-progress-4x5-1766000000000.png',
+    'file:///cache/volyume_diary_20261201_20261218.csv',
+  ]);
+});
+
 test('never throws when listing or deleting fails', async () => {
   mockRead.mockRejectedValue(new Error('no dir'));
   await expect(clearExportedFiles()).resolves.toBeUndefined();

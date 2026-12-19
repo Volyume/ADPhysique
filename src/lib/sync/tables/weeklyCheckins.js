@@ -30,6 +30,7 @@
  */
 
 import { logSyncError } from '../telemetry';
+import { pushBatchesSplittingRefusals } from '../_splitPush';
 
 const PUSH_BATCH_SIZE = 200;
 
@@ -79,20 +80,12 @@ export async function pushWeeklyCheckins(sb, { userId, localUserId } = {}) {
       updated_at: _toIso(c.updatedAt) ?? nowIso,
     }));
 
-    let pushed = 0;
-    let errors = 0;
-    for (let i = 0; i < rows.length; i += PUSH_BATCH_SIZE) {
-      const batch = rows.slice(i, i + PUSH_BATCH_SIZE);
-      const { error } = await sb
-        .from('weekly_checkins_v2')
-        .upsert(batch, { onConflict: 'user_id,id' });
-      if (error) {
-        errors += 1;
-        logSyncError('sync.tables.weeklyCheckins.pushUpsert', error);
-      } else {
-        pushed += batch.length;
-      }
-    }
+    const { pushed, errors } = await pushBatchesSplittingRefusals(
+      rows,
+      PUSH_BATCH_SIZE,
+      (batch) => sb.from('weekly_checkins_v2').upsert(batch, { onConflict: 'user_id,id' }),
+      (error) => logSyncError('sync.tables.weeklyCheckins.pushUpsert', error),
+    );
     return { count: pushed, errors };
   } catch (e) {
     logSyncError('sync.tables.weeklyCheckins.push', e);

@@ -8055,7 +8055,54 @@ export async function insertEffectiveMaintenanceMemoFromCloud(localUserId, row, 
 
 // ─── Body Metrics ─────────────────────────────────────────────
 
-export async function logBodyMetric(userId, data) {
+// Release audit S2: a weigh-in save is a read then a write, and the one-per-day
+// rule lived only in the Body Metrics screen. Two overlapping saves (a double
+// tap) both found no row and both inserted. Saves now run one after another and
+// a save for a local day that already holds a live row updates that row instead
+// (readings the new save does not carry are kept), like the screen's own
+// replace-into-the-day path. No schema change.
+let _bodyMetricSaveChain = Promise.resolve();
+export function logBodyMetric(userId, data) {
+  const run = _bodyMetricSaveChain.then(() => _logBodyMetricOnce(userId, data));
+  _bodyMetricSaveChain = run.catch(() => {});
+  return run;
+}
+
+async function _logBodyMetricOnce(userId, data) {
+  const at = data?.loggedAt;
+  if (userId && Number.isFinite(at)) {
+    const d = await db();
+    const dt = new Date(at);
+    const dayStart = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+    const dayEnd = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1).getTime();
+    const row = await d.getFirstAsync(
+      'SELECT * FROM body_metric_log WHERE user_id = ? AND logged_at >= ? AND logged_at < ? AND deleted_at IS NULL ORDER BY logged_at DESC, rowid DESC LIMIT 1',
+      [userId, dayStart, dayEnd],
+    );
+    if (row?.id) {
+      const keep = (k, col) => (data[k] != null ? data[k] : row[col]);
+      const hasBf = data.bodyFatPercent != null;
+      const merged = {
+        loggedAt: at,
+        weightKg: keep('weightKg', 'weight_kg'),
+        bodyFatPercent: hasBf ? data.bodyFatPercent : row.body_fat_percent,
+        bodyFatSource: hasBf ? data.bodyFatSource : row.body_fat_source,
+        waistCm: keep('waistCm', 'waist_cm'),
+        chestCm: keep('chestCm', 'chest_cm'),
+        hipsCm: keep('hipsCm', 'hips_cm'),
+        thighCm: keep('thighCm', 'thigh_cm'),
+        armCm: keep('armCm', 'arm_cm'),
+        shouldersCm: keep('shouldersCm', 'shoulders_cm'),
+        forearmCm: keep('forearmCm', 'forearm_cm'),
+        hamCm: keep('hamCm', 'ham_cm'),
+        calfCm: keep('calfCm', 'calf_cm'),
+        notes: keep('notes', 'notes'),
+      };
+      if (await bodyMetricsRepository.updateBodyMetric(userId, row.id, merged)) {
+        return { id: row.id, userId, ...data };
+      }
+    }
+  }
   return bodyMetricsRepository.logBodyMetric(userId, data);
 }
 
@@ -9765,7 +9812,18 @@ export async function insertDailyStepsFromCloud(userId, row) {
 
 // ─── Pro: Weekly Check-Ins ────────────────────────────────────────────────────
 
+// Release audit S2: the save below is a read and then a write. Two overlapping
+// calls (a double tap on Save check-in) both read "no row this week" and both
+// inserted, leaving two rows for one week. Saves now run one after another, so
+// the second finds the first's row and updates it.
+let _weeklyCheckinSaveChain = Promise.resolve();
 export async function saveWeeklyCheckin(userId, data) {
+  const run = _weeklyCheckinSaveChain.then(() => _saveWeeklyCheckinOnce(userId, data));
+  _weeklyCheckinSaveChain = run.catch(() => {});
+  return run;
+}
+
+async function _saveWeeklyCheckinOnce(userId, data) {
   const d = await db();
   const now = Date.now();
   // Find this week's check-in by when it was made, not its stored

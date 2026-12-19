@@ -33,6 +33,7 @@
  */
 
 import { logSyncError } from '../telemetry';
+import { pushBatchesSplittingRefusals } from '../_splitPush';
 import { localDayKey } from '../../dayKey';
 import { fetchAllUserRows } from './_paginate';
 
@@ -100,20 +101,12 @@ export async function pushBodyComposition(sb, { userId, localUserId } = {}) {
 
     if (!rows.length) return { count: 0, errors: 0 };
 
-    let pushed = 0;
-    let errors = 0;
-    for (let i = 0; i < rows.length; i += PUSH_BATCH_SIZE) {
-      const batch = rows.slice(i, i + PUSH_BATCH_SIZE);
-      const { error } = await sb
-        .from('body_metrics')
-        .upsert(batch, { onConflict: 'user_id,id' });
-      if (error) {
-        errors += 1;
-        logSyncError('sync.tables.bodyComposition.pushUpsert', error);
-      } else {
-        pushed += batch.length;
-      }
-    }
+    const { pushed, errors } = await pushBatchesSplittingRefusals(
+      rows,
+      PUSH_BATCH_SIZE,
+      (batch) => sb.from('body_metrics').upsert(batch, { onConflict: 'user_id,id' }),
+      (error) => logSyncError('sync.tables.bodyComposition.pushUpsert', error),
+    );
     return { count: pushed, errors };
   } catch (e) {
     logSyncError('sync.tables.bodyComposition.push', e);

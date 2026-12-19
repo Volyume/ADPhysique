@@ -107,17 +107,27 @@ export async function exportEverythingCsv(userId) {
   return { total, counts, shared: true };
 }
 
+// Every file the app writes to the cache folder that holds a person's own
+// data: the full export, the food diary export (lib/food/csvExport.js) and the
+// before/after progress image (BeforeAfterShareSheet.js). A new writer of
+// personal data to the cache adds its name here.
+const OWN_EXPORT_NAMES = [
+  /^volyume_everything_\d{8}\.csv$/,
+  /^volyume_diary_[\w-]+\.csv$/,
+  /^volyume-progress-[\w-]+\.png$/,
+];
+
 /**
- * Deletes every file exportEverythingCsv wrote to the cache folder, so a
- * previous account's diary and weights do not outlive sign-out, account switch
- * or account deletion. Best effort: never throws, deletes only our own
- * volyume_everything_YYYYMMDD.csv names.
+ * Deletes every export the app wrote to the cache folder, so a previous
+ * account's diary, weights and progress photos do not outlive sign-out,
+ * account switch or account deletion. Best effort: never throws, deletes only
+ * our own file names (OWN_EXPORT_NAMES).
  */
 export async function clearExportedFiles() {
   try {
     const names = await FileSystem.readDirectoryAsync(FileSystem.cacheDirectory);
     await Promise.all((names || [])
-      .filter((n) => /^volyume_everything_\d{8}\.csv$/.test(n))
+      .filter((n) => OWN_EXPORT_NAMES.some((re) => re.test(n)))
       .map((n) => FileSystem.deleteAsync(`${FileSystem.cacheDirectory}${n}`, { idempotent: true }).catch(() => {})));
   } catch (_) { /* cache folder unreadable: nothing to clear */ }
 }
