@@ -6,7 +6,7 @@
  *                  Finish, a close control that opens the leave sheet; the old
  *                  five caption-less glyphs are gone (F-186, F-184)
  *   ExerciseHeader the name (wraps, never fit-scaled, F-198, plain text), the
- *                  prescription ("3 × 8–10 reps"), the six-cell toolbar and the
+ *                  prescription ("3 × 8–10 reps"), the four-cell toolbar and the
  *                  Best / Today read-outs
  *   LoggerSheets   the leave sheet (Minimise, Finish now, Discard), the
  *                  Exercises sheet (how an earlier exercise is revisited) and
@@ -212,10 +212,10 @@ describe('LoggerTopBar: position, progress, a labelled Finish', () => {
   });
 });
 
-describe('ExerciseHeader: name, prescription, the six-cell toolbar, the two figures', () => {
+describe('ExerciseHeader: name, prescription, the four-cell toolbar, the two figures', () => {
   // RE-PINNED (owner review on the phone, 19 Dec 2026: "all the buttons are off screen", "you got rid of history and
-  // records", "stop repeating things and duplication"): the scrolling action bar is ONE fixed toolbar of six equal cells,
-  // Guide, History, Records, Notes, Swap, More, always all six; the strip cells are read-outs, not doors; the name is text.
+  // records", "stop repeating things and duplication"): the scrolling action bar is ONE fixed toolbar of equal cells,
+  // Guide, History, Records, More, always all four (owner, 19 Dec 2026: "I don't think we need notes there", "Why do we need swap there when there is more also"); the strip cells are read-outs, not doors; the name is text.
   const base = () => ({
     name: 'Incline dumbbell press',
     prescription: '3 × 8–10 reps',
@@ -226,25 +226,25 @@ describe('ExerciseHeader: name, prescription, the six-cell toolbar, the two figu
     onGuide: jest.fn(),
     onHistory: jest.fn(),
     onRecords: jest.fn(),
-    onNotes: jest.fn(),
-    onSwap: jest.fn(),
     onMore: jest.fn(),
   });
   const ORDER = [
     ['volyume-tool-guide', 'Guide', 'onGuide'],
     ['volyume-tool-history', 'History', 'onHistory'],
     ['volyume-tool-records', 'Records', 'onRecords'],
-    ['volyume-tool-notes', 'Notes', 'onNotes'],
-    ['volyume-menu-swap', 'Swap', 'onSwap'],
     ['volyume-section-more', 'More', 'onMore'],
   ];
   const cells = (tree) => byId(tree, 'volyume-action-bar').findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button');
 
-  test('the toolbar is exactly six cells in order, each an icon over its label, each opening its own handler', () => {
+  test('the toolbar is exactly four cells in order, with no Notes or Swap, each an icon over its label, each opening its own handler', () => {
     const p = base();
     const tree = render(<ExerciseHeader {...p} />);
     const found = cells(tree);
     expect(found.map((n) => n.props.testID)).toEqual(ORDER.map(([id]) => id));
+    expect(found).toHaveLength(4);
+    expect(byId(tree, 'volyume-menu-swap')).toBeUndefined();
+    expect(byId(tree, 'volyume-tool-notes')).toBeUndefined();
+    expect(allText(tree)).not.toContain('Notes');
     found.forEach((cell, i) => {
       expect(textOf(cell)).toBe(ORDER[i][1]);
       expect(cell.props.accessibilityLabel).toBeTruthy();
@@ -269,7 +269,7 @@ describe('ExerciseHeader: name, prescription, the six-cell toolbar, the two figu
     expect(code).not.toMatch(/ScrollView|GestureDetector|actionBarGesture/);
   });
 
-  test('six equal cells: one flex share each on a zero basis, at least 48 dp tall', () => {
+  test('four equal cells: one flex share each on a zero basis, at least 48 dp tall', () => {
     const tree = render(<ExerciseHeader {...base()} />);
     cells(tree).forEach((cell) => {
       const st = flat(cell.props.style);
@@ -279,15 +279,22 @@ describe('ExerciseHeader: name, prescription, the six-cell toolbar, the two figu
     });
   });
 
-  test.each([1.15, 1.3, 2])('at %fx text the toolbar is two rows of three, the same six in order', (scale) => {
+  test.each([1.3, 2])('at %fx text the toolbar is two rows of two, the same four in order', (scale) => {
     const tree = withWindow(360, scale, () => render(<ExerciseHeader {...base()} />));
     const bar = byId(tree, 'volyume-action-bar');
     const rows = bar.children.filter((c) => typeof c !== 'string');
     expect(rows).toHaveLength(2);
+    expect(cells(tree)).toHaveLength(4);
+    expect(rows.map((r) => r.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button').length)).toEqual([2, 2]);
     expect(cells(tree).map((n) => n.props.testID)).toEqual(ORDER.map(([id]) => id));
   });
 
-  test('at normal text the toolbar is one row of six', () => {
+  test('at 1.15x text (below the pair switch) the four cells are still one row', () => {
+    const tree = withWindow(360, 1.15, () => render(<ExerciseHeader {...base()} />));
+    expect(byId(tree, 'volyume-action-bar').children.filter((c) => typeof c !== 'string')).toHaveLength(1);
+  });
+
+  test('at normal text the toolbar is one row of four', () => {
     const tree = withWindow(360, 1, () => render(<ExerciseHeader {...base()} />));
     expect(byId(tree, 'volyume-action-bar').children.filter((c) => typeof c !== 'string')).toHaveLength(1);
   });
@@ -345,7 +352,7 @@ describe('ExerciseHeader: name, prescription, the six-cell toolbar, the two figu
     const none = render(<ExerciseHeader {...base()} strip={null} prescription={null} />);
     expect(byId(none, 'volyume-record-strip')).toBeUndefined();
     expect(byId(none, 'volyume-prescription')).toBeUndefined();
-    expect(cells(none)).toHaveLength(6);
+    expect(cells(none)).toHaveLength(4);
   });
 
   test('the name wraps in two lines and is never fit-scaled (F-198)', () => {

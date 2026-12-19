@@ -129,7 +129,7 @@ describe('the toolbar doors and the plain name', () => {
     await withLogger(async ({ tree }) => {
       await actFlush(() => byId(tree, 'volyume-section-more').props.onPress());
       for (const id of ['volyume-menu-info', 'volyume-menu-add-set']) expect(anyId(tree, id)).toBeUndefined();
-      // RE-PINNED (owner review on the phone, 19 Dec 2026): Notes and Swap are toolbar cells, Add set closes the table.
+      // RE-PINNED (owner review on the phone, 19 Dec 2026): Add set closes the table, and Swap exercise and the session note are rows of the open More sheet.
       for (const id of ['volyume-btn-extra-set', 'volyume-tool-notes', 'volyume-menu-swap']) expect(byId(tree, id)).toBeTruthy();
     });
   });

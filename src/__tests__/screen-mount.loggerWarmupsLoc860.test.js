@@ -148,7 +148,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
   // use the action (see the two re-pointed tests below).
   const addWarmupsAction = (tree) => pressableByLabel(tree, (l) => /^Add (warm-up sets|another warm-up) before /.test(l));
   // RE-POINTED (owner review on the phone, 19 Dec 2026): the warm-up actions are the first rows of the More sheet (the
-  // header is a six-cell toolbar), so a test opens More, the toolbar's sixth cell, to reach them. A row closes the sheet.
+  // header is a four-cell toolbar), so a test opens More, the toolbar's last cell, to reach them. A row closes the sheet.
   const openMore = (tree) => actFlush(() => pressable(tree, 'volyume-section-more').props.onPress());
   const closeMore = (tree) => actFlush(() => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && typeof n.props.onClose === 'function')[0].props.onClose());
 

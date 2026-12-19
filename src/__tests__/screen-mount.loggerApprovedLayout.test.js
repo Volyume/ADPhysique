@@ -160,17 +160,20 @@ describe('the approved logger: secondary actions are organised, not crowded', ()
   // level and keeps its own rows. Rest length left it too (19 Dec 2026): the rest panel is rest's one home.
   test('the overflow is one level, without Rest timer or Remove set; Previous exercise is a card button, only after the first exercise', async () => {
     await withScreen({}, async (tree) => {
-      for (const id of ['volyume-btn-extra-set', 'volyume-menu-swap', 'volyume-tool-notes', 'volyume-tool-guide', 'volyume-section-more']) {
+      for (const id of ['volyume-btn-extra-set', 'volyume-tool-guide', 'volyume-section-more']) {
         expect(anyId(tree, id)).toBeTruthy();
       }
+      // The session note left the toolbar (owner, 19 Dec 2026); it is a row of More.
+      expect(anyId(tree, 'volyume-tool-notes')).toBeUndefined();
+      expect(anyId(tree, 'volyume-menu-swap')).toBeUndefined();
       // RE-PINNED (owner review on the phone, 19 Dec 2026, "you got rid of history and records"): History and Records are
       // always toolbar cells; the strip cells are read-outs.
       for (const id of ['volyume-tool-history', 'volyume-tool-records']) expect(anyId(tree, id)).toBeTruthy();
       expect(anyId(tree, 'volyume-btn-previous-exercise')).toBeUndefined();
       await flush(() => byId(tree, 'volyume-section-more').props.onPress());
       expect(anyId(tree, 'volyume-tool-rest')).toBeUndefined();
-      // Swap lives only on the action bar (owner order, 19 Dec 2026): the sheet has no "Swap exercise" row.
-      expect(JSON.stringify(tree.toJSON())).not.toContain('"children":["Swap exercise"]');
+      // Swap left the toolbar (owner, 19 Dec 2026): the sheet's first row is "Swap exercise".
+      expect(JSON.stringify(tree.toJSON())).toContain('"children":["Swap exercise"]');
       expect(anyId(tree, 'volyume-menu-swap')).toBeTruthy();
       expect(anyId(tree, 'volyume-btn-remove-set')).toBeUndefined();
       // RE-PINNED (owner review on the phone, 19 Dec 2026, "Why have we got rest under more"): Rest length left the sheet;

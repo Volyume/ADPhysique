@@ -19,7 +19,7 @@ const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 const ACTIVE = read('screens/ActiveWorkoutScreen.js');
 const SHEETS = read('components/workout/session/SessionSheets.js');
 const SETTINGS = read('screens/SettingsWorkoutScreen.js');
-// RE-PINNED (owner review on the phone, 19 Dec 2026, "all the buttons are off screen"): the header is a six-cell toolbar
+// RE-PINNED (owner review on the phone, 19 Dec 2026, "all the buttons are off screen"): the header is a four-cell toolbar
 // and the screen's rarer exercise actions are the first rows of the ONE overflow sheet (`moreExerciseRows`).
 const rows = ACTIVE.slice(ACTIVE.indexOf('const moreExerciseRows = ['), ACTIVE.indexOf('].filter(Boolean);', ACTIVE.indexOf('const moreExerciseRows = [')));
 const overflow = SHEETS.slice(SHEETS.indexOf('visible={showOverflow}'), SHEETS.indexOf('</WorkoutBottomSheet>', SHEETS.indexOf('visible={showOverflow}')));
@@ -28,7 +28,7 @@ describe('the overflow is one level (defect 2)', () => {
   test('the icon opens the overflow sheet; no second menu, no More options row', () => {
     // RE-PINNED (slice 1, 2026-12-18): the bare "..." beside the title is gone (owner: not self-explanatory). "More" is one of
     // four labelled actions under the set table and opens the same overflow sheet.
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the toolbar's sixth cell, the same handler, and the
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the toolbar's last cell, the same handler, and the
     // screen's rows are drawn inside the one overflow sheet (still one level: no sheet opens a second menu).
     expect(rows.length).toBeGreaterThan(0);
     expect(ACTIVE).toContain('onMore={handleOpenOverflow}');

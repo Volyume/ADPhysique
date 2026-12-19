@@ -212,6 +212,7 @@ function SessionSheets({
   currentSet,
   showOverflow,
   setShowOverflow,
+  setShowNotesSheet,
   workAroundSwapRef,
   navigation,
   workAroundPreselect,
@@ -446,11 +447,19 @@ function SessionSheets({
                 {/* Slice 4 (2026-12-18): the rows are grouped under three plain headings so a lifter can find a row by what it
                     acts on. Wording, handlers and the order inside each group are as they were. */}
                 <Type role="detailSmall" tone="muted" accessibilityRole="header" style={styles.groupHead}>This exercise</Type>
-                {/* Owner review on the phone, 19 Dec 2026 ("all the buttons are off screen"): the header's toolbar is six fixed
-                    cells (Guide, History, Records, Notes, Swap, More), and what no longer fits there opens here, first, in the
-                    screen's order: Add warm-up sets (or Add another warm-up), Skip warm-ups, Film a set, Why this target. Each
+                {/* Owner review on the phone, 19 Dec 2026 ("all the buttons are off screen"): the header's toolbar is four fixed
+                    cells (Guide, History, Records, More), and what no longer fits there opens here, first: Swap exercise (it left
+                    the toolbar, owner: "Why do we need swap there when there is more also"), then, in the
+                    screen's order, Add warm-up sets (or Add another warm-up), Skip warm-ups, Film a set, Why this target. Each
                     row is present only when the screen passes it. Rest length is not here: the rest panel is rest's one home
                     ("Why have we got rest under more when the same function is on the rest bar"). */}
+                <OptionRow
+                  icon="swap-horizontal-outline"
+                  label="Swap exercise"
+                  testID="volyume-menu-swap"
+                  a11y="Swap exercise"
+                  onPress={() => { setShowOverflow(false); handleOpenSwap(); }}
+                />
                 {(exerciseRows || []).map((row) => (
                   <OptionRow
                     key={row.key}
@@ -535,10 +544,16 @@ function SessionSheets({
                   a11y="Remove exercise from workout"
                   onPress={() => { setShowOverflow(false); handleRemoveExercise(); }}
                 />
-                {/* The heading is drawn only while a row follows it: Shorten session, Undo shortening or Your videos. */}
-                {workoutExercises.length > currentExerciseIndex + 1 || timeCrunchActive || (clipCount > 0 && onOpenClips) ? (
-                  <Type role="detailSmall" tone="muted" accessibilityRole="header" style={styles.groupHead}>This workout</Type>
-                ) : null}
+                {/* The heading is always drawn: the Session note row is always present under it. */}
+                <Type role="detailSmall" tone="muted" accessibilityRole="header" style={styles.groupHead}>This workout</Type>
+                {/* The session note left the header's toolbar (owner, 19 Dec 2026) and opens from here: it belongs to the
+                    workout, not to one exercise. */}
+                <OptionRow
+                  icon="create-outline"
+                  label="Session note"
+                  testID="volyume-tool-notes"
+                  onPress={() => { setShowOverflow(false); setShowNotesSheet(true); }}
+                />
                 {!timeCrunchActive && workoutExercises.length > currentExerciseIndex + 1 ? (
                   <OptionRow
                     icon="timer-outline"
@@ -578,7 +593,7 @@ function SessionSheets({
                     setShowOverflow(false);
                     appAlert(
                       'How logging works',
-                      `${GLOSSARY.rep} ${GLOSSARY.set} Enter weight and reps, then tap the check when done. The buttons under the name open the guide, your history and records, a note for the session, a swap, and More, where warm-ups and the other exercise options are. Rest is adjusted on the rest panel.`,
+                      `${GLOSSARY.rep} ${GLOSSARY.set} Enter weight and reps, then tap the check when done. The buttons under the name open the guide and your history and records, and More, where swapping the exercise, warm-ups, the session note and the other options are. Rest is adjusted on the rest panel.`,
                     );
                   }}
                 />

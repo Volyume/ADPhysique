@@ -24,7 +24,6 @@ const {
 
 preloadScreens(['ActiveWorkoutScreen']);
 
-const BAR_IDS = ['volyume-tool-notes', 'volyume-menu-swap'];
 const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
 const anyId = (tree, id) => hosts(tree, (p) => p.testID === id)[0];
 // A node is "in the scroll" when the logger's page ScrollView is among its ancestors. The action bar is a horizontal
@@ -97,19 +96,15 @@ function expectRowInScrollAfterTable(tree) {
   expect(inScroll(add)).toBe(true);
   expect(inBar(add)).toBe(false);
   expect(idx(add)).toBeGreaterThan(lastRow);
-  let previous = -1;
-  for (const id of BAR_IDS) {
-    const node = anyId(tree, id);
-    expect(node).toBeTruthy();
-    expect(inScroll(node)).toBe(true);
-    expect(inBar(node)).toBe(true);
-    expect(idx(node)).toBeGreaterThan(previous);
-    expect(idx(node)).toBeLessThan(idx(table));
-    previous = idx(node);
+  // Owner, 19 Dec 2026: "I don't think we need notes there": the session note is a More row, never a toolbar cell (the sheet may be open here).
+  for (const id of ['volyume-tool-notes', 'volyume-menu-swap']) {
+    const n = anyId(tree, id);
+    expect(!n || !inBar(n)).toBe(true);
   }
+  // Swap left the toolbar too (owner: "Why do we need swap there when there is more also"): a row of More.
 }
 
-describe('Add set closes the set table and Notes and Swap sit in the action bar, all inside the scroll', () => {
+describe('Add set closes the set table and neither Notes nor Swap is in the action bar', () => {
   const states = {
     'no rest, with Next exercise': {},
     'rest running, with Next exercise': { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 },
@@ -123,7 +118,7 @@ describe('Add set closes the set table and Notes and Swap sit in the action bar,
   }
 
   // RE-PINNED (owner review on the phone, 19 Dec 2026): the warm-up action and Skip warm-ups are rows of the More sheet
-  // (the toolbar's sixth cell), never a button in the toolbar or under the table.
+  // (the toolbar's last cell), never a button in the toolbar or under the table.
   test('warm-ups queued: Skip warm-ups is a More sheet row, not in the toolbar', async () => {
     const over = {};
     await withScreen(over, async (tree) => {

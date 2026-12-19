@@ -78,7 +78,7 @@ describe('jump is jump: tapping another exercise never skips, reorders or advanc
     // RE-PINNED (LOC-1100): the overflow is ONE level. The icon opens the overflow sheet itself (handleOpenOverflow);
     // there is no second menu with a "More options" row in front of it.
     // RE-PINNED (slice 1, 2026-12-18): "More" under the table opens it; the header's bare icon is gone.
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the sixth cell of the header's toolbar.
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the last cell of the header's toolbar.
     expect(SRC).toContain('onMore={handleOpenOverflow}');
     expect(SRC).not.toContain("label: 'More options'");
     // The More sheet no longer carries a Reorder exercises row: the Exercises sheet is the one place.

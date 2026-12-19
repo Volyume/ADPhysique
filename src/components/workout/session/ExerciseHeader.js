@@ -6,16 +6,15 @@
  * the exercise name as a page title that wraps (never fit-scaled, F-198), the
  * prescription under it ("Back · Barbell · 3 × 6–10 reps"), then
  *
- *   - ONE toolbar: a filled panel holding exactly six equal cells, Guide, History,
- *     Records, Notes, Swap and More, each an icon over a short label. Owner review on
+ *   - ONE toolbar: a filled panel holding exactly four equal cells, Guide, History,
+ *     Records and More, each an icon over a short label. Owner review on
  *     the phone, 19 Dec 2026: "all the buttons are off screen" (the old sideways
  *     scrolling bar hid half its buttons past the right edge) and "you got rid of
  *     history and records" (they were dropped whenever the strip had a figure). So the
  *     row never scrolls, every cell is on screen at 360 dp, and History and Records are
- *     always there. At the app's large-text switch for compact cells
- *     (useStackAtLargeText('pointScale'), 1.15) the six cells are two rows of
- *     three. The rarer exercise actions (warm-ups, Film a set, Why this target)
- *     are rows of the More sheet (SessionSheets);
+ *     always there. At the app's large-text switch for a pair
+ *     (useStackAtLargeText, 1.3) the four cells are two rows of two, equal widths; below it they are one row.
+ *     The rarer exercise actions (warm-ups, Film a set, Why this target), Swap exercise and the session note are rows of the More sheet (SessionSheets);
  *   - a two-cell strip under it: "Best" (the all-time best set by estimated max, with
  *     the estimate as a quiet second line) and, until a working set is logged today,
  *     "Last session · best set"; once one is, "Today" (the best working set so far this
@@ -47,8 +46,6 @@
  *   strip        { best, recent } or null for no strip. best: { value, detail };
  *                recent: { kind: 'today' | 'last', value, detail }. Either may be null
  *   onGuide, onHistory, onRecords  open the exercise detail on that tab
- *   onNotes      the session note
- *   onSwap       the swap sheet
  *   onMore       the exercise's More sheet
  *   skipped      a time-crunch skip: "Left out for time" under the name
  */
@@ -63,15 +60,16 @@ import { redesignTokens } from '../../../styles/theme';
 
 const pv = redesignTokens;
 
-/** The toolbar's six cells, in order. Exported so the tests pin the order and the ids. */
+/** The toolbar's four cells, in order (owner, 19 Dec 2026: "I don't think we need notes there" and "Why do we need swap there when there is more also"; the session
+ * note and Swap exercise are rows of More). Exported so the tests pin the order and the ids. */
 export const TOOLBAR_CELLS = Object.freeze([
   Object.freeze({ key: 'guide', title: 'Guide', icon: 'information-circle-outline', prop: 'onGuide', testID: 'volyume-tool-guide', a11y: 'Guide for this exercise' }),
   Object.freeze({ key: 'history', title: 'History', icon: 'time-outline', prop: 'onHistory', testID: 'volyume-tool-history', a11y: 'History of this exercise' }),
   Object.freeze({ key: 'records', title: 'Records', icon: 'medal-outline', prop: 'onRecords', testID: 'volyume-tool-records', a11y: 'Records for this exercise' }),
-  Object.freeze({ key: 'notes', title: 'Notes', icon: 'create-outline', prop: 'onNotes', testID: 'volyume-tool-notes', a11y: 'Session note' }),
-  Object.freeze({ key: 'swap', title: 'Swap', icon: 'swap-horizontal-outline', prop: 'onSwap', testID: 'volyume-menu-swap', a11y: 'Swap exercise' }),
-  Object.freeze({ key: 'more', title: 'More', icon: 'more', prop: 'onMore', testID: 'volyume-section-more', a11y: 'More actions for this exercise', hint: 'Warm-ups, filming a set, per side, superset, remove exercise and more' }),
+  Object.freeze({ key: 'more', title: 'More', icon: 'more', prop: 'onMore', testID: 'volyume-section-more', a11y: 'More actions for this exercise', hint: 'Swap exercise, warm-ups, filming a set, per side, superset, session note, remove exercise and more' }),
 ]);
+
+const TOOLS_PER_STACKED_ROW = 2;
 
 function ToolCell({ cell, onPress }) {
   return (
@@ -107,19 +105,19 @@ function StripCell({ label, value, detail, testID, accessibilityLabel, stacked }
 
 export default function ExerciseHeader({
   name, groupLabel = null, prescription = null, strip = null, skipped = false,
-  onGuide, onHistory, onRecords, onNotes, onSwap, onMore,
+  onGuide, onHistory, onRecords, onMore,
 }) {
   const t = useTheme();
-  // The strip stacks at the app's one large-text switch for a pair (1.3). The toolbar becomes two rows of three at the
-  // switch for a row of compact cells (1.15, the same as the five-cell point scale): six cells at 360 wide are about
-  // 53 dp each, and "Records" in the small role no longer fits one from there.
+  // The strip and the toolbar both switch at the app's one large-text rule for a pair (1.3): four cells at 360 wide are
+  // about 78 dp each, which holds "Records" in the small role until then; from there the toolbar is two rows of two,
+  // each cell half the width, nothing clipped.
   const stacked = useStackAtLargeText();
-  const toolsStacked = useStackAtLargeText('pointScale');
+  const toolsStacked = stacked;
   const best = strip?.best?.value ? strip.best : null;
   const recent = strip?.recent?.value ? strip.recent : null;
   const today = recent?.kind === 'today';
-  const handlers = { onGuide, onHistory, onRecords, onNotes, onSwap, onMore };
-  const rows = toolsStacked ? [TOOLBAR_CELLS.slice(0, 3), TOOLBAR_CELLS.slice(3)] : [TOOLBAR_CELLS];
+  const handlers = { onGuide, onHistory, onRecords, onMore };
+  const rows = toolsStacked ? [TOOLBAR_CELLS.slice(0, TOOLS_PER_STACKED_ROW), TOOLBAR_CELLS.slice(TOOLS_PER_STACKED_ROW)] : [TOOLBAR_CELLS];
 
   return (
     <View testID="volyume-exercise-header">
@@ -177,7 +175,7 @@ const styles = StyleSheet.create({
   toolbar: { marginTop: pv.space.md, borderRadius: pv.round.panel, paddingVertical: pv.space.xs, paddingHorizontal: pv.space.xs },
   toolRow: { flexDirection: 'row' },
   toolRowNext: { marginTop: pv.space.xs },
-  // Six (or three) equal cells: flex 1 on a zero basis, so no label's length moves a neighbour.
+  // Four (or two) equal cells: flex 1 on a zero basis, so no label's length moves a neighbour.
   tool: {
     flex: 1,
     flexBasis: 0,

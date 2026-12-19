@@ -185,7 +185,7 @@ describe('slice W: the one warm-up action', () => {
   const press = async (n) => { await TestRenderer.act(async () => { n.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); }); };
   const warmupRows = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /^volyume-pending-warmup-row-/.test(String(n.props?.testID)));
   // RE-POINTED (owner review on the phone, 19 Dec 2026): the warm-up action is the first row of the More sheet (the header
-  // is a six-cell toolbar), so each test opens More, the toolbar's sixth cell, to reach it. A row closes the sheet.
+  // is a four-cell toolbar), so each test opens More, the toolbar's last cell, to reach it. A row closes the sheet.
   const openMore = (tree) => press(tree.root.findAll((n) => n.props && n.props.testID === 'volyume-section-more' && typeof n.props.onPress === 'function')[0]);
 
   test('an isolation exercise has the action, and one tap lines the ramp up with no further sheet', async () => {
@@ -324,8 +324,9 @@ describe('slice 4: the More sheet groups its rows', () => {
       const marks = ['This exercise', 'Remove exercise', 'This workout', 'Shorten session', 'Help', 'How logging works'].map((t) => [t, json.lastIndexOf('"' + t + '"')]);
       const pos = Object.fromEntries(marks);
       expect(pos['This exercise']).toBeGreaterThan(-1);
-      // Swap exercise left the sheet (owner order, 19 Dec 2026): it lives only on the action bar (its label there is an accessibilityLabel, not a row).
-      expect(json).not.toContain('"children":["Swap exercise"]');
+      // Swap exercise left the toolbar (owner, 19 Dec 2026) and is the first row of This exercise.
+      expect(json).toContain('"children":["Swap exercise"]');
+      expect(pos['This exercise']).toBeLessThan(json.indexOf('"children":["Swap exercise"]'));
       expect(pos['This exercise']).toBeLessThan(pos['Remove exercise']);
       expect(pos['Remove exercise']).toBeLessThan(pos['This workout']);
       // Add exercise and Reorder exercises left this sheet (owner order, 19 Dec 2026): both live in the Exercises sheet, so
@@ -525,10 +526,10 @@ describe('round 2: layout and the rest card', () => {
   const byId = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
   const press = async (n) => { await TestRenderer.act(async () => { n.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); }); };
 
-  // RE-PINNED (owner review on the phone, 19 Dec 2026, "all the buttons are off screen"): the header is ONE toolbar of six
+  // RE-PINNED (owner review on the phone, 19 Dec 2026, "all the buttons are off screen"): the header is ONE toolbar of four
   // cells; the warm-up action and Skip warm-ups are neighbouring rows of the More sheet; the row that closes the set table
-  // holds Add set (and Log remaining when it applies), never Skip, Notes, Swap or More.
-  test('the toolbar is six cells in order with no scroll view; Skip warm-ups follows the warm-up row in More; the table closes with Add set alone', async () => {
+  // holds Add set (and Log remaining when it applies), never Skip or More.
+  test('the toolbar is four cells in order, no Notes or Swap, no scroll view; Skip warm-ups follows the warm-up row in More; the table closes with Add set alone', async () => {
     const st = baseState(0, 3);
     st.workoutExercises[0].routineExercise.startingWeight = 60;
     await withScreen(st, async (tree) => {
@@ -536,7 +537,9 @@ describe('round 2: layout and the rest card', () => {
       expect(bar).toBeTruthy();
       const order = bar.findAll((n) => typeof n.type === 'string' && typeof n.props?.testID === 'string' && n.props.testID !== 'volyume-action-bar')
         .map((n) => n.props.testID).filter((id, i, all) => all.indexOf(id) === i);
-      expect(order).toEqual(['volyume-tool-guide', 'volyume-tool-history', 'volyume-tool-records', 'volyume-tool-notes', 'volyume-menu-swap', 'volyume-section-more']);
+      expect(order).toEqual(['volyume-tool-guide', 'volyume-tool-history', 'volyume-tool-records', 'volyume-section-more']);
+      expect(order).not.toContain('volyume-tool-notes');
+      expect(order).not.toContain('volyume-menu-swap');
       const header = tree.root.findAll((n) => n.props?.testID === 'volyume-exercise-header' && typeof n.type === 'string')[0];
       expect(header.findAll((n) => n.type === 'RCTScrollView' || n.props?.horizontal === true)).toHaveLength(0);
       await press(byId(tree, 'volyume-section-more'));
@@ -548,9 +551,34 @@ describe('round 2: layout and the rest card', () => {
       const footer = tree.root.findAll((n) => n.props?.testID === 'volyume-set-table-footer' && typeof n.type === 'string')[0];
       expect(footer).toBeTruthy();
       expect(footer.findAll((n) => n.props?.testID === 'volyume-btn-extra-set').length).toBeGreaterThan(0);
-      ['volyume-btn-skip-warmups', 'volyume-tool-notes', 'volyume-menu-swap', 'volyume-section-more'].forEach((id) => {
+      ['volyume-btn-skip-warmups', 'volyume-section-more'].forEach((id) => {
         expect(footer.findAll((n) => n.props?.testID === id)).toHaveLength(0);
       });
+    });
+  });
+
+  // Owner, 19 Dec 2026: "Why do we need swap there when there is more also". Swap exercise is the first row of More.
+  test('More opens with Swap exercise as its first row under This exercise, and the row opens the swap sheet', async () => {
+    await withScreen(baseState(1, 3), async (tree) => {
+      await press(byId(tree, 'volyume-section-more'));
+      const sheet = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && typeof n.props.onClose === 'function')[0];
+      const rows = sheet.findAll((n) => typeof n.type === 'string' && typeof n.props?.testID === 'string').map((n) => n.props.testID).filter((id, i, all) => all.indexOf(id) === i);
+      expect(rows[0]).toBe('volyume-menu-swap');
+      await press(byId(tree, 'volyume-menu-swap'));
+      expect(tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && n.props.visible === true)).toHaveLength(0);
+    });
+  });
+
+  // Owner, 19 Dec 2026: "I don't think we need notes there". The session note is the first row under This workout in More.
+  test('More holds a Session note row under This workout that opens the notes sheet', async () => {
+    await withScreen(baseState(1, 3), async (tree) => {
+      await press(byId(tree, 'volyume-section-more'));
+      const row = byId(tree, 'volyume-tool-notes');
+      expect(row).toBeTruthy();
+      await press(row);
+      const sheet = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Session notes' && typeof n.props.onClose === 'function')[0];
+      expect(sheet).toBeTruthy();
+      expect(sheet.props.visible).toBe(true);
     });
   });
 

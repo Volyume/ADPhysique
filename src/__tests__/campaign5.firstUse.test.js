@@ -1454,7 +1454,7 @@ describe('LOGGER: the first session states its effort target and its own words (
     expect(src).not.toContain('menuHint');
     const header = read('components/workout/session/ExerciseHeader.js');
     // RE-PINNED (slice 1, 2026-12-18): the header's bare icon is gone; "More" is a labelled action.
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): it is the sixth cell of the header's toolbar, labelled.
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): it is the last cell of the header's toolbar, labelled.
     expect(header).not.toContain('More exercise options');
     expect(header).not.toContain('menuHint');
     expect(header).toContain("title: 'More', icon: 'more', prop: 'onMore', testID: 'volyume-section-more', a11y: 'More actions for this exercise'");

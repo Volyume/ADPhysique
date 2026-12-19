@@ -165,7 +165,7 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // RE-PINNED (LOC-863, piece 6): form tips and info open from the exercise
     // menu's "Exercise info" row (the name is no longer a tap), and the menu
     // control wears a one-word cue until the first-use help has been opened.
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the header toolbar's sixth cell, same handler.
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the header toolbar's last cell, same handler.
     expect(ACTIVE_WORKOUT).toContain('onMore={handleOpenOverflow}');
     expect(EXERCISE_HEADER).toMatch(/key: 'more', title: 'More'[^\n]*prop: 'onMore', testID: 'volyume-section-more'/);
     // LOC-1100: no "More" cue on the control any more.
@@ -291,7 +291,7 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(EXERCISE_HEADER).not.toMatch(/adjustsFontSizeToFit|minimumFontScale|NAME_MIN_SCALE/);
     // The exercise's info is one tap from the menu control at the end of the
     // name line (see the "Exercise info" row pinned in the education test).
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the header toolbar's sixth cell, same handler.
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the header toolbar's last cell, same handler.
     expect(ACTIVE_WORKOUT).toContain('onMore={handleOpenOverflow}');
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.exerciseNameChevron}');
     expect(ACTIVE_WORKOUT).not.toContain('targetRow:');
@@ -358,7 +358,7 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // minimum width and no negative margin, which pushed the control past the margin (LOC-976 D5).
     // RE-PINNED (slice 1, 2026-12-18): the header no longer carries a menu control; "More" is a labelled action under the
     // set table (a Button, whose own shortfall rule takes it to 48 dp, pinned above).
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the toolbar's sixth cell, a plain Press with a 56 dp
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the toolbar's last cell, a plain Press with a 56 dp
     // minimum height (over the 48 dp target), never a menu control on the name line.
     expect(EXERCISE_HEADER).not.toMatch(/onMenu|menu: \{/);
     expect(EXERCISE_HEADER).toMatch(/testID: 'volyume-section-more'/);

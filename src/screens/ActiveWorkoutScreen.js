@@ -7068,7 +7068,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   }, [exercise, routineExercise, adjustedSetCount, sessionAdjustment, readinessReduces, readinessTweak, readinessRestoreLabel, prescriptionReason, todayWeight, prescribedBand?.min, prescribedBand?.max, setTableKind, workingLogged]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => publishWorkoutDetailContext(null), []);
   // Owner review on the phone, 19 Dec 2026 ("all the buttons are off screen", "stop repeating things and duplication"):
-  // the header's toolbar is six fixed cells (Guide, History, Records, Notes, Swap, More; ExerciseHeader), and the rarer
+  // the header's toolbar is four fixed cells (Guide, History, Records, More; ExerciseHeader), and the rarer
   // exercise actions that used to scroll off its right edge are the first rows of the More sheet, in this order, each
   // with the handler, testID and words it had. Rest length is not among them: the rest panel is rest's one home.
   const moreExerciseRows = [
@@ -7237,8 +7237,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             onGuide={() => openExerciseDetail('guide')}
             onHistory={() => openExerciseDetail('history')}
             onRecords={() => openExerciseDetail('records')}
-            onNotes={() => setShowNotesSheet(true)}
-            onSwap={handleOpenSwap}
             onMore={handleOpenOverflow}
           />
           {canAddWarmups || warmupQueued ? <FeatureSeen feature="warmup_chip" /> : null}
@@ -7854,6 +7852,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           units={loadUnit}
           showOverflow={showOverflow}
           setShowOverflow={setShowOverflow}
+          setShowNotesSheet={setShowNotesSheet}
           workAroundSwapRef={workAroundSwapRef}
           navigation={navigation}
           workAroundPreselect={workAroundPreselect}
