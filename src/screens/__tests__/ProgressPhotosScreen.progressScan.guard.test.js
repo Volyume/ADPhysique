@@ -262,7 +262,10 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
   test('a missing pose is a tile and one tertiary action, never a loose amber link or a local button (LOC-867)', () => {
     expect(SCREEN).toMatch(/function renderAddTile\(m, pose\)/);
     expect(SCREEN).toMatch(/accessibilityLabel=\{`Add a \$\{POSE_LABEL\[pose\]\} photo for this date`\}/);
-    expect(SCREEN).toMatch(/<AddAction[\s\S]*?icon="camera-outline"[\s\S]*?accessibilityLabel=\{`Add a \$\{POSE_LABEL\[nextMissingPose\]\} photo for this date`\}/);
+    // RE-PINNED 19 Dec 2026 (design round 2, R1): the one action for the next missing pose is a standalone action, so it is
+    // the kit's secondary Button (same icon, same spoken label), no longer the bare AddAction text row.
+    expect(SCREEN).toMatch(/<Button[\s\S]*?icon="camera-outline"[\s\S]*?variant="secondary"[\s\S]*?accessibilityLabel=\{`Add a \$\{POSE_LABEL\[nextMissingPose\]\} photo for this date`\}/);
+    expect(SCREEN).not.toMatch(/<AddAction/);
     expect(SCREEN).not.toMatch(/completeCheckInButton|completeCheckInText/);
     expect(SCREEN).toContain("route.recommendationLabel || 'Recommended'");
     expect(SCREEN).not.toContain("route.recommendationLabel || 'Best next'");

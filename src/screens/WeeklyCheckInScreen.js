@@ -201,7 +201,7 @@ function Choices({ options, value, onChange, label }) {
   // "Yes" (or the three calorie answers) share the row evenly instead of hugging their words. Short words share one
   // line; longer answers go two to a line; a sentence-long answer takes the whole line, so no answer is ever cramped.
   const longest = options.reduce((m, o) => Math.max(m, String(o.label != null ? o.label : o.value).length), 0);
-  // Design audit r13 R2: three words of up to 15 letters do not share one 360 row ("Hit your target" wrapped), so on a narrow phone a set whose longest word is over 12 letters stacks one to a line.
+  // Design audit r13 R2: three words of up to 15 letters do not share one 360 row (the longest calorie answer wrapped), so on a narrow phone a set whose longest word is over 12 letters stacks one to a line.
   const columns = narrow && options.length >= 3 && longest > 12 ? 1 : longest <= 15 ? options.length : longest <= 24 ? 2 : 1;
   return (
     <ChipRow

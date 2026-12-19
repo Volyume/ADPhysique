@@ -137,7 +137,9 @@ describe('Energy unit on the nutrition targets screen (C4)', () => {
     const src = read('NutritionTargetsScreen.js');
     expect(src).not.toMatch(/\$\{carbKcal\} kcal/);
     expect(src).not.toContain('% of kcal`');
-    expect(src).toContain('% of ${energyUnitLabel(energyUnit)}`');
+    // RE-PINNED 19 Dec 2026 (design round 2, no wrapped labels at 360): the percent line holds its words together with
+    // non-breaking spaces ("~30% of kcal" never splits across lines). The rule is unchanged: the unit is the person's own.
+    expect(src).toContain('%\\u00A0of\\u00A0${energyUnitLabel(energyUnit)}`');
     expect(src).toContain('${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)}');
   });
 });

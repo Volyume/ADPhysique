@@ -35,6 +35,7 @@
  */
 import { useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import Text from './Text';
 import { TextAction } from './Button';
 import { spacing, radius, redesignTokens } from '../styles/theme';
@@ -272,7 +273,7 @@ function SpeedScale({ copy, personal, live }) {
   // Round 2 (M-005): at large text the marker labels wrap to several lines, so the box round the track grows with the
   // text (room above for "You" and below for "First estimate"), and the track and markers stay on its centre line.
   const { fontScale } = useWindowDimensions();
-  const boxH = fontScale >= 1.3 ? TRACK_BOX_H + Math.round((Math.min(fontScale, 2) - 1) * 110) : TRACK_BOX_H;
+  const boxH = stackAtFontScale(fontScale) ? TRACK_BOX_H + Math.round((Math.min(fontScale, 2) - 1) * 110) : TRACK_BOX_H;
   const sized = { height: boxH };
   const moved = copy.state === 'faster' || copy.state === 'slower';
   const start = scalePosition(personal.prior);

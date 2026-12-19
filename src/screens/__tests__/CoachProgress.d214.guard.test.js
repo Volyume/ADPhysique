@@ -91,8 +91,11 @@ describe('1. Your plan week: the shared card, from the one view-model (moved to 
     const start = PLANS.indexOf("title={weekComplete ? 'Do another session' : 'Start workout'}");
     const weekLine = PLANS.indexOf('testID="train-block-week"');
     expect(weekLine).toBeGreaterThan(-1);
+    // RE-PINNED 19 Dec 2026 (design round 2, V-010): the two starts now live inside the programme panel they start from,
+    // so Start workout sits under the week line and before the Workouts heading and sequence (section = header + one card).
     expect(card).toBeGreaterThan(weekLine);
-    expect(start).toBeGreaterThan(card);
+    expect(start).toBeGreaterThan(weekLine);
+    expect(card).toBeGreaterThan(start);
   });
 
   test('no second implementation: neither the hook nor Train builds a count, a cell or a DayDots of its own', () => {

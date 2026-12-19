@@ -145,7 +145,10 @@ describe('Profile and Dietary needs with the redesign on', () => {
     const chips = r.root.findAll((n) => typeof n.type === 'string' && mergeStyle(n.props.style).display === 'none');
     // RE-ANCHORED (LOC-870, F-046): the diet block is now a Settings row (no icon
     // chip), so the hidden tiles are the avatar-panel's three: sex, height, age.
-    expect(chips.length).toBeGreaterThanOrEqual(3);
+    // RE-PINNED 19 Dec 2026 (design round 2): the avatar panel's sex, height and age blocks lost their icon tiles (an icon
+    // that only decorates a heading is noise at 360 and in large text), so there is no hidden chip left to count. The
+    // rule this test protects is unchanged and is the staleColours check above; here the tiles must simply stay gone.
+    expect(chips.length).toBe(0);
   });
 
   test('DietaryPreferencesEditor draws no amber chip and no dark rule', async () => {

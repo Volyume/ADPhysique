@@ -80,7 +80,11 @@ describe('F-143 said once', () => {
 describe('F-143 choices wrap and the voice is one voice', () => {
   test('hours and days use the wrapping picker, never a clipped horizontal scroller', () => {
     // The check-in weekdays moved from ScalePicker to the kit ChipRow in 4 + 3 columns so all seven are one width.
-    expect(SRC).toMatch(/<ChipRow\s+columns=\{4\}/);
+    // RE-PINNED 19 Dec 2026 (design round 2, R2/R8): the seven weekday chips now share ONE line at 360 and 412 (columns 7,
+    // two-letter labels, the full day name still spoken); ChipRow itself breaks the row at large text, so it still wraps
+    // rather than clips. No horizontal scroller and no ScrollView, as below.
+    expect(SRC).toMatch(/<ChipRow\s+columns=\{7\}/);
+    expect(SRC).toContain('accessibilityLabel: `Check-in day ${d}`');
     expect(SRC).not.toMatch(/horizontal/);
     expect(SRC).not.toMatch(/ScrollView/);
   });

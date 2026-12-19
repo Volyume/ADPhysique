@@ -36,7 +36,10 @@ describe('Coach and weekly check-in copy polish', () => {
     // RE-POINTED (LOC-866, F-077): "Add more detail" is now the kit's tertiary text
     // action under the one main button (no second boxed button, no local style, no
     // amber text), so the pin is that it is a TextAction and nothing local remains.
-    expect(weeklyCheckInSource).toMatch(/<Button\s+variant="tertiary"\s+title="Add more detail"/);
+    // RE-PINNED 19 Dec 2026 (design round 2): the fast card's primary is a submit, and "Add more detail" is a standalone
+    // action rather than the quiet half of a pair, so under the design law it is the kit's secondary Button (still a
+    // contained control, never an amber text link). The title says "contained secondary action" and now matches.
+    expect(weeklyCheckInSource).toMatch(/<Button\s+variant="secondary"\s+title="Add more detail"/);
     expect(weeklyCheckInSource).not.toMatch(/fastExpandBtn|fastExpandText|create-outline/);
   });
 });

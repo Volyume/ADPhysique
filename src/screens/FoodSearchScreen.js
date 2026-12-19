@@ -1816,9 +1816,9 @@ const styles = StyleSheet.create({
     flexGrow: 0, flexShrink: 0,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  // Design round 2 (2026-12-19, V-056/W-019): the tabs keep their own widths and an even 24 dp between them, so the
+  // strip is never crammed to fit; where the five do not fit it scrolls, showing part of the next tab.
   tabBarContent: {
-    // Design round 2 (2026-12-19, V-056/W-019): the tabs keep their own widths and an even 24 dp between them, so the
-    // strip is never crammed to fit; where the five do not fit it scrolls, showing part of the next tab.
     flexGrow: 0,
     flexDirection: 'row',
     alignItems: 'center',

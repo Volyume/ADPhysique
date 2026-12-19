@@ -55,8 +55,11 @@ describe('share copy polish', () => {
     // The relocated hero's own share CTA lives on LiftProgressScreen now,
     // same contained-control contract.
     const liftProgress = read('LiftProgressScreen.js');
-    expect(liftProgress).toMatch(/<Button\s+variant="outline"[\s\S]{0,220}?title="Create share image"/);
-    expect(liftProgress).toContain('style={styles.heroCtaRow}');
+    // RE-PINNED 19 Dec 2026 (design round 2, W-025/R1): an action belonging to a panel is its last row as a NavRow, so the
+    // hero's share door is a NavRow inside the card, not a small outline Button in its corner. Still a contained, neutral,
+    // non-amber control with the same words and spoken label; the old corner-button StyleSheet key must stay gone.
+    expect(liftProgress).toMatch(/<NavRow\s+inPanel[^>]*label="Create share image"[^>]*accessibilityLabel="Create share image"/);
+    expect(liftProgress).not.toContain('heroCtaRow');
   });
 
   // RE-POINTED (D231, app layout rework batch 2): Recent sessions and their "All
@@ -113,13 +116,16 @@ describe('share copy polish', () => {
     expect(upgrade).not.toContain('secondaryLinkText');
     expect(upgrade).not.toContain("textDecorationLine: 'underline'");
 
-    // CP-10 batch D, 2026-07-10: CreditsScreen is live-themed, so the three
-    // trust links now carry the style-array form [styles.linkButton,
-    // live.linkButton]. Same pin (three contained links), new shape.
-    expect(credits.match(/style=\{\[styles\.linkButton, live\.linkButton\]\}/g)?.length).toBe(3);
-    expect(credits).toMatch(/linkButton: \{[\s\S]*minHeight: touchTarget\.minimum,[\s\S]*borderColor: colors\.border,[\s\S]*backgroundColor: colors\.surface2/);
-    expect(credits).toContain('link: {\n    ...type.label,\n    color: colors.textPrimary,');
+    // RE-PINNED 19 Dec 2026 (design round 2, R1): the three source links on Credits are each the last row of their card as a
+    // NavRow (neutral, a 48 dp row of its own), no longer outlined TouchableOpacity buttons inside it. Same rule: three
+    // contained, neutral, non-amber, non-underlined links, each with its spoken label.
+    expect(credits.match(/<NavRow inPanel label=/g)?.length).toBe(3);
+    expect(credits).toContain('accessibilityLabel="Open Food Facts website"');
+    expect(credits).toContain('accessibilityLabel="CoFID dataset on gov.uk"');
+    expect(credits).toContain('accessibilityLabel="USDA FoodData Central website"');
+    expect(credits).not.toContain('TouchableOpacity');
     expect(credits).not.toMatch(/link: \{[\s\S]*color: colors\.primary/);
+    expect(credits).not.toContain("textDecorationLine: 'underline'");
 
     // C3 (D71), 2026-07-11: the PaywallScreen legal-row assertions were retired
     // with the screen (orphaned duplicate upgrade surface, deleted). Their

@@ -109,8 +109,10 @@ describe('DiaryScreen hold-to-discover hints (Wave A C7)', () => {
   });
 
   test('the water caption renders inside WaterRow', () => {
+    // RE-PINNED 19 Dec 2026 (design round 2, V-052): the hint sits inside a data card, so it passes `crossless` (no stray
+    // cross; tapping the words dismisses it through the same onDismissHint). Text, dismissal and style are unchanged.
     expect(WATER_SRC).toMatch(
-      /\{showHint \? \(\s*<HintCaption\s*text="Hold to add 500 ml\."\s*onDismiss=\{onDismissHint\}\s*style=\{styles\.waterHint\}\s*\/>\s*\) : null\}/,
+      /\{showHint \? \(\s*<HintCaption\s*text="Hold to add 500 ml\."\s*onDismiss=\{onDismissHint\}\s*crossless\s*style=\{styles\.waterHint\}\s*\/>\s*\) : null\}/,
     );
   });
 
