@@ -25,6 +25,12 @@
 import { create, act } from 'react-test-renderer';
 import { appAlert, AppAlertHost } from '../AppAlert';
 
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
 async function flush() {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 }
@@ -86,8 +92,8 @@ describe('AppAlert accessibility (AX-3)', () => {
     const title = tree.root.findAll((n) => n.props.children === 'Delete workout?');
     expect(title.some((n) => n.props.accessibilityRole === 'header')).toBe(true);
 
-    expect(findByLabel(tree, 'Cancel')[0].props.accessibilityRole).toBe('button');
-    expect(findByLabel(tree, 'Delete')[0].props.accessibilityRole).toBe('button');
+    expect(findByLabel(tree, 'Cancel').some((n) => n.props.accessibilityRole === 'button')).toBe(true);
+    expect(findByLabel(tree, 'Delete').some((n) => n.props.accessibilityRole === 'button')).toBe(true);
   });
 
   test('tapping a button still fires its onPress and dismisses (behaviour unchanged)', async () => {

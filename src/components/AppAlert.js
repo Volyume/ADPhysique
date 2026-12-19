@@ -1,7 +1,8 @@
 // Themed, in-app replacement for React Native's `Alert.alert`. The native
 // dialog renders as a white system sheet that looks out of place on Volyume's
 // dark theme; this draws the same dialog in the app's own style (dark card,
-// amber primary action, muted cancel, red destructive) with an identical call
+// kit Button actions: one primary, outlined secondaries, a quiet cancel, a
+// destructive fill) with an identical call
 // signature so every `Alert.alert(...)` site swaps to `appAlert(...)` with no
 // other change.
 //
@@ -13,10 +14,13 @@
 // non-component code (lib/*), exactly like Alert.alert. Mount <AppAlertHost />
 // once near the app root.
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { Modal, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { Modal, TouchableOpacity, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from './Text';
+import Button from './Button';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import useAppStore from '../store/useAppStore';
-import { colors, spacing, radius, fontSize, fontWeight, fontFamily } from '../styles/theme';
+import { colors, spacing, radius, redesignTokens } from '../styles/theme';
+import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 
 let _enqueue = null;
@@ -39,6 +43,8 @@ export function AppAlertHost() {
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const live = buildLiveStyles(t);
+  const { height: windowHeight } = useWindowDimensions();
+  const largeText = useStackAtLargeText();
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   const [current, setCurrent] = useState(null);
   const queueRef = useRef([]);
@@ -104,7 +110,35 @@ export function AppAlertHost() {
   // large font scales - a wrapped or narrowed button stays fully
   // visible and tappable, where a clipped one did not.
   const combinedLabelLength = buttons.reduce((n, b) => n + String(b?.text ?? '').length, 0);
-  const stacked = buttons.length > 2 || combinedLabelLength > 26;
+  // Large text (the app's one stacking switch) stacks too: two 48 dp-plus buttons
+  // side by side cannot hold a wrapped label at that size.
+  const stacked = buttons.length > 2 || combinedLabelLength > 26 || largeText;
+
+  // Exactly ONE primary: the first button that is neither cancel nor
+  // destructive. Every other non-cancel button is the kit's outlined
+  // secondary; cancel is the kit's quiet tertiary (text) variant; destructive
+  // is the kit's destructive variant (solid error fill).
+  const primaryIndex = buttons.findIndex((b) => b.style !== 'cancel' && b.style !== 'destructive');
+  const variantFor = (b, i) => {
+    if (b.style === 'cancel') return 'tertiary';
+    if (b.style === 'destructive') return 'destructive';
+    return i === primaryIndex ? 'primary' : 'secondary';
+  };
+  // A row keeps the caller's order. A stack reads primary first, then the
+  // other actions in the caller's order, and cancel last.
+  const rank = (b, i) => (b.style === 'cancel' ? 2 : (i === primaryIndex ? 0 : 1));
+  const ordered = buttons
+    .map((b, i) => ({ b, i }))
+    .sort((x, y) => (stacked ? (rank(x.b, x.i) - rank(y.b, y.i)) || (x.i - y.i) : 0));
+
+  // D42 + the clipping fix (19 Dec 2026): bounds are WINDOW-based numbers.
+  // The old actions cap was '60%' of the card, but the card is auto height, so
+  // the percentage resolved against a short card and cut the last button.
+  // cardMax never exceeds the viewport (minus the backdrop padding either
+  // side); the actions region may take at most 60% of the card's inner height
+  // and scrolls inside that bound, so the message always keeps the rest.
+  const cardMax = Math.min(windowHeight * 0.88, windowHeight - spacing.xl * 2);
+  const actionsMax = Math.max(spacing.xxxl, (cardMax - spacing.xl * 2) * 0.6);
 
   return (
     <Modal transparent animationType={reduceMotion ? 'none' : 'fade'} statusBarTranslucent onRequestClose={onBackdrop}>
@@ -121,7 +155,7 @@ export function AppAlertHost() {
       >
         <TouchableOpacity
           activeOpacity={1}
-          style={[styles.card, live.card]}
+          style={[styles.card, live.card, { maxHeight: cardMax }]}
           onPress={() => {}}
           // accessible={false} stops the backdrop's "Close" label from
           // swallowing the card's own content into one opaque node; the
@@ -154,45 +188,24 @@ export function AppAlertHost() {
               alone scrolling (D42's shape); only an oversized stacked
               list scrolls within its own bound. */}
           <ScrollView style={styles.cardScroll} showsVerticalScrollIndicator={false}>
-            {!!title && <Text style={[styles.title, live.title]} accessibilityRole="header">{title}</Text>}
-            {!!message && <Text style={[styles.message, live.message]}>{message}</Text>}
+            {!!title && <Text {...live.titleProps} style={[styles.title, live.titleProps.style]} accessibilityRole="header">{title}</Text>}
+            {!!message && <Text {...live.messageProps} style={[styles.message, live.messageProps.style]}>{message}</Text>}
           </ScrollView>
           <ScrollView
-            style={styles.actionsScroll}
+            style={[styles.actionsScroll, { maxHeight: actionsMax }]}
             contentContainerStyle={[styles.actions, stacked ? styles.actionsStacked : styles.actionsRow]}
             showsVerticalScrollIndicator={false}
           >
-            {buttons.map((b, i) => {
-              const isCancel = b.style === 'cancel';
-              const isDestructive = b.style === 'destructive';
-              const isPrimary = !isCancel && !isDestructive;
-              return (
-                <TouchableOpacity
-                  key={`${b.text}-${i}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={b.text}
-                  onPress={() => dismiss(b.onPress)}
-                  style={[
-                    styles.btn,
-                    stacked && styles.btnStacked,
-                    isPrimary && [styles.btnPrimary, live.btnPrimary],
-                    isDestructive && styles.btnDestructive,
-                    isCancel && styles.btnCancel,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.btnText,
-                      isPrimary && [styles.btnTextPrimary, live.btnTextPrimary],
-                      isDestructive && [styles.btnTextDestructive, live.btnTextDestructive],
-                      isCancel && [styles.btnTextCancel, live.btnTextCancel],
-                    ]}
-                  >
-                    {b.text}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+            {ordered.map(({ b, i }) => (
+              <Button
+                key={`${b.text}-${i}`}
+                title={b.text}
+                accessibilityLabel={b.text}
+                variant={variantFor(b, i)}
+                onPress={() => dismiss(b.onPress)}
+                style={stacked ? undefined : styles.rowCell}
+              />
+            ))}
           </ScrollView>
         </TouchableOpacity>
       </TouchableOpacity>
@@ -238,7 +251,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 420,
-    maxHeight: '88%',
+    maxHeight: '88%', // fallback only; the component sets a window-based number inline
     backgroundColor: colors.surfaceElevated ?? colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
@@ -252,73 +265,37 @@ const styles = StyleSheet.create({
   // the ScrollView shrink to whatever the capped card leaves it, instead of
   // forcing its own natural (unbounded) content height onto the card.
   cardScroll: { flexShrink: 1, minHeight: 0 },
-  title: {
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  message: {
-    fontSize: fontSize.md,
-    color: colors.textSecondary,
-    lineHeight: 22,
-    marginBottom: spacing.xl,
-  },
+  // Type comes from the redesign roles in buildLiveStyles (sheetTitle, body);
+  // these carry only spacing so the face and cap are written once.
+  title: { marginBottom: spacing.sm },
+  message: { marginBottom: spacing.xl },
   actions: { gap: spacing.sm },
-  // flexWrap (round 8, J2/J5): the row's own safety net - see the
-  // `stacked` derivation for the geometry.
-  actionsRow: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap' },
-  actionsStacked: { flexDirection: 'column' },
-  // CC33 round 6 (J5) + round 7 (R7-6): the action region's own scroll
-  // wrapper. flexGrow 0 keeps it at content height in every ordinary
-  // alert; flexShrink 0 - Yoga's own default for a View, restored -
-  // means it NEVER competes with the message for space (round 6's
-  // flexShrink 1 made a long message at a large font scale squeeze a
-  // two-button row to a ~25dp sliver, regressing D42's
-  // reachable-without-scrolling guarantee); the maxHeight cap is what
-  // bounds it instead, so only a genuinely oversized stacked list (the
-  // revisit chooser at a large font scale) scrolls within it, while
-  // cardScroll absorbs everything else exactly as D42 shipped.
-  actionsScroll: { flexGrow: 0, flexShrink: 0, maxHeight: '60%' },
-  btn: {
-    // CC33 round 6 (J2): spacing.xxxl = 48, the styling law's minimum
-    // touch target ("every interactive element >=48dp effective - gym,
-    // sweaty hands"), replacing an off-scale 44 literal. Every capability
-    // decision the campaign routes through alerts rides on this.
-    // Round 8 (J2/J5): shrinkable on the HORIZONTAL axis - a row button
-    // narrower than its text wraps the text (no numberOfLines, minHeight
-    // not a fixed height), where an unshrinkable one pushed its sibling
-    // off the clipped card edge.
-    flexShrink: 1,
-    minHeight: spacing.xxxl,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnStacked: { width: '100%' },
-  btnPrimary: { backgroundColor: colors.primaryFill },
-  btnDestructive: { backgroundColor: 'transparent' },
-  btnCancel: { backgroundColor: 'transparent' },
-  btnText: { fontSize: fontSize.md, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  btnTextPrimary: { color: colors.onPrimary, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-  btnTextDestructive: { color: colors.error },
-  btnTextCancel: { color: colors.textMuted },
+  actionsRow: { flexDirection: 'row' },
+  actionsStacked: { flexDirection: 'column', alignItems: 'stretch' },
+  // The action region's scroll wrapper. flexGrow 0 / flexShrink 0: content
+  // height in every ordinary alert, never competing with the message (R7-6);
+  // its maxHeight is a window-based NUMBER set inline from the component
+  // (never a percentage of the auto-height card).
+  actionsScroll: { flexGrow: 0, flexShrink: 0 },
+  // Two buttons in a row: equal widths, equal heights (the row stretches).
+  rowCell: { flex: 1, minWidth: 0 },
 });
 
 // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
 // override for the frozen `styles` block above, same "frozen base + live
 // override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
 function buildLiveStyles(t) {
+  const redesign = !!t.redesign;
+  const title = designRole('sheetTitle', t.colors.textPrimary);
+  const message = designRole('body', t.colors.textSecondary);
   return {
     backdrop: { backgroundColor: t.colors.scrim },
-    card: { backgroundColor: t.colors.surfaceElevated ?? t.colors.surface, borderColor: t.colors.border },
-    title: { color: t.colors.textPrimary },
-    message: { color: t.colors.textSecondary },
-    btnPrimary: { backgroundColor: t.colors.primaryFill },
-    btnTextPrimary: { color: t.colors.onPrimary },
-    btnTextDestructive: { color: t.colors.error },
-    btnTextCancel: { color: t.colors.textMuted },
+    // Same surface as the kit's sheets: the page paper and the sheet radius,
+    // no outline, with the redesign on.
+    card: redesign
+      ? { backgroundColor: t.colors.background, borderRadius: redesignTokens.round.sheet, borderWidth: 0 }
+      : { backgroundColor: t.colors.surfaceElevated ?? t.colors.surface, borderColor: t.colors.border },
+    titleProps: { maxFontSizeMultiplier: title.maxFontSizeMultiplier, style: title.style },
+    messageProps: { maxFontSizeMultiplier: message.maxFontSizeMultiplier, style: message.style },
   };
 }

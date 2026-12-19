@@ -10,6 +10,8 @@
 import { create, act } from 'react-test-renderer';
 
 const mockToast = jest.fn();
+// The alert dialog draws the kit's Button, which reaches the haptics module; the native module is absent under Jest.
+jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn(), impactAsync: jest.fn(), notificationAsync: jest.fn(), ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }));
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: (...a) => mockToast(...a) }) }));
 let mockSheetProps = null;
 jest.mock('../../components/SessionIntentSheet', () => (props) => { mockSheetProps = props; return null; });

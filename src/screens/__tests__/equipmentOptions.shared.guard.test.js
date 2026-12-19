@@ -30,6 +30,8 @@
  * Source-level guard for the two screens (they pull the SQLite/native import
  * graph); the shared list itself is pure data and is imported directly.
  */
+// The alert dialog draws the kit's Button, which reaches the haptics module; the native module is absent under Jest.
+jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn(), impactAsync: jest.fn(), notificationAsync: jest.fn(), ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }));
 import fs from 'fs';
 import path from 'path';
 import { EQUIPMENT_OPTIONS } from '../../lib/equipmentOptions';

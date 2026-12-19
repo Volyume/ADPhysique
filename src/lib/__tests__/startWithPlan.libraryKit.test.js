@@ -24,6 +24,8 @@
  *    an unknown string empties the pool rather than filtering it.
  */
 
+// The alert dialog draws the kit's Button, which reaches the haptics module; the native module is absent under Jest.
+jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn(), impactAsync: jest.fn(), notificationAsync: jest.fn(), ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }));
 jest.mock('../database', () => ({
   getActivePlan: jest.fn(async () => null),
   getRoutinesForPlan: jest.fn(async () => []),

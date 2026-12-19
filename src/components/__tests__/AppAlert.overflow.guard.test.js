@@ -29,6 +29,12 @@ import path from 'path';
 import { create, act } from 'react-test-renderer';
 import { appAlert, AppAlertHost } from '../AppAlert';
 
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'AppAlert.js'), 'utf8');
 
 async function flush() {
@@ -101,52 +107,37 @@ describe('AppAlert overflow contract (D42)', () => {
     expect(onDelete).toHaveBeenCalled();
   });
 
-  test('CC33 rounds 6-7 (J5/R7-6): the action region is bounded by maxHeight and NEVER by flexShrink', () => {
-    // Round 6 made the actions a ScrollView so a long stacked list (the
-    // revisit chooser at a large font scale) scrolls instead of being
-    // clipped by the card's hidden overflow. Round 7 fixed how it is
-    // bounded: with flexShrink: 1 it competed with the message for the
-    // deficit at the 88% cap, and Yoga's proportional shrink squeezed an
-    // ordinary two-button row to a ~25dp sliver under a long message at
-    // a large font scale - regressing D42's reachable-without-scrolling
-    // guarantee. flexShrink: 0 (Yoga's own View default, restored) plus
-    // a maxHeight cap keeps ordinary alerts at full action height with
-    // the message alone scrolling, and bounds only the oversized list.
+  test('CC33 rounds 6-7 (J5/R7-6): the action region is bounded by a window-based number and NEVER by flexShrink or a percentage', () => {
+    // R7-6: flexShrink 1 made the actions compete with the message and squeezed
+    // two-button rows. 19 Dec 2026: a percentage maxHeight on the actions
+    // resolved against the AUTO-height card and clipped the last button, so the
+    // bound is a number from useWindowDimensions, set inline.
     const block = SOURCE.match(/actionsScroll:\s*\{[^}]*\}/)?.[0] ?? '';
     expect(block).toContain('flexGrow: 0');
     expect(block).toContain('flexShrink: 0');
-    expect(block).toContain('maxHeight:');
     expect(block).not.toContain('flexShrink: 1');
-    // And the body scroll keeps its shrink, so IT absorbs the deficit.
+    expect(block).not.toMatch(/maxHeight:\s*'/);
+    expect(block).not.toContain('%');
+    expect(SOURCE).toContain('useWindowDimensions');
+    expect(SOURCE).toContain('style={[styles.actionsScroll, { maxHeight: actionsMax }]}');
+    expect(SOURCE).toContain('{ maxHeight: cardMax }');
     const cardBlock = SOURCE.match(/cardScroll:\s*\{[^}]*\}/)?.[0] ?? '';
     expect(cardBlock).toContain('flexShrink: 1');
-    expect(SOURCE).toContain('style={styles.actionsScroll}');
     expect(SOURCE).toContain('contentContainerStyle={[styles.actions, stacked ? styles.actionsStacked : styles.actionsRow]}');
   });
 
-  test('CC33 round 8 (J2/J5): the HORIZONTAL axis is bounded too - long pairs stack, rows wrap, buttons shrink', () => {
-    // Rounds 6-7 bounded the action region vertically and left a
-    // two-button ROW unbounded and unwrapped horizontally - the
-    // campaign's own long pairs ("Leave it as it is" + "Stop working
-    // around it") exceed a narrow card's inner width at default type,
-    // and with overflow:'hidden' the leading button clipped. Long pairs
-    // stack (full-width buttons have no horizontal problem); wrap and
-    // shrink catch anything the threshold misses at large font scales.
+  test('the HORIZONTAL axis is bounded too: three or more, long pairs and large text stack; a row shares equal widths', () => {
     expect(SOURCE).toContain('const combinedLabelLength = buttons.reduce((n, b) => n + String(b?.text ?? \'\').length, 0);');
-    expect(SOURCE).toContain('const stacked = buttons.length > 2 || combinedLabelLength > 26;');
-    const rowBlock = SOURCE.match(/actionsRow:\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(rowBlock).toContain("flexWrap: 'wrap'");
-    const btnBlock = SOURCE.match(/\n  btn: \{[\s\S]*?\n  \}/)?.[0] ?? '';
-    expect(btnBlock).toContain('flexShrink: 1');
+    expect(SOURCE).toContain('const stacked = buttons.length > 2 || combinedLabelLength > 26 || largeText;');
+    const rowBtn = SOURCE.match(/rowCell:\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(rowBtn).toContain('flex: 1');
+    expect(rowBtn).toContain('minWidth: 0');
   });
 
-  test('CC33 round 6 (J2): every alert button is a 48dp target from the spacing scale, not an off-scale literal', () => {
-    // docs/rules/styling.md: "every interactive element >=48dp effective
-    // - gym, sweaty hands"; 44 was also an off-scale literal by that
-    // file's own token law. Every capability decision the campaign
-    // routes through alerts rides on this.
-    const btnBlock = SOURCE.match(/\n  btn: \{[\s\S]*?\n  \}/)?.[0] ?? '';
-    expect(btnBlock).toContain('minHeight: spacing.xxxl');
-    expect(btnBlock).not.toContain('minHeight: 44');
+  test('buttons are the kit Button (52 high, 48 dp touch target), not hand-rolled TouchableOpacity styles', () => {
+    expect(SOURCE).toContain("import Button from './Button'");
+    expect(SOURCE).not.toContain('btnPrimary');
+    expect(SOURCE).not.toContain('btnCancel');
+    expect(SOURCE).not.toMatch(/\n  btn: \{/);
   });
 });
