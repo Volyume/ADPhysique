@@ -26,7 +26,7 @@ describe('item 11 Settings landing', () => {
     expect(labels).toEqual([
       'Coaching', 'Workout', 'Dietary needs',
       'Reminders', 'Display', 'Units', 'Home screen widget',
-      'Your data', 'Privacy and legal', 'Community', 'Account', 'Profile', 'Help and about',
+      'Your data', 'Privacy and legal', 'Community privacy', 'Account', 'Profile', 'Help and about',
     ]);
   });
 });

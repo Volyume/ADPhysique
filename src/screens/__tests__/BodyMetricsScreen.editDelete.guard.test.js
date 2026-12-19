@@ -65,17 +65,14 @@ describe('BodyMetricsScreen edit/delete (D16 NAV-2) source guard', () => {
     expect(del).toMatch(/for \(const id of entry\.morningIds\) \{[\s\S]*?await deleteMorningWeightById\(user\.id, id\)/);
   });
 
-  test('the confirm says exactly what a delete does', () => {
-    expect(source).toMatch(/This removes the weigh-in from your history and your trend\./);
-    expect(source).toMatch(/This removes the weigh-in and the measurements logged that day from your history, and the weigh-in from your trend\./);
-    expect(source).toMatch(/This removes the measurements logged that day from your history\./);
-  });
-
-  test('delete uses the appAlert workout-delete idiom: Cancel + destructive Delete, no native Alert', () => {
-    expect(source).toMatch(/import \{ appAlert \} from '\.\.\/components\/AppAlert';/);
-    expect(source).toMatch(
-      /appAlert\(\s*'Delete this entry\?',[\s\S]*?\{ text: 'Cancel', style: 'cancel' \},[\s\S]*?text: 'Delete', style: 'destructive'/,
-    );
+  test('B18: a delete is Undo only (no confirm dialog), held for five seconds, then committed', () => {
+    // RE-PINNED (B18): the old pin required a blocking "Delete this entry?" confirm. The house rule now matches food
+    // entries and plans: the row leaves at once, an Undo toast holds the real delete, and leaving the screen commits it.
+    const confirm = fnBody(source, 'function confirmDelete(');
+    expect(confirm).not.toMatch(/appAlert\(/);
+    expect(confirm).toMatch(/variant: 'undo'/);
+    expect(confirm).toMatch(/label: 'Undo'/);
+    expect(confirm).toMatch(/setTimeout\([\s\S]*?5000\)/);
     expect(source).not.toMatch(/\bAlert\.alert\(/);
   });
 

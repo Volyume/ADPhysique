@@ -31,7 +31,7 @@ function HomeChangeWorkoutSheet({
   // Founder device order 2026-09-08: the standalone "Skip this workout
   // this time" text link under the hero's buttons read badly on its own;
   // it now lives here as one more workout option, beside "View workout"
-  // and "Blank workout". `onSkip` is omitted entirely (row does not
+  // and "Build a workout". `onSkip` is omitted entirely (row does not
   // render) when there is no outstanding required session to skip - same
   // gating HomeScreen.js applied to the old standalone link.
   onSkip, skipAccessibilityLabel,
@@ -101,9 +101,9 @@ function HomeChangeWorkoutSheet({
           <TodayRow
             first={!displayWorkout?.routine?.id}
             leadingIcon="add-circle-outline"
-            label="Blank workout"
-            detail="Log freely without changing your plan."
-            accessibilityLabel="Start a blank workout"
+            label="Build a workout"
+            detail="Pick the exercises first. Your plan does not change."
+            accessibilityLabel="Build a workout"
             onPress={go(startBlank)}
           />
           {onSkip ? (
@@ -190,14 +190,14 @@ function HomeChangeWorkoutSheet({
             style={styles.sheetActionRow}
             onPress={startBlank}
             accessibilityRole="button"
-            accessibilityLabel="Start a blank workout"
+            accessibilityLabel="Build a workout"
           >
             <View style={[styles.sheetActionIcon, live.sheetActionIcon]}>
               <Ionicons name="add-circle-outline" size={18} color={t.colors.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.sheetActionTitle, live.sheetActionTitle]}>Blank workout</Text>
-              <Text style={[styles.sheetActionSub, live.sheetActionSub]}>Log freely without changing your plan.</Text>
+              <Text style={[styles.sheetActionTitle, live.sheetActionTitle]}>Build a workout</Text>
+              <Text style={[styles.sheetActionSub, live.sheetActionSub]}>Pick the exercises first. Your plan does not change.</Text>
             </View>
             <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
           </TouchableOpacity>

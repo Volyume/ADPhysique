@@ -101,7 +101,9 @@ describe('store, Settings and logger wiring', () => {
   test('the logger shows the caption on barbell weight-by-reps work only, as text', () => {
     expect(SCREEN).toMatch(/const platesLine = warmupBarbell && setTableKind === 'weight_reps'/);
     expect(SCREEN).toMatch(/plateCaption\(/);
-    expect(SCREEN).toMatch(/testID="volyume-plate-caption"/);
+    // The line is drawn by the set table, inside its panel (design pass, 19 Dec 2026): the screen hands it over.
+    expect(SCREEN).toMatch(/caption=\{platesLine\}/);
+    expect(SCREEN).toMatch(/captionTestID="volyume-plate-caption"/);
     expect(SCREEN).not.toMatch(/calculatePlates|showPlates|Plate calculator/);
   });
 });

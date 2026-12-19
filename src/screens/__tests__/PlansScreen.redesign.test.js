@@ -656,12 +656,12 @@ describe('Train under the redesign: programme management is one entry per destin
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    for (const label of ['Adjust training plan', 'Injuries & limitations', 'Plan library', 'Create your own', 'Training blocks', 'Previous plans', 'Archived plans']) {
+    for (const label of ['Adjust training plan', 'Injuries and limitations', 'Plan library', 'Create your own', 'Training blocks', 'Previous plans', 'Archived plans']) {
       expect({ label, count: rowsNamed(tree, label).length }).toEqual({ label, count: 1 });
     }
     expect(rowsNamed(tree, 'Past blocks')).toHaveLength(0);
     // No two destinations share a name.
-    const names = ['Adjust training plan', 'Training blocks', 'Plan library', 'Create your own', 'Previous plans', 'Archived plans', 'Injuries & limitations'];
+    const names = ['Adjust training plan', 'Training blocks', 'Plan library', 'Create your own', 'Previous plans', 'Archived plans', 'Injuries and limitations'];
     expect(new Set(names).size).toBe(names.length);
   });
 });

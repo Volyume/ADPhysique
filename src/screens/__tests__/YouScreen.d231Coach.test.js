@@ -4,7 +4,7 @@
  * the status block reads "Current training status" with a verdict from the saved decision; the check-in row
  * is a grey-panel row whose line is its real status or due day ("Due in 5 days", an established person
  * never reads a long sentence); "This week's decision" is the row's label and its line says whether the plan
- * changed; "Past decisions" opens the coaching history list (the one list, one name, F-139) instead of one
+ * changed; "Coaching history" opens the coaching history list (the one list, one name, F-139) instead of one
  * past decision (a week's decision stays one tap away from that list, pinned in CoachHeldHistory tests); the
  * old code had a `{t.redesign ? ...}` gate and a CoachProgress hand-off, which no longer exist because the
  * redesign flag is permanently on. Safety variants, the failed-read retry and the check-in first-time
@@ -32,7 +32,7 @@
  *      "This week's decision · See why", each opening its screen; the check-in
  *      titles keep their neutral variants under calm mode, an open ED flag and a
  *      positive SCOFF score (no "open", no weigh-in wording).
- *   3. Under it: "Your week" (WeeklyStory) and "Past decisions", shown only when
+ *   3. Under it: "Your week" (WeeklyStory) and "Coaching history", shown only when
  *      a COMPLETED decision exists from an earlier week, opening CoachOutput for
  *      the most recent earlier week.
  *   4. "Your coaching setup": Goal and phase carries the focus line (phase, goal,
@@ -458,7 +458,7 @@ describe('Coach: top to bottom', () => {
     const text = flattenText(tree);
     const order = [
       'Current training status', 'Latest weekly review', 'View coaching review', 'Weekly check-in',
-      'Your week', 'Past decisions', 'Your coaching setup', 'Goal and phase', 'Nutrition targets',
+      'Your week', 'Coaching history', 'Your coaching setup', 'Goal and phase', 'Nutrition targets',
       'Safety checks', 'Goal lock', 'Wellbeing check', 'Community and settings', 'Community', 'Settings',
     ].map((label) => [label, text.indexOf(label)]);
     for (const [label, at] of order) expect({ label, found: at > -1 }).toEqual({ label, found: true });
@@ -676,8 +676,8 @@ describe('Coach: the This week card changes through the week', () => {
   });
 });
 
-// ─── 3. Your week, Past decisions ─────────────────────────────────────────
-describe('Coach: Your week and Past decisions sit under the card', () => {
+// ─── 3. Your week, Coaching history ─────────────────────────────────────────
+describe('Coach: Your week and Coaching history sit under the card', () => {
   test('Your week is always there and opens WeeklyStory', async () => {
     await arrange();
     const { tree, nav } = await mountCoach();
@@ -685,16 +685,16 @@ describe('Coach: Your week and Past decisions sit under the card', () => {
     expect(nav.navigate).toHaveBeenCalledWith('WeeklyStory');
   });
 
-  test('no completed decision at all: no Past decisions row', async () => {
+  test('no completed decision at all: no Coaching history row', async () => {
     await arrange();
     const { tree } = await mountCoach();
-    expect(flattenText(tree)).not.toContain('Past decisions');
+    expect(flattenText(tree)).not.toContain('Coaching history');
   });
 
-  test('only this week\'s decision: nothing from an earlier week, so no Past decisions row', async () => {
+  test('only this week\'s decision: nothing from an earlier week, so no Coaching history row', async () => {
     await arrange({ history: [output(THIS_WEEK)], checkins: [checkin(THIS_WEEK)] });
     const { tree } = await mountCoach();
-    expect(flattenText(tree)).not.toContain('Past decisions');
+    expect(flattenText(tree)).not.toContain('Coaching history');
   });
 
   test('this week\'s decision and one from an earlier week: the row opens the earlier week', async () => {
@@ -703,8 +703,8 @@ describe('Coach: Your week and Past decisions sit under the card', () => {
       checkins: [checkin(THIS_WEEK), checkin(LAST_WEEK)],
     });
     const { tree, nav } = await mountCoach();
-    expect(byLabel(tree, 'Past decisions')).toHaveLength(1);
-    press(tree, 'Past decisions');
+    expect(byLabel(tree, 'Coaching history')).toHaveLength(1);
+    press(tree, 'Coaching history');
     // F-139: one name, one list: the row opens the coaching history, titled the same.
     expect(nav.navigate).toHaveBeenCalledWith('CoachHeldHistory');
   });
@@ -715,8 +715,8 @@ describe('Coach: Your week and Past decisions sit under the card', () => {
       checkins: [checkin(THIS_WEEK), checkin(LAST_WEEK), checkin(TWO_WEEKS_AGO)],
     });
     const { tree, nav } = await mountCoach();
-    expect(byLabel(tree, 'Past decisions')).toHaveLength(1);
-    press(tree, 'Past decisions');
+    expect(byLabel(tree, 'Coaching history')).toHaveLength(1);
+    press(tree, 'Coaching history');
     expect(nav.navigate).toHaveBeenCalledWith('CoachHeldHistory');
   });
 
@@ -737,11 +737,11 @@ describe('Coach: Your week and Past decisions sit under the card', () => {
     expect(flattenText(tree)).not.toContain('Check-in is open');
   });
 
-  test('no decision this week but one from last week: the card is the check-in and Past decisions opens last week', async () => {
+  test('no decision this week but one from last week: the card is the check-in and Coaching history opens last week', async () => {
     await arrange({ history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)] });
     const { tree, nav } = await mountCoach();
     expect(cardText(tree)).toMatch(/^Weekly check-in\. /);
-    press(tree, 'Past decisions');
+    press(tree, 'Coaching history');
     expect(nav.navigate).toHaveBeenCalledWith('CoachHeldHistory');
   });
 
@@ -751,17 +751,17 @@ describe('Coach: Your week and Past decisions sit under the card', () => {
       checkins: [checkin(THIS_WEEK), checkin(TWO_WEEKS_AGO)],
     });
     const { tree } = await mountCoach();
-    expect(flattenText(tree)).not.toContain('Past decisions');
+    expect(flattenText(tree)).not.toContain('Coaching history');
   });
 });
 
 // ─── 4. A failed read is a failed load ────────────────────────────────────
 describe('Coach: a failed read is visible and retryable, never a quiet "no decision"', () => {
-  test('a check-in read that throws shows the retry card and no Past decisions row', async () => {
+  test('a check-in read that throws shows the retry card and no Coaching history row', async () => {
     await arrange({ history: [output(THIS_WEEK), output(LAST_WEEK)], readFails: true });
     const { tree } = await mountCoach();
     expect(flattenText(tree)).toContain('Could not refresh Coach');
-    expect(flattenText(tree)).not.toContain('Past decisions');
+    expect(flattenText(tree)).not.toContain('Coaching history');
     expect(flattenText(tree)).not.toContain("This week's decision");
   });
 

@@ -43,6 +43,20 @@ jest.mock('../../../../hooks/useTheme', () => ({
   },
 }));
 
+// B5: SetTable draws the memoised row; this counts how often a row body renders (the real SetRow still renders inside,
+// so every other test sees the tree it always did).
+const mockRowRenders = {};
+jest.mock('../SetRow', () => {
+  const React = require('react');
+  const actual = jest.requireActual('../SetRow');
+  const Counted = (props) => {
+    const id = (props.testIDs && props.testIDs.row) || 'row';
+    mockRowRenders[id] = (mockRowRenders[id] || 0) + 1;
+    return React.createElement(actual.default, props);
+  };
+  return { ...actual, MemoSetRow: React.memo(Counted) };
+});
+
 const SetRowModule = require('../SetRow');
 const SetRow = SetRowModule.default;
 const { SET_COLUMNS } = SetRowModule;
@@ -418,7 +432,10 @@ describe('SetTable rows and callbacks', () => {
   test('without onRowLayout a row\'s own onLayout still reaches its view', () => {
     const own = jest.fn();
     const tree = render({ rows: [row('r1', 1, 'next', { onLayout: own, testIDs: { row: 'row-1' } })] });
-    expect(one(byId(tree, 'row-1')).props.onLayout).toBe(own);
+    // B5: the table hands the row a stable proxy that calls the row's own function.
+    const evt = { nativeEvent: { layout: { y: 7 } } };
+    act(() => { one(byId(tree, 'row-1')).props.onLayout(evt); });
+    expect(own).toHaveBeenCalledWith(evt);
   });
 });
 
@@ -499,15 +516,19 @@ describe('SetTable kinds (column labels and row pass-through)', () => {
   });
 
   test('kind, units, inputField, onLongPressRow and checkLabel reach every SetRow', () => {
-    const inputField = { field: 'weight', value: '70', onChangeText: () => {}, keyboardType: 'decimal-pad', testID: 'in' };
-    const onLongPressRow = () => {};
+    const onChangeText = jest.fn();
+    const inputField = { field: 'weight', value: '70', onChangeText, keyboardType: 'decimal-pad', testID: 'in' };
+    const onLongPressRow = jest.fn();
     const rows = [row('a', 1, 'next', { kind: 'distance', units: 'lb', inputField, onLongPressRow, checkLabel: 'Start cluster' })];
     const tree = render({ rows });
     const p = rowsShown(tree)[0].props;
     expect(p.kind).toBe('distance');
     expect(p.units).toBe('lb');
-    expect(p.inputField).toBe(inputField);
-    expect(p.onLongPressRow).toBe(onLongPressRow);
+    // B5: functions reach the row as stable proxies that call the row's own function; values pass through.
+    expect(p.inputField).toEqual({ ...inputField, onChangeText: expect.any(Function) });
+    act(() => { p.inputField.onChangeText('71'); p.onLongPressRow(); });
+    expect(onChangeText).toHaveBeenCalledWith('71');
+    expect(onLongPressRow).toHaveBeenCalledTimes(1);
     expect(p.checkLabel).toBe('Start cluster');
     expect(byLabel(tree, 'Start cluster')).toHaveLength(1);
   });
@@ -564,5 +585,52 @@ describe('SetTable source guard', () => {
 
   test('no estimated max, plate readout, RPE or RIR', () => {
     expect(SRC).not.toMatch(/\b(e1rm|1rm|est\.? ?max|plate|rpe|rir)\b/i);
+  });
+});
+
+// B5 (best-practice audit): typing in one logger well must not re-render every set row. The screen hands SetTable fresh
+// closures and objects on every render; SetTable gives each row stable proxies and a memoised shell, so only the row whose
+// values changed renders again, and a handler passed later is still the one that runs (no stale closure).
+describe('SetTable render count (B5)', () => {
+  // A fresh set of rows on every call, as the screen builds them on each render.
+  function makeRows({ typed = '', onCheck = () => {} }) {
+    return ['a', 'b', 'c'].map((id, i) => ({
+      id,
+      marker: i + 1,
+      last: { text: '70 x 8', stale: false },
+      wells: { weight: 70, reps: 8, state: i === 2 ? 'next' : 'logged' },
+      check: i === 2 ? 'next' : 'logged',
+      inputField: i === 2 ? { field: 'weight', value: typed, onChangeText: () => {} } : null,
+      onPressWell: () => {},
+      onCheck: i === 2 ? onCheck : () => {},
+      swipe: { enabled: true, onAdd: () => {}, onDelete: () => {}, deleteLabel: 'Delete set' },
+      testIDs: { row: `rc-${id}` },
+    }));
+  }
+
+  test('typing into one row re-renders that row only', () => {
+    Object.keys(mockRowRenders).forEach((k) => delete mockRowRenders[k]);
+    const tree = render({ rows: makeRows({ typed: '' }) });
+    expect(mockRowRenders).toEqual({ 'rc-a': 1, 'rc-b': 1, 'rc-c': 1 });
+    withWindow(390, 1, () => {
+      act(() => { tree.update(<SetTable rows={makeRows({ typed: '7' })} columnsLabel={{ weight: 'kg' }} />); });
+      act(() => { tree.update(<SetTable rows={makeRows({ typed: '72' })} columnsLabel={{ weight: 'kg' }} />); });
+    });
+    expect(mockRowRenders['rc-a']).toBe(1);
+    expect(mockRowRenders['rc-b']).toBe(1);
+    expect(mockRowRenders['rc-c']).toBe(3);
+  });
+
+  test('a row that did not re-render still calls the latest handler, never a stale one', () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    const tree = render({ rows: makeRows({ onCheck: first }) });
+    withWindow(390, 1, () => {
+      act(() => { tree.update(<SetTable rows={makeRows({ onCheck: second })} columnsLabel={{ weight: 'kg' }} />); });
+    });
+    const rowC = rowsShown(tree).find((r) => r.props.testIDs.row === 'rc-c');
+    act(() => { rowC.props.onCheck(); });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
   });
 });

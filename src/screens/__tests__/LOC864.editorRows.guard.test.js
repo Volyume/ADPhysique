@@ -82,7 +82,8 @@ describe('F-399: avoiding a movement', () => {
 describe('F-427: Create workout', () => {
   const src = read('screens/BuildWorkoutScreen.js');
   test('one name for the screen, and the empty workout says what to do', () => {
-    expect(src).toContain('<BackHeader title="New workout" />');
+    // RE-PINNED (B10): the header reads "New saved workout" when opened from Saved workouts, otherwise "New workout".
+    expect(src).toContain("<BackHeader title={saveFirst ? 'New saved workout' : 'New workout'} />");
     expect(src).not.toContain('title="Create workout"');
     expect(src).toContain('testID="build-workout-empty"');
     expect(src).toContain('Nothing added yet');

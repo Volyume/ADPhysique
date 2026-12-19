@@ -395,7 +395,14 @@ export default function ScanBarcodeScreen({ navigation, route }) {
             <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]} pointerEvents="none">
               <Type role="detail" tone="onCamera" testID="scan-lookup-disclosure">{LOOKUP_DISCLOSURE}</Type>
             </View>
-            {!resolving ? (
+            {/* The links stay laid out while a code is looked up (hidden and inert), so the column below the reticle keeps
+                its height and the frame holds one position in every state. */}
+            <View
+              style={[styles.camLinks, resolving ? styles.camLinksHidden : null]}
+              pointerEvents={resolving ? 'none' : 'box-none'}
+              accessibilityElementsHidden={resolving}
+              importantForAccessibility={resolving ? 'no-hide-descendants' : 'auto'}
+            >
               <>
               {/* LOC-1016 (L1): a toast sits in the flow of this bottom column, directly above the two links. */}
               <ToastSlot inline navigation={navigation} />
@@ -420,7 +427,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
                 </View>
               </Press>
               </>
-            ) : null}
+            </View>
           </View>
         </View>
         {resolving ? (
@@ -491,6 +498,8 @@ const styles = StyleSheet.create({
     position: 'absolute', top: redesignTokens.space.lg, left: redesignTokens.space.lg,
     padding: redesignTokens.space.sm, borderRadius: radius.sm,
   },
+  camLinks: { alignItems: 'center', alignSelf: 'stretch', gap: redesignTokens.space.xs },
+  camLinksHidden: { opacity: 0 },
   // A full 48 dp target around each quiet link.
   camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: redesignTokens.space.md },
   // The torch sits inside the camera area, top right, so the header is the approved food-modal header: title left, Close right.

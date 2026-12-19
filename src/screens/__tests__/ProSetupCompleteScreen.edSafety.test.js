@@ -2,6 +2,7 @@ import { create, act } from 'react-test-renderer';
 import fs from 'fs';
 import path from 'path';
 
+jest.mock('@react-navigation/native', () => ({ useFocusEffect: (effect) => { require('react').useEffect(effect, []); } }));
 jest.mock('react-native-reanimated', () => {
   const { View } = require('react-native');
   // MO-4/D7: a distinct, truthy sentinel per entry animation kind so tests

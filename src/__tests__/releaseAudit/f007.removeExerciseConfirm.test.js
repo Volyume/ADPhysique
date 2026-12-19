@@ -1,8 +1,8 @@
 /**
- * RELEASE AUDIT F-007: "Remove exercise" in the logger. Checked: the only removal path (More sheet, then
- * handleRemoveExercise) always asks "Remove exercise?" with Cancel / Remove (destructive) before anything is removed,
- * and refuses to remove the only exercise. A confirmation exists, so no Undo toast was added (the rule was: only if
- * there is neither).
+ * RELEASE AUDIT F-007: "Remove exercise" in the logger. The only removal path (More sheet, then
+ * handleRemoveExercise) refuses to remove the only exercise. Best-practice audit B3 replaced the "Remove exercise?"
+ * confirm with the house undo toast (as food and plan removals): the exercise leaves at once, Undo puts the same entry
+ * (with its logged sets) back in the same slot, and the durable side effects wait for the Undo window to close.
  */
 const fs = require('fs');
 const path = require('path');
@@ -11,12 +11,24 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'ut
 
 describe('F-007 removing an exercise from the live workout', () => {
   const src = read('screens/ActiveWorkoutScreen.js');
-  const body = src.slice(src.indexOf('function handleRemoveExercise()'), src.indexOf('function handleRemoveExercise()') + 600);
+  const start = src.indexOf('function handleRemoveExercise()');
+  const body = src.slice(start, src.indexOf('async function handleOpenSwap(', start));
 
-  test('the removal is behind a destructive confirmation with a Cancel', () => {
-    expect(body).toMatch(/'Remove exercise\?'/);
-    expect(body).toMatch(/\{ text: 'Cancel', style: 'cancel' \}/);
-    expect(body).toMatch(/text: 'Remove',\s+style: 'destructive'/);
+  test('the removal is an undo toast, not a confirm, and the only exercise is still refused', () => {
+    expect(body).toMatch(/'Cannot remove', 'This is the only exercise in your session\.'/);
+    expect(body).not.toMatch(/'Remove exercise\?'/);
+    expect(body).toMatch(/variant: 'undo'/);
+    expect(body).toMatch(/label: 'Undo'/);
+  });
+
+  test('Undo reinserts the same entry (its sets travel with it) at the same index', () => {
+    expect(body).toMatch(/restored\.splice\(Math\.min\(removedIndex, restored\.length\), 0, removedEntry\)/);
+    expect(body).toMatch(/live\.setWorkoutExercises\(restored\)/);
+  });
+
+  test('the held side effects are flushed before finishing and on exit', () => {
+    expect(src).toMatch(/flushPendingRemovalEffects\(\);\s*const snapshotExercises|A removed exercise's held effects are written before the session closes\.\s*flushPendingRemovalEffects\(\);/);
+    expect(src).toMatch(/useEffect\(\(\) => \(\) => \{ flushRemovalOnExitRef\.current\?\.\(\); \}, \[\]\)/);
   });
 
   test('the More sheet is the only caller and goes through that function', () => {

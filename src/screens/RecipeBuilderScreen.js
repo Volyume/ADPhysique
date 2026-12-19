@@ -61,6 +61,7 @@ import TextField from '../components/TextField';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 
 // FOOD-002: an ingredient row is only persisted (and only resolves later) when
 // it has a food_ref and a finite, positive gram amount. This mirrors exactly
@@ -102,6 +103,23 @@ export default function RecipeBuilderScreen({ navigation, route }) {
   const [importUrl, setImportUrl] = useState('');
   const [importing, setImporting] = useState(false);
   const loadedRef = useRef(false);
+
+  // B5: leaving a recipe with real changes asks first. The baseline is what the form held once it was ready (the stored
+  // recipe when editing, an empty form when new), so opening and leaving untouched never asks.
+  const signature = JSON.stringify([
+    name, totalServings, notes, cookedWeight, importUrl,
+    ingredients.map((ing) => [ing.food_ref, ing.quantity_g]),
+  ]);
+  const baselineRef = useRef(null);
+  useEffect(() => {
+    if (!loading && !loadError && baselineRef.current === null) baselineRef.current = signature;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, loadError]);
+  const dirty = !loading && baselineRef.current !== null && signature !== baselineRef.current;
+  const { allowLeave } = useUnsavedChangesGuard(navigation, dirty, {
+    title: 'Discard this recipe?',
+    message: recipeId ? 'The changes you made to this recipe will not be saved.' : 'The recipe you started will not be saved.',
+  });
 
   // Initial load for edit mode.
   useEffect(() => {
@@ -390,6 +408,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
           logError('RecipeBuilder.rescaleRecents', e);
         }
       }
+      allowLeave();
       navigation.goBack();
     } catch (e) {
       logError('RecipeBuilder.save', e, { isEdit: !!recipeId, ingredients: ingredients.length });

@@ -60,8 +60,9 @@ jest.mock('../../store/useAppStore', () => ({
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
   useNavigation: () => mockNavigation,
+  useRoute: () => ({ params: {} }),
 }));
-jest.mock('../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn() }));
+jest.mock('../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn(), navigateInStackOrCrossTab: jest.fn() }));
 jest.mock('../../components/BackHeader', () => {
   const { Text: RNText } = require('react-native');
   return ({ title }) => <RNText>{title}</RNText>;

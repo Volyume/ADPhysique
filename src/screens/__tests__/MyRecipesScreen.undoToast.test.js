@@ -193,20 +193,72 @@ describe('MyRecipesScreen failures are full sentences with a logged cause (D230 
   });
 
   test('a failed delete says what happened and what to do', async () => {
-    deleteRecipe.mockRejectedValue(new Error('locked'));
+    jest.useFakeTimers();
+    try {
+      deleteRecipe.mockRejectedValue(new Error('locked'));
+      const { tree } = await mount();
+      await act(async () => { byLabel(tree, 'Delete Chilli').props.onPress(); });
+      // The row leaves at once and the delete is committed when the Undo window closes.
+      await act(async () => { jest.advanceTimersByTime(9000); });
+      await flush();
+
+      expect(logError).toHaveBeenCalledWith('MyRecipes.deleteRecipe', expect.any(Error), { hasId: true });
+      expect(mockToastShow).toHaveBeenCalledWith('That recipe was not deleted. Try again in a moment.', { variant: 'error' });
+      // The failed delete puts the row back.
+      expect(byLabel(tree, 'Log Chilli')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+// B3 (best-practice audit): deleting a recipe is an undo toast, not a confirm. There is no recipe restore in the data
+// layer, so the row is hidden at once and the soft delete commits when the Undo window closes (or the screen closes).
+describe('MyRecipesScreen delete with Undo (B3)', () => {
+  beforeEach(() => { jest.useFakeTimers(); });
+  afterEach(() => { jest.useRealTimers(); });
+
+  test('Delete hides the row, shows an Undo toast, asks nothing, and commits after the window', async () => {
+    deleteRecipe.mockResolvedValue(undefined);
     const { tree } = await mount();
     await act(async () => { byLabel(tree, 'Delete Chilli').props.onPress(); });
-    const buttons = appAlert.mock.calls[0][2];
-    await act(async () => { await buttons.find((b) => b.text === 'Delete').onPress(); });
+    expect(appAlert).not.toHaveBeenCalled();
+    expect(byLabel(tree, 'Log Chilli')).toBeUndefined();
+    const [message, options] = mockToastShow.mock.calls.find((c) => c[0] === 'Chilli deleted.');
+    expect(options.variant).toBe('undo');
+    expect(options.action.label).toBe('Undo');
+    expect(deleteRecipe).not.toHaveBeenCalled();
+    await act(async () => { jest.advanceTimersByTime(9000); });
+    await flush();
+    expect(deleteRecipe).toHaveBeenCalledWith('u1', 'r1');
+    expect(message).toBe('Chilli deleted.');
+  });
 
-    expect(logError).toHaveBeenCalledWith('MyRecipes.deleteRecipe', expect.any(Error), { hasId: true });
-    expect(mockToastShow).toHaveBeenCalledWith('That recipe was not deleted. Try again in a moment.', { variant: 'error' });
+  test('Undo inside the window brings the row back in place and deletes nothing', async () => {
+    deleteRecipe.mockResolvedValue(undefined);
+    const { tree } = await mount();
+    await act(async () => { byLabel(tree, 'Delete Chilli').props.onPress(); });
+    const [, options] = mockToastShow.mock.calls.find((c) => c[0] === 'Chilli deleted.');
+    await act(async () => { options.action.onPress(); });
+    expect(byLabel(tree, 'Log Chilli')).toBeTruthy();
+    await act(async () => { jest.advanceTimersByTime(9000); });
+    await flush();
+    expect(deleteRecipe).not.toHaveBeenCalled();
+  });
+
+  test('leaving the screen inside the window commits the delete', async () => {
+    deleteRecipe.mockResolvedValue(undefined);
+    const { tree } = await mount();
+    await act(async () => { byLabel(tree, 'Delete Chilli').props.onPress(); });
+    await act(async () => { tree.unmount(); });
+    await flush();
+    expect(deleteRecipe).toHaveBeenCalledWith('u1', 'r1');
   });
 });
 
 // The swipe is a faster route to the row's own Edit and Delete buttons. The pan itself is unproven until run on a device.
 describe('MyRecipesScreen swipe actions', () => {
-  test('Edit and Delete run the same handlers as the row buttons; Delete still confirms and there is no full swipe', async () => {
+  test('Edit and Delete run the same handlers as the row buttons; Delete commits with an Undo toast and there is no full swipe', async () => {
     const { nav, tree } = await mount();
     const sw = tree.root.findAll((n) => n.type === 'Swipeable')[0];
     expect(sw).toBeTruthy();
@@ -220,11 +272,13 @@ describe('MyRecipesScreen swipe actions', () => {
     await act(async () => { press('volyume-swipe-edit').props.onPress(); });
     expect(nav.navigate.mock.calls).toEqual(viaButton);
 
-    await act(async () => { press('volyume-swipe-delete').props.onPress(); });
-    expect(deleteRecipe).not.toHaveBeenCalled();
-    expect(appAlert).toHaveBeenCalledWith('Delete "Chilli"?', expect.any(String), expect.any(Array));
     // Every swipe action is an accessibility action on the Log row.
     expect(byLabel(tree, 'Log Chilli').props.accessibilityActions.map((a) => a.name)).toEqual(['edit', 'delete']);
+    await act(async () => { press('volyume-swipe-delete').props.onPress(); });
+    expect(deleteRecipe).not.toHaveBeenCalled();
+    expect(appAlert).not.toHaveBeenCalled();
+    expect(mockToastShow).toHaveBeenCalledWith('Chilli deleted.', expect.objectContaining({ variant: 'undo' }));
+    await act(async () => { tree.unmount(); }); // commits the held delete
   });
 });
 

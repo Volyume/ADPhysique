@@ -59,7 +59,7 @@ import { formTipFor } from '../lib/formTips';
 import { instructionsFor } from '../lib/exerciseInstructions';
 import { adaptedSetupFor } from '../lib/exercise/adaptedSetup';
 import InfoTooltip from '../components/InfoTooltip';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import BottomSheet from '../components/BottomSheet';
 import { kg, unitLabel } from '../lib/format';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
@@ -953,9 +953,9 @@ export default function ExerciseDetailScreen({ navigation, route }) {
               icon="time-outline"
               title="You have not logged this exercise yet"
               text="Add it to a session to start tracking your progress."
-              actionLabel="Start workout"
-              onAction={() => navigateCrossTab(navigation, 'HomeTab', 'BuildWorkout')}
-              actionAccessibilityLabel="Start a workout"
+              actionLabel="Build a workout"
+              onAction={() => navigateInStackOrCrossTab(navigation, 'HomeTab', 'BuildWorkout')}
+              actionAccessibilityLabel="Build a workout"
             />
           </View>
         )}

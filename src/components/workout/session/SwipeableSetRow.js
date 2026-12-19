@@ -20,6 +20,7 @@
  *   swipe        { enabled, onAdd, onDelete, deleteLabel } | undefined. Without it the row is drawn as it always was
  *   blockEdge    'single' | 'first' | 'middle' | 'last' | undefined, from the table
  *   onLayout     the table's row measure
+ *   animateIn    true once the table is on screen: a row added then fades in
  *   children     the SetRow
  *
  * Gestures cannot be exercised by Jest: the tests pin the wiring (the props the Swipeable gets, the actions it draws,
@@ -28,11 +29,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
+import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
+import useAppStore from '../../../store/useAppStore';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import useTheme from '../../../hooks/useTheme';
-import { redesignTokens } from '../../../styles/theme';
+import { redesignTokens, motion } from '../../../styles/theme';
 
 const pv = redesignTokens;
 
@@ -58,8 +61,9 @@ function DragProbe({ drag, valueRef }) {
   return null;
 }
 
-export default function SwipeableSetRow({ swipe, blockEdge, onLayout, children }) {
+export default function SwipeableSetRow({ swipe, blockEdge, onLayout, animateIn = false, children }) {
   const t = useTheme();
+  const reduceMotion = useAppStore((st) => st.accessibility?.reduceMotion);
   const ref = useRef(null);
   const dragRef = useRef(0);
   const widthRef = useRef(0);
@@ -105,8 +109,17 @@ export default function SwipeableSetRow({ swipe, blockEdge, onLayout, children }
 
   if (!swipe) return <View onLayout={onLayout}>{children}</View>;
 
+  // B4: the wrapper is the row's outermost view, so it carries the layout transition (siblings glide into the space a
+  // logged, added or removed set leaves) and the fade-in of a set added after the table was on screen. The Swipeable
+  // inside is untouched. Reduce motion draws the plain View.
+  const Wrapper = reduceMotion ? View : Animated.View;
+  const motionProps = reduceMotion ? null : {
+    layout: LinearTransition.duration(motion.state),
+    entering: animateIn ? FadeIn.duration(motion.enter) : undefined,
+  };
   return (
-    <View
+    <Wrapper
+      {...motionProps}
       style={[blockEdge ? EDGE_RADII[blockEdge] : null, styles.clip]}
       onLayout={(e) => { widthRef.current = e?.nativeEvent?.layout?.width ?? 0; onLayout?.(e); }}
       testID="volyume-swipe-row"
@@ -121,7 +134,7 @@ export default function SwipeableSetRow({ swipe, blockEdge, onLayout, children }
       >
         {children}
       </Swipeable>
-    </View>
+    </Wrapper>
   );
 }
 

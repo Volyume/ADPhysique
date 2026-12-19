@@ -414,7 +414,7 @@ export default function CommunityConversationScreen({ navigation, route }) {
       'This conversation ends for both of you, neither of you will see the other in Community, and any follow between you is removed. You can unblock later.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Block', style: 'destructive', onPress: () => run(blockUser, 'Blocked. You can undo this in Privacy and sharing.') },
+        { text: 'Block', style: 'destructive', onPress: () => run(blockUser, 'Blocked. You can undo this in Community privacy.') },
       ],
     );
   }

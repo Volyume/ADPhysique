@@ -1,5 +1,5 @@
 /**
- * Injuries & limitations - the capability lane's settings home (CC26;
+ * Injuries and limitations - the capability lane's settings home (CC26;
  * ARCHITECTURE.md section 12, renamed per section 33's RT2-2 revision).
  *
  * ROLE-SCOPED PRESENTATION (CAP-1/CAP-2, RT2-1): baseline capability is
@@ -1246,7 +1246,7 @@ export default function HowYouTrainScreen() {
   };
 
   return (
-    <SettingsPage title="Injuries & limitations" scrollRef={scrollRef}>
+    <SettingsPage title="Injuries and limitations" scrollRef={scrollRef}>
       {state.unavailable ? (
         <Text style={[styles.hint, { color: t.colors.textSecondary, margin: spacing.lg }]}
           accessibilityLiveRegion="polite">

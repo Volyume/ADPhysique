@@ -501,6 +501,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
+                autoComplete="email"
                 textContentType="emailAddress"
                 editable={!emailSubmitting}
                 returnKeyType="next"
@@ -517,6 +518,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 autoCorrect={false}
+                autoComplete={emailMode === 'signup' ? 'new-password' : 'current-password'}
                 textContentType={emailMode === 'signup' ? 'newPassword' : 'password'}
                 returnKeyType="go"
                 onSubmitEditing={handleEmailAuth}

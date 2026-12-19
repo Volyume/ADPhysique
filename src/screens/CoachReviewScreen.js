@@ -20,7 +20,7 @@ import Icon from '../components/Icon';
 import BackHeader from '../components/BackHeader';
 import EmptyState from '../components/EmptyState';
 import SectionHeader from '../components/SectionHeader';
-import { navigateCrossTab, navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
+import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import { NavRow, NavGroup } from '../components/NavRow';
 import { reviewDecisionLabel } from '../lib/coachHomeCopy';
 import { formatWeekRange } from '../lib/checkinDerive';
@@ -461,8 +461,8 @@ export default function CoachReviewScreen({ route }) {
             text={isCurrentWeek
               ? 'Complete a session from Train and this review will show you the pattern.'
               : 'Nothing was logged in that week, so there is no pattern to show. The coaching decision below still covers it.'}
-            actionLabel={isCurrentWeek ? 'Start a workout' : undefined}
-            onAction={isCurrentWeek ? () => navigateCrossTab(navigation, 'HomeTab', 'BuildWorkout') : undefined}
+            actionLabel={isCurrentWeek ? 'Build a workout' : undefined}
+            onAction={isCurrentWeek ? () => navigateInStackOrCrossTab(navigation, 'HomeTab', 'BuildWorkout') : undefined}
             compact
           />
         )}

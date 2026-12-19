@@ -56,7 +56,8 @@ import useAppStore from '../store/useAppStore';
 import { SkeletonRow } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import useSessionOptions from '../hooks/useSessionOptions';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { SectionLinkFace } from '../components/SectionHeader';
+import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import { useShallow } from 'zustand/react/shallow';
 
 const FILTERS = [
@@ -748,9 +749,9 @@ export default function WorkoutHistoryScreen({ navigation }) {
             <Press
               label="Log a past workout"
               onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })}
-              style={styles.navTarget}
+              style={styles.logTarget}
             >
-              <Icon name="plus" role="control" color={t.colors.textSecondary} />
+              <SectionLinkFace label="Log a past workout" />
             </Press>
             <Press
               label={viewMode === 'calendar' ? 'Switch to list view' : 'Switch to calendar view'}
@@ -869,9 +870,11 @@ export default function WorkoutHistoryScreen({ navigation }) {
                 icon="barbell-outline"
                 title="Your workouts will appear here"
                 text="Completed workouts appear here, saved automatically when you finish."
-                actionLabel="Start workout"
-                onAction={() => navigateCrossTab(navigation, 'HomeTab', 'BuildWorkout')}
-                actionAccessibilityLabel="Start a workout"
+                actionLabel="Build a workout"
+                onAction={() => navigateInStackOrCrossTab(navigation, 'HomeTab', 'BuildWorkout')}
+                actionAccessibilityLabel="Build a workout"
+                secondaryLabel="Log a past workout"
+                onSecondary={() => navigation.navigate('SessionEdit', { mode: 'log' })}
               />
             )
           }
@@ -901,6 +904,7 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.minimum,
   },
   countActions: { flexDirection: 'row', alignItems: 'center' },
+  logTarget: { minHeight: touchTarget.minimum, paddingHorizontal: S.sm, alignItems: 'center', justifyContent: 'center' },
   navTarget: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: S.sm },
   scopeText: { flexShrink: 1 },

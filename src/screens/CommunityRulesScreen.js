@@ -266,9 +266,15 @@ export default function CommunityRulesScreen({ navigation, route }) {
         <SectionHeader title={text.privacy.heading} />
         <BandBody>
           <Type role="sub" tone="muted">{text.privacy.intro}</Type>
-          {text.privacy.neverShown.map((line) => (
-            <Type key={line} role="sub">{line}</Type>
-          ))}
+          {/* A proper list, in the dash bullet the Article 9 consent screen draws; the words are unchanged. */}
+          <View style={styles.bullets}>
+            {text.privacy.neverShown.map((line) => (
+              <View key={line} style={styles.bulletRow}>
+                <Type role="sub" accessibilityElementsHidden importantForAccessibility="no">-</Type>
+                <Type role="sub" style={styles.bulletText}>{line}</Type>
+              </View>
+            ))}
+          </View>
           <Type role="sub" tone="muted">{text.privacy.note}</Type>
           <Type role="sub" tone="muted">{text.privacy.trainingProfileNote}</Type>
         </BandBody>
@@ -330,4 +336,7 @@ export default function CommunityRulesScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row' },
   versionBody: { paddingTop: spacing.md },
+  bullets: { gap: spacing.xs, marginLeft: spacing.xs },
+  bulletRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+  bulletText: { flex: 1 },
 });

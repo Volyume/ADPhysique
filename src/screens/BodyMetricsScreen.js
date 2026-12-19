@@ -37,10 +37,10 @@ import {
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useShallow } from 'zustand/react/shallow';
-import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import VolyumeChart from '../components/VolyumeChart';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
@@ -278,6 +278,7 @@ const NOTE_FIELD_MIN_HEIGHT = 72;
 
 export default function BodyMetricsScreen() {
   const navigation = useNavigation();
+  const route = useRoute();
   const { user, session, units, bodyWeightUnits, userProfile, profileStamps } = useAppStore(useShallow((s) => ({
     user: s.user,
     session: s.session,
@@ -299,6 +300,17 @@ export default function BodyMetricsScreen() {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const { width: windowWidth } = useWindowDimensions();
   const scrollRef = useRef(null);
+  // B18: a weigh-in delete leaves the list at once and an Undo toast holds the real delete for five seconds (the same
+  // house rule as food entries and plans: Undo only, no confirm). Closing the screen inside the window commits it.
+  const pendingDeletesRef = useRef(new Map());
+  const commitDeleteRef = useRef(null);
+  useEffect(() => () => {
+    for (const [, pendingDelete] of pendingDeletesRef.current) {
+      clearTimeout(pendingDelete.timer);
+      commitDeleteRef.current?.(pendingDelete.entry);
+    }
+    pendingDeletesRef.current.clear();
+  }, []);
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -313,6 +325,17 @@ export default function BodyMetricsScreen() {
   const [edFlag, setEdFlag] = useState(undefined);
   const [wellbeingMode, setWellbeingMode] = useState(undefined);
   const policy = useMemo(() => bodyMetricsPolicy({ edFlag, wellbeingMode }), [edFlag, wellbeingMode]);
+  // B14: Progress's "Log weight" arrives with `openNew: 'weight'` and lands on the entry form itself, the one this
+  // screen's own "Log weight" opens. Honoured only when the policy shows the entry actions (calm mode and an open flag
+  // keep them away, as they do for the in-page button), then cleared so Back does not reopen it.
+  const openNewParam = route?.params?.openNew;
+  useEffect(() => {
+    if (openNewParam !== 'weight') return;
+    if (!policy.show.actions) return;
+    navigation.setParams?.({ openNew: undefined });
+    openNew('weight');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openNewParam, policy.show.actions]);
   const [sessionConfirmed, setSessionConfirmed] = useState(bodyMetricsSessionConfirmed);
 
   // ── The data ──
@@ -386,7 +409,7 @@ export default function BodyMetricsScreen() {
         || morningAll.some((r) => Number(r?.loggedAt) < rangeStartMs && Number(r?.weightKg) > 0 && r?.deletedAt == null);
       if (!mountedRef.current) return;
       setClock(now);
-      setEntries(dayEntries);
+      setEntries(pendingDeletesRef.current.size ? dayEntries.filter((e) => !pendingDeletesRef.current.has(e.id)) : dayEntries);
       setMorningRows(morningAll);
       setHasOlder(older);
       if (!windowInitRef.current) {
@@ -884,22 +907,28 @@ export default function BodyMetricsScreen() {
   }
 
   function confirmDelete(entry) {
-    const hasWeight = Number(entry.body_weight) > 0;
-    const hasMore = READING_FIELDS.some((k) => entry[k] != null);
-    let message = 'This removes the weigh-in from your history and your trend.';
-    if (hasWeight && hasMore) {
-      message = 'This removes the weigh-in and the measurements logged that day from your history, and the weigh-in from your trend.';
-    } else if (!hasWeight) {
-      message = 'This removes the measurements logged that day from your history.';
-    }
-    appAlert(
-      'Delete this entry?',
-      message,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => deleteEntry(entry) },
-      ],
-    );
+    if (pendingDeletesRef.current.has(entry.id)) return;
+    const timer = setTimeout(() => {
+      pendingDeletesRef.current.delete(entry.id);
+      deleteEntry(entry);
+    }, 5000);
+    pendingDeletesRef.current.set(entry.id, { timer, entry });
+    setEntries((prev) => prev.filter((e) => e.id !== entry.id));
+    closeForm();
+    toast.show('Entry deleted.', {
+      variant: 'undo',
+      duration: 5000,
+      action: {
+        label: 'Undo',
+        onPress: () => {
+          const held = pendingDeletesRef.current.get(entry.id);
+          if (!held) return;
+          clearTimeout(held.timer);
+          pendingDeletesRef.current.delete(entry.id);
+          loadAll();
+        },
+      },
+    });
   }
 
   async function deleteEntry(entry) {
@@ -918,8 +947,6 @@ export default function BodyMetricsScreen() {
       }
       if (!removed) throw new Error('delete: no live row matched');
       syncNow();
-      toast.show('Entry deleted.', { variant: 'success' });
-      closeForm();
     } catch (e) {
       logError('BodyMetricsScreen.deleteEntry', e, { entryId: entry.id });
       toast.show("Couldn't delete. Try again.", { variant: 'error' });
@@ -928,6 +955,8 @@ export default function BodyMetricsScreen() {
     // A save or delete can raise or clear the ED flag: re-read it (N7).
     readSafety();
   }
+
+  commitDeleteRef.current = deleteEntry;
 
   // ── Before the safety reads have returned, nothing below the header (ED-C) ──
   if (!policy.ready) {
@@ -1577,9 +1606,9 @@ export default function BodyMetricsScreen() {
           icon="scale-outline"
           label="Weight units"
           sub={`Shown in ${bwu === 'st' ? 'stones and pounds' : (bwu === 'lbs' ? 'pounds' : 'kilograms')}`}
-          // SettingsUnits lives in ProfileTab; a bare navigate from the
-          // Progress stack is the F4 dead-tap class.
-          onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'SettingsUnits')}
+          // B15: opens in this stack when it holds Units (Progress's does), so Back returns to Body metrics;
+          // from a stack without it, through the Coach tab as before.
+          onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'SettingsUnits')}
         />
       </NavGroup>
     );

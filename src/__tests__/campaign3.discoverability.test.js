@@ -85,7 +85,7 @@ describe('CONTEXTUAL shortcuts navigate to the canonical owner', () => {
   });
 
   test('Body metrics links its displayed unit to the Units screen', () => {
-    expect(read('screens/BodyMetricsScreen.js')).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'SettingsUnits'\)/);
+    expect(read('screens/BodyMetricsScreen.js')).toMatch(/navigateInStackOrCrossTab\(navigation, 'ProfileTab', 'SettingsUnits'\)/);
   });
 });
 

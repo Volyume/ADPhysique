@@ -178,7 +178,7 @@ export default function TodayRedesign({ v }) {
         detail={readinessSummary?.line ?? null}
         primary={{
           title: 'Choose next block',
-          onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'Plans'); },
+          onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'Plans', { focusBlockDecision: Date.now() }); },
           accessibilityLabel: 'Choose what comes after this block',
         }}
         actions={[
@@ -280,8 +280,9 @@ export default function TodayRedesign({ v }) {
         testID="today-empty-block"
         primary={{
           title: 'Choose programme',
-          onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'PlanLibrary'); },
-          accessibilityLabel: 'Choose a programme from the library',
+          // A3 / B8: the same menu Train's Choose programme opens (plan built from your answers, library, create your own).
+          onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'Plans', { chooseProgramme: Date.now() }); },
+          accessibilityLabel: 'Choose programme',
           testID: 'today-choose-programme',
         }}
       />

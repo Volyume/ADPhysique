@@ -96,9 +96,9 @@ describe('every registered route has a label', () => {
 
   test('the approved frames\' back labels read as approved (loc742-samples screens2a/specs.js)', () => {
     const from = (prev, next) => backLabelFor({ routes: [{ key: 'p', name: prev }, { key: 'n', name: next }] }, 'n');
-    // Training considerations and Avoided movements are pushed from HowYouTrain, whose title is "Injuries & limitations"
-    expect(from('HowYouTrain', 'TrainingConsiderations')).toBe('Injuries & limitations');
-    expect(from('HowYouTrain', 'AvoidedMovements')).toBe('Injuries & limitations');
+    // Training considerations and Avoided movements are pushed from HowYouTrain, whose title is "Injuries and limitations"
+    expect(from('HowYouTrain', 'TrainingConsiderations')).toBe('Injuries and limitations');
+    expect(from('HowYouTrain', 'AvoidedMovements')).toBe('Injuries and limitations');
     // Snapshots is pushed from SettingsData, whose title is "Your data"
     expect(from('SettingsData', 'Snapshots')).toBe('Your data');
     // Share is pushed from the workout summary and from Progress photos
@@ -149,7 +149,7 @@ describe('every registered route has a label', () => {
   test('the title scan reads the screens (it found literal titles for most routes)', () => {
     const withTitle = routes.filter((r) => literalTitles(r).length > 0);
     expect(withTitle.length).toBeGreaterThan(60);
-    expect(literalTitles('HowYouTrain')).toEqual(['Injuries & limitations']);
+    expect(literalTitles('HowYouTrain')).toEqual(['Injuries and limitations']);
     expect(literalTitles('SettingsWorkout')).toEqual(['Workout']);
     expect(literalTitles('ManualBuilder')).toEqual(expect.arrayContaining(['Edit plan', 'Create your own']));
   });

@@ -61,7 +61,7 @@ import { SkeletonRow } from '../components/Skeleton';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
 import {
-  listSavedMeals, logFoodEntries, deleteFoodEntries, renameSavedMeal, deleteSavedMeal, updateSavedMeal,
+  listSavedMeals, logFoodEntries, deleteFoodEntries, renameSavedMeal, deleteSavedMeal, updateSavedMeal, createSavedMeal,
   upsertSlotRecent,
 } from '../lib/food/db';
 import { resolveFoodRefs } from '../lib/food/sources/localCache';
@@ -116,6 +116,10 @@ export default function MyMealsScreen({ navigation, route }) {
   const [saving, setSaving] = useState(false);
   const editSeedRef = useRef(null);
   editSeedRef.current = editSeed;
+
+  // Meals deleted inside their Undo window (B18): out of the list now, removed for good when the window closes.
+  const [hiddenMealIds, setHiddenMealIds] = useState(() => new Set());
+  const visibleMeals = hiddenMealIds.size ? meals.filter((m) => !hiddenMealIds.has(m.id)) : meals;
 
   const reload = useCallback(async () => {
     if (!userId) { setLoading(false); return; }
@@ -287,9 +291,10 @@ export default function MyMealsScreen({ navigation, route }) {
     savingRef.current = true;
     setSaving(true);
     try {
-      await updateSavedMeal(userId, seed.mealId, { name, items });
+      if (seed.mealId) await updateSavedMeal(userId, seed.mealId, { name, items });
+      else await createSavedMeal(userId, { name, items });
     } catch (e) {
-      logError('MyMeals.updateSavedMeal', e, { itemCount: items.length });
+      logError(seed.mealId ? 'MyMeals.updateSavedMeal' : 'MyMeals.createSavedMeal', e, { itemCount: items.length });
       toast.show('That meal was not saved. Try again in a moment.', { variant: 'error' });
       return;
     } finally {
@@ -303,36 +308,63 @@ export default function MyMealsScreen({ navigation, route }) {
     reload();
   }
 
+  // B16: "Create a saved meal" opens the same sheet as "Edit this meal", empty: a name, then foods through the food
+  // search. Nothing is written until Save.
+  function startCreate() {
+    setEditSeed({ mealId: null, name: '', drafts: [] });
+    setEditVisible(true);
+  }
+
   function startRename(meal) { setRenaming(meal); setRenameText(meal.name); }
 
-  // The one delete route (confirmation first), shared by the "More actions" menu and the row's swipe.
+  // B18: the one delete route, shared by the "More actions" menu and the row's swipe. Undo only, no confirm (the house
+  // rule food entries and plans follow): the meal leaves the list at once and an Undo toast holds the real delete for
+  // five seconds. Anything already logged from it stays in the diary. Leaving the screen inside the window commits it.
+  const pendingMealDeletesRef = useRef(new Map());
+  const commitMealDeleteRef = useRef(null);
+  async function commitMealDelete(meal) {
+    try {
+      await deleteSavedMeal(userId, meal.id);
+    } catch (e) {
+      logError('MyMeals.deleteSavedMeal', e, { hasId: !!meal.id });
+      toast.show('That meal was not deleted. Try again in a moment.', { variant: 'error' });
+    }
+    setHiddenMealIds((prev) => { const next = new Set(prev); next.delete(meal.id); return next; });
+    reload();
+  }
+  commitMealDeleteRef.current = commitMealDelete;
+  useEffect(() => () => {
+    for (const [, held] of pendingMealDeletesRef.current) {
+      clearTimeout(held.timer);
+      commitMealDeleteRef.current?.(held.meal);
+    }
+    pendingMealDeletesRef.current.clear();
+  }, []);
   function confirmDeleteMeal(meal) {
-    appAlert(
-      `Delete "${meal.name}"?`,
-      'The meal goes from your list. Anything you already logged from it stays in your diary.',
-      [
-        { text: 'Keep it', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteSavedMeal(userId, meal.id);
-            } catch (e) {
-              logError('MyMeals.deleteSavedMeal', e, { hasId: !!meal.id });
-              toast.show('That meal was not deleted. Try again in a moment.', { variant: 'error' });
-              return;
-            }
-            // Haptics completion pass (2026-07-10): data-first, this
-            // deletes the saved-meal TEMPLATE (past diary entries
-            // logged from it are unaffected), so it carries none of
-            // the diary-marking exclusion.
-            haptics.commit();
-            reload();
-          },
+    if (pendingMealDeletesRef.current.has(meal.id)) return;
+    const timer = setTimeout(() => {
+      pendingMealDeletesRef.current.delete(meal.id);
+      commitMealDelete(meal);
+    }, 5000);
+    pendingMealDeletesRef.current.set(meal.id, { timer, meal });
+    setHiddenMealIds((prev) => new Set(prev).add(meal.id));
+    // Haptics completion pass (2026-07-10): this removes the saved-meal TEMPLATE (past diary entries logged from it are
+    // unaffected), so it carries none of the diary-marking exclusion.
+    haptics.commit();
+    toast.show(`${meal.name ?? 'Meal'} deleted.`, {
+      variant: 'undo',
+      duration: 5000,
+      action: {
+        label: 'Undo',
+        onPress: () => {
+          const held = pendingMealDeletesRef.current.get(meal.id);
+          if (!held) return;
+          clearTimeout(held.timer);
+          pendingMealDeletesRef.current.delete(meal.id);
+          setHiddenMealIds((prev) => { const next = new Set(prev); next.delete(meal.id); return next; });
         },
-      ],
-    );
+      },
+    });
   }
 
   function openMenu(meal) {
@@ -431,7 +463,7 @@ export default function MyMealsScreen({ navigation, route }) {
             onAction={reload}
           />
         </View>
-      ) : meals.length === 0 ? (
+      ) : visibleMeals.length === 0 ? (
         <View style={[styles.empty, { paddingHorizontal: side }]}>
           <EmptyState
             icon="restaurant-outline"
@@ -440,15 +472,17 @@ export default function MyMealsScreen({ navigation, route }) {
             // diary long-press, and this line never said so - the one
             // instruction for a gesture-only flow must name the gesture.
             // F-291: the button names are quoted so the sentence reads as a sentence.
-            text={'Tap an entry in your diary and choose "Select entries", or press and hold one, then tap "Save as meal".'}
+            text={'Create one here, or tap an entry in your diary and choose "Select entries", or press and hold one, then tap "Save as meal".'}
             stretch
-            actionLabel="Back to diary"
-            onAction={() => navigation.goBack()}
+            actionLabel="Create a saved meal"
+            onAction={startCreate}
+            secondaryLabel="Back to diary"
+            onSecondary={() => navigation.goBack()}
           />
         </View>
       ) : (
         <FlashList
-          data={meals}
+          data={visibleMeals}
           keyExtractor={(m) => m.id}
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
@@ -494,6 +528,7 @@ export default function MyMealsScreen({ navigation, route }) {
       <SavedMealEditSheet
         visible={!!editSeed && editVisible}
         seed={editSeed}
+        title={editSeed && !editSeed.mealId ? 'Create a saved meal' : undefined}
         names={names}
         energyUnit={energyUnit}
         saving={saving}

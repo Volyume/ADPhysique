@@ -44,6 +44,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../../navigation/navigateCrossTab', () => ({
   navigateCrossTab: (...args) => mockNavigateCrossTab(...args),
+  navigateInStackOrCrossTab: (...args) => mockNavigateCrossTab(...args),
 }));
 
 import CoachReviewScreen from '../CoachReviewScreen';
@@ -111,8 +112,8 @@ describe('CoachReviewScreen — U-B-6 read-error vs no-data', () => {
     await flush();
     const json = JSON.stringify(tree.toJSON());
     expect(json).toContain('No sessions logged this week');
-    expect(json).toContain('Start a workout');
-    const start = tree.root.findByProps({ accessibilityLabel: 'Start a workout' });
+    expect(json).toContain('Build a workout');
+    const start = tree.root.findByProps({ accessibilityLabel: 'Build a workout' });
     await act(async () => { start.props.onPress(); });
     expect(mockNavigateCrossTab).toHaveBeenCalledWith(mockNavigation, 'HomeTab', 'BuildWorkout');
     expect(json).not.toContain('Try again');

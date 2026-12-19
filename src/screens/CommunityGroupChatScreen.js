@@ -25,7 +25,6 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, AppState } from 'react-native';
-import Text from '../components/Text';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -39,7 +38,7 @@ import MessageBubble from '../components/community/MessageBubble';
 import MessageComposer from '../components/community/MessageComposer';
 import ReportSheet from '../components/community/ReportSheet';
 import useTheme from '../hooks/useTheme';
-import { spacing, radius, type, colors } from '../styles/theme';
+import { spacing, radius, colors } from '../styles/theme';
 import * as haptics from '../lib/haptics';
 import { postDayLabel } from '../components/community/PostCard';
 import {
@@ -287,6 +286,13 @@ export default function CommunityGroupChatScreen({ navigation, route }) {
         ) : (
           // Design audit 2026-12-19 (#82): the thread takes the room, so the composer is docked at the foot.
           <View style={styles.flex}>
+            {messages.length === 0 ? (
+              // The quiet empty state the other Community lists use (left-aligned title and one muted line). It sits
+              // outside the inverted list, which would otherwise flip it.
+              <View style={[styles.flex, { paddingHorizontal: t.screenPadding }]}>
+                <EmptyState title="No messages yet" text="Say hello to the group." />
+              </View>
+            ) : (
             <FlashList
               inverted
               data={messages}
@@ -295,11 +301,6 @@ export default function CommunityGroupChatScreen({ navigation, route }) {
               contentContainerStyle={[styles.list, { paddingHorizontal: t.screenPadding }]}
               onEndReachedThreshold={0.4}
               onEndReached={loadOlder}
-              ListEmptyComponent={(
-                <Text style={[styles.emptyLine, { color: t.colors.textMuted }]}>
-                  No messages yet. Say hello to the group.
-                </Text>
-              )}
               renderItem={({ item, index }) => {
                 const older = messages[index + 1] ?? null;
                 const boundary = !older || dayKeyOf(older.created_at) !== dayKeyOf(item.created_at);
@@ -313,6 +314,7 @@ export default function CommunityGroupChatScreen({ navigation, route }) {
                 );
               }}
             />
+            )}
           </View>
         )}
         {!errorCode ? (
@@ -341,5 +343,4 @@ const styles = StyleSheet.create({
   bubbleLeft: { alignSelf: 'flex-start' },
   bubbleRight: { alignSelf: 'flex-end' },
   list: { padding: spacing.lg },
-  emptyLine: { ...type.caption, textAlign: 'center', paddingVertical: spacing.xl },
 });

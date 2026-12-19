@@ -365,7 +365,7 @@ describe('MyMealsScreen saved-meal sheet', () => {
   });
 
   // The swipe is a faster route to the menu's own Rename and Delete. The pan itself is unproven until run on a device.
-  test('swipe actions: Rename and Delete, Delete goes through the same confirmation as the menu, no full swipe', async () => {
+  test('swipe actions: Rename and Delete, Delete is Undo only (no confirm) like the menu, no full swipe', async () => {
     const nav = makeNav();
     const route = { params: { mealSlot: 'snack', entryDate: '2026-07-03' } };
     await act(async () => { create(<MyMealsScreen navigation={nav} route={route} />); });
@@ -379,9 +379,14 @@ describe('MyMealsScreen saved-meal sheet', () => {
     const row = capturedListProps.renderItem({ item: MEAL });
     expect(row.props.accessibilityActions.map((a) => a.name)).toEqual(['rename', 'delete']);
 
+    // RE-PINNED (B18): the old pin required a blocking confirm. A saved-meal delete is Undo only now: the meal leaves the
+    // list and an Undo toast holds the real delete for five seconds.
     await act(async () => { wrapper.props.actions[1].onPress(); });
+    expect(appAlert).not.toHaveBeenCalled();
     expect(require('../../lib/food/db').deleteSavedMeal).not.toHaveBeenCalled();
-    expect(appAlert).toHaveBeenCalledWith('Delete "Chicken and rice"?', expect.any(String), expect.any(Array));
+    expect(mockToastShow).toHaveBeenCalledWith('Chicken and rice deleted.', expect.objectContaining({
+      variant: 'undo', action: expect.objectContaining({ label: 'Undo' }),
+    }));
   });
 
   test('long press still opens the rename/delete menu', async () => {

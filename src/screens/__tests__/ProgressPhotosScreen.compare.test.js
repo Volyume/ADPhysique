@@ -282,7 +282,7 @@ describe('ProgressPhotosScreen timeline', () => {
     expect(text).not.toContain('Latest result');
     expect(text).not.toContain('What the Volyume Score means');
     expect(text).toContain('No saved photos yet');
-    expect(text).toContain('Add photos');
+    expect(text).toContain('Add your first set');
     expect(text).toContain('Add front, back and side photos to start.');
     expect(text).not.toContain('Suggested next step');
   });

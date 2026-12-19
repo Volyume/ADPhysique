@@ -27,8 +27,7 @@
  * No em dashes; plain spoken voice; British English.
  */
 import { todayLocalKey } from '../lib/dayKey';
-import { appAlert } from '../components/AppAlert';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import T from '../components/Type';
 import { FlashList } from '@shopify/flash-list';
@@ -64,6 +63,10 @@ import { mealSlotLabel } from '../lib/food/mealSlots';
 import { isValidEntryGrams, MAX_ENTRY_GRAMS } from '../lib/food/servingEntry';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import * as haptics from '../lib/haptics';
+
+// A little longer than the undo toast's 8 s hold, so Undo is still live while
+// the toast is on screen.
+const UNDO_WINDOW_MS = 8500;
 
 export default function MyRecipesScreen({ navigation, route }) {
   const { user, allergenTags } = useAppStore(useShallow((s) => ({ user: s.user, allergenTags: allergenTagsOf(s.userProfile) })));
@@ -102,6 +105,10 @@ export default function MyRecipesScreen({ navigation, route }) {
   const [inspectItems, setInspectItems] = useState(null);
   const [inspectLoading, setInspectLoading] = useState(false);
   const [inspectError, setInspectError] = useState(false);
+
+  const [hiddenIds, setHiddenIds] = useState(() => new Set());
+  const pendingDeleteRef = useRef(null);
+  const visibleRecipes = useMemo(() => recipes.filter((r) => !hiddenIds.has(r.id)), [recipes, hiddenIds]);
 
   const reload = useCallback(async () => {
     if (!userId) {
@@ -274,40 +281,65 @@ export default function MyRecipesScreen({ navigation, route }) {
     }
   }
 
-  function onDelete(recipe) {
-    appAlert(
-      `Delete "${recipe.name}"?`,
-      'The recipe goes from your list. Past entries you logged from it stay in your diary.',
-      [
-        { text: 'Keep it', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteRecipe(userId, recipe.id);
-            } catch (e) {
-              logError('MyRecipes.deleteRecipe', e, { hasId: !!recipe.id });
-              toast.show('That recipe was not deleted. Try again in a moment.', { variant: 'error' });
-              return;
-            }
-            // Haptics completion pass (2026-07-10): data-first, this
-            // deletes the recipe TEMPLATE (past diary entries logged from
-            // it are unaffected), so it carries none of the diary-marking
-            // exclusion.
-            haptics.commit();
-            reload();
-          },
+  // Delete with Undo (house rule: a reversible removal commits with an undo
+  // toast, not a confirm). There is no recipe restore in the data layer, so the
+  // row is hidden at once and the soft delete is committed after the Undo
+  // window, or sooner if another delete starts or the screen closes. Undo
+  // simply un-hides the row, in its original place. Past diary entries logged
+  // from the recipe are never touched.
+  const commitPendingDelete = useCallback(async () => {
+    const pending = pendingDeleteRef.current;
+    if (!pending) return;
+    pendingDeleteRef.current = null;
+    clearTimeout(pending.timer);
+    const { recipe } = pending;
+    try {
+      await deleteRecipe(userId, recipe.id);
+    } catch (e) {
+      logError('MyRecipes.deleteRecipe', e, { hasId: !!recipe.id });
+      setHiddenIds((prev) => { const next = new Set(prev); next.delete(recipe.id); return next; });
+      toast.show('That recipe was not deleted. Try again in a moment.', { variant: 'error' });
+      return;
+    }
+    // Haptics completion pass (2026-07-10): data-first, this deletes the recipe
+    // TEMPLATE (past diary entries logged from it are unaffected), so it
+    // carries none of the diary-marking exclusion.
+    haptics.commit();
+    setRecipes((prev) => prev.filter((r) => r.id !== recipe.id));
+    setHiddenIds((prev) => { const next = new Set(prev); next.delete(recipe.id); return next; });
+  }, [userId, toast]);
+
+  // Closing the screen inside the Undo window commits the delete.
+  const commitPendingRef = useRef(commitPendingDelete);
+  commitPendingRef.current = commitPendingDelete;
+  useEffect(() => () => { commitPendingRef.current(); }, []);
+
+  async function onDelete(recipe) {
+    await commitPendingDelete();
+    setHiddenIds((prev) => new Set(prev).add(recipe.id));
+    const timer = setTimeout(() => { commitPendingDelete(); }, UNDO_WINDOW_MS);
+    pendingDeleteRef.current = { recipe, timer };
+    toast.show(`${recipe.name} deleted.`, {
+      variant: 'undo',
+      action: {
+        label: 'Undo',
+        onPress: () => {
+          const pending = pendingDeleteRef.current;
+          if (!pending || pending.recipe.id !== recipe.id) return;
+          clearTimeout(pending.timer);
+          pendingDeleteRef.current = null;
+          haptics.selection();
+          setHiddenIds((prev) => { const next = new Set(prev); next.delete(recipe.id); return next; });
         },
-      ],
-    );
+      },
+    });
   }
 
   function renderItem({ item }) {
     const busy = loggingId === item.id;
     // L05-MR1 / F-290: per serving, in the app's one macro format ("15 P · 20 C · 5 F").
     const per = item.totals ? perServingTotals(item.totals, item.total_servings) : null;
-    // Swipe left: Edit and Delete, the row's own buttons (Delete keeps its confirmation, so no full swipe). Logging stays the tap.
+    // Swipe left: Edit and Delete, the row's own buttons (Delete commits with an Undo toast, so no full swipe). Logging stays the tap.
     const swipeActions = [
       { key: 'edit', label: `Edit ${item.name}`, shortLabel: 'Edit', icon: 'create-outline', onPress: () => onEdit(item) },
       { key: 'delete', label: `Delete ${item.name}`, shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => onDelete(item) },
@@ -418,7 +450,7 @@ export default function MyRecipesScreen({ navigation, route }) {
             onAction={reload}
           />
         </View>
-      ) : recipes.length === 0 ? (
+      ) : visibleRecipes.length === 0 ? (
         <View style={{ paddingHorizontal: side }}>
           <EmptyState
             icon="restaurant-outline"
@@ -431,7 +463,7 @@ export default function MyRecipesScreen({ navigation, route }) {
         </View>
       ) : (
         <FlashList
-          data={recipes}
+          data={visibleRecipes}
           keyExtractor={(r) => r.id}
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}

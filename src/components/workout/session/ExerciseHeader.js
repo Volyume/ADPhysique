@@ -159,12 +159,12 @@ export default function ExerciseHeader({
           {best && recent ? <View style={stacked ? styles.dividerAcross : styles.dividerDown} /> : null}
           {recent ? (
             <StripCell
-              label={today ? 'Today' : 'Last session'}
+              label={today ? (recent.newBest ? 'Today · new best' : 'Today') : 'Last session'}
               value={recent.value}
               detail={recent.detail}
               testID={today ? 'volyume-strip-today' : 'volyume-strip-best'}
               accessibilityLabel={today
-                ? `Today, best set ${recent.value}${recent.detail ? `. ${recent.detail}` : ''}`
+                ? `Today, best set ${recent.value}${recent.detail ? `. ${recent.detail}` : ''}${recent.newBest ? '. New best' : ''}`
                 : `Last session, best set ${recent.value}${recent.detail ? `. ${recent.detail}` : ''}`}
               stacked={stacked}
               paired={paired}

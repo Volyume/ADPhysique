@@ -157,16 +157,14 @@ async function header() {
 
 describe('kit pass 2, finding 7: Training blocks links to the screens that already start, change and end a block', () => {
   beforeEach(() => { getAllMesocycles.mockResolvedValue([]); });
-  test('with an active programme it links to Adjust training plan and Plans, and each press goes there', async () => {
+  // RE-PINNED (B9): the "Adjust training plan" and dead "Plans" rows were removed from Training blocks
+  // (Train's Manage programme row and Plan detail keep the doors), so an active programme adds no links here.
+  test('with an active programme it no longer repeats the Adjust training plan and Plans doors', async () => {
     getActivePlan.mockResolvedValue({ id: 'p1', name: 'Push Pull Legs' });
     const tree = await header();
     const labels = links(tree).map((n) => n.props.accessibilityLabel);
-    expect(labels).toContain('Adjust training plan');
-    expect(labels).toContain('Plans');
-    links(tree).find((n) => n.props.accessibilityLabel === 'Adjust training plan').props.onPress();
-    expect(nav.navigate).toHaveBeenCalledWith('PlanUpdate');
-    links(tree).find((n) => n.props.accessibilityLabel === 'Plans').props.onPress();
-    expect(nav.navigate).toHaveBeenCalledWith('Plans');
+    expect(labels).not.toContain('Adjust training plan');
+    expect(labels).not.toContain('Plans');
   });
 
   test('with no programme and no block there is nothing to adjust, so no links', async () => {

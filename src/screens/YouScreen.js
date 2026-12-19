@@ -396,7 +396,7 @@ export default function YouScreen({ navigation }) {
       />
       {pastDecision ? (
         <NavRow
-          label="Past decisions"
+          label="Coaching history"
           onPress={() => navigation.navigate('CoachHeldHistory')}
         />
       ) : null}

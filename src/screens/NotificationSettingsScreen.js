@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { spacing, withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { requestNotificationPermissions, getNotificationPermissionStatus } from '../lib/notifications';
-import ScalePicker from '../components/ScalePicker';
+import ChipRow from '../components/ChipRow';
 import useCoachingReminders from '../components/reminders/useCoachingReminders';
 import { useReminderTimePicker } from '../components/reminders/ReminderTimePicker';
 import { formatClock, formatNextFire } from '../lib/reminderClock';
@@ -744,7 +744,9 @@ export default function NotificationSettingsScreen({ route }) {
         {coaching.checkinEnabled && (
           <>
             <SettingsChoice label="Day">
-              <ScalePicker
+              {/* Four and three, every chip one width (the short second line is padded with a spacer). */}
+              <ChipRow
+                columns={4}
                 options={DAYS.map((d, i) => ({ value: i, label: d, accessibilityLabel: `Check-in day ${d}` }))}
                 value={coaching.checkinDay}
                 onChange={coaching.handleCheckinDay}

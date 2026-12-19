@@ -5,7 +5,7 @@
  * stage completes the card's content crossfades in place to the plan-ready
  * payoff, drawn from the plan that was actually written. Success no longer
  * leaves the card for the old completion screen; "See my plan" completes
- * first run and lands on the Train tab. Failure still goes to
+ * first run and lands on Today (B25: every setup path ends there). Failure still goes to
  * ProSetupComplete, which owns the no-plan state.
  */
 const fs = require('fs');
@@ -76,8 +76,8 @@ describe('completion is a payoff in place, from real plan state', () => {
     expect(fn).toMatch(/if \(planFailed\) \{[\s\S]{0,300}navigation\.replace\('ProSetupComplete'\);/);
     expect(fn).toMatch(/await revealPayoff\(\{/);
   });
-  test('See my plan completes first run and lands on the Train tab', () => {
-    expect(SRC).toMatch(/async function seePlan\(\) \{[\s\S]{0,400}setPostSetupLanding\('PlansTab'\);\s*await completeFirstRun\(\);/);
+  test('See my plan completes first run and lands on Today (B25: every setup path ends there)', () => {
+    expect(SRC).toMatch(/async function seePlan\(\) \{[\s\S]{0,400}setPostSetupLanding\('HomeTab'\);\s*await completeFirstRun\(\);/);
     expect(STORE).toMatch(/postSetupLanding: null,/);
     expect(STORE).toMatch(/setPostSetupLanding: \(tab\) => set\(\{ postSetupLanding: tab \|\| null \}\),/);
     expect(NAV).toMatch(/const initialTab = postSetupLanding \|\| 'HomeTab';/);

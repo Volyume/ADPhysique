@@ -73,7 +73,7 @@ describe('F-006 a second workout started through the builder', () => {
     mockLive.activeWorkout = { id: 'live-1' };
     mockAlert.mockClear();
     const { tree, navigation, onClose } = renderSheet();
-    press(tree, 'Start a blank workout');
+    press(tree, 'Build a workout');
     expect(navigation.navigate).not.toHaveBeenCalledWith('BuildWorkout');
     expect(onClose).toHaveBeenCalled();
     expect(mockAlert).toHaveBeenCalledTimes(1);
@@ -88,7 +88,7 @@ describe('F-006 a second workout started through the builder', () => {
     mockLive.activeWorkout = null;
     mockAlert.mockClear();
     const { tree, navigation } = renderSheet();
-    press(tree, 'Start a blank workout');
+    press(tree, 'Build a workout');
     expect(navigation.navigate).toHaveBeenCalledWith('BuildWorkout');
     expect(mockAlert).not.toHaveBeenCalled();
   });

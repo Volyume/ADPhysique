@@ -9,6 +9,7 @@
  */
 import { create, act } from 'react-test-renderer';
 
+jest.mock('@react-navigation/native', () => ({ useFocusEffect: (effect) => { require('react').useEffect(effect, []); } }));
 jest.mock('react-native-reanimated', () => {
   const { View } = require('react-native');
   const chain = (kind) => ({ __kind: kind, duration: () => chain(kind), delay: () => chain(kind) });

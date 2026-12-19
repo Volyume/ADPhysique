@@ -1,9 +1,9 @@
 /**
- * InjuryLines - the always-on Injuries & limitations lines, shown on Train under
- * the Injuries & limitations row (D231, app layout rework, batch 2). They were
- * the quiet rows in the Injuries & limitations group at the foot of Today.
+ * InjuryLines - the always-on Injuries and limitations lines, shown on Train under
+ * the Injuries and limitations row (D231, app layout rework, batch 2). They were
+ * the quiet rows in the Injuries and limitations group at the foot of Today.
  *
- * Plain text, never a touch target: the Injuries & limitations row directly
+ * Plain text, never a touch target: the Injuries and limitations row directly
  * above is this screen's one door to that screen (spec rule 3, "one door per
  * screen"), so none of the three lines is a second one. The conditions are the
  * ones the Today rows had, unchanged:

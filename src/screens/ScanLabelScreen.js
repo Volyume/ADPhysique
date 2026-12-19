@@ -422,7 +422,15 @@ export default function ScanLabelScreen({ navigation, route }) {
               >
                 {busy ? <ActivityIndicator color={t.colors.onCamera} /> : <View style={[styles.shutterInner, { backgroundColor: t.colors.onCamera }]} />}
               </Press>
-              {onFront && !busy ? (
+              {/* While the label is read the links stay laid out, hidden and inert, so the frame above holds one
+                  position in every state. */}
+              <View
+                style={[styles.camLinks, busy ? styles.camLinksHidden : null]}
+                pointerEvents={busy ? 'none' : 'box-none'}
+                accessibilityElementsHidden={busy}
+                importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'}
+              >
+              {onFront ? (
                 <Press label="Skip name" onPress={skipName} style={styles.camLink}>
                   <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Skip name</Type></View>
                 </Press>
@@ -430,18 +438,19 @@ export default function ScanLabelScreen({ navigation, route }) {
               {/* C8: quiet, discoverable way back to the name step for this
                   scan only, when the step was skipped (this time or via the
                   remembered flag). Never clears the flag. */}
-              {shouldOfferAddNameLink({ step, skipRemembered, busy }) ? (
+              {shouldOfferAddNameLink({ step, skipRemembered, busy: false }) ? (
                 <Press label="Add a name" onPress={addNameBack} style={styles.camLink}>
                   <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Add a name</Type></View>
                 </Press>
               ) : null}
               {/* COMP-022: a barcode heal must never dead-end mid-capture, a
                   persistent escape that keeps the barcode (the close cross would discard it). */}
-              {prefillBarcode && !busy ? (
+              {prefillBarcode ? (
                 <Press label="Type it in" onPress={gotoManual} style={styles.camLink}>
                   <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Type it in</Type></View>
                 </Press>
               ) : null}
+              </View>
             </>
           ) : (
             <Press label="Type it in" onPress={gotoManual} style={styles.camLink}>
@@ -517,6 +526,8 @@ const styles = StyleSheet.create({
   },
   shutterBusy: { opacity: 0.6 },
   shutterInner: { width: 48, height: 48, borderRadius: circle(48) },
+  camLinks: { alignItems: 'center', alignSelf: 'stretch' },
+  camLinksHidden: { opacity: 0 },
   // A full 48 dp target around each quiet link.
   camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: redesignTokens.space.md },
   linkPill: { paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.xs, borderRadius: radius.sm },

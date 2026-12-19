@@ -1637,7 +1637,7 @@ export default function ProgressPhotosScreen({ navigation }) {
             <>
               <Role role="body" muted>Front, back and side photos once a week show change the scale cannot.</Role>
               {/* sweep-allow competing-primary: this is the empty library's one primary; Compare, the Latest set's primary, is drawn only once a set exists, so never both */}
-              <Button title="Add photos" icon="camera-outline" onPress={onAdd} accessibilityLabel="Add photos" />
+              <Button title="Add your first set" icon="camera-outline" onPress={onAdd} accessibilityLabel="Add your first set of photos" />
             </>
           ) : (
             <AddAction label="Add a new set" icon="camera-outline" onPress={onAdd} />

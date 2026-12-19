@@ -1,5 +1,5 @@
 /**
- * useInjuryLines - the always-on Injuries & limitations lines for Train
+ * useInjuryLines - the always-on Injuries and limitations lines for Train
  * (D231, app layout rework, batch 2). They were computed inside HomeScreen.js;
  * the logic now lives in src/lib/capability/injuryLines.js and this hook only
  * runs it on focus.

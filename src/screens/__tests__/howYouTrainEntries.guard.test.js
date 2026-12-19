@@ -35,7 +35,7 @@ describe('1. Train tab: a row in Manage programme, always shown', () => {
   // HowYouTrain offers it.
   test('the row sits in Manage programme and carries the live line', () => {
     const manage = plans.slice(plans.indexOf("title={activePlan ? 'Manage programme' : 'Plans'}"));
-    const rowAt = manage.indexOf('label="Injuries & limitations"');
+    const rowAt = manage.indexOf('label="Injuries and limitations"');
     expect(rowAt).toBeGreaterThan(-1);
     const block = manage.slice(manage.lastIndexOf('<NavRow', rowAt), manage.indexOf('/>', rowAt) + 2);
     expect(block).toContain("onPress={() => navigation.navigate('HowYouTrain')}");

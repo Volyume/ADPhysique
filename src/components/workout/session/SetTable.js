@@ -45,13 +45,13 @@
  * set on the page and marks a record only with the row's own personal best
  * marker, so no fold hides logged rows behind a count line.
  */
-import React from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Type from '../../Type';
 import Button from '../../Button';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../../styles/theme';
-import SetRow, { SET_COLUMNS, LARGE_TEXT, ROW_INSET, MARKER_STACKED } from './SetRow';
+import { MemoSetRow, SET_COLUMNS, LARGE_TEXT, ROW_INSET, MARKER_STACKED } from './SetRow';
 import SwipeableSetRow from './SwipeableSetRow';
 
 const pv = redesignTokens;
@@ -69,11 +69,71 @@ function blockEdgeOf(list, i) {
   return 'single';
 }
 
+
+// B5 (best-practice audit): typing in one well re-rendered every row, because the screen hands each row fresh closures and
+// objects on every render. SetTable turns each function a row carries (and each function inside its plain-object props:
+// wells, inputField, swipe, rowActions, testIDs) into a proxy that is stable per row id and always calls the LATEST
+// function from the latest render, so behaviour is exactly as before; the row shell then re-renders only when a value it
+// shows changed.
+function isPlainObject(v) {
+  return v != null && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+}
+function shallowEqual(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  for (let i = 0; i < ka.length; i += 1) {
+    const k = ka[i];
+    if (a[k] !== b[k]) return false;
+  }
+  return true;
+}
+// One level deep: a plain-object prop is equal when its own entries are (functions are stable proxies, so they match).
+function rowPropsEqual(a, b) {
+  if (a === b) return true;
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  for (let i = 0; i < ka.length; i += 1) {
+    const k = ka[i];
+    const x = a[k];
+    const y = b[k];
+    if (x === y) continue;
+    if (isPlainObject(x) && isPlainObject(y) && shallowEqual(x, y)) continue;
+    return false;
+  }
+  return true;
+}
+
+const TableRow = memo(function TableRow({ row, blockEdge, kind, units, animateIn }) {
+  const { swipe, onLayout, ...rowProps } = row;
+  const line = (
+    <MemoSetRow
+      {...rowProps}
+      blockEdge={blockEdge}
+      kind={kind}
+      units={units}
+      opaque={!!swipe}
+      onLayout={swipe ? undefined : onLayout}
+    />
+  );
+  // A row with swipe actions sits in the wrapper that clips and slides it; the wrapper takes the row's measure and, with
+  // it, the row's motion (B4: its siblings glide into the space a logged, added or removed set leaves).
+  return swipe ? (
+    <SwipeableSetRow swipe={swipe} blockEdge={blockEdge} onLayout={onLayout} animateIn={animateIn}>{line}</SwipeableSetRow>
+  ) : line;
+}, (prev, next) => (
+  prev.blockEdge === next.blockEdge && prev.kind === next.kind && prev.units === next.units
+  && rowPropsEqual(prev.row, next.row)
+)); // animateIn is read only when a row mounts, so a change to it never re-renders a row
+
 export default function SetTable({
   rows,
   onAddSet,
   onLogRemaining,
   remainingCount = 0,
+  caption,
+  captionTestID,
   onPressWell,
   onCheck,
   columnsLabel,
@@ -85,6 +145,65 @@ export default function SetTable({
   const stacked = fontScale >= LARGE_TEXT;
   const stackFooter = useStackAtLargeText();
   const list = Array.isArray(rows) ? rows : [];
+
+  // Latest rows and table callbacks, read by the stable proxies below at call time.
+  const latest = useRef({});
+  const byId = new Map();
+  list.forEach((row, i) => byId.set(row.id ?? `row-${i}`, row));
+  latest.current = { byId, onPressWell, onCheck, onRowLayout };
+  const proxies = useRef(new Map());
+  const shownRef = useRef(false);
+  useEffect(() => { shownRef.current = true; }, []);
+
+  const proxy = (id, path, resolve) => {
+    const k = `${id}|${path}`;
+    let fn = proxies.current.get(k);
+    if (!fn) {
+      fn = (...args) => {
+        const target = resolve(latest.current, id);
+        return typeof target === 'function' ? target(...args) : undefined;
+      };
+      proxies.current.set(k, fn);
+    }
+    return fn;
+  };
+  // The row as the memoised shell sees it: every function a stable proxy, the table-level wiring applied as before.
+  const stableRow = (row, id) => {
+    const out = {};
+    Object.keys(row).forEach((name) => {
+      const v = row[name];
+      if (name === 'id' || name === 'kind' || name === 'units') return;
+      if (typeof v === 'function') {
+        out[name] = proxy(id, name, (l) => l.byId.get(id)?.[name]);
+      } else if (isPlainObject(v)) {
+        const copy = {};
+        Object.keys(v).forEach((sub) => {
+          copy[sub] = typeof v[sub] === 'function'
+            ? proxy(id, `${name}.${sub}`, (l) => l.byId.get(id)?.[name]?.[sub])
+            : v[sub];
+        });
+        out[name] = copy;
+      } else {
+        out[name] = v;
+      }
+    });
+    if (onPressWell || typeof row.onPressWell === 'function') {
+      out.onPressWell = proxy(id, '@well', (l) => (l.onPressWell
+        ? (field) => l.onPressWell(id, field)
+        : l.byId.get(id)?.onPressWell));
+    } else delete out.onPressWell;
+    if (onCheck || typeof row.onCheck === 'function') {
+      out.onCheck = proxy(id, '@check', (l) => (l.onCheck
+        ? () => l.onCheck(id)
+        : l.byId.get(id)?.onCheck));
+    } else delete out.onCheck;
+    if (onRowLayout || typeof row.onLayout === 'function') {
+      out.onLayout = proxy(id, '@layout', (l) => (l.onRowLayout
+        ? (e) => l.onRowLayout(id, e?.nativeEvent?.layout?.y ?? 0)
+        : l.byId.get(id)?.onLayout));
+    } else delete out.onLayout;
+    return out;
+  };
 
   // One label over each field, on the row's own grid.
   const weightLabel = (columnsLabel && columnsLabel.weight) || 'kg';
@@ -108,26 +227,25 @@ export default function SetTable({
       </View>
 
       {list.map((row, i) => {
+        const key = row.id ?? `row-${i}`;
         const edge = blockEdgeOf(list, i);
-        const measure = onRowLayout ? (e) => onRowLayout(row.id, e?.nativeEvent?.layout?.y ?? 0) : row.onLayout;
-        const { swipe, ...rowProps } = row;
-        const line = (
-          <SetRow
-            {...rowProps}
+        return (
+          <TableRow
+            key={key}
+            row={stableRow(row, key)}
             blockEdge={edge}
             kind={row.kind ?? kind}
             units={row.units ?? units}
-            opaque={!!swipe}
-            onLayout={swipe ? undefined : measure}
-            onPressWell={onPressWell ? (field) => onPressWell(row.id, field) : row.onPressWell}
-            onCheck={onCheck ? () => onCheck(row.id) : row.onCheck}
+            animateIn={shownRef.current}
           />
         );
-        // A row with swipe actions sits in the wrapper that clips and slides it; the wrapper takes the row's measure.
-        return swipe ? (
-          <SwipeableSetRow key={row.id ?? `row-${i}`} swipe={swipe} blockEdge={edge} onLayout={measure}>{line}</SwipeableSetRow>
-        ) : React.cloneElement(line, { key: row.id ?? `row-${i}` });
       })}
+
+      {/* A read-only line about the row being entered (the screen writes it). It belongs to the table,
+          so it sits inside the panel under the rows, on the rows' left edge, never bare on the page below it. */}
+      {caption ? (
+        <Type role="detailSmall" tone="muted" style={styles.caption} testID={captionTestID}>{caption}</Type>
+      ) : null}
 
       {onAddSet || onLogRemaining ? (
         <View style={[styles.footer, stackFooter ? styles.footerStacked : null]} testID="volyume-set-table-footer">
@@ -174,6 +292,7 @@ const styles = StyleSheet.create({
   colWell: { flex: 1, minWidth: 0, paddingLeft: pv.space.sm + 1 },
   colCheck: { width: SET_COLUMNS.check, alignItems: 'center' },
   colDone: { textAlign: 'center' },
+  caption: { marginTop: pv.space.sm, paddingHorizontal: ROW_INSET },
   footer: { flexDirection: 'row', gap: pv.space.sm, marginTop: pv.space.sm },
   footerStacked: { flexDirection: 'column' },
   footerCell: { flex: 1, minWidth: 0 },

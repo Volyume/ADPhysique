@@ -26,7 +26,7 @@ const HOME = fs.readFileSync(path.join(__dirname, '..', 'HomeScreen.js'), 'utf8'
 // reintroduction line and the could-not-check line moved from Today to Train.
 // Their logic lives in src/lib/capability/injuryLines.js (read by
 // useInjuryLines) and they are drawn by components/InjuryLines.js under the
-// Injuries & limitations row on PlansScreen. The pinned rules are unchanged.
+// Injuries and limitations row on PlansScreen. The pinned rules are unchanged.
 const INJURY_LINES = fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'capability', 'injuryLines.js'), 'utf8');
 const INJURY_LINES_VIEW = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'InjuryLines.js'), 'utf8');
 const INJURY_LINES_HOOK = fs.readFileSync(path.join(__dirname, '..', '..', 'hooks', 'useInjuryLines.js'), 'utf8');
@@ -62,7 +62,7 @@ describe('T1-14/T2-31: standalone constraint line', () => {
     expect(PLANS).toMatch(/<InjuryLines lines=\{injuryLines\} hasPlan=\{!!activePlan\} \/>/);
   });
 
-  test('D231: on Train the line is plain text under the Injuries & limitations row (the row is the one door), not a second tappable door', () => {
+  test('D231: on Train the line is plain text under the Injuries and limitations row (the row is the one door), not a second tappable door', () => {
     expect(INJURY_LINES_VIEW).not.toMatch(/TouchableOpacity|PressableCard|onPress/);
   });
 
@@ -75,9 +75,9 @@ describe('T1-14/T2-31: standalone constraint line', () => {
 
 describe('T1-15/T2-24: the AWAITING prompt reaches Today', () => {
   // RE-POINTED (D231, app layout rework batch 1): the "Still need it?" row and
-  // the "waiting for your decision" row left the Injuries & limitations group
+  // the "waiting for your decision" row left the Injuries and limitations group
   // for the Today line. The pinned rules are unchanged: the sentence matches
-  // HowYouTrainScreen's own wording, and a tap lands on Injuries & limitations.
+  // HowYouTrainScreen's own wording, and a tap lands on Injuries and limitations.
   const ARBITER = fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'home', 'todayLineArbiter.js'), 'utf8');
 
   test('the AWAITING sentence matches HowYouTrainScreen\'s own two-branch wording, never invented phrasing', () => {
@@ -88,7 +88,7 @@ describe('T1-15/T2-24: the AWAITING prompt reaches Today', () => {
     expect(HYT).toContain('You thought this would be done by about now. Still need it?');
   });
 
-  test('the limitation decision is tappable through to Injuries & limitations, and the rows are gone from the group', () => {
+  test('the limitation decision is tappable through to Injuries and limitations, and the rows are gone from the group', () => {
     const site = HOME.indexOf('limitation: {');
     expect(site).toBeGreaterThan(-1);
     const block = HOME.slice(site, HOME.indexOf('},', site) + 2);
@@ -184,13 +184,13 @@ describe('T2-25: durable reintroduction line', () => {
 describe('F-4: the capability lines are not touch targets on Train; the door above them is 48 dp', () => {
   // RE-POINTED (D231, batch 2): the three quiet rows were 28 dp touch targets on
   // Today, lifted to 48 dp (spacing.xxxl) by round 4. On Train they are plain
-  // text under the Injuries & limitations row, so there is no target to size;
+  // text under the Injuries and limitations row, so there is no target to size;
   // the row they sit under is the shared NavRow (padding.lg around a 36 dp tile,
   // 68 dp tall), the screen's one door to that screen.
   test('the lines are plain text and the door is a NavRow', () => {
     expect(INJURY_LINES_VIEW).not.toMatch(/TouchableOpacity|PressableCard|onPress/);
     // RE-POINTED (LOC-864): one line in the Manage programme list; the sub is omitted when the summary is empty.
-    expect(PLANS).toMatch(/label="Injuries & limitations" sub=\{hytSummary\.empty \? undefined : \(hytSummary\.sub \|\| undefined\)\} onPress=\{\(\) => navigation\.navigate\('HowYouTrain'\)\}/);
+    expect(PLANS).toMatch(/label="Injuries and limitations" sub=\{hytSummary\.empty \? undefined : \(hytSummary\.sub \|\| undefined\)\} onPress=\{\(\) => navigation\.navigate\('HowYouTrain'\)\}/);
   });
 });
 
@@ -236,7 +236,7 @@ describe('R9 B4/E1: the honest could-not-check line', () => {
   });
 
   test('the line renders non-tappable with the lane\'s honesty copy', () => {
-    expect(INJURY_LINES).toContain("'Volyume could not check Injuries & limitations just now.'");
+    expect(INJURY_LINES).toContain("'Volyume could not check Injuries and limitations just now.'");
     expect(INJURY_LINES_VIEW).toMatch(/lines\?\.checkFailed\) rows\.push\(\{ key: 'check-failed', text: COULD_NOT_CHECK_LINE \}\)/);
     expect(INJURY_LINES_VIEW).not.toMatch(/TouchableOpacity|onPress/);
   });

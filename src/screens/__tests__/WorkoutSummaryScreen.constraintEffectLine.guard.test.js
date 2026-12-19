@@ -198,7 +198,7 @@ describe('the render: one quiet line, secondary text style, independent of readO
 
   test('the link navigates to the HowYouTrain route, RT2-2 naming', () => {
     expect(SRC).toContain("onPress={() => navigation.navigate('HowYouTrain')}");
-    expect(SRC).toContain('accessibilityLabel="Injuries & limitations"');
+    expect(SRC).toContain('accessibilityLabel="Injuries and limitations"');
   });
 
   // RE-POINTED (LOC-868): the link is a SummaryRow (48 dp tall, on the touch-target token), pinned there.

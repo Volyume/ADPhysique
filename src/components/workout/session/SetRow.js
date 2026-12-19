@@ -70,7 +70,7 @@
  * own line under the set number (the kit's large-text rule), so no column is
  * cut at 360 wide and 2.0x text (F-192). Nothing on the row fit-scales.
  */
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import TextInput from '../../TextInput';
@@ -561,6 +561,10 @@ export default function SetRow({
     </View>
   );
 }
+
+// B5: the table hands every row stable props, so a row re-renders only when a value it shows changes. (The default export
+// stays the plain function; SetTable draws this memoised one.)
+export const MemoSetRow = memo(SetRow);
 
 const styles = StyleSheet.create({
   // A row of the table: a hairline above it, the active one on the surface tint.

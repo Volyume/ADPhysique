@@ -1,5 +1,5 @@
 import { appAlert } from '../../AppAlert';
-import { Modal, View, ScrollView, StyleSheet } from 'react-native';
+import { Modal, View, ScrollView, StyleSheet, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as hapticsVocab from '../../../lib/haptics';
@@ -607,7 +607,7 @@ function SessionSheets({
             components/workout/exerciseDetail/GuideBody.js). */}
 
         {/* Exercise Swap Modal */}
-        <Modal visible={showSwapModal} animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={closeSwap}>
+        <Modal visible={showSwapModal} animationType={reduceMotion ? 'none' : 'slide'} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} onRequestClose={closeSwap}>
           {showSwapModal ? (
             <>
           {/* Nested provider: a core RN <Modal> presents in its own window on

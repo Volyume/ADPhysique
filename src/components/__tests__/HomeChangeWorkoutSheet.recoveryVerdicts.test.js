@@ -158,14 +158,14 @@ describe('the change-workout sheet renders no readiness line (D219 A6, Q2 = plai
 });
 
 describe('what the plain choice keeps (D219 A6)', () => {
-  test('View workout, Blank workout, Skip this workout, the plan\'s list and Cancel are all still there', () => {
+  test('View workout, Build a workout, Skip this workout, the plan\'s list and Cancel are all still there', () => {
     const onSkip = jest.fn();
     const { tree, props } = render({ onSkip, skipAccessibilityLabel: 'Skip Legs this time' });
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Workout options');
     expect(text).toContain('Push Pull Legs');
     expect(text).toContain('View workout');
-    expect(text).toContain('Blank workout');
+    expect(text).toContain('Build a workout');
     expect(text).toContain('Skip this workout');
     expect(text).toContain('Just this once, not the whole plan.');
     expect(text).toContain('Choose a different workout');

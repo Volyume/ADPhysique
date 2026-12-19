@@ -243,7 +243,7 @@ describe('F-030 "Finish later" from step 4 on', () => {
       await press(later);
       expect(calls).toEqual([
         ['save', U.id, { firstName: 'Sam', coachingDeferred: true }],
-        ['landing', 'PlansTab'],
+        ['landing', 'HomeTab'], // B25: Finish later lands on Today, as every setup path does
         ['complete'],
       ]);
       expect(mockSaveDraft).toHaveBeenCalledWith(U.id, 4, expect.objectContaining({ sex: 'male', age: '30' }));

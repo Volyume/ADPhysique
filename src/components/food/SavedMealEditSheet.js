@@ -30,6 +30,7 @@ import { draftToItem, draftTotals } from '../../lib/food/savedMealItems';
  *
  * Props:
  *   visible     show / hide
+ *   title       sheet title: 'Edit this meal' (default) or 'Create a saved meal' for a new one
  *   seed        { name, drafts } the starting state (a new seed replaces the sheet's state)
  *   names       Map<foodRef, { name }> | null  resolved names
  *   energyUnit  'kcal' | 'kj'
@@ -41,7 +42,7 @@ import { draftToItem, draftTotals } from '../../lib/food/savedMealItems';
 export const SAVED_MEAL_NAME_MAX = 60;
 
 export default function SavedMealEditSheet({
-  visible, seed, names = null, energyUnit = 'kcal', saving = false, onClose, onAddFood, onSave,
+  visible, seed, title = 'Edit this meal', names = null, energyUnit = 'kcal', saving = false, onClose, onAddFood, onSave,
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
@@ -59,9 +60,9 @@ export default function SavedMealEditSheet({
       onClose={onClose}
       scroll
       keyboardAvoiding
-      accessibilityLabel="Edit saved meal"
+      accessibilityLabel={title === 'Edit this meal' ? 'Edit saved meal' : title}
     >
-      <Text style={[styles.title, live.title]} accessibilityRole="header">Edit this meal</Text>
+      <Text style={[styles.title, live.title]} accessibilityRole="header">{title}</Text>
       <TextField
         value={name}
         onChangeText={setName}

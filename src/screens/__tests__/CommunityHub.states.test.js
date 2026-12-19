@@ -388,7 +388,7 @@ describe('the header', () => {
     expect(labels).not.toContain('Search Community');
     expect(labels).not.toContain('Activity');
     expect(labels).not.toContain('Your profile');
-    expect(labels).not.toContain('Community privacy');
+    expect(labels).not.toContain('Privacy and sharing');
     expect(flattenText(view.tree.toJSON())).toContain('Community');
     await press(view, 'Messages');
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityConversations');
@@ -414,7 +414,7 @@ describe('Feed: a member', () => {
     asMember();
     const view = await render();
     expect(loadHub).toHaveBeenCalledWith('following', expect.objectContaining({ sort: 'newest' }));
-    expect(view.text).toContain('Share something from your training');
+    expect(view.text).toContain('Write a post');
     // Founder verdict 2026-10-09: no chip row; the four scopes live in the
     // "What you see" sheet, and the feed names the one showing.
     expect(view.text).toContain('Following');
@@ -515,7 +515,7 @@ describe('Feed: a member', () => {
   test('the compose well opens the kind sheet: a note, or your last session', async () => {
     asMember();
     const view = await render();
-    await press(view, 'Share something from your training');
+    await press(view, 'Write a post');
     const sheet = view.tree.root.findAll(
       (n) => n.props?.title === 'Share something' && Array.isArray(n.props.rows),
     )[0];
@@ -556,7 +556,8 @@ describe('Feed: no Community profile', () => {
     expect(view.text).toContain('Join Community');
     expect(view.text).toContain('Browse first');
     expect(view.text).toContain('Nothing about your body, food or coaching is ever shared.');
-    expect(view.text).not.toContain('Share something from your training');
+    // RE-PINNED (C-naming): the empty feed's own action is also "Write a post", so only the compose well (the labelled press) is asserted absent.
+    expect(view.tree.root.findAll((n) => n.props?.accessibilityLabel === 'Write a post' && n.props?.title === 'Write a post')).toHaveLength(0);
     expect(view.list.props.data).toHaveLength(1);
   });
 
@@ -585,7 +586,7 @@ describe('Feed: no Community profile', () => {
   test('the You segment shows the hero, and no member rows', async () => {
     const view = await render({ segment: 'you' });
     expect(view.text).toContain('See what people are training');
-    expect(view.text).not.toContain('Privacy and sharing');
+    expect(view.text).not.toContain('Community privacy');
   });
 });
 
@@ -754,10 +755,10 @@ describe('You', () => {
     const myProfile = findByLabel(view, 'My profile. @rowan_lifts. Trained mon, wed. 3 sessions');
     expect(myProfile).toBeTruthy();
     expect(view.text).toContain('Sessions this week');
-    for (const label of ['My profile', 'Followers and connections', 'Privacy and sharing', 'Training profile', 'Community rules']) {
+    for (const label of ['My profile', 'Followers and connections', 'Community privacy', 'Training profile', 'Community rules']) {
       expect(view.text).toContain(label);
     }
-    await press(view, 'Privacy and sharing');
+    await press(view, 'Community privacy');
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityPrivacy');
   });
 
@@ -824,7 +825,7 @@ describe('You', () => {
     ))[0];
     expect(youRow).toBeUndefined();
     expect(loadConsistency).not.toHaveBeenCalled();
-    expect(view.text).toContain('Privacy and sharing');
+    expect(view.text).toContain('Community privacy');
     // D231: only "My profile" remains of the old You row. Exactly the avatar and
     // username, no days, no sessions, no streak line, no strip.
     const labels = labelsOf(view);

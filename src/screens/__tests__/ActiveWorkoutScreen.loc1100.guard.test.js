@@ -170,7 +170,7 @@ describe('R76: the card matches PDF p02 (LOC-1100, CEO ruling 13 Dec)', () => {
     const HEADER = read('components/workout/session/ExerciseHeader.js');
     expect(HEADER).toMatch(/cellHalf: \{ flex: 1, flexBasis: 0, minWidth: 0 \}/);
     expect(HEADER).not.toMatch(/flexBasis: 'auto'/);
-    expect(HEADER).toContain("label={today ? 'Today' : 'Last session'}");
+    expect(HEADER).toContain("label={today ? (recent.newBest ? 'Today · new best' : 'Today') : 'Last session'}");
     expect(HEADER).not.toContain('Last session · best set');
   });
 

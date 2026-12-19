@@ -4,7 +4,7 @@
  * LOC-976 (D9). The All sessions row is the approved two lines and a chevron, so the "..." control that opened these
  * actions is gone from it. The actions are reachable from two doors that read this one producer: a hold on the row
  * (and the screen reader's Options action) in History, and the visible "Options" action on the past-session summary
- * the row opens. Delete is unchanged from where it lived in WorkoutHistoryScreen (LOC-868 D2): it confirms, removes the
+ * the row opens. Delete is unchanged from where it lived in WorkoutHistoryScreen (LOC-868 D2): it removes the
  * local rows, the cloud copy (queued for retry on failure) and refreshes the widget. LOC-1024 (F-405): Repeat is the
  * app's one repeat path (useRepeatSession, shared with Train's Recent sessions), and "View in Plans", which was not a
  * repeat, is gone from the menu.
@@ -16,7 +16,6 @@
  */
 import { useRef, useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
 import PeekMenu from '../components/PeekMenu';
 import useAppStore from '../store/useAppStore';
@@ -51,7 +50,7 @@ export default function useSessionOptions({ navigation, onDeleted }) {
   async function commitDelete(workout) {
     try {
       const ok = await deleteWorkoutAndSets(user.id, workout.id);
-      if (!ok) { toast.show('Could not delete that workout. Please try again.', { variant: 'error' }); return; }
+      if (!ok) { toast.show('Could not delete that session. Please try again.', { variant: 'error' }); return; }
       const supabaseUserId = session?.user?.id;
       if (supabaseUserId) {
         // eslint-disable-next-line global-require
@@ -72,33 +71,22 @@ export default function useSessionOptions({ navigation, onDeleted }) {
       } catch (_) { /* best-effort, never blocks the delete */ }
     } catch (e) {
       logError('useSessionOptions.delete', e, { workoutId: workout.id });
-      toast.show('Could not delete that workout. Please try again.', { variant: 'error' });
+      toast.show('Could not delete that session. Please try again.', { variant: 'error' });
     }
   }
 
+  // B18: Undo only, no confirm dialog (the house rule food entries and plans follow). The session leaves at once and
+  // five seconds of Undo remain before the real delete runs.
   function deleteSession(workout) {
-    appAlert(
-      'Delete this workout?',
-      'The workout and all its sets are removed from your history, and your stats recalculate. You can undo for a few seconds.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            scheduleSessionDelete(workout.id, () => commitDelete(workout));
-            toast.show('Workout deleted.', {
-              variant: 'undo',
-              duration: SESSION_DELETE_UNDO_MS,
-              action: { label: 'Undo', onPress: () => cancelSessionDelete(workout.id) },
-            });
-            // The caller refreshes what it shows. History drops the row (its list reads `pendingDeletes` and reloads when
-            // the window closes); the summary leaves the screen the session no longer has.
-            onDeleted?.(workout);
-          },
-        },
-      ],
-    );
+    scheduleSessionDelete(workout.id, () => commitDelete(workout));
+    toast.show('Session deleted.', {
+      variant: 'undo',
+      duration: SESSION_DELETE_UNDO_MS,
+      action: { label: 'Undo', onPress: () => cancelSessionDelete(workout.id) },
+    });
+    // The caller refreshes what it shows. History drops the row (its list reads `pendingDeletes` and reloads when
+    // the window closes); the summary leaves the screen the session no longer has.
+    onDeleted?.(workout);
   }
 
   // R9 (D70): a native alert as a choose-an-action menu diverged from the

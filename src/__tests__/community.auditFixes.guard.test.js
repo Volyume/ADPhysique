@@ -4,7 +4,7 @@
  * impractical. Each pins one finding so it cannot quietly come back:
  *
  *  - item d: the block toast names the real settings label (the Hub row
- *    "Privacy and sharing") in both places a block can be made;
+ *    "Community privacy") in both places a block can be made;
  *  - item 11: the person's name on PostRow, PersonRow and ConversationRow
  *    may wrap to two lines (largest text), never one;
  *  - item e: Group chat and the DM thread reload quietly after the first
@@ -19,12 +19,12 @@ const path = require('path');
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', rel), 'utf8');
 
 test('item d: the block toast names the real settings label in both blockers', () => {
-  expect(read('screens/CommunityHubScreen.js')).toContain('title="Privacy and sharing"');
+  expect(read('screens/CommunityHubScreen.js')).toContain('title="Community privacy"');
   expect(read('components/community/ProfileMenuSheet.js'))
-    .toContain("'Blocked. You can undo this in Privacy and sharing.'");
+    .toContain("'Blocked. You can undo this in Community privacy.'");
   expect(read('components/community/ProfileMenuSheet.js')).toMatch(/blockUser, \{[^}]*\}, BLOCKED_TOAST\)/);
   expect(read('screens/CommunityConversationScreen.js'))
-    .toContain("run(blockUser, 'Blocked. You can undo this in Privacy and sharing.')");
+    .toContain("run(blockUser, 'Blocked. You can undo this in Community privacy.')");
 });
 
 test.each([

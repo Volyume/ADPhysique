@@ -36,6 +36,7 @@ import useAppStore from '../store/useAppStore';
 import { spacing, redesignTokens } from '../styles/theme';
 import * as haptics from '../lib/haptics';
 import { logError } from '../lib/errorLog';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import { trackNow } from '../lib/telemetry/growth';
 import { appAlert } from '../components/AppAlert';
 import {
@@ -188,6 +189,14 @@ export default function CommunityComposeScreen({ navigation, route }) {
   const postingRef = useRef(false);
   const defaultVisibilityRef = useRef('followers');
 
+  // B5: leaving with a caption typed, or an audience changed from its default, asks first. A post or note that has
+  // just been sent is a deliberate leave (allowLeave) and is not asked about.
+  const composeDirty = !loading && (caption.trim().length > 0 || groupIds.length > 0 || visibility !== defaultVisibilityRef.current);
+  const { allowLeave } = useUnsavedChangesGuard(navigation, composeDirty, {
+    title: noteMode ? 'Discard this note?' : 'Discard this post?',
+    message: noteMode ? 'The note you wrote will not be saved.' : 'What you wrote here will not be posted.',
+  });
+
   const load = useCallback(async () => {
     setLoading(true);
     const { me } = await loadMe({});
@@ -282,6 +291,7 @@ export default function CommunityComposeScreen({ navigation, route }) {
       if (noteMode) {
         const updated = await setPostNote(params.postId, caption.trim() || null);
         toast.show('Note saved', { variant: 'success' });
+        allowLeave();
         navigation.replace('CommunityPost', { id: updated?.id ?? params.postId });
         return;
       }
@@ -301,6 +311,7 @@ export default function CommunityComposeScreen({ navigation, route }) {
       if (!created?.id) throw new Error('Post failed.');
       try { trackNow('share_completed', { surface: shareSurface, audience: shareAudience }); } catch (_) { /* telemetry never blocks posting */ }
       toast.show('Posted to Community', { variant: 'success' });
+      allowLeave();
       navigation.replace('CommunityPost', { id: created.id });
     } catch (e) {
       if (!e?.code) logError('CommunityComposeScreen.handlePost', e, { kind });
@@ -341,7 +352,7 @@ export default function CommunityComposeScreen({ navigation, route }) {
   const postReason = kind === 'note' && !caption.trim() ? 'Write your note to continue' : undefined;
 
   return (
-    <CommunityListScreen title={noteMode ? 'Add a note' : 'Post to Community'}>
+    <CommunityListScreen title={noteMode ? 'Add a note' : 'Write a post'}>
       <ScrollView contentContainerStyle={listContent(side)} keyboardShouldPersistTaps="handled">
         {loading ? (
           // D221 V10: the screen's true shape while it reads the session or

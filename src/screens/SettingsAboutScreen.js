@@ -46,7 +46,7 @@ export default function SettingsAboutScreen({ navigation }) {
   const versionRole = designRole('detail', t.colors.textMuted);
 
   return (
-    <SettingsPage title="About">
+    <SettingsPage title="Help and about">
       <View style={[settingsStyles.section, live.section]}>
         <SettingRow
           icon="help-circle-outline"

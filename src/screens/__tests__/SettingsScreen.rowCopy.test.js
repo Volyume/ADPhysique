@@ -48,10 +48,10 @@ const APPROVED = {
   // LOC-1027 (F-039/F-040): the two reminder rows became one Reminders row.
   Reminders: 'Every reminder in one place',
   Units: 'Body weight and food energy',
-  'Home screen widget': 'Your next session, right on your home screen',
+  'Home screen widget': 'How to add Volyume to your home screen',
   'Your data': 'Sync, backup, import, export',
   'Privacy and legal': 'Consent, data sharing and policy',
-  Community: 'Who can follow you, what you share, and who you have blocked or muted',
+  'Community privacy': 'Who can follow you, what you share, and who you have blocked or muted',
   Profile: 'Picture, name, sex, height, age and diet preference',
   'Help and about': 'Feedback, rating, version',
 };

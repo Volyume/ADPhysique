@@ -117,7 +117,7 @@ describe('GoalChangeSummary with no flag', () => {
 
   test('next-step copy uses current navigation names and avoids internal plan terms', () => {
     expect(SOURCE).toContain('Review the full plan from Train.');
-    expect(SOURCE).toContain('Open Train and choose "Start with a plan" to retry.');
+    expect(SOURCE).toContain('Open Train, tap Choose programme, then Plan built from your answers to retry.');
     expect(SOURCE).not.toContain('Open Plans');
     expect(SOURCE).not.toContain("didn't reroll");
   });

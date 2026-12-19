@@ -1740,10 +1740,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
   async function seePlan() {
     if (seePlanTappedRef.current) return;
     seePlanTappedRef.current = true;
-    // Land on the plan itself (the Train tab), not Today: the user's one
-    // thought at this moment is "show me what you made".
+    // B25: every setup path ends on Today (the full path, Start training, Finish later and a quick start), so the first
+    // tab is the same whichever way the person came. Today's block card shows the plan that was just made.
     emitOnboardingCompleted('coaching');
-    setPostSetupLanding('PlansTab');
+    setPostSetupLanding('HomeTab');
     await completeFirstRun();
   }
 
@@ -2457,7 +2457,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                         try { require('../lib/errorLog').logError('ProOnboardingScreen.generateAndSavePlan.retry', retryResult.error, { userId: user.id }); } catch (_) {} // logging must never break the retry
                         appAlert(
                           'Plan setup did not finish',
-                          'Your profile is saved, but your training plan did not generate. Open Today and choose "Start with a plan" to retry.',
+                          'Your profile is saved, but your training plan did not generate. Open Train, tap Choose programme, then Plan built from your answers to retry.',
                         );
                       }
                     } catch (e) {
@@ -2482,7 +2482,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             // user saw at the end of setup could be a JS or database error.
             appAlert(
               'Plan setup did not finish',
-              'Your profile is saved, but your training plan did not generate. Open Today and choose "Start with a plan" to retry.',
+              'Your profile is saved, but your training plan did not generate. Open Train, tap Choose programme, then Plan built from your answers to retry.',
             );
           }
         } else if (libraryKit) {

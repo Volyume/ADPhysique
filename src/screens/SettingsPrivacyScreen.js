@@ -108,7 +108,7 @@ export default function SettingsPrivacyScreen({ navigation }) {
   }
 
   return (
-    <SettingsPage title="Privacy">
+    <SettingsPage title="Privacy and legal">
       <SectionHeader title="Data sharing" />
       <View style={[styles.section, live.section]}>
         <SettingRow

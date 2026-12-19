@@ -356,6 +356,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // coaching loop, but only open when the lifter deliberately rates the session.
   const [feedbackExpanded, setFeedbackExpanded] = useState(false);
   const [expandedVolumeWhy, setExpandedVolumeWhy] = useState(null);
+  // The muscles in the week's most common state are folded behind one row; the ones that differ stay in view.
+  const [showAllVolume, setShowAllVolume] = useState(false);
   const [adaptiveDecisions, setAdaptiveDecisions] = useState({});
   const [readOnlyExerciseData, setReadOnlyExerciseData] = useState([]);
   // LOC-868 (F-234): a past session's sets are loading, loaded, or failed to
@@ -1211,8 +1213,11 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // only then starts the repeat, so a note, the ratings, the adaptation events and the sync are never lost. Once
   // that save has gone through, a later Done only leaves (the writes must not run twice).
   const savedForRepeatRef = useRef(false);
+  // B2: set once the save has gone through and the screen is on its way out, so the beforeRemove handler below lets that
+  // removal pass instead of saving a second time.
+  const leaveAllowedRef = useRef(false);
   async function handleDone() {
-    if (savedForRepeatRef.current) { navigation.popToTop(); return; }
+    if (savedForRepeatRef.current) { leaveAllowedRef.current = true; navigation.popToTop(); return; }
     if (doneInFlightRef.current) return;
     doneInFlightRef.current = true;
     let stay = true;
@@ -1222,6 +1227,32 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       if (stay) doneInFlightRef.current = false;
     }
   }
+
+  // B2: Done and the header back run the finish chain (the "next time" note, the ratings, the adaptation events, the
+  // sync, the review count). Android's hardware back, iOS's swipe-back and any other navigation that removes this screen
+  // used to skip it, and a typed note was lost in silence. Every removal of a live summary now runs the SAME chain once
+  // (the latch above makes it idempotent), then carries on with the removal it interrupted. The chain itself is not
+  // changed. A failed save keeps the person here with the existing error card, exactly as Done does.
+  const finishAndLeaveRef = useRef(null);
+  finishAndLeaveRef.current = finishAndLeave;
+  useEffect(() => {
+    if (typeof navigation?.addListener !== 'function') return undefined;
+    return navigation.addListener('beforeRemove', (e) => {
+      if (!workoutId) return;
+      if (readOnly && !allowRating) return; // a plain history view has nothing to save
+      if (leaveAllowedRef.current || savedForRepeatRef.current) return;
+      e.preventDefault();
+      if (doneInFlightRef.current) return; // a save is already running and will leave when it is done
+      doneInFlightRef.current = true;
+      const action = e.data.action;
+      finishAndLeaveRef.current(() => {
+        leaveAllowedRef.current = true;
+        navigation.dispatch(action);
+      }).then((outcome) => {
+        if (outcome === 'retry') doneInFlightRef.current = false;
+      }).catch(() => { doneInFlightRef.current = false; });
+    });
+  }, [navigation, workoutId, readOnly, allowRating]);
 
   async function handleRepeat() {
     const target = { id: workoutId, routineId: routineId ?? null };
@@ -1268,7 +1299,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         return 'retry';
       }
       setSaving(false);
-      if (afterSave) afterSave(); else navigation.goBack();
+      if (afterSave) afterSave(); else { leaveAllowedRef.current = true; navigation.goBack(); }
       return;
     }
     if (readOnly) {
@@ -1399,7 +1430,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     }).catch(() => {});
 
     setSaving(false);
-    if (afterSave) afterSave(); else navigation.popToTop();
+    if (afterSave) afterSave(); else { leaveAllowedRef.current = true; navigation.popToTop(); }
   }
 
   function handleShareCard() {
@@ -2097,20 +2128,20 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             quiet line naming what a temporary capability change worked
             around this session, secondary text style, never a banner - with
             an expandable "What changed" detail in plain words and a quiet
-            link to Injuries & limitations. Independent of showProgressLink/
+            link to Injuries and limitations. Independent of showProgressLink/
             showCoachLink above (readOnly-safe: reachable from history too,
             since WorkoutSummaryScreen serves both the live finish flow and
             a history reopen). */}
         {/* "Cannot do this?" answered "Just for today": asked once, on the
             live finish only, whether it was a one-off or belongs in
-            Injuries & limitations. "Add it" opens the add flow pre-filled
+            Injuries and limitations. "Add it" opens the add flow pre-filled
             with the movement; that flow asks permanent-or-temporary and
             offers the plan update itself. "Just today" saves nothing. */}
         {!readOnly && declinedToday.length > 0 ? (
           <RevealSection delay={1360}>
             <Card style={styles.panel}>
               <Type role="body" paragraph>
-                {`You could not do ${joinNames(declinedToday)} today. Was that a one-off, or should Volyume add ${declinedToday.length === 1 ? 'it' : 'them'} to Injuries & limitations and adjust your plan?`}
+                {`You could not do ${joinNames(declinedToday)} today. Was that a one-off, or should Volyume add ${declinedToday.length === 1 ? 'it' : 'them'} to Injuries and limitations and adjust your plan?`}
               </Type>
               <View style={styles.actions}>
                 <Button
@@ -2124,7 +2155,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                     setDeclinedToday([]);
                     navigation.navigate('HowYouTrain', { preselect: { kind: 'exercise', exerciseNames } });
                   }}
-                  accessibilityLabel="Add it to Injuries & limitations"
+                  accessibilityLabel="Add it to Injuries and limitations"
                 />
                 <Button
                   title="Just today"
@@ -2168,8 +2199,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               )}
               <SummaryRow
                 first
-                label="Injuries & limitations"
-                accessibilityLabel="Injuries & limitations"
+                label="Injuries and limitations"
+                accessibilityLabel="Injuries and limitations"
                 onPress={() => navigation.navigate('HowYouTrain')}
               />
             </View>
@@ -2313,6 +2344,14 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               });
               const uniform = new Set(rows.map((r) => r.judgement.label)).size === 1;
               const withWhy = rows.filter((r) => r.why);
+              // The most common state (ties go to the one met first, so the order is stable), and what folds.
+              const labelCounts = new Map();
+              for (const r of rows) labelCounts.set(r.judgement.label, (labelCounts.get(r.judgement.label) ?? 0) + 1);
+              let commonLabel = null;
+              for (const [label, n] of labelCounts) if (commonLabel === null || n > labelCounts.get(commonLabel)) commonLabel = label;
+              const commonRows = rows.filter((r) => r.judgement.label === commonLabel);
+              const foldable = rows.length > 5 && commonRows.length >= 4;
+              const visibleRows = foldable && !showAllVolume ? rows.filter((r) => r.judgement.label !== commonLabel) : rows;
               return (
                 <>
                   {uniform ? (
@@ -2321,23 +2360,46 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                       <Type role="labelStrong">{rows[0].judgement.label}</Type>
                     </View>
                   ) : null}
-                  {/* Design audit 2026-12-19 (#50, #65): one filled panel for the muscle list. */}
-                  <Card>
-                    {rows.map((r, mi) => (
-                      <SummaryRow
-                        key={r.muscle}
-                        first={mi === 0}
-                        label={r.name}
-                        detail={r.detail}
-                        trailing={uniform ? null : (
-                          <View style={styles.statusWrap}>
-                            <View style={[styles.toneDot, styles.statusDot, { backgroundColor: r.color }]} />
-                            <Type role="detail" style={styles.statusText}>{r.judgement.label}</Type>
-                          </View>
-                        )}
-                      />
-                    ))}
-                  </Card>
+                  {/* Design audit 2026-12-19 (#50, #65): one filled panel for the muscle list.
+                      Audit: a long list that repeats one state is noise, so the muscles NOT in the week's most common
+                      state come first and the common ones fold behind "Show all N". Numbers and wording of the states
+                      are untouched; only what is drawn at first changes. */}
+                  {visibleRows.length > 0 ? (
+                    <Card>
+                      {visibleRows.map((r, mi) => (
+                        <SummaryRow
+                          key={r.muscle}
+                          first={mi === 0}
+                          label={r.name}
+                          detail={r.detail}
+                          trailing={uniform ? null : (
+                            <View style={styles.statusWrap}>
+                              <View style={[styles.toneDot, styles.statusDot, { backgroundColor: r.color }]} />
+                              <Type role="detail" style={styles.statusText}>{r.judgement.label}</Type>
+                            </View>
+                          )}
+                        />
+                      ))}
+                    </Card>
+                  ) : null}
+                  {foldable ? (
+                    <>
+                      {!showAllVolume && !uniform ? (
+                        <Type role="detail" tone="muted">
+                          {`${commonRows.length} ${commonRows.length === 1 ? 'muscle' : 'muscles'}: ${commonLabel}.`}
+                        </Type>
+                      ) : null}
+                      <Press
+                        label={showAllVolume ? 'Show fewer muscles' : `Show all ${rows.length}`}
+                        onPress={() => setShowAllVolume((v) => !v)}
+                        accessibilityState={{ expanded: showAllVolume }}
+                        style={styles.toggleRow}
+                      >
+                        <Type role="action">{showAllVolume ? 'Show fewer' : `Show all ${rows.length}`}</Type>
+                        <Icon name={showAllVolume ? 'chevron-up' : 'chevron-down'} role="inline" color={chevronColor} />
+                      </Press>
+                    </>
+                  ) : null}
                   {withWhy.length > 0 ? (
                     <>
                       <Press

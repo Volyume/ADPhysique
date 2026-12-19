@@ -1527,7 +1527,6 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   onPress={() => handleMoveExercise(routineExercise.id, 'up')}
                   style={[styles.reorderStep, live.reorderStep, index === 0 && styles.reorderStepDisabled]}
                   disabled={index === 0}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityState={{ disabled: index === 0 }}
                   label={`Move ${exercise.name} up`}
                 >
@@ -1541,7 +1540,6 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   onPress={() => handleMoveExercise(routineExercise.id, 'down')}
                   style={[styles.reorderStep, live.reorderStep, index === exercises.length - 1 && styles.reorderStepDisabled]}
                   disabled={index === exercises.length - 1}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityState={{ disabled: index === exercises.length - 1 }}
                   label={`Move ${exercise.name} down`}
                 >
@@ -1783,6 +1781,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
       <Modal
         visible={swapState != null && !pendingSwapPicker}
         animationType={reduceMotion ? 'none' : 'slide'}
+        presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined}
         onRequestClose={() => { setSwapState(null); setSwapCandidates([]); setSwapStylePoolKey(null); setSwapStyleShowAll(false); setPendingSwapPicker(false); }}
         onDismiss={() => {
           // iOS only: fires after this sheet has fully dismissed. If the user
@@ -2034,10 +2033,11 @@ const styles = StyleSheet.create({
   divisionLine: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.xs },
   exerciseStartWeight: { ...type.num('caption'), color: colors.textSecondary },
   cardActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  reorderActions: { flexDirection: 'column', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.md, paddingRight: spacing.md },
+  // B6: side by side, each drawn at 44 x 44 with no hit slop, so the two reaches never overlap and a near miss moves nothing.
+  reorderActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md, paddingRight: spacing.md },
   reorderStep: {
-    width: 32,
-    height: 32,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.sm,

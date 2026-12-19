@@ -26,12 +26,12 @@
  *     and the All sessions door; the newest card alone carries Repeat, which
  *     asks the same readiness question Today's "Start workout" asks and then
  *     starts the same workout the last-session row's Repeat did.
- *  4. The always-on Injuries & limitations lines moved here from Today, under
- *     the Injuries & limitations row, with their conditions: the works-around
+ *  4. The always-on Injuries and limitations lines moved here from Today, under
+ *     the Injuries and limitations row, with their conditions: the works-around
  *     line needs an applied, un-held episode rule AND an active plan; the
  *     reintroduction line needs the week's rows to carry the ramp's stamp; the
  *     could-not-check line is the resolver's no-known-state signature. None is
- *     a second door to Injuries & limitations.
+ *     a second door to Injuries and limitations.
  */
 
 // ─── Mock scaffold (copied from AnalyticsScreen.stateMatrix.test.js, itself from HomeScreen.stateMatrix.test.js) ─
@@ -672,7 +672,7 @@ describe('D231 Train: the order and the cut text', () => {
       'Training blocks',
       'Plan library',
       'Create your own',
-      'Injuries & limitations',
+      'Injuries and limitations',
     ];
     let cursor = 0;
     for (const label of labels) {
@@ -1239,20 +1239,20 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
 });
 
 // ═══ 4. Your setup: the lines from Today ═══════════════════════════════════
-describe('D231 Train: Your setup and the Injuries & limitations lines moved from Today', () => {
+describe('D231 Train: Your setup and the Injuries and limitations lines moved from Today', () => {
   const APPLIED = (over = {}) => ({
     role: 'episode', effectiveChoice: 'applied', adaptationMode: 'apply', episodeGroupId: 'g1', __subject: 'your shoulder', ...over,
   });
   const WORKS_AROUND = 'Training leaves your shoulder out at the moment.';
   const RAMP = 'Training for your quads builds back up to your plan from here.';
-  const CHECK = 'Volyume could not check Injuries & limitations just now.';
+  const CHECK = 'Volyume could not check Injuries and limitations just now.';
   const rampDb = (extra = {}) => planDb({
     getCurrentMesocycleWeek: async () => ({ id: 'mw1', weekIndex: 2, plannedWeeks: 6, isDeload: false }),
     getPlannedMuscleVolume: async () => [{ muscle: 'quads', source: 'reintroduction' }],
     ...extra,
   });
 
-  test('Adjust training plan and Injuries & limitations are the two doors, each with one sub line and one destination', async () => {
+  test('Adjust training plan and Injuries and limitations are the two doors, each with one sub line and one destination', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition());
@@ -1262,13 +1262,13 @@ describe('D231 Train: Your setup and the Injuries & limitations lines moved from
     pressByLabel(tree, 'Adjust training plan');
     expect(nav.navigate).toHaveBeenCalledWith('PlanUpdate');
     // The generic offer line is not drawn when nothing is set (the row is self-explanatory); a live summary is.
-    const hyt = findByLabel(tree, /^Injuries & limitations$/).filter((n) => typeof n.props.onPress === 'function');
+    const hyt = findByLabel(tree, /^Injuries and limitations$/).filter((n) => typeof n.props.onPress === 'function');
     expect(hyt).toHaveLength(1);
     TestRenderer.act(() => { hyt[0].props.onPress(); });
     expect(nav.navigate).toHaveBeenCalledWith('HowYouTrain');
-    // One door per place: nothing else on the screen opens Injuries & limitations.
+    // One door per place: nothing else on the screen opens Injuries and limitations.
     const doors = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props?.onPress === 'function'
-      && /Injuries & limitations/.test(n.props.accessibilityLabel ?? ''));
+      && /Injuries and limitations/.test(n.props.accessibilityLabel ?? ''));
     expect(doors).toHaveLength(1);
   });
 
@@ -1277,10 +1277,10 @@ describe('D231 Train: Your setup and the Injuries & limitations lines moved from
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const { tree } = await mountTrain({});
     expect(flattenText(tree)).not.toContain('Adjust training plan');
-    expect(flattenText(tree)).toContain('Injuries & limitations');
+    expect(flattenText(tree)).toContain('Injuries and limitations');
   });
 
-  test('Avoided movements is reached inside Injuries & limitations: no row here, however many movements are set aside', async () => {
+  test('Avoided movements is reached inside Injuries and limitations: no row here, however many movements are set aside', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition());
@@ -1305,7 +1305,7 @@ describe('D231 Train: Your setup and the Injuries & limitations lines moved from
     expect(flattenText(tree)).toContain(WORKS_AROUND);
     expect(line[0].props.onPress).toBeUndefined();
     const text = flattenText(tree);
-    expect(text.indexOf('Injuries & limitations')).toBeLessThan(text.indexOf(WORKS_AROUND));
+    expect(text.indexOf('Injuries and limitations')).toBeLessThan(text.indexOf(WORKS_AROUND));
     expect(text.indexOf(WORKS_AROUND)).toBeGreaterThan(text.indexOf('Manage programme'));
   });
 
@@ -1431,23 +1431,27 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(findByLabel(tree, /^Past blocks/)).toHaveLength(0);
   });
 
-  test('with no active plan: the library is still a door (F-155), no Adjust training plan, and no second library door', async () => {
+  // RE-PINNED (B8): the empty Train state carried "Plan library" and "Create your own" as rows under the Choose programme
+  // menu that already offers them. The menu (plan built from your answers, Plan library, Create your own) is the one door.
+  test('with no active plan: the Choose programme menu is the one door to the library, so no Plan library or Create your own rows', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
     const text = flattenText(tree);
-    expect(text).toContain('Plan library');
-    expect(text).toContain('Create your own');
+    expect(text).not.toContain('Plan library');
+    expect(text).not.toContain('Create your own');
+    const chooser = require('fs').readFileSync(require('path').join(__dirname, '..', 'PlansScreen.js'), 'utf8');
+    const menu = chooser.slice(chooser.indexOf('function handleChooseProgramme()'), chooser.indexOf('async function handleChoosePlanOption'));
+    expect(menu).toContain("label: 'Plan library'");
+    expect(menu).toContain("label: 'Create your own'");
     // LOC-1117 Q1: Training blocks is not in the empty state; it stays under Manage programme with a plan.
     expect(text).not.toContain('Training blocks');
     expect(text).not.toContain('Browse plans');
     expect(text).not.toContain('Adjust training plan');
-    pressByLabel(tree, 'Plan library');
-    expect(nav.navigate).toHaveBeenLastCalledWith('PlanLibrary');
   });
 
-  test('the empty state is the approved block: one full-width action, Plans, then Your setup apart', async () => {
+  test('the empty state is the approved block: one full-width action, then Your setup apart (B8: no Plans rows between)', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const { tree } = await mountTrain({});
@@ -1457,8 +1461,8 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     const btn = tree.root.findAll((n) => n.type === Button && n.props.title === 'Choose programme')[0];
     expect(btn.props.fullWidth).toBe(true);
     const text = flattenText(tree);
-    expect(text.indexOf('Plans')).toBeLessThan(text.indexOf('Your setup'));
-    expect(text.indexOf('Your setup')).toBeLessThan(text.indexOf('Injuries & limitations'));
+    expect(text).not.toContain('Plan library');
+    expect(text.indexOf('Your setup')).toBeLessThan(text.indexOf('Injuries and limitations'));
   });
 
   test('LOC-975 D11: with no plan Train offers a blank workout (the empty Today does not), and with a plan it offers it under Start workout', async () => {
@@ -1467,8 +1471,10 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
     expect(flattenText(tree)).toContain('Start a blank workout');
+    // RE-PINNED (A2): the no-plan button used to open the builder in the Today tab. "Start a blank workout" now does
+    // one thing everywhere, start a blank session, and never navigates to another tab.
     pressByLabel(tree, 'Start a blank workout');
-    expect(nav.navigate).toHaveBeenLastCalledWith('HomeTab', { screen: 'BuildWorkout', initial: false });
+    expect(nav.navigate).not.toHaveBeenCalledWith('HomeTab', expect.anything());
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition());

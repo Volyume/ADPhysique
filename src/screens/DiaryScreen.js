@@ -62,7 +62,7 @@ import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handl
 import { runOnJS } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as haptics from '../lib/haptics';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import { colors, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from '../components/AnimatedEntrance';
@@ -1394,6 +1394,7 @@ export default function DiaryScreen({ navigation, route }) {
   // F-6: jump from the macro breakdown sheet to a meal card. We capture each
   // meal section's y in the scroll content and scrollTo it.
   const scrollRef = useRef(null);
+  useScrollToTop(scrollRef);
   const mealLayoutY = useRef({});
   const jumpToMeal = useCallback((slotKey) => {
     setBreakdownVisible(false);

@@ -251,9 +251,9 @@ export default function MesocycleBuilderScreen({ navigation }) {
                       </NavGroup>
                       <Button
                         variant="primary"
-                        title="Start next block"
-                        onPress={() => navigation.goBack()}
-                        accessibilityLabel="Start next block, choose it on Train"
+                        title="Choose next block"
+                        onPress={() => navigation.navigate('Plans', { focusBlockDecision: Date.now() })}
+                        accessibilityLabel="Choose next block, opens the choice on Train"
                       />
                     </>
                   ) : null}
@@ -270,16 +270,8 @@ export default function MesocycleBuilderScreen({ navigation }) {
               </View>
             ) : null}
 
-            {/* Kit pass 2: the screens that already start, change and end a block (the block decision panel and
-                Choose next block are on Plans; Adjust training plan is PlanUpdate). Nothing new is built here. */}
-            {activePlan || activeStats?.active ? (
-              // Design audit 2026-12-19 (#6): the two doors are rows in one panel, as Train's Manage programme, not two
-              // stacked bare links. (Whether they should stay at all, since Train carries both, is a product call.)
-              <NavGroup style={styles.blockLinks}>
-                <NavRow first label="Adjust training plan" onPress={() => navigation.navigate('PlanUpdate')} />
-                <NavRow label="Plans" onPress={() => navigation.navigate('Plans')} />
-              </NavGroup>
-            ) : null}
+            {/* B9: the "Adjust training plan" and "Plans" doors that were here are gone: Train's Manage programme list carries
+                Adjust training plan, and the block decision panel and Choose next block are on Train. */}
 
             {/* The block's weekly load and recovery: plain sections, no card. */}
             {activeStats ? (
@@ -419,7 +411,6 @@ const styles = StyleSheet.create({
   sliceOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   block: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   weekLine: { marginTop: spacing.xs },
-  blockLinks: { marginTop: spacing.lg, marginBottom: spacing.lg },
   dash: { gap: redesignTokens.space.sectionGap, marginBottom: spacing.lg },
   tonnageWrap: { gap: redesignTokens.space.headingGap },
   recovWrap: { gap: redesignTokens.space.headingGap },

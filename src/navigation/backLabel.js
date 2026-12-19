@@ -38,7 +38,7 @@ export const ROUTE_LABELS = Object.freeze({
   MesocycleBuilder: 'Training blocks',
   VolumeHeatmap: 'Volume',
   CoachReview: 'Coaching review',
-  HowYouTrain: 'Injuries & limitations',
+  HowYouTrain: 'Injuries and limitations',
   HowYouTrainAdd: 'Add something',
   TrainingConsiderations: 'Find a condition or injury', // LOC-872 (piece 15) retitled the screen; the label is its printed title
   AvoidedMovements: 'Avoided movements',
@@ -73,8 +73,8 @@ export const ROUTE_LABELS = Object.freeze({
   SettingsData: 'Your data',
   SettingsDietary: 'Dietary needs',
   Snapshots: 'Restore a snapshot',
-  SettingsPrivacy: 'Privacy',
-  SettingsAbout: 'About',
+  SettingsPrivacy: 'Privacy and legal',
+  SettingsAbout: 'Help and about',
   SettingsFaq: 'Help and FAQ', // LOC-872 (F-045): the screen prints 'Help and FAQ'
   NutritionTargets: 'Nutrition targets',
   NutritionEducation: 'Nutrition basics',
@@ -83,7 +83,7 @@ export const ROUTE_LABELS = Object.freeze({
   CoachOutput: 'Coaching decision',
   WeeklyStory: 'Your week',
   Methodology: 'How your coach decides',
-  CoachHeldHistory: 'Past decisions',
+  CoachHeldHistory: 'Coaching history',
   BlockReflection: 'Block review',
   ProGoalSetup: 'Update goal and phase',
   GoalChangeSummary: 'What changed',

@@ -221,7 +221,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
           hairlines (Strength, Bodyweight and Training this week were bare blocks with page rules between them, beside
           a "Looking back" that was already a panel). The headings keep their links; the sibling gap is the page's. */}
       <View>
-        <SectionHeader title="Strength" linkLabel="View exercises" onLinkPress={go('LiftProgress')} />
+        <SectionHeader title="Strength" linkLabel="View lifts" onLinkPress={go('LiftProgress')} />
         <NavGroup style={styles.underHead}>
           {headline ? (
             <View style={[styles.strengthRow, styles.panelBlock]} accessible accessibilityLabel={headline.spoken}>
@@ -262,8 +262,17 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
               : <Role role="body" muted>{body.line}</Role>}
             {/* As the approved normal, calm and flag frames draw it. It is a plain door to Body metrics,
                 which offers "Log weight" itself under calm mode and an open flag (BodyMetricsScreen.d214). */}
-            <AddAction label="Log weight" onPress={go('BodyMetrics')} />
+            <AddAction label="Log weight" onPress={go('BodyMetrics', { openNew: 'weight' })} />
           </View>
+          {/* C5: photos are body progress, so the door sits with Bodyweight, not under Training this week. */}
+          {!visualPillar.suppressed ? (
+            <NavRow
+              icon="camera"
+              label="Progress photos"
+              sub={!visualPillar.loading ? visualCopy.row : null}
+              onPress={go('ProgressPhotos')}
+            />
+          ) : null}
         </NavGroup>
       </View>
 
@@ -277,15 +286,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
                 <Stat value={week.sets.value} label={week.sets.label} />
               </Stats>
             </View>
-            {/* The photos and Recovery doors are rows of this panel, under its hairline (they were a second, headless panel). */}
-            {!visualPillar.suppressed ? (
-              <NavRow
-                icon="camera"
-                label="Progress photos"
-                sub={!visualPillar.loading ? visualCopy.row : null}
-                onPress={go('ProgressPhotos')}
-              />
-            ) : null}
+            {/* The Recovery door is a row of this panel, under its hairline (it was a second, headless panel). */}
             <NavRow
               icon={ICON_MEANING.recovery}
               label="Recovery"
@@ -296,14 +297,6 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         </View>
       ) : (
         <NavGroup>
-          {!visualPillar.suppressed ? (
-            <NavRow
-              icon="camera"
-              label="Progress photos"
-              sub={!visualPillar.loading ? visualCopy.row : null}
-              onPress={go('ProgressPhotos')}
-            />
-          ) : null}
           <NavRow
             icon={ICON_MEANING.recovery}
             label="Recovery"

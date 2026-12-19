@@ -22,7 +22,7 @@ export const SEARCH_TABS = [
   { key: 'suggested', label: 'Suggested' },
   { key: 'favourites', label: 'Favourites' },
   { key: 'frequents', label: 'Often' },
-  { key: 'custom', label: 'More' },
+  { key: 'custom', label: 'My foods' },
 ];
 
 // Which food rows the list shows for the current query.

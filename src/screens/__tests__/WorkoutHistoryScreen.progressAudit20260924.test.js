@@ -418,15 +418,13 @@ describe('A3(c): calendar dots and the card list under them are the SAME data', 
     const menu = mockPeekOpen.mock.calls[mockPeekOpen.mock.calls.length - 1][0];
     const deleteItem = menu.items.find((i) => i.label === 'Delete');
     expect(deleteItem.destructive).toBe(true);
-    await act(async () => { deleteItem.onPress(); });
-    expect(appAlert).toHaveBeenCalled();
-    const [, , buttons] = appAlert.mock.calls[appAlert.mock.calls.length - 1];
-    const deleteAction = buttons.find((b) => b.text === 'Delete');
+    // RE-PINNED (B18): Delete has no confirm dialog; choosing it removes the session at once with an Undo toast.
     // LOC-1091 (F-228): the session is hidden at once, and the rows go (then the month is read again) when the
     // five-second Undo window closes.
     jest.useFakeTimers();
     try {
-      await act(async () => { await deleteAction.onPress(); });
+      await act(async () => { deleteItem.onPress(); });
+      expect(appAlert).not.toHaveBeenCalled();
       expect(findCardsWithLabel(tree, '77 min').length).toBe(0);
       await act(async () => { jest.advanceTimersByTime(5000); });
     } finally {

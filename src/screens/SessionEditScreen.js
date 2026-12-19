@@ -48,6 +48,7 @@ import {
   draftFromRows, validateSessionDraft, removeExerciseFromDraft, applySessionCorrection, logPastWorkout, SESSION_SET_TYPES,
 } from '../lib/sessionCorrection';
 import { logError } from '../lib/errorLog';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 
 const S = redesignTokens.space;
 
@@ -149,6 +150,20 @@ export default function SessionEditScreen({ navigation, route }) {
     return () => { cancelled = true; };
   }, [mode, workoutId, retryTick, entryUnit]);
 
+  // B4: leaving with real changes asks first. The baseline is what the screen held once it was ready (the stored session
+  // in edit mode, an empty form in log mode), so opening and leaving untouched never asks.
+  const signature = useMemo(() => JSON.stringify([startedAt, notes, durationText, sets]), [startedAt, notes, durationText, sets]);
+  const baselineRef = useRef(null);
+  useEffect(() => {
+    if (loadState === 'ready' && baselineRef.current === null) baselineRef.current = signature;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadState]);
+  const dirty = loadState === 'ready' && baselineRef.current !== null && signature !== baselineRef.current;
+  const { allowLeave } = useUnsavedChangesGuard(navigation, dirty, {
+    title: mode === 'edit' ? 'Discard your changes?' : 'Discard this workout?',
+    message: mode === 'edit' ? 'The changes you made to this session will not be saved.' : 'The workout you entered will not be saved.',
+  });
+
   // The exercises in the order the person did them, each with its sets in order.
   const groups = useMemo(() => {
     const order = [];
@@ -203,15 +218,24 @@ export default function SessionEditScreen({ navigation, route }) {
     setSets((prev) => prev.filter((x) => x.key !== s.key));
   }
 
+  // B18: Undo only, no confirm (as food and plan deletes). The exercise's sets leave the draft now; Undo puts them back in
+  // their place. Nothing is written until Save either way.
   function removeExercise(g) {
-    appAlert(
-      `Remove ${g.name}?`,
-      'Its sets are taken out of this session when you save changes. The rest of the session stays as it is.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: () => setSets((prev) => removeExerciseFromDraft(prev, g.exerciseId)) },
-      ],
-    );
+    const removedRows = sets.filter((x) => x.exerciseId === g.exerciseId);
+    const at = sets.findIndex((x) => x.exerciseId === g.exerciseId);
+    setSets((prev) => removeExerciseFromDraft(prev, g.exerciseId));
+    toast.show(`${g.name} removed.`, {
+      variant: 'undo',
+      action: {
+        label: 'Undo',
+        onPress: () => setSets((prev) => {
+          if (prev.some((x) => x.exerciseId === g.exerciseId)) return prev;
+          const next = prev.slice();
+          next.splice(Math.min(Math.max(at, 0), next.length), 0, ...removedRows);
+          return next;
+        }),
+      },
+    });
   }
 
   async function save() {
@@ -229,10 +253,11 @@ export default function SessionEditScreen({ navigation, route }) {
         id = (await logPastWorkout({ userId: user.id, supabaseUserId, draft })).id;
       }
       toast.show(mode === 'edit' ? 'Session saved.' : 'Workout logged.', { variant: 'success' });
+      allowLeave();
       leave(id);
     } catch (e) {
       logError('SessionEdit.save', e, { workoutId, mode });
-      appAlert('Could not save', 'Your changes were not saved. Try Save again. If it keeps happening, tell us from Settings > Help.');
+      appAlert('Could not save', 'Your changes were not saved. Try Save again. If it keeps happening, tell us from Settings, under Help and about.');
     } finally {
       setSaving(false);
     }

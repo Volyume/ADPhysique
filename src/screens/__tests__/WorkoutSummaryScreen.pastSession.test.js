@@ -727,7 +727,7 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
     }
   });
 
-  test('Delete asks first, goes back at once, and removes the session when the five seconds of Undo close', async () => {
+  test('Delete (no confirm) goes back at once, and removes the session when the five seconds of Undo close', async () => {
     jest.useFakeTimers();
     try {
       database.deleteWorkoutAndSets.mockResolvedValue(true);
@@ -735,15 +735,12 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
       await act(async () => { options(tree)[0].props.onPress(); });
       const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
       await act(async () => { del.onPress(); });
-      expect(mockAppAlert).toHaveBeenCalledTimes(1);
-      expect(database.deleteWorkoutAndSets).not.toHaveBeenCalled();
-      const [title, , buttons] = mockAppAlert.mock.calls[0];
-      expect(title).toBe('Delete this workout?');
-      await act(async () => { await buttons.find((b) => b.text === 'Delete').onPress(); });
+      // RE-PINNED (B18): no confirm dialog; the delete is undo-only.
+      expect(mockAppAlert).not.toHaveBeenCalled();
       // F-228: the session leaves at once with an Undo toast; nothing is removed yet.
       expect(navigation.goBack).toHaveBeenCalledTimes(1);
       expect(database.deleteWorkoutAndSets).not.toHaveBeenCalled();
-      expect(mockToastShow).toHaveBeenCalledWith('Workout deleted.', expect.objectContaining({ variant: 'undo', duration: 5000, action: expect.objectContaining({ label: 'Undo' }) }));
+      expect(mockToastShow).toHaveBeenCalledWith('Session deleted.', expect.objectContaining({ variant: 'undo', duration: 5000, action: expect.objectContaining({ label: 'Undo' }) }));
       await act(async () => { jest.advanceTimersByTime(5000); });
       expect(database.deleteWorkoutAndSets).toHaveBeenCalledWith('u1', 'w1');
     } finally {
@@ -759,8 +756,7 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
       await act(async () => { options(tree)[0].props.onPress(); });
       const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
       await act(async () => { del.onPress(); });
-      await act(async () => { await mockAppAlert.mock.calls[0][2].find((b) => b.text === 'Delete').onPress(); });
-      const toastOptions = mockToastShow.mock.calls.find((c) => c[0] === 'Workout deleted.')[1];
+      const toastOptions = mockToastShow.mock.calls.find((c) => c[0] === 'Session deleted.')[1];
       await act(async () => { toastOptions.action.onPress(); });
       await act(async () => { jest.advanceTimersByTime(10000); });
       expect(database.deleteWorkoutAndSets).not.toHaveBeenCalled();
@@ -777,9 +773,8 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
       await act(async () => { options(tree)[0].props.onPress(); });
       const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
       await act(async () => { del.onPress(); });
-      await act(async () => { await mockAppAlert.mock.calls[0][2].find((b) => b.text === 'Delete').onPress(); });
       await act(async () => { jest.advanceTimersByTime(5000); });
-      expect(mockToastShow).toHaveBeenCalledWith('Could not delete that workout. Please try again.', { variant: 'error' });
+      expect(mockToastShow).toHaveBeenCalledWith('Could not delete that session. Please try again.', { variant: 'error' });
     } finally {
       jest.useRealTimers();
     }

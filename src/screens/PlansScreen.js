@@ -73,7 +73,7 @@ import { beforeStructureBlockStart, afterStructureBlockStart } from '../lib/stru
 import PlanPreviewSheet from '../components/PlanPreviewSheet';
 import { navigateCrossTab, navigateInStackOrCrossTab, openLiveWorkout } from '../navigation/navigateCrossTab';
 import { commitBlankStart, refuseStartWhileLive } from '../lib/sessionStart';
-// D134 (founder 2026-09-03): the Injuries & limitations row's live line.
+// D134 (founder 2026-09-03): the Injuries and limitations row's live line.
 import { loadCapabilityState } from '../lib/capability/store';
 import { howYouTrainSummary } from '../lib/capability/summary';
 import useAppStore from '../store/useAppStore';
@@ -139,7 +139,7 @@ function capabilityBlockedNote(n) {
     : `${n} movements clashed with your injuries or limitations, so your plan works without them.`;
 }
 
-export default function PlansScreen({ navigation }) {
+export default function PlansScreen({ navigation, route }) {
   const toast = useToast();
   // Selector-scoped subscription: only re-render when these specific
   // fields change. Without useShallow, the previous `useAppStore()` call
@@ -207,9 +207,9 @@ export default function PlansScreen({ navigation }) {
   // The training style the active plan was built with (display only); null hides the line.
   useScreenReady('Plans', loaded);
   // D231 (app layout rework, batch 2): Avoided movements is reached inside
-  // Injuries & limitations ("Movements you would rather not do"), so this
+  // Injuries and limitations ("Movements you would rather not do"), so this
   // screen no longer reads its count or carries its own row.
-  // D134: the live one-line status under the Injuries & limitations row.
+  // D134: the live one-line status under the Injuries and limitations row.
   const [hytSummary, setHytSummary] = useState(() => howYouTrainSummary(null));
   // EP-09/P-06 (Codex end-user-polish audit): whether the most recent
   // loadData() attempt failed. Previously the catch block swallowed the
@@ -301,7 +301,7 @@ export default function PlansScreen({ navigation }) {
     }, [user?.id]),
   );
 
-  /** D134: the Injuries & limitations line, refreshed on every focus so a change made there shows here on the way back. */
+  /** D134: the Injuries and limitations line, refreshed on every focus so a change made there shows here on the way back. */
   async function loadHowYouTrainSummary() {
     if (!user?.id) { setHytSummary(howYouTrainSummary(null)); return; }
     try {
@@ -541,9 +541,44 @@ export default function PlansScreen({ navigation }) {
       items: [
         { icon: 'sparkles-outline', label: 'Plan built from your answers', onPress: handleStartWithPlanPress },
         { icon: 'library-outline', label: 'Plan library', onPress: () => navigation.navigate('PlanLibrary') },
+        { icon: 'create-outline', label: 'Create your own', onPress: () => navigation.navigate('ManualBuilder') },
       ],
     });
   }
+
+  // B7: "Do another session" opens the same kind of choice on Train as on Today's secondary link: one of the plan's
+  // workouts, a workout built by hand, or a blank one. Nothing is chosen for the person.
+  function handleDoAnotherSession() {
+    haptics.selection();
+    const items = sequence.filter((it) => it.routineId).map((it) => ({
+      icon: 'barbell-outline',
+      label: it.name,
+      onPress: () => navigation.navigate('RoutineDetail', { routineId: it.routineId }),
+    }));
+    items.push({ icon: 'add-circle-outline', label: 'Build a workout', onPress: () => navigation.navigate('BuildWorkout') });
+    items.push({ icon: 'play-outline', label: 'Start a blank workout', onPress: handleStartBlankWorkout });
+    peekRef.current?.open({ title: 'Do another session', items });
+  }
+
+  // A3 / B8: Today's "Choose programme" lands here with `chooseProgramme` and opens this same menu, so there is one
+  // door and one set of choices. A4: Training blocks' "Choose next block" lands here with `focusBlockDecision` and
+  // scrolls to the block decision panel. Both are one-shot: the param is cleared once used.
+  const blockYRef = useRef(0);
+  const chooseProgrammeParam = route?.params?.chooseProgramme;
+  const focusBlockParam = route?.params?.focusBlockDecision;
+  useEffect(() => {
+    if (!chooseProgrammeParam || !loaded) return;
+    navigation.setParams?.({ chooseProgramme: undefined });
+    if (!activePlan) handleChooseProgramme();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chooseProgrammeParam, loaded]);
+  useEffect(() => {
+    if (!focusBlockParam || !loaded) return undefined;
+    navigation.setParams?.({ focusBlockDecision: undefined });
+    const timer = setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, blockYRef.current - spacing.md), animated: true }), 50);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusBlockParam, loaded]);
 
   // D222 phase 7 (R83): one of the structure engine's choices (more days, a
   // longer session, without a focus pick): the plan is prepared again from
@@ -1475,9 +1510,7 @@ export default function PlansScreen({ navigation }) {
               variant="primary"
               icon={weekComplete ? 'list-outline' : 'play'}
               title={weekComplete ? 'Do another session' : 'Start workout'}
-              onPress={() => (weekComplete
-                ? navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })
-                : handleStartNextWorkout(activePlan))}
+              onPress={() => (weekComplete ? handleDoAnotherSession() : handleStartNextWorkout(activePlan))}
               accessibilityLabel={weekComplete ? 'Do another session from your plan' : 'Start workout'}
             />
             {/* Always there with a plan: the kit's outline button, never a second filled one (one primary a screen). */}
@@ -1505,8 +1538,9 @@ export default function PlansScreen({ navigation }) {
             <Button
               variant="secondary"
               title="Start a blank workout"
-              onPress={() => navigation.navigate('HomeTab', { screen: 'BuildWorkout', initial: false })}
+              onPress={handleStartBlankWorkout}
               accessibilityLabel="Start a blank workout"
+              testID="train-start-blank"
             />
             {noPlanWeekText ? <Type role="sub" tone="muted" testID="train-plan-week">{noPlanWeekText}</Type> : null}
           </View>
@@ -1514,6 +1548,7 @@ export default function PlansScreen({ navigation }) {
 
         {/* The coach's block decision, compact: one headline, the choices, "See why". */}
         {showBlockCard ? (
+          <View onLayout={(e) => { blockYRef.current = e.nativeEvent.layout.y; }}>
           <BlockDecisionPanel
             advice={blockAdvice}
             decided={nextBlockDecided}
@@ -1532,6 +1567,7 @@ export default function PlansScreen({ navigation }) {
             onSummary={() => navigateCrossTab(navigation, 'ProfileTab', 'BlockReflection', { mesocycleId: activeBlockId })}
             onSnooze={handleSnoozeBlock}
           />
+          </View>
         ) : null}
 
         {/* Volume: one navigation row. The week's sets per muscle and their reading live on the volume screen. */}
@@ -1592,6 +1628,8 @@ export default function PlansScreen({ navigation }) {
                   />
                 );
               })}
+              {/* B19: the one door to a workout done on another day, in words (it was a plus icon on All sessions). */}
+              <NavRow label="Log a past workout" onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })} />
             </NavGroup>
           </View>
         ) : null}
@@ -1625,13 +1663,13 @@ export default function PlansScreen({ navigation }) {
                     />
                   )}
                 />
-              )) : (
-                <NavRow
-                  first
-                  label="New saved workout"
-                  onPress={() => navigation.navigate('HomeTab', { screen: 'BuildWorkout', initial: false })}
-                />
-              )}
+              )) : null}
+              {/* B10: always the last row of the list, so a second saved workout is as easy to make as the first. */}
+              <NavRow
+                first={templates.length === 0}
+                label="New saved workout"
+                onPress={() => navigation.navigate('BuildWorkout', { saveFirst: true })}
+              />
             </NavGroup>
           </View>
         ) : null}
@@ -1639,6 +1677,7 @@ export default function PlansScreen({ navigation }) {
         {/* Programme management: one entry per destination, each under a name of its own. */}
         {!planUnknown ? (
           <>
+          {activePlan || hasPrevious || hasArchived ? (
           <View style={styles.section} onLayout={(e) => { manageYRef.current = e.nativeEvent.layout.y; }}>
             <SectionHeader title={activePlan ? 'Manage programme' : 'Plans'} />
             <NavGroup>
@@ -1648,10 +1687,12 @@ export default function PlansScreen({ navigation }) {
               {activePlan ? (
                 <NavRow label="Training blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
               ) : null}
-              <NavRow first={!activePlan} label="Plan library" onPress={() => navigation.navigate('PlanLibrary')} />
-              <NavRow label="Create your own" onPress={() => navigation.navigate('ManualBuilder')} />
+              {/* B8: with no programme the Choose programme menu is the one door to the library and Create your own. */}
+              {activePlan ? <NavRow label="Plan library" onPress={() => navigation.navigate('PlanLibrary')} /> : null}
+              {activePlan ? <NavRow label="Create your own" onPress={() => navigation.navigate('ManualBuilder')} /> : null}
               {hasPrevious ? (
                 <NavRow
+                  first={!activePlan}
                   label="Previous plans"
                   onPress={() => setPreviousExpanded((v) => !v)}
                   expanded={previousExpanded}
@@ -1690,6 +1731,7 @@ export default function PlansScreen({ navigation }) {
               ) : null}
               {hasArchived ? (
                 <NavRow
+                  first={!activePlan && !hasPrevious}
                   label="Archived plans"
                   onPress={() => setArchivedExpanded((v) => !v)}
                   expanded={archivedExpanded}
@@ -1698,23 +1740,24 @@ export default function PlansScreen({ navigation }) {
               {hasArchived && archivedExpanded ? (
                 <View style={styles.planList}>{renderPlanRows(archivedPlans, { archived: true, optionsFor: handleArchivedPlanOptions })}</View>
               ) : null}
-              {/* With a plan, Injuries & limitations is the last row of the one Manage programme list. */}
+              {/* With a plan, Injuries and limitations is the last row of the one Manage programme list. */}
               {activePlan ? (
                 <>
-                  <NavRow label="Injuries & limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
+                  <NavRow label="Injuries and limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
                   {/* The always-on lines from Today (works around an injury, the build-back line, could-not-check). */}
                   <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />
                 </>
               ) : null}
             </NavGroup>
           </View>
-          {/* The approved empty state keeps the setup apart from the plans: Injuries & limitations is its own
+          ) : null}
+          {/* The approved empty state keeps the setup apart from the plans: Injuries and limitations is its own
               "Your setup" group, with the same section spacing as Plans above it. */}
           {!activePlan ? (
             <View style={styles.section}>
               <SectionHeader title="Your setup" />
               <NavGroup>
-                <NavRow first label="Injuries & limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
+                <NavRow first label="Injuries and limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
                 <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />
               </NavGroup>
             </View>

@@ -162,7 +162,7 @@ describe('Train mirrors the week-complete state (B-1)', () => {
     // sequence shows the week, and the one button is named as Today names it.
     expect(plans).toContain('<WorkoutSequence items={sequence}');
     expect(plans).toMatch(/title=\{weekComplete \? 'Do another session' : 'Start workout'\}/);
-    expect(plans).toMatch(/weekComplete\s*\n?\s*\? navigation\.navigate\('PlanDetail'/);
+    expect(plans).toMatch(/weekComplete\s*\n?\s*\? handleDoAnotherSession\(\)/); // re-pinned B7
   });
 
   test('it reads the same authority Home does, and fails closed', () => {

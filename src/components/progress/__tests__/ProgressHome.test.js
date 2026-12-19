@@ -338,9 +338,9 @@ describe('Strength, Personal best and the doors', () => {
     expect(allText(r)).not.toContain('Training this week');
   });
 
-  test('"View exercises", "View trend" and "View volume" open Lifts, Body metrics and Volume', () => {
+  test('"View lifts", "View trend" and "View volume" open Lifts, Body metrics and Volume', () => {
     const { r, navigate } = mount('normal');
-    for (const [label, route] of [['View exercises', 'LiftProgress'], ['View trend', 'BodyMetrics'], ['View volume', 'VolumeHeatmap']]) {
+    for (const [label, route] of [['View lifts', 'LiftProgress'], ['View trend', 'BodyMetrics'], ['View volume', 'VolumeHeatmap']]) {
       act(() => { hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(label) && n.props.onPress)[0].props.onPress(); });
       expect(navigate).toHaveBeenCalledWith(route, undefined);
     }
@@ -429,7 +429,7 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
     const { r } = mountAt(fontScale);
     // RE-POINTED (kit pass on the tab roots): "Log weight" is the kit's compact outlined button now, so it carries
     // its own padding inside its outline; the margin checks below still hold for it, the bare-text padding check is for links only.
-    for (const label of ['View exercises', 'View trend', 'View volume', 'Log weight']) {
+    for (const label of ['View lifts', 'View trend', 'View volume', 'Log weight']) {
       const host = pressable(r, label);
       expect(host).toBeDefined();
       // A bare text action has no side padding of its own, so any negative margin puts it outside the margin.

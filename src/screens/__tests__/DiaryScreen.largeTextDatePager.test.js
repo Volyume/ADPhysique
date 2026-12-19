@@ -33,6 +33,7 @@ jest.mock('@react-navigation/native', () => {
   return {
     useNavigation: () => ({ navigate: jest.fn(), getParent: () => ({ addListener: () => () => {} }) }),
     useFocusEffect: (cb) => React.useEffect(cb, [cb]),
+    useScrollToTop: () => {},
   };
 });
 

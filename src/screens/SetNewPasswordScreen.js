@@ -1,14 +1,17 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../components/Text';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
+import Icon from '../components/Icon';
+import Press from '../components/Press';
 import { useToast } from '../components/Toast';
 import { SettingsPage } from '../components/SettingsPrimitives';
 import { updatePassword } from '../lib/supabase';
 import { authErrorMessage } from '../lib/authErrorCopy';
 import { logError } from '../lib/errorLog';
 import { spacing } from '../styles/theme';
+import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 
 // Set a new password. Opened by a password-reset link (RootNavigator, after
@@ -23,6 +26,8 @@ export default function SetNewPasswordScreen({ navigation }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const confirmRef = useRef(null);
   const [error, setError] = useState(null);
   // F-444: Save waits until both fields have something in them, and says so. The
   // checks that remain (length, match) still answer on the tap with their own words.
@@ -70,24 +75,40 @@ export default function SetNewPasswordScreen({ navigation }) {
           surface="surface"
           value={password}
           onChangeText={setPassword}
-          secureTextEntry
+          secureTextEntry={!showPassword}
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="new-password"
           textContentType="newPassword"
+          returnKeyType="next"
+          onSubmitEditing={() => confirmRef.current?.focus()}
+          blurOnSubmit={false}
+          trailing={(
+            <Press
+              label={showPassword ? 'Hide password' : 'Show password'}
+              style={styles.eyeTarget}
+              onPress={() => setShowPassword((v) => !v)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Icon name={showPassword ? 'eye-off-outline' : 'eye-outline'} role="row" color={t.colors.textMuted} />
+            </Press>
+          )}
         />
         <TextField
           label="Confirm new password"
           testID="confirmPassword"
           accessibilityLabel="Confirm new password"
           surface="surface"
+          ref={confirmRef}
           value={confirm}
           onChangeText={setConfirm}
-          secureTextEntry
+          secureTextEntry={!showPassword}
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="new-password"
           textContentType="newPassword"
+          returnKeyType="go"
+          onSubmitEditing={() => { if (filled) save(); }}
         />
         {error ? (
           <Text style={{ ...t.type.bodySm, color: t.colors.error }} accessibilityLiveRegion="polite">{error}</Text>
@@ -108,4 +129,8 @@ export default function SetNewPasswordScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   block: { gap: spacing.lg, paddingTop: spacing.md },
+  eyeTarget: {
+    minWidth: touchTarget.minimum, minHeight: touchTarget.minimum,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs,
+  },
 });

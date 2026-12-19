@@ -314,7 +314,7 @@ describe('R5: the day line', () => {
     const lines = textsInOrder(tree);
     expect(lines.filter((t) => t === line)).toHaveLength(1);
     // Under the tab strip: after the last tab label, before any list content.
-    expect(lines.indexOf(line)).toBeGreaterThan(lines.indexOf('More'));
+    expect(lines.indexOf(line)).toBeGreaterThan(lines.indexOf('My foods'));
   });
 
   test('a fixed date reads in full', async () => {
@@ -429,7 +429,7 @@ describe('R4/R16: the tab strip', () => {
       const rule = tab.findAll((n) => n.type === 'View').pop();
       return { label: flatStyle(label.props.style), rule: flatStyle(rule.props.style), text: label.children.join('') };
     };
-    expect(tabs.map((tab) => parts(tab).text)).toEqual(['Recent', 'Suggested', 'Favourites', 'Often', 'More']);
+    expect(tabs.map((tab) => parts(tab).text)).toEqual(['Recent', 'Suggested', 'Favourites', 'Often', 'My foods']);
     const selected = parts(tabs[0]);
     expect(selected.label.color).toBe(colors.textPrimary);
     expect(selected.rule.backgroundColor).toBe(colors.textPrimary);

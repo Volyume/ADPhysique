@@ -365,10 +365,10 @@ describe('F-174: a lbs person reads stored kilograms converted once, the empty s
     expect(text).toMatch(/220\.5\s?lb/);
   });
 
-  test('with no sets the empty state keeps its "Start workout" action', async () => {
+  test('with no sets the empty state keeps its "Build a workout" action', async () => {
     const { tree } = await mount({ sets: [] });
     const text = flattenText(tree.toJSON());
     expect(text).toContain('You have not logged this exercise yet');
-    expect(text).toContain('Start workout');
+    expect(text).toContain('Build a workout'); // RE-PINNED (A2): one verb for the builder door
   });
 });

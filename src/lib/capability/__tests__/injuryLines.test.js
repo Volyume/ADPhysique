@@ -1,5 +1,5 @@
 /**
- * injuryLines.test.js - the three always-on Injuries & limitations lines, moved
+ * injuryLines.test.js - the three always-on Injuries and limitations lines, moved
  * from Today to Train (D231, app layout rework, batch 2). The mounted checks
  * (the lines under the row on Train, plain text, with their conditions) are in
  * src/screens/__tests__/PlansScreen.d231Train.test.js; these pin the derivation
@@ -123,7 +123,7 @@ describe('readRampLine', () => {
 
 describe('the copy', () => {
   test('the could-not-check sentence is the lane\'s honesty line, British English, no em dash', () => {
-    expect(COULD_NOT_CHECK_LINE).toBe('Volyume could not check Injuries & limitations just now.');
+    expect(COULD_NOT_CHECK_LINE).toBe('Volyume could not check Injuries and limitations just now.');
     expect(COULD_NOT_CHECK_LINE).not.toMatch(/—/);
   });
   test('the empty shape says nothing', () => {

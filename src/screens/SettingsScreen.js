@@ -132,7 +132,7 @@ export default function SettingsScreen({ navigation }) {
           <SettingRow
             icon="apps-outline"
             label="Home screen widget"
-            sub="Your next session, right on your home screen"
+            sub="How to add Volyume to your home screen"
             onPress={() => { haptics.selection(); appAlert(
               'Home screen widget',
               'Volyume has two home screen widgets: your next session, and this week\'s consistency. Long-press an empty spot on your home screen, choose Widgets, then find Volyume to add one.',
@@ -164,7 +164,7 @@ export default function SettingsScreen({ navigation }) {
             cross-tab jump into the Community tab). */}
         <SettingRow
           icon="people-outline"
-          label="Community"
+          label="Community privacy"
           sub="Who can follow you, what you share, and who you have blocked or muted"
           onPress={() => { haptics.selection(); navigation.navigate('CommunityPrivacy'); }}
         />

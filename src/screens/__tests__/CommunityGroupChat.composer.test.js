@@ -88,23 +88,22 @@ const order = (tree) => {
 describe.each([['redesign on', true], ['redesign off', false]])('the group chat message field (%s)', (_name, on) => {
   beforeEach(() => { mockRedesign = on; jest.clearAllMocks(); });
 
-  test('an empty thread: the field is below the list and the empty line, not inside them', async () => {
+  test('an empty thread: the quiet empty state sits above the field, outside any list (B-audit: left-aligned title and one muted line)', async () => {
     const tree = await mount([]);
     const all = order(tree);
-    const list = all.find((n) => n.type === 'FlatList');
+    // The empty state is drawn beside, not inside, the inverted list (which would flip it).
+    expect(all.find((n) => n.type === 'FlatList')).toBeUndefined();
     const field = all.find((n) => n.props?.placeholder === 'Write to the group');
-    expect(list).toBeTruthy();
     expect(field).toBeTruthy();
-    expect(all.indexOf(field)).toBeGreaterThan(all.indexOf(list));
-    // Not a descendant of the list.
-    expect(list.findAll((n) => n.props?.placeholder === 'Write to the group')).toHaveLength(0);
-    // The empty line is the list's own empty state, and holds no field.
-    let emptyTree = null;
-    act(() => { emptyTree = create(list.props.ListEmptyComponent); });
-    const emptyJson = JSON.stringify(emptyTree.toJSON());
-    expect(emptyJson).toContain('No messages yet');
-    expect(emptyJson).not.toContain('Write to the group');
-    expect(emptyTree.root.findAll((n) => n.props?.placeholder)).toHaveLength(0);
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('No messages yet');
+    expect(json).toContain('Say hello to the group.');
+    const title = all.find((n) => n.type === 'Text' && JSON.stringify(n.children) === JSON.stringify(['No messages yet']));
+    expect(title).toBeTruthy();
+    expect(all.indexOf(field)).toBeGreaterThan(all.indexOf(title));
+    // The empty state holds no field.
+    const emptyHost = all.find((n) => n.type === 'Text' && JSON.stringify(n.children) === JSON.stringify(['Say hello to the group.']));
+    expect(emptyHost.findAll((n) => n.props?.placeholder)).toHaveLength(0);
     act(() => { tree.unmount(); });
   });
 

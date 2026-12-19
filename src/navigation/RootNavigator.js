@@ -422,6 +422,9 @@ function heroZoomOptions(extra) {
 // definition and one name per hosting stack, never a copy of the options.
 // Guarded by navigation/__tests__/sharedScreens.guard.test.js.
 const SHARED_SCREENS = {
+  // A2: the builder is one screen in Today's stack and Train's, so "Build a workout" from Train
+  // stays in Train (a navigate to a sibling tab's route would switch the tab bar to Today).
+  BuildWorkout: { component: BuildWorkoutScreen, options: { headerShown: false } },
   ActiveWorkout: { component: ActiveWorkoutScreen, options: { headerShown: false, ...heroZoomTransition } },
   WorkoutSummary: { component: WorkoutSummaryScreen, options: { headerShown: false, ...heroZoomTransition } },
   WorkoutHistory: { component: WorkoutHistoryScreen, options: { headerShown: false } },
@@ -443,6 +446,8 @@ const SHARED_SCREENS = {
   CommunityRules: { component: CommunityRulesScreen, options: { headerShown: false } },
   CommunityPrivacy: { component: CommunityPrivacyScreen, options: { headerShown: false } },
   CommunityGymAdd: { component: CommunityGymAddScreen, options: { headerShown: false } },
+  // B15: Body metrics' "Weight units" row opens Units in place (Progress's stack as well as Coach's), so Back returns to Body metrics.
+  SettingsUnits: { component: SettingsUnitsScreen, options: { headerShown: false } },
   ExerciseDetail: { component: ExerciseDetailScreen, options: heroZoomOptions({ headerShown: false }) },
   VolumeHeatmap: { component: VolumeHeatmapScreen, options: { headerShown: false } },
   BodyMetrics: { component: BodyMetricsScreen, options: { headerShown: false } },
@@ -550,7 +555,7 @@ function HomeStack({ navigation }) {
   return (
     <Stack.Navigator screenOptions={{ ...useStackOptions(), ...(useStackMotionOverride() || {}) }}>
       <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="BuildWorkout" component={BuildWorkoutScreen} options={{ headerShown: false }} />
+      {sharedScreen('BuildWorkout')}
       {sharedScreen('ActiveWorkout')}
       {sharedScreen('WorkoutSummary')}
       {sharedScreen('SessionEdit')}
@@ -674,6 +679,7 @@ function PlansStack({ navigation }) {
       {sharedScreen('ExerciseDetail')}
       <Stack.Screen name="ManualBuilder" component={ManualBuilderScreen} options={{ headerShown: false }} />
       <Stack.Screen name="PlanLibrary" component={PlanLibraryScreen} options={{ headerShown: false }} />
+      {sharedScreen('BuildWorkout')}
       <Stack.Screen name="MesocycleBuilder" component={MesocycleBuilderScreen} options={{ headerShown: false }} />
       {/* D231 (app layout rework, batch 2): Train carries Recent sessions (each card
           opens WorkoutSummary), its All sessions door (WorkoutHistory) and the
@@ -756,6 +762,7 @@ function ProgressStack({ navigation }) {
       {sharedScreen('SessionEdit')}
       {sharedScreen('VolumeHeatmap')}
       {sharedScreen('BodyMetrics')}
+      {sharedScreen('SettingsUnits')}
       {sharedScreen('ProgressPhotos')}
       {sharedScreen('LiftProgress')}
       {sharedScreen('Consistency')}
@@ -829,7 +836,7 @@ function ProfileStack({ navigation }) {
       <Stack.Screen name="SettingsProfile" component={SettingsProfileScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsCoaching" component={SettingsCoachingScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsDisplay" component={SettingsDisplayScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="SettingsUnits" component={SettingsUnitsScreen} options={{ headerShown: false }} />
+      {sharedScreen('SettingsUnits')}
       <Stack.Screen name="SettingsData" component={SettingsDataScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsDietary" component={SettingsDietaryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Snapshots" component={SnapshotsScreen} options={{ headerShown: false }} />

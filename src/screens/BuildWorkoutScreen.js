@@ -41,6 +41,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import { logError } from '../lib/errorLog';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import * as haptics from '../lib/haptics';
 import { touchTarget } from '../styles/layout';
 import { DOT_JOIN, unitLabel } from '../lib/format';
@@ -53,7 +54,10 @@ const DEFAULT_SETS = 3;
 // once they set their own default it is honoured verbatim.
 const DEFAULT_REST = 90;
 
-export default function BuildWorkoutScreen({ navigation }) {
+export default function BuildWorkoutScreen({ navigation, route }) {
+  // B10: Train's "New saved workout" opens this builder with `saveFirst`, so Save is the primary action there and Start
+  // is the second choice. From every other door (Build a workout) Start stays primary, as before.
+  const saveFirst = route?.params?.saveFirst === true;
   const toast = useToast();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user, activeWorkout, startWorkout, units, defaultRestSeconds, workoutPrefsLoaded, loadWorkoutPrefs } = useAppStore(useShallow(s => ({
@@ -199,6 +203,13 @@ export default function BuildWorkoutScreen({ navigation }) {
     return refuseStartWhileLive({ activeWorkout, alert: appAlert, openLive: () => openLiveWorkout(navigation) });
   }
 
+  // B3: leaving with exercises added asks first (the same confirm Create your own uses). Starting a workout or saving
+  // the saved workout is a deliberate leave and is not asked about.
+  const { allowLeave } = useUnsavedChangesGuard(navigation, exercises.length > 0, {
+    title: 'Discard this workout?',
+    message: 'The exercises you added here will not be saved.',
+  });
+
   async function handleStartTraining() {
     if (refuseIfWorkoutLive()) return;
     if (exercises.length === 0) {
@@ -228,6 +239,7 @@ export default function BuildWorkoutScreen({ navigation }) {
         sets: [],
       }));
       startWorkout(workout, initialExercises);
+      allowLeave();
       navigation.replace('ActiveWorkout');
     } catch (e) {
       logError('BuildWorkoutScreen.handleStartTraining', e, { userId: user?.id, exerciseCount: exercises.length });
@@ -252,6 +264,8 @@ export default function BuildWorkoutScreen({ navigation }) {
       // appears under Plans, Saved workouts. Planned sets and rep range only; nothing about weights is saved.
       await createWorkoutTemplateFromWorkout(user.id, name, builderTemplateRows(exercises));
       toast.show(`"${name}" saved to Saved workouts`, { variant: 'success' });
+      // B10: from Train's "New saved workout" the job is done once it is saved, so the person returns to Train.
+      if (saveFirst) { allowLeave(); navigation.goBack(); }
     } catch (e) {
       logError('BuildWorkoutScreen.saveAsWorkout', e, { userId: user?.id, exerciseCount: exercises.length });
       toast.show('Could not save this workout. Try again.', { variant: 'error' });
@@ -264,6 +278,7 @@ export default function BuildWorkoutScreen({ navigation }) {
     try {
       const workout = await createWorkout(user.id);
       startWorkout(workout, []);
+      allowLeave();
       navigation.replace('ActiveWorkout');
     } catch (e) {
       logError('BuildWorkoutScreen.handleSkip', e, { userId: user?.id });
@@ -367,7 +382,7 @@ export default function BuildWorkoutScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <PageHeader><BackHeader title="New workout" /></PageHeader>
+      <PageHeader><BackHeader title={saveFirst ? 'New saved workout' : 'New workout'} /></PageHeader>
 
       {/* L03-C5 (2026-07-09 design audit): the rep/weight TextFields sit in
           a ScrollView with the "Start training" footer below it in normal
@@ -535,7 +550,32 @@ export default function BuildWorkoutScreen({ navigation }) {
       <ToastSlot inline navigation={navigation} />
 
       <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
+        {saveFirst ? (
+          <>
+            <Button
+              testID="volyume-btn-save-workout"
+              title="Save workout"
+              icon="bookmark-outline"
+              onPress={() => (exercises.length === 0
+                ? toast.show('Add at least one exercise to save a workout.', { variant: 'warning' })
+                : openSaveAsWorkout())}
+              accessibilityLabel="Save this workout to reuse"
+            />
+            {exercises.length > 0 ? (
+              <Button
+                testID="volyume-btn-start-training"
+                title={`Start workout (${exercises.length})`}
+                variant="secondary"
+                icon="play"
+                loading={starting}
+                onPress={handleStartTraining}
+              />
+            ) : null}
+          </>
+        ) : (
+          <>
         {exercises.length === 0 ? (
+          // sweep-allow competing-primary: the arms of this ternary and of the saveFirst branch above are alternatives, never on screen together; each arm's first button is the screen's one main action.
           <Button
             testID="volyume-btn-start-empty"
             title="Start blank workout"
@@ -567,6 +607,8 @@ export default function BuildWorkoutScreen({ navigation }) {
             accessibilityLabel="Save this workout to reuse"
           />
         ) : null}
+          </>
+        )}
       </View>
       <SaveWorkoutSheet
         visible={saveSheetOpen}

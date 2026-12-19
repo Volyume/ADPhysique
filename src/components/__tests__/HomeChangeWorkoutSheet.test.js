@@ -73,7 +73,7 @@ describe('HomeChangeWorkoutSheet', () => {
     expect(text).toContain('Workout options');
     expect(text).toContain('Push Pull Legs');
     expect(text).toContain('View workout');
-    expect(text).toContain('Blank workout');
+    expect(text).toContain('Build a workout');
     expect(text).toContain('Pull day');
   });
 

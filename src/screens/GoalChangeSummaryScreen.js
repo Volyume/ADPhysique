@@ -334,7 +334,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
                 ? `${libraryKitInstalledLine(planInstalledKit, planInstalledName)} It is now your active plan and your next session comes from it. Review the full plan from Train.`
               : planRerolled
                 ? 'A fresh plan has been built for your new goal and is now your active plan. Your next session comes from it. Review the full plan from Train.'
-                : 'Your goal is saved, but the training plan didn\'t rebuild this time. Open Train and choose "Start with a plan" to retry.'}
+                : 'Your goal is saved, but the training plan didn\'t rebuild this time. Open Train, tap Choose programme, then Plan built from your answers to retry.'}
           </NextLine>
           <NextLine>
             Nutrition targets in the Coach tab now reflect the updated numbers. Open Nutrition Targets to see the full breakdown.

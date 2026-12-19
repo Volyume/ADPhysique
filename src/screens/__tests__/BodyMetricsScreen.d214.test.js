@@ -57,8 +57,9 @@ jest.mock('../../store/useAppStore', () => ({
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb) => { require('react').useEffect(() => cb(), [cb]); },
   useNavigation: () => mockNavigation,
+  useRoute: () => ({ params: {} }),
 }));
-jest.mock('../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn() }));
+jest.mock('../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn(), navigateInStackOrCrossTab: jest.fn() }));
 jest.mock('../../components/BackHeader', () => {
   const { Text: RNText } = require('react-native');
   return ({ title }) => <RNText>{title}</RNText>;
@@ -201,7 +202,7 @@ import { getRecentIntakeSummary } from '../../lib/food/db';
 import { resolveEffectiveMaintenanceForUser } from '../../lib/effectiveMaintenanceService';
 import { logError } from '../../lib/errorLog';
 import { trackFirst } from '../../lib/telemetry/firsts';
-import { navigateCrossTab } from '../../navigation/navigateCrossTab';
+import { navigateInStackOrCrossTab } from '../../navigation/navigateCrossTab';
 import { WELLBEING_KEY, WELLBEING_HELPLINE } from '../../lib/wellbeing';
 import { BODY_METRICS_CALM_LINE, BODY_METRICS_FLAG_LINE } from '../../lib/bodyMetricsPolicy';
 import { DAY_ZERO_LINE } from '../../lib/bodyMetricsDisplay';
@@ -714,7 +715,7 @@ describe('the normal screen, in the spec\'s order', () => {
     await press(tree, 'Progress photos');
     expect(mockNavigation.navigate).toHaveBeenCalledWith('ProgressPhotos');
     await press(tree, 'Weight units');
-    expect(navigateCrossTab).toHaveBeenCalledWith(mockNavigation, 'ProfileTab', 'SettingsUnits');
+    expect(navigateInStackOrCrossTab).toHaveBeenCalledWith(mockNavigation, 'ProfileTab', 'SettingsUnits');
   });
 });
 
@@ -954,44 +955,64 @@ describe('editing and deleting a weigh-in', () => {
     expect(db.updateBodyMetric.mock.calls[0][2]).toEqual(expect.objectContaining({ bodyFatPercent: 18, bodyFatSource: 'caliper' }));
   });
 
-  test('BM-2: a delete asks, says what it removes, and retracts the log row AND the day\'s trend row', async () => {
-    const { tree } = await mount();
-    await press(tree, 'Edit weigh-in. Mon 7 Sep, 82.1 kg');
-    await press(tree, 'Delete this entry');
-    expect(mockAlert).toHaveBeenCalledTimes(1);
-    const [title, message, buttons] = mockAlert.mock.calls[0];
-    expect(title).toBe('Delete this entry?');
-    expect(message).toBe('This removes the weigh-in and the measurements logged that day from your history, and the weigh-in from your trend.');
-    expect(buttons.map((b) => [b.text, b.style])).toEqual([['Cancel', 'cancel'], ['Delete', 'destructive']]);
-    expect(db.deleteBodyMetric).not.toHaveBeenCalled();
-    await act(async () => { buttons[1].onPress(); });
+  // B18: a weigh-in delete is Undo only, no confirm (as food entries and plans). The entry leaves the list at once and the
+  // real delete runs when the five seconds of Undo close.
+  const closeUndoWindow = async () => {
+    await act(async () => { jest.advanceTimersByTime(5000); });
     await settle();
-    expect(db.deleteBodyMetric).toHaveBeenCalledWith('u1', 'l10');
-    expect(db.deleteMorningWeightById).toHaveBeenCalledWith('u1', 'm10');
-    expect(mockToastShow).toHaveBeenCalledWith('Entry deleted.', { variant: 'success' });
+  };
+
+  test('BM-2: a delete has no confirm, offers Undo, and retracts the log row AND the day\'s trend row when the window closes', async () => {
+    const { tree } = await mount();
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    try {
+      await press(tree, 'Edit weigh-in. Mon 7 Sep, 82.1 kg');
+      await press(tree, 'Delete this entry');
+      expect(mockAlert).not.toHaveBeenCalled();
+      expect(mockToastShow).toHaveBeenCalledWith('Entry deleted.', expect.objectContaining({ variant: 'undo', action: expect.objectContaining({ label: 'Undo' }) }));
+      expect(db.deleteBodyMetric).not.toHaveBeenCalled();
+      await closeUndoWindow();
+      expect(db.deleteBodyMetric).toHaveBeenCalledWith('u1', 'l10');
+      expect(db.deleteMorningWeightById).toHaveBeenCalledWith('u1', 'm10');
+    } finally { jest.useRealTimers(); }
   });
 
-  test('a delete of a Home weigh-in says the plain sentence and retracts the trend row', async () => {
+  test('Undo inside the window keeps the weigh-in: nothing is deleted', async () => {
     const { tree } = await mount();
-    await press(tree, 'Edit weigh-in. Wed 16 Sep, 82.4 kg');
-    await press(tree, 'Delete this entry');
-    const [, message, buttons] = mockAlert.mock.calls[0];
-    expect(message).toBe('This removes the weigh-in from your history and your trend.');
-    await act(async () => { buttons[1].onPress(); });
-    await settle();
-    expect(db.deleteMorningWeightById).toHaveBeenCalledWith('u1', 'm1');
-    expect(db.deleteBodyMetric).not.toHaveBeenCalled();
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    try {
+      await press(tree, 'Edit weigh-in. Mon 7 Sep, 82.1 kg');
+      await press(tree, 'Delete this entry');
+      const undo = mockToastShow.mock.calls.find((c) => c[0] === 'Entry deleted.')[1].action;
+      await act(async () => { undo.onPress(); });
+      await closeUndoWindow();
+      expect(db.deleteBodyMetric).not.toHaveBeenCalled();
+      expect(db.deleteMorningWeightById).not.toHaveBeenCalled();
+    } finally { jest.useRealTimers(); }
   });
 
-  test('a delete that finds nothing to remove says so and does not claim it deleted', async () => {
+  test('a delete of a Home weigh-in retracts the trend row when the window closes', async () => {
+    const { tree } = await mount();
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    try {
+      await press(tree, 'Edit weigh-in. Wed 16 Sep, 82.4 kg');
+      await press(tree, 'Delete this entry');
+      expect(mockAlert).not.toHaveBeenCalled();
+      await closeUndoWindow();
+      expect(db.deleteMorningWeightById).toHaveBeenCalledWith('u1', 'm1');
+      expect(db.deleteBodyMetric).not.toHaveBeenCalled();
+    } finally { jest.useRealTimers(); }
+  });
+
+  test('a delete that finds nothing to remove says so', async () => {
     const { tree } = await mount();
     db.deleteMorningWeightById.mockResolvedValue(false);
-    await press(tree, 'Edit weigh-in. Wed 16 Sep, 82.4 kg');
-    await press(tree, 'Delete this entry');
-    const [, , buttons] = mockAlert.mock.calls[0];
-    await act(async () => { buttons[1].onPress(); });
-    await settle();
-    expect(mockToastShow).toHaveBeenCalledWith("Couldn't delete. Try again.", { variant: 'error' });
-    expect(mockToastShow).not.toHaveBeenCalledWith('Entry deleted.', expect.anything());
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    try {
+      await press(tree, 'Edit weigh-in. Wed 16 Sep, 82.4 kg');
+      await press(tree, 'Delete this entry');
+      await closeUndoWindow();
+      expect(mockToastShow).toHaveBeenCalledWith("Couldn't delete. Try again.", { variant: 'error' });
+    } finally { jest.useRealTimers(); }
   });
 });

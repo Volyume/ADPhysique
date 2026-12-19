@@ -97,7 +97,7 @@ describe('D231: Settings loses two rows', () => {
     const labels = new Set(rowsOf(tree).map((n) => n.props.accessibilityLabel));
     for (const label of [
       'Coaching', 'Workout', 'Dietary needs', 'Reminders', 'Display', 'Units',
-      'Your data', 'Privacy and legal', 'Community', 'Account', 'Profile', 'Help and about',
+      'Your data', 'Privacy and legal', 'Community privacy', 'Account', 'Profile', 'Help and about',
     ]) {
       expect(labels.has(label)).toBe(true);
     }
@@ -108,7 +108,7 @@ describe('D231: the Community row opens Community privacy and sharing', () => {
   // RE-POINTED (D231, batch 4): in place, so Back returns to Settings.
   test('it opens CommunityPrivacy in place (the Coach stack registers it), not the tab root and not across tabs', () => {
     const { tree, navigation } = mount();
-    const row = rowNamed(tree, 'Community');
+    const row = rowNamed(tree, 'Community privacy');
     expect(row).toBeTruthy();
     act(() => { row.props.onPress(); });
     expect(navigation.navigate).toHaveBeenCalledTimes(1);
@@ -118,7 +118,7 @@ describe('D231: the Community row opens Community privacy and sharing', () => {
 
   test('its sub line says what Community privacy and sharing holds, from the screen itself', () => {
     const { tree } = mount();
-    const sub = rowNamed(tree, 'Community').props.accessibilityHint;
+    const sub = rowNamed(tree, 'Community privacy').props.accessibilityHint;
     // LOC-1018 (S1): the approved wording (tag loc742-samples), blocked and muted included.
     // LOC-975 (D13): a Settings row detail has no closing full stop.
     expect(sub).toBe('Who can follow you, what you share, and who you have blocked or muted');

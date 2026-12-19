@@ -187,6 +187,8 @@ export default function FoodSearchScreen({ navigation, route }) {
   // repeat path showing its list untouched. Starts false so a first render
   // never steals focus before loadBrowse has actually reported back.
   const [recentsLoaded, setRecentsLoaded] = useState(false);
+  // Bumped by the empty Recent tab's "Search for a food": a new key remounts the search box, which focuses on mount.
+  const [searchFocusKey, setSearchFocusKey] = useState(0);
   useScreenReady('FoodSearch', recentsLoaded);
   // food_ref -> last portion used in THIS slot (Campaign 17B job 2).
   const [slotPortions, setSlotPortions] = useState(() => new Map());
@@ -1376,6 +1378,22 @@ export default function FoodSearchScreen({ navigation, route }) {
     }
     const copy = EMPTY_COPY[activeTab];
     if (!copy) return null;
+    // B8: the first thing a new person sees when logging food is this tab, so it says what will fill it and offers the
+    // two ways to log something now: type, or scan. (The search box takes focus again by remounting; SearchBar takes no ref.)
+    if (activeTab === 'recents') {
+      return (
+        <EmptyState
+          icon={EMPTY_ICON[activeTab]}
+          text={copy}
+          actionLabel={isRecipePick ? 'Search for a food' : 'Scan a barcode'}
+          onAction={isRecipePick ? () => setSearchFocusKey((k) => k + 1) : () => navigation.navigate('ScanBarcode', { mealSlot, entryDate })}
+          actionAccessibilityLabel={isRecipePick ? 'Search for a food' : 'Scan a barcode'}
+          secondaryLabel={isRecipePick ? undefined : 'Search for a food'}
+          onSecondary={isRecipePick ? undefined : () => setSearchFocusKey((k) => k + 1)}
+          secondaryAccessibilityLabel="Search for a food"
+        />
+      );
+    }
     return <EmptyState icon={EMPTY_ICON[activeTab]} text={copy} />;
   }
 
@@ -1530,6 +1548,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           2+ char query is a database search from any tab (selectTabRows), so
           typing here shows results and clearing returns to the suggestions. */}
       <SearchBar
+        key={`search-${searchFocusKey}`}
         value={query}
         onChangeText={setQuery}
         placeholder="Search foods or brands"

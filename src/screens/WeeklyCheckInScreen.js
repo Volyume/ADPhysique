@@ -68,6 +68,7 @@ import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { requestNotificationPermissions, getNotificationPermissionStatus, scheduleNextCheckinReminder, scheduleWeeklyCoachReady, scheduleMissedCheckinFollowups } from '../lib/notifications';
 import { logError, logWarn } from '../lib/errorLog';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import { audit } from '../lib/observability';
 import { useToast } from '../components/Toast';
 // LOC-1024 (F-060): the authored plan's legs question asks about training, not about how the body looks. "Yes" is the
@@ -511,6 +512,27 @@ export default function WeeklyCheckInScreen({ navigation }) {
     setTrainingPerformance(v);
     setTrainingPerfChosen(true);
   }, []);
+
+  // B5: leaving a check-in part-way with answers entered asks first. The baseline is the form as it stood once it opened
+  // (anything stored for this week already filled in), so only what the person changed since counts. This is a confirm
+  // on leaving only: the submit, the answers and what the coach reads from them are untouched.
+  const answersSignature = JSON.stringify([
+    energyScore, stressScore, sleepHours, calsAdherence, sorenessScore, soreMuscles, jointPain, notes,
+    restrictionWeek, legsFlat, trainingPerformance, trainingPerfChosen, cycle,
+  ]);
+  const answersBaselineRef = useRef(null);
+  useEffect(() => {
+    if (!loading && gateState === 'open' && answersBaselineRef.current === null) answersBaselineRef.current = answersSignature;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, gateState]);
+  const checkInDirty = !submitSuccess && !busy && gateState === 'open'
+    && answersBaselineRef.current !== null && answersSignature !== answersBaselineRef.current;
+  useUnsavedChangesGuard(navigation, checkInDirty, {
+    title: 'Leave this check-in?',
+    message: 'The answers you have entered will not be saved.',
+    keepLabel: 'Keep editing',
+    discardLabel: 'Discard',
+  });
 
   const showCycle = shouldShowCycleQuestion(bioSex, cycleEnabled);
   const hasNutritionTarget = Boolean(nutritionTargets?.targetKcal);

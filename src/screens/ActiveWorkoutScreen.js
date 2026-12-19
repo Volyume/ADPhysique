@@ -871,6 +871,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const [expandedNoteIds, setExpandedNoteIds] = useState(() => new Set());
   // Cluster counter for myo-reps / rest-pause: 0 = activation set, 1+ = mini-set N+1
   const sessionSetsRef = useRef([]);   // tracks sets in this session, used for PR detection
+  const pendingRemovalRef = useRef(null); // a removed exercise inside its Undo window (see handleRemoveExercise)
   const warmupHintSeenRef = useRef(false); // show one-liner warmup note only on first warmup of this session
   const finishingRef = useRef(false); // gates handleFinishWorkout so a rapid double-tap can't double-finish
   // D221 3a: the session start. Tell Community once per workout id; the helper
@@ -1964,134 +1965,164 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (newIndex !== -1 && newIndex !== currentExerciseIndex) setCurrentExerciseIndex(newIndex);
   }
 
+  // Removing an exercise commits at once with an Undo toast (house rule), not a
+  // confirm. The exercise entry (with its logged sets) leaves the list now and
+  // Undo puts the same entry back in the same slot. The durable side effects
+  // (substitution to omission, the omission record) are held until the Undo
+  // window closes, so an Undo never leaves a stale record behind. They flush
+  // when the window ends, on the next removal, before finishing, and on exit.
+  function flushPendingRemovalEffects() {
+    const pending = pendingRemovalRef.current;
+    if (!pending) return;
+    pendingRemovalRef.current = null;
+    clearTimeout(pending.timer);
+    try { pending.run(); } catch (_) { /* best effort, as before */ }
+  }
+
+  const flushRemovalOnExitRef = useRef(null);
+  flushRemovalOnExitRef.current = flushPendingRemovalEffects;
+  useEffect(() => () => { flushRemovalOnExitRef.current?.(); }, []);
+
   function handleRemoveExercise() {
     if (workoutExercises.length <= 1) {
       appAlert('Cannot remove', 'This is the only exercise in your session.');
       return;
     }
-    appAlert(
-      'Remove exercise?',
-      `Remove ${exercise.name} from this session. Your plan is not changed.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: () => {
-            audit('workout.exercise.removed', { exerciseId: exercise?.id });
-            // Round 11 (R11-1) + round 12 (R12-1): removing a row whose
-            // slot serve substituted INTO ends that substitution with
-            // nothing standing - the slot's entry converts to an
-            // omission. The conversion keys on the SLOT'S RECORD, never
-            // only the in-memory marker: a manual swap clears
-            // _capabilityTemp, so the round-11 marker-gated call left a
-            // swap-then-remove chain claiming a substitution the user
-            // had deleted. With the marker gone the slot's stable id
-            // finds the entry (rowId-only matching is exact in the
-            // helper, so a slot with no substitution entry is a clean
-            // no-op). Best-effort, like every effects write here.
-            const removedEntry = workoutExercises[currentExerciseIndex];
-            const removedTemp = removedEntry?._capabilityTemp;
-            const removedRowId = removedTemp?.rowId ?? removedEntry?.routineExercise?.id ?? null;
-            if ((removedTemp?.fromId || removedRowId != null) && user?.id && activeWorkout?.id) {
-              // eslint-disable-next-line global-require
-              const { convertSessionConstraintSubstitutionToOmission } = require('../lib/database');
-              convertSessionConstraintSubstitutionToOmission(user.id, activeWorkout.id, {
-                exerciseFrom: removedTemp?.fromId ?? null,
-                rowId: removedRowId,
-              }).catch(() => { /* best effort */ });
-            }
-            // CC29 (section 17; closes Audit G C3 for the constraint
-            // cause): removing an EPISODE-affected exercise writes a
-            // durable omission on this session's effects record. Removal
-            // for any other reason writes nothing. Round 12 (R12-2): the
-            // gate takes the shared removalExcusalConflicts answer - an
-            // UNKNOWN-only conflict excuses nothing (the same row's own
-            // notice says "Volyume doesn't know yet"; this writer must
-            // not contradict it into the record), matching the certainty
-            // and choice gates the completion writer has always applied.
-            // A substituted slot's story is the conversion above, and a
-            // row the user chose themselves (_userAdded - a picker add
-            // or a manual swap) is the user's own to remove: neither
-            // records an excusal here.
-            // Round 18 (A15): judged on a FRESH capability read at
-            // write time, like the completion writer - the screen's
-            // own constraintConflicts is pending-gated, so a removal
-            // during the mount window (or under a transient read
-            // failure the focus reload later recovers from) answered
-            // [] and a legitimate excusal was silently missed. The
-            // resolver cannot reject (it returns stale-known or
-            // unknown-empty on failure), and both failure shapes
-            // yield no conflicts here - the same conservative
-            // direction as before, now only for reads that genuinely
-            // know nothing. The judged row is re-fetched the same way
-            // the render-scope judgement resolves it; async on
-            // purpose - the write is best-effort and the UI removal
-            // below must not wait on it.
-            // Round 19 (R19-4): a PERFORMED row's absence is never
-            // excused - the same first-line refusal the completion
-            // writer has always had (computeCompletionEffects returns
-            // on row.performed), which this writer lacked entirely:
-            // logging sets, then capturing a rule via "Work around
-            // this", then removing the exercise wrote a durable
-            // 'omitted' for a movement the user demonstrably trained
-            // in that session - unrevocable, because the removed row
-            // vanishes from the completion snapshot (the fabricated-
-            // CONSTRAINED class D123 ruling 5 rejected). The entry's
-            // sets array is the same fact completion consumes as
-            // `performed`, read at tap time.
-            if (!removedTemp && !removedEntry?._userAdded
-              && !(removedEntry?.sets?.length)
-              && user?.id && activeWorkout?.id && exercise?.id) {
-              // removedRowId from the conversion above: with removedTemp
-              // null it is exactly this row's planned-slot id.
-              const removedSlot = currentExerciseIndex;
-              const removedExerciseId = exercise.id;
-              const judgedNow = judgedExercise;
-              (async () => {
-                try {
-                  // eslint-disable-next-line global-require
-                  const { loadCapabilityResolveState } = require('../lib/capability/resolve');
-                  // eslint-disable-next-line global-require
-                  const { episodeConflicts, removalExcusalConflicts } = require('../lib/capability/effective');
-                  // eslint-disable-next-line global-require
-                  const { getExerciseById, appendSessionConstraintEffects } = require('../lib/database');
-                  const fresh = await loadCapabilityResolveState(user.id, {});
-                  const row = judgedNow
-                    ?? (await getExerciseById(removedExerciseId).catch(() => null))
-                    ?? { id: removedExerciseId };
-                  const removalDefinite = removalExcusalConflicts(episodeConflicts(fresh, row));
-                  if (!removalDefinite.length) return;
-                  await appendSessionConstraintEffects(user.id, activeWorkout.id, [{
-                    slot: removedSlot,
-                    // R10-1: the record keys per planned slot.
-                    rowId: removedRowId,
-                    exerciseFrom: removedExerciseId,
-                    effect: 'omitted',
-                    constraintIds: removalDefinite.map(c => c.constraintId),
-                  }]);
-                } catch (_) {
-                  // Best effort, and honestly scoped (round 19, I8): a
-                  // write lost here is LOST - the removed row is gone
-                  // from the completion snapshot and performedIds only
-                  // revoke, never create, so completion cannot
-                  // re-derive this entry. Conservative direction: an
-                  // excusal missed, never fabricated.
-                }
-              })();
-            }
-            const store = useAppStore.getState();
-            const updated = workoutExercises.filter((_, i) => i !== currentExerciseIndex);
-            store.setWorkoutExercises(updated);
-            setCurrentExerciseIndex(Math.min(currentExerciseIndex, updated.length - 1));
-            setLoggedSets([]);
-            setPrevSets([]);
-            setAllTimeSets([]);
-            sessionSetsRef.current = [];
-          },
+    flushPendingRemovalEffects();
+    const removedIndex = currentExerciseIndex;
+    const removedName = exercise.name;
+    audit('workout.exercise.removed', { exerciseId: exercise?.id });
+    const removedEntry = workoutExercises[removedIndex];
+    const runRemovalEffects = () => {
+      // Round 11 (R11-1) + round 12 (R12-1): removing a row whose
+      // slot serve substituted INTO ends that substitution with
+      // nothing standing - the slot's entry converts to an
+      // omission. The conversion keys on the SLOT'S RECORD, never
+      // only the in-memory marker: a manual swap clears
+      // _capabilityTemp, so the round-11 marker-gated call left a
+      // swap-then-remove chain claiming a substitution the user
+      // had deleted. With the marker gone the slot's stable id
+      // finds the entry (rowId-only matching is exact in the
+      // helper, so a slot with no substitution entry is a clean
+      // no-op). Best-effort, like every effects write here.
+      const removedTemp = removedEntry?._capabilityTemp;
+      const removedRowId = removedTemp?.rowId ?? removedEntry?.routineExercise?.id ?? null;
+      if ((removedTemp?.fromId || removedRowId != null) && user?.id && activeWorkout?.id) {
+        // eslint-disable-next-line global-require
+        const { convertSessionConstraintSubstitutionToOmission } = require('../lib/database');
+        convertSessionConstraintSubstitutionToOmission(user.id, activeWorkout.id, {
+          exerciseFrom: removedTemp?.fromId ?? null,
+          rowId: removedRowId,
+        }).catch(() => { /* best effort */ });
+      }
+      // CC29 (section 17; closes Audit G C3 for the constraint
+      // cause): removing an EPISODE-affected exercise writes a
+      // durable omission on this session's effects record. Removal
+      // for any other reason writes nothing. Round 12 (R12-2): the
+      // gate takes the shared removalExcusalConflicts answer - an
+      // UNKNOWN-only conflict excuses nothing (the same row's own
+      // notice says "Volyume doesn't know yet"; this writer must
+      // not contradict it into the record), matching the certainty
+      // and choice gates the completion writer has always applied.
+      // A substituted slot's story is the conversion above, and a
+      // row the user chose themselves (_userAdded - a picker add
+      // or a manual swap) is the user's own to remove: neither
+      // records an excusal here.
+      // Round 18 (A15): judged on a FRESH capability read at
+      // write time, like the completion writer - the screen's
+      // own constraintConflicts is pending-gated, so a removal
+      // during the mount window (or under a transient read
+      // failure the focus reload later recovers from) answered
+      // [] and a legitimate excusal was silently missed. The
+      // resolver cannot reject (it returns stale-known or
+      // unknown-empty on failure), and both failure shapes
+      // yield no conflicts here - the same conservative
+      // direction as before, now only for reads that genuinely
+      // know nothing. The judged row is re-fetched the same way
+      // the render-scope judgement resolves it; async on
+      // purpose - the write is best-effort and the UI removal
+      // below must not wait on it.
+      // Round 19 (R19-4): a PERFORMED row's absence is never
+      // excused - the same first-line refusal the completion
+      // writer has always had (computeCompletionEffects returns
+      // on row.performed), which this writer lacked entirely:
+      // logging sets, then capturing a rule via "Work around
+      // this", then removing the exercise wrote a durable
+      // 'omitted' for a movement the user demonstrably trained
+      // in that session - unrevocable, because the removed row
+      // vanishes from the completion snapshot (the fabricated-
+      // CONSTRAINED class D123 ruling 5 rejected). The entry's
+      // sets array is the same fact completion consumes as
+      // `performed`, read at tap time.
+      if (!removedTemp && !removedEntry?._userAdded
+        && !(removedEntry?.sets?.length)
+        && user?.id && activeWorkout?.id && exercise?.id) {
+        // removedRowId from the conversion above: with removedTemp
+        // null it is exactly this row's planned-slot id.
+        const removedSlot = currentExerciseIndex;
+        const removedExerciseId = exercise.id;
+        const judgedNow = judgedExercise;
+        (async () => {
+          try {
+            // eslint-disable-next-line global-require
+            const { loadCapabilityResolveState } = require('../lib/capability/resolve');
+            // eslint-disable-next-line global-require
+            const { episodeConflicts, removalExcusalConflicts } = require('../lib/capability/effective');
+            // eslint-disable-next-line global-require
+            const { getExerciseById, appendSessionConstraintEffects } = require('../lib/database');
+            const fresh = await loadCapabilityResolveState(user.id, {});
+            const row = judgedNow
+              ?? (await getExerciseById(removedExerciseId).catch(() => null))
+              ?? { id: removedExerciseId };
+            const removalDefinite = removalExcusalConflicts(episodeConflicts(fresh, row));
+            if (!removalDefinite.length) return;
+            await appendSessionConstraintEffects(user.id, activeWorkout.id, [{
+              slot: removedSlot,
+              // R10-1: the record keys per planned slot.
+              rowId: removedRowId,
+              exerciseFrom: removedExerciseId,
+              effect: 'omitted',
+              constraintIds: removalDefinite.map(c => c.constraintId),
+            }]);
+          } catch (_) {
+            // Best effort, and honestly scoped (round 19, I8): a
+            // write lost here is LOST - the removed row is gone
+            // from the completion snapshot and performedIds only
+            // revoke, never create, so completion cannot
+            // re-derive this entry. Conservative direction: an
+            // excusal missed, never fabricated.
+          }
+        })();
+      }
+    };
+    const store = useAppStore.getState();
+    const updated = workoutExercises.filter((_, i) => i !== removedIndex);
+    store.setWorkoutExercises(updated);
+    setCurrentExerciseIndex(Math.min(removedIndex, updated.length - 1));
+    setLoggedSets([]);
+    setPrevSets([]);
+    setAllTimeSets([]);
+    sessionSetsRef.current = [];
+    const timer = setTimeout(flushPendingRemovalEffects, 8500);
+    pendingRemovalRef.current = { run: runRemovalEffects, timer, entry: removedEntry };
+    toast.show(`${removedName} removed. Your plan is not changed.`, {
+      key: 'exercise-remove',
+      variant: 'undo',
+      action: {
+        label: 'Undo',
+        onPress: () => {
+          const pending = pendingRemovalRef.current;
+          if (!pending || pending.entry !== removedEntry) return;
+          clearTimeout(pending.timer);
+          pendingRemovalRef.current = null;
+          const live = useAppStore.getState();
+          const restored = [...(live.workoutExercises || [])];
+          restored.splice(Math.min(removedIndex, restored.length), 0, removedEntry);
+          live.setWorkoutExercises(restored);
+          setCurrentExerciseIndex(Math.min(removedIndex, restored.length - 1));
         },
-      ],
-    );
+      },
+    });
   }
 
   async function handleOpenSwap({ relaxStyle = false } = {}) {
@@ -5168,6 +5199,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // a moment later, when the save ends.
     if (saving) return;
     if (finishingRef.current) return; // double-tap guard
+    // A removed exercise's held effects are written before the session closes.
+    flushPendingRemovalEffects();
     // A "Finish anyway" has already been confirmed once; read the flag and
     // clear it only now that this call is really going ahead (A3: a call the
     // guards above drop must not use up the confirmation), so it can never
@@ -6950,15 +6983,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       const value = setText(todaySet);
       if (value) {
         let detail = null;
+        let newBest = false;
         if (todayE1rm?.value != null) {
           // No earlier best (a first session on the lift) means no comparison: a first lift is not a record.
           const ref = priorBest?.value;
           // Only a beaten best is called out. A set can be a record on another measure (most reps at a load)
           // while its estimate sits under the best, so "below best" beside a "Personal best" row read as a clash.
           const word = ref != null && todayE1rm.value > ref ? 'new best' : null;
-          detail = word ? `${estimate(todayE1rm.value)} · ${word}` : estimate(todayE1rm.value);
+          // The word sits on the label line ("Today · new best"), so the estimate line stays one line like Best's.
+          detail = estimate(todayE1rm.value);
+          newBest = !!word;
         }
-        recent = { kind: 'today', value, detail };
+        recent = { kind: 'today', value, detail, newBest };
       }
     }
     if (!recent) {
@@ -7512,12 +7548,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             onAddSet={armExtraSet}
             onLogRemaining={tickAllCount > 0 ? () => handleLogRemaining(tickAllCount) : undefined}
             remainingCount={tickAllCount}
+            caption={platesLine}
+            captionTestID="volyume-plate-caption"
             onRowLayout={(id, y) => { rowYRef.current[id] = y; }}
           />
           </View>
-          {platesLine ? (
-            <Type role="detailSmall" tone="muted" style={styles.platesLine} testID="volyume-plate-caption">{platesLine}</Type>
-          ) : null}
           {/* Owner review on the phone, 19 Dec 2026: the routine's plan note is NOT drawn here. It showed on some
               exercises and not others, pushed the rest card down, and repeated what Guide already leads with
               (GuideBody draws routineExercise.notes above Setup / Execution / Watch). Guide is its one home. */}
@@ -7939,7 +7974,6 @@ const styles = StyleSheet.create({
   // inline from usePageSide), at the logger's own vertical rhythm.
   sessionScrollContent: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
   focus: { gap: spacing.md },
-  platesLine: { marginTop: redesignTokens.space.xs },
   notePanel: { marginTop: redesignTokens.space.md, backgroundColor: redesignTokens.color.surface, borderRadius: redesignTokens.round.panel, padding: redesignTokens.space.md },
   // One line: the quiet label on the left, the exercise on the right, as a settings row reads. At large text it wraps.
   upNext: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: redesignTokens.space.md, rowGap: redesignTokens.space.xxs },

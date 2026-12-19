@@ -14,18 +14,20 @@ describe('SEARCH_TABS (GAP row 28 + curated suggestions)', () => {
   // recipes/saved meals). Relabelled "More" so it honestly covers its
   // contents. The `key` stays 'custom' deliberately (state, telemetry and
   // empty-copy keys are unchanged) -- only the visible label changed.
-  test('the "custom" tab is labelled honestly ("More"), not "Custom"', () => {
+  // RE-PINNED (B17): "More" said nothing about what is inside (custom foods, Scan, Recipes, Saved meals), so the tab
+  // reads "My foods". The key stays 'custom'.
+  test('the "custom" tab is labelled for what it holds ("My foods"), not "Custom" or "More"', () => {
     const customTab = SEARCH_TABS.find((t) => t.key === 'custom');
-    expect(customTab.label).toBe('More');
+    expect(customTab.label).toBe('My foods');
     expect(customTab.label).not.toBe('Custom');
   });
 
   // D230 R15 (food level-up 2026-10-16): plain words, one name per thing.
   // "Frequents" is not a word people use; the tab reads "Often". Keys are
   // unchanged so state, telemetry and empty-copy keys stay stable.
-  test('the five labels read Recent, Suggested, Favourites, Often, More', () => {
+  test('the five labels read Recent, Suggested, Favourites, Often, My foods', () => {
     expect(SEARCH_TABS.map((t) => t.label)).toEqual([
-      'Recent', 'Suggested', 'Favourites', 'Often', 'More',
+      'Recent', 'Suggested', 'Favourites', 'Often', 'My foods',
     ]);
     expect(SEARCH_TABS.map((t) => t.label)).not.toContain('Frequents');
   });

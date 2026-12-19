@@ -186,7 +186,7 @@ function allTexts(tree) {
 }
 
 async function openImportScanDateStep(tree) {
-  await pressLabel(tree, 'Add photos');
+  await pressLabel(tree, 'Add your first set of photos');
   await flush();
   await pressLabel(tree, 'Import photo set');
 }
@@ -212,11 +212,11 @@ beforeEach(() => jest.clearAllMocks());
 test('add photos sheet presents guided capture and import as the two scan paths', async () => {
   mockAppAlert.mockImplementation(() => {});
   const tree = await render();
-  await pressLabel(tree, 'Add photos');
+  await pressLabel(tree, 'Add your first set of photos');
 
   expect(mockAppAlert).not.toHaveBeenCalled();
   const copy = allTexts(tree).join(' ');
-  expect(copy).toContain('Add photos');
+  expect(copy).toContain('Add your first set');
   expect(copy).toContain('Add a new set from the camera or your photo library.');
   expect(copy).toContain('Use front, back and side photos.');
   expect(copy).toContain('Take a new photo set');
@@ -238,7 +238,7 @@ describe('the photo disclosure is agreed before the first capture (F-100)', () =
     prefs.getProgressPhotoDisclosureAgreed.mockResolvedValueOnce(false);
     mockAppAlert.mockImplementation(() => {});
     const tree = await render();
-    await pressLabel(tree, 'Add photos');
+    await pressLabel(tree, 'Add your first set of photos');
     await flush();
     expect(hasPressableLabel(tree, 'Agree and continue')).toBe(true);
     expect(hasPressableLabel(tree, 'Start photo set')).toBe(false);
@@ -254,7 +254,7 @@ describe('the photo disclosure is agreed before the first capture (F-100)', () =
     prefs.getProgressPhotoDisclosureAgreed.mockResolvedValueOnce(false);
     mockAppAlert.mockImplementation(() => {});
     const tree = await render();
-    await pressLabel(tree, 'Add photos');
+    await pressLabel(tree, 'Add your first set of photos');
     await flush();
     await pressLabel(tree, 'Agree and continue');
     await flush();
@@ -313,7 +313,7 @@ test('confirming the photo set date imports the first photo into the scan pipeli
 test('camera scan captures show the photo preview before analysis runs', async () => {
   mockAppAlert.mockImplementation(() => {});
   const tree = await render();
-  await pressLabel(tree, 'Add photos');
+  await pressLabel(tree, 'Add your first set of photos');
   await flush();
   await pressLabel(tree, 'Start photo set');
   await flush();
@@ -345,7 +345,7 @@ test('camera scan captures show the photo preview before analysis runs', async (
 test('rapid route taps only start one guided photo set', async () => {
   mockAppAlert.mockImplementation(() => {});
   const tree = await render();
-  await pressLabel(tree, 'Add photos');
+  await pressLabel(tree, 'Add your first set of photos');
   await flush();
   const start = tree.root.findAll(
     (n) => n.props?.accessibilityLabel === 'Start photo set' && typeof n.props.onPress === 'function',
@@ -370,7 +370,7 @@ test('retake warning save action cannot insert the same scan asset twice', async
     resolveAsset = () => resolve({ id: 'asset-1' });
   }));
   const tree = await render();
-  await pressLabel(tree, 'Add photos');
+  await pressLabel(tree, 'Add your first set of photos');
   await flush();
   await pressLabel(tree, 'Start photo set');
   await flush();
@@ -568,7 +568,7 @@ test('a second photo of an already-saved pose does not repeat the baseline sente
 test('finishScan re-entrancy guard: rapid double-tap on Finish without side produces exactly one session mutation', async () => {
   mockAppAlert.mockImplementation(() => {});
   const tree = await render();
-  await pressLabel(tree, 'Add photos');
+  await pressLabel(tree, 'Add your first set of photos');
   await flush();
   await pressLabel(tree, 'Start photo set');
   await flush();
@@ -617,7 +617,7 @@ test('finishScan re-entrancy guard: rapid double-tap on Finish without side prod
 test('the continue-after-pose entry path (final pose double-tap) also produces exactly one session mutation', async () => {
   mockAppAlert.mockImplementation(() => {});
   const tree = await render();
-  await pressLabel(tree, 'Add photos');
+  await pressLabel(tree, 'Add your first set of photos');
   await flush();
   await pressLabel(tree, 'Start photo set');
   await flush();

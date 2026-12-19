@@ -39,9 +39,9 @@ import {
 } from '../../lib/community';
 import { RESTRICTION_REFUSALS } from '../../lib/community/restriction';
 
-// The Hub row that opens the blocked list is titled "Privacy and sharing"
+// The Hub row that opens the blocked list is titled "Community privacy"
 // (CommunityHubScreen), so the toast names it exactly.
-export const BLOCKED_TOAST = 'Blocked. You can undo this in Privacy and sharing.';
+export const BLOCKED_TOAST = 'Blocked. You can undo this in Community privacy.';
 
 const REFUSALS = {
   offline: 'You are offline. Try again when you have a connection.',

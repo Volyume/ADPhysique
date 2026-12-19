@@ -176,7 +176,7 @@ describe('Campaign 25: free/pro tier logic is retired (FOUNDER DECISION: fully f
   test('Adjust training plan and the library row are gated on having an active plan, never on tier', () => {
     expect(source).toMatch(/\{activePlan \? \(\s*<NavRow first label="Adjust training plan"/);
     // LOC-864 (F-155): the library is a door in both states, so it is no longer gated on a plan.
-    expect(source).toMatch(/<NavRow first=\{!activePlan\} label="Plan library"/);
+    expect(source).toMatch(/\{activePlan \? <NavRow label="Plan library"/);
     // Comments stripped: a retirement note may name the retired constant in
     // prose without that counting as it surviving in code.
     const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

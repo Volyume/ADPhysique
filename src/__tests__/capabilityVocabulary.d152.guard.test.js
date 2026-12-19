@@ -82,7 +82,7 @@ describe('D152 / F-01: the lane is called "Injuries & limitations" everywhere a 
 
   test('all six entry surfaces carry the new name', () => {
     const read = (rel) => fs.readFileSync(path.join(SRC_ROOT, rel), 'utf8');
-    const NAME = 'Injuries & limitations';
+    const NAME = 'Injuries and limitations'; // C1: one spelling, "and", on every screen this build touches
     // 1. Coach tab row, 2. Train tab row, 3. Settings row.
     // RE-POINTED (D231, app layout rework batch 4): the Coach tab no longer has an
     // "Injuries & limitations" row (its home is Train); the name is on Train and on
@@ -94,7 +94,7 @@ describe('D152 / F-01: the lane is called "Injuries & limitations" everywhere a 
     // The "&" against "and" question for the whole app is an open owner question (owner question 3), so the Coach
     // row may carry either spelling, exactly once, until the owner rules.
     const youSrc = read('screens/YouScreen.js');
-    const coachRows = youSrc.split(`label="${NAME}"`).length - 1 + youSrc.split('label="Injuries and limitations"').length - 1;
+    const coachRows = youSrc.split(`label="${NAME}"`).length - 1;
     expect(coachRows).toBe(1);
     // RE-POINTED (D231, app layout rework batch 2): the Train row is a NavRow in
     // Your setup now (it was a hand-built Card with a Text child).

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   View, StyleSheet, TouchableOpacity, ScrollView, Platform, BackHandler,
 } from 'react-native';
@@ -60,11 +61,13 @@ export default function ProSetupCompleteScreen({ navigation }) {
   // hand-off - then, with firstRunComplete still false, relaunch re-ran the
   // whole wizard. There is genuinely nowhere to go back to from here; the
   // only exit is Start training.
-  useEffect(() => {
+  // B6: held only while this screen is the focused one. NotificationSettings, Nutrition education and the methodology
+  // page are pushed above it, and the system Back must work on them.
+  useFocusEffect(useCallback(() => {
     if (Platform.OS !== 'android') return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => sub.remove();
-  }, []);
+  }, []));
 
   const [nutritionSummary, setNutritionSummary] = useState(null);
   const [planRoutines, setPlanRoutines] = useState([]);

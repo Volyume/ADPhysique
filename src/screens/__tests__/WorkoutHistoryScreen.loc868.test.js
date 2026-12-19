@@ -90,7 +90,7 @@ jest.mock('@shopify/flash-list', () => {
   }
   return { FlashList };
 });
-jest.mock('../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn() }));
+jest.mock('../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn(), navigateInStackOrCrossTab: jest.fn() }));
 jest.mock('../../store/useAppStore', () => ({
   __esModule: true,
   default: jest.fn((selector) => selector({
@@ -125,7 +125,7 @@ import PressableCard from '../../components/PressableCard';
 import SearchBar from '../../components/SearchBar';
 import Chip from '../../components/Chip';
 import RecentSessionCard from '../../components/RecentSessionCard';
-import { navigateCrossTab } from '../../navigation/navigateCrossTab';
+import { navigateInStackOrCrossTab } from '../../navigation/navigateCrossTab';
 import { touchTarget } from '../../styles/layout';
 import {
   getRecentCompletedWorkouts, getCompletedWorkoutCount, getCompletedWorkoutsBetween,
@@ -241,7 +241,7 @@ describe('the frame: header, month sections, hairline rows', () => {
   });
 
   // The swipe is a faster route to the menu's own Edit session and Delete. The pan itself is unproven until run on a device.
-  test('swipe actions: Edit session and Delete run the menu\'s own routes; Delete still confirms (no full swipe)', async () => {
+  test('swipe actions: Edit session and Delete run the menu\'s own routes; Delete is undo-only, no confirm (no full swipe)', async () => {
     const navigation = { navigate: jest.fn() };
     const tree = await mount(navigation);
     const sw = tree.root.findAll((n) => n.type === 'Swipeable')[0];
@@ -251,9 +251,11 @@ describe('the frame: header, month sections, hairline rows', () => {
     const press = (id) => actions.root.findAll((n) => n.props?.testID === id && typeof n.props.onPress === 'function')[0];
     await act(async () => { press('volyume-swipe-edit').props.onPress(); });
     expect(navigation.navigate).toHaveBeenCalledWith('SessionEdit', { workoutId: 'w1' });
+    // RE-PINNED (B18): Delete has no confirm; it removes the session and offers Undo (scheduled in lib/pendingSessionDelete).
     const { appAlert } = require('../../components/AppAlert');
     await act(async () => { press('volyume-swipe-delete').props.onPress(); });
-    expect(appAlert).toHaveBeenCalledWith('Delete this workout?', expect.any(String), expect.any(Array));
+    expect(appAlert).not.toHaveBeenCalled();
+    require('../../lib/pendingSessionDelete').cancelSessionDelete('w1');
   });
 
   test('F-212: a row prints each fact once, in one line ("50 min · 20 sets"; the load lifted is on the summary, LOC-1117), with no repeated word', async () => {
@@ -477,17 +479,17 @@ describe('F-194 and F-225: the calendar', () => {
 });
 
 describe('F-235 and F-234: the empty and loading states', () => {
-  test('the empty History has the action "Start workout"', async () => {
+  test('the empty History has the action "Build a workout"', async () => {
     getRecentCompletedWorkouts.mockResolvedValue([]);
     getCompletedWorkoutCount.mockResolvedValue(0);
     const navigation = { navigate: jest.fn() };
     const tree = await mount(navigation);
     expect(textOf(tree)).toContain('Your workouts will appear here');
     expect(textOf(tree)).not.toContain('loading row');
-    const start = byLabel(tree, 'Start a workout');
+    const start = byLabel(tree, 'Build a workout'); // RE-PINNED (A2): one verb for the builder door
     expect(start.length).toBeGreaterThan(0);
     await act(async () => { start[0].props.onPress(); });
-    expect(navigateCrossTab).toHaveBeenCalledWith(navigation, 'HomeTab', 'BuildWorkout');
+    expect(navigateInStackOrCrossTab).toHaveBeenCalledWith(navigation, 'HomeTab', 'BuildWorkout');
   });
 
   test('a failed read ends in the retry state, never an endless skeleton', async () => {

@@ -10,7 +10,7 @@
  *
  *   1. mark the profile `coachingDeferred: true` (src/lib/coachingSetup.js reads
  *      it; nothing else ever sets it, and only finishing coaching setup clears it),
- *   2. land on the Train tab,
+ *   2. land on Today (B25: every setup path ends there), or on the Train tab when a Train route is to open,
  *   3. optionally open one Train-tab route once (a ready-made plan, the builder),
  *   4. complete first run.
  *
@@ -29,7 +29,7 @@
  *   openRoute: a Train-tab route to open once on arrival (PlanLibrary,
  *   ManualBuilder), or null to land on the tab and open nothing.
  */
-export async function deferCoachingSetup({ openRoute = null, landing = 'PlansTab' } = {}) {
+export async function deferCoachingSetup({ openRoute = null, landing = openRoute ? 'PlansTab' : 'HomeTab' } = {}) {
   // Lazy require: the store imports lib modules, so a top-level import here
   // would be a cycle.
   // eslint-disable-next-line global-require

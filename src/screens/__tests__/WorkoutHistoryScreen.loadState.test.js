@@ -490,9 +490,8 @@ describe('WorkoutHistoryScreen summary polish', () => {
     // 2026-07-09: src/screens+src/components sentence-like copy, "workout"
     // 62 vs "session" 39; raw string occurrences 228 vs 174).
     expect(WORKOUT_HISTORY_SOURCE).toContain('Could not repeat that workout. Please try again.');
-    expect(WORKOUT_HISTORY_SOURCE).toContain(
-      'The workout and all its sets are removed from your history, and your stats recalculate. You can undo for a few seconds.',
-    );
+    // RE-PINNED (B18): the confirm dialog and its copy are gone; Delete is undo-only (the dialog text no longer exists).
+    expect(WORKOUT_HISTORY_SOURCE).not.toContain('The workout and all its sets are removed');
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('Could not repeat that session');
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('The session and all its sets are removed');
     // The two menu entries, named for what they do. RE-POINTED (LOC-1024, F-405): "Repeat as-is" is "Repeat" (the app's

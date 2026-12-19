@@ -224,7 +224,7 @@ describe('the Workout options sheet (S6)', () => {
   test('plain hairline rows with the approved next marker, and "Next up" written as well', () => {
     const r = render(<HomeChangeWorkoutSheet {...props()} />);
     const text = allText(r);
-    for (const w of ['Workout options', 'Push Pull Legs', 'View workout', 'Blank workout', 'Choose a different workout', 'Cancel']) expect(text).toContain(w);
+    for (const w of ['Workout options', 'Push Pull Legs', 'View workout', 'Build a workout', 'Choose a different workout', 'Cancel']) expect(text).toContain(w);
     expect(text).toContain('Day 1 · 5 exercises · Next up');
     expect(text).toContain('Day 2 · 6 exercises');
     expect(hosts(r, (n) => n.props.testID === 'status-mark-next')).toHaveLength(1);
@@ -235,7 +235,7 @@ describe('the Workout options sheet (S6)', () => {
   test('every action does what the legacy sheet did', () => {
     const p = props({ onSkip: jest.fn() });
     const r = render(<HomeChangeWorkoutSheet {...p} />);
-    act(() => byLabel(r, 'Start a blank workout')[0].props.onPress());
+    act(() => byLabel(r, 'Build a workout')[0].props.onPress());
     expect(p.onClose).toHaveBeenCalled();
     expect(p.navigation.navigate).toHaveBeenCalledWith('BuildWorkout');
     act(() => byLabel(r, 'View Push day before starting')[0].props.onPress());

@@ -655,7 +655,9 @@ describe('Today, redesigned: the main card in each state', () => {
     const primary = byTestID(tree, 'today-choose-programme')[0];
     expect(nodeText(primary)).toBe('Choose programme');
     await TestRenderer.act(async () => { primary.props.onPress(); });
-    expect(nav.navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ screen: 'PlanLibrary' }));
+    // RE-PINNED (A3/B8): Choose programme opens Train's own menu (plan built from your answers, library, create your own)
+    // instead of going straight to the library, so Today and Train have one door with the same choices.
+    expect(nav.navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ screen: 'Plans', params: expect.objectContaining({ chooseProgramme: expect.any(Number) }) }));
     // LOC-975 (D11): the two text actions the block carried are gone; the empty frame has the one primary only.
     expect(byTestID(tree, 'today-start-with-plan')).toHaveLength(0);
     expect(byTestID(tree, 'today-start-blank')).toHaveLength(0);

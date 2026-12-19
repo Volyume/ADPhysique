@@ -788,7 +788,7 @@ export default function CommunityHubScreen({ navigation, route }) {
       <BackHeader title="Community" onBack={goBack} />
       <View style={[styles.segmentBar, { paddingHorizontal: side }]}>
         <HubSegments
-          options={SEGMENTS.map((s) => ({ label: s.label, value: s.key, dot: s.key === 'groups' && marks.groups }))}
+          options={SEGMENTS.map((s) => ({ label: s.label, value: s.key, dot: (s.key === 'groups' && marks.groups) || (s.key === 'you' && joined && (marks.messages > 0 || !!marks.notifications)) }))}
           value={segment}
           onChange={chooseSegment}
           accessibilityLabel="Community sections"
@@ -980,9 +980,9 @@ export default function CommunityHubScreen({ navigation, route }) {
           />
           <EntryRow
             icon="create-outline"
-            title="Share something from your training"
+            title="Write a post"
             onPress={() => setComposeOpen(true)}
-            accessibilityLabel="Share something from your training"
+            accessibilityLabel="Write a post"
           />
         </Band>
       ) : browsing ? (
@@ -1358,7 +1358,7 @@ export default function CommunityHubScreen({ navigation, route }) {
           onPress={() => navigation.navigate('CommunityFollowers')}
         />
         <EntryRow
-          title="Privacy and sharing"
+          title="Community privacy"
           onPress={() => navigation.navigate('CommunityPrivacy')}
         />
         <EntryRow

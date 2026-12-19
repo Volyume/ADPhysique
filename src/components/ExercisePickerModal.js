@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
   View, StyleSheet, Modal,
-  TouchableOpacity, ScrollView, AccessibilityInfo,
+  TouchableOpacity, ScrollView, AccessibilityInfo, Platform,
 } from 'react-native';
 import Text from './Text';
 // Campaign item 14 (D25): react-native-keyboard-controller outside sheets
@@ -663,7 +663,7 @@ export default function ExercisePickerModal({
   }
 
   return (
-    <Modal visible={visible} animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={showCreate ? () => setShowCreate(false) : onClose}
+    <Modal visible={visible} animationType={reduceMotion ? 'none' : 'slide'} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined} onRequestClose={showCreate ? () => setShowCreate(false) : onClose}
       // 2026-07-11: onShow fires after the modal's native window is actually
       // presented on both platforms (unlike the `visible` prop, which flips
       // the instant we ask for it) -- it is the first point we can trust

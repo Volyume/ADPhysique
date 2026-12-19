@@ -1,9 +1,9 @@
 /**
- * capability/injuryLines.js - the three always-on Injuries & limitations lines
+ * capability/injuryLines.js - the three always-on Injuries and limitations lines
  * (D231, app layout rework, batch 2: Train).
  *
- * These were rows in the "Injuries & limitations" group at the foot of Today
- * (HomeScreen.js). The spec moves them under the Injuries & limitations row on
+ * These were rows in the "Injuries and limitations" group at the foot of Today
+ * (HomeScreen.js). The spec moves them under the Injuries and limitations row on
  * Train, so the logic that computes them lives here once, read by the
  * `useInjuryLines` hook, instead of being copied into a second screen. Nothing
  * about WHEN a line shows changed in the move:
@@ -36,7 +36,7 @@ import { rampMusclesFromPlannedRows, reintroductionRampLine } from './reintroduc
 import { capabilityKnown, loadCapabilityResolveState } from './resolve';
 
 /** The line shown when the capability read failed with no last-known state. */
-export const COULD_NOT_CHECK_LINE = 'Volyume could not check Injuries & limitations just now.';
+export const COULD_NOT_CHECK_LINE = 'Volyume could not check Injuries and limitations just now.';
 
 /** Nothing to say: the shape before the first read and with no signed-in account. */
 export const NO_INJURY_LINES = Object.freeze({

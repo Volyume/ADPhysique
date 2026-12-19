@@ -13,7 +13,8 @@
  *   - one formatter writes every time ("7 am", "7.30 pm") and never "6 PM:30";
  *   - no SectionLabel above a card, the card title is the only title;
  *   - the echo lines and the inline "Saved" line are gone, the toast stays;
- *   - choices are ScalePicker (wrapping), not a horizontal ScrollView;
+ *   - choices are ScalePicker (wrapping), not a horizontal ScrollView; the weekday chips are the kit ChipRow, four then
+ *     three, every chip one width;
  *   - no "we'll" and no product name as the actor;
  *   - while weigh-in reminders are held back the screen states no reminder time, and what is
  *     scheduled is untouched (the schedule calls are the ones the older guards pin).
@@ -78,7 +79,8 @@ describe('F-143 said once', () => {
 
 describe('F-143 choices wrap and the voice is one voice', () => {
   test('hours and days use the wrapping picker, never a clipped horizontal scroller', () => {
-    expect(SRC).toMatch(/<ScalePicker/);
+    // The check-in weekdays moved from ScalePicker to the kit ChipRow in 4 + 3 columns so all seven are one width.
+    expect(SRC).toMatch(/<ChipRow\s+columns=\{4\}/);
     expect(SRC).not.toMatch(/horizontal/);
     expect(SRC).not.toMatch(/ScrollView/);
   });
