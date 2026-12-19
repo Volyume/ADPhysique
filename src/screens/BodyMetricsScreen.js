@@ -50,7 +50,7 @@ import { NavRow, NavGroup } from '../components/NavRow';
 import DisplayFigure from '../components/DisplayFigure';
 import SectionHeader from '../components/SectionHeader';
 import {
-  Role, AddAction, Stat, Stats, HairlineRow,
+  Role, Stat, Stats, HairlineRow,
 } from '../components/progress/PageParts';
 import Button from '../components/Button';
 import SwipeActionsRow from '../components/SwipeActionsRow';
@@ -1321,9 +1321,9 @@ export default function BodyMetricsScreen() {
     // the same action in a panel of its own.
     if (policy.show.chart && chart.ready) return null;
     return (
-      <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
-        <AddAction label="Log weight" onPress={() => openNew('weight')} />
-      </View>
+      <NavGroup>
+        <NavRow first icon="plus" label="Log weight" chevron={false} onPress={() => openNew('weight')} />
+      </NavGroup>
     );
   }
 
@@ -1400,7 +1400,7 @@ export default function BodyMetricsScreen() {
             />
             {note ? <Role role="detail" muted>{note}</Role> : null}
             {policy.show.takeaway && chart.takeaway ? <Role role="body" muted>{chart.takeaway}</Role> : null}
-            {policy.show.actions && formMode !== 'weight' ? <AddAction label="Log weight" onPress={() => openNew('weight')} /> : null}
+            {policy.show.actions && formMode !== 'weight' ? <NavRow inPanel icon="plus" label="Log weight" chevron={false} onPress={() => openNew('weight')} /> : null}
             </View>
           </>
         ) : (

@@ -243,7 +243,8 @@ test('no rows: the title is Leaderboard and the zero-row line stays', async () =
 // counts footer pays none of its own: a second gutter put it, and the headings, at 48 dp.
 test('the board\'s counts footer adds no gutter of its own inside the page', () => {
   const src = require('fs').readFileSync(require('path').resolve(__dirname, '..', 'ChallengeScreen.js'), 'utf8');
-  expect(src).toContain('<Text style={[styles.counts, t.type.bodySm, secondary]}>{countsLine(');
+  // Re-pinned 19 Dec 2026 (design audit r13 W-030): the counts line is the board panel's last BandLine row, not a floating caption.
+  expect(src).toContain('<BandLine text={countsLine(');
   expect(src).toContain('{ paddingHorizontal: side }');
 });
 

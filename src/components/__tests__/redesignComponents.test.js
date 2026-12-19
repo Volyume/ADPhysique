@@ -157,7 +157,8 @@ describe('Card, NavRow, ScreenHeader, SectionLabel', () => {
     expect(card).toBeDefined();
     const s = flat(card);
     expect(s.borderRadius).toBe(dt.round.panel);
-    expect(s.borderWidth).toBe(0);
+    // RE-PINNED 19 Dec 2026 (light audit round 2, U-003): the light panel has a 1 px neutral hairline.
+    expect(s.borderWidth).toBe(1);
     expect(s.shadowOpacity).toBeUndefined();
     expect(s.elevation).toBeUndefined();
   });
@@ -315,7 +316,8 @@ describe('Figures and indicators', () => {
     const part = render(<Ring value={40} max={100} startTick />);
     const circles = part.root.findAllByType('Circle');
     expect(circles).toHaveLength(2);
-    expect(circles[1].props.stroke).toBe(dt.color.amber);
+    // RE-PINNED 19 Dec 2026 (light audit round 2, U-005): the ring fill is the 3:1 `amberGraphic` in light.
+    expect(circles[1].props.stroke).toBe(dt.color.amberGraphic);
     expect(render(<Ring value={40} max={100} />).root.findAllByType('Line')).toHaveLength(0);
   });
 
@@ -324,7 +326,7 @@ describe('Figures and indicators', () => {
     const segs = hosts(r, (n) => n.type === 'View' && flat(n).height === 6);
     expect(segs).toHaveLength(8);
     expect(segs.map((n) => flat(n).backgroundColor)).toEqual([
-      dt.color.ink, dt.color.ink, dt.color.amber, ...Array(5).fill(dt.color.ringTrack),
+      dt.color.ink, dt.color.ink, dt.color.amberGraphic, ...Array(5).fill(dt.color.ringTrack),
     ]);
   });
 

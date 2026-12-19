@@ -15,7 +15,9 @@
  * section of the Community rules.
  */
 import { useEffect, useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
+import Press from '../components/Press';
+import EntryRow from '../components/community/EntryRow';
 import Type from '../components/Type';
 import { useToast } from '../components/Toast';
 import Button from '../components/Button';
@@ -119,22 +121,32 @@ export default function CommunityAppealScreen({ navigation }) {
             accessibilityLabel={t.action}
             accessibilityHint={t.actionHint}
           />
-          <Type role="detail" tone="muted">{breakAtDots(address)}</Type>
+          {/* Design audit r13 V-141: the address is a link, not plain text. */}
+          <Press
+            label={`Write to ${address}`}
+            accessibilityRole="link"
+            onPress={() => Linking.openURL(`mailto:${address}`).catch(() => toast.show(t.mailFailed(address), { variant: 'error' }))}
+            style={styles.addressLink}
+          >
+            <Type role="detail" style={styles.addressText}>{breakAtDots(address)}</Type>
+          </Press>
         </BandBody>
       </Band>
 
-      <Band>
-        <BandBody>
-          <Button
-            title={t.rules}
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            onPress={() => navigation?.navigate?.('CommunityRules')}
-            accessibilityLabel={t.rules}
-          />
-        </BandBody>
+      {/* The way on to the rules is a row of a panel, not a bare text button. */}
+      <Band panel>
+        <EntryRow
+          first
+          title={t.rules}
+          onPress={() => navigation?.navigate?.('CommunityRules')}
+          accessibilityLabel={t.rules}
+        />
       </Band>
     </CommunityScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  addressLink: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
+  addressText: { textDecorationLine: 'underline' },
+});

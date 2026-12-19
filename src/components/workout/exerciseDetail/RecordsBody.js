@@ -150,12 +150,12 @@ export default function RecordsBody({
   return (
     <View testID="volyume-records-body">
       {viewingBefore ? (
-        <Panel tint style={{ marginBottom: pv.space.md }} testID="volyume-records-viewing-before">
+        <Panel style={{ marginBottom: pv.space.md }} testID="volyume-records-viewing-before">
           <Type role="labelStrong">Viewing records from before the reset</Type>
           <Type role="detail" style={{ marginTop: 2 }}>This is a read-only look. Your current records have not changed.</Type>
         </Panel>
       ) : sinceLabel ? (
-        <Panel tint style={{ marginBottom: pv.space.md }} testID="volyume-records-since">
+        <Panel style={{ marginBottom: pv.space.md }} testID="volyume-records-since">
           <Type role="labelStrong">{`Records since ${sinceLabel}`}</Type>
           <Type role="detail" style={{ marginTop: 2 }}>Your history is kept. Only sets from this date count.</Type>
         </Panel>

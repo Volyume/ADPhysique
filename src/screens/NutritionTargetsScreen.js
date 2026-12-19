@@ -1025,7 +1025,10 @@ export default function NutritionTargetsScreen({ navigation, route }) {
             // (it was a 12-inset, 10-radius card a visible 4 px off the cards round it), and "Adjust" is the kit's
             // compact outlined action at the row's end, not a bare icon and word. It opens the form in place.
             <NavGroup>
-              <NavRow first label={summaryLine} action="Adjust" onAction={() => setFormCollapsed(false)} />
+              {/* Round 2 (V-093): who the numbers are for is one panel line that never shares its row with a button (it wrapped
+                  to three lines beside "Adjust"); the action is the panel's last row, the same shape as every other row. */}
+              <NavRow first label={summaryLine} chevron={false} />
+              <NavRow label="Adjust" onPress={() => setFormCollapsed(false)} accessibilityLabel={`Adjust. ${summaryLine}`} />
             </NavGroup>
           ) : null}
 
@@ -1454,7 +1457,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                         figures={joinSep(
                           gramText(`${grams}g`, !!t.redesign),
                           ratio,
-                          percent != null ? `~${percent}% of ${energyUnitLabel(energyUnit)}` : null,
+                          // Round 2 (M-009): the percentage and its unit are held together (no-break spaces), so "kcal" is never left alone on a line.
+                          percent != null ? `~${percent}%\u00A0of\u00A0${energyUnitLabel(energyUnit)}` : null,
                         )}
                         value={percent ?? 0}
                         max={100}

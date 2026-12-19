@@ -69,10 +69,10 @@ describe('CO-3: onward links use the quiet CO-2 link register, not a banner', ()
 
 describe('CO-3: training-only copy, no weight/body/intake references', () => {
   test('Progress link copy names the lift, never a number of kg or a body metric', () => {
-    expect(SOURCE).toContain(
-      "? `See your progress on ${firstPrWithExercise.exerciseName || firstPrWithExercise.exercise || 'that lift'}`"
-    );
-    expect(SOURCE).toContain(": 'See your progress';");
+    // RE-PINNED 2026-12-19 (design round 2, W-005): the lift's name moved to the row's detail line so it cannot wrap an
+    // orphan word at 360; the words stay training-only.
+    expect(SOURCE).toContain("const progressLinkLabel = 'See your progress';");
+    expect(SOURCE).toContain("? (firstPrWithExercise.exerciseName || firstPrWithExercise.exercise || 'that lift')");
   });
 
   test('Coach link copy is the calm, generic "this week\'s review" line', () => {

@@ -2,7 +2,7 @@ import { MIN_INTAKE_DAYS } from '../lib/coachContext';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { formatEnergy, energyUnitLabel } from '../lib/format';
 import { appAlert } from '../components/AppAlert';
-import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, BackHandler } from 'react-native';
+import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, BackHandler, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -49,7 +49,7 @@ import {
 import Button, { TextAction } from '../components/Button';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
-import { LabelValuePair } from '../components/LabelValueRow';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import ScreenHeader from '../components/ScreenHeader';
 import { PageSideContext, usePageSide } from '../components/Page';
 import PromptCard from '../components/PromptCard';
@@ -100,7 +100,9 @@ const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
 // words (the calorie answer's come from coachOutput/checkinVocabulary.js); lib/checkInChipText.js makes both.
 const ENERGY_OPTIONS = scalePickerOptions([
   { value: 1, label: 'Low' },
-  { value: 2, label: 'Below normal' },
+  // Design audit r13 R2 / W-023: "Below normal" wrapped to two and three lines, so the chip prints "Below" (the number
+  // 2 sits under it) and the full phrase stays the spoken name. The stored value is unchanged.
+  { value: 2, label: 'Below normal', short: 'Below' },
   { value: 3, label: 'Normal' },
   { value: 4, label: 'Good' },
   { value: 5, label: 'High' },
@@ -154,24 +156,25 @@ function Question({ label, hint, required = false, children }) {
 /**
  * One line of the quick check-in's summary, as the approved check-in draws it (`src/preview/b/coach/CheckIn.js`):
  * the name in the label type, its value one muted line in the detail type beside it, never bold and never in a
- * second column of its own. The pair is the one label-and-value layout (components/LabelValueRow.js, LabelValuePair):
- * one row at every text size, the value under its name only when the two do not fit. A tick, when the row is a good outcome, follows the value (item 12).
+ * second column of its own. Two columns with a shared left edge for the values (W-024), the value under its name at large text. A tick, when the row is a good outcome, follows the value (item 12).
  */
 function SummaryLine({ label, value, good }) {
   const t = useTheme();
+  const stacked = useStackAtLargeText();
+  // Design audit r13 W-024 (V-095): name and value are a two-column grid with ONE shared left edge for the values
+  // (the name column is one width for both rows), the value left-aligned and wrapping inside its column; at large text
+  // the value drops under its name instead. It was a right-aligned value that fell under its name at 360, read as broken.
   return (
-    <LabelValuePair
-      spoken={`${label}, ${value}`}
-      style={styles.summaryRow}
-      label={<Type role="label">{label}</Type>}
-      value={(
-        <View style={styles.summaryValueWrap}>
-          <Type role="detail" tone="muted" style={styles.summaryValue}>{value}</Type>
-          {/* Item 12: a tick means a good outcome, and only that. */}
-          {good ? <Icon name="check" role="inline" color={t.colors.success} /> : null}
-        </View>
-      )}
-    />
+    <View accessible accessibilityLabel={`${label}, ${value}`} style={[styles.summaryRow, stacked ? styles.summaryRowStacked : styles.summaryRowGrid]}>
+      <View style={stacked ? undefined : styles.summaryName}>
+        <Type role="label">{label}</Type>
+      </View>
+      <View style={styles.summaryValueWrap}>
+        <Type role="detail" tone="muted" style={styles.summaryValue}>{value}</Type>
+        {/* Item 12: a tick means a good outcome, and only that. */}
+        {good ? <Icon name="check" role="inline" color={t.colors.success} /> : null}
+      </View>
+    </View>
   );
 }
 
@@ -181,6 +184,7 @@ function SummaryLine({ label, value, good }) {
  * 19 Dec 2026). Either way a second tap on the chosen answer clears it. What each answer stores is the caller's.
  */
 function Choices({ options, value, onChange, label }) {
+  const narrow = useWindowDimensions().width < 400;
   if (isNumericScale(options)) {
     return (
       <ScalePicker
@@ -197,7 +201,8 @@ function Choices({ options, value, onChange, label }) {
   // "Yes" (or the three calorie answers) share the row evenly instead of hugging their words. Short words share one
   // line; longer answers go two to a line; a sentence-long answer takes the whole line, so no answer is ever cramped.
   const longest = options.reduce((m, o) => Math.max(m, String(o.label != null ? o.label : o.value).length), 0);
-  const columns = longest <= 15 ? options.length : longest <= 24 ? 2 : 1;
+  // Design audit r13 R2: three words of up to 15 letters do not share one 360 row ("Hit your target" wrapped), so on a narrow phone a set whose longest word is over 12 letters stacks one to a line.
+  const columns = narrow && options.length >= 3 && longest > 12 ? 1 : longest <= 15 ? options.length : longest <= 24 ? 2 : 1;
   return (
     <ChipRow
       options={options.map((opt) => {
@@ -1989,7 +1994,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
       {fastEligible && (
         <View style={styles.addMore}>
           <Button
-            variant="tertiary"
+            variant="secondary"
             title="Add more detail"
             onPress={() => { setForceFullWizard(true); setStep(0); }}
             // M4 review: do not let the fast card jump into the wizard
@@ -2046,9 +2051,13 @@ const styles = StyleSheet.create({
 
   summary: { marginTop: S.xl },
   summaryRow: { paddingVertical: S.xs },
-  summaryValueWrap: { flexShrink: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'baseline', columnGap: S.xs },
+  summaryRowGrid: { flexDirection: 'row', alignItems: 'baseline', columnGap: S.md },
+  summaryRowStacked: { gap: S.xxs },
+  // The name column is one width for every row, so the values share a left edge.
+  summaryName: { width: 88 },
+  summaryValueWrap: { flex: 1, minWidth: 0, flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'baseline', columnGap: S.xs },
   // Figures in the value keep their width from row to row (P107: a value column draws its figures tabular).
-  summaryValue: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  summaryValue: { flexShrink: 1, textAlign: 'left', fontVariant: ['tabular-nums'] },
   provenance: { paddingTop: S.xs, paddingBottom: S.sm },
 
   backstopAction: { alignSelf: 'flex-start', marginTop: S.sm },

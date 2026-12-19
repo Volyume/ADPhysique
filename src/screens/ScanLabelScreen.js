@@ -50,6 +50,7 @@ import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import { selection as hapticSelection } from '../lib/haptics';
 import Button from '../components/Button';
+import CameraActions from '../components/food/CameraActions';
 import ModalHeader from '../components/ModalHeader';
 import NetInfo from '@react-native-community/netinfo';
 import { isOcrConfigured, recogniseText, recogniseBlocks } from '../lib/food/ocr';
@@ -322,7 +323,7 @@ export default function ScanLabelScreen({ navigation, route }) {
             onPress={permission === 'denied' ? () => Linking.openSettings() : requestPermission}
             fullWidth={false}
           />
-          <Button title="Type it in instead" variant="tertiary" size="sm" fullWidth={false} onPress={gotoManual} />
+          <Button title="Type it in instead" variant="secondary" fullWidth={false} onPress={gotoManual} />
         </View>
       </SafeAreaView>
     );
@@ -335,7 +336,7 @@ export default function ScanLabelScreen({ navigation, route }) {
         <View style={[styles.fallbackWrap, { paddingHorizontal: side }]}>
           <Icon name="alert-circle-outline" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.fallbackTitle}>No camera available</Type>
-          <Button title="Type it in instead" variant="tertiary" size="sm" fullWidth={false} onPress={gotoManual} />
+          <Button title="Type it in instead" variant="secondary" fullWidth={false} onPress={gotoManual} />
         </View>
       </SafeAreaView>
     );
@@ -430,32 +431,19 @@ export default function ScanLabelScreen({ navigation, route }) {
                 accessibilityElementsHidden={busy}
                 importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'}
               >
-              {onFront ? (
-                <Press label="Skip name" onPress={skipName} style={styles.camLink}>
-                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Skip name</Type></View>
-                </Press>
-              ) : null}
-              {/* C8: quiet, discoverable way back to the name step for this
-                  scan only, when the step was skipped (this time or via the
-                  remembered flag). Never clears the flag. */}
-              {shouldOfferAddNameLink({ step, skipRemembered, busy: false }) ? (
-                <Press label="Add a name" onPress={addNameBack} style={styles.camLink}>
-                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Add a name</Type></View>
-                </Press>
-              ) : null}
-              {/* COMP-022: a barcode heal must never dead-end mid-capture, a
-                  persistent escape that keeps the barcode (the close cross would discard it). */}
-              {prefillBarcode ? (
-                <Press label="Type it in" onPress={gotoManual} style={styles.camLink}>
-                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Type it in</Type></View>
-                </Press>
-              ) : null}
+              <CameraActions
+                actions={[
+                  onFront ? { key: 'skip', title: 'Skip name', onPress: skipName } : null,
+                  // C8: quiet, discoverable way back to the name step for this scan only, when the step was skipped.
+                  shouldOfferAddNameLink({ step, skipRemembered, busy: false }) ? { key: 'name', title: 'Add a name', onPress: addNameBack } : null,
+                  // COMP-022: a barcode heal must never dead-end mid-capture, a persistent escape that keeps the barcode.
+                  prefillBarcode ? { key: 'type', title: 'Type it in', onPress: gotoManual } : null,
+                ]}
+              />
               </View>
             </>
           ) : (
-            <Press label="Type it in" onPress={gotoManual} style={styles.camLink}>
-              <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Type it in</Type></View>
-            </Press>
+            <CameraActions actions={[{ key: 'type', title: 'Type it in', onPress: gotoManual }]} />
           )}
         </View>
       </View>

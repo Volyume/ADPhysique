@@ -87,7 +87,8 @@ describe('Q9, Q11: the plan screen', () => {
   });
   test('Archive programme is offered for the active plan too, behind the confirm', () => {
     expect(DETAIL).not.toContain('{!isActive ? <NavRow label="Archive programme"');
-    expect(DETAIL).toMatch(/<NavRow label="Archive programme" onPress=\{handleArchive\}/);
+    // 2026-12-19 re-pin: the archive row is destructive, last and in its own group (R3).
+    expect(DETAIL).toMatch(/<NavRow first destructive label="Archive programme" onPress=\{handleArchive\}/);
     expect(DETAIL).toContain("'Archive programme?'");
     expect(DETAIL).not.toContain('Copy to my plans');
   });

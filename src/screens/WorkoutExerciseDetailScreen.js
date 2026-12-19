@@ -325,7 +325,14 @@ export default function WorkoutExerciseDetailScreen() {
           2 px above the title), not a larger bespoke Back. */}
       <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <BackLink label={backLabel} spoken={`Back to ${backLabel.toLowerCase()}`} onPress={goBack} testID="volyume-detail-back" />
-        {inWorkout && workoutStartTime ? <SessionClock startTime={workoutStartTime} /> : null}
+        {/* Design round 2 (2026-12-19, W-009): the figure is the live workout's elapsed time, so it wears a clock glyph and
+            shows only inside a workout (it never draws when this opens from Records). */}
+        {inWorkout && workoutStartTime ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs }}>
+            <Icon name="clock" role="inline" color={t.colors.textMuted} />
+            <SessionClock startTime={workoutStartTime} />
+          </View>
+        ) : null}
       </View>
       {/* LOC-1100 (owner: "Build to the PDF", p03 to p05): the exercise name stays in the fixed header at every
           text size, wrapping to two lines (the full name is one tap away), never moved into the scroll. */}
@@ -339,7 +346,7 @@ export default function WorkoutExerciseDetailScreen() {
   let body;
   if (loadState === 'read_failed' || loadState === 'not_found') {
     body = (
-      <View accessibilityLiveRegion="polite">
+      <View accessibilityLiveRegion="polite" style={{ paddingTop: pv.space.xl }}>
         <QuietEmpty
           title="Could not load exercise details"
           text="Could not load this on your device. Try again. Your workout history has not been changed."
@@ -428,9 +435,12 @@ export default function WorkoutExerciseDetailScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.background }} edges={['top', 'bottom']} testID="volyume-exercise-detail">
       {header}
-      <View style={{ paddingHorizontal: side }}>
-        <SegmentedControl options={TABS} value={tab} onChange={setTab} accessibilityLabel="Exercise detail" variant="tabs" />
-      </View>
+      {/* V-036: a failed load has nothing for the tabs to switch between, so they wait for the retry. */}
+      {loadState === 'read_failed' || loadState === 'not_found' ? null : (
+        <View style={{ paddingHorizontal: side }}>
+          <SegmentedControl options={TABS} value={tab} onChange={setTab} accessibilityLabel="Exercise detail" variant="tabs" />
+        </View>
+      )}
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}

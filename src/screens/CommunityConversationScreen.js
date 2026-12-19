@@ -57,7 +57,7 @@ import ReportSheet from '../components/community/ReportSheet';
 import SessionSheet from '../components/community/SessionSheet';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
-import { spacing, radius } from '../styles/theme';
+import { spacing, radius, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import * as haptics from '../lib/haptics';
 import { postDayLabel } from '../components/community/PostCard';
@@ -567,13 +567,12 @@ export default function CommunityConversationScreen({ navigation, route }) {
         {notice}
 
         {closed && !errorCode ? (
-          <Type
-            role="sub"
-            tone="muted"
-            style={[styles.closedLine, { paddingHorizontal: side, borderTopColor: t.colors.borderSubtle }]}
-          >
-            {CONVERSATION_CLOSED_LINE}
-          </Type>
+          // Design audit r13 W-036: the closed notice is a panel on the page, not a line floating at the foot.
+          <View style={{ paddingHorizontal: side, paddingBottom: spacing.md }}>
+            <View style={[styles.closedLine, { backgroundColor: t.colors.surface }]}>
+              <Type role="sub" tone="muted">{CONVERSATION_CLOSED_LINE}</Type>
+            </View>
+          </View>
         ) : null}
 
         {canCompose && !isMinor ? (
@@ -644,7 +643,7 @@ export default function CommunityConversationScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  centre: { flex: 1, justifyContent: 'center' },
+  centre: { flex: 1, justifyContent: 'flex-start' },
   skeletonThread: { flex: 1, justifyContent: 'flex-end', paddingVertical: spacing.lg, gap: spacing.sm },
   bubbleLeft: { alignSelf: 'flex-start' },
   bubbleRight: { alignSelf: 'flex-end' },
@@ -667,7 +666,7 @@ const styles = StyleSheet.create({
   },
   noticeLine: { flex: 1 },
   closedLine: {
-    paddingVertical: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    padding: spacing.lg,
+    borderRadius: redesignTokens.round.panel,
   },
 });

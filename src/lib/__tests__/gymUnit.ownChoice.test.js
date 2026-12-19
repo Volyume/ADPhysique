@@ -54,8 +54,10 @@ describe('Settings > Units', () => {
   const src = read('screens/SettingsUnitsScreen.js');
   test('has a Gym weights choice with Kilograms and Pounds and the separate-from-body-weight line, wired to setGymUnits', () => {
     expect(src).toMatch(/Gym weights/);
-    expect(src).toMatch(/label: 'Kilograms'/);
-    expect(src).toMatch(/label: 'Pounds'/);
+    // RE-PINNED 19 Dec 2026 (design audit r13 V-108, layout/copy only): the chips read "kg" and "lb" like the body-weight
+    // choice; the full words stay as the spoken names. The stored values ('kg', 'lbs') are untouched.
+    expect(src).toMatch(/label: 'kg', accessibilityLabel: 'Kilograms'/);
+    expect(src).toMatch(/label: 'lb', accessibilityLabel: 'Pounds'/);
     expect(src).toMatch(/This is separate from body weight\./);
     // RE-PINNED (design audit 2026-12-19, #98): the choice is the shared ChipRow, whose onChange hands over the
     // chosen value as `v`; still the same store setter with the chosen option's value.

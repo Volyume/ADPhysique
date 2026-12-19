@@ -1498,17 +1498,7 @@ export default function PlansScreen({ navigation, route }) {
             </View>
             {progress && progress.total > 0 ? <SegmentBar total={progress.total} done={progress.done} current={progress.current} /> : null}
             {blockAdvice?.action === 'continue' && showPeakWeekNote ? <AttentionLine>{blockAdvice.body}</AttentionLine> : null}
-            </View>
-
-            {/* Design pass round 2 (2026-12-19): a heading sits a section gap below what comes before it, here as
-                everywhere; inside the programme block it was 12 under the week bar. */}
-            <SectionHeader
-              style={styles.headingAfterBlock}
-              title="Workouts"
-              linkLabel="View full plan"
-              onLinkPress={() => navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })}
-            />
-            <WorkoutSequence items={sequence} onOpen={(it) => navigation.navigate('RoutineDetail', { routineId: it.routineId })} />
+            {/* Design round 2 (2026-12-19, V-010): the two starts live inside the programme panel they start from. */}
             {/* B-1 (F-18): once every required session this week is resolved there is no "next workout" to start, and
                 the button becomes the choice, as Today's week-complete hero does. One name, the same as Today's. */}
             {/* Stacked, one filled primary above one outline button (the kit's pair), at every text size. */}
@@ -1529,6 +1519,17 @@ export default function PlansScreen({ navigation, route }) {
               testID="train-start-blank"
             />
             </View>
+            </View>
+
+            {/* Design pass round 2 (2026-12-19): a heading sits a section gap below what comes before it, here as
+                everywhere; inside the programme block it was 12 under the week bar. */}
+            <SectionHeader
+              style={styles.headingAfterBlock}
+              title="Workouts"
+              linkLabel="View full plan"
+              onLinkPress={() => navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })}
+            />
+            <WorkoutSequence items={sequence} onOpen={(it) => navigation.navigate('RoutineDetail', { routineId: it.routineId })} />
           </View>
         ) : (
           <View style={styles.section}>
@@ -1701,7 +1702,7 @@ export default function PlansScreen({ navigation, route }) {
             <NavGroup>
               {activePlan ? (
                 <>
-                  <NavRow first label="Adjust training plan" onPress={() => navigation.navigate('PlanUpdate')} />
+                  <NavRow first label="Adjust training plan" sub="Change goal, days or equipment" onPress={() => navigation.navigate('PlanUpdate')} />
                   <NavRow label="Training blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
                   {/* Moved from the header Manage menu (2026-12-19), so the one list holds them: switch, restart, file. */}
                   <NavRow label="Switch programme" onPress={handleSwitchProgramme} />
@@ -2128,7 +2129,7 @@ const styles = StyleSheet.create({
   body: { marginTop: redesignTokens.space.tabTitleToContent - redesignTokens.space.eyebrowRowInset, gap: redesignTokens.space.sectionGap },
   section: { gap: redesignTokens.space.headingGap },
   headingAfterBlock: { marginTop: redesignTokens.space.sectionGap - redesignTokens.space.headingGap },
-  buttonStack: { gap: redesignTokens.space.sm },
+  buttonStack: { gap: redesignTokens.space.sm, marginTop: spacing.sm },
   weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
 
   // Previous and archived plans, listed in place under their Manage rows (hairline rows, no box).

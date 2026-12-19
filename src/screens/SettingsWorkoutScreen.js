@@ -25,8 +25,9 @@ import { gymUnitFor, kgToLb, lbToKg } from '../lib/gymLoad';
 // The session-length options and what is stored for each (minutes) are unchanged. LOC-970 (D12, owner page 06):
 // the buttons show the bare number and one "Minutes" caption names the unit, instead of "min" on every button.
 const SESSION_LENGTHS = [30, 45, 60, 75, 90];
-// One row of five at normal text; three then two at large text (the app's one pairing switch, useStackAtLargeText).
-const STACKED_PER_ROW = 3;
+// One row of five at normal text; two to a row at large text (the app's one pairing switch, useStackAtLargeText).
+// Round 2 (M-011): two to a row at large text (3 + 2 left the boxes narrow); a lone last box takes its row.
+const STACKED_PER_ROW = 2;
 const R = redesignTokens;
 
 // The five equal choices. Equal widths come from every box being flex 1 in its row, and the short second row at
@@ -59,7 +60,7 @@ function SessionLengthChoices({ value, onChange }) {
                 </Press>
               );
             })}
-            {Array.from({ length: perRow - row.length }, (_, k) => (
+            {Array.from({ length: row.length === 1 && rows.length > 1 ? 0 : perRow - row.length }, (_, k) => (
               <View key={`spacer-${k}`} style={local.box} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none" testID="volyume-session-length-spacer" />
             ))}
           </View>
@@ -180,6 +181,7 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="barbell-outline"
           label="Bar weight"
+          stackControl
           sub="The empty bar on your barbell lifts. Warm-up sets start from it and the plate line under the weight counts it."
           showArrow={false}
           rightElement={
@@ -226,6 +228,7 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="time-outline"
           label="Default rest timer"
+          stackControl
           sub="For exercises without a prescribed rest."
           showArrow={false}
           rightElement={
@@ -417,7 +420,8 @@ const local = StyleSheet.create({
   row: { flexDirection: 'row', gap: R.space.sm },
   box: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', paddingHorizontal: R.space.sm, borderRadius: R.round.button },
   word: { textAlign: 'center' },
-  caption: { textAlign: 'right', marginTop: R.space.xs },
+  // Design audit r13 V-107: the unit caption starts on the row's own left edge (it was right-aligned under the last chip).
+  caption: { marginTop: R.space.xs, alignSelf: 'flex-start' },
   manageRow: { flexDirection: 'row', alignItems: 'center', gap: R.space.md, minHeight: touchTarget.minimum + 8, paddingVertical: R.space.md, paddingHorizontal: R.space.lg },
   manageText: { flex: 1, minWidth: 0 },
 });

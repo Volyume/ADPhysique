@@ -52,13 +52,13 @@ export function resetDateLabel(ms) {
 
 // Design pass round 3 (2026-12-19): the three actions are rows of ONE panel, split by its in-panel hairlines (they were
 // bare blocks on the page with page rules between them). The panel's 16 dp inset is the first and last row's edge.
-function Action({ title, text, button, onPress, disabled, testID, first = false, last = false }) {
+function Action({ title, text, button, onPress, disabled, testID, first = false, last = false, variant = 'secondary', disabledReason }) {
   return (
     <View style={{ paddingTop: first ? 0 : pv.space.lg, paddingBottom: last ? 0 : pv.space.lg }}>
       <Type role="labelStrong">{title}</Type>
       <Type role="sub" tone="muted" style={{ marginTop: 2 }}>{text}</Type>
       <View style={{ marginTop: pv.space.sm }}>
-        <Button variant="secondary" size="md" title={button} fullWidth onPress={onPress} disabled={disabled} testID={testID} />
+        <Button variant={variant} size="md" title={button} fullWidth onPress={onPress} disabled={disabled} disabledReason={disabled ? disabledReason : undefined} testID={testID} />
       </View>
     </View>
   );
@@ -169,16 +169,6 @@ export default function ManageRecordsScreen() {
       <Panel style={{ marginTop: pv.space.sectionGap - spacing.sm }} testID="volyume-manage-actions">
         <Action
           first
-          title={all ? 'Reset records for every exercise' : 'Reset records for this exercise'}
-          text={all
-            ? 'Records start again from today in all exercises. An exercise you reset on its own keeps its own date.'
-            : 'Records start again from today. Your history, graphs and sets stay as they are.'}
-          button={all ? 'Reset all records' : 'Reset records'}
-          onPress={confirmReset}
-          testID="volyume-manage-reset"
-        />
-        <Hairline inPanel />
-        <Action
           title="View records from before the reset"
           text={all
             ? 'A read-only look at earlier records, exercise by exercise. Nothing changes.'
@@ -186,6 +176,7 @@ export default function ManageRecordsScreen() {
           button="View earlier records"
           onPress={viewEarlier}
           disabled={!all && floor <= 0}
+          disabledReason="Nothing has been reset yet, so there are no earlier records to view."
           testID="volyume-manage-view-before"
         />
         {all && exercises ? (
@@ -215,7 +206,24 @@ export default function ManageRecordsScreen() {
           button="Undo reset"
           onPress={undo}
           disabled={!hasMarker}
+          disabledReason="There is no reset to undo."
           testID="volyume-manage-undo"
+          last
+        />
+      </Panel>
+
+      {/* Design round 2 (2026-12-19, V-037/R3): resetting is the one action that removes something, so it sits last, apart, in the destructive style. */}
+      <Panel style={{ marginTop: pv.space.sectionGap - spacing.sm }}>
+        <Action
+          title={all ? 'Reset records for every exercise' : 'Reset records for this exercise'}
+          text={all
+            ? 'Records start again from today in all exercises. An exercise you reset on its own keeps its own date.'
+            : 'Records start again from today. Your history, graphs and sets stay as they are.'}
+          button={all ? 'Reset all records' : 'Reset records'}
+          onPress={confirmReset}
+          testID="volyume-manage-reset"
+          variant="destructive"
+          first
           last
         />
       </Panel>

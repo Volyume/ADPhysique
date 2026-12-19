@@ -452,7 +452,7 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
       expect(code).not.toMatch(/marginLeft:\s*-/);
     }
     // "Log weight" is the shared add action, not a second hand-built copy of it.
-    expect(read('components/progress/ProgressHome.js')).toMatch(/<AddAction label="Log weight"/);
+    expect(read('components/progress/ProgressHome.js')).toMatch(/<NavRow icon="plus" label="Log weight"/); // 2026-12-19 re-pin (V-070/R1): the one door is the last NavRow of the panel
   });
 
   const figureText = (r) => hosts(r, (n) => n.type === 'Text' && [].concat(n.props.children).join('') === '2 of 4')[0];
@@ -477,7 +477,7 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
   test('P4: a divider sits between the two figures, and only the second carries it', () => {
     const { r } = mountAt(1);
     const first = hosts(r, (n) => n.props.accessibilityLabel === '2 of 4. Workouts done')[0];
-    const second = hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && /Sets? /.test(n.props.accessibilityLabel) && n.props.accessible === true)[0];
+    const second = hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && /Sets?[ ,]/.test(n.props.accessibilityLabel) && n.props.accessible === true)[0];
     expect(second).toBeDefined();
     expect(flat(first).borderLeftWidth ?? 0).toBe(0);
     expect(flat(second).borderLeftWidth).toBeGreaterThan(0);
@@ -495,7 +495,7 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
 
   test('P4 at 2.0x: the figures stack one to a row, so there is no divider to draw', () => {
     const { r } = mountAt(2);
-    const second = hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && /Sets? /.test(n.props.accessibilityLabel) && n.props.accessible === true)[0];
+    const second = hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && /Sets?[ ,]/.test(n.props.accessibilityLabel) && n.props.accessible === true)[0];
     expect(flat(second).borderLeftWidth ?? 0).toBe(0);
     expect(flat(second).flexBasis).toBe('100%');
   });

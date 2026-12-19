@@ -361,5 +361,5 @@ const styles = StyleSheet.create({
   cell: { flex: 1, minWidth: 0 },
   cellValue: { marginTop: 1 },
   track: { height: 4, backgroundColor: pv.color.track, borderRadius: 2, overflow: 'hidden', marginTop: pv.space.fine },
-  fill: { height: '100%', backgroundColor: pv.color.amber },
+  fill: { height: '100%', backgroundColor: pv.color.amberGraphic },
 });

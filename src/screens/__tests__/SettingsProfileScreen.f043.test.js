@@ -175,7 +175,8 @@ describe('source: no hand-sized icon, no second privacy sentence', () => {
   test('Ionicons is gone and every icon is the shared Icon role', () => {
     expect(src).not.toMatch(/Ionicons/);
     expect(src).not.toMatch(/size=\{\d+\}/);
-    expect(src).toMatch(/import Icon from '\.\.\/components\/Icon'/);
+    // Re-pinned 19 Dec 2026 (design audit r13 V-110): the row icon tiles are gone, so the screen draws no icon at all.
+    expect(src).not.toMatch(/<Icon\b/);
   });
   test('only one SENSITIVE_NOTES line is drawn', () => {
     expect((src.match(/\{SENSITIVE_NOTES\./g) || [])).toHaveLength(1);

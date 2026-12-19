@@ -97,7 +97,7 @@ describe('FoodDetailSheet: the Note field', () => {
     expect(input).toBeTruthy();
     expect(input.props.maxLength).toBe(FOOD_NOTE_MAX_LENGTH);
     expect(input.props.maxLength).toBe(120);
-    expect(input.props.placeholder).toBe('Anything worth remembering');
+    expect(input.props.placeholder).toBe('Add a note');
     expect(input.props.multiline).toBeFalsy();
     expect(JSON.stringify(tree.toJSON())).toContain('Note');
   });

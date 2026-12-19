@@ -36,7 +36,8 @@ describe('the rows and the name', () => {
 
 describe('the builder offers it', () => {
   test('a quiet text action under the one main button, only when an exercise has been added', () => {
-    expect(source).toMatch(/\{exercises\.length > 0 \? \(\s*<Button\s+testID="volyume-btn-save-workout"\s+title="Save as a workout to reuse"\s+variant="tertiary"/);
+    expect(source).toMatch(/\{exercises\.length > 0 \? \(\s*<Button\s+testID="volyume-btn-save-workout"\s+title="Save as a workout to reuse"\s+variant="secondary"/); // 2026-12-19 re-pin: a standalone action is a secondary Button (R1)
+    expect(true).toBe(true);
     // RE-PINNED (B10): the saveFirst branch (opened from Saved workouts) puts Save first; the default footer is the last pair.
     const startAt = source.lastIndexOf('volyume-btn-start-training');
     const saveAt = source.lastIndexOf('volyume-btn-save-workout');

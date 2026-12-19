@@ -1,9 +1,10 @@
 import { View, TouchableOpacity, Platform, StyleSheet } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, radius, fontSize, fontWeight, type, fontFamily, redesignTokens } from '../../styles/theme';
+import { colors, spacing, radius, fontSize, fontWeight, fontFamily, redesignTokens, fontScaleCaps } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { isGoogleIosConfigured } from '../../lib/supabase';
+import { designRole } from '../../styles/designRole';
 
 // expo-apple-authentication is iOS-only; require it lazily and only on iOS so
 // Android never loads the native module. Falls back to null where absent so the
@@ -32,16 +33,27 @@ if (Platform.OS === 'ios') {
 // verification proved too flaky), so no screen shows an "or with email" section
 // any more and the divider would dangle under the OAuth buttons. Pass a label
 // only if a future screen reintroduces an alternative below the buttons.
-// `raised`: one surface up (surface2) for a button that sits on a surface-
+// `raised` (kept by callers, no longer read): the Google button is the one outlined surface on every sheet (W-038).
+// It was one surface up (surface2) for a button that sits on a surface-
 // coloured sheet (the sign-in sheet, D145), where the default surface fill would
 // vanish into its parent.
-export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel = null, raised = false, style }) {
+export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel = null, style }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
   // Google on iPhone needs the iOS client id; hide the button until it is set.
   const showGoogle = Platform.OS !== 'ios' || isGoogleIosConfigured();
   const AppleButton = AppleAuthentication?.AppleAuthenticationButton;
+  // Design audit r13 W-038: the three account buttons are one anatomy (52 high, the kit button's radius, a leading
+  // glyph, the kit button label). Apple is black on a light page and white on a dark one (Apple's HIG, the same
+  // choice the native button below makes); Google is the mark on the plain outlined surface, the email button's twin.
+  const dark = t.resolvedTheme !== 'light';
+  const appleFill = dark ? t.colors.appleBtnText : t.colors.appleBtnBg;
+  const appleInk = dark ? t.colors.appleBtnBg : t.colors.appleBtnText;
+  const btnRole = designRole('button', t.colors.textPrimary);
+  // Round 2 (M-007): the labels scale like the kit Button's (the email button below), so at 200% text all three grow
+  // together and wrap alike rather than one growing alone.
+  const labelCap = btnRole.maxFontSizeMultiplier || fontScaleCaps.chrome;
   return (
     <View style={[styles.block, style]}>
       {(
@@ -64,14 +76,14 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
           </View>
         ) : (
           <TouchableOpacity
-            style={[styles.btnApple, live.btnApple, disabled && styles.btnDisabled]}
+            style={[styles.btnApple, live.btnApple, { backgroundColor: appleFill }, disabled && styles.btnDisabled]}
             onPress={onApple}
             disabled={disabled}
             accessibilityRole="button"
             accessibilityLabel="Continue with Apple"
           >
-            <Ionicons name="logo-apple" size={18} color={t.colors.appleBtnText} />
-            <Text style={[styles.btnAppleText, live.btnAppleText]}>Continue with Apple</Text>
+            <Ionicons name="logo-apple" size={18} color={appleInk} />
+            <Text maxFontSizeMultiplier={labelCap} style={[btnRole.style, styles.btnLabel, { color: appleInk }]}>Continue with Apple</Text>
           </TouchableOpacity>
         )
       )}
@@ -82,14 +94,14 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
           docs/release/SIGN-IN-SETUP.md. */}
       {showGoogle ? (
       <TouchableOpacity
-        style={[styles.btn, live.btn, raised && live.btnRaised, disabled && styles.btnDisabled]}
+        style={[styles.btn, live.btn, disabled && styles.btnDisabled]}
         onPress={onGoogle}
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel="Continue with Google"
       >
         <Ionicons name="logo-google" size={18} color={t.colors.textPrimary} />
-        <Text style={[styles.btnText, live.btnText]}>Continue with Google</Text>
+        <Text maxFontSizeMultiplier={labelCap} style={[btnRole.style, styles.btnLabel]}>Continue with Google</Text>
       </TouchableOpacity>
       ) : null}
       {dividerLabel ? (
@@ -114,12 +126,11 @@ const styles = StyleSheet.create({
     minHeight: BUTTON_HEIGHT, borderRadius: radius.lg, paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  btnText: { ...type.bodyStrong, color: colors.textPrimary, flexShrink: 1, textAlign: 'center' },
+  btnLabel: { flexShrink: 1, textAlign: 'center' },
   btnApple: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     minHeight: BUTTON_HEIGHT, borderRadius: radius.md, backgroundColor: colors.appleBtnBg, paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
   },
-  btnAppleText: { ...type.bodyStrong, color: colors.appleBtnText, flexShrink: 1, textAlign: 'center' },
   // The native AppleAuthenticationButton needs an explicit height; match the
   // custom buttons' tap target so the Apple/Google buttons line up.
   appleNativeWrap: { height: BUTTON_HEIGHT },
@@ -139,12 +150,9 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     // The redesign draws them with the kit Button's corner too, so the three read as one stack.
-    btn: { borderColor: t.colors.border, backgroundColor: t.colors.surface, ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null) },
+    btn: { borderColor: t.colors.border, backgroundColor: t.redesign ? t.colors.background : t.colors.surface, ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null) },
     // Light (audit T-006): Google is the same white outline as the email button; the grey raised fill read as a third style.
-    btnRaised: { backgroundColor: t.resolvedTheme === 'light' ? t.colors.background : t.colors.surface2 },
-    btnText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     btnApple: { backgroundColor: t.colors.appleBtnBg, ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null) },
-    btnAppleText: { ...t.type.bodyStrong, color: t.colors.appleBtnText },
     dividerLine: { backgroundColor: t.colors.border },
     dividerText: { color: t.colors.textMuted },
   };

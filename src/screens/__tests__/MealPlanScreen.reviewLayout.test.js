@@ -175,6 +175,8 @@ describe('F-276: one macro format and one main action', () => {
     const foot = src.slice(src.indexOf('F-276: ONE main action'), src.indexOf('Meal-swap sheet'));
     expect((foot.match(/<PrimaryButton\b/g) || []).length).toBe(2); // the day and the week form of the same slot
     expect(foot).not.toMatch(/<SecondaryButton\b/);
-    expect((foot.match(/<TextAction\b/g) || []).length).toBe(4);
+    // 2026-12-19 re-pin (design round 2, R1): the foot's other actions are NavRow rows of the Ready-to-add panel, not text actions.
+    expect((foot.match(/<TextAction\b/g) || []).length).toBe(0);
+    expect((foot.match(/<NavRow\b/g) || []).length).toBe(4);
   });
 });

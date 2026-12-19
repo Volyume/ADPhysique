@@ -84,6 +84,7 @@ export default function WaterRow({
         <HintCaption
           text="Hold to add 500 ml."
           onDismiss={onDismissHint}
+          crossless
           style={styles.waterHint}
         />
       ) : null}

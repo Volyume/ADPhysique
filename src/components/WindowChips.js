@@ -13,7 +13,7 @@
  * second control on the same screen, such as a card's own window, passes this.
  * Off by default, so every other caller is unchanged.
  */
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Chip from './Chip';
 import { colors, spacing, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -28,7 +28,10 @@ export default function WindowChips({
   const live = buildLiveStyles(t);
   // Large text (L-003, L-004): three or more windows wrap two to a line, each chip the same width, rather than
   // running their labels into one another on a single row.
-  const large = useStackAtLargeText() && windows.length > 2;
+  // Design round 2 (2026-12-19, R2): four windows do not fit one row below 400 wide without a label wrapping ("3 months"),
+  // so on a narrow phone they take the same two-to-a-line layout as large text.
+  const { width } = useWindowDimensions();
+  const large = (useStackAtLargeText() && windows.length > 2) || (windows.length >= 4 && width < 400);
   return (
     <View style={[styles.row, large && styles.rowLarge]} accessibilityRole="tablist">
       {windows.map((w) => {

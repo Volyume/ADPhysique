@@ -236,13 +236,16 @@ export default function CoachHeldHistoryScreen({ navigation }) {
             contradicting the sentence directly above it. The empty state now
             states the unlock condition instead of routing to a gate. The
             check-in gate itself is untouched. */}
+        {/* Round 2 (V-100): the empty state is the kit panel's content, not a floating headline and paragraph. */}
         {isEmpty && (
-          <EmptyState
-            icon="calendar"
-            title="No entries yet"
-            text="After your first weekly check-in, each week's decisions will appear here, including what stayed the same. You can check in any time: a check-in now keeps your targets the same while your coach builds a baseline from a few days of training and weigh-ins."
-            compact
-          />
+          <Card padding="lg" style={styles.week}>
+            <EmptyState
+              icon="calendar"
+              title="No entries yet"
+              text="After your first weekly check-in, each week's decisions will appear here, including what stayed the same. You can check in any time: a check-in now keeps your targets the same while your coach builds a baseline from a few days of training and weigh-ins."
+              compact
+            />
+          </Card>
         )}
 
         {/* Design audit 2026-12-19 (#36): the count heads the list it counts, instead of trailing it as an orphan line. */}

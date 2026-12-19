@@ -94,7 +94,9 @@ describe('the allergen chips lie in an even two-column grid', () => {
     const shown = texts(tree);
     expect(shown).not.toContain('Cereals containing gluten');
     expect(shown).not.toContain('Sulphur dioxide and sulphites');
-    expect(shown).toContain('Cereals with gluten');
+    // RE-PINNED 19 Dec 2026 (design audit r13 R2, display copy only): the chip reads "Gluten" so it is one line in a half chip at 360;
+    // the tag and the full FSA wording (the accessible label, asserted below) are unchanged.
+    expect(shown).toContain('Gluten');
     expect(shown).toContain('Sulphites');
     // The accessible name keeps the full legal wording.
     const labels = allergenChips(tree).map((c) => c.props.accessibilityLabel);

@@ -96,7 +96,7 @@ export default function CommunityGroupCreateScreen({ navigation, route }) {
               label="Group name"
               value={name}
               onChangeText={(v) => setName(v.slice(0, GROUP_NAME_MAX))}
-              placeholder="e.g. Monday leg day crew"
+              placeholder="e.g. Leg day crew"
               well
               accessibilityLabel="Group name"
             />

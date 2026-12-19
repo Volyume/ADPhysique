@@ -97,7 +97,9 @@ describe('flag on (LOC-852): Card is the flat panel on ONE light palette', () =>
       expect(theme.resolvedTheme).toBe('light');
       expect(flat.backgroundColor).toBe(live().colors.surface);
       expect(flat.borderRadius).toBe(theme.redesignTokens.round.panel);
-      expect(flat.borderWidth).toBe(0);
+      // RE-PINNED 19 Dec 2026 (light audit round 2, U-003): the light panel carries a 1 px `panelEdge` hairline.
+      expect(flat.borderWidth).toBe(1);
+      expect(flat.borderColor).toBe(theme.redesignTokens.color.panelEdge);
       NO_SHADOW_KEYS.forEach((k) => expect(flat[k]).toBeUndefined());
     },
   );
@@ -107,8 +109,9 @@ describe('flag on (LOC-852): Card is the flat panel on ONE light palette', () =>
     let tree;
     act(() => { tree = create(<Card tone="error"><Text>content</Text></Card>); });
     const flat = StyleSheet.flatten(tree.toJSON().props.style);
-    expect(flat.borderWidth).toBe(0);
-    expect(flat.borderColor).toBe(live().colors.borderSubtle);
+    // RE-PINNED 19 Dec 2026 (U-003): the hairline is the neutral panelEdge, never a tone colour.
+    expect(flat.borderWidth).toBe(1);
+    expect(flat.borderColor).toBe(theme.redesignTokens.color.panelEdge);
   });
 
   test('toggling the stored theme choice re-renders the mounted Card with the SAME colours', () => {

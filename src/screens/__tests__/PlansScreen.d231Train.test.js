@@ -657,10 +657,11 @@ describe('D231 Train: the order and the cut text', () => {
       'Upper Lower Split',          // plan name
       'Week 2 of 6',                // block position
       '4 workouts per week',
+      // 2026-12-19 re-pin: Start workout now sits inside the programme panel (V-010), before the Workouts heading.
+      'Start workout',
       'Workouts',
       'View full plan',
       'Upper A',                    // the sequence
-      'Start workout',
       'Heads up for next week',     // the block advisor, compact
       'Volume',
       'Weekly sets per muscle',
@@ -1268,7 +1269,7 @@ describe('D231 Train: Your setup and the Injuries and limitations lines moved fr
     withAdvice(CONTINUE_ADVICE());
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
-    pressByLabel(tree, 'Adjust training plan');
+    pressByLabel(tree, 'Adjust training plan. Change goal, days or equipment'); // 2026-12-19: the row now carries a sub line
     expect(nav.navigate).toHaveBeenCalledWith('PlanUpdate');
     // The generic offer line is not drawn when nothing is set (the row is self-explanatory); a live summary is.
     const hyt = findByLabel(tree, /^Injuries and limitations$/).filter((n) => typeof n.props.onPress === 'function');

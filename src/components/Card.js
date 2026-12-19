@@ -94,7 +94,11 @@ export default function Card({
   // one screen, so under the redesign those keys resolve to the panel's own. Tighter keys (xs, sm, hair) and
   // 'none' are still honoured for the few nested boxes that need them.
   const padKey = redesign && padding === 'md' ? 'lg' : padding;
-  const pad = padKey === 'none' ? 0 : (spacing[padKey] ?? spacing.lg);
+  // Round 2 light audit U-003: in LIGHT the panel gets a 1 px hairline (the `panelEdge` token) so it separates from the
+  // white page (the grey fill alone is 1.09:1). The edge takes 1 px out of the inset so text stays on the 16 inset. Dark unchanged.
+  const panelEdge = redesign && t.resolvedTheme === 'light' && !borderless && !accent && true;
+  const pad0 = padKey === 'none' ? 0 : (spacing[padKey] ?? spacing.lg);
+  const pad = panelEdge && pad0 > 0 ? pad0 - 1 : pad0;
   const panelCorner = redesign && (radiusKey === 'md' || radiusKey === 'lg' || radiusKey === 'xl');
   const cardStyle = [
     styles.base,
@@ -113,6 +117,7 @@ export default function Card({
       ...(t.resolvedTheme === 'light' && !redesign ? t.shadow.card : null),
     },
     (borderless || redesign) && styles.borderless,
+    panelEdge && { borderWidth: 1, borderColor: redesignTokens.color.panelEdge },
     // alpha.mid so the accent reads as a border, not a fill (replaces the
     // old `accent + '55'` hex concat via the withAlpha helper).
     accent && !borderless && { borderColor: withAlpha(accent, alpha.mid) },

@@ -656,7 +656,8 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
     // The figure and the bar paint the tone of the growth range, never error or warning.
     expect(lastFigureInput().volumeByMuscle.biceps).toMatchObject({ workingSets: 27, status: 'focus_range', color: colors.success });
     const bar = tree.root.findAll((n) => typeof n.type === 'function' && n.props.value === 27 && n.props.rangeStart !== undefined)[0];
-    expect(bar.props).toMatchObject({ rangeStart: 2, rangeEnd: 42, bandStart: 20, bandEnd: 30, max: 42, fillColor: colors.success });
+    expect(bar.props).toMatchObject({ rangeStart: 2, rangeEnd: 42, bandStart: 20, bandEnd: 30, max: 42 });
+    expect(bar.props.fillColor).toBeUndefined(); // 2026-12-19 re-pin (W-013): the bar is neutral; the colour is the row's dot
   });
 
   test('the same 27 sets on a muscle the plan did not raise read as Above the usual range, described and not blamed', async () => {
@@ -757,8 +758,10 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
     // D204 addendum 3: a surface describes. The gap to the range is visible from the figures.
     expect(text).not.toMatch(/more to reach|\bmore sets\b|\badd\b|consider|you should|try to/i);
     const bar = tree.root.findAll((n) => typeof n.type === 'function' && n.props.value === 25 && n.props.rangeStart !== undefined)[0];
-    expect(bar.props.fillColor).toBe(colors.success); // 25 sets: above normal growth, a growth-range tone
-    expect(bar.props.fillColor).not.toBe(colors.error);
+    // 2026-12-19 re-pin (W-013): the bar is neutral ink; the tone colour is the small dot beside the muscle name.
+    expect(bar.props.fillColor).toBeUndefined();
+    const dots = tree.root.findAll((n) => n.type === 'View' && [].concat(n.props.style).flat(Infinity).some((x) => x && x.backgroundColor === colors.success));
+    expect(dots.length).toBeGreaterThan(0);
   });
 
   test('a row\'s tap opens the band\'s explanation, in the one judgement\'s words (never a caption on every row)', async () => {
@@ -1242,9 +1245,10 @@ describe('D214 (7.4 item 6): the trend card', () => {
     const chart = tree.root.findAll((n) => n.type === 'VolyumeChart')[0];
     const data = chart.props.data;
     expect(data).toHaveLength(4);
-    expect(data[3].color).toBe(colors.textSecondary); // this week so far: never a full-week verdict
-    expect(data[2].color).toBe(colors.success); // 14 sets: Usual range for growth
-    expect(data[0].color).toBe(colors.success); // 10 sets: Usual range for growth
+    // 2026-12-19 re-pin (design round 2, W-013): bars are ink, not verdict colours; the band's colour lives in the dots.
+    expect(data[3].color).toBe(colors.textMuted); // this week so far: never a full-week verdict
+    expect(data[2].color).toBe(colors.textSecondary); // a full week: ink
+    expect(data[0].color).toBe(colors.textSecondary);
   });
 
   test('the takeaway counts LOGGED sets per Monday week, never the credits', async () => {

@@ -2,6 +2,7 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import { colors, fontScaleCaps, spacing, radius, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import InfoTooltip from './InfoTooltip';
 import PressableCard from './PressableCard';
 import SectionHeader from './SectionHeader';
@@ -44,6 +45,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const live = buildLiveStyles(t);
+  const stack = useStackAtLargeText();
   if (!blockProgress || blockProgress.length === 0) return null;
 
   const finishedText = currentMesoWeek?.awaitingDecision ? 'Block finished' : null;
@@ -81,15 +83,31 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
         return (
           <View
             key={p.muscle}
-            style={styles.row}
+            style={[styles.row, stack && styles.rowStacked]}
             accessibilityRole="text"
             accessibilityLabel={`${p.label}: ${p.actual} of ${p.planned} sets so far`}
           >
-            <Text style={[styles.muscle, live.muscle]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>{p.label}</Text>
-            <View style={[styles.barBg, live.barBg]}>
-              <View style={[styles.barFill, live.barFill, { width: `${Math.round(pct * 100)}%` }]} />
-            </View>
-            <Text style={[styles.sets, live.sets]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{`${p.actual} of ${p.planned}`}</Text>
+            {stack ? (
+              // Round 2 (M-015): at large text the muscle and its count share a line above the bar, both at the reading
+              // size (they were held at the chrome cap, 13 beside 2x copy), the muscle free to wrap.
+              <>
+                <View style={styles.rowHead}>
+                  <Text style={[styles.muscleStacked, live.muscle]}>{p.label}</Text>
+                  <Text style={[styles.sets, live.sets, styles.setsStacked]}>{`${p.actual} of ${p.planned}`}</Text>
+                </View>
+                <View style={[styles.barBg, live.barBg, styles.barStacked]}>
+                  <View style={[styles.barFill, live.barFill, { width: `${Math.round(pct * 100)}%` }]} />
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.muscle, live.muscle]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>{p.label}</Text>
+                <View style={[styles.barBg, live.barBg]}>
+                  <View style={[styles.barFill, live.barFill, { width: `${Math.round(pct * 100)}%` }]} />
+                </View>
+                <Text style={[styles.sets, live.sets]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{`${p.actual} of ${p.planned}`}</Text>
+              </>
+            )}
           </View>
         );
       })}
@@ -160,6 +178,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  rowStacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs },
+  rowHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
+  muscleStacked: { flex: 1, minWidth: 0 },
+  setsStacked: { width: undefined, flexShrink: 0 },
+  barStacked: { flex: 0, alignSelf: 'stretch' },
   muscle: {
     width: 88,
     ...type.captionStrong,

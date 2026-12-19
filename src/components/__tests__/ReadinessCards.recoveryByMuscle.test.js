@@ -178,8 +178,16 @@ import { RECOVERY_ESTIMATE_LABEL } from '../../lib/recovery/constants';
 const NOW = Date.now();
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// 2026-12-19 re-pin (design round 2, W-014/V-078): a rating row is its name over its reading (two Text nodes, no middle
+// dot on screen). The tests still say each row as one sentence, so the pair is joined here with the old separator.
+const RATING_NAMES = ['Soreness before sessions', 'Fatigue after sessions', 'Joint discomfort after sessions'];
 function texts(tree) {
-  return tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+  const raw = tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    if (RATING_NAMES.includes(raw[i]) && i + 1 < raw.length) { out.push(`${raw[i]} · ${raw[i + 1]}`); i += 1; } else out.push(raw[i]);
+  }
+  return out;
 }
 // Flag on: the redesign joins a figure to its unit with a no-break space
 // (U+00A0, displayFormat keepFigureWithUnit). Where a test's point is the

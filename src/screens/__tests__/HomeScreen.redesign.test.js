@@ -948,7 +948,7 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     });
     const { tree } = await mountHome({});
     const stat = byTestID(tree, 'today-week-sessions')[0];
-    expect(stat.props.accessibilityLabel).toBe('2 of 4. Workouts done');
+    expect(stat.props.accessibilityLabel).toBe('2 of 4. Workouts'); // 2026-12-19 re-pin: the Today figure label is 'Workouts' so it holds one line at 360
   });
 
   test('D2: "Latest review" is only a COMPLETED decision (the Coach tab and the Today line agree)', async () => {
@@ -985,8 +985,8 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     expect(rowText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check-in\|(In \d+ days|Tomorrow|Check-in is open)/);
     // E1 (no Last workout row) is superseded: the approved frame draws it and the brief asks for it to be reachable.
     const last = byTestID(tree, 'today-last-workout-row')[0];
-    expect(rowText(last)).toBe('Session'); // the fixture row has no minutes or sets, so no facts line
-    expect(flattenText(tree)).toMatch(/Last workout Yesterday/);
+    expect(rowText(last)).toBe('Session|Yesterday'); // 2026-12-19 re-pin: the day is folded into the row detail (no separate meta). The fixture row has no minutes or sets, so no facts line
+    expect(flattenText(tree)).toMatch(/Last workout.*Yesterday/); // 2026-12-19 re-pin: the day sits in the row detail, not the heading meta
     await TestRenderer.act(async () => { last.props.onPress(); });
     expect(nav.navigate).toHaveBeenCalledWith('WorkoutSummary', expect.objectContaining({ workoutId: 'w1', readOnly: true }));
   });
@@ -1191,8 +1191,8 @@ describe('Today, redesigned: the approved frame (LOC-869)', () => {
     useAppStore.setState(PRO_USER);
     planned();
     let mounted = await mountHome({});
-    expect(rowText(byTestID(mounted.tree, 'today-last-workout-row')[0])).toBe('Pull Day|52 min · 20 sets');
-    expect(flattenText(mounted.tree)).toMatch(/Last workout Yesterday/);
+    expect(rowText(byTestID(mounted.tree, 'today-last-workout-row')[0])).toBe('Pull Day|Yesterday · 52 min · 20 sets'); // 2026-12-19 re-pin: the day joins the facts line
+    expect(flattenText(mounted.tree)).toMatch(/Last workout.*Yesterday/); // 2026-12-19 re-pin: the day sits in the row detail, not the heading meta
     TestRenderer.act(() => { mounted.tree.unmount(); });
     currentTree = null;
     restoreFixture();

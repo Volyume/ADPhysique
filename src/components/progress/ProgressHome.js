@@ -41,7 +41,7 @@ import { useToast } from '../Toast';
 import { Ring } from '../Indicators';
 import DisplayFigure from '../DisplayFigure';
 import SectionHeader from '../SectionHeader';
-import { Role, AddAction, CalmNote, Stat, Stats } from './PageParts';
+import { Role, CalmNote, Stat, Stats } from './PageParts';
 import Icon from '../Icon';
 import { ICON_MEANING } from '../../lib/iconMeaning';
 import PressableCard from '../PressableCard';
@@ -265,7 +265,6 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
               : <Role role="body" muted>{body.line}</Role>}
             {/* As the approved normal, calm and flag frames draw it. It is a plain door to Body metrics,
                 which offers "Log weight" itself under calm mode and an open flag (BodyMetricsScreen.d214). */}
-            <AddAction label="Log weight" onPress={go('BodyMetrics', { openNew: 'weight' })} />
           </View>
           {/* C5: photos are body progress, so the door sits with Bodyweight, not under Training this week. */}
           {!visualPillar.suppressed ? (
@@ -276,6 +275,9 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
               onPress={go('ProgressPhotos')}
             />
           ) : null}
+          {/* Design round 2 (2026-12-19, V-070/R1): the one "Log weight" door is the panel's last row, with a plus, not a
+              button floating under the figure. */}
+          <NavRow icon="plus" label="Log weight" onPress={go('BodyMetrics', { openNew: 'weight' })} />
         </NavGroup>
       </View>
 

@@ -197,7 +197,8 @@ export function trainingWeekFigures(workouts, strip) {
     workouts: { value: workouts.value, label: workouts.label, ring: workouts.ring },
     sets: {
       value: formatCount(sets),
-      label: `Sets across ${muscles} muscle${muscles === 1 ? '' : 's'}`,
+      // Design round 2 (2026-12-19, R2): "Sets across 12 muscles" ran to three lines in a half-width stat at 360.
+      label: `Sets, ${muscles} muscle${muscles === 1 ? '' : 's'}`,
     },
   };
 }

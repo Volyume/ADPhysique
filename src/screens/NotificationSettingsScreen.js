@@ -646,13 +646,6 @@ export default function NotificationSettingsScreen({ route }) {
 
   return (
     <SettingsPage title="Reminders" scrollRef={scrollRef}>
-      {/* F-041: the marketing line used to say every notification was local,
-          which is false for Community alerts and sat beside Privacy's "News
-          by email". It now says what is true and where email lives. */}
-      <Type role="sub" tone="muted" style={local.intro}>
-        Volyume never sends marketing notifications. Email is separate and set under Privacy.
-      </Type>
-
       {/* Permission banner. F8 (discoverability audit 2026-08-10): "enable
           them in your device settings" had no way to get there. Mirrors the
           camera-flow pattern already shipped (ScanBarcodeScreen.js,
@@ -715,17 +708,16 @@ export default function NotificationSettingsScreen({ route }) {
             ) : null}
           </>
         )}
+        <SectionNote>
+          Body weight shifts naturally each day with fluid, food, and hormones. Logging every other day at minimum gives your coach enough readings to see the trend. Three or more readings per week opens up the weekly check-in.
+        </SectionNote>
+        {/* C5-P28-03 (D96): the 19:30 backstop rides this same reminder
+            and was named on no screen the user could reach. Disclosure
+            only; what is scheduled, and its ED gates, are unchanged. */}
+        <SectionNote>
+          If the morning gets away from you, a quiet backstop at 7.30 pm offers one more chance that day. It goes quiet as soon as the weight is logged, and it turns off with this reminder.
+        </SectionNote>
       </View>
-      <SectionNote>
-        Body weight shifts naturally each day with fluid, food, and hormones. Logging every other day at minimum gives your coach enough readings to see the trend. Three or more readings per week opens up the weekly check-in.
-      </SectionNote>
-      {/* C5-P28-03 (D96): the 19:30 backstop rides this same reminder
-          and was named on no screen the user could reach. Disclosure
-          only; what is scheduled, and its ED gates, are unchanged. */}
-      <SectionNote>
-        If the morning gets away from you, a quiet backstop at 7.30 pm offers one more chance that day. It goes quiet as soon as the weight is logged, and it turns off with this reminder.
-      </SectionNote>
-
       {/* Check-in (moved here from Coaching reminders, F-039). */}
       <View {...sec('checkin')}><SectionHeader title="Check-in" /></View>
       <View style={[styles.section, live.section]}>
@@ -744,10 +736,12 @@ export default function NotificationSettingsScreen({ route }) {
         {coaching.checkinEnabled && (
           <>
             <SettingsChoice label="Day">
-              {/* Four and three, every chip one width (the short second line is padded with a spacer). */}
+              {/* Design audit r13 R2/R8: seven equal chips on ONE line at 360 and 412 (two-letter labels, the full day name spoken); the row still breaks at large text. */}
               <ChipRow
-                columns={4}
-                options={DAYS.map((d, i) => ({ value: i, label: d, accessibilityLabel: `Check-in day ${d}` }))}
+                columns={7}
+                fillLast
+                chipStyle={local.dayChip}
+                options={DAYS.map((d, i) => ({ value: i, label: d.slice(0, 2), accessibilityLabel: `Check-in day ${d}` }))}
                 value={coaching.checkinDay}
                 onChange={coaching.handleCheckinDay}
                 accessibilityLabel="Check-in day"
@@ -779,16 +773,15 @@ export default function NotificationSettingsScreen({ route }) {
             />
           )}
         />
-      </View>
-      {coaching.checkinEnabled && coaching.lastCheckinMs > 0 ? (
+        {coaching.checkinEnabled && coaching.lastCheckinMs > 0 ? (
+          <SectionNote>
+            Your next check-in will be {formatNextFire(coaching.nextFire)}{coaching.bumped ? ', so your coach has a full week of fresh information to work from' : ''}.
+          </SectionNote>
+        ) : null}
         <SectionNote>
-          Your next check-in will be {formatNextFire(coaching.nextFire)}{coaching.bumped ? ', so your coach has a full week of fresh information to work from' : ''}.
+          You can change the day any time. The next reminder will be at least 7 days after your last check-in so the trend has enough data to be useful.
         </SectionNote>
-      ) : null}
-      <SectionNote>
-        You can change the day any time. The next reminder will be at least 7 days after your last check-in so the trend has enough data to be useful.
-      </SectionNote>
-
+      </View>
       {/* Training, with the two gentle nudges about starting and coming back. */}
       <View {...sec('training')}><SectionHeader title="Training" /></View>
       <View style={[styles.section, live.section]}>
@@ -899,17 +892,16 @@ export default function NotificationSettingsScreen({ route }) {
             />
           )}
         />
+        <SectionNote>
+          Optional reminders to log meals. No streaks and no pressure. Turn any of them off whenever you like.
+          {/* F9 (discoverability audit 2026-08-10): toggleMealReminder
+              persists a switch as on even when permission is denied, but
+              never actually schedules anything -- so the switch looked
+              live with no explanation nearby. One honest line, no
+              behaviour change. */}
+          {permissionStatus === 'denied' ? ' Notifications are disabled in your device settings, so a reminder switched on here will not fire yet.' : ''}
+        </SectionNote>
       </View>
-      <SectionNote>
-        Optional reminders to log meals. No streaks and no pressure. Turn any of them off whenever you like.
-        {/* F9 (discoverability audit 2026-08-10): toggleMealReminder
-            persists a switch as on even when permission is denied, but
-            never actually schedules anything -- so the switch looked
-            live with no explanation nearby. One honest line, no
-            behaviour change. */}
-        {permissionStatus === 'denied' ? ' Notifications are disabled in your device settings, so a reminder switched on here will not fire yet.' : ''}
-      </SectionNote>
-
       {/* SD-15: Community's two notification categories, blob-backed,
           default on -- same row/toggle components and persistence calls
           as the sections above. */}
@@ -983,11 +975,10 @@ export default function NotificationSettingsScreen({ route }) {
             />
           </>
         ) : null}
+        <SectionNote>
+          These arrive when something happens, and never while a wellbeing check is open.
+        </SectionNote>
       </View>
-      <SectionNote>
-        These arrive when something happens, and never while a wellbeing check is open.
-      </SectionNote>
-
       {/* Quiet hours (E2.2): the window every reminder respects. */}
       <View {...sec('quiet')}><SectionHeader title="Quiet hours" /></View>
       <View style={[styles.section, live.section]}>
@@ -1020,14 +1011,14 @@ export default function NotificationSettingsScreen({ route }) {
             />
           </>
         )}
+        {/* Bottom note. F-041: it used to say the reminders needed no server, which is
+            false for Community alerts (sent when something happens). The
+            weekly-cap and Android-channel sentences are unchanged. */}
+        <SectionNote>
+          {`Volyume never sends marketing notifications. Email is separate and set under Privacy. Reminders are set on this phone, and Community alerts are sent when something happens. You can turn any of them off here or in your device settings. To stay unobtrusive, Volyume also caps how many nudges it sends in a week, so an expected one can occasionally be skipped.${Platform.OS === 'android' ? ' Your device groups these into notification channels you can tune in system settings.' : ''}`}
+        </SectionNote>
       </View>
 
-      {/* Bottom note. F-041: it used to say the reminders needed no server, which is
-          false for Community alerts (sent when something happens). The
-          weekly-cap and Android-channel sentences are unchanged. */}
-      <Type role="sub" tone="muted" style={local.bottomNote}>
-        {`Volyume never sends marketing notifications. Reminders are set on this phone, and Community alerts are sent when something happens. You can turn any of them off here or in your device settings. To stay unobtrusive, Volyume also caps how many nudges it sends in a week, so an expected one can occasionally be skipped.${Platform.OS === 'android' ? ' Your device groups these into notification channels you can tune in system settings.' : ''}`}
-      </Type>
       {timePicker.element}
     </SettingsPage>
   );
@@ -1052,16 +1043,15 @@ function ReminderSwitch({ value, onValueChange, accessibilityLabel }) {
   );
 }
 
-// A helper line that belongs to the group above it: plain muted words under
-// the panel, with no hairline over it that would read as the next row.
+// A helper line that belongs to the group above it. Design audit r13 R6 (V-116, W-032): it is the LAST ROW of that
+// group's panel (the panel's own side padding, a hairline over it), never a paragraph floating between panels.
 function SectionNote({ children }) {
-  return <Type role="sub" tone="muted" style={local.sectionNote}>{children}</Type>;
+  return <Type role="detail" tone="muted" style={local.sectionNote}>{children}</Type>;
 }
 
 const local = StyleSheet.create({
-  intro: { paddingTop: spacing.sm },
+  dayChip: { paddingHorizontal: spacing.xs },
   // A held or shifted weigh-in note sits inside the panel under its switch row, on the panel's own side padding.
   heldNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  sectionNote: { paddingTop: spacing.xs },
-  bottomNote: { paddingTop: spacing.lg },
+  sectionNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
 });

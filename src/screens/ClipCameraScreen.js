@@ -87,7 +87,7 @@
  * later, in case the first arrived before the recorder was running).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Pressable, StyleSheet, BackHandler, Platform, AppState } from 'react-native';
+import { View, Pressable, StyleSheet, BackHandler, Platform, AppState, StatusBar } from 'react-native';
 import Text from '../components/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -178,11 +178,14 @@ function ValueControl({
       testID={testID}
     >
       {/* F-428: one phrase, "Countdown 3 s", not two fragments the pill wraps apart at large text. */}
-      <Text style={captionStyle} maxFontSizeMultiplier={fontScaleCaps.chrome}>
+      <Text style={[captionStyle, styles.valueControlText]} maxFontSizeMultiplier={fontScaleCaps.chrome}>
         {caption}
         {' '}
         <Text style={valueStyle} maxFontSizeMultiplier={fontScaleCaps.chrome}>{value}</Text>
       </Text>
+      {/* Round 2 (U-002): the control reads as a control on any picture: a lit edge, a lighter glass fill and a
+          chevron say "tap to change", the same anatomy as the scanners' on-camera buttons. */}
+      <Ionicons name="chevron-down" size={iconSize.sm} color={CAM.textPrimary} style={styles.shadow} />
     </Pressable>
   );
 }
@@ -930,6 +933,9 @@ export default function ClipCameraScreen({ navigation, route }) {
 
   return (
     <View style={styles.root}>
+      {/* The viewfinder is black in every theme and the status bar floats over it (edge to edge), so its icons are
+          light here whatever the app's theme (round 2, U-001: in light they were dark on black). */}
+      <StatusBar barStyle="light-content" />
       {ready && CameraView ? (
         <CameraView
           ref={cameraRef}
@@ -1289,15 +1295,17 @@ const styles = StyleSheet.create({
     minWidth: GLYPH,
     minHeight: GLYPH,
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
     columnGap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: withAlpha(CAM.textPrimary, alpha.mid),
     backgroundColor: CAM.pill,
   },
+  valueControlText: { flexShrink: 1, textAlign: 'center' },
   hint: { ...SHADOW, color: CAM.textPrimary, textAlign: 'center' },
   hintSub: { ...SHADOW, color: CAM.textPrimary, textAlign: 'center' },
 });

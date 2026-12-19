@@ -17,33 +17,53 @@
  *   columns, the most chips on one line (default: all of them). At large text (useStackAtLargeText) the row breaks
  *   earlier whatever the caller asked: 3 chips stack one to a line, 4 or 5 go two to a line, 6 or more four to a line,
  *   so no label is cut or run into its neighbour at 200% (large-text audit L-003, L-005, L-006, L-008, L-009, L-022, L-023);
+ *   When `columns` is given and the text is large, the row also guarantees (design audit round 2, M-001): at most 2 columns,
+ *   and 1 column when any label would not sit on one line in a 2-column chip (estimated from the measured row width, the
+ *   text scale and the label length). Chips grow in height and a label wraps inside its chip as the last resort, so a
+ *   label never overflows or overlaps its neighbour;
+ *   fillLast, additive (design audit r13 R8): a short last line shares its row between its own chips instead of
+ *   padding to the width of the lines above, so a grid of an odd count ends on one full-width chip, never a lone half;
  *   accessibilityLabel, the group's spoken name;
  *   style, the caller's margin around the row; chipStyle, the caller's extra style on each chip.
  */
-import { View, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Chip from './Chip';
 import { redesignTokens } from '../styles/theme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import useTheme from '../hooks/useTheme';
 
 const GAP = redesignTokens.space.sm;
 
 /**
  * @param {{ options: Array<{ value: any, label: string, accessibilityLabel?: string, disabled?: boolean, testID?: string }>, value: any,
- *   onChange: (v: any) => void, multi?: boolean, columns?: number, accessibilityLabel?: string, style?: any,
+ *   onChange: (v: any) => void, multi?: boolean, columns?: number, fillLast?: boolean, accessibilityLabel?: string, style?: any,
  *   chipStyle?: any, testID?: string }} props
  */
-export default function ChipRow({ options, value, onChange, multi = false, columns, accessibilityLabel, style, chipStyle, testID }) {
+export default function ChipRow({ options, value, onChange, multi = false, columns, fillLast = false, accessibilityLabel, style, chipStyle, testID }) {
   const large = useStackAtLargeText();
+  const t = useTheme();
+  const { fontScale, width: windowWidth } = useWindowDimensions();
+  const [rowWidth, setRowWidth] = useState(0);
   const n = options.length;
   // Large text: the most chips a line can hold before a label wraps mid-word or touches its edge.
   const largeMax = n <= 2 ? n : n === 3 ? 1 : n <= 5 ? 2 : 4;
   const asked = Math.min(columns || n, n);
-  const perLine = Math.max(1, large ? Math.min(asked, largeMax) : asked);
+  let perLine = Math.max(1, large ? Math.min(asked, largeMax) : asked);
+  if (large && columns && perLine > 1) {
+    // Explicit columns at large text: two at most, one when a label would not fit on one line in a 2-column chip.
+    perLine = 2;
+    const avail = rowWidth || Math.max(0, windowWidth - 4 * redesignTokens.space.lg);
+    const chipInner = (avail - GAP) / 2 - 2 * GAP - 4 - (multi ? 24 : 0);
+    const size = (t.type?.label?.fontSize || 13) * Math.min(Number(fontScale) || 1, 2);
+    const needs = (label) => String(label).length * size * 0.6;
+    if (options.some((o) => needs(o.label) > chipInner)) perLine = 1;
+  }
   const lines = [];
   for (let i = 0; i < options.length; i += perLine) lines.push(options.slice(i, i + perLine));
   const isOn = (v) => (multi ? Array.isArray(value) && value.includes(v) : value === v);
   return (
-    <View style={[styles.wrap, style]} accessibilityRole={multi ? undefined : 'radiogroup'} accessibilityLabel={accessibilityLabel} testID={testID}>
+    <View style={[styles.wrap, style]} accessibilityRole={multi ? undefined : 'radiogroup'} accessibilityLabel={accessibilityLabel} testID={testID} onLayout={large && columns ? (e) => setRowWidth(e.nativeEvent.layout.width) : undefined}>
       {lines.map((line, li) => (
         <View key={li} style={styles.line}>
           {line.map((opt) => (
@@ -61,7 +81,7 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
             />
           ))}
           {/* A short last line keeps every chip the width of the lines above it. */}
-          {Array.from({ length: perLine - line.length }, (_, k) => <View key={`pad-${k}`} style={styles.spacer} />)}
+          {fillLast ? null : Array.from({ length: perLine - line.length }, (_, k) => <View key={`pad-${k}`} style={styles.spacer} />)}
         </View>
       ))}
     </View>

@@ -668,14 +668,12 @@ export default function WorkoutHistoryScreen({ navigation }) {
   // showing, plus the control that loads the next page and appends it.
   const listFooter = canShowMore ? (
     <View style={styles.showMoreWrap}>
-      <Type role="detail" tone="muted">
+      <Type role="detail" tone="muted" style={styles.showMoreNote}>
         {`Showing the latest ${workouts.length} of ${completedCount} sessions`}
       </Type>
       <Button
         title="Show more"
         variant="secondary"
-        size="sm"
-        fullWidth={false}
         loading={loadingMore}
         onPress={handleShowMore}
         accessibilityLabel="Show more sessions"
@@ -923,5 +921,6 @@ const styles = StyleSheet.create({
 
   // A3(b) (progress-tab audit 2026-09-24, second pass): the "Show more"
   // footer, below the loaded page when more completed sessions exist.
-  showMoreWrap: { alignItems: 'center', gap: S.sm, paddingTop: S.md },
+  showMoreNote: { textAlign: 'center' },
+  showMoreWrap: { alignItems: 'stretch', gap: S.sm, paddingTop: S.md },
 });

@@ -19,7 +19,7 @@ import ExercisePickerModal from '../components/ExercisePickerModal';
 import Stepper from '../components/Stepper';
 import TextField from '../components/TextField';
 import BottomSheet from '../components/BottomSheet';
-import Card from '../components/Card';
+import { NavRow, NavGroup } from '../components/NavRow';
 import Chip from '../components/Chip';
 import { getAllExercises, createWorkout, getActiveBlock, uid, createWorkoutTemplateFromWorkout } from '../lib/database';
 import SaveWorkoutSheet from '../components/workout/summary/SaveWorkoutSheet';
@@ -43,7 +43,6 @@ import { ToastSlot } from '../components/toastSlot';
 import { logError } from '../lib/errorLog';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import * as haptics from '../lib/haptics';
-import { touchTarget } from '../styles/layout';
 import { DOT_JOIN, unitLabel } from '../lib/format';
 import { gymUnitFor, lbToKg } from '../lib/gymLoad';
 
@@ -398,6 +397,28 @@ export default function BuildWorkoutScreen({ navigation, route }) {
           <View style={styles.emptyGuide} testID="build-workout-empty">
             <Type role="section">Nothing added yet</Type>
             <Type role="sub" tone="muted">Add the exercises you want today, or start blank and add them as you go.</Type>
+            {/* Design round 2 (2026-12-19, W-004/R4): the one primary is the step that makes sense now, adding an
+                exercise; starting blank is the quieter choice under it (the same handler, the same test id). */}
+            <View style={styles.emptyActions}>
+              <Button
+                testID="volyume-btn-add-exercise"
+                title="Add exercise"
+                icon="add"
+                onPress={openPicker}
+                accessibilityLabel="Add exercise"
+              />
+              {!saveFirst ? (
+                <Button
+                  testID="volyume-btn-start-empty"
+                  title="Start blank workout"
+                  icon="play"
+                  variant="secondary"
+                  loading={starting}
+                  onPress={handleSkip}
+                  accessibilityLabel="Start a blank workout and add exercises as you go"
+                />
+              ) : null}
+            </View>
           </View>
         ) : (
           <Text style={[styles.subtitle, live.subtitle]}>Adjust sets, reps, rest and starting weight before you train.</Text>
@@ -513,14 +534,16 @@ export default function BuildWorkoutScreen({ navigation, route }) {
           </View>
         ))}
 
-        <Button
-          testID="volyume-btn-add-exercise"
-          title="Add exercise"
-          icon="add"
-          variant="secondary"
-          onPress={openPicker}
-          accessibilityLabel="Add exercise"
-        />
+        {exercises.length > 0 ? (
+          <Button
+            testID="volyume-btn-add-exercise"
+            title="Add exercise"
+            icon="add"
+            variant="secondary"
+            onPress={openPicker}
+            accessibilityLabel="Add exercise"
+          />
+        ) : null}
 
         {/* Founder 2026-09-11: a blank workout is a blank workout. The
             limited-equipment quick-fill used to sit first, framed as a
@@ -531,17 +554,16 @@ export default function BuildWorkoutScreen({ navigation, route }) {
             plainly that closing it and adding your own exercises is fine.
             Design pass 2026-12-19 (item 4): it sits in a filled kit panel like every other row on the page
             (supersedes "a plain row, no box"); the row inside stays borderless and unfilled. */}
-        <Card padding="none" style={styles.quickFillPanel}>
-        <Press
-          style={styles.quickFillRow}
-          onPress={() => setShowTravelModal(true)}
-          label="Fill this workout with a quick full-body session for limited equipment"
-        >
-          <Icon name="airplane-outline" role="inline" color={t.colors.textSecondary} />
-          <Text style={[styles.quickFillText, live.quickFillText]}>Away from your gym? Fill this with a quick full-body session</Text>
-          <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
-        </Press>
-        </Card>
+        <NavGroup>
+          <NavRow
+            first
+            icon="airplane-outline"
+            label="Away from your gym?"
+            sub="Fill this with a quick full-body session"
+            onPress={() => setShowTravelModal(true)}
+            accessibilityLabel="Fill this workout with a quick full-body session for limited equipment"
+          />
+        </NavGroup>
 
         <View style={{ height: spacing.xxl }} />
       </ScrollView>
@@ -549,13 +571,16 @@ export default function BuildWorkoutScreen({ navigation, route }) {
       {/* LOC-1086: in the flow above the footer, so it never lies over the last row. */}
       <ToastSlot inline navigation={navigation} />
 
+      {saveFirst || exercises.length > 0 ? (
       <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
         {saveFirst ? (
           <>
+            {/* sweep-allow competing-primary: it is primary only once there is an exercise to save, and the saveFirst footer shows no start button beside it. */}
             <Button
               testID="volyume-btn-save-workout"
               title="Save workout"
               icon="bookmark-outline"
+              variant={exercises.length === 0 ? 'secondary' : 'primary'}
               onPress={() => (exercises.length === 0
                 ? toast.show('Add at least one exercise to save a workout.', { variant: 'warning' })
                 : openSaveAsWorkout())}
@@ -574,17 +599,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
           </>
         ) : (
           <>
-        {exercises.length === 0 ? (
-          // sweep-allow competing-primary: the arms of this ternary and of the saveFirst branch above are alternatives, never on screen together; each arm's first button is the screen's one main action.
-          <Button
-            testID="volyume-btn-start-empty"
-            title="Start blank workout"
-            icon="play"
-            loading={starting}
-            onPress={handleSkip}
-            accessibilityLabel="Start a blank workout and add exercises as you go"
-          />
-        ) : (
+        {exercises.length === 0 ? null : (
           // sweep-allow competing-primary: the two start buttons are the arms of one ternary (empty workout or not), never on screen together; each arm's button is the screen's one main action.
           <Button
             testID="volyume-btn-start-training"
@@ -599,10 +614,8 @@ export default function BuildWorkoutScreen({ navigation, route }) {
           <Button
             testID="volyume-btn-save-workout"
             title="Save as a workout to reuse"
-            variant="tertiary"
-            size="sm"
+            variant="secondary"
             icon="bookmark-outline"
-            fullWidth={false}
             onPress={openSaveAsWorkout}
             accessibilityLabel="Save this workout to reuse"
           />
@@ -610,6 +623,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
           </>
         )}
       </View>
+      ) : null}
       <SaveWorkoutSheet
         visible={saveSheetOpen}
         name={saveName}
@@ -715,6 +729,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   emptyGuide: { gap: spacing.xs, paddingVertical: spacing.lg },
+  emptyActions: { gap: spacing.sm, marginTop: spacing.md },
   safe: { flex: 1, backgroundColor: colors.background },
   keyboardAvoid: { flex: 1 },
   scroll: { flex: 1 },
@@ -807,16 +822,6 @@ const styles = StyleSheet.create({
   },
 
   // Travel mode chip + modal
-  // Founder 2026-09-11: a plain row, no border and no fill, so the optional
-  // quick-fill never reads as a box you must pass through.
-  quickFillPanel: { paddingHorizontal: spacing.lg },
-  quickFillRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    minHeight: touchTarget.minimum,
-    alignSelf: 'stretch',
-  },
-  quickFillText: { ...type.label, color: colors.textSecondary, flex: 1 },
   travelTitle: { ...type.title, color: colors.textPrimary },
   travelSub: { ...type.bodySm, color: colors.textSecondary },
   // D156 ruling 7: the two presets sit in their own row above the six kind
@@ -846,7 +851,6 @@ function buildLiveStyles(t) {
     exerciseName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     repSep: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
     footer: { borderTopColor: t.colors.border },
-    quickFillText: { ...t.type.label, color: t.colors.textSecondary },
     travelTitle: { ...t.type.title, color: t.colors.textPrimary },
     travelSub: { ...t.type.bodySm, color: t.colors.textSecondary },
   };

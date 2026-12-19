@@ -219,7 +219,8 @@ describe('F-041 rendered switches: ON is primary, OFF is the muted ink, never am
     for (const sw of switches) {
       const { value, thumbColor } = sw.props;
       seen.add(!!value);
-      expect(thumbColor).toBe(value ? colors.primary : colors.textMuted);
+      // RE-PINNED 19 Dec 2026 (light audit round 2, U-004): the kit Switch draws the OFF knob white on the darker OFF track (the muted ink knob was lost on it); ON stays primary.
+      expect(thumbColor).toBe(value ? colors.primary : colors.onPrimary);
     }
     // The saved state has switches on and off, so both branches were checked.
     expect(seen.has(true)).toBe(true);

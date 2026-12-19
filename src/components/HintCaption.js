@@ -32,9 +32,19 @@ const CROSS_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
  * PromptCard, so it stays beside the words at every text size (it fell to a line of its own at 2.0x, under a
  * caption it no longer squeezes). The words wrap beside it; neither is cut.
  */
-export default function HintCaption({ text, onDismiss, style }) {
+export default function HintCaption({ text, onDismiss, style, crossless = false }) {
   const side = usePageSide();
   const t = useTheme();
+  if (crossless) {
+    // Design round 2 (2026-12-19, V-052): a hint inside a data card carries no stray cross; tapping the words puts it away.
+    return (
+      <Press onPress={onDismiss} label="Got it, dismiss this hint" style={[styles.row, { paddingHorizontal: side }, style]}>
+        <View style={styles.words}>
+          <Type role="sub" tone="muted">{text}</Type>
+        </View>
+      </Press>
+    );
+  }
   return (
     <View style={[styles.row, { paddingHorizontal: side }, style]}>
       <View style={styles.words}>

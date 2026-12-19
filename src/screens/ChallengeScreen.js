@@ -212,7 +212,8 @@ export default function ChallengeScreen({ navigation, route }) {
 
     return (
       <View>
-        <Band style={styles.summary}>
+        {/* Design audit r13 V-133: the title, the score and the draw line are one panel, as every section below it. */}
+        <Band panel style={styles.summary}>
           {/* Design audit 2026-12-19 (#107): the challenge's name in the section role, as on the join screen. */}
           <Type role="section" accessibilityRole="header">{c.title}</Type>
           <Text style={[t.type.label, secondary]}>
@@ -258,7 +259,7 @@ export default function ChallengeScreen({ navigation, route }) {
           <>
             <BandGap />
             <View testID="challenge-coaching-note">
-              <Text style={[t.type.body, { color: t.colors.textSecondary }]}>{COACHING_CARD_BODY}</Text>
+              <Band panel><BandLine text={COACHING_CARD_BODY} /></Band>
             </View>
           </>
         ) : null}
@@ -293,8 +294,9 @@ export default function ChallengeScreen({ navigation, route }) {
                   metricRole="score"
                 />
               ) : null}
+              {/* The counts line is the panel's last row, not a caption floating under it. */}
+              <BandLine text={countsLine(shownBoard.counts, challenge)} />
               </Band>
-              <Text style={[styles.counts, t.type.bodySm, secondary]}>{countsLine(shownBoard.counts, challenge)}</Text>
             </Band>
           </>
         ) : null}
@@ -318,28 +320,39 @@ export default function ChallengeScreen({ navigation, route }) {
           </>
         ) : null}
 
-        <BandGap />
-        <Band panel>
-          {terms ? (
-            <EntryRow
-              first
-              icon="document-text-outline"
-              title="Terms and prizes"
-              onPress={openTerms}
-              accessibilityLabel="Read the challenge terms and prizes"
-            />
-          ) : null}
-          {!closed ? (
-            <EntryRow
-              first={!terms}
-              icon="exit-outline"
-              title="Leave the challenge"
-              destructive
-              disabled={leaving}
-              onPress={confirmLeave}
-            />
-          ) : null}
-        </Band>
+        {terms ? (
+          <>
+            <BandGap />
+            <Band panel>
+              <EntryRow
+                first
+                icon="document-text-outline"
+                title="Terms and prizes"
+                onPress={openTerms}
+                accessibilityLabel="Read the challenge terms and prizes"
+              />
+            </Band>
+          </>
+        ) : null}
+        {/* Design audit r13 R3: leaving is the last panel, under its own heading, the same anatomy as Delete account. */}
+        {!closed ? (
+          <>
+            <BandGap />
+            <Band>
+              <SectionHeader title="Leaving the challenge" />
+              <Band panel>
+                <EntryRow
+                  first
+                  icon="exit-outline"
+                  title="Leave the challenge"
+                  destructive
+                  disabled={leaving}
+                  onPress={confirmLeave}
+                />
+              </Band>
+            </Band>
+          </>
+        ) : null}
       </View>
     );
   }
@@ -385,10 +398,9 @@ const styles = StyleSheet.create({
   postCard: { marginBottom: spacing.lg },
   skeletonScreen: {},
   // CommunityGroupScreen `summary`.
-  summary: { paddingVertical: spacing.md, gap: spacing.xs },
+  summary: { paddingVertical: spacing.lg, gap: spacing.xs },
   scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   // CommunityGroupScreen `togetherTrack` / `togetherFill`: the neutral 2 dp bar.
   track: { height: radius.hair, borderRadius: radius.hair, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.hair },
-  counts: { paddingVertical: spacing.md },
 });

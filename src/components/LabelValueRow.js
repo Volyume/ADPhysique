@@ -16,6 +16,7 @@ import { StyleSheet, View } from 'react-native';
 import Type from './Type';
 import Numeral from './Numeral';
 import { redesignTokens } from '../styles/theme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 /**
  * The one label-and-value layout (LOC-1074, M3 / M5 / M6): a short label and its value are ONE row, the value at the
@@ -24,14 +25,20 @@ import { redesignTokens } from '../styles/theme';
  * stay on one row at 2.0x as the approved frames draw them and a long label still gets its whole width. The Decision's
  * "Your week" (through LabelValueRow) and the check-in's summary lines read this one, so the screens cannot differ.
  *
- * @param {{ label: any, value: any, testID?: string, spoken?: string, style?: any }} props
+ * `stackAtLarge` (additive, design audit round 2, M-013 and M-016): at the large-text switch (useStackAtLargeText) the pair
+ * is always two lines, the label and its value left-aligned under it, so a list of rows has one shape and not a mix of
+ * inline and wrapped ones. Off by default: a row without it is exactly as before.
+ *
+ * @param {{ label: any, value: any, testID?: string, spoken?: string, style?: any, stackAtLarge?: boolean }} props
  *   `label` and `value` are the drawn nodes (text, or text with a tick): the layout owns where they sit, not how they look.
  */
-export function LabelValuePair({ label, value, testID, spoken, style }) {
+export function LabelValuePair({ label, value, testID, spoken, style, stackAtLarge = false }) {
+  const large = useStackAtLargeText();
+  const stacked = stackAtLarge && large;
   return (
-    <View testID={testID} accessible accessibilityLabel={spoken} style={[styles.row, style]}>
+    <View testID={testID} accessible accessibilityLabel={spoken} style={[styles.row, stacked && styles.rowStacked, style]}>
       <View style={styles.label}>{label}</View>
-      <View style={styles.value}>{value}</View>
+      <View style={[styles.value, stacked && styles.valueStacked]}>{value}</View>
     </View>
   );
 }
@@ -41,11 +48,12 @@ export function LabelValuePair({ label, value, testID, spoken, style }) {
  * `accessibilityLabel` is optional: the default reads "label, value", and a row
  * whose value needs a fuller spoken form (a unit read as "a day on average")
  * passes its own.
- * @param {{ label: string, value: string|number, muted?: boolean, plain?: boolean, note?: string|null, testID?: string, accessibilityLabel?: string }} props
+ * @param {{ label: string, value: string|number, muted?: boolean, plain?: boolean, note?: string|null, testID?: string, accessibilityLabel?: string, stackAtLarge?: boolean }} props
  */
-export default function LabelValueRow({ label, value, muted = false, plain = false, note = null, testID, accessibilityLabel }) {
+export default function LabelValueRow({ label, value, muted = false, plain = false, note = null, testID, accessibilityLabel, stackAtLarge = false }) {
   return (
     <LabelValuePair
+      stackAtLarge={stackAtLarge}
       testID={testID}
       spoken={accessibilityLabel || (note ? `${label}, ${value}, ${note}` : `${label}, ${value}`)}
       label={<Type role="label" tone={muted ? 'muted' : 'ink'}>{label}</Type>}
@@ -60,6 +68,8 @@ const styles = StyleSheet.create({
   // flexWrap: the value goes under the label only when the two do not fit one line. `marginLeft: 'auto'` keeps the
   // value at the right edge whether it shares the label's line or sits alone on the next.
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: redesignTokens.space.md, rowGap: redesignTokens.space.xs, paddingVertical: redesignTokens.space.sm },
+  rowStacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', rowGap: 0 },
+  valueStacked: { marginLeft: 0, alignItems: 'flex-start' },
   label: { flexShrink: 1, flexGrow: 1, minWidth: 0 },
   value: { flexShrink: 1, maxWidth: '100%', marginLeft: 'auto', alignItems: 'flex-end' },
   // Plain words in the row's one value size, with tabular digits so a column of figures keeps its edge (AC-3, P-107).

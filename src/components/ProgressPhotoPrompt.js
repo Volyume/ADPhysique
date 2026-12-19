@@ -38,6 +38,7 @@ import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import useAppStore from '../store/useAppStore';
 import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { todayLocalKey } from '../lib/dayKey';
 import { track } from '../lib/telemetry';
 import { logError } from '../lib/errorLog';
@@ -108,6 +109,7 @@ async function recordShown(milestoneId) {
  */
 export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto, onDecided }) {
   const t = useTheme();
+  const stack = useStackAtLargeText();
   const suppressed = usePhotoSuppression();
   const [visible, setVisible] = useState(false);
   // Guards a double-impression: once an impression is recorded for a milestone
@@ -198,11 +200,13 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto, onDecided
         onPress={handleAdd}
         accessibilityLabel="Add a photo"
       />
-      <View style={styles.actions}>
+      {/* Round 2 (M-004): at large text the two quiet choices stack, each the full width, so neither label wraps to three lines. */}
+      <View style={[styles.actions, stack && styles.actionsStacked]}>
         <View style={styles.quiet}>
           <Button
             title="Not now"
             variant="tertiary"
+            size="sm"
             onPress={handleNotNow}
             accessibilityLabel="Not now"
           />
@@ -211,6 +215,7 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto, onDecided
           <Button
             title="Don't ask again"
             variant="tertiary"
+            size="sm"
             onPress={handleOptOut}
             accessibilityLabel="Don't ask again"
           />
@@ -225,5 +230,6 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   headerText: { flex: 1, minWidth: 0, gap: spacing.xs },
   actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.xs },
-  quiet: { flexGrow: 1, flexBasis: 0, minWidth: 120 },
+  actionsStacked: { flexDirection: 'column', flexWrap: 'nowrap' },
+  quiet: { flexGrow: 1, flexBasis: 0, minWidth: 96 },
 });

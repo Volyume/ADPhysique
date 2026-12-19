@@ -386,8 +386,16 @@ const designColorLight = Object.freeze({
   outline: '#7A8187',
   outlineQuiet: '#CFD1D3',
   track: '#DFE1E2',
-  ringTrack: '#E7E8E9',
+  // Round 2 (U-005): the ring track is the panel hairline tone, so an empty or part-filled ring shows on the panel.
+  ringTrack: '#D3D5D7',
   amberTint: '#FFF4DF',
+  // Round 2 light audit (U-003, U-004, U-005), light palette only. `panelEdge`: the 1 px hairline round a grey panel,
+  // so it separates from the white page (1.5:1 on white; the panel fill alone is 1.09:1). `switchOff`: the OFF track of a
+  // switch, 3.07:1 on the #F4F5F5 panel (the pale track was 1.2:1) with a white knob (3.35:1 on it). `amberGraphic`: the
+  // amber for a ring, bar or fill on a light surface, 3.76:1 on the panel and 4.1:1 on white (bright amber is 1.9:1).
+  panelEdge: '#CFD1D3',
+  switchOff: '#878D93',
+  amberGraphic: '#B06F00',
   scrim: 'rgba(25, 27, 30, 0.33)',
   onInk: '#FFFFFF',
   // Quiet "done" mark (a ticked set, a completed workout): the ink fill with a white tick, as drawn.
@@ -423,6 +431,7 @@ const designColorDark = Object.freeze({
   paper: '#1B1B19',
   raised: '#30302C',
   amber: '#F5A623',
+  amberGraphic: '#F5A623',
   outline: '#8A867B',
   outlineQuiet: '#45453F',
   track: '#3A3A35',
@@ -460,6 +469,11 @@ const designColor = Object.freeze({
   get paper() { return activeDesign.paper; },
   get raised() { return activeDesign.raised ?? activeDesign.surface; },
   get amber() { return activeDesign.amber; },
+  // Amber for a ring, bar or fill (round 2, U-005): the same amber in dark, the deeper 3:1 amber in light.
+  get amberGraphic() { return activeDesign.amberGraphic; },
+  // Round 2 (U-003, U-004): light-only panel hairline and switch OFF track; dark has no edge and uses its track tone.
+  get panelEdge() { return activeDesign.panelEdge ?? activeDesign.surface; },
+  get switchOff() { return activeDesign.switchOff ?? activeDesign.track; },
   get outline() { return activeDesign.outline; },
   get outlineQuiet() { return activeDesign.outlineQuiet; },
   get track() { return activeDesign.track; },

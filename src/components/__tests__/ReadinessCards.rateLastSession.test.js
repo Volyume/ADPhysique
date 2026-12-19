@@ -123,8 +123,16 @@ const WAITING_CAPTION = 'These read the soreness you report before a session and
 const AVERAGES_CAPTION = 'Averages of your rated sessions in the last two weeks, the most recent counting most.';
 const ROW_LABELS = ['Soreness before sessions', 'Fatigue after sessions', 'Joint discomfort after sessions'];
 
+// 2026-12-19 re-pin (design round 2, W-014/V-078): a rating row is its name over its reading (two Text nodes, no middle
+// dot on screen). The tests still say each row as one sentence, so the pair is joined here with the old separator.
+const RATING_NAMES = ['Soreness before sessions', 'Fatigue after sessions', 'Joint discomfort after sessions'];
 function texts(tree) {
-  return tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+  const raw = tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    if (RATING_NAMES.includes(raw[i]) && i + 1 < raw.length) { out.push(`${raw[i]} · ${raw[i + 1]}`); i += 1; } else out.push(raw[i]);
+  }
+  return out;
 }
 
 async function flush() {

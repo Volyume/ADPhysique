@@ -173,9 +173,10 @@ export function musclePlainWord(muscleKey) {
  * rule): the `recovery` token solid under 50, at half strength to 74, at
  * edge strength from 75. One hue, graded by how much is left to recover.
  */
-export function muscleRecoveryBarFill(percent, c) {
+export function muscleRecoveryBarFill(percent, c, light = false) {
   if (!(percent >= 50)) return c.recovery;
-  if (percent < 75) return withAlpha(c.recovery, alpha.half);
+  // Round 2 light audit (U-009, T-004): the half-strength stop on the grey panel was 2.6:1; in light it is the solid ink.
+  if (percent < 75) return light ? c.recovery : withAlpha(c.recovery, alpha.half);
   return withAlpha(c.recovery, alpha.edge);
 }
 
@@ -500,7 +501,7 @@ function MuscleRecoveryRow({
   // percent, with its status word beside it.
   const estimatedPercentText = `${percent}% recovered`; // estimated recovery
   const estimatedFillWidth = `${percent}%`; // estimated recovery, the bar's fill
-  const fill = muscleRecoveryBarFill(percent, t.colors);
+  const fill = muscleRecoveryBarFill(percent, t.colors, t.resolvedTheme === 'light');
   // D219: a muscle the plan raised carries its intent on the row (the reason, with this week's
   // sets), so the screen shows the intent beside the recovery and never reads a focus as a fault.
   const intent = extra && (extra.role === 'focus' || extra.role === 'raised')
@@ -531,7 +532,7 @@ function MuscleRecoveryRow({
             the name instead of overlapping it. */}
         <View style={styles.rowTop}>
           <View style={styles.rowTopText}>
-            <LabelValueRow label={name} value={estimatedPercentText} />
+            <LabelValueRow label={name} value={estimatedPercentText} stackAtLarge />
           </View>
           <Icon name={expanded ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
         </View>

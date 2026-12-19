@@ -453,7 +453,8 @@ export default function MyRecipesScreen({ navigation, route }) {
           />
         </View>
       ) : visibleRecipes.length === 0 ? (
-        <View style={{ paddingHorizontal: side }}>
+        // Design round 2 (2026-12-19, R5): the empty state sits in the upper third, not hard against the header.
+        <View style={{ paddingHorizontal: side, paddingTop: redesignTokens.space.sectionGap }}>
           <EmptyState
             icon="restaurant-outline"
             title="Create your first recipe"

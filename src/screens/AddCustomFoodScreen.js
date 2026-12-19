@@ -805,10 +805,8 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           <Button
             title="Add another portion"
             accessibilityLabel="Add another portion, such as 1 slice or 1 mug"
-            variant="tertiary"
-            size="sm"
+            variant="secondary"
             icon="add"
-            fullWidth={false}
             onPress={() => setExtraPortions((list) => [...list, { label: '', grams: '' }])}
             style={styles.addPortion}
           />
@@ -872,7 +870,9 @@ export default function AddCustomFoodScreen({ navigation, route }) {
         />
         {/* D230 4.11: the way to keep a new food without logging it (before
             this, every new food was logged the moment it was saved). */}
-        {isEditMode || savedFood ? null : (
+        {/* Design round 2 (2026-12-19, W-020): while the form cannot be saved the one disabled button carries the reason; the
+            quieter save-only choice appears with the form being valid, not as a second disabled button. */}
+        {isEditMode || savedFood || !canSave ? null : (
           <Button
             title="Save the food"
             accessibilityLabel={isRecipePick ? 'Save the food without adding it to the recipe' : 'Save the food without adding it to the diary'}

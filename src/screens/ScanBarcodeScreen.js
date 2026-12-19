@@ -73,7 +73,8 @@ import { audit } from '../lib/observability';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import ModalHeader from '../components/ModalHeader';
-import Button, { TextAction } from '../components/Button';
+import Button from '../components/Button';
+import CameraActions from '../components/food/CameraActions';
 import BottomSheet from '../components/BottomSheet';
 import TextField from '../components/TextField';
 import useAppStore from '../store/useAppStore';
@@ -322,11 +323,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
             accessibilityLabel={permission === 'denied' ? 'Open Settings' : 'Allow camera'}
             fullWidth={false}
           />
-          <TextAction
-            label="Type it in instead"
-            onPress={gotoManual}
-            accessibilityLabel="Type it in instead"
-          />
+          <Button title="Type it in instead" variant="secondary" fullWidth={false} onPress={gotoManual} accessibilityLabel="Type it in instead" />
         </View>
       </SafeAreaView>
     );
@@ -339,11 +336,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
         <View style={[styles.permissionWrap, { paddingHorizontal: side }]}>
           <Icon name="alert-circle-outline" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.permissionTitle}>No camera available</Type>
-          <TextAction
-            label="Type it in instead"
-            onPress={gotoManual}
-            accessibilityLabel="Type it in instead"
-          />
+          <Button title="Type it in instead" variant="secondary" fullWidth={false} onPress={gotoManual} accessibilityLabel="Type it in instead" />
         </View>
       </SafeAreaView>
     );
@@ -406,26 +399,13 @@ export default function ScanBarcodeScreen({ navigation, route }) {
               <>
               {/* LOC-1016 (L1): a toast sits in the flow of this bottom column, directly above the two links. */}
               <ToastSlot inline navigation={navigation} />
-              <Press
-                label="Enter barcode number"
-                onPress={openManual}
-                style={styles.camLink}
-              >
-                <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-                  <Type role="label" tone="onCamera" maxFontSizeMultiplier={fontScaleCaps.chrome}>Enter barcode number</Type>
-                </View>
-              </Press>
-              {/* F2: a second quiet link, same visual grammar as the manual-entry
-                  one above, for a food with no barcode at all. */}
-              <Press
-                label="No barcode? Scan the label"
-                onPress={gotoLabelScan}
-                style={styles.camLink}
-              >
-                <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-                  <Type role="label" tone="onCamera" maxFontSizeMultiplier={fontScaleCaps.chrome}>No barcode? Scan the label</Type>
-                </View>
-              </Press>
+              {/* Design round 2 (2026-12-19, R1): two equal secondary buttons, the same component as the label scanner's. */}
+              <CameraActions
+                actions={[
+                  { key: 'manual', title: 'Enter number', accessibilityLabel: 'Enter barcode number', onPress: openManual },
+                  { key: 'label', title: 'Scan the label', accessibilityLabel: 'No barcode? Scan the label', onPress: gotoLabelScan },
+                ]}
+              />
               </>
             </View>
           </View>

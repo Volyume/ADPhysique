@@ -11,6 +11,7 @@ import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
 import ChipRow from '../components/ChipRow';
 import Card from '../components/Card';
+import { NavRow } from '../components/NavRow';
 import SectionHeader from '../components/SectionHeader';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import { useToast } from '../components/Toast';
@@ -323,6 +324,10 @@ export default function ChallengeJoinScreen({ navigation, route }) {
       </View>
     );
     const terms = termsLink(c);
+    // Design audit r13 R6: the line under the scoring is the panel's last row, not a paragraph floating below it.
+    const scoreNote = (
+      <Text style={[t.type.bodySm, styles.panelText, styles.rowNext, { borderTopColor: line }, secondary]}>{scoring.note}</Text>
+    );
 
     return {
       content: (
@@ -356,6 +361,7 @@ export default function ChallengeJoinScreen({ navigation, route }) {
           <SectionHeader title="How you score" style={styles.sectionHead} />
           <Card padding="none" style={styles.panel}>
             {scoring.core.map((r, i) => scoreRow(r, i))}
+            {scoring.coaching.length ? null : scoreNote}
           </Card>
           {/* F-435: "with coaching" is said once, over the rows it applies to,
               not on the end of every one of them. */}
@@ -364,12 +370,9 @@ export default function ChallengeJoinScreen({ navigation, route }) {
               <SectionHeader title="With coaching" style={styles.sectionHead} />
               <Card padding="none" style={styles.panel}>
                 {scoring.coaching.map((r, i) => scoreRow(r, i))}
+                {scoreNote}
               </Card>
             </>
-          ) : null}
-          <Text style={[t.type.bodySm, styles.gapText, secondary]}>{scoring.note}</Text>
-          {terms ? (
-            <Button title="Read the full terms" variant="tertiary" onPress={openTerms} style={styles.gap} />
           ) : null}
 
           <SectionHeader title="How you appear on the board" style={styles.sectionHead} />
@@ -399,19 +402,22 @@ export default function ChallengeJoinScreen({ navigation, route }) {
             )}
           </Card>
 
-          {/* The 18+ box sits beside its label inside a borderless panel. */}
-          <Card style={styles.card}>
-            <ConsentCheckboxRow
-              checked={adult}
-              onPress={() => setAdult((v) => !v)}
-              label="I am 18 or over"
-              size="md"
-              variant="inline"
-            />
+          {/* Design audit r13 V-132: the 18+ box, the wording it agrees to and the way to the full terms are ONE panel
+              (the terms are its last row), not a box, a floating paragraph and a bare link. The words are unchanged. */}
+          <Card padding="none" style={[styles.panel, styles.consentPanel]}>
+            <View style={styles.consentCheck}>
+              <ConsentCheckboxRow
+                checked={adult}
+                onPress={() => setAdult((v) => !v)}
+                label="I am 18 or over"
+                size="md"
+                variant="inline"
+              />
+            </View>
+            <Text style={[t.type.bodySm, styles.panelText, styles.rowNext, { borderTopColor: line }, secondary]}>{CHALLENGE_CONSENT_TEXT}</Text>
+            <Text style={[t.type.bodySm, styles.panelText, styles.rowNext, { borderTopColor: line }, secondary]}>{FREE_FOR_LIFE_JOIN_LINE}</Text>
+            {terms ? <NavRow inPanel label="Read the full terms" onPress={openTerms} /> : null}
           </Card>
-
-          <Text style={[t.type.bodySm, styles.consent, secondary]}>{CHALLENGE_CONSENT_TEXT}</Text>
-          <Text style={[t.type.bodySm, styles.gapText, secondary]}>{FREE_FOR_LIFE_JOIN_LINE}</Text>
         </View>
       ),
       main: {
@@ -465,6 +471,8 @@ const styles = StyleSheet.create({
   // The kit rhythm: 24 from the section above to a heading, 12 from the heading to its panel.
   sectionHead: { marginTop: redesignTokens.space.sectionGap },
   panel: { marginTop: redesignTokens.space.headingGap, paddingHorizontal: spacing.lg },
+  consentPanel: { marginTop: redesignTokens.space.sectionGap },
+  consentCheck: { paddingVertical: spacing.xs },
   panelForm: { marginTop: redesignTokens.space.headingGap },
   panelText: { paddingVertical: spacing.md },
   rowNext: { borderTopWidth: StyleSheet.hairlineWidth },

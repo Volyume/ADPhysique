@@ -13,12 +13,14 @@
 
 /**
  * One option as the shared ScalePicker takes it.
- * @param {{ value: string|number, label: string }} opt
+ * `short` (additive, design audit r13 W-023): a shorter word to PRINT on the chip when the full phrase wraps
+ * ("Below" for "Below normal"); the spoken name keeps the full phrase.
+ * @param {{ value: string|number, label: string, short?: string }} opt
  * @returns {{ value: string|number, label: string, accessibilityLabel: string }}
  */
 export function scalePickerOption(opt) {
   if (typeof opt.value === 'number') {
-    return { value: opt.value, label: opt.label, accessibilityLabel: `${opt.label}, ${opt.value} of 5` };
+    return { value: opt.value, label: opt.short || opt.label, accessibilityLabel: `${opt.label}, ${opt.value} of 5` };
   }
   return { value: opt.value, label: opt.label, accessibilityLabel: opt.label };
 }

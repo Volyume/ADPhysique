@@ -229,8 +229,9 @@ describe('F-440: Find people', () => {
       };
     });
     expect(parts.map((p) => p.mode)).toEqual(['gym', 'area', 'like_me', 'might_know']);
-    expect(parts.map((p) => p.first)).toEqual([true, false, false, true]);
-    expect(parts.map((p) => p.gap)).toEqual([false, false, false, true]);
+    // Re-pinned 19 Dec 2026 (design audit r13 W-036): all the doors are ONE panel (one first row, no gap between groups).
+    expect(parts.map((p) => p.first)).toEqual([true, false, false, false]);
+    expect(parts.map((p) => p.gap)).toEqual([false, false, false, false]);
     // Not a card per row any more.
     expect(read('CommunityFindPeopleScreen.js')).not.toMatch(/<Band>\s*<DoorRow/);
   });

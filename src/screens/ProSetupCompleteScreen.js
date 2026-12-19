@@ -301,11 +301,11 @@ export default function ProSetupCompleteScreen({ navigation }) {
               floating tiles. */}
           <Card padding="none" style={styles.readyGrid} accessibilityLabel="Setup summary">
             <View style={[styles.readyItem, live.readyItem]}>
-              <Ionicons name="flame-outline" size={15} color={t.colors.primary} />
+              <View style={styles.readyIcon}><Ionicons name="flame-outline" size={iconSize.md} color={t.colors.primary} /></View>
               <Text style={[styles.readyText, live.readyText]}>Targets saved</Text>
             </View>
             <View style={[styles.readyItem, styles.readyItemNext, live.readyItem]}>
-              <Ionicons name="barbell-outline" size={15} color={t.colors.primary} />
+              <View style={styles.readyIcon}><Ionicons name="barbell-outline" size={iconSize.md} color={t.colors.primary} /></View>
               <Text style={[styles.readyText, live.readyText]}>{hasPlan ? 'Plan ready' : 'Plan pending'}</Text>
             </View>
             <TouchableOpacity
@@ -316,7 +316,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
               accessibilityRole={notifPermissionGranted ? undefined : 'button'}
               accessibilityLabel={notifPermissionGranted ? undefined : 'Reminders off. Enable them any time in Settings.'}
             >
-              <Ionicons name="calendar-outline" size={15} color={t.colors.primary} />
+              <View style={styles.readyIcon}><Ionicons name="calendar-outline" size={iconSize.md} color={t.colors.primary} /></View>
               <Text style={[styles.readyText, live.readyText]}>
                 {notifPermissionGranted ? 'Coach reminders set' : 'Reminders off. Enable them any time in Settings.'}
               </Text>
@@ -666,10 +666,10 @@ const styles = StyleSheet.create({
   // Matched to the wizard's continuous track, drawn full here (setup complete).
   progressTrack: {
     height: 3, borderRadius: radius.hair, backgroundColor: colors.border,
-    overflow: 'hidden', marginBottom: spacing.sm,
+    overflow: 'hidden', marginBottom: spacing.lg,
   },
   progressFill: { width: '100%', height: '100%', borderRadius: radius.hair, backgroundColor: colors.primary },
-  doneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
   doneEyebrow: { ...type.num('label'), color: colors.primary, fontWeight: fontWeight.semibold },
 
   headline: {
@@ -691,8 +691,10 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.minimum,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.md,
   },
+  // W-042: the glyph sits in the step cards' 36 slot, so the summary's words start where the cards' words do.
+  readyIcon: { width: 36, alignItems: 'center' },
   readyItemNext: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
   readyText: { ...type.label, color: colors.textPrimary, flexShrink: 1 },
 

@@ -338,7 +338,7 @@ export default function CommunityGroupChatScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  centre: { flex: 1, justifyContent: 'center', padding: spacing.lg },
+  centre: { flex: 1, justifyContent: 'flex-start', padding: spacing.lg },
   skeletonThread: { flex: 1, justifyContent: 'flex-end', padding: spacing.lg, gap: spacing.sm },
   bubbleLeft: { alignSelf: 'flex-start' },
   bubbleRight: { alignSelf: 'flex-end' },

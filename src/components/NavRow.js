@@ -54,6 +54,9 @@ export function NavRow({
   accessibilityLabel,
   // A row's swipe actions as accessibility actions (src/components/SwipeActionsRow.js); absent, nothing changes.
   accessibilityActions, onAccessibilityAction,
+  // Design round 2 (2026-12-19, R3): a row that removes or resets something draws its words in the error ink, so it never
+  // reads as an additive door. Additive and optional: absent, nothing changes.
+  destructive = false,
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
@@ -81,7 +84,7 @@ export function NavRow({
       <>
         {leading || (icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null)}
         <View style={styles.navRowText}>
-          <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{label}</Text>
+          <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={destructive ? [label_.style, { color: t.colors.error }] : label_.style}>{label}</Text>
           {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designDetail]}>{sub}</Text> : null}
         </View>
         {/* Design audit 2026-12-19 (#1): a row with its own action draws no chevron. Inside the body it sat left of
@@ -178,7 +181,8 @@ export function NavGroup({ children, style }) {
   if (t.redesign) {
     return (
       <NavGroupContext.Provider value>
-        <View style={[styles.designGroup, { backgroundColor: t.colors.surface }, style]}>{children}</View>
+        {/* Round 2 light audit (U-003): the same 1 px hairline as Card in light only (the edge takes 1 px of the inset). */}
+        <View style={[styles.designGroup, { backgroundColor: t.colors.surface }, t.resolvedTheme === 'light' ? { borderWidth: 1, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: redesignTokens.space.lg - 1 } : null, style]}>{children}</View>
       </NavGroupContext.Provider>
     );
   }

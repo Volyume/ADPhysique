@@ -17,10 +17,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Button from '../components/Button';
+import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
 import Numeral from '../components/Numeral';
 import Page from '../components/Page';
-import HeaderAction from '../components/HeaderAction';
+import { NavRow, NavGroup } from '../components/NavRow';
 import ScreenHeader from '../components/ScreenHeader';
 import SectionLabel from '../components/SectionLabel';
 import Type from '../components/Type';
@@ -214,29 +215,20 @@ export default function BlockReflectionScreen({ navigation, route }) {
     )
     : '';
 
-  const playStory = data ? (
-    // COMP-005: this analytic screen gains the story as its front door.
-    // RecapStory used to be a ProgressStack route and this screen is
-    // ProfileStack, so the bare navigate was silently dropped and the
-    // block recap was inert (D95, AUDIT-ROUTES 6 row 2). D231 (batch 4):
-    // the Progress tab is gone and RecapStory is registered in this
-    // stack, so it is a plain in-stack push and Back returns here.
-    // Kit pass 2: the bare triangle is the kit link with its word. Design audit
-    // 2026-12-19 (#66): in the header it is the kit's header action, as on every screen.
-    <HeaderAction
-      ink
-      plain
-      icon="play"
-      label="Play story"
-      accessibilityLabel="Play story"
-      onPress={() => { hapticSelection(); navigation.navigate('RecapStory', { variant: 'block', mesocycleId, blockName: data.meso?.name }); }}
-    />
-  ) : null;
+  // COMP-005: this analytic screen gains the story as its front door.
+  // RecapStory used to be a ProgressStack route and this screen is
+  // ProfileStack, so the bare navigate was silently dropped and the
+  // block recap was inert (D95, AUDIT-ROUTES 6 row 2). D231 (batch 4):
+  // the Progress tab is gone and RecapStory is registered in this
+  // stack, so it is a plain in-stack push and Back returns here.
+  // Round 2 (V-101, W-043): the story door is a row in a panel under the facts it retells (the same NavRow every
+  // list uses), not a boxed action in the header beside Back.
+  const playStory = () => { hapticSelection(); navigation.navigate('RecapStory', { variant: 'block', mesocycleId, blockName: data.meso?.name }); };
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'left', 'right']}>
       <Page
-        header={<ScreenHeader variant="stack" title="Block review" onBack={() => navigation.goBack()} right={playStory} />}
+        header={<ScreenHeader variant="stack" title="Block review" onBack={() => navigation.goBack()} />}
       >
         {loading && (
           <View style={styles.skeletons}>
@@ -299,6 +291,12 @@ export default function BlockReflectionScreen({ navigation, route }) {
             </View>
             </View>
 
+            <View style={styles.storyDoor}>
+              <NavGroup>
+                <NavRow first label="Play story" accessibilityLabel="Play story" onPress={playStory} />
+              </NavGroup>
+            </View>
+
             {/* FB-16 (D96): these rows are the best estimated max per exercise
                 WITHIN this block (database.js's blockBestByExercise), never
                 compared against a prior block, a prior best or any record
@@ -358,9 +356,11 @@ export default function BlockReflectionScreen({ navigation, route }) {
                 the Train tab's block card, where the Home block sheet already
                 sends it. F-245: this is the screen's ONE solid primary. */}
             <View style={styles.next}>
-              <Type role="body" tone="muted">
-                Your recovery week is done, so the next step is choosing your next block. Nothing starts on its own.
-              </Type>
+              <Card>
+                <Type role="body" tone="muted">
+                  Your recovery week is done, so the next step is choosing your next block. Nothing starts on its own.
+                </Type>
+              </Card>
               <Button
                 title="Choose next block"
                 variant="primary"
@@ -399,5 +399,6 @@ const styles = StyleSheet.create({
   sectionTitle: { flexShrink: 1 },
   ledgerLine: { paddingVertical: S.sm },
   bestSession: { marginTop: S.sectionGap },
+  storyDoor: { marginTop: S.sectionGap },
   next: { marginTop: S.sectionGap, gap: S.lg },
 });

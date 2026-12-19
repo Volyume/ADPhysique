@@ -1499,7 +1499,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   // engine reason.
                   const chosen = explainSelection(routineExercise.selectionReason);
                   const why = chosen ?? getExerciseWhyThis(exercise.name, exercise.subregion);
-                  return why ? <Type role="detail" tone="muted" numberOfLines={2} style={styles.exerciseWhy}>{why}</Type> : null;
+                  return why ? <Type role="detail" tone="muted" numberOfLines={1} style={styles.exerciseWhy}>{why}</Type> : null;
                 })()}
                 {/* T2-32 (D112 R5, closes audit T2-32): the plan-view marker
                     for a row conflicted with the user's capability rules.

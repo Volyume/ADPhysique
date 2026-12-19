@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, useWindowDimensions, Share } from 'react-native';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import T from '../components/Type';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -360,6 +361,7 @@ export default function MealPlanScreen({ navigation, route }) {
   // screens, recomputed on layout change (rotation / split-screen) rather than
   // frozen at module load.
   const { height: windowHeight } = useWindowDimensions();
+  const stackLarge = useStackAtLargeText();
   const swapListMaxHeight = Math.min(360, Math.round(windowHeight * 0.6));
 
   const [loading, setLoading] = useState(true);
@@ -1378,7 +1380,7 @@ export default function MealPlanScreen({ navigation, route }) {
             {dayWeightStates.length ? (
               // Design audit 2026-12-19 (#39): the label sits above one ChipRow of equal chips, so "Mixed" is never
               // left alone on a second line. Mixed is a state shown, not a choice: pressing it does nothing.
-              <View style={styles.weightRow}>
+              <View style={[styles.weightRow, stackLarge && styles.weightRowDay]}>
                 <FeatureSeen feature="raw_cooked_toggle" />
                 <T role="detail" tone="muted">Show weights</T>
                 <ChipRow
@@ -1512,7 +1514,8 @@ export default function MealPlanScreen({ navigation, route }) {
                               onLongPress={() => canSwap && handleFlagFood(slot.slot, foodKey, it.name)}
                               style={styles.itemRow}
                             >
-                              <T role="body" style={styles.grow} numberOfLines={1} ellipsizeMode="tail">{`${formatNumber(shown.grams)} g ${shown.name}`}</T>
+                              {/* Round 2 (M-002): a food name wraps to a second line, it is never cut with an ellipsis. */}
+                              <T role="body" style={styles.grow}>{`${formatNumber(shown.grams)} g ${shown.name}`}</T>
                               {canSwap ? <Icon name="swap-horizontal" role="inline" color={t.colors.textMuted} /> : null}
                             </Press>
                             {weighAsListed(foodKey, it.name) ? (
@@ -1640,16 +1643,17 @@ export default function MealPlanScreen({ navigation, route }) {
               ) : (
                 <PrimaryButton label="Add this week" onPress={handleLogWeek} loading={busy} />
               )}
+              {/* Design round 2 (2026-12-19, W-015/R1): the four quiet doors are the rows of this panel, not bold words in a line. */}
               <View style={styles.quietActions}>
-                <TextAction label="Refresh meals" onPress={handleRegenerate} disabled={busy} accessibilityLabel="Refresh meals" />
-                <TextAction label="Shopping list" onPress={openGroceryList} disabled={busy} accessibilityLabel="Shopping list" />
+                <NavRow first inPanel label="Refresh meals" chevron={false} onPress={busy ? undefined : handleRegenerate} accessibilityLabel="Refresh meals" />
+                <NavRow inPanel label="Shopping list" onPress={busy ? undefined : openGroceryList} accessibilityLabel="Shopping list" />
                 {!isDayPlan && planDayCount > 1 ? (
-                  <TextAction label="Repeat day" onPress={openRepeatDay} disabled={busy} accessibilityLabel="Repeat this day onto another day" />
+                  <NavRow inPanel label="Repeat day" onPress={busy ? undefined : openRepeatDay} accessibilityLabel="Repeat this day onto another day" />
                 ) : null}
-                <TextAction
+                <NavRow
+                  inPanel
                   label={isDayPlan ? 'Create week' : 'Create day'}
-                  onPress={isDayPlan ? handleGenerateWeek : handleGenerateDay}
-                  disabled={busy}
+                  onPress={busy ? undefined : (isDayPlan ? handleGenerateWeek : handleGenerateDay)}
                   accessibilityLabel={isDayPlan ? 'Create a week instead' : 'Create one day instead'}
                 />
               </View>
@@ -2021,6 +2025,8 @@ const styles = StyleSheet.create({
   dayKcal: { flexShrink: 1, textAlign: 'right' },
   // Raw and Cooked sit side by side under their label (they stacked one per line, design audit 2026-12-19 round 2).
   weightRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
+  // Round 2 (M-002): the day's "Show weights" label sits above its chips, so the chips keep the whole row at large text.
+  weightRowDay: { flexDirection: 'column', alignItems: 'stretch' },
   weightLabel: { flexBasis: '100%' },
   // The two per-ingredient chips and the day-wide chips share one width, so Raw and Cooked sit even.
   weightChip: { minWidth: 96, justifyContent: 'center' },
@@ -2043,7 +2049,7 @@ const styles = StyleSheet.create({
   mealActions: { flexDirection: 'row', gap: S.sm, paddingTop: S.sm },
   totalsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: S.sm },
   totalsText: { flexShrink: 1, textAlign: 'right' },
-  quietActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
+  quietActions: { marginTop: S.xs },
   swapOption: { paddingVertical: S.md, gap: S.xs, minHeight: 56, justifyContent: 'center' },
   absent: { gap: S.xs, paddingTop: S.sm },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm },

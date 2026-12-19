@@ -178,12 +178,13 @@ describe('Training this week', () => {
   test('with a plan: "2 of 4" and a ring; the sets and the muscles from the strip', () => {
     const f = trainingWeekFigures({ value: '2 of 4', label: 'Workouts done', ring: [2, 4] }, { loggedSets: 1624, musclesWorked: 9 });
     expect(f.workouts).toEqual({ value: '2 of 4', label: 'Workouts done', ring: [2, 4] });
-    expect(f.sets).toEqual({ value: '1,624', label: 'Sets across 9 muscles' });
+    // RE-PINNED 2026-12-19 (design round 2, R2): the label was shortened so it fits one or two lines at 360.
+    expect(f.sets).toEqual({ value: '1,624', label: 'Sets, 9 muscles' });
   });
 
   test('without a plan: the plain count and no ring; one muscle is singular', () => {
     const f = trainingWeekFigures({ value: '1', label: 'Workouts this week', ring: null }, { loggedSets: 6, musclesWorked: 1 });
     expect(f.workouts).toEqual({ value: '1', label: 'Workouts this week', ring: null });
-    expect(f.sets.label).toBe('Sets across 1 muscle');
+    expect(f.sets.label).toBe('Sets, 1 muscle');
   });
 });

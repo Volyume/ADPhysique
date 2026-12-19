@@ -13,7 +13,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'WorkoutSummaryScreen.
 
 describe('D139 item 5: one word for a workout, on WorkoutSummaryScreen', () => {
   test('the save affordance says "workout", never "template"', () => {
-    expect(source).toContain('title="Save this workout to reuse"');
+    expect(source).toContain('label="Save this workout to reuse"'); // 2026-12-19 re-pin: the save is a NavRow row, not a Button title
     expect(source).toContain('accessibilityLabel="Save this workout to reuse"');
     expect(source).not.toContain('Save as workout template');
   });

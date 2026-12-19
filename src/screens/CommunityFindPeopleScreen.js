@@ -38,17 +38,6 @@ import {
   doorsFor, doorLine, doorZeroState, findPeople, hasProfile, COMMUNITY_DISCIPLINE_LABELS,
 } from '../lib/community';
 
-/** The glyph for each door, in the language the rest of Community uses. */
-const GLYPH = {
-  gym: 'business-outline',
-  area: 'location-outline',
-  like_me: 'barbell-outline',
-  // Task 8: same ribbon the discipline cohort rows use.
-  same_discipline: 'ribbon-outline',
-  partners: 'people-outline',
-  might_know: 'git-network-outline',
-};
-
 /**
  * Where a door that cannot work yet sends you. Gym and area are typed on
  * the profile editor; same_discipline too (task 8: the discipline picker
@@ -110,7 +99,7 @@ function DoorRow({ door, count, onPress, first }) {
   return (
     <EntryRow
       first={first}
-      icon={GLYPH[door.mode] ?? 'people-outline'}
+      // Design audit r13 V-143: no leading glyph, as the equivalent rows on the Hub and in Settings draw none here.
       title={title}
       subtitle={line}
       onPress={onPress}
@@ -230,13 +219,13 @@ export default function CommunityFindPeopleScreen({ navigation }) {
         renderItem={({ item, index }) => {
           // The doors are one group of hairline rows; "People you might know"
           // is the second group, a gap apart, and starts without a hairline.
-          const startsGroup = index === 0 || item.mode === 'might_know';
-          const endsGroup = index === doors.length - 1 || doors[index + 1]?.mode === 'might_know';
+          // Design audit r13 V-143: ONE panel; the footnote below is its last row (the footer carries the panel's foot).
+          const startsGroup = index === 0;
+          const endsGroup = false;
           // Design audit 2026-12-19 (#2): each group of doors is one filled panel (r12, 16 inset), as on every tab.
           // The list is virtualised, so each row draws its own slice of the panel.
           return (
             <View>
-              {index > 0 && item.mode === 'might_know' ? <BandGap /> : null}
               <View
                 style={[
                   styles.slice,
@@ -258,9 +247,11 @@ export default function CommunityFindPeopleScreen({ navigation }) {
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         ListFooterComponent={joined ? (
-          <Type role="detail" tone="muted" style={styles.explain}>
-            {FOLLOW_CONNECT_EXPLAINER}
-          </Type>
+          <View style={[styles.slice, styles.sliceLast, { backgroundColor: t.colors.surface }]}>
+            <View style={[styles.explain, { borderTopColor: redesignTokens.color.lineInPanel }]}>
+              <Type role="detail" tone="muted">{FOLLOW_CONNECT_EXPLAINER}</Type>
+            </View>
+          </View>
         ) : null}
         contentContainerStyle={listContent(side)}
         onEndReachedThreshold={0.4}
@@ -285,5 +276,5 @@ const styles = StyleSheet.create({
   slice: { paddingHorizontal: redesignTokens.space.lg },
   sliceFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
   sliceLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
-  explain: { marginTop: spacing.lg },
+  explain: { paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
 });

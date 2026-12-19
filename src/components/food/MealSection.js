@@ -237,7 +237,7 @@ export default function MealSection({
             <Type
               role="detail"
               tone="muted"
-              numberOfLines={1}
+              numberOfLines={2}
               style={styles.detail}
               accessibilityLabel={`${oldNames.length ? `Includes ${oldNames.join(' and ')}. ` : ''}${subtotalText ? `${spokenEnergy(slotKcal, energyUnit)}, ${formatNumber(slotProtein)} ${plural(slotProtein, 'gram')} of protein` : ''}`.trim()}
             >

@@ -104,7 +104,7 @@ describe('SetRowSheet, the note', () => {
     const field = input(tree);
     expect(field.props.value).toBe('Belt on, left knee a touch sore.');
     expect(field.props.multiline).toBe(true);
-    expect(field.props.placeholder).toBe('Anything worth remembering');
+    expect(field.props.placeholder).toBe('Add a note');
     expect(field.props.accessibilityLabel).toBe('Note for this set');
     expect(allText(tree)).toContain('Note for this set');
     expect(allText(tree)).toContain('Save note');

@@ -421,7 +421,8 @@ export default function CommunityPostScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  centre: { flex: 1, justifyContent: 'center', padding: spacing.lg },
+  // Design audit r13 R5: the error state sits in the upper third under the title, not the middle of the page.
+  centre: { flex: 1, justifyContent: 'flex-start', padding: spacing.lg },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xl },
   skeletonRows: { paddingHorizontal: spacing.lg },
 });

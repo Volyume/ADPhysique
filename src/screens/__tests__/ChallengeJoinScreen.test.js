@@ -36,6 +36,8 @@ jest.mock('../../store/useAppStore', () => {
   fn.getState = () => mockStore;
   return { __esModule: true, default: fn };
 });
+// 19 Dec 2026 (design audit r13 W-031): the screen now draws a kit NavRow, which pulls in expo-haptics.
+jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(), ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }) => children,
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -64,6 +66,7 @@ jest.mock('../../components/Button', () => (props) => {
   const React = require('react');
   return React.createElement('Button', props);
 });
+jest.mock('../../components/NavRow', () => ({ NavRow: (props) => require('react').createElement('NavRow', props) }));
 jest.mock('../../components/ConsentCheckboxRow', () => (props) => {
   const React = require('react');
   return React.createElement('ConsentCheckboxRow', props);
@@ -92,7 +95,8 @@ function allText(r) {
   return r.root.findAll((n) => typeof n.type === 'string' || typeof n.type === 'function')
     .flatMap((n) => n.children.filter((c) => typeof c === 'string')).join(' | ');
 }
-const button = (r, title) => r.root.findAll((n) => n.props && n.props.title === title && n.props.onPress)[0];
+// 19 Dec 2026 (design audit r13 W-031): the terms way is a NavRow (its words are `label`), the rest are Buttons (`title`).
+const button = (r, title) => r.root.findAll((n) => n.props && (n.props.title === title || n.props.label === title) && n.props.onPress)[0];
 const tick = (r) => r.root.findAll((n) => n.props && n.props.label === 'I am 18 or over' && n.props.onPress)[0];
 const nameInput = (r) => r.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Your first name and initial' && n.props.onChangeText)[0];
 
@@ -493,7 +497,7 @@ describe('F-435: header, panels, reasons, one main action', () => {
     expect((src.match(/variant="emphatic"/g) || [])).toHaveLength(1);
     expect(src).not.toMatch(/modeBtn|borderWidth|type\.caption|TouchableOpacity|components\/TextInput/);
     expect(src).toMatch(/<BackHeader title="Gym challenge" onBack=\{notNow\} \/>/);
-    expect(src).toMatch(/<Card style=\{styles\.card\}>\s*<ConsentCheckboxRow[\s\S]*?variant="inline"/);
+    expect(src).toMatch(/<Card padding="none" style=\{\[styles\.panel, styles\.consentPanel\]\}>\s*<View style=\{styles\.consentCheck\}>\s*<ConsentCheckboxRow[\s\S]*?variant="inline"/);
     expect(src).toMatch(/\{CHALLENGE_CONSENT_TEXT\}/);
     expect(src).toMatch(/\{FREE_FOR_LIFE_JOIN_LINE\}/);
   });

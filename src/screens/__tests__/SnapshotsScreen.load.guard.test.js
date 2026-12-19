@@ -4,6 +4,8 @@ import { create, act } from 'react-test-renderer';
 
 let focusCallback = null;
 
+// 19 Dec 2026: SnapshotsScreen now draws the kit EmptyState (Button -> haptics), so expo-haptics is stubbed here.
+jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(), ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback) => {
     focusCallback = callback;

@@ -17,6 +17,7 @@ import useTheme from '../hooks/useTheme';
 import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import { ARCHETYPE_OPTIONS, archetypeEmphasis, archetypeEmphasisLabel } from '../lib/trainingArchetypes';
 import { textWidth } from '../lib/textWidth';
+import { fontFamily } from '../styles/fontFamily';
 
 // Redesigned path (LOC-742 Step 8, review item 62): the half-width card's own
 // padding and border, in dp, taken off its width to find the room a title has.
@@ -104,8 +105,10 @@ function buildLiveStyles(t) {
   return {
     card: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     cardSelected: { borderColor: t.colors.primary, backgroundColor: withAlpha(t.colors.primary, alpha.ghost) },
-    name: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    desc: { ...t.type.caption, color: t.colors.textSecondary },
-    error: { ...t.type.caption, color: t.colors.error },
+    // Design audit r13 W-040: the title is the 13 px label in its semibold face (one line at 360: "Upper-body density"),
+    // the line under it the 13 px small body (the kit's floor for copy that runs to a sentence), never the 11 px caption.
+    name: { ...t.type.label, fontFamily: fontFamily.semibold, color: t.colors.textPrimary },
+    desc: { ...t.type.bodySm, color: t.colors.textSecondary },
+    error: { ...t.type.bodySm, color: t.colors.error },
   };
 }

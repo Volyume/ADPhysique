@@ -111,7 +111,7 @@ function whenLabel(createdAt) {
   return Number.isFinite(ms) ? calendarRelativeLabel(ms) : '';
 }
 
-export default function CommunityModerationScreen() {
+export default function CommunityModerationScreen({ navigation } = {}) {
   const t = useTheme();
   const toast = useToast();
   const { me, loading: meLoading } = useCommunityMe();
@@ -270,6 +270,8 @@ export default function CommunityModerationScreen() {
             icon="shield-outline"
             title="Moderators only"
             text="Only moderators can open this."
+            actionLabel="Go back"
+            onAction={() => navigation?.goBack?.()}
           />
         </View>
       </SafeAreaView>

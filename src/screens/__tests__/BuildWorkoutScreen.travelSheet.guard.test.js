@@ -74,22 +74,18 @@ describe('BuildWorkoutScreen quick session equipment sheet guard', () => {
     // icon stays neutral textSecondary, never amber -- so the pattern
     // accepts either the static or the live spelling.
     // RE-POINTED (LOC-918, piece 7b): the glyph is the shared Icon at the inline role, not an Ionicons with a literal size.
-    expect(source).toMatch(/<Icon name="airplane-outline" role="inline" color=\{(?:t\.)?colors\.textSecondary\} \/>/);
+    // 2026-12-19 re-pin: the row is a kit NavRow (icon="airplane-outline"); the NavRow draws the neutral icon itself.
+    expect(source).toMatch(/<NavRow\s+first\s+icon="airplane-outline"/);
     // Founder 2026-09-11: the limited-equipment quick-fill is an optional
     // shortcut, not a chooser a blank workout must pass through. It is a
     // neutral-text row (itself no border, no fill) that, since the 2026-12-19
     // design pass (item 4, supersedes the founder's "no box" layout ruling),
     // sits inside one filled kit panel; it renders AFTER
     // the "Add exercise" action, never before the exercise list.
-    expect(source).toContain('quickFillText: { ...type.label, color: colors.textSecondary, flex: 1 }');
-    const rowStyleAt = source.indexOf('quickFillRow: {');
-    expect(rowStyleAt).toBeGreaterThan(-1);
-    const rowStyle = source.slice(rowStyleAt, source.indexOf('},', rowStyleAt));
-    expect(rowStyle).not.toMatch(/borderWidth|backgroundColor/);
-    expect(source).toMatch(/<Card padding="none" style=\{styles\.quickFillPanel\}>\s*<Press\s+style=\{styles\.quickFillRow\}/);
-    expect(source).not.toMatch(/quickFillText: \{[\s\S]*color: colors\.primary/);
+    // 2026-12-19 re-pin (design round 2): the row is a kit NavRow in a NavGroup, so the old quickFill styles are gone.
+    expect(source).not.toContain('quickFillRow');
     const addAt = source.indexOf('testID="volyume-btn-add-exercise"');
-    const rowAt = source.indexOf('style={styles.quickFillRow}');
+    const rowAt = source.indexOf('icon="airplane-outline"');
     const listAt = source.indexOf('{exercises.map((item, index) =>');
     expect(addAt).toBeGreaterThan(-1);
     expect(rowAt).toBeGreaterThan(addAt);

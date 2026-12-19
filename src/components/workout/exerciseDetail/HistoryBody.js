@@ -31,7 +31,7 @@ import { CHART_RANGES, paddedScale, withEdgeLabels } from '../../../lib/exercise
 import { plural } from '../../../lib/displayFormat';
 import { lockupSet } from '../../exercise/detailFormat';
 import {
-  Panel, Hairline, Section, TextBtn, SetCell, Figure, trim, weightText, setText, useLargeText,
+  Panel, Hairline, Section, SetCell, Figure, trim, weightText, setText, useLargeText,
 } from './parts';
 
 const FIRST_PAGE = 4;
@@ -98,10 +98,31 @@ function SessionRow({ session, units, expanded, onToggle, first, focused, onLayo
           {session.notes.length > 0 ? <Type role="sub" tone="muted" style={{ marginTop: pv.space.sm }}>{session.notes.join(' · ')}</Type> : null}
           {/* Merge of the two exercise detail screens: the old Progress-side history row opened its session's summary. */}
           {onOpenSession && session.workoutId ? (
-            <Button variant="tertiary" size="sm" fullWidth={false} title="Open session" accessibilityLabel={`Open the ${session.dateLabel} session`} onPress={() => onOpenSession(session.workoutId)} style={{ alignSelf: 'center', marginTop: pv.space.sm }} testID={`volyume-history-open-${session.sessionKey}`} />
+            <OpenSessionRow accessibilityLabel={`Open the ${session.dateLabel} session`} onPress={() => onOpenSession(session.workoutId)} testID={`volyume-history-open-${session.sessionKey}`} />
           ) : null}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * Design round 2 (2026-12-19, W-010/R1): "Open session" and "Load older sessions" are rows of their panel (hairline above,
+ * the label, a trailing glyph), not bare centred words. The chevron goes to the session; the down glyph reveals more rows.
+ */
+function OpenSessionRow({ label = 'Open session', icon = 'chevron', onPress, accessibilityLabel, testID }) {
+  return (
+    <View style={{ alignSelf: 'stretch', marginTop: pv.space.xs }}>
+      <Hairline inPanel />
+      <Press
+        label={accessibilityLabel || label}
+        onPress={onPress}
+        testID={testID}
+        style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+      >
+        <Type role="label">{label}</Type>
+        <Icon name={icon} role="inline" />
+      </Press>
     </View>
   );
 }
@@ -221,7 +242,7 @@ export default function HistoryBody({
         </View>
       ) : null}
       {useTarget ? (
-        <Panel tint style={{ marginBottom: pv.space.lg }} testID="volyume-history-focus">
+        <Panel style={{ marginBottom: pv.space.lg }} testID="volyume-history-focus">
           <Type role="labelStrong">
             {focusSource === 'record' ? `Your ${useTarget.reps}-rep record was ${setText(useTarget.weight, useTarget.reps, units)}` : `Your last set was ${setText(useTarget.weight, useTarget.reps, units)}`}
           </Type>
@@ -242,13 +263,15 @@ export default function HistoryBody({
 
       <Section
         title="Last session"
-        right={<Type role="detail" tone="muted">{`${last.dateLabel} · ${workingCount} working ${plural(workingCount, 'set')}`}</Type>}
+        right={large ? null : <Type role="detail" tone="muted">{`${last.dateLabel} · ${workingCount} working ${plural(workingCount, 'set')}`}</Type>}
       >
+        {/* Round 2 (M-022): at large text the date and set count sit on their own line under the title, not in a squeezed right column. */}
+        {large ? <Type role="detail" tone="muted">{`${last.dateLabel} · ${workingCount} working ${plural(workingCount, 'set')}`}</Type> : null}
         <View style={{ marginTop: pv.space.xs }}>
           <SetGrid session={last} units={units} focused={lastFocus} large={large} keyPrefix="last" kind={kind} />
         </View>
         {onOpenSession && last.workoutId ? (
-          <Button variant="tertiary" size="sm" fullWidth={false} title="Open session" accessibilityLabel={`Open the ${last.dateLabel} session`} onPress={() => onOpenSession(last.workoutId)} style={{ alignSelf: 'center', marginTop: pv.space.sm }} testID="volyume-history-open-last" />
+          <OpenSessionRow accessibilityLabel={`Open the ${last.dateLabel} session`} onPress={() => onOpenSession(last.workoutId)} testID="volyume-history-open-last" />
         ) : null}
       </Section>
 
@@ -376,7 +399,7 @@ export default function HistoryBody({
           {previous.length > visible ? (
             <View style={{ alignItems: 'flex-start' }}>
               <View style={{ alignSelf: 'stretch' }}><Hairline inPanel /></View>
-              <TextBtn label="Load older sessions" onPress={() => setVisible((v) => v + PAGE)} testID="volyume-history-load-older" />
+              <OpenSessionRow label="Load older sessions" icon="chevron-down" onPress={() => setVisible((v) => v + PAGE)} testID="volyume-history-load-older" />
             </View>
           ) : null}
           </Panel>

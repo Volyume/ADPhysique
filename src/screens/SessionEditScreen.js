@@ -318,6 +318,8 @@ export default function SessionEditScreen({ navigation, route }) {
             <View key={g.exerciseId} style={styles.group}>
               {/* Design pass round 2 (2026-12-19): each exercise is a section, named in the app's one heading face. */}
               <SectionLabel variant="title" heading>{g.name}</SectionLabel>
+              {/* Design round 2 (2026-12-19, W-008): the exercise's sets and actions are one panel under their heading. */}
+              <View style={[styles.groupPanel, { backgroundColor: t.colors.surface }]}>
               {g.rows.map((s) => {
                 const isWarm = s.setType === 'warmup';
                 const position = isWarm ? (warm += 1) : (working += 1);
@@ -360,11 +362,14 @@ export default function SessionEditScreen({ navigation, route }) {
                   </View>
                 );
               })}
-              {/* Design audit 2026-12-19 (#78): the kit's compact outline pair at the foot of the exercise, left-aligned,
-                  not two bare centred words. */}
+              {/* R3: adding is the kit's secondary button at the full width; removing is a separate, last, error-ink row. */}
               <View style={styles.exerciseActions}>
-                <Button title="Add a set" variant="secondary" size="sm" fullWidth={false} icon="add" onPress={() => addSet(g)} accessibilityLabel={`Add a set to ${g.name}`} />
-                <Button title="Remove exercise" variant="secondary" size="sm" fullWidth={false} onPress={() => removeExercise(g)} accessibilityLabel={`Remove ${g.name} from this session`} />
+                <Button title="Add a set" variant="secondary" icon="add" onPress={() => addSet(g)} accessibilityLabel={`Add a set to ${g.name}`} />
+                <Press label={`Remove ${g.name} from this session`} onPress={() => removeExercise(g)} style={styles.removeRow}>
+                  <Icon name="trash-outline" role="inline" color={t.colors.error} />
+                  <Type role="label" style={{ color: t.colors.error }}>Remove exercise</Type>
+                </Press>
+              </View>
               </View>
             </View>
           );
@@ -423,7 +428,9 @@ export default function SessionEditScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  exerciseActions: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm },
+  exerciseActions: { gap: S.xs, marginTop: S.sm },
+  groupPanel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: S.lg, paddingVertical: S.md, gap: S.sm },
+  removeRow: { minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.sm },
   safe: { flex: 1 },
   content: { paddingTop: S.md, paddingBottom: S.xl },
   stack: { gap: S.lg },

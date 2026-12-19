@@ -44,7 +44,7 @@
  */
 
 import { Fragment, useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
@@ -532,8 +532,6 @@ export default function CommunityJoinScreen({ navigation, route }) {
     uid, primaryGym, otherGyms, effectiveShare, disciplineKeys, isMinor,
   ]);
 
-  const { width: screenWidth } = useWindowDimensions();
-  const chipColumns = screenWidth < 400 ? 2 : 3;
   return (
     <CommunityListScreen title="Join Community" footer={(
       /* Design audit r8 V-131: the one main button is pinned, so it is on screen however far the form is scrolled. */
@@ -742,7 +740,8 @@ export default function CommunityJoinScreen({ navigation, route }) {
             {/* Design audit r8 V-131: an equal-width grid, 2 across at 360 and under, 3 at 412. */}
             <ChipRow
               multi
-              columns={chipColumns}
+              columns={2}
+              fillLast
               accessibilityLabel="What do you train for?"
               options={COMMUNITY_DISCIPLINE_KEYS.map((key) => ({
                 value: key,
@@ -889,19 +888,18 @@ export default function CommunityJoinScreen({ navigation, route }) {
 
         <Band>
           <SectionHeader title="Four rules" />
-          <BandBody>
-            {COMMUNITY_RULES_SUMMARY.map((line) => (
-              <Type key={line} role="body">
-                {line}
-              </Type>
+          {/* Design audit r13 W-031: the four rules are rows of one panel and the way on to the full rules is its last row,
+              so the page keeps the one main button (Create profile) and no second full-width outline beside it. */}
+          <Band panel>
+            {COMMUNITY_RULES_SUMMARY.map((line, i) => (
+              <EntryRow key={line} first={i === 0} title={line} trailing={null} />
             ))}
-            <Button
-              variant="secondary"
+            <EntryRow
               title="Community rules and contact"
               onPress={() => navigation.navigate('CommunityRules')}
               accessibilityLabel="Read the Community rules and contact"
             />
-          </BandBody>
+          </Band>
         </Band>
         <BandGap />
 

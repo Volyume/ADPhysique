@@ -710,7 +710,7 @@ export default function FoodDetailSheet({
               value={note}
               onChangeText={setNote}
               maxLength={FOOD_NOTE_MAX_LENGTH}
-              placeholder="Anything worth remembering"
+              placeholder="Add a note"
               accessibilityLabel="Note, optional"
               returnKeyType="done"
             />

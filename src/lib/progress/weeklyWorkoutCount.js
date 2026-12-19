@@ -12,7 +12,9 @@
 import { executionSummary } from '../blockProgression';
 
 /** What "N of M" counts: sessions of the current plan week (programmePosition). */
-export const PLAN_WORKOUTS_LABEL = 'Workouts done';
+// Design round 2 (2026-12-19, W-001): "Workouts done" wrapped to three lines in a half-width stat at 360; the figure
+// ("1 of 4") already says how many are done, so the label is the noun.
+export const PLAN_WORKOUTS_LABEL = 'Workouts';
 /** Without a plan (or once the block is finished) the figure is the calendar week's count, and says so. */
 export const WEEK_WORKOUTS_LABEL = 'Workouts this week';
 

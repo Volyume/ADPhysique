@@ -109,14 +109,13 @@ describe('session length: five equal choices on their own row', () => {
     expect(chosen.minHeight).toBeGreaterThanOrEqual(48);
   });
 
-  test.each([[2], [1.3]])('at %sx text the row wraps three then two, every box as wide as the others', async (fontScale) => {
+  // Re-pinned 2026-12-19 (design audit round 2, M-011): two to a row at large text, the lone fifth box takes its own row
+  // (it was three then two, with a hidden spacer making the short row's boxes as wide as the three above). Layout pin only.
+  test.each([[2], [1.3]])('at %sx text the row wraps two, two then one, every box in a row as wide as its neighbour', async (fontScale) => {
     const tree = await mount({ fontScale });
-    expect(shape(tree)).toEqual([3, 2]);
-    // the short row holds one hidden spacer, so its two boxes are as wide as the three above
+    expect(shape(tree)).toEqual([2, 2, 1]);
     const spacers = group(tree).findAll((n) => host(n) && n.props?.testID === 'volyume-session-length-spacer');
-    expect(spacers).toHaveLength(1);
-    expect(spacers[0].props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(flat(spacers[0].props.style).flex).toBe(1);
+    expect(spacers).toHaveLength(0);
     const widths = radios(group(tree)).map((r) => flat(r.props.style).flex);
     expect(new Set(widths).size).toBe(1);
   });
@@ -145,7 +144,8 @@ describe('default rest timer: the stepper is at the right at normal text and und
 
   test('normal text: a row with the compact stepper beside its words', async () => {
     const tree = await mount({ fontScale: 1 });
-    expect(flat(rowOf(tree).props.style).flexDirection).toBe('row');
+    // Re-pinned 19 Dec 2026 (design audit r13 V-107): the stepper sits UNDER its words at every size (no wrapped label at 360); it stays compact.
+    expect(flat(rowOf(tree).props.style).flexDirection).toBe('column');
     expect(stepper(tree).props.size).toBe('compact');
   });
 

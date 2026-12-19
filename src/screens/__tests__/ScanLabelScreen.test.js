@@ -49,7 +49,11 @@ jest.mock('../../lib/food/ocrParser', () => ({ parseNutritionLabel: jest.fn(() =
 jest.mock('../../lib/food/labelName', () => ({ pickProductName: jest.fn(() => null) }));
 // Button pulls in expo-haptics (native), unused on the granted-permission,
 // OCR-available path these tests exercise; stub it like MealPlanScreen.test.js.
-jest.mock('../../components/Button', () => () => null);
+// 2026-12-19 re-pin: the camera's doors ("Skip name", "Add a name", "Type it in") are the kit Button via CameraActions,
+// so the stub draws a pressable host carrying the Button's label and handler.
+jest.mock('../../components/Button', () => (props) => require('react').createElement('Pressable', {
+  accessibilityRole: 'button', accessibilityLabel: props.accessibilityLabel || props.title, onPress: props.onPress,
+}));
 // Campaign 24 Wave B: the torch toggle now fires haptics.selection() (parity
 // fix with ScanBarcodeScreen.js's identical torch control), matching
 // ScanBarcodeScreen.test.js's own mock of this module.

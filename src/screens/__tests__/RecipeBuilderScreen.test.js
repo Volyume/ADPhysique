@@ -165,7 +165,8 @@ describe('RecipeBuilderScreen polish guards', () => {
     // so the icon/label are props on Button, not raw JSX children.
     // RE-POINTED (LOC-865 piece 8, the approved Recipe builder frame): "Add ingredient" is the shared quiet
     // text action beside the "Ingredients" heading, not a contained pill; the plus glyph and the words stay.
-    expect(RECIPE_BUILDER_SOURCE).toMatch(/<TextAction label="Add ingredient" icon="add"/);
+    // 2026-12-19 re-pin (design round 2, R1): it is now the last row of the ingredients panel (a plus-icon NavRow).
+    expect(RECIPE_BUILDER_SOURCE).toMatch(/<NavRow first=\{ingredients\.length === 0\} icon="plus" label="Add ingredient"/);
     expect(RECIPE_BUILDER_SOURCE).not.toContain('addIngredientBtn');
     expect(RECIPE_BUILDER_SOURCE).not.toContain('title="+ Add ingredient"');
   });

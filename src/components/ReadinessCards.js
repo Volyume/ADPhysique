@@ -887,9 +887,17 @@ export default function ReadinessCards({
             <Text style={live.stateText}>Couldn't load your ratings just now.</Text>
           ) : (
             <View style={styles.ratingList}>
-              {ratingRows.map((r) => (
-                <Text key={r.key} style={live.ratingRow}>{ratingText(r)}</Text>
-              ))}
+              {ratingRows.map((r) => {
+                // Design round 2 (2026-12-19, W-014): the name on one line and its reading on the next, so a long
+                // reading never wraps mid-phrase ("(1.4 of / 3)"). The spoken line stays the one sentence.
+                const [name, ...rest] = ratingText(r).split(' · ');
+                return (
+                  <View key={r.key} accessible accessibilityLabel={ratingText(r)}>
+                    <Type role="label">{name}</Type>
+                    {rest.length ? <Type role="detail" tone="muted">{rest.join(' · ')}</Type> : null}
+                  </View>
+                );
+              })}
             </View>
           )}
           {/* P3(a) (F3, D200-2): present only while at least one rating is

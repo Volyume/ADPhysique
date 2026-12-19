@@ -105,7 +105,7 @@ export default function PlacePicker({
             onChangeText={setQuery}
             size="sm"
             well
-            placeholder="Town or postcode district"
+            placeholder="Town or postcode"
             accessibilityLabel={accessibilityLabel}
           />
           {gymTown ? (

@@ -17,6 +17,7 @@
  * Voice rules from COACHING_VOICE_SYNTHESIS_LOCKED.md.
  */
 import { todayLocalKey } from '../lib/dayKey';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import useReturnToTab from '../hooks/useReturnToTab';
 import {
@@ -33,7 +34,7 @@ import { FlashList } from '@shopify/flash-list';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { spacing, redesignTokens } from '../styles/theme';
+import { spacing, redesignTokens, withAlpha } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import SectionLabel from '../components/SectionLabel';
@@ -166,6 +167,14 @@ export default function FoodSearchScreen({ navigation, route }) {
   const slotName = useCallback((key) => mealSlotLabel(foldedMealSlot(key, prefMeals)), [prefMeals]);
 
   const [query, setQuery] = useState('');
+  // Round 2 (M-008): the tab strip scrolls where the tabs do not fit (360, or large text); a fade on the right edge says
+  // there is more, and goes once the strip is scrolled to its end.
+  const [tabsMore, setTabsMore] = useState(false);
+  const tabsDims = useRef({ content: 0, view: 0, x: 0 });
+  const syncTabsMore = () => {
+    const d = tabsDims.current;
+    setTabsMore(d.content > d.view + 4 && d.x + d.view < d.content - 4);
+  };
   // Open straight on a chosen tab when routed in with one (the empty-diary
   // "What should I eat?" CTA and the diary macro-finish strip pass
   // initialTab: 'suggested' to land on the deterministic suggestion list).
@@ -1519,12 +1528,17 @@ export default function FoodSearchScreen({ navigation, route }) {
           row that wraps when the text size needs it, never a sideways scroll that hides a tab off screen. */}
       {/* Design audit r8 V-056: five tabs do not fit one row at 360 with "My foods" kept, so the strip is one
           horizontal scroll with no wrapping (the fifth tab used to drop to a row of its own); at 412 they share the row. */}
+      <View style={styles.tabBarWrap}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         accessibilityRole="tablist"
         style={[styles.tabBar, { borderBottomColor: t.colors.borderSubtle }]}
         contentContainerStyle={[styles.tabBarContent, { paddingHorizontal: side }]}
+        scrollEventThrottle={32}
+        onLayout={(e) => { tabsDims.current.view = e.nativeEvent.layout.width; syncTabsMore(); }}
+        onContentSizeChange={(w) => { tabsDims.current.content = w; syncTabsMore(); }}
+        onScroll={(e) => { tabsDims.current.x = e.nativeEvent.contentOffset.x; syncTabsMore(); }}
       >
         {/* The approved tab strip: a label with a rule under the chosen one. Still a tab strip
             (role tab, selected state), each tab a full 48 dp target, the chosen one in SemiBold
@@ -1545,6 +1559,17 @@ export default function FoodSearchScreen({ navigation, route }) {
           </Press>
         ))}
       </ScrollView>
+      {tabsMore ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[withAlpha(t.colors.background, 0), t.colors.background]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.tabFade}
+          testID="food-search-tabs-fade"
+        />
+      ) : null}
+      </View>
 
       {dateLine ? <Type role="sub" tone="muted" style={[styles.dateLine, { paddingHorizontal: side }]}>{dateLine}</Type> : null}
 
@@ -1575,9 +1600,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           <Button
             title="Quick add calories"
             icon="flash-outline"
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
+            variant="secondary"
             onPress={openQuickAdd}
             accessibilityLabel="Quick add calories"
           />
@@ -1785,6 +1808,8 @@ export default function FoodSearchScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
 
+  tabBarWrap: { flexGrow: 0, flexShrink: 0 },
+  tabFade: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 40 },
   tabBar: {
     // flexShrink: 0 so the strip keeps its intrinsic height and never gets
     // squished by the list below (which was clipping the tab labels).
@@ -1792,10 +1817,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   tabBarContent: {
-    flexGrow: 1,
+    // Design round 2 (2026-12-19, V-056/W-019): the tabs keep their own widths and an even 24 dp between them, so the
+    // strip is never crammed to fit; where the five do not fit it scrolls, showing part of the next tab.
+    flexGrow: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: spacing.lg,
+    columnGap: spacing.xl,
   },
   // Every tab is at least the 48 dp touch target by its own height, the label centred and
   // the rule on the bottom edge.
@@ -1805,7 +1832,7 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.minimum,
     justifyContent: 'center',
     alignItems: 'center',
-    flexGrow: 1,
+    flexGrow: 0,
     flexShrink: 0,
   },
   tabUnderline: {
@@ -1818,7 +1845,7 @@ const styles = StyleSheet.create({
 
   searchBar: { marginTop: spacing.md, marginBottom: spacing.xs },
   // The Quick add door: a quiet action under the search box, left-aligned with it.
-  door: { alignItems: 'flex-start' },
+  door: { alignItems: 'stretch', marginBottom: spacing.sm },
 
   // D230 R13: the typed line's offer, a full 48 dp row under the box.
   lineOffer: {

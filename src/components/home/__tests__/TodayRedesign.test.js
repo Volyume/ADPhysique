@@ -355,12 +355,13 @@ describe('offers and Community are plain rows, never a second dark button', () =
     // F-206 / F-300 (LOC-869): the offer is the approved frame's plain row, not a heavy card: a short title that
     // does not wrap three lines at large text, one sentence, no icon, no paragraph and no second button.
     const offerText = allText(r);
-    expect(offerText).toContain('Any injuries or limitations?');
-    expect(offerText).toContain('Tell us once and your plan and swaps will work around them.');
+    // 2026-12-19 re-pin: compact one-row offer (title + "Set it up" + dismiss on one row); the sub line moved to the
+    // accessibility label only, so the title is 'Injuries or limitations?' and it holds one line at 360.
+    expect(offerText).toContain('Injuries or limitations?');
     expect(offerText).not.toContain('Entirely optional, and you can change it any time');
     expect(offerText).not.toMatch(/No thanks/);
     expect(r.root.findAll((n) => n.props.name === 'body-outline')).toHaveLength(0);
-    act(() => byLabel(r, 'Any injuries or limitations? Tell us once and your plan and swaps will work around them. Entirely optional. Set it up')[0].props.onPress());
+    act(() => byLabel(r, 'Injuries or limitations? Tell us once and your plan and swaps will work around them. Entirely optional. Set it up')[0].props.onPress());
     expect(hyt.onSetUp).toHaveBeenCalled();
 
     // F-262: Today no longer offers "Set up coaching" at all (full card or quiet row); the Coach screen's row does.

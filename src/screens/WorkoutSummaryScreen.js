@@ -1684,9 +1684,12 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     && (!!firstPrWithExercise || comparison?.verdict === 'best' || comparison?.verdict === 'up');
   // V-017: whether the "Your block" panel is drawn (it then carries the progress link as its last row).
   const blockShown = !readOnly && !calmSuppressed && mesoWeek?.plannedWeeks >= 2;
-  const progressLinkLabel = firstPrWithExercise
-    ? `See your progress on ${firstPrWithExercise.exerciseName || firstPrWithExercise.exercise || 'that lift'}`
-    : 'See your progress';
+  // Design round 2 (2026-12-19, W-005): the label is the one phrase and the lift is its detail line, so the lift's name
+  // never wraps an orphan word under the label at 360.
+  const progressLinkLabel = 'See your progress';
+  const progressLinkDetail = firstPrWithExercise
+    ? (firstPrWithExercise.exerciseName || firstPrWithExercise.exercise || 'that lift')
+    : undefined;
 
   // Coach: only when there is a genuinely relevant state to point at, never
   // a generic upsell.
@@ -2106,6 +2109,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               {showProgressLink ? (
                 <SummaryRow
                   label={progressLinkLabel}
+                  detail={progressLinkDetail}
                   onPress={handleSeeProgress}
                 />
               ) : null}
@@ -2129,6 +2133,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 <SummaryRow
                   first
                   label={progressLinkLabel}
+                  detail={progressLinkDetail}
                   onPress={handleSeeProgress}
                 />
               )}
@@ -2393,7 +2398,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                           label={r.name}
                           detail={r.detail}
                           trailing={uniform ? null : (
-                            <View style={styles.statusWrap}>
+                            <View style={[styles.statusWrap, stackVolumeFooter && styles.statusWrapStacked]}>
                               <View style={[styles.toneDot, styles.statusDot, { backgroundColor: r.color }]} />
                               <Type role="detail" style={styles.statusText}>{r.judgement.label}</Type>
                             </View>
@@ -2685,35 +2690,38 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           </RevealSection>
         ) : null}
 
-        {/* LOC-1024 (F-405): the summary offers Repeat itself (it had none), through the app's one repeat path. */}
-        {workoutId && sessionReady && (readOnly || exerciseData.length > 0) ? (
-          <RevealSection delay={1650}>
-            {/* Design audit 2026-12-19 (#63): a row in a panel, as the video row above it, not a bare icon link. */}
-            <NavGroup>
-              <NavRow
-                first
-                icon="repeat-outline"
-                label="Repeat this workout"
-                onPress={handleRepeat}
-                accessibilityLabel="Repeat this workout"
-              />
-            </NavGroup>
-          </RevealSection>
-        ) : null}
-
-        {!readOnly && !routineId && exerciseData.length > 0 && (
-          <RevealSection delay={1700}>
-            <Button
-              title="Save this workout to reuse"
-              variant="tertiary"
-              size="sm"
-              icon="bookmark-outline"
-              fullWidth={false}
-              onPress={handleSaveAsTemplate}
-              accessibilityLabel="Save this workout to reuse"
-            />
-          </RevealSection>
-        )}
+        {/* LOC-1024 (F-405): the summary offers Repeat itself (it had none), through the app's one repeat path.
+            Design round 2 (2026-12-19, W-006/R1): "Save this workout to reuse" is the next row of the same panel, not a bare link
+            under it; its confirmation is the toast below. */}
+        {(() => {
+          const showRepeat = !!(workoutId && sessionReady && (readOnly || exerciseData.length > 0));
+          const showSave = !readOnly && !routineId && exerciseData.length > 0;
+          if (!showRepeat && !showSave) return null;
+          return (
+            <RevealSection delay={1650}>
+              <NavGroup>
+                {showRepeat ? (
+                  <NavRow
+                    first
+                    icon="repeat-outline"
+                    label="Repeat this workout"
+                    onPress={handleRepeat}
+                    accessibilityLabel="Repeat this workout"
+                  />
+                ) : null}
+                {showSave ? (
+                  <NavRow
+                    first={!showRepeat}
+                    icon="bookmark-outline"
+                    label="Save this workout to reuse"
+                    onPress={handleSaveAsTemplate}
+                    accessibilityLabel="Save this workout to reuse"
+                  />
+                ) : null}
+              </NavGroup>
+            </RevealSection>
+          );
+        })()}
       </KeyboardAwareScrollView>
       </KeyboardGestureArea>
       {/* LOC-1086: the toast is in the flow, directly above the Done footer, so the scroll gives up the room
@@ -2938,6 +2946,8 @@ const styles = StyleSheet.create({
   statusLine: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
   // Design audit 2026-12-19 (#65): a status that wraps keeps its dot on its first line, not centred on two.
   statusWrap: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.xs, flexShrink: 1, maxWidth: '50%' },
+  // Round 2 (M-017): restacked under the muscle name at large text, the status takes the row's whole width, the dot on its first line.
+  statusWrapStacked: { maxWidth: '100%' },
   statusDot: { marginTop: spacing.xs },
   statusText: { flexShrink: 1 },
   toneDot: { width: spacing.sm, height: spacing.sm, borderRadius: spacing.xs },

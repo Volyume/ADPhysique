@@ -35,9 +35,9 @@ export function SegmentBar({ total, done = 0, current = true, states }) {
         let bg = pv.color.ringTrack;
         if (states) {
           if (states[i] === 'done') bg = pv.color.ink;
-          else if (states[i] === 'current') bg = pv.color.amber;
+          else if (states[i] === 'current') bg = pv.color.amberGraphic;
         } else if (i < done) bg = pv.color.ink;
-        else if (current && i === done) bg = pv.color.amber;
+        else if (current && i === done) bg = pv.color.amberGraphic;
         return <View key={i} style={[styles.segment, { backgroundColor: bg }]} />;
       })}
     </View>

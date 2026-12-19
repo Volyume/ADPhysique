@@ -7,7 +7,6 @@ import useAppStore from '../store/useAppStore';
 import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
-import Icon from '../components/Icon';
 import TextField from '../components/TextField';
 import ChipRow from '../components/ChipRow';
 import HeightFeetInchesField from '../components/HeightFeetInchesField';
@@ -288,9 +287,6 @@ export default function SettingsProfileScreen({ navigation }) {
             just aren't user-editable from Settings any more. */}
         <View style={[styles.dietBlock, liveText.dietBlock]}>
           <View style={styles.dietHeader}>
-            <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-              <Icon name="male-female-outline" role="row" color={t.colors.primary} />
-            </View>
             <View style={{ flex: 1 }}>
               <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Biological sex</Text>
               <Text style={[settingsStyles.settingSub, live.settingSub]}>Used for calorie floors and nutrition targets. Changes apply on your next weekly check-in.</Text>
@@ -305,9 +301,6 @@ export default function SettingsProfileScreen({ navigation }) {
         </View>
         <View style={[styles.dietBlock, liveText.dietBlock]}>
           <View style={styles.dietHeader}>
-            <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-              <Icon name="resize-outline" role="row" color={t.colors.primary} />
-            </View>
             <View style={{ flex: 1 }}>
               <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Height</Text>
               <Text style={[settingsStyles.settingSub, live.settingSub]}>Used for calorie floors and nutrition targets.</Text>
@@ -346,9 +339,6 @@ export default function SettingsProfileScreen({ navigation }) {
         </View>
         <View style={[styles.dietBlock, liveText.dietBlock]}>
           <View style={styles.dietHeader}>
-            <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-              <Icon name="calendar-outline" role="row" color={t.colors.primary} />
-            </View>
             <View style={{ flex: 1 }}>
               <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Age</Text>
               <Text style={[settingsStyles.settingSub, live.settingSub]}>Enter your age. Used for calorie floors and nutrition targets.</Text>

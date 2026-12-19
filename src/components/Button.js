@@ -180,10 +180,10 @@ export default function Button({
   children,
 }) {
   const t = useTheme();
-  // Large text (L-031): the glyph beside the label grows with the phone's text size (to the kit's 1.3 chrome cap), so it is not
+  // Large text (L-031): the glyph beside the label grows with the phone's text size (to the 2.0 reading cap its label follows, round 2 L-031), so it is not
   // a speck beside a 2x label. At normal text the factor is 1 and nothing changes.
   const { fontScale } = useWindowDimensions();
-  const iconGrow = Math.min(Math.max(Number(fontScale) || 1, 1), 1.3);
+  const iconGrow = Math.min(Math.max(Number(fontScale) || 1, 1), 2);
   const redesign = !!t.redesign;
   // Owner order 19 Dec 2026: a disabled FILLED button (primary, emphatic) is not the cream fill at half opacity (muddy),
   // it is the quiet track surface with the muted ink: same radius and height as enabled, label 4.5:1 or better.

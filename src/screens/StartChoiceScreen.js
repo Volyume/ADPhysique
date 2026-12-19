@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { spacing } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
 import Type from '../components/Type';
@@ -185,7 +185,12 @@ export default function StartChoiceScreen({ navigation }) {
                 <View style={styles.optCopy}>
                   <View style={styles.optTop}>
                     <Type role={active ? 'labelStrong' : 'label'}>{o.label}</Type>
-                    {o.recommended ? <Type role="detail" tone="muted">Recommended</Type> : null}
+                    {o.recommended ? (
+                      // Design audit r13 W-039: the tag is a chip, not a second muted word beside the title.
+                      <View style={[styles.tag, { backgroundColor: t.colors.surface2 }]} testID="start-choice-recommended">
+                        <Type role="detail">Recommended</Type>
+                      </View>
+                    ) : null}
                   </View>
                   <Type role="detail" tone="muted">{desc}</Type>
                 </View>
@@ -228,5 +233,6 @@ const styles = StyleSheet.create({
   opt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
   optCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
   optTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  tag: { borderRadius: redesignTokens.round.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs },
   cta: { paddingTop: spacing.md, paddingBottom: spacing.md },
 });

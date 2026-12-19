@@ -149,11 +149,11 @@ describe('ActiveWorkoutScreen: "Film" is a row of the exercise menu, for every s
 });
 describe('WorkoutSummaryScreen: the video row, in its two forms', () => {
   const rowAt = SUMMARY.indexOf('label={clipRowCopy.label}');
-  const saveAt = SUMMARY.indexOf('title="Save this workout to reuse"');
+  const saveAt = SUMMARY.indexOf('label="Save this workout to reuse"');
   const footerAt = SUMMARY.indexOf('<View style={[styles.stickyFooter');
   const rowSource = () => SUMMARY.slice(SUMMARY.lastIndexOf('<NavRow', rowAt), SUMMARY.indexOf('/>', rowAt) + 2);
 
-  test('a NavRow in the scroll body, above "Save this workout to reuse" and well before the sticky footer', () => {
+  test('a NavRow in the scroll body, above "Save this workout to reuse" (2026-12-19 re-pin: now a NavRow label) and well before the sticky footer', () => {
     expect(rowAt).toBeGreaterThan(-1);
     expect(saveAt).toBeGreaterThan(rowAt);
     expect(footerAt).toBeGreaterThan(saveAt);
@@ -256,7 +256,7 @@ describe('WorkoutSummaryScreen: the Videos row on a past session', () => {
     expect(line).not.toMatch(/calm|suppress|Suppress|safety|getOpenEdPatternFlag/);
     // The gate the LIVE video row uses is for recording and sharing, and requires a live finish.
     expect(SUMMARY).not.toMatch(/usePhotoSuppression|useSafetyState/);
-    const gated = SUMMARY.slice(SUMMARY.indexOf('summaryClipRowVisible({\n          readOnly'), SUMMARY.indexOf('title="Save this workout to reuse"'));
+    const gated = SUMMARY.slice(SUMMARY.indexOf('summaryClipRowVisible({\n          readOnly'), SUMMARY.indexOf('label="Save this workout to reuse"'));
     expect(gated).not.toContain('HistoryClipsRow');
   });
 });

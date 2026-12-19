@@ -132,9 +132,10 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
 export function TodayLastWorkout({ name, when, facts, onPress }) {
   return (
     <View testID="today-last-workout">
-      <SectionHeader title="Last workout" meta={<DesignText role="detail" muted>{when}</DesignText>} />
+      {/* Design round 2 (2026-12-19, W-003): the day is a muted fact of the row, not a loose label in the heading slot. */}
+      <SectionHeader title="Last workout" />
       <TodayPanel style={styles.underHead}>
-        <TodayRow first inPanel label={name} detail={facts} onPress={onPress} accessibilityLabel={`Last workout, ${joinSep(name, when, facts)}. Open the summary.`} testID="today-last-workout-row" />
+        <TodayRow first inPanel label={name} detail={joinSep(when, facts)} onPress={onPress} accessibilityLabel={`Last workout, ${joinSep(name, when, facts)}. Open the summary.`} testID="today-last-workout-row" />
       </TodayPanel>
     </View>
   );

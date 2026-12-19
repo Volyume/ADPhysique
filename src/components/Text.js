@@ -9,8 +9,9 @@
  * changes: every prop, ref and nested-Text behaviour is React Native's.
  */
 import { forwardRef } from 'react';
-import { Text as RNText } from 'react-native';
-import { fontScaleCaps } from '../styles/theme';
+import { Text as RNText, PixelRatio, StyleSheet } from 'react-native';
+import { fontScaleCaps, letterSpacing } from '../styles/theme';
+import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import { REDESIGN_ENABLED } from '../lib/redesign';
 import { shapeInline } from '../lib/displayFormat';
 
@@ -20,6 +21,7 @@ import { shapeInline } from '../lib/displayFormat';
 // join. A plain string, or a list of plain pieces ("{n} kg" arrives as
 // ['92.4', ' kg']), is read as the one string it draws; anything with an
 // element in it is shaped piece by piece. Off, children pass through untouched.
+const NEUTRAL_TRACKING = { letterSpacing: letterSpacing.body };
 const isPlain = (c) => typeof c === 'string' || typeof c === 'number';
 function shapeChildren(children) {
   if (!Array.isArray(children)) return shapeInline(children);
@@ -29,11 +31,19 @@ function shapeChildren(children) {
 const Text = forwardRef(function Text({ maxFontSizeMultiplier, ...props }, ref) {
   // Off: `props` pass through exactly as before (children included).
   const drawn = REDESIGN_ENABLED && props.children != null ? { ...props, children: shapeChildren(props.children) } : props;
+  // Round 2 (M-014): the kit's negative tracking is drawn for 1x text. From the large-text switch up it is dropped, so
+  // words do not run together at 200% ("Sets done so far this plan week"). Normal text is untouched.
+  let style = drawn.style;
+  if (style != null && stackAtFontScale(PixelRatio.getFontScale())) {
+    const flat = StyleSheet.flatten(style);
+    if (flat && flat.letterSpacing < 0) style = [style, NEUTRAL_TRACKING];
+  }
   return (
     <RNText
       ref={ref}
       maxFontSizeMultiplier={maxFontSizeMultiplier == null ? fontScaleCaps.reading : maxFontSizeMultiplier}
       {...drawn}
+      style={style}
     />
   );
 });

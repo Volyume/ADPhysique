@@ -15,11 +15,10 @@ import AnimatedEntrance from '../components/AnimatedEntrance';
 import Press from '../components/Press';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
-import { selectedChoice } from '../styles/selected';
 import ChipRow from '../components/ChipRow';
 import Card from '../components/Card';
-import Button from '../components/Button';
 import PeekMenu from '../components/PeekMenu';
+import { NavRow } from '../components/NavRow';
 import InfoTooltip from '../components/InfoTooltip';
 import SectionLabel from '../components/SectionLabel';
 import SearchBar from '../components/SearchBar';
@@ -444,7 +443,8 @@ export default function LiftProgressScreen({ navigation }) {
       <Press
         label={`Trend shown: ${currentMetric.label}. Change`}
         onPress={openMetricMenu}
-        style={[styles.metricControl, t.redesign ? selectedChoice(t, false, { horizontal: space.md, vertical: space.sm }).box : null]}
+        // Design round 2 (2026-12-19, R8): the lens control is a plain action (words and a chevron), not a boxed choice.
+        style={styles.metricControl}
         testID="lift-metric-control"
       >
         <Type role="label">{currentMetric.label}</Type>
@@ -835,15 +835,8 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
         <Type role="detailSmall" tone="muted">{`${series.length - 1} ${plural(series.length - 1, 'week')} ago`}</Type>
         <Type role="detailSmall" tone="muted">this week</Type>
       </View>
-      <Button
-        variant="outline"
-        size="sm"
-        fullWidth={false}
-        title="Create share image"
-        onPress={onMakeCard}
-        accessibilityLabel="Create share image"
-        style={styles.heroCtaRow}
-      />
+      {/* Design round 2 (2026-12-19, W-025/R1): the share door is the card's last row, not a small button stuck in its corner. */}
+      <NavRow inPanel icon="share-social-outline" label="Create share image" onPress={onMakeCard} accessibilityLabel="Create share image" />
     </Card>
   );
 }
@@ -906,7 +899,6 @@ const styles = StyleSheet.create({
   heroValueRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: space.xs, marginTop: space.xs },
   heroChartSlot: { marginTop: space.md, minHeight: 64 },
   heroAxisRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroCtaRow: { alignSelf: 'flex-end', marginTop: space.sm },
 
   emptyStateWrap: { paddingTop: space.xl },
   loadingWrap: { paddingTop: space.md, paddingHorizontal: space.sm },

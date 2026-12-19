@@ -22,7 +22,7 @@ import { touchTarget } from '../styles/layout';
 // RowLink is 52 dp), written from the token so the 48 dp guard reads it.
 const DESIGN_ROW_MIN_HEIGHT = touchTarget.minimum + 4;
 
-export function SettingRow({ icon, label, sub, value, onPress, destructive, rightElement, showArrow = true, accessibilityLabel }) {
+export function SettingRow({ icon, label, sub, value, onPress, destructive, rightElement, showArrow = true, accessibilityLabel, stackControl = false }) {
   // CP-10 stage 1: live theme (src/hooks/useTheme.js) instead of the static
   // colors/type imports, so a settings row re-renders correctly on a theme
   // change.
@@ -48,7 +48,8 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
     const label_ = designRole('label', destructive ? t.colors.error : t.colors.textPrimary);
     const detail_ = designRole('detail', t.colors.textMuted);
     const value_ = designRole('detail', t.colors.textMuted);
-    const stacked = stackAtLargeText && !!(value || rightElement);
+    // `stackControl` (additive, design audit r13 V-107): a row whose words run to several lines puts its control under them at every text size.
+    const stacked = (stackAtLargeText || stackControl) && !!(value || rightElement);
     return (
       <Wrapper
         style={[styles.designRow, stacked && styles.designRowStacked, { borderTopColor: redesignTokens.color.lineInPanel }]}

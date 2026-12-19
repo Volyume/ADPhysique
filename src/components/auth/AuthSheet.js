@@ -540,6 +540,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
               button is the quieter secondary one. Once the fields are open it is the
               sheet's one main button (F-449) and submits them, so the sheet never shows two. */}
           <Button variant={fieldsOpen ? 'emphatic' : 'secondary'}
+            icon={fieldsOpen ? undefined : 'mail-outline'}
             title={fieldsOpen ? (emailMode === 'signup' ? 'Create account' : 'Sign in') : 'Continue with email'}
             onPress={fieldsOpen ? handleEmailAuth : () => setEmailFormOpen(true)}
             loading={fieldsOpen && emailSubmitting}

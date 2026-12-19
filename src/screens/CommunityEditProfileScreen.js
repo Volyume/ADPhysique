@@ -38,7 +38,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, ScrollView, Pressable, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -101,7 +101,6 @@ const REFUSALS = {
 
 export default function CommunityEditProfileScreen({ navigation, route }) {
   const t = useTheme();
-  const { width: screenWidth } = useWindowDimensions();
   const side = usePageSide();
   const toast = useToast();
   const { me, loading: meLoading, refresh } = useCommunityMe();
@@ -452,6 +451,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                   value={setting}
                   onChange={(key) => setSetting(setting === key ? null : key)}
                   columns={2}
+                  fillLast
                   accessibilityLabel="Where you train"
                 />
               </BandBody>
@@ -571,7 +571,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                 {/* Design audit r8 V-134: the same equal-width grid as Join (2 across at 360 and under, 3 at 412). */}
                 <ChipRow
                   multi
-                  columns={screenWidth < 400 ? 2 : 3}
+                  columns={2}
+                  fillLast
                   accessibilityLabel="What you train for"
                   options={COMMUNITY_DISCIPLINE_KEYS.map((key) => ({
                     value: key,
@@ -615,17 +616,18 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <BandBody style={styles.actionsBody}>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  fullWidth={false}
-                  title="Leave Community"
-                  onPress={confirmLeave}
-                  accessibilityLabel="Leave Community"
-                />
-              </BandBody>
+            {/* Round 2 (M-021): leaving is a row in a panel, the title in the error ink, the same shape as every other
+                destructive row in the app, not a small filled button beside the full-width Save. */}
+            <Band panel>
+              <EntryRow
+                first
+                destructive
+                icon="log-out-outline"
+                title="Leave Community"
+                trailing={null}
+                accessibilityLabel="Leave Community"
+                onPress={confirmLeave}
+              />
             </Band>
           </>
         )}
@@ -667,7 +669,6 @@ const styles = StyleSheet.create({
   presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
   preset: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   noteBody: { paddingBottom: spacing.md, paddingTop: spacing.xs },
-  actionsBody: { paddingTop: spacing.md },
   footer: { paddingTop: spacing.md, paddingBottom: spacing.md },
   removeGym: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
 });

@@ -38,6 +38,7 @@ import Press from './Press';
 import { useHeaderSide, useStackHeaderSide } from './Page';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { VolyumeIcon } from './BrandMark';
 import Svg, { Path } from 'react-native-svg';
 import { designRole } from '../styles/designRole';
@@ -127,6 +128,10 @@ export function BackLink({ label, spoken, onPress, testID }) {
   );
 }
 
+// Round 2 (M-012): a title never breaks after a hyphen ("Weekly check-/in"). The U+2011 non-breaking hyphen is in every
+// Inter face the app ships (checked in the font tables), so it draws the same as "-"; the spoken title is the original.
+const holdHyphens = (title) => (typeof title === 'string' ? title.replace(/(\p{L})-(\p{L})/gu, '$1\u2011$2') : title);
+
 export function StackHeader({ title, onBack, right, backLabel }) {
   const t = useTheme();
   const side = useStackHeaderSide();
@@ -143,8 +148,9 @@ export function StackHeader({ title, onBack, right, backLabel }) {
         style={[title_.style, styles.stackTitle]}
         maxFontSizeMultiplier={title_.maxFontSizeMultiplier}
         accessibilityRole="header"
+        accessibilityLabel={typeof title === 'string' ? title : undefined}
       >
-        {title}
+        {holdHyphens(title)}
       </Text>
     </View>
   );
@@ -153,6 +159,7 @@ export function StackHeader({ title, onBack, right, backLabel }) {
 export function SheetHeader({ title, onClose, closePosition = 'right', rightAccessory = null, titleAlign = 'center' }) {
   const t = useTheme();
   const side = useStackHeaderSide();
+  const stackAtLarge = useStackAtLargeText();
   // LOC-882 D3 (R143): the approved Add food frame draws the sheet title large and left-aligned with the close
   // cross at the right and no rule under the bar (the kit's ModalBar). Design audit 2026-12-19 (#43, #44): that is
   // now every redesigned sheet header (six sibling modals drew a centred 17 px title over a hairline beside it), and
@@ -161,6 +168,23 @@ export function SheetHeader({ title, onClose, closePosition = 'right', rightAcce
   if (t.redesign) {
     void titleAlign;
     const lead_ = designRole('pageTitle', t.colors.textPrimary);
+    if (stackAtLarge && rightAccessory) {
+      // Round 2 (M-020): at large text the title and the cross share the first row and the header's action drops to a row
+      // of its own at the right, so a short title ("New recipe") is not squeezed onto two lines beside Save.
+      return (
+        <View style={[styles.sheetHeaderLarge, { paddingHorizontal: side }]}>
+          <View style={styles.sheetHeaderLeft}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={lead_.maxFontSizeMultiplier} style={[lead_.style, styles.sheetTitleLeft]}>
+              {title}
+            </Text>
+            <Press label="Close" onPress={onClose} hitSlop={hitSlop} style={styles.side}>
+              <Icon name="close" role="control" color={t.colors.textPrimary} />
+            </Press>
+          </View>
+          <View style={styles.sheetActionLarge}>{rightAccessory}</View>
+        </View>
+      );
+    }
     return (
       <View style={[styles.sheetHeaderLeft, { paddingHorizontal: side }]}>
         <Text accessibilityRole="header" maxFontSizeMultiplier={lead_.maxFontSizeMultiplier} style={[lead_.style, styles.sheetTitleLeft]}>
@@ -220,8 +244,9 @@ export default function ScreenHeader({ title, subtitle, right, date, variant = '
               numberOfLines={2}
               maxFontSizeMultiplier={title_.maxFontSizeMultiplier}
               style={title_.style}
+              accessibilityLabel={typeof title === 'string' ? title : undefined}
             >
-              {title}
+              {holdHyphens(title)}
             </Text>
           </View>
           <View style={styles.designExtras} testID="screen-header-extras">
@@ -319,4 +344,6 @@ const styles = StyleSheet.create({
   sheetTitle: { flex: 1, textAlign: 'center', marginHorizontal: spacing.sm },
   sheetHeaderLeft: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: touchTarget.minimum, paddingTop: spacing.xxs },
   sheetTitleLeft: { flex: 1, minWidth: 0 },
+  sheetHeaderLarge: { gap: spacing.xxs },
+  sheetActionLarge: { alignItems: 'flex-end', minHeight: touchTarget.minimum, justifyContent: 'center' },
 });

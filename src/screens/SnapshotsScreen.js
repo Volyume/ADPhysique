@@ -16,6 +16,7 @@ import { SettingsPage, SettingRow, settingsStyles as styles, useSettingsStyles }
 import { colors, spacing, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { SkeletonRow } from '../components/Skeleton';
+import EmptyState from '../components/EmptyState';
 import { listSnapshots, restoreSnapshot } from '../lib/dbSnapshot';
 import { closeDatabase } from '../lib/database';
 import { logError } from '../lib/errorLog';
@@ -36,7 +37,6 @@ export default function SnapshotsScreen() {
   const t = useTheme();
   const live = useSettingsStyles();
   const liveText = {
-    note: { ...t.type.bodySm, color: t.colors.textMuted },
     footer: { ...t.type.bodySm, color: t.colors.textMuted },
   };
 
@@ -123,9 +123,15 @@ export default function SnapshotsScreen() {
           </>
         ) : loadError ? (
           <>
-            <Text style={[localStyles.note, liveText.note]}>
-              Could not load snapshots from this device. Try again before restoring a backup.
-            </Text>
+            {/* Round 2 (Snapshots): the kit empty state sits in the panel at the top, not a floating paragraph. */}
+            <View style={localStyles.empty}>
+              <EmptyState
+                icon="warning-outline"
+                title="Could not load snapshots"
+                text="They could not be read from this device. Try again before restoring a backup."
+                compact
+              />
+            </View>
             <SettingRow
               icon="refresh-outline"
               label="Try again"
@@ -134,11 +140,14 @@ export default function SnapshotsScreen() {
             />
           </>
         ) : snapshots.length === 0 ? (
-          <Text style={[localStyles.note, liveText.note]}>
-            No snapshots yet. Volyume saves an automatic safety copy before any
-            update that changes how your data is stored, so one will appear
-            here after the next update of that kind.
-          </Text>
+          <View style={localStyles.empty}>
+            <EmptyState
+              icon="time-outline"
+              title="No snapshots yet"
+              text="Volyume saves an automatic safety copy before any update that changes how your data is stored, so one will appear here after the next update of that kind."
+              compact
+            />
+          </View>
         ) : (
           snapshots.map(snap => (
             <SettingRow
@@ -150,16 +159,17 @@ export default function SnapshotsScreen() {
             />
           ))
         )}
+        {/* The note explains the panel above it, so it sits inside the panel as its caption. */}
+        <Text style={[localStyles.footer, liveText.footer]}>
+          Snapshots are automatic safety copies of your data, made before an app
+          update and kept on this phone only. Volyume keeps the most recent few.
+        </Text>
       </View>
-      <Text style={[localStyles.footer, liveText.footer]}>
-        Snapshots are automatic safety copies of your data, made before an app
-        update and kept on this phone only. Volyume keeps the most recent few.
-      </Text>
     </SettingsPage>
   );
 }
 
 const localStyles = StyleSheet.create({
-  note: { ...type.bodySm, color: colors.textMuted, padding: spacing.lg },
-  footer: { ...type.bodySm, color: colors.textMuted, paddingTop: spacing.md },
+  empty: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  footer: { ...type.bodySm, color: colors.textMuted, padding: spacing.lg },
 });

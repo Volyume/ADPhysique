@@ -82,7 +82,7 @@ export default function MessageComposer({
       {/* sweep-allow disabled-no-reason: Send is dimmed while the field above it is empty, which is the reason, in view */}
       {/* Design audit 2026-12-19 (#82): Send is the field's height (48), not a 36 px compact beside a 50 px well. */}
       <Button
-        variant="secondary"
+        variant="primary"
         title="Send"
         fullWidth={false}
         style={styles.send}

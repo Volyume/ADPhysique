@@ -2,6 +2,7 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import SectionLabel from '../components/SectionLabel';
@@ -115,6 +116,8 @@ function ChangeCard({ icon, title, prev, next, reason, first = true }) {
 // F-433: a macro row is "Carbs", then "313 g to 285 g (down 28 g)": spaced figures, words for
 // the direction, and the whole row restacks at large text instead of cutting a word.
 function MacroRow({ label, prev, next }) {
+  // Round 2 (M-010): at large text every row is one template, the label above and its figures left-aligned below.
+  const stack = useStackAtLargeText();
   const delta = (next ?? 0) - (prev ?? 0);
   const changed = Math.abs(delta) >= 1;
   const words = gramsChangeWords(delta);
@@ -122,9 +125,9 @@ function MacroRow({ label, prev, next }) {
     ? `${label}, was ${gramsText(prev)}, now ${gramsText(next)}, ${words}`
     : `${label}, ${gramsText(next)}`;
   return (
-    <View style={styles.macroRow} accessible accessibilityLabel={spoken}>
+    <View style={[styles.macroRow, stack && styles.macroRowStacked]} accessible accessibilityLabel={spoken}>
       <Type role="label" tone="muted" style={styles.macroLabel}>{label}</Type>
-      <View style={styles.macroValues}>
+      <View style={[styles.macroValues, stack && styles.macroValuesStacked]}>
         {changed ? (
           <>
             <Type role="detail" tone="muted" style={styles.struck}>{gramsText(prev)}</Type>
@@ -373,6 +376,8 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: 'line-through' },
 
   macroRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: S.md, paddingVertical: S.xs },
+  macroRowStacked: { flexDirection: 'column', alignItems: 'flex-start', rowGap: S.xs },
+  macroValuesStacked: { justifyContent: 'flex-start' },
   macroLabel: { flexShrink: 1 },
   macroValues: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.sm, justifyContent: 'flex-end', flexShrink: 1 },
 

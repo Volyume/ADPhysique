@@ -20,6 +20,7 @@ import BackHeader from '../components/BackHeader';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import Button from '../components/Button';
+import Card from '../components/Card';
 import TextField from '../components/TextField';
 import SectionLabel from '../components/SectionLabel';
 import Type from '../components/Type';
@@ -307,10 +308,13 @@ export default function ProGoalSetupScreen({ navigation }) {
             "Adjust training". F-140: here it is a read-out and one hairline row, not a second
             big button in the middle of the form, so Review and save is the one main action. */}
         <SectionLabel variant="title" style={[styles.sectionLabelSpaced, styles.afterDropdown]}>Training setup</SectionLabel>
-        <Type role="detail" tone="muted" style={styles.sectionSub}>
-          {`${userProfile?.daysPerWeek ?? 4} days a week, ${userProfile?.sessionLengthMinutes ?? 60} minutes a session. Your category, training style, experience, days and equipment are set on the Train tab, which also changes your goal.`}
-        </Type>
         <NavGroup style={styles.rowsPanel}>
+          {/* Round 2 (V-102): the sentence that explains the row is inside the panel it explains, not floating above it. */}
+          <View style={styles.panelCaption}>
+            <Type role="detail" tone="muted">
+              {`${userProfile?.daysPerWeek ?? 4} days a week, ${userProfile?.sessionLengthMinutes ?? 60} minutes a session. Your category, training style, experience, days and equipment are set on the Train tab, which also changes your goal.`}
+            </Type>
+          </View>
           <NavRow
             icon="train"
             label="Adjust training plan"
@@ -325,6 +329,7 @@ export default function ProGoalSetupScreen({ navigation }) {
           How much protein your daily targets include. Optimised works for most people.
         </Type>
 
+        <Card>
         <View accessibilityRole="radiogroup" accessibilityLabel="Protein target" style={styles.options}>
           {['standard', 'optimised', 'advanced'].map(key => (
             <ApproachOption
@@ -338,13 +343,16 @@ export default function ProGoalSetupScreen({ navigation }) {
             />
           ))}
         </View>
+        </Card>
 
+        {/* Round 2 (V-102): the two notes under the options are one panel, not two floating paragraphs before the button. */}
+        <Card style={styles.noteCard}>
         {displayWeightKg ? (
           // C6 Phase 7 (D97): displayWeightKg is the LAST logged weigh-in (or the profile
           // weight) at any age, so "last logged weight" is true at any age. F-140: written in
           // the person's own unit by the one formatter. Text only; the value and the
           // calculation are untouched.
-          <Type role="detail" tone="muted" style={styles.footerNote}>
+          <Type role="detail" tone="muted" style={styles.footerNoteIn}>
             Targets use your last logged weight, {formatBodyWeight(displayWeightKg, weightUnit)}. Log a new weigh-in on Today.
           </Type>
         ) : null}
@@ -352,12 +360,13 @@ export default function ProGoalSetupScreen({ navigation }) {
         {/* Wave A B4: the next check-in is a date, not an abstract future event. Same prefs
             source the check-in screen reads. F-140: the line agrees with the button: saving
             updates the targets, then the summary shows what changed. */}
-        <Type role="detail" tone="muted" style={displayWeightKg ? styles.footerNoteNext : styles.footerNote}>
+        <Type role="detail" tone="muted" style={displayWeightKg ? styles.footerNoteNext : styles.footerNoteIn}>
           Saving updates your calorie and protein targets straight away, then shows what changed.
           {nextCheckinLabel
             ? ` Your coach adjusts at your next check-in on ${nextCheckinLabel}.`
             : ' Your coach adjusts at the next check-in.'}
         </Type>
+        </Card>
 
         <View style={styles.cta}>
           <Button
@@ -420,8 +429,10 @@ const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md },
   optionBody: { flex: 1, minWidth: 0, gap: S.xs },
   optionDetail: { marginTop: S.xs },
-  footerNote: { marginTop: S.xl },
-  footerNoteNext: { marginTop: S.sm },
+  noteCard: { marginTop: S.xl, gap: S.sm },
+  footerNoteIn: {},
+  footerNoteNext: {},
+  panelCaption: { paddingVertical: S.md },
   cta: { marginTop: S.xl },
 });
 

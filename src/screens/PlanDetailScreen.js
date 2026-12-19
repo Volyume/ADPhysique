@@ -873,14 +873,18 @@ export default function PlanDetailScreen({ navigation, route }) {
           <View style={styles.section}>
             <SectionHeader title="Plan" />
             <NavGroup>
-              <NavRow first label="Edit plan" onPress={handleEditPlan} />
+              {/* Design round 2 (2026-12-19, V-012): the sub line says what this door is, since "Adjust training plan" on Train is a different tool. */}
+              <NavRow first label="Edit plan" sub="Change exercises, sets and reps by hand" onPress={handleEditPlan} />
               {workouts.length > 1 ? (
                 <NavRow
                   label={isReordering ? 'Done reordering workouts' : 'Reorder workouts'}
                   onPress={() => { haptics.selection(); setIsReordering(prev => !prev); }}
                 />
               ) : null}
-              <NavRow label="Archive programme" onPress={handleArchive} />
+            </NavGroup>
+            {/* Design round 2 (2026-12-19, R3): Archive is not an additive door; it sits last, apart, in the error ink. */}
+            <NavGroup style={styles.destructiveGroup}>
+              <NavRow first destructive label="Archive programme" onPress={handleArchive} />
             </NavGroup>
           </View>
         )}
@@ -897,6 +901,7 @@ const styles = StyleSheet.create({
   planHeader: { gap: spacing.md },
   activeHeader: { gap: spacing.sm },
   weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
+  destructiveGroup: { marginTop: spacing.lg },
   noteInPanel: { paddingVertical: spacing.md },
   whyLines: { gap: spacing.sm },
   planHeaderBadgeRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },

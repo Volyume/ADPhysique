@@ -239,7 +239,8 @@ describe('every screen with docked bottom controls puts a slot directly above th
   });
 
   test.each([
-    ['screens/BuildWorkoutScreen.js', /<\/View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*<View style=\{\[styles\.footer/],
+    // 2026-12-19 re-pin: the footer is drawn only when there is something to save or start, so it sits inside a conditional.
+    ['screens/BuildWorkoutScreen.js', /<\/View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*\{saveFirst \|\| exercises\.length > 0 \? \(\s*<View style=\{\[styles\.footer/],
     ['screens/HowYouTrainAddScreen.js', /<\/View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*<View style=\{\[styles\.footer/],
     ['screens/CommunityConversationScreen.js', /<\/View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*\{notice\}/],
   ])('%s: an inline slot follows the scroll area, the footer or composer after it', (file, pattern) => {
@@ -255,7 +256,7 @@ describe('every screen with docked bottom controls puts a slot directly above th
 
   test('the barcode scanner: an inline slot sits directly above the links, in the bottom column', () => {
     const src = strip(read('screens/ScanBarcodeScreen.js'));
-    expect(src).toMatch(/<View style=\{styles\.camBottom\} pointerEvents="box-none">[\s\S]*?<ToastSlot inline navigation=\{navigation\} \/>\s*<Press\s+label="Enter barcode number"/);
+    expect(src).toMatch(/<View style=\{styles\.camBottom\} pointerEvents="box-none">[\s\S]*?<ToastSlot inline navigation=\{navigation\} \/>[\s\S]*?<CameraActions[\s\S]*?accessibilityLabel: 'Enter barcode number'/); // 2026-12-19 re-pin: the two links are the shared CameraActions pair
   });
 
   test('the food search: an inline slot sits directly above the plate bar', () => {

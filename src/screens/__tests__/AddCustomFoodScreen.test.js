@@ -666,8 +666,12 @@ describe('AddCustomFoodScreen "Save the food" (D230 4.11)', () => {
   const NEW_FOOD = { params: { mealSlot: 'snack', entryDate: '2026-10-16' } };
 
   test('a new food offers both actions; editing a food offers only "Save changes"', async () => {
-    await mount(NEW_FOOD);
+    const { tree: blank } = await mount(NEW_FOOD);
     expect(mockSaveButton.title).toBe('Save and add to diary');
+    // 2026-12-19 re-pin (design round 2, W-020): the quieter "Save the food" appears once the form can be saved; until
+    // then the one disabled primary carries the reason.
+    expect(mockSaveOnlyButton).toBeNull();
+    setInput(blank, 'Name', 'Overnight oats');
     expect(mockSaveOnlyButton).toBeTruthy();
     // RE-PINNED (design audit r8 V-059): one primary and a tertiary "Save the food", not two buttons of weight.
     expect(mockSaveOnlyButton.variant).toBe('tertiary');
@@ -1102,9 +1106,10 @@ describe('AddCustomFoodScreen in recipe pick mode', () => {
   }
 
   test('the primary button reads "Save and add to recipe"; the diary wording is gone', async () => {
-    await mount(PICK);
+    const { tree } = await mount(PICK);
     expect(mockSaveButton.title).toBe('Save and add to recipe');
     expect(mockSaveButton.accessibilityLabel).toBe('Save food and add to recipe');
+    setInput(tree, 'Name', 'Overnight oats'); // 2026-12-19 re-pin: the save-only button shows once the form can be saved
     expect(mockSaveOnlyButton.accessibilityLabel).toBe('Save the food without adding it to the recipe');
   });
 
@@ -1225,7 +1230,8 @@ describe('AddCustomFoodScreen per-serving entry (F-274)', () => {
     setInput(tree, 'Calories', '200');
     expect(allText(tree)).toContain('Enter the serving');
     insertCustomFood.mockClear();
-    await act(async () => { await mockSaveOnlyButton.onPress(); });
+    await act(async () => { await mockSaveButton.onPress(); });
+    expect(mockSaveButton.disabled).toBe(true); // 2026-12-19 re-pin: the blocked form disables the one primary; the save-only button is not drawn
     await flush();
     expect(insertCustomFood).not.toHaveBeenCalled();
   });
@@ -1242,7 +1248,7 @@ describe('AddCustomFoodScreen per-serving entry (F-274)', () => {
     // The Text component sets a unit and its number with a non-breaking space, so the match takes any whitespace.
     expect(allText(tree)).toMatch(/That works out at more than 100\s+g per 100\s+g of food/);
     insertCustomFood.mockClear();
-    await act(async () => { await mockSaveOnlyButton.onPress(); });
+    await act(async () => { await mockSaveButton.onPress(); });
     await flush();
     expect(insertCustomFood).not.toHaveBeenCalled();
   });

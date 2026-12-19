@@ -29,6 +29,7 @@ import { parseCookedWeight, MAX_COOKED_WEIGHT_G } from '../lib/food/recipeWeight
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Type from '../components/Type';
+import { NavRow, NavGroup } from '../components/NavRow';
 import Press from '../components/Press';
 import Icon from '../components/Icon';
 // Campaign item 14 (D25): react-native-keyboard-controller outside sheets.
@@ -562,35 +563,38 @@ export default function RecipeBuilderScreen({ navigation, route }) {
         <View style={[styles.section, side]}>
           <View style={styles.ingHeader}>
             <Type role="section" accessibilityRole="header">Ingredients</Type>
-            <TextAction label="Add ingredient" icon="add" onPress={onPickIngredient} accessibilityLabel="Add ingredient" />
           </View>
 
-          {ingredients.length === 0 ? (
-            <Type role="body" tone="muted" paragraph style={styles.ingEmpty}>No ingredients yet. Add foods and the recipe macros will appear here.</Type>
-          ) : ingredients.map((ing, i) => (
-            <View key={`${ing.food_ref}-${i}`} style={[styles.ingRow, { borderBottomColor: t.colors.borderSubtle }]}>
-              <View style={styles.ingName}>
-                <Type role="body" numberOfLines={1}>{ing.food?.name ?? ing.food_ref}</Type>
-                {ing.food?.brand ? <Type role="detail" tone="muted" numberOfLines={1}>{ing.food.brand}</Type> : null}
+          {/* Design round 2 (2026-12-19, V-064/R1): "Add ingredient" is the last row of the ingredients' panel, with a plus, not a bare link at the heading's end. */}
+          <NavGroup>
+            {ingredients.length === 0 ? (
+              <Type role="body" tone="muted" paragraph style={styles.ingEmpty}>No ingredients yet. Add foods and the recipe macros will appear here.</Type>
+            ) : ingredients.map((ing, i) => (
+              <View key={`${ing.food_ref}-${i}`} style={[styles.ingRow, { borderBottomColor: t.colors.borderSubtle }]}>
+                <View style={styles.ingName}>
+                  <Type role="body" numberOfLines={1}>{ing.food?.name ?? ing.food_ref}</Type>
+                  {ing.food?.brand ? <Type role="detail" tone="muted" numberOfLines={1}>{ing.food.brand}</Type> : null}
+                </View>
+                <TextField
+                  value={qtyValue(i, String(ing.quantity_g ?? 0))}
+                  onChangeText={(v) => onChangeQty(i, v)}
+                  onBlur={() => onBlurQty(i)}
+                  well
+                  keyboardType="decimal-pad"
+                  maxLength={5}
+                  accessibilityLabel={`${ing.food?.name ?? ing.food_ref} quantity in grams`}
+                  containerStyle={styles.qtyFieldContainer}
+                  fieldStyle={styles.qtyField}
+                  inputStyle={styles.qtyInput}
+                />
+                <Type role="detail" tone="muted">g</Type>
+                <Press onPress={() => onRemove(i)} label={`Remove ${ing.food?.name ?? ing.food_ref}`} style={styles.remove}>
+                  <Icon name="close" role="row" color={t.colors.textMuted} />
+                </Press>
               </View>
-              <TextField
-                value={qtyValue(i, String(ing.quantity_g ?? 0))}
-                onChangeText={(v) => onChangeQty(i, v)}
-                onBlur={() => onBlurQty(i)}
-                well
-                keyboardType="decimal-pad"
-                maxLength={5}
-                accessibilityLabel={`${ing.food?.name ?? ing.food_ref} quantity in grams`}
-                containerStyle={styles.qtyFieldContainer}
-                fieldStyle={styles.qtyField}
-                inputStyle={styles.qtyInput}
-              />
-              <Type role="detail" tone="muted">g</Type>
-              <Press onPress={() => onRemove(i)} label={`Remove ${ing.food?.name ?? ing.food_ref}`} style={styles.remove}>
-                <Icon name="close" role="row" color={t.colors.textMuted} />
-              </Press>
-            </View>
-          ))}
+            ))}
+            <NavRow first={ingredients.length === 0} icon="plus" label="Add ingredient" chevron={false} onPress={onPickIngredient} accessibilityLabel="Add ingredient" />
+          </NavGroup>
         </View>
 
         {/* The approved per-serving panel: the label, the calories as the one big figure, the three macros in

@@ -452,6 +452,12 @@ export default function YouScreen({ navigation }) {
                   {/* sweep-allow competing-primary: drawn only once coaching is set up; the set-up hero above is drawn only before it */}
                   <Button title={homeCopy.action} onPress={() => navigation.navigate('CoachReview', reviewWeekParams)} />
                 </View>
+              ) : pendingCoachCopy.open === true ? (
+                // Design audit r13 V-090: the hero always has its one action. With no review yet and the first check-in open, it is the check-in.
+                <View style={styles.statusAction}>
+                  {/* sweep-allow competing-primary: drawn only while there is no review, when the "View coaching review" button above is not */}
+                  <Button title="Do your weekly check-in" onPress={openThisWeek} />
+                </View>
               ) : <View style={styles.statusGap} />}
             </View>
             {user?.id && !loaded ? (

@@ -34,7 +34,7 @@
  *              recoveryLearningCopy)
  */
 import { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import { TextAction } from './Button';
 import { spacing, radius, redesignTokens } from '../styles/theme';
@@ -269,6 +269,11 @@ export function speedScaleSpokenLabel(copy) {
 }
 
 function SpeedScale({ copy, personal, live }) {
+  // Round 2 (M-005): at large text the marker labels wrap to several lines, so the box round the track grows with the
+  // text (room above for "You" and below for "First estimate"), and the track and markers stay on its centre line.
+  const { fontScale } = useWindowDimensions();
+  const boxH = fontScale >= 1.3 ? TRACK_BOX_H + Math.round((Math.min(fontScale, 2) - 1) * 110) : TRACK_BOX_H;
+  const sized = { height: boxH };
   const moved = copy.state === 'faster' || copy.state === 'slower';
   const start = scalePosition(personal.prior);
   const yours = moved ? scalePosition(personal.factor) : start;
@@ -283,7 +288,7 @@ function SpeedScale({ copy, personal, live }) {
     >
       <View style={styles.scaleRow}>
         <Text style={live.scaleEnd}>Faster</Text>
-        <View style={styles.trackBox}>
+        <View style={[styles.trackBox, sized]}>
           <PointLabel
             text={moved ? 'You' : 'You, at the first estimate'}
             position={yours}
@@ -294,8 +299,8 @@ function SpeedScale({ copy, personal, live }) {
           <View style={[styles.track, live.track]}>
             {moved ? <View style={[styles.span, live.span, { left: pct(from), width: pct(to - from) }]} /> : null}
           </View>
-          <View style={[styles.tick, live.tick, { left: pct(start) }]} />
-          <View style={[styles.youMarker, live.youMarker, { left: pct(yours) }]} />
+          <View style={[styles.tick, live.tick, { left: pct(start), top: boxH / 2 - TICK_ABOVE }]} />
+          <View style={[styles.youMarker, live.youMarker, { left: pct(yours), top: (boxH - YOU_H) / 2 }]} />
           {moved ? <PointLabel text="First estimate" position={start} edge={styles.belowTrack} textStyle={live.startLabel} /> : null}
         </View>
         <Text style={live.scaleEnd}>Slower</Text>

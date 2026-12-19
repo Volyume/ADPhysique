@@ -12,6 +12,7 @@ import Page from '../components/Page';
 import Press from '../components/Press';
 import Type from '../components/Type';
 import Button from '../components/Button';
+import Card from '../components/Card';
 
 /**
  * GoalLockConsentScreen (Move #2).
@@ -98,6 +99,9 @@ export default function GoalLockConsentScreen({ navigation, route }) {
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
       <Page header={<BackHeader title="Goal lock" />}>
         <Type role="section" style={styles.title}>A note on aggressive cuts</Type>
+        {/* Round 2 (V-104), visual tokens only: the note is one filled panel under its heading, and the choice and the
+            two lines about it are the next, 24 apart. No word, order or behaviour changed. */}
+        <Card style={styles.panel}>
         <Type role="body" tone="muted" paragraph style={styles.para}>
           You picked a goal that involves an aggressive cut. Your coach can support that. Here is how its safety checks work.
         </Type>
@@ -116,9 +120,11 @@ export default function GoalLockConsentScreen({ navigation, route }) {
         <Type role="body" tone="muted" paragraph style={styles.para}>
           Whichever option you choose, these checks step in at the same point for everyone. Goal lock never delays them.
         </Type>
+        </Card>
 
         <Type role="labelStrong" style={styles.fieldLabel}>Confirm one of these</Type>
 
+        <Card style={styles.panel}>
         <View accessibilityRole="radiogroup" accessibilityLabel="Confirm your experience with aggressive cuts" style={styles.options}>
           <RadioChoice
             t={t}
@@ -141,6 +147,7 @@ export default function GoalLockConsentScreen({ navigation, route }) {
         <Type role="sub" tone="muted" paragraph style={styles.para}>
           You can change this any time from the Coach tab, under Safety checks, in Goal lock.
         </Type>
+        </Card>
 
         <Button variant="emphatic"
           title={editMode ? 'Save' : 'Continue'}
@@ -179,11 +186,12 @@ function RadioChoice({ t, selected, onPress, label }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  title: { marginBottom: redesignTokens.space.xs },
+  title: { marginBottom: redesignTokens.space.sm },
+  panel: { gap: redesignTokens.space.md, marginBottom: redesignTokens.space.xl },
   // a gap under each paragraph and a larger one above the choice, so the short paragraphs read as paragraphs
-  para: { marginBottom: redesignTokens.space.md },
-  fieldLabel: { marginTop: redesignTokens.space.sm, marginBottom: redesignTokens.space.sm },
-  options: { gap: redesignTokens.space.sm, marginBottom: redesignTokens.space.md },
+  para: {},
+  fieldLabel: { marginBottom: redesignTokens.space.sm },
+  options: { gap: redesignTokens.space.sm },
   choice: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
   choiceText: { flex: 1 },
   // sweep-allow container-border: the radio ring is a control the size of its dot, not a container

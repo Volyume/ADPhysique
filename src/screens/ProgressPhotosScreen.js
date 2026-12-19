@@ -22,7 +22,7 @@ import Icon from '../components/Icon';
 import SectionHeader from '../components/SectionHeader';
 import { NavRow, NavGroup } from '../components/NavRow';
 import {
-  Role, AddAction, CalmNote, FieldList, HairlineRow,
+  Role, CalmNote, FieldList, HairlineRow,
 } from '../components/progress/PageParts';
 import { joinSep } from '../lib/displayFormat';
 import { colors, spacing, radius, type, iconSize, motion, redesignTokens } from '../styles/theme';
@@ -1372,9 +1372,10 @@ export default function ProgressPhotosScreen({ navigation }) {
           <Role role="detail" muted>Add a side photo for a complete set.</Role>
         ) : null}
         {nextMissingPose ? (
-          <AddAction
-            label={`Add ${POSE_LABEL[nextMissingPose].toLowerCase()} photo`}
+          <Button
+            title={`Add ${POSE_LABEL[nextMissingPose].toLowerCase()} photo`}
             icon="camera-outline"
+            variant="secondary"
             accessibilityLabel={`Add a ${POSE_LABEL[nextMissingPose]} photo for this date`}
             onPress={() => openCheckInPoseCapture(item, nextMissingPose)}
           />
@@ -1640,7 +1641,9 @@ export default function ProgressPhotosScreen({ navigation }) {
               <Button title="Add your first set" icon="camera-outline" onPress={onAdd} accessibilityLabel="Add your first set of photos" />
             </>
           ) : (
-            <AddAction label="Add a new set" icon="camera-outline" onPress={onAdd} />
+            // Design round 2 (2026-12-19, R1): a standalone action is the kit's secondary button, not a bare text action.
+            // sweep-allow competing-primary: the secondary sits beside Compare, the Latest set's primary; it is never filled.
+            <Button title="Add a new set" icon="camera-outline" variant="secondary" onPress={onAdd} accessibilityLabel="Add a new set" />
           )}
           {renderPrivacyLine()}
           {renderPhotoReadingControls()}

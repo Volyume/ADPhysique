@@ -882,7 +882,12 @@ function VolumeRow({ row, first, expanded, onToggle, onLayout }) {
         accessibilityState={{ expanded }}
       >
         <View style={styles.rowHead}>
-          <Type role="label" style={styles.muscleName}>{row.name}</Type>
+          {/* Design round 2 (2026-12-19, W-013): the band's colour is a small dot here and in the group heading only; the
+              bar below is ink, so twelve rows are not twelve verdict colours. */}
+          <View style={styles.nameRow}>
+            {row.color ? <View style={[styles.groupDot, { backgroundColor: row.color }]} /> : null}
+            <Type role="label" style={styles.muscleName}>{row.name}</Type>
+          </View>
           {row.recencyText ? <Type role="detail" tone="muted">{row.recencyText}</Type> : null}
         </View>
         <Type role="valueSmall">{row.figureText}</Type>
@@ -893,7 +898,6 @@ function VolumeRow({ row, first, expanded, onToggle, onLayout }) {
           rangeEnd={row.bar.rangeEnd}
           bandStart={row.bar.bandStart}
           bandEnd={row.bar.bandEnd}
-          fillColor={row.color}
         />
         {expanded && whyLines.length ? whyLines.map((line) => (
           <Type key={line} role="detail" tone="muted">{line}</Type>
@@ -911,13 +915,12 @@ const SPARK_MAX_HEIGHT = 24;
 // once per trained muscle inside the ScrollView, not prop-drilled from
 // VolumeHeatmapScreen), so its own useTheme() call is cleaner than
 // threading extra props through.
-function MuscleTrendRow({ muscle, first, trendData, role, weeks }) {
+function MuscleTrendRow({ muscle, first, trendData, role: _role, weeks }) {
   // trendData is the window's weekly array (oldest to newest), each entry has
   // volumeByMuscle. COMP-019 Stage 1b: bars render through VolyumeChart's bar
   // variant with tap-and-hold scrub; since a 24px row has no room for a tooltip
   // card, the scrubbed week's count surfaces in the label above instead.
   const t = useTheme();
-  const tones = toneColors(t.colors);
   // Rounded once: the figure shown and the figure judged are the same number.
   const counts = trendData.map(w => Math.round(w.volumeByMuscle?.[muscle] || 0));
   const lastIdx = counts.length - 1;
@@ -928,9 +931,9 @@ function MuscleTrendRow({ muscle, first, trendData, role, weeks }) {
   // ink. A week with no sets is the empty track.
   const barColorFor = (count, idx) => {
     if (count === 0) return t.colors.surface3;
-    if (idx === lastIdx) return t.colors.textSecondary;
-    // D219: a completed week is judged by the one judgement, with the muscle's role.
-    return tones[judgeWeek({ muscle, sets: count, role }).tone];
+    if (idx === lastIdx) return t.colors.textMuted;
+    // Design round 2 (2026-12-19, W-013): completed weeks are ink too; the verdict colour lives in the dots, not the bars.
+    return t.colors.textSecondary;
   };
 
   const barData = counts.map((c, i) => ({ value: c, color: barColorFor(c, i) }));
@@ -1025,6 +1028,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     columnGap: S.sm,
   },
+  nameRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm, flexShrink: 1 },
   groupDot: {
     width: S.sm,
     height: S.sm,

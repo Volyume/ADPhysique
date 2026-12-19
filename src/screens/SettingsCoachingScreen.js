@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Switch from '../components/Switch';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
@@ -134,10 +134,11 @@ export default function SettingsCoachingScreen() {
   // settingsStyles override (SettingsPrimitives.js).
   const t = useTheme();
   const live = useSettingsStyles();
+  const narrow = useWindowDimensions().width < 400;
 
   return (
     <SettingsPage title="Coaching">
-      <SectionHeader title="Calmer coaching" />
+      {/* Design audit r13 V-111: no heading over a panel whose first row carries the same words as its label. */}
       <View style={[settingsStyles.section, live.section]}>
         {/* W-3 / W-4 (D96, wording only): the row was described in nine
             words for a mode that changes behaviour on a dozen surfaces, and
@@ -225,6 +226,8 @@ export default function SettingsCoachingScreen() {
             options={COACH_TONE_OPTIONS.map(({ key, label }) => ({ value: key, label, accessibilityLabel: `Coaching tone ${label}` }))}
             value={coachTone}
             onChange={setTone}
+            // Design audit r13 R2: "Explain more" and "Keep it short" do not fit a third of a 360 row on one line, so a narrow phone stacks them one to a line.
+            columns={narrow ? 1 : undefined}
           />
         </SettingsChoice>
         {/* Ultimate-Audit item 11: autonomy (apply-control). Every mode

@@ -175,7 +175,7 @@ export default function SetRowSheet({
               value={draft}
               onChangeText={setDraft}
               multiline
-              placeholder="Anything worth remembering"
+              placeholder="Add a note"
               testID="volyume-setrow-sheet-input"
             />
             <Button

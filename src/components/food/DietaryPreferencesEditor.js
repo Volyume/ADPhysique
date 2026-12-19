@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import { useShallow } from 'zustand/react/shallow';
@@ -7,6 +7,9 @@ import { colors, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { settingsStyles, useSettingsStyles, SectionHeader } from '../SettingsPrimitives';
 import Chip from '../Chip';
+import Press from '../Press';
+import BottomSheet from '../BottomSheet';
+import TextField from '../TextField';
 import Icon from '../Icon';
 import { designRole } from '../../styles/designRole';
 import { DIETS } from '../../lib/food/curatedMeals';
@@ -27,7 +30,8 @@ const DIET_LABELS = {
 // chip. They are shortened for DISPLAY only: the stored tag is unchanged and
 // the chip's accessible label stays the full FSA wording (ALLERGENS label).
 const ALLERGEN_DISPLAY_LABELS = {
-  cereals_gluten: 'Cereals with gluten',
+  // Design audit r13 R2: "Cereals with gluten" wrapped to two lines in a half chip at 360, so it reads "Gluten" on screen; the tag and the full FSA wording (the accessible label) are unchanged.
+  cereals_gluten: 'Gluten',
   sulphites: 'Sulphites',
 };
 
@@ -51,17 +55,21 @@ const AVOID_LIST_NUDGE_THRESHOLD = 15;
 // (BackHeader / sheet title) stays with whichever screen renders it.
 export default function DietaryPreferencesEditor({ sectioned = false }) {
   const {
-    userProfile, setDietPreference, setAllergenExcludes, removeMealPlanExcludedFood,
+    userProfile, setDietPreference, setAllergenExcludes, removeMealPlanExcludedFood, addMealPlanExcludedFood,
   } = useAppStore(
     useShallow(s => ({
       userProfile: s.userProfile,
       setDietPreference: s.setDietPreference,
       setAllergenExcludes: s.setAllergenExcludes,
       removeMealPlanExcludedFood: s.removeMealPlanExcludedFood,
+      addMealPlanExcludedFood: s.addMealPlanExcludedFood,
     })),
   );
 
   const [diet, setDiet] = useState(userProfile?.dietPreference ?? 'omnivore');
+  // Design audit r13 V-113: the list has its own way in, the last row of its panel ("Add a food"), a filterable sheet of the foods Volyume suggests.
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState('');
   // CP-10 stage 3: live theme (src/hooks/useTheme.js). `live` is the shared
   // settingsStyles override (SettingsPrimitives.js); `liveText` covers this
   // component's OWN colour/type-bearing style keys the same way.
@@ -94,6 +102,25 @@ export default function DietaryPreferencesEditor({ sectioned = false }) {
       : [...excludedTags, tag];
     setAllergenExcludes(next);
   }
+
+  function addFood(foodKey) {
+    haptics.selection();
+    addMealPlanExcludedFood?.(foodKey);
+    setAdding(false);
+    setQuery('');
+  }
+
+  const addable = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return Object.keys(CURATED_FOODS)
+      .filter((k) => !excludedFoods.includes(k))
+      .map((k) => ({ key: k, name: CURATED_FOODS[k]?.name ?? k }))
+      .filter((f) => !q || f.name.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, 40);
+  // excludedFoods is derived from userProfile each render; the profile is the real dependency.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, userProfile?.mealPlanExcludeFoods]);
 
   function removeFood(foodKey) {
     haptics.commit();
@@ -203,6 +230,34 @@ export default function DietaryPreferencesEditor({ sectioned = false }) {
           );
         })
       )}
+      <Press
+        label="Add a food to leave out"
+        onPress={() => { haptics.selection(); setAdding(true); }}
+        style={[styles.addRow, { borderTopColor: t.colors.borderSubtle }]}
+        testID="dietary-add-food"
+      >
+        <Icon name="add-circle-outline" role="row" color={t.colors.textMuted} />
+        <Text style={[styles.foodName, liveText.foodName]}>Add a food</Text>
+      </Press>
+      <BottomSheet visible={adding} onClose={() => { setAdding(false); setQuery(''); }} accessibilityLabel="Add a food to leave out">
+        <Text style={[styles.foodName, liveText.foodName, styles.sheetTitle]}>Add a food to leave out</Text>
+        <TextField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search foods"
+          accessibilityLabel="Search foods"
+          autoCapitalize="none"
+          autoCorrect={false}
+          surface="surface2"
+        />
+        {addable.length === 0 ? (
+          <Text maxFontSizeMultiplier={detail.maxFontSizeMultiplier} style={[styles.emptyRow, liveText.emptyRow, styles.sheetEmpty]}>No foods match that.</Text>
+        ) : addable.map((f) => (
+          <Press key={f.key} label={`Leave out ${f.name}`} onPress={() => addFood(f.key)} style={[styles.foodRow, { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth }]}>
+            <Text style={[styles.foodName, liveText.foodName]}>{f.name}</Text>
+          </Press>
+        ))}
+      </BottomSheet>
     </>
   );
 
@@ -272,6 +327,16 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     flex: 1,
   },
+  addRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: touchTarget.minimum,
+    marginTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  sheetTitle: { marginBottom: spacing.md },
+  sheetEmpty: { paddingVertical: spacing.md },
   removeChip: {
     minHeight: touchTarget.minimum,
     justifyContent: 'center',

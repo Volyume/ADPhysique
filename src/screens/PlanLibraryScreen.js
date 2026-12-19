@@ -597,7 +597,6 @@ export default function PlanLibraryScreen({ navigation, route }) {
         }
         renderItem={({ item: plan, index }) => {
           const division = getDivisionForPlan(plan);
-          const isFeatured = hasTag(plan, 'featured');
           const isWomen = hasTag(plan, 'gender:women');
           const isMen = hasTag(plan, 'gender:men');
           const wc = workoutCounts[plan.id];
@@ -646,34 +645,29 @@ export default function PlanLibraryScreen({ navigation, route }) {
                 ].filter(Boolean).join(', ')}
                 accessibilityHint="Opens plan preview"
               >
-                {/* D4: the card name is capped at two lines so cards keep a uniform rhythm in the list. */}
-                <Type role="label" numberOfLines={2}>{planHeadingName(plan.name)}</Type>
-                  {wc || days != null || sessionMinutes != null ? (
-                    <Type role="detail" tone="muted" numberOfLines={2}>
-                      {days != null ? `${days} days a week` : ''}
-                      {days != null && wc ? ' · ' : ''}
-                      {wc ? `${wc} workout${wc !== 1 ? 's' : ''}` : ''}
-                      {(days != null || wc) && sessionMinutes != null ? ' · ' : ''}
-                      {sessionMinutes != null ? `~${sessionMinutes} min` : ''}
-                    </Type>
-                  ) : null}
-                {/* Design audit 2026-12-19 (#49): the tags are ONE muted caption (dot-separated), not a row of loose grey
-                    words beside the details line. CC28's compatibility fact leads; a conflict is an honest count. */}
-                {(() => {
-                  const fit = compatibility?.byPlan?.get(plan.id);
-                  const tags = [
-                    fit?.fullyCompatible === true ? 'Fits your limitations' : null,
-                    fit && !fit.fullyCompatible ? `${fit.conflicts.length + fit.unknowns.length} to swap` : null,
-                    isFeatured ? 'Featured' : null,
-                    styleLabel ? styleLabel.charAt(0).toUpperCase() + styleLabel.slice(1) : null,
-                    division ? division.label : null,
-                    !division && isWomen ? 'For women' : null,
-                    !division && isMen ? 'For men' : null,
-                    plan.difficulty != null ? (DIFFICULTY_LABELS[plan.difficulty] ?? 'Intermediate') : null,
-                    equipmentLabel,
-                  ].filter(Boolean);
-                  return tags.length ? <Type role="detail" tone="muted">{tags.join(' · ')}</Type> : null;
-                })()}
+                {/* Design round 2 (2026-12-19, W-012/R7): the row is the name, ONE muted line and the chevron. The line leads
+                    with CC28's compatibility fact when there is one, then days, minutes, difficulty and the plan's kind. */}
+                <View style={styles.planRowBody}>
+                  <View style={styles.planRowText}>
+                    <Type role="label" numberOfLines={2}>{planHeadingName(plan.name)}</Type>
+                    {(() => {
+                      const fit = compatibility?.byPlan?.get(plan.id);
+                      const parts = [
+                        fit?.fullyCompatible === true ? 'Fits your limitations' : null,
+                        fit && !fit.fullyCompatible ? `${fit.conflicts.length + fit.unknowns.length} to swap` : null,
+                        days != null ? `${days} days a week` : null,
+                        sessionMinutes != null ? `${sessionMinutes} min` : null,
+                        plan.difficulty != null ? (DIFFICULTY_LABELS[plan.difficulty] ?? 'Intermediate') : null,
+                        styleLabel ? styleLabel.charAt(0).toUpperCase() + styleLabel.slice(1) : null,
+                        !styleLabel && division ? division.label : null,
+                        !styleLabel && !division && isWomen ? 'For women' : null,
+                        !styleLabel && !division && isMen ? 'For men' : null,
+                      ].filter(Boolean);
+                      return parts.length ? <Type role="detail" tone="muted" numberOfLines={2}>{parts.join(' · ')}</Type> : null;
+                    })()}
+                  </View>
+                  <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+                </View>
               </Press>
             </View>
           );
@@ -842,7 +836,9 @@ const styles = StyleSheet.create({
   planRow: { paddingHorizontal: redesignTokens.space.lg },
   planRowFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
   planRowLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
-  planCardMain: { paddingVertical: spacing.md, gap: spacing.sm },
+  planCardMain: { paddingVertical: spacing.md },
+  planRowBody: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  planRowText: { flex: 1, minWidth: 0, gap: spacing.xxs },
   planCardTopRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },

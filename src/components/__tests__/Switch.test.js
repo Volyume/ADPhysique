@@ -37,9 +37,10 @@ describe('Switch', () => {
   test('light: on is an amber track with the ink knob, off is the grey track with the muted knob', () => {
     setAppearance('light');
     const on = inner(true);
-    expect(on.trackColor).toEqual({ false: '#DFE1E2', true: '#F5A623' });
+    // RE-PINNED 19 Dec 2026 (light audit round 2, U-004): the OFF track is the 3:1 `switchOff` grey and the OFF knob is white.
+    expect(on.trackColor).toEqual({ false: '#878D93', true: '#F5A623' });
     expect(on.thumbColor).toBe('#191B1E');
     const off = inner(false);
-    expect(off.thumbColor).toBe('#5C6269');
+    expect(off.thumbColor).toBe('#FFFFFF');
   });
 });

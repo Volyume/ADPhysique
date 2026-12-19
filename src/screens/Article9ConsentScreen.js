@@ -221,6 +221,8 @@ export default function Article9ConsentScreen({ navigation }) {
           style={styles.backTarget}
         >
           <Icon name="chevron-back" role="control" color={t.colors.textPrimary} />
+          {/* Design audit r13 W-041: the arrow names itself like every other screen's Back. Layout only: same exit. */}
+          <Text style={[styles.backLabel, live.backLabel]}>Back</Text>
         </Press>
       </View>
       <ScrollView style={styles.scrollArea} contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
@@ -438,9 +440,12 @@ const styles = StyleSheet.create({
   backTarget: {
     minWidth: touchTarget.minimum,
     minHeight: touchTarget.minimum,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
+  backLabel: { ...type.label, color: colors.textPrimary },
   // Design audit 2026-12-19 (round 2, layout only): the kit panel, inset 16 and radius 12, as every other panel.
   summaryPanel: {
     padding: spacing.lg,
@@ -448,7 +453,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   summaryText: {
-    ...type.bodyStrong,
+    ...type.bodySm,
     color: colors.textPrimary,
   },
   consentPanel: {
@@ -519,7 +524,8 @@ function buildLiveStyles(t) {
     withdrawNote: { ...t.type.bodySm, color: t.colors.textMuted },
     consentPanel: { backgroundColor: t.colors.surface },
     summaryPanel: { backgroundColor: t.colors.surface },
-    summaryText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    summaryText: { ...t.type.bodySm, color: t.colors.textPrimary },
+    backLabel: { ...t.type.label, color: t.colors.textPrimary },
     rowsPanel: { backgroundColor: t.colors.surface },
     declineBox: { backgroundColor: t.colors.surface },
     declineBody: { ...t.type.bodySm, color: t.colors.textSecondary },

@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: S.xl, marginLeft: S.md },
   // F-291: the empty state sits at the top like every other empty state (the shared
   // EmptyState is left-aligned under the header); it is not centred in the screen.
-  empty: { flex: 1 },
+  empty: { flex: 1, paddingTop: S.sectionGap },
   listContent: { paddingBottom: S.xl },
   sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: S.sm },
 });

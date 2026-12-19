@@ -488,6 +488,9 @@ function StoryCard({ card, width }) {
   // buildLiveStyles(t) as the parent screen.
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  const valueLen = String(card.value ?? '').length || 1;
+  const valueSize = Math.max(48, Math.min(96, Math.floor((width - 2 * t.screenPadding - 2 * spacing.xl) / (valueLen * 0.74))));
+  const valueFit = valueSize < 96 ? { fontSize: valueSize, lineHeight: valueSize + 4 } : null;
   return (
     <View style={[styles.cardWrap, live.cardWrap, { width }]}>
       <Card
@@ -501,7 +504,9 @@ function StoryCard({ card, width }) {
         {card.type === 'stat' && (
           <>
             {/* Large text (L-002): the 96 px marquee figure is already display size, so it does not follow the phone's text scale; it also shrinks to fit. */}
-            <Text style={[styles.statValue, live.statValue]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={MARQUEE_FIXED_SCALE}>
+            {/* Round 2 (L-002): the figure is also sized to the card from its length (about 0.74 em a character at this weight), so a
+                "-100%" or "12,450" fits the card in the first paint too, not only after the platform's own shrink. */}
+            <Text style={[styles.statValue, live.statValue, valueFit]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={MARQUEE_FIXED_SCALE}>
               {card.value}
             </Text>
             <Text style={[styles.statUnit, live.statUnit]}>{card.unit}</Text>

@@ -2412,6 +2412,21 @@ const useAppStore = create((set, get) => ({
     set({ userProfile: updated });
   },
 
+  // The undo of the above ("Suggest X again" on Dietary needs). The row called this action before it existed, so the tap
+  // threw (found by the screen-mount fuzz, 19 Dec 2026). Same storage as the append; removing a key that is not there
+  // is a no-op.
+  removeMealPlanExcludedFood: async (foodKey) => {
+    const { user, userProfile } = get();
+    if (!user?.id || !foodKey) return;
+    const current = Array.isArray(userProfile?.mealPlanExcludeFoods)
+      ? userProfile.mealPlanExcludeFoods : [];
+    if (!current.includes(foodKey)) return;
+    const updated = { ...(userProfile || {}), mealPlanExcludeFoods: current.filter((k) => k !== foodKey) };
+    const key = PROFILE_KEY_PFX + user.id;
+    try { await AsyncStorage.setItem(key, JSON.stringify(updated)); } catch (_) {}
+    set({ userProfile: updated });
+  },
+
   // Meal-plan preference controls (deep-audit Theme G R4): meals/day,
   // variety dial, fat convention, peri-workout slots. Profile fields with no
   // cloud column of their own (they still ride the profile blob into

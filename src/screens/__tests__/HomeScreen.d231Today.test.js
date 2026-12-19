@@ -971,7 +971,7 @@ describe('D231: one offer at a time, directly under the main card', () => {
     // the old full card's body, as it read before F-262 (the Coach screen's row says only the title and one line)
     coaching: (tree) => flattenText(tree).includes('Set up coaching to get weekly adjustments and nutrition targets.'),
     coachingRow: (tree) => findByLabel(tree, "Coaching isn't set up yet. Set up coaching").length > 0,
-    injuries: (tree) => flattenText(tree).includes('Any injuries or limitations?'),
+    injuries: (tree) => flattenText(tree).includes('Injuries or limitations?'),
     community: (tree) => flattenText(tree).includes('See who is training'),
     nudge: (tree) => flattenText(tree).includes(activationBannerLine(NUDGE_STAGE.STALLED_1).title),
   };
@@ -1047,7 +1047,7 @@ describe('D231: one offer at a time, directly under the main card', () => {
     const { tree } = await mountHome({});
     const txt = flattenText(tree);
     const hero = txt.indexOf('Push Day');
-    const offer = txt.indexOf('Any injuries or limitations?');
+    const offer = txt.indexOf('Injuries or limitations?');
     expect(hero).toBeGreaterThan(-1);
     expect(offer).toBeGreaterThan(hero);
     expect(txt).not.toContain('Repeat');

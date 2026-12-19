@@ -42,7 +42,7 @@ import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
-import Icon from '../components/Icon';
+import Icon, { textIconScale } from '../components/Icon';
 import ChipRow from '../components/ChipRow';
 import { selectedChoice } from '../styles/selected';
 import SectionLabel from '../components/SectionLabel';
@@ -2412,7 +2412,7 @@ export default function ShareCardScreen({ navigation, route }) {
               accessibilityLabel="Gallery, choose a photo or video"
               active={(!!bgPhoto && backgroundSource === BACKGROUND_SOURCES.GALLERY) || clip?.source === 'gallery'}
               onPress={pickGymPhoto}
-              icon={<Icon name="images-outline" role="inline" color={(bgPhoto && backgroundSource === BACKGROUND_SOURCES.GALLERY) || clip?.source === 'gallery' ? t.colors.textPrimary : t.colors.textMuted} />}
+              icon={<Icon name="images-outline" role="inline" scale={textIconScale(fontScale)} color={(bgPhoto && backgroundSource === BACKGROUND_SOURCES.GALLERY) || clip?.source === 'gallery' ? t.colors.textPrimary : t.colors.textMuted} />}
               stacked={bgStacked}
               half={bgPairs}
             />
@@ -2422,7 +2422,7 @@ export default function ShareCardScreen({ navigation, route }) {
               accessibilityLabel="Camera, take a photo or record a video"
               active={(!!bgPhoto && backgroundSource === BACKGROUND_SOURCES.PHOTO) || clip?.source === 'camera' || cameraChoiceOpen}
               onPress={() => setCameraChoiceOpen((o) => !o)}
-              icon={<Icon name="camera-outline" role="inline" color={(bgPhoto && backgroundSource === BACKGROUND_SOURCES.PHOTO) || clip?.source === 'camera' || cameraChoiceOpen ? t.colors.textPrimary : t.colors.textMuted} />}
+              icon={<Icon name="camera-outline" role="inline" scale={textIconScale(fontScale)} color={(bgPhoto && backgroundSource === BACKGROUND_SOURCES.PHOTO) || clip?.source === 'camera' || cameraChoiceOpen ? t.colors.textPrimary : t.colors.textMuted} />}
               stacked={bgStacked}
               half={bgPairs}
             />
@@ -2436,7 +2436,7 @@ export default function ShareCardScreen({ navigation, route }) {
                 accessibilityLabel="Video, choose a video"
                 active={!!clip && clip.source !== 'gallery' && clip.source !== 'camera'}
                 onPress={() => setVideoSheetOpen(true)}
-                icon={<Icon name="videocam-outline" role="inline" color={clip && clip.source !== 'gallery' && clip.source !== 'camera' ? t.colors.textPrimary : t.colors.textMuted} />}
+                icon={<Icon name="videocam-outline" role="inline" scale={textIconScale(fontScale)} color={clip && clip.source !== 'gallery' && clip.source !== 'camera' ? t.colors.textPrimary : t.colors.textMuted} />}
                 stacked={bgStacked}
                 half={bgPairs}
               />
@@ -2447,7 +2447,7 @@ export default function ShareCardScreen({ navigation, route }) {
               accessibilityLabel="None, no photo"
               active={!bgPhoto && !cameraChoiceOpen}
               onPress={clearPhoto}
-              icon={<Icon name="close-circle-outline" role="inline" color={!bgPhoto && !cameraChoiceOpen ? t.colors.textPrimary : t.colors.textMuted} />}
+              icon={<Icon name="close-circle-outline" role="inline" scale={textIconScale(fontScale)} color={!bgPhoto && !cameraChoiceOpen ? t.colors.textPrimary : t.colors.textMuted} />}
               stacked={bgStacked}
               half={bgPairs}
             />
@@ -2595,6 +2595,7 @@ export default function ShareCardScreen({ navigation, route }) {
           <ChipRow
             accessibilityLabel="Format"
             columns={3}
+            fillLast={bgStacked}
             options={[
               { label: 'Story', value: 'story', disabled: locked },
               { label: 'Full screen', value: 'full', disabled: locked },
@@ -2629,14 +2630,14 @@ export default function ShareCardScreen({ navigation, route }) {
               label="Dark"
               active={shareTheme === 'dark'}
               onPress={() => setShareTheme('dark')}
-              icon={<Icon name="moon-outline" role="inline" color={shareTheme === 'dark' ? t.colors.textPrimary : t.colors.textMuted} />}
+              icon={<Icon name="moon-outline" role="inline" scale={textIconScale(fontScale)} color={shareTheme === 'dark' ? t.colors.textPrimary : t.colors.textMuted} />}
             />
             <SegmentBtn
               disabled={locked}
               label="Light"
               active={shareTheme === 'light'}
               onPress={() => setShareTheme('light')}
-              icon={<Icon name="sunny-outline" role="inline" color={shareTheme === 'light' ? t.colors.textPrimary : t.colors.textMuted} />}
+              icon={<Icon name="sunny-outline" role="inline" scale={textIconScale(fontScale)} color={shareTheme === 'light' ? t.colors.textPrimary : t.colors.textMuted} />}
             />
           </View>
         </View>
@@ -2718,12 +2719,12 @@ export default function ShareCardScreen({ navigation, route }) {
             <View style={[styles.togglesCard, live.togglesCard]}>
               <Press
                 label={liftRowLabel}
-                style={[styles.pickerRow, locked && styles.lockedControl]}
+                style={[styles.pickerRow, bgStacked && styles.pickerRowStacked, locked && styles.lockedControl]}
                 onPress={() => setLiftSheetOpen(true)}
                 disabled={locked}
                 accessibilityState={lockedA11y(undefined)}
               >
-                <View style={styles.pickerText}>
+                <View style={[styles.pickerText, bgStacked && styles.pickerTextStacked]}>
                   <Type role="label" numberOfLines={pickerLines}>{liftRowValue}</Type>
                   <Type role="detail" tone="muted" numberOfLines={pickerLines}>{liftRowSub}</Type>
                 </View>
@@ -2772,7 +2773,7 @@ export default function ShareCardScreen({ navigation, route }) {
             <View style={[styles.togglesCard, live.togglesCard]}>
               <Press
                 label={quote ? `Quote or caption: ${quote.text}${quote.by ? `, ${quote.by}` : ''}. Change` : 'Quote or caption: none. Choose one'}
-                style={[styles.pickerRow, locked && styles.lockedControl]}
+                style={[styles.pickerRow, bgStacked && styles.pickerRowStacked, locked && styles.lockedControl]}
                 onPress={() => { setCaptionDraft(quote && !quote.by && !SHARE_LINES.includes(quote.text) ? quote.text : ''); setQuoteSheetOpen(true); }}
                 disabled={locked}
                 accessibilityState={lockedA11y(undefined)}
@@ -2780,7 +2781,7 @@ export default function ShareCardScreen({ navigation, route }) {
                 {/* Never the raw word "None" (F-347): empty says what the row is
                     for, in the muted value; "Add" is the action. A chosen line
                     shows its text, and "Change" is the action. */}
-                <View style={styles.pickerText}>
+                <View style={[styles.pickerText, bgStacked && styles.pickerTextStacked]}>
                   <Type role="label" tone={quote ? 'ink' : 'muted'} numberOfLines={bgStacked ? undefined : 2}>
                     {quote ? quote.text : 'Add a line under the title'}
                   </Type>
@@ -2805,12 +2806,12 @@ export default function ShareCardScreen({ navigation, route }) {
               <View style={[styles.togglesCard, live.togglesCard]}>
                 <Press
                   label={`Personal record: ${selectedPrName}. Change`}
-                  style={[styles.pickerRow, locked && styles.lockedControl]}
+                  style={[styles.pickerRow, bgStacked && styles.pickerRowStacked, locked && styles.lockedControl]}
                   onPress={() => setPrSheetOpen(true)}
                   disabled={locked}
                   accessibilityState={lockedA11y(undefined)}
                 >
-                  <View style={styles.pickerText}>
+                  <View style={[styles.pickerText, bgStacked && styles.pickerTextStacked]}>
                     <Type role="label" numberOfLines={pickerLines}>{selectedPrName}</Type>
                     {selectedPrDetail ? (
                       <Type role="detail" tone="muted" numberOfLines={1}>{selectedPrDetail}</Type>
@@ -3420,6 +3421,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
   },
   pickerText: { flex: 1, gap: spacing.xxs },
+  // Round 2 (L-014, M-018): at large text the value takes the whole row and "Change" drops under it, never squeezing the lift name.
+  pickerRowStacked: { flexWrap: 'wrap' },
+  pickerTextStacked: { flexBasis: '100%', flexGrow: 1 },
   photoHintRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md,
   },

@@ -27,10 +27,11 @@ export default function HomeHowYouTrainOfferCard({ onSetUp, onDismiss }) {
     // plan notice: title, line, the action word, and the cross.
     return (
       <PromptCard
-        title="Any injuries or limitations?"
-        line="Tell us once and your plan and swaps will work around them."
+        title="Injuries or limitations?"
+        // Design round 2 (2026-12-19, V-001): the offer is one line, its action and the cross; the sentence it
+        // carried is still read aloud by the accessibility label.
         actionLabel="Set it up"
-        accessibilityLabel="Any injuries or limitations? Tell us once and your plan and swaps will work around them. Entirely optional. Set it up"
+        accessibilityLabel="Injuries or limitations? Tell us once and your plan and swaps will work around them. Entirely optional. Set it up"
         onPress={onSetUp}
         onDismiss={onDismiss}
         dismissLabel="No thanks. Hides this offer for good."

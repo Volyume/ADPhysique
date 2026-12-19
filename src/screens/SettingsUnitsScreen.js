@@ -27,8 +27,9 @@ export const BODY_WEIGHT_UNIT_OPTIONS = [
   { value: 'lbs', label: 'lb' },
 ];
 const GYM_UNIT_OPTIONS = [
-  { value: 'kg', label: 'Kilograms' },
-  { value: 'lbs', label: 'Pounds' },
+  // Design audit r13 V-108: the same short labels as the body-weight choice above (the spoken names stay in full).
+  { value: 'kg', label: 'kg', accessibilityLabel: 'Kilograms' },
+  { value: 'lbs', label: 'lb', accessibilityLabel: 'Pounds' },
 ];
 const ENERGY_OPTIONS = [
   { value: 'kcal', label: 'kcal' },

@@ -16,19 +16,18 @@
  * 205-207.
  */
 import {
-  StyleSheet, TouchableOpacity, ScrollView, Linking,
+  StyleSheet, ScrollView, Linking,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import {
-  colors, spacing, fontSize, type, radius, iconSize,
+  colors, spacing, fontSize, type,
 } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import Card from '../components/Card';
-import { touchTarget } from '../styles/layout';
+import { NavRow } from '../components/NavRow';
 
 function openUrl(url) {
   Linking.openURL(url).catch(() => {});
@@ -58,10 +57,8 @@ export default function CreditsScreen() {
           <Text style={[styles.attribution, live.attribution]}>
             Data licensed under the Open Database License (ODbL) 1.0. Derivative works are licensed under the same terms.
           </Text>
-          <TouchableOpacity style={[styles.linkButton, live.linkButton]} onPress={() => openUrl('https://world.openfoodfacts.org/')} accessibilityRole="link" accessibilityLabel="Open Food Facts website">
-            <Ionicons name="open-outline" size={iconSize.sm} color={t.colors.textSecondary} />
-            <Text style={[styles.link, live.link]}>Open Food Facts website</Text>
-          </TouchableOpacity>
+          {/* Design audit r13 R1: the way out to the source is the card's last row, not an outlined button inside it. */}
+          <NavRow inPanel label="Open Food Facts website" onPress={() => openUrl('https://world.openfoodfacts.org/')} accessibilityLabel="Open Food Facts website" />
         </Card>
 
         {/* CoFID */}
@@ -73,10 +70,8 @@ export default function CreditsScreen() {
           <Text style={[styles.attribution, live.attribution]}>
             Contains public sector information licensed under the Open Government Licence v3.0.
           </Text>
-          <TouchableOpacity style={[styles.linkButton, live.linkButton]} onPress={() => openUrl('https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid')} accessibilityRole="link" accessibilityLabel="CoFID dataset on gov.uk">
-            <Ionicons name="open-outline" size={iconSize.sm} color={t.colors.textSecondary} />
-            <Text style={[styles.link, live.link]}>gov.uk · CoFID</Text>
-          </TouchableOpacity>
+          {/* Design audit r13 R1: the way out to the source is the card's last row, not an outlined button inside it. */}
+          <NavRow inPanel label="gov.uk · CoFID" onPress={() => openUrl('https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid')} accessibilityLabel="CoFID dataset on gov.uk" />
         </Card>
 
         {/* USDA */}
@@ -88,10 +83,8 @@ export default function CreditsScreen() {
           <Text style={[styles.attribution, live.attribution]}>
             Public domain data published by the U.S. Department of Agriculture, Agricultural Research Service.
           </Text>
-          <TouchableOpacity style={[styles.linkButton, live.linkButton]} onPress={() => openUrl('https://fdc.nal.usda.gov/')} accessibilityRole="link" accessibilityLabel="USDA FoodData Central website">
-            <Ionicons name="open-outline" size={iconSize.sm} color={t.colors.textSecondary} />
-            <Text style={[styles.link, live.link]}>fdc.nal.usda.gov</Text>
-          </TouchableOpacity>
+          {/* Design audit r13 R1: the way out to the source is the card's last row, not an outlined button inside it. */}
+          <NavRow inPanel label="fdc.nal.usda.gov" onPress={() => openUrl('https://fdc.nal.usda.gov/')} accessibilityLabel="USDA FoodData Central website" />
         </Card>
 
         <Text style={[styles.footnote, live.footnote]}>
@@ -130,22 +123,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     marginBottom: spacing.sm,
   },
-  link: {
-    ...type.label,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  linkButton: {
-    minHeight: touchTarget.minimum,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.md,
-  },
   footnote: {
     ...type.bodySm,
     color: colors.textMuted,
@@ -166,8 +143,6 @@ function buildLiveStyles(t) {
     cardTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     body: { ...t.type.bodySm, color: t.colors.textSecondary },
     attribution: { ...t.type.bodySm, color: t.colors.textPrimary },
-    link: { ...t.type.label, color: t.colors.textPrimary },
-    linkButton: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
     footnote: { ...t.type.bodySm, color: t.colors.textMuted },
   };
 }

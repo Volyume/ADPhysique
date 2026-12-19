@@ -94,7 +94,8 @@ function flattenText(node) {
   if (Array.isArray(node)) return node.map(flattenText).join('');
   return flattenText(node.children);
 }
-const count = (text, needle) => text.split(needle).length - 1;
+// 19 Dec 2026 (light audit round 2, M-012): screen titles hold their hyphens with U+2011, so read it as '-'.
+const count = (text, needle) => text.replace(/\u2011/g, '-').split(needle).length - 1;
 async function flush() {
   await act(async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); });
 }
@@ -190,7 +191,8 @@ describe('F-074 and F-075: scales and summary rows', () => {
     // No chip label is the word and its number pasted into one string.
     const strings = tree.root.findAll((n) => typeof n.props?.children === 'string').map((n) => n.props.children);
     expect(strings.some((s) => /\n/.test(s))).toBe(false);
-    expect(strings).toContain('Below normal');
+    // Re-pinned 19 Dec 2026 (design audit r13 W-023): the chip is printed "Below" so five chips fit at 360; the spoken label keeps "Below normal, 2 of 5" (asserted above).
+    expect(strings).toContain('Below');
   });
 
   test('the eating question is a word choice with no number under it', async () => {
@@ -221,10 +223,15 @@ describe('M5: the summary rows are one wrapping row with the value at the right,
     expect(rows.length).toBeGreaterThanOrEqual(2);
     const flatten = (st) => (Array.isArray(st) ? Object.assign({}, ...st.map(flatten)) : (st || {}));
     for (const row of rows) {
-      expect(flatten(row.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
-      expect(flatten(row.props.style).flexDirection).not.toBe('column');
+      // Re-pinned 19 Dec 2026 (design audit r13 W-024/V-095; OWNER-DECISION pin LOC-1074 M5 changed on the audit's order):
+      // the pair is a two-column grid with one shared left edge for the values (value left-aligned, not at the right
+      // edge), and at large text the value drops under its name. Never a right-aligned value that falls under its name.
+      const st = flatten(row.props.style);
+      if (fontScale === 1) expect(st.flexDirection).toBe('row');
+      else expect(['row', undefined]).toContain(st.flexDirection);
+      expect(st.flexWrap).toBeUndefined();
       const value = row.children.filter((c) => typeof c !== 'string')[1];
-      expect(flatten(value.props.style).marginLeft).toBe('auto');
+      expect(flatten(value.props.style).marginLeft).toBeUndefined();
     }
   });
 
@@ -316,7 +323,8 @@ describe('F-077: one main action, its reason under it, a quiet text action besid
     expect(solid[0].props.disabled).toBe(true);
     expect(solid[0].props.disabledReason).toBe('Rate your energy and soreness to continue.');
     const more = all.find((b) => b.props.title === 'Add more detail');
-    expect(more.props.variant).toBe('tertiary');
+    // Re-pinned 19 Dec 2026 (design audit r13 R1): "Add more detail" is a standalone action, so the outline secondary, not bare text.
+    expect(more.props.variant).toBe('secondary');
     // The reason is printed once, by the button, and not as a hint under the second button.
     expect(count(textOf(tree), 'Rate your energy and soreness to continue.')).toBe(1);
   });

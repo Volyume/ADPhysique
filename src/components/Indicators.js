@@ -50,7 +50,7 @@ export function Ring({ value, max, size = 40, startTick }) {
       <Svg width={size} height={size} viewBox="0 0 44 44">
         <Circle cx={22} cy={22} r={R} stroke={pv.color.ringTrack} strokeWidth={4.5} fill="none" />
         {frac > 0 ? (
-          <Circle cx={22} cy={22} r={R} stroke={pv.color.amber} strokeWidth={4.5} strokeLinecap="round" fill="none" strokeDasharray={`${frac * CIRC} ${CIRC}`} transform="rotate(-90 22 22)" />
+          <Circle cx={22} cy={22} r={R} stroke={pv.color.amberGraphic} strokeWidth={4.5} strokeLinecap="round" fill="none" strokeDasharray={`${frac * CIRC} ${CIRC}`} transform="rotate(-90 22 22)" />
         ) : null}
         {startTick ? <Line x1={22} y1={2.5} x2={22} y2={7.5} stroke={pv.color.ink} strokeWidth={2.2} strokeLinecap="round" /> : null}
       </Svg>
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
   macroTopStacked: { flexDirection: 'column', alignItems: 'flex-start', flexWrap: 'nowrap' },
   macroFiguresStacked: { textAlign: 'left', flexGrow: 0, alignSelf: 'stretch' },
   track: { height: 5, backgroundColor: pv.color.track, borderRadius: pv.round.track, overflow: 'hidden', marginTop: pv.space.fine },
-  fill: { height: '100%', backgroundColor: pv.color.amber },
+  fill: { height: '100%', backgroundColor: pv.color.amberGraphic },
   badge: { minWidth: 18, height: 18, borderRadius: pv.round.badge, backgroundColor: pv.color.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: pv.space.fine },
   badgeText: { fontVariant: ['tabular-nums'] },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.ink },

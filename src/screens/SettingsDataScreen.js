@@ -1,8 +1,8 @@
+import Type from '../components/Type';
 import { useState, useCallback } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet } from 'react-native';
 import Switch from '../components/Switch';
-import Text from '../components/Text';
 import { useFocusEffect } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -556,6 +556,10 @@ export default function SettingsDataScreen({ navigation }) {
           sub="Automatic safety copies from before each app update"
           onPress={() => navigation.navigate('Snapshots')}
         />
+        {/* Design audit r13 R6: the note about backups is the Backup panel's last row, not a paragraph under the page. */}
+        <Type role="detail" tone="muted" style={localStyles.backupNote}>
+          Export your workout sets, back up your data with your photos and videos to a folder you choose, or restore an earlier copy any time. Photo image files stay on this device unless you share or export them yourself.
+        </Type>
       </View>
       <SectionHeader title="Export" />
       <View style={[styles.section, live.section]}>
@@ -610,21 +614,13 @@ export default function SettingsDataScreen({ navigation }) {
             ))}
           </View>
         </SettingsChoice>
-        <SettingRow
-          icon="trash-outline"
-          label={deletingVideos ? CLIP_STRINGS.settingsDeletingLabel : CLIP_STRINGS.settingsDeleteAllLabel}
-          sub={videos?.count === 0 ? CLIP_STRINGS.settingsDeleteAllNone : CLIP_STRINGS.settingsDeleteAllSub}
-          destructive
-          showArrow={!deletingVideos && !!videos?.count}
-          onPress={deletingVideos || !videos?.count ? null : handleDeleteAllVideos}
-        />
       </View>
 
       {/* L04-9 (design audit 2026-07-09): isolated below the routine sync/
           export/backup rows, matching SettingsAccountScreen's "Account
           access" pattern, so a destructive tap is never next to a routine
           action. */}
-      <SectionHeader title="Clear history" />
+      <SectionHeader title="Deleting data" />
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="trash-outline"
@@ -632,6 +628,14 @@ export default function SettingsDataScreen({ navigation }) {
           sub="Deletes logged sessions and the PRs calculated from them"
           destructive
           onPress={handleClearHistory}
+        />
+        <SettingRow
+          icon="trash-outline"
+          label={deletingVideos ? CLIP_STRINGS.settingsDeletingLabel : CLIP_STRINGS.settingsDeleteAllLabel}
+          sub={videos?.count === 0 ? CLIP_STRINGS.settingsDeleteAllNone : CLIP_STRINGS.settingsDeleteAllSub}
+          destructive
+          showArrow={!deletingVideos && !!videos?.count}
+          onPress={deletingVideos || !videos?.count ? null : handleDeleteAllVideos}
         />
       </View>
       {/* D230 R21: the review, the write and the summary of a food-history
@@ -644,9 +648,6 @@ export default function SettingsDataScreen({ navigation }) {
           onClose={() => setImportPlan(null)}
         />
       ) : null}
-      <Text style={[styles.dataPrivacyNote, live.dataPrivacyNote]}>
-        Export your workout sets, back up your data with your photos and videos to a folder you choose, or restore an earlier copy any time. Photo image files stay on this device unless you share or export them yourself.
-      </Text>
     </SettingsPage>
   );
 }
@@ -655,6 +656,7 @@ export default function SettingsDataScreen({ navigation }) {
 // pattern (a title and a sub above one segment of chips). Frozen styles here,
 // live colour and type mirrors built in the component from the live theme.
 const localStyles = StyleSheet.create({
+  backupNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   // Design audit 2026-12-19 (round 2): four chips in one row were 78 wide, so the chosen one's tick broke "7 days"
   // and "Until deleted" onto two lines; they sit two to a line, equal widths, at the chip row's 8 gap.
   segment: {

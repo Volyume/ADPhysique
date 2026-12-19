@@ -51,7 +51,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // E8 (founder decision 2026-07-02): every list in the app renders
 // through FlashList, never an unrecycled FlatList.
 import { FlashList } from '@shopify/flash-list';
-import Button, { PrimaryButton, SecondaryButton, TextAction } from '../components/Button';
+import Button, { PrimaryButton, TextAction } from '../components/Button';
 import Card from '../components/Card';
 import Type from '../components/Type';
 import { AttentionLine } from '../components/States';
@@ -995,6 +995,7 @@ export default function CommunityHubScreen({ navigation, route }) {
   const scopeEmpty = (() => {
     if (scope === 'following') {
       return {
+        title: 'Your feed is empty',
         line: 'Follow a few people to fill this feed',
         label: 'Find people',
         onPress: () => navigation.navigate('CommunityFindPeople'),
@@ -1004,8 +1005,9 @@ export default function CommunityHubScreen({ navigation, route }) {
       // The server matches on gym_id (migrate_190), which the self card
       // carries as me.profile.gym_id; gym_label and place_key are not it.
       return me?.profile?.gym_id
-        ? { line: 'Nobody at your gym has posted yet.', label: null, onPress: null }
+        ? { title: 'Your gym feed is empty', line: 'Nobody at your gym has posted yet.', label: null, onPress: null }
         : {
+          title: 'No gym set',
           line: 'Set your gym to see who trains there',
           label: 'Set gym',
           onPress: () => navigation.navigate('CommunityEditProfile', { openGymPicker: true }),
@@ -1013,10 +1015,11 @@ export default function CommunityHubScreen({ navigation, route }) {
     }
     if (scope === 'groups') {
       return groups.length
-        ? { line: 'Nothing from your groups yet.', label: null, onPress: null }
-        : { line: 'Join or start a group', label: 'Groups', onPress: () => chooseSegment('groups') };
+        ? { title: 'No group posts yet', line: 'Nothing from your groups yet.', label: null, onPress: null }
+        : { title: 'No groups yet', line: 'Join or start a group', label: 'Groups', onPress: () => chooseSegment('groups') };
     }
     return {
+      title: 'No posts yet',
       line: 'Nothing posted yet. Yours could be first.',
       label: 'Write a post',
       onPress: () => (joined ? setComposeOpen(true) : navigation.navigate('CommunityJoin')),
@@ -1047,17 +1050,14 @@ export default function CommunityHubScreen({ navigation, route }) {
   ) : (
     <View>
       <View style={styles.scopeEmpty}>
-        <Type role="sub" tone="muted">{scopeEmpty.line}</Type>
-        {scopeEmpty.label ? (
-          // F-353: the one outlined secondary, a control a person can see is a
-          // control; the screen's one filled button is never beside it.
-          <SecondaryButton
-            size="lg"
-            label={scopeEmpty.label}
-            onPress={scopeEmpty.onPress}
-            accessibilityLabel={scopeEmpty.label}
-          />
-        ) : null}
+        {/* Design audit r13 W-035: the empty feed is the kit's one empty state (title, one line, one action), not a floating sentence over an outlined button. */}
+        <EmptyState
+          title={scopeEmpty.title}
+          text={scopeEmpty.line}
+          secondaryLabel={scopeEmpty.label || undefined}
+          onSecondary={scopeEmpty.onPress || undefined}
+          secondaryAccessibilityLabel={scopeEmpty.label || undefined}
+        />
       </View>
       {joined ? null : inboxRows}
     </View>
@@ -1459,7 +1459,8 @@ export default function CommunityHubScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   // The switch under the stack header; the page side comes from `usePageSide()`.
-  segmentBar: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  // Design audit r13 R7: header, tabs and content keep the exercise detail screen's rhythm (tabs straight under the header, 12 to the content).
+  segmentBar: { paddingTop: 0, paddingBottom: spacing.md },
   notices: { paddingBottom: spacing.lg },
   dismiss: { alignItems: 'flex-start' },
   // The smallest sibling gap the scale allows between actions (spacing.sm): a text action's touch area reaches half of it.
