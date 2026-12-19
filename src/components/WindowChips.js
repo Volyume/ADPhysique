@@ -36,6 +36,8 @@ export default function WindowChips({
             selected={active}
             onPress={() => onSelect(w.key)}
             accessibilityRole="tab"
+            // Same rule as ChipRow: four or more across has no room for the tick.
+            showTick={windows.length < 4}
             accessibilityLabel={`${accessibilityPrefix}: ${w.label}`}
             style={[styles.chip, active && inkSelected && styles.chipInkSelected, active && inkSelected && live.chipInkSelected]}
             labelStyle={[styles.chipText, live.chipText]}
@@ -53,7 +55,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.sm },
   chip: {
     flex: 1,
+    minWidth: 0,
     alignSelf: 'stretch',
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
