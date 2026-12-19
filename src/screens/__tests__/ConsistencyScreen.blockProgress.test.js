@@ -82,7 +82,7 @@ jest.mock('../../lib/programmePosition', () => ({ resolveProgrammePosition: jest
 jest.mock('../../components/ProgressSections', () => ({
   BlockCard: () => null,
   LoadCard: () => null,
-  TrainingDaysSection: () => null,
+  TrainingDaysSection: ({ children }) => children ?? null,
   typicalSessionsLine: () => null,
 }));
 // Deliberately NOT mocked: '../../components/BlockProgressCard'. It is the

@@ -1458,7 +1458,10 @@ export default function PlansScreen({ navigation }) {
             {progress && progress.total > 0 ? <SegmentBar total={progress.total} done={progress.done} current={progress.current} /> : null}
             {blockAdvice?.action === 'continue' && showPeakWeekNote ? <AttentionLine>{blockAdvice.body}</AttentionLine> : null}
 
+            {/* Design pass round 2 (2026-12-19): a heading sits a section gap below what comes before it, here as
+                everywhere; inside the programme block it was 12 under the week bar. */}
             <SectionHeader
+              style={styles.headingAfterBlock}
               title="Workouts"
               linkLabel="View full plan"
               onLinkPress={() => navigation.navigate('PlanDetail', { planId: activePlan.id, isLibrary: false })}
@@ -1999,6 +2002,7 @@ const styles = StyleSheet.create({
   // Everything under the title: the one title-to-first-block gap, then one section gap between sections.
   body: { marginTop: redesignTokens.space.tabTitleToContent - redesignTokens.space.eyebrowRowInset, gap: redesignTokens.space.sectionGap },
   section: { gap: redesignTokens.space.headingGap },
+  headingAfterBlock: { marginTop: redesignTokens.space.sectionGap - redesignTokens.space.headingGap },
   buttonStack: { gap: redesignTokens.space.sm },
   weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
 

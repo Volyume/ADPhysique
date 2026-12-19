@@ -6,11 +6,12 @@ import TextField from '../components/TextField';
 import BackHeader from '../components/BackHeader';
 import { usePageSide } from '../components/Page';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { spacing } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
 import Card from '../components/Card';
+import SectionHeader from '../components/SectionHeader';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import { useToast } from '../components/Toast';
 import useAppStore from '../store/useAppStore';
@@ -314,6 +315,13 @@ export default function ChallengeJoinScreen({ navigation, route }) {
     }
 
     const scoring = joinScoring(deviceWithheld);
+    const line = redesignTokens.color.lineInPanel;
+    const scoreRow = (r, i) => (
+      <View key={r.label} style={[styles.scoreRow, i > 0 && styles.rowNext, i > 0 && { borderTopColor: line }]}>
+        <Text style={[t.type.body, styles.scoreLabel, primary]}>{r.label}</Text>
+        <Text style={[t.type.body, secondary]}>{r.points}</Text>
+      </View>
+    );
     const terms = termsLink(c);
 
     return {
@@ -324,50 +332,49 @@ export default function ChallengeJoinScreen({ navigation, route }) {
             {[c.gym_name, datesLine(c.starts_on, c.ends_on)].filter(Boolean).join(' · ')}
           </Text>
 
+          {/* Design audit 2026-12-19 (round 2): each section is the kit heading over one filled panel, and the rows in a
+              panel are split by in-panel hairlines (as the challenge screen's own Your points and With coaching), not
+              a bold label inside the panel over bare rows. */}
           {c.prize_main || c.prize_second ? (
-          <Card style={styles.card}>
-            <Type role="labelStrong">Prizes</Type>
-            {c.prize_main ? (
-              <Text style={[t.type.body, styles.gapText, secondary]}>
-                {`Main prize draw, ${c.main_threshold} points and above: ${c.prize_main}`}
-              </Text>
-            ) : null}
-            {c.prize_second ? (
-              <Text style={[t.type.body, styles.gapText, secondary]}>
-                {`Second prize draw, ${c.second_threshold} points and above: ${c.prize_second}`}
-              </Text>
-            ) : null}
-          </Card>
+            <>
+              <SectionHeader title="Prizes" style={styles.sectionHead} />
+              <Card padding="none" style={styles.panel}>
+                {c.prize_main ? (
+                  <Text style={[t.type.body, styles.panelText, secondary]}>
+                    {`Main prize draw, ${c.main_threshold} points and above: ${c.prize_main}`}
+                  </Text>
+                ) : null}
+                {c.prize_second ? (
+                  <Text style={[t.type.body, styles.panelText, c.prize_main ? styles.rowNext : null, { borderTopColor: line }, secondary]}>
+                    {`Second prize draw, ${c.second_threshold} points and above: ${c.prize_second}`}
+                  </Text>
+                ) : null}
+              </Card>
+            </>
           ) : null}
 
-          <Card style={styles.card}>
-            <Type role="labelStrong">How you score</Type>
-            {scoring.core.map((r) => (
-              <View key={r.label} style={styles.scoreRow}>
-                <Text style={[t.type.body, primary]}>{r.label}</Text>
-                <Text style={[t.type.body, secondary]}>{r.points}</Text>
-              </View>
-            ))}
-            {/* F-435: "with coaching" is said once, over the rows it applies to,
-                not on the end of every one of them. */}
-            {scoring.coaching.length ? (
-              <Text style={[t.type.label, styles.subhead, secondary]}>With coaching</Text>
-            ) : null}
-            {scoring.coaching.map((r) => (
-              <View key={r.label} style={styles.scoreRow}>
-                <Text style={[t.type.body, primary]}>{r.label}</Text>
-                <Text style={[t.type.body, secondary]}>{r.points}</Text>
-              </View>
-            ))}
-            <Text style={[t.type.bodySm, styles.gapText, secondary]}>{scoring.note}</Text>
-            {terms ? (
-              <Button title="Read the full terms" variant="tertiary" onPress={openTerms} style={styles.gap} />
-            ) : null}
+          <SectionHeader title="How you score" style={styles.sectionHead} />
+          <Card padding="none" style={styles.panel}>
+            {scoring.core.map((r, i) => scoreRow(r, i))}
           </Card>
+          {/* F-435: "with coaching" is said once, over the rows it applies to,
+              not on the end of every one of them. */}
+          {scoring.coaching.length ? (
+            <>
+              <SectionHeader title="With coaching" style={styles.sectionHead} />
+              <Card padding="none" style={styles.panel}>
+                {scoring.coaching.map((r, i) => scoreRow(r, i))}
+              </Card>
+            </>
+          ) : null}
+          <Text style={[t.type.bodySm, styles.gapText, secondary]}>{scoring.note}</Text>
+          {terms ? (
+            <Button title="Read the full terms" variant="tertiary" onPress={openTerms} style={styles.gap} />
+          ) : null}
 
-          <Card style={styles.card}>
-            <Type role="labelStrong">How you appear on the board</Type>
-            <View style={styles.modeRow} accessibilityRole="radiogroup" accessibilityLabel="How you appear on the board">
+          <SectionHeader title="How you appear on the board" style={styles.sectionHead} />
+          <Card style={styles.panelForm}>
+            <View style={styles.modeRowFirst} accessibilityRole="radiogroup" accessibilityLabel="How you appear on the board">
               <Chip
                 label="My name"
                 selected={mode === 'name'}
@@ -458,12 +465,18 @@ export default function ChallengeJoinScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingTop: spacing.md, paddingBottom: spacing.xxl },
-  card: { marginTop: spacing.md },
+  card: { marginTop: redesignTokens.space.sectionGap },
   gap: { marginTop: spacing.md },
   gapText: { marginTop: spacing.sm },
-  subhead: { marginTop: spacing.md },
   consent: { marginTop: spacing.md },
   field: { marginTop: spacing.md },
-  scoreRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm, gap: spacing.md },
-  modeRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  // The kit rhythm: 24 from the section above to a heading, 12 from the heading to its panel.
+  sectionHead: { marginTop: redesignTokens.space.sectionGap },
+  panel: { marginTop: redesignTokens.space.headingGap, paddingHorizontal: spacing.lg },
+  panelForm: { marginTop: redesignTokens.space.headingGap },
+  panelText: { paddingVertical: spacing.md },
+  rowNext: { borderTopWidth: StyleSheet.hairlineWidth },
+  scoreRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, paddingVertical: spacing.md, gap: spacing.md },
+  scoreLabel: { flexShrink: 1 },
+  modeRowFirst: { flexDirection: 'row', gap: spacing.sm },
 });

@@ -47,11 +47,11 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, spacing, type } from '../styles/theme';
+import { colors, spacing, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from './AnimatedEntrance';
 import InfoTooltip from './InfoTooltip';
-import SectionLabel from './SectionLabel';
+import SectionHeader from './SectionHeader';
 import Card from './Card';
 import Type from './Type';
 import Button from './Button';
@@ -875,60 +875,64 @@ export default function ReadinessCards({
   // old single block ('all') keeps them first, where they always were.
   const ratingsBlock = (
     <>
-      <View style={styles.headingRow}>
-        <SectionLabel>{sections === 'recovery' ? 'Your ratings' : 'Recovery'}</SectionLabel>
-        <InfoTooltip text={RATINGS_NOTE} />
-      </View>
-      <Card style={styles.recoveryCard}>
-        {ratingsFailed ? (
-          <Text style={live.stateText}>Couldn't load your ratings just now.</Text>
-        ) : (
-          <View style={styles.ratingList}>
-            {ratingRows.map((r) => (
-              <Text key={r.key} style={live.ratingRow}>{ratingText(r)}</Text>
-            ))}
-          </View>
-        )}
-        {/* P3(a) (F3, D200-2): present only while at least one rating is
-            still short of MIN_RATED_SESSIONS -- names the two inputs and
-            when they start counting, so a missing figure is never
-            unexplained. */}
-        {!ratingsFailed && gaugesIncomplete && (
-          <Text style={live.captionText}>
-            These read the soreness you report before a session and the fatigue and joint discomfort you rate after it. They appear after two rated sessions in the last two weeks.
-          </Text>
-        )}
-        {!ratingsFailed && anyRatingShown && (
-          <Text style={live.captionText}>Averages of your rated sessions in the last two weeks, the most recent counting most.</Text>
-        )}
-
-        {/* P3(a): a one-tap path to the latest completed session's
-            summary, rating mode. Absent once that session carries both
-            post-session ratings (rateSessionParams is then null),
-            independent of gaugesIncomplete above (T2's own test (b)). */}
-        {rateSessionParams && (
-          <Button
-            title="Rate your last session"
-            variant="secondary"
-            size="sm"
-            onPress={() => onRateLastSession?.(rateSessionParams)}
-            accessibilityLabel="Rate your last session"
-          />
-        )}
-
-        {/* P3(b): the latest weekly check-in's own signals, read
-            independently of the trend-insight sentence below, and printed
-            only while the check-in is within 14 days (D214, RC-16). */}
-        {checkinValuesLine ? (
-          <>
-            <View style={[styles.recoveryDivider, live.recoveryDivider]} />
-            <View>
-              <Text style={live.checkinTitle}>From your weekly check-in</Text>
-              <Text style={live.checkinValues}>{checkinValuesLine}</Text>
+      {/* Design pass round 2 (2026-12-19): the one section heading (SectionHeader, the face "Recovery
+          by muscle" wears), over its one panel, the heading gap between them. */}
+      <View style={styles.block}>
+        <SectionHeader
+          title={sections === 'recovery' ? 'Your ratings' : 'Recovery'}
+          info={<InfoTooltip text={RATINGS_NOTE} />}
+        />
+        <Card style={styles.recoveryCard}>
+          {ratingsFailed ? (
+            <Text style={live.stateText}>Couldn't load your ratings just now.</Text>
+          ) : (
+            <View style={styles.ratingList}>
+              {ratingRows.map((r) => (
+                <Text key={r.key} style={live.ratingRow}>{ratingText(r)}</Text>
+              ))}
             </View>
-          </>
-        ) : null}
-      </Card>
+          )}
+          {/* P3(a) (F3, D200-2): present only while at least one rating is
+              still short of MIN_RATED_SESSIONS -- names the two inputs and
+              when they start counting, so a missing figure is never
+              unexplained. */}
+          {!ratingsFailed && gaugesIncomplete && (
+            <Text style={live.captionText}>
+              These read the soreness you report before a session and the fatigue and joint discomfort you rate after it. They appear after two rated sessions in the last two weeks.
+            </Text>
+          )}
+          {!ratingsFailed && anyRatingShown && (
+            <Text style={live.captionText}>Averages of your rated sessions in the last two weeks, the most recent counting most.</Text>
+          )}
+
+          {/* P3(a): a one-tap path to the latest completed session's
+              summary, rating mode. Absent once that session carries both
+              post-session ratings (rateSessionParams is then null),
+              independent of gaugesIncomplete above (T2's own test (b)). */}
+          {rateSessionParams && (
+            <Button
+              title="Rate your last session"
+              variant="secondary"
+              size="sm"
+              onPress={() => onRateLastSession?.(rateSessionParams)}
+              accessibilityLabel="Rate your last session"
+            />
+          )}
+
+          {/* P3(b): the latest weekly check-in's own signals, read
+              independently of the trend-insight sentence below, and printed
+              only while the check-in is within 14 days (D214, RC-16). */}
+          {checkinValuesLine ? (
+            <>
+              <View style={[styles.recoveryDivider, live.recoveryDivider]} />
+              <View>
+                <Text style={live.checkinTitle}>From your weekly check-in</Text>
+                <Text style={live.checkinValues}>{checkinValuesLine}</Text>
+              </View>
+            </>
+          ) : null}
+        </Card>
+      </View>
       {/* D214 Q3 = A: the fatigue-trend bars moved here from Consistency,
           under the ratings they chart. */}
       {sections === 'recovery' ? <FatigueTrendCard sessions={fatigueSessions} /> : null}
@@ -961,7 +965,7 @@ export default function ReadinessCards({
             and says so, so a broken estimate never sits here looking like it
             succeeded. */}
         {slots ? <SkeletonCard height={320} /> : (muscleRecovery || muscleRecoveryFailed) && (
-          <View style={styles.byMuscle}>
+          <>
             {/* D219 (lane B4, design 5.1): the top card, always the plan's own next
                 session, with each muscle's estimated readiness and when every
                 muscle in it is estimated recovered. It describes; it never
@@ -975,60 +979,69 @@ export default function ReadinessCards({
                 sessionSplits={sessionSplits}
               />
             ) : null}
-            <View>
-              <Text style={live.mfTitle} accessibilityRole="header">Recovery by muscle</Text>
-              {/* The sub-line carries "Estimated" for every percent in the
-                  block below it (spec section 6's percent law). */}
-              <Type role="detail" tone="muted" style={styles.mfSub}>Estimated from your sessions · last 14 days</Type>
+            <View style={styles.byMuscle}>
+              {/* Design pass round 2 (2026-12-19): the heading, then the answer and the sessions
+                  still to do in ONE panel (the answer line and the empty line sat bare on the page),
+                  then the figure's panel, each group's section and the caption. */}
+              <View style={styles.block}>
+                <View>
+                  <SectionHeader title="Recovery by muscle" />
+                  {/* The sub-line carries "Estimated" for every percent in the
+                      block below it (spec section 6's percent law). */}
+                  <Type role="detail" tone="muted" style={styles.mfSub}>Estimated from your sessions · last 14 days</Type>
+                </View>
+                {muscleRecoveryFailed ? (
+                  <Card><Text style={live.stateText}>Couldn't load the estimate just now.</Text></Card>
+                ) : (answerLine || emptyLine || stillToDoRows.length > 0) ? (
+                  <Card style={styles.answerBlock}>
+                    {answerLine ? <Text style={live.answerLine}>{answerLine}</Text> : null}
+                    {emptyLine ? <Text style={live.nextText}>{emptyLine}</Text> : null}
+                    {stillToDoRows.length > 0 ? (
+                      // F-432: a titled panel, not a bare unstyled list under an uppercase label.
+                      <View style={[styles.stillToDo, (answerLine || emptyLine) ? [styles.ruled, live.rule] : null]}>
+                        <Type role="label">Still to do this plan week</Type>
+                        {stillToDoRows.map((row) => (
+                          // D219: the plan's list, a session's name per row (no
+                          // readiness line any more); the spoken text is the row.
+                          <View key={row.routineId} accessible accessibilityLabel={row.text}>
+                            <Type role="sub" tone="muted">{row.text}</Type>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+                  </Card>
+                ) : null}
+              </View>
+              {muscleRecoveryFailed ? null : (
+                <>
+                  <BodyDiagramHeatmap
+                    recoveryByMuscle={muscleRecovery.map}
+                    selectedMuscle={selectedMuscle}
+                    onMuscleTap={handleFigureTap}
+                  />
+                  <MuscleRecoveryList
+                    rows={muscleRecoveryRows}
+                    nowMs={muscleRecoveryNowMs}
+                    freshness={muscleFreshness}
+                    selectedMuscle={openMuscle}
+                    onSelect={setSelectedMuscle}
+                    learnedSpeed={muscleRecovery.personal?.reason === 'adjusted'}
+                    sessionSplits={sessionSplits}
+                    roles={planRoles}
+                    weekFigures={weekByMuscle}
+                    registerRow={(muscle, node) => { rowNodes.current[muscle] = node; }}
+                    registerNames={(node) => { namesNode.current = node; }}
+                  />
+                  <View style={styles.captionRow}>
+                    <Text style={[live.rbmCaption, styles.captionText]}>
+                      {recoveryByMuscleCaption(muscleRecovery.personal)}
+                    </Text>
+                    <InfoTooltip text={RECOVERY_PERCENT_NOTE} />
+                  </View>
+                </>
+              )}
             </View>
-            {muscleRecoveryFailed ? (
-              <Text style={live.stateText}>Couldn't load the estimate just now.</Text>
-            ) : (
-              <>
-                <View style={styles.answerBlock}>
-                  {answerLine ? <Text style={live.answerLine}>{answerLine}</Text> : null}
-                  {emptyLine ? <Text style={live.nextText}>{emptyLine}</Text> : null}
-                  {stillToDoRows.length > 0 ? (
-                    // F-432: a titled panel, not a bare unstyled list under an uppercase label.
-                    <Card style={styles.stillToDo}>
-                      <Type role="label">Still to do this plan week</Type>
-                      {stillToDoRows.map((row) => (
-                        // D219: the plan's list, a session's name per row (no
-                        // readiness line any more); the spoken text is the row.
-                        <View key={row.routineId} accessible accessibilityLabel={row.text}>
-                          <Type role="sub" tone="muted">{row.text}</Type>
-                        </View>
-                      ))}
-                    </Card>
-                  ) : null}
-                </View>
-                <BodyDiagramHeatmap
-                  recoveryByMuscle={muscleRecovery.map}
-                  selectedMuscle={selectedMuscle}
-                  onMuscleTap={handleFigureTap}
-                />
-                <MuscleRecoveryList
-                  rows={muscleRecoveryRows}
-                  nowMs={muscleRecoveryNowMs}
-                  freshness={muscleFreshness}
-                  selectedMuscle={openMuscle}
-                  onSelect={setSelectedMuscle}
-                  learnedSpeed={muscleRecovery.personal?.reason === 'adjusted'}
-                  sessionSplits={sessionSplits}
-                  roles={planRoles}
-                  weekFigures={weekByMuscle}
-                  registerRow={(muscle, node) => { rowNodes.current[muscle] = node; }}
-                  registerNames={(node) => { namesNode.current = node; }}
-                />
-                <View style={styles.captionRow}>
-                  <Text style={[live.rbmCaption, styles.captionText]}>
-                    {recoveryByMuscleCaption(muscleRecovery.personal)}
-                  </Text>
-                  <InfoTooltip text={RECOVERY_PERCENT_NOTE} />
-                </View>
-              </>
-            )}
-          </View>
+          </>
         )}
 
         {sections === 'recovery' ? afterByMuscle : null}
@@ -1053,8 +1066,9 @@ export default function ReadinessCards({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.md },
-  headingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  // Design pass round 2 (2026-12-19): one gap between sibling sections, one between a heading and its panel.
+  section: { gap: redesignTokens.space.sectionGap },
+  block: { gap: redesignTokens.space.headingGap },
   milestoneLine: { ...type.bodySm, color: colors.textSecondary },
 
   // F-432: the borderless grey panel (Card); only the gap between its rows is local.
@@ -1070,9 +1084,10 @@ const styles = StyleSheet.create({
   // its own. The figure is its own card (BodyDiagramHeatmap's container), so
   // nesting it in a second one cost it 13 percent of its width (lane 1
   // measured 0.87 of full scale on a 412 dp phone).
-  byMuscle: { gap: spacing.md },
-  answerBlock: { gap: spacing.sm },
-  stillToDo: { gap: spacing.xs, marginTop: spacing.xs },
+  byMuscle: { gap: redesignTokens.space.sectionGap },
+  answerBlock: { gap: spacing.md },
+  stillToDo: { gap: spacing.xs },
+  ruled: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
   mfSub: { marginTop: spacing.xxs },
   captionRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   captionText: { flex: 1 },
@@ -1095,9 +1110,9 @@ function buildLiveStyles(t) {
     checkinTitle: { ...t.type.label, color: t.colors.textSecondary },
     checkinValues: { ...t.type.bodySm, color: t.colors.textSecondary, marginTop: spacing.xxs },
     trendInsightText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    mfTitle: { ...t.type.title, color: t.colors.textPrimary },
     answerLine: { ...t.type.h3, color: t.colors.textPrimary },
     nextText: { ...t.type.bodySm, color: t.colors.textSecondary },
     rbmCaption: { ...t.type.bodySm, color: t.colors.textMuted },
+    rule: { borderTopColor: redesignTokens.color.lineInPanel },
   };
 }

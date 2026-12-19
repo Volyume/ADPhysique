@@ -30,7 +30,7 @@ import EmptyState from '../components/EmptyState';
 import TextField from '../components/TextField';
 import SectionLabel from '../components/SectionLabel';
 import { SkeletonPage, AttentionLine } from '../components/States';
-import { StatPair, DetailRow, FactRow, Disclosure } from '../components/exercise/DetailParts';
+import { StatPair, DetailRow, FactRow, Disclosure, RowPanel } from '../components/exercise/DetailParts';
 import {
   detailDate, lockupSet, plateauTitle, scoreWords, sentenceCase, chartYTicks, chartSeries,
 } from '../components/exercise/detailFormat';
@@ -920,7 +920,8 @@ export default function ExerciseDetailScreen({ navigation, route }) {
             {allSessions.length > history.length ? (
               <Type role="detail" tone="muted">{`Latest ${history.length} of ${formatCount(allSessions.length)} sessions`}</Type>
             ) : null}
-            <View style={styles.rows}>
+            {/* Design pass round 2 (2026-12-19): the rows sit in one panel (RowPanel), parted by its hairline. */}
+            <RowPanel style={styles.rows}>
               {history.map((sessionSets, i) => {
                 const workoutId = sessionSets[0]?.workoutId ?? sessionSets[0]?.workout_id ?? null;
                 const dateText = detailDate(latestSetDate(sessionSets));
@@ -940,7 +941,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                   <FactRow key={`session-${i}`} label={dateText} value={setsText} />
                 );
               })}
-            </View>
+            </RowPanel>
           </View>
         )}
 
@@ -1001,7 +1002,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                 <View style={[styles.chartPanel, { backgroundColor: t.colors.surface }]}>
                   <VolyumeChart
                     data={chartData}
-                    width={windowWidth - pageSide * 2 - redesignTokens.space.md * 2}
+                    width={windowWidth - pageSide * 2 - redesignTokens.space.lg * 2}
                     height={CHART_HEIGHT}
                     color={t.colors.primary}
                     thickness={2}
@@ -1074,19 +1075,23 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                 <Icon name="pencil-outline" role="inline" color={t.colors.textMuted} />
               </Press>
             </View>
-            <FactRow
-              label="Target weight"
-              value={kg(goal.targetWeight, { units, fallback: '-' })}
-              detail={goal.targetDate && safeDate(goal.targetDate) ? `By ${safeFormatDate(goal.targetDate, 'MMM yyyy')}` : undefined}
-            />
-            <View style={[styles.goalBarTrack, { backgroundColor: t.colors.surface2 }]}>
-              <View style={[styles.goalBarFill, { backgroundColor: t.colors.primaryFill, width: `${Math.round(goalProgress * 100)}%` }]} />
-            </View>
-            <Type role="detail" tone="muted" style={styles.goalCaption}>
-              {goalProgress >= 1
-                ? 'Goal reached.'
-                : `${kg(goalKgToGo, { units, maxDp: 1, fallback: '-' })} to go`}
-            </Type>
+            <RowPanel>
+              <FactRow
+                label="Target weight"
+                value={kg(goal.targetWeight, { units, fallback: '-' })}
+                detail={goal.targetDate && safeDate(goal.targetDate) ? `By ${safeFormatDate(goal.targetDate, 'MMM yyyy')}` : undefined}
+              />
+              <View style={styles.goalBlock}>
+                <View style={[styles.goalBarTrack, { backgroundColor: t.colors.surface2 }]}>
+                  <View style={[styles.goalBarFill, { backgroundColor: t.colors.primaryFill, width: `${Math.round(goalProgress * 100)}%` }]} />
+                </View>
+                <Type role="detail" tone="muted" style={styles.goalCaption}>
+                  {goalProgress >= 1
+                    ? 'Goal reached.'
+                    : `${kg(goalKgToGo, { units, maxDp: 1, fallback: '-' })} to go`}
+                </Type>
+              </View>
+            </RowPanel>
           </View>
         )}
 
@@ -1100,6 +1105,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
               <SectionLabel variant="title" heading>Personal records</SectionLabel>
               <InfoTooltip text={GLOSSARY.pr} />
             </View>
+            <RowPanel>
             {prs.slice(0, 5).map((pr) => (
               <FactRow
                 key={pr.id}
@@ -1117,6 +1123,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                   }) || '-')}
               />
             ))}
+            </RowPanel>
           </View>
         )}
 
@@ -1124,7 +1131,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
         {substitutes.length > 0 && (
           <View style={styles.section}>
             <SectionLabel variant="title" heading>Similar exercises</SectionLabel>
-            <View style={styles.rows}>
+            <RowPanel>
               {substitutes.map(({ exercise: sub }) => {
                 const subPrimary = sub.primaryMuscle ? muscleDisplayName(String(sub.primaryMuscle).toLowerCase()) : sub.primaryMuscle;
                 return (
@@ -1140,7 +1147,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                   />
                 );
               })}
-            </View>
+            </RowPanel>
           </View>
         )}
 
@@ -1159,14 +1166,14 @@ export default function ExerciseDetailScreen({ navigation, route }) {
             return (
               <View style={styles.section}>
                 <SectionLabel variant="title" heading>How to do it</SectionLabel>
-                <View style={styles.prose}>
+                <RowPanel padded style={styles.prose}>
                   {blocks.map(([label, text]) => (
                     <View key={label}>
                       <Type role="labelStrong" accessibilityRole="header">{label}</Type>
                       <Type role="body" tone="muted" paragraph>{text}</Type>
                     </View>
                   ))}
-                </View>
+                </RowPanel>
               </View>
             );
           }
@@ -1176,7 +1183,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
           return (
             <View style={styles.section}>
               <SectionLabel variant="title" heading>How to do it</SectionLabel>
-              <View style={styles.prose}>
+              <RowPanel padded style={styles.prose}>
                 {steps.length >= 2 ? (
                   steps.map((step, i) => (
                     <View key={i} style={styles.stepRow}>
@@ -1187,7 +1194,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
                 ) : (
                   <Type role="body" tone="muted" paragraph>{instructionText}</Type>
                 )}
-              </View>
+              </RowPanel>
             </View>
           );
         })()}
@@ -1200,14 +1207,14 @@ export default function ExerciseDetailScreen({ navigation, route }) {
         {adaptedLines.length > 0 && (
           <View style={styles.section}>
             <SectionLabel variant="title" heading>Ways to set this up</SectionLabel>
-            <View style={styles.prose}>
+            <RowPanel padded style={styles.prose}>
               {adaptedLines.map((line) => (
                 <View key={line.context}>
                   <Type role="labelStrong" accessibilityRole="header">{line.label}</Type>
                   <Type role="body" tone="muted" paragraph>{line.text}</Type>
                 </View>
               ))}
-            </View>
+            </RowPanel>
           </View>
         )}
 
@@ -1216,6 +1223,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
             has none to show. */}
         {!exercise.unresolved ? (
           <View style={styles.section}>
+            <RowPanel>
             <Disclosure title="About this exercise" open={aboutOpen} onToggle={() => setAboutOpen((o) => !o)}>
               {aboutFacts.map(([label, value]) => <FactRow key={label} label={label} value={value} />)}
               {loadNote ? <Type role="body" tone="muted" paragraph style={styles.loadNote}>{loadNote}</Type> : null}
@@ -1231,6 +1239,7 @@ export default function ExerciseDetailScreen({ navigation, route }) {
               />
               <FactRow label="Rep range" value={formatRange(exercise.defaultRepMin || 6, exercise.defaultRepMax || 12)} />
             </Disclosure>
+            </RowPanel>
           </View>
         ) : null}
 
@@ -1340,13 +1349,15 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   section: { marginTop: S.xl, gap: S.sm },
   rows: { marginTop: S.xs },
+  goalBlock: { paddingBottom: S.lg },
   headingLine: { flexDirection: 'row', alignItems: 'center', columnGap: S.xs, minHeight: touchTarget.minimum },
   heroFigure: { marginTop: S.xs },
   estLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: S.xs, marginTop: S.xs },
   estText: { flexShrink: 1 },
   chartTakeaway: { marginTop: S.xs },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: S.sm, rowGap: S.sm },
-  chartPanel: { borderRadius: redesignTokens.round.panel, padding: S.md },
+  // The kit panel's inset (16), as every panel (it was 12).
+  chartPanel: { borderRadius: redesignTokens.round.panel, padding: S.lg },
   holdCaption: { marginTop: S.xs },
   prose: { gap: S.md },
   stepRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.md },

@@ -1523,7 +1523,7 @@ export default function MealPlanScreen({ navigation, route }) {
                             ) : null}
                             {nativeWeightState ? (
                               <View style={styles.weightRow} accessibilityRole="radiogroup" accessibilityLabel={`Weighed, ${it.name}`}>
-                                <T role="detail" tone="muted">Weighed</T>
+                                <T role="detail" tone="muted" style={styles.weightLabel}>Weighed</T>
                                 <Chip
                                   label="Raw"
                                   selected={weightState === 'raw'}
@@ -2022,7 +2022,9 @@ const styles = StyleSheet.create({
   dayRow: { flexDirection: 'row', gap: S.sm },
   dayHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: S.sm },
   dayKcal: { flexShrink: 1, textAlign: 'right' },
-  weightRow: { gap: S.sm },
+  // Raw and Cooked sit side by side under their label (they stacked one per line, design audit 2026-12-19 round 2).
+  weightRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
+  weightLabel: { flexBasis: '100%' },
   // The two per-ingredient chips and the day-wide chips share one width, so Raw and Cooked sit even.
   weightChip: { minWidth: 96, justifyContent: 'center' },
   hint: { paddingHorizontal: 0, paddingTop: S.sm, paddingBottom: 0 },

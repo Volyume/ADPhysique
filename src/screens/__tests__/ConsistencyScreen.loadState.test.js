@@ -70,7 +70,7 @@ jest.mock('../../components/ProgressSections', () => {
   return {
     BlockCard: () => <Text>BLOCK_CARD</Text>,
     LoadCard: () => <Text>LOAD_CARD</Text>,
-    TrainingDaysSection: () => <Text>GRID</Text>,
+    TrainingDaysSection: ({ children }) => <><Text>GRID</Text>{children}</>,
     typicalSessionsLine: () => null,
   };
 });

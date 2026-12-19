@@ -655,15 +655,19 @@ export default function SettingsDataScreen({ navigation }) {
 // pattern (a title and a sub above one segment of chips). Frozen styles here,
 // live colour and type mirrors built in the component from the live theme.
 const localStyles = StyleSheet.create({
+  // Design audit 2026-12-19 (round 2): four chips in one row were 78 wide, so the chosen one's tick broke "7 days"
+  // and "Until deleted" onto two lines; they sit two to a line, equal widths, at the chip row's 8 gap.
   segment: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     backgroundColor: colors.surface2,
     borderRadius: radius.md,
     padding: spacing.xxs,
-    gap: spacing.xxs,
+    gap: spacing.sm,
   },
   segChip: {
-    flex: 1,
+    flexBasis: '40%',
+    flexGrow: 1,
     alignSelf: 'stretch',
     justifyContent: 'center',
     borderRadius: radius.sm,

@@ -1327,8 +1327,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
   // by both so the two containers can never drift apart.
   // D219 lane A4: the "just this session" swaps still on a row of this routine.
   const heldSwapCount = exercises.filter(({ routineExercise }) => !!sessionSwaps[routineExercise?.id]).length;
+  // Design pass round 2 (2026-12-19): the header's pieces carry their own gap, and the list adds none, so the exercise
+  // rows below are one continuous panel (the list's gap put 12 px between every row, which split the panel into
+  // slices with only the first and last rounded).
   const listHeader = (
-    <>
+    <View style={styles.listHeader}>
       <RoutineVersionNotice
         variant="plan"
         userId={user?.id}
@@ -1363,7 +1366,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
       {routine.split_type ? (
         <Text style={[styles.splitRationale, live.splitRationale]}>{getSplitRationale(routine.split_type)}</Text>
       ) : null}
-    </>
+    </View>
   );
 
   // Same function either way (FlashList's renderItem and DragReorderList's
@@ -1952,8 +1955,9 @@ export default function RoutineDetailScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  list: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  startAction: { marginBottom: spacing.xl },
+  list: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  listHeader: { gap: spacing.md, marginBottom: redesignTokens.space.sectionGap },
+  startAction: { marginBottom: spacing.md },
   // One panel of hairline-divided rows (no card per exercise): the row is a segment of the panel surface.
   exerciseRow: {
     flexDirection: 'row',
@@ -1963,8 +1967,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  exerciseRowFirst: { borderTopWidth: 0, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
-  exerciseRowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
+  exerciseRowFirst: { borderTopWidth: 0, borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  exerciseRowLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   exerciseBody: {
     flex: 1,
     minWidth: 0,
@@ -2054,7 +2058,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   saveAction: { marginTop: spacing.xs },
-  addAction: { marginTop: spacing.md },
+  addAction: { marginTop: redesignTokens.space.sectionGap },
   empty: { alignItems: 'center', paddingVertical: spacing.xl },
   emptyText: { ...type.body, color: colors.textMuted },
   swapSafe: { flex: 1, backgroundColor: colors.background },
@@ -2092,8 +2096,8 @@ const styles = StyleSheet.create({
 
 const tagStyles = StyleSheet.create({
   // Card owns background/radius/padding/border here.
+  // The header's own gap spaces it now (design pass round 2), so no margin of its own.
   section: {
-    marginBottom: spacing.md,
     gap: spacing.sm,
   },
   muscleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40, gap: spacing.md },

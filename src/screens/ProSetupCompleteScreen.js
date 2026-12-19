@@ -7,7 +7,7 @@ import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, motion, iconSize, fontFamily } from '../styles/theme';
+import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, motion, iconSize, fontFamily, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { VolyumeIcon } from '../components/BrandMark';
 import Button from '../components/Button';
@@ -294,17 +294,19 @@ export default function ProSetupCompleteScreen({ navigation }) {
 
           <Text style={[styles.headline, live.headline]}>You're all set, {firstName}.</Text>
           <Text style={[styles.sub, live.sub]}>{receiptLine || "Here's your daily routine."}</Text>
-          <View style={styles.readyGrid} accessibilityLabel="Setup summary">
+          {/* Design audit 2026-12-19 (round 2): the three statuses are one panel with in-panel hairlines, not three
+              floating tiles. */}
+          <Card padding="none" style={styles.readyGrid} accessibilityLabel="Setup summary">
             <View style={[styles.readyItem, live.readyItem]}>
               <Ionicons name="flame-outline" size={15} color={t.colors.primary} />
               <Text style={[styles.readyText, live.readyText]}>Targets saved</Text>
             </View>
-            <View style={[styles.readyItem, live.readyItem]}>
+            <View style={[styles.readyItem, styles.readyItemNext, live.readyItem]}>
               <Ionicons name="barbell-outline" size={15} color={t.colors.primary} />
               <Text style={[styles.readyText, live.readyText]}>{hasPlan ? 'Plan ready' : 'Plan pending'}</Text>
             </View>
             <TouchableOpacity
-              style={[styles.readyItem, live.readyItem]}
+              style={[styles.readyItem, styles.readyItemNext, live.readyItem]}
               onPress={notifPermissionGranted ? undefined : () => navigation.navigate('NotificationSettings')}
               activeOpacity={notifPermissionGranted ? 1 : 0.7}
               disabled={notifPermissionGranted}
@@ -316,7 +318,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                 {notifPermissionGranted ? 'Coach reminders set' : 'Reminders off. Enable them any time in Settings.'}
               </Text>
             </TouchableOpacity>
-          </View>
+          </Card>
           </Animated.View>
 
           {/* 1. Log your weight, first thing each morning */}
@@ -460,7 +462,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
             no tabs yet, so a live link would be the silent-drop class C5
             closed). Neutral by design: it must never imply Standard is
             unsafe or that safety rules differ between modes. */}
-        <View style={styles.mainBlock}>
+        <View style={[styles.mainBlock, styles.mainBlockNext]}>
           {/* 3. Hit your calorie + macro targets */}
           {nutritionSummary?.targetKcal ? (
             <Animated.View entering={stage(3)}>
@@ -650,6 +652,8 @@ const styles = StyleSheet.create({
   footer: { paddingTop: spacing.md, paddingBottom: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
 
   mainBlock: { flex: 1, marginTop: spacing.sm },
+  // The steps after the first block keep the one 12 gap between step cards (it was 12 + 8).
+  mainBlockNext: { marginTop: 0 },
 
   // Header furniture, matched to ProOnboardingScreen so the wizard and this
   // completion screen share one visual system.
@@ -675,7 +679,7 @@ const styles = StyleSheet.create({
   readyGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
     marginBottom: spacing.xl,
   },
   readyItem: {
@@ -685,10 +689,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
   },
+  readyItemNext: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
   readyText: { ...type.label, color: colors.textPrimary, flexShrink: 1 },
 
   // Cards 1, 2 and 4 (plain, non-collapsible) now render via the shared
@@ -705,7 +707,7 @@ const styles = StyleSheet.create({
   // it needs accessibilityState={{expanded}} which Card doesn't forward, so
   // it keeps its own full chrome rather than going through Card.
   routineCard: {
-    backgroundColor: colors.surface, borderRadius: radius.lg,
+    backgroundColor: colors.surface, borderRadius: redesignTokens.round.panel,
     borderWidth: 0,
     padding: spacing.lg, marginBottom: spacing.md,
   },
@@ -761,13 +763,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.md,
     paddingTop: spacing.md,
-    paddingHorizontal: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.borderSubtle,
     borderRadius: radius.md,
   },
   // Variant for a primer offered ABOVE content (B5): no divider, tighter.
-  eduLearnRowTop: { borderTopWidth: 0, paddingTop: 0, marginTop: spacing.xs, marginBottom: spacing.xs, backgroundColor: colors.surface2 },
+  eduLearnRowTop: { borderTopWidth: 0, paddingTop: 0, paddingHorizontal: spacing.sm, marginTop: spacing.xs, marginBottom: spacing.xs, backgroundColor: colors.surface2 },
   eduLearnText: { color: colors.textPrimary, ...type.label, flex: 1 },
   targetsNote: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.sm },
 
@@ -813,7 +814,7 @@ function buildLiveStyles(t) {
     doneEyebrow: { ...t.type.num('caption'), color: t.colors.primary },
     headline: { ...t.type.h2, color: t.colors.textPrimary },
     sub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    readyItem: { backgroundColor: t.colors.surface },
+    readyItem: {},
     readyText: { ...t.type.label, color: t.colors.textPrimary },
     routineCardChrome: {},
     routineCard: { backgroundColor: t.colors.surface },

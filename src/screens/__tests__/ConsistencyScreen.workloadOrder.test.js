@@ -69,7 +69,8 @@ jest.mock('../../components/ProgressSections', () => {
   return {
     BlockCard: () => <RNText>BLOCK_CARD</RNText>,
     LoadCard: ({ bars }) => (bars && bars.length ? <RNText>LOAD_CARD</RNText> : null),
-    TrainingDaysSection: () => <RNText>GRID</RNText>,
+    // The grid's panel draws the milestone and the sessions line under it (design pass round 2, 2026-12-19).
+    TrainingDaysSection: ({ children }) => <><RNText>GRID</RNText>{children}</>,
     typicalSessionsLine: (m) => (m ? `Sessions usually last about ${m} minutes.` : null),
   };
 });

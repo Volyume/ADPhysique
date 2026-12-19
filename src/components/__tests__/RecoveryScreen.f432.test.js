@@ -126,7 +126,8 @@ describe('F-432 the muscle list headers and the details action', () => {
 describe('F-432 the still-to-do list and the cards use the shared panel', () => {
   test('ReadinessCards draws the still-to-do list in a titled panel and has no box border or overline', () => {
     const src = code(read('components/ReadinessCards.js'));
-    expect(src).toMatch(/<Card style=\{styles\.stillToDo\}>/);
+    // RE-POINTED 2026-12-19 (design pass round 2): the list is a ruled part of the answer's one panel.
+    expect(src).toMatch(/<Card style=\{styles\.answerBlock\}>[\s\S]*Still to do this plan week/);
     expect(src).toMatch(/<Type role="label">Still to do this plan week<\/Type>/);
     expect(src).not.toMatch(/overline/);
     expect(src).not.toMatch(/borderWidth: 1/);

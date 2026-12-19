@@ -1,14 +1,15 @@
 import { useEffect, useState, useCallback } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, ScrollView, StyleSheet, TouchableOpacity, Share } from 'react-native';
+import { View, ScrollView, StyleSheet, TouchableOpacity, Share, useWindowDimensions } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily } from '../styles/theme';
+import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import ChipRow from '../components/ChipRow';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import { SkeletonRow } from '../components/Skeleton';
@@ -31,6 +32,13 @@ export default function DebugLogScreen() {
   // ScrollView over a .map), so an unmemoised call matches
   // AddCustomFoodScreen's own precedent (batch D).
   const t = useTheme();
+  // Four equal chips are 76 wide at 360 and the selected one carries its tick, so "all · 0" wrapped to two lines: on a
+  // narrow phone (the page side drops to 16) or at large text, the four go two to a line (design audit 2026-12-19,
+  // round 2). The narrow test reads the page-side token rather than a width of its own.
+  const { width } = useWindowDimensions();
+  const largeText = useStackAtLargeText();
+  const narrow = redesignTokens.space.pageSide(width) < redesignTokens.space.xl;
+  const chipColumns = narrow || largeText ? 2 : 4;
   const live = buildLiveStyles(t);
 
   const load = useCallback(async () => {
@@ -117,6 +125,7 @@ export default function DebugLogScreen() {
           value={filter}
           onChange={setFilter}
           accessibilityLabel="Log level"
+          columns={chipColumns}
           style={styles.filterRow}
         />
       </View>

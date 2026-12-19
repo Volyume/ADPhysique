@@ -3,7 +3,7 @@ import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, type } from '../styles/theme';
+import { colors, spacing, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import BackHeader from '../components/BackHeader';
@@ -12,7 +12,7 @@ import AnimatedEntrance from '../components/AnimatedEntrance';
 import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
 import InfoTooltip from '../components/InfoTooltip';
-import SectionLabel from '../components/SectionLabel';
+import SectionHeader from '../components/SectionHeader';
 import { SkeletonCard } from '../components/Skeleton';
 import PlanWeekCard from '../components/PlanWeekCard';
 import BlockProgressCard from '../components/BlockProgressCard';
@@ -205,17 +205,20 @@ export default function ConsistencyScreen({ navigation }) {
         {!loading && !loadError ? (
           <AnimatedEntrance index={0}>
             <View style={styles.section}>
-              <SectionLabel heading>Your plan week</SectionLabel>
+              <SectionHeader title="Your plan week" />
               <PlanWeekCard summary={planWeek} />
               {/* F-408: the sets-by-muscle progress is this week too, so it sits with the plan week it belongs to
                   (it was a section of its own, "This week's plan", beside the card that already said the week). */}
+              {/* Design pass round 2: its heading sits a section gap below the card above, as every heading does. */}
               {hasData && blockProgress.length > 0 ? (
-                <BlockProgressCard
-                  blockProgress={blockProgress}
-                  currentMesoWeek={currentMesoWeek}
-                  planWeek={planWeek.hasPlan ? { done: planWeek.done, required: planWeek.required } : null}
-                  onPress={() => navigation.navigate('VolumeHeatmap')}
-                />
+                <View style={styles.subSection}>
+                  <BlockProgressCard
+                    blockProgress={blockProgress}
+                    currentMesoWeek={currentMesoWeek}
+                    planWeek={planWeek.hasPlan ? { done: planWeek.done, required: planWeek.required } : null}
+                    onPress={() => navigation.navigate('VolumeHeatmap')}
+                  />
+                </View>
               ) : null}
             </View>
           </AnimatedEntrance>
@@ -225,27 +228,30 @@ export default function ConsistencyScreen({ navigation }) {
         {!loading && !loadError && hasData ? (
           <AnimatedEntrance index={1}>
             <View style={styles.section}>
-              <SectionLabel heading>Last 12 weeks</SectionLabel>
+              <SectionHeader title="Last 12 weeks" />
+              {/* Design pass round 2 (2026-12-19): the milestone and the session length are lines of the
+                  grid's own panel (they floated as bare text under it). */}
               <TrainingDaysSection
                 trainedDayKeys={calValues.map(v => v.date)}
                 firstSessionAt={earliestWorkoutAt}
-              />
-              {/* D214 (CS-2, CS-14): the sessions milestone is one plain
-                  sentence under the grid ("53 sessions logged since 26 June ·
-                  next milestone 100"), the true count, no trophy, no gold; it
-                  waits for its own read rather than printing "First session". */}
-              <ReadinessCards
-                userId={user?.id}
-                sections="milestone"
-              />
-              {/* CS-11 (one line), now under the grid it describes instead of a section of its own (F-408). Its
-                  explanation stays one tap away in the (i). */}
-              {sessionsLine ? (
-                <View style={styles.labelRow}>
-                  <Text style={[styles.sessionsLine, live.sessionsLine]}>{sessionsLine}</Text>
-                  <InfoTooltip text="The typical length of the sessions you finished this week and in the five weeks before it, as your workout timer recorded them." />
-                </View>
-              ) : null}
+              >
+                {/* D214 (CS-2, CS-14): the sessions milestone is one plain
+                    sentence under the grid ("53 sessions logged since 26 June ·
+                    next milestone 100"), the true count, no trophy, no gold; it
+                    waits for its own read rather than printing "First session". */}
+                <ReadinessCards
+                  userId={user?.id}
+                  sections="milestone"
+                />
+                {/* CS-11 (one line), now under the grid it describes instead of a section of its own (F-408). Its
+                    explanation stays one tap away in the (i). */}
+                {sessionsLine ? (
+                  <View style={styles.labelRow}>
+                    <Text style={[styles.sessionsLine, live.sessionsLine]}>{sessionsLine}</Text>
+                    <InfoTooltip text="The typical length of the sessions you finished this week and in the five weeks before it, as your workout timer recorded them." />
+                  </View>
+                ) : null}
+              </TrainingDaysSection>
             </View>
           </AnimatedEntrance>
         ) : null}
@@ -254,17 +260,19 @@ export default function ConsistencyScreen({ navigation }) {
         {!loading && !loadError ? (
           <AnimatedEntrance index={2}>
             <View style={styles.section}>
-              <View style={styles.labelRow}>
-                <SectionLabel heading>Your block</SectionLabel>
-                {/* Stage 1 (2026-08-09): the old wording promised "a new block
-                    starts slightly heavier" automatically; no block is ever
-                    created without the user choosing, and the next block's
-                    starting volume is not an automatic increase. */}
-                <InfoTooltip text={
-                  'Training builds across the block, then a planned lighter recovery week lets fatigue clear.\n\n' +
-                  'After the recovery week you choose your next block.'
-                } />
-              </View>
+              {/* Stage 1 (2026-08-09): the old wording promised "a new block
+                  starts slightly heavier" automatically; no block is ever
+                  created without the user choosing, and the next block's
+                  starting volume is not an automatic increase. */}
+              <SectionHeader
+                title="Your block"
+                info={(
+                  <InfoTooltip text={
+                    'Training builds across the block, then a planned lighter recovery week lets fatigue clear.\n\n' +
+                    'After the recovery week you choose your next block.'
+                  } />
+                )}
+              />
               {blockCard}
             </View>
           </AnimatedEntrance>
@@ -277,7 +285,7 @@ export default function ConsistencyScreen({ navigation }) {
         {!loading && !loadError && hasData && hasLoad ? (
           <AnimatedEntrance index={4}>
             <View style={styles.section}>
-              <SectionLabel heading>Weight lifted</SectionLabel>
+              <SectionHeader title="Weight lifted" />
               <LoadCard
                 bars={mesoTonnage}
                 unit={unit}
@@ -334,8 +342,10 @@ export default function ConsistencyScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   safe:    { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
-  section: { gap: spacing.md },
+  // Design pass round 2 (2026-12-19): one gap between sibling sections, one between a heading and its panel.
+  content: { padding: spacing.lg, gap: redesignTokens.space.sectionGap, paddingBottom: spacing.xxxl },
+  section: { gap: redesignTokens.space.headingGap },
+  subSection: { marginTop: redesignTokens.space.sectionGap - redesignTokens.space.headingGap },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   deloadBanner: {
     flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md,

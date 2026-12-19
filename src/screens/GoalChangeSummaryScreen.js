@@ -92,10 +92,12 @@ function buildProteinApproachReason(prevApproach, nextApproach) {
 // F-433: one change, drawn once. The old value is struck through and muted, then the word
 // "to", then the new value, so neither side is a label beside a raw id. The row is one
 // spoken sentence ("Daily calories, was 2,500 kcal, now 2,200 kcal").
-function ChangeCard({ icon, title, prev, next, reason }) {
+// Design audit 2026-12-19 (round 2): a section is ONE panel, so the changes in it are items split by the in-panel
+// hairline, not a card each (Nutrition drew Daily calories and Daily macros as two panels under one heading).
+function ChangeCard({ icon, title, prev, next, reason, first = true }) {
   const t = useTheme();
   return (
-    <Card style={styles.card}>
+    <View style={[styles.card, !first && styles.itemNext]}>
       <View style={styles.cardHeader}>
         <Icon name={icon} role="row" color={t.colors.textMuted} />
         <Type role="label" style={styles.cardTitle}>{title}</Type>
@@ -106,7 +108,7 @@ function ChangeCard({ icon, title, prev, next, reason }) {
         <Type role="valueSmall">{next}</Type>
       </View>
       {!!reason && <Type role="detail" tone="muted">{reason}</Type>}
-    </Card>
+    </View>
   );
 }
 
@@ -253,6 +255,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
         {(goalChanged || phaseChanged) && (
           <>
             <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>Training</SectionLabel>
+            <Card>
             {goalChanged && (
               <ChangeCard
                 icon="coach"
@@ -269,14 +272,17 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
                 prev={phaseDisplayName(previous.phase, PHASE_LABELS)}
                 next={phaseDisplayName(next.phase, PHASE_LABELS)}
                 reason={phaseReason}
+                first={!goalChanged}
               />
             )}
+            </Card>
           </>
         )}
 
         {(kcalChanged || macrosChanged || approachChanged) && (
           <>
             <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>Nutrition</SectionLabel>
+            <Card>
 
             {kcalChanged && (
               <ChangeCard
@@ -289,7 +295,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
             )}
 
             {(macrosChanged || (!kcalChanged && nextP != null)) && (
-              <Card style={styles.card}>
+              <View style={[styles.card, kcalChanged && styles.itemNext]}>
                 <View style={styles.cardHeader}>
                   <Icon name="nutrition" role="row" color={t.colors.textMuted} />
                   <Type role="label" style={styles.cardTitle}>Daily macros</Type>
@@ -300,7 +306,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
                 {!macrosChanged && (
                   <Type role="detail" tone="muted">Your macros stay where they are. The change you made does not shift them meaningfully.</Type>
                 )}
-              </Card>
+              </View>
             )}
 
             {approachChanged && (
@@ -310,8 +316,10 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
                 prev={labelFor(previous.approach, PROTEIN_APPROACHES)}
                 next={labelFor(next.approach, PROTEIN_APPROACHES)}
                 reason={approachReason}
+                first={!kcalChanged && !(macrosChanged || (!kcalChanged && nextP != null))}
               />
             )}
+            </Card>
           </>
         )}
 
@@ -358,6 +366,7 @@ const styles = StyleSheet.create({
   sectionLabelSpacing: { marginTop: S.md },
 
   card: { gap: S.sm },
+  itemNext: { marginTop: S.md, paddingTop: S.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   cardTitle: { flex: 1, flexShrink: 1 },
   diffRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.sm },

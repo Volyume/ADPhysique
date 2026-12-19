@@ -122,14 +122,16 @@ export default function AllRecordsScreen() {
           <Type role="detail" style={{ marginTop: 2 }}>{NO_ALL_RECORDS_SUB}</Type>
         </Panel>
       ) : (
-        <View testID="volyume-all-records-list">
+        // Design pass round 2 (2026-12-19): the rows are one panel (the kit panel, 16 in), parted by its hairline;
+        // they sat bare on the page.
+        <Panel testID="volyume-all-records-list" style={{ paddingVertical: pv.space.xs }}>
           {rows.map((row, i) => (
             <View key={row.exerciseId}>
-              {i > 0 ? <Hairline /> : null}
+              {i > 0 ? <Hairline inPanel /> : null}
               <RecordRow row={row} onOpen={open} />
             </View>
           ))}
-        </View>
+        </Panel>
       )}
     </SettingsPage>
   );

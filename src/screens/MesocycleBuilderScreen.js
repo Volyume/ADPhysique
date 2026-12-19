@@ -23,12 +23,13 @@ import { blockWeekFacts } from '../lib/blockWeek';
 import SvgBarSparkline from '../components/SvgBarSparkline';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, spacing } from '../styles/theme';
+import { colors, spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { SkeletonCard } from '../components/Skeleton';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
+import Card from '../components/Card';
 import EmptyState from '../components/EmptyState';
 import {
   getAllMesocycles, getAllWorkouts, getCompletedWorkoutSets, getExerciseLookup,
@@ -375,7 +376,8 @@ function ActiveMesoDashboard({ stats, currentWeek }) {
     <View style={styles.dash}>
       {hasTonnage && (
         <View style={styles.tonnageWrap}>
-          <Type role="detail" tone="muted">Weekly load ({unitLabel(gymUnit)} moved)</Type>
+          <SectionHeader title={`Weekly load (${unitLabel(gymUnit)} moved)`} />
+          <Card>
           <SvgBarSparkline
             data={tonnageBars.map((b, i) => ({ value: loadIn(b.value, gymUnit), label: b.label, color: barInk(i) }))}
             width={tonnageBars.length * 30}
@@ -385,13 +387,17 @@ function ActiveMesoDashboard({ stats, currentWeek }) {
             showLabels
             labelColor={t.colors.textMuted}
           />
+          </Card>
         </View>
       )}
 
       {readings.length > 0 && (
         <View style={styles.recovWrap}>
           {/* O25: scored 1 to 5 with the direction said, as ReadinessCards.js does. */}
-          <Type role="detail" tone="muted">Recovery, 1 is fresh and 5 is very sore or tired</Type>
+          <View style={styles.recovHead}>
+            <SectionHeader title="Recovery" />
+            <Type role="detail" tone="muted">1 is fresh and 5 is very sore or tired</Type>
+          </View>
           <NavGroup>
             {readings.map(([label, value], i) => (
               <NavRow key={label} first={i === 0} label={label} sub={recoveryReading(value)} chevron={false} />
@@ -414,9 +420,10 @@ const styles = StyleSheet.create({
   block: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   weekLine: { marginTop: spacing.xs },
   blockLinks: { marginTop: spacing.lg, marginBottom: spacing.lg },
-  dash: { gap: spacing.lg, marginBottom: spacing.lg },
-  tonnageWrap: { gap: spacing.xs },
-  recovWrap: { gap: spacing.xs },
+  dash: { gap: redesignTokens.space.sectionGap, marginBottom: spacing.lg },
+  tonnageWrap: { gap: redesignTokens.space.headingGap },
+  recovWrap: { gap: redesignTokens.space.headingGap },
+  recovHead: { gap: redesignTokens.space.xs },
   skeletonWrap: { gap: spacing.md },
 });
 

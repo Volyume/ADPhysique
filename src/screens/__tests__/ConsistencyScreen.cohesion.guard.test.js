@@ -31,7 +31,8 @@ describe('ConsistencyScreen cohesion census (R2)', () => {
     expect(SRC).toMatch(/import BackHeader from '\.\.\/components\/BackHeader'/);
     expect(SRC).toMatch(/import Card from '\.\.\/components\/Card'/);
     expect(SRC).toMatch(/import EmptyState from '\.\.\/components\/EmptyState'/);
-    expect(SRC).toMatch(/import SectionLabel from '\.\.\/components\/SectionLabel'/);
+    // Re-pinned 2026-12-19 (design pass round 2): the headings are the kit's one section heading, SectionHeader.
+    expect(SRC).toMatch(/import SectionHeader from '\.\.\/components\/SectionHeader'/);
     expect(SRC).toMatch(/<BackHeader title="Consistency" \/>/);
   });
 
@@ -43,14 +44,14 @@ describe('ConsistencyScreen cohesion census (R2)', () => {
     expect(SRC).toMatch(/<BlockShapeCard/);
   });
 
-  test('D214: headings are SectionLabels, and every section of the plan has one', () => {
+  test('D214: every section of the plan has a heading (the kit SectionHeader since the 2026-12-19 design pass)', () => {
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 0.19): the load section's heading is "Weight lifted".
     // LOC-867 (F-408): "This week's plan" and "Sessions" are no longer sections of their own (six stacked sections to four).
     for (const heading of ['Your plan week', 'Last 12 weeks', 'Your block', 'Weight lifted']) {
-      expect(SRC).toContain(`<SectionLabel heading>${heading}</SectionLabel>`);
+      expect(SRC).toMatch(new RegExp(`<SectionHeader\\s+title="${heading}"`));
     }
     for (const gone of ["This week's plan", 'Sessions']) {
-      expect(SRC).not.toContain(`<SectionLabel heading>${gone}</SectionLabel>`);
+      expect(SRC).not.toContain(`title="${gone}"`);
     }
   });
 

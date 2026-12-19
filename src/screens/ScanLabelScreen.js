@@ -389,15 +389,15 @@ export default function ScanLabelScreen({ navigation, route }) {
             <Icon
               name={torch ? 'flashlight' : 'flashlight-outline'}
               role="control"
-              color={t.colors.onPrimary}
+              color={t.colors.onCamera}
             />
           </Press>
         </View>
         {ocrAvailable ? (
           <View style={styles.overlay} pointerEvents="none">
-            <View style={[styles.frame, { borderColor: t.colors.onPrimary, width: frameW, height: frameH }]} />
+            <View style={[styles.frame, { borderColor: t.colors.onCamera, width: frameW, height: frameH }]} />
             <View style={[styles.hint, scrimPill]}>
-              <Type role="body" tone="onInk">{hintText}</Type>
+              <Type role="body" tone="onCamera">{hintText}</Type>
             </View>
           </View>
         ) : (
@@ -405,7 +405,7 @@ export default function ScanLabelScreen({ navigation, route }) {
           // and what to do, in two plain lines.
           <View style={styles.overlay} pointerEvents="none">
             <View style={[styles.hint, scrimPill]}>
-              <Type role="body" tone="onInk" style={styles.centred}>
+              <Type role="body" tone="onCamera" style={styles.centred}>
                 Label reading is not available on this phone. Type in the numbers from the pack instead.
               </Type>
             </View>
@@ -418,13 +418,13 @@ export default function ScanLabelScreen({ navigation, route }) {
                 label={onFront ? 'Capture front of pack' : 'Capture nutrition panel'}
                 onPress={onCapture}
                 disabled={busy}
-                style={[styles.shutter, { borderColor: t.colors.onPrimary }, busy && styles.shutterBusy]}
+                style={[styles.shutter, { borderColor: t.colors.onCamera }, busy && styles.shutterBusy]}
               >
-                {busy ? <ActivityIndicator color={t.colors.onPrimary} /> : <View style={[styles.shutterInner, { backgroundColor: t.colors.onPrimary }]} />}
+                {busy ? <ActivityIndicator color={t.colors.onCamera} /> : <View style={[styles.shutterInner, { backgroundColor: t.colors.onCamera }]} />}
               </Press>
               {onFront && !busy ? (
                 <Press label="Skip name" onPress={skipName} style={styles.camLink}>
-                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onInk">Skip name</Type></View>
+                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Skip name</Type></View>
                 </Press>
               ) : null}
               {/* C8: quiet, discoverable way back to the name step for this
@@ -432,20 +432,20 @@ export default function ScanLabelScreen({ navigation, route }) {
                   remembered flag). Never clears the flag. */}
               {shouldOfferAddNameLink({ step, skipRemembered, busy }) ? (
                 <Press label="Add a name" onPress={addNameBack} style={styles.camLink}>
-                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onInk">Add a name</Type></View>
+                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Add a name</Type></View>
                 </Press>
               ) : null}
               {/* COMP-022: a barcode heal must never dead-end mid-capture, a
                   persistent escape that keeps the barcode (the close cross would discard it). */}
               {prefillBarcode && !busy ? (
                 <Press label="Type it in" onPress={gotoManual} style={styles.camLink}>
-                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onInk">Type it in</Type></View>
+                  <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Type it in</Type></View>
                 </Press>
               ) : null}
             </>
           ) : (
             <Press label="Type it in" onPress={gotoManual} style={styles.camLink}>
-              <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onInk">Type it in</Type></View>
+              <View style={[styles.linkPill, scrimPill]}><Type role="label" tone="onCamera">Type it in</Type></View>
             </Press>
           )}
         </View>

@@ -1,7 +1,9 @@
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import { spacing, radius } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import Card from './Card';
+import SectionHeader from './SectionHeader';
 import SvgBarSparkline from './SvgBarSparkline';
 import { lastTwoSessionsLine } from '../lib/recovery/ratingWords';
 
@@ -53,39 +55,40 @@ export default function FatigueTrendCard({ sessions }) {
   });
 
   return (
-    <View style={[styles.card, live.card]}>
-      <Text style={live.title}>Fatigue trend</Text>
-      <View style={styles.chartWrap}>
-        <SvgBarSparkline
-          data={data}
-          maxValue={FATIGUE_SCALE_MAX}
-          // The chart is exactly as wide as its bars, so the first bar starts on the text edge.
-          width={Math.max(1, data.length) * 22 + Math.max(0, data.length - 1) * 8}
-          height={64}
-          barWidth={22}
-          barGap={8}
-          accessibilityLabel={`Fatigue trend, oldest to newest: ${data
-            .map(d => `${d.label || 'session'} level ${d.value} of ${FATIGUE_SCALE_MAX}`)
-            .join(', ')}`}
-        />
-      </View>
-      {/* Permanent scale caption, a plain caption and no "Got it" button
-          (D214, CS-10: the dismiss had no handler, so it was a dead
-          control). O23: the scale must stay visible, not exist only in the
-          screen-reader label. */}
-      <Text style={live.scaleCaption}>Self-rated fatigue after each session, 1 (fresh) to 5 (exhausted).</Text>
-      <Text style={live.coachLine}>{lastTwoSessionsLine(sessions)}</Text>
+    // Design pass round 2 (2026-12-19): a section like every other on the screen, the one heading
+    // (SectionHeader) over the one panel (Card, radius 12, inset 16). It was its own card style,
+    // radius 16 with a 1 px border (a 17 px text inset), with the title inside it.
+    <View style={styles.section}>
+      <SectionHeader title="Fatigue trend" />
+      <Card style={styles.card}>
+        <View style={styles.chartWrap}>
+          <SvgBarSparkline
+            data={data}
+            maxValue={FATIGUE_SCALE_MAX}
+            // The chart is exactly as wide as its bars, so the first bar starts on the text edge.
+            width={Math.max(1, data.length) * 22 + Math.max(0, data.length - 1) * 8}
+            height={64}
+            barWidth={22}
+            barGap={8}
+            accessibilityLabel={`Fatigue trend, oldest to newest: ${data
+              .map(d => `${d.label || 'session'} level ${d.value} of ${FATIGUE_SCALE_MAX}`)
+              .join(', ')}`}
+          />
+        </View>
+        {/* Permanent scale caption, a plain caption and no "Got it" button
+            (D214, CS-10: the dismiss had no handler, so it was a dead
+            control). O23: the scale must stay visible, not exist only in the
+            screen-reader label. */}
+        <Text style={live.scaleCaption}>Self-rated fatigue after each session, 1 (fresh) to 5 (exhausted).</Text>
+        <Text style={live.coachLine}>{lastTwoSessionsLine(sessions)}</Text>
+      </Card>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    gap: spacing.sm,
-  },
+  section: { gap: redesignTokens.space.headingGap },
+  card: { gap: spacing.sm },
   // Audit #60: the bars start on the card's text edge, under the title, rather
   // than right-aligned inside a centred box (which sat them ~50 px off centre).
   chartWrap: {
@@ -98,8 +101,6 @@ const styles = StyleSheet.create({
 // (the frozen-plus-live pattern the tree carries).
 function buildLiveStyles(t) {
   return {
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
-    title: { ...t.type.title, color: t.colors.textPrimary },
     scaleCaption: { ...t.type.bodySm, color: t.colors.textMuted },
     coachLine: { ...t.type.bodySm, color: t.colors.textSecondary },
   };

@@ -57,7 +57,7 @@ jest.mock('../../components/PlanWeekCard', () => () => null);
 jest.mock('../../components/ProgressSections', () => ({
   BlockCard: () => null,
   LoadCard: () => null,
-  TrainingDaysSection: () => null,
+  TrainingDaysSection: ({ children }) => children ?? null,
   typicalSessionsLine: () => null,
 }));
 // Deliberately a stub, not `() => null`: it must expose the

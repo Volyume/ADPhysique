@@ -109,6 +109,9 @@ export default function GuideBody({
       ) : null}
 
       {/* D151: structured instructions from the corpus (Setup / Execution / Watch); a routine's own note renders above them. */}
+      {/* Design pass round 2 (2026-12-19): the instructions are one panel (16 in), as Exercise detail's "How to do
+          it"; they sat bare on the page. */}
+      <Panel>
       {routineNotes ? <Block first label="Plan note" text={routineNotes} /> : null}
       {instructions ? (
         <>
@@ -123,6 +126,7 @@ export default function GuideBody({
           text={exercise?.notes || 'No instructions for this exercise yet. Start light, move with control and stop a couple of reps before you truly cannot do any more.'}
         />
       )}
+      </Panel>
     </View>
   );
 }

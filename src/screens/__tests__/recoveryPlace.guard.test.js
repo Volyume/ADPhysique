@@ -72,7 +72,8 @@ describe('the Recovery screen', () => {
   // sessions still to do, the figure and the list. The fatigue-trend bars
   // moved in from Consistency (Q3 = A) and sit under the ratings.
   test('the Recovery screen: recovery by muscle (answer line first), the recovery speed, then your ratings at the bottom, with the fatigue trend under them', () => {
-    const byMuscle = CARDS.indexOf('Recovery by muscle</Text>');
+    // RE-POINTED 2026-12-19 (design pass round 2): the heading is the kit SectionHeader.
+    const byMuscle = CARDS.indexOf('<SectionHeader title="Recovery by muscle" />');
     const answer = CARDS.indexOf('<Text style={live.answerLine}>{answerLine}</Text>');
     // RE-ANCHORED D214 addendum 9 (V3): the heading is "Still to do this plan week".
     // RE-POINTED (LOC-866, F-432): the heading is drawn through Type (a role) inside a panel.
@@ -103,7 +104,8 @@ describe('the Recovery screen', () => {
     // Only the old single block draws the ratings first.
     expect(ratingsFirst).toBeGreaterThan(-1);
     expect(ratingsFirst).toBeLessThan(byMuscle);
-    expect(CARDS).toContain("<SectionLabel>{sections === 'recovery' ? 'Your ratings' : 'Recovery'}</SectionLabel>");
+    // RE-POINTED 2026-12-19 (design pass round 2): the heading is the kit SectionHeader, same words.
+    expect(CARDS).toContain("title={sections === 'recovery' ? 'Your ratings' : 'Recovery'}");
   });
 
   test('the screen hands its ScrollView to the cards so a figure tap can scroll to a row (RC-12)', () => {

@@ -98,7 +98,8 @@ jest.mock('../AnimatedEntrance', () => ({ children }) => children);
 jest.mock('../InfoTooltip', () => () => null);
 jest.mock('../SectionLabel', () => {
   const { Text: RNText } = require('react-native');
-  return ({ children }) => <RNText>{children}</RNText>;
+  // The heading prop reaches the drawn text as the header role (SectionHeader sets it since the 2026-12-19 design pass).
+  return ({ children, heading }) => <RNText accessibilityRole={heading ? 'header' : undefined}>{children}</RNText>;
 });
 jest.mock('../Button', () => {
   const { TouchableOpacity, Text: RNText } = require('react-native');

@@ -46,6 +46,9 @@ const LIGHT_BEFORE_DARK_EXISTED = {
   'appleBtnBg': '#000000',
   'appleBtnText': '#FFFFFF',
   'camera': '#000000',
+  // RE-PINNED (design audit 2026-12-19, round 2): one key added, no value changed. The words on the scanner's black
+  // camera surround, white in both themes (onPrimary is dark ink under Graphite and drew them dark on black).
+  'onCamera': '#FFFFFF',
   'chipInk': '#000000',
   'celebrationEmber': '#FF6B35',
   'celebrationViolet': '#9C27B0',

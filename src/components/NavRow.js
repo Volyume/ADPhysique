@@ -99,7 +99,7 @@ export function NavRow({
           gap={redesignTokens.space.md - 1}
           action={(
             actionKind === 'link' ? (
-              <Press label={`${action} ${label}`} onPress={onAction} visual={20} style={[styles.designAction, stacked && styles.designActionStacked]}>
+              <Press label={`${action} ${label}`} onPress={onAction} visual={20} style={[styles.designAction, styles.designActionLink, stacked && styles.designActionStacked]}>
                 <SectionLinkFace label={action} />
               </Press>
             ) : (
@@ -231,6 +231,9 @@ const styles = StyleSheet.create({
   designRowAction: { minHeight: 52, paddingVertical: redesignTokens.space.row, borderTopWidth: StyleSheet.hairlineWidth },
   designBody: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md - 1 },
   designAction: { justifyContent: 'center', alignItems: 'flex-end', paddingLeft: redesignTokens.space.sm },
+  // Design pass round 2 (2026-12-19): the link's words and chevron sit on one line, the chevron on the row's end and
+  // centred on it (the Press is a column by default, so the chevron fell under "Options").
+  designActionLink: { flexDirection: 'row', alignItems: 'center', columnGap: redesignTokens.space.xs },
   // Under the body the action starts at the body's left edge.
   designActionStacked: { alignItems: 'flex-start', paddingLeft: 0 },
   designDetail: { marginTop: 2 },

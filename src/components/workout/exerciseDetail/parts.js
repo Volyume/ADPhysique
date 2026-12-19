@@ -11,6 +11,7 @@ import Icon from '../../Icon';
 import Press from '../../Press';
 import Numeral from '../../Numeral';
 import DisplayFigure from '../../DisplayFigure';
+import SectionLabel from '../../SectionLabel';
 import useTheme from '../../../hooks/useTheme';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens as pv } from '../../../styles/theme';
@@ -34,9 +35,10 @@ export function Panel({ children, style, tint = false, ...rest }) {
   );
 }
 
-export function Hairline() {
+/** `inPanel`: the rule between rows inside a filled panel (the panel's own hairline token). */
+export function Hairline({ inPanel = false } = {}) {
   const t = useTheme();
-  return <View style={{ height: 1, backgroundColor: t.colors.borderSubtle }} />;
+  return <View style={{ height: 1, backgroundColor: inPanel ? pv.color.lineInPanel : t.colors.borderSubtle }} />;
 }
 
 /** A weight lockup: "72.5 kg × 8" as a hero figure or an inline one. */
@@ -100,7 +102,8 @@ export function Section({ title, right, children, style, testID }) {
   return (
     <View style={style} testID={testID}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 }}>
-        <Type role="labelStrong" accessibilityRole="header">{title}</Type>
+        {/* Design pass round 2 (2026-12-19): the app's one section heading face, not a smaller label. */}
+        <SectionLabel variant="title" heading style={{ flexShrink: 1 }}>{title}</SectionLabel>
         {right}
       </View>
       {children}
@@ -124,7 +127,8 @@ export function TextBtn({ icon, label, onPress, testID, accessibilityLabel, grow
 }
 
 /** One set as a compact cell: "Set 2", the weight, "8 reps · RIR 2" (RIR only where the row has it). */
-export function SetCell({ set, number, units = 'kg', highlighted = false, caption = null, testID }) {
+export function SetCell({ set, number, units = 'kg', highlighted = false, caption = null, testID, inPanel = false }) {
+  const t = useTheme();
   // Non-breaking spaces keep "12 reps" and "RIR 3" whole, so a narrow cell breaks between them, not inside one.
   const rirText = set.rir != null ? ` · RIR\u00A0${set.rir}` : '';
   const failedText = set.failed ? ' · not completed' : '';
@@ -134,9 +138,15 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
       <View
         accessible
         accessibilityLabel={label}
-        style={highlighted ? { borderRadius: pv.round.panel, borderWidth: pv.color.selectedEdge, borderColor: pv.color.selectedEdgeColor } : { borderRadius: pv.round.panel, borderWidth: pv.color.selectedEdge, borderColor: 'transparent' }}
+        // Design pass round 2 (2026-12-19): the ring (drawn or transparent) sits outside the cell, so the cells keep the
+        // page's edges instead of starting 2 px in.
+        style={[
+          highlighted ? { borderRadius: pv.round.panel, borderWidth: pv.color.selectedEdge, borderColor: pv.color.selectedEdgeColor } : { borderRadius: pv.round.panel, borderWidth: pv.color.selectedEdge, borderColor: 'transparent' },
+          { margin: -pv.color.selectedEdge },
+        ]}
       >
-        <Panel style={{ paddingVertical: pv.space.sm, paddingHorizontal: pv.space.sm }}>
+        {/* Inside a filled panel (a previous session opened in place) the cell is a step up, so it still reads. */}
+        <Panel style={[{ paddingVertical: pv.space.sm, paddingHorizontal: pv.space.sm }, inPanel && { backgroundColor: t.colors.surface2 }]}>
           <Type role="detailSmall" tone="muted">{`Set ${number}`}</Type>
           {/* The weight and its unit from the one producer, at the one figure size ("75 kg", as the approved PDF): the
               unit is no longer set small beside the number (LOC-1083, X3). DisplayFigure wraps the unit under the

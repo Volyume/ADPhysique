@@ -22,6 +22,7 @@ import PressableCard from './PressableCard';
 import Button from './Button';
 import { SectionLinkFace } from './SectionHeader';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { designRole } from '../styles/designRole';
 import { redesignTokens } from '../styles/theme';
 
@@ -39,13 +40,17 @@ export default function PromptCard({
   onDismiss, dismissLabel, wrap = true, testID, dismissTestID, style,
 }) {
   const t = useTheme();
+  // At large text the copy takes the whole row and the action drops under it (the kit's 1.3 rule): beside it, at
+  // 2.0x, the copy was squeezed to a word a line ("Any / injuries / or / limitations?") on Today. A button action
+  // always sits under the copy, at its left edge: beside it, a two-sentence prompt was squeezed into a 160 column.
+  const stacked = useStackAtLargeText();
   const title_ = designRole('label', t.colors.textPrimary);
   // A prompt with a title reads its line as the muted detail; a one-line notice reads it as the body line.
   const muted = t.colors.textMuted;
   const line_ = designRole(title ? 'detail' : 'sub', title ? muted : t.colors.textPrimary);
   const spoken = accessibilityLabel || [title, line].filter(Boolean).join('. ');
   const copy = (
-    <View style={styles.copy}>
+    <View style={[styles.copy, (stacked || actionKind === 'button') && styles.copyStacked]}>
       {title ? <Text maxFontSizeMultiplier={title_.maxFontSizeMultiplier} style={title_.style}>{title}</Text> : null}
       {line ? (
         <Text
@@ -124,6 +129,7 @@ const styles = StyleSheet.create({
     rowGap: pv.space.xs,
   },
   copy: { flexShrink: 1, flexGrow: 1, flexBasis: 160, minWidth: 0 },
+  copyStacked: { flexBasis: '100%' },
   detail: { marginTop: pv.space.xxs },
   link: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs },
   // The cross is drawn at the inline glyph's size on the panel's inner edge (the chevron column of every row);

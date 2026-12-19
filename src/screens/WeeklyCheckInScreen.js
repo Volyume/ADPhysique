@@ -52,6 +52,7 @@ import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import { LabelValuePair } from '../components/LabelValueRow';
 import ScreenHeader from '../components/ScreenHeader';
 import { PageSideContext, usePageSide } from '../components/Page';
+import PromptCard from '../components/PromptCard';
 import Card from '../components/Card';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
@@ -285,18 +286,21 @@ function GateView({ title, onBack, icon, heading, children, primary, quiet: quie
 // Optional pre-check-in scan offer (integration-plan.md §5). Quiet, dismissible,
 // never blocking, no streaks, no guilt copy. "Not now" is remembered for the
 // check-in week (F-080), so it is not offered again that week.
+// Design audit 2026-12-19 (round 2): the one dismissible prompt card (PromptCard), as Today's and Nutrition's
+// prompts: title, line, the one action, and the cross on the panel's inner edge that says "Not now".
 function ScanPromptCard({ onScan, onDismiss }) {
   return (
-    <Card padding="lg" style={styles.panel}>
-      <Type role="label">Add a progress scan first?</Type>
-      <Type role="sub" tone="muted" style={styles.panelBody}>
-        A recent scan gives this check-in extra information from your photos. It is optional and skipping it changes nothing.
-      </Type>
-      <View style={styles.panelActions}>
-        <Button size="sm" variant="secondary" title="Do a scan" onPress={onScan} accessibilityLabel="Do a scan" />
-        <Button size="sm" variant="tertiary" title="Not now" onPress={onDismiss} accessibilityLabel="Not now" />
-      </View>
-    </Card>
+    <PromptCard
+      style={styles.panel}
+      title="Add a progress scan first?"
+      line="A recent scan gives this check-in extra information from your photos. It is optional and skipping it changes nothing."
+      actionKind="button"
+      actionLabel="Do a scan"
+      onAction={onScan}
+      actionAccessibilityLabel="Do a scan"
+      onDismiss={onDismiss}
+      dismissLabel="Not now"
+    />
   );
 }
 

@@ -124,7 +124,9 @@ export default function PersonRow({
   // at the text column either way.
   const ranked = rank != null;
   const hasDays = Array.isArray(days) && days.length > 0;
-  const caption = !hasDays && person.caption ? person.caption : null;
+  // A marked row already says "You" beside the name; a caller's "You" caption would say it a second time under it
+  // (the challenge board drew "alexlifts You / You", design audit 2026-12-19 round 2).
+  const caption = !hasDays && person.caption && !(marked && person.caption === 'You') ? person.caption : null;
 
   const a11yParts = [heading];
   if (marked) a11yParts.push('You');

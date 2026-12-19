@@ -24,6 +24,7 @@
  * Row: { key, label, detail, trailing, onPress, testID, a11y, icon }
  */
 import { ScrollView, StyleSheet, View } from 'react-native';
+import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import BottomSheet from '../../BottomSheet';
 import Button from '../../Button';
 import DragReorderList from '../../DragReorderList';
@@ -116,6 +117,9 @@ export function LeaveSheet({ visible, onClose, onMinimise, onFinish, onDiscard }
 export function ExercisesSheet({ visible, onClose, sessionName, items, entries = [], keyForEntry, onJump, onAddExercise, onReorder, onMove, scroll = {} }) {
   const infoFor = new Map(entries.map((e, i) => [e, items[i]]));
   const groupOf = (e) => e?.supersetGroupId ?? null;
+  // Two lines at normal text; at large text a name takes two more (as ClampedName does), so "Barbell Row (Bent Over)"
+  // is read whole at 2.0x instead of being cut to "Barbell Row (Bent..." beside the move controls.
+  const nameLines = useStackAtLargeText() ? 4 : 2;
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Exercises">
       <View testID="volyume-exercises-sheet" style={styles.sheet}>
@@ -170,7 +174,7 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, entries =
                     >
                       <View style={styles.text}>
                         {/* Two lines: at 360 wide one line cut most names to "Barbell Bench..." beside the move controls. */}
-                        <Type role="label" tone="ink" numberOfLines={2}>{`${index + 1}. ${name}`}</Type>
+                        <Type role="label" tone="ink" numberOfLines={nameLines}>{`${index + 1}. ${name}`}</Type>
                         <View style={styles.statusLine}>
                           {it.complete && !it.current ? <StatusMark state="done" size={20} /> : null}
                           <Type role="detail" tone="muted" style={styles.statusText}>{it.groupLabel ? `${it.groupLabel} · ${status}` : status}</Type>

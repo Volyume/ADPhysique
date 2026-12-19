@@ -33,10 +33,13 @@ const HIGHLIGHT_BORDER = { borderRadius: pv.round.panel, borderWidth: pv.color.s
 // A highlighted rep row keeps its figures in their columns: the outline sits outside them, in the page margin.
 const HIGHLIGHT_ROW = { ...HIGHLIGHT_BORDER, marginHorizontal: -(pv.color.selectedEdge + pv.space.sm), paddingHorizontal: pv.space.sm };
 const NO_BORDER = { borderRadius: pv.round.panel, borderWidth: 2, borderColor: 'transparent' };
+// Design pass round 2 (2026-12-19): the card's outline (drawn or transparent) sits outside the card, so the card's
+// panel and its text keep the page's edges (24 and 40 at 412); the transparent ring pushed both 2 px in.
+const OUTSIDE = (w) => ({ margin: -w });
 
 function RecordCard({ label, value, date, testID, highlighted = false }) {
   return (
-    <View style={[{ flexGrow: 1, flexBasis: 0 }, highlighted ? HIGHLIGHT_BORDER : NO_BORDER]} testID={testID} accessible accessibilityLabel={`${highlighted ? 'New record. ' : ''}${label}. ${value.spoken}${date ? `. ${date}` : ''}`}>
+    <View style={[{ flexGrow: 1, flexBasis: 0 }, highlighted ? [HIGHLIGHT_BORDER, OUTSIDE(pv.color.selectedEdge)] : [NO_BORDER, OUTSIDE(2)]]} testID={testID} accessible accessibilityLabel={`${highlighted ? 'New record. ' : ''}${label}. ${value.spoken}${date ? `. ${date}` : ''}`}>
       {/* Design audit 2026-12-19 (#68): the panel fills its cell, so the two cards of a row are one height. */}
       <Panel style={{ flexGrow: 1, paddingVertical: pv.space.sm }}>
         <Type role="detailSmall" tone="muted">{label}</Type>
@@ -212,15 +215,17 @@ export default function RecordsBody({
               {repRows.rangeLabel ? keepRangeTogether(`No sets in your ${repRows.rangeLabel} rep range yet.`) : 'No rep records yet.'}
             </Type>
           ) : (
-            <>
+            // Design pass round 2 (2026-12-19): the table is one panel (16 in), its rows parted by the panel's hairline;
+            // the rows sat bare on the page.
+            <Panel style={{ marginTop: pv.space.sm, paddingVertical: pv.space.xs }}>
               <View style={{ flexDirection: 'row', paddingTop: pv.space.sm, paddingBottom: pv.space.xs }}>
                 <Type role="detailSmall" tone="muted" style={{ width: repsW }}>Reps</Type>
                 <Type role="detailSmall" tone="muted" style={{ flex: 1 }}>{assisted ? 'Least assistance' : 'Best weight'}</Type>
                 <Type role="detailSmall" tone="muted" style={{ width: dateW, textAlign: 'right' }}>Date</Type>
                 <View style={{ width: 28 }} />
               </View>
-              <Hairline />
-              {repRows.rows.map((r) => (
+              <Hairline inPanel />
+              {repRows.rows.map((r, ri) => (
                 <View key={r.reps}>
                   <View style={isHighlightedRow(r) ? HIGHLIGHT_ROW : undefined} testID={isHighlightedRow(r) ? 'volyume-records-reps-highlight' : undefined}>
                     <Press
@@ -236,11 +241,18 @@ export default function RecordsBody({
                     </Press>
                     {isHighlightedRow(r) ? <Type role="detailSmall" style={{ paddingBottom: pv.space.xs }} testID="volyume-records-reps-highlight-reason">{`New record: ${assisted ? 'least assistance' : 'best'} at ${r.reps} ${r.reps === 1 ? 'rep' : 'reps'}`}</Type> : null}
                   </View>
-                  <Hairline />
+                  {ri < repRows.rows.length - 1 ? <Hairline inPanel /> : null}
                 </View>
               ))}
-            </>
+            </Panel>
           )}
+        </>
+      ) : null}
+
+      {/* Design pass round 2: the two doors (best reps by weight, Manage records) are one panel of rows. */}
+      <Panel style={{ marginTop: pv.space.xl, paddingVertical: 0 }}>
+      {hasRepTable ? (
+        <>
           <Press
             label={`${assisted ? 'Best reps at each assistance' : 'Best reps by weight'}. ${weightsOpen ? 'Collapse' : 'Expand'}`}
             accessibilityState={{ expanded: !!weightsOpen }}
@@ -262,7 +274,7 @@ export default function RecordsBody({
               </View>
             ))
           ) : null}
-          <Hairline />
+          <Hairline inPanel />
         </>
       ) : null}
 
@@ -275,6 +287,7 @@ export default function RecordsBody({
         <Type role="label">Manage records</Type>
         <Icon name="chevron" role="inline" />
       </Press>
+      </Panel>
     </View>
   );
 }

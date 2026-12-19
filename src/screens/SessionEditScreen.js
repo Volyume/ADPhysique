@@ -291,7 +291,8 @@ export default function SessionEditScreen({ navigation, route }) {
           let warm = 0;
           return (
             <View key={g.exerciseId} style={styles.group}>
-              <SectionLabel heading>{g.name}</SectionLabel>
+              {/* Design pass round 2 (2026-12-19): each exercise is a section, named in the app's one heading face. */}
+              <SectionLabel variant="title" heading>{g.name}</SectionLabel>
               {g.rows.map((s) => {
                 const isWarm = s.setType === 'warmup';
                 const position = isWarm ? (warm += 1) : (working += 1);

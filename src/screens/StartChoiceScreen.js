@@ -171,7 +171,7 @@ export default function StartChoiceScreen({ navigation }) {
             const desc = o.key === 'coaching' && inChallenge ? `${o.desc} ${COACHING_NOTE}` : o.desc;
             // The one selected grammar (styles/selected.js): an ink edge, a
             // SemiBold label and a tick, never colour alone.
-            const picked = selectedChoice(t, active, { horizontal: spacing.md, vertical: spacing.md });
+            const picked = selectedChoice(t, active, { horizontal: spacing.lg, vertical: spacing.md });
             return (
               <Press
                 key={o.key}

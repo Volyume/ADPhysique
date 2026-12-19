@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   title: { marginBottom: redesignTokens.space.xs },
   // a gap under each paragraph and a larger one above the choice, so the short paragraphs read as paragraphs
   para: { marginBottom: redesignTokens.space.md },
-  fieldLabel: { marginTop: redesignTokens.space.sm },
+  fieldLabel: { marginTop: redesignTokens.space.sm, marginBottom: redesignTokens.space.sm },
   options: { gap: redesignTokens.space.sm, marginBottom: redesignTokens.space.md },
   choice: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
   choiceText: { flex: 1 },

@@ -40,7 +40,7 @@ function rowsOf(sets, n) {
   return out;
 }
 
-function SetGrid({ session, units, focused, large, keyPrefix }) {
+function SetGrid({ session, units, focused, large, keyPrefix, inPanel = false }) {
   // Three cells to a row; one cell per set, never clipped: a row wraps to the next.
   const perRow = large ? 1 : 3;
   return (
@@ -56,6 +56,7 @@ function SetGrid({ session, units, focused, large, keyPrefix }) {
               highlighted={focused?.setIndex === index}
               caption={focused?.setIndex === index ? focused.caption : null}
               testID={`${keyPrefix}-set-${index}`}
+              inPanel={inPanel}
             />
           ))}
           {row.length < perRow ? Array.from({ length: perRow - row.length }).map((_, k) => <View key={`pad-${k}`} style={{ flex: 1 }} />) : null}
@@ -73,7 +74,7 @@ function SessionRow({ session, units, expanded, onToggle, first, focused, onLayo
     : `${session.sets.length} sets`;
   return (
     <View onLayout={(e) => onLayoutY?.(session.sessionKey, e.nativeEvent.layout.y)} testID={`volyume-history-session-${session.sessionKey}`}>
-      {first ? null : <Hairline />}
+      {first ? null : <Hairline inPanel />}
       <Press
         label={`${session.dateLabel}, ${summary}. ${expanded ? 'Collapse' : 'Expand'}`}
         accessibilityState={{ expanded }}
@@ -88,7 +89,7 @@ function SessionRow({ session, units, expanded, onToggle, first, focused, onLayo
       </Press>
       {expanded ? (
         <View style={{ paddingBottom: pv.space.md }}>
-          <SetGrid session={session} units={units} focused={focused} large={large} keyPrefix={`prev-${session.sessionKey}`} />
+          <SetGrid session={session} units={units} focused={focused} large={large} keyPrefix={`prev-${session.sessionKey}`} inPanel />
           {session.notes.length > 0 ? <Type role="sub" tone="muted" style={{ marginTop: pv.space.sm }}>{session.notes.join(' · ')}</Type> : null}
         </View>
       ) : null}
@@ -306,6 +307,8 @@ export default function HistoryBody({
       {previous.length > 0 ? (
         <View style={{ marginTop: pv.space.xl }}>
           <Section title="Previous sessions" />
+          {/* Design pass round 2 (2026-12-19): the sessions are one panel of rows (16 in), parted by its hairline. */}
+          <Panel style={{ marginTop: pv.space.sm, paddingVertical: 0 }}>
           {previous.slice(0, visible).map((session, i) => (
             <SessionRow
               key={session.sessionKey}
@@ -318,12 +321,13 @@ export default function HistoryBody({
               onLayoutY={onRowLayout}
             />
           ))}
-          <Hairline />
           {previous.length > visible ? (
             <View style={{ alignItems: 'flex-start' }}>
+              <View style={{ alignSelf: 'stretch' }}><Hairline inPanel /></View>
               <TextBtn label="Load older sessions" onPress={() => setVisible((v) => v + PAGE)} testID="volyume-history-load-older" />
             </View>
           ) : null}
+          </Panel>
         </View>
       ) : null}
     </View>

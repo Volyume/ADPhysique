@@ -1,15 +1,21 @@
 /**
  * DetailParts: the hairline parts of the Exercise Detail screen (LOC-868,
- * F-236). No cards, no boxes: a row is text on the page with the one hairline
- * the design draws between rows (`borderSubtle`), at least 48 dp tall, and it
- * grows rather than cuts (long names and set lists wrap, at 1.3x text and over
- * a row's value drops under its label).
+ * F-236). A row carries the one hairline the design draws between rows, at
+ * least 48 dp tall, and it grows rather than cuts (long names and set lists
+ * wrap, at 1.3x text and over a row's value drops under its label).
+ *
+ * Design pass round 2 (2026-12-19, the owner order of 19 Dec 2026 that rows
+ * drawn straight on the page read as loose text): a run of rows sits in
+ * RowPanel, the kit panel (surface, radius 12, inset 16) that NavGroup draws,
+ * and the rows inside read the panel's hairline; the first row's rule is
+ * clipped by the panel.
  *
  *   StatPair    two figures side by side (best set, times logged), restacked at 1.3x
  *   DetailRow   a tappable row: title, optional detail line, chevron
  *   FactRow     a static label and value, with an optional help tooltip
  *   Disclosure  a row that opens and closes the facts under it
  */
+import { createContext, useContext } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Type from '../Type';
 import Icon from '../Icon';
@@ -25,6 +31,26 @@ const STACK_AT = 1.3;
 const HAIRLINE = StyleSheet.hairlineWidth;
 // A figure written with a no-break space (format.js kg()) is split into figure and unit with plain spaces.
 const lockup = (v) => String(v).replace(/\u00a0/g, ' ');
+
+// True inside a RowPanel: a row then reads the panel's hairline and lifts its rule by its own width (clipped on the first).
+const InPanel = createContext(false);
+function useRule() {
+  const t = useTheme();
+  const inPanel = useContext(InPanel);
+  return inPanel
+    ? [styles.inPanel, { borderTopColor: redesignTokens.color.lineInPanel }]
+    : { borderTopColor: t.colors.borderSubtle };
+}
+
+/** The kit panel for a run of rows (or any content): surface, radius 12, 16 in from each side. */
+export function RowPanel({ children, style, padded = false }) {
+  const t = useTheme();
+  return (
+    <InPanel.Provider value>
+      <View style={[styles.panel, padded && styles.panelPadded, { backgroundColor: t.colors.surface }, style]}>{children}</View>
+    </InPanel.Provider>
+  );
+}
 
 /** @param {{ items: Array<{ value: string, label: string, testID?: string }> }} props */
 export function StatPair({ items }) {
@@ -57,13 +83,14 @@ export function StatPair({ items }) {
  */
 export function DetailRow({ title, detail, label, onPress, onPressWithLayout, testID }) {
   const t = useTheme();
+  const rule = useRule();
   return (
     <Press
       label={label || (detail ? `${title}. ${detail}` : title)}
       onPress={onPress}
       onPressWithLayout={onPressWithLayout}
       testID={testID}
-      style={[styles.row, { borderTopColor: t.colors.borderSubtle }]}
+      style={[styles.row, rule]}
     >
       <View style={styles.copy}>
         <Type role="label">{title}</Type>
@@ -79,13 +106,13 @@ export function DetailRow({ title, detail, label, onPress, onPressWithLayout, te
  * @param {{ label: string, value: string, detail?: string, tooltip?: string, testID?: string }} props
  */
 export function FactRow({ label, value, detail, tooltip, testID }) {
-  const t = useTheme();
+  const rule = useRule();
   const { fontScale } = useWindowDimensions();
   const stacked = (Number(fontScale) || 1) >= STACK_AT;
   return (
     <View
       testID={testID}
-      style={[styles.fact, stacked && styles.factStacked, { borderTopColor: t.colors.borderSubtle }]}
+      style={[styles.fact, stacked && styles.factStacked, rule]}
     >
       <View style={styles.factLabel}>
         <View style={styles.factLabelLine}>
@@ -104,13 +131,14 @@ export function FactRow({ label, value, detail, tooltip, testID }) {
 /** @param {{ title: string, open: boolean, onToggle: Function, children?: any }} props */
 export function Disclosure({ title, open, onToggle, children }) {
   const t = useTheme();
+  const rule = useRule();
   return (
     <View>
       <Press
         label={title}
         onPress={onToggle}
         accessibilityState={{ expanded: open }}
-        style={[styles.row, { borderTopColor: t.colors.borderSubtle }]}
+        style={[styles.row, rule]}
       >
         <View style={styles.copy}>
           <Type role="label">{title}</Type>
@@ -123,6 +151,10 @@ export function Disclosure({ title, open, onToggle, children }) {
 }
 
 const styles = StyleSheet.create({
+  panel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: S.lg, overflow: 'hidden' },
+  panelPadded: { paddingVertical: S.lg },
+  // A row in a panel is the kit's 52 high row, its rule lifted by its own width (the panel clips the first).
+  inPanel: { marginTop: -HAIRLINE, minHeight: 52, paddingVertical: S.row },
   stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: S.md },
   statsStacked: { flexDirection: 'column' },
   stat: { flex: 1, minWidth: 140, gap: S.xs, paddingRight: S.sm },

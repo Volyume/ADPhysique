@@ -483,6 +483,9 @@ export default function VolumeHeatmapScreen({ route }) {
   const listY = useRef(0);
   const groupY = useRef({});
   const rowY = useRef({});
+  // The rows sit in a panel under each group heading, so a row's y is read
+  // from the panel and the panel's own offset inside its group is added.
+  const panelY = useRef({});
 
   // Everything the current chip reads, from the loaded history.
   const view = useMemo(() => (dataset ? buildWindowView(dataset, windowWeeks) : null), [dataset, windowWeeks]);
@@ -622,7 +625,7 @@ export default function VolumeHeatmapScreen({ route }) {
     const pos = rowY.current[muscleKey];
     if (!pos || !scrollRef.current) return;
     // A little headroom above the row so its name is visible below the figure.
-    const y = listY.current + (groupY.current[pos.group] || 0) + pos.y;
+    const y = listY.current + (groupY.current[pos.group] || 0) + (panelY.current[pos.group] || 0) + pos.y;
     scrollRef.current.scrollTo({ y: Math.max(y - spacing.lg, 0), animated: true });
   }, []);
 
@@ -798,15 +801,21 @@ export default function VolumeHeatmapScreen({ route }) {
                   <Type role="detail" tone="muted">{plural(group.rows.length, 'muscle', 'muscles')}</Type>
                 </View>
               ) : null}
-              {group.rows.map(row => (
-                <VolumeRow
-                  key={row.muscle}
-                  row={row}
-                  expanded={selectedMuscle === row.muscle}
-                  onToggle={toggleRow}
-                  onLayout={(e) => { rowY.current[row.muscle] = { group: group.key, y: e.nativeEvent.layout.y }; }}
-                />
-              ))}
+              <View
+                style={[styles.panel, live.panel]}
+                onLayout={(e) => { panelY.current[group.key] = e.nativeEvent.layout.y; }}
+              >
+                {group.rows.map((row, i) => (
+                  <VolumeRow
+                    key={row.muscle}
+                    row={row}
+                    first={i === 0}
+                    expanded={selectedMuscle === row.muscle}
+                    onToggle={toggleRow}
+                    onLayout={(e) => { rowY.current[row.muscle] = { group: group.key, y: e.nativeEvent.layout.y }; }}
+                  />
+                ))}
+              </View>
             </View>
           ))}
         </View>
@@ -827,15 +836,18 @@ export default function VolumeHeatmapScreen({ route }) {
               accessibilityLabel="Volume trend window"
             />
             {!!volTakeaway && <Type role="sub" tone="muted">{volTakeaway}</Type>}
-            {trainedMuscles.map(muscle => (
-              <MuscleTrendRow
-                key={muscle}
-                muscle={muscle}
-                trendData={trendData}
-                role={roleFor(planContext.roles, muscle)}
-                weeks={trendWeeks}
-              />
-            ))}
+            <View style={[styles.panel, live.panel]}>
+              {trainedMuscles.map((muscle, i) => (
+                <MuscleTrendRow
+                  key={muscle}
+                  first={i === 0}
+                  muscle={muscle}
+                  trendData={trendData}
+                  role={roleFor(planContext.roles, muscle)}
+                  weeks={trendWeeks}
+                />
+              ))}
+            </View>
           </View>
         )}
       </ScrollView>
@@ -847,13 +859,13 @@ export default function VolumeHeatmapScreen({ route }) {
 // figure as a sentence, the range bar, and (when tapped) where its band came
 // from. The row is ONE accessible control (a combined spoken label, >=44dp),
 // the real accessible path for the figure above it (AX-04).
-function VolumeRow({ row, expanded, onToggle, onLayout }) {
+function VolumeRow({ row, first, expanded, onToggle, onLayout }) {
   // D219: a tap explains the band for THIS muscle, in the one judgement's words
   // (the reason for a muscle the plan raised, the evidence sentence for the
   // band), where it used to name the landmark table the range came from.
   const whyLines = Array.isArray(row.why) ? row.why : [];
   return (
-    <View onLayout={onLayout}>
+    <View onLayout={onLayout} style={first ? null : [styles.rowRuled, { borderTopColor: redesignTokens.color.lineInPanel }]}>
       <Press
         style={styles.row}
         onPress={() => onToggle(row.muscle)}
@@ -891,7 +903,7 @@ const SPARK_MAX_HEIGHT = 24;
 // once per trained muscle inside the ScrollView, not prop-drilled from
 // VolumeHeatmapScreen), so its own useTheme() call is cleaner than
 // threading extra props through.
-function MuscleTrendRow({ muscle, trendData, role, weeks }) {
+function MuscleTrendRow({ muscle, first, trendData, role, weeks }) {
   // trendData is the window's weekly array (oldest to newest), each entry has
   // volumeByMuscle. COMP-019 Stage 1b: bars render through VolyumeChart's bar
   // variant with tap-and-hold scrub; since a 24px row has no room for a tooltip
@@ -925,7 +937,7 @@ function MuscleTrendRow({ muscle, trendData, role, weeks }) {
   else figureLabel = `${lastIdx - showIdx} weeks ago: ${showCount} ${setsWord}`;
 
   return (
-    <View style={trendStyles.row}>
+    <View style={[trendStyles.row, !first && [styles.rowRuled, { borderTopColor: redesignTokens.color.lineInPanel }]]}>
       <View style={trendStyles.head}>
         <Type role="label" style={trendStyles.muscleName}>
           {MUSCLE_DISPLAY_NAMES[muscle]}
@@ -959,7 +971,7 @@ const S = redesignTokens.space;
 const trendStyles = StyleSheet.create({
   row: {
     gap: S.xs,
-    paddingVertical: S.xs,
+    paddingVertical: S.md,
   },
   head: {
     flexDirection: 'row',
@@ -993,8 +1005,12 @@ const styles = StyleSheet.create({
     gap: S.sm,
   },
   summaryText: { flex: 1 },
-  listCard: { gap: S.lg },
-  group: { gap: S.md },
+  listCard: { gap: S.sectionGap },
+  group: { gap: S.headingGap },
+  // One filled panel per group: radius and inset from the kit, rows split by
+  // an in-panel hairline.
+  panel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: S.lg, overflow: 'hidden' },
+  rowRuled: { borderTopWidth: StyleSheet.hairlineWidth },
   groupHeader: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1017,6 +1033,7 @@ const styles = StyleSheet.create({
     // >=44dp minimum target/focus height as any other operable control.
     minHeight: touchTarget.minimum,
     justifyContent: 'center',
+    paddingVertical: S.md,
   },
   rowHead: {
     flexDirection: 'row',
@@ -1035,5 +1052,6 @@ function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
     groupDotNone: { borderColor: t.colors.border },
+    panel: { backgroundColor: t.colors.surface },
   };
 }

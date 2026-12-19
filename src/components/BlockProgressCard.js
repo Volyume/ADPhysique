@@ -1,6 +1,6 @@
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import { colors, fontScaleCaps, spacing, radius, type } from '../styles/theme';
+import { colors, fontScaleCaps, spacing, radius, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import InfoTooltip from './InfoTooltip';
 import PressableCard from './PressableCard';
@@ -59,8 +59,10 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
       <View style={styles.header}>
         {/* Audit #56: in the redesign the header is the page's section label (the
             muted eyebrow SectionLabel draws), not a second white heading face. */}
+        {/* Design pass round 2 (2026-12-19): the page's one heading face (SectionLabel's title), as
+            every other heading on the screen; the muted eyebrow was a second, smaller heading style. */}
         {t.redesign
-          ? <SectionLabel style={styles.titleBox}>{headerText}</SectionLabel>
+          ? <SectionLabel variant="title" style={styles.titleBox}>{headerText}</SectionLabel>
           : <Text style={[styles.title, live.title]}>{headerText}</Text>}
         {/* CS-8: the plan week is the BLOCK's, not Monday to Sunday. */}
         <InfoTooltip
@@ -101,7 +103,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
       <View style={styles.wrap}>
         {header}
         <PressableCard
-          style={[styles.card, live.card]}
+          style={[styles.card, live.card, t.redesign && styles.panel]}
           onPress={onPress}
           accessibilityRole="button"
           accessibilityLabel={headerText}
@@ -116,7 +118,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   return (
     <View style={styles.wrap}>
       {header}
-    <View style={[styles.card, live.card]}>
+    <View style={[styles.card, live.card, t.redesign && styles.panel]}>
       {cardContent}
     </View>
     </View>
@@ -124,7 +126,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.xs },
+  wrap: { gap: redesignTokens.space.headingGap },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -133,12 +135,14 @@ const styles = StyleSheet.create({
     borderColor: colors.borderSubtle,
     gap: spacing.sm,
   },
+  // Design pass round 2 (2026-12-19): the kit panel (Card): radius 12, no outline, so the text sits 16 in (it was
+  // radius 16 with a 1 px outline, a 17 px inset).
+  panel: { borderRadius: redesignTokens.round.panel, borderWidth: 0 },
   // Audit #56: the (i) sits right after the words, as it does on "Your block".
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    marginBottom: spacing.xs,
   },
   titleBox: { flexShrink: 1 },
   title: {

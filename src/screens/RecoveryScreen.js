@@ -28,6 +28,8 @@ import { NavRow, NavGroup } from '../components/NavRow';
 import { usePageSide, PageHeader } from '../components/Page';
 import useAppStore from '../store/useAppStore';
 import Dropdown from '../components/Dropdown';
+import SectionHeader from '../components/SectionHeader';
+import Type from '../components/Type';
 import { useToast } from '../components/Toast';
 import { RECOVERY_OPTIONS } from '../lib/recoveryOptions';
 import { logError } from '../lib/errorLog';
@@ -74,14 +76,21 @@ export default function RecoveryScreen({ navigation }) {
             </NavGroup>
           )}
         />
-        <View testID="recovery-rating-section">
+        {/* Design pass round 2 (2026-12-19): a section like the others, the one heading (with its
+            sub line, as "Recovery by muscle" has) over the one filled field. The field's own small
+            label is not drawn (the heading names it); it still says its name to a screen reader
+            through the placeholder. */}
+        <View testID="recovery-rating-section" style={styles.block}>
+          <View>
+            <SectionHeader title="How you recover" />
+            <Type role="detail" tone="muted" style={styles.sub}>Your starting estimate for the recovery times above. Your own sessions refine it over time.</Type>
+          </View>
           <Dropdown
-            label="How you recover"
-            hint="Your starting estimate for the recovery times above. Your own sessions refine it over time."
             value={userProfile?.recoveryRating ?? 'average'}
             options={RECOVERY_OPTIONS}
             onChange={chooseRecovery}
-            placeholder="Choose your recovery"
+            placeholder="How you recover"
+            style={styles.field}
           />
         </View>
       </ScrollView>
@@ -91,5 +100,8 @@ export default function RecoveryScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { paddingVertical: redesignTokens.space.lg, gap: redesignTokens.space.md, paddingBottom: redesignTokens.space.xl },
+  content: { paddingVertical: redesignTokens.space.lg, gap: redesignTokens.space.sectionGap, paddingBottom: redesignTokens.space.xl },
+  block: { gap: redesignTokens.space.headingGap },
+  sub: { marginTop: redesignTokens.space.xxs },
+  field: { marginBottom: 0 },
 });

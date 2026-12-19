@@ -152,6 +152,10 @@ const baseColors = {
   // overridden by the light palette. Tokenised (design audit 03, D0) so the
   // "no hardcoded hex" rule stays absolute in the scanner screens.
   camera: '#000000',
+  // Words drawn on the camera surround (the scanner's hints and links on their scrim pills). The surround is true
+  // black in both themes, so its words are white in both; `onPrimary` (the cream button's dark ink under Graphite)
+  // drew them dark on black (design audit 2026-12-19, round 2).
+  onCamera: '#FFFFFF',
 
   // Decorative chip backing (e.g. ScreenHeader's brand-mark V) that is meant
   // to stay a fixed black backing in BOTH themes, same theme-invariant shape

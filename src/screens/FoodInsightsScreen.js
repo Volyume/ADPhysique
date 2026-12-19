@@ -694,10 +694,10 @@ export default function FoodInsightsScreen({ navigation }) {
         <Block heading={<BlockHeading>Averages</BlockHeading>}>
           {nutrientAverages.days > 0 ? (
             <>
-              {NUTRIENT_ROWS.map((row) => (
+              {NUTRIENT_ROWS.map((row, i) => (
                 <View
                   key={row.key}
-                  style={styles.nutrientRow}
+                  style={[styles.nutrientRow, i > 0 && styles.nutrientRowNext]}
                   accessible
                   accessibilityLabel={`${row.label}, ${nutrientAverages.avg[row.key]} grams a day on average`}
                 >
@@ -836,8 +836,9 @@ const styles = StyleSheet.create({
   scrollContent: { paddingTop: spacing.md, paddingBottom: spacing.xxxl },
   loadingStack: { gap: spacing.lg },
   windowBar: { paddingTop: spacing.md },
-  block: { marginTop: spacing.lg },
-  blockTitle: { marginBottom: spacing.sm },
+  // The kit rhythm (design audit 2026-12-19, round 2): 24 between sections, 12 from a heading to its panel.
+  block: { marginTop: redesignTokens.space.sectionGap },
+  blockTitle: { marginBottom: redesignTokens.space.headingGap },
   card: { gap: spacing.xs },
   tight: { marginTop: spacing.xs },
   statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
@@ -848,7 +849,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     gap: spacing.sm, minHeight: spacing.xl + spacing.sm,
   },
+  // Rows in a panel are split by the in-panel hairline (design audit 2026-12-19, round 2).
+  nutrientRowNext: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
   nutrientLabel: { flexShrink: 1 },
   nutrientValue: { flexShrink: 1 },
-  exportStack: { marginTop: spacing.lg, gap: spacing.sm },
+  exportStack: { marginTop: redesignTokens.space.sectionGap, gap: spacing.sm },
 });

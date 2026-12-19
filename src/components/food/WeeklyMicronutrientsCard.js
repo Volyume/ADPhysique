@@ -26,7 +26,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import { colors, fontSize, spacing, type } from '../../styles/theme';
+import { colors, fontSize, spacing, type, redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import Card from '../Card';
 import SectionLabel from '../SectionLabel';
@@ -106,7 +106,7 @@ export default function WeeklyMicronutrientsCard({ userId, startDate, endDate })
 
   return (
     <>
-      <SectionLabel heading style={styles.sectionLabelSpacing}>Vitamins and minerals</SectionLabel>
+      <SectionLabel heading variant="title" style={styles.sectionLabelSpacing}>Vitamins and minerals</SectionLabel>
       <Card style={styles.card}>
         {loading ? (
           <View accessibilityLabel="Loading vitamins and minerals">
@@ -168,11 +168,13 @@ function WeeklyRow({ nutrient, avg }) {
 }
 
 const styles = StyleSheet.create({
-  sectionLabelSpacing: { marginBottom: spacing.sm },
-  card: { marginBottom: spacing.lg },
+  // Design audit 2026-12-19 (round 2): the section heading every other Trends block uses (the 18 title, not the
+  // muted eyebrow), on the kit rhythm: 24 from the block above, 12 to its panel. The empty line starts on the
+  // panel's text edge, as the other blocks' empty lines do, instead of centred in a padded box.
+  sectionLabelSpacing: { marginTop: redesignTokens.space.sectionGap, marginBottom: redesignTokens.space.headingGap },
+  card: {},
   emptyText: {
-    color: colors.textMuted, fontSize: fontSize.sm, textAlign: 'center',
-    paddingVertical: spacing.lg,
+    color: colors.textMuted, fontSize: fontSize.sm,
   },
   introText: { ...type.bodySm, color: colors.textSecondary, marginBottom: spacing.sm },
   groupLabelSpacer: { marginTop: spacing.md, marginBottom: spacing.xs },

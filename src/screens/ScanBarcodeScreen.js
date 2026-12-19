@@ -374,7 +374,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
             <Icon
               name={torch ? 'flashlight' : 'flashlight-outline'}
               role="control"
-              color={t.colors.onPrimary}
+              color={t.colors.onCamera}
             />
           </Press>
         </View>
@@ -383,9 +383,9 @@ export default function ScanBarcodeScreen({ navigation, route }) {
             inset keeps the reticle clear of the torch. */}
         <View style={styles.camContent} pointerEvents="box-none">
           <View style={styles.reticleArea} pointerEvents="none">
-            <View style={[styles.reticle, { borderColor: t.colors.onPrimary }]} />
+            <View style={[styles.reticle, { borderColor: t.colors.onCamera }]} />
             <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-              <Type role="body" tone="onInk">
+              <Type role="body" tone="onCamera">
                 {resolving ? 'Looking it up' : 'Point at a barcode'}
               </Type>
             </View>
@@ -393,7 +393,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
           <View style={styles.camBottom} pointerEvents="box-none">
             {/* LOC-1024 (F-258): said where the number leaves the phone, the same sentence as the search screen. */}
             <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]} pointerEvents="none">
-              <Type role="detail" tone="onInk" testID="scan-lookup-disclosure">{LOOKUP_DISCLOSURE}</Type>
+              <Type role="detail" tone="onCamera" testID="scan-lookup-disclosure">{LOOKUP_DISCLOSURE}</Type>
             </View>
             {!resolving ? (
               <>
@@ -405,7 +405,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
                 style={styles.camLink}
               >
                 <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-                  <Type role="label" tone="onInk">Enter barcode number</Type>
+                  <Type role="label" tone="onCamera">Enter barcode number</Type>
                 </View>
               </Press>
               {/* F2: a second quiet link, same visual grammar as the manual-entry
@@ -416,7 +416,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
                 style={styles.camLink}
               >
                 <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-                  <Type role="label" tone="onInk">No barcode? Scan the label</Type>
+                  <Type role="label" tone="onCamera">No barcode? Scan the label</Type>
                 </View>
               </Press>
               </>
@@ -425,7 +425,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
         </View>
         {resolving ? (
           <View style={[styles.resolvingBadge, { backgroundColor: t.colors.scrim }]}>
-            <ActivityIndicator size="small" color={t.colors.onPrimary} />
+            <ActivityIndicator size="small" color={t.colors.onCamera} />
           </View>
         ) : null}
       </View>

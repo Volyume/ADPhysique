@@ -1,7 +1,7 @@
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, radius, type, iconSize } from '../styles/theme';
+import { colors, spacing, radius, type, iconSize, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import InfoTooltip from './InfoTooltip';
@@ -114,7 +114,7 @@ export function typicalSessionsLine(minutes) {
  *   firstSessionAt  epoch ms of the first completed session, for the caption's
  *                   rate; null when unknown
  */
-export function TrainingDaysSection({ trainedDayKeys, firstSessionAt = null }) {
+export function TrainingDaysSection({ trainedDayKeys, firstSessionAt = null, children = null }) {
   const t = useTheme();
   const live = buildLiveStyles(t);
   const now = Date.now();
@@ -127,6 +127,8 @@ export function TrainingDaysSection({ trainedDayKeys, firstSessionAt = null }) {
       <Text style={[styles.gridCaption, live.gridCaption]}>
         {trainingDaysCaption({ trainedDays: new Set(trained).size, firstSessionAt, now })}
       </Text>
+      {/* The screen's lines about the same record (the milestone, the session length), under the panel's hairline. */}
+      {children ? <View style={[styles.gridMore, { borderTopColor: redesignTokens.color.lineInPanel }]}>{children}</View> : null}
     </Card>
   );
 }
@@ -370,6 +372,7 @@ const styles = StyleSheet.create({
 
   // ── Last 12 weeks ──
   gridCard:         { gap: spacing.md },
+  gridMore:         { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   gridCaption:      { ...type.bodySm, color: colors.textSecondary },
 
   // ── Your block ──

@@ -3396,7 +3396,7 @@ export default function CoachOutputScreen({ navigation, route }) {
             keeps its own Apply and "Applied" text exactly. */}
         {/* Item 15: with two or fewer cards (always today) both show. */}
         {secondaryEls.length > 0 && secondaryEls.length <= 2 ? (
-          <View style={styles.stack}>
+          <View style={styles.secondaryStack}>
             {secondaryEls.map((el, i) => <View key={i}>{el}</View>)}
           </View>
         ) : null}
@@ -3608,6 +3608,9 @@ const styles = StyleSheet.create({
   // from the block above it, as the Coach tab's sections do.
   stack: { gap: S.lg },
   section: { gap: redesignTokens.space.headingGap, marginTop: S.sm },
+  // The other decisions are titled sections ("Nutrition"), so they sit the one section gap (24) from the decision's
+  // buttons and from each other, as the sections below do (design audit 2026-12-19, round 2; it was 16).
+  secondaryStack: { gap: S.sectionGap, marginTop: S.sm },
   // The once-ever coach note and the cycle-phase note: one small muted line with a glyph.
   coachNoteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
   coachNoteText: { flex: 1, minWidth: 0 },

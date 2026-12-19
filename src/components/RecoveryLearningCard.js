@@ -37,7 +37,10 @@ import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import { TextAction } from './Button';
-import { spacing, radius } from '../styles/theme';
+import { spacing, radius, redesignTokens } from '../styles/theme';
+import Card from './Card';
+import SectionHeader from './SectionHeader';
+import Type from './Type';
 import useTheme from '../hooks/useTheme';
 import { muscleDisplayName } from '../lib/algorithms';
 import {
@@ -312,45 +315,50 @@ export default function RecoveryLearningCard({ personal = null }) {
     // Not one grouped node (D210 addendum 3): a screen reader reads the
     // title as a heading and every line after it, the footer's "An estimate,
     // not a measurement" included. The drawn scale is ONE labelled image.
-    <View style={[styles.card, live.card]}>
+    // Design pass round 2 (2026-12-19): the screen's one section shape, the heading (SectionHeader,
+    // with its sub line) over the one panel (Card, radius 12, inset 16). It was a card of its own,
+    // radius 16 with a 1 px border (a 17 px inset), with a title inside it.
+    <View style={styles.section}>
       <View>
-        <Text style={live.title} accessibilityRole="header">{RECOVERY_SPEED_TITLE}</Text>
-        <Text style={live.sub}>{recoveryLearningSubtitle(copy)}</Text>
+        <SectionHeader title={RECOVERY_SPEED_TITLE} />
+        <Type role="detail" tone="muted" style={styles.sub}>{recoveryLearningSubtitle(copy)}</Type>
       </View>
-      <View style={styles.words}>
-        <Text style={live.headline}>{copy.headline}</Text>
-        <Text style={live.summary}>{copy.summary}</Text>
-      </View>
-      <SpeedScale copy={copy} personal={personal} live={live} />
-      {copy.progress ? (
-        <View style={styles.progress}>
-          <View style={[styles.progressTrack, live.track]}>
-            <View style={[styles.progressFill, live.progressFill, { width: progressPct }]} />
+      <Card style={styles.card}>
+        <View style={styles.words}>
+          <Text style={live.headline}>{copy.headline}</Text>
+          <Text style={live.summary}>{copy.summary}</Text>
+        </View>
+        <SpeedScale copy={copy} personal={personal} live={live} />
+        {copy.progress ? (
+          <View style={styles.progress}>
+            <View style={[styles.progressTrack, live.track]}>
+              <View style={[styles.progressFill, live.progressFill, { width: progressPct }]} />
+            </View>
+            <Text style={live.meta}>
+              {`${copy.progress.done} of ${copy.progress.needed} matching workouts so far`}
+            </Text>
           </View>
-          <Text style={live.meta}>
-            {`${copy.progress.done} of ${copy.progress.needed} matching workouts so far`}
-          </Text>
-        </View>
-      ) : null}
-      {copy.evidence ? <Text style={live.meta}>{copy.evidence}</Text> : null}
-      {/* Audit #59: the kit's one tertiary text action (the face "Show details"
-          uses on the same screen), not a one-off underlined link. */}
-      <TextAction
-        label="How this is worked out"
-        trailingIcon={open ? 'chevron-up' : 'chevron-down'}
-        onPress={() => setOpen((v) => !v)}
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel="How this is worked out"
-        accessibilityHint={open ? 'Hides the method' : 'Shows the method'}
-        style={styles.howToggle}
-      />
-      {open ? (
-        <View style={styles.method}>
-          <Text style={live.body}>{copy.body}</Text>
-          {copy.example ? <Text style={live.body}>{`For example, ${copy.example.sentence.charAt(0).toLowerCase()}${copy.example.sentence.slice(1)}`}</Text> : null}
-          <Text style={live.footer}>{RECOVERY_SPEED_FOOTER}</Text>
-        </View>
-      ) : null}
+        ) : null}
+        {copy.evidence ? <Text style={live.meta}>{copy.evidence}</Text> : null}
+        {/* Audit #59: the kit's one tertiary text action (the face "Show details"
+            uses on the same screen), not a one-off underlined link. */}
+        <TextAction
+          label="How this is worked out"
+          trailingIcon={open ? 'chevron-up' : 'chevron-down'}
+          onPress={() => setOpen((v) => !v)}
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel="How this is worked out"
+          accessibilityHint={open ? 'Hides the method' : 'Shows the method'}
+          style={styles.howToggle}
+        />
+        {open ? (
+          <View style={styles.method}>
+            <Text style={live.body}>{copy.body}</Text>
+            {copy.example ? <Text style={live.body}>{`For example, ${copy.example.sentence.charAt(0).toLowerCase()}${copy.example.sentence.slice(1)}`}</Text> : null}
+            <Text style={live.footer}>{RECOVERY_SPEED_FOOTER}</Text>
+          </View>
+        ) : null}
+      </Card>
     </View>
   );
 }
@@ -359,9 +367,9 @@ export default function RecoveryLearningCard({ personal = null }) {
 // type role is read live (buildLiveStyles below), the frozen-plus-live
 // pattern the tree carries, so a theme change re-reads every token.
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, gap: spacing.md,
-  },
+  section: { gap: redesignTokens.space.headingGap },
+  sub: { marginTop: spacing.xxs },
+  card: { gap: spacing.md },
   scale: { paddingVertical: spacing.xs },
   scaleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   trackBox: { flex: 1, height: TRACK_BOX_H, justifyContent: 'center' },
@@ -388,9 +396,6 @@ const styles = StyleSheet.create({
 
 function buildLiveStyles(t) {
   return {
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
-    title: { ...t.type.title, color: t.colors.textPrimary },
-    sub: { ...t.type.captionTight, color: t.colors.textMuted, marginTop: spacing.xxs },
     scaleEnd: { ...t.type.captionTight, color: t.colors.textMuted },
     track: { backgroundColor: t.colors.surface2 },
     span: { backgroundColor: t.colors.border },

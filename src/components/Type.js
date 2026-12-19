@@ -18,7 +18,8 @@ import useTheme from '../hooks/useTheme';
 import { designRole } from '../styles/designRole';
 import { redesignTokens } from '../styles/theme';
 
-const TONES = { ink: 'textPrimary', muted: 'textMuted', onInk: 'onPrimary' };
+// `onCamera`: words on the scanner's black camera surround, white in both themes.
+const TONES = { ink: 'textPrimary', muted: 'textMuted', onInk: 'onPrimary', onCamera: 'onCamera' };
 
 /** The tier a role belongs to, or null for an unknown role. */
 export function tierOf(role) {
@@ -27,7 +28,7 @@ export function tierOf(role) {
 }
 
 /**
- * @param {{ role?: keyof typeof redesignTokens.text, tone?: 'ink'|'muted'|'onInk', paragraph?: boolean, style?: any, children?: any } & Record<string, any>} props
+ * @param {{ role?: keyof typeof redesignTokens.text, tone?: 'ink'|'muted'|'onInk'|'onCamera', paragraph?: boolean, style?: any, children?: any } & Record<string, any>} props
  */
 export default function Type({ role = 'body', tone = 'ink', paragraph = false, style, children, ...rest }) {
   const t = useTheme();

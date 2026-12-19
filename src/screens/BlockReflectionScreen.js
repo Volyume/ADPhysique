@@ -19,7 +19,7 @@ import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import Numeral from '../components/Numeral';
-import Page, { Divider } from '../components/Page';
+import Page from '../components/Page';
 import HeaderAction from '../components/HeaderAction';
 import ScreenHeader from '../components/ScreenHeader';
 import SectionLabel from '../components/SectionLabel';
@@ -103,11 +103,13 @@ function StatGrid({ items }) {
 function Section({ title, tooltip = null, note = null, children }) {
   return (
     <View style={styles.section}>
-      <View style={styles.sectionHead}>
-        <SectionLabel variant="title" heading style={styles.sectionTitle}>{title}</SectionLabel>
-        {tooltip ? <InfoTooltip text={tooltip} /> : null}
+      <View style={styles.sectionTop}>
+        <View style={styles.sectionHead}>
+          <SectionLabel variant="title" heading style={styles.sectionTitle}>{title}</SectionLabel>
+          {tooltip ? <InfoTooltip text={tooltip} /> : null}
+        </View>
+        {note ? <Type role="detail" tone="muted">{note}</Type> : null}
       </View>
-      {note ? <Type role="detail" tone="muted">{note}</Type> : null}
       {children}
     </View>
   );
@@ -122,6 +124,10 @@ const PR_TYPE_LABELS = {
 export default function BlockReflectionScreen({ navigation, route }) {
   // Live theme (src/hooks/useTheme.js), so the page follows a theme change with no restart.
   const t = useTheme();
+  const live = {
+    panel: { backgroundColor: t.colors.surface },
+    ruled: { borderTopColor: redesignTokens.color.lineInPanel },
+  };
   const { mesocycleId } = route.params ?? {};
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user, units } = useAppStore(useShallow(s => ({
@@ -271,6 +277,8 @@ export default function BlockReflectionScreen({ navigation, route }) {
               {dateLine ? <Type role="detail" tone="muted">{dateLine}</Type> : null}
             </View>
 
+            {/* The facts and the narrative share one filled panel. */}
+            <View style={[styles.panel, styles.factsPanel, live.panel]}>
             <StatGrid items={[
               { value: formatCount(data.totalSessions), label: 'Workouts done' },
               // WAVE-A-FINDINGS.md UNIT_DEFECT (:262): the store's units, never a hard-coded kg.
@@ -283,10 +291,11 @@ export default function BlockReflectionScreen({ navigation, route }) {
             ]}
             />
 
-            <View style={styles.narrative}>
+            <View style={[styles.narrative, live.ruled]}>
               {narrative.map((line, i) => (
                 <Type key={i} role="body" tone="muted">{line}</Type>
               ))}
+            </View>
             </View>
 
             {/* FB-16 (D96): these rows are the best estimated max per exercise
@@ -299,14 +308,14 @@ export default function BlockReflectionScreen({ navigation, route }) {
                 touched. The estimated-max gloss is written once, here. */}
             {data.prs?.length > 0 && (
               <Section title="What got stronger" tooltip={GLOSSARY.estMax} note="Your best estimated max per lift in this block">
+                <View style={[styles.panel, live.panel]}>
                 {data.prs.map((pr, i) => {
                   const recordType = pr.recordType ?? pr.record_type;
                   const name = pr.exerciseName ?? pr.exercise_name;
                   // The estimated max is what the section says; only another kind of record is named on its row.
                   const typeLabel = recordType === '1rm_estimate' ? null : (PR_TYPE_LABELS[recordType] ?? recordType);
                   return (
-                    <View key={i}>
-                      <Divider />
+                    <View key={i} style={i > 0 ? [styles.ruled, live.ruled] : null}>
                       <LabelValueRow
                         label={joinSep(name, typeLabel)}
                         value={kg(pr.value, { units, maxDp: 1, fallback: safeToFixed(pr.value, 1) })}
@@ -314,6 +323,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
                     </View>
                   );
                 })}
+                </View>
               </Section>
             )}
 
@@ -321,23 +331,22 @@ export default function BlockReflectionScreen({ navigation, route }) {
                 next block does differently, in the coach's own words. */}
             {ledgerRows.length > 0 && (
               <Section title="What this block showed">
-                {ledgerRows.map((row) => (
-                  <View key={row.muscle}>
-                    <Divider />
-                    <Type role="body" tone="muted" style={styles.ledgerLine}>{row.rationale}</Type>
-                  </View>
-                ))}
+                <View style={[styles.panel, live.panel]}>
+                  {ledgerRows.map((row, i) => (
+                    <View key={row.muscle} style={i > 0 ? [styles.ruled, live.ruled] : null}>
+                      <Type role="body" tone="muted" style={styles.ledgerLine}>{row.rationale}</Type>
+                    </View>
+                  ))}
+                </View>
               </Section>
             )}
 
             {data.bestSession?.volume > 0 && (
-              <View style={styles.bestSession}>
-                <Divider />
+              <View style={[styles.bestSession, styles.panel, live.panel]}>
                 <LabelValueRow
                   label={joinSep('Best session', dateText(data.bestSession.startedAt))}
                   value={loadTotal(data.bestSession.volume, units)}
                 />
-                <Divider />
               </View>
             )}
 
@@ -371,17 +380,23 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   skeletons: { gap: S.md },
   titleBlock: { gap: S.xs },
-  statGrid: { flexDirection: 'row', columnGap: S.lg, marginTop: S.lg },
+  statGrid: { flexDirection: 'row', columnGap: S.lg },
   statGridStacked: { flexDirection: 'column', rowGap: S.md },
   stat: { flex: 1, gap: S.xs },
   statStacked: { flex: 0 },
   statLabelRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: S.xs },
   statLabel: { flexShrink: 1 },
-  narrative: { marginTop: S.lg, gap: S.sm },
-  section: { marginTop: S.xl },
+  narrative: { gap: S.sm, paddingTop: S.lg, borderTopWidth: StyleSheet.hairlineWidth },
+  // One filled panel per section (kit radius and inset), rows split by an
+  // in-panel hairline.
+  panel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: S.lg, overflow: 'hidden' },
+  factsPanel: { marginTop: S.sectionGap, paddingVertical: S.lg, gap: S.lg },
+  ruled: { borderTopWidth: StyleSheet.hairlineWidth },
+  section: { marginTop: S.sectionGap, gap: S.headingGap },
+  sectionTop: { gap: S.xs },
   sectionHead: { flexDirection: 'row', alignItems: 'center', columnGap: S.xs },
   sectionTitle: { flexShrink: 1 },
   ledgerLine: { paddingVertical: S.sm },
-  bestSession: { marginTop: S.xl },
-  next: { marginTop: S.xl, gap: S.lg },
+  bestSession: { marginTop: S.sectionGap },
+  next: { marginTop: S.sectionGap, gap: S.lg },
 });

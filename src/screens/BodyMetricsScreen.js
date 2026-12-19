@@ -1076,10 +1076,12 @@ export default function BodyMetricsScreen() {
     return (
       <View style={styles.section}>
         <SectionHeader title="This week" />
-        <Stats>
-          {change ? <Stat value={keepFigureWithUnit(change.value)} label={change.label} /> : null}
-          {fortnight ? <Stat value={keepFigureWithUnit(fortnight.value)} label={fortnight.label} /> : null}
-        </Stats>
+        <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
+          <Stats>
+            {change ? <Stat value={keepFigureWithUnit(change.value)} label={change.label} /> : null}
+            {fortnight ? <Stat value={keepFigureWithUnit(fortnight.value)} label={fortnight.label} /> : null}
+          </Stats>
+        </View>
       </View>
     );
   }
@@ -1296,7 +1298,7 @@ export default function BodyMetricsScreen() {
     if (entriesStatus === 'loading') return <SkeletonCard height={300} />;
     if (entriesStatus === 'error') return errorBlock(heading, 'trend');
     const unit = weightChartUnitLabel(bwu);
-    const chartWidth = windowWidth - t.screenPadding * 2 - pv.space.sm * 2;
+    const chartWidth = windowWidth - t.screenPadding * 2 - pv.space.lg * 2;
     const summary = chart.ready
       ? (policy.show.takeaway && chart.takeaway
         ? `${heading}. ${chart.takeaway}`
@@ -1378,7 +1380,9 @@ export default function BodyMetricsScreen() {
       return (
         <View style={styles.section}>
           <SectionHeader title={MAINTENANCE_TITLE} info={<InfoTooltip text={MAINTENANCE_INFO} size={14} />} />
-          <Role role="body" muted>{readErrorLine('maintenance estimate')}</Role>
+          <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
+            <Role role="body" muted>{readErrorLine('maintenance estimate')}</Role>
+          </View>
         </View>
       );
     }
@@ -1386,14 +1390,16 @@ export default function BodyMetricsScreen() {
     return (
       <View style={styles.section}>
         <SectionHeader title={MAINTENANCE_TITLE} info={<InfoTooltip text={MAINTENANCE_INFO} size={14} />} />
-        {maintenanceVm.figure ? (
-          <View>
-            <DisplayFigure role="stat">{`${maintenanceVm.figure.number} ${maintenanceVm.figure.unit}`}</DisplayFigure>
-            <Role role="detail" muted>{maintenanceVm.figure.estimated}</Role>
-          </View>
-        ) : null}
-        <Role role="body">{maintenanceVm.line}</Role>
-        {policy.show.intake && intakeText ? <Role role="body" muted>{intakeText}</Role> : null}
+        <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
+          {maintenanceVm.figure ? (
+            <View>
+              <DisplayFigure role="stat">{`${maintenanceVm.figure.number} ${maintenanceVm.figure.unit}`}</DisplayFigure>
+              <Role role="detail" muted>{maintenanceVm.figure.estimated}</Role>
+            </View>
+          ) : null}
+          <Role role="body">{maintenanceVm.line}</Role>
+          {policy.show.intake && intakeText ? <Role role="body" muted>{intakeText}</Role> : null}
+        </View>
       </View>
     );
   }
@@ -1405,9 +1411,11 @@ export default function BodyMetricsScreen() {
     return (
       <View style={styles.section}>
         <SectionHeader title="Recomposition" info={<InfoTooltip text={GLOSSARY.recomposition} size={14} />} />
-        {lines.map((line, i) => (
-          <Role key={line} role="body" muted={i !== 0}>{line}</Role>
-        ))}
+        <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
+          {lines.map((line, i) => (
+            <Role key={line} role="body" muted={i !== 0}>{line}</Role>
+          ))}
+        </View>
         {shareParams ? (
           <AddAction
             label="Create share image"
@@ -1434,7 +1442,7 @@ export default function BodyMetricsScreen() {
       <View style={styles.section}>
         <SectionHeader title="Measurements" />
         {has ? (
-          <View>
+          <View style={[styles.historyPanel, { backgroundColor: t.colors.surface }]}>
             {bodyFat.latest ? readingRow({
               key: 'body_fat',
               first: true,
@@ -1462,7 +1470,9 @@ export default function BodyMetricsScreen() {
             }))}
           </View>
         ) : (
-          <Role role="body" muted>Body fat and tape measurements you add are kept here.</Role>
+          <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
+            <Role role="body" muted>Body fat and tape measurements you add are kept here.</Role>
+          </View>
         )}
         {policy.show.actions ? (formMode === 'measure'
           ? renderEntryForm()
@@ -1631,7 +1641,10 @@ const styles = StyleSheet.create({
   hero: { gap: pv.space.xs },
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs },
   groupHeader: { paddingTop: pv.space.xs },
-  chartPanel: { borderRadius: pv.round.panel, padding: pv.space.sm },
+  // Design pass round 2 (2026-12-19): the kit panel's 16 inset (the chart sat 8 in), and the same panel for every
+  // section's body (stats, measurements, maintenance, recomposition), which sat bare on the page.
+  chartPanel: { borderRadius: pv.round.panel, padding: pv.space.lg },
+  panel: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.sm },
   formPanel: { borderRadius: pv.round.panel, padding: pv.space.lg },
 
   formBody: { gap: spacing.md },

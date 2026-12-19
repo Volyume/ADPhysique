@@ -544,6 +544,7 @@ export default function LiftProgressScreen({ navigation }) {
               metricSeries={metricSeries}
               navigation={navigation}
               onLongPress={openLiftMenu}
+              last={index === data.length - 1}
             />
           )}
           ListEmptyComponent={
@@ -587,7 +588,7 @@ export default function LiftProgressScreen({ navigation }) {
               </View>
             )
           }
-          ItemSeparatorComponent={Divider}
+          ItemSeparatorComponent={PanelDivider}
         />
         <PeekMenu ref={peekRef} />
       </SafeAreaView>
@@ -600,8 +601,20 @@ export default function LiftProgressScreen({ navigation }) {
 // ("Last time 60 kg × 8", F-230), the headline for the chosen lens with its
 // change, and the trend with a chevron. A tap opens the exercise, a long press
 // opens the peek menu. The estimated max is printed once, as the headline.
+// Design pass round 2 (2026-12-19): the lifts are one panel (the kit panel, radius 12, 16 in), each row a segment of
+// it parted by the panel's hairline, the first and last rounding its corners (the rows sat bare on the page). The list
+// stays one FlashList, so the panel is drawn per row.
+function PanelDivider() {
+  const t = useTheme();
+  return (
+    <View style={[styles.panelSegment, { backgroundColor: t.colors.surface }]}>
+      <View style={[styles.panelRule, { backgroundColor: redesignTokens.color.lineInPanel }]} />
+    </View>
+  );
+}
+
 function LiftRow({
-  item, index, units, metric, metricSeries, navigation, onLongPress,
+  item, index, units, metric, metricSeries, navigation, onLongPress, last = false,
 }) {
   const t = useTheme();
   const { fontScale } = useWindowDimensions();
@@ -659,7 +672,7 @@ function LiftRow({
   return (
     <AnimatedEntrance index={index}>
       <Press
-        style={styles.row}
+        style={[styles.row, styles.panelSegment, { backgroundColor: t.colors.surface }, index === 0 && styles.panelFirst, last && styles.panelLast]}
         // Origin-aware hero zoom (D31): the pushed ExerciseDetail grows
         // from this row's measured rect; a null rect (unmeasurable
         // handle) falls back to the app's centre zoom.
@@ -745,8 +758,7 @@ function StandingSection({
   if (hasStanding) {
     const summary = standingSummary(standing, units);
     return (
-      <View style={styles.standing}>
-        <Divider />
+      <View style={[styles.standing, { backgroundColor: t.colors.surface }]}>
         <Press
           label={summary ? `Strength level. ${summary}` : 'Strength level'}
           onPress={() => setOpen(v => !v)}
@@ -802,8 +814,7 @@ function StandingSection({
     // (there is nothing to tap here, unlike the body-weight prompt
     // below): it just names what would make the card appear.
     return (
-      <View style={styles.standing}>
-        <Divider />
+      <View style={[styles.standing, { backgroundColor: t.colors.surface }]}>
         <Type role="sub" tone="muted" style={styles.standingLine}>
           Your standing appears once you log a bench press, squat, deadlift, overhead press or barbell row.
         </Type>
@@ -812,8 +823,7 @@ function StandingSection({
   }
   if (showBodyWeightDoor) {
     return (
-      <View style={styles.standing}>
-        <Divider />
+      <View style={[styles.standing, { backgroundColor: t.colors.surface }]}>
         <Press label="Add your body weight" onPress={onAddBodyWeight} style={styles.disclosure}>
           <Icon name="body-outline" role="row" color={t.colors.textMuted} />
           <View style={styles.rowMain}>
@@ -924,13 +934,18 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   rowMain: { flex: 1, minWidth: 0, gap: space.hair },
+  panelSegment: { paddingHorizontal: space.lg },
+  panelRule: { height: StyleSheet.hairlineWidth },
+  panelFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  panelLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.xs, rowGap: space.hair, marginTop: space.xs },
   rowTrend: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   building: { width: 84, textAlign: 'center' },
 
   // ── Below the list ──
   footer: { paddingTop: space.lg },
-  standing: { marginBottom: space.lg },
+  // Design pass round 2 (2026-12-19): the standing block is a kit panel (radius 12, 16 in), not rows on the page.
+  standing: { marginBottom: space.lg, borderRadius: redesignTokens.round.panel, paddingHorizontal: space.lg, overflow: 'hidden' },
   disclosure: {
     flexDirection: 'row',
     alignItems: 'center',

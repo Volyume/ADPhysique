@@ -5,7 +5,7 @@ import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Application from 'expo-application';
-import { colors, fontSize, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { colors, fontSize, spacing, type, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
@@ -441,9 +441,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
+  // Design audit 2026-12-19 (round 2, layout only): the kit panel, inset 16 and radius 12, as every other panel.
   summaryPanel: {
-    padding: spacing.md,
-    borderRadius: radius.md,
+    padding: spacing.lg,
+    borderRadius: redesignTokens.round.panel,
     backgroundColor: colors.surface,
   },
   summaryText: {
@@ -452,8 +453,8 @@ const styles = StyleSheet.create({
   },
   consentPanel: {
     marginTop: spacing.lg,
-    padding: spacing.md,
-    borderRadius: radius.md,
+    padding: spacing.lg,
+    borderRadius: redesignTokens.round.panel,
     backgroundColor: colors.surface,
   },
   withdrawNote: {
@@ -464,7 +465,7 @@ const styles = StyleSheet.create({
   // One borderless panel holding the two hairline rows (policy, decline help).
   rowsPanel: {
     marginTop: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: redesignTokens.round.panel,
     backgroundColor: colors.surface,
     overflow: 'hidden',
   },
@@ -473,7 +474,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
   panelRowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
@@ -481,8 +482,8 @@ const styles = StyleSheet.create({
   // The decline help: a panel of its own, its words then two shared buttons.
   declineBox: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.md,
+    borderRadius: redesignTokens.round.panel,
+    padding: spacing.lg,
     gap: spacing.sm,
   },
   declineBody: {

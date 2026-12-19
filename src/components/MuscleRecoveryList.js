@@ -111,6 +111,7 @@ import {
   muscleDetailRows, detailFacts, spacingValue, intentFor,
 } from '../lib/recovery/muscleDetail';
 import SectionLabel from './SectionLabel';
+import Card from './Card';
 import { roleFor } from '../lib/volumeJudgement';
 
 /** Group order and labels: the figure legend's own words, in the spec's row
@@ -488,7 +489,7 @@ export function MuscleDetail({
 }
 
 function MuscleRecoveryRow({
-  entry, nowMs, lastTrainedAt, expanded, onToggle, t, live, learnedSpeed, splits, registerRow, extra,
+  entry, nowMs, lastTrainedAt, expanded, onToggle, t, live, learnedSpeed, splits, registerRow, extra, first = false,
 }) {
   const name = muscleDisplayName(entry.muscle);
   const percent = Number.isFinite(entry.recoveredPercent)
@@ -512,7 +513,7 @@ function MuscleRecoveryRow({
   // reason CollapsibleSection renders its body beside its toggle).
   return (
     <View
-      style={styles.row}
+      style={[styles.row, first ? null : [styles.rowRuled, live.rule]]}
       collapsable={false}
       ref={(node) => { if (registerRow) registerRow(entry.muscle, node); }}
     >
@@ -573,12 +574,13 @@ function MuscleRecoveryRow({
 function GroupHeader({ label, count }) {
   return (
     <View
-      style={styles.groupHeader}
       accessible
       accessibilityRole="header"
       accessibilityLabel={`${label}, ${count} muscle${count === 1 ? '' : 's'}`}
     >
-      <Type role="label">{label}</Type>
+      {/* Design pass round 2 (2026-12-19): the screen's one heading face (the section title
+          "Recovery by muscle", "Your ratings" and "How you recover" use), not a smaller label. */}
+      <SectionLabel variant="title">{label}</SectionLabel>
     </View>
   );
 }
@@ -597,9 +599,10 @@ export default function MuscleRecoveryList({
   const namesLine = noSessionNamesLine(list, freshness, nowMs);
   if (!groups.length && !namesLine) return null;
 
-  const renderRow = (entry) => (
+  const renderRow = (entry, i) => (
     <MuscleRecoveryRow
       key={entry.muscle}
+      first={i === 0}
       entry={entry}
       nowMs={nowMs}
       lastTrainedAt={freshness?.[entry.muscle]}
@@ -616,6 +619,9 @@ export default function MuscleRecoveryList({
     />
   );
 
+  // Design pass round 2 (2026-12-19): each group is a section, its heading over ONE panel (Card)
+  // whose rows are parted by the panel's hairline; the rows and the no-session line floated bare on
+  // the page before.
   return (
     <View style={styles.list}>
       {groups.map((group) => {
@@ -623,7 +629,7 @@ export default function MuscleRecoveryList({
           return (
             <View key={group.status} style={styles.group}>
               <GroupHeader label={group.label} count={group.rows.length} />
-              {group.rows.map(renderRow)}
+              <Card style={styles.panel}>{group.rows.map(renderRow)}</Card>
             </View>
           );
         }
@@ -632,29 +638,35 @@ export default function MuscleRecoveryList({
         return (
           <View key={group.status} style={styles.group}>
             <GroupHeader label={group.label} count={group.rows.length} />
-            {open ? group.rows.map(renderRow) : (
-              <Type role="sub" tone="muted">
-                {group.rows.map((r) => muscleDisplayName(r.muscle)).join(', ')}
-              </Type>
-            )}
-            {/* F-432: the one shared tertiary text action, not a one-off underlined link. */}
-            <TextAction
-              label={open ? 'Hide details' : 'Show details'}
-              onPress={() => {
-                if (open && selectedHere) onSelect?.(null);
-                setShowRecovered(!open);
-              }}
-              accessibilityState={{ expanded: open }}
-              accessibilityLabel={open ? 'Hide details for the recovered muscles' : 'Show details for the recovered muscles'}
-              style={styles.detailsLink}
-            />
+            <Card style={styles.panel}>
+              {open ? group.rows.map(renderRow) : (
+                <Type role="sub" tone="muted" style={styles.names}>
+                  {group.rows.map((r) => muscleDisplayName(r.muscle)).join(', ')}
+                </Type>
+              )}
+              {/* F-432: the one shared tertiary text action, not a one-off underlined link. */}
+              <View style={[styles.rowRuled, live.rule]}>
+                <TextAction
+                  label={open ? 'Hide details' : 'Show details'}
+                  onPress={() => {
+                    if (open && selectedHere) onSelect?.(null);
+                    setShowRecovered(!open);
+                  }}
+                  accessibilityState={{ expanded: open }}
+                  accessibilityLabel={open ? 'Hide details for the recovered muscles' : 'Show details for the recovered muscles'}
+                  style={styles.detailsLink}
+                />
+              </View>
+            </Card>
           </View>
         );
       })}
       {namesLine ? (
-        <View collapsable={false} ref={(node) => { if (registerNames) registerNames(node); }}>
-          <Type role="sub" tone="muted">{namesLine}</Type>
-        </View>
+        <Card>
+          <View collapsable={false} ref={(node) => { if (registerNames) registerNames(node); }}>
+            <Type role="sub" tone="muted">{namesLine}</Type>
+          </View>
+        </Card>
       ) : null}
     </View>
   );
@@ -665,10 +677,13 @@ export default function MuscleRecoveryList({
 const S = redesignTokens.space;
 
 const styles = StyleSheet.create({
-  list: { gap: S.lg },
-  group: { gap: S.xs },
-  groupHeader: { paddingBottom: S.xs },
+  list: { gap: S.sectionGap },
+  group: { gap: S.headingGap },
+  // The panel's own vertical inset is a step less, so a row's padding makes up the 16 above its text.
+  panel: { paddingVertical: S.sm },
+  names: { paddingVertical: S.sm },
   row: { paddingVertical: S.sm },
+  rowRuled: { borderTopWidth: StyleSheet.hairlineWidth },
   rowBody: { gap: S.xs },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   rowTopText: { flex: 1, minWidth: 0 },
@@ -687,5 +702,6 @@ function buildLiveStyles(t) {
     track: { backgroundColor: t.colors.surface2 },
     detail: { backgroundColor: t.colors.surface2 },
     divider: { borderTopColor: t.colors.borderSubtle },
+    rule: { borderTopColor: redesignTokens.color.lineInPanel },
   };
 }
