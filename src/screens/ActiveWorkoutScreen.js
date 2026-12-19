@@ -4,6 +4,8 @@ import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Keyboard, Platform, BackHandler, AppState, AccessibilityInfo, InputAccessoryView } from 'react-native';
 import TextInput from '../components/TextInput';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GestureDetector } from 'react-native-gesture-handler';
+import useExerciseSwipeGesture from '../components/workout/session/useExerciseSwipeGesture';
 import { useFocusEffect } from '@react-navigation/native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as hapticsVocab from '../lib/haptics';
@@ -6956,6 +6958,21 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   while (nextExerciseIndex < workoutExercises.length && workoutExercises[nextExerciseIndex]?._timeCrunchSkipped) nextExerciseIndex += 1;
   const previousExerciseName = currentExerciseIndex > 0 ? (workoutExercises[currentExerciseIndex - 1]?.exercise?.name ?? 'the previous exercise') : null;
   const stackAdvance = useStackAtLargeText();
+  // Swipe left / right on the exercise page = Next / Previous exercise. The SAME handlers the two buttons call
+  // (handleNextExercise, handleJumpToExercise(index - 1)); nothing is blocked here that the buttons allow, except that
+  // the swipe sleeps while a field, sheet, prompt or the rest view is open. On the last exercise the button is Add
+  // exercise, so a left swipe does nothing there (exerciseSwipeTarget, isLast).
+  const exerciseSwipeBlocked = inputOpen || showExercisePicker || !!rowSheet || showRestLengthFor != null || !!durationOffer
+    || !!structureOffer || showSetTypePicker || showOverflow || showReorderSheet || showRestSheet || showWhyTarget
+    || showNotesSheet || showLeaveSheet || showExercisesSheet || showStaleModal || showSwapModal || finishing;
+  const exerciseSwipe = useExerciseSwipeGesture({
+    onNext: () => { hapticsVocab.selection(); handleNextExercise(); },
+    onPrevious: () => { hapticsVocab.selection(); handleJumpToExercise(currentExerciseIndex - 1); },
+    index: currentExerciseIndex,
+    count: workoutExercises.length,
+    isLast: isLastExercise,
+    blocked: exerciseSwipeBlocked,
+  });
   const previousButton = previousExerciseName ? (
     <SecondaryButton
       label="Previous exercise"
@@ -7100,6 +7117,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             in the slot at the head of the docked column below this scroll area
             (ToastSlot inline), above the rest bar and number bar, so it covers neither them nor the
             scroll's last item at any text size. */}
+        <GestureDetector gesture={exerciseSwipe}>
         <View style={styles.scrollHost}>
         <ScrollView
           ref={scrollRef}
@@ -7569,6 +7587,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           </View>
         </ScrollView>
         </View>
+        </GestureDetector>
 
         {/* A2 (audit CL-4): the rest strip docks HERE, under the sets and
             outside the workspace scroll, at a stable position, so rest state is
