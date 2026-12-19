@@ -342,7 +342,8 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     updated: { ...t.type.bodySm, color: t.colors.textMuted },
-    sectionTitle: { ...t.type.label, color: t.colors.textPrimary },
+    // Design audit r8 V-118: a policy heading is the app's section-heading size (h3, 20), not the 13 px label.
+    sectionTitle: { ...t.type.h3, color: t.colors.textPrimary },
     body: { ...t.type.bodySm, color: t.colors.textSecondary },
   };
 }

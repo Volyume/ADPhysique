@@ -1483,6 +1483,8 @@ export default function PlansScreen({ navigation, route }) {
             {/* The approved open programme overview: no card, no Active badge, no weekday cells. */}
             {/* Layout fix 2026-12-19: no header "Manage" link; every item its menu held now has a visible row under
                 "Manage programme" below (View full plan is the Workouts link). */}
+            {/* Design audit r8 V-010: the programme header (name, week, bar) is one filled panel, as Today's hero is. */}
+            <View style={[styles.heroPanel, { backgroundColor: t.colors.surface }]}>
             <ProgrammeOptionsRow label="Active programme" />
             <ClampedName
               testID="train-plan-name"
@@ -1496,6 +1498,7 @@ export default function PlansScreen({ navigation, route }) {
             </View>
             {progress && progress.total > 0 ? <SegmentBar total={progress.total} done={progress.done} current={progress.current} /> : null}
             {blockAdvice?.action === 'continue' && showPeakWeekNote ? <AttentionLine>{blockAdvice.body}</AttentionLine> : null}
+            </View>
 
             {/* Design pass round 2 (2026-12-19): a heading sits a section gap below what comes before it, here as
                 everywhere; inside the programme block it was 12 under the week bar. */}
@@ -1689,18 +1692,25 @@ export default function PlansScreen({ navigation, route }) {
         {!planUnknown ? (
           <>
           {activePlan || hasPrevious || hasArchived ? (
+          <>
+          {/* Design audit r8 V-012: the eight-row list is two panels under two headings. "Programme" is what you do to
+              the plan you are on; "Library and setup" is where plans come from, the plans you have set aside, and the
+              limits the plan works around. (With no programme the one "Programmes" list stays, as before.) */}
           <View style={styles.section} onLayout={(e) => { manageYRef.current = e.nativeEvent.layout.y; }}>
-            <SectionHeader title={activePlan ? 'Manage programme' : 'Programmes'} />
+            <SectionHeader title={activePlan ? 'Programme' : 'Programmes'} />
             <NavGroup>
               {activePlan ? (
-                <NavRow first label="Adjust training plan" onPress={() => navigation.navigate('PlanUpdate')} />
+                <>
+                  <NavRow first label="Adjust training plan" onPress={() => navigation.navigate('PlanUpdate')} />
+                  <NavRow label="Training blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
+                  {/* Moved from the header Manage menu (2026-12-19), so the one list holds them: switch, restart, file. */}
+                  <NavRow label="Switch programme" onPress={handleSwitchProgramme} />
+                  <NavRow label="Start this plan again" onPress={handleStartPlanAgain} />
+                  <NavRow label="Move to folder" onPress={() => handleMovePlanOptions(activePlan)} />
+                </>
               ) : null}
-              {activePlan ? (
-                <NavRow label="Training blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
-              ) : null}
-              {/* B8: with no programme the Choose programme menu is the one door to the library and Create your own. */}
-              {activePlan ? <NavRow label="Plan library" onPress={() => navigation.navigate('PlanLibrary')} /> : null}
-              {activePlan ? <NavRow label="Create your own" onPress={() => navigation.navigate('ManualBuilder')} /> : null}
+              {!activePlan ? (
+                <>
               {hasPrevious ? (
                 <NavRow
                   first={!activePlan}
@@ -1751,20 +1761,76 @@ export default function PlansScreen({ navigation, route }) {
               {hasArchived && archivedExpanded ? (
                 <View style={styles.planList}>{renderPlanRows(archivedPlans, { archived: true, optionsFor: handleArchivedPlanOptions })}</View>
               ) : null}
-              {/* With a plan, Injuries and limitations is the last row of the one Manage programme list. */}
-              {activePlan ? (
-                <>
-                  {/* Moved from the header Manage menu (2026-12-19), so the one list holds them: switch, file, restart. */}
-                  <NavRow label="Switch programme" onPress={handleSwitchProgramme} />
-                  <NavRow label="Move to folder" onPress={() => handleMovePlanOptions(activePlan)} />
-                  <NavRow label="Start this plan again" onPress={handleStartPlanAgain} />
-                  <NavRow label="Injuries and limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
-                  {/* The always-on lines from Today (works around an injury, the build-back line, could-not-check). */}
-                  <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />
                 </>
               ) : null}
             </NavGroup>
           </View>
+          {activePlan ? (
+            <View style={styles.section}>
+              <SectionHeader title="Library and setup" />
+              <NavGroup>
+                {/* B8: with no programme the Choose programme menu is the one door to the library and Create your own. */}
+                <NavRow first label="Plan library" onPress={() => navigation.navigate('PlanLibrary')} />
+                <NavRow label="Create your own" onPress={() => navigation.navigate('ManualBuilder')} />
+                <>
+              {hasPrevious ? (
+                <NavRow
+                  first={false}
+                  label="Previous plans"
+                  onPress={() => setPreviousExpanded((v) => !v)}
+                  expanded={previousExpanded}
+                />
+              ) : null}
+              {hasPrevious && previousExpanded ? (
+                <View style={styles.planList}>
+                  {/* Folders are only shown when they already exist. A plan is never hidden: filed or not, it is listed. */}
+                  {folders.map((folder) => {
+                    const filed = plansByFolder[folder.id] || [];
+                    const collapsed = !!collapsedFolders[folder.id];
+                    return (
+                      <View key={folder.id}>
+                        <View style={styles.folderHeader}>
+                          <Press
+                            label={`${folder.name}, ${filed.length} plan${filed.length !== 1 ? 's' : ''}`}
+                            onPress={() => toggleFolder(folder.id)}
+                            onLongPress={() => handleFolderOptions(folder)}
+                            accessibilityState={{ expanded: !collapsed }}
+                            style={styles.folderPress}
+                          >
+                            <Icon name={collapsed ? 'chevron-forward' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
+                            <Type role="label" numberOfLines={1} style={styles.folderName}>{folder.name}</Type>
+                            <Type role="detail" tone="muted">{String(filed.length)}</Type>
+                          </Press>
+                          <Press label={`${folder.name} folder options`} onPress={() => handleFolderOptions(folder)} visual={24} style={styles.moreControl}>
+                            <SectionLinkFace label="Options" />
+                          </Press>
+                        </View>
+                        {!collapsed && filed.length > 0 ? renderPlanRows(filed) : null}
+                      </View>
+                    );
+                  })}
+                  {renderPlanRows(unfiledPlans)}
+                </View>
+              ) : null}
+              {hasArchived ? (
+                <NavRow
+                  first={!activePlan && !hasPrevious}
+                  label="Archived plans"
+                  onPress={() => setArchivedExpanded((v) => !v)}
+                  expanded={archivedExpanded}
+                />
+              ) : null}
+              {hasArchived && archivedExpanded ? (
+                <View style={styles.planList}>{renderPlanRows(archivedPlans, { archived: true, optionsFor: handleArchivedPlanOptions })}</View>
+              ) : null}
+                </>
+                <NavRow label="Injuries and limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
+                {/* The always-on lines from Today (works around an injury, the build-back line, could-not-check). */}
+                <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />
+              </NavGroup>
+            </View>
+          ) : null}
+          </>
           ) : null}
           {/* The approved empty state keeps the setup apart from the plans: Injuries and limitations is its own
               "Your setup" group, with the same section spacing as Plans above it. */}
@@ -2054,6 +2120,7 @@ export default function PlansScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  heroPanel: { borderRadius: redesignTokens.round.panel, padding: spacing.lg, gap: spacing.sm },
   safe: { flex: 1, backgroundColor: colors.background },
   // The side padding comes from the page token (usePageSide), set where the scroller is drawn.
   content: { paddingBottom: redesignTokens.space.tabBottom },

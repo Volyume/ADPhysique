@@ -101,7 +101,7 @@ const STATES = {
 function data(overrides = {}) {
   return {
     loading: false, loadError: false, allSets: SETS, strength: computeStrengthLifts(SETS, EX, { windowDays: 30 }),
-    planWeek: { hasPlan: true, done: 2, required: 4 }, weekWorkouts: { value: '2 of 4', label: 'Plan workouts done', ring: [2, 4] }, strip: { loggedSets: 40, musclesWorked: 9 }, showWeek: true,
+    planWeek: { hasPlan: true, done: 2, required: 4 }, weekWorkouts: { value: '2 of 4', label: 'Workouts done', ring: [2, 4] }, strip: { loggedSets: 40, musclesWorked: 9 }, showWeek: true,
     earliestWorkoutAt: NOW - 30 * DAY_MS, completedWorkoutCount: 12, sessionCount: 12, refresh: jest.fn(), ...overrides,
   };
 }
@@ -459,7 +459,7 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
 
   test('P4: ring, then the figure at title size, then its label', () => {
     const { r } = mountAt(1);
-    const cell = hosts(r, (n) => n.props.accessibilityLabel === '2 of 4. Plan workouts done')[0];
+    const cell = hosts(r, (n) => n.props.accessibilityLabel === '2 of 4. Workouts done')[0];
     expect(cell).toBeDefined();
     const figure = figureText(r);
     expect(figure).toBeDefined();
@@ -476,7 +476,7 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
 
   test('P4: a divider sits between the two figures, and only the second carries it', () => {
     const { r } = mountAt(1);
-    const first = hosts(r, (n) => n.props.accessibilityLabel === '2 of 4. Plan workouts done')[0];
+    const first = hosts(r, (n) => n.props.accessibilityLabel === '2 of 4. Workouts done')[0];
     const second = hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && /Sets? /.test(n.props.accessibilityLabel) && n.props.accessible === true)[0];
     expect(second).toBeDefined();
     expect(flat(first).borderLeftWidth ?? 0).toBe(0);
@@ -485,7 +485,7 @@ describe('LOC-977: Progress at the page margin, and the approved training figure
 
   test('P4: no column gap between the figures, so the divider sits where the approved row puts it', () => {
     const { r } = mountAt(1);
-    const first = hosts(r, (n) => n.props.accessibilityLabel === '2 of 4. Plan workouts done')[0];
+    const first = hosts(r, (n) => n.props.accessibilityLabel === '2 of 4. Workouts done')[0];
     let row = first.parent;
     while (row && typeof row.type !== 'string') row = row.parent;
     // The row holding both figures: no columnGap (approved: first stat's 8 dp right padding, the rule, 14 dp left padding).

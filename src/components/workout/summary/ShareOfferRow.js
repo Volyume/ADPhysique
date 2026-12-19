@@ -34,7 +34,7 @@ export default function ShareOfferRow({ text, linkText, onAccept, onDecline, onO
         primary={(
           <Button
             title="Show them"
-            variant="primary"
+            variant="secondary"
             onPress={onAccept}
             accessibilityLabel="Show people who follow you which days you trained"
           />

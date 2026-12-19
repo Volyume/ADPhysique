@@ -295,7 +295,8 @@ describe('the one selected grammar (F-322)', () => {
     expect(off.tick).toBe(false);
     expect(on.labelRole).toBe('labelStrong');
     expect(off.labelRole).toBe('label');
-    expect(on.box.borderWidth).toBe(1);
+    // Lead ruling (light audit T-002): the chosen box's ink edge is 2 px in light (this suite runs light); the unchosen stays 1 px.
+    expect(on.box.borderWidth).toBe(2);
     expect(off.box.borderWidth).toBe(1);
     expect(on.box.borderRadius).toBe(dt.round.button);
   });
@@ -347,7 +348,7 @@ describe('the one selected grammar (F-322)', () => {
     const box = (r) => flat(byRole(r, 'button')[0]);
     expect(box(off).borderRadius).toBe(10);
     expect(box(on).borderRadius).toBe(10);
-    expect(box(on).borderWidth).toBe(1);
+    expect(box(on).borderWidth).toBe(2);
     expect(box(on).borderColor).toBe(t.colors.textPrimary);
     expect(box(off).borderColor).toBe(t.colors.border);
     expect(svgs(on).length).toBe(1);
@@ -364,7 +365,7 @@ describe('the one selected grammar (F-322)', () => {
     const r = render(<OptionCard icon="flame-outline" label="Build" active onPress={() => {}} />);
     const card = byRole(r, 'radio')[0];
     expect(flat(card).borderColor).toBe(t.colors.textPrimary);
-    expect(flat(card).borderWidth).toBe(1);
+    expect(flat(card).borderWidth).toBe(2);
   });
 });
 

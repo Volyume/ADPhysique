@@ -225,6 +225,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
     // 2026-12-19 (#66): in the header it is the kit's header action, as on every screen.
     <HeaderAction
       ink
+      plain
       icon="play"
       label="Play story"
       accessibilityLabel="Play story"

@@ -85,7 +85,11 @@ describe('L4: the four rules and the link sit above Create profile', () => {
     const create = src.indexOf('title="Create profile"');
     expect(rules).toBeGreaterThan(-1);
     expect(link).toBeGreaterThan(rules);
-    expect(create).toBeGreaterThan(link);
+    // RE-PINNED (design audit r8 V-131): Create profile is the pinned footer, declared on the screen before the
+    // scrolling form but drawn after it. Same button, same label; it is still the last thing on screen.
+    expect(create).toBeGreaterThan(-1);
+    expect(src.indexOf('footer={')).toBeLessThan(create);
+    expect(src.indexOf('</ScrollView>')).toBeGreaterThan(link);
     expect(src).toContain('accessibilityLabel="Create my Community profile"'); // label unchanged
   });
 });

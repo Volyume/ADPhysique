@@ -23,6 +23,7 @@ import { spacing, withAlpha, alpha } from '../../styles/theme';
 import Icon from '../Icon';
 import { useInPage, useInPanel } from './pageContext';
 import { touchTarget } from '../../styles/layout';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 
 const ROW_ONE_LINE = 56;
 const ROW_TWO_LINES = 64;
@@ -35,10 +36,13 @@ export default function SwitchRow({
   const inPage = useInPage();
   const inPanel = useInPanel();
   const gutter = inPage || inPanel ? 0 : spacing.lg;
+  // Large text (L-026): the switch drops under its text, left aligned, so the text keeps the row's full width.
+  const stacked = useStackAtLargeText();
   return (
     <View
       style={[
         styles.row,
+        stacked && styles.rowStacked,
         { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE, borderBottomColor: t.colors.borderSubtle },
       ]}
     >
@@ -51,7 +55,7 @@ export default function SwitchRow({
           <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>{subtitle}</Text>
         ) : null}
       </View>
-      <View style={styles.control}>
+      <View style={[styles.control, stacked && styles.controlStacked]}>
         <Switch
           value={!!value}
           onValueChange={onValueChange}
@@ -74,6 +78,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  text: { flex: 1, minWidth: 0 },
+  rowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  text: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
+  controlStacked: { alignSelf: 'flex-start' },
   control: { minHeight: touchTarget.minimum, justifyContent: 'center' },
 });

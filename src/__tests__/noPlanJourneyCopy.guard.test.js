@@ -99,7 +99,7 @@ describe('no-plan / start-plan copy', () => {
     // is unchanged.
     // RE-POINTED (LOC-864, piece 7): the two labels are one approved list, "Manage programme" (or "Plans" with no
     // plan), drawn by SectionHeader.
-    expect(PLANS).toContain("title={activePlan ? 'Manage programme' : 'Programmes'}");
+    expect(PLANS).toContain("title={activePlan ? 'Programme' : 'Programmes'}");
     expect(PLANS).not.toContain('<SectionLabel>Plan tools</SectionLabel>');
     expect(PLANS).not.toMatch(/<SectionLabel>\s*\{isProWithPlan \? 'Switch your plan' : 'Start with a plan'\}/);
     expect(PLANS).not.toContain('Start or build a plan');

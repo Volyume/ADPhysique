@@ -291,7 +291,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
             <View style={[styles.progressFill, live.progressFill]} />
           </View>
           <View style={styles.doneRow}>
-            <Ionicons name="checkmark-circle" size={14} color={t.colors.primary} />
+            <Ionicons name="checkmark-circle" size={iconSize.sm} color={t.colors.primary} />
             <Text style={[styles.doneEyebrow, live.doneEyebrow]}>Setup complete</Text>
           </View>
 
@@ -670,7 +670,7 @@ const styles = StyleSheet.create({
   },
   progressFill: { width: '100%', height: '100%', borderRadius: radius.hair, backgroundColor: colors.primary },
   doneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs },
-  doneEyebrow: { ...type.num('caption'), color: colors.primary, fontWeight: fontWeight.semibold },
+  doneEyebrow: { ...type.num('label'), color: colors.primary, fontWeight: fontWeight.semibold },
 
   headline: {
     ...type.h2,
@@ -814,7 +814,7 @@ function buildLiveStyles(t) {
     safe: { backgroundColor: t.colors.background },
     progressTrack: { backgroundColor: t.colors.border },
     progressFill: { backgroundColor: t.colors.primary },
-    doneEyebrow: { ...t.type.num('caption'), color: t.colors.primary },
+    doneEyebrow: { ...t.type.num('label'), color: t.colors.primary },
     headline: { ...t.type.h2, color: t.colors.textPrimary },
     sub: { ...t.type.bodySm, color: t.colors.textSecondary },
     readyItem: {},

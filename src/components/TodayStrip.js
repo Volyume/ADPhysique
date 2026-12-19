@@ -309,6 +309,8 @@ export default function TodayStrip({
       <View style={styles.designEdit} testID="today-weight-sheet">
         <DesignText role="sheetTitle" accessibilityRole="header">Morning weight</DesignText>
         <DesignText role="sub" muted>Log today's weight.</DesignText>
+        {/* Design audit r8 V-005: the entry has a visible field label. */}
+        <DesignText role="label">Weight</DesignText>
         {renderWeightInputRow()}
         {todayWeight == null || ownHidden ? (
           <DesignText role="detail" muted>{carriesLast ? "Last weigh-in. Change it to today's reading." : "Enter today's weight."}</DesignText>

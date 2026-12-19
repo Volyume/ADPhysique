@@ -1316,7 +1316,15 @@ export default function BodyMetricsScreen() {
   function renderLogWeight() {
     if (!policy.show.actions) return null;
     if (formMode === 'weight') return renderEntryForm();
-    return <AddAction label="Log weight" onPress={() => openNew('weight')} />;
+    // Design audit r8 V-072: with the chart drawn, "Log weight" is the last row INSIDE the chart panel (renderTrend), so
+    // it is drawn once and never floats. Where there is no chart (calm mode, an open flag, a failed or short read) it is
+    // the same action in a panel of its own.
+    if (policy.show.chart && chart.ready) return null;
+    return (
+      <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
+        <AddAction label="Log weight" onPress={() => openNew('weight')} />
+      </View>
+    );
   }
 
   function renderTrend() {
@@ -1345,6 +1353,9 @@ export default function BodyMetricsScreen() {
             options={WEIGHT_WINDOWS.map((w) => ({ value: w.key, label: w.label }))}
             value={windowKey}
             onChange={selectWindow}
+            // Design audit r8 V-072: four equal chips only where "3 months" fits one line; narrower phones take two
+            // columns (the chip row's own rule for a non-equal set) rather than wrapping the label text.
+            equalWidth={windowWidth >= 400}
             accessibilityLabel="Weight trend window"
           />
         ) : null}
@@ -1381,7 +1392,6 @@ export default function BodyMetricsScreen() {
                   };
                 }}
               />
-            </View>
             <LegendRow
               items={[
                 { key: 'trend', label: 'Trend', swatch: { fill: t.colors.textPrimary } },
@@ -1390,6 +1400,8 @@ export default function BodyMetricsScreen() {
             />
             {note ? <Role role="detail" muted>{note}</Role> : null}
             {policy.show.takeaway && chart.takeaway ? <Role role="body" muted>{chart.takeaway}</Role> : null}
+            {policy.show.actions && formMode !== 'weight' ? <AddAction label="Log weight" onPress={() => openNew('weight')} /> : null}
+            </View>
           </>
         ) : (
           <Role role="body" muted>
@@ -1439,19 +1451,17 @@ export default function BodyMetricsScreen() {
     const shareParams = buildRecompShareParams(recompVm, units);
     return (
       <View style={styles.section}>
-        <SectionHeader title="Recomposition" info={<InfoTooltip text={GLOSSARY.recomposition} size={14} />} />
+        <SectionHeader
+          title="Recomposition"
+          info={<InfoTooltip text={GLOSSARY.recomposition} size={14} />}
+          linkLabel={shareParams ? 'Create share image' : undefined}
+          onLinkPress={() => navigation.navigate('ShareCard', { milestoneData: shareParams })}
+        />
         <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
           {lines.map((line, i) => (
             <Role key={line} role="body" muted={i !== 0}>{line}</Role>
           ))}
         </View>
-        {shareParams ? (
-          <AddAction
-            label="Create share image"
-            icon="image-outline"
-            onPress={() => navigation.navigate('ShareCard', { milestoneData: shareParams })}
-          />
-        ) : null}
       </View>
     );
   }
@@ -1469,7 +1479,12 @@ export default function BodyMetricsScreen() {
     const has = !!bodyFat.latest || sites.length > 0;
     return (
       <View style={styles.section}>
-        <SectionHeader title="Measurements" />
+        <SectionHeader
+          title="Measurements"
+          linkLabel={policy.show.actions && formMode !== 'measure' ? 'Add measurements' : undefined}
+          onLinkPress={() => openNew('measure')}
+          linkAccessibilityLabel="Add measurements"
+        />
         {has ? (
           <View style={[styles.historyPanel, { backgroundColor: t.colors.surface }]}>
             {bodyFat.latest ? readingRow({
@@ -1503,9 +1518,7 @@ export default function BodyMetricsScreen() {
             <Role role="body" muted>Body fat and tape measurements you add are kept here.</Role>
           </View>
         )}
-        {policy.show.actions ? (formMode === 'measure'
-          ? renderEntryForm()
-          : <AddAction label="Add measurements" onPress={() => openNew('measure')} />) : null}
+        {policy.show.actions && formMode === 'measure' ? renderEntryForm() : null}
       </View>
     );
   }
@@ -1672,7 +1685,7 @@ const styles = StyleSheet.create({
   groupHeader: { paddingTop: pv.space.xs },
   // Design pass round 2 (2026-12-19): the kit panel's 16 inset (the chart sat 8 in), and the same panel for every
   // section's body (stats, measurements, maintenance, recomposition), which sat bare on the page.
-  chartPanel: { borderRadius: pv.round.panel, padding: pv.space.lg },
+  chartPanel: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.md },
   panel: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.sm },
   formPanel: { borderRadius: pv.round.panel, padding: pv.space.lg },
 

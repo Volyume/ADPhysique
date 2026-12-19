@@ -14,13 +14,16 @@
  *   value, the chosen option's value (or an array of values with `multi`);
  *   onChange(value), called with the pressed option's value;
  *   multi, the chips are checkboxes, not radios;
- *   columns, the most chips on one line (default: all of them);
+ *   columns, the most chips on one line (default: all of them). At large text (useStackAtLargeText) the row breaks
+ *   earlier whatever the caller asked: 3 chips stack one to a line, 4 or 5 go two to a line, 6 or more four to a line,
+ *   so no label is cut or run into its neighbour at 200% (large-text audit L-003, L-005, L-006, L-008, L-009, L-022, L-023);
  *   accessibilityLabel, the group's spoken name;
  *   style, the caller's margin around the row; chipStyle, the caller's extra style on each chip.
  */
 import { View, StyleSheet } from 'react-native';
 import Chip from './Chip';
 import { redesignTokens } from '../styles/theme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 const GAP = redesignTokens.space.sm;
 
@@ -30,7 +33,12 @@ const GAP = redesignTokens.space.sm;
  *   chipStyle?: any, testID?: string }} props
  */
 export default function ChipRow({ options, value, onChange, multi = false, columns, accessibilityLabel, style, chipStyle, testID }) {
-  const perLine = Math.max(1, Math.min(columns || options.length, options.length));
+  const large = useStackAtLargeText();
+  const n = options.length;
+  // Large text: the most chips a line can hold before a label wraps mid-word or touches its edge.
+  const largeMax = n <= 2 ? n : n === 3 ? 1 : n <= 5 ? 2 : 4;
+  const asked = Math.min(columns || n, n);
+  const perLine = Math.max(1, large ? Math.min(asked, largeMax) : asked);
   const lines = [];
   for (let i = 0; i < options.length; i += perLine) lines.push(options.slice(i, i + perLine));
   const isOn = (v) => (multi ? Array.isArray(value) && value.includes(v) : value === v);

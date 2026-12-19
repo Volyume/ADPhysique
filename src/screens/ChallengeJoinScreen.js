@@ -447,7 +447,7 @@ export default function ChallengeJoinScreen({ navigation, route }) {
           />
         ) : null}
         {view.notNow ? (
-          <Button title="Not now" variant="secondary" onPress={notNow} style={styles.gap} />
+          <Button title="Not now" variant="tertiary" onPress={notNow} style={styles.gap} />
         ) : null}
       </ScrollView>
     </SafeAreaView>

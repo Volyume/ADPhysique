@@ -224,7 +224,8 @@ export default function MealSection({
     // Design audit 2026-12-19 (#19): "g protein" is held together, so at 360 the line never leaves "protein" alone.
     ? `${formatEnergy(slotKcal, energyUnit)} ${energyUnitLabel(energyUnit)} \u00b7 ${formatNumber(slotProtein)} g\u00a0protein`
     : null;
-  const detailLine = [oldNames.length ? `Includes ${oldNames.join(' and ')}` : null, subtotalText].filter(Boolean).join(' \u00b7 ');
+  // Design audit r8 V-051: the totals lead and "Includes ..." trails, on one line that truncates the tail, so the header never wraps.
+  const detailLine = [subtotalText, oldNames.length ? `Includes ${oldNames.join(' and ')}` : null].filter(Boolean).join(' \u00b7 ');
   return (
     <View style={[styles.meal, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: pv.color.lineInPanel }]}>
       <View style={[styles.header, !stackHeader && styles.headerOneLine]}>
@@ -236,6 +237,7 @@ export default function MealSection({
             <Type
               role="detail"
               tone="muted"
+              numberOfLines={1}
               style={styles.detail}
               accessibilityLabel={`${oldNames.length ? `Includes ${oldNames.join(' and ')}. ` : ''}${subtotalText ? `${spokenEnergy(slotKcal, energyUnit)}, ${formatNumber(slotProtein)} ${plural(slotProtein, 'gram')} of protein` : ''}`.trim()}
             >

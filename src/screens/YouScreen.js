@@ -35,7 +35,9 @@ import Page from '../components/Page';
 import Type from '../components/Type';
 import Button from '../components/Button';
 import { AttentionLine } from '../components/States';
-import CoachingSetupCard from '../components/CoachingSetupCard';
+import Card from '../components/Card';
+import { COACHING_SETUP_COPY } from '../lib/coachingSetup';
+import { trackNow } from '../lib/telemetry/growth';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import { NavRow, NavGroup } from '../components/NavRow';
 import SectionHeader from '../components/SectionHeader';
@@ -406,9 +408,21 @@ export default function YouScreen({ navigation }) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <Page scrollRef={scrollRef} header={<ScreenHeader title="Coach" />} testID="coach-home">
-        {/* F-262: the one place the offer is made, a quiet row; it shows until coaching is set up. */}
+        {/* F-262: the one place the offer is made. Design audit r8 V-091: until coaching is set up the offer is the
+            screen's hero action, the kit primary button, not a quiet row. Same copy and same telemetry as the row had. */}
         {!coachingSetUp ? (
-          <CoachingSetupCard surface="coach_home" onPress={() => navigation.navigate('CoachingSetup')} />
+          <Card testID="coach-setup-hero" style={styles.setupHero}>
+            <Type role="subject" accessibilityRole="header">{COACHING_SETUP_COPY.gateTitle}</Type>
+            <Type role="sub" tone="muted" style={styles.setupText}>Set it up and Coach works from your own targets and plan.</Type>
+            <Button
+              title={COACHING_SETUP_COPY.title}
+              accessibilityLabel="Set up coaching"
+              onPress={() => {
+                try { trackNow('coaching_setup_started', { entry: 'coach_home' }); } catch (_) { /* telemetry only */ }
+                navigation.navigate('CoachingSetup');
+              }}
+            />
+          </Card>
         ) : null}
 
         {/* DD113 (design-consistency-audit-2026-08-06): a slim degrade-in-place line above the rest of the
@@ -435,6 +449,7 @@ export default function YouScreen({ navigation }) {
                   shows once there is a review to open. */}
               {latestDecision ? (
                 <View style={styles.statusAction}>
+                  {/* sweep-allow competing-primary: drawn only once coaching is set up; the set-up hero above is drawn only before it */}
                   <Button title={homeCopy.action} onPress={() => navigation.navigate('CoachReview', reviewWeekParams)} />
                 </View>
               ) : <View style={styles.statusGap} />}
@@ -451,13 +466,9 @@ export default function YouScreen({ navigation }) {
             )}
             {weekRows(false)}
           </NavGroup>
-        ) : (
-          // Design audit 2026-12-19 (#26): "Your week" and "Past decisions" were a panel with no heading under the
-          // status. With coaching set up they are rows of the status panel itself (above); before it, their own panel.
-          <View style={styles.rows}>
-            <NavGroup>{weekRows(true)}</NavGroup>
-          </View>
-        )}
+        ) : null}
+        {/* Design audit r8 V-091: "Your week" and "Coaching history" cannot apply before coaching is set up, so they are
+            not drawn; the safety rows and the Community and settings rows below stay. */}
 
         {/* FOUNDER DECISION (fully free, no tier split): the coaching setup renders for everyone.
             Coaching-first onboarding (founder brief 2026-10-19): until it is set up the card at the
@@ -542,6 +553,7 @@ const styles = StyleSheet.create({
   decisionLine: { marginTop: S.sm },
   statusAction: { marginTop: S.lg, marginBottom: S.lg },
   statusGap: { height: S.lg },
-  rows: { marginTop: S.sectionGap },
+  setupHero: { marginTop: S.xs, gap: S.sm },
+  setupText: { marginBottom: S.sm },
   section: { marginTop: S.sectionGap, gap: S.headingGap },
 });

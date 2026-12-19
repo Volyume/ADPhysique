@@ -92,12 +92,14 @@ describe('VolyumeTabBar, redesign shell', () => {
 
   // LOC-882 (R244, ruling 17 Dec): the five labels stay on ONE row, capped at the tab-and-numeral
   // size (1.15x) as the approved kit draws them; the LOC-1024 two-row wrap is reverted.
-  test('labels are capped at 1.15x and the bar never wraps to a second row', () => {
+  // Lead ruling (large-text audit L-018): the labels now follow the phone's text size to the chrome cap (1.3x), not 1.15x,
+  // so they are not stuck at 11 sp at 200% text; still one row, and the bar's minHeight grows with them.
+  test('labels are capped at 1.3x and the bar never wraps to a second row', () => {
     setStore();
     const texts = render(0).root.findAll((n) => n.props?.maxFontSizeMultiplier !== undefined && typeof n.props.children === 'string');
     expect(texts.length).toBeGreaterThanOrEqual(5);
-    for (const t of texts) expect(t.props.maxFontSizeMultiplier).toBe(fontScaleCaps.numeral);
-    expect(fontScaleCaps.numeral).toBe(1.15);
+    for (const t of texts) expect(t.props.maxFontSizeMultiplier).toBe(fontScaleCaps.chrome);
+    expect(fontScaleCaps.chrome).toBe(1.3);
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'VolyumeTabBar.js'), 'utf8');
     expect(src).not.toMatch(/cellsPerRow|flexWrap|TAB_REFLOW/);
   });
@@ -114,7 +116,7 @@ describe('VolyumeTabBar, redesign shell', () => {
       const role = i === 1 ? redesignTokens.text.tabActive : redesignTokens.text.tab;
       expect(style.fontFamily).toBe(role.fontFamily);
       expect(style.fontSize).toBe(11);
-      expect(node.props.maxFontSizeMultiplier).toBe(role.cap);
+      expect(node.props.maxFontSizeMultiplier).toBe(fontScaleCaps.chrome);
       expect(style.color).toBe(i === 1 ? redesignTokens.color.ink : redesignTokens.color.muted);
     });
     expect(redesignTokens.text.tabActive.fontFamily).not.toBe(redesignTokens.text.tab.fontFamily);

@@ -44,7 +44,7 @@
  */
 
 import { Fragment, useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
@@ -52,7 +52,7 @@ import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import ProfileAvatarMark from '../components/ProfileAvatarMark';
 import PrivacyReceipt from '../components/community/PrivacyReceipt';
 import Band, { BandGap, BandBody } from '../components/community/Band';
@@ -79,6 +79,7 @@ import {
   suggestHandle, readOnboardingChoice, clearOnboardingChoice, readPendingJoin, clearPendingJoin,
   ensureBodyProfilePushed,
 } from '../lib/community';
+import { COMMUNITY_DISCIPLINE_CHIP_LABELS } from '../lib/community/validation';
 import { JOIN_DEFAULT_SESSIONS_AUDIENCE } from '../lib/community/trainingProfile';
 import { bandRows, NOT_ENOUGH_LINE, NOTHING_SHARED_LINE } from './CommunityTrainingProfileScreen';
 import { RESTRICTION_REFUSALS } from '../lib/community/restriction';
@@ -531,8 +532,25 @@ export default function CommunityJoinScreen({ navigation, route }) {
     uid, primaryGym, otherGyms, effectiveShare, disciplineKeys, isMinor,
   ]);
 
+  const { width: screenWidth } = useWindowDimensions();
+  const chipColumns = screenWidth < 400 ? 2 : 3;
   return (
-    <CommunityListScreen title="Join Community">
+    <CommunityListScreen title="Join Community" footer={(
+      /* Design audit r8 V-131: the one main button is pinned, so it is on screen however far the form is scrolled. */
+      <View style={[styles.footer, { paddingHorizontal: side, backgroundColor: t.colors.background }]}>
+        {/* The screen's one main button. While it cannot be pressed it says
+            what it is waiting for, in the form's order (F-345, F-353). */}
+        <Button
+          variant="primary"
+          title="Create profile"
+          disabled={!canCreate}
+          disabledReason={createReason}
+          loading={busy}
+          onPress={create}
+          accessibilityLabel="Create my Community profile"
+        />
+      </View>
+    )}>
       <ScrollView contentContainerStyle={listContent(side)} keyboardShouldPersistTaps="handled">
         <PrivacyReceipt inBand />
         <BandGap />
@@ -608,7 +626,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
               />
               {/* Design audit 2026-12-19 (#81): an outlined kit button the height of the field above, not bare text. */}
               <Button
-                variant="secondary"
+                variant="tertiary"
                 title="Not now"
                 onPress={() => setGymStep('skipped')}
                 accessibilityLabel="Skip choosing a gym for now"
@@ -721,17 +739,19 @@ export default function CommunityJoinScreen({ navigation, route }) {
             <Type role="sub" tone="muted">
               Optional. Helps people like you find you.
             </Type>
-            <View style={styles.chipRow} accessibilityLabel="What do you train for?">
-              {COMMUNITY_DISCIPLINE_KEYS.map((key) => (
-                <Chip
-                  key={key}
-                  label={COMMUNITY_DISCIPLINE_LABELS[key]}
-                  selected={disciplineKeys.includes(key)}
-                  accessibilityRole="checkbox"
-                  onPress={() => toggleDiscipline(key)}
-                />
-              ))}
-            </View>
+            {/* Design audit r8 V-131: an equal-width grid, 2 across at 360 and under, 3 at 412. */}
+            <ChipRow
+              multi
+              columns={chipColumns}
+              accessibilityLabel="What do you train for?"
+              options={COMMUNITY_DISCIPLINE_KEYS.map((key) => ({
+                value: key,
+                label: COMMUNITY_DISCIPLINE_CHIP_LABELS[key] ?? COMMUNITY_DISCIPLINE_LABELS[key],
+                accessibilityLabel: COMMUNITY_DISCIPLINE_LABELS[key],
+              }))}
+              value={disciplineKeys}
+              onChange={toggleDiscipline}
+            />
           </BandBody>
         </Band>
         <BandGap />
@@ -749,20 +769,15 @@ export default function CommunityJoinScreen({ navigation, route }) {
                     that cannot change anything is not offered: the note carries
                     the reason instead (product review 2026-09-06). */}
                 {isMinor ? null : (
-                  <View style={styles.chipRow} accessibilityLabel="Who can follow you">
-                    <Chip
-                      label="Anyone"
-                      selected={visibility === 'public'}
-                      onPress={() => setVisibility('public')}
-                      accessibilityRole="radio"
-                    />
-                    <Chip
-                      label="People I approve"
-                      selected={visibility === 'followers'}
-                      onPress={() => setVisibility('followers')}
-                      accessibilityRole="radio"
-                    />
-                  </View>
+                  <ChipRow
+                    accessibilityLabel="Who can follow you"
+                    options={[
+                      { value: 'public', label: 'Anyone' },
+                      { value: 'followers', label: 'People I approve' },
+                    ]}
+                    value={visibility}
+                    onChange={setVisibility}
+                  />
                 )}
                 <Type role="sub" tone="muted">
                   {visibility === 'public' && !isMinor
@@ -844,18 +859,16 @@ export default function CommunityJoinScreen({ navigation, route }) {
                       </BandBody>
                     ) : (
                       <BandBody style={styles.noteBody}>
-                        <View style={styles.chipRow} accessibilityLabel="Who sees what you did">
-                          {SESSIONS_AUDIENCE_VALUES.map((value) => (
-                            <Chip
-                              key={value}
-                              label={SESSIONS_AUDIENCE_LABELS[value]}
-                              selected={effectiveShare.sessions_audience === value}
-                              onPress={() => toggleBand('sessions_audience', value)}
-                              accessibilityRole="radio"
-                              disabled={value === 'groups' && !hasGroups}
-                            />
-                          ))}
-                        </View>
+                        <ChipRow
+                          accessibilityLabel="Who sees what you did"
+                          options={SESSIONS_AUDIENCE_VALUES.map((value) => ({
+                            value,
+                            label: SESSIONS_AUDIENCE_LABELS[value],
+                            disabled: value === 'groups' && !hasGroups,
+                          }))}
+                          value={effectiveShare.sessions_audience}
+                          onChange={(value) => toggleBand('sessions_audience', value)}
+                        />
                         {/* F5 fix: "My groups" with nobody to post to is
                             a doomed, silent choice -- say so rather than
                             letting it look like a working option. */}
@@ -892,17 +905,6 @@ export default function CommunityJoinScreen({ navigation, route }) {
         </Band>
         <BandGap />
 
-        {/* The screen's one main button. While it cannot be pressed it says
-            what it is waiting for, in the form's order (F-345, F-353). */}
-        <Button
-          variant="primary"
-          title="Create profile"
-          disabled={!canCreate}
-          disabledReason={createReason}
-          loading={busy}
-          onPress={create}
-          accessibilityLabel="Create my Community profile"
-        />
       </ScrollView>
 
       <GymDetailSheet
@@ -923,7 +925,7 @@ const AVATAR_PICK = 48;
 const styles = StyleSheet.create({
   presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
   preset: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  footer: { paddingTop: spacing.md, paddingBottom: spacing.md },
   noteBody: { paddingBottom: spacing.md, paddingTop: spacing.xs },
   switchPanel: { marginTop: spacing.md },
   preview: { gap: spacing.xxs },

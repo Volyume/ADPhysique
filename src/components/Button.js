@@ -46,7 +46,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import Reanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -180,6 +180,10 @@ export default function Button({
   children,
 }) {
   const t = useTheme();
+  // Large text (L-031): the glyph beside the label grows with the phone's text size (to the kit's 1.3 chrome cap), so it is not
+  // a speck beside a 2x label. At normal text the factor is 1 and nothing changes.
+  const { fontScale } = useWindowDimensions();
+  const iconGrow = Math.min(Math.max(Number(fontScale) || 1, 1), 1.3);
   const redesign = !!t.redesign;
   // Owner order 19 Dec 2026: a disabled FILLED button (primary, emphatic) is not the cream fill at half opacity (muddy),
   // it is the quiet track surface with the muted ink: same radius and height as enabled, label 4.5:1 or better.
@@ -187,7 +191,8 @@ export default function Button({
   const VARIANTS = redesign ? buildRedesignVariants(t.colors, quietDisabled) : buildVariants(t.colors);
   const SIZES = buildSizes(t.fontSize);
   const v = VARIANTS[variant] || VARIANTS.primary;
-  const s = SIZES[size] || SIZES.md;
+  const sizeBase = SIZES[size] || SIZES.md;
+  const s = iconGrow === 1 ? sizeBase : { ...sizeBase, icon: Math.round(sizeBase.icon * iconGrow) };
   // `state` is the morph API; the legacy `loading` bool keeps every existing
   // caller working unchanged.
   const phase = STATES.includes(state) ? state : (loading ? 'loading' : 'idle');

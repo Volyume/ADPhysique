@@ -543,7 +543,8 @@ function MuscleRecoveryRow({
               // The faintest stops keep a solid hairline of the token, the
               // same step the figure's legend names ("a faint fill held by
               // a solid outline"), so a pale bar still reads on its track.
-              percent >= 75 ? { borderWidth: 1, borderColor: t.colors.recovery } : null,
+              // Light (audit T-004): the half-strength stop is held by the outline too, so no bar fades into the grey track.
+              (t.resolvedTheme === 'light' ? percent >= 50 : percent >= 75) ? { borderWidth: 1, borderColor: t.colors.recovery } : null,
             ]}
           />
         </View>
@@ -699,7 +700,8 @@ const styles = StyleSheet.create({
 
 function buildLiveStyles(t) {
   return {
-    track: { backgroundColor: t.colors.surface2 },
+    // Light: a thicker bar (8 dp, not 6) on the grey track, so the fill reads as a bar and not a thread.
+    track: { backgroundColor: t.colors.surface2, ...(t.resolvedTheme === 'light' ? { height: spacing.sm } : null) },
     detail: { backgroundColor: t.colors.surface2 },
     divider: { borderTopColor: t.colors.borderSubtle },
     rule: { borderTopColor: redesignTokens.color.lineInPanel },

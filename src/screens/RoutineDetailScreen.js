@@ -169,8 +169,10 @@ function MuscleTagRow({ exercises }) {
   if (coverage.length === 0) return null;
 
   return (
-    <Card style={tagStyles.section}>
-      <SectionLabel tone="muted">Muscles worked</SectionLabel>
+    <View style={tagStyles.section}>
+      {/* Design audit r8 V-016: the title is a heading above the panel, as every other section's is. */}
+      <SectionLabel variant="title" heading>Muscles worked</SectionLabel>
+      <Card>
       {/* Design audit 2026-12-19 (#73): the counts are rows in the panel (name, then the count), not 25 px tinted
           tags, the only chip of that size in the app; amber and green no longer sit on a fact. O5's wording stays:
           the count says "exercises", never a bare multiplier. */}
@@ -182,7 +184,8 @@ function MuscleTagRow({ exercises }) {
           </View>
         ))}
       </View>
-    </Card>
+      </Card>
+    </View>
   );
 }
 
@@ -1496,7 +1499,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   // engine reason.
                   const chosen = explainSelection(routineExercise.selectionReason);
                   const why = chosen ?? getExerciseWhyThis(exercise.name, exercise.subregion);
-                  return why ? <Type role="detail" tone="muted" style={styles.exerciseWhy}>{why}</Type> : null;
+                  return why ? <Type role="detail" tone="muted" numberOfLines={2} style={styles.exerciseWhy}>{why}</Type> : null;
                 })()}
                 {/* T2-32 (D112 R5, closes audit T2-32): the plan-view marker
                     for a row conflicted with the user's capability rules.
@@ -2098,7 +2101,7 @@ const tagStyles = StyleSheet.create({
   // Card owns background/radius/padding/border here.
   // The header's own gap spaces it now (design pass round 2), so no margin of its own.
   section: {
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   muscleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40, gap: spacing.md },
 });

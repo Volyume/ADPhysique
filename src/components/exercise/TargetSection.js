@@ -30,7 +30,7 @@ import { gymUnitFor, kgToEntryText, entryTextToStoredKg } from '../../lib/gymLoa
 import { calculate1RM, isEstimatedMaxRow } from '../../lib/algorithms';
 import { getExerciseGoal, saveExerciseGoal, markGoalAchieved, deleteExerciseGoal } from '../../lib/database';
 import { logError } from '../../lib/errorLog';
-import { RowPanel, FactRow } from './DetailParts';
+import { RowPanel, FactRow, DetailRow } from './DetailParts';
 
 // Loose date parser, accepts "Dec 2025", "December 2025", "2025-12", "12/2025" etc.
 // Returns unix timestamp (ms) for the 1st of the parsed month, or null.
@@ -174,16 +174,19 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
       ) : null}
 
       {!goal ? (
-        <Button
-          title="Set a target weight"
-          icon="flag-outline"
-          variant="outline"
-          size="sm"
-          fullWidth={false}
-          onPress={openSheet}
-          style={styles.setLink}
-          accessibilityLabel="Set a target weight"
-        />
+        <>
+          {/* Design audit r8 V-033: the way in is a row inside a panel under its own heading, as the set target is below,
+              not an outlined button floating under a caption. */}
+          <SectionLabel variant="title" heading>Target</SectionLabel>
+          <RowPanel>
+            <DetailRow
+              title="Set a target weight"
+              detail="Track your estimated max against a goal"
+              label="Set a target weight"
+              onPress={openSheet}
+            />
+          </RowPanel>
+        </>
       ) : (
         <>
           <View style={styles.headingLine}>
@@ -267,7 +270,6 @@ const S = redesignTokens.space;
 const styles = StyleSheet.create({
   section: { marginTop: S.xl, gap: S.sm },
   headingLine: { flexDirection: 'row', alignItems: 'center', columnGap: S.xs, minHeight: touchTarget.minimum },
-  setLink: { alignSelf: 'flex-start' },
   edit: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   goalBlock: { paddingBottom: S.lg },
   barTrack: { height: S.sm, borderRadius: S.xs, overflow: 'hidden' },

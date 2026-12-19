@@ -176,8 +176,8 @@ describe('Bodyweight follows the shared derivation in every safety state (S15)',
 
 describe('Training this week', () => {
   test('with a plan: "2 of 4" and a ring; the sets and the muscles from the strip', () => {
-    const f = trainingWeekFigures({ value: '2 of 4', label: 'Plan workouts done', ring: [2, 4] }, { loggedSets: 1624, musclesWorked: 9 });
-    expect(f.workouts).toEqual({ value: '2 of 4', label: 'Plan workouts done', ring: [2, 4] });
+    const f = trainingWeekFigures({ value: '2 of 4', label: 'Workouts done', ring: [2, 4] }, { loggedSets: 1624, musclesWorked: 9 });
+    expect(f.workouts).toEqual({ value: '2 of 4', label: 'Workouts done', ring: [2, 4] });
     expect(f.sets).toEqual({ value: '1,624', label: 'Sets across 9 muscles' });
   });
 

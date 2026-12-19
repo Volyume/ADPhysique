@@ -111,15 +111,15 @@ const styles = StyleSheet.create({
   block: { gap: spacing.sm, marginBottom: spacing.lg },
   btn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-    minHeight: BUTTON_HEIGHT, borderRadius: radius.lg,
+    minHeight: BUTTON_HEIGHT, borderRadius: radius.lg, paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
-  btnText: { ...type.bodyStrong, color: colors.textPrimary },
+  btnText: { ...type.bodyStrong, color: colors.textPrimary, flexShrink: 1, textAlign: 'center' },
   btnApple: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-    minHeight: BUTTON_HEIGHT, borderRadius: radius.md, backgroundColor: colors.appleBtnBg,
+    minHeight: BUTTON_HEIGHT, borderRadius: radius.md, backgroundColor: colors.appleBtnBg, paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
   },
-  btnAppleText: { ...type.bodyStrong, color: colors.appleBtnText },
+  btnAppleText: { ...type.bodyStrong, color: colors.appleBtnText, flexShrink: 1, textAlign: 'center' },
   // The native AppleAuthenticationButton needs an explicit height; match the
   // custom buttons' tap target so the Apple/Google buttons line up.
   appleNativeWrap: { height: BUTTON_HEIGHT },
@@ -140,7 +140,8 @@ function buildLiveStyles(t) {
   return {
     // The redesign draws them with the kit Button's corner too, so the three read as one stack.
     btn: { borderColor: t.colors.border, backgroundColor: t.colors.surface, ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null) },
-    btnRaised: { backgroundColor: t.colors.surface2 },
+    // Light (audit T-006): Google is the same white outline as the email button; the grey raised fill read as a third style.
+    btnRaised: { backgroundColor: t.resolvedTheme === 'light' ? t.colors.background : t.colors.surface2 },
     btnText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     btnApple: { backgroundColor: t.colors.appleBtnBg, ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null) },
     btnAppleText: { ...t.type.bodyStrong, color: t.colors.appleBtnText },

@@ -498,7 +498,7 @@ describe('who can send a connection request, and the two discovery links', () =>
   test('changes connect_from through its own RPC, never through upsertProfile', async () => {
     const { tree } = await mount(CommunityPrivacyScreen);
 
-    await act(async () => { connectChip(tree, 'People who follow me').props.onPress(); });
+    await act(async () => { connectChip(tree, 'Followers').props.onPress(); });
     await flush();
 
     expect(setConnectFrom).toHaveBeenCalledWith('followers');
@@ -511,7 +511,7 @@ describe('who can send a connection request, and the two discovery links', () =>
     setConnectFrom.mockRejectedValueOnce({ code: 'rules_outdated' });
     const { tree, navigation } = await mount(CommunityPrivacyScreen);
 
-    await act(async () => { connectChip(tree, 'People who follow me').props.onPress(); });
+    await act(async () => { connectChip(tree, 'Followers').props.onPress(); });
     await flush();
 
     expect(navigation.navigate).toHaveBeenCalledWith('CommunityRules', { mustAccept: true });
@@ -523,7 +523,7 @@ describe('who can send a connection request, and the two discovery links', () =>
     setConnectFrom.mockRejectedValueOnce({ code: 'offline' });
     const { tree } = await mount(CommunityPrivacyScreen);
 
-    await act(async () => { connectChip(tree, 'People who follow me').props.onPress(); });
+    await act(async () => { connectChip(tree, 'Followers').props.onPress(); });
     await flush();
 
     expect(connectChip(tree, 'Anyone').props.selected).toBe(true);

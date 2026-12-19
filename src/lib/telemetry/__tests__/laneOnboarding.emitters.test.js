@@ -55,11 +55,13 @@ describe('lane onboarding emitters', () => {
     expect(read('src/components/CoachingSetupCard.js')).toContain("trackFeatureSeen('coaching_setup_card')");
     const surfaces = {
       MealPlanScreen: 'meal_plan', NutritionTargetsScreen: 'targets',
-      WeeklyCheckInScreen: 'checkin', CoachOutputScreen: 'coach_output', YouScreen: 'coach_home',
+      WeeklyCheckInScreen: 'checkin', CoachOutputScreen: 'coach_output',
       ProGoalSetupScreen: 'goal_setup',
     };
     // F-262: Today, Nutrition and the challenge no longer draw the card.
     const allowed = SCHEMA_BY_NAME.coaching_setup_card_shown.fields.surface.values;
+    // RE-PINNED (r8 V-091): the Coach screen draws its own hero and sends coaching_setup_started itself; the surface stays known.
+    expect(allowed).toContain('coach_home');
     for (const [f, s] of Object.entries(surfaces)) {
       expect(read(`src/screens/${f}.js`)).toContain(`<CoachingSetupCard surface="${s}"`);
       expect(allowed).toContain(s);

@@ -510,7 +510,8 @@ describe('F5: the "My groups" chip is disabled with nothing to post to, never a 
     'src/screens/CommunityJoinScreen.js',
   ])('%s disables the groups chip on !hasGroups, explains why, and fails open on a read failure', (rel) => {
     const source = fs.readFileSync(path.join(__dirname, '../..', rel), 'utf8');
-    expect(source).toMatch(/disabled=\{value === 'groups' && !hasGroups\}/);
+    // RE-PINNED (design audit r8 V-131): the audience chips are a ChipRow, whose option carries `disabled`.
+    expect(source).toMatch(/disabled: value === 'groups' && !hasGroups|disabled=\{value === 'groups' && !hasGroups\}/);
     expect(source).toMatch(/You are not in any groups yet\./);
     expect(source).toMatch(/const \[hasGroups, setHasGroups\] = useState\(true\)/);
     // The Join screen (Sentry VOLYUME-36) asks the member-only question only

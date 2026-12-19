@@ -829,19 +829,19 @@ export default function PlanDetailScreen({ navigation, route }) {
           <Button variant="primary" icon="play" title="Start workout" onPress={handleStartNextWorkout} accessibilityLabel="Start workout" />
         ) : null}
 
-        {fixedNote ? (
-          <View style={styles.section}>
-            <Type role="sub" tone="muted">{fixedNote}</Type>
-          </View>
-        ) : null}
-
-        {/* Why this plan, for you. Only on the active auto-generated plan,
-            mirroring the enrollment reveal so the rationale is here any
-            time, not just right after setup. */}
-        {hasWhy ? (
+        {/* Design audit r8 V-014: the "kept as it was written" paragraph is not a block floating between the button and the
+            rows; it is the first row of the panel that carries "Why this plan, for you" (alone in a panel when there is
+            no rationale row). "Why this plan, for you" shows only on the active auto-generated plan, mirroring the
+            enrollment reveal so the rationale is here any time, not just right after setup. */}
+        {fixedNote || hasWhy ? (
           <View style={styles.section}>
             <NavGroup>
-              <NavRow first label="Why this plan, for you" onPress={() => setWhyOpen(true)} />
+              {fixedNote ? (
+                <View style={styles.noteInPanel}>
+                  <Type role="sub" tone="muted">{fixedNote}</Type>
+                </View>
+              ) : null}
+              {hasWhy ? <NavRow first={!fixedNote} label="Why this plan, for you" onPress={() => setWhyOpen(true)} /> : null}
             </NavGroup>
           </View>
         ) : null}
@@ -897,6 +897,7 @@ const styles = StyleSheet.create({
   planHeader: { gap: spacing.md },
   activeHeader: { gap: spacing.sm },
   weekRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
+  noteInPanel: { paddingVertical: spacing.md },
   whyLines: { gap: spacing.sm },
   planHeaderBadgeRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   // The tags are borderless rounded-rectangle panels; the active one is told apart by its tinted fill and its words.

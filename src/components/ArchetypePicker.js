@@ -7,7 +7,6 @@
  * only. Two columns, one at large text sizes. Nothing is pre-selected; the
  * caller decides whether a choice is required.
  */
-import { useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import PressableCard from './PressableCard';
@@ -44,19 +43,14 @@ export function titlesNeedOneColumn(gridWidth, titleSize, fontScale) {
 export default function ArchetypePicker({ value = null, onChange, error = null }) {
   const t = useTheme();
   const live = buildLiveStyles(t);
-  const { fontScale, width: windowWidth } = useWindowDimensions();
-  const [gridWidth, setGridWidth] = useState(null);
-  // Redesigned path: one card per row as soon as a whole title no longer fits
-  // a half-width card, at any text size, not only from 1.3x.
-  const titleCut = t.redesign
-    ? titlesNeedOneColumn(gridWidth ?? (windowWidth - 2 * (t.screenPadding ?? spacing.lg)), t.type.bodyStrong.fontSize, fontScale)
-    : false;
+  const { fontScale } = useWindowDimensions();
   // At large text (the one switch, hooks/useStackAtLargeText.js) the cards stack to one column.
-  const oneColumn = stackAtFontScale(fontScale) || titleCut;
+  // Design audit r8 V-163: two columns at every width (a long title wraps whole inside its card); only large text stacks.
+  const oneColumn = stackAtFontScale(fontScale);
 
   return (
     <View style={styles.wrap} accessibilityRole="radiogroup">
-      <View style={styles.grid} onLayout={t.redesign ? (e) => setGridWidth(e.nativeEvent.layout.width) : undefined}>
+      <View style={styles.grid}>
         {ARCHETYPE_OPTIONS.map((opt) => {
           const selected = value === opt.value;
           const emphasis = archetypeEmphasis(opt.value);

@@ -127,26 +127,6 @@ export default function AvoidedMovementsScreen({ navigation }) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <PageHeader><BackHeader title="Avoided movements" onBack={() => navigation.goBack()} /></PageHeader>
-      {/* CC33 D112 R6 (closes audit T1-20): the two lanes never
-          cross-referenced each other. This is a preference surface -
-          things the body needs training built around belong to the
-          capability lane instead, so this quiet line points there. */}
-      {/* Design pass 2026-12-19 (item 4): the line sits in a filled kit panel, as the page's other rows do
-          (supersedes the quiet unboxed line of CC33 D112 R6; the words, the target and the route are unchanged). */}
-      <View style={[styles.crossLane, { paddingHorizontal: t.screenPadding }]}>
-        <Card padding="none">
-          <Press
-            onPress={() => { haptics.selection(); navigation.navigate('HowYouTrain'); }}
-            style={styles.crossLaneRow}
-            label="For an injury, pain or a condition, use Injuries and limitations"
-          >
-            <Type role="detail" tone="muted" style={styles.crossLaneText}>
-              For an injury, pain or a condition, use Injuries and limitations.
-            </Type>
-            <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
-          </Press>
-        </Card>
-      </View>
       {unavailable ? (
         <View style={[styles.noticeRow, { paddingHorizontal: t.screenPadding }]}>
           <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
@@ -214,6 +194,27 @@ export default function AvoidedMovementsScreen({ navigation }) {
             ))}
           </View>
         )}
+        {/* Design audit r8 V-039: the pointer is a footnote row AFTER the list (the real action, "Add a movement to avoid", comes first). */}
+        {/* CC33 D112 R6 (closes audit T1-20): the two lanes never
+            cross-referenced each other. This is a preference surface -
+            things the body needs training built around belong to the
+            capability lane instead, so this quiet line points there. */}
+        {/* Design pass 2026-12-19 (item 4): the line sits in a filled kit panel, as the page's other rows do
+            (supersedes the quiet unboxed line of CC33 D112 R6; the words, the target and the route are unchanged). */}
+        <View style={styles.crossLane}>
+          <Card padding="none">
+            <Press
+              onPress={() => { haptics.selection(); navigation.navigate('HowYouTrain'); }}
+              style={styles.crossLaneRow}
+              label="For an injury, pain or a condition, use Injuries and limitations"
+            >
+              <Type role="detail" tone="muted" style={styles.crossLaneText}>
+                For an injury, pain or a condition, use Injuries and limitations.
+              </Type>
+              <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
+            </Press>
+          </Card>
+        </View>
       </ScrollView>
       <BottomSheet visible={addOpen} onClose={() => { setAddOpen(false); setAdding(null); }} accessibilityLabel="Add a movement to avoid" scroll>
         {adding ? (
@@ -244,7 +245,7 @@ const styles = StyleSheet.create({
   sheet: { gap: spacing.md },
   // 24 between the sections (the Add button, then the list or its empty panel), as the design law says.
   list: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
-  crossLane: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
+  crossLane: { paddingTop: spacing.xl },
   crossLaneText: { flex: 1 },
   emptyPanel: { paddingTop: spacing.xs },
   crossLaneRow: {

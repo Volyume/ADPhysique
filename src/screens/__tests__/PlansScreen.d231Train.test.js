@@ -667,9 +667,10 @@ describe('D231 Train: the order and the cut text', () => {
       'Recent sessions',
       'Saved workouts',
       'My pull day',
-      'Manage programme',
+      'Programme',
       'Adjust training plan',
       'Training blocks',
+      'Library and setup',
       'Plan library',
       'Create your own',
       'Injuries and limitations',
@@ -762,7 +763,9 @@ describe('D231 Train: the order and the cut text', () => {
     // one place, with those three as visible rows, so there is no control named "Manage programme" any more.
     expect(findByLabel(tree, 'Manage programme')).toHaveLength(0);
     const text = flattenText(tree);
-    expect(text).toContain('Manage programme');
+    // Design audit r8 V-012: two panels, "Programme" and "Library and setup", replace the one "Manage programme" list.
+    expect(text).toContain('Programme Adjust training plan');
+    expect(text).toContain('Library and setup');
     expect(text).toContain('Switch programme');
     expect(text).toContain('Move to folder');
     expect(text).toContain('Start this plan again');
@@ -1312,7 +1315,7 @@ describe('D231 Train: Your setup and the Injuries and limitations lines moved fr
     expect(line[0].props.onPress).toBeUndefined();
     const text = flattenText(tree);
     expect(text.indexOf('Injuries and limitations')).toBeLessThan(text.indexOf(WORKS_AROUND));
-    expect(text.indexOf(WORKS_AROUND)).toBeGreaterThan(text.indexOf('Manage programme'));
+    expect(text.indexOf(WORKS_AROUND)).toBeGreaterThan(text.indexOf('Library and setup'));
   });
 
   test('the works-around line names nothing when the rule has no nameable subject', async () => {

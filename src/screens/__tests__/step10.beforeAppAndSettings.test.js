@@ -94,8 +94,9 @@ preloadModuleGraph(require.resolve('../SettingsScreen'));
 describe('Units labels (items 41 and 44, P1)', () => {
   test('the three options read Stone, kg and lb; the stored values are unchanged', () => {
     expect(BODY_WEIGHT_UNIT_OPTIONS).toEqual([
-      { value: 'st', label: 'Stone' },
+      // RE-PINNED (design audit r8 V-108): UK order, kg then stone then lb. Labels and stored values unchanged.
       { value: 'kg', label: 'kg' },
+      { value: 'st', label: 'Stone' },
       { value: 'lbs', label: 'lb' },
     ]);
   });

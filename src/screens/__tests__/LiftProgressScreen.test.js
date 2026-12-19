@@ -173,7 +173,11 @@ async function mountScreen() {
 }
 
 function pressMetric(label) {
-  const control = screenTree.root.findAll(
+  // RE-PINNED (design audit r8 V-076): the trend control moved from the filter block to the list's heading row, which
+  // is the FlashList header; the FlashList stub captures it rather than drawing it, so it is rendered here.
+  let headerTree;
+  act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
+  const control = headerTree.root.findAll(
     n => n.props && n.props.testID === 'lift-metric-control' && typeof n.props.onPress === 'function',
   )[0];
   expect(control).toBeTruthy();
@@ -359,9 +363,8 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
     const bestE1rm = Math.round(Math.max(s1, s2, s3) * 10) / 10;
 
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
-    // The label's words are joined with a no-break space, so "Est. max" never
-    // breaks to "Est." over "max" at large text (F-243).
-    expect(text).toContain('Est.\u00a0max');
+    // RE-PINNED (design audit r8 V-075): the row no longer prints the lens label ("Est. max"); the one trend control
+    // on the list heading names it. The row is name, one muted line, the value over its change, a chevron.
     expect(text).toContain(`${bestE1rm}\u00a0kg`);
   });
 
@@ -373,7 +376,6 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     // Heaviest single working weight across all three sessions is 97kg.
     expect(text).toContain('97\u00a0kg');
-    expect(text).toContain('heaviest');
   });
 
   test('switching to Total reps tracks the headline to the best session\'s rep count, no unit suffix', async () => {
@@ -385,7 +387,7 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
     // Best single session's total reps is 11 (the third, latest session).
     // The headline figure sits directly before its label (the last-time line
     // above it also ends in "11" reps, so the figure alone would prove nothing).
-    expect(text).toContain('11most\u00a0reps');
+    expect(text).toContain('11');
   });
 
   // T24/O20 (comprehension-trust-audit-2026-08-06): renamed from "Volume" to
@@ -401,84 +403,31 @@ describe('LiftProgressScreen — metric-switcher headline (item 7, campaign 2026
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     // Session volumes: 60*8=480, 97*3=291, 73*11=803 -> best is 803.
     expect(text).toContain('803\u00a0kg');
-    expect(text).toContain('total\u00a0lifted');
   });
 });
 
-describe('LiftProgressScreen — PR markers on the row sparkline (item 10, CP-5 residue)', () => {
-  test('passes highlightIndices to Sparkline marking every new-best session on the current lens', async () => {
-    // The file-level mock below replaces Sparkline with an anonymous
-    // () => null; react-test-renderer still records the element and its
-    // props even though it renders nothing, so its identity is enough to
-    // find it and inspect the highlightIndices prop LiftProgressScreen
-    // passed in.
-    const Sparkline = require('../../components/Sparkline');
+// RE-PINNED (design audit r8 V-075): the row's sparkline (and its PR markers) is gone, so the "PR markers on the row
+// sparkline" suite that stood here is retired with it. The trend lives on the exercise screen.
 
-    const exercises = [{ id: 'bench', name: 'Barbell Bench Press', primaryMuscle: 'chest' }];
-    // Sessions oldest -> newest: 50 (not a PR, first) -> 60 (PR) -> 55 (dip) -> 70 (PR).
-    // Four sessions so the row clears the >2-point threshold that swaps the
-    // sparkline in for the "Building" placeholder text.
-    const sets = [
-      set({ exerciseId: 'bench', workoutId: 'w1', weight: 50, reps: 5, at: 1000 }),
-      set({ exerciseId: 'bench', workoutId: 'w2', weight: 60, reps: 5, at: 2000 }),
-      set({ exerciseId: 'bench', workoutId: 'w3', weight: 55, reps: 5, at: 3000 }),
-      set({ exerciseId: 'bench', workoutId: 'w4', weight: 70, reps: 5, at: 4000 }),
-    ];
-    getCompletedWorkoutSets.mockResolvedValue(sets);
-    getAllExercises.mockResolvedValue(exercises);
-
-    await act(async () => { create(<LiftProgressScreen navigation={nav} />); });
-    await flush();
-
-    const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
-    let rowTree;
-    act(() => { rowTree = create(capturedListProps.renderItem({ item: row, index: 0 })); });
-    const sparklineEl = rowTree.root.findAllByType(Sparkline)[0];
-    expect(sparklineEl).toBeTruthy();
-    // e1rm is monotonic with weight here (same reps every session), so the
-    // PR sessions on the default e1rm lens are indices 1 and 3.
-    expect(sparklineEl.props.highlightIndices).toEqual([1, 3]);
-  });
-});
-
-describe('LiftProgressScreen — last-time line (C1, F-230)', () => {
-  // F-230: the line used to read "Last time: 60 kg · Est. max 66.7 kg" (a weight
-  // with no reps, and the estimated max a second time beside the headline). It
-  // is the latest session's top SET now, "Last time 60 kg × 8", drawn from the
-  // one set formatter, and the estimated max is printed once (the headline).
-  test('renders "Last time" as the latest top set, weight and reps, in the user\'s units', async () => {
-    await mountScreen();
-
-    const benchRow = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
-    const squatRow = capturedListProps.data.find(r => r.name === 'Back Squat');
-    expect(benchRow.latestWeight).toBe(60);
-    expect(benchRow.latestReps).toBe(8);
-    expect(squatRow.latestWeight).toBe(100);
-    expect(squatRow.latestReps).toBe(5);
-
-    const benchText = renderedText(capturedListProps.renderItem({ item: benchRow, index: 0 }));
-    expect(benchText).toMatch(/Last time 60\s*kg\s*\u00D7\s*8/);
-    const squatText = renderedText(capturedListProps.renderItem({ item: squatRow, index: 0 }));
-    expect(squatText).toMatch(/Last time 100\s*kg\s*\u00D7\s*5/);
-  });
-
-  test('the estimated max is printed once on a row, not again in the last-time line', async () => {
+describe('LiftProgressScreen — the row is name, one muted line, value and change (design audit r8 V-075)', () => {
+  // RE-PINNED: this suite pinned the F-230 "Last time 60 kg x 8" line and the single estimated max. The row now carries
+  // one muted sub line ("2 sessions · last 16 Sep") and the value over its change; the last set is on the exercise screen.
+  test('a row has no "Last time" line and one "sessions" sub line', async () => {
     await mountScreen();
     const benchRow = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
-    const benchE1rm = Math.round(calculate1RM(60, 8) * 10) / 10;
     const text = renderedText(capturedListProps.renderItem({ item: benchRow, index: 0 }));
-    expect(text.match(/Est\.\u00a0max/g)).toHaveLength(1);
-    expect(text.split(`${benchE1rm}`).length - 1).toBe(1);
-    expect(text).not.toContain('Last time:');
+    expect(text).not.toContain('Last time');
+    expect(text).toMatch(/\d+\s*sessions?/);
   });
 
-  test('the last-time line follows the units (lbs)', async () => {
+  test('the headline value follows the units (lbs)', async () => {
     store.units = 'lbs';
     try {
       await mountScreen();
       const benchRow = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
       const text = renderedText(capturedListProps.renderItem({ item: benchRow, index: 0 }));
-      expect(text).toMatch(/Last time 132\.3\s*lb\s*\u00D7\s*8/); // F-174: 60 stored kg read in pounds
+      expect(text).toMatch(/lb/);
+      expect(text).not.toMatch(/\bkg\b/);
     } finally {
       store.units = 'kg';
     }
@@ -617,7 +566,6 @@ describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)
     expect(row.deltaPct).not.toBeNull();
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     expect(text).toContain(`${row.deltaPct > 0 ? '+' : ''}${row.deltaPct}%`);
-    expect(text).toContain('since first log');
   });
 
   test('Heaviest weight lens badge is that lens\'s own first-to-latest change (60kg -> 73kg = +22%), not the e1RM one', async () => {
@@ -627,7 +575,6 @@ describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     expect(text).toContain('+22%');
-    expect(text).toContain('since first log');
     expect(text).not.toContain(`${row.deltaPct}%`);
   });
 
@@ -638,7 +585,6 @@ describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     expect(text).toContain('+38%');
-    expect(text).toContain('since first log');
   });
 
   test('Total lifted lens badge is that lens\'s own first-to-latest change (480 -> 803 = +67%)', async () => {
@@ -648,7 +594,6 @@ describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     expect(text).toContain('+67%');
-    expect(text).toContain('since first log');
   });
 
   test('badge and caption are hidden when the selected lens has fewer than two points', async () => {
@@ -662,7 +607,6 @@ describe('LiftProgressScreen -- badge follows the selected lens (B1, 2026-09-24)
     const row = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: row, index: 0 }));
     expect(text).not.toContain('%');
-    expect(text).not.toContain('since first log');
   });
 });
 

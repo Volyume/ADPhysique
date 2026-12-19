@@ -18,6 +18,7 @@ import Chip from './Chip';
 import { colors, spacing, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 export default function WindowChips({
   windows, selectedKey, onSelect, accessibilityPrefix = 'time window', inkSelected = false,
@@ -25,8 +26,11 @@ export default function WindowChips({
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
+  // Large text (L-003, L-004): three or more windows wrap two to a line, each chip the same width, rather than
+  // running their labels into one another on a single row.
+  const large = useStackAtLargeText() && windows.length > 2;
   return (
-    <View style={styles.row} accessibilityRole="tablist">
+    <View style={[styles.row, large && styles.rowLarge]} accessibilityRole="tablist">
       {windows.map((w) => {
         const active = w.key === selectedKey;
         return (
@@ -37,7 +41,7 @@ export default function WindowChips({
             onPress={() => onSelect(w.key)}
             accessibilityRole="tab"
             accessibilityLabel={`${accessibilityPrefix}: ${w.label}`}
-            style={[styles.chip, active && inkSelected && styles.chipInkSelected, active && inkSelected && live.chipInkSelected]}
+            style={[styles.chip, large && styles.chipLarge, active && inkSelected && styles.chipInkSelected, active && inkSelected && live.chipInkSelected]}
             labelStyle={[styles.chipText, live.chipText]}
             selectedLabelStyle={inkSelected
               ? [styles.chipTextInkSelected, live.chipTextInkSelected]
@@ -61,7 +65,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: touchTarget.minimum, // 44pt touch target
   },
-  chipText: { ...type.label, color: colors.textSecondary },
+  rowLarge: { flexWrap: 'wrap' },
+  chipLarge: { flexGrow: 1, flexShrink: 0, flexBasis: '45%' },
+  chipText: { ...type.label, color: colors.textSecondary, textAlign: 'center' },
   chipTextActive: { color: colors.primary },
   // The ink-selected variant: no amber on a control that does not change what
   // the screen shows.

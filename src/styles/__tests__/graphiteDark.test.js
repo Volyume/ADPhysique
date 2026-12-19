@@ -17,7 +17,8 @@ const LIGHT_BEFORE_DARK_EXISTED = {
   'surface3': '#DFE1E2',
   'border': '#7A8187',
   'borderLight': '#7A8187',
-  'borderSubtle': '#E7E8E9',
+  // RE-PINNED (light audit T-007): the in-panel hairline was #E7E8E9 (1.1:1 on the #F4F5F5 panel); now #D3D5D7 (1.35:1). Pure colour literal.
+  'borderSubtle': '#D3D5D7',
   'primary': '#191B1E',
   'primaryFill': '#191B1E',
   'primaryDim': '#5C6269',
@@ -301,6 +302,6 @@ describe('Graphite dark: polish pass tokens (owner polish 18 Dec 2026)', () => {
     // Owner order 19 Dec 2026: the barest amber wash (alpha.ghost), no heavy brown fill; light keeps a thin ink edge.
     expect(box.backgroundColor).toBe('rgba(245, 166, 35, 0.08)');
     const light = selectedChoice(resolveTheme({ appearance: 'light' }), true, { horizontal: 12, vertical: 8 }).box;
-    expect(light.borderWidth).toBe(1);
+    expect(light.borderWidth).toBe(2); // light chosen edge 2 px (lead ruling, light audit T-002)
   });
 });

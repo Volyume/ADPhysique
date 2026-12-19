@@ -1682,6 +1682,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   const firstPrWithExercise = detectedPRs.find(pr => pr?.exerciseId) || null;
   const showProgressLink = !readOnly
     && (!!firstPrWithExercise || comparison?.verdict === 'best' || comparison?.verdict === 'up');
+  // V-017: whether the "Your block" panel is drawn (it then carries the progress link as its last row).
+  const blockShown = !readOnly && !calmSuppressed && mesoWeek?.plannedWeeks >= 2;
   const progressLinkLabel = firstPrWithExercise
     ? `See your progress on ${firstPrWithExercise.exerciseName || firstPrWithExercise.exercise || 'that lift'}`
     : 'See your progress';
@@ -1805,7 +1807,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
 
   function renderStats() {
     return (
-      <View style={styles.stats}>
+      // Design audit r8 V-017: the four result figures are one filled panel like the sections under them.
+      <View style={[styles.stats, { backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel, padding: spacing.lg }]}>
         <View style={stackStats ? styles.statsStacked : styles.statsRow}>
           <StatBox
             // WAVE-A-FINDINGS.md UNIT_DEFECT (:1220-1226): hard-coded 'kg'
@@ -2071,7 +2074,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             the work reads as a journey towards the recovery week, not an
             open-ended grind. Suppressed under calm/ED; needs a real ≥2-week
             block. Reuses the same BlockShapeCard as Home and Consistency. */}
-        {!readOnly && !calmSuppressed && mesoWeek?.plannedWeeks >= 2 && (
+        {blockShown && (
           <RevealSection delay={1160}>
             <View style={styles.section}>
               <SectionLabel variant="title" heading>Your block</SectionLabel>
@@ -2098,6 +2101,14 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   Next up: {nextSessionName}
                 </Type>
               ) : null}
+              {/* Design audit r8 V-017: the progress link is this panel's last row, so the block and its link are one
+                  panel, not two. Without the block panel it stays in the onward rows below. */}
+              {showProgressLink ? (
+                <SummaryRow
+                  label={progressLinkLabel}
+                  onPress={handleSeeProgress}
+                />
+              ) : null}
               </Card>
             </View>
           </RevealSection>
@@ -2108,13 +2119,13 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             Hairline rows, not banners. Training-only copy. Each link appears
             only under its own genuinely-relevant state (see
             showProgressLink/showCoachLink above), never as a generic upsell. */}
-        {(showProgressLink || showCoachLink) && (
+        {((showProgressLink && !blockShown) || showCoachLink) && (
           <RevealSection delay={1360}>
             {/* Design audit 2026-12-19: the onward rows sit in a panel like every other row group on this page.
                 Design pass round 3: the panel adds only its sides, so a lone row is a normal row's height (52) as
                 every single-row panel is, not the row plus the panel's 16 dp above and below. */}
             <Card style={styles.rowPanel}>
-              {showProgressLink && (
+              {showProgressLink && !blockShown && (
                 <SummaryRow
                   first
                   label={progressLinkLabel}
@@ -2123,7 +2134,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               )}
               {showCoachLink && (
                 <SummaryRow
-                  first={!showProgressLink}
+                  first={!(showProgressLink && !blockShown)}
                   label="See this week&apos;s coaching decision"
                   accessibilityLabel="See this week's coaching decision"
                   onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput')}
@@ -2416,10 +2427,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                           </Press>
                         </View>
                       ) : null}
-                    </Card>
-                  ) : null}
-                  {withWhy.length > 0 ? (
-                    <>
+                      {/* Design audit r8 V-017: "Why this status?" is the volume panel's last row, not a bare row under it. */}
+                      {withWhy.length > 0 ? (
+                    <View style={[styles.whyFooter, { borderTopColor: t.colors.borderSubtle }]}>
                       <Press
                         label={expandedVolumeWhy ? 'Hide explanation' : 'Why this status?'}
                         onPress={() => setExpandedVolumeWhy(expandedVolumeWhy ? null : 'all')}
@@ -2439,7 +2449,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                           ))}
                         </View>
                       ) : null}
-                    </>
+                    </View>
+                  ) : null}
+                    </Card>
                   ) : null}
                 </>
               );
@@ -2916,6 +2928,7 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.minimum,
   },
   // The fold footer inside the muscle panel: summary left, toggle right; stacked at large text.
+  whyFooter: { borderTopWidth: StyleSheet.hairlineWidth },
   foldFooter: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md },
   foldFooterStacked: { flexDirection: 'column', alignItems: 'stretch' },
   foldSummary: { flex: 1, minWidth: 0 },

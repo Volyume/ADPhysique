@@ -53,6 +53,9 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const LABEL_COLUMN = spacing.lg;
+// Large text (L-007): the month and weekday labels sit in cells sized to the grid, so they follow the phone's text size only
+// to 1.15x (the numeral cap); at 2.0x the letters were cut and the month names ran into the first row.
+const LABEL_CAP = 1.15;
 const GRID_GAP = spacing.xs;
 // The window width minus the gutter and the card padding paid on each side
 // (16 + 16), the same assumption the retired calendar made with its fixed 90.
@@ -156,12 +159,12 @@ export default function TrainingDaysGrid({ trainedDayKeys, dayKeys, todayKey, st
         accessibilityRole="image"
         accessibilityLabel={groupLabel}
       >
-        <View style={[styles.monthRow, { height: t.type.caption.lineHeight, marginLeft: LABEL_COLUMN + GRID_GAP }]}>
+        <View style={[styles.monthRow, { height: Math.ceil(t.type.caption.lineHeight * LABEL_CAP), marginLeft: LABEL_COLUMN + GRID_GAP }]}>
           {monthLabels.map(({ col, text }) => (
             // The position is on a View, not on the Text: layout props belong to
             // the box, and the label then sizes to its own words at any text scale.
             <View key={`${col}-${text}`} testID={`month-${col}`} style={[styles.monthSlot, { left: col * (cell + GRID_GAP) }]}>
-              <Text numberOfLines={1} style={captionStyle}>{text}</Text>
+              <Text numberOfLines={1} style={captionStyle} maxFontSizeMultiplier={LABEL_CAP}>{text}</Text>
             </View>
           ))}
         </View>
@@ -170,7 +173,7 @@ export default function TrainingDaysGrid({ trainedDayKeys, dayKeys, todayKey, st
             {WEEKDAY_INITIALS.map((letter, row) => (
               // eslint-disable-next-line react/no-array-index-key -- seven fixed weekdays, "T" and "S" repeat
               <View key={row} style={[styles.weekdaySlot, { height: cell }]}>
-                <Text numberOfLines={1} style={captionStyle}>{letter}</Text>
+                <Text numberOfLines={1} style={captionStyle} maxFontSizeMultiplier={LABEL_CAP}>{letter}</Text>
               </View>
             ))}
           </View>

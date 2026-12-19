@@ -669,7 +669,8 @@ describe('AddCustomFoodScreen "Save the food" (D230 4.11)', () => {
     await mount(NEW_FOOD);
     expect(mockSaveButton.title).toBe('Save and add to diary');
     expect(mockSaveOnlyButton).toBeTruthy();
-    expect(mockSaveOnlyButton.variant).toBe('secondary');
+    // RE-PINNED (design audit r8 V-059): one primary and a tertiary "Save the food", not two buttons of weight.
+    expect(mockSaveOnlyButton.variant).toBe('tertiary');
 
     mockSaveOnlyButton = null;
     getCustomFoodById.mockResolvedValueOnce({

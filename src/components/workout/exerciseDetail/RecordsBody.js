@@ -96,7 +96,7 @@ export function recordCards({ kind, loadSemantics, records, weightForBest, units
     { key: 'heaviest', label: 'Heaviest lift', value: r.heaviest ? figureValue(setText(r.heaviest.weight, r.heaviest.reps, units), `${weightText(r.heaviest.weight, units)} for ${r.heaviest.reps} reps`) : NONE, date: r.heaviest?.dateLabel },
     { key: 'mostRepsAtWeight', label: weightForBest ? `Best at ${weightText(weightForBest, units)}` : 'Best at your working weight', value: r.mostRepsAtWeight ? figureValue(`${r.mostRepsAtWeight.reps} ${r.mostRepsAtWeight.reps === 1 ? 'rep' : 'reps'}`) : NONE, date: r.mostRepsAtWeight?.dateLabel },
     { key: 'bestEstimatedMax', label: 'Est. max', value: r.bestEstimatedMax ? figureValue(weightText(r.bestEstimatedMax.value, units), `${weightText(r.bestEstimatedMax.value, units)}, estimated`) : NONE, date: r.bestEstimatedMax?.dateLabel },
-    { key: 'bestSessionVolume', label: 'Most lifted in a session', value: r.bestSessionVolume ? figureValue(weightText(r.bestSessionVolume.value, units)) : NONE, date: r.bestSessionVolume?.dateLabel },
+    { key: 'bestSessionVolume', label: 'Best session total', value: r.bestSessionVolume ? figureValue(weightText(r.bestSessionVolume.value, units)) : NONE, date: r.bestSessionVolume?.dateLabel },
   ];
 }
 
@@ -171,20 +171,17 @@ export default function RecordsBody({
       {/* Design audit 2026-12-19 (#69): the same chips as History's range and metric choices, not a second,
           full-width toggle style on the same screen. */}
       {/* D93 (moved from the old Exercise detail): the records carry the one PR definition, one tap from the window choice. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <ChipRow
-            accessibilityLabel="Records window"
-            options={[
-              { value: 'lifetime', label: 'Lifetime', testID: 'volyume-records-scope-lifetime' },
-              { value: 'threeMonths', label: '3 months', testID: 'volyume-records-scope-threeMonths' },
-            ]}
-            value={scopeKey}
-            onChange={onScope}
-          />
-        </View>
-        <InfoTooltip text={GLOSSARY.pr} />
-      </View>
+      {/* Design audit r8 V-033: the two window chips share the full row (the info control sat beside them and made
+          them unequal); it is on the caption line under the figures now. */}
+      <ChipRow
+        accessibilityLabel="Records window"
+        options={[
+          { value: 'lifetime', label: 'Lifetime', testID: 'volyume-records-scope-lifetime' },
+          { value: 'threeMonths', label: '3 months', testID: 'volyume-records-scope-threeMonths' },
+        ]}
+        value={scopeKey}
+        onChange={onScope}
+      />
 
       {empty ? (
         <Panel style={{ marginTop: pv.space.md }} testID="volyume-records-empty">
@@ -198,9 +195,12 @@ export default function RecordsBody({
           {pair.map((c) => <RecordCard key={c.key} label={c.label} value={c.value} date={c.date} highlighted={cardKeys.has(c.key)} testID={`volyume-records-card-${c.key}`} />)}
         </View>
       ))}
-      {kind === 'weight_reps' && !assisted ? (
-        <Type role="detailSmall" tone="muted" style={{ marginTop: pv.space.sm }}>Estimated max is calculated, not a tested maximum.</Type>
-      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs, marginTop: pv.space.sm }}>
+        {kind === 'weight_reps' && !assisted ? (
+          <Type role="detailSmall" tone="muted" style={{ flexShrink: 1 }}>Estimated max is calculated, not a tested maximum.</Type>
+        ) : <View style={{ flex: 1 }} />}
+        <InfoTooltip text={GLOSSARY.pr} />
+      </View>
 
       {/* Merge of the two exercise detail screens: the target (set, edit, remove, progress) lives with the records it is measured against. */}
       {targetSlot}

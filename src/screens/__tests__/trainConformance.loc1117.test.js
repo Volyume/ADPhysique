@@ -82,7 +82,8 @@ describe('Q9, Q11: the plan screen', () => {
     expect(DETAIL).toContain("navigation.navigate('RoutineDetail', { routineId: routine.id })");
   });
   test('"Why this plan" is one row that opens its text', () => {
-    expect(DETAIL).toMatch(/<NavRow first label="Why this plan, for you" onPress=\{\(\) => setWhyOpen\(true\)\}/);
+    // RE-PINNED (layout, design audit r8 V-014): the row is first only when no fixed-plan note stands above it in the same panel.
+    expect(DETAIL).toMatch(/<NavRow first=\{!fixedNote\} label="Why this plan, for you" onPress=\{\(\) => setWhyOpen\(true\)\}/);
   });
   test('Archive programme is offered for the active plan too, behind the confirm', () => {
     expect(DETAIL).not.toContain('{!isActive ? <NavRow label="Archive programme"');

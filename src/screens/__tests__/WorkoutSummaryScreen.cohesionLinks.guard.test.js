@@ -14,6 +14,8 @@ const path = require('path');
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'WorkoutSummaryScreen.js'), 'utf8');
 
+// RE-PINNED (layout, design audit r8 V-017): when the "Your block" panel is drawn it carries the progress link as its last
+// row, so the onward rows draw that link only without the block panel (`showProgressLink && !blockShown`). Same links, same gates.
 describe('CO-3: onward links render only under a genuinely relevant state', () => {
   test('the Progress link fires on a PR or a strong 4-week volume verdict, never in read-only', () => {
     expect(SOURCE).toContain("const firstPrWithExercise = detectedPRs.find(pr => pr?.exerciseId) || null;");
@@ -47,7 +49,7 @@ describe('CO-3: onward links use the quiet CO-2 link register, not a banner', ()
   // RE-POINTED (LOC-868): the links are hairline SummaryRows (the kit's row), not pills; neutral by
   // construction (no tint prop exists on the row).
   test('renders as hairline rows (SummaryRow), not pills', () => {
-    const block = SOURCE.slice(SOURCE.indexOf('{(showProgressLink || showCoachLink) && ('), SOURCE.indexOf('{/* Photos LOOP-3'));
+    const block = SOURCE.slice(SOURCE.indexOf('{((showProgressLink && !blockShown) || showCoachLink) && ('), SOURCE.indexOf('{/* Photos LOOP-3'));
     expect(block.match(/<SummaryRow/g)).toHaveLength(3); // progress, coach, and the constraint line's own link
     expect(SOURCE).not.toMatch(/onwardLink/);
   });
@@ -59,8 +61,8 @@ describe('CO-3: onward links use the quiet CO-2 link register, not a banner', ()
   });
 
   test('both link rows are conditionally rendered, only inside the showProgressLink/showCoachLink checks', () => {
-    expect(SOURCE).toContain('{(showProgressLink || showCoachLink) && (');
-    expect(SOURCE).toContain('{showProgressLink && (');
+    expect(SOURCE).toContain('{((showProgressLink && !blockShown) || showCoachLink) && (');
+    expect(SOURCE).toContain('{showProgressLink && !blockShown && (');
     expect(SOURCE).toContain('{showCoachLink && (');
   });
 });
@@ -80,7 +82,7 @@ describe('CO-3: training-only copy, no weight/body/intake references', () => {
 
   test('neither link string mentions weight, calories, kg or intake', () => {
     const block = SOURCE.slice(
-      SOURCE.indexOf('{(showProgressLink || showCoachLink) && ('),
+      SOURCE.indexOf('{((showProgressLink && !blockShown) || showCoachLink) && ('),
       SOURCE.indexOf('{/* Photos LOOP-3'),
     );
     expect(block.toLowerCase()).not.toMatch(/kg\b|calorie|weight|intake|bodyweight/);
@@ -112,7 +114,7 @@ describe('CO-3: navigation targets are pinned to the correct destinations', () =
 
   test('neither new link uses a raw getParent().navigate (navigateCrossTab.guard.test.js convention)', () => {
     const block = SOURCE.slice(
-      SOURCE.indexOf('{(showProgressLink || showCoachLink) && ('),
+      SOURCE.indexOf('{((showProgressLink && !blockShown) || showCoachLink) && ('),
       SOURCE.indexOf('{/* Photos LOOP-3'),
     );
     expect(block).not.toMatch(/getParent\(\)\??\.navigate\(/);

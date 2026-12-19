@@ -479,7 +479,8 @@ describe('F-435: header, panels, reasons, one main action', () => {
     expect(find().disabled).toBe(true);
     expect(find().disabledReason).toBe('Enter the challenge code');
     expect(find().variant).toBe('emphatic');
-    expect(button(r, 'Not now').props.variant).toBe('secondary');
+    // RE-PINNED (design audit r8, lead ruling: "Not now"-type declines are tertiary). Layout variant only; the consent gate is untouched.
+    expect(button(r, 'Not now').props.variant).toBe('tertiary');
     await act(async () => { r.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Challenge code' && n.props.onChangeText)[0].props.onChangeText('volt-nov-3f9a1c2e'); });
     expect(find().disabled).toBe(false);
     expect(find().disabledReason).toBeUndefined();

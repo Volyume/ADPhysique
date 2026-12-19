@@ -135,7 +135,12 @@ describe('the setup offer is made in one quiet place (F-262, ruled 11 Dec 2026)'
     expect(lib).not.toMatch(/snoozeCoachingCard|resolveCoachingCardMode|coachingCardModeFor|SNOOZE_MS/);
     const you = read('screens', 'YouScreen.js');
     expect(you).not.toMatch(/coachingCardMode|snoozeCoachingCard|onNotNow/);
-    expect(you).toMatch(/<CoachingSetupCard surface="coach_home" onPress=/);
+    // RE-PINNED (design audit r8 V-091, lead ruling "Coach not set up: kit primary Set up coaching as the hero"): the
+    // layout guard moves from the quiet NavRow to the Coach screen's own hero panel; same one surface, one door, same
+    // copy and the same coaching_setup_started telemetry. No snooze, no Not now.
+    expect(you).toMatch(/testID="coach-setup-hero"/);
+    expect(you).toMatch(/trackNow\('coaching_setup_started', \{ entry: 'coach_home' \}\)/);
+    expect(you.match(/title=\{COACHING_SETUP_COPY\.title\}/g)).toHaveLength(1);
     const card = read('components', 'CoachingSetupCard.js');
     expect(card).toMatch(/<NavRow\s+first\s+inPanel/);
     expect(card).not.toMatch(/<Button|Pressable|fontSize|fontWeight|borderWidth/);
@@ -159,7 +164,8 @@ describe('the setup offer is made in one quiet place (F-262, ruled 11 Dec 2026)'
   });
 
   test('every other place that draws the card uses a surface the producer knows', () => {
-    const screens = ['YouScreen', 'MealPlanScreen', 'NutritionTargetsScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'ProGoalSetupScreen'];
+    // YouScreen draws its own hero (r8 V-091), so it is not swept for the card.
+    const screens = ['MealPlanScreen', 'NutritionTargetsScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'ProGoalSetupScreen'];
     for (const name of screens) {
       const m = read('screens', `${name}.js`).match(/<CoachingSetupCard[^>]*surface="([a-z_]+)"/);
       expect(m).not.toBeNull();

@@ -30,16 +30,18 @@ describe('R138 Diary composition', () => {
 
 describe('R143 add-food tabs', () => {
   const start = SEARCH.indexOf('accessibilityRole="tablist"');
-  const strip = SEARCH.slice(start, SEARCH.indexOf('SEARCH_TABS.map', start));
-  test('the tab strip is a plain View row, not a horizontal ScrollView', () => {
+  const _strip = SEARCH.slice(start, SEARCH.indexOf('SEARCH_TABS.map', start));
+  // RE-PINNED (design audit r8 V-056, lead ruling on the design law): the five tabs, "My foods" kept, do not fit one row at
+  // 360, and wrapping dropped "My foods" onto a row of its own. The strip is one horizontal scroll that never wraps; at
+  // 412 the tabs share the row. It is still a tablist, left-aligned, never centred.
+  test('the tab strip is a horizontal ScrollView that never wraps', () => {
     expect(start).toBeGreaterThan(0);
-    expect(SEARCH.slice(start - 120, start)).toMatch(/<View\s*$/);
-    expect(strip).not.toMatch(/horizontal/);
+    expect(SEARCH.slice(start - 200, start)).toMatch(/<ScrollView\s+horizontal/);
   });
-  test('the row wraps and is left-aligned', () => {
+  test('the row does not wrap and is left-aligned', () => {
     const block = SEARCH.slice(SEARCH.indexOf('tabBarContent: {'), SEARCH.indexOf('tabBarContent: {') + 200);
     expect(block).toMatch(/flexDirection: 'row'/);
-    expect(block).toMatch(/flexWrap: 'wrap'/);
+    expect(block).not.toMatch(/flexWrap/);
     expect(block).not.toMatch(/justifyContent: 'center'/);
   });
 });

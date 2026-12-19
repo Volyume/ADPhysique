@@ -109,11 +109,14 @@ function renderedText(element) {
   return out.join('');
 }
 
-let screenTree = null;
+let _screenTree = null;
 
 // Opens the one trend control's menu and picks a lens, the way a person does.
 function pressMetric(label) {
-  const control = screenTree.root.findAll(
+  // The trend control sits in the list header now (design audit r8 V-076); the FlashList stub only captures it.
+  let headerTree;
+  act(() => { headerTree = create(capturedListProps.ListHeaderComponent); });
+  const control = headerTree.root.findAll(
     (n) => n.props && n.props.testID === 'lift-metric-control' && typeof n.props.onPress === 'function',
   )[0];
   act(() => { control.props.onPress(); });
@@ -123,7 +126,7 @@ function pressMetric(label) {
 
 async function mountWith(sets) {
   getCompletedWorkoutSets.mockResolvedValue(sets);
-  await act(async () => { screenTree = create(<LiftProgressScreen navigation={nav} />); });
+  await act(async () => { _screenTree = create(<LiftProgressScreen navigation={nav} />); });
   await flush();
 }
 
@@ -131,7 +134,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   capturedListProps = null;
   capturedPeekMenuOpen = null;
-  screenTree = null;
+  _screenTree = null;
   useAppStore.mockImplementation((selector) => (typeof selector === 'function' ? selector(store) : store));
   getAllExercises.mockResolvedValue(FILTERED);
   getExerciseLookup.mockResolvedValue(buildExerciseLookup(UNFILTERED));
@@ -167,7 +170,6 @@ describe('Lift Progress rows come from the shared lookup (D218, F-4 and F-13)', 
     pressMetric('Heaviest weight');
     const text = renderedText(capturedListProps.renderItem({ item: capturedListProps.data[0], index: 0 }));
     expect(text).toContain('30\u00a0kg');
-    expect(text).toContain('heaviest');
   });
 
   test('a deleted custom exercise is named, and a set known only by its snapshot is named from it', async () => {

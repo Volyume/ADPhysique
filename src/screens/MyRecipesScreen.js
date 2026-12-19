@@ -427,7 +427,9 @@ export default function MyRecipesScreen({ navigation, route }) {
       <ModalHeader
         title="Recipes"
         onClose={() => navigation.goBack()}
-        rightAccessory={(
+        // Design audit r8 V-063: with no recipes the empty state's button is the one way to create; the header "+" shows
+        // once there is a list to add to.
+        rightAccessory={(!loading && !loadError && visibleRecipes.length === 0) ? undefined : (
           <Press onPress={() => { haptics.selection(); onCreate(); }} visual={24} label="New recipe">
             <Icon name="plus" role="control" color={t.colors.textPrimary} />
           </Press>

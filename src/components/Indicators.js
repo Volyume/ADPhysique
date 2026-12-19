@@ -21,8 +21,13 @@ import Text from './Text';
 import { designRole, designRoleSize } from '../styles/designRole';
 import { redesignTokens } from '../styles/theme';
 import { textWidth } from '../lib/textWidth';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import useTheme from '../hooks/useTheme';
 
 const pv = redesignTokens;
+// Light (audit T-013): a bar's track is one step darker than the shared pale track tone, so the empty part of a bar still
+// reads on a white page or a grey panel. Dark keeps the shared track tone.
+const lightTrack = () => ({ backgroundColor: pv.color.outlineQuiet });
 const R = 17;
 const CIRC = 2 * Math.PI * R;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -63,13 +68,17 @@ export function Ring({ value, max, size = 40, startTick }) {
  */
 export function MacroBar({ label, figures, value, max, accessibilityLabel }) {
   const frac = max > 0 ? clamp01(value / max) : 0;
+  // Large text (L-017, L-027): every macro row stacks the same way, the label over its figures, left-aligned,
+  // so one row never wraps to an orphan "kcal" while its neighbours stay on a line.
+  const stacked = useStackAtLargeText();
+  const light = useTheme().resolvedTheme === 'light';
   return (
     <View style={styles.macro} accessible accessibilityLabel={accessibilityLabel || `${label}, ${figures}`}>
-      <View style={styles.macroTop}>
+      <View style={[styles.macroTop, stacked && styles.macroTopStacked]}>
         <Label style={styles.macroLabel}>{label}</Label>
-        <Label muted style={styles.macroFigures}>{figures}</Label>
+        <Label muted style={[styles.macroFigures, stacked && styles.macroFiguresStacked]}>{figures}</Label>
       </View>
-      <View style={styles.track}><View style={[styles.fill, { width: `${frac * 100}%` }]} /></View>
+      <View style={[styles.track, light && lightTrack()]}><View style={[styles.fill, { width: `${frac * 100}%` }]} /></View>
     </View>
   );
 }
@@ -138,12 +147,13 @@ export function BarRows({ rows, max }) {
   const { fontScale } = useWindowDimensions();
   const labelW = barCellWidth(rows.map((r) => r.label), 'detail', fontScale);
   const valueW = barCellWidth(rows.map((r) => r.valueText), 'detail', fontScale);
+  const light = useTheme().resolvedTheme === 'light';
   return (
     <View testID="bar-rows">
       {rows.map((r) => (
         <View key={r.key} style={styles.barRow} accessible accessibilityLabel={r.accessibilityLabel || `${r.label}, ${r.valueText}`}>
           <View style={{ width: labelW }} testID="bar-label-cell"><Label muted>{r.label}</Label></View>
-          <View style={styles.barTrack} testID="bar-track">
+          <View style={StyleSheet.flatten([styles.barTrack, light && lightTrack()])} testID="bar-track">
             <View style={[styles.fill, { width: `${max > 0 ? Math.min(100, Math.max(0, Math.round((r.value / max) * 100))) : 0}%` }]} />
           </View>
           <View style={{ width: valueW }} testID="bar-value-cell"><Label style={styles.barValue}>{r.valueText}</Label></View>
@@ -166,6 +176,8 @@ const styles = StyleSheet.create({
   macroTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 6 },
   macroLabel: { flexShrink: 1 },
   macroFigures: { flexShrink: 1, flexGrow: 1, textAlign: 'right' },
+  macroTopStacked: { flexDirection: 'column', alignItems: 'flex-start', flexWrap: 'nowrap' },
+  macroFiguresStacked: { textAlign: 'left', flexGrow: 0, alignSelf: 'stretch' },
   track: { height: 5, backgroundColor: pv.color.track, borderRadius: pv.round.track, overflow: 'hidden', marginTop: pv.space.fine },
   fill: { height: '100%', backgroundColor: pv.color.amber },
   badge: { minWidth: 18, height: 18, borderRadius: pv.round.badge, backgroundColor: pv.color.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: pv.space.fine },

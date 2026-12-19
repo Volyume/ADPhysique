@@ -44,13 +44,16 @@ export default function PromptCard({
   // 2.0x, the copy was squeezed to a word a line ("Any / injuries / or / limitations?") on Today. A button action
   // always sits under the copy, at its left edge: beside it, a two-sentence prompt was squeezed into a 160 column.
   const stacked = useStackAtLargeText();
+  // Design audit r8 V-053/V-004: a titled prompt with a line of copy takes the row and its action drops under it, at
+  // every width; beside the action the copy was a 150 px column of six lines at 412 and four at 360.
+  const titledLine = !!(title && line && actionLabel);
   const title_ = designRole('label', t.colors.textPrimary);
   // A prompt with a title reads its line as the muted detail; a one-line notice reads it as the body line.
   const muted = t.colors.textMuted;
   const line_ = designRole(title ? 'detail' : 'sub', title ? muted : t.colors.textPrimary);
   const spoken = accessibilityLabel || [title, line].filter(Boolean).join('. ');
   const copy = (
-    <View style={[styles.copy, (stacked || actionKind === 'button') && styles.copyStacked]}>
+    <View style={[styles.copy, (stacked || actionKind === 'button' || titledLine) && styles.copyStacked]}>
       {title ? <Text maxFontSizeMultiplier={title_.maxFontSizeMultiplier} style={title_.style}>{title}</Text> : null}
       {line ? (
         <Text

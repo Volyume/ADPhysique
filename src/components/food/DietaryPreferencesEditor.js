@@ -14,6 +14,7 @@ import { ALLERGENS } from '../../lib/food/foodRoles';
 import { CURATED_FOODS } from '../../lib/food/curatedFoods';
 import * as haptics from '../../lib/haptics';
 import { touchTarget } from '../../styles/layout';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 
 const DIET_LABELS = {
   omnivore: 'Omnivore',
@@ -65,6 +66,7 @@ export default function DietaryPreferencesEditor({ sectioned = false }) {
   // settingsStyles override (SettingsPrimitives.js); `liveText` covers this
   // component's OWN colour/type-bearing style keys the same way.
   const t = useTheme();
+  const largeText = useStackAtLargeText();
   const live = useSettingsStyles();
   // F-046: the notes and the empty-state line are the small `detail` role, the
   // same one the section sub lines use, so none is bigger than the sub line
@@ -140,7 +142,7 @@ export default function DietaryPreferencesEditor({ sectioned = false }) {
             onPress={() => { haptics.selection(); setDiet(opt.value); setDietPreference(opt.value); }}
             accessibilityRole="radio"
             accessibilityLabel={`Diet preference ${opt.label}`}
-            style={styles.gridChip}
+            style={[styles.gridChip, largeText && styles.gridChipLarge]}
             labelStyle={[styles.chipText, liveText.chipText]}
           />
         );
@@ -162,7 +164,7 @@ export default function DietaryPreferencesEditor({ sectioned = false }) {
               accessibilityRole="checkbox"
               accessibilityState={{ checked }}
               accessibilityLabel={label}
-              style={styles.gridChip}
+              style={[styles.gridChip, largeText && styles.gridChipLarge]}
               labelStyle={[styles.chipText, liveText.chipText]}
             />
           );
@@ -244,6 +246,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: touchTarget.minimum,
   },
+  // Large text (L-013): one chip to a line, so no label wraps to three lines or touches its edge.
+  gridChipLarge: { flexBasis: '100%' },
   chipText: {
     ...type.label,
     textAlign: 'center',

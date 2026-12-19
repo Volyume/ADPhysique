@@ -1384,7 +1384,7 @@ export default function MealPlanScreen({ navigation, route }) {
                 <ChipRow
                   accessibilityLabel="Show weights"
                   options={[
-                    { value: 'raw', label: 'Raw or dry', accessibilityLabel: 'Show every weight raw or dry', disabled: busy },
+                    { value: 'raw', label: 'Raw', accessibilityLabel: 'Show every weight raw or dry', disabled: busy },
                     { value: 'cooked', label: 'Cooked', accessibilityLabel: 'Show every weight cooked', disabled: busy },
                     ...(dayMixed ? [{ value: 'mixed', label: 'Mixed', accessibilityLabel: 'Weights are set a mix of raw and cooked. Choose raw or cooked to set them all.' }] : []),
                   ]}
@@ -1574,13 +1574,10 @@ export default function MealPlanScreen({ navigation, route }) {
                         return (
                           <View style={styles.season}>
                             <Divider inPanel />
-                            <T role="detail" tone="muted" style={styles.seasonHead}>Season to taste</T>
-                            {adds.map((a) => (
-                              <T key={a.name} role="detail" style={styles.seasonLine}>
-                                <T role="labelStrong">{`${a.name}. `}</T>
-                                {a.why}
-                              </T>
-                            ))}
+                            {/* Design audit r8 V-055: one muted line (the names), not a bold line and a sentence per addition. */}
+                            <T role="detail" tone="muted" style={styles.seasonHead} accessibilityLabel={`Season to taste: ${adds.map((a) => `${a.name}, ${a.why}`).join('. ')}`}>
+                              {`Season to taste: ${adds.map((a) => a.name).join(', ')}.`}
+                            </T>
                           </View>
                         );
                       })()}

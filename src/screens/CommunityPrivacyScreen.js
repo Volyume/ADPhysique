@@ -70,6 +70,9 @@ const goCommunity = (navigation, screen, params) => (
 const CONNECT_FROM_OPTIONS = Object.entries(CONNECT_FROM_VALUES)
   .map(([value, label]) => ({ label, value }));
 
+// Design audit r8 V-109: chip-sized wording, one short word each, the same three meanings as CONNECT_FROM_VALUES.
+const CONNECT_FROM_CHIP_LABELS = { anyone: 'Anyone', followers: 'Followers', nobody: 'No one' };
+
 // The sentence under the connection-request choice, all three in one map.
 // F-054: "Nobody can send you a request to connect." wrapped to a lone word
 // on a narrow phone; the short line keeps the same meaning and fits on one.
@@ -383,7 +386,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
               <BandBody>
                 <ChipRow
                   accessibilityLabel={CONNECT_FROM_HEADING}
-                  options={CONNECT_FROM_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+                  options={CONNECT_FROM_OPTIONS.map((opt) => ({ value: opt.value, label: CONNECT_FROM_CHIP_LABELS[opt.value] ?? opt.label, accessibilityLabel: opt.label }))}
                   value={connectFrom}
                   onChange={changeConnectFrom}
                 />
@@ -413,8 +416,9 @@ export default function CommunityPrivacyScreen({ navigation }) {
             </Band>
             <BandGap />
 
-            <SectionHeader title="What you share" />
-            <Band panel>
+            {/* Design audit r8 V-109: a heading with nothing under it is not drawn; every row here needs the share settings. */}
+            {share ? <SectionHeader title="What you share" /> : null}
+            {share ? <Band panel>
               {share ? (
                 <SwitchRow
                   icon="share-social-outline"
@@ -465,8 +469,8 @@ export default function CommunityPrivacyScreen({ navigation }) {
                   />
                 </>
               ) : null}
-            </Band>
-            <BandGap />
+            </Band> : null}
+            {share ? <BandGap /> : null}
 
             {/* Design pass round 3 (2026-12-19): the heading over ONE panel, the empty line or the people as its rows
                 (the empty line sat bare under the heading). */}

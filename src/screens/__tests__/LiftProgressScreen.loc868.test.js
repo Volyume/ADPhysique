@@ -182,7 +182,11 @@ describe('F-239: the first lift comes before the cards, and the controls are one
     expect(rows).toHaveLength(1);
     const labels = rows[0].findAll((n) => typeof n.type === 'string' && typeof n.props.onPress === 'function' && n.props.accessibilityLabel)
       .map((n) => n.props.accessibilityLabel);
-    expect(labels).toEqual(['All lifts', 'Recent bests', 'Trend shown: Est. max. Change']);
+    // RE-PINNED (design audit r8 V-076): the trend control left this row for the list's heading row, so the filter
+    // row is the two equal chips and the control is found beside the "All lifts" heading.
+    expect(labels).toEqual(['All lifts', 'Recent bests']);
+    const trend = tree.root.findAll((n) => n.props?.testID === 'lift-metric-control' && typeof n.props.onPress === 'function');
+    expect(trend.length).toBeGreaterThan(0);
     // The four metric chips ("Show Est. max trend" ...) are gone.
     expect(tree.root.findAll((n) => /^Show .* trend$/.test(n.props?.accessibilityLabel || ''))).toHaveLength(0);
   });
@@ -221,11 +225,11 @@ describe('F-243: the lift row and the level copy', () => {
     expect(ratios.some((r) => Number(r.slice(0, 4)) < 1)).toBe(true);
   });
 
-  test('the estimated max is printed once on a row', async () => {
+  test('the estimated max label is not repeated on every row', async () => {
     await mount();
     const bench = textOf(tree);
-    // One per lift row (three rows), not two per row.
-    expect((bench.match(/Est\. max/g) || []).length).toBe(3);
+    // RE-PINNED (design audit r8 V-075): the row no longer repeats the lens label; the trend control names it.
+    expect((bench.match(/Est\. max/g) || []).length).toBe(0);
   });
 });
 
@@ -253,11 +257,9 @@ describe('F-194 / F-195: controls are 48 dp and named', () => {
 });
 
 describe('F-230: the last-session set line carries reps', () => {
-  test('every lift row says "Last time" with the top set of its latest session, weight times reps', async () => {
+  test('a lift row no longer carries the "Last time" line (design audit r8 V-075: one muted sub line); the exercise screen shows the set', async () => {
     await mount();
     const text = textOf(tree);
-    expect(text).toMatch(/Last time 100\s*kg\s*×\s*5/); // bench, latest session
-    expect(text).toMatch(/Last time 32\.5\s*kg\s*×\s*5/); // overhead press
-    expect(text).toMatch(/Last time 20\s*kg\s*×\s*12/); // the long-named lift
+    expect(text).not.toContain('Last time');
   });
 });

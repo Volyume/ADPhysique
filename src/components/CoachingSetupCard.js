@@ -14,7 +14,7 @@
 
 import { useEffect } from 'react';
 import Card from './Card';
-import Type from './Type';
+import EmptyState from './EmptyState';
 import { NavRow } from './NavRow';
 import { COACHING_SETUP_COPY, coachingSetupSurfaceRole } from '../lib/coachingSetup';
 import { trackNow, trackOncePerDay, trackFeatureSeen } from '../lib/telemetry/growth';
@@ -31,11 +31,21 @@ export default function CoachingSetupCard({ onPress, surface = 'unknown' }) {
   }, [surface, role]);
   if (role === 'none') return null;
   if (role === 'gate') {
-    // A page coaching has closed says so plainly and offers nothing to press.
+    // Design audit r8 V-054: a page coaching has closed used to end on one plain line with no way on. It is the kit
+    // empty state now, with the one action that opens coaching setup the way the Coach tab's own row does (the caller
+    // passes that navigation; with none, it keeps the plain line and offers nothing to press).
     return (
-      <Type role="body" tone="muted" testID="coaching-setup-note">
-        {COACHING_SETUP_COPY.closedNote}
-      </Type>
+      <EmptyState
+        icon="fitness-outline"
+        title={COACHING_SETUP_COPY.gateTitle}
+        text={onPress ? COACHING_SETUP_COPY.gateText : COACHING_SETUP_COPY.closedNote}
+        actionLabel={onPress ? COACHING_SETUP_COPY.title : undefined}
+        onAction={onPress ? () => {
+          try { trackNow('coaching_setup_started', { entry: surface }); } catch (_) { /* telemetry only */ }
+          onPress();
+        } : undefined}
+        actionAccessibilityLabel="Set up coaching"
+      />
     );
   }
   return (

@@ -15,6 +15,7 @@ import { getCycleTracking, setCycleTracking } from '../lib/cyclePrefs';
 import { deleteUserPref, setUserPref } from '../lib/sync';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
 import SettingsChoice from '../components/SettingsChoice';
+import ChipRow from '../components/ChipRow';
 import ScalePicker from '../components/ScalePicker';
 import Type from '../components/Type';
 import { ICON_MEANING } from '../lib/iconMeaning';
@@ -218,7 +219,8 @@ export default function SettingsCoachingScreen() {
             Safety copy is identical whatever is chosen. F-087: plain option
             names, and the chosen one's sentence said once, under the label. */}
         <SettingsChoice label="Coaching tone" sub={optionSub(COACH_TONE_OPTIONS, coachTone)}>
-          <ScalePicker
+          {/* Design audit r8 V-111: three equal chips on one line, not two and an orphan. */}
+          <ChipRow
             accessibilityLabel="Coaching tone"
             options={COACH_TONE_OPTIONS.map(({ key, label }) => ({ value: key, label, accessibilityLabel: `Coaching tone ${label}` }))}
             value={coachTone}

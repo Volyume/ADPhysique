@@ -30,7 +30,8 @@ for (const appearance of ['dark', 'light']) {
 
     test('the chosen box: thin edge, 3:1 boundary, 4.5:1 label on its wash, on every ground it can sit on', () => {
       const on = selectedChoice(t, true, { horizontal: 12, vertical: 8 }).box;
-      expect(on.borderWidth).toBe(1);
+      // Lead ruling (light audit T-002): the chosen box's ink edge is 2 px in light so it reads at a glance; dark stays 1 px.
+      expect(on.borderWidth).toBe(appearance === 'dark' ? 1 : 2);
       for (const g of grounds) {
         expect(contrast(on.borderColor, c[g])).toBeGreaterThanOrEqual(3);
         const wash = over(on.backgroundColor, c[g]);

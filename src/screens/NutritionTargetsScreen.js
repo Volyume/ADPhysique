@@ -1008,12 +1008,11 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               this person's own numbers sits behind "Open the full calculation" in the results. */}
           <NavGroup>
             <NavRow
-              icon="calculator-outline"
+              first
               label="How these numbers are worked out"
               onPress={() => setExplainer(EXPLAINERS.calories)}
             />
             <NavRow
-              icon="book-outline"
               label="New to calories and macros?"
               sub="5-minute guide to what these numbers mean and how to actually use them."
               onPress={() => navigation.navigate('NutritionEducation')}

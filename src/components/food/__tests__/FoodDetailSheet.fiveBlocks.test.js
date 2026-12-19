@@ -180,8 +180,10 @@ describe('(a) five blocks at open, the rest on demand', () => {
       'food-sheet-summary',
       'food-sheet-more',
       'food-sheet-meal',
-      'food-sheet-actions',
     ]);
+    // RE-PINNED (large-text audit L-010): the actions are the sheet's pinned footer, after the scroll body, so Cancel and Save
+    // stay on screen at 200% text. Still last on the sheet, no longer inside the scrolling body.
+    expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'food-sheet-actions').length).toBe(1);
     const disclosure = byLabel(tree, 'More about this food');
     expect(disclosure.props.accessibilityState).toEqual({ expanded: false });
   });

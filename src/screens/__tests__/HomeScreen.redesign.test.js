@@ -790,7 +790,7 @@ describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () =>
     // The week rings (CEO ruling C2): both, with the weigh-ins ring drawn.
     expect(byTestID(tree, 'today-week-sessions').length).toBeGreaterThan(0);
     expect(byTestID(tree, 'today-week-weighIns').length).toBeGreaterThan(0);
-    expect(text).toMatch(/Weigh-ins logged/);
+    expect(text).toMatch(/Weigh-ins/);
     // The coaching rows (D2): the latest review is a date, with no figure.
     expect(byTestID(tree, 'today-latest-review').length).toBeGreaterThan(0);
     expect(byTestID(tree, 'today-next-checkin').length).toBeGreaterThan(0);
@@ -818,7 +818,7 @@ describe('Today, redesigned: the safety states (S15, Today rows 1 and 2)', () =>
     // Row 2: the weekly facts. No weigh-in count anywhere, no weigh-ins ring, no weekly pane rows; the date-only
     // "Next check-in" and the date-only "Latest review" stay (CEO ruling D2), with no figure from the review.
     expect(byTestID(tree, 'today-week-weighIns')).toHaveLength(0);
-    expect(text).not.toMatch(/Weigh-ins logged/);
+    expect(text).not.toMatch(/Weigh-ins/);
     expect(byTestID(tree, 'evidence-panel')).toHaveLength(0);
     expect(byTestID(tree, 'today-next-checkin').length).toBeGreaterThan(0);
     expect(byTestID(tree, 'today-latest-review').length).toBeGreaterThan(0);
@@ -948,7 +948,7 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     });
     const { tree } = await mountHome({});
     const stat = byTestID(tree, 'today-week-sessions')[0];
-    expect(stat.props.accessibilityLabel).toBe('2 of 4. Plan workouts done');
+    expect(stat.props.accessibilityLabel).toBe('2 of 4. Workouts done');
   });
 
   test('D2: "Latest review" is only a COMPLETED decision (the Coach tab and the Today line agree)', async () => {

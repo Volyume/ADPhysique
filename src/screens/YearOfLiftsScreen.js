@@ -22,7 +22,10 @@ import {
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fontSize, fontWeight, spacing, radius, type, circle, withAlpha, fontFamily } from '../styles/theme';
+import { colors, fontSize, fontWeight, spacing, radius, type, circle, withAlpha, fontFamily, fontScaleCaps } from '../styles/theme';
+
+// The 96 px marquee figure is display size already: it keeps its drawn size whatever the phone's text size (L-002).
+const MARQUEE_FIXED_SCALE = 1;
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import Type from '../components/Type';
@@ -497,7 +500,8 @@ function StoryCard({ card, width }) {
 
         {card.type === 'stat' && (
           <>
-            <Text style={[styles.statValue, live.statValue]} numberOfLines={1} adjustsFontSizeToFit>
+            {/* Large text (L-002): the 96 px marquee figure is already display size, so it does not follow the phone's text scale; it also shrinks to fit. */}
+            <Text style={[styles.statValue, live.statValue]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={MARQUEE_FIXED_SCALE}>
               {card.value}
             </Text>
             <Text style={[styles.statUnit, live.statUnit]}>{card.unit}</Text>
@@ -507,7 +511,8 @@ function StoryCard({ card, width }) {
 
         {(card.type === 'intro' || card.type === 'outro') && (
           <>
-            <Text style={[styles.heroHeadline, live.heroHeadline]}>{card.headline}</Text>
+            {/* Large text (L-001): a 44 px headline stops growing at 1.3x, so its longest word fits the card at 200% text. */}
+            <Text style={[styles.heroHeadline, live.heroHeadline]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{card.headline}</Text>
             <Text style={[styles.heroSubline, live.heroSubline]}>{card.subline}</Text>
           </>
         )}

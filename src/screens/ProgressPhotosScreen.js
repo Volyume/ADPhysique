@@ -1680,18 +1680,9 @@ export default function ProgressPhotosScreen({ navigation }) {
         />
       );
     }
-    if (photos.length === 0) {
-      return (
-        <QuietEmpty
-          icon="camera-outline"
-          title="No saved photos yet"
-          // A JSX attribute string keeps "\n" as two characters; the
-          // expression form gives the real paragraph break (seen in the
-          // 2026-10-23 renders, where the screen printed "\n\n").
-          text={'Add front, back and side photos to start.\n\nPhotos show change the scale cannot.'}
-        />
-      );
-    }
+    // Design audit r8 V-074: with no photos the page already says it all (the intro line, "Add your first set", the
+    // private note and the readings row), so the second "No saved photos yet" block that repeated the intro is gone.
+    if (photos.length === 0) return null;
     // One set and no filter: the Latest set block is the whole library, so there is nothing to say under it.
     if (poseFilter === 'all' && !hasRange) return null;
     return (

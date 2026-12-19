@@ -1,6 +1,6 @@
 /**
  * The app's Switch (owner polish 18 Dec 2026): in Graphite dark on is an amber track with a graphite knob and off
- * is the #3A3A35 track with a #8A867B knob; in light the colours the caller passes are used, unchanged.
+ * is the #3A3A35 track with a #8A867B knob; in light (lead ruling, light audit T-001) on is an amber track with the ink knob and off is the grey track step with the muted knob.
  */
 import { Switch as RNSwitch } from 'react-native';
 import { create, act } from 'react-test-renderer';
@@ -32,10 +32,14 @@ describe('Switch', () => {
     expect(p.trackColor.false).toBe('#3A3A35');
     expect(p.thumbColor).toBe('#8A867B');
   });
-  test('light keeps the colours the caller passes', () => {
+  // RE-PINNED (light audit T-001): this was a pure colour-literal guard ("light uses the caller's 'x'/'y'/'z'"); light now
+  // draws the two states apart (amber on, grey off) whatever the caller passes. The F-041 knob rule is kept: ON ink, OFF muted.
+  test('light: on is an amber track with the ink knob, off is the grey track with the muted knob', () => {
     setAppearance('light');
-    const p = inner(true);
-    expect(p.trackColor).toEqual({ false: 'x', true: 'y' });
-    expect(p.thumbColor).toBe('z');
+    const on = inner(true);
+    expect(on.trackColor).toEqual({ false: '#DFE1E2', true: '#F5A623' });
+    expect(on.thumbColor).toBe('#191B1E');
+    const off = inner(false);
+    expect(off.thumbColor).toBe('#5C6269');
   });
 });

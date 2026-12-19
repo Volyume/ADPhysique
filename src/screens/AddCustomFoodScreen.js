@@ -50,6 +50,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { spacing, redesignTokens } from '../styles/theme';
 import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Button from '../components/Button';
 import SegmentedControl from '../components/SegmentedControl';
 import ModalHeader from '../components/ModalHeader';
@@ -83,6 +84,8 @@ import CollapsibleSection from '../components/CollapsibleSection';
 const UNSURE_DOT_SIZE = 8;
 
 export default function AddCustomFoodScreen({ navigation, route }) {
+  // Large text (L-025): paired number fields stack, one full-width field to a line.
+  const largeText = useStackAtLargeText();
   const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
   const userId = user?.id;
   const toast = useToast();
@@ -754,11 +757,11 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           || _unsure('fibre100g', fibre)) ? (
           <Type role="sub" tone="muted" style={styles.note}>The figures marked with a dot were hard to read. Check them before you save.</Type>
         ) : null}
-        <View style={styles.row}>
+        <View style={[styles.row, styles.rowFirst, largeText && styles.rowLarge]}>
           <NumField label="Calories" value={kcal} onChange={setKcal} suffix="kcal" unsure={_unsure('kcal100g', kcal)} error={errKcal} />
           <NumField label="Protein" value={protein} onChange={setProtein} suffix="g" unsure={_unsure('protein100g', protein)} error={errProtein} />
         </View>
-        <View style={styles.row}>
+        <View style={[styles.row, largeText && styles.rowLarge]}>
           <NumField label="Carbs" value={carbs} onChange={setCarbs} suffix="g" unsure={_unsure('carbs100g', carbs)} error={errCarbs} />
           <NumField label="Fat" value={fat} onChange={setFat} suffix="g" unsure={_unsure('fat100g', fat)} error={errFat} />
         </View>
@@ -767,7 +770,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           <Type role="sub" tone="muted" style={styles.note}>A macro left blank is saved as 0 g.</Type>
         ) : null}
         <NumField label="Fibre (optional)" value={fibre} onChange={setFibre} suffix="g" unsure={_unsure('fibre100g', fibre)} error={errFibre} />
-        <View style={styles.row}>
+        <View style={[styles.row, largeText && styles.rowLarge]}>
           <NumField label="Sugars (optional)" value={sugars} onChange={setSugars} suffix="g" error={errSugars} />
           <NumField label="Salt (optional)" value={salt} onChange={setSalt} suffix="g" error={errSalt} />
         </View>
@@ -873,7 +876,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           <Button
             title="Save the food"
             accessibilityLabel={isRecipePick ? 'Save the food without adding it to the recipe' : 'Save the food without adding it to the diary'}
-            variant="secondary"
+            variant="tertiary"
             size="lg"
             loading={busyOnly}
             disabled={!canSave || busyLog}
@@ -1032,6 +1035,7 @@ function Field({ label, value, onChange, placeholder, autoFocus }) {
 }
 
 function NumField({ label, value, onChange, suffix, unsure, error }) {
+  const stackedField = useStackAtLargeText();
   // CP-10 batch D (2026-07-10): same rationale as Field above, own useTheme()
   // call rather than prop-drilling.
   const t = useTheme();
@@ -1057,7 +1061,7 @@ function NumField({ label, value, onChange, suffix, unsure, error }) {
       accessibilityHint={unsure ? 'Hard to read. Check this value.' : undefined}
       well
       error={error}
-      containerStyle={[styles.field, styles.numField]}
+      containerStyle={[styles.field, stackedField ? styles.numFieldStacked : styles.numField]}
       fieldStyle={unsure && styles.numWrapUnsure}
       trailing={<Type role="detail" tone="muted">{suffix}</Type>}
     />
@@ -1082,7 +1086,12 @@ const styles = StyleSheet.create({
   microsWrap: { marginTop: spacing.lg },
   field: { marginBottom: spacing.md },
   numField: { flex: 1 },
+  numFieldStacked: { flex: 0, alignSelf: 'stretch' },
   row: { flexDirection: 'row', gap: spacing.md },
+  rowLarge: { flexDirection: 'column', gap: 0 },
+  // T-014: air between the basis chips and the first field's label.
+  // Design audit r8 V-059: the basis chips are a choice that frames the figures, so they sit a section's 24 above them.
+  rowFirst: { marginTop: spacing.xl },
   // A figure the label scan could not read: the heavier edge is the second cue, the dot beside the
   // label is the first (a mark that is not only a colour, D230 R15).
   numWrapUnsure: { borderWidth: 2 },

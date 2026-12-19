@@ -84,8 +84,9 @@ describe('D139 item 2: "Adjust training plan" only with an active plan', () => {
   // only with an active plan (with none there is nothing for it to adjust), the plan library and "Create your own"
   // are doors in both states (F-155: the library used to be a different door, "Browse plans", with no plan).
   test('Adjust training plan renders only with an active plan; the library and Create your own always', () => {
-    expect(source).toMatch(/\{activePlan \? \(\s*<NavRow first label="Adjust training plan"/);
-    expect(source).toMatch(/\{activePlan \? <NavRow label="Plan library"/);
+    // RE-POINTED (design audit r8 V-012): Manage programme is two panels now, "Programme" and "Library and setup".
+    expect(source).toMatch(/<NavRow first label="Adjust training plan"/);
+    expect(source).toMatch(/<NavRow first label="Plan library"/);
     expect(source).toMatch(/<NavRow label="Create your own"/);
     expect(source).not.toMatch(/ACTION_CARDS_PRO_SWITCH|const actionCards/);
   });

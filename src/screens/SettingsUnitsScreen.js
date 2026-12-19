@@ -21,8 +21,9 @@ import * as haptics from '../lib/haptics';
 // "kg" and "lb". Display labels only: the stored values ('st', 'kg', 'lbs')
 // and every conversion are exactly as they were.
 export const BODY_WEIGHT_UNIT_OPTIONS = [
-  { value: 'st', label: 'Stone' },
+  // Design audit r8 V-108: UK order, kg then stone then lb.
   { value: 'kg', label: 'kg' },
+  { value: 'st', label: 'Stone' },
   { value: 'lbs', label: 'lb' },
 ];
 const GYM_UNIT_OPTIONS = [

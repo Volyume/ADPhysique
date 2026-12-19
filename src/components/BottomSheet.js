@@ -47,7 +47,7 @@
  * counter, why not a boolean, why the wrapper never hides the sheet itself).
  */
 
-import { useCallback, useEffect, useMemo, useRef, createContext } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, createContext } from 'react';
 
 // Any TextField rendered inside a sheet must use gorhom's own
 // BottomSheetTextInput (library requirement): a plain TextInput inside a
@@ -55,7 +55,7 @@ import { useCallback, useEffect, useMemo, useRef, createContext } from 'react';
 // keyboard dismisses after every keystroke (founder-reported, 2026-07-10).
 // TextField consumes this context to pick the right input primitive.
 export const InsideBottomSheetContext = createContext(false);
-import { BackHandler, Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import { BackHandler, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
   BottomSheetModal, BottomSheetView, BottomSheetScrollView, BottomSheetBackdrop,
 } from '@gorhom/bottom-sheet';
@@ -101,8 +101,12 @@ export default function BottomSheet({
   // Extra style merged onto the sheet panel background.
   sheetStyle,
   contentContainerStyle,
+  // A pinned footer (large-text audit L-010): drawn under the scroll area, always on screen, so a sheet's main action
+  // never sits below the fold at 200% text. Only with `scroll`; the scroll area gives up the footer's measured height.
+  footer,
   accessibilityLabel,
 }) {
+  const [footerHeight, setFooterHeight] = useState(0);
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
@@ -390,10 +394,10 @@ export default function BottomSheet({
   const Body = scroll ? BottomSheetScrollView : BottomSheetView;
   const bodyProps = scroll
     ? {
-      style: [styles.scroll, { maxHeight: numericScrollMaxHeight }],
+      style: [styles.scroll, { maxHeight: Math.max(160, numericScrollMaxHeight - (footer ? footerHeight : 0)) }],
       contentContainerStyle: [
         styles.scrollContent,
-        { paddingHorizontal: gutter, paddingTop: topPadding, paddingBottom: bottomPadding },
+        { paddingHorizontal: gutter, paddingTop: topPadding, paddingBottom: footer ? spacing.md : bottomPadding },
         contentContainerStyle,
       ],
       showsVerticalScrollIndicator: true,
@@ -424,11 +428,30 @@ export default function BottomSheet({
       android_keyboardInputMode={keyboardAvoiding ? 'adjustResize' : 'adjustPan'}
       accessibilityLabel={accessibilityLabel}
     >
-      <Body {...bodyProps}>
-        <InsideBottomSheetContext.Provider value>
-          {children}
-        </InsideBottomSheetContext.Provider>
-      </Body>
+      {scroll && footer ? (
+        <BottomSheetView>
+          <Body {...bodyProps}>
+            <InsideBottomSheetContext.Provider value>
+              {children}
+            </InsideBottomSheetContext.Provider>
+          </Body>
+          <View
+            testID="sheet-footer"
+            onLayout={(e) => setFooterHeight(Math.round(e.nativeEvent.layout.height))}
+            style={{ paddingLeft: gutter, paddingRight: gutter, paddingBottom: bottomPadding, paddingTop: spacing.sm }}
+          >
+            <InsideBottomSheetContext.Provider value>
+              {footer}
+            </InsideBottomSheetContext.Provider>
+          </View>
+        </BottomSheetView>
+      ) : (
+        <Body {...bodyProps}>
+          <InsideBottomSheetContext.Provider value>
+            {children}
+          </InsideBottomSheetContext.Provider>
+        </Body>
+      )}
     </BottomSheetModal>
   );
 }

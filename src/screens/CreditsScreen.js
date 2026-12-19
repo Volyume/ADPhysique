@@ -60,8 +60,7 @@ export default function CreditsScreen() {
           </Text>
           <TouchableOpacity style={[styles.linkButton, live.linkButton]} onPress={() => openUrl('https://world.openfoodfacts.org/')} accessibilityRole="link" accessibilityLabel="Open Food Facts website">
             <Ionicons name="open-outline" size={iconSize.sm} color={t.colors.textSecondary} />
-            <Text style={[styles.link, live.link]}>world.openfoodfacts.org</Text>
-            <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
+            <Text style={[styles.link, live.link]}>Open Food Facts website</Text>
           </TouchableOpacity>
         </Card>
 
@@ -77,7 +76,6 @@ export default function CreditsScreen() {
           <TouchableOpacity style={[styles.linkButton, live.linkButton]} onPress={() => openUrl('https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid')} accessibilityRole="link" accessibilityLabel="CoFID dataset on gov.uk">
             <Ionicons name="open-outline" size={iconSize.sm} color={t.colors.textSecondary} />
             <Text style={[styles.link, live.link]}>gov.uk · CoFID</Text>
-            <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
           </TouchableOpacity>
         </Card>
 
@@ -93,7 +91,6 @@ export default function CreditsScreen() {
           <TouchableOpacity style={[styles.linkButton, live.linkButton]} onPress={() => openUrl('https://fdc.nal.usda.gov/')} accessibilityRole="link" accessibilityLabel="USDA FoodData Central website">
             <Ionicons name="open-outline" size={iconSize.sm} color={t.colors.textSecondary} />
             <Text style={[styles.link, live.link]}>fdc.nal.usda.gov</Text>
-            <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
           </TouchableOpacity>
         </Card>
 

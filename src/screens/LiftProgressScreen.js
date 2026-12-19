@@ -28,18 +28,14 @@ import SetLockup from '../components/SetLockup';
 import { Divider, PageSideContext, usePageSide } from '../components/Page';
 import { SkeletonRow } from '../components/Skeleton';
 import VolyumeChart from '../components/VolyumeChart';
-import { GLOSSARY } from '../lib/coachGlossary';
 import { getCompletedWorkoutSets, getExerciseLookup, getLatestBodyWeight } from '../lib/database';
-import { buildLiftProgressRows, buildExerciseMetricSeries, derivePRIndices, seriesDeltaPct } from '../lib/liftProgress';
-import { computeStrengthLifts } from '../lib/progress/pillars';
-import GettingStronger from '../components/progress/GettingStronger';
-import { buildLoadSemanticsById, muscleDisplayName } from '../lib/algorithms';
+import { buildLiftProgressRows, buildExerciseMetricSeries, seriesDeltaPct } from '../lib/liftProgress';
+import { buildLoadSemanticsById } from '../lib/algorithms';
 import { getStrengthLevel, summariseStrengthStanding, matchStandardKey } from '../lib/strengthStandards';
 import { describeSet } from '../lib/sessionSetFormat';
 import { buildWeeklyLoadSeries, getWeeklyLoadWindow, DEFAULT_LOAD_WEEKS } from '../lib/progressSeries';
 import { formatNumber, isPoundUnit, kg, loadIn, loadTotal, unitLabel } from '../lib/format';
 import { joinSep, plural } from '../lib/displayFormat';
-import Sparkline from '../components/Sparkline';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
@@ -143,10 +139,6 @@ const METRIC_HEADLINE = {
   volume: { label: 'total lifted', isWeight: true },
 };
 
-// A label's words stay together ("Est. max" never breaks to "Est." over "max",
-// F-243 at 200% text): the pieces are joined with a no-break space.
-const noBreak = (text) => String(text).replace(/ /g, ' ');
-
 // At the shared large-text scale and over (hooks/useStackAtLargeText.js), two lines hold only a few words, so a
 // lift name may take two more (the same rule ClampedName applies to a name).
 
@@ -180,7 +172,6 @@ export default function LiftProgressScreen({ navigation }) {
   const [strengthLevels, setStrengthLevels] = useState({});
   // LOC-742 Step 6 (review items 48 and 55): the same pass the Progress tab's
   // Strength headline reads, so the "Getting stronger" count and its list agree.
-  const [strengthPass, setStrengthPass] = useState(null);
   // Campaign 23 (§20/§27): the Training Load hero + its 8-week chart demoted
   // off the Progress landing into this drilldown, Monday-anchored (§6, IA-2:
   // the landing's rolling-week hero used to disagree with the Monday-
@@ -219,7 +210,6 @@ export default function LiftProgressScreen({ navigation }) {
 
     if (!user?.id) {
       setRows([]);
-      setStrengthPass(null);
       setMetricSeries(new Map());
       setBodyWeight(null);
       setStrengthLevels({});
@@ -243,7 +233,6 @@ export default function LiftProgressScreen({ navigation }) {
       const exercises = lookup?.rows ?? [];
       const builtRows = buildLiftProgressRows(sets, lookup);
       setRows(builtRows);
-      setStrengthPass(computeStrengthLifts(sets, lookup ?? {}, { windowDays: 30 }));
       // Recompute the alternate metric series from the same sets, so the
       // metric switcher has every lens ready without a reload. Pass an
       // exercise-type map so distance/duration exercises (which reuse the
@@ -328,7 +317,6 @@ export default function LiftProgressScreen({ navigation }) {
       if (!isCurrentRequest()) return false;
       logError('LiftProgressScreen.loadData', e);
       setRows([]);
-      setStrengthPass(null);
       setMetricSeries(new Map());
       setBodyWeight(null);
       setStrengthLevels({});
@@ -447,16 +435,23 @@ export default function LiftProgressScreen({ navigation }) {
 
   // The headline, then the title of the list the rows below belong to. The
   // controls are NOT here: they are fixed above the list (see `filters`).
-  const header = (
-    <View>
-      {t.redesign && strengthPass ? (
-        <GettingStronger pass={strengthPass} units={units} navigation={navigation} />
-      ) : null}
-      {rows.length > 0 ? (
-        <SectionLabel variant="title" heading style={styles.listTitle}>{listTitle}</SectionLabel>
-      ) : null}
+  // Design audit r8 V-075/V-076: the "Getting stronger" block listed the same lifts as "All lifts" below it, so it is
+  // gone from this screen (the Progress tab keeps its Strength headline); "Recent bests" is the filter for it. The
+  // trend control sits on the list's own heading row instead of a third, differently sized chip beside the filters.
+  const header = rows.length > 0 ? (
+    <View style={styles.listHead}>
+      <SectionLabel variant="title" heading style={styles.listTitle}>{listTitle}</SectionLabel>
+      <Press
+        label={`Trend shown: ${currentMetric.label}. Change`}
+        onPress={openMetricMenu}
+        style={[styles.metricControl, t.redesign ? selectedChoice(t, false, { horizontal: space.md, vertical: space.sm }).box : null]}
+        testID="lift-metric-control"
+      >
+        <Type role="label">{currentMetric.label}</Type>
+        <Icon name="chevron-down" role="inline" color={t.colors.textMuted} />
+      </Press>
     </View>
-  );
+  ) : null;
 
   // Below the list (F-239): where you stand overall behind one disclosure row,
   // then the Campaign 23 "Weight lifted" hero (the demoted Training Load hero
@@ -504,17 +499,6 @@ export default function LiftProgressScreen({ navigation }) {
           onChange={setFilter}
           accessibilityLabel="Lift filter"
         />
-        {/* Design audit 2026-12-19 (#54): the metric control wears the same chip box as its two neighbours (the kit's
-            unselected choice), with a down chevron because it opens a menu, not a bare text dropdown. */}
-        <Press
-          label={`Trend shown: ${currentMetric.label}. Change`}
-          onPress={openMetricMenu}
-          style={[styles.metricControl, t.redesign ? selectedChoice(t, false, { horizontal: space.md, vertical: space.sm }).box : null]}
-          testID="lift-metric-control"
-        >
-          <Type role="label">{currentMetric.label}</Type>
-          <Icon name="chevron-down" role="inline" color={t.colors.textMuted} />
-        </Press>
       </View>
     </View>
   ) : null;
@@ -617,18 +601,12 @@ function LiftRow({
 }) {
   const t = useTheme();
   const { fontScale } = useWindowDimensions();
-  const muscle = item.primaryMuscle
-    ? (muscleDisplayName(item.primaryMuscle))
-    : null;
   // The sparkline series for the selected metric. 'e1rm' is the
   // default best-set trend already on the row; the other lenses come
   // from the recomputed per-exercise series. Falls back to the row's
   // own trend so a row never renders blank.
   const nonE1rmSeries = metric === 'e1rm' ? null : metricSeries.get(item.exerciseId)?.[metric];
   const hasNonE1rmSeries = Array.isArray(nonE1rmSeries) && nonE1rmSeries.length > 0;
-  const series = metric === 'e1rm'
-    ? item.trend
-    : (nonE1rmSeries ?? item.trend);
   // Item 7 (campaign 2026-07-10): the headline numeral + label now
   // track the selected metric lens, same fallback as the sparkline
   // above -- an exercise with no computed series for this lens (e.g.
@@ -650,18 +628,13 @@ function LiftRow({
   const showBadge = headlineMetric === 'e1rm'
     ? (badgeDeltaPct != null && item.sessions > 1)
     : (badgeDeltaPct != null);
-  // Item 10: PR markers on whichever lens the row is currently
-  // showing, same series the sparkline itself draws.
-  const prIndices = derivePRIndices(series);
 
   // F-230: the last session's top set, described by the one set formatter.
   const lastSet = item.latestWeight > 0 && item.latestReps > 0
     ? describeSet({ weight: item.latestWeight, reps: item.latestReps }, units, 'weight_reps')
     : null;
-  const detailStyle = StyleSheet.flatten(designRole('detail', t.colors.textSecondary).style);
   const valueStyle = StyleSheet.flatten(designRole('value', t.colors.textPrimary).style);
   const meta = joinSep(
-    muscle,
     `${item.sessions} ${plural(item.sessions, 'session')}`,
     safeDate(item.lastTrainedAt) ? `last ${safeFormatDate(item.lastTrainedAt, 'd MMM')}` : null,
   );
@@ -687,55 +660,25 @@ function LiftRow({
         ].filter(Boolean).join(', ')}
         accessibilityHint="Long press for options"
       >
+        {/* Design audit r8 V-075: name, ONE muted sub line, the value over its change, a chevron. No sparkline, no
+            "Last time" line (the exercise screen has the history), so a row is two lines at 360 as at 412. */}
         <View style={styles.rowMain}>
           <Type role="label" numberOfLines={nameLines}>{item.name}</Type>
           {meta ? <Type role="detail" tone="muted">{meta}</Type> : null}
-          {lastSet ? (
-            <Type role="detail" tone="muted">
-              {'Last time '}
-              {lastSet.load ? (
-                <SetLockup weight={lastSet.load.weight} reps={lastSet.load.reps} units={units} style={detailStyle} />
-              ) : lastSet.text}
+        </View>
+        <View style={styles.rowValue}>
+          {headlineMeta.isWeight
+            ? (Number(headlineValue) > 0
+              ? <SetLockup weight={headlineMetric === 'volume' ? Math.round(headlineValue) : headlineValue} units={units} style={valueStyle} />
+              : <Type role="value">{kg(0, { units })}</Type>)
+            : <Type role="value">{headlineValue}</Type>}
+          {showBadge ? (
+            <Type role="detail" style={{ color: deltaColor }}>
+              {`${badgeDeltaPct > 0 ? '+' : ''}${badgeDeltaPct}%`}
             </Type>
           ) : null}
-          <View style={styles.statRow}>
-            {/* T24/O20: the total-lifted lens can run into five figures
-                (kg), so it gets an en-GB thousands separator; the other
-                lenses are unaffected. */}
-            {headlineMeta.isWeight
-              ? (Number(headlineValue) > 0
-                ? <SetLockup weight={headlineMetric === 'volume' ? Math.round(headlineValue) : headlineValue} units={units} style={valueStyle} />
-                : <Type role="value">{kg(0, { units })}</Type>)
-              : <Type role="value">{headlineValue}</Type>}
-            <Type role="detail" tone="muted">{noBreak(headlineMeta.label)}</Type>
-            {/* U-D-3: plain-English gloss for estimated 1RM on the row.
-                Only meaningful for the e1RM lens itself. */}
-            {headlineMetric === 'e1rm' && <InfoTooltip text={GLOSSARY.estMax} />}
-            {/* T24/O20: plain-English gloss for the total-lifted lens.
-                Kept as an inline string, not GLOSSARY.volume -- that
-                entry describes the app's OTHER "Volume" (weekly hard
-                sets), a different concept from a session total. */}
-            {headlineMetric === 'volume' && (
-              <InfoTooltip text="Total weight moved: each set's weight times reps, added up." />
-            )}
-            {showBadge && (
-              <Type role="detail" style={{ color: deltaColor }}>
-                {`${badgeDeltaPct > 0 ? '+' : ''}${badgeDeltaPct}% since first log`}
-              </Type>
-            )}
-          </View>
         </View>
-        <View style={styles.rowTrend}>
-          {/* U-D-4: with only 1 to 2 points a sparkline reads as a near-flat
-              line; show an encouragement "building" hint instead until a
-              real trend exists (3+ points). */}
-          {(series?.length ?? 0) > 2 ? (
-            <Sparkline data={series} width={84} height={34} color={trendColor(t, item.deltaPct)} highlightIndices={prIndices} />
-          ) : (
-            <Type role="detail" tone="muted" style={styles.building}>Building</Type>
-          )}
-          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
-        </View>
+        <Icon name="chevron" role="inline" color={t.colors.textMuted} />
       </Press>
     </AnimatedEntrance>
   );
@@ -914,7 +857,7 @@ const styles = StyleSheet.create({
   // One row: the two filter chips and the single trend control. It wraps whole
   // at large text, never clips; every control is at least 48 dp tall.
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: space.sm },
-  filterChips: { flex: 2, minWidth: 200 },
+  filterChips: { flex: 1 },
   chipTarget: { minHeight: touchTarget.minimum },
   metricControl: {
     flexDirection: 'row',
@@ -925,7 +868,8 @@ const styles = StyleSheet.create({
   },
 
   // ── The list ──
-  listTitle: { marginTop: space.sm, marginBottom: space.xs },
+  listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, marginTop: space.md, marginBottom: space.md },
+  listTitle: { flexShrink: 1 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -939,8 +883,7 @@ const styles = StyleSheet.create({
   panelFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
   panelLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.xs, rowGap: space.hair, marginTop: space.xs },
-  rowTrend: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  building: { width: 84, textAlign: 'center' },
+  rowValue: { alignItems: 'flex-end', flexShrink: 0, gap: space.hair },
 
   // ── Below the list ──
   footer: { paddingTop: space.lg },

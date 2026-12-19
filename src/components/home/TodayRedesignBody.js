@@ -50,7 +50,16 @@ export default function TodayRedesignBody({
       {loadError && !loading ? (
         <TodayAttentionRow text={LOAD_ERROR_TEXT} actionLabel="Try again" onPress={onRetry ?? undefined} accessibilityLabel="Some of Today did not load. Try again." testID="today-load-error" />
       ) : null}
-      {line ? <View style={styles.lineTop}><TodayLine item={line} testID="today-line" /></View> : null}
+      {/* Design audit r8 V-001: when both a "needs you" line and an offer are showing, they read as ONE quiet block (one
+          panel, a hairline between, each keeping its own cross) instead of two banners a screen apart. Which of them
+          shows is still the arbiter's call; this only places them. */}
+      {line && offer ? (
+        <View style={[styles.lineTop, styles.group]} testID="today-banner-group">
+          <TodayLine item={line} testID="today-line" />
+          <View style={styles.groupRule} />
+          {offer}
+        </View>
+      ) : line ? <View style={styles.lineTop}><TodayLine item={line} testID="today-line" /></View> : null}
       {loading ? (
         <View style={styles.skeleton}>
           <SkeletonCard height={64} />
@@ -59,7 +68,7 @@ export default function TodayRedesignBody({
       ) : null}
       {hero ? <View style={line ? styles.afterLine : styles.top}>{hero}</View> : null}
       {weighIn ? <View style={styles.gap}>{weighIn}</View> : null}
-      {offer ? <View style={styles.gap}>{offer}</View> : null}
+      {offer && !line ? <View style={styles.gap}>{offer}</View> : null}
       {plateau ? <View style={styles.gap}>{plateau}</View> : null}
       {community ? <View style={styles.gap}>{community}</View> : null}
       {/* Each block is a heading and one panel; the section gap alone separates them (no rule on the page). */}
@@ -75,6 +84,8 @@ export default function TodayRedesignBody({
 const styles = StyleSheet.create({
   top: { marginTop: pv.space.tabTitleToContent - pv.space.eyebrowRowInset },
   lineTop: { marginTop: pv.space.xs },
+  group: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, overflow: 'hidden' },
+  groupRule: { height: StyleSheet.hairlineWidth, backgroundColor: pv.color.lineInPanel, marginHorizontal: pv.space.lg },
   afterLine: { marginTop: pv.space.lg },
   gap: { marginTop: pv.space.lg },
   gapLg: { marginTop: pv.space.sectionGap },

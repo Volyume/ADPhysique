@@ -698,6 +698,16 @@ function renderNode(node, ctx, forceInlineText) {
     return `<div style="${cssToString(css)}">${renderChildren(node.children, ctx)}</div>`;
   }
 
+  // The native spinner (ActivityIndicator is a host node in the jest mock): a still ring, not the unknown-type label
+  // the converter prints on anything it cannot draw (the label read as app text on the scan frame, audit r8 V-060).
+  if (type === 'ActivityIndicator') {
+    const size = node.props.size === 'large' ? 36 : 20;
+    const colour = (typeof node.props.color === 'string' && node.props.color) || '#888888';
+    const css = mapContainerCss(flattenStyle(node.props.style));
+    css.width = `${size}px`; css.height = `${size}px`; css['box-sizing'] = 'border-box'; css['border-radius'] = '50%';
+    css.border = `2px solid ${colour}`; css['border-top-color'] = 'transparent';
+    return `<div style="${cssToString(css)}"></div>`;
+  }
   if (type === 'Ionicons') return renderIonicons(node, ctx);
   if (type === 'Image') return renderImage(node, ctx);
   if (type === 'Switch') return renderSwitch(node, ctx);

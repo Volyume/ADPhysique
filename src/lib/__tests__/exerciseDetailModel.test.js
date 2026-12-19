@@ -184,7 +184,7 @@ describe('entry point focus', () => {
   test('the best-set strip captions the session\'s best set', () => {
     const f = resolveFocus(history, { session: 'latest', source: 'best' });
     expect(f.setIndex).toBe(1);
-    expect(f.caption).toBe('Best set of this session');
+    expect(f.caption).toBe('Best set');
   });
 
   test('a session by workout id opens that session with no set captioned', () => {

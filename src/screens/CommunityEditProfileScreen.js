@@ -38,15 +38,15 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, StyleSheet, ScrollView, Pressable, useWindowDimensions } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import BackHeader from '../components/BackHeader';
 import { PageHeader, usePageSide } from '../components/Page';
 import Button from '../components/Button';
-import Chip from '../components/Chip';
 import ChipRow from '../components/ChipRow';
+import { COMMUNITY_DISCIPLINE_CHIP_LABELS } from '../lib/community/validation';
 import Type from '../components/Type';
 import TextField from '../components/TextField';
 import ProfileAvatarMark from '../components/ProfileAvatarMark';
@@ -101,6 +101,7 @@ const REFUSALS = {
 
 export default function CommunityEditProfileScreen({ navigation, route }) {
   const t = useTheme();
+  const { width: screenWidth } = useWindowDimensions();
   const side = usePageSide();
   const toast = useToast();
   const { me, loading: meLoading, refresh } = useCommunityMe();
@@ -567,17 +568,19 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                 <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
                   Optional. Pick what fits, and people who train like you can find you.
                 </Text>
-                <View style={styles.chips} accessibilityLabel="What you train for">
-                  {COMMUNITY_DISCIPLINE_KEYS.map((key) => (
-                    <Chip
-                      key={key}
-                      label={COMMUNITY_DISCIPLINE_LABELS[key]}
-                      selected={disciplineKeys.includes(key)}
-                      accessibilityRole="checkbox"
-                      onPress={() => toggleDiscipline(key)}
-                    />
-                  ))}
-                </View>
+                {/* Design audit r8 V-134: the same equal-width grid as Join (2 across at 360 and under, 3 at 412). */}
+                <ChipRow
+                  multi
+                  columns={screenWidth < 400 ? 2 : 3}
+                  accessibilityLabel="What you train for"
+                  options={COMMUNITY_DISCIPLINE_KEYS.map((key) => ({
+                    value: key,
+                    label: COMMUNITY_DISCIPLINE_CHIP_LABELS[key] ?? COMMUNITY_DISCIPLINE_LABELS[key],
+                    accessibilityLabel: COMMUNITY_DISCIPLINE_LABELS[key],
+                  }))}
+                  value={disciplineKeys}
+                  onChange={toggleDiscipline}
+                />
               </BandBody>
             </Band>
             <BandGap />
@@ -615,15 +618,6 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             <Band>
               <BandBody style={styles.actionsBody}>
                 <Button
-                  variant="primary"
-                  title="Save"
-                  disabled={handleBlocksSave}
-                  disabledReason={handleBlocksSave ? 'Pick an available username to save' : undefined}
-                  loading={busy}
-                  onPress={save}
-                  accessibilityLabel="Save profile"
-                />
-                <Button
                   variant="destructive"
                   size="sm"
                   fullWidth={false}
@@ -636,6 +630,20 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
           </>
         )}
       </ScrollView>
+      {/* Design audit r8 V-134: Save is pinned, so it is on screen however far the form is scrolled. */}
+      {meLoading ? null : (
+        <View style={[styles.footer, { paddingHorizontal: side, backgroundColor: t.colors.background }]}>
+          <Button
+            variant="primary"
+            title="Save"
+            disabled={handleBlocksSave}
+            disabledReason={handleBlocksSave ? 'Pick an available username to save' : undefined}
+            loading={busy}
+            onPress={save}
+            accessibilityLabel="Save profile"
+          />
+        </View>
+      )}
       </PageHeader>
 
       <GymDetailSheet
@@ -656,10 +664,10 @@ const AVATAR_PICK = 48;
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
   preset: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   noteBody: { paddingBottom: spacing.md, paddingTop: spacing.xs },
   actionsBody: { paddingTop: spacing.md },
+  footer: { paddingTop: spacing.md, paddingBottom: spacing.md },
   removeGym: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
 });

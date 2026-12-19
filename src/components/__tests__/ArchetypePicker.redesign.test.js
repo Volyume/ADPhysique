@@ -86,9 +86,11 @@ describe('ArchetypePicker, redesigned', () => {
     expect(cardWidths(tree)).toEqual(ARCHETYPE_OPTIONS.map(() => '48%'));
   });
 
-  test('a title wider than half a card goes to one column at ANY text size, not only from 1.3x', () => {
+  // RE-PINNED (design audit r8 V-163, lead ruling: two columns at both widths): a long title wraps whole inside its
+  // half card; only large text stacks. titlesNeedOneColumn stays exported and pure.
+  test('a narrow grid at normal text keeps two columns (the title wraps inside its card)', () => {
     const tree = mount(240, 1);
-    expect(cardWidths(tree)).toEqual(ARCHETYPE_OPTIONS.map(() => '100%'));
+    expect(cardWidths(tree)).toEqual(ARCHETYPE_OPTIONS.map(() => '48%'));
   });
 
   test('every style title is drawn whole and has no line limit', () => {

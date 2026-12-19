@@ -1391,9 +1391,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           actionLabel={isRecipePick ? 'Search for a food' : 'Scan a barcode'}
           onAction={isRecipePick ? () => setSearchFocusKey((k) => k + 1) : () => navigation.navigate('ScanBarcode', { mealSlot, entryDate })}
           actionAccessibilityLabel={isRecipePick ? 'Search for a food' : 'Scan a barcode'}
-          secondaryLabel={isRecipePick ? undefined : 'Search for a food'}
-          onSecondary={isRecipePick ? undefined : () => setSearchFocusKey((k) => k + 1)}
-          secondaryAccessibilityLabel="Search for a food"
+          // Design audit r8 V-057: no second "Search for a food" door; the search box is on the line above it.
         />
       );
     }
@@ -1519,9 +1517,14 @@ export default function FoodSearchScreen({ navigation, route }) {
 
       {/* LOC-1198 (R143, the approved nutrition-search-default frame): the five tabs are one left-aligned
           row that wraps when the text size needs it, never a sideways scroll that hides a tab off screen. */}
-      <View
+      {/* Design audit r8 V-056: five tabs do not fit one row at 360 with "My foods" kept, so the strip is one
+          horizontal scroll with no wrapping (the fifth tab used to drop to a row of its own); at 412 they share the row. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
         accessibilityRole="tablist"
-        style={[styles.tabBar, styles.tabBarContent, { borderBottomColor: t.colors.borderSubtle, paddingHorizontal: side }]}
+        style={[styles.tabBar, { borderBottomColor: t.colors.borderSubtle }]}
+        contentContainerStyle={[styles.tabBarContent, { paddingHorizontal: side }]}
       >
         {/* The approved tab strip: a label with a rule under the chosen one. Still a tab strip
             (role tab, selected state), each tab a full 48 dp target, the chosen one in SemiBold
@@ -1541,7 +1544,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             <View style={[styles.tabUnderline, activeTab === tab.key && { backgroundColor: t.colors.textPrimary }]} />
           </Press>
         ))}
-      </View>
+      </ScrollView>
 
       {dateLine ? <Type role="sub" tone="muted" style={[styles.dateLine, { paddingHorizontal: side }]}>{dateLine}</Type> : null}
 
@@ -1789,10 +1792,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   tabBarContent: {
+    flexGrow: 1,
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    columnGap: spacing.md,
+    columnGap: spacing.lg,
   },
   // Every tab is at least the 48 dp touch target by its own height, the label centred and
   // the rule on the bottom edge.
@@ -1803,7 +1806,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     flexGrow: 1,
-    flexBasis: 'auto',
+    flexShrink: 0,
   },
   tabUnderline: {
     alignSelf: 'stretch',

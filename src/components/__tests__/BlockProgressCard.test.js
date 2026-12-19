@@ -55,13 +55,16 @@ function render(props) {
 }
 
 describe('the header names what the rows count and when (CS-8)', () => {
-  test('with a plan position: "Sets done so far this plan week · 2 of 4 sessions done"', () => {
+  // RE-PINNED (layout/copy, design audit r8 V-077): the heading is the one short phrase and the sessions count is a muted
+  // line inside the panel, no longer joined to the heading with a middle dot (it wrapped to two lines at 360).
+  test('with a plan position: heading "Sets done so far this plan week" and a muted "2 of 4 sessions done" line', () => {
     const all = texts(render({ currentMesoWeek: { weekIndex: 2, plannedWeeks: 6 }, planWeek: { done: 2, required: 4 } }));
-    expect(all).toContain('Sets done so far this plan week · 2 of 4 sessions done');
+    expect(all).toContain('Sets done so far this plan week');
+    expect(all).toContain('2 of 4 sessions done');
   });
 
   test('a single required session is singular; none done is "0 of 1 session done"', () => {
-    expect(texts(render({ planWeek: { done: 0, required: 1 } }))).toContain('Sets done so far this plan week · 0 of 1 session done');
+    expect(texts(render({ planWeek: { done: 0, required: 1 } }))).toContain('0 of 1 session done');
   });
 
   test('with no readable plan the sessions clause is left out, never guessed', () => {

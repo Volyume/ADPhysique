@@ -30,7 +30,7 @@ export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
   const items = [
     // weeklyWorkoutCount's own figure (value, label, ring), the same one Progress draws.
     sessions ? { key: 'sessions', value: sessions.value, label: sessions.label, ring: sessions.ring } : null,
-    weighIns ? { key: 'weighIns', value: `${weighIns.done} of ${weighIns.of}`, label: 'Weigh-ins logged', ring: [weighIns.done, weighIns.of] } : null,
+    weighIns ? { key: 'weighIns', value: `${weighIns.done} of ${weighIns.of}`, label: 'Weigh-ins', ring: [weighIns.done, weighIns.of] } : null,
   ].filter(Boolean);
   if (items.length === 0) return null;
   // The one Stats part Progress draws too (progress/PageParts.js): same ring, same rule, same spacing.
@@ -71,50 +71,43 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
   const [briefOpen, setBriefOpen] = useState(false);
   if (!latestReview && !nextCheckIn && !block) return null;
   const briefHere = !!(brief && latestReview);
-  const rows = !!(latestReview || nextCheckIn);
   return (
     <View testID="today-coaching">
-      {/* Design audit 2026-12-19 (#10): with no review and no check-in, the block line was the heading's link with
-          nothing under the heading. It is then the section's one row instead, the same door. */}
-      <SectionHeader title="Coaching" linkLabel={rows ? block?.line : undefined} onLinkPress={rows ? block?.onPress : undefined} />
-      {!rows && block ? (
-        <TodayPanel style={styles.underHead}>
-          <TodayRow first inPanel label={block.line} onPress={block.onPress} testID="today-coaching-block" />
-        </TodayPanel>
-      ) : null}
-      {rows ? (
+      {/* Design audit r8 V-003: one anatomy in every state. The heading carries no link; the training-block line is the
+          panel's first row (the same door, the block-shape sheet), then the review and check-in rows when they exist. */}
+      <SectionHeader title="Coaching" />
       <TodayPanel style={styles.underHead}>
-      {latestReview ? <TodayRow first inPanel label="Latest review" detail={latestReview.date} onPress={briefHere ? () => setBriefOpen(true) : latestReview.onPress} testID="today-latest-review" /> : null}
-      {nextCheckIn && nextCheckIn.open ? (
-        <TodayRow
-          first={!latestReview}
-          inPanel
-          chevron={false}
-          label="Next check-in"
-          detail={nextCheckIn.countdown}
-          trailing={(
-            <TodayTextAction
-              label="Check in"
-              icon={null}
-              accessibilityLabel="Weekly check-in is open. Check in"
-              onPress={nextCheckIn.onPress}
-              testID="today-checkin-action"
-            />
-          )}
-          testID="today-next-checkin"
-        />
-      ) : nextCheckIn ? (
-        <TodayRow
-          first={!latestReview}
-          inPanel
-          label="Next check-in"
-          detail={nextCheckIn.countdown}
-          onPress={nextCheckIn.onPress}
-          testID="today-next-checkin"
-        />
-      ) : null}
+        {block ? <TodayRow first inPanel label={block.line} accessibilityLabel={block.line} onPress={block.onPress} testID="today-coaching-block" /> : null}
+        {latestReview ? <TodayRow first={!block} inPanel label="Latest review" detail={latestReview.date} onPress={briefHere ? () => setBriefOpen(true) : latestReview.onPress} testID="today-latest-review" /> : null}
+        {nextCheckIn && nextCheckIn.open ? (
+          <TodayRow
+            first={!block && !latestReview}
+            inPanel
+            chevron={false}
+            label="Next check-in"
+            detail={nextCheckIn.countdown}
+            trailing={(
+              <TodayTextAction
+                label="Check in"
+                icon={null}
+                accessibilityLabel="Weekly check-in is open. Check in"
+                onPress={nextCheckIn.onPress}
+                testID="today-checkin-action"
+              />
+            )}
+            testID="today-next-checkin"
+          />
+        ) : nextCheckIn ? (
+          <TodayRow
+            first={!block && !latestReview}
+            inPanel
+            label="Next check-in"
+            detail={nextCheckIn.countdown}
+            onPress={nextCheckIn.onPress}
+            testID="today-next-checkin"
+          />
+        ) : null}
       </TodayPanel>
-      ) : null}
       {briefHere ? (
         <BottomSheet visible={briefOpen} onClose={() => setBriefOpen(false)} accessibilityLabel="Coach's note">
           <View testID="today-coach-note-sheet">

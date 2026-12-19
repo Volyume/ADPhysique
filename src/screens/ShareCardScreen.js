@@ -676,6 +676,8 @@ export default function ShareCardScreen({ navigation, route }) {
   // The largest text sizes: the Background row's four segments stack, icon
   // over word, as the Format row's always do (U10).
   const bgStacked = stackAtFontScale(fontScale);
+  // Large text (L-014): the picker rows' values wrap instead of cutting to "Barbell..." beside Change.
+  const pickerLines = bgStacked ? undefined : 1;
   // The share's window in milliseconds, as the video is made (1 ms to the
   // longest share), said in "Using: ..." and in the saved toast.
   const shareWindowMs = Math.min(MAX_VIDEO_MS, Math.max(1, Math.round(clipEndMs - clipStartMs)));
@@ -2722,8 +2724,8 @@ export default function ShareCardScreen({ navigation, route }) {
                 accessibilityState={lockedA11y(undefined)}
               >
                 <View style={styles.pickerText}>
-                  <Type role="label" numberOfLines={1}>{liftRowValue}</Type>
-                  <Type role="detail" tone="muted" numberOfLines={1}>{liftRowSub}</Type>
+                  <Type role="label" numberOfLines={pickerLines}>{liftRowValue}</Type>
+                  <Type role="detail" tone="muted" numberOfLines={pickerLines}>{liftRowSub}</Type>
                 </View>
                 <Type role="action">Change</Type>
                 <Icon name="chevron" role="inline" color={t.colors.textMuted} />
@@ -2779,7 +2781,7 @@ export default function ShareCardScreen({ navigation, route }) {
                     for, in the muted value; "Add" is the action. A chosen line
                     shows its text, and "Change" is the action. */}
                 <View style={styles.pickerText}>
-                  <Type role="label" tone={quote ? 'ink' : 'muted'} numberOfLines={2}>
+                  <Type role="label" tone={quote ? 'ink' : 'muted'} numberOfLines={bgStacked ? undefined : 2}>
                     {quote ? quote.text : 'Add a line under the title'}
                   </Type>
                   {quote ? (
@@ -2809,7 +2811,7 @@ export default function ShareCardScreen({ navigation, route }) {
                   accessibilityState={lockedA11y(undefined)}
                 >
                   <View style={styles.pickerText}>
-                    <Type role="label" numberOfLines={1}>{selectedPrName}</Type>
+                    <Type role="label" numberOfLines={pickerLines}>{selectedPrName}</Type>
                     {selectedPrDetail ? (
                       <Type role="detail" tone="muted" numberOfLines={1}>{selectedPrDetail}</Type>
                     ) : null}

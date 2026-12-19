@@ -32,13 +32,15 @@ describe('T1-20: AvoidedMovementsScreen cross-references Injuries and limitation
     expect(before).toContain('label="For an injury, pain or a condition, use Injuries and limitations"');
   });
 
-  test('renders unconditionally (above the unavailable/loading/empty/list branches), so it is visible regardless of list state', () => {
-    const headerSite = SRC.indexOf('<BackHeader title="Avoided movements"');
+  // RE-PINNED (layout, design audit r8 V-039): the pointer is the last row of the scroll content, after the add button and
+  // the list or empty state, so the screen's real action comes first. Still unconditional, so visible in every list state.
+  test('renders unconditionally (after the loading/empty/list branches, inside the scroll), so it is visible regardless of list state', () => {
+    const addSite = SRC.indexOf('title="Add a movement to avoid"');
     const crossLaneSite = SRC.indexOf('For an injury, pain or a condition, use Injuries and limitations.');
-    const unavailableSite = SRC.indexOf('{unavailable ? (');
-    expect(headerSite).toBeGreaterThan(-1);
-    expect(crossLaneSite).toBeGreaterThan(headerSite);
-    expect(crossLaneSite).toBeLessThan(unavailableSite);
+    const scrollEnd = SRC.indexOf('</ScrollView>');
+    expect(addSite).toBeGreaterThan(-1);
+    expect(crossLaneSite).toBeGreaterThan(addSite);
+    expect(crossLaneSite).toBeLessThan(scrollEnd);
   });
 
   test('crossLaneRow/crossLaneText styles exist and use theme tokens (muted, quiet - not a banner)', () => {

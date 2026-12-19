@@ -20,17 +20,19 @@
 import { Pressable, StyleSheet } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { spacing, circle, type } from '../styles/theme';
+import { spacing, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
-import { redesignTokens } from '../styles/theme';
 
 // LOC-861 (F-160): the full 48 dp target (it was 44), and under the redesign a
 // rounded rectangle like every other button, not a pill (F-323).
 const MIN_HEIGHT = touchTarget.minimum;
 const GLYPH = 18;
 
-export default function HeaderAction({ icon, label, onPress, accessibilityLabel, ink = false }) {
+// Design audit r8 P2 (ruling: header actions are plain, icon and word, no boxed outline, the same on every screen): the box
+// is gone for good, in dark and light; the 48 dp touch target stays. `plain` is still accepted by callers and is now the only look.
+// eslint-disable-next-line no-unused-vars
+export default function HeaderAction({ icon, label, onPress, accessibilityLabel, ink = false, plain = true }) {
   const t = useTheme();
   return (
     <Pressable
@@ -38,11 +40,7 @@ export default function HeaderAction({ icon, label, onPress, accessibilityLabel,
       hitSlop={spacing.md}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      style={[
-        styles.box,
-        { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-        t.redesign && { borderRadius: redesignTokens.round.button },
-      ]}
+      style={styles.box}
     >
       <Ionicons name={icon} size={GLYPH} color={ink ? t.colors.textSecondary : t.colors.primary} />
       <Text style={[styles.label, { color: t.colors.textPrimary }]}>{label}</Text>
@@ -57,9 +55,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: circle(MIN_HEIGHT),
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.xs,
   },
   label: {
     ...type.label,

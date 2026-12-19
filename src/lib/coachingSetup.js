@@ -58,6 +58,9 @@ export const COACHING_SETUP_COPY = Object.freeze({
   compact: "Coaching isn't set up yet.",
   // F-262: the one plain line a closed page shows. No button; the way in is the Coach screen.
   closedNote: "Coaching isn't set up yet. You can set it up from the Coach tab.",
+  // The kit empty state a closed page draws when it can open setup itself (design audit r8 V-054).
+  gateTitle: "Coaching isn't set up yet",
+  gateText: 'Set it up and this page works from your own targets and plan.',
   // F-452: said on the first setup step when "Start with a plan" sent the
   // person here because no training goal is saved yet.
   startWithPlanReason: 'A plan is built around your training goal, and we do not have one yet. Set up coaching to add it, then start your plan.',

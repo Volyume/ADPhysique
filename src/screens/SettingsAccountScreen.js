@@ -73,6 +73,11 @@ export default function SettingsAccountScreen({ navigation }) {
           sub={signOutNote === undefined ? 'Ends this session.' : (signOutNote ?? 'Ends this session after your local data is safe.')}
           onPress={signingOut || backingUp ? undefined : handleSignOut}
         />
+      </View>
+
+      {/* Design audit r8 V-110: the destructive row is its own panel under its own heading, not beside Sign out. */}
+      <SectionHeader title="Leaving Volyume" />
+      <View style={[styles.section, live.section]}>
         <SettingRow
           icon="trash-outline"
           label={deletingAccount ? 'Deleting account...' : 'Delete account'}

@@ -63,7 +63,7 @@ import {
 } from 'react-native-vision-camera';
 import NetInfo from '@react-native-community/netinfo';
 import { planReady as hapticScanSuccess, selection as hapticSelection } from '../lib/haptics';
-import { radius, redesignTokens } from '../styles/theme';
+import { radius, redesignTokens, fontScaleCaps } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
@@ -385,7 +385,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
           <View style={styles.reticleArea} pointerEvents="none">
             <View style={[styles.reticle, { borderColor: t.colors.onCamera }]} />
             <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-              <Type role="body" tone="onCamera">
+              <Type role="body" tone="onCamera" maxFontSizeMultiplier={fontScaleCaps.chrome}>
                 {resolving ? 'Looking it up' : 'Point at a barcode'}
               </Type>
             </View>
@@ -393,7 +393,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
           <View style={styles.camBottom} pointerEvents="box-none">
             {/* LOC-1024 (F-258): said where the number leaves the phone, the same sentence as the search screen. */}
             <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]} pointerEvents="none">
-              <Type role="detail" tone="onCamera" testID="scan-lookup-disclosure">{LOOKUP_DISCLOSURE}</Type>
+              <Type role="detail" tone="onCamera" testID="scan-lookup-disclosure" maxFontSizeMultiplier={fontScaleCaps.chrome}>{LOOKUP_DISCLOSURE}</Type>
             </View>
             {/* The links stay laid out while a code is looked up (hidden and inert), so the column below the reticle keeps
                 its height and the frame holds one position in every state. */}
@@ -412,7 +412,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
                 style={styles.camLink}
               >
                 <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-                  <Type role="label" tone="onCamera">Enter barcode number</Type>
+                  <Type role="label" tone="onCamera" maxFontSizeMultiplier={fontScaleCaps.chrome}>Enter barcode number</Type>
                 </View>
               </Press>
               {/* F2: a second quiet link, same visual grammar as the manual-entry
@@ -423,7 +423,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
                 style={styles.camLink}
               >
                 <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]}>
-                  <Type role="label" tone="onCamera">No barcode? Scan the label</Type>
+                  <Type role="label" tone="onCamera" maxFontSizeMultiplier={fontScaleCaps.chrome}>No barcode? Scan the label</Type>
                 </View>
               </Press>
               </>
@@ -491,6 +491,7 @@ const styles = StyleSheet.create({
   },
   // Text over a live picture keeps a scrim behind it so it can always be read.
   scrimPill: {
+    alignItems: 'center',
     paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.xs, borderRadius: radius.sm,
   },
   resolvingBadge: {
@@ -501,7 +502,8 @@ const styles = StyleSheet.create({
   camLinks: { alignItems: 'center', alignSelf: 'stretch', gap: redesignTokens.space.xs },
   camLinksHidden: { opacity: 0 },
   // A full 48 dp target around each quiet link.
-  camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', paddingHorizontal: redesignTokens.space.md },
+  // Large text (L-011): the two links are full width so a long label wraps inside its own pill and the pair reads as buttons.
+  camLink: { minHeight: touchTarget.minimum, justifyContent: 'center', alignSelf: 'stretch' },
   // The torch sits inside the camera area, top right, so the header is the approved food-modal header: title left, Close right.
   torchWrap: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
   glyph: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },

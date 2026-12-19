@@ -290,7 +290,8 @@ describe('F-345 / F-353: Join', () => {
   test('"Not now" is the kit secondary, matching the other gym controls', async () => {
     const { tree } = await mountJoin();
     const notNow = tree.root.findAll((n) => n.type === Button && n.props.title === 'Not now')[0];
-    expect(notNow.props.variant).toBe('secondary');
+    // RE-PINNED (design audit r8 V-131, lead ruling: "Not now"-type declines are tertiary).
+    expect(notNow.props.variant).toBe('tertiary');
     expect(notNow.props.accessibilityLabel).toBe('Skip choosing a gym for now');
     expect(read('CommunityJoinScreen.js')).not.toMatch(/<Band>\s*<BandBody style=\{styles\.pickBody\}>/);
   });
@@ -298,7 +299,8 @@ describe('F-345 / F-353: Join', () => {
   test('the discipline and goal chips are one wrapping group of the shared Chip, shown selected by it', async () => {
     const { tree } = await mountJoin();
     const group = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'What do you train for?')[0];
-    expect(group.props.style).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    // RE-PINNED (design audit r8 V-131): the group is the kit ChipRow, an equal-width grid, not a ragged flow wrap.
+    expect(group.props.accessibilityLabel).toBe('What do you train for?');
     const chips = group.findAll((n) => n.type === Chip);
     expect(chips.map((c) => c.props.label)).toEqual(['Bodybuilding', 'Powerlifting', 'Wellness', 'Hybrid']);
     await act(async () => { chips[0].props.onPress(); });

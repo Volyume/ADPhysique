@@ -463,9 +463,71 @@ export default function FoodDetailSheet({
   const allergenLine = allergenRowLine(Array.from(new Set([...allergenHits(food, allergenTags), ...recipeHits])));
   const sourceLabel = sourceText ? sourceText.split('. ')[0] : null;
 
+  // (5) The actions, pinned under the scrolling body (large-text audit L-010): Cancel and Save stay on screen at any text size.
+  const footerActions = (
+    <>
+          {/* (5) The actions. */}
+          <View style={styles.actions} testID="food-sheet-actions">
+            {/* Phase 10 finding #2 (discoverability audit 2026-08-10): the
+                only other way into multi-select is an undisclosed long
+                press on the diary row. This gives a visible route from the
+                sheet a normal tap already opens, entering the SAME
+                selection mode with this entry pre-selected (DiaryScreen
+                wires onSelectEntries to enterSelection(editSheet.entry) --
+                no new state, no second selection mechanism). */}
+            {/* Operability review (fault 3): the select and bin icons had no words. Each is now the kit's compact
+                outlined button with its word; Delete keeps the error ink so the destructive one still reads as such. */}
+            {(mode === 'edit' && onSelectEntries) || (mode === 'edit' && onDelete) ? (
+              <View style={styles.tools} testID="food-sheet-tools">
+                {mode === 'edit' && onSelectEntries ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    title="Select"
+                    onPress={() => { haptics.selection(); onSelectEntries(); }}
+                    accessibilityLabel="Select entries"
+                    accessibilityHint="Choose this and other entries to move to a meal, copy to today or save as a meal"
+                  />
+                ) : null}
+                {mode === 'edit' && onDelete ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    title="Delete"
+                    textStyle={{ color: t.colors.error }}
+                    onPress={handleDelete}
+                    accessibilityLabel="Delete entry"
+                  />
+                ) : null}
+              </View>
+            ) : null}
+            <Button
+              title="Cancel"
+              onPress={handleClose}
+              variant="secondary"
+              fullWidth={false}
+              style={styles.cancel}
+            />
+            {/* D230 R5: the button names the meal it adds to, and follows
+                the meal chips above. */}
+            <Button
+              title={saveTitle ?? (mode === 'edit' ? 'Save changes' : `Add to ${mealSlotLabel(mealSlot)}`)}
+              onPress={handleSave}
+              state={saved ? 'success' : submitting ? 'loading' : 'idle'}
+              onSettled={handleClose}
+              fullWidth={false}
+              style={styles.save}
+            />
+          </View>
+
+    </>
+  );
+
   return (
     <>
-    <BottomSheet visible={visible} onClose={handleClose} keyboardAvoiding scroll accessibilityLabel={food.name}>
+    <BottomSheet visible={visible} onClose={handleClose} keyboardAvoiding scroll accessibilityLabel={food.name} footer={footerActions}>
           {/* (1) The title, a heading, with the brand and the source sentence
               beneath it. A6: the source sentence carries the gloss
               of every source at the point of use. */}
@@ -478,7 +540,8 @@ export default function FoodDetailSheet({
             {allergenLine ? (
               <View style={styles.allergenLine} testID="food-sheet-allergen">
                 <Icon name="warning-outline" role="inline" />
-                <Type role="detail" style={styles.allergenText}>{allergenLine}</Type>
+                {/* Design audit r8 V-058: a warning is copy to be read, so it wears the reading `sub` role, not the small `detail` tier. */}
+                <Type role="sub" style={styles.allergenText}>{allergenLine}</Type>
               </View>
             ) : null}
           </View>
@@ -634,7 +697,8 @@ export default function FoodDetailSheet({
               options={mealChoices.map(s => ({ value: s.key, label: s.label, accessibilityLabel: `Meal: ${s.label}` }))}
               value={mealSlot}
               onChange={(key) => { haptics.selection(); setMealSlot(key); }}
-              columns={mealChoices.length > 3 ? 3 : undefined}
+              // Design audit r8 V-058: four meals are an even 2 x 2, never 3 + 1; five or more take three to a line.
+              columns={mealChoices.length === 4 ? 2 : mealChoices.length > 3 ? 3 : undefined}
             />
             {/* D230 R20: the note. One line, optional, saved as NULL when blank.
                 Its label is the house SectionLabel, as Meal and Eaten at are
@@ -682,62 +746,6 @@ export default function FoodDetailSheet({
             ) : null}
           </View>
           )}
-
-          {/* (5) The actions. */}
-          <View style={styles.actions} testID="food-sheet-actions">
-            {/* Phase 10 finding #2 (discoverability audit 2026-08-10): the
-                only other way into multi-select is an undisclosed long
-                press on the diary row. This gives a visible route from the
-                sheet a normal tap already opens, entering the SAME
-                selection mode with this entry pre-selected (DiaryScreen
-                wires onSelectEntries to enterSelection(editSheet.entry) --
-                no new state, no second selection mechanism). */}
-            {/* Operability review (fault 3): the select and bin icons had no words. Each is now the kit's compact
-                outlined button with its word; Delete keeps the error ink so the destructive one still reads as such. */}
-            {(mode === 'edit' && onSelectEntries) || (mode === 'edit' && onDelete) ? (
-              <View style={styles.tools} testID="food-sheet-tools">
-                {mode === 'edit' && onSelectEntries ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    fullWidth={false}
-                    title="Select"
-                    onPress={() => { haptics.selection(); onSelectEntries(); }}
-                    accessibilityLabel="Select entries"
-                    accessibilityHint="Choose this and other entries to move to a meal, copy to today or save as a meal"
-                  />
-                ) : null}
-                {mode === 'edit' && onDelete ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    fullWidth={false}
-                    title="Delete"
-                    textStyle={{ color: t.colors.error }}
-                    onPress={handleDelete}
-                    accessibilityLabel="Delete entry"
-                  />
-                ) : null}
-              </View>
-            ) : null}
-            <Button
-              title="Cancel"
-              onPress={handleClose}
-              variant="secondary"
-              fullWidth={false}
-              style={styles.cancel}
-            />
-            {/* D230 R5: the button names the meal it adds to, and follows
-                the meal chips above. */}
-            <Button
-              title={saveTitle ?? (mode === 'edit' ? 'Save changes' : `Add to ${mealSlotLabel(mealSlot)}`)}
-              onPress={handleSave}
-              state={saved ? 'success' : submitting ? 'loading' : 'idle'}
-              onSettled={handleClose}
-              fullWidth={false}
-              style={styles.save}
-            />
-          </View>
 
     </BottomSheet>
     {mode === 'edit' ? (

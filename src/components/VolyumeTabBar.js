@@ -253,7 +253,9 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
               <Text
                 style={[styles.label, live.label, REDESIGN_ENABLED ? designLabelStyle(isFocused) : null, { color }]}
                 numberOfLines={1}
-                maxFontSizeMultiplier={REDESIGN_ENABLED ? (isFocused ? redesignTokens.text.tabActive.cap : redesignTokens.text.tab.cap) : fontScaleCaps.chrome}
+                // Large-text audit L-018: the labels follow the phone's text size up to the chrome cap (1.3x), not the 1.15x
+                // numeral cap, so they are not stuck at 11 sp; five labels still fit a 360 dp bar and the bar's minHeight grows with them.
+                maxFontSizeMultiplier={fontScaleCaps.chrome}
               >
                 {label}
               </Text>

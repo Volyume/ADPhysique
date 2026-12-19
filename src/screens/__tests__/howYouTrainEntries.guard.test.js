@@ -34,7 +34,7 @@ describe('1. Train tab: a row in Manage programme, always shown', () => {
   // live line, and the three always-on lines from Today sit under it. Avoided movements has no row of its own;
   // HowYouTrain offers it.
   test('the row sits in Manage programme and carries the live line', () => {
-    const manage = plans.slice(plans.indexOf("title={activePlan ? 'Manage programme' : 'Programmes'}"));
+    const manage = plans.slice(plans.indexOf("title={activePlan ? 'Programme' : 'Programmes'}"));
     const rowAt = manage.indexOf('label="Injuries and limitations"');
     expect(rowAt).toBeGreaterThan(-1);
     const block = manage.slice(manage.lastIndexOf('<NavRow', rowAt), manage.indexOf('/>', rowAt) + 2);

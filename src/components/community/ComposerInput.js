@@ -23,7 +23,7 @@
  * `editable`, say) passes straight through to `TextField` unchanged.
  */
 
-import { StyleSheet } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import TextField from '../TextField';
 
 export default function ComposerInput({
@@ -37,6 +37,10 @@ export default function ComposerInput({
   well = false,
   ...rest
 }) {
+  // Large text (L-015): the field's floor and ceiling grow with the phone's text size, so a wrapped placeholder or
+  // caption is never cut by a fixed 96 or 120 dp box.
+  const { fontScale } = useWindowDimensions();
+  const grow = Math.max(1, fontScale || 1);
   return (
     <TextField
       value={value}
@@ -49,7 +53,7 @@ export default function ComposerInput({
       multiline
       surface="surface2"
       well={well}
-      inputStyle={[styles.input, minHeight ? { minHeight } : null]}
+      inputStyle={[styles.input, { maxHeight: MAX_HEIGHT * grow }, minHeight ? { minHeight: minHeight * grow } : null]}
       {...rest}
     />
   );
@@ -57,6 +61,7 @@ export default function ComposerInput({
 
 // The field's own cap on how tall it grows before scrolling internally; not
 // a prop, since every Community composer wants the same ceiling.
+const MAX_HEIGHT = 120;
 const styles = StyleSheet.create({
-  input: { maxHeight: 120 },
+  input: { maxHeight: MAX_HEIGHT },
 });

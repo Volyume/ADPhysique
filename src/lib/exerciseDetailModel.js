@@ -230,7 +230,7 @@ export function resolveFocus(history, focus) {
   let caption = null;
   if (focus.source === 'best') {
     const best = session.sets.findIndex((s) => s.isBest);
-    if (best >= 0) { setIndex = best; caption = 'Best set of this session'; }
+    if (best >= 0) { setIndex = best; caption = 'Best set'; }
   } else if (focus.match && Number.isFinite(Number(focus.match.weight)) && Number.isFinite(Number(focus.match.reps))) {
     // A rep record opens the workout that set it, with that set outlined.
     const hit = session.sets.findIndex((s) => !s.failed && Number(s.weight) === Number(focus.match.weight) && Number(s.reps) === Number(focus.match.reps));

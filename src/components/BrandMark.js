@@ -1,4 +1,5 @@
 import { Image as RNImage } from 'react-native';
+import useTheme from '../hooks/useTheme';
 
 // Try expo-image first for disk cache + faster decode. Falls back to
 // the RN Image if @expo-image isn't installed yet (e.g. before the
@@ -32,10 +33,15 @@ const V_ICON_COMPACT_ASPECT = 1;
 export function VolyumeMark({ size = 28, style }) {
   const height = size;
   const width = Math.round(height * WORDMARK_ASPECT);
+  // Light (audit T-005, T-009): the chrome lettering is a pale grey gradient made for a dark ground and all but vanishes
+  // on white, so on the light palette the mark is drawn in the ink (a flat tint of the same asset). Dark is untouched.
+  const t = useTheme();
+  const lightInk = t.resolvedTheme === 'light' ? { tintColor: t.colors.textPrimary } : null;
   return (
     <ImageComp
       source={WORDMARK}
-      style={[{ width, height }, style]}
+      style={[{ width, height }, lightInk, style]}
+      tintColor={lightInk ? lightInk.tintColor : undefined}
       contentFit="contain"
       resizeMode="contain"
       accessibilityLabel="Volyume"

@@ -17,6 +17,7 @@ import { weightReminderPromptAllowed, mayPromptWeightReminders } from '../lib/sa
 import { VolyumeIcon } from '../components/BrandMark';
 import SegmentedControl from '../components/SegmentedControl';
 import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import ArchetypePicker from '../components/ArchetypePicker';
 import { archetypeApplies, normaliseArchetype } from '../lib/trainingArchetypes';
 import { canFinishCoachingSetup, COACHING_SETUP_COPY } from '../lib/coachingSetup';
@@ -89,6 +90,7 @@ import {
   GOAL_LABELS,
   PHASE_LABELS,
   weakPointSetForGoal,
+  weakPointChipLabel,
   phaseToNutritionKey,
   phaseToCoachingKey,
   buildNutritionEngineInputs,
@@ -3459,16 +3461,14 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   <Text style={[styles.wpHint, live.wpHint]}>
                     Pick one to three muscles you want to bring up. Not sure? Leave it blank for a balanced plan.
                   </Text>
-                  <View style={styles.wpGrid}>
-                    {weakPointSetForGoal(trainingGoal).map(muscle => (
-                      <Chip
-                        key={muscle}
-                        label={muscle}
-                        selected={planWeakPoints.includes(muscle)}
-                        onPress={() => toggleWeakPoint(muscle)}
-                      />
-                    ))}
-                  </View>
+                  <ChipRow
+                    multi
+                    columns={2}
+                    accessibilityLabel="Muscles to bring up"
+                    options={weakPointSetForGoal(trainingGoal).map(muscle => ({ value: muscle, label: weakPointChipLabel(muscle), accessibilityLabel: muscle }))}
+                    value={planWeakPoints}
+                    onChange={toggleWeakPoint}
+                  />
                 </View>
               )}
 
@@ -4170,7 +4170,8 @@ function buildLiveStyles(t) {
     gymRowName: role('labelStrong', c.textPrimary),
     rulesCard: { backgroundColor: c.surface2 },
     ruleLine: role('detail', c.textSecondary),
-    progressTrack: { backgroundColor: c.border },
+    // Light (audit T-017): a 6 dp bar on the grey track step, the ink fill clear on it (dark keeps its 3 dp bar).
+    progressTrack: { backgroundColor: c.border, ...(t.resolvedTheme === 'light' ? { height: spacing.xs2, backgroundColor: c.surface3 } : null) },
     progressFill: { backgroundColor: c.primary },
     stepCount: role('detail', c.textMuted),
     stepSub: role('sub', c.textSecondary),

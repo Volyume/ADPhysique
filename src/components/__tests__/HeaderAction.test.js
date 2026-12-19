@@ -60,4 +60,15 @@ describe('HeaderAction', () => {
     act(() => { pressable[0].props.onPress(); });
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  // Layout pin (design audit r8 P2, ruling: header actions are plain, icon and word, no boxed outline, on every
+  // screen): the action draws no border or fill and keeps its 48 dp touch target.
+  test('draws no box: no border, no fill, and a 48 dp target', () => {
+    const tree = render({ icon: 'analytics-outline', label: 'Trends', onPress: () => {} });
+    const pressable = tree.root.findAll((n) => n.props?.accessibilityRole === 'button')[0];
+    const flat = [pressable.props.style].flat(Infinity).filter(Boolean).reduce((a, b) => ({ ...a, ...b }), {});
+    expect(flat.borderWidth).toBeUndefined();
+    expect(flat.backgroundColor).toBeUndefined();
+    expect(flat.minHeight).toBeGreaterThanOrEqual(44);
+  });
 });

@@ -348,7 +348,7 @@ export default function HistoryBody({
               </>
             )}
             {showChart ? (
-              <Type role="detail" tone="muted" style={{ marginTop: pv.space.sm }}>{`${chart.unit} · Tap a point to view its session${lensNote ? `. ${lensNote}` : ''}`}</Type>
+              <Type role="detail" tone="muted" style={{ marginTop: pv.space.sm }}>{`Tap a point to view its session. Values are in ${chart.unit}${lensNote ? `. ${lensNote}` : ''}`}</Type>
             ) : null}
           </Panel>
         </View>

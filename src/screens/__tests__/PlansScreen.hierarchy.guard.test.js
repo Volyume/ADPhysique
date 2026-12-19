@@ -55,18 +55,20 @@ describe('LOC-864: section order (programme -> block decision -> Volume -> Recen
     const volumeIdx = idx('label="Volume"');
     const recentIdx = idx('title="Recent sessions"');
     const savedIdx = idx('title="Saved workouts"');
-    const manageIdx = idx("title={activePlan ? 'Manage programme' : 'Programmes'}");
+    const manageIdx = idx("title={activePlan ? 'Programme' : 'Programmes'}");
     expect(volumeIdx).toBeLessThan(recentIdx);
     expect(recentIdx).toBeLessThan(savedIdx);
     expect(savedIdx).toBeLessThan(manageIdx);
   });
 
   test('Training blocks, the library and Create your own precede Previous plans, which precede Archived plans', () => {
-    const manageIdx = idx("title={activePlan ? 'Manage programme' : 'Programmes'}");
+    const manageIdx = idx("title={activePlan ? 'Programme' : 'Programmes'}");
     const blocksIdx = idx('label="Training blocks"', manageIdx);
     const libraryIdx = idx('label="Plan library"', manageIdx);
-    const previousIdx = idx('label="Previous plans"', manageIdx);
-    const archivedIdx = idx('label="Archived plans"', manageIdx);
+    // The Previous/Archived rows sit in "Library and setup" with a plan (and in "Programmes" without one, earlier in
+    // the source), so the order is read from the library row on.
+    const previousIdx = idx('label="Previous plans"', libraryIdx);
+    const archivedIdx = idx('label="Archived plans"', previousIdx);
     expect(blocksIdx).toBeLessThan(previousIdx);
     expect(libraryIdx).toBeLessThan(previousIdx);
     expect(previousIdx).toBeLessThan(archivedIdx);
@@ -174,9 +176,10 @@ describe('Campaign 25: free/pro tier logic is retired (FOUNDER DECISION: fully f
   // the no-plan EmptyState's own "Browse plans"). RE-POINTED (D231, batch 2): the
   // actionCards table became NavRows in Your setup and Plans.
   test('Adjust training plan and the library row are gated on having an active plan, never on tier', () => {
-    expect(source).toMatch(/\{activePlan \? \(\s*<NavRow first label="Adjust training plan"/);
+    // RE-POINTED (design audit r8 V-012): Manage programme is two panels now, "Programme" and "Library and setup".
+    expect(source).toMatch(/<NavRow first label="Adjust training plan"/);
     // LOC-864 (F-155): the library is a door in both states, so it is no longer gated on a plan.
-    expect(source).toMatch(/\{activePlan \? <NavRow label="Plan library"/);
+    expect(source).toMatch(/<NavRow first label="Plan library"/);
     // Comments stripped: a retirement note may name the retired constant in
     // prose without that counting as it surviving in code.
     const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

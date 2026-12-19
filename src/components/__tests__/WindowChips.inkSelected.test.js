@@ -72,7 +72,8 @@ describe('the default is unchanged: the selected chip is the Chip\'s own primary
     expect(labelStyle(selected).color).toBe(live.primary);
     expect(chipStyle(selected).backgroundColor).toBe(live.markerTint);
     expect(chipStyle(selected).borderColor).toBe(live.primary);
-    expect(chipStyle(selected).borderWidth).toBe(1);
+    // Light chosen edge is 2 px (lead ruling, light audit T-002); the suite runs the light palette.
+    expect(chipStyle(selected).borderWidth).toBe(2);
     // Flag on: that primary is ink, and the retired amber is nowhere on the chip.
     expect(live.primary).toBe(live.textPrimary);
     expect(labelStyle(selected).color).not.toBe(RETIRED.primary);

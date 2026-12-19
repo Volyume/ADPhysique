@@ -126,8 +126,9 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     card: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    checkboxSm: { borderColor: t.colors.borderLight, backgroundColor: t.colors.surface2 },
-    checkboxMd: { borderColor: t.colors.border },
+    // Light (audit T-016): the empty box's 2 px edge is the ink, not the 3:1 grey, so it is not missed on a grey panel.
+    checkboxSm: { borderColor: t.resolvedTheme === 'light' ? t.colors.textPrimary : t.colors.borderLight, backgroundColor: t.colors.surface2 },
+    checkboxMd: { borderColor: t.resolvedTheme === 'light' ? t.colors.textPrimary : t.colors.border },
     checkboxChecked: { borderColor: t.colors.primary, backgroundColor: t.colors.primaryFill },
     label: { color: t.colors.textPrimary },
   };

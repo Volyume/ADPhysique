@@ -33,6 +33,7 @@ import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
 // every surface that judges a muscle's weekly sets reads (volumeJudgement.js):
 // the role-aware band function with the muscle's role from the active plan's
 // facts, so a muscle the person picked to bring up reads inside its focus range.
+import SectionHeader from '../components/SectionHeader';
 import { VOLUME_BAND_LABELS, volumeGroupHeading } from '../lib/volumeBandLabels';
 import {
   GROUP_ORDER, judgeWeek, roleFor, rangeBarFor, toneColors, toneForGroup,
@@ -786,19 +787,26 @@ export default function VolumeHeatmapScreen({ route }) {
               onLayout={(e) => { groupY.current[group.key] = e.nativeEvent.layout.y; }}
             >
               {group.label ? (
+                // Design audit r8 V-044: the group heading is the kit SectionHeader; the band's colour dot and the muscle count
+                // are its trailing read-out, the same dot-plus-label anatomy as the legend and the Progress strip.
                 <View
-                  style={styles.groupHeader}
                   accessible
                   accessibilityRole="header"
                   accessibilityLabel={`${group.label}, ${plural(group.rows.length, 'muscle', 'muscles')}`}
                 >
-                  <View
-                    style={group.status === NO_SETS_GROUP
-                      ? [styles.groupDot, styles.groupDotNone, live.groupDotNone]
-                      : [styles.groupDot, { backgroundColor: bandTones[toneForGroup(group.status)] }]}
-                  />
-                  <Type role="label" style={styles.groupLabel}>{group.heading ?? group.label}</Type>
-                  <Type role="detail" tone="muted">{plural(group.rows.length, 'muscle', 'muscles')}</Type>
+                <SectionHeader
+                  title={group.heading ?? group.label}
+                  meta={(
+                    <View style={styles.groupMeta} testID={`volume-group-${group.key}`}>
+                      <View
+                        style={group.status === NO_SETS_GROUP
+                          ? [styles.groupDot, styles.groupDotNone, live.groupDotNone]
+                          : [styles.groupDot, { backgroundColor: bandTones[toneForGroup(group.status)] }]}
+                      />
+                      <Type role="detail" tone="muted">{plural(group.rows.length, 'muscle', 'muscles')}</Type>
+                    </View>
+                  )}
+                />
                 </View>
               ) : null}
               <View
@@ -1024,7 +1032,7 @@ const styles = StyleSheet.create({
   },
   // "No sets" is the legend's own hollow swatch: no fill, a hairline.
   groupDotNone: { borderWidth: StyleSheet.hairlineWidth },
-  groupLabel: { flexShrink: 1 },
+  groupMeta: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
   row: {
     gap: S.xs,
     // AX-04 (launch accessibility audit): this row is the real accessible +

@@ -131,6 +131,15 @@ export const WEAK_POINT_MUSCLES = Object.freeze([
   'Core / Abs', 'Traps',
 ]);
 
+/**
+ * Display wording for a weak-point chip (design audit r8 P7, V-163): sentence case, "Lats / back width". Display only;
+ * the stored and engine value stays the canonical label above.
+ */
+export function weakPointChipLabel(muscle) {
+  const m = String(muscle || '');
+  return m.charAt(0) + m.slice(1).toLowerCase();
+}
+
 // Region each weak-point label belongs to, so the selector can group chips
 // (upper / lower / core) consistently across onboarding and the builder.
 export const WEAK_POINT_REGION = Object.freeze({

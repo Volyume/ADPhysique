@@ -143,7 +143,7 @@ describe('Audit item 3: Coach-tab root leads with coach content, not settings', 
     expect(source).not.toContain('ProfileAvatarMark');
     const header = source.indexOf('<ScreenHeader');
     const status = source.indexOf('testID="coach-status"');
-    const setupCard = source.indexOf('<CoachingSetupCard');
+    const setupCard = source.indexOf('testID="coach-setup-hero"'); // RE-POINTED (r8 V-091): the hero replaces <CoachingSetupCard>
     const loadError = source.indexOf('Could not refresh Coach');
     expect(header).toBeGreaterThan(-1);
     expect(setupCard).toBeGreaterThan(header);

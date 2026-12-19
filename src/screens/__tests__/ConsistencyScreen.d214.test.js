@@ -436,7 +436,9 @@ describe('This week\'s plan: "so far" and the plan week\'s sessions (item 5)', (
     const all = texts(render());
     // LOC-867 (F-408): no heading of its own; the card's first line says what it is and it sits under the plan week.
     expect(all).not.toContain("This week's plan");
-    expect(all).toContain('Sets done so far this plan week · 2 of 4 sessions done');
+    // RE-PINNED (layout/copy, design audit r8 V-077): short heading, the sessions count on its own muted line.
+    expect(all).toContain('Sets done so far this plan week');
+    expect(all).toContain('2 of 4 sessions done');
     expect(all).toContain('5 of 12');
     expect(all).toContain('6 of 10');
     // RE-ANCHORED D214 addendum 6 (lane 4 review S4): the (i) names this plan week and the credit rule.

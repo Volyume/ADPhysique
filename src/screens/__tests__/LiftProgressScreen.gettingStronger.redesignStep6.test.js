@@ -80,7 +80,7 @@ async function flush() {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
 }
 
-function renderedText(element) {
+function _renderedText(element) {
   let tree;
   act(() => { tree = create(element); });
   const out = [];
@@ -129,29 +129,14 @@ beforeEach(() => {
 });
 
 describe('Lifts "Getting stronger" (review items 48 and 55)', () => {
-  test('the headline count equals the rows listed, and a steady lift is not listed', async () => {
+  // RE-PINNED (design audit r8 V-075): the block listed the same lifts as "All lifts" under it, so the Lifts screen no
+  // longer draws it ("Recent bests" is the filter for the same set; the Progress tab keeps its Strength headline).
+  test('the block is not drawn on the Lifts screen: its lifts are the list below, not a second copy', async () => {
     await mountWith(sessions());
     let header;
     act(() => { header = create(capturedListProps.ListHeaderComponent); });
-    const block = header.root.findAll((n) => n.props && n.props.testID === 'getting-stronger')[0];
-    expect(block).toBeTruthy();
-    const text = renderedText(block.props.children);
-    expect(text).toContain('Getting stronger');
-    expect(text).toContain('2 of 3');
-    const rows = block.findAll((n) => typeof n.type === 'string' && typeof n.props?.accessibilityLabel === 'string'
-      && /^(Barbell Bench Press|Barbell Squat|EZ-bar Curl)\./.test(n.props.accessibilityLabel) && typeof n.props.onPress === 'function');
-    expect(rows).toHaveLength(2);
-    expect(rows.map((r) => r.props.accessibilityLabel).join(' ')).not.toContain('EZ-bar Curl');
-  });
-
-  test('a row opens that exercise', async () => {
-    await mountWith(sessions());
-    let header;
-    act(() => { header = create(capturedListProps.ListHeaderComponent); });
-    const row = header.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string'
-      && /^Barbell Squat\./.test(n.props.accessibilityLabel) && typeof n.props.onPress === 'function')[0];
-    act(() => { row.props.onPress(); });
-    expect(nav.navigate).toHaveBeenCalledWith('ExerciseDetail', { exerciseId: 'squat', tab: 'history' });
+    expect(header.root.findAll((n) => n.props && n.props.testID === 'getting-stronger')).toHaveLength(0);
+    expect(capturedListProps.data).toHaveLength(3);
   });
 
   test('with the redesign off the block is absent (the screen is unchanged)', async () => {

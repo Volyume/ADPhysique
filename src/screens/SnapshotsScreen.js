@@ -37,7 +37,7 @@ export default function SnapshotsScreen() {
   const live = useSettingsStyles();
   const liveText = {
     note: { ...t.type.bodySm, color: t.colors.textMuted },
-    footer: { ...t.type.caption, color: t.colors.textMuted },
+    footer: { ...t.type.bodySm, color: t.colors.textMuted },
   };
 
   const load = useCallback(() => {
@@ -161,5 +161,5 @@ export default function SnapshotsScreen() {
 
 const localStyles = StyleSheet.create({
   note: { ...type.bodySm, color: colors.textMuted, padding: spacing.lg },
-  footer: { ...type.caption, color: colors.textMuted, paddingTop: spacing.md, lineHeight: 18 },
+  footer: { ...type.bodySm, color: colors.textMuted, paddingTop: spacing.md },
 });

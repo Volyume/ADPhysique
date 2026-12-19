@@ -377,7 +377,9 @@ const designColorLight = Object.freeze({
   ink: '#191B1E',
   muted: '#5C6269',
   line: '#E7E8E9',
-  lineInPanel: '#DEDFE0',
+  // Light audit T-007: the hairline inside a panel was #DEDFE0 (1.22:1 on the #F4F5F5 panel). #D3D5D7 is 1.35:1 on the
+  // panel and 1.5:1 on white: still quiet decoration, but visible (dark's divider is 1.2:1 on its panel and sits on a dark ground).
+  lineInPanel: '#D3D5D7',
   surface: '#F4F5F5',
   paper: '#FFFFFF',
   amber: '#F5A623',
@@ -483,7 +485,7 @@ const redesignColors = Object.freeze({
   surface3: designColorLight.track,
   border: designColorLight.outline,
   borderLight: designColorLight.outline,
-  borderSubtle: designColorLight.line,
+  borderSubtle: designColorLight.lineInPanel,
   primary: designColorLight.ink,
   primaryFill: designColorLight.ink,
   primaryDim: designColorLight.muted,

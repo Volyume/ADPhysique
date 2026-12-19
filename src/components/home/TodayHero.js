@@ -85,6 +85,8 @@ export default function TodayHero({
 }
 
 const styles = StyleSheet.create({
+  // Design audit r8 V-002: the block is ONE filled panel (radius 12, 16 in) like the cards under it, not bare page.
+  hero: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, padding: pv.space.lg },
   // Centred on the eyebrow's line; the link is the shared SectionLink.
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm },
   eyebrow: { flexShrink: 1 },

@@ -46,6 +46,7 @@ import Icon from '../Icon';
 import { ICON_MEANING } from '../../lib/iconMeaning';
 import PressableCard from '../PressableCard';
 import useTheme from '../../hooks/useTheme';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import useAppStore from '../../store/useAppStore';
 import useWeightTrend from '../../hooks/useWeightTrend';
 import useVisualPillar from '../../hooks/useVisualPillar';
@@ -90,6 +91,8 @@ function PersonalBest({ card, onPress }) {
 }
 
 export default function ProgressHome({ navigation, data, scrollRef, focusBody = false, onFocusBodyDone }) {
+  // Large text (L-029): the ring and its caption drop under the strength text instead of squeezing it.
+  const largeText = useStackAtLargeText();
   const toast = useToast();
   const user = useAppStore(s => s.user);
   const tier = useAppStore(s => s.tier);
@@ -224,14 +227,14 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         <SectionHeader title="Strength" linkLabel="View lifts" onLinkPress={go('LiftProgress')} />
         <NavGroup style={styles.underHead}>
           {headline ? (
-            <View style={[styles.strengthRow, styles.panelBlock]} accessible accessibilityLabel={headline.spoken}>
+            <View style={[styles.strengthRow, styles.panelBlock, largeText && styles.strengthRowLarge]} accessible accessibilityLabel={headline.spoken}>
               <View style={styles.strengthText}>
                 <DisplayFigure role="big">{headline.text}</DisplayFigure>
                 <Role role="label" style={styles.tight}>{STRENGTH_LABEL}</Role>
                 <Role role="detail" muted style={styles.tight}>{STRENGTH_EXPLAINER}</Role>
               </View>
               {/* The ring carries a caption like the labelled ring under "Training this week": a shape with no word is not allowed. */}
-              <View style={styles.ringCaption}>
+              <View style={[styles.ringCaption, largeText && styles.ringCaptionLarge]}>
                 <Ring value={headline.improved} max={headline.compared} size={64} />
                 <Role role="detail" muted style={styles.ringCaptionText}>Improved</Role>
               </View>
@@ -323,6 +326,8 @@ const styles = StyleSheet.create({
   page: { gap: pv.space.sectionGap, marginTop: pv.space.tabTitleToContent - pv.space.headingRowInset },
   strengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md },
   strengthText: { flex: 1, minWidth: 0 },
+  strengthRowLarge: { flexDirection: 'column', alignItems: 'flex-start', rowGap: pv.space.md },
+  ringCaptionLarge: { alignSelf: 'flex-start' },
   ringCaption: { alignItems: 'center', flexShrink: 0, gap: pv.space.xs },
   ringCaptionText: { textAlign: 'center' },
   tight: { marginTop: pv.space.xs },

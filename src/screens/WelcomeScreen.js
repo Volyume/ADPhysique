@@ -72,12 +72,15 @@ export default function WelcomeScreen({ navigation, route }) {
             {FIRST_SCREEN.free}
           </Text>
           <Button variant="emphatic" size="lg" title="Get started" onPress={getStarted} accessibilityLabel="Get started" />
-          <Button
-            variant="tertiary"
-            title="Already have an account? Sign in"
-            accessibilityLabel="Already have an account? Sign in"
-            onPress={() => setSheet('signin')}
-          />
+          {/* Design audit r8 V-160: one Sign in on screen; the sheet carries its own while it is open. */}
+          {sheet == null ? (
+            <Button
+              variant="tertiary"
+              title="Already have an account? Sign in"
+              accessibilityLabel="Already have an account? Sign in"
+              onPress={() => setSheet('signin')}
+            />
+          ) : null}
         </View>
       </ScrollView>
       <AuthSheet

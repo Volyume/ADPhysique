@@ -1284,7 +1284,9 @@ describe('D221 lane 2B: the form is bands of wells', () => {
   test('the switches are SwitchRows in a band and "Create profile" sits in its own band after the rules', async () => {
     const src = stripped('../CommunityJoinScreen.js');
     expect(src).not.toMatch(/SectionLabel|<Card|<Switch[\s>]/);
-    expect(src.indexOf('title="Four rules"')).toBeLessThan(src.indexOf('title="Create profile"'));
+    // RE-PINNED (design audit r8 V-131): Create profile is the pinned footer (declared first, drawn last).
+    expect(src.indexOf('footer={')).toBeLessThan(src.indexOf('title="Create profile"'));
+    expect(src.indexOf('title="Create profile"')).toBeLessThan(src.indexOf('<ScrollView'));
     expect(src).toContain('<PrivacyReceipt inBand />');
   });
 });

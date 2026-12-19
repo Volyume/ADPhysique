@@ -167,6 +167,20 @@ export const COMMUNITY_DISCIPLINE_LABELS = Object.freeze({
 });
 
 /**
+ * Chip-sized wording for the same fifteen disciplines (design audit r8 V-131, V-134): a chip grid shortens a label
+ * rather than wrapping it. Display only; the key and COMMUNITY_DISCIPLINE_LABELS are what is stored and spoken.
+ */
+export const COMMUNITY_DISCIPLINE_CHIP_LABELS = Object.freeze({
+  ...COMMUNITY_DISCIPLINE_LABELS,
+  olympic_weightlifting: 'Olympic lifting',
+  strongman: 'Strongman',
+  crossfit_functional: 'CrossFit',
+  hybrid: 'Hybrid',
+  sport_sc: 'Sport strength',
+  general_strength: 'General strength',
+});
+
+/**
  * The seven physique-division keys (blueprint section 8's safety
  * tightening R1 and the Q1b calm-mode / open-ED-flag withhold set;
  * `22-MIGRATION-170A-CONTRACT.md` "Physique-division keys... SEVEN" --

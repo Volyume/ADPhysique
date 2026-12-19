@@ -313,7 +313,7 @@ describe('Records', () => {
     setLogger();
     const tree = await mount({ tab: 'records' });
     const text = textOf(tree.toJSON());
-    for (const label of ['Heaviest lift', 'Best at 70 kg', 'Est. max', 'Most lifted in a session']) expect(text).toContain(label);
+    for (const label of ['Heaviest lift', 'Best at 70 kg', 'Est. max', 'Best session total']) expect(text).toContain(label);
     expect(text).toContain('Estimated max is calculated, not a tested maximum.');
     expect(press(tree, 'volyume-records-scope-lifetime')).toBeTruthy();
     expect(press(tree, 'volyume-records-scope-threeMonths')).toBeTruthy();

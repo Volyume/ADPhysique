@@ -36,7 +36,10 @@ export function selectedChoice(t, selected, pad = {}) {
   // amber on white is only 2:1, so the edge is the ink and the wash is the light palette's own `markerTint`.
   // The edge is 1 px for every box, chosen or not, so nothing moves; the unchosen box is the quiet outline with no fill, so it takes the panel or page it sits on.
   const dark = t.resolvedTheme === 'dark';
-  const edge = 1;
+  // Light, chosen only (lead ruling, light/large-text audit T-002): the ink edge is 2 px so a chosen box reads at a
+  // glance against the 1 px outline of its neighbours (the 3:1 edge colour alone was quiet on a white page). The
+  // box still never changes size: the padding gives up exactly the edge it has, 2 px chosen, 1 px not. Dark is as before.
+  const edge = !dark && selected ? 2 : 1;
   return {
     box: {
       borderRadius: redesignTokens.round.button,

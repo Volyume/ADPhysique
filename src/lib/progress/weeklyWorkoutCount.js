@@ -12,7 +12,7 @@
 import { executionSummary } from '../blockProgression';
 
 /** What "N of M" counts: sessions of the current plan week (programmePosition). */
-export const PLAN_WORKOUTS_LABEL = 'Plan workouts done';
+export const PLAN_WORKOUTS_LABEL = 'Workouts done';
 /** Without a plan (or once the block is finished) the figure is the calendar week's count, and says so. */
 export const WEEK_WORKOUTS_LABEL = 'Workouts this week';
 

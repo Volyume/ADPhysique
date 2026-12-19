@@ -14,8 +14,11 @@ describe('Progress photos empty state', () => {
     expect(SRC).not.toMatch(/cannot tell muscle from water/);
   });
 
-  test('the paragraph break is a real line break, never the two characters', () => {
-    expect(SRC).toContain("text={'Add front, back and side photos to start.\\n\\nPhotos show change the scale cannot.'}");
+  // RE-PINNED (layout/copy, design audit r8 V-074): the duplicate empty block ("No saved photos yet" repeating the intro
+  // line) is removed; the empty page is the intro, "Add your first set" and the private note. What stays pinned is that no
+  // attribute string carries a literal backslash-n.
+  test('no text attribute carries a literal backslash-n, and the duplicate empty block is gone', () => {
+    expect(SRC).not.toContain('Add front, back and side photos to start.');
     expect(SRC).not.toMatch(/text="[^"]*\\n/);
   });
 });

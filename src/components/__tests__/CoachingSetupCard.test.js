@@ -43,14 +43,27 @@ describe('CoachingSetupCard', () => {
   });
 
   // F-262: the offer is made on the Coach screen row only.
-  it('on a page coaching has closed it is one plain line with nothing to press', () => {
-    const onPress = jest.fn();
+  // RE-PINNED (design audit r8 V-054, lead ruling): a closed page was one plain line with nothing to press, a dead end.
+  // It is the kit empty state now with ONE action that opens setup (the offer is still not repeated on Today,
+  // Nutrition or the challenge, below); with no navigation passed it keeps the plain line.
+  it('on a page coaching has closed it is the empty state with one action that opens setup', () => {
     for (const surface of ['checkin', 'targets', 'goal_setup', 'coach_output', 'meal_plan']) {
+      const onPress = jest.fn();
       let tree;
       act(() => { tree = create(<CoachingSetupCard surface={surface} onPress={onPress} />); });
-      expect(new Set(texts(tree))).toEqual(new Set([COACHING_SETUP_COPY.closedNote]));
-      expect(tree.root.findAll((n) => n.props.accessibilityRole === 'button')).toHaveLength(0);
+      expect(texts(tree)).toEqual(expect.arrayContaining([COACHING_SETUP_COPY.gateTitle, COACHING_SETUP_COPY.gateText]));
+      const buttons = tree.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function');
+      expect(buttons.length).toBeGreaterThan(0);
+      act(() => { buttons[0].props.onPress(); });
+      expect(onPress).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('a closed page with no navigation passed keeps the plain line and nothing to press', () => {
+    let tree;
+    act(() => { tree = create(<CoachingSetupCard surface="checkin" />); });
+    expect(texts(tree)).toContain(COACHING_SETUP_COPY.closedNote);
+    expect(tree.root.findAll((n) => n.props.accessibilityRole === 'button')).toHaveLength(0);
   });
 
   it('on Today, Nutrition, the challenge and any surface it does not know it draws nothing', () => {

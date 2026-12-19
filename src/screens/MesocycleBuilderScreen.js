@@ -9,7 +9,7 @@
 import { useState, useCallback, useMemo } from 'react';
 import useReturnToTab from '../hooks/useReturnToTab';
 import {
-  View, StyleSheet,
+  View, StyleSheet, useWindowDimensions,
 } from 'react-native';
 import ClampedName from '../components/ClampedName';
 import { FlashList } from '@shopify/flash-list';
@@ -230,6 +230,8 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
               const isDeload = !finished && activeMeso.deloadWeek != null && currentWeek === activeMeso.deloadWeek;
               return (
                 <View style={styles.block}>
+                  {/* Design audit r8 V-043: name, week and bar sit in one filled panel, the same as the Train programme panel. */}
+                  <View style={[styles.currentPanel, { backgroundColor: t.colors.surface }]}>
                   <SectionLabel>Current block</SectionLabel>
                   <ClampedName
                     testID="mesocycle-plan-name"
@@ -240,6 +242,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
                     {finished ? 'Block finished' : `Week ${currentWeek} of ${totalWeeks}${isDeload ? ' · recovery week' : ''}`}
                   </Type>
                   <SegmentBar total={totalWeeks} done={finished ? totalWeeks : currentWeek - 1} current={!finished} />
+                  </View>
                   {/* FB-15 (D96): a finished block stays is_active = 1 until the NEXT block is created, so it is
                       neither in Past blocks nor offered a summary; the one screen that answers "what did this
                       block show" is reachable here for the whole decision window it exists to inform. */}
@@ -352,15 +355,21 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
 // threading `t` through. Plain sections under the block header: no card, one muted caption each.
 function ActiveMesoDashboard({ stats, currentWeek }) {
   const t = useTheme();
+  const { width: winW } = useWindowDimensions();
   // Bars are stored kilograms; they are drawn in the lifter's gym unit (the store's `units`).
   const gymUnit = useAppStore((s) => gymUnitFor(s.units));
   const { tonnageBars, recovery, active } = stats;
   // A bar's fill (not text): the recovery week in the warning tone, this week in amber.
   const barInk = (i) => {
-    if (i + 1 === active.deloadWeek) return t.colors.warning;
+    // Light (audit T-010): one grey scale, no olive. Done weeks are the muted grey, this week the ink, the recovery week the
+    // lighter outline grey; dark keeps its warning tone.
+    if (i + 1 === active.deloadWeek) return t.resolvedTheme === 'light' ? t.colors.border : t.colors.warning;
     return i + 1 === currentWeek ? t.colors.primary : t.colors.primaryDim;
   };
   const hasTonnage = tonnageBars.some(b => b.value > 0);
+  const BAR_GAP = spacing.sm;
+  const chartW = Math.max(120, winW - t.screenPadding * 2 - spacing.lg * 2);
+  const barW = Math.max(8, Math.floor((chartW - BAR_GAP * Math.max(0, tonnageBars.length - 1)) / Math.max(1, tonnageBars.length)));
   const readings = [
     ['Soreness', recovery.soreness],
     ['Fatigue', recovery.fatigue],
@@ -375,10 +384,11 @@ function ActiveMesoDashboard({ stats, currentWeek }) {
           <Card>
           <SvgBarSparkline
             data={tonnageBars.map((b, i) => ({ value: loadIn(b.value, gymUnit), label: b.label, color: barInk(i) }))}
-            width={tonnageBars.length * 30}
+            // Design audit r8 V-043: the bars fill the panel's width (they were a 30 px column each, a third of it).
+            width={chartW}
             height={60}
-            barWidth={24}
-            barGap={6}
+            barWidth={barW}
+            barGap={BAR_GAP}
             showLabels
             labelColor={t.colors.textMuted}
           />
@@ -412,6 +422,7 @@ const styles = StyleSheet.create({
   pastHead: { marginBottom: spacing.sm },
   sliceRest: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   sliceOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  currentPanel: { borderRadius: redesignTokens.round.panel, padding: spacing.lg, gap: spacing.sm },
   block: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   weekLine: { marginTop: spacing.xs },
   dash: { gap: redesignTokens.space.sectionGap, marginBottom: spacing.lg },

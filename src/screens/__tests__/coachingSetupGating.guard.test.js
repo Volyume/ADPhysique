@@ -12,7 +12,8 @@ import fs from 'fs';
 import path from 'path';
 
 const read = (n) => fs.readFileSync(path.join(__dirname, '..', n), 'utf8');
-const SCREENS = ['MealPlanScreen', 'NutritionTargetsScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'YouScreen'];
+// YouScreen draws its own hero panel since design audit r8 V-091 (see its own test below).
+const SCREENS = ['MealPlanScreen', 'NutritionTargetsScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen'];
 
 describe('coaching setup gating', () => {
   it.each(SCREENS)('%s imports the hook and renders CoachingSetupCard (the offer, or the closed-page line)', (name) => {
@@ -75,8 +76,11 @@ describe('coaching setup gating', () => {
     expect(src).toMatch(/redirectWeekStart, coachingSetUp\]/);
   });
 
-  it('YouScreen shows the set-up row non-blocking (F-262: one quiet row), others use plain navigate or the cross-tab helper', () => {
-    expect(read('YouScreen.js')).toMatch(/<CoachingSetupCard surface="coach_home" onPress=/);
+  it('YouScreen shows the set-up hero non-blocking (F-262 one offer; r8 V-091 the kit primary as the hero), others use plain navigate or the cross-tab helper', () => {
+    // RE-PINNED (design audit r8 V-091): the hero panel with the kit primary replaces the quiet row.
+    expect(read('YouScreen.js')).toMatch(/import useCoachingSetUp\b/);
+    expect(read('YouScreen.js')).toMatch(/testID="coach-setup-hero"/);
+    expect(read('YouScreen.js')).toMatch(/navigation\.navigate\('CoachingSetup'\)/);
     expect(read('MealPlanScreen.js')).toMatch(/openCoachingSetup\(navigation\)/);
     for (const n of ['NutritionTargetsScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'YouScreen']) {
       expect(read(`${n}.js`)).toMatch(/navigation\.navigate\('CoachingSetup'\)/);

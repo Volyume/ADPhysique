@@ -40,8 +40,10 @@ describe('F-431 one vocabulary: the header starts with the legend\'s word', () =
     expect(volumeGroupHeading('not_a_group', 'x')).toBe('x');
   });
 
-  test('the screen draws the heading in sentence case through Type, never an overline', () => {
-    expect(SRC).toMatch(/<Type role="label" style=\{styles\.groupLabel\}>\{group\.heading \?\? group\.label\}<\/Type>/);
+  // RE-PINNED (layout, design audit r8 V-044): the group heading is the kit SectionHeader (sentence case title, the
+  // band dot and the count as its trailing read-out), no longer a bullet and a Type label of the screen's own.
+  test('the screen draws the heading in sentence case through the SectionHeader, never an overline', () => {
+    expect(SRC).toMatch(/<SectionHeader\s+title=\{group\.heading \?\? group\.label\}/);
     expect(SRC).not.toMatch(/overline/);
     expect(SRC).not.toMatch(/uppercase|textTransform|toUpperCase/);
   });

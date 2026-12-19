@@ -504,6 +504,9 @@ export default function FoodInsightsScreen({ navigation }) {
           </Block>
         ) : null}
 
+        {/* Design audit r8 V-062: with fewer than two logged days there is no trend to draw, and "What the week shows" above already says
+            so, so the block is absent rather than an apology under a heading. */}
+        {calorieLine.length >= 2 ? (
         <Block heading={<BlockHeading>Calorie trend</BlockHeading>}>
           {calorieLine.length >= 2 ? (
             <>
@@ -550,10 +553,9 @@ export default function FoodInsightsScreen({ navigation }) {
                 </Press>
               )}
             </>
-          ) : (
-            <Type role="sub" tone="muted">Log at least two days to see your calorie trend.</Type>
-          )}
+          ) : null}
         </Block>
+        ) : null}
 
         <Block heading={<BlockHeading>Calories</BlockHeading>}>
           {/* LOC-742 Step 7 (item 58): the day labels, the tracks and the
@@ -694,7 +696,8 @@ export default function FoodInsightsScreen({ navigation }) {
         <Block heading={<BlockHeading>Averages</BlockHeading>}>
           {nutrientAverages.days > 0 ? (
             <>
-              {NUTRIENT_ROWS.map((row, i) => (
+              {/* A nutrient the diary never recorded (a 0 g average) is left out, not shown as a real zero. */}
+              {NUTRIENT_ROWS.filter((row) => Number(nutrientAverages.avg[row.key]) > 0).map((row, i) => (
                 <View
                   key={row.key}
                   style={[styles.nutrientRow, i > 0 && styles.nutrientRowNext]}

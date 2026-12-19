@@ -51,9 +51,8 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   const sessionsText = required != null && Number.isFinite(planWeek?.done)
     ? `${planWeek.done} of ${required} ${plural(required, 'session')} done`
     : null;
-  const headerText = sessionsText
-    ? `Sets done so far this plan week · ${sessionsText}`
-    : 'Sets done so far this plan week';
+  // Design audit r8 V-077: the heading is one short phrase; the sessions count is a muted line inside the panel.
+  const headerText = 'Sets done so far this plan week';
 
   // Design pass 2026-12-19 (item 3): in the redesign this is the kit SectionHeader, whose info glyph sits right
   // after the last word even when the title wraps to a second line.
@@ -75,6 +74,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
 
   const cardContent = (
     <>
+      {sessionsText ? <Text style={[styles.finished, live.finished]} testID="block-progress-sessions">{sessionsText}</Text> : null}
       {finishedText ? <Text style={[styles.finished, live.finished]}>{finishedText}</Text> : null}
       {blockProgress.map(p => {
         const pct = p.planned > 0 ? Math.min(1, p.actual / p.planned) : 0;
