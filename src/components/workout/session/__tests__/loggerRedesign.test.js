@@ -151,7 +151,10 @@ describe('set row: the check box, told apart by shape (item 9)', () => {
     const check = checkOf(tree, 'Set 2 logged');
     const box = viewsOf(check).map((n) => flat(n.props.style)).find((s) => s.backgroundColor === dt.color.ink);
     expect(box).toBeTruthy();
-    expect(box.borderWidth).toBeUndefined();
+    // RE-PINNED (owner order 19 Dec 2026, one tick system): the done box carries the active box's 2 dp stroke, in its own
+    // fill, so no state moves the tick; it is still not an outline.
+    expect(box.borderWidth).toBe(2);
+    expect(box.borderColor).toBe(box.backgroundColor);
     // RE-PINNED (slice T2): the logged tick is the bold Ionicons checkmark in the done colour.
     const bold = check.findAll((n) => n.props && n.props.name === 'checkmark');
     expect(bold.length).toBeGreaterThan(0);

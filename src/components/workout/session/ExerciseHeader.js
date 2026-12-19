@@ -94,17 +94,17 @@ export default function ExerciseHeader({
         <View style={[styles.buttons, stacked ? styles.buttonsStacked : null]}>
           {onGuide ? (
             <View style={stacked ? null : styles.buttonCell}>
-              <Button variant="secondary" size="md" icon="information-circle-outline" title="Guide" fullWidth onPress={onGuide} testID="volyume-tool-guide" accessibilityLabel="Guide for this exercise" />
+              <Button variant="secondary" size="sm" icon="information-circle-outline" title="Guide" fullWidth onPress={onGuide} testID="volyume-tool-guide" accessibilityLabel="Guide for this exercise" />
             </View>
           ) : null}
           {onHistory ? (
             <View style={stacked ? null : styles.buttonCell}>
-              <Button variant="secondary" size="md" icon="time-outline" title="History" fullWidth onPress={onHistory} testID="volyume-tool-history" accessibilityLabel="History of this exercise" />
+              <Button variant="secondary" size="sm" icon="time-outline" title="History" fullWidth onPress={onHistory} testID="volyume-tool-history" accessibilityLabel="History of this exercise" />
             </View>
           ) : null}
           {onRecords ? (
             <View style={stacked ? null : styles.buttonCell}>
-              <Button variant="secondary" size="md" icon="medal-outline" title="Records" fullWidth onPress={onRecords} testID="volyume-tool-records" accessibilityLabel="Records for this exercise" />
+              <Button variant="secondary" size="sm" icon="medal-outline" title="Records" fullWidth onPress={onRecords} testID="volyume-tool-records" accessibilityLabel="Records for this exercise" />
             </View>
           ) : null}
         </View>
@@ -144,7 +144,9 @@ const styles = StyleSheet.create({
   name: { flex: 1, minWidth: 0 },
   namePress: { minHeight: 48, justifyContent: 'center' },
   sub: { marginTop: pv.space.xs },
-  buttons: { flexDirection: 'row', gap: pv.space.sm, marginTop: pv.space.md },
+  // Owner order 19 Dec 2026: the trio is the kit's compact secondary size (36 dp drawn, a 48 dp touch area from the
+  // button's own hit slop), so the strip and the set table start higher.
+  buttons: { flexDirection: 'row', gap: pv.space.sm, marginTop: pv.space.sm },
   buttonsStacked: { flexDirection: 'column' },
   buttonCell: { flex: 1, minWidth: 0 },
   strip: {

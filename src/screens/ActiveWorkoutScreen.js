@@ -3024,6 +3024,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // so a stale tap is ignored. handleCompleteSetPressRef keeps the latest
   // closure without re-installing the listener every render.
   const handleCompleteSetPressRef = useRef(null);
+  const completeSetInFlightRef = useRef(false);
   // Tracks whether the current set is still an unconfirmed ghost prefill, so the
   // lock-screen "Log set" action below can refuse to log values the user
   // hasn't actually entered.
@@ -3411,9 +3412,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           const nextCount = countProgressSets(workoutExercises[currentExerciseIndex]?.sets || []);
           const draftHasValue = draft && ((draft.weight !== '' && draft.weight != null) || (draft.reps !== '' && draft.reps != null));
           if (draft && draft.workingCount === nextCount && draftHasValue) {
+            // A draft that says pounds is converted to the kilograms the logger holds; one with no unit (written
+            // before the unit was stored) or in kilograms is read as it always was.
+            const draftWeight = (draft.unit === 'lb' || draft.unit === 'lbs') && draft.weight !== '' && draft.weight != null
+              && Number.isFinite(entryTextToKg(draft.weight, 'lbs'))
+              ? String(entryTextToKg(draft.weight, 'lbs'))
+              : draft.weight;
             setCurrentSet(cs => ({
               ...cs,
-              weight: draft.weight,
+              weight: draftWeight,
               reps: draft.reps ?? cs.reps,
               rir: draft.rir ?? cs.rir,
               setType: draft.setType || cs.setType,
@@ -3550,6 +3557,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       : {
         workingCount,
         weight: currentSet.weight,
+        // The unit of `weight` (audit P3, owner order 19 Dec 2026). The logger holds every load in kilograms, so this is
+        // always 'kg'; it is written so a restore never has to guess, and a draft in pounds is converted when it is read.
+        unit: 'kg',
         reps: currentSet.reps,
         rir: currentSet.rir,
         setType: currentSet.setType,
@@ -4732,19 +4742,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       confirmed: saved && saved.key === confirmationKey() ? saved : null,
     }) && validateSetEntryValue({ value: currentSet, exercise, units }).ok;
   }
-  function completeSetPress(confirmed) {
+  // Owner order 19 Dec 2026 (one-tap logging): the tick LOGS what the row shows, a suggestion included. The first-tap
+  // confirmation of LOC-860 (F-180) is retired for the screen; the set is still stored as not typed (entry_typed 0), so
+  // the learner data path tells a kept suggestion from a typed number exactly as before. `confirmed` stays in the
+  // signature for the ALL tick's call (its own dialog already asked).
+  function completeSetPress(_confirmed) {
     if (saving) return;
-    if (!confirmed && entryNeedsConfirmation()) {
-      hapticsVocab.selection();
-      // Remember what was confirmed, for this exercise at this point in the
-      // session, so the next tap on the same numbers logs them.
-      confirmedSuggestionRef.current = {
-        key: confirmationKey(), weight: currentSet.weight, reps: currentSet.reps,
-      };
-      setCurrentSet((cs) => ({ ...cs, isGhost: false }));
-      toast.show('These numbers are a suggestion. Tap again to log them, or change them first.', { variant: 'info' });
-      return;
-    }
     // R4 (D64): mid-pair, the permanent primary IS the side-two commit -
     // "Log other side" relabels the same button in the same position, so a
     // per-side set is exactly two taps on one stable control, no separate
@@ -4759,7 +4762,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const uni = exercise ? unilateralExercises.has(exercise.id) : false;
     if (uni) return startPerSide();
     if (isClusterType(currentSet.setType)) return startCluster();
-    return handleCompleteSet();
+    // Release audit S2: one tap-to-log at a time. `saving` is React state, so two
+    // taps landing before the re-render both got through and two rows were
+    // written. The ref is set before the first await and cleared when it ends.
+    if (completeSetInFlightRef.current) return undefined;
+    completeSetInFlightRef.current = true;
+    return handleCompleteSet().finally(() => { completeSetInFlightRef.current = false; });
   }
   // Keep the ref pointed at the latest closure so the rest-notification
   // "Log set" action listener (installed once) always calls current state.
@@ -5203,7 +5211,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     // Stage A: the screen's own tick is coarse now, so the finish reads the
     // clock directly.
     const snapshotElapsed = workoutStartTime
-      ? Math.floor((Date.now() - workoutStartTime) / 1000)
+      // Release audit S2: never negative (a phone clock set back past the start).
+      ? Math.max(0, Math.floor((Date.now() - workoutStartTime) / 1000))
       : elapsedSeconds;
 
     let pendingSessionResolution = null;

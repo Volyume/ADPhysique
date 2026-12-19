@@ -203,8 +203,11 @@ describe('F-180: a suggestion is never logged without the lifter', () => {
     expect(SCREEN).not.toMatch(/const hasValue = !currentSet\?\.isGhost/);
   });
 
-  test('source: the tick confirms first, only the ALL tick\'s own dialog skips it, and the notification still refuses a ghost', () => {
-    expect(SCREEN).toMatch(/function completeSetPress\(confirmed\)[\s\S]{0,200}entryNeedsConfirmation\(\)/);
+  // Owner order 19 Dec 2026 (one-tap logging): the on-screen tick no longer asks first, so Done logs the suggested numbers
+  // (stored as not typed). The lock-screen "Log set" action keeps refusing a ghost: it still reads entryNeedsConfirmation.
+  test('source: the tick logs a suggestion in one tap, and the notification still refuses a ghost', () => {
+    expect(SCREEN).toMatch(/function completeSetPress\(_confirmed\) \{\s*if \(saving\) return;\s*\/\/ R4/);
+    expect(SCREEN).not.toMatch(/function completeSetPress[\s\S]{0,200}entryNeedsConfirmation\(\)/);
     expect(SCREEN).toMatch(/seed: seededEntryRef\.current,\s*lastWorking:/);
     expect(SCREEN).toMatch(/currentSetGhostRef\.current = !!currentSet\?\.isGhost \|\| entryNeedsConfirmation\(\);/);
     expect(SCREEN).toMatch(/return completeSetPress\(true\);/);

@@ -108,7 +108,7 @@ describe('LOC-1120: the logger conforms to the owner rows it was audited against
       expect(pressable(tree, 'volyume-btn-skip-warmups')).toBeUndefined();
       expect(calls).toHaveLength(0);
       // The next log is a working set, not a warm-up.
-      await tapLog(tree);
+      // Owner order 19 Dec 2026: one tap logs the suggested working entry (was two, with the F-180 confirming tap).
       await tapLog(tree);
       expect(calls).toHaveLength(1);
       expect(calls[0].setType).not.toBe('warmup');

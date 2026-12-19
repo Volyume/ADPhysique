@@ -356,7 +356,7 @@ function CheckButton({ check, onPress, testID, label, busy, onMore }) {
           on the set you are on); done: the box filled, with a bold tick. Fill plus weight, never a shade. */}
       <View style={[styles.check, logged ? styles.checkDone : next ? styles.checkNext : styles.checkPending]}>
         {logged
-          ? <Ionicons name="checkmark" size={pv.iconRole.feature} color={pv.color.onDone} />
+          ? <Ionicons name="checkmark" size={pv.iconRole.control} color={pv.color.onDone} />
           : <Icon name="check" role="control" color={next ? pv.color.muted : pv.color.outline} />}
       </View>
     </Press>
@@ -574,7 +574,10 @@ const styles = StyleSheet.create({
     borderRadius: pv.round.button,
     backgroundColor: pv.color.paper,
   },
-  checkDone: { backgroundColor: pv.color.doneFill },
+  // Owner order 19 Dec 2026 (one tick system): the three boxes share one size, one corner and one glyph size, and differ
+  // only in fill, stroke and ink. The done box carries the same 2 dp stroke as the active one, in its own fill, so no
+  // state moves the tick by a pixel.
+  checkDone: { backgroundColor: pv.color.doneFill, borderWidth: 2, borderColor: pv.color.doneFill },
   // The outstanding set's check box outline clears 3:1 (F-188).
   checkPending: { borderWidth: 1.5, borderColor: pv.color.outline },
   // The active set's check box outline, heavier than the pending one (F-189).

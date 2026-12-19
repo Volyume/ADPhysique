@@ -225,8 +225,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
 
   test('F-179: after a swap the first set stays logged and the new exercise starts at the same weight as a suggestion', async () => {
     await withMountedLogger('exS1', async ({ tree, calls }) => {
-      // Log one working set on the first exercise (a suggestion: confirm, then log).
-      await tapLog(tree);
+      // Log one working set on the first exercise (owner order 19 Dec 2026: one tap logs a suggestion).
       await tapLog(tree);
       expect(calls).toHaveLength(1);
       expect(calls[0].weight).toBe(80);
@@ -239,9 +238,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
       expect(host(tree, 'volyume-swapped-out-line')).toBeTruthy();
       // The weight is not retyped: it carries over as a suggestion...
       expect(wellValue(tree, 'weight')).toBe('80');
-      // ...and it is only a suggestion: the first tap logs nothing (F-180).
-      await tapLog(tree);
-      expect(calls).toHaveLength(1);
+      // ...and it is a suggestion, so one tap logs it, marked as not typed (owner order 19 Dec 2026; was F-180's two taps).
       await tapLog(tree);
       expect(calls).toHaveLength(2);
       expect(calls[1].exerciseId).toBe('exW-incline');
@@ -336,10 +333,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
       expect(calls[0].weight).toBe(40);
       // The entry switched to a working set carrying the warm-up's weight.
       expect(wellValue(tree, 'weight')).toBe('40');
-      // One tap on numbers nobody entered stores nothing (fails on ab6c7706c).
-      await tapLog(tree);
-      expect(calls).toHaveLength(1);
-      // The second tap logs them, marked as not typed.
+      // Owner order 19 Dec 2026 (was F-180: one tap stored nothing): one tap logs them, marked as not typed.
       await tapLog(tree);
       expect(calls).toHaveLength(2);
       expect(calls[1].setType).toBe('straight');
@@ -354,8 +348,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
       await logRampInOrder(tree, calls);
       expect(calls).toHaveLength(3);
       expect(wellValue(tree, 'weight')).toBe('80');
-      await tapLog(tree);
-      expect(calls).toHaveLength(3);
+      // Owner order 19 Dec 2026 (was F-180: one tap stored nothing, the second logged it): one tap logs it, unmarked.
       await tapLog(tree);
       expect(calls).toHaveLength(4);
       expect(calls[3].setType).toBe('straight');
