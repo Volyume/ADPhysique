@@ -30,8 +30,10 @@
 --                    (TELEMETRY_202_EVENTS, src/lib/sync/featureFlags.js).
 --
 -- Applied locally:   no (cloud-only catalogue rows)
--- Applied remotely:  NO. Needs the founder's "run against production 202";
---                    then turn TELEMETRY_202_EVENTS on.
+-- Applied remotely:  YES, 2026-12-19 05:03 UTC, under the founder's "run against production"
+--                    naming 202 205 206 207 (apply-named-sql run 50446589877, from
+--                    main 112e89c4); verified read-only afterwards.
+--                    TELEMETRY_202_EVENTS is on from the next build.
 -- Safe to re-run:    yes (ON CONFLICT DO UPDATE; UPDATE by name).
 -- Rollback:          DELETE FROM public.telemetry_event_catalogue WHERE name
 --                    IN ('weight_basis_switched', 'coaching_setup_card_snoozed');

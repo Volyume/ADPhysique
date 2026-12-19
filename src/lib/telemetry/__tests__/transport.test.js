@@ -394,8 +394,8 @@ describe('migrate_202 names wait for the server (TELEMETRY_202_EVENTS)', () => {
 
   afterEach(() => { mock202On = true; });
 
-  test('the flag is OFF until migrate_202 is applied', () => {
-    expect(jest.requireActual('../../sync/featureFlags').TELEMETRY_202_EVENTS).toBe(false);
+  test('the flag is ON: migrate_202 was applied on 19 Dec 2026', () => {
+    expect(jest.requireActual('../../sync/featureFlags').TELEMETRY_202_EVENTS).toBe(true);
   });
 
   test('every migrate_202 name is declared in the schema and catalogued by 202', () => {

@@ -23,8 +23,9 @@
 --                    and marketing_email_optout. Neither is touched here.
 --
 -- Applied locally:   n/a (cloud only: no local SQLite counterpart).
--- Applied remotely:  NO. Written, not applied. Founder-run only, with the exact
---                    phrase "run against production 206" (CLAUDE.md section 2).
+-- Applied remotely:  YES, 2026-12-19 05:03 UTC, under the founder's "run against production"
+--                    naming 202 205 206 207 (apply-named-sql run 50446589877, from
+--                    main 112e89c4); verified read-only afterwards.
 -- Existing rows:     rows already orphaned by users who deleted before this
 --                    migration are NOT cleaned by it (the function only acts
 --                    for the calling user). A one-off clean-up of rows whose

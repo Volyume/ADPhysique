@@ -192,7 +192,8 @@ export const GROWTH_TELEMETRY = true;
  * them. Turn on only after 202 is applied under the founder's "run against
  * production 202". Pinned by src/lib/telemetry/__tests__/transport.test.js.
  */
-export const TELEMETRY_202_EVENTS = false;
+// ON 2026-12-19: migrate_202 applied 05:03 UTC and its two names verified in the catalogue.
+export const TELEMETRY_202_EVENTS = true;
 
 /**
  * RECORDS_RESETS_PUSH (LOC-970, LOC-960 piece 2; the EL-9 pattern above): gates
@@ -212,4 +213,5 @@ export const TELEMETRY_202_EVENTS = false;
  * phrase "run against production 205" and the column verified (supabase/README
  * status block updated to APPLIED).
  */
-export const RECORDS_RESETS_PUSH = false;
+// ON 2026-12-19: migrate_205 applied 05:03 UTC and the jsonb column verified.
+export const RECORDS_RESETS_PUSH = true;

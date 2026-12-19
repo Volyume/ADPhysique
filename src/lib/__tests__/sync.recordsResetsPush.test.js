@@ -75,9 +75,9 @@ beforeEach(() => {
   database.getUserBodyProfile.mockResolvedValue({ ...PROFILE, recordsResets: JSON.stringify(MARKS) });
 });
 
-describe('RECORDS_RESETS_PUSH is off until migrate_205 is applied', () => {
-  test('the repo flag is false', () => {
-    expect(fs.readFileSync(path.join(__dirname, '..', 'sync', 'featureFlags.js'), 'utf8')).toMatch(/export const RECORDS_RESETS_PUSH = false;/);
+describe('RECORDS_RESETS_PUSH: on since migrate_205 was applied (19 Dec 2026)', () => {
+  test('the repo flag is true', () => {
+    expect(fs.readFileSync(path.join(__dirname, '..', 'sync', 'featureFlags.js'), 'utf8')).toMatch(/export const RECORDS_RESETS_PUSH = true;/);
   });
 
   test('flag off: one request, the markers are not in the payload, every other field is, and the push succeeds', async () => {
@@ -159,7 +159,7 @@ describe('the cloud migration file (source guard)', () => {
     for (const word of ['Purpose', 'Applied locally', 'Applied remotely', 'Safe to re-run', 'Rollback']) {
       expect(sql).toContain(word);
     }
-    expect(sql).toMatch(/Applied remotely:\s+NO/);
-    expect(sql).toContain('run against production 205');
+    expect(sql).toMatch(/Applied remotely:\s+YES, 2026-12-19/);
+    expect(sql).toContain('"run against production"');
   });
 });

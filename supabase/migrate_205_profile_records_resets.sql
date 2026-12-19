@@ -23,8 +23,10 @@
 -- Applied locally:   n/a (cloud only). The local counterpart is
 --                    database.js SCHEMA_MIGRATIONS (user_body_profile.
 --                    records_resets TEXT).
--- Applied remotely:  NO. Written, not applied. Founder-run only, with the exact
---                    phrase "run against production 205" (CLAUDE.md section 2).
+-- Applied remotely:  YES, 2026-12-19 05:03 UTC, under the founder's "run against production"
+--                    naming 202 205 206 207 (apply-named-sql run 50446589877, from
+--                    main 112e89c4); verified read-only afterwards.
+--                    RECORDS_RESETS_PUSH is on from the next build.
 -- Safe to re-run:    YES. ADD COLUMN IF NOT EXISTS; nothing else is touched.
 -- Rollback:          ALTER TABLE user_body_profile DROP COLUMN IF EXISTS records_resets;
 --                    (drops only the synced copy of the markers; each device

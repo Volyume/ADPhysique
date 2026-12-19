@@ -44,9 +44,9 @@
 --                    and is a separate piece of work.
 --
 -- Applied locally:   n/a (cloud only).
--- Applied remotely:  NO. Written, not applied. Founder-run only, with the
---                    exact phrase "run against production 207" (CLAUDE.md
---                    section 2).
+-- Applied remotely:  YES, 2026-12-19 05:03 UTC, under the founder's "run against production"
+--                    naming 202 205 206 207 (apply-named-sql run 50446589877, from
+--                    main 112e89c4); verified read-only afterwards.
 -- Safe to re-run:    yes (ADD COLUMN IF NOT EXISTS, CREATE OR REPLACE FUNCTION,
 --                    DROP TRIGGER IF EXISTS then CREATE TRIGGER).
 -- Rollback:          DROP TRIGGER IF EXISTS workouts_touch_updated_at ON workouts;
