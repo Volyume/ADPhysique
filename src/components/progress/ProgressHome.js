@@ -41,7 +41,7 @@ import { useToast } from '../Toast';
 import { Ring } from '../Indicators';
 import DisplayFigure from '../DisplayFigure';
 import SectionHeader from '../SectionHeader';
-import { Role, AddAction, CalmNote, Rule, Stat, Stats } from './PageParts';
+import { Role, AddAction, CalmNote, Stat, Stats } from './PageParts';
 import Icon from '../Icon';
 import { ICON_MEANING } from '../../lib/iconMeaning';
 import PressableCard from '../PressableCard';
@@ -64,12 +64,16 @@ const FOCUS_BODY_DELAY_MS = 350;
 
 const pv = redesignTokens;
 
-/** The approved "Personal best" card: the label, the lift, its best set, and the chevron that says it opens the all-time records list (F-237). */
+/**
+ * The approved "Personal best" row: the label, the lift, its best set, and the chevron that says it opens the all-time
+ * records list (F-237). Design pass round 3: a row of the Strength panel, under its in-panel hairline (it was a second
+ * card floating under the figure).
+ */
 function PersonalBest({ card, onPress }) {
   const t = useTheme();
   return (
     <PressableCard
-      style={[styles.pbCard, { backgroundColor: t.colors.surface }]}
+      style={[styles.pbCard, { borderTopColor: pv.color.lineInPanel }]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={card.spoken}
@@ -213,84 +217,101 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         />
       ) : null}
 
+      {/* Design pass round 3 (2026-12-19): every section is its heading and ONE panel under it, rows split by in-panel
+          hairlines (Strength, Bodyweight and Training this week were bare blocks with page rules between them, beside
+          a "Looking back" that was already a panel). The headings keep their links; the sibling gap is the page's. */}
       <View>
         <SectionHeader title="Strength" linkLabel="View exercises" onLinkPress={go('LiftProgress')} />
-        {headline ? (
-          <View style={styles.strengthRow} accessible accessibilityLabel={headline.spoken}>
-            <View style={styles.strengthText}>
-              <DisplayFigure role="big">{headline.text}</DisplayFigure>
-              <Role role="label" style={styles.tight}>{STRENGTH_LABEL}</Role>
-              <Role role="detail" muted style={styles.tight}>{STRENGTH_EXPLAINER}</Role>
+        <NavGroup style={styles.underHead}>
+          {headline ? (
+            <View style={[styles.strengthRow, styles.panelBlock]} accessible accessibilityLabel={headline.spoken}>
+              <View style={styles.strengthText}>
+                <DisplayFigure role="big">{headline.text}</DisplayFigure>
+                <Role role="label" style={styles.tight}>{STRENGTH_LABEL}</Role>
+                <Role role="detail" muted style={styles.tight}>{STRENGTH_EXPLAINER}</Role>
+              </View>
+              {/* The ring carries a caption like the labelled ring under "Training this week": a shape with no word is not allowed. */}
+              <View style={styles.ringCaption}>
+                <Ring value={headline.improved} max={headline.compared} size={64} />
+                <Role role="detail" muted style={styles.ringCaptionText}>Improved</Role>
+              </View>
             </View>
-            {/* The ring carries a caption like the labelled ring under "Training this week": a shape with no word is not allowed. */}
-            <View style={styles.ringCaption}>
-              <Ring value={headline.improved} max={headline.compared} size={64} />
-              <Role role="detail" muted style={styles.ringCaptionText}>Improved</Role>
+          ) : !loadError ? (
+            // Nothing to compare yet: the pillar's own line, never "0 of 0". After a failed load the error state above speaks alone.
+            <View style={[styles.strengthText, styles.panelBlock]}>
+              <Role role="label">{trainingCopy.state}</Role>
+              {trainingCopy.evidence ? <Role role="detail" muted style={styles.tight}>{trainingCopy.evidence}</Role> : null}
             </View>
-          </View>
-        ) : !loadError ? (
-          // Nothing to compare yet: the pillar's own line, never "0 of 0". After a failed load the error state above speaks alone.
-          <View style={styles.strengthText}>
-            <Role role="label" style={styles.tight}>{trainingCopy.state}</Role>
-            {trainingCopy.evidence ? <Role role="detail" muted style={styles.tight}>{trainingCopy.evidence}</Role> : null}
-          </View>
-        ) : null}
-        {bestCard ? <View style={styles.gap}><PersonalBest card={bestCard} onPress={go('AllRecords')} /></View> : null}
+          ) : null}
+          {bestCard ? <PersonalBest card={bestCard} onPress={go('AllRecords')} /> : null}
+        </NavGroup>
       </View>
-
-      <Rule />
 
       <View ref={bodyRef} collapsable={false}>
         <SectionHeader title="Bodyweight" linkLabel="View trend" onLinkPress={go('BodyMetrics')} />
-        {body.figure ? (
-          <View style={styles.tightBlock} accessible accessibilityLabel={body.spoken}>
-            <DisplayFigure role="big">{body.figure}</DisplayFigure>
-            <Role role="detail" muted style={styles.tight}>{body.caption}</Role>
-            {body.line ? <Role role="body" muted style={styles.gap}>{body.line}</Role> : null}
-          </View>
-        ) : (
-          <View style={styles.gap}>
-            {body.withheld
-              ? <CalmNote title="Body metrics">{body.line}</CalmNote>
+        <NavGroup style={styles.underHead}>
+          <View style={styles.panelBlock}>
+            {body.figure ? (
+              <View accessible accessibilityLabel={body.spoken}>
+                <DisplayFigure role="big">{body.figure}</DisplayFigure>
+                <Role role="detail" muted style={styles.tight}>{body.caption}</Role>
+                {body.line ? <Role role="body" muted style={styles.gap}>{body.line}</Role> : null}
+              </View>
+            ) : body.withheld
+              ? <CalmNote title="Body metrics" bare>{body.line}</CalmNote>
               : <Role role="body" muted>{body.line}</Role>}
+            {/* As the approved normal, calm and flag frames draw it. It is a plain door to Body metrics,
+                which offers "Log weight" itself under calm mode and an open flag (BodyMetricsScreen.d214). */}
+            <AddAction label="Log weight" onPress={go('BodyMetrics')} />
           </View>
-        )}
-        {/* As the approved normal, calm and flag frames draw it. It is a plain door to Body metrics,
-            which offers "Log weight" itself under calm mode and an open flag (BodyMetricsScreen.d214). */}
-        <AddAction label="Log weight" onPress={go('BodyMetrics')} />
+        </NavGroup>
       </View>
-
-      {/* One hairline between blocks: the next block's own first row draws it when no heading sits between. */}
-      {showWeek ? <Rule /> : null}
 
       {showWeek ? (
         <View>
           <SectionHeader title="Training this week" linkLabel="View volume" onLinkPress={go('VolumeHeatmap')} />
-          <Stats>
-            <Stat value={week.workouts.value} label={week.workouts.label} ring={week.workouts.ring} />
-            <Stat value={week.sets.value} label={week.sets.label} />
-          </Stats>
+          <NavGroup style={styles.underHead}>
+            <View style={styles.panelBlock}>
+              <Stats flush>
+                <Stat value={week.workouts.value} label={week.workouts.label} ring={week.workouts.ring} />
+                <Stat value={week.sets.value} label={week.sets.label} />
+              </Stats>
+            </View>
+            {/* The photos and Recovery doors are rows of this panel, under its hairline (they were a second, headless panel). */}
+            {!visualPillar.suppressed ? (
+              <NavRow
+                icon="camera"
+                label="Progress photos"
+                sub={!visualPillar.loading ? visualCopy.row : null}
+                onPress={go('ProgressPhotos')}
+              />
+            ) : null}
+            <NavRow
+              icon={ICON_MEANING.recovery}
+              label="Recovery"
+              sub={recoveryCopy.row}
+              onPress={go('Recovery')}
+            />
+          </NavGroup>
         </View>
-      ) : null}
-
-      <NavGroup>
-        {!visualPillar.suppressed ? (
+      ) : (
+        <NavGroup>
+          {!visualPillar.suppressed ? (
+            <NavRow
+              icon="camera"
+              label="Progress photos"
+              sub={!visualPillar.loading ? visualCopy.row : null}
+              onPress={go('ProgressPhotos')}
+            />
+          ) : null}
           <NavRow
-            icon="camera"
-            label="Progress photos"
-            sub={!visualPillar.loading ? visualCopy.row : null}
-            onPress={go('ProgressPhotos')}
+            icon={ICON_MEANING.recovery}
+            label="Recovery"
+            sub={recoveryCopy.row}
+            onPress={go('Recovery')}
           />
-        ) : null}
-        <NavRow
-          icon={ICON_MEANING.recovery}
-          label="Recovery"
-          sub={recoveryCopy.row}
-          onPress={go('Recovery')}
-        />
-      </NavGroup>
-
-      <Rule />
+        </NavGroup>
+      )}
 
       <View>
         <SectionHeader title="Looking back" />
@@ -307,15 +328,17 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
 
 const styles = StyleSheet.create({
   page: { gap: pv.space.sectionGap, marginTop: pv.space.tabTitleToContent - pv.space.headingRowInset },
-  strengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md, marginTop: pv.space.sm },
+  strengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.md },
   strengthText: { flex: 1, minWidth: 0 },
   ringCaption: { alignItems: 'center', flexShrink: 0, gap: pv.space.xs },
   ringCaptionText: { textAlign: 'center' },
   tight: { marginTop: pv.space.xs },
-  tightBlock: { marginTop: pv.space.sm },
   gap: { marginTop: pv.space.md },
   // A heading and the panel under it: the one heading-to-content gap of the tab roots.
   underHead: { marginTop: pv.space.headingGap },
-  pbCard: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md, borderRadius: pv.round.panel, padding: pv.space.lg, minHeight: pv.hit.min },
+  // A block of a panel: the panel's own 16 dp inset above and below (the panel draws the 16 dp sides).
+  panelBlock: { paddingVertical: pv.space.lg },
+  // The Personal best row of the Strength panel: its in-panel hairline above, the panel's inset above and below.
+  pbCard: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md, paddingVertical: pv.space.lg, minHeight: pv.hit.min, borderTopWidth: StyleSheet.hairlineWidth },
   pbText: { flex: 1, minWidth: 0, gap: pv.space.xs },
 });

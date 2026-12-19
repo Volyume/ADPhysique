@@ -50,7 +50,9 @@ describe('the summary has one prompt slot', () => {
 
   test('F-454: the share offer row lets its actions wrap, so a decision is never cut off at large text', () => {
     const row = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'workout', 'summary', 'ShareOfferRow.js'), 'utf8');
-    expect(row).toMatch(/actions: \{[^}]*flexWrap: 'wrap'/);
+    // RE-PINNED (design pass round 3, 2026-12-19): the two answers are the kit ButtonPair, which stacks them full
+    // width at large text (useStackAtLargeText), so neither is cut off.
+    expect(row).toMatch(/<ButtonPair\s+equal/);
     const photo = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'ProgressPhotoPrompt.js'), 'utf8');
     expect(photo).toMatch(/actions: \{[^}]*flexWrap: 'wrap'/);
   });

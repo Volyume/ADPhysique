@@ -211,8 +211,21 @@ describe('Card, NavRow, ScreenHeader, SectionLabel', () => {
 describe('SegmentedControl: a visible selected state (item 49)', () => {
   const OPTIONS = [{ label: '4 weeks', value: 4 }, { label: '8 weeks', value: 8 }, { label: 'All', value: 0 }];
 
-  test('only the selected segment is ink, semibold and underlined; the others are muted', () => {
+  // RE-PINNED (design pass round 3, 2026-12-19): one switch grammar. A range, metric, sort or single-choice filter is
+  // the kit chip row (the default); the underline is only for a screen's top-level views (`variant="tabs"`).
+  test('by default it is the kit chip row: equal chips, the chosen one ticked and semibold, no underline', () => {
     const r = render(<SegmentedControl options={OPTIONS} value={8} onChange={() => {}} accessibilityLabel="Range" />);
+    const radios = hosts(r, (n) => n.props.accessibilityRole === 'radio');
+    expect(radios.map((n) => n.props.accessibilityState.checked)).toEqual([false, true, false]);
+    expect(hosts(r, (n) => n.props.testID === 'segment-underline')).toHaveLength(0);
+    expect(hosts(r, (n) => n.props.accessibilityRole === 'radiogroup')).toHaveLength(1);
+    const ChipRow = require('../ChipRow').default;
+    expect(r.root.findAllByType(ChipRow)).toHaveLength(1);
+    for (const n of radios) expect(flat(n).flex).toBe(1);
+  });
+
+  test('variant="tabs": only the selected segment is ink, semibold and underlined; the others are muted', () => {
+    const r = render(<SegmentedControl options={OPTIONS} value={8} onChange={() => {}} accessibilityLabel="Range" variant="tabs" />);
     const radios = hosts(r, (n) => n.props.accessibilityRole === 'radio');
     expect(radios.map((n) => n.props.accessibilityState.checked)).toEqual([false, true, false]);
     const underlines = hosts(r, (n) => n.props.testID === 'segment-underline');
@@ -226,17 +239,17 @@ describe('SegmentedControl: a visible selected state (item 49)', () => {
     expect(flat(labels[0]).fontFamily).toBe(dt.text.switchLabel.fontFamily);
   });
 
-  test('every segment has the hit minimum and its label is capped at 1.15x so four never collide', () => {
-    const r = render(<SegmentedControl options={OPTIONS} value={4} onChange={() => {}} />);
+  test('variant="tabs": every segment has the hit minimum and its label is capped at 1.15x so four never collide', () => {
+    const r = render(<SegmentedControl options={OPTIONS} value={4} onChange={() => {}} variant="tabs" />);
     for (const n of hosts(r, (x) => x.props.accessibilityRole === 'radio')) {
       expect(flat(n).minHeight).toBe(dt.hit.min);
     }
     for (const n of textNodes(r)) expect(n.props.maxFontSizeMultiplier).toBe(fontScaleCaps.numeral);
   });
 
-  test('choosing a segment reports its value; it is not a progress bar', () => {
+  test.each(['chips', 'tabs'])('%s: choosing a segment reports its value; it is not a progress bar', (variant) => {
     const onChange = jest.fn();
-    const r = render(<SegmentedControl options={OPTIONS} value={4} onChange={onChange} />);
+    const r = render(<SegmentedControl options={OPTIONS} value={4} onChange={onChange} variant={variant} />);
     act(() => hosts(r, (n) => n.props.accessibilityRole === 'radio')[2].props.onPress());
     expect(onChange).toHaveBeenCalledWith(0);
     expect(hosts(r, (n) => n.props.accessibilityRole === 'progressbar')).toHaveLength(0);

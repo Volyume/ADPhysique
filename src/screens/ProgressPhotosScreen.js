@@ -1738,11 +1738,21 @@ export default function ProgressPhotosScreen({ navigation }) {
         ListEmptyComponent={renderTimelineEmpty}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => {
-          if (item.type === 'header') {
-            return <Role role="detail" muted style={styles.monthHeader}>{item.label}</Role>;
-          }
           const at = earlierTimeline.indexOf(item);
-          return renderEarlierSet(item, earlierTimeline[at - 1]?.type === 'header' || at === 0 ? 0 : 1);
+          if (item.type === 'header') {
+            // The month label is the heading of its panel: 12 dp above the panel, a section gap after the one before.
+            return <Role role="detail" muted style={[styles.monthHeader, at > 0 && styles.monthHeaderAfter]}>{item.label}</Role>;
+          }
+          // Design pass round 3 (2026-12-19): a month's sets are the rows of ONE panel under its label (they sat bare
+          // on the page). Each row is a slice of that panel: the first rounds its top, the last its bottom.
+          const first = earlierTimeline[at - 1]?.type === 'header' || at === 0;
+          const next = earlierTimeline[at + 1];
+          const last = !next || next.type === 'header';
+          return (
+            <View style={[styles.setPanel, { backgroundColor: t.colors.surface }, first && styles.setPanelFirst, last && styles.setPanelLast]}>
+              {renderEarlierSet(item, first ? 0 : 1)}
+            </View>
+          );
         }}
       />
 
@@ -2142,7 +2152,13 @@ const styles = StyleSheet.create({
   privacy: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs, alignSelf: 'flex-start', minHeight: pv.hit.min },
   controls: { gap: pv.space.sm },
   dates: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.sm },
-  monthHeader: { marginTop: pv.space.md, marginBottom: pv.space.xs },
+  monthHeader: { marginTop: pv.space.sm, marginBottom: pv.space.headingGap },
+  monthHeaderAfter: { marginTop: pv.space.sectionGap },
+  // One slice of a month's panel: the panel's 16 dp sides; the first and last slices carry its corners and its
+  // vertical inset (the rows draw their own in-panel hairlines between them).
+  setPanel: { paddingHorizontal: pv.space.lg },
+  setPanelFirst: { borderTopLeftRadius: pv.round.panel, borderTopRightRadius: pv.round.panel, paddingTop: pv.space.xs },
+  setPanelLast: { borderBottomLeftRadius: pv.round.panel, borderBottomRightRadius: pv.round.panel, paddingBottom: pv.space.xs },
   captureRouteOverlay: {
     flex: 1,
     justifyContent: 'flex-end',

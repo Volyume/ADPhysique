@@ -340,7 +340,7 @@ export default function WorkoutExerciseDetailScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.background }} edges={['top', 'bottom']} testID="volyume-exercise-detail">
       {header}
       <View style={{ paddingHorizontal: side }}>
-        <SegmentedControl options={TABS} value={tab} onChange={setTab} accessibilityLabel="Exercise detail" />
+        <SegmentedControl options={TABS} value={tab} onChange={setTab} accessibilityLabel="Exercise detail" variant="tabs" />
       </View>
       <ScrollView
         ref={scrollRef}

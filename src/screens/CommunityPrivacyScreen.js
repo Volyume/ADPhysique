@@ -25,14 +25,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  View, StyleSheet, ScrollView,
+  StyleSheet, ScrollView,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackHeader from '../components/BackHeader';
 import { PageHeader, usePageSide } from '../components/Page';
 import Button from '../components/Button';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import Band, { BandGap, BandBody, BandLine } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
 import EntryRow from '../components/community/EntryRow';
@@ -359,22 +359,16 @@ export default function CommunityPrivacyScreen({ navigation }) {
             <Band>
               <SectionHeader title="Who can follow you" />
               <BandBody>
-                <View style={styles.chipRow} accessibilityLabel="Who can follow you">
-                  <Chip
-                    label="Anyone"
-                    selected={visibility === 'public'}
-                    disabled={busy}
-                    onPress={() => changeVisibility('public')}
-                    accessibilityRole="radio"
-                  />
-                  <Chip
-                    label="People I approve"
-                    selected={visibility === 'followers'}
-                    disabled={busy}
-                    onPress={() => changeVisibility('followers')}
-                    accessibilityRole="radio"
-                  />
-                </View>
+                {/* Design pass round 3 (2026-12-19): each pick-one control here is the kit chip row (equal chips). */}
+                <ChipRow
+                  accessibilityLabel="Who can follow you"
+                  options={[
+                    { value: 'public', label: 'Anyone', disabled: busy },
+                    { value: 'followers', label: 'People I approve', disabled: busy },
+                  ]}
+                  value={visibility}
+                  onChange={changeVisibility}
+                />
                 <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
                   {visibility === 'public'
                     ? 'Anyone signed in can follow you and see what you post.'
@@ -387,17 +381,12 @@ export default function CommunityPrivacyScreen({ navigation }) {
             <Band>
               <SectionHeader title={CONNECT_FROM_HEADING} />
               <BandBody>
-                <View style={styles.chipRow} accessibilityLabel={CONNECT_FROM_HEADING}>
-                  {CONNECT_FROM_OPTIONS.map((opt) => (
-                    <Chip
-                      key={opt.value}
-                      label={opt.label}
-                      selected={connectFrom === opt.value}
-                      onPress={() => changeConnectFrom(opt.value)}
-                      accessibilityRole="radio"
-                    />
-                  ))}
-                </View>
+                <ChipRow
+                  accessibilityLabel={CONNECT_FROM_HEADING}
+                  options={CONNECT_FROM_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+                  value={connectFrom}
+                  onChange={changeConnectFrom}
+                />
                 <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
                   {CONNECT_FROM_LINES[connectFrom]}
                 </Text>
@@ -440,17 +429,12 @@ export default function CommunityPrivacyScreen({ navigation }) {
                   </BandBody>
                 ) : (
                   <BandBody>
-                    <View style={styles.chipRow} accessibilityLabel="Who sees what you did">
-                      {SESSIONS_AUDIENCE_VALUES.map((value) => (
-                        <Chip
-                          key={value}
-                          label={SESSIONS_AUDIENCE_LABELS[value]}
-                          selected={share.sessions_audience === value}
-                          onPress={() => saveShareSessionsChange({ ...share, sessions_audience: value })}
-                          accessibilityRole="radio"
-                        />
-                      ))}
-                    </View>
+                    <ChipRow
+                      accessibilityLabel="Who sees what you did"
+                      options={SESSIONS_AUDIENCE_VALUES.map((value) => ({ value, label: SESSIONS_AUDIENCE_LABELS[value] }))}
+                      value={share.sessions_audience}
+                      onChange={(value) => saveShareSessionsChange({ ...share, sessions_audience: value })}
+                    />
                   </BandBody>
                 )
               ) : null}
@@ -489,8 +473,10 @@ export default function CommunityPrivacyScreen({ navigation }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title="Blocked" />
+            {/* Design pass round 3 (2026-12-19): the heading over ONE panel, the empty line or the people as its rows
+                (the empty line sat bare under the heading). */}
+            <SectionHeader title="Blocked" />
+            <Band panel>
               {loading ? <SkeletonPersonRow /> : null}
               {!loading && !lists.blocked.length ? (
                 <BandLine text="You have not blocked anyone." />
@@ -520,8 +506,10 @@ export default function CommunityPrivacyScreen({ navigation }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title="Muted" />
+            {/* Design pass round 3 (2026-12-19): the heading over ONE panel, the empty line or the people as its rows
+                (the empty line sat bare under the heading). */}
+            <SectionHeader title="Muted" />
+            <Band panel>
               {loading ? <SkeletonPersonRow /> : null}
               {!loading && !lists.muted.length ? (
                 <BandLine text="You have not muted anyone." />
@@ -604,5 +592,4 @@ export default function CommunityPrivacyScreen({ navigation }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

@@ -15,6 +15,7 @@
  *   info, a node drawn between the title and the link (the info glyph of a metric);
  *   variant, `section` (default, the 18 semibold title) or `group` (the same title naming a group of
  *     Settings rows, with the group's spacing; it takes no link);
+ *   meta, a trailing read-out at the row's end ("Yesterday"), where a link would sit;
  *   style, the caller's own margin around it.
  * At large text the link drops under the title instead of squeezing it, and keeps a 48 dp hit area.
  */
@@ -63,9 +64,9 @@ export function SectionLink({ label, onPress, accessibilityLabel, accessibilityH
 
 /**
  * @param {{ title: string, linkLabel?: string, onLinkPress?: () => void, linkAccessibilityLabel?: string,
- *   linkHint?: string, info?: any, variant?: 'section'|'group', style?: any }} props
+ *   linkHint?: string, info?: any, meta?: any, variant?: 'section'|'group', style?: any }} props
  */
-export default function SectionHeader({ title, linkLabel, onLinkPress, linkAccessibilityLabel, linkHint, info, variant = 'section', style }) {
+export default function SectionHeader({ title, linkLabel, onLinkPress, linkAccessibilityLabel, linkHint, info, meta, variant = 'section', style }) {
   if (variant === 'group') {
     // A group label over Settings rows. Design audit 2026-12-19 (#22): it was a 14 px muted eyebrow while every tab
     // root drew its sections in the 18 semibold title, two heading systems one tap apart. It is the same title now,
@@ -75,8 +76,13 @@ export default function SectionHeader({ title, linkLabel, onLinkPress, linkAcces
   const spoken = linkAccessibilityLabel || (linkHint ? `${linkLabel}. ${linkHint}` : linkLabel);
   return (
     <View style={[styles.head, style]}>
-      <SectionLabel variant="title" heading style={styles.title}>{title}</SectionLabel>
-      {info ?? null}
+      {/* Design pass round 3 (2026-12-19): the info glyph sits directly after the title on every screen (it was
+          pushed to the far right wherever the heading had no link). A trailing read-out ("Yesterday") is `meta`. */}
+      <View style={styles.titleGroup}>
+        <SectionLabel variant="title" heading style={styles.title}>{title}</SectionLabel>
+        {info ?? null}
+      </View>
+      {meta ?? null}
       {linkLabel && onLinkPress ? (
         <SectionLink label={linkLabel} accessibilityLabel={spoken} onPress={onLinkPress} />
       ) : null}
@@ -89,6 +95,7 @@ const HEAD_LINK_HEIGHT = 28;
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
   title: { flexShrink: 1 },
+  titleGroup: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, columnGap: spacing.xs },
   // The drawn link is 28 tall; Press (visual 20) grows its hit area to 48 dp with a hitSlop, so the heading row
   // no longer carries 20 dp of dead space above and below the title (owner polish 18 Dec 2026).
   link: { minHeight: HEAD_LINK_HEIGHT, minWidth: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, justifyContent: 'center' },

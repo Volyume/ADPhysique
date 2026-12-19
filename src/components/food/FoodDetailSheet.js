@@ -809,7 +809,8 @@ const styles = StyleSheet.create({
   },
   // Select and Delete sit on their own line above Cancel and Save, so the main pair keeps its room.
   tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, flexBasis: '100%' },
-  cancel: { minHeight: touchTarget.minimum },
-  // The primary variant as the house draws it; this only fills the row.
+  // Design pass round 3 (2026-12-19): Cancel and the save share the row in equal halves, as every paired action does.
+  cancel: { flex: 1, minHeight: touchTarget.minimum },
+  // The primary variant as the house draws it; this only fills its half.
   save: { flex: 1, minHeight: touchTarget.minimum },
 });

@@ -56,9 +56,11 @@ const hostText = (tree, re) => tree.root.find((n) => typeof n.type === 'string' 
 const hostLabelled = (tree, label) => tree.root.find((n) => typeof n.type === 'string' && n.props.accessibilityLabel === label);
 
 describe.each([[1.0, 'row'], [1.29, 'row'], [1.3, 'column'], [2.0, 'column']])('at %fx text', (scale, direction) => {
-  test(`L3, N7: the hint and "Got it" lay out as a ${direction}`, () => {
+  // RE-PINNED (design pass round 3, 2026-12-19): the hint's action is the 24 dp cross now (it was a boxed "Got it"
+  // that squeezed the words), so like PromptCard's cross it stays beside the words at every size.
+  test('L3, N7: the hint and its dismiss cross stay on one row', () => {
     const tree = mountAt(scale, <HintCaption text="Hold to add 500 ml." onDismiss={() => {}} />);
-    expect(directionBetween(hostText(tree, /Hold to add/), hostLabelled(tree, 'Got it, dismiss this hint'))).toBe(direction);
+    expect(directionBetween(hostText(tree, /Hold to add/), hostLabelled(tree, 'Got it, dismiss this hint'))).toBe('row');
   });
 
   test(`T1: a NavRow's meta text and its "Repeat" lay out as a ${direction}`, () => {

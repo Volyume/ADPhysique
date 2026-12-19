@@ -555,7 +555,8 @@ export default function PlanLibraryScreen({ navigation, route }) {
                     />
                   ))}
                 </NavGroup>
-                <SectionHeader title="Library" style={styles.sectionGap} />
+                {/* Design pass round 3: 12 dp from the heading to its panel, as under "Your plans" (it sat on the panel). */}
+                <SectionHeader title="Library" style={[styles.sectionGap, styles.headingOverPanel]} />
               </>
             ) : null}
           </>
@@ -821,6 +822,8 @@ const styles = StyleSheet.create({
   // The full section gap (redesign space.xl) above "Your plans" and "Library".
   sectionGap: { marginTop: redesignTokens.space.xl },
   panelUnderHead: { marginTop: redesignTokens.space.headingGap },
+  // The Library heading ends the list header, so its gap to the panel (the list's first row) is its own bottom margin.
+  headingOverPanel: { marginBottom: redesignTokens.space.headingGap },
   listEmptyWrap: {
     minHeight: 340,
     justifyContent: 'center',

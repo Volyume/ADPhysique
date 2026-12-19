@@ -34,7 +34,7 @@ import { View, StyleSheet, ScrollView, ActivityIndicator, Image, Platform, useWi
 import Switch from '../components/Switch';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { colors, spacing, radius, withAlpha, alpha, type, fontScaleCaps } from '../styles/theme';
+import { colors, spacing, radius, withAlpha, alpha, type, fontScaleCaps, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import BackHeader from '../components/BackHeader';
@@ -688,6 +688,9 @@ export default function ShareCardScreen({ navigation, route }) {
     const id = setTimeout(() => setVideoSlotSettled(true), 900);
     return () => clearTimeout(id);
   }, []);
+  // Design pass round 3: Background's four chips (Gallery, Camera, Video or its held place, None) take two lines
+  // of two, the chip row's columns; three (no Video) share one line.
+  const bgPairs = !(suppress && videoSlotSettled);
   // The keep window, for the line under Film now (read when the sheet opens).
   const [keepDays, setKeepDays] = useState(null);
   // The video in play: none under the Sticker (a transparent panel has no
@@ -2342,9 +2345,10 @@ export default function ShareCardScreen({ navigation, route }) {
             pre-rebuild session), the tile falls back to its label so the
             selection contract and accessibility stay intact. */}
         {availableTypes.length > 1 && !availableTypes.some(({ type: tType }) => thumbs[tType]) && (
-          // Owner order 19 Dec 2026: with no thumbnails to show the picker is the screen's one segmented control, the
-          // same track as Background and Theme, not a second control of another height and radius.
-          <View style={[styles.segmentRow, live.segmentRow]} accessibilityLabel="Card type">
+          // Owner order 19 Dec 2026: with no thumbnails to show the picker is the screen's one choice control, the
+          // same as Background and Theme, not a second control of another height and radius. Design pass round 3:
+          // that one control is now the kit chip row's face (equal chips, the thin selected edge and tick).
+          <View style={styles.segmentRow} accessibilityLabel="Card type">
             {availableTypes.map(({ type: tType, label }) => (
               <SegmentBtn key={tType} disabled={locked} label={label} active={cardType === tType} onPress={() => setCardType(tType)} />
             ))}
@@ -2398,7 +2402,8 @@ export default function ShareCardScreen({ navigation, route }) {
         {ImagePicker && !isSticker ? (
         <View style={styles.section}>
           <SectionLabel>Background</SectionLabel>
-          <View style={[styles.segmentRow, live.segmentRow]}>
+          {/* Four chips take two lines of two (the chip row's columns), so no word is squeezed beside its icon. */}
+          <View style={styles.segmentRow}>
             <SegmentBtn
               disabled={locked}
               label="Gallery"
@@ -2407,6 +2412,7 @@ export default function ShareCardScreen({ navigation, route }) {
               onPress={pickGymPhoto}
               icon={<Icon name="images-outline" role="inline" color={(bgPhoto && backgroundSource === BACKGROUND_SOURCES.GALLERY) || clip?.source === 'gallery' ? t.colors.textPrimary : t.colors.textMuted} />}
               stacked={bgStacked}
+              half={bgPairs}
             />
             <SegmentBtn
               disabled={locked}
@@ -2416,9 +2422,10 @@ export default function ShareCardScreen({ navigation, route }) {
               onPress={() => setCameraChoiceOpen((o) => !o)}
               icon={<Icon name="camera-outline" role="inline" color={(bgPhoto && backgroundSource === BACKGROUND_SOURCES.PHOTO) || clip?.source === 'camera' || cameraChoiceOpen ? t.colors.textPrimary : t.colors.textMuted} />}
               stacked={bgStacked}
+              half={bgPairs}
             />
             {suppress && !videoSlotSettled ? (
-              <View style={styles.segmentHeld} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none" testID="share-video-slot-held" />
+              <View style={[styles.segmentHeld, styles.segmentHalf]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none" testID="share-video-slot-held" />
             ) : null}
             {!suppress ? (
               <SegmentBtn
@@ -2429,6 +2436,7 @@ export default function ShareCardScreen({ navigation, route }) {
                 onPress={() => setVideoSheetOpen(true)}
                 icon={<Icon name="videocam-outline" role="inline" color={clip && clip.source !== 'gallery' && clip.source !== 'camera' ? t.colors.textPrimary : t.colors.textMuted} />}
                 stacked={bgStacked}
+                half={bgPairs}
               />
             ) : null}
             <SegmentBtn
@@ -2439,6 +2447,7 @@ export default function ShareCardScreen({ navigation, route }) {
               onPress={clearPhoto}
               icon={<Icon name="close-circle-outline" role="inline" color={!bgPhoto && !cameraChoiceOpen ? t.colors.textPrimary : t.colors.textMuted} />}
               stacked={bgStacked}
+              half={bgPairs}
             />
           </View>
           {cameraChoiceOpen ? (
@@ -2615,7 +2624,7 @@ export default function ShareCardScreen({ navigation, route }) {
         {!isSticker ? (
         <View style={styles.section}>
           <SectionLabel>Theme</SectionLabel>
-          <View style={[styles.segmentRow, live.segmentRow]}>
+          <View style={styles.segmentRow}>
             <SegmentBtn
               disabled={locked}
               label="Dark"
@@ -3239,13 +3248,15 @@ function OptionRow({ title, meta, note, selected, onPress, last, disabled = fals
 // `accessibilityLabel`: a fuller spoken name that starts with the visible word.
 // `disabled`: cannot be chosen just now (while the share's video is being
 // made, audit item 2); it looks it and says so.
-function SegmentBtn({ label, active, onPress, icon, stacked = false, accessibilityLabel = null, disabled = false }) {
+function SegmentBtn({ label, active, onPress, icon, stacked = false, accessibilityLabel = null, disabled = false, half = false }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  // Design pass round 3: the kit chip's face (selectedChoice: the thin edge and faint wash when chosen, the tick
+  // in place of the icon), so these rows read as the one chip row the rest of the app uses.
+  const choice = selectedChoice(t, active, { horizontal: spacing.sm, vertical: spacing.sm });
   return (
     <Press
       label={accessibilityLabel || label}
-      style={[styles.segment, stacked && styles.segmentStacked, active && [styles.segmentActive, live.segmentActive], disabled && styles.lockedControl]}
+      style={[styles.segment, half && styles.segmentHalf, choice.box, stacked && styles.segmentStacked, disabled && styles.lockedControl]}
       onPress={onPress}
       disabled={disabled}
       // AY-6: the segmented control (card type / format / background) never
@@ -3255,10 +3266,10 @@ function SegmentBtn({ label, active, onPress, icon, stacked = false, accessibili
       // segmented control (SettingsWorkoutScreen.js).
       accessibilityState={disabled ? { selected: active, disabled: true } : { selected: active }}
     >
-      {icon}
+      {active ? <Icon name="check" role="inline" color={t.colors.textPrimary} /> : icon}
       <Type
         role={active ? 'labelStrong' : 'label'}
-        tone={active ? 'ink' : 'muted'}
+        tone="ink"
         style={stacked ? styles.segmentTextStacked : undefined}
         numberOfLines={stacked ? 2 : undefined}
         adjustsFontSizeToFit={stacked}
@@ -3346,23 +3357,20 @@ const styles = StyleSheet.create({
   strengthRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },
-  // sweep-allow container-border: a segmented switch track is a control outline (the design allows it), not a container
-  segmentRow: {
-    flexDirection: 'row', gap: spacing.xs,
-    backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.xs,
-    borderWidth: 1, borderColor: colors.border,
-  },
+  // The kit chip row's layout (ChipRow): equal chips sharing the line with the 8 px gap.
+  segmentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  // Four chips: two to a line (each takes half less the gap, so the wrap falls after the second).
+  segmentHalf: { flexBasis: '40%' },
   segment: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.xs, paddingVertical: spacing.sm, borderRadius: radius.sm,
+    flexGrow: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: spacing.xs, minHeight: redesignTokens.hit.min,
   },
   // The Video segment's held place while the safety check is read.
-  segmentHeld: { flex: 1 },
+  segmentHeld: { flexGrow: 1, flexBasis: 0 },
   // The quiet keep-window line under Film now.
   keepLine: { marginTop: spacing.sm, textAlign: 'center' },
   // The Format row's five: the icon over the word, centred.
   segmentStacked: { flexDirection: 'column', gap: spacing.xxs, paddingHorizontal: spacing.xxs },
-  segmentActive: { backgroundColor: colors.surface3 },
   segmentTextStacked: { textAlign: 'center' },
   // The preview's player (founder follow-up 2026-10-16). Its Play/Pause is
   // a secondary button under the preview, the first thing in the page
@@ -3456,8 +3464,6 @@ function buildLiveStyles(t) {
     safe: { backgroundColor: t.colors.background },
     templateThumbEmpty: { backgroundColor: t.colors.surface2 },
     lookThumbEmpty: { backgroundColor: t.colors.surface2 },
-    segmentRow: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    segmentActive: { backgroundColor: t.colors.surface3 },
     toggleRow: { borderBottomColor: t.colors.borderSubtle },
     optionRow: { borderBottomColor: t.colors.borderSubtle },
     optionRowActive: { backgroundColor: t.colors.primaryBg },

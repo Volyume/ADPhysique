@@ -55,6 +55,7 @@ export default function HubSegments({ options, value, onChange, accessibilityLab
         value={value}
         onChange={onChange}
         accessibilityLabel={accessibilityLabel}
+        variant="tabs"
       />
       {rowWidth > 0 ? options.map((o, i) => {
         if (!o.dot) return null;

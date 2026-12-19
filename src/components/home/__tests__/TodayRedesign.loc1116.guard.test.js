@@ -53,10 +53,13 @@ describe('Today, LOC-1116 conformance', () => {
       expect({ f, own: /\b(?:icon|leadingIcon)=\{['"]/.test(src) }).toEqual({ f, own: false });
     }
   });
-  test('Progress "Looking back" has its rule as a sibling before the block, like the other two (R218, R164)', () => {
+  // RE-PINNED (design pass round 3, 2026-12-19): each Progress block is its heading over one panel, so the page's one
+  // section gap spaces them all and no page rule is drawn between them (R218, R164 asked for one spacing).
+  test('Progress "Looking back" is a block like the other three: its heading over one panel, no page rule (R218, R164)', () => {
     // The structure itself is pinned by a render in components/progress/__tests__/ProgressHome.test.js; this reads the source.
     const p = read('components/progress/ProgressHome.js');
-    expect(p).toMatch(/<Rule \/>\s*<View>\s*<SectionHeader title="Looking back"/);
+    expect(p).toMatch(/<View>\s*<SectionHeader title="Looking back" \/>\s*<NavGroup style=\{styles\.underHead\}>/);
+    expect(p).not.toMatch(/<Rule \/>/);
   });
   test('the three "Looking back" rows draw no glyph, as the approved frame has them (R233, ruled 14 Dec)', () => {
     const p = read('components/progress/ProgressHome.js');

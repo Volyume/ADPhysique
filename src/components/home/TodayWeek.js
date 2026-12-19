@@ -139,7 +139,7 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
 export function TodayLastWorkout({ name, when, facts, onPress }) {
   return (
     <View testID="today-last-workout">
-      <SectionHeader title="Last workout" info={<DesignText role="detail" muted>{when}</DesignText>} />
+      <SectionHeader title="Last workout" meta={<DesignText role="detail" muted>{when}</DesignText>} />
       <TodayPanel style={styles.underHead}>
         <TodayRow first inPanel label={name} detail={facts} onPress={onPress} accessibilityLabel={`Last workout, ${joinSep(name, when, facts)}. Open the summary.`} testID="today-last-workout-row" />
       </TodayPanel>

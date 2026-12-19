@@ -46,7 +46,9 @@ describe('PlanLibraryScreen shared empty states', () => {
 
   test('"Your plans" and "Library" headings carry the same section gap as Train (redesign space.xl, one step above the old spacing.lg), not a bare header', () => {
     expect(source).toMatch(/<SectionHeader title="Your plans" style=\{styles\.sectionGap\} \/>/);
-    expect(source).toMatch(/<SectionHeader title="Library" style=\{styles\.sectionGap\} \/>/);
+    // RE-PINNED (design pass round 3, 2026-12-19): "Library" also keeps the 12 dp heading gap to its panel, as "Your plans" does.
+    expect(source).toMatch(/<SectionHeader title="Library" style=\{\[styles\.sectionGap, styles\.headingOverPanel\]\} \/>/);
+    expect(source).toMatch(/headingOverPanel: \{ marginBottom: redesignTokens\.space\.headingGap \}/);
     expect(source).toMatch(/sectionGap: \{ marginTop: redesignTokens\.space\.xl \}/);
   });
 });

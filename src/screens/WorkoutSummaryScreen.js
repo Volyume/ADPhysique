@@ -2070,8 +2070,10 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             showProgressLink/showCoachLink above), never as a generic upsell. */}
         {(showProgressLink || showCoachLink) && (
           <RevealSection delay={1360}>
-            {/* Design audit 2026-12-19: the onward rows sit in a panel like every other row group on this page. */}
-            <Card>
+            {/* Design audit 2026-12-19: the onward rows sit in a panel like every other row group on this page.
+                Design pass round 3: the panel adds only its sides, so a lone row is a normal row's height (52) as
+                every single-row panel is, not the row plus the panel's 16 dp above and below. */}
+            <Card style={styles.rowPanel}>
               {showProgressLink && (
                 <SummaryRow
                   first
@@ -2178,15 +2180,15 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             appended inside the celebration surface on a competence win only (a
             PB or a session-streak milestone). ProgressPhotoPrompt owns every
             gate itself (fail-closed suppression, permanent opt-out, ≤1/day
-            + per-milestone dedupe); a null milestone id renders nothing. */}
+            + per-milestone dedupe); a null milestone id renders nothing.
+            Design pass round 3: no wrapper View, so a hidden prompt (it
+            returns null) leaves no empty child in the page's gap stack. */}
         {photoPromptMilestoneId ? (
-          <RevealSection delay={1400}>
-            <ProgressPhotoPrompt
-              milestoneId={photoPromptMilestoneId}
-              onAddPhoto={() => navigateCrossTab(navigation, 'ProfileTab', 'ProgressPhotos')}
-              onDecided={setPhotoPromptShown}
-            />
-          </RevealSection>
+          <ProgressPhotoPrompt
+            milestoneId={photoPromptMilestoneId}
+            onAddPhoto={() => navigateCrossTab(navigation, 'ProfileTab', 'ProgressPhotos')}
+            onDecided={setPhotoPromptShown}
+          />
         ) : null}
 
         <RevealSection delay={1220}>{(() => {
@@ -2822,6 +2824,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   sectionHead: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
   panel: { gap: spacing.md },
+  rowPanel: { paddingVertical: 0 },
   panelHead: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.md },
   // A panel's action starts under its text, past the 22 px glyph and its gap.
   alignUnderText: { marginLeft: redesignTokens.iconRole.row + spacing.md, alignSelf: 'flex-start' },

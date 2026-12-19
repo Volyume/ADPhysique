@@ -307,9 +307,10 @@ describe('F-347 (6): the controls pass the design-system sweep', () => {
     const { hits, allowed } = out.results[0];
     // No violation is left, and nothing is exempted from the button rule: the Play control is the kit Button
     // (its `waiting` state keeps it pressable while it reads busy). What the sweep allows, each with its own
-    // reason in the source, is the Skia typeface match in the exported canvas and the segmented switch track.
+    // reason in the source, is the Skia typeface match in the exported canvas. RE-PINNED (design pass round 3,
+    // 2026-12-19): the segmented switch track and its allowed outline are gone; the rows are the kit chip face.
     expect(hits).toEqual([]);
-    expect([...new Set(allowed.map((h) => h.rule))].sort()).toEqual(['container-border', 'non-role-type']);
+    expect([...new Set(allowed.map((h) => h.rule))].sort()).toEqual(['non-role-type']);
     expect(allowed.filter((h) => h.rule === 'non-role-type').every((h) => h.text === 'fontWeight:')).toBe(true);
     expect(read('../ShareCardScreen.js')).not.toMatch(/sweep-allow local-button-style/);
   });

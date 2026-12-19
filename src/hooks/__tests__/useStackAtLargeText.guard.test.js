@@ -80,7 +80,8 @@ test('the one module declares the switch and the producers read it', () => {
   const owner = fs.readFileSync(path.join(SRC, OWNER), 'utf8');
   expect(owner).toMatch(/export const STACK_AT_FONT_SCALE = 1\.3;/);
   for (const rel of [
-    'components/NextInPlanCard.js', 'components/HintCaption.js', 'components/NavRow.js',
+    // HintCaption left the list in design pass round 3: its 24 dp cross stays beside the words at every size.
+    'components/NextInPlanCard.js', 'components/NavRow.js',
     'components/ScalePicker.js', 'components/TextBesideAction.js', 'components/SettingsPrimitives.js',
     'components/food/NutritionSummary.js', 'components/home/TodayDesign.js', 'components/progress/PageParts.js',
     'components/workout/summary/SummaryRow.js', 'screens/BlockReflectionScreen.js', 'components/ArchetypePicker.js', 'screens/ShareCardScreen.js',

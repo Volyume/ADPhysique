@@ -33,7 +33,7 @@ import Button from '../components/Button';
 import Press from '../components/Press';
 import Icon from '../components/Icon';
 import { appAlert } from '../components/AppAlert';
-import { redesignTokens as pv } from '../styles/theme';
+import { redesignTokens as pv, spacing } from '../styles/theme';
 import { logError } from '../lib/errorLog';
 import {
   getRecordsResets, saveRecordsResets, exerciseIdsFor, getLoggedExerciseIds, getExerciseLookup,
@@ -50,9 +50,11 @@ export function resetDateLabel(ms) {
   return Number.isNaN(d.getTime()) ? '' : formatDate(d, 'short-year');
 }
 
-function Action({ title, text, button, onPress, disabled, testID }) {
+// Design pass round 3 (2026-12-19): the three actions are rows of ONE panel, split by its in-panel hairlines (they were
+// bare blocks on the page with page rules between them). The panel's 16 dp inset is the first and last row's edge.
+function Action({ title, text, button, onPress, disabled, testID, first = false, last = false }) {
   return (
-    <View style={{ paddingVertical: pv.space.md }}>
+    <View style={{ paddingTop: first ? 0 : pv.space.lg, paddingBottom: last ? 0 : pv.space.lg }}>
       <Type role="labelStrong">{title}</Type>
       <Type role="sub" tone="muted" style={{ marginTop: 2 }}>{text}</Type>
       <View style={{ marginTop: pv.space.sm }}>
@@ -163,55 +165,60 @@ export default function ManageRecordsScreen() {
         ) : null}
       </Panel>
 
-      <Action
-        title={all ? 'Reset records for every exercise' : 'Reset records for this exercise'}
-        text={all
-          ? 'Records start again from today in all exercises. An exercise you reset on its own keeps its own date.'
-          : 'Records start again from today. Your history, graphs and sets stay as they are.'}
-        button={all ? 'Reset all records' : 'Reset records'}
-        onPress={confirmReset}
-        testID="volyume-manage-reset"
-      />
-      <Hairline />
-      <Action
-        title="View records from before the reset"
-        text={all
-          ? 'A read-only look at earlier records, exercise by exercise. Nothing changes.'
-          : 'A read-only look at your earlier records. Nothing changes.'}
-        button="View earlier records"
-        onPress={viewEarlier}
-        disabled={!all && floor <= 0}
-        testID="volyume-manage-view-before"
-      />
-      {all && exercises ? (
-        <View testID="volyume-manage-exercises">
-          {exercises.length === 0 ? (
-            <Type role="detail" tone="muted">No logged exercises yet.</Type>
-          ) : exercises.map((e) => (
-            <Press
-              key={e.id}
-              label={`${e.name}. See earlier records`}
-              onPress={() => navigation.navigate('WorkoutExerciseDetail', { exerciseId: e.id, exerciseName: e.name, tab: 'records', viewBefore: true })}
-              style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
-              testID={`volyume-manage-exercise-${e.id}`}
-            >
-              <Type role="label" style={{ flex: 1 }}>{e.name}</Type>
-              <Icon name="chevron" role="inline" />
-            </Press>
-          ))}
-        </View>
-      ) : null}
-      <Hairline />
-      <Action
-        title={all ? 'Undo reset for every exercise' : 'Undo reset'}
-        text={all
-          ? 'Count earlier sets towards records again. A later reset of one exercise stays.'
-          : 'Count your earlier sets towards records again.'}
-        button="Undo reset"
-        onPress={undo}
-        disabled={!hasMarker}
-        testID="volyume-manage-undo"
-      />
+      {/* SettingsPage already spaces its children by space.sm, so the panel adds the rest of the 24 section gap. */}
+      <Panel style={{ marginTop: pv.space.sectionGap - spacing.sm }} testID="volyume-manage-actions">
+        <Action
+          first
+          title={all ? 'Reset records for every exercise' : 'Reset records for this exercise'}
+          text={all
+            ? 'Records start again from today in all exercises. An exercise you reset on its own keeps its own date.'
+            : 'Records start again from today. Your history, graphs and sets stay as they are.'}
+          button={all ? 'Reset all records' : 'Reset records'}
+          onPress={confirmReset}
+          testID="volyume-manage-reset"
+        />
+        <Hairline inPanel />
+        <Action
+          title="View records from before the reset"
+          text={all
+            ? 'A read-only look at earlier records, exercise by exercise. Nothing changes.'
+            : 'A read-only look at your earlier records. Nothing changes.'}
+          button="View earlier records"
+          onPress={viewEarlier}
+          disabled={!all && floor <= 0}
+          testID="volyume-manage-view-before"
+        />
+        {all && exercises ? (
+          <View testID="volyume-manage-exercises" style={{ paddingBottom: pv.space.sm }}>
+            {exercises.length === 0 ? (
+              <Type role="detail" tone="muted">No logged exercises yet.</Type>
+            ) : exercises.map((e) => (
+              <Press
+                key={e.id}
+                label={`${e.name}. See earlier records`}
+                onPress={() => navigation.navigate('WorkoutExerciseDetail', { exerciseId: e.id, exerciseName: e.name, tab: 'records', viewBefore: true })}
+                style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                testID={`volyume-manage-exercise-${e.id}`}
+              >
+                <Type role="label" style={{ flex: 1 }}>{e.name}</Type>
+                <Icon name="chevron" role="inline" />
+              </Press>
+            ))}
+          </View>
+        ) : null}
+        <Hairline inPanel />
+        <Action
+          title={all ? 'Undo reset for every exercise' : 'Undo reset'}
+          text={all
+            ? 'Count earlier sets towards records again. A later reset of one exercise stays.'
+            : 'Count your earlier sets towards records again.'}
+          button="Undo reset"
+          onPress={undo}
+          disabled={!hasMarker}
+          testID="volyume-manage-undo"
+          last
+        />
+      </Panel>
     </SettingsPage>
   );
 }

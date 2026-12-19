@@ -47,6 +47,9 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
               onPress={() => onChange(opt.value)}
               accessibilityRole={multi ? 'checkbox' : 'radio'}
               accessibilityLabel={opt.accessibilityLabel || opt.label}
+              // Four or more across leaves no room for the tick: the label would wrap. The
+              // amber edge, the fill and the heavier label still mark the choice.
+              showTick={perLine < 4}
               style={[styles.chip, chipStyle]}
               labelStyle={styles.label}
             />
@@ -62,7 +65,7 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
 const styles = StyleSheet.create({
   wrap: { gap: GAP },
   line: { flexDirection: 'row', gap: GAP },
-  chip: { flex: 1, minWidth: 0, alignSelf: 'stretch', justifyContent: 'center' },
+  chip: { flex: 1, minWidth: 0, alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: GAP },
   spacer: { flex: 1 },
   label: { textAlign: 'center' },
 });

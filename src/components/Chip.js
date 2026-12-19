@@ -44,6 +44,7 @@ export default function Chip({
   // the `label` type role at the reading cap (fontScaleCaps.reading, 2.0);
   // left unset here so the live theme picks the default.
   maxFontSizeMultiplier,
+  showTick = true,
   testID,
 }) {
   // CP-10 stage 1: live theme (src/hooks/useTheme.js) instead of the static
@@ -87,7 +88,7 @@ export default function Chip({
       ]}
       testID={testID}
     >
-      {choice && selected ? (
+      {choice && selected && showTick ? (
         <View style={styles.icon}><Icon name="check" role="inline" color={t.colors.textPrimary} /></View>
       ) : icon ? (
         <View style={styles.icon}>

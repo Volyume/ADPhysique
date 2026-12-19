@@ -41,11 +41,14 @@ export function AddAction({ label, onPress, icon = 'add', accessibilityLabel, st
   );
 }
 
-/** A calm note in place of a withheld figure: a quiet panel, the line as the code has it. */
-export function CalmNote({ title, children }) {
+/**
+ * A calm note in place of a withheld figure: a quiet panel, the line as the code has it. `bare`: the note already sits
+ * in its section's panel, so it draws no panel of its own (no second inset inside the first).
+ */
+export function CalmNote({ title, children, bare = false }) {
   const t = useTheme();
   return (
-    <View style={[styles.note, { backgroundColor: t.colors.surface }]} accessibilityLabel={joinSep(title, children)} accessible>
+    <View style={bare ? styles.noteBare : [styles.note, { backgroundColor: t.colors.surface }]} accessibilityLabel={joinSep(title, children)} accessible>
       {title ? <Role role="labelStrong">{title}</Role> : null}
       <Role role="body" muted>{children}</Role>
     </View>
@@ -83,10 +86,13 @@ export function Stat({ value, label, ring, ruled = false, testID }) {
   );
 }
 
-/** A row of stats that wraps under itself at large text instead of cutting, with a divider between figures. */
-export function Stats({ children }) {
+/**
+ * A row of stats that wraps under itself at large text instead of cutting, with a divider between figures. `flush`:
+ * the row is the first thing in its panel, so it takes no gap above it (the panel's inset is the gap).
+ */
+export function Stats({ children, flush = false }) {
   return (
-    <View style={styles.stats}>
+    <View style={[styles.stats, flush && styles.statsFlush]}>
       {Children.toArray(children).map((child, i) => cloneElement(child, { ruled: i > 0 }))}
     </View>
   );
@@ -170,10 +176,12 @@ const styles = StyleSheet.create({
   // pull moved it 12 dp OUT of the page margin: a link wrapped under its heading, or "+ Log weight", stood left of
   // the 16 dp margin and at 2.0x on the screen edge.
   note: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs },
+  noteBare: { gap: pv.space.xs },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: pv.color.line },
   // No column gap: the approved row spaces its figures by the first one's 8 dp right padding, the rule, then 14 dp
   // of left padding, so the divider sits about 8 dp after the first figure (a 24 dp gap pushed it to 32).
   stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: pv.space.md, marginTop: pv.space.sm },
+  statsFlush: { marginTop: 0 },
   stat: { flexGrow: 1, flexBasis: 140, minWidth: 0, flexDirection: 'row', alignItems: 'center', columnGap: pv.space.sm, paddingRight: pv.space.sm },
   statStacked: { flexBasis: '100%' },
   // The approved divider between two figures: a hairline on the second figure's leading side.

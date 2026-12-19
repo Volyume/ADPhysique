@@ -61,7 +61,10 @@ describe('Exercise progress time range (review item 49)', () => {
     const radios = r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'radio');
     expect(radios).toHaveLength(4);
     expect(radios.filter((n) => n.props.accessibilityState?.checked)).toHaveLength(1);
-    expect(r.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'segment-underline')).toHaveLength(1);
+    // RE-PINNED (design pass round 3, 2026-12-19): a time range is the kit chip row (the chosen chip ticked), not the
+    // underline, which is kept for a screen's top-level views only.
+    expect(r.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'segment-underline')).toHaveLength(0);
+    expect(SRC).not.toMatch(/accessibilityLabel="Strength trend window"\s+variant="tabs"/);
     act(() => { radios[3].props.onPress(); });
     expect(onChange).toHaveBeenCalledWith(TREND_WINDOWS[3].key);
   });

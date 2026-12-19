@@ -22,7 +22,7 @@ import useTheme from '../hooks/useTheme';
 import Page, { usePageSide } from '../components/Page';
 import ScreenHeader from '../components/ScreenHeader';
 import Button from '../components/Button';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import Type from '../components/Type';
@@ -985,18 +985,14 @@ export default function ExerciseDetailScreen({ navigation, route }) {
               accessibilityLabel="Strength trend window"
             />
             {!!chartTakeaway && <Type role="sub" style={styles.chartTakeaway}>{chartTakeaway}</Type>}
-            <View style={styles.chipRow}>
-              {chartMetrics.map(m => (
-                <Chip
-                  key={m.key}
-                  label={m.label}
-                  selected={shownMetric === m.key}
-                  onPress={() => selectChartMetric(m.key)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={m.label}
-                />
-              ))}
-            </View>
+            {/* Design pass round 3 (2026-12-19): the metric picker is the kit chip row (equal chips, three to a line),
+                not a wrap of content-sized chips; same metrics, same order, same handler. */}
+            <ChipRow
+              options={chartMetrics.map(m => ({ value: m.key, label: m.label }))}
+              value={shownMetric}
+              onChange={selectChartMetric}
+              columns={3}
+            />
             {windowedPoints.length >= 2 ? (
               <View>
                 <View style={[styles.chartPanel, { backgroundColor: t.colors.surface }]}>
@@ -1355,7 +1351,6 @@ const styles = StyleSheet.create({
   estLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: S.xs, marginTop: S.xs },
   estText: { flexShrink: 1 },
   chartTakeaway: { marginTop: S.xs },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: S.sm, rowGap: S.sm },
   // The kit panel's inset (16), as every panel (it was 12).
   chartPanel: { borderRadius: redesignTokens.round.panel, padding: S.lg },
   holdCaption: { marginTop: S.xs },
