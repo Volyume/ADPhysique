@@ -17,7 +17,6 @@ import ScreenHeader from '../ScreenHeader';
 import { SkeletonCard } from '../Skeleton';
 import TodayLine from './TodayLine';
 import { TodayAttentionRow } from './TodayDesign';
-import { Rule } from '../progress/PageParts';
 import { TodayCommunityEntry, TodayOfflineNotice } from './TodayHeaderParts';
 import { formatDate } from '../../lib/displayFormat';
 import { redesignTokens } from '../../styles/theme';
@@ -63,10 +62,9 @@ export default function TodayRedesignBody({
       {offer ? <View style={styles.gap}>{offer}</View> : null}
       {plateau ? <View style={styles.gap}>{plateau}</View> : null}
       {community ? <View style={styles.gap}>{community}</View> : null}
-      {/* One rule between the blocks that follow the panel, as the approved frame draws them (R218). */}
-      {blocks.map((block, i) => (
+      {/* Each block is a heading and one panel; the section gap alone separates them (no rule on the page). */}
+      {blocks.map((block) => (
         <View key={block.key} style={styles.gapLg}>
-          {i > 0 ? <Rule style={styles.ruleGap} /> : null}
           {block.node}
         </View>
       ))}
@@ -80,6 +78,5 @@ const styles = StyleSheet.create({
   afterLine: { marginTop: pv.space.lg },
   gap: { marginTop: pv.space.lg },
   gapLg: { marginTop: pv.space.sectionGap },
-  ruleGap: { marginBottom: pv.space.lg },
   skeleton: { gap: pv.space.md, marginTop: pv.space.lg },
 });

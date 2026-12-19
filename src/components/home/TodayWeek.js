@@ -12,13 +12,16 @@
  * the title and a date, never a figure or the coach's words, in every state.
  */
 import { useState } from 'react';
-import { View } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import SectionHeader from '../SectionHeader';
 import { Stat, Stats } from '../progress/PageParts';
 import { joinSep } from '../../lib/displayFormat';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
-import { DesignText, TodayRow, TodayTextAction } from './TodayDesign';
+import { redesignTokens } from '../../styles/theme';
+import { DesignText, TodayRow, TodayTextAction, TodayPanel } from './TodayDesign';
+
+const pv = redesignTokens;
 
 /**
  * @param {{ sessions: {value:string,label:string,ring:?Array}|null, weighIns: {done:number,of:number}|null, onViewProgress: Function }} props
@@ -34,9 +37,13 @@ export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
   return (
     <View testID="today-week">
       <SectionHeader title="Your week" linkLabel="View progress" onLinkPress={onViewProgress} />
-      <Stats>
-        {items.map((s) => <Stat key={s.key} testID={`today-week-${s.key}`} value={s.value} label={s.label} ring={s.ring} />)}
-      </Stats>
+      <TodayPanel style={styles.underHead}>
+        <View style={styles.statsInPanel}>
+          <Stats>
+            {items.map((s) => <Stat key={s.key} testID={`today-week-${s.key}`} value={s.value} label={s.label} ring={s.ring} />)}
+          </Stats>
+        </View>
+      </TodayPanel>
     </View>
   );
 }
@@ -67,10 +74,13 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
   return (
     <View testID="today-coaching">
       <SectionHeader title="Coaching" linkLabel={block?.line} onLinkPress={block?.onPress} />
-      {latestReview ? <TodayRow first label="Latest review" detail={latestReview.date} onPress={briefHere ? () => setBriefOpen(true) : latestReview.onPress} testID="today-latest-review" /> : null}
+      {latestReview || nextCheckIn ? (
+      <TodayPanel style={styles.underHead}>
+      {latestReview ? <TodayRow first inPanel label="Latest review" detail={latestReview.date} onPress={briefHere ? () => setBriefOpen(true) : latestReview.onPress} testID="today-latest-review" /> : null}
       {nextCheckIn && nextCheckIn.open ? (
         <TodayRow
           first={!latestReview}
+          inPanel
           chevron={false}
           label="Next check-in"
           detail={nextCheckIn.countdown}
@@ -88,11 +98,14 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
       ) : nextCheckIn ? (
         <TodayRow
           first={!latestReview}
+          inPanel
           label="Next check-in"
           detail={nextCheckIn.countdown}
           onPress={nextCheckIn.onPress}
           testID="today-next-checkin"
         />
+      ) : null}
+      </TodayPanel>
       ) : null}
       {briefHere ? (
         <BottomSheet visible={briefOpen} onClose={() => setBriefOpen(false)} accessibilityLabel="Coach's note">
@@ -118,8 +131,16 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
 export function TodayLastWorkout({ name, when, facts, onPress }) {
   return (
     <View testID="today-last-workout">
-      <DesignText role="eyebrow" muted>{joinSep('Last workout', when)}</DesignText>
-      <TodayRow first label={name} detail={facts} onPress={onPress} accessibilityLabel={`Last workout, ${joinSep(name, when, facts)}. Open the summary.`} testID="today-last-workout-row" />
+      <SectionHeader title="Last workout" info={<DesignText role="detail" muted>{when}</DesignText>} />
+      <TodayPanel style={styles.underHead}>
+        <TodayRow first inPanel label={name} detail={facts} onPress={onPress} accessibilityLabel={`Last workout, ${joinSep(name, when, facts)}. Open the summary.`} testID="today-last-workout-row" />
+      </TodayPanel>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  // Heading to panel: the one shared heading gap (the same shape as Coach, Settings, Train and Progress).
+  underHead: { marginTop: pv.space.headingGap },
+  statsInPanel: { paddingVertical: pv.space.md },
+});

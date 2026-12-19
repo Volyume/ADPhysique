@@ -984,7 +984,7 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     // E1 (no Last workout row) is superseded: the approved frame draws it and the brief asks for it to be reachable.
     const last = byTestID(tree, 'today-last-workout-row')[0];
     expect(rowText(last)).toBe('Session'); // the fixture row has no minutes or sets, so no facts line
-    expect(flattenText(tree)).toMatch(/Last workout . Yesterday/);
+    expect(flattenText(tree)).toMatch(/Last workout Yesterday/);
     await TestRenderer.act(async () => { last.props.onPress(); });
     expect(nav.navigate).toHaveBeenCalledWith('WorkoutSummary', expect.objectContaining({ workoutId: 'w1', readOnly: true }));
   });
@@ -1190,7 +1190,7 @@ describe('Today, redesigned: the approved frame (LOC-869)', () => {
     planned();
     let mounted = await mountHome({});
     expect(rowText(byTestID(mounted.tree, 'today-last-workout-row')[0])).toBe('Pull Day|52 min · 20 sets');
-    expect(flattenText(mounted.tree)).toMatch(/Last workout . Yesterday/);
+    expect(flattenText(mounted.tree)).toMatch(/Last workout Yesterday/);
     TestRenderer.act(() => { mounted.tree.unmount(); });
     currentTree = null;
     restoreFixture();

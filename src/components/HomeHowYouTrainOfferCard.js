@@ -19,20 +19,22 @@ import Icon from './Icon';
 import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import Button from './Button';
-import { TodayRow } from './home/TodayDesign';
+import { TodayRow, TodayPanel } from './home/TodayDesign';
 
 export default function HomeHowYouTrainOfferCard({ onSetUp, onDismiss }) {
   const t = useTheme();
   if (t.redesign) {
+    // In a filled panel like every other block on Today (owner review on the phone, 19 Dec 2026).
     // LOC-869 (F-206, F-300): the approved frame's offer is a plain row, a short title and one
     // sentence, with no icon, no paragraph and no second button. The longer wording lives on
     // the Injuries & limitations screen it opens. "No thanks" is a close control at the right
     // (it retires the offer for good, same as the card's button did).
     return (
-      <View style={styles.offerRow} testID="home-how-you-train-offer">
+      <TodayPanel style={styles.offerRow} testID="home-how-you-train-offer">
         <View style={styles.offerBody}>
           <TodayRow
             first
+            inPanel
             label="Any injuries or limitations?"
             detail="Tell us once and your plan and swaps will work around them."
             accessibilityLabel="Any injuries or limitations? Tell us once and your plan and swaps will work around them. Entirely optional. Set it up"
@@ -49,7 +51,7 @@ export default function HomeHowYouTrainOfferCard({ onSetUp, onDismiss }) {
         >
           <Icon name="close" role="inline" color={redesignTokens.color.muted} />
         </Pressable>
-      </View>
+      </TodayPanel>
     );
   }
   return (

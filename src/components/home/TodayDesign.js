@@ -193,7 +193,7 @@ export function TodayChip({ line, onPress, accessibilityLabel }) {
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: pv.space.md, paddingVertical: pv.space.hair * 2 },
+  panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: pv.space.lg, paddingVertical: pv.space.hair * 2 },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: pv.space.md, paddingVertical: pv.space.sm },
   rowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: pv.color.line },
   rowRuleInPanel: { borderTopColor: pv.color.lineInPanel },
