@@ -1255,3 +1255,35 @@ describe('AddCustomFoodScreen per-serving entry (F-274)', () => {
     expect(insertCustomFood.mock.calls[0][1]).toMatchObject({ kcal100g: 130 });
   });
 });
+
+// R-4 (release audit): a custom food saved with protein, carbs or fat blank is
+// stored as 0 g, so the screen says so while any of the three is blank. Saving
+// stays allowed and what is stored is unchanged.
+describe('R-4: blank macro line', () => {
+  const LINE = 'A macro left blank is saved as 0 g.';
+  // Type keeps a number and its unit together with a no-break space, so read the text with plain spaces.
+  const shown = (tree) => allText(tree).replace(/\u00a0/g, ' ');
+
+  test('shows while a macro is blank, goes once all three are filled, returns if one is cleared', async () => {
+    let tree;
+    await act(async () => {
+      tree = create(<AddCustomFoodScreen navigation={makeNav()} route={{ params: { mealSlot: 'snack', entryDate: '2026-07-04' } }} />);
+    });
+    await flush();
+    expect(shown(tree)).toContain(LINE);
+    setInput(tree, 'Protein, grams', '10');
+    setInput(tree, 'Carbs, grams', '20');
+    expect(shown(tree)).toContain(LINE); // fat still blank
+    setInput(tree, 'Fat, grams', '5');
+    expect(shown(tree)).not.toContain(LINE);
+    setInput(tree, 'Fat, grams', '  ');
+    expect(shown(tree)).toContain(LINE);
+  });
+
+  test('copy has no em dash and a blank macro is still stored as 0', () => {
+    expect(LINE).not.toContain('\u2014');
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'AddCustomFoodScreen.js'), 'utf8');
+    expect(src).toMatch(/protein100g: figureOrZero\(protein100\)/);
+  });
+});
+

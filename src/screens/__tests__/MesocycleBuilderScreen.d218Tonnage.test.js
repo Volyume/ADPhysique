@@ -189,3 +189,23 @@ describe('D218 (F-8 part 2, P34): the block\'s weekly load bars read each set\'s
     expect(src).not.toMatch(/calculateTonnage\(wkSets, null/);
   });
 });
+
+// Sweep (release audit F-008 follow-up): the bars are stored kilograms, so a pounds user must read them, and the
+// caption above them, in pounds. Hand: 5,600 kg / 0.45359237 = 12,345.9 lb (one decimal, as format.loadIn).
+describe('the weekly load bars follow the gym unit', () => {
+  test('a pounds user sees pounds in the bars and "lb moved" in the caption; kilograms are unchanged', async () => {
+    store.units = 'lbs';
+    try {
+      const { header, bars } = await mountAndReadBars();
+      expect(bars[0].value).toBeCloseTo(12345.9, 1);
+      const text = flattenText(header.toJSON());
+      expect(text).toContain('Weekly load (lb moved)');
+      expect(text).not.toContain('kg moved');
+    } finally {
+      delete store.units;
+    }
+    const kgRun = await mountAndReadBars();
+    expect(kgRun.bars[0].value).toBe(5600);
+    expect(flattenText(kgRun.header.toJSON())).toContain('Weekly load (kg moved)');
+  });
+});

@@ -2376,6 +2376,12 @@ export default function RootNavigator() {
               // eslint-disable-next-line global-require
               require('../lib/widgets/storage').clearWidgetSnapshot().catch(() => {});
             } catch (_) { /* widget bridge unavailable: nothing to clear */ }
+            // F-014: the "Export everything (CSV)" files sit in the cache
+            // folder; delete them too. Same best-effort, never-blocking shape.
+            try {
+              // eslint-disable-next-line global-require
+              require('../lib/fullExport').clearExportedFiles().catch(() => {});
+            } catch (_) { /* nothing to clear */ }
           }
           // B2: a session that comes back through a token refresh (the B1
           // offline recovery) never runs the enter pipeline below, so it

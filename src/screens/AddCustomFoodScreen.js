@@ -762,6 +762,10 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           <NumField label="Carbs" value={carbs} onChange={setCarbs} suffix="g" unsure={_unsure('carbs100g', carbs)} error={errCarbs} />
           <NumField label="Fat" value={fat} onChange={setFat} suffix="g" unsure={_unsure('fat100g', fat)} error={errFat} />
         </View>
+        {/* R-4: a blank protein, carbs or fat is saved as 0 g, so say so while one is blank. */}
+        {[protein, carbs, fat].some((v) => String(v ?? '').trim() === '') ? (
+          <Type role="sub" tone="muted" style={styles.note}>A macro left blank is saved as 0 g.</Type>
+        ) : null}
         <NumField label="Fibre (optional)" value={fibre} onChange={setFibre} suffix="g" unsure={_unsure('fibre100g', fibre)} error={errFibre} />
         <View style={styles.row}>
           <NumField label="Sugars (optional)" value={sugars} onChange={setSugars} suffix="g" error={errSugars} />

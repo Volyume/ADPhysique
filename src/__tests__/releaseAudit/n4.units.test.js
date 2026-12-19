@@ -135,18 +135,20 @@ describe('N4 plate breakdown line', () => {
 
 describe('N4 every place a pounds user could still see "kg" as a literal', () => {
   // Candidate 1: src/lib/coachReport.js:115
-  test('coachReport.js:115 "Total lifted (kg)": consistent (label and value are both kg) but not unit-aware', () => {
-    const html = buildCoachReportHtml({
+  test('coachReport.js:115 "Total lifted": follows the gym unit (R-2, fixed); kilos users are unchanged', () => {
+    const args = {
       startMs: 0, endMs: 1, generatedAt: 1, neutral: false,
       recap: { totalSessions: 3, avgSessionsPerWeek: 3, totalSets: 30, tonnage: 10000, uniqueExercises: 5, topExercises: [], topPRs: [] },
       trend: null, targets: null, weeks: null,
-    });
-    // The report builder takes no unit argument, so a pounds user's report states kilograms, labelled as such.
+    };
+    const html = buildCoachReportHtml(args);
     expect(html).toMatch(/Total lifted \(kg\)/);
     expect(plain(html)).toMatch(/10,000 kg/);
-    expect(read('src/lib/coachReport.js')).not.toMatch(/gymUnits|units\b.*lbs/);
-    // RULE UNCLEAR (not a fault): no approved rule says whether the coach PDF follows the lifter's gym unit or is a
-    // kg-only hand-off document. Options: (1) keep it kg-only and say so; (2) pass gymUnits through buildCoachReportHtml.
+    // Hand: 10000 kg / 0.45359237 = 22046.2 lb -> shown whole as 22,046 lb.
+    const lbHtml = buildCoachReportHtml({ ...args, gymUnit: 'lbs' });
+    expect(lbHtml).toMatch(/Total lifted \(lb\)/);
+    expect(plain(lbHtml)).toMatch(/22,046 lb/);
+    expect(read('src/lib/coachReport.js')).toMatch(/gymUnitOfProfile/);
   });
 
   // Candidate 2: src/lib/displayFormat.js:35

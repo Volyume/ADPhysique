@@ -106,3 +106,18 @@ export async function exportEverythingCsv(userId) {
   });
   return { total, counts, shared: true };
 }
+
+/**
+ * Deletes every file exportEverythingCsv wrote to the cache folder, so a
+ * previous account's diary and weights do not outlive sign-out, account switch
+ * or account deletion. Best effort: never throws, deletes only our own
+ * volyume_everything_YYYYMMDD.csv names.
+ */
+export async function clearExportedFiles() {
+  try {
+    const names = await FileSystem.readDirectoryAsync(FileSystem.cacheDirectory);
+    await Promise.all((names || [])
+      .filter((n) => /^volyume_everything_\d{8}\.csv$/.test(n))
+      .map((n) => FileSystem.deleteAsync(`${FileSystem.cacheDirectory}${n}`, { idempotent: true }).catch(() => {})));
+  } catch (_) { /* cache folder unreadable: nothing to clear */ }
+}

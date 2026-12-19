@@ -165,6 +165,7 @@ export async function syncAll({ userId, localUserId, triggeredBy = 'manual' } = 
   let legacyPullOk = false;
   let migratedRowsPulled = false;
   let pushCountPerTable = {};
+  let dbDeferred = false;
 
   try {
     // Reset the food-domain coordinator cache so this cycle's
@@ -232,7 +233,6 @@ export async function syncAll({ userId, localUserId, triggeredBy = 'manual' } = 
       // table's open is what discovers it). From that moment the rest of
       // the cycle is stood down: the table that hit it is not counted as an
       // error, no crumb fires, and the next foreground trigger syncs.
-      let dbDeferred = false;
       try {
         // 1. Per-table push for migrated tables.
         for (const tableName of MIGRATED_TABLES) {
@@ -374,7 +374,11 @@ export async function syncAll({ userId, localUserId, triggeredBy = 'manual' } = 
     }
   } finally {
     const durationMs = Date.now() - startMs;
-    _lastRunAt = Date.now();
+    // "Last saved online" must only move when the cycle really finished clean.
+    // A failed or partial cycle keeps the previous real success time (0 if
+    // there has never been one), so the status line never claims a save that
+    // did not happen. Skipped cycles return before this point.
+    if (status === 'success' && erroredCount === 0 && !dbDeferred) _lastRunAt = Date.now();
     _lastStatus = status === 'failure' ? 'error'
       : queueAfter > 0 ? 'pending'
       : 'synced';

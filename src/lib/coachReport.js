@@ -53,6 +53,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WELLBEING_KEY } from './wellbeing';
 import { robustEwma } from './robustTrend';
 import { kg, kgByReps } from './format';
+import { gymUnitOfProfile, unitWord } from './gymLoad';
 import { deriveSafetyState } from './safetyState';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -99,7 +100,9 @@ const TRAINING_SIGNAL_LABELS = {
  * Kept separate from the export wrapper so the variants are unit-testable
  * (same split as buildDiaryHtml / exportDiaryPdf).
  */
-export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, recap, trend, targets, weeks }) {
+export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, recap, trend, targets, weeks, gymUnit = 'kg' }) {
+  // R-2: gym weights are stored in kilograms and written in the gym unit (display only).
+  const gu = unitWord(gymUnit);
   const sections = [];
 
   // Prose reaches the page only through this helper: full variant only,
@@ -112,14 +115,14 @@ export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, rec
       `<tr><td>Sessions completed</td><td class="n">${fmtInt(recap.totalSessions)}</td></tr>`,
       `<tr><td>Average sessions per week</td><td class="n">${htmlEscape(recap.avgSessionsPerWeek ?? '')}</td></tr>`,
       `<tr><td>Working sets</td><td class="n">${fmtInt(recap.totalSets)}</td></tr>`,
-      `<tr><td>Total lifted (kg)</td><td class="n">${kg(recap.tonnage, { maxDp: 0 })}</td></tr>`,
+      `<tr><td>Total lifted (${gu})</td><td class="n">${kg(recap.tonnage, { maxDp: 0, units: gu })}</td></tr>`,
       `<tr><td>Different exercises trained</td><td class="n">${fmtInt(recap.uniqueExercises)}</td></tr>`,
     ].join('');
     const top = (recap.topExercises ?? [])
       .map((t) => `<li>${htmlEscape(t.name)} (${fmtInt(t.sets)} sets)</li>`)
       .join('');
     const prs = neutral ? '' : (recap.topPRs ?? [])
-      .map((p) => `<li>${htmlEscape(p.exerciseName)}: ${htmlEscape(kgByReps(p.value, p.reps, { noLoad: null }) || kg(p.value))}</li>`)
+      .map((p) => `<li>${htmlEscape(p.exerciseName)}: ${htmlEscape(kgByReps(p.value, p.reps, { noLoad: null, units: gu }) || kg(p.value, { units: gu }))}</li>`)
       .join('');
     sections.push(
       `<h2>Training</h2><table>${lines}</table>`
@@ -286,6 +289,8 @@ export async function gatherCoachReportData(userId, { weeks = 12, nowMs = Date.n
     neutral,
     recap,
     trend: robustEwma(weightsInRange),
+    // The gym unit is its own setting (never the body-weight unit); a failed profile read falls back to kilograms.
+    gymUnit: gymUnitOfProfile(bodyProfile === 'read_failed' ? null : bodyProfile),
     targets,
     weeks: weeksInRange,
   };

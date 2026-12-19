@@ -43,6 +43,8 @@ import { focusName, recoveryReading } from '../lib/trainDisplay';
 import Type from '../components/Type';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
+import { loadIn, unitLabel } from '../lib/format';
+import { gymUnitFor } from '../lib/gymLoad';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -348,6 +350,8 @@ export default function MesocycleBuilderScreen({ navigation }) {
 // threading `t` through. Plain sections under the block header: no card, one muted caption each.
 function ActiveMesoDashboard({ stats, currentWeek }) {
   const t = useTheme();
+  // Bars are stored kilograms; they are drawn in the lifter's gym unit (the store's `units`).
+  const gymUnit = useAppStore((s) => gymUnitFor(s.units));
   const { tonnageBars, recovery, active } = stats;
   // A bar's fill (not text): the recovery week in the warning tone, this week in amber.
   const barInk = (i) => {
@@ -365,9 +369,9 @@ function ActiveMesoDashboard({ stats, currentWeek }) {
     <View style={styles.dash}>
       {hasTonnage && (
         <View style={styles.tonnageWrap}>
-          <Type role="detail" tone="muted">Weekly load (kg moved)</Type>
+          <Type role="detail" tone="muted">Weekly load ({unitLabel(gymUnit)} moved)</Type>
           <SvgBarSparkline
-            data={tonnageBars.map((b, i) => ({ value: b.value, label: b.label, color: barInk(i) }))}
+            data={tonnageBars.map((b, i) => ({ value: loadIn(b.value, gymUnit), label: b.label, color: barInk(i) }))}
             width={tonnageBars.length * 30}
             height={60}
             barWidth={24}
