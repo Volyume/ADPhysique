@@ -41,7 +41,8 @@ export default function PromptCard({
   const t = useTheme();
   const title_ = designRole('label', t.colors.textPrimary);
   // A prompt with a title reads its line as the muted detail; a one-line notice reads it as the body line.
-  const line_ = designRole(title ? 'detail' : 'sub', title ? t.colors.textMuted : t.colors.textPrimary);
+  const muted = t.colors.textMuted;
+  const line_ = designRole(title ? 'detail' : 'sub', title ? muted : t.colors.textPrimary);
   const spoken = accessibilityLabel || [title, line].filter(Boolean).join('. ');
   const copy = (
     <View style={styles.copy}>
@@ -59,7 +60,7 @@ export default function PromptCard({
   );
   const linkBody = (
     <PressableCard onPress={onPress} accessibilityLabel={spoken} style={styles.body} testID={testID}>
-      {icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null}
+      {icon ? <Icon name={icon} role="row" color={muted} /> : null}
       {copy}
       {actionLabel ? (
         <View style={styles.link}>
@@ -70,7 +71,7 @@ export default function PromptCard({
   );
   const buttonBody = (
     <View style={styles.body} testID={testID} accessibilityLabel={spoken}>
-      {icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null}
+      {icon ? <Icon name={icon} role="row" color={muted} /> : null}
       {copy}
       {actionLabel ? (
         <Button
@@ -95,7 +96,7 @@ export default function PromptCard({
           testID={dismissTestID}
           style={styles.cross}
         >
-          <Icon name="close" role="inline" color={t.colors.textMuted} />
+          <Icon name="close" role="inline" color={muted} />
         </Press>
       ) : null}
     </View>
