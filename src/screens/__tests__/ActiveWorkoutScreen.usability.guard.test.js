@@ -165,7 +165,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // RE-PINNED (LOC-863, piece 6): form tips and info open from the exercise
     // menu's "Exercise info" row (the name is no longer a tap), and the menu
     // control wears a one-word cue until the first-use help has been opened.
-    expect(ACTIVE_WORKOUT).toContain('onPress={handleOpenOverflow}');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the header action bar's last button, same handler.
+    expect(ACTIVE_WORKOUT).toContain("onPress: handleOpenOverflow, testID: 'volyume-section-more'");
     // LOC-1100: no "More" cue on the control any more.
     expect(ACTIVE_WORKOUT).not.toContain('menuHint');
     // RE-PINNED (LOC-970, LOC-960 plan D4): the "Exercise info" menu row is gone. The Guide is a labelled button on the
@@ -286,7 +287,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(EXERCISE_HEADER).not.toMatch(/adjustsFontSizeToFit|minimumFontScale|NAME_MIN_SCALE/);
     // The exercise's info is one tap from the menu control at the end of the
     // name line (see the "Exercise info" row pinned in the education test).
-    expect(ACTIVE_WORKOUT).toContain('onPress={handleOpenOverflow}');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the header action bar's last button, same handler.
+    expect(ACTIVE_WORKOUT).toContain("onPress: handleOpenOverflow, testID: 'volyume-section-more'");
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.exerciseNameChevron}');
     expect(ACTIVE_WORKOUT).not.toContain('targetRow:');
     expect(ACTIVE_WORKOUT).not.toContain('targetText:');
@@ -350,7 +352,9 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // RE-PINNED (slice 1, 2026-12-18): the header no longer carries a menu control; "More" is a labelled action under the
     // set table (a Button, whose own shortfall rule takes it to 48 dp, pinned above).
     expect(EXERCISE_HEADER).not.toMatch(/onMenu|menu: \{|volyume-section-more/);
-    expect(ACTIVE_WORKOUT).toMatch(/label="More"[\s\S]*?testID="volyume-section-more"/);
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the action bar's last button, a compact secondary Button.
+    expect(ACTIVE_WORKOUT).toMatch(/title: 'More'[\s\S]*?testID: 'volyume-section-more'/);
+    expect(EXERCISE_HEADER).toMatch(/<Button\s+variant="secondary"\s+size="sm"/);
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.swapBtn}');
     expect(ACTIVE_WORKOUT).not.toContain('swapBtnText');
     // R3 rebuild: the header's finish control and the bar's actions moved
@@ -388,7 +392,11 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // autoAdvanceRowActionBtn are deleted. The under-table Add set, the
     // between-sides and cluster Cancel and Mini-set are the shared TextAction
     // (Button's touch-target floor above), so none is a small bare control.
-    expect(ACTIVE_WORKOUT).toMatch(/<TextAction\s+label="Add set"[\s\S]*?testID="volyume-btn-extra-set"/);
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): Add set is the compact secondary Button closing the set table,
+    // which takes its 48 dp reach from the same Button floor, so it is never a small bare control.
+    expect(ACTIVE_WORKOUT).toContain('onAddSet={armExtraSet}');
+    expect(fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/SetTable.js'), 'utf8'))
+      .toMatch(/<Button variant="secondary" size="sm" icon="add" title="Add set"[\s\S]*?testID="volyume-btn-extra-set"/);
     expect(ACTIVE_WORKOUT).toContain("actions={[{ label: 'Cancel', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}");
     expect(ACTIVE_WORKOUT).toContain("actions={[{ label: 'Cancel set', onPress: cancelPerSide,");
     expect(ACTIVE_WORKOUT).toContain('<TextAction label="Mini-set" icon="add" onPress={addMiniSet}');
@@ -478,7 +486,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
   // RE-POINTED (slice W): the ramp sheet and its wording are gone with it; the card action carries the gym-floor words.
   test('warm-up helper uses gym-floor language, not internal ramp wording', () => {
     expect(SHEETS).not.toContain('accessibilityLabel="Warm-up sets"');
-    expect(ACTIVE_WORKOUT).toContain("label={warmupQueued ? 'Add another warm-up' : 'Add warm-up sets'}");
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the same words, as the action bar button's title.
+    expect(ACTIVE_WORKOUT).toContain("title: warmupQueued ? 'Add another warm-up' : 'Add warm-up sets',");
     expect(ACTIVE_WORKOUT).toContain('One empty warm-up is lined up for you to fill in.');
     expect(ACTIVE_WORKOUT).not.toContain('Tap a row to load it as a warm-up');
     expect(ACTIVE_WORKOUT).not.toContain('<Text style={styles.sheetOptionLabel}>Warm-up ramp</Text>');

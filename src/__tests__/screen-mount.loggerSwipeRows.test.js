@@ -309,11 +309,12 @@ describe('slice 4: the More sheet groups its rows', () => {
       const more = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-section-more' && typeof n.props.onPress === 'function')[0];
       await TestRenderer.act(async () => { more.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); });
       const json = JSON.stringify(tree.toJSON());
-      const marks = ['This exercise', 'Swap exercise', 'Remove exercise', 'This workout', 'Add exercise', 'Reorder exercises', 'Help', 'How logging works'].map((t) => [t, json.lastIndexOf('"' + t + '"')]);
+      const marks = ['This exercise', 'Remove exercise', 'This workout', 'Add exercise', 'Reorder exercises', 'Help', 'How logging works'].map((t) => [t, json.lastIndexOf('"' + t + '"')]);
       const pos = Object.fromEntries(marks);
       expect(pos['This exercise']).toBeGreaterThan(-1);
-      expect(pos['This exercise']).toBeLessThan(pos['Swap exercise']);
-      expect(pos['Swap exercise']).toBeLessThan(pos['Remove exercise']);
+      // Swap exercise left the sheet (owner order, 19 Dec 2026): it lives only on the action bar (its label there is an accessibilityLabel, not a row).
+      expect(json).not.toContain('"children":["Swap exercise"]');
+      expect(pos['This exercise']).toBeLessThan(pos['Remove exercise']);
       expect(pos['Remove exercise']).toBeLessThan(pos['This workout']);
       expect(pos['This workout']).toBeLessThan(pos['Add exercise']);
       expect(pos['Add exercise']).toBeLessThan(pos['Reorder exercises']);
@@ -349,29 +350,31 @@ describe('round 2: layout and the rest card', () => {
   beforeEach(async () => { mockToastShow.mockClear(); await require('@react-native-async-storage/async-storage').default.clear(); });
   const byId = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
   const press = async (n) => { await TestRenderer.act(async () => { n.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); }); };
-  const parentOf = (node) => node.parent;
 
-  test('Skip warm-ups sits with the warm-up control, and the action row is exactly Add set, Notes, Swap, More', async () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): the warm-up action and Skip warm-ups are neighbouring buttons of
+  // the header's ONE action bar; Notes, Swap and More are in that bar too; the row that closes the set table holds Add set
+  // (and Log remaining when it applies), never Skip, Notes, Swap or More.
+  test('Skip warm-ups sits beside the warm-up action in the action bar, and the table closes with Add set alone', async () => {
     const st = baseState(0, 3);
     st.workoutExercises[0].routineExercise.startingWeight = 60;
     await withScreen(st, async (tree) => {
       await press(byId(tree, 'volyume-btn-add-warmups'));
-      const add = tree.root.findAll((n) => n.props?.testID === 'volyume-btn-add-warmups' && typeof n.type === 'string')[0] || byId(tree, 'volyume-btn-add-warmups');
-      const skip = byId(tree, 'volyume-btn-skip-warmups');
-      expect(skip).toBeTruthy();
-      // the same line: Add another warm-up and Skip warm-ups share the warm-up action row
-      let a = add; const ancestors = [];
-      while (a) { ancestors.push(a); a = parentOf(a); }
-      let s = skip; let shared = null;
-      while (s) { if (ancestors.includes(s)) { shared = s; break; } s = parentOf(s); }
-      expect(shared).toBeTruthy();
-      // the under-table row holds no Skip, and exactly the four actions
-      const addSet = byId(tree, 'volyume-btn-extra-set');
-      const row = (() => { let n = addSet; while (n && !(Array.isArray(n.props.style) ? n.props.style : [n.props.style]).some((x) => x && x.flexWrap === 'wrap' && x.columnGap)) n = parentOf(n); return n; })();
-      expect(row).toBeTruthy();
-      expect(row.findAll((n) => n.props?.testID === 'volyume-btn-skip-warmups')).toHaveLength(0);
-      const ids = ['volyume-btn-extra-set', 'volyume-tool-notes', 'volyume-menu-swap', 'volyume-section-more'];
-      ids.forEach((id) => expect(row.findAll((n) => n.props?.testID === id).length).toBeGreaterThan(0));
+      const bar = tree.root.findAll((n) => n.props?.testID === 'volyume-action-bar' && typeof n.type === 'string')[0];
+      expect(bar).toBeTruthy();
+      const order = bar.findAll((n) => typeof n.type === 'string' && typeof n.props?.testID === 'string' && n.props.testID !== 'volyume-action-bar')
+        .map((n) => n.props.testID).filter((id, i, all) => all.indexOf(id) === i);
+      const at = order.indexOf('volyume-btn-add-warmups');
+      expect(at).toBeGreaterThan(-1);
+      expect(order[at + 1]).toBe('volyume-btn-skip-warmups');
+      ['volyume-tool-notes', 'volyume-menu-swap', 'volyume-section-more'].forEach((id) => expect(order).toContain(id));
+      expect(order.indexOf('volyume-menu-swap')).toBeLessThan(at);
+      expect(order[order.length - 1]).toBe('volyume-section-more');
+      const footer = tree.root.findAll((n) => n.props?.testID === 'volyume-set-table-footer' && typeof n.type === 'string')[0];
+      expect(footer).toBeTruthy();
+      expect(footer.findAll((n) => n.props?.testID === 'volyume-btn-extra-set').length).toBeGreaterThan(0);
+      ['volyume-btn-skip-warmups', 'volyume-tool-notes', 'volyume-menu-swap', 'volyume-section-more'].forEach((id) => {
+        expect(footer.findAll((n) => n.props?.testID === id)).toHaveLength(0);
+      });
     });
   });
 

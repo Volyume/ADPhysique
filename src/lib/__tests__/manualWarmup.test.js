@@ -74,7 +74,8 @@ describe('the logger wiring', () => {
   test('the exercise menu no longer has a warm-up row; the one card action lines up the ramp or one empty warm-up', () => {
     expect(SCREEN).not.toMatch(/key: 'add-warmup-set'/);
     expect(SCREEN).toMatch(/startManualWarmup\(currentSet, exercise\.id\)/);
-    expect(SCREEN).toMatch(/canAddWarmups \? \(/);
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the one action is a button of the header's action bar.
+    expect(SCREEN).toMatch(/canAddWarmups\s*\?\s*\{\s*key: 'warmup',/);
     expect(SCREEN).toMatch(/handleAddManualWarmup\(\);\s*toast\.show/);
   });
 });

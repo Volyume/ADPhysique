@@ -2,9 +2,9 @@
  * LOC-1100: bring the shipped logger up to the owner's written review and PDF. Source guards for what the screen
  * must keep doing (each was the other way before this change):
  *
- *   - the overflow is ONE level: the icon opens the overflow sheet itself, whose first rows are the screen's
- *     `exerciseMenuRows`; there is no second menu, no "More options" row, and Previous exercise and
- *     Add warm-up sets are not rows of it (defect 2);
+ *   - the overflow is ONE level: More (the action bar's last button since the owner review on the phone, 19 Dec
+ *     2026) opens the overflow sheet itself; there is no second menu, no "More options" row, and Previous exercise
+ *     and Add warm-up sets are not rows of it (defect 2);
  *   - Previous exercise is a visible button beside Next exercise (defect 3);
  *   - every LAST cell opens the exact session it came from and the set it shows (defect 14);
  *   - the plan note and the muscle and equipment reach the card (defects 4, 5);
@@ -19,25 +19,37 @@ const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 const ACTIVE = read('screens/ActiveWorkoutScreen.js');
 const SHEETS = read('components/workout/session/SessionSheets.js');
 const SETTINGS = read('screens/SettingsWorkoutScreen.js');
-const rows = ACTIVE.slice(ACTIVE.indexOf('const exerciseMenuRows = ['), ACTIVE.indexOf('].filter(Boolean);', ACTIVE.indexOf('const exerciseMenuRows = [')));
+// RE-PINNED (owner review on the phone, 19 Dec 2026): the screen's own exercise actions are the header's action bar
+// (`exerciseActions`), no longer rows handed to the overflow sheet.
+const rows = ACTIVE.slice(ACTIVE.indexOf('const exerciseActions = ['), ACTIVE.indexOf('].filter(Boolean);', ACTIVE.indexOf('const exerciseActions = [')));
+const overflow = SHEETS.slice(SHEETS.indexOf('visible={showOverflow}'), SHEETS.indexOf('</WorkoutBottomSheet>', SHEETS.indexOf('visible={showOverflow}')));
 
 describe('the overflow is one level (defect 2)', () => {
   test('the icon opens the overflow sheet; no second menu, no More options row', () => {
     // RE-PINNED (slice 1, 2026-12-18): the bare "..." beside the title is gone (owner: not self-explanatory). "More" is one of
     // four labelled actions under the set table and opens the same overflow sheet.
-    expect(ACTIVE).toContain('onPress={handleOpenOverflow}');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the action bar's last button, the same handler.
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows).toContain("{ key: 'more', title: 'More', icon: 'ellipsis-horizontal', onPress: handleOpenOverflow, testID: 'volyume-section-more'");
+    expect(rows.trim().endsWith("accessibilityHint: 'Rest length, per side, superset, remove exercise and more' },")).toBe(true);
     expect(ACTIVE).not.toContain('onMenu=');
     expect(ACTIVE).not.toMatch(/showExerciseMenu|handleOpenExerciseMenu|<ExerciseMenu/);
     expect(rows).not.toContain("'More options'");
-    expect(ACTIVE).toContain('menuRows={exerciseMenuRows}');
-    expect(SHEETS).toContain('{menuRows.map((row) => (');
+    // The sheet no longer takes rows from the screen: everything it draws is its own, one level.
+    expect(ACTIVE).not.toContain('menuRows');
+    expect(SHEETS).not.toContain('menuRows');
+    expect(overflow).not.toContain("'More options'");
   });
 
   test('Previous exercise and the duplicate Add warm-up sets are not overflow rows', () => {
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): read in the overflow sheet itself; the action bar holds the one
+    // warm-up action, and Previous exercise is the button beside Next, in neither.
+    expect(overflow.length).toBeGreaterThan(0);
+    expect(overflow).not.toContain('Previous exercise');
+    expect(overflow).not.toMatch(/label=\{?["'`][^"'`]*[Ww]arm-up/);
     expect(rows).not.toContain("key: 'previous'");
     expect(rows).not.toContain('Previous exercise');
-    expect(rows).not.toContain("key: 'warmups'");
-    expect(rows).not.toContain('Add warm-up sets');
+    expect((ACTIVE.match(/'Add warm-up sets'/g) || []).length).toBe(1);
   });
 });
 
@@ -69,9 +81,12 @@ describe('every LAST cell opens its exact session (defect 14)', () => {
 
 describe('the card carries the plan note and the muscle and equipment (defects 4 and 5)', () => {
   test('the screen passes the routine exercise note and leads the prescription with the shared meta label', () => {
-    // PDF p02: a labelled "Plan note" panel under Add set / Notes / Swap, drawn only when the routine exercise has a note.
-    expect(ACTIVE).toMatch(/\{routineExercise\?\.notes \? \(\s*<View style=\{\[styles\.planNote[^}]*\}\]\} testID="volyume-plan-note">\s*<Type role="label">Plan note<\/Type>/);
-    expect(ACTIVE.indexOf('testID="volyume-plan-note"')).toBeGreaterThan(ACTIVE.indexOf('testID="volyume-menu-swap"'));
+    // Owner review on the phone, 19 Dec 2026: the plan note is NOT on the logger (it showed on some exercises and not
+    // others and repeated Guide). Guide is its one home: GuideBody draws the routine's note above the instructions.
+    expect(ACTIVE).not.toContain('testID="volyume-plan-note"');
+    expect(ACTIVE).not.toMatch(/>Plan note</);
+    expect(require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'components', 'workout', 'exerciseDetail', 'GuideBody.js'), 'utf8'))
+      .toMatch(/const routineNotes = routineExercise\?\.notes \|\| null;/);
     expect(ACTIVE).not.toContain('note={routineExercise?.notes || null}');
     expect(ACTIVE).toMatch(/const prescriptionText = joinSep\(\s*exerciseMetaLine\(exercise\),/);
   });
@@ -107,7 +122,9 @@ describe('the docked column at large text (LOC-1100, reviewer finding 2; RE-POIN
     // At large text the same button follows Next exercise inside the advance column.
     expect(ACTIVE).toContain('{previousExerciseName && stackAdvance ? <View>{previousButton}</View> : null}');
     expect(ACTIVE).not.toContain('{stackAdvance && previousButton && !inputOpen ? <View style={styles.advance}>');
-    const rest = ACTIVE.indexOf('<RestTimer controlsHidden={inputOpen} />');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): Up next is the rest card's footer, so it is written inside the
+    // RestTimer element; the order of the drawn column is unchanged.
+    const rest = ACTIVE.indexOf('<RestTimer\n          controlsHidden={inputOpen}\n          footer={');
     const upNext = ACTIVE.indexOf('testID="volyume-up-next"');
     const next = ACTIVE.indexOf('testID="volyume-btn-next-exercise"');
     const prev = ACTIVE.indexOf('{previousExerciseName && stackAdvance ? <View>{previousButton}</View> : null}');

@@ -4,7 +4,7 @@ import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Keyboard, Platform, BackHandler, AppState, AccessibilityInfo, InputAccessoryView } from 'react-native';
 import TextInput from '../components/TextInput';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import useExerciseSwipeGesture from '../components/workout/session/useExerciseSwipeGesture';
 import { useFocusEffect } from '@react-navigation/native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -138,7 +138,6 @@ import {
   missedExercises,
   missedNamesPhrase,
   everyExerciseHasWorkingSet,
-  canRemovePendingSet,
   removeSetState,
   effectiveTargetSets,
   lastWorkingSetAt,
@@ -1516,18 +1515,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   function adjustTargetSetsFor(id, delta) {
     if (id == null) return;
     setTargetAdjustments((m) => ({ ...m, [id]: (m[id] ?? 0) + delta }));
-  }
-
-  // Founder request 2026-10-17 ("delete a set if you've added too many or want
-  // to do less"): drops one UNLOGGED row from this exercise's target. Logged
-  // sets are never touched here (their own sheet deletes them, with Undo).
-  function handleRemoveSet() {
-    if (!canRemovePendingSet(targetSets, workingLogged)) return;
-    hapticsVocab.selection();
-    adjustTargetSets(-1);
-    try {
-      AccessibilityInfo.announceForAccessibility(`One set removed from ${exercise?.name ?? 'this exercise'}.`);
-    } catch (_) { /* announcement is best-effort */ }
   }
 
   function armExtraSet() {
@@ -6928,23 +6915,68 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     loadSemantics: exerciseLoadSemantics,
     floorMs: recordsFloorMs,
   }).records.lifetime.bestEstimatedMax, [loggedSets, allTimeSets, units, setTableKind, exerciseLoadSemantics, recordsFloorMs]);
+  // Owner review on the phone, 19 Dec 2026 ("What's the value of the estimated 1RM when you can't see what your target
+  // 1RM on the active session or logged 1RM is?"): the estimate alone had no reference, and Hevy and MacroFactor show
+  // none on the live screen. So the left cell is "Best", the all-time best set by estimated max (recordsBest above, the
+  // SAME figure Records shows, today's sets included, so the two cannot disagree), with the estimate as a quiet second
+  // line. The right cell stays "Last session · best set" until a working set is logged here today; then it is "Today",
+  // the best working set so far this session (by estimated max, the same builder over this session's sets alone; warm-ups
+  // never count, the builder drops them), with its estimate against the best BEFORE today in words, so a set that beats
+  // it reads "new best" (and is then the Best cell's figure too). Display only: PR detection is untouched.
+  const priorBest = useMemo(() => buildExerciseHistory({
+    sets: allTimeSets,
+    units,
+    kind: setTableKind,
+    loadSemantics: exerciseLoadSemantics,
+    floorMs: recordsFloorMs,
+  }).records.lifetime.bestEstimatedMax, [allTimeSets, units, setTableKind, exerciseLoadSemantics, recordsFloorMs]);
+  const todayHistory = useMemo(() => buildExerciseHistory({
+    sets: loggedSets,
+    units,
+    kind: setTableKind,
+    loadSemantics: exerciseLoadSemantics,
+    floorMs: recordsFloorMs,
+  }), [loggedSets, units, setTableKind, exerciseLoadSemantics, recordsFloorMs]);
   const headerStrip = (() => {
-    const last = previousHistory?.history?.[0];
-    const best = last?.sets.find((x) => x.isBest);
-    let bestText = null;
-    if (best) {
-      if (setTableKind === 'reps_only') bestText = `${best.reps} ${best.reps === 1 ? 'rep' : 'reps'}`;
-      else if (setTableKind === 'duration') bestText = formatSeconds(best.reps);
-      else if (setTableKind === 'weight_reps') bestText = showSet(best.weight, best.reps, loadUnit, { noLoad: null }) || null;
-    }
-    const estimateText = setTableKind === 'weight_reps' && recordsBest?.value != null ? showLoad(recordsBest.value, loadUnit, { maxDp: 1 }) : null;
-    if (!bestText && !estimateText) return null;
-    return {
-      estimateText,
-      bestText,
-      onEstimate: () => openExerciseDetail('records'),
-      onBest: () => openExerciseDetail('history', { session: 'latest', source: 'best' }),
+    const setText = (set) => {
+      if (!set) return null;
+      if (setTableKind === 'reps_only') return `${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}`;
+      if (setTableKind === 'duration') return formatSeconds(set.reps);
+      if (setTableKind === 'weight_reps') return showSet(set.weight, set.reps, loadUnit, { noLoad: null }) || null;
+      return null;
     };
+    const estimate = (value) => (value != null ? `Est. max ${showLoad(value, loadUnit, { maxDp: 1 })}` : null);
+    const weightBest = setTableKind === 'weight_reps' && recordsBest?.value != null ? recordsBest : null;
+    const best = weightBest ? {
+      value: setText(weightBest),
+      detail: estimate(weightBest.value),
+      onPress: () => openExerciseDetail('records'),
+    } : null;
+    let recent = null;
+    if (workingLogged > 0) {
+      const todayE1rm = setTableKind === 'weight_reps' ? todayHistory.records.lifetime.bestEstimatedMax : null;
+      const todaySet = todayE1rm ?? todayHistory.history[0]?.sets.find((x) => x.isBest) ?? null;
+      const value = setText(todaySet);
+      if (value) {
+        let detail = null;
+        if (todayE1rm?.value != null) {
+          // No earlier best (a first session on the lift) means no comparison: a first lift is not a record.
+          const ref = priorBest?.value;
+          // Only a beaten best is called out. A set can be a record on another measure (most reps at a load)
+          // while its estimate sits under the best, so "below best" beside a "Personal best" row read as a clash.
+          const word = ref != null && todayE1rm.value > ref ? 'new best' : null;
+          detail = word ? `${estimate(todayE1rm.value)} · ${word}` : estimate(todayE1rm.value);
+        }
+        recent = { kind: 'today', value, detail, onPress: () => openExerciseDetail('history') };
+      }
+    }
+    if (!recent) {
+      const last = previousHistory?.history?.[0];
+      const value = setText(last?.sets.find((x) => x.isBest));
+      if (value) recent = { kind: 'last', value, detail: null, onPress: () => openExerciseDetail('history', { session: 'latest', source: 'best' }) };
+    }
+    if (!best && !recent) return null;
+    return { best, recent };
   })();
   // The Exercises sheet: every exercise with its state; the next one that is
   // not left out names the Skip row and the Next exercise button.
@@ -7043,21 +7075,48 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     } : null);
   }, [exercise, routineExercise, adjustedSetCount, sessionAdjustment, readinessReduces, readinessTweak, readinessRestoreLabel, prescriptionReason, todayWeight, prescribedBand?.min, prescribedBand?.max, setTableKind, workingLogged]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => publishWorkoutDetailContext(null), []);
-  // The overflow's own rows (ONE level, LOC-1100): only what can act on this exercise right now. Previous exercise
-  // is a button on the card, and Add warm-up sets is the card's text action, so neither is repeated here.
-  const exerciseMenuRows = [
-    clipsSuppressed === false
-      ? { key: 'film', label: 'Film a set', detail: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : 'A video of your next set.', icon: 'videocam-outline', onPress: handleRecordClip, testID: 'volyume-btn-film-set', a11y: CLIP_STRINGS.rowA11y }
+  // Owner review on the phone, 19 Dec 2026 ("the raw text links seem bad design against what we have modernised"): ONE
+  // action bar under the exercise's meta line, the header's Guide, History and Records buttons followed by these, every
+  // one the same compact secondary button, in a row that scrolls sideways (MacroFactor's exercise action bar). Each keeps
+  // the handler, testID and words it had as a text link or an overflow row. Remove set and Rest timer left the overflow:
+  // a set still to come is removed by its own swipe or its row sheet (removePendingRow), and a running rest is adjusted
+  // on the rest panel. More stays, as the bar's last button, because the exercise options sheet still holds actions with
+  // no other door (rest length, per side, superset, remove exercise, shorten session, your videos, How logging works).
+  const exerciseActions = [
+    { key: 'notes', title: 'Notes', icon: 'create-outline', onPress: () => setShowNotesSheet(true), testID: 'volyume-tool-notes', accessibilityLabel: 'Session note' },
+    { key: 'swap', title: 'Swap', icon: 'swap-horizontal-outline', onPress: handleOpenSwap, testID: 'volyume-menu-swap', accessibilityLabel: 'Swap exercise' },
+    // Slice W: "Add warm-up sets" until warm-ups are lined up, then "Add another warm-up" (handleAddWarmups).
+    canAddWarmups
+      ? {
+        key: 'warmup',
+        title: warmupQueued ? 'Add another warm-up' : 'Add warm-up sets',
+        icon: 'flame-outline',
+        onPress: handleAddWarmups,
+        testID: 'volyume-btn-add-warmups',
+        accessibilityLabel: warmupQueued
+          ? `Add another warm-up before ${exercise?.name ?? 'this exercise'}`
+          : `Add warm-up sets before ${exercise?.name ?? 'this exercise'}`,
+      }
       : null,
-    // Always present; disabled with its reason when no set can be removed.
-    { key: 'remove-set', label: 'Remove set', icon: 'remove', onPress: handleRemoveSet, testID: 'volyume-btn-remove-set', a11y: `Remove a set from ${exercise?.name ?? 'this exercise'}`, disabled: !removeSetState(targetSets, workingLogged).enabled, detail: removeSetState(targetSets, workingLogged).reason },
-    // Brief section 5: one warm-up set with the lifter's own weight and reps. The card's ramp shortcut stays optional.
-    { key: 'rest', label: 'Rest timer', icon: 'timer-outline', onPress: () => setShowRestSheet(true), testID: 'volyume-tool-rest' },
-    // Brief section 10 / decision 4: the explanation is on demand only, from this labelled row, never on the set card.
-    // No packet yet (history still loading) means no row; once there is one the sheet states plainly when there is
-    // no recommendation to explain.
-    packet ? { key: 'why-target', label: 'Why this target', detail: 'What the recommendation is based on.', icon: 'help-circle-outline', onPress: () => setShowWhyTarget(true), testID: 'volyume-btn-why-target', a11y: `Why this target for ${exercise?.name ?? 'this exercise'}` } : null,
+    // Round 2 (2026-12-18): Skip warm-ups sat beside the warm-up action; it follows it in the bar, while warm-ups are lined up.
+    warmupQueued
+      ? { key: 'skip-warmups', title: 'Skip warm-ups', icon: 'play-skip-forward-outline', onPress: handleSkipWarmups, testID: 'volyume-btn-skip-warmups', accessibilityLabel: 'Skip the remaining warm-up sets' }
+      : null,
+    // D229 addendum 9, item 1: when the numbers in the next row would be a record the Film button says so, in the rule's
+    // own words, and only while there is room for another video. Fail closed: only on an explicit false.
+    clipsSuppressed === false
+      ? { key: 'film', title: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : CLIP_STRINGS.filmLabel, icon: 'videocam-outline', onPress: handleRecordClip, testID: 'volyume-btn-film-set', accessibilityLabel: CLIP_STRINGS.rowA11y, accessibilityHint: 'A video of your next set.' }
+      : null,
+    // Brief section 10 / decision 4: the explanation is on demand only, from this labelled button, never on the set card.
+    // No packet yet (history still loading) means no button.
+    packet ? { key: 'why-target', title: 'Why this target', icon: 'help-circle-outline', onPress: () => setShowWhyTarget(true), testID: 'volyume-btn-why-target', accessibilityLabel: `Why this target for ${exercise?.name ?? 'this exercise'}` } : null,
+    { key: 'more', title: 'More', icon: 'ellipsis-horizontal', onPress: handleOpenOverflow, testID: 'volyume-section-more', accessibilityLabel: 'More actions for this exercise', accessibilityHint: 'Rest length, per side, superset, remove exercise and more' },
   ].filter(Boolean);
+  // The action bar scrolls sideways inside the page that swipes between exercises. A drag that starts on the bar belongs
+  // to the bar: its native scroll gesture blocks the exercise swipe (the swipe waits for it to fail, and on the bar it
+  // never does while the finger is down). Touches anywhere else never reach this handler, so the swipe is unchanged
+  // there. Unproven until run on a device: Jest cannot drive gestures.
+  const actionBarGesture = useMemo(() => Gesture.Native().blocksExternalGesture(exerciseSwipe), [exerciseSwipe]);
   // Built only while the sheet is open, from the same live packet the set card is prescribed from.
   const whyTarget = showWhyTarget && packet
     ? explainRecommendation(packet, { index: workingLogged + 1, evidenceClass: currentEvidenceClass })
@@ -7192,7 +7251,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             onHistory={() => openExerciseDetail('history')}
             onRecords={() => openExerciseDetail('records')}
             onPressName={handleOpenExerciseDetails}
+            actions={exerciseActions}
+            gutter={pageSide}
+            actionBarGesture={actionBarGesture}
           />
+          {canAddWarmups || warmupQueued ? <FeatureSeen feature="warmup_chip" /> : null}
 
           {/* D43 S2: the "N notes" accordion is retired. Content-labelled
               chips (StatusStrip) replace it -- Deload, Superset, Coach note,
@@ -7441,38 +7504,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               decision, B8): a warm-up is chosen on the next row's marker or
               pulled from exercise options. Founder decision 2026-10-19
               overturns B8 for compound exercises only: "Add warm-up sets"
-              lines up the ramp, and still logs nothing until the user ticks. */}
-          {canAddWarmups || warmupQueued ? (
-            <View style={[styles.warmupAction, stackAdvance ? styles.warmupActionStacked : null]}>
-              <FeatureSeen feature="warmup_chip" />
-              {canAddWarmups ? (
-              <TextAction
-                label={warmupQueued ? 'Add another warm-up' : 'Add warm-up sets'}
-                icon="flame-outline"
-                onPress={handleAddWarmups}
-                testID="volyume-btn-add-warmups"
-                accessibilityLabel={warmupQueued
-                  ? `Add another warm-up before ${exercise?.name ?? 'this exercise'}`
-                  : `Add warm-up sets before ${exercise?.name ?? 'this exercise'}`}
-              />
-              ) : <View />}
-              {/* Round 2 (2026-12-18): Skip warm-ups sits on this line, at the right, so the row under the table is always
-                  Add set, Notes, Swap, More. Stacked under the action at large text. */}
-              {warmupQueued ? (
-                <TextAction
-                  label="Skip warm-ups"
-                  onPress={handleSkipWarmups}
-                  testID="volyume-btn-skip-warmups"
-                  accessibilityLabel="Skip the remaining warm-up sets"
-                />
-              ) : null}
-            </View>
-          ) : null}
+              lines up the ramp, and still logs nothing until the user ticks.
+              Owner review on the phone, 19 Dec 2026: that action is a button
+              of the header's action bar now, not a text link above the table,
+              and Add set is the first button of the row that closes the table. */}
           <View onLayout={(e) => { tableYRef.current = e?.nativeEvent?.layout?.y ?? 0; }}>
           <SetTable
             rows={setTableRows}
             kind={setTableKind}
               columnsLabel={{ weight: loadUnit === 'lbs' ? 'lb' : units }}
+            onAddSet={armExtraSet}
             onLogRemaining={tickAllCount > 0 ? () => handleLogRemaining(tickAllCount) : undefined}
             remainingCount={tickAllCount}
             onRowLayout={(id, y) => { rowYRef.current[id] = y; }}
@@ -7481,48 +7522,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           {platesLine ? (
             <Type role="detailSmall" tone="muted" style={styles.platesLine} testID="volyume-plate-caption">{platesLine}</Type>
           ) : null}
-          {/* Add set is the one under-table verb the loop uses often; Remove
-              set, Swap and Film live in the exercise menu, so the four are no
-              longer drawn with the same weight. */}
-          <View style={[styles.underTable, stackAdvance ? styles.underTableStacked : null]}>
-            <TextAction
-              label="Add set"
-              icon="add"
-              onPress={armExtraSet}
-              testID="volyume-btn-extra-set"
-              accessibilityLabel="Add set"
-            />
-            <TextAction
-              label="Notes"
-              icon="create-outline"
-              onPress={() => setShowNotesSheet(true)}
-              testID="volyume-tool-notes"
-              accessibilityLabel="Session note"
-            />
-            <TextAction
-              label="Swap"
-              icon="swap-horizontal-outline"
-              onPress={handleOpenSwap}
-              testID="volyume-menu-swap"
-              accessibilityLabel="Swap exercise"
-            />
-            <TextAction
-              label="More"
-              icon="ellipsis-horizontal"
-              onPress={handleOpenOverflow}
-              testID="volyume-section-more"
-              accessibilityLabel="More actions for this exercise"
-              accessibilityHint="Film a set, remove a set, add warm-ups, rest timer and more"
-            />
-          </View>
-
-          {/* LOC-1100 (PDF p02): the routine's plan note is a labelled "Plan note" panel under the actions, as drawn. */}
-          {routineExercise?.notes ? (
-            <View style={[styles.planNote, { backgroundColor: t.colors.surface }]} testID="volyume-plan-note">
-              <Type role="label">Plan note</Type>
-              <Type role="detail" tone="muted">{routineExercise.notes}</Type>
-            </View>
-          ) : null}
+          {/* Owner review on the phone, 19 Dec 2026: the routine's plan note is NOT drawn here. It showed on some
+              exercises and not others, pushed the rest card down, and repeated what Guide already leads with
+              (GuideBody draws routineExercise.notes above Setup / Execution / Watch). Guide is its one home. */}
 
           {/* R69 (LOC-1120 D1): the saved note is drawn under the table as the
               approved frame's compact grey panel; a tap opens the note sheet. */}
@@ -7613,19 +7615,24 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         {/* LOC-1100 (owner: minimal explanatory text, no instructions needed): the once-ever "Rest started because
             you logged a set" caption and its "Got it" are gone; the strip explains itself. The notification ask
             above still runs once at the first rest. */}
-        <RestTimer controlsHidden={inputOpen} />
+        {/* So the lifter can see whether that machine is free: the exercise Next will go to, as the rest card's last
+            row (owner review on the phone, 19 Dec 2026: the loose line between the card and the button read as
+            disconnected). None when Next would not move, and none while the keypad is up. */}
+        <RestTimer
+          controlsHidden={inputOpen}
+          footer={!inputOpen && !isLastExercise && nextExerciseName ? (
+            <View style={styles.upNext} testID="volyume-up-next" accessible accessibilityLabel={`Up next: ${nextExerciseName}`}>
+              <Type role="detail" tone="muted" numberOfLines={1}>Up next</Type>
+              <Type role="label" numberOfLines={1} style={styles.upNextName}>{nextExerciseName}</Type>
+            </View>
+          ) : null}
+        />
 
         {/* Next exercise: the prominent advance of the approved layout. The
             lifter presses it to move on; nothing moves the screen for them
             (F-183). On the last exercise there is nothing to move
             on to and Finish is the top bar's, so no second finish control is
             drawn (the R3 law). */}
-        {/* So the lifter can see whether that machine is free: the exercise Next will go to. None when Next would not move. */}
-        {!inputOpen && !isLastExercise && nextExerciseName ? (
-          <Type role="detail" tone="muted" numberOfLines={2} style={[styles.upNext, { paddingHorizontal: pageSide }]} testID="volyume-up-next">
-            {`Up next: ${nextExerciseName}`}
-          </Type>
-        ) : null}
         {!inputOpen ? (
           <View style={[styles.advance, { paddingHorizontal: pageSide }]}>
             {/* LOC-1100 (PDF p02): Previous exercise is a visible button beside Next exercise, not a row in the
@@ -7861,7 +7868,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           currentSet={currentSet}
           units={loadUnit}
           showOverflow={showOverflow}
-          menuRows={exerciseMenuRows}
           setShowOverflow={setShowOverflow}
           workAroundSwapRef={workAroundSwapRef}
           navigation={navigation}
@@ -7942,16 +7948,12 @@ const styles = StyleSheet.create({
   // inline from usePageSide), at the logger's own vertical rhythm.
   sessionScrollContent: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
   focus: { gap: spacing.md },
-  warmupAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: redesignTokens.space.md },
-  warmupActionStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   platesLine: { marginTop: redesignTokens.space.xs },
   notePanel: { marginTop: redesignTokens.space.md, backgroundColor: redesignTokens.color.surface, borderRadius: redesignTokens.round.panel, padding: redesignTokens.space.md },
-  underTable: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: redesignTokens.space.md },
-  // At large text the four actions stand one to a line, as the Previous and Next pair does.
-  underTableStacked: { flexDirection: 'column', alignItems: 'flex-start' },
-  upNext: { marginTop: redesignTokens.space.sm },
-  planNote: { marginTop: spacing.md, padding: redesignTokens.space.md, borderRadius: redesignTokens.round.panel, gap: redesignTokens.space.xs },
-  advance: { marginTop: spacing.sm },
+  // One line: the quiet label on the left, the exercise on the right, as a settings row reads. At large text it wraps.
+  upNext: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: redesignTokens.space.md, rowGap: redesignTokens.space.xxs },
+  upNextName: { flexShrink: 1, textAlign: 'right' },
+  advance: { marginTop: 0 },
   advanceRow: { flexDirection: 'row', gap: spacing.sm },
   advanceStacked: { flexDirection: 'column' },
   advanceCell: { flex: 1, minWidth: 0 },

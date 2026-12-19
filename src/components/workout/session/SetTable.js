@@ -15,11 +15,17 @@
  *   onCheck         (id)
  *                   A table-level callback, when given, wins over the row's own
  *                   onPressWell and onCheck; with none, the row's own are used
- *   onLogRemaining  called with no arguments by the "Log remaining sets" row
- *                   under the table; without it the row is not drawn. It
+ *   onAddSet        "+ Add set", the first button of the row that closes the table
+ *                   (owner review on the phone, 19 Dec 2026: Add set ends the set
+ *                   list as a button, as Hevy and Fitbod draw it, not a bare text
+ *                   link under it). Without it, and without onLogRemaining, no row
+ *   onLogRemaining  called with no arguments by "Log remaining N", the second
+ *                   button of that row; without it the button is not drawn. It
  *                   replaces the bare "ALL" column label, whose meaning was not
- *                   clear and whose target was 36 dp (F-193)
- *   remainingCount  how many sets the row would log, named in the row
+ *                   clear and whose target was 36 dp (F-193). The two share the
+ *                   row in equal halves; Add set alone takes the whole width; at
+ *                   large text they stack
+ *   remainingCount  how many sets the button would log, named on it
  *   columnsLabel    { weight }: the weight unit, shown over the weight field
  *   kind            'weight_reps' (default), 'reps_only', 'duration' or
  *                   'distance': the field labels read "{weight}" and "Reps",
@@ -42,8 +48,8 @@
 import React from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Type from '../../Type';
-import Icon from '../../Icon';
-import Press from '../../Press';
+import Button from '../../Button';
+import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../../styles/theme';
 import SetRow, { SET_COLUMNS, LARGE_TEXT } from './SetRow';
 import SwipeableSetRow from './SwipeableSetRow';
@@ -65,6 +71,7 @@ function blockEdgeOf(list, i) {
 
 export default function SetTable({
   rows,
+  onAddSet,
   onLogRemaining,
   remainingCount = 0,
   onPressWell,
@@ -76,6 +83,7 @@ export default function SetTable({
 }) {
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale >= LARGE_TEXT;
+  const stackFooter = useStackAtLargeText();
   const list = Array.isArray(rows) ? rows : [];
 
   // One label over each field, on the row's own grid.
@@ -121,18 +129,26 @@ export default function SetTable({
         ) : React.cloneElement(line, { key: row.id ?? `row-${i}` });
       })}
 
-      {onLogRemaining ? (
-        <View style={styles.remaining}>
-          <Press
-            testID="volyume-btn-log-remaining"
-            style={styles.remainingPress}
-            onPress={() => onLogRemaining()}
-            visual={32}
-            label={remainingCount > 1 ? `Log the remaining ${remainingCount} sets as shown` : 'Log the remaining sets as shown'}
-          >
-            <Icon name="check" role="inline" />
-            <Type role="action">{remainingCount > 1 ? `Log remaining ${remainingCount} sets` : 'Log remaining sets'}</Type>
-          </Press>
+      {onAddSet || onLogRemaining ? (
+        <View style={[styles.footer, stackFooter ? styles.footerStacked : null]} testID="volyume-set-table-footer">
+          {onAddSet ? (
+            <View style={stackFooter ? null : styles.footerCell}>
+              <Button variant="secondary" size="sm" icon="add" title="Add set" onPress={() => onAddSet()} testID="volyume-btn-extra-set" accessibilityLabel="Add set" />
+            </View>
+          ) : null}
+          {onLogRemaining ? (
+            <View style={stackFooter ? null : styles.footerCell}>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="checkmark"
+                title={remainingCount > 1 ? `Log remaining ${remainingCount}` : 'Log remaining sets'}
+                onPress={() => onLogRemaining()}
+                testID="volyume-btn-log-remaining"
+                accessibilityLabel={remainingCount > 1 ? `Log the remaining ${remainingCount} sets as shown` : 'Log the remaining sets as shown'}
+              />
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -156,12 +172,7 @@ const styles = StyleSheet.create({
   colWell: { flex: 1, minWidth: 0, paddingLeft: pv.space.sm + 1 },
   colCheck: { width: SET_COLUMNS.check, alignItems: 'center' },
   colDone: { textAlign: 'center' },
-  remaining: { borderTopWidth: 1, borderTopColor: pv.color.line, paddingTop: pv.space.xs },
-  remainingPress: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: pv.space.sm,
-    paddingHorizontal: pv.space.xs,
-  },
+  footer: { flexDirection: 'row', gap: pv.space.sm, marginTop: pv.space.sm },
+  footerStacked: { flexDirection: 'column' },
+  footerCell: { flex: 1, minWidth: 0 },
 });

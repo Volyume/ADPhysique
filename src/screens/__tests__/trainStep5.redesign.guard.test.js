@@ -48,15 +48,23 @@ describe('the rest strip does not move the sets (item 14)', () => {
     // so a ScrollView added above it cannot make this pass by accident.
     const scrollOpen = src.indexOf('ref={scrollRef}');
     const scrollClose = src.indexOf('</ScrollView>', scrollOpen);
-    const timer = src.indexOf('<RestTimer ');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the element now opens on its own line (it carries a footer).
+    const timer = src.search(/<RestTimer\b/);
     expect(scrollOpen).toBeGreaterThan(0);
     expect(scrollClose).toBeGreaterThan(scrollOpen);
     expect(timer).toBeGreaterThan(scrollClose);
-    expect(src.match(/<RestTimer /g)).toHaveLength(1);
+    expect(src.match(/<RestTimer\b/g)).toHaveLength(1);
   });
 
   test('the strip draws nothing while idle, so it is a footer that appears under the list, not a block above it', () => {
-    expect(read('components/RestTimer.js')).toMatch(/if \(!restTimerActive && restTimerRemaining === 0 && !showDone\) return null;/);
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): idle with NO footer still draws nothing. Idle WITH a footer (the
+    // "Up next" row) draws only that footer in the panel: no clock, no readout, no drain line, no controls.
+    const rest = read('components/RestTimer.js');
+    const idle = rest.slice(rest.indexOf('if (!restTimerActive && restTimerRemaining === 0 && !showDone) {'));
+    const idleBranch = idle.slice(0, idle.indexOf('\n  }\n') + 4);
+    expect(idleBranch).toMatch(/if \(!footer\) return null;/);
+    expect(idleBranch).toMatch(/<View style=\{styles\.footerAlone\}>\{footer\}<\/View>/);
+    expect(idleBranch).not.toMatch(/drainTrack|volyume-rest-readout|Adjust|Skip/);
   });
 });
 

@@ -111,8 +111,10 @@ describe('the rest timer introduction and its one permission ask', () => {
     expect(ACTIVE_WORKOUT).not.toContain('HintCaption');
     expect(ACTIVE_WORKOUT).not.toContain('showRestHint');
     expect(ACTIVE_WORKOUT).not.toContain('dismissRestHint');
-    // The strip itself still sits in the docked column.
-    expect(ACTIVE_WORKOUT).toContain('<RestTimer controlsHidden={inputOpen} />');
+    // The strip itself still sits in the docked column. RE-PINNED (owner review on the phone, 19 Dec 2026): it now
+    // carries the "Up next" row as its footer, and nothing else is passed to it (no caption, no hint prop).
+    expect(ACTIVE_WORKOUT).toMatch(/<RestTimer\s+controlsHidden=\{inputOpen\}\s+footer=\{[\s\S]*?\) : null\}\s*\/>/);
+    expect(ACTIVE_WORKOUT.match(/<RestTimer\b/g)).toHaveLength(1);
   });
 
   test('it fires on the first running rest, not on mount, and clears when the rest ends', () => {

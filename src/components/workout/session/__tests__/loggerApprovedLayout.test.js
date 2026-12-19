@@ -37,6 +37,7 @@ jest.mock('../../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest
 
 const LoggerTopBar = require('../LoggerTopBar').default;
 const ExerciseHeader = require('../ExerciseHeader').default;
+const Button = require('../../../Button').default;
 const { LeaveSheet, ExercisesSheet } = require('../LoggerSheets');
 
 const render = (el) => { let tree; act(() => { tree = create(el); }); return tree; };
@@ -56,27 +57,32 @@ function withWindow(width, fontScale, fn) {
 describe('LoggerTopBar: position, progress, a labelled Finish', () => {
   const props = () => ({ index: 0, count: 7, onClose: jest.fn(), onExercises: jest.fn(), onFinish: jest.fn() });
 
-  test('says "Exercise 1 of 7" in words and draws one segment per exercise', () => {
+  // Owner review on the phone, 19 Dec 2026: the visible "Exercise n of m" words and chevron are gone; the segment bar is the position.
+  test('the position is the Press\'s spoken label "Exercise 1 of 7. Show all exercises", no such words are drawn, and one segment per exercise', () => {
     const tree = render(<LoggerTopBar {...props()} />);
-    expect(allText(tree)).toContain('Exercise 1 of 7');
+    expect(allText(tree).some((t) => /Exercise \d+ of \d+/.test(t))).toBe(false);
+    expect(byId(tree, 'volyume-position-text')).toBeUndefined();
     const press = byId(tree, 'volyume-exercise-position');
     expect(press.props.accessibilityLabel).toBe('Exercise 1 of 7. Show all exercises');
-    // The bar is decorative: the words carry the position, so it is hidden from a reader.
-    const bar = hosts(tree, (p) => p.accessibilityElementsHidden && p.importantForAccessibility === 'no-hide-descendants')
+    // The bar is decorative to a reader (the label carries the position) and holds one segment per exercise, inside the Press.
+    const bar = press.findAll((n) => typeof n.type === 'string' && n.props.accessibilityElementsHidden && n.props.importantForAccessibility === 'no-hide-descendants')
       .find((n) => (n.children || []).length === 7);
     expect(bar).toBeTruthy();
+    for (let i = 0; i < 7; i++) expect(press.findAll((n) => n.props.testID === `volyume-segment-${i}`).length).toBeGreaterThan(0);
   });
 
-  // Slice 1 (2026-12-18): the whole centre (label with its chevron, clock, in one press) opens the list, and the bar
-  // is its own full-width second row, not a child of the button.
-  test('the label and the clock are inside the one button; the segment bar is a separate full-width row', () => {
-    const tree = render(<LoggerTopBar {...props()} startTime={Date.now() - 65000} />);
+  // Owner review on the phone, 19 Dec 2026: the centre is the clock alone, and the segment bar is the button.
+  test('the segment bar is inside the one button, opens the list and has a 48 dp target; the clock is outside it', () => {
+    const p = props();
+    const tree = render(<LoggerTopBar {...p} startTime={Date.now() - 65000} />);
     const press = byId(tree, 'volyume-exercise-position');
     const inside = press.findAll((n) => typeof n.type === 'string');
-    expect(inside.some((n) => n.props.accessibilityRole === 'timer')).toBe(true);
-    expect(inside.some((n) => n.props.testID === 'volyume-position-text')).toBe(true);
-    expect(inside.some((n) => n.props.testID === 'volyume-segment-bar')).toBe(false);
+    expect(inside.some((n) => n.props.testID === 'volyume-segment-bar')).toBe(true);
+    expect(inside.some((n) => n.props.accessibilityRole === 'timer')).toBe(false);
+    expect(hosts(tree, (q) => q.accessibilityRole === 'timer').length).toBe(1);
     expect(flat(press.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    act(() => press.props.onPress());
+    expect(p.onExercises).toHaveBeenCalledTimes(1);
   });
 
   test('a part-done exercise fills its segment in proportion in the done colour; the current one stays amber', () => {
@@ -102,9 +108,11 @@ describe('LoggerTopBar: position, progress, a labelled Finish', () => {
     expect(segments(render(<LoggerTopBar {...props()} index={2} count={5} />))).toEqual([pv.color.ink, pv.color.ink, pv.color.amber, pv.color.ringTrack, pv.color.ringTrack]);
   });
 
-  test('the position never runs past the count', () => {
+  // Owner review on the phone, 19 Dec 2026: the position lives in the spoken label only.
+  test('the spoken position never runs past the count', () => {
     const tree = render(<LoggerTopBar {...props()} index={9} count={3} />);
-    expect(allText(tree)).toContain('Exercise 3 of 3');
+    expect(byId(tree, 'volyume-exercise-position').props.accessibilityLabel).toBe('Exercise 3 of 3. Show all exercises');
+    expect(allText(tree).some((t) => /Exercise \d+ of \d+/.test(t))).toBe(false);
   });
 
   test('Finish is a LABELLED text action, named "Finish workout", and it is the one finish control', () => {
@@ -157,24 +165,46 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
   const base = () => ({
     name: 'Incline dumbbell press',
     prescription: '3 × 8–10 reps',
-    strip: { estimateText: '91.1 kg', bestText: '34 kg × 8', onEstimate: jest.fn(), onBest: jest.fn() },
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): { best, recent } in place of { estimateText, bestText }.
+    strip: {
+      best: { value: '72.5 kg × 8', detail: 'Est. max 91.1 kg', onPress: jest.fn() },
+      recent: { kind: 'last', value: '34 kg × 8', detail: null, onPress: jest.fn() },
+    },
     onGuide: jest.fn(),
     onHistory: jest.fn(),
     onRecords: jest.fn(),
     onPressName: jest.fn(),
   });
 
-  test('draws the prescription, and Guide, History and Records are three labelled buttons that each open their tab', () => {
+  // RE-PINNED (owner order, 19 Dec 2026: no duplicated doors): History is drawn as a button only when the strip has no
+  // `recent` cell, Records only when it has no `best` cell; a cell present is the door instead.
+  test('draws the prescription; with a full strip only Guide is a button, and the strip cells are the History and Records doors', () => {
     const p = base();
     const tree = render(<ExerciseHeader {...p} />);
     const text = allText(tree);
     expect(text).toContain('3 × 8–10 reps');
-    for (const word of ['Guide', 'History', 'Records']) expect(text).toContain(word);
+    expect(text).toContain('Guide');
+    expect(byId(tree, 'volyume-tool-history')).toBeUndefined();
+    expect(byId(tree, 'volyume-tool-records')).toBeUndefined();
     act(() => byId(tree, 'volyume-tool-guide').props.onPress());
-    act(() => byId(tree, 'volyume-tool-history').props.onPress());
-    act(() => byId(tree, 'volyume-tool-records').props.onPress());
+    act(() => byId(tree, 'volyume-strip-best').props.onPress());
+    act(() => byId(tree, 'volyume-strip-estimate').props.onPress());
     expect(p.onGuide).toHaveBeenCalledTimes(1);
+    expect(p.strip.recent.onPress).toHaveBeenCalledTimes(1);
+    expect(p.strip.best.onPress).toHaveBeenCalledTimes(1);
+    expect(p.onHistory).not.toHaveBeenCalled();
+    expect(p.onRecords).not.toHaveBeenCalled();
+  });
+
+  test('a missing strip cell brings its button back, and the button opens its tab', () => {
+    const p = base();
+    const noRecent = render(<ExerciseHeader {...p} strip={{ best: p.strip.best, recent: null }} />);
+    expect(byId(noRecent, 'volyume-tool-records')).toBeUndefined();
+    act(() => byId(noRecent, 'volyume-tool-history').props.onPress());
     expect(p.onHistory).toHaveBeenCalledTimes(1);
+    const noBest = render(<ExerciseHeader {...p} strip={{ best: null, recent: p.strip.recent }} />);
+    expect(byId(noBest, 'volyume-tool-history')).toBeUndefined();
+    act(() => byId(noBest, 'volyume-tool-records').props.onPress());
     expect(p.onRecords).toHaveBeenCalledTimes(1);
   });
 
@@ -184,34 +214,58 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     expect(byId(render(<ExerciseHeader {...base()} note="Pause one second on the chest" />), 'volyume-plan-note')).toBeUndefined();
   });
 
-  test('the Estimated 1RM cell opens Records and the best-set cell opens that session; each is named for a screen reader', () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026: "What's the value of the estimated 1RM when you can't see what your
+  // target 1RM on the active session or logged 1RM is?"): the left cell is "Best", the all-time best set with its estimate
+  // as a quiet second line, and still opens Records; the right cell is "Last session · best set" until a working set is
+  // logged today, then "Today" with its estimate against the best in words. Each is named for a screen reader.
+  test('the Best cell opens Records and the last-session cell opens that session; each is named for a screen reader', () => {
     const p = base();
     const tree = render(<ExerciseHeader {...p} />);
     const text = allText(tree);
-    // LOC-1100 (R76, PDF p02): the label is "Estimated 1RM"; the screen passes the best figure Records shows.
-    expect(text).toContain('Estimated 1RM');
-    expect(text).not.toContain('last session');
-    expect(text).toContain('91.1 kg');
+    expect(text).toContain('Best');
+    expect(text).toContain('72.5 kg × 8');
+    expect(text).toContain('Est. max 91.1 kg');
+    expect(text).not.toContain('Estimated 1RM');
     expect(text).toContain('Last session · best set');
     expect(text).toContain('34 kg × 8');
-    const estimate = byId(tree, 'volyume-strip-estimate');
-    const best = byId(tree, 'volyume-strip-best');
-    expect(estimate.props.accessibilityLabel).toBe('Estimated 1RM, 91.1 kg. Open records');
-    expect(best.props.accessibilityLabel).toBe('Last session, best set 34 kg × 8. Open that session');
-    act(() => estimate.props.onPress());
+    const best = byId(tree, 'volyume-strip-estimate');
+    const last = byId(tree, 'volyume-strip-best');
+    expect(best.props.accessibilityLabel).toBe('Best set, 72.5 kg × 8. Est. max 91.1 kg. Open records');
+    expect(last.props.accessibilityLabel).toBe('Last session, best set 34 kg × 8. Open that session');
     act(() => best.props.onPress());
-    expect(p.strip.onEstimate).toHaveBeenCalledTimes(1);
-    expect(p.strip.onBest).toHaveBeenCalledTimes(1);
+    act(() => last.props.onPress());
+    expect(p.strip.best.onPress).toHaveBeenCalledTimes(1);
+    expect(p.strip.recent.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  test('once a working set is logged the right cell is "Today": the set, its estimate and the comparison in words', () => {
+    const onPress = jest.fn();
+    const tree = render(<ExerciseHeader {...base()} strip={{ ...base().strip, recent: { kind: 'today', value: '22.5 kg × 16', detail: 'Est. max 34.5 kg', onPress } }} />);
+    const text = allText(tree);
+    expect(text).toContain('Today');
+    expect(text).toContain('22.5 kg × 16');
+    expect(text).toContain('Est. max 34.5 kg');
+    expect(text).not.toContain('Last session · best set');
+    expect(byId(tree, 'volyume-strip-best')).toBeUndefined();
+    const today = byId(tree, 'volyume-strip-today');
+    expect(today.props.accessibilityLabel).toBe('Today, best set 22.5 kg × 16. Est. max 34.5 kg. Open history');
+    act(() => today.props.onPress());
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   test('a cell with nothing true to show is left out; no strip at all shows nothing; the buttons stay', () => {
-    const noEstimate = render(<ExerciseHeader {...base()} strip={{ estimateText: null, bestText: '34 kg × 8', onBest: jest.fn() }} />);
-    expect(byId(noEstimate, 'volyume-strip-estimate')).toBeUndefined();
-    expect(byId(noEstimate, 'volyume-strip-best')).toBeTruthy();
+    const noBest = render(<ExerciseHeader {...base()} strip={{ best: null, recent: { kind: 'last', value: '34 kg × 8', onPress: jest.fn() } }} />);
+    expect(byId(noBest, 'volyume-strip-estimate')).toBeUndefined();
+    expect(byId(noBest, 'volyume-strip-best')).toBeTruthy();
+    const noRecent = render(<ExerciseHeader {...base()} strip={{ best: base().strip.best, recent: null }} />);
+    expect(byId(noRecent, 'volyume-strip-estimate')).toBeTruthy();
+    expect(byId(noRecent, 'volyume-strip-best')).toBeUndefined();
+    expect(byId(render(<ExerciseHeader {...base()} strip={{ best: null, recent: null }} />), 'volyume-record-strip')).toBeUndefined();
     const none = render(<ExerciseHeader {...base()} strip={null} prescription={null} />);
     expect(byId(none, 'volyume-record-strip')).toBeUndefined();
     expect(byId(none, 'volyume-prescription')).toBeUndefined();
     expect(byId(none, 'volyume-tool-records')).toBeTruthy();
+    expect(byId(none, 'volyume-tool-history')).toBeTruthy();
   });
 
   test('the name wraps in two lines and is never fit-scaled (F-198)', () => {
@@ -253,7 +307,54 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
   test('D5: nothing in the name line (the row that holds the trailing control) uses a negative horizontal margin', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ExerciseHeader.js'), 'utf8');
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    expect(code).not.toMatch(/margin(?:Right|Left|Horizontal|End|Start)?\s*:\s*-/);
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the ONE negative margin in the file is the action bar's
+    // deliberate bleed to the screen edges (padded back to the page side), never the name line.
+    expect(code.match(/margin(?:Right|Left|Horizontal|End|Start)?\s*:\s*-/g)).toEqual(['marginHorizontal: -']);
+    expect(code).toContain('style={[styles.bar, gutter ? { marginHorizontal: -gutter } : null]}');
+    expect(code).toContain('contentContainerStyle={[styles.barContent, gutter ? { paddingHorizontal: gutter } : null]}');
+    const nameLine = code.match(/nameLine: \{[^}]*\}/)[0];
+    expect(nameLine).not.toMatch(/margin/);
+  });
+
+  test('the action bar: one horizontal row of compact secondary buttons, Guide, then the screen\'s own, in order (History and Records only when the strip lacks their cell)', () => {
+    const notes = jest.fn();
+    const more = jest.fn();
+    const actions = [
+      { key: 'notes', title: 'Notes', icon: 'create-outline', onPress: notes, testID: 'volyume-tool-notes', accessibilityLabel: 'Session note' },
+      { key: 'more', title: 'More', icon: 'ellipsis-horizontal', onPress: more, testID: 'volyume-section-more', accessibilityLabel: 'More actions for this exercise' },
+    ];
+    const tree = render(<ExerciseHeader {...base()} actions={actions} gutter={16} />);
+    const bar = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-action-bar' && n.props.horizontal === true)[0];
+    expect(bar).toBeTruthy();
+    expect(bar.props.showsHorizontalScrollIndicator).toBe(false);
+    expect(bar.props.keyboardShouldPersistTaps).toBe('handled');
+    const kit = bar.findAll((n) => n.type === Button);
+    expect(kit.map((b) => b.props.testID)).toEqual(['volyume-tool-guide', 'volyume-tool-notes', 'volyume-section-more']);
+    kit.forEach((b) => {
+      expect(b.props.variant).toBe('secondary');
+      expect(b.props.size).toBe('sm');
+      expect(b.props.fullWidth).toBe(false);
+    });
+    expect(kit[2].props.accessibilityLabel).toBe('More actions for this exercise');
+    act(() => byId(tree, 'volyume-tool-notes').props.onPress());
+    act(() => byId(tree, 'volyume-section-more').props.onPress());
+    expect(notes).toHaveBeenCalledTimes(1);
+    expect(more).toHaveBeenCalledTimes(1);
+  });
+
+  test('the action bar never stacks or wraps: at 2.0x text it is still one horizontal row', () => {
+    const tree = withWindow(360, 2, () => render(<ExerciseHeader {...base()} />));
+    const bar = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-action-bar' && n.props.horizontal === true);
+    expect(bar.length).toBeGreaterThan(0);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ExerciseHeader.js'), 'utf8');
+    expect(src).toMatch(/barItem: \{ flexShrink: 0 \}/);
+    expect(src).toMatch(/barContent: \{ flexDirection: 'row', alignItems: 'center', gap: pv\.space\.sm \}/);
+    expect(src).not.toMatch(/barStacked|buttonsStacked/);
+  });
+
+  test('the bar takes the screen\'s gesture so a sideways drag on it scrolls the bar, not the exercise', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ExerciseHeader.js'), 'utf8');
+    expect(src).toContain('{barActions.length > 0 ? (actionBarGesture ? <GestureDetector gesture={actionBarGesture}>{bar}</GestureDetector> : bar) : null}');
   });
 
   test('a time-crunch skip says so', () => {

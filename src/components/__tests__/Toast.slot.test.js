@@ -224,7 +224,9 @@ describe('every screen with docked bottom controls puts a slot directly above th
     const src = strip(raw);
     // LOC-1086: the slot is in the flow of the column under the scroll host; the scroll host holds no slot.
     // The scroll host is now wrapped in the exercise-swipe GestureDetector, which closes before the docked column opens.
-    expect(src).toMatch(/<\/ScrollView>\s*<\/View>\s*<\/GestureDetector>\s*<View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*(?:\{showRestHint[\s\S]*?\) : null\}\s*)?<RestTimer controlsHidden=\{inputOpen\} \/>/);
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the rest card carries the "Up next" row as its `footer`, so the
+    // RestTimer element now spans lines; the slot still sits directly above it, first in the docked column.
+    expect(src).toMatch(/<\/ScrollView>\s*<\/View>\s*<\/GestureDetector>\s*<View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*<RestTimer\s+controlsHidden=\{inputOpen\}\s+footer=\{/);
     expect(src.match(/<ToastSlot/g)).toHaveLength(1);
     expect(src).not.toMatch(/<ToastSlot navigation=\{navigation\} \/>/);
   });

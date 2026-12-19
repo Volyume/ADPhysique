@@ -71,7 +71,7 @@ const pv = redesignTokens;
 // directly under the strip, so the strip keeps its readout and its drain
 // line and hides its three controls (D220 addendum 30, audit D5: two rows
 // of controls stacked, a thumb aimed at one hit the other).
-export default function RestTimer({ controlsHidden = false } = {}) {
+export default function RestTimer({ controlsHidden = false, footer = null } = {}) {
   // Subscribe to only the fields this component needs; using
   // `useAppStore()` without a selector re-renders this on every store
   // mutation (PR celebrations, set saves, profile updates, etc.) which
@@ -454,7 +454,15 @@ export default function RestTimer({ controlsHidden = false } = {}) {
 
   const isCountdown = restTimerActive && restTimerRemaining <= 3 && restTimerRemaining > 0;
 
-  if (!restTimerActive && restTimerRemaining === 0 && !showDone) return null;
+  if (!restTimerActive && restTimerRemaining === 0 && !showDone) {
+    // No rest to show. The next exercise still gets its panel, so the line never floats loose above the button.
+    if (!footer) return null;
+    return (
+      <View style={[styles.container, { marginHorizontal: side }]}>
+        <View style={styles.footerAlone}>{footer}</View>
+      </View>
+    );
+  }
 
   const mins = Math.floor(restTimerRemaining / 60);
   const secs = restTimerRemaining % 60;
@@ -462,9 +470,12 @@ export default function RestTimer({ controlsHidden = false } = {}) {
 
   if (showDone && !restTimerActive) {
     return (
-      <View style={[styles.doneContainer, { marginHorizontal: side }]} testID="volyume-rest-done">
-        <Icon name="check" role="inline" />
-        <Type role="label">Start next set</Type>
+      <View style={[styles.container, { marginHorizontal: side }]}>
+        <View style={styles.doneRow} testID="volyume-rest-done">
+          <Icon name="check" role="inline" />
+          <Type role="label">Start next set</Type>
+        </View>
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
       </View>
     );
   }
@@ -474,13 +485,16 @@ export default function RestTimer({ controlsHidden = false } = {}) {
       {/* The draining remaining-rest fill, a 2 dp line along the card's top
           edge. Decorative (the readout below carries the accessible
           announcement), so hidden from AT. */}
-      <View
-        style={styles.drainTrack}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Animated.View style={[styles.drainFill, { width: drainWidth }]} />
-      </View>
+      {/* Drawn only while a rest is running: on an idle card the empty track read as a stray line along the top. */}
+      {restTimerActive ? (
+        <View
+          style={styles.drainTrack}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Animated.View style={[styles.drainFill, { width: drainWidth }]} />
+        </View>
+      ) : null}
       {/* LOC-1100 (owner: "Build to the PDF", PDF p02): the rest timer is a card, a clock, the words
           "Rest timer" over the countdown, and one Adjust control on the right. The -15 s, +15 s and
           Skip controls are behind Adjust, the same buttons and the same behaviour as the strip had.
@@ -560,6 +574,7 @@ export default function RestTimer({ controlsHidden = false } = {}) {
           </Press>
         </View>
       )}
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
   );
 }
@@ -567,11 +582,11 @@ export default function RestTimer({ controlsHidden = false } = {}) {
 // The rest card (PDF p02). It sits under the sets (outside the workspace scroll),
 // so appearing and disappearing never displaces the active set inputs.
 const styles = StyleSheet.create({
-  // sweep-allow container-border: the rest card's hairline, as PDF p02 draws it (LOC-1100)
+  // Owner review on the phone, 19 Dec 2026: the outlined card was the one outlined box on a screen of filled panels
+  // and read as left over from the old design. It is the same filled panel as the lift summary above the sets, and
+  // it carries the next exercise as its last row (`footer`) so nothing floats between it and Next exercise.
   container: {
-    backgroundColor: pv.color.paper,
-    borderWidth: 1,
-    borderColor: pv.color.outlineQuiet,
+    backgroundColor: pv.color.surface,
     borderRadius: pv.round.panel,
     overflow: 'hidden',
     marginTop: pv.space.sm,
@@ -609,15 +624,18 @@ const styles = StyleSheet.create({
   },
   drainTrack: { height: 2, backgroundColor: pv.color.track, overflow: 'hidden' },
   drainFill: { height: 2, alignSelf: 'flex-start', backgroundColor: pv.color.ink },
-  doneContainer: {
+  doneRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: pv.space.sm,
-    backgroundColor: pv.color.surface,
-    borderRadius: pv.round.button,
     paddingHorizontal: pv.space.lg,
     minHeight: 48,
-    marginTop: pv.space.sm,
-    marginBottom: pv.space.md,
+  },
+  footerAlone: { paddingHorizontal: pv.space.lg, paddingVertical: pv.space.md },
+  footer: {
+    paddingHorizontal: pv.space.lg,
+    paddingVertical: pv.space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: pv.color.outlineQuiet,
   },
 });

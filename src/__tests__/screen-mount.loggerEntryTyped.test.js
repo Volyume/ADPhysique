@@ -248,7 +248,12 @@ describe('D219 learner data path: the logger records whether an entry was typed 
       // RE-POINTED (LOC-970, plan D4, the owner's design page 02): the card's strip names the LAST SESSION's best set
       // ("Last session · best set 80 kg × 12" from the seeded history) and opens that session; today's new best is
       // carried by the Personal best row, which opens Records.
-      expect(screenText(tree)).toMatch(/Last session · best set\s+80\s*kg\s*\u00D7\s*12/);
+      // RE-POINTED again (owner review on the phone, 19 Dec 2026): once a working set is logged today the right cell is
+      // "Today", this session's best set with its estimate against the best before today in words, so the set that beat
+      // the record reads "new best" there too; the left cell is "Best", the all-time best by estimated max (now today's).
+      expect(screenText(tree)).toMatch(/Today\s+90\s*kg\s*\u00D7\s*\d+\s+Est\. max [\d.]+\s*kg · new best/);
+      expect(screenText(tree)).toMatch(/Best\s+90\s*kg\s*\u00D7\s*\d+\s+Est\. max [\d.]+\s*kg/);
+      expect(screenText(tree)).not.toMatch(/Last session · best set/);
       expect(screenText(tree)).not.toMatch(/would be a new PR/);
     }, { allTime: true });
   });

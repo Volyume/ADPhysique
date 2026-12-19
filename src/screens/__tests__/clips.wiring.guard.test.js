@@ -85,7 +85,10 @@ describe('RootNavigator: the ClipCamera route', () => {
 // (LOC-1016: the record line that carried the offer is gone). The fail-closed rule is unchanged.
 describe('ActiveWorkoutScreen: "Film" is a row of the exercise menu, for every set (addendum 11)', () => {
   const SHEETS = read('components/workout/session/SessionSheets.js');
-  const MENU_ROWS = ACTIVE.slice(ACTIVE.indexOf('const exerciseMenuRows = ['), ACTIVE.indexOf('].filter(Boolean);', ACTIVE.indexOf('const exerciseMenuRows = [')));
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): Film is a button of the header's ONE action bar, built in the
+  // screen's exerciseActions (the overflow sheet no longer takes rows from the screen). Same gate, same words, same id.
+  const MENU_ROWS = ACTIVE.slice(ACTIVE.indexOf('const exerciseActions = ['), ACTIVE.indexOf('].filter(Boolean);', ACTIVE.indexOf('const exerciseActions = [')));
+  const HEADER = read('components/workout/session/ExerciseHeader.js');
 
   test('the screen reads usePhotoSuppression for the signed-in user and builds the Film row only on an explicit false (fail closed)', () => {
     expect(ACTIVE).toContain("import usePhotoSuppression from '../hooks/usePhotoSuppression';");
@@ -99,16 +102,19 @@ describe('ActiveWorkoutScreen: "Film" is a row of the exercise menu, for every s
 
   test('the Film row wears the one rule\'s accessibility words and the film testID; the exercise menu draws whatever rows it is given, so nothing shows when the row is withheld', () => {
     expect(MENU_ROWS).toContain("testID: 'volyume-btn-film-set'");
-    expect(MENU_ROWS).toContain('a11y: CLIP_STRINGS.rowA11y');
+    expect(MENU_ROWS).toContain('accessibilityLabel: CLIP_STRINGS.rowA11y');
     expect(ACTIVE).toContain("import { CLIP_STRINGS, isFull, prVideoFor } from '../lib/clips/rules';");
     // RE-PINNED (LOC-1100): the rows are the overflow sheet's (one level), which draws whatever rows it is given and
     // has no clip logic of its own, so it cannot show Film by itself.
-    expect(SHEETS).toContain('{menuRows.map((row) => (');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the header draws whatever actions it is given and has no clip
+    // logic of its own, so it cannot show Film by itself; nor can the overflow sheet.
+    expect(HEADER).toContain('...(Array.isArray(actions) ? actions : []),');
+    expect(HEADER).not.toMatch(/clips\/rules|handleRecordClip|clipsSuppressed|filmLabel/);
     expect(SHEETS).not.toMatch(/clips\/rules|handleRecordClip|clipsSuppressed|filmLabel/);
   });
 
   test('the PR offer is the Film row\'s wording (LOC-1016, L2): the one explicit-false gate, room for another video, nothing under the table', () => {
-    expect(MENU_ROWS).toContain("detail: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : 'A video of your next set.'");
+    expect(MENU_ROWS).toContain("title: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : CLIP_STRINGS.filmLabel");
     expect(ACTIVE).not.toMatch(/recordOffer\b|<RecordLine\b/);
   });
 

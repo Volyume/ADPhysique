@@ -9,7 +9,8 @@
  *     hidden from the accessibility tree because every row already speaks;
  *   - the labels per exercise kind and unit: kg or lb over Reps, Reps, Time,
  *     m or yd over Time;
- *   - the "Log remaining sets" row under the rows (F-193): it replaces the old
+ *   - "Log remaining" under the rows (F-193), now a button of the row that closes
+ *     the table beside "+ Add set" (owner review on the phone, 19 Dec 2026): it replaces the old
  *     bare "ALL" column label, names how many sets it logs, has a 48 dp reach,
  *     and is drawn only when the screen gives it a handler;
  *   - the table-level callbacks and their arguments, and that they win over a
@@ -46,9 +47,7 @@ const SetRowModule = require('../SetRow');
 const SetRow = SetRowModule.default;
 const { SET_COLUMNS } = SetRowModule;
 const SetTable = require('../SetTable').default;
-const Icon = require('../../../Icon').default;
 const Press = require('../../../Press').default;
-const { hitSlopFor } = require('../../../Press');
 const { redesignTokens } = require('../../../../styles/theme');
 
 const pv = redesignTokens;
@@ -213,21 +212,30 @@ describe('SetTable column labels', () => {
   });
 });
 
+// RE-PINNED (owner review on the phone, 19 Dec 2026): "Log remaining" is no longer a bare text row with a hairline; it
+// is the second compact secondary button of the ONE row that closes the table, beside "+ Add set" (Hevy and Fitbod end
+// the set list with Add set). Same handler, same testID, same spoken phrase, the same 48 dp reach (36 dp drawn, the rest
+// from the button's own slop), drawn only when the screen gives it a handler. Its visible words may shorten to
+// "Log remaining N"; the spoken label keeps the full phrase.
+const Button = require('../../../Button').default;
+const buttonsOf = (tree, testID) => tree.root.findAll((n) => n.type === Button && n.props.testID === testID);
+const pressButton = (node) => withWindow(390, 1, () => { act(() => { node.props.onPress(); }); });
+
 describe('SetTable log remaining sets (F-193)', () => {
-  test('without onLogRemaining nothing is drawn: no row, no glyph, no word, no control', () => {
+  test('without onLogRemaining nothing is drawn: no button, no glyph, no word, no control', () => {
     const tree = render({ rows: [row('a', 1, 'next')], remainingCount: 3 });
     expect(byId(tree, 'volyume-btn-log-remaining')).toHaveLength(0);
     expect(words(tree.toJSON()).join(' ')).not.toMatch(/remaining/i);
-    expect(tree.root.findAllByType(Icon).filter((n) => n.props.name === 'check' && n.props.role === 'inline')).toHaveLength(0);
+    expect(tree.root.findAll((n) => n.props && n.props.name === 'checkmark')).toHaveLength(0);
   });
 
-  test('with onLogRemaining and a count it reads "Log remaining N sets" and is spoken "Log the remaining N sets as shown"', () => {
+  test('with onLogRemaining and a count it reads "Log remaining N" and is spoken "Log the remaining N sets as shown"', () => {
     const tree = render({ onLogRemaining: () => {}, remainingCount: 3, rows: [row('a', 1, 'next')] });
     const button = one(byId(tree, 'volyume-btn-log-remaining'));
     expect(button.props.accessibilityLabel).toBe('Log the remaining 3 sets as shown');
     expect(button.props.accessibilityRole).toBe('button');
-    expect(words(button).join('')).toBe('Log remaining 3 sets');
-    expect(words(tree.toJSON())).toContain('Log remaining 3 sets');
+    expect(words(button).join('')).toBe('Log remaining 3');
+    expect(words(tree.toJSON())).toContain('Log remaining 3');
   });
 
   test('with no count (or one) it reads "Log remaining sets"', () => {
@@ -245,19 +253,21 @@ describe('SetTable log remaining sets (F-193)', () => {
     expect(headerLabels(tree)).not.toContain('ALL');
   });
 
-  test('a hit area of at least 48 dp: a 48 dp row and a 32 dp visual that grows through its slop', () => {
+  test('a hit area of at least 48 dp: the compact secondary button, 36 dp drawn, grown through its own slop', () => {
     const tree = render({ onLogRemaining: () => {}, remainingCount: 3 });
+    const kit = one(buttonsOf(tree, 'volyume-btn-log-remaining'));
+    expect(kit.props.variant).toBe('secondary');
+    expect(kit.props.size).toBe('sm');
     const button = one(byId(tree, 'volyume-btn-log-remaining'));
-    expect(flat(button.props.style).minHeight).toBeGreaterThanOrEqual(48);
-    expect(one(pressOf(tree, 'Log the remaining 3 sets as shown')).props.visual).toBe(32);
-    expect(button.props.hitSlop).toEqual(hitSlopFor(32));
-    expect(32 + button.props.hitSlop.top + button.props.hitSlop.bottom).toBeGreaterThanOrEqual(48);
+    const drawn = flat(button.props.style).minHeight;
+    expect(drawn).toBe(36);
+    expect(drawn + button.props.hitSlop.top + button.props.hitSlop.bottom).toBeGreaterThanOrEqual(48);
   });
 
   test('pressing it calls onLogRemaining with no arguments', () => {
     const onLogRemaining = jest.fn();
     const tree = render({ onLogRemaining, remainingCount: 2 });
-    press(one(pressOf(tree, 'Log the remaining 2 sets as shown')), { nativeEvent: {} });
+    pressButton(one(buttonsOf(tree, 'volyume-btn-log-remaining')));
     expect(onLogRemaining).toHaveBeenCalledTimes(1);
     expect(onLogRemaining).toHaveBeenCalledWith();
   });
@@ -265,15 +275,63 @@ describe('SetTable log remaining sets (F-193)', () => {
   test('it sits under the rows, after the last one', () => {
     const tree = render({ onLogRemaining: () => {}, remainingCount: 2, rows: [row('a', 1, 'next'), row('b', 2, 'pending'), row('c', 3, 'pending')] });
     const shown = words(tree.toJSON());
-    expect(shown.indexOf('Log remaining 2 sets')).toBeGreaterThan(shown.lastIndexOf('3'));
+    expect(shown.indexOf('Log remaining 2')).toBeGreaterThan(shown.lastIndexOf('3'));
   });
 
-  test('it carries a check glyph and a hairline above it', () => {
+  test('it carries a check glyph, and no bare text row or hairline is left', () => {
     const tree = render({ onLogRemaining: () => {}, remainingCount: 2 });
-    const button = one(byId(tree, 'volyume-btn-log-remaining'));
-    expect(button.findAll((n) => n.type === Icon).map((n) => n.props.name)).toEqual(['check']);
+    const kit = one(buttonsOf(tree, 'volyume-btn-log-remaining'));
+    expect(kit.props.icon).toBe('checkmark');
+    expect(pressOf(tree, 'Log the remaining 2 sets as shown')).toHaveLength(0);
     const bar = hosts(tree, (p) => flat(p.style).borderTopWidth === 1 && flat(p.style).borderTopColor === pv.color.line);
-    expect(bar.length).toBeGreaterThan(0);
+    expect(bar).toHaveLength(0);
+  });
+});
+
+describe('SetTable closes with "+ Add set" (owner review on the phone, 19 Dec 2026)', () => {
+  test('without onAddSet and onLogRemaining there is no closing row', () => {
+    const tree = render({ rows: [row('a', 1, 'next')] });
+    expect(byId(tree, 'volyume-set-table-footer')).toHaveLength(0);
+    expect(byId(tree, 'volyume-btn-extra-set')).toHaveLength(0);
+  });
+
+  test('Add set is a compact secondary button with the add glyph, its testID and label, under the last row; a press calls onAddSet', () => {
+    const onAddSet = jest.fn();
+    const tree = render({ onAddSet, rows: [row('a', 1, 'next'), row('b', 2, 'pending')] });
+    const kit = one(buttonsOf(tree, 'volyume-btn-extra-set'));
+    expect(kit.props).toEqual(expect.objectContaining({ variant: 'secondary', size: 'sm', icon: 'add', title: 'Add set', accessibilityLabel: 'Add set' }));
+    const shown = words(tree.toJSON());
+    expect(shown.indexOf('Add set')).toBeGreaterThan(shown.lastIndexOf('2'));
+    pressButton(kit);
+    expect(onAddSet).toHaveBeenCalledTimes(1);
+    expect(onAddSet).toHaveBeenCalledWith();
+  });
+
+  test('one row: Add set first, Log remaining second, equal halves; Add set alone takes the whole width', () => {
+    const both = render({ onAddSet: () => {}, onLogRemaining: () => {}, remainingCount: 2 });
+    const footer = one(byId(both, 'volyume-set-table-footer'));
+    expect(flat(footer.props.style).flexDirection).toBe('row');
+    const cells = footer.children.filter((c) => typeof c !== 'string');
+    expect(cells).toHaveLength(2);
+    cells.forEach((c) => expect(flat(c.props.style).flex).toBe(1));
+    const shown = words(both.toJSON());
+    expect(shown.indexOf('Add set')).toBeLessThan(shown.indexOf('Log remaining 2'));
+    const alone = render({ onAddSet: () => {} });
+    const lone = one(byId(alone, 'volyume-set-table-footer')).children.filter((c) => typeof c !== 'string');
+    expect(lone).toHaveLength(1);
+    expect(flat(lone[0].props.style).flex).toBe(1);
+  });
+
+  test('at large text the two stack, one to a line', () => {
+    const tree = render({ onAddSet: () => {}, onLogRemaining: () => {}, remainingCount: 2 }, { fontScale: 2 });
+    const footer = one(byId(tree, 'volyume-set-table-footer'));
+    expect(flat(footer.props.style).flexDirection).toBe('column');
+  });
+
+  test('spacing comes from the tokens', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'SetTable.js'), 'utf8');
+    expect(src).toMatch(/footer: \{ flexDirection: 'row', gap: pv\.space\.sm, marginTop: pv\.space\.sm \}/);
+    expect(src).toContain("import useStackAtLargeText from '../../../hooks/useStackAtLargeText';");
   });
 });
 

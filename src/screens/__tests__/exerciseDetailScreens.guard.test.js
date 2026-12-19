@@ -141,11 +141,19 @@ describe('records resets', () => {
     expect(raw).toMatch(/Your workout history, graphs and sets are kept, and you can undo this at any time/);
   });
 
-  test('migrate_205 is written, additive, idempotent and marked not applied; nothing in the app runs it', () => {
+  // RE-PINNED: migrate_205 was applied to production on 2026-12-19 05:03 UTC under the founder's "run against
+  // production" naming 202 205 206 207, so its header now records that truth, and the push it unblocked is on.
+  test('migrate_205 is written, additive, idempotent and its header records the production apply; nothing in the app runs it', () => {
     const sql = read('supabase/migrate_205_profile_records_resets.sql');
     expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS records_resets/i);
     expect(sql).not.toMatch(/DROP TABLE|DELETE FROM|TRUNCATE/i);
-    expect(sql).toMatch(/NOT applied|not applied/i);
+    expect(sql).toMatch(/Applied remotely:\s+YES, 2026-12-19/);
+    expect(sql).not.toMatch(/NOT applied|not applied/i);
+    expect(sql).toMatch(/Safe to re-run:\s+YES/);
+    expect(sql).toMatch(/Rollback:/);
+    expect(read('src/lib/sync/featureFlags.js')).toMatch(/export const RECORDS_RESETS_PUSH = true;/);
+    // The app never runs a migration.
+    expect(read('src/lib/sync.js')).not.toMatch(/migrate_205_profile_records_resets\.sql|ADD COLUMN/i);
   });
 });
 

@@ -7,12 +7,15 @@
  *     WorkoutExerciseDetail for this exercise on that tab; the name tap opens the
  *     Guide; the "More" menu no longer holds Exercise info, Swap, Add set or the
  *     note (they are on the card);
- *   - the strip shows "Estimated 1RM" (opens Records) and "Last session · best
- *     set" (opens that exact session in History with the best set captioned);
+ *   - the strip shows "Best" (the all-time best set, its estimate under it; opens
+ *     Records) and "Last session · best set" (opens that exact session in History
+ *     with the best set captioned) until a working set is logged today (owner
+ *     review on the phone, 19 Dec 2026);
  *   - every Last value (the set you are on and a set still to come) opens the
  *     previous session at the matching working set, and NEVER writes into the set:
  *     the wells and what is logged are unchanged by the tap;
- *   - Notes and Swap exercise sit on the "+ Add set" row;
+ *   - Notes and Swap exercise are buttons of the header's action bar, and Add set
+ *     closes the set table (owner review on the phone, 19 Dec 2026);
  *   - the logger publishes the context the detail screen reads (the weight in the
  *     open set, the set number, the prescribed range) and its one write, applySet,
  *     is what puts a value in the open set.
@@ -104,11 +107,15 @@ async function withLogger(run, { older = [] } = {}) {
 }
 
 describe('the three labelled buttons and the name', () => {
-  test('Guide, History and Records each push the exercise detail on their tab; the name opens the Guide', async () => {
+  // RE-PINNED (owner order, 19 Dec 2026: no duplicated doors): with the strip drawn, its Today/Last session cell is the
+  // door to History and its Best cell the door to Records, so the action bar draws neither button.
+  test('Guide is a button; History and Records are the strip cells, not bar buttons; each pushes the exercise detail on its tab; the name opens the Guide', async () => {
     await withLogger(async ({ tree, navigation }) => {
+      expect(anyId(tree, 'volyume-tool-history')).toBeUndefined();
+      expect(anyId(tree, 'volyume-tool-records')).toBeUndefined();
       await actFlush(() => byId(tree, 'volyume-tool-guide').props.onPress());
-      await actFlush(() => byId(tree, 'volyume-tool-history').props.onPress());
-      await actFlush(() => byId(tree, 'volyume-tool-records').props.onPress());
+      await actFlush(() => byId(tree, 'volyume-strip-best').props.onPress());
+      await actFlush(() => byId(tree, 'volyume-strip-estimate').props.onPress());
       const calls = navigation.navigate.mock.calls.filter((c) => c[0] === 'WorkoutExerciseDetail');
       expect(calls.map((c) => c[1].tab)).toEqual(['guide', 'history', 'records']);
       for (const c of calls) expect(c[1]).toMatchObject({ exerciseId: 'exDetail', exerciseName: 'Bench Press' });
@@ -123,17 +130,19 @@ describe('the three labelled buttons and the name', () => {
     await withLogger(async ({ tree }) => {
       await actFlush(() => byId(tree, 'volyume-section-more').props.onPress());
       for (const id of ['volyume-menu-info', 'volyume-menu-add-set']) expect(anyId(tree, id)).toBeUndefined();
-      // On the "+ Add set" row: Add set, Notes, Swap exercise.
+      // RE-PINNED (owner review on the phone, 19 Dec 2026): Notes and Swap are action bar buttons, Add set closes the table.
       for (const id of ['volyume-btn-extra-set', 'volyume-tool-notes', 'volyume-menu-swap']) expect(byId(tree, id)).toBeTruthy();
     });
   });
 });
 
-describe('the strip: Estimated 1RM and Last session · best set', () => {
-  test('shows both, each a button; Estimated 1RM opens Records and the best set opens that session captioned', async () => {
+describe('the strip: Best and Last session · best set', () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): "Estimated 1RM" alone had no reference; the cell is "Best".
+  test('shows both, each a button; Best opens Records and the best set opens that session captioned', async () => {
     await withLogger(async ({ tree, navigation }) => {
       const text = allText(tree.toJSON()).join(' ');
-      expect(text).toContain('Estimated 1RM');
+      expect(text).not.toContain('Estimated 1RM');
+      expect(allText(anyId(tree, 'volyume-strip-estimate')).join(' ')).toMatch(/^Best /);
       expect(text).toContain('Last session · best set');
       await actFlush(() => byId(tree, 'volyume-strip-estimate').props.onPress());
       expect(navigation.navigate).toHaveBeenLastCalledWith('WorkoutExerciseDetail', expect.objectContaining({ tab: 'records', exerciseId: 'exDetail' }));
@@ -145,7 +154,7 @@ describe('the strip: Estimated 1RM and Last session · best set', () => {
   });
 });
 
-describe('R76 (PDF p02): the strip says "Estimated 1RM" and shows the figure Records shows', () => {
+describe('R76 (PDF p02): the Best cell shows the estimate Records shows, and the set behind it', () => {
   // An older session holds the heaviest estimate (100 x 5), the last session a lower one (85 x 8). The card used to
   // show the last session's figure under a different label; Records shows the best. Same sets, same builder, one number.
   const olderSession = [{
@@ -162,12 +171,20 @@ describe('R76 (PDF p02): the strip says "Estimated 1RM" and shows the figure Rec
         { id: 'h3', exerciseId: 'exDetail', workoutId: 'histW1', setType: 'straight', actualReps: 8, weight: 85, createdAt: Date.now() - 3 * 86400000 + 2000 },
         ...olderSession,
       ];
-      const recordsFigure = kg(buildExerciseHistory({ sets, units: 'kg' }).records.lifetime.bestEstimatedMax.value, { units: 'kg' });
-      const stripText = allText(anyId(tree, 'volyume-strip-estimate')).join(' ');
-      expect(stripText).toContain(recordsFigure);
-      expect(stripText).toContain('Estimated 1RM');
-      expect(stripText).not.toMatch(/last session/i);
-      expect(byId(tree, 'volyume-strip-estimate').props.accessibilityLabel).toBe(`Estimated 1RM, ${recordsFigure}. Open records`);
+      const best = buildExerciseHistory({ sets, units: 'kg' }).records.lifetime.bestEstimatedMax;
+      const recordsFigure = kg(best.value, { units: 'kg' });
+      // RE-PINNED (owner review on the phone, 19 Dec 2026): "Best", the set Records' estimate comes from (the older
+      // 100 x 5), with "Est. max" and the SAME figure on the line under it. Same sets, same builder, one number.
+      expect(best.weight).toBe(100);
+      expect(best.reps).toBe(5);
+      // The set is written with thin spaces around the sign; read them as plain spaces here.
+      const plain = (t) => t.replace(/[\u00a0\u2009]/g, ' ');
+      const stripText = plain(allText(anyId(tree, 'volyume-strip-estimate')).join(' '));
+      expect(stripText).toMatch(/^Best 100 kg × 5 /);
+      expect(stripText).toContain(`Est. max ${plain(recordsFigure)}`);
+      expect(stripText).not.toMatch(/last session|Estimated 1RM/i);
+      expect(plain(byId(tree, 'volyume-strip-estimate').props.accessibilityLabel))
+        .toBe(`Best set, 100 kg × 5. Est. max ${plain(recordsFigure)}. Open records`);
     }, { older: olderSession });
   });
 });

@@ -131,8 +131,10 @@ describe('explicit skip removes the warm-ups', () => {
     expect(done.resume.seed).toEqual(seeded);
     expect(done.resume.weight).not.toBe(done.resume.seed.weight);
   });
-  test('Skip warm-ups is wired to the under-table action', () => {
-    expect(SCREEN).toMatch(/label="Skip warm-ups"\s+onPress=\{handleSkipWarmups\}/);
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): Skip warm-ups follows the warm-up action in the header's action
+  // bar, shown only while warm-ups are lined up, with the same handler, testID and spoken label.
+  test('Skip warm-ups is wired to its action bar button', () => {
+    expect(SCREEN).toMatch(/warmupQueued\s*\?\s*\{ key: 'skip-warmups', title: 'Skip warm-ups', icon: 'play-skip-forward-outline', onPress: handleSkipWarmups, testID: 'volyume-btn-skip-warmups', accessibilityLabel: 'Skip the remaining warm-up sets' \}/);
   });
 });
 

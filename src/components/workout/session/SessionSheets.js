@@ -214,7 +214,6 @@ function SessionSheets({
   currentSet,
   showOverflow,
   setShowOverflow,
-  menuRows = [],
   workAroundSwapRef,
   navigation,
   workAroundPreselect,
@@ -437,8 +436,8 @@ function SessionSheets({
           ) : null}
         </WorkoutBottomSheet>
 
-        {/* The warm-up ramp sheet that used to sit here is gone (slice W, 2026-12-18): "Add warm-up sets" above the set table
-            lines the ramp up in one tap, so no second route (More, then Warm-up sets) is left. Warm-ups are still pull, never
+        {/* The warm-up ramp sheet that used to sit here is gone (slice W, 2026-12-18): "Add warm-up sets" (the header's action bar since
+            19 Dec 2026) lines the ramp up in one tap, so no second route (More, then Warm-up sets) is left. Warm-ups are still pull, never
             push, and nothing is logged for the user. */}
 
         {/* Exercise overflow sheet (COMP-001): secondary and destructive
@@ -456,26 +455,10 @@ function SessionSheets({
                 {/* Slice 4 (2026-12-18): the rows are grouped under three plain headings so a lifter can find a row by what it
                     acts on. Wording, handlers and the order inside each group are as they were. */}
                 <Type role="detailSmall" tone="muted" accessibilityRole="header" style={styles.groupHead}>This exercise</Type>
-                {/* LOC-1100 (owner: reserve overflow menus for genuinely secondary actions): ONE level. The
-                    actions the old second menu held (film, remove a set, the rest timer) are rows of this list,
-                    built by the screen from what can act now; Previous exercise is a button on the card. */}
-                {menuRows.map((row) => (
-                  <OptionRow
-                    key={row.key}
-                    icon={row.icon}
-                    label={row.label}
-                    detail={row.detail}
-                    a11y={row.a11y}
-                    testID={row.testID}
-                    disabled={!!row.disabled}
-                    onPress={() => { setShowOverflow(false); row.onPress(); }}
-                  />
-                ))}
-                <OptionRow
-                  icon="swap-horizontal"
-                  label="Swap exercise"
-                  onPress={() => { setShowOverflow(false); handleOpenSwap(); }}
-                />
+                {/* Owner review on the phone, 19 Dec 2026: Film a set and Why this target are buttons of the header's action bar
+                    now, and Remove set and Rest timer are gone from here (a set still to come is removed by its own swipe or
+                    row sheet; a running rest is adjusted on the rest panel). What stays is what has no other door. */}
+                {/* Swap exercise left this sheet too (19 Dec 2026): it is the action bar's Swap button, one door. */}
                 {/* CC29 (section 17): "this movement is a problem today" -
                     substitute now via the ordinary swap sheet, and the option
                     to note a temporary change through the standard How you
@@ -612,7 +595,7 @@ function SessionSheets({
                     setShowOverflow(false);
                     appAlert(
                       'How logging works',
-                      `${GLOSSARY.rep} ${GLOSSARY.set} Enter weight and reps, then tap the check when done. Tap the exercise name to see its info and form tips. Use exercise options for warm-ups, swaps and session settings.`,
+                      `${GLOSSARY.rep} ${GLOSSARY.set} Enter weight and reps, then tap the check when done. Tap the exercise name to see its info and form tips. The buttons under the name add warm-ups, swap the exercise and more.`,
                     );
                   }}
                 />

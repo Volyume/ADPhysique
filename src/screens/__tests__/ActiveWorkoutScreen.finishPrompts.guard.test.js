@@ -119,18 +119,22 @@ describe('Remove set (item 3)', () => {
     expect(SRC).toContain('const targetSets = (adjustedSetCount || routineExercise?.recommendedSets || DEFAULT_FREEFORM_TARGET_SETS) + extraTargetSets;');
   });
 
-  test('Remove set steps the target down one, only while canRemovePendingSet allows it', () => {
-    const fn = between('function handleRemoveSet()', 'function armExtraSet()');
-    expect(fn).toContain('if (!canRemovePendingSet(targetSets, workingLogged)) return;');
-    expect(fn).toContain('adjustTargetSets(-1);');
-    // RE-PINNED (LOC-863, piece 6): the table no longer takes an onRemoveSet
-    // prop; Remove set is a row in the exercise menu (exerciseMenuRows), and
-    // that row exists only while canRemovePendingSet allows it, wired to the
-    // same handleRemoveSet.
-    // The row is always present; it is disabled (with its reason) when removeSetState says no.
-    expect(SRC).toContain("{ key: 'remove-set', label: 'Remove set', icon: 'remove', onPress: handleRemoveSet,");
-    expect(SRC).toContain('disabled: !removeSetState(targetSets, workingLogged).enabled');
-    expect(SRC).not.toMatch(/canRemovePendingSet\(targetSets, workingLogged\)\n\s+\? \{ key: 'remove-set'/);
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): the overflow's "Remove set" row is gone with the old exercise
+  // menu. The same step down is the Delete of a set still to come: its swipe or its row sheet (removePendingRow), which
+  // steps the target down one only while removeSetState allows it, and otherwise says why. Nothing logged is touched.
+  test('Remove set steps the target down one, only while removeSetState allows it, from the row itself', () => {
+    expect(SRC).not.toContain('function handleRemoveSet()');
+    expect(SRC).not.toContain("key: 'remove-set'");
+    const fn = between('function removePendingRow()', 'function markLoggedNotDone(');
+    expect(fn).toContain('const state = removeSetState(targetSets, workingLogged);');
+    expect(fn).toMatch(/if \(!state\.enabled\) \{\s*toast\.show\(state\.reason/);
+    expect(fn).toContain('adjustTargetSetsFor(id, -1);');
+    expect(fn).not.toMatch(/deleteWorkoutSet|handleDeleteSetWithUndo/);
+    // Every set still to come, and the set you are on, carries it on its swipe and in its row sheet.
+    expect(SRC).toContain(": swipeFor(removePendingRow, 'Remove set', { pending: true }),");
+    expect(SRC).toContain(": actionsFor(removePendingRow, 'Remove set'),");
+    expect(SRC).toContain("      swipe: swipeFor(removePendingRow, 'Remove set', { pending: true }),\n      rowActions: actionsFor(removePendingRow, 'Remove set'),");
+    expect(SRC).toContain(": (rowSheet?.kind === 'pending' || rowSheet?.kind === 'next') ? removePendingRow : undefined}");
     expect(SRC).not.toContain('onRemoveSet=');
   });
 

@@ -1,6 +1,12 @@
 /**
  * Screen mount harness: the logger's "Add set / Notes / Swap exercise" row stays under the set table, inside the scroll (LOC-1170).
  *
+ * RE-PINNED (owner review on the phone, 19 Dec 2026: "the raw text links seem bad design against what we have
+ * modernised"): the row of bare links is gone. Add set is the first button of the row that closes the set table (still
+ * the next thing after the last set, in the scroll), and Notes, Swap and Skip warm-ups are buttons of the header's ONE
+ * action bar, above the table, also in the scroll. What this suite protected still holds in every sibling state: nothing
+ * here is docked with the rest card, so the scroll is not shortened and the set to log stays whole.
+ *
  * Owner PDF p02 draws the row directly under the set table (R73-R76), with the plan note under it. A first attempt on LOC-1170
  * docked the row with the rest card and Next exercise so it showed at 360x800; that shortened the scroll and cut the set the
  * person logs next (reviewer-opus-1), so the CEO ruled the PDF order stands: the row is the next thing in the scroll after the
@@ -18,12 +24,19 @@ const {
 
 preloadScreens(['ActiveWorkoutScreen']);
 
-const ROW_IDS = ['volyume-btn-extra-set', 'volyume-tool-notes', 'volyume-menu-swap'];
+const BAR_IDS = ['volyume-tool-notes', 'volyume-menu-swap'];
 const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
 const anyId = (tree, id) => hosts(tree, (p) => p.testID === id)[0];
-// A node is "in the scroll" when the logger's one ScrollView (the only one that persists taps) is among its ancestors.
+// A node is "in the scroll" when the logger's page ScrollView is among its ancestors. The action bar is a horizontal
+// scroll of its own that also persists taps, so the page scroll is told apart by its keyboardDismissMode.
 const inScroll = (node) => {
-  for (let n = node; n; n = n.parent) if (n.props && n.props.keyboardShouldPersistTaps === 'handled') return true;
+  for (let n = node; n; n = n.parent) {
+    if (n.props && n.props.keyboardShouldPersistTaps === 'handled' && n.props.keyboardDismissMode === 'none' && !n.props.horizontal) return true;
+  }
+  return false;
+};
+const inBar = (node) => {
+  for (let n = node; n; n = n.parent) if (n.props && n.props.testID === 'volyume-action-bar') return true;
   return false;
 };
 
@@ -70,23 +83,33 @@ const order = (tree) => {
   const all = tree.root.findAll(() => true);
   return (node) => all.indexOf(node);
 };
-// The set table's last control and the row share the scroll, the row after the table and before the plan note.
+// Add set comes after the last row of the set table, in the scroll; Notes and Swap are in the action bar, in the scroll,
+// before the table, in that order.
 function expectRowInScrollAfterTable(tree) {
   const idx = order(tree);
   const table = hosts(tree, (p) => p.testID === 'volyume-btn-complete-set').pop();
   expect(table).toBeTruthy();
   expect(inScroll(table)).toBe(true);
-  let previous = idx(table);
-  for (const id of ROW_IDS) {
+  const rows = hosts(tree, (p) => typeof p.testID === 'string' && /^volyume-(pending-row-|pending-warmup-row-|set-row-|next-set-row)/.test(p.testID));
+  const lastRow = Math.max(idx(table), ...rows.map(idx));
+  const add = anyId(tree, 'volyume-btn-extra-set');
+  expect(add).toBeTruthy();
+  expect(inScroll(add)).toBe(true);
+  expect(inBar(add)).toBe(false);
+  expect(idx(add)).toBeGreaterThan(lastRow);
+  let previous = -1;
+  for (const id of BAR_IDS) {
     const node = anyId(tree, id);
     expect(node).toBeTruthy();
     expect(inScroll(node)).toBe(true);
+    expect(inBar(node)).toBe(true);
     expect(idx(node)).toBeGreaterThan(previous);
+    expect(idx(node)).toBeLessThan(idx(table));
     previous = idx(node);
   }
 }
 
-describe('Add set, Notes and Swap exercise sit under the set table, inside the scroll', () => {
+describe('Add set closes the set table and Notes and Swap sit in the action bar, all inside the scroll', () => {
   const states = {
     'no rest, with Next exercise': {},
     'rest running, with Next exercise': { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 },
@@ -99,7 +122,7 @@ describe('Add set, Notes and Swap exercise sit under the set table, inside the s
     });
   }
 
-  test('warm-ups queued: Skip warm-ups joins the row, still in the scroll after the table', async () => {
+  test('warm-ups queued: Skip warm-ups joins the action bar, in the scroll', async () => {
     const over = {};
     await withScreen(over, async (tree) => {
       useAppStore.setState((st) => ({
@@ -112,6 +135,7 @@ describe('Add set, Notes and Swap exercise sit under the set table, inside the s
       const skip = anyId(tree, 'volyume-btn-skip-warmups');
       expect(skip).toBeTruthy();
       expect(inScroll(skip)).toBe(true);
+      expect(inBar(skip)).toBe(true);
       expectRowInScrollAfterTable(tree);
     });
   });

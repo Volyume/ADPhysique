@@ -102,14 +102,17 @@ describe('active-set stability: completing work never pushes the input away (har
 describe('rest is a compact strip docked outside the workspace scroll (failure 2)', () => {
   test('the strip renders after the ScrollView, before the keyboard step bar, never inside the scroll', () => {
     const scrollClose = SRC.indexOf('</ScrollView>');
-    const restIdx = SRC.indexOf('<RestTimer controlsHidden={inputOpen} />');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the strip carries the "Up next" row as its footer, so the
+    // element spans lines; it is still the one render site, after the ScrollView.
+    const restIdx = SRC.indexOf('<RestTimer\n          controlsHidden={inputOpen}\n          footer={');
     const keypadIdx = SRC.indexOf('<KeyboardBar');
     expect(scrollClose).toBeGreaterThan(-1);
     expect(restIdx).toBeGreaterThan(scrollClose);
     expect(keypadIdx).toBeGreaterThan(restIdx);
     // Exactly one render site.
     // D220 addendum 30 (audit D5): the strip hides its controls while a well is open.
-    expect(SRC.match(/<RestTimer controlsHidden=\{inputOpen\} \/>/g)?.length).toBe(1);
+    expect(SRC.match(/<RestTimer\b/g)?.length).toBe(1);
+    expect(SRC).toMatch(/<RestTimer\s+controlsHidden=\{inputOpen\}/);
   });
 
   // RE-PINNED (LOC-863, piece 6): the strip is now the approved ink panel (a
@@ -120,13 +123,19 @@ describe('rest is a compact strip docked outside the workspace scroll (failure 2
   // spoken names and the held-repeat and clamp behaviour.
   test('the strip is the one compact variant: ink panel, no tall card, 48 dp controls, a 2 dp drain line', () => {
     // RE-PINNED (LOC-1100, PDF p02): the rest timer is a paper card with a hairline and Adjust, not the ink strip.
-    expect(REST).toMatch(/container: \{\s*backgroundColor: pv\.color\.paper,/);
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the card is the same FILLED surface panel as the lift summary,
+    // with no outline (the outlined card read as left over from the old design). Still never the ink strip.
+    expect(REST).toMatch(/container: \{\s*backgroundColor: pv\.color\.surface,\s*borderRadius: pv\.round\.panel,/);
     expect(REST).not.toMatch(/container: \{\s*backgroundColor: pv\.color\.ink,/);
+    const container = REST.match(/\n  container: \{[^}]*\}/)?.[0] ?? '';
+    expect(container).not.toMatch(/border(Width|Color)/);
     expect(REST).toContain('testID="volyume-rest-adjust"');
     expect(REST).not.toMatch(/minHeight: 64/);
     expect(REST).not.toMatch(/fontSize: 2\d/);
     expect(REST).toMatch(/adjust: \{\s*minHeight: 48,/);
     expect(REST).toMatch(/drainTrack: \{\s*height: 2,/);
+    // The drain line is drawn only while a rest runs: on an idle card the empty track read as a stray line.
+    expect(REST).toMatch(/\{restTimerActive \? \(\s*<View\s+style=\{styles\.drainTrack\}/);
     for (const label of ['Remove 15 seconds', 'Add 15 seconds', 'Skip rest timer']) {
       expect(REST).toContain(label);
     }
@@ -149,7 +158,10 @@ describe('the check is the one control that logs a set; the bar is gone', () => 
     // (the card footer is gone), Finish is the labelled control in
     // LoggerTopBar, and there is no auto-advance (F-183): the lifter presses
     // the Next exercise button.
-    expect(SRC).toMatch(/<TextAction\s+label="Add set"\s+icon="add"\s+onPress=\{armExtraSet\}\s+testID="volyume-btn-extra-set"/);
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): Add set is the first button of the row that closes the set
+    // table (SetTable's footer), the same handler and testID.
+    expect(SRC).toContain('onAddSet={armExtraSet}');
+    expect(SET_TABLE).toMatch(/<Button variant="secondary" size="sm" icon="add" title="Add set" onPress=\{\(\) => onAddSet\(\)\} testID="volyume-btn-extra-set"/);
     expect(SRC).toContain('onFinish={handleFinishWorkout}');
     expect(TOP_BAR).toContain('testID="volyume-workout-finish"');
     expect(SRC).not.toContain('CountdownLine');

@@ -140,7 +140,9 @@ describe('Add warm-up sets chip (founder decision 2026-10-19)', () => {
   test('it opens only from a tap', () => {
     // RE-POINTED (LOC-863, piece 6): the chip is the shared TextAction.
     // RE-POINTED (slice W): the label reads "Add another warm-up" once warm-ups are lined up.
-    expect(SCREEN).toMatch(/<TextAction\s+label=\{warmupQueued \? 'Add another warm-up' : 'Add warm-up sets'\}[\s\S]{0,120}onPress=\{handleAddWarmups\}/);
+    // RE-POINTED (owner review on the phone, 19 Dec 2026): the action is a button of the header's action bar, shown only
+    // while canAddWarmups holds, with the same words and the same handler.
+    expect(SCREEN).toMatch(/canAddWarmups\s*\?\s*\{\s*key: 'warmup',\s*title: warmupQueued \? 'Add another warm-up' : 'Add warm-up sets',\s*icon: 'flame-outline',\s*onPress: handleAddWarmups,/);
     expect(SCREEN.match(/handleAddWarmups\(\)/g)).toHaveLength(1); // its definition; no other caller
   });
 

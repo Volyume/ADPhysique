@@ -1453,10 +1453,11 @@ describe('LOGGER: the first session states its effort target and its own words (
     expect(src).not.toContain('showInfoTipPulse');
     expect(src).not.toContain('menuHint');
     const header = read('components/workout/session/ExerciseHeader.js');
-    // RE-PINNED (slice 1, 2026-12-18): the header's bare icon is gone; "More" is a labelled action under the table.
+    // RE-PINNED (slice 1, 2026-12-18): the header's bare icon is gone; "More" is a labelled action.
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): it is the last button of the header's action bar, labelled.
     expect(header).not.toContain('More exercise options');
     expect(header).not.toContain('menuHint');
-    expect(src).toContain('accessibilityLabel="More actions for this exercise"');
+    expect(src).toContain("title: 'More', icon: 'ellipsis-horizontal', onPress: handleOpenOverflow, testID: 'volyume-section-more', accessibilityLabel: 'More actions for this exercise'");
   });
 
   // RE-POINTED (slice W, 2026-12-18): the warm-up sheet is gone. The same promise (no dead end for the user with no working

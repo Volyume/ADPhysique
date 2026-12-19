@@ -78,7 +78,9 @@ describe('nothing is drawn under the set table for a record (LOC-1016, L2)', () 
 
 describe('item 1: "This set would be a new PR" is the Film row\'s wording, judged as the log will judge it', () => {
   test('the words are the rule\'s, nothing computed, and only when there is room for another video', () => {
-    expect(SRC).toContain("detail: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : 'A video of your next set.'");
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): Film is a button of the header's action bar, so the offer is the
+    // button's own words (the rule's prOfferText, else the rule's filmLabel), never computed, and only with room left.
+    expect(SRC).toContain("title: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : CLIP_STRINGS.filmLabel");
     expect(SRC).toContain("import { CLIP_STRINGS, isFull, prVideoFor } from '../lib/clips/rules';");
   });
 
@@ -144,8 +146,12 @@ describe('the Film row (which carries the offer\'s wording) is hidden under calm
     // explicit false (calm mode and an open ED flag, or an unknown verdict,
     // draw no Film row: fail closed). The sheets receive finished rows, so
     // they must carry no clip logic of their own.
-    expect(SRC).toContain("clipsSuppressed === false\n      ? { key: 'film', label: 'Film a set',");
-    expect(SRC).toContain("onPress: handleRecordClip, testID: 'volyume-btn-film-set', a11y: CLIP_STRINGS.rowA11y }\n      : null,");
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): Film is now a button of the header's action bar, built in the
+    // screen's exerciseActions with the SAME explicit-false gate; the header draws whatever actions it is given and
+    // carries no clip logic of its own.
+    expect(SRC).toContain("clipsSuppressed === false\n      ? { key: 'film', title: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : CLIP_STRINGS.filmLabel,");
+    expect(SRC).toContain("onPress: handleRecordClip, testID: 'volyume-btn-film-set', accessibilityLabel: CLIP_STRINGS.rowA11y, accessibilityHint: 'A video of your next set.' }\n      : null,");
+    expect(fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'ExerciseHeader.js'), 'utf8')).not.toMatch(/clipsSuppressed|handleRecordClip|clips\/rules/);
     expect(SRC).not.toContain('onFilm=');
     expect(SHEETS).not.toMatch(/clipsSuppressed|handleRecordClip/);
     expect(LOGGER_SHEETS).not.toMatch(/clipsSuppressed|handleRecordClip/);

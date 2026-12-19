@@ -2,13 +2,14 @@
  * LoggerTopBar
  *
  * The logger's top bar as the approved frames draw it (LOC-863, piece 6 of
- * LOC-855; src/preview/screens2a/Logger.js): a close control on the left, the
- * position "Exercise n of m" with the clock and a compact segment bar in the
- * middle, and a labelled Finish on the right. It replaces the five caption-less
+ * LOC-855; src/preview/screens2a/Logger.js), revised 19 Dec 2026 on the owner's phone review: a close control
+ * on the left, the session clock in the middle and a labelled Finish on the right; under it the segment bar,
+ * which is itself the position and the button that opens the list of exercises (no "Exercise n of m" words: the
+ * bar shows it, and the spoken label says it). It replaces the five caption-less
  * glyphs (Cancel, Rest, Notes, History, Finish) that gave Finish and Close the
  * same weight as a timer (F-186, F-184).
  *
- * The middle is one button: it opens the list of exercises, which is how an
+ * The segment bar is one button: it opens the list of exercises, which is how an
  * earlier exercise is revisited. The segment bar marks each exercise by its
  * real state (finished in ink, the current one in amber, the rest grey), so
  * jumping ahead never makes passed exercises read as done; the words beside it
@@ -31,7 +32,6 @@
  *   finishBusy
  */
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
@@ -67,15 +67,9 @@ export function ProgressSegments({ count, index = 0, states, fills }) {
 
 export default function LoggerTopBar({ index, count, states, fills, startTime, onClose, onExercises, onFinish, finishBusy = false }) {
   const side = usePageSide();
-  // The app's one large-text switch (never a number of its own).
-  const largeText = useStackAtLargeText();
   const busy = !!finishBusy;
   const shown = Math.min(index + 1, count);
   const position = `Exercise ${shown} of ${count}`;
-  // The word "Exercise" is the first thing to go when the block cannot fit (large text): "3 of 7". Nothing
-  // else gives way, and the spoken label always keeps the whole phrase.
-  const short = largeText;
-  const visibleText = short ? `${shown} of ${count}` : position;
   return (
     <View style={[styles.bar, { paddingHorizontal: side }]} testID="volyume-logger-top-bar">
       <View style={styles.row}>
@@ -89,20 +83,12 @@ export default function LoggerTopBar({ index, count, states, fills, startTime, o
         >
           <Icon name="close" role="control" />
         </Press>
-        {/* The centre is one button, both lines of it: the position with its chevron, and the clock under it. */}
-        <Press
-          testID="volyume-exercise-position"
-          label={`${position}. Show all exercises`}
-          accessibilityHint="Opens the list of exercises"
-          onPress={onExercises}
-          style={styles.mid}
-        >
-          <View style={styles.positionLabel}>
-            <Type role="action" testID="volyume-position-text" numberOfLines={1}>{visibleText}</Type>
-            <View style={styles.chevronDown}><Icon name="chevron" role="inline" color={pv.color.ink} /></View>
-          </View>
+        {/* The centre is the session clock alone (owner review on the phone, 19 Dec 2026: the "Exercise n of m"
+            drop-down in the bar read as left over from the old logger). The position and the way to the list of
+            exercises are the row under the segment bar. */}
+        <View style={styles.mid}>
           {startTime ? <SessionClock startTime={startTime} /> : null}
-        </Press>
+        </View>
         <Press
           testID="volyume-workout-finish"
           label="Finish workout"
@@ -116,7 +102,19 @@ export default function LoggerTopBar({ index, count, states, fills, startTime, o
         </Press>
       </View>
       {/* Row two: the bar runs margin to margin, like every other block on the screen. */}
-      <ProgressSegments count={count} index={index} states={states} fills={fills} />
+      {/* Row two: the bar runs margin to margin and IS the position (owner review on the phone, 19 Dec 2026: "you can
+          visually see it's exercise 6 of 7 by the bars", so the words were dropped). Tapping it opens the list of
+          exercises; its 48 dp target reaches above and below the 6 dp bar. The spoken label still says the position
+          in words, so the bar is never the only carrier for a screen reader. */}
+      <Press
+        testID="volyume-exercise-position"
+        label={`${position}. Show all exercises`}
+        accessibilityHint="Opens the list of exercises"
+        onPress={onExercises}
+        style={styles.position}
+      >
+        <ProgressSegments count={count} index={index} states={states} fills={fills} />
+      </Press>
     </View>
   );
 }
@@ -127,9 +125,8 @@ const styles = StyleSheet.create({
   // The close glyph's left edge sits on the page margin (the path starts 6 dp inside its 24 dp box); its 48 dp target reaches left of it.
   close: { width: 48, height: 48, alignItems: 'flex-start', justifyContent: 'center', marginLeft: -6 },
   mid: { flex: 1, minWidth: 0, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  positionLabel: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs, maxWidth: '100%' },
-  // The right-pointing chevron every row uses, turned to point down: this opens a list below.
-  chevronDown: { transform: [{ rotate: '90deg' }] },
+  // The bar's touch target: 48 dp tall around the 6 dp bar, pulled up so the bar keeps its place under the row.
+  position: { minHeight: 48, justifyContent: 'center', marginVertical: -pv.space.md },
   // sweep-allow off-token-spacing: the approved segment bar's own 5 dp gap, as WorkoutMarks draws it
   segments: { flexDirection: 'row', gap: 5 },
   // sweep-allow off-token-radius: the approved segment's own 3 dp rounding, as WorkoutMarks draws it

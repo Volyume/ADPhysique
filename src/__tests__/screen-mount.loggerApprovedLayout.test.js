@@ -91,17 +91,20 @@ async function withScreen(over, run) {
 }
 
 describe('the approved logger: one focused exercise', () => {
-  test('"Exercise 1 of 3", a labelled Finish, the prescription, no accordion cards and no "ALL"', async () => {
+  // Owner review on the phone, 19 Dec 2026: the position is the segment bar's spoken label, no visible "Exercise n of m".
+  test('the bar says "Exercise 1 of 3" by label, a labelled Finish, the prescription, no accordion cards and no "ALL"', async () => {
     await withScreen({}, async (tree) => {
       const text = pageText(tree);
-      expect(text).toMatch(/Exercise 1 of 3/);
+      expect(anyId(tree, 'volyume-exercise-position').props.accessibilityLabel).toBe('Exercise 1 of 3. Show all exercises');
+      expect(text).not.toMatch(/Exercise \d+ of \d+/);
       expect(text).toMatch(/\bFinish\b/);
       expect(anyId(tree, 'volyume-workout-finish').props.accessibilityLabel).toBe('Finish workout');
       // RE-PINNED (LOC-1083, X1): the PDF subtitle reads "Back · Barbell · 3 × 6–10 reps": sets × range, en dash.
       expect(text).toMatch(/3\s+×\s+8\u2060–\u206010\s+reps/);
       // The other exercises are not cards on this page (they are in the Exercises sheet).
-      // The "Up next" caption (slice 1) names the exercise Next goes to, and nothing more of the list.
-      expect(text.replace('Up next: Seated Leg Curl', '')).not.toMatch(/Seated Leg Curl/);
+      // "Up next" (the rest card's last row since 19 Dec 2026) names the exercise Next goes to, and nothing more of the list.
+      expect(text).toMatch(/Up next\s+Seated Leg Curl\s+Next exercise/);
+      expect(text.replace(/Up next\s+Seated Leg Curl/, '')).not.toMatch(/Seated Leg Curl/);
       expect(text).not.toMatch(/Hack Squat Machine/);
       expect(tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && /^Exercise 2,/.test(n.props.accessibilityLabel)).length).toBe(0);
       // "ALL" is gone: the tick-all is a labelled row (shown only when there are sets to log as shown).
@@ -114,10 +117,11 @@ describe('the approved logger: one focused exercise', () => {
       expect(byId(tree, 'volyume-btn-next-exercise')).toBeTruthy();
       await flush(() => byId(tree, 'volyume-btn-next-exercise').props.onPress());
       expect(useAppStore.getState().currentExerciseIndex).toBe(1);
-      expect(pageText(tree)).toMatch(/Exercise 2 of 3/);
+      const label = () => anyId(tree, 'volyume-exercise-position').props.accessibilityLabel;
+      expect(label()).toBe('Exercise 2 of 3. Show all exercises');
       expect(pageText(tree)).toMatch(/Seated Leg Curl/);
       await flush(() => useAppStore.setState({ currentExerciseIndex: 2 }));
-      expect(pageText(tree)).toMatch(/Exercise 3 of 3/);
+      expect(label()).toBe('Exercise 3 of 3. Show all exercises');
       expect(byId(tree, 'volyume-btn-next-exercise')).toBeUndefined();
     });
   });
@@ -151,14 +155,25 @@ describe('the approved logger: secondary actions are organised, not crowded', ()
   // RE-PINNED (LOC-1100, owner: overflow only for genuinely secondary actions, one level): Swap exercise, Add set, Notes
   // and the Guide are on the card; Previous exercise is a visible button beside Next; the icon opens the ONE overflow
   // sheet, whose own rows include Rest timer. There is no second menu and no "More options" row.
-  test('the overflow is one level with Rest timer in it; Previous exercise is a card button, only after the first exercise', async () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): the Rest timer and Remove set rows left the overflow (a running
+  // rest is adjusted on the rest panel; a set still to come is removed by its swipe or row sheet). The sheet is still ONE
+  // level and keeps its own rows, Rest length among them.
+  test('the overflow is one level, without Rest timer or Remove set; Previous exercise is a card button, only after the first exercise', async () => {
     await withScreen({}, async (tree) => {
-      for (const id of ['volyume-btn-extra-set', 'volyume-menu-swap', 'volyume-tool-notes', 'volyume-tool-guide', 'volyume-tool-history', 'volyume-tool-records']) {
+      for (const id of ['volyume-btn-extra-set', 'volyume-menu-swap', 'volyume-tool-notes', 'volyume-tool-guide', 'volyume-section-more']) {
         expect(anyId(tree, id)).toBeTruthy();
       }
+      // RE-PINNED (owner order, 19 Dec 2026: no duplicated doors): the strip cells open History and Records, so a full
+      // strip leaves no History or Records button on the bar.
+      for (const id of ['volyume-tool-history', 'volyume-tool-records']) expect(anyId(tree, id)).toBeUndefined();
       expect(anyId(tree, 'volyume-btn-previous-exercise')).toBeUndefined();
       await flush(() => byId(tree, 'volyume-section-more').props.onPress());
-      expect(anyId(tree, 'volyume-tool-rest')).toBeTruthy();
+      expect(anyId(tree, 'volyume-tool-rest')).toBeUndefined();
+      // Swap lives only on the action bar (owner order, 19 Dec 2026): the sheet has no "Swap exercise" row.
+      expect(JSON.stringify(tree.toJSON())).not.toContain('"children":["Swap exercise"]');
+      expect(anyId(tree, 'volyume-menu-swap')).toBeTruthy();
+      expect(anyId(tree, 'volyume-btn-remove-set')).toBeUndefined();
+      expect(hosts(tree, (p) => p.accessibilityLabel === 'Rest length for Incline Machine Press').length).toBeGreaterThan(0);
       for (const id of ['volyume-menu-more', 'volyume-menu-previous', 'volyume-menu-warmups', 'volyume-menu-add-set', 'volyume-menu-info']) {
         expect(anyId(tree, id)).toBeUndefined();
       }

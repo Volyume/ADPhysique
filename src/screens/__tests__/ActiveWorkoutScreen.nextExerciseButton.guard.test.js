@@ -114,21 +114,25 @@ describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one
 });
 
 describe('extra sets beyond the plan stay loggable as an explicit SECONDARY action (D8: never a wall, never a second primary)', () => {
-  test('"Add set" is a TextAction under the table, wired to armExtraSet', () => {
-    // RE-PINNED (LOC-863, piece 6): the footer action of the old section is
-    // now a TextAction under the table (a quiet text action, never a boxed
-    // button), so it can never read as a second primary.
-    const i = SRC.indexOf('testID="volyume-btn-extra-set"');
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): Add set closes the set table as a compact SECONDARY Button (the
+  // outlined kit button, as Hevy and Fitbod end the set list), never a primary, so it still cannot read as a second
+  // primary beside the next row's check.
+  test('"Add set" is a compact secondary button closing the table, wired to armExtraSet', () => {
+    const TABLE = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'SetTable.js'), 'utf8');
+    expect(SRC).toContain('onAddSet={armExtraSet}');
+    expect((SRC.match(/armExtraSet/g) || []).length).toBeGreaterThan(1);
+    const i = TABLE.indexOf('testID="volyume-btn-extra-set"');
     expect(i).toBeGreaterThan(-1);
-    const open = SRC.lastIndexOf('<TextAction', i);
-    expect(open).toBeGreaterThan(SRC.lastIndexOf('<View style={styles.underTable}>', i));
-    const el = SRC.slice(open, SRC.indexOf('/>', i));
-    expect(el).toContain('label="Add set"');
+    const el = TABLE.slice(TABLE.lastIndexOf('<Button', i), TABLE.indexOf('/>', i));
+    expect(el).toContain('variant="secondary"');
+    expect(el).toContain('size="sm"');
+    expect(el).toContain('title="Add set"');
     expect(el).toContain('icon="add"');
-    expect(el).toContain('onPress={armExtraSet}');
-    expect(SRC.slice(SRC.lastIndexOf('<View style={styles.underTable}>', i), i)).not.toContain('<PrimaryButton');
-    // RE-POINTED (LOC-970, plan D4): Add set lives only on this row now; the exercise menu no longer holds it.
+    expect(el).toContain('onPress={() => onAddSet()}');
+    expect(TABLE).not.toMatch(/PrimaryButton|variant="primary"|variant="emphatic"/);
+    // Add set lives only on this row; the exercise menu does not hold it and there is no second Add set on the page.
     expect(SRC).not.toContain("onPress: armExtraSet, testID: 'volyume-menu-add-set'");
+    expect(SRC).not.toContain('testID="volyume-btn-extra-set"');
   });
 
   test('arming prepares the next row, it never commits (CL-6.1)', () => {

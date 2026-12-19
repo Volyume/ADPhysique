@@ -154,7 +154,13 @@ describe('the second logger audit stays fixed', () => {
     expect(BUTTON).toContain("tertiary: { bg: 'transparent', fg: c.textPrimary, border: 'transparent', iconFg: c.textPrimary },");
     expect(BUTTON).toContain("designRole(size === 'sm' ? 'action' : 'button', v.fg)");
     expect(BUTTON).toContain('export function TextAction({ label, ...rest }) { return <Button variant="tertiary" size="sm"');
-    expect(SRC).toContain('<TextAction\n              label="Add set"\n              icon="add"');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): Add set left the quiet line; it is the compact secondary Button
+    // that closes the set table, whose redesign face is outlined with ink label and ink glyph (never amber). The quiet
+    // line keeps the shared TextAction (Mini-set).
+    expect(TABLE).toContain('<Button variant="secondary" size="sm" icon="add" title="Add set"');
+    expect(BUTTON).toContain('const outlined = { bg: c.background, fg: c.textPrimary, border: c.border, iconFg: c.textPrimary };');
+    expect(BUTTON).toMatch(/secondary: outlined,/);
+    expect(SRC).toContain('<TextAction label="Mini-set" icon="add" onPress={addMiniSet} accessibilityLabel="Add mini-set" />');
     expect(SRC).toMatch(/<Notice\s+key="starter"\s+icon="flash-outline"/);
     expect(SRC).toMatch(/<Notice\s+key=\{`note-\$\{note\.id\}`\}\s+icon="bulb-outline"/);
     expect(STRIP).toContain('<Icon name={icon} role="row" />');
