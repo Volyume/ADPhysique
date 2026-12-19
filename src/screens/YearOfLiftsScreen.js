@@ -807,6 +807,7 @@ export default function YearOfLiftsScreen({ navigation, route }) {
             keyExtractor={(_, i) => `s-${i}`}
             horizontal
             pagingEnabled
+            style={styles.storyList}
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={(e) => {
               const next = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W);
@@ -881,6 +882,9 @@ const styles = StyleSheet.create({
   },
   loadingText: { fontSize: fontSize.sm, color: colors.textMuted },
 
+  // The story list takes the whole height under the pips, so each card fills
+  // the screen rather than stopping where its content ends (audit #61).
+  storyList: { flex: 1 },
   // Cards
   cardWrap: {
     paddingHorizontal: spacing.lg,

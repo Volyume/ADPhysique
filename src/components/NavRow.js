@@ -84,7 +84,9 @@ export function NavRow({
           <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{label}</Text>
           {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designDetail]}>{sub}</Text> : null}
         </View>
-        {chevron && (!action || actionKind === 'button') ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : null}
+        {/* Design audit 2026-12-19 (#1): a row with its own action draws no chevron. Inside the body it sat left of
+            the action, 92 px off every other row's chevron column; the action is the row's end mark. */}
+        {chevron && !action ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : null}
       </>
     );
     const rowStyle = [styles.designRow, grouped && styles.designRowGrouped, first ? styles.designRowFirst : { borderTopColor: ruleColour }];

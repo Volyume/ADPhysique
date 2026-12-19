@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, ScrollView, View, Linking } from 'react-native';
 import Text from '../components/Text';
+import Type from '../components/Type';
 import TextField from '../components/TextField';
 import BackHeader from '../components/BackHeader';
 import { usePageSide } from '../components/Page';
@@ -291,7 +292,7 @@ export default function ChallengeJoinScreen({ navigation, route }) {
       return {
         content: (
           <View>
-            <Text style={[t.type.h2, primary]} accessibilityRole="header">{c.title}</Text>
+            <Type role="section" accessibilityRole="header">{c.title}</Type>
             <Text style={[t.type.body, styles.gapText, secondary]}>{CHALLENGE_FINISHED_LINE}</Text>
           </View>
         ),
@@ -304,7 +305,7 @@ export default function ChallengeJoinScreen({ navigation, route }) {
       return {
         content: (
           <View>
-            <Text style={[t.type.h2, primary]} accessibilityRole="header">{c.title}</Text>
+            <Type role="section" accessibilityRole="header">{c.title}</Type>
             <Text style={[t.type.body, styles.gapText, secondary]}>You're already in this challenge</Text>
           </View>
         ),
@@ -318,14 +319,14 @@ export default function ChallengeJoinScreen({ navigation, route }) {
     return {
       content: (
         <View>
-          <Text style={[t.type.h2, primary]} accessibilityRole="header">{c.title}</Text>
+          <Type role="section" accessibilityRole="header">{c.title}</Type>
           <Text style={[t.type.body, styles.gapText, secondary]}>
             {[c.gym_name, datesLine(c.starts_on, c.ends_on)].filter(Boolean).join(' · ')}
           </Text>
 
           {c.prize_main || c.prize_second ? (
           <Card style={styles.card}>
-            <Text style={[t.type.h3, primary]}>Prizes</Text>
+            <Type role="labelStrong">Prizes</Type>
             {c.prize_main ? (
               <Text style={[t.type.body, styles.gapText, secondary]}>
                 {`Main prize draw, ${c.main_threshold} points and above: ${c.prize_main}`}
@@ -340,7 +341,7 @@ export default function ChallengeJoinScreen({ navigation, route }) {
           ) : null}
 
           <Card style={styles.card}>
-            <Text style={[t.type.h3, primary]}>How you score</Text>
+            <Type role="labelStrong">How you score</Type>
             {scoring.core.map((r) => (
               <View key={r.label} style={styles.scoreRow}>
                 <Text style={[t.type.body, primary]}>{r.label}</Text>
@@ -365,7 +366,7 @@ export default function ChallengeJoinScreen({ navigation, route }) {
           </Card>
 
           <Card style={styles.card}>
-            <Text style={[t.type.h3, primary]}>How you appear on the board</Text>
+            <Type role="labelStrong">How you appear on the board</Type>
             <View style={styles.modeRow} accessibilityRole="radiogroup" accessibilityLabel="How you appear on the board">
               <Chip
                 label="My name"

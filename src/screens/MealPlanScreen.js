@@ -22,6 +22,9 @@ import Card from '../components/Card';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
+import HintCaption from '../components/HintCaption';
+import { NavRow, NavGroup } from '../components/NavRow';
 import DietaryPreferencesEditor from '../components/food/DietaryPreferencesEditor';
 import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
@@ -1303,7 +1306,7 @@ export default function MealPlanScreen({ navigation, route }) {
               ))}
             </View>
 
-            <Card padding="md" style={styles.panel} accessibilityLabel={`Meal preferences, ${prefSummary}`}>
+            <Card style={styles.panel} accessibilityLabel={`Meal preferences, ${prefSummary}`}>
               <T role="label">Meal preferences</T>
               <T role="detail" tone="muted">{prefSummary}</T>
               <T role="detail" tone="muted">Set these first. The plan uses them for today or the week.</T>
@@ -1373,36 +1376,24 @@ export default function MealPlanScreen({ navigation, route }) {
             {dayReason ? <T role="sub" tone="muted">{dayReason}</T> : null}
             {honestyLine ? <T role="sub" tone="muted">{honestyLine}</T> : null}
             {dayWeightStates.length ? (
-              <View style={styles.weightRow} accessibilityRole="radiogroup" accessibilityLabel="Show weights">
+              // Design audit 2026-12-19 (#39): the label sits above one ChipRow of equal chips, so "Mixed" is never
+              // left alone on a second line. Mixed is a state shown, not a choice: pressing it does nothing.
+              <View style={styles.weightRow}>
                 <FeatureSeen feature="raw_cooked_toggle" />
                 <T role="detail" tone="muted">Show weights</T>
-                <Chip
-                  label="Raw or dry"
-                  selected={dayAllRaw}
-                  onPress={() => { if (!dayAllRaw) handleSetDayWeightState('raw'); }}
-                  disabled={busy}
-                  style={styles.weightChip}
-                  accessibilityRole="radio"
-                  accessibilityLabel="Show every weight raw or dry"
+                <ChipRow
+                  accessibilityLabel="Show weights"
+                  options={[
+                    { value: 'raw', label: 'Raw or dry', accessibilityLabel: 'Show every weight raw or dry', disabled: busy },
+                    { value: 'cooked', label: 'Cooked', accessibilityLabel: 'Show every weight cooked', disabled: busy },
+                    ...(dayMixed ? [{ value: 'mixed', label: 'Mixed', accessibilityLabel: 'Weights are set a mix of raw and cooked. Choose raw or cooked to set them all.' }] : []),
+                  ]}
+                  value={dayMixed ? 'mixed' : dayAllRaw ? 'raw' : dayAllCooked ? 'cooked' : null}
+                  onChange={(v) => {
+                    if (v === 'raw' && !dayAllRaw) handleSetDayWeightState('raw');
+                    else if (v === 'cooked' && !dayAllCooked) handleSetDayWeightState('cooked');
+                  }}
                 />
-                <Chip
-                  label="Cooked"
-                  selected={dayAllCooked}
-                  onPress={() => { if (!dayAllCooked) handleSetDayWeightState('cooked'); }}
-                  disabled={busy}
-                  style={styles.weightChip}
-                  accessibilityRole="radio"
-                  accessibilityLabel="Show every weight cooked"
-                />
-                {dayMixed ? (
-                  <Chip
-                    label="Mixed"
-                    selected
-                    style={styles.weightChip}
-                    accessibilityRole="radio"
-                    accessibilityLabel="Weights are set a mix of raw and cooked. Choose raw or cooked to set them all."
-                  />
-                ) : null}
               </View>
             ) : null}
 
@@ -1426,21 +1417,29 @@ export default function MealPlanScreen({ navigation, route }) {
                 inline editor, not a second source of truth (dietaryChip reads
                 the same profile fields as dietSummary above). Informational
                 only, never a judgement on the exclusions themselves. */}
+            {/* Design audit 2026-12-19 (#40): the door is a row in a panel (the label, what is set, a chevron), not a big
+                outlined button, and its one-time tip is the shared hint with the cross, not a bare "Got it". */}
             <View>
-              <SecondaryButton
-                label={dietaryChip.label}
-                onPress={handleOpenDietaryChip}
-                accessibilityLabel={`Dietary needs, ${dietaryChip.label}`}
-              />
+              <NavGroup>
+                <NavRow
+                  first
+                  haptic={false}
+                  label="Dietary needs"
+                  sub={dietaryChip.active ? dietaryChip.label : undefined}
+                  onPress={handleOpenDietaryChip}
+                  accessibilityLabel={`Dietary needs, ${dietaryChip.label}`}
+                />
+              </NavGroup>
               {showDietaryChipHint ? (
-                <View style={styles.hint}>
-                  <T role="detail" tone="muted" style={styles.grow}>Tap to set your diet, your allergens, and foods you do not want suggested.</T>
-                  <TextAction label="Got it" onPress={dismissDietaryChipHint} accessibilityLabel="Got it, dismiss this hint" />
-                </View>
+                <HintCaption
+                  text="Tap to set your diet, your allergens, and foods you do not want suggested."
+                  onDismiss={dismissDietaryChipHint}
+                  style={styles.hint}
+                />
               ) : null}
             </View>
 
-            <Card padding="md" style={styles.panel}>
+            <Card style={styles.panel}>
               <Press
                 label={`Meal preferences, ${prefSummary}`}
                 onPress={() => setPrefsOpen((o) => !o)}
@@ -1474,7 +1473,7 @@ export default function MealPlanScreen({ navigation, route }) {
             {(day?.slots || []).map((slot) => {
               const open = expanded[slot.slot] !== false;
               return (
-                <Card key={slot.slot} padding="md" style={styles.mealCard}>
+                <Card key={slot.slot} style={styles.mealCard}>
                   <Press
                     label={`${planSlotLabel(slot.slot)}: ${slot.name}, ${formatEnergy(slot.totals.kcal, energyUnit)} ${energyWord}. Tap for details.`}
                     onPress={() => setExpanded((e) => ({ ...e, [slot.slot]: !open }))}
@@ -1632,7 +1631,7 @@ export default function MealPlanScreen({ navigation, route }) {
 
             {/* F-276: ONE main action. Refresh, shopping list, repeat and the
                 day or week switch are quiet text actions beneath it. */}
-            <Card padding="md" style={styles.panel}>
+            <Card style={styles.panel}>
               <T role="section">{isDayPlan ? `Ready to add ${todayWord}` : `Ready to add ${planStartLabel} onwards`}</T>
               <T role="detail" tone="muted">
                 {isDayPlan
@@ -2023,10 +2022,10 @@ const styles = StyleSheet.create({
   dayRow: { flexDirection: 'row', gap: S.sm },
   dayHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: S.sm },
   dayKcal: { flexShrink: 1, textAlign: 'right' },
-  weightRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
+  weightRow: { gap: S.sm },
   // The two per-ingredient chips and the day-wide chips share one width, so Raw and Cooked sit even.
   weightChip: { minWidth: 96, justifyContent: 'center' },
-  hint: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: S.sm, paddingTop: S.xs },
+  hint: { paddingHorizontal: 0, paddingTop: S.sm, paddingBottom: 0 },
   prefsToggle: { flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 48 },
   prefRow: { gap: S.xs },
   prefOpts: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },

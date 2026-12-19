@@ -14,7 +14,7 @@ import ClampedName from '../components/ClampedName';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import SectionLabel from '../components/SectionLabel';
-import SectionHeader, { SectionLink } from '../components/SectionHeader';
+import SectionHeader from '../components/SectionHeader';
 import { NavRow, NavGroup } from '../components/NavRow';
 import { SegmentBar } from '../components/WorkoutMarks';
 import { safeDate, safeFormatDate } from '../lib/safeFormat';
@@ -272,10 +272,12 @@ export default function MesocycleBuilderScreen({ navigation }) {
             {/* Kit pass 2: the screens that already start, change and end a block (the block decision panel and
                 Choose next block are on Plans; Adjust training plan is PlanUpdate). Nothing new is built here. */}
             {activePlan || activeStats?.active ? (
-              <View style={styles.blockLinks}>
-                <SectionLink label="Adjust training plan" onPress={() => navigation.navigate('PlanUpdate')} />
-                <SectionLink label="Plans" onPress={() => navigation.navigate('Plans')} />
-              </View>
+              // Design audit 2026-12-19 (#6): the two doors are rows in one panel, as Train's Manage programme, not two
+              // stacked bare links. (Whether they should stay at all, since Train carries both, is a product call.)
+              <NavGroup style={styles.blockLinks}>
+                <NavRow first label="Adjust training plan" onPress={() => navigation.navigate('PlanUpdate')} />
+                <NavRow label="Plans" onPress={() => navigation.navigate('Plans')} />
+              </NavGroup>
             ) : null}
 
             {/* The block's weekly load and recovery: plain sections, no card. */}
@@ -284,7 +286,8 @@ export default function MesocycleBuilderScreen({ navigation }) {
             ) : null}
 
             {mesocycles.some(m => !(m.isActive === 1 || m.isActive === true)) ? (
-              <SectionHeader title="Past blocks" />
+              // Design audit 2026-12-19: the same heading-to-panel gap as Manage programme on Train.
+              <View style={styles.pastHead}><SectionHeader title="Past blocks" /></View>
             ) : null}
           </>
         }
@@ -293,8 +296,11 @@ export default function MesocycleBuilderScreen({ navigation }) {
             ? `${safeFormatDate(meso.startDate, 'MMM d')}${meso.endDate && safeDate(meso.endDate) ? ` · ${safeFormatDate(meso.endDate, 'MMM d')}` : ''}`
             : '';
           const detail = [dates, meso.focus ? focusName(meso.focus) : ''].filter(Boolean).join(' · ');
+          // Design audit 2026-12-19: the past blocks read as one panel (slices of it, since the list is
+          // virtualised), not one rounded panel per block.
+          const pastCount = mesocycles.filter(m => !(m.isActive === 1 || m.isActive === true)).length;
           return (
-            <NavGroup>
+            <NavGroup style={[index > 0 && styles.sliceRest, index < pastCount - 1 && styles.sliceOpen]}>
               <NavRow
                 first={index === 0}
                 label={meso.name}
@@ -402,9 +408,12 @@ function ActiveMesoDashboard({ stats, currentWeek }) {
 const styles = StyleSheet.create({
   safe:  { flex: 1, backgroundColor: colors.background },
   list:  { paddingBottom: spacing.xxl },
+  pastHead: { marginBottom: spacing.sm },
+  sliceRest: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  sliceOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   block: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   weekLine: { marginTop: spacing.xs },
-  blockLinks: { gap: spacing.md, alignItems: 'flex-start', marginTop: spacing.lg, marginBottom: spacing.lg },
+  blockLinks: { marginTop: spacing.lg, marginBottom: spacing.lg },
   dash: { gap: spacing.lg, marginBottom: spacing.lg },
   tonnageWrap: { gap: spacing.xs },
   recovWrap: { gap: spacing.xs },

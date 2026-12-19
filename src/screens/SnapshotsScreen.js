@@ -161,5 +161,5 @@ export default function SnapshotsScreen() {
 
 const localStyles = StyleSheet.create({
   note: { ...type.bodySm, color: colors.textMuted, padding: spacing.lg },
-  footer: { ...type.caption, color: colors.textMuted, paddingHorizontal: spacing.lg, paddingTop: spacing.md, lineHeight: 18 },
+  footer: { ...type.caption, color: colors.textMuted, paddingTop: spacing.md, lineHeight: 18 },
 });

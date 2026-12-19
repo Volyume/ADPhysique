@@ -23,7 +23,7 @@ import { spacing, type, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import Button from './Button';
-import { TodayRow, TodayTextAction } from './home/TodayDesign';
+import PromptCard from './PromptCard';
 
 export const COMMUNITY_INTRO_TITLE = 'See who is training';
 // V3a (docs/social-discovery-2026-09-06/81-VISUAL-RULINGS.md): drops the
@@ -33,20 +33,21 @@ export const COMMUNITY_INTRO_BODY = 'Connect with people at your gym and your fr
 export default function HomeCommunityIntroCard({ onOpen, onDismiss }) {
   const t = useTheme();
   if (t.redesign) {
-    // LOC-742 Step 4: an offer is a plain row (the main button on Today stays
-    // the only dark one): one action opens Community, "Not now" retires it.
+    // Design audit 2026-12-19 (#12): the one dismissible prompt card (it was faded text on the page with a small
+    // "Not now" box under it, beside the injuries offer's filled card). "Not now" is the card's cross, with the
+    // same spoken name and the same handler.
     return (
-      <View testID="home-community-intro">
-        <TodayRow
-          first
-          leadingIcon="community"
-          label={COMMUNITY_INTRO_TITLE}
-          detail={COMMUNITY_INTRO_BODY}
-          accessibilityLabel={`Have a look at Community. ${COMMUNITY_INTRO_BODY}`}
-          onPress={onOpen}
-        />
-        <TodayTextAction label="Not now" icon={null} onPress={onDismiss} accessibilityLabel="Not now. Hides this introduction for good." />
-      </View>
+      <PromptCard
+        icon="community"
+        title={COMMUNITY_INTRO_TITLE}
+        line={COMMUNITY_INTRO_BODY}
+        actionLabel="Have a look"
+        accessibilityLabel={`Have a look at Community. ${COMMUNITY_INTRO_BODY}`}
+        onPress={onOpen}
+        onDismiss={onDismiss}
+        dismissLabel="Not now. Hides this introduction for good."
+        testID="home-community-intro"
+      />
     );
   }
   return (

@@ -46,7 +46,12 @@ describe('item 22: "Higher-calorie day" has its own icon', () => {
     expect(tabIcons).not.toContain(icon);
     // RE-POINTED (LOC-865 piece 8): Trends is a plain hairline row with no glyph (the approved Diary frame), so
     // there is no Trends glyph to borrow; the kit's own `trendUp` is this door's.
-    expect(DIARY).toMatch(/<NavRow\s+label="Trends"/);
+    // RE-POINTED (design audit 2026-12-19, #16): Trends is a row of the Plan panel, in that panel's row style, with
+    // a glyph of its own: never a tab's glyph and never this row's trendUp.
+    const trends = DIARY.match(/<FeatureRow\s+icon="([^"]+)"\s+title="Trends"/);
+    expect(trends).not.toBeNull();
+    expect(tabIcons).not.toContain(trends[1]);
+    expect(trends[1]).not.toBe(icon);
     expect(icon).toBe('trendUp');
     const mealBuilder = DIARY.match(/<FeatureRow\s+icon="([^"]+)"\s+title="Meal builder"/);
     expect(icon).not.toBe(mealBuilder[1]);

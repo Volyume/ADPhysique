@@ -14,6 +14,7 @@ import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
+import HeaderAction from '../components/HeaderAction';
 import Card from '../components/Card';
 import { Skeleton, SkeletonCard } from '../components/Skeleton';
 import TextField from '../components/TextField';
@@ -163,7 +164,6 @@ function computeMuscleCoverage(exercises) {
 // than sharing the main buildLiveStyles(t).
 function MuscleTagRow({ exercises }) {
   const t = useTheme();
-  const tagLive = useMemo(() => buildTagLiveStyles(t), [t]);
   const coverage = computeMuscleCoverage(exercises);
 
   if (coverage.length === 0) return null;
@@ -171,31 +171,16 @@ function MuscleTagRow({ exercises }) {
   return (
     <Card style={tagStyles.section}>
       <SectionLabel tone="muted">Muscles worked</SectionLabel>
-      {/* F-418: the chips wrap onto the next line instead of running off the card's edge. */}
-      <View style={tagStyles.chipRow}>
-        {coverage.map(({ muscle, count }) => {
-          const displayName = muscleDisplayName(muscle);
-          const chipStyle = count >= 3
-            ? [tagStyles.chipHigh, tagLive.chipHigh]
-            : count === 2
-            ? [tagStyles.chipMid, tagLive.chipMid]
-            : [tagStyles.chipLow, tagLive.chipLow];
-          // Amber and green are not text colours: the chip's fill carries the count band, its words stay ink.
-          const textTone = count >= 2 ? 'ink' : 'muted';
-          // O5 (comprehension/trust audit 2026-08-06): 'Chest ×3' read as 3
-          // SETS on the look-alike Plan Balance chip (ManualBuilderScreen's
-          // '{sets}×' badge); this chip counts EXERCISES. Spelling it out
-          // (chips sit in a horizontal ScrollView, so the extra width just
-          // scrolls) removes the ambiguity outright rather than relying on
-          // an accessibility label a sighted user never hears.
-          return (
-            <View key={muscle} style={[tagStyles.chip, chipStyle]}>
-              <Type role="detailSmall" tone={textTone}>
-                {displayName} · {count} {count === 1 ? 'exercise' : 'exercises'}
-              </Type>
-            </View>
-          );
-        })}
+      {/* Design audit 2026-12-19 (#73): the counts are rows in the panel (name, then the count), not 25 px tinted
+          tags, the only chip of that size in the app; amber and green no longer sit on a fact. O5's wording stays:
+          the count says "exercises", never a bare multiplier. */}
+      <View>
+        {coverage.map(({ muscle, count }, i) => (
+          <View key={muscle} style={[tagStyles.muscleRow, i > 0 && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth }]}>
+            <Type role="label">{muscleDisplayName(muscle)}</Type>
+            <Type role="detail" tone="muted">{count} {count === 1 ? 'exercise' : 'exercises'}</Type>
+          </View>
+        ))}
       </View>
     </Card>
   );
@@ -1324,16 +1309,16 @@ export default function RoutineDetailScreen({ navigation, route }) {
   // (not every chip -- one is enough to teach the term).
   const firstSupersetIndex = exercises.findIndex(({ routineExercise }) => !!routineExercise?.supersetGroupId);
 
+  // Design audit 2026-12-19 (#66): the kit's header action (glyph and word), the
+  // same face as Options on the workout summary and Play story on Block review.
   const reorderToggle = (
-    <Press
+    <HeaderAction
+      ink
+      icon={isReordering ? 'checkmark' : 'reorder-three-outline'}
+      label={isReordering ? 'Done' : 'Reorder'}
       onPress={() => { haptics.selection(); setIsReordering(prev => !prev); }}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      label={isReordering ? 'Done reordering' : 'Reorder exercises'}
-    >
-      <Type role={isReordering ? 'labelStrong' : 'label'} tone={isReordering ? 'ink' : 'muted'}>
-        {isReordering ? 'Done' : 'Reorder'}
-      </Type>
-    </Press>
+      accessibilityLabel={isReordering ? 'Done reordering' : 'Reorder exercises'}
+    />
   );
 
   // D32 (2026-07-10): the header above the exercise list is identical
@@ -1356,7 +1341,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
       <Button
         title="Start this workout"
         variant="primary"
-        icon="play-circle"
+        icon="play"
         onPress={handleStartWorkout}
         style={styles.startAction}
       />
@@ -2111,26 +2096,7 @@ const tagStyles = StyleSheet.create({
     marginBottom: spacing.md,
     gap: spacing.sm,
   },
-  chipRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingRight: spacing.xs,
-    flexWrap: 'wrap',
-  },
-  chip: {
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  chipLow: {
-    backgroundColor: colors.surface2,
-  },
-  chipMid: {
-    backgroundColor: withAlpha(colors.success, 0.188),
-  },
-  chipHigh: {
-    backgroundColor: withAlpha(colors.primary, 0.188),
-  },
+  muscleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40, gap: spacing.md },
 });
 
 // CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
@@ -2169,10 +2135,3 @@ function buildLiveStyles(t) {
 // CP-10 batch G (2026-07-11): separate live-styles builder for the `tagStyles`
 // block above (MuscleTagRow's own StyleSheet, not the screen's main
 // `styles`), same byte-identical-frozen-block rule.
-function buildTagLiveStyles(t) {
-  return {
-    chipLow: { backgroundColor: t.colors.surface2 },
-    chipMid: { backgroundColor: withAlpha(t.colors.success, 0.188) },
-    chipHigh: { backgroundColor: withAlpha(t.colors.primary, 0.188) },
-  };
-}

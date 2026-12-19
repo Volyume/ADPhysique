@@ -306,7 +306,7 @@ export default function ProGoalSetupScreen({ navigation }) {
         {/* Proposal 10 (Option B): the training setup lives on the Train tab's
             "Adjust training". F-140: here it is a read-out and one hairline row, not a second
             big button in the middle of the form, so Review and save is the one main action. */}
-        <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Training setup</SectionLabel>
+        <SectionLabel variant="title" style={[styles.sectionLabelSpaced, styles.afterDropdown]}>Training setup</SectionLabel>
         <Type role="detail" tone="muted" style={styles.sectionSub}>
           {`${userProfile?.daysPerWeek ?? 4} days a week, ${userProfile?.sessionLengthMinutes ?? 60} minutes a session. Your category, training style, experience, days and equipment are set on the Train tab, which also changes your goal.`}
         </Type>
@@ -352,7 +352,7 @@ export default function ProGoalSetupScreen({ navigation }) {
         {/* Wave A B4: the next check-in is a date, not an abstract future event. Same prefs
             source the check-in screen reads. F-140: the line agrees with the button: saving
             updates the targets, then the summary shows what changed. */}
-        <Type role="detail" tone="muted" style={styles.footerNote}>
+        <Type role="detail" tone="muted" style={displayWeightKg ? styles.footerNoteNext : styles.footerNote}>
           Saving updates your calorie and protein targets straight away, then shows what changed.
           {nextCheckinLabel
             ? ` Your coach adjusts at your next check-in on ${nextCheckinLabel}.`
@@ -411,13 +411,17 @@ const styles = StyleSheet.create({
   scroll: { paddingTop: S.md, paddingBottom: S.xl },
 
   sectionLabelSpaced: { marginTop: S.xl, marginBottom: S.xs },
-  rowsPanel: { marginTop: S.sm },
-  sectionSub: { marginBottom: S.md },
+  // Design audit 2026-12-19 (#105): one rhythm down the form, 24 between sections, 8 from a section's line to its
+  // control. The Dropdown keeps its own 24 under it, so the section after it adds nothing more (it read 48).
+  afterDropdown: { marginTop: 0 },
+  rowsPanel: { marginTop: 0 },
+  sectionSub: { marginBottom: S.sm },
   options: { gap: S.sm },
   option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md },
   optionBody: { flex: 1, minWidth: 0, gap: S.xs },
   optionDetail: { marginTop: S.xs },
-  footerNote: { marginTop: S.lg },
+  footerNote: { marginTop: S.xl },
+  footerNoteNext: { marginTop: S.sm },
   cta: { marginTop: S.xl },
 });
 

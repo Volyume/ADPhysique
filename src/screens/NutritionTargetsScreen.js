@@ -1026,15 +1026,12 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
           {/* The summary of who the numbers are for, with the door to the editable calculator. */}
           {formCollapsed && results ? (
-            <Card radius="md" padding="md" style={styles.collapsedSummary}>
-              <Type role="label">{summaryLine}</Type>
-              <TextAction
-                label="Adjust"
-                icon="settings-outline"
-                onPress={() => setFormCollapsed(false)}
-                accessibilityLabel="Adjust"
-              />
-            </Card>
+            // Design audit 2026-12-19 (#37, #38): the summary is a panel row with the panel's own 16 inset and radius
+            // (it was a 12-inset, 10-radius card a visible 4 px off the cards round it), and "Adjust" is the kit's
+            // compact outlined action at the row's end, not a bare icon and word. It opens the form in place.
+            <NavGroup>
+              <NavRow first label={summaryLine} action="Adjust" onAction={() => setFormCollapsed(false)} />
+            </NavGroup>
           ) : null}
 
           {/* U-C-1: "Set it for me" fast path. Gives a usable daily target from
@@ -1943,7 +1940,6 @@ const styles = StyleSheet.create({
   choiceHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   consentCard: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   consentBody: { flex: 1, minWidth: 0, gap: spacing.md },
-  collapsedSummary: { gap: spacing.sm, alignItems: 'flex-start' },
   resultsSection: { gap: spacing.lg },
   heroCard: { gap: spacing.sm },
   energyChoice: { alignSelf: 'stretch', gap: spacing.xs },

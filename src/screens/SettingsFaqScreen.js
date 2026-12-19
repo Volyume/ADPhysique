@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Text from '../components/Text';
-import { colors, spacing, type } from '../styles/theme';
+import { colors, spacing, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { SettingsPage } from '../components/SettingsPrimitives';
 import CollapsibleSection from '../components/CollapsibleSection';
+import Card from '../components/Card';
 
 // CP-9 (design-usability audit 2026-07-09, coverage-06-competitive-hps.md;
 // ruled D16 in docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md):
@@ -114,30 +115,34 @@ export default function SettingsFaqScreen() {
       <Text style={[styles.intro, live.intro]}>
         Answers to what people ask most. Nothing here needs a connection.
       </Text>
-      <View style={styles.list}>
-        {FAQS.map((item) => (
+      {/* Design audit 2026-12-19 (#95): the same accordion as How your coach decides, so it sits in the same filled
+          panel with the panel's own hairlines, not as bare rows on the page. */}
+      <Card padding="none" style={styles.panel}>
+        {FAQS.map((item, i) => (
           <CollapsibleSection
             key={item.key}
+            first={i === 0}
+            inPanel
             title={item.q}
             body={item.a}
             open={!!openKeys[item.key]}
             onToggle={() => toggle(item.key)}
           />
         ))}
-      </View>
+      </Card>
     </SettingsPage>
   );
 }
 
 const styles = StyleSheet.create({
   intro: { ...type.body, color: colors.textPrimary, marginBottom: spacing.md },
-  list: { gap: spacing.sm },
+  panel: { paddingHorizontal: redesignTokens.space.lg },
 });
 
 // CP-10 batch F (2026-07-11): the frozen `styles` block above stays byte-
 // identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values. `list`
-// is a pure layout key (gap only, no token) and is correctly omitted -- there
+// properties of the matching frozen style, at identical rest values. `panel`
+// is a pure layout key (padding only, no colour) and is correctly omitted -- there
 // is nothing to unfreeze for it. Same pattern as AddCustomFoodScreen.js's
 // buildLiveStyles (batch D).
 function buildLiveStyles(t) {

@@ -22,6 +22,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, ScrollView, RefreshControl, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
+import Type from '../components/Type';
 import BackHeader from '../components/BackHeader';
 import { PageHeader, usePageSide } from '../components/Page';
 import EmptyState from '../components/community/QuietEmpty';
@@ -212,7 +213,8 @@ export default function ChallengeScreen({ navigation, route }) {
     return (
       <View>
         <Band style={styles.summary}>
-          <Text style={[t.type.bodyStrong, { color: t.colors.textPrimary }]}>{c.title}</Text>
+          {/* Design audit 2026-12-19 (#107): the challenge's name in the section role, as on the join screen. */}
+          <Type role="section" accessibilityRole="header">{c.title}</Type>
           <Text style={[t.type.label, secondary]}>
             {[c.gym_name, datesLine(c.starts_on, c.ends_on)].filter(Boolean).join(' · ')}
           </Text>
@@ -266,6 +268,8 @@ export default function ChallengeScreen({ navigation, route }) {
             <BandGap />
             <Band>
               <SectionHeader title={boardTitle(topRows.length)} />
+              {/* Design audit 2026-12-19 (#2, #50): the board is one filled panel, as Your points above. */}
+              <Band panel>
               {topRows.length ? topRows.map((r, i) => (
                 <PersonRow
                   // eslint-disable-next-line react/no-array-index-key
@@ -289,6 +293,7 @@ export default function ChallengeScreen({ navigation, route }) {
                   metricRole="score"
                 />
               ) : null}
+              </Band>
               <Text style={[styles.counts, t.type.bodySm, secondary]}>{countsLine(shownBoard.counts, challenge)}</Text>
             </Band>
           </>
@@ -299,6 +304,7 @@ export default function ChallengeScreen({ navigation, route }) {
             <BandGap />
             <Band>
               <SectionHeader title="Winners" />
+              <Band panel>
               {winners.map((w, i) => (
                 <PersonRow
                   // eslint-disable-next-line react/no-array-index-key
@@ -307,6 +313,7 @@ export default function ChallengeScreen({ navigation, route }) {
                   person={{ user_id: `w${i}`, display_name: w.name, caption: tierLabel(w.tier) }}
                 />
               ))}
+              </Band>
             </Band>
           </>
         ) : null}

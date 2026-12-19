@@ -1,7 +1,7 @@
 import { View, TouchableOpacity, Platform, StyleSheet } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, radius, fontSize, fontWeight, type, fontFamily } from '../../styles/theme';
+import { colors, spacing, radius, fontSize, fontWeight, type, fontFamily, redesignTokens } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { isGoogleIosConfigured } from '../../lib/supabase';
 
@@ -35,7 +35,7 @@ if (Platform.OS === 'ios') {
 // `raised`: one surface up (surface2) for a button that sits on a surface-
 // coloured sheet (the sign-in sheet, D145), where the default surface fill would
 // vanish into its parent.
-export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel = null, raised = false }) {
+export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel = null, raised = false, style }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
   const live = buildLiveStyles(t);
@@ -43,7 +43,7 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
   const showGoogle = Platform.OS !== 'ios' || isGoogleIosConfigured();
   const AppleButton = AppleAuthentication?.AppleAuthenticationButton;
   return (
-    <View style={styles.block}>
+    <View style={[styles.block, style]}>
       {(
         AppleButton ? (
           <View
@@ -103,23 +103,27 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
   );
 }
 
+// Audit #102: Apple, Google and the kit's email Button were 48, 50 and 52 tall.
+// Every provider button is now the main button's one height.
+const BUTTON_HEIGHT = 52;
+
 const styles = StyleSheet.create({
   block: { gap: spacing.sm, marginBottom: spacing.lg },
   btn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-    paddingVertical: spacing.md, borderRadius: radius.lg,
+    minHeight: BUTTON_HEIGHT, borderRadius: radius.lg,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
   },
   btnText: { ...type.bodyStrong, color: colors.textPrimary },
   btnApple: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-    paddingVertical: spacing.md, borderRadius: radius.md, backgroundColor: colors.appleBtnBg,
+    minHeight: BUTTON_HEIGHT, borderRadius: radius.md, backgroundColor: colors.appleBtnBg,
   },
   btnAppleText: { ...type.bodyStrong, color: colors.appleBtnText },
   // The native AppleAuthenticationButton needs an explicit height; match the
   // custom buttons' tap target so the Apple/Google buttons line up.
-  appleNativeWrap: { height: 48 },
-  appleNativeBtn: { width: '100%', height: 48 },
+  appleNativeWrap: { height: BUTTON_HEIGHT },
+  appleNativeBtn: { width: '100%', height: BUTTON_HEIGHT },
   btnDisabled: { opacity: 0.55 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
   dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
@@ -134,10 +138,11 @@ const styles = StyleSheet.create({
 // t.colors so the read stays live like every other token.
 function buildLiveStyles(t) {
   return {
-    btn: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
+    // The redesign draws them with the kit Button's corner too, so the three read as one stack.
+    btn: { borderColor: t.colors.border, backgroundColor: t.colors.surface, ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null) },
     btnRaised: { backgroundColor: t.colors.surface2 },
     btnText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    btnApple: { backgroundColor: t.colors.appleBtnBg },
+    btnApple: { backgroundColor: t.colors.appleBtnBg, ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null) },
     btnAppleText: { ...t.type.bodyStrong, color: t.colors.appleBtnText },
     dividerLine: { backgroundColor: t.colors.border },
     dividerText: { color: t.colors.textMuted },

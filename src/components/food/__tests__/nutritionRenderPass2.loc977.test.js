@@ -191,7 +191,8 @@ describe('N3: paired buttons stack at large text', () => {
   test('the Progress rows of two buttons (Compare and Share, Retake and Use photo, Save and Cancel) read the same pair', () => {
     const photos = read('screens/ProgressPhotosScreen.js');
     expect(photos).toContain("import ButtonPair from '../components/ButtonPair'");
-    expect(photos).toMatch(/<ButtonPair primary=\{compareButton\} secondary=\{shareButton\} \/>/);
+    // Design audit 2026-12-19 (#51): Compare and Share are an equal pair (one width each).
+    expect(photos).toMatch(/<ButtonPair equal primary=\{compareButton\} secondary=\{shareButton\} \/>/);
     expect(photos).toMatch(/<ButtonPair\s+equal\s+primary=\{<Button title="Retake"/);
     const body = read('screens/BodyMetricsScreen.js');
     expect(body).toContain("import ButtonPair from '../components/ButtonPair'");

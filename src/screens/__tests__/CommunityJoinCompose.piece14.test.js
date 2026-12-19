@@ -285,10 +285,12 @@ describe('F-345 / F-353: Join', () => {
     expect(text).not.toMatch(/discover relevant local connections/i);
   });
 
-  test('"Not now" is a text action, not a boxed button', async () => {
+  // Design audit 2026-12-19 (#81): "Not now" was a bare word under a 48 px search field; it is now the kit's
+  // full-width secondary, matching "Use my location" above it.
+  test('"Not now" is the kit secondary, matching the other gym controls', async () => {
     const { tree } = await mountJoin();
     const notNow = tree.root.findAll((n) => n.type === Button && n.props.title === 'Not now')[0];
-    expect(notNow.props.variant).toBe('tertiary');
+    expect(notNow.props.variant).toBe('secondary');
     expect(notNow.props.accessibilityLabel).toBe('Skip choosing a gym for now');
     expect(read('CommunityJoinScreen.js')).not.toMatch(/<Band>\s*<BandBody style=\{styles\.pickBody\}>/);
   });

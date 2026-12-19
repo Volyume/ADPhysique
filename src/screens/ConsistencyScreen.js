@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   // title takes the text colour, not the warning colour.
   deloadTitle: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.xxs },
   deloadSub: { ...type.bodySm, color: colors.textSecondary },
-  sessionsLine: { ...type.body, color: colors.textPrimary },
+  sessionsLine: { ...type.bodySm, color: colors.textSecondary },
 });
 
 // CP-10 batch F (2026-07-11): the frozen `styles` block above stays byte-
@@ -359,6 +359,7 @@ function buildLiveStyles(t) {
     safe: { backgroundColor: t.colors.background },
     deloadTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     deloadSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    sessionsLine: { ...t.type.body, color: t.colors.textPrimary },
+    // Audit #56: a caption under the grid, the same face as the milestone line above it.
+    sessionsLine: { ...t.type.bodySm, color: t.colors.textSecondary },
   };
 }

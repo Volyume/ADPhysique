@@ -63,7 +63,8 @@ describe('titlesNeedOneColumn (pure)', () => {
   test('a title that no longer fits half a card at the drawn size means one column', () => {
     const widest = Math.max(...ARCHETYPE_OPTIONS.map((o) => textWidth(o.label, size)));
     // A grid exactly wide enough for the widest title in a half card keeps two columns; one dp less does not.
-    const need = (widest + 2 * (8 + 1)) / 0.48;
+    // Audit #104: a half card is half the grid less the 8 gap, with an 8 inset and a 1 edge each side.
+    const need = 2 * (widest + 2 * (8 + 1)) + 8;
     expect(titlesNeedOneColumn(need + 2, size, 1)).toBe(false);
     expect(titlesNeedOneColumn(need - 20, size, 1)).toBe(true);
   });

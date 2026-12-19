@@ -40,7 +40,9 @@ describe('Eat meal-card polish', () => {
     expect((MEAL_SECTION.match(/title="Add"/g) || []).length).toBe(1);
     expect(MEAL_SECTION).toContain('accessibilityLabel={`Add food to ${slot.label}`}');
     expect(MEAL_SECTION).toContain('style={styles.addFood}');
-    expect(MEAL_SECTION).toContain('addFood: { flexShrink: 0, minHeight: pv.hit.min }');
+    // RE-PINNED (design audit 2026-12-19, #18): the add-food button keeps its no-shrink 48 dp box and now also sits in
+    // the chevron column of the rows above it (the inline glyph's own inset).
+    expect(MEAL_SECTION).toContain('addFood: { flexShrink: 0, minHeight: pv.hit.min, marginRight: Math.round((pv.iconRole.inline * 9) / 24) }');
     expect(MEAL_SECTION).not.toContain('style={styles.shortcutButton}');
     expect(MEAL_SECTION).not.toContain('accessibilityLabel={`Add saved meal to ${slot.label}`}');
     expect(MEAL_SECTION).not.toContain('accessibilityLabel={`Scan barcode for ${slot.label}`}');

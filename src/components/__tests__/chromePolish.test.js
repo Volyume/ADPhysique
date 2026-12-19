@@ -62,12 +62,15 @@ describe('shared chrome polish', () => {
     expect(flatten(tree.root.findByProps({ accessibilityLabel: 'Go back' }).props.style).minWidth).toBe(touchTarget.minimum);
   });
 
+  // Design audit 2026-12-19 (#43): one modal header, the left title and the cross with no rule under it, the same
+  // quiet language as BackHeader above.
   test('ModalHeader uses the same quiet divider language', () => {
     let tree;
     act(() => { tree = create(<ModalHeader title="Choose date" onClose={() => {}} />); });
     const title = tree.root.findAllByType(Text).find((node) => node.props.children === 'Choose date');
     const header = title.parent;
-    expect(flatten(header.props.style).borderBottomColor).toBe(colors.borderSubtle);
+    expect(flatten(header.props.style).borderBottomWidth).toBeUndefined();
+    expect(flatten(header.props.style).justifyContent).toBe('space-between');
     expect(flatten(tree.root.findByProps({ accessibilityLabel: 'Close' }).props.style).width).toBe(touchTarget.minimum);
   });
 

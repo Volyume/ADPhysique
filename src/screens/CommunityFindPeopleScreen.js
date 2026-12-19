@@ -33,7 +33,7 @@ import EntryRow from '../components/community/EntryRow';
 import Band, { BandGap } from '../components/community/Band';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
-import { spacing } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import {
   doorsFor, doorLine, doorZeroState, findPeople, hasProfile, COMMUNITY_DISCIPLINE_LABELS,
 } from '../lib/community';
@@ -231,15 +231,27 @@ export default function CommunityFindPeopleScreen({ navigation }) {
           // The doors are one group of hairline rows; "People you might know"
           // is the second group, a gap apart, and starts without a hairline.
           const startsGroup = index === 0 || item.mode === 'might_know';
+          const endsGroup = index === doors.length - 1 || doors[index + 1]?.mode === 'might_know';
+          // Design audit 2026-12-19 (#2): each group of doors is one filled panel (r12, 16 inset), as on every tab.
+          // The list is virtualised, so each row draws its own slice of the panel.
           return (
             <View>
               {index > 0 && item.mode === 'might_know' ? <BandGap /> : null}
-              <DoorRow
-                first={startsGroup}
-                door={item}
-                count={counts[item.mode] ?? null}
-                onPress={() => openDoor(item)}
-              />
+              <View
+                style={[
+                  styles.slice,
+                  { backgroundColor: t.colors.surface },
+                  startsGroup && styles.sliceFirst,
+                  endsGroup && styles.sliceLast,
+                ]}
+              >
+                <DoorRow
+                  first={startsGroup}
+                  door={item}
+                  count={counts[item.mode] ?? null}
+                  onPress={() => openDoor(item)}
+                />
+              </View>
             </View>
           );
         }}
@@ -270,5 +282,8 @@ export default function CommunityFindPeopleScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  slice: { paddingHorizontal: redesignTokens.space.lg },
+  sliceFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  sliceLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   explain: { marginTop: spacing.lg },
 });

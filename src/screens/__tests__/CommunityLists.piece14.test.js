@@ -360,12 +360,13 @@ describe('EmptyState actions never run past the page (clip check, 2.0x text)', (
 
 // A post row inside the kit page took its own 16 dp gutter on top of the page side, so feed and Recent
 // posts sat 16 dp inside every other row (LOC-871). Pinned at the producer.
-describe('PostRow pays no gutter of its own inside the page', () => {
-  test('the body is flush inside a page and keeps its gutter outside one', () => {
+// Design audit 2026-12-19 (#83): a post's body keeps one inset everywhere, the same as its header row, instead of
+// going flush inside a page (which put it against the preview panel's edge).
+describe('PostRow keeps one body inset', () => {
+  test('the body has no page-dependent flush variant', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../components/community/PostRow.js'), 'utf8');
-    expect(src).toMatch(/useInPage\(\)/);
-    expect(src).toMatch(/inPage && styles\.bodyFlush/);
-    expect(src).toMatch(/bodyFlush: \{ paddingHorizontal: 0 \}/);
+    expect(src).not.toMatch(/bodyFlush/);
+    expect(src).toMatch(/styles\.body\b/);
   });
 });
 

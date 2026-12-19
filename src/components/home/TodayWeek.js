@@ -71,10 +71,18 @@ export function TodayCoaching({ latestReview, nextCheckIn, block = null, brief =
   const [briefOpen, setBriefOpen] = useState(false);
   if (!latestReview && !nextCheckIn && !block) return null;
   const briefHere = !!(brief && latestReview);
+  const rows = !!(latestReview || nextCheckIn);
   return (
     <View testID="today-coaching">
-      <SectionHeader title="Coaching" linkLabel={block?.line} onLinkPress={block?.onPress} />
-      {latestReview || nextCheckIn ? (
+      {/* Design audit 2026-12-19 (#10): with no review and no check-in, the block line was the heading's link with
+          nothing under the heading. It is then the section's one row instead, the same door. */}
+      <SectionHeader title="Coaching" linkLabel={rows ? block?.line : undefined} onLinkPress={rows ? block?.onPress : undefined} />
+      {!rows && block ? (
+        <TodayPanel style={styles.underHead}>
+          <TodayRow first inPanel label={block.line} onPress={block.onPress} testID="today-coaching-block" />
+        </TodayPanel>
+      ) : null}
+      {rows ? (
       <TodayPanel style={styles.underHead}>
       {latestReview ? <TodayRow first inPanel label="Latest review" detail={latestReview.date} onPress={briefHere ? () => setBriefOpen(true) : latestReview.onPress} testID="today-latest-review" /> : null}
       {nextCheckIn && nextCheckIn.open ? (

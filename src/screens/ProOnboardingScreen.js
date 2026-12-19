@@ -3402,7 +3402,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
               // themselves, each of which is labelled optional.
               // RC-7 (D96, Review C): single-group step, so no group title.
             >
-              <View style={styles.section} onLayout={markY('phase')}>
+              <View style={styles.dropdownSection} onLayout={markY('phase')}>
                 <Dropdown
                   label="What are you focused on right now?"
                   hint="This drives your calorie target and how your plan is built."
@@ -3418,7 +3418,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
               {/* Secondary, optional, only matters for competitive lifters
                   chasing a specific physique category. Defaults to 'general'
                   (balanced volume) for everyone else. */}
-              <View style={styles.section}>
+              <View style={styles.dropdownSection}>
                 <Dropdown
                   label="Competing in a category? (optional)"
                   hint="Only if you are chasing a competitive physique. It biases the plan towards the muscles that category is judged on."
@@ -4056,6 +4056,9 @@ const styles = StyleSheet.create({
   // Sections / inputs
   section: { marginBottom: spacing.xl },
   sectionLast: { marginBottom: 0 },
+  // Audit #104: a Dropdown already carries its own 24 below, so the section
+  // round it adds none (it used to stack to a 48 to 50 px gap between fields).
+  dropdownSection: {},
   // Step 5, Your gym (CR-15): the picked-gym row, the four-rules card and
   // the second action, all on theme tokens.
   gymRow: {

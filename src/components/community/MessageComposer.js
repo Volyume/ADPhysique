@@ -59,7 +59,7 @@ export default function MessageComposer({
 
   return (
     <View style={[styles.composer, {
-      borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: pageSide ?? spacing.lg,
+      borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background, paddingHorizontal: pageSide ?? t.screenPadding,
     }]}
     >
       <View style={styles.field}>
@@ -80,11 +80,12 @@ export default function MessageComposer({
         ) : null}
       </View>
       {/* sweep-allow disabled-no-reason: Send is dimmed while the field above it is empty, which is the reason, in view */}
+      {/* Design audit 2026-12-19 (#82): Send is the field's height (48), not a 36 px compact beside a 50 px well. */}
       <Button
         variant="secondary"
         title="Send"
-        size="sm"
         fullWidth={false}
+        style={styles.send}
         onPress={send}
         disabled={!trimmed || disabled}
         loading={sending}
@@ -103,5 +104,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   field: { flex: 1, gap: spacing.xxs },
+  send: { minHeight: touchTarget.minimum },
   count: { textAlign: 'right' },
 });

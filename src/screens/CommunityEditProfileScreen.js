@@ -554,10 +554,10 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                       })}
                     />
                   ) : (
+                    // Audit: the same full-width secondary as "Use my location" above it, on both
+                    // profile screens (it was a compact secondary here and a tertiary on the other).
                     <Button
                       variant="secondary"
-                      size="sm"
-                      fullWidth={false}
                       title="Add another gym"
                       onPress={() => setAddingOtherGym(true)}
                       accessibilityLabel="Add another gym"
@@ -665,13 +665,14 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
 
 // D221 V5: the avatar picker sits at the profile hero size, with a 48 dp
 // target around each mark.
-const AVATAR_PICK = 56;
+// Design audit 2026-12-19 (#80): six presets on ONE row at 360 wide (6 x 48 + 5 gaps fits 328), never five and an orphan.
+const AVATAR_PICK = 48;
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2 },
-  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
   preset: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   noteBody: { paddingBottom: spacing.md, paddingTop: spacing.xs },
   actionsBody: { paddingTop: spacing.md },

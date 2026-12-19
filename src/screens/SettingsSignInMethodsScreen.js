@@ -107,7 +107,9 @@ export default function SettingsSignInMethodsScreen({ navigation }) {
               icon={ICONS[m]}
               label={METHOD_LABELS[m]}
               sub={on ? (removable ? 'You can sign in this way. Tap to remove.' : 'You can sign in this way. It is your only way in, so it cannot be removed.') : 'Tap to add.'}
-              showArrow={false}
+              // Design audit 2026-12-19 (#96): a method you can add is a row that goes somewhere, so it carries the
+              // chevron every such row has; a method already on (remove, or nothing to do) stays without one.
+              showArrow={!on}
               destructive={removable}
               onPress={on ? (removable ? () => remove(m) : undefined) : () => add(m)}
             />

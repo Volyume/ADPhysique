@@ -262,8 +262,8 @@ export default function PrivacyPolicyBody() {
         </Body>
         <Body>
           If you are in the European Economic Area or United Kingdom, you have additional rights under GDPR,
-          including the right to access, rectify, port, or erase your personal data. Contact us at
-          support@volyume.app to exercise these rights.
+          including the right to access, rectify, port, or erase your personal data. To exercise these
+          rights, contact us at:{'\n'}support@volyume.app
         </Body>
       </Section>
 

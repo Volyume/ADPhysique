@@ -51,7 +51,6 @@ import { todayLocalKey, localDayKey } from '../../lib/dayKey';
 import { formatNumber, formatWithUnit, kg, kgByReps, loadTotal, toStoredKg } from '../../lib/format';
 import { postTimeLabel } from '../../lib/community/postTime';
 import { respectFailureLine } from '../../lib/community/restriction';
-import { useInPage } from './pageContext';
 
 const AVATAR = 36;
 const RING = 10;
@@ -165,7 +164,6 @@ export default function PostRow({
 }) {
   const t = useTheme();
   // Inside the kit page the page token pays the side once (LOC-871); outside it the row keeps its own gutter.
-  const inPage = useInPage();
   const toast = useToast();
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   const viewerUnits = useAppStore((s) => s.units) === 'lbs' ? 'lbs' : 'kg';
@@ -244,7 +242,9 @@ export default function PostRow({
       accessible={false}
       style={{ backgroundColor: t.colors.surface }}
     >
-      <View style={[styles.body, inPage && styles.bodyFlush]}>
+      {/* Design audit 2026-12-19 (#83): the surface band always pays the panel's 16 inset, in a page too; flush text
+          sat on the very edge of its own grey. */}
+      <View style={styles.body}>
         <View style={styles.identity}>
           <Pressable
             style={styles.avatarWrap}
@@ -342,7 +342,6 @@ export default function PostRow({
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  bodyFlush: { paddingHorizontal: 0 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   avatarWrap: { width: AVATAR, height: AVATAR },
   // sweep-allow container-border: the ring that sets the trained-today dot off its avatar (a mark outline, not a container)

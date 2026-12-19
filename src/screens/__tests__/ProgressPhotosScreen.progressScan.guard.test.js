@@ -240,7 +240,8 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
   test('the Earlier sets controls are the shared segmented control and one tertiary date action, no loose chips (LOC-867)', () => {
     expect(SCREEN).toMatch(/<SegmentedControl[\s\S]*?accessibilityLabel="Photo library view"/);
     expect(SCREEN).toMatch(/<SegmentedControl[\s\S]*?accessibilityLabel="Photo library sort order"/);
-    expect(SCREEN).toMatch(/title=\{rangeLabel\}[\s\S]*?variant="tertiary"/);
+    // Design audit 2026-12-19 (#53): the one date action is a row in the panel (sub = the range), not a bare tertiary.
+    expect(SCREEN).toMatch(/label="Dates"[\s\S]*?sub=\{rangeLabel\}/);
     expect(SCREEN).not.toMatch(/segmentTrack|libraryControls|dateButton/);
     expect(SCREEN).not.toMatch(/filterChipActive/);
     expect(SCREEN).not.toMatch(/sortChip/);

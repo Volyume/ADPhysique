@@ -252,7 +252,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
 
         {(goalChanged || phaseChanged) && (
           <>
-            <SectionLabel style={styles.sectionLabelSpacing}>Training</SectionLabel>
+            <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>Training</SectionLabel>
             {goalChanged && (
               <ChangeCard
                 icon="coach"
@@ -276,7 +276,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
 
         {(kcalChanged || macrosChanged || approachChanged) && (
           <>
-            <SectionLabel style={styles.sectionLabelSpacing}>Nutrition</SectionLabel>
+            <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>Nutrition</SectionLabel>
 
             {kcalChanged && (
               <ChangeCard
@@ -315,7 +315,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
           </>
         )}
 
-        <SectionLabel style={styles.sectionLabelSpacing}>What happens next</SectionLabel>
+        <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>What happens next</SectionLabel>
         <Card style={styles.nextCard}>
           <NextLine>
             {planOnTrain

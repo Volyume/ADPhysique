@@ -437,6 +437,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             onGoogle={() => handleOAuth('google')}
             disabled={loading}
             raised
+            style={styles.oauth}
           />
         ) : null}
         {/* Founder ruling (Batch 4, item 2): no remote switch and no account
@@ -613,6 +614,9 @@ const styles = StyleSheet.create({
   noticeText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
   noticeActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
   emailForm: { gap: spacing.md },
+  // Audit #102: one 12 gap through Apple, Google and email (the sheet's own gap);
+  // it was 8, then 28 where the block's trailing margin stacked on it.
+  oauth: { gap: spacing.md, marginBottom: 0 },
   // Text actions: no pill, a full touch target, the accent only on the verb.
   textAction: { minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   textActionLabel: { ...type.bodySm, color: colors.textSecondary, textAlign: 'center' },

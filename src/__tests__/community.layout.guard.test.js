@@ -128,7 +128,9 @@ describe('the Hub band sections (approved layout, LOC-871)', () => {
     expect(band).toMatch(/panel = false/);
     expect(band).toMatch(/return inPage \? 0 : t\.screenPadding/);
     const hub = code(read('src/screens/CommunityHubScreen.js'));
-    expect(hub).not.toMatch(/<Band[^>]*\bpanel\b/);
+    // Design audit 2026-12-19 (#2): the Hub's row groups are the opt-in panel (filled, r12, 16 inset) like every
+    // other tab; the default Band above stays flat for the section rhythm.
+    expect(hub).toMatch(/<Band[^>]*\bpanel\b/);
     expect(/<Band[\s>]/.test(hub)).toBe(true);
     expect(hub).toMatch(/listContent\(/);
   });

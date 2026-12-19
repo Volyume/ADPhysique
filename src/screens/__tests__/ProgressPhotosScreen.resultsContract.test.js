@@ -255,7 +255,8 @@ describe('the hide-exact control (F-261)', () => {
 
   test('under the withhold the control is not drawn', async () => {
     const tree = await render([scan('s-supp2', { ts: TS, tier: 'high', score: 61 })], { suppressed: true });
-    expect(tree.root.findAll((n) => n.props?.testID === 'photo-hide-exact-toggle')).toHaveLength(0);
+    // RE-POINTED (design audit 2026-12-19, #53): the control is a NavRow now, found by its spoken name either way.
+    expect(tree.root.findAll((n) => /weight and confidence on your photo sets/.test(n.props?.accessibilityLabel || ''))).toHaveLength(0);
   });
 });
 

@@ -38,16 +38,17 @@ import { designRole } from '../styles/designRole';
 // "md"; the redesign takes the Button default.
 function EmptyActions({
   containerStyle, size, stretch, actionLabel, onAction, actionAccessibilityLabel, busy,
-  secondaryLabel, onSecondary, secondaryAccessibilityLabel,
+  secondaryLabel, onSecondary, secondaryAccessibilityLabel, quiet = false,
 }) {
   if (!actionLabel && !secondaryLabel) return null;
   return (
     <View style={containerStyle}>
       {actionLabel && onAction && (
-        <Button title={actionLabel} onPress={onAction} size={size} fullWidth={!!stretch} accessibilityLabel={actionAccessibilityLabel} loading={busy} />
+        <Button title={actionLabel} onPress={onAction} variant={quiet ? 'secondary' : 'primary'} tick={quiet ? true : undefined} size={size} fullWidth={!!stretch} accessibilityLabel={actionAccessibilityLabel} loading={busy} />
       )}
+      {/* sweep-allow competing-primary: the second action is outlined, or the quiet text action when the first is outlined; never a second filled button */}
       {secondaryLabel && onSecondary && (
-        <Button title={secondaryLabel} onPress={onSecondary} variant="secondary" size={size} fullWidth={false} accessibilityLabel={secondaryAccessibilityLabel} />
+        <Button title={secondaryLabel} onPress={onSecondary} variant={quiet ? 'tertiary' : 'secondary'} size={size} fullWidth={false} accessibilityLabel={secondaryAccessibilityLabel} />
       )}
     </View>
   );
@@ -82,7 +83,10 @@ export default function EmptyState({
     // dashed ghost box. A ghost (a "this is what it will look like" prompt)
     // keeps its dismiss control but drops the box. The main action is the
     // screen's one charcoal button; a second action is the outlined one.
-    const title_ = designRole('pageTitle', t.colors.textPrimary);
+    // Design audit 2026-12-19 (#46): one empty-state form app-wide, and it sits under the screen's own 24 px title, so
+    // its headline is the 15 semibold row label (a second 24 px headline read as a second page), then the one muted
+    // line, then at most one outlined action (the screen's one filled button stays the screen's).
+    const title_ = designRole('labelStrong', t.colors.textPrimary);
     const text_ = designRole('sub', t.colors.textMuted);
     return (
       <View style={[styles.designWrap, compact && styles.designWrapCompact]}>
@@ -96,6 +100,7 @@ export default function EmptyState({
         <EmptyActions
           containerStyle={[styles.designActions, stretch && styles.designActionsStretch]}
           stretch={stretch}
+          quiet
           actionLabel={actionLabel} onAction={onAction} actionAccessibilityLabel={actionAccessibilityLabel} busy={busy}
           secondaryLabel={secondaryLabel} onSecondary={onSecondary} secondaryAccessibilityLabel={secondaryAccessibilityLabel}
         />

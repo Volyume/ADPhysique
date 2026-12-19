@@ -799,7 +799,8 @@ export default function HowYouTrainAddScreen() {
       <ToastSlot inline navigation={navigation} />
 
       {/* The footer: one primary action, always in the thumb zone. */}
-      <View style={[styles.footer, { borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background }]}>
+      {/* Design audit 2026-12-19 (#71): the footer's button sits on the page gutter (24, 16 at 360), as the content. */}
+      <View style={[styles.footer, { paddingHorizontal: t.screenPadding, borderTopColor: t.colors.borderSubtle, backgroundColor: t.colors.background }]}>
         {footerFor({
           step, draft, plan, busy, showLines, t,
           onNext: goNext, onSave, onAgreeAndSave, onLeave: confirmLeave,

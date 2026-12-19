@@ -879,7 +879,7 @@ export default function CommunityHubScreen({ navigation, route }) {
       </View>
     ) : (
       <View>
-        <Card padding="md" style={styles.hero}>
+        <Card style={styles.hero}>
           <Type role="section" accessibilityRole="header">See what people are training</Type>
           <Type role="sub" tone="muted">
             See who is training around you, keep up with friends, give respect.
@@ -913,8 +913,8 @@ export default function CommunityHubScreen({ navigation, route }) {
   // people at other gyms); a code reaches the join screen through its link.
   const challengeBand = (challengeRows.length || gymInvite) ? (
     <>
-      <Band>
-        <SectionHeader title="Challenge" />
+      <SectionHeader title="Challenge" />
+      <Band panel>
         {challengeRows.map((c, i) => (
           <EntryRow
             key={c.id}
@@ -942,11 +942,6 @@ export default function CommunityHubScreen({ navigation, route }) {
   const sortLabel = SORT_LABELS[sort] ?? SORT_LABELS.newest;
   const scopeLabel = (SCOPES.find((x) => x.key === scope) ?? SCOPES[0]).label;
 
-  // A member with posts on screen has the inbox rows above them: the feed is a
-  // paged list whose foot is never reached. With nothing posted (the approved
-  // empty feed) they sit under the empty line, as the approved render has them.
-  const inboxAtTop = posts.length > 0;
-
   const feedHeader = (
     <View>
       {notices}
@@ -973,7 +968,8 @@ export default function CommunityHubScreen({ navigation, route }) {
           with the four scopes and the two sorts, then the one grey well that
           opens the "Share something" sheet. */}
       {joined ? (
-        <Band>
+        // Design audit 2026-12-19 (#2): the two feed doors share one filled panel, as every other tab's rows do.
+        <Band panel>
           <EntryRow
             first
             icon="settings"
@@ -982,20 +978,17 @@ export default function CommunityHubScreen({ navigation, route }) {
             onPress={() => setSortOpen(true)}
             accessibilityLabel={`Showing ${scopeLabel}, ${sortLabel.toLowerCase()} first. Change what you see`}
           />
-          <Card padding="none" style={styles.well}>
-            <EntryRow
-              first
-              title="Share something from your training"
-              onPress={() => setComposeOpen(true)}
-              accessibilityLabel="Share something from your training"
-            />
-          </Card>
+          <EntryRow
+            icon="create-outline"
+            title="Share something from your training"
+            onPress={() => setComposeOpen(true)}
+            accessibilityLabel="Share something from your training"
+          />
         </Band>
       ) : browsing ? (
         // F-341: the second door, only once the hero has been put away.
-        <Band><JoinToInteractRow onPress={() => navigation.navigate('CommunityJoin')} /></Band>
+        <Band panel><JoinToInteractRow onPress={() => navigation.navigate('CommunityJoin')} /></Band>
       ) : null}
-      {inboxAtTop ? inboxRows : null}
     </View>
   );
 
@@ -1035,7 +1028,6 @@ export default function CommunityHubScreen({ navigation, route }) {
       <SkeletonPostRow />
       <SkeletonPostRow />
       <SkeletonPostRow />
-      {inboxRows}
     </View>
   ) : failed ? (
     // A read that did not answer is never reported as an empty community.
@@ -1050,7 +1042,7 @@ export default function CommunityHubScreen({ navigation, route }) {
         onSecondary={() => load()}
         secondaryAccessibilityLabel="Try loading Community again"
       />
-      {inboxRows}
+      {joined ? null : inboxRows}
     </View>
   ) : (
     <View>
@@ -1067,7 +1059,7 @@ export default function CommunityHubScreen({ navigation, route }) {
           />
         ) : null}
       </View>
-      {inboxRows}
+      {joined ? null : inboxRows}
     </View>
   );
 
@@ -1123,7 +1115,7 @@ export default function CommunityHubScreen({ navigation, route }) {
       {/* D231: no search well (the header glyph opens the same search) and no
           Requests row (follow and connection requests are listed under the
           bell, CommunityActivity, which also carries their dot). */}
-      <Band>
+      <Band panel>
         <EntryRow
           first
           icon="community"
@@ -1133,27 +1125,31 @@ export default function CommunityHubScreen({ navigation, route }) {
         />
       </Band>
       <BandGap />
-      <Band>
-        <SectionHeader title="Your gym" />
-        {summaryLoading ? (
-          <SkeletonPersonRow />
-        ) : gymCohort ? (
-          cohortRow(gymCohort)
-        ) : !me?.profile?.gym_label ? (
-          <EntryRow
-            first
-            icon="calendar"
-            title="Set your gym"
-            subtitle="See who trains there"
-            onPress={() => navigation.navigate('CommunityEditProfile')}
-          />
-        ) : null}
-      </Band>
+      {summaryLoading || gymCohort || !me?.profile?.gym_label ? (
+        <>
+          <SectionHeader title="Your gym" />
+          <Band panel>
+            {summaryLoading ? (
+              <SkeletonPersonRow />
+            ) : gymCohort ? (
+              cohortRow(gymCohort)
+            ) : (
+              <EntryRow
+                first
+                icon="location-outline"
+                title="Set your gym"
+                subtitle="See who trains there"
+                onPress={() => navigation.navigate('CommunityEditProfile')}
+              />
+            )}
+          </Band>
+        </>
+      ) : null}
       {summaryLoading || disciplineCohorts.length ? (
         <>
           <BandGap />
-          <Band>
-            <SectionHeader title="Disciplines" />
+          <SectionHeader title="Disciplines" />
+          <Band panel>
             {summaryLoading ? (
               <SkeletonPersonRow />
             ) : disciplineCohorts.map(cohortRow)}
@@ -1163,8 +1159,8 @@ export default function CommunityHubScreen({ navigation, route }) {
       {areaCohorts.length ? (
         <>
           <BandGap />
-          <Band>
-            <SectionHeader title="Near you" />
+          <SectionHeader title="Near you" />
+          <Band panel>
             {areaCohorts.map(cohortRow)}
           </Band>
         </>
@@ -1198,8 +1194,8 @@ export default function CommunityHubScreen({ navigation, route }) {
       ) : null}
       {!(groups.length === 0 && isMinor) && !groupsEmpty ? (
         <>
-          <Band>
-            <SectionHeader title="My groups" />
+          <SectionHeader title="My groups" />
+          <Band panel>
             {summaryLoading ? (
               <SkeletonPersonRow />
             ) : groups.length ? (
@@ -1226,8 +1222,8 @@ export default function CommunityHubScreen({ navigation, route }) {
       ) : null}
       {visibleInvites.length ? (
         <>
-          <Band>
-            <SectionHeader title="Invites" />
+          <SectionHeader title="Invites" />
+          <Band panel>
             {visibleInvites.map((g, i) => (
               <EntryRow
                 key={g.id}
@@ -1264,7 +1260,7 @@ export default function CommunityHubScreen({ navigation, route }) {
           <BandGap />
         </>
       ) : null}
-      <Band>
+      <Band panel>
         {!isMinor && !groupsEmpty ? (
           <EntryRow
             first
@@ -1289,7 +1285,7 @@ export default function CommunityHubScreen({ navigation, route }) {
 
   const youSegment = joined ? (
     <>
-      <Band>
+      <Band panel>
         <PersonRow
           person={myProfilePerson}
           title="My profile"
@@ -1313,8 +1309,8 @@ export default function CommunityHubScreen({ navigation, route }) {
       <BandGap />
       {host ? (
         <>
-          <Band>
-            <SectionHeader title="Host" trailing={{ label: 'Not now', onPress: dismissHost }} />
+          <SectionHeader title="Host" trailing={{ label: 'Not now', onPress: dismissHost }} />
+          <Band panel>
             <PersonRow
               person={{ ...host, caption: hostCaption(host) }}
               onPress={() => navigation.navigate('CommunityProfile', { handle: host.handle })}
@@ -1351,7 +1347,11 @@ export default function CommunityHubScreen({ navigation, route }) {
           <BandGap />
         </>
       ) : null}
-      <Band>
+      {/* Design audit 2026-12-19 (#3): Messages and Notifications have ONE home, here on You, in place of a copy at
+          the foot of every segment. */}
+      {inboxRows}
+      <BandGap />
+      <Band panel>
         <EntryRow
           first
           title="Followers and connections"
@@ -1388,7 +1388,7 @@ export default function CommunityHubScreen({ navigation, route }) {
       {notices}
       {!joined ? hero : null}
       {content}
-      {inboxRows}
+      {joined ? null : inboxRows}
     </ScrollView>
   );
 
@@ -1468,8 +1468,6 @@ const styles = StyleSheet.create({
   heroActions: { gap: spacing.xs, paddingTop: spacing.sm },
   browsingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.sm },
   browsingLine: { flex: 1 },
-  // The approved compose well: one borderless grey panel holding one hairline row.
-  well: { marginTop: spacing.md, paddingHorizontal: spacing.md },
   scopeEmpty: { paddingTop: spacing.lg, paddingBottom: spacing.sm, alignItems: 'stretch', gap: spacing.md },
   trainWith: { alignItems: 'stretch', gap: spacing.sm, paddingBottom: spacing.lg },
   note: { paddingBottom: spacing.sm },

@@ -244,19 +244,26 @@ describe('the header and the inbox rows (item 32)', () => {
     expect(flattenText(view.tree.toJSON())).toContain('Community');
   });
 
-  test('Messages and Notifications are labelled rows under every segment', async () => {
+  // Design audit 2026-12-19 (#3): the inbox rows were repeated at the foot of all four segments (4 copies of the
+  // same two rows). A member now has them once, on You; the other segments no longer repeat them.
+  test('Messages and Notifications are labelled rows with one home, on You', async () => {
     for (const segment of ['feed', 'people', 'groups', 'you']) {
       withMarks();
       const view = await render({ segment });
       const labels = labelsOf(view);
-      expect(labels).toContain('Messages');
-      expect(labels).toContain('Notifications');
+      if (segment === 'you') {
+        expect(labels).toContain('Messages');
+        expect(labels).toContain('Notifications');
+      } else {
+        expect(labels).not.toContain('Messages');
+        expect(labels).not.toContain('Notifications');
+      }
     }
   });
 
   test('nothing new: no count and no dot anywhere, and the spoken labels are the plain names', async () => {
     withMarks();
-    const view = await render();
+    const view = await render({ segment: 'you' });
     expect(countBadges(view)).toBe(0);
     expect(labelsOf(view)).toEqual(expect.arrayContaining(['Messages', 'Notifications']));
     expect(labelsOf(view).some((l) => /unread|new activity/.test(l))).toBe(false);
@@ -264,7 +271,7 @@ describe('the header and the inbox rows (item 32)', () => {
 
   test('unread messages and new activity: a count on Messages, a dot on Notifications, both spoken', async () => {
     withMarks({ unseen: 4, activity: 2 });
-    const view = await render();
+    const view = await render({ segment: 'you' });
     const labels = labelsOf(view);
     expect(labels).toContain('Messages, 4 unread');
     expect(labels).toContain('Notifications, new activity');
@@ -273,7 +280,7 @@ describe('the header and the inbox rows (item 32)', () => {
 
   test('the rows open Messages and Notifications', async () => {
     withMarks();
-    const view = await render();
+    const view = await render({ segment: 'you' });
     await press(view, 'Messages');
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityConversations');
     await press(view, 'Notifications');

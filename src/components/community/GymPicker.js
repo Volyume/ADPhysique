@@ -61,7 +61,6 @@ import {
 import * as deviceLocation from '../../lib/deviceLocation';
 
 // D221 V9: the search field is a well, 44 dp tall.
-const WELL_HEIGHT = 44;
 const DEBOUNCE_MS = 250;
 const MIN_QUERY = 2;
 const NEAR_LIMIT = 40;
@@ -296,7 +295,6 @@ export default function GymPicker({
       {locationAvailable && locateError !== 'denied' ? (
         <Button
           variant="secondary"
-          size="sm"
           icon="navigate-outline"
           title="Use my location"
           loading={locating}
@@ -322,7 +320,6 @@ export default function GymPicker({
         placeholder={placeholder}
         accessibilityLabel={accessibilityLabel}
         loading={loading}
-        style={{ minHeight: WELL_HEIGHT, backgroundColor: t.colors.background, borderColor: t.colors.borderSubtle }}
       />
       {postcodeHit && postcodeHit.kind !== 'none' ? (
         <Chip

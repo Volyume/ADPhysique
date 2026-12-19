@@ -153,11 +153,11 @@ export default function AvoidedMovementsScreen({ navigation }) {
           reach it. It scrolls now, on the same content padding the Settings
           family uses. */}
       <ScrollView contentContainerStyle={[styles.list, { paddingHorizontal: t.screenPadding }]}>
+        {/* Design audit 2026-12-19 (#76): full width, as Manage records' and Train's outline buttons. */}
         <Button
           variant="secondary"
           title="Add a movement to avoid"
           icon="add"
-          fullWidth={false}
           onPress={() => { setAdding(null); setAddOpen(true); }}
           accessibilityLabel="Add a movement to avoid"
         />

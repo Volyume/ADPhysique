@@ -1057,9 +1057,9 @@ function SectionNote({ children }) {
 }
 
 const local = StyleSheet.create({
-  intro: { paddingHorizontal: spacing.sm, paddingTop: spacing.sm },
+  intro: { paddingTop: spacing.sm },
   // A held or shifted weigh-in note sits inside the panel under its switch row, on the panel's own side padding.
   heldNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  sectionNote: { paddingHorizontal: spacing.sm, paddingTop: spacing.xs },
-  bottomNote: { paddingHorizontal: spacing.sm, paddingTop: spacing.lg },
+  sectionNote: { paddingTop: spacing.xs },
+  bottomNote: { paddingTop: spacing.lg },
 });

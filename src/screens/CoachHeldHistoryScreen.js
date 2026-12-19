@@ -245,10 +245,17 @@ export default function CoachHeldHistoryScreen({ navigation }) {
           />
         )}
 
+        {/* Design audit 2026-12-19 (#36): the count heads the list it counts, instead of trailing it as an orphan line. */}
+        {totalDecisions > 0 && (
+          <Type role="detail" tone="muted" style={styles.count}>
+            {totalDecisions} decision{totalDecisions !== 1 ? 's' : ''} across {weeks.length} week{weeks.length !== 1 ? 's' : ''}
+          </Type>
+        )}
+
         {weeks.map((week, wi) => {
           const rows = buildDecisionRows(week, pairs, energyUnit);
           return (
-            <Card key={week.weekStart ?? wi} padding="md" style={styles.week}>
+            <Card key={week.weekStart ?? wi} padding="lg" style={styles.week}>
               {/* F-139: the week header is the way into that week's decision, so
                   the Coach home's old direct door to a past decision is kept. */}
               <NavRow
@@ -285,12 +292,6 @@ export default function CoachHeldHistoryScreen({ navigation }) {
           );
         })}
 
-        {totalDecisions > 0 && (
-          <Type role="detail" tone="muted" style={styles.footer}>
-            {totalDecisions} decision{totalDecisions !== 1 ? 's' : ''} across {weeks.length} week{weeks.length !== 1 ? 's' : ''}
-          </Type>
-        )}
-
         {/* F-122: the third door to the methodology page, for a reader who has just
             seen what stayed the same and wants to know why. */}
         <View style={styles.methodology}>
@@ -318,6 +319,6 @@ const styles = StyleSheet.create({
   decisionRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.sm, paddingVertical: S.md },
   decisionCopy: { flex: 1, minWidth: 0 },
   decisionDetail: { marginTop: S.xs },
-  footer: { marginTop: S.lg },
+  count: { marginTop: S.md },
   methodology: { marginTop: S.xl },
 });

@@ -573,7 +573,7 @@ describe('the fresh finish', () => {
   // 63a2c1a3b, where Repeat went straight to the new workout and lost the notes, the next-time note, the adaptation
   // events and the sync.
   describe('F-405: Repeat on a fresh finish saves the session first', () => {
-    const repeatButton = (tree) => tree.root.findAll((n) => n.props?.testID === 'summary-repeat' && typeof n.props.onPress === 'function')[0];
+    const repeatButton = (tree) => tree.root.findAll((n) => n.props?.accessibilityLabel === 'Repeat this workout' && typeof n.props.onPress === 'function')[0];
 
     test('the save and the sync happen before the repeat starts, and a later Done does not write twice', async () => {
       setUpFresh();
@@ -704,7 +704,7 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
 
   test('a fresh finish (not read-only) has no Options action', async () => {
     const { tree } = await renderScreen(pastParams({ readOnly: false }));
-    expect(tree.root.findAll((n) => n.props?.testID === 'summary-options')).toHaveLength(0);
+    expect(options(tree)).toHaveLength(0);
   });
 
   // RE-POINTED (LOC-1024, F-405): the menu holds Repeat, Edit session and Delete. "View in Plans" was not a repeat and is gone; the
@@ -722,7 +722,7 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
   test('F-405: the summary offers Repeat itself (it had none), on a past session and on a fresh finish', async () => {
     for (const readOnly of [true, false]) {
       const { tree } = await renderScreen(pastParams({ readOnly, exerciseData: [{ exerciseId: 'bench', name: 'Bench Press', recommendedSets: 3, repsMin: 8, repsMax: 12, loggedSets: [] }] }));
-      const repeat = tree.root.findAll((n) => n.props?.testID === 'summary-repeat' && typeof n.props.onPress === 'function');
+      const repeat = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Repeat this workout' && typeof n.props.onPress === 'function');
       expect([readOnly, repeat.length > 0]).toEqual([readOnly, true]);
     }
   });

@@ -149,9 +149,12 @@ export default function PrivacyReceipt({ inBand = false }) {
   // D221 V1 (lane 2B): on a Community screen the receipt is a band of plain
   // text; the card form stays for the hero and the onboarding step, which
   // sit on a surface of their own.
-  if (inBand) return <Band style={[styles.band, inPage ? null : styles.bandGutter]}>{body}</Band>;
+  // Design audit 2026-12-19 (#2, #79, #86): on a Community page the receipt is a filled panel like every other
+  // section, and carries no bottom padding of its own beyond the panel's, so the gap below it is the page's.
+  if (inBand && inPage) return <Band panel style={styles.bandPanel}>{body}</Band>;
+  if (inBand) return <Band style={[styles.band, styles.bandGutter]}>{body}</Band>;
   return (
-    <Card radius="md" padding="md" style={styles.card}>
+    <Card style={styles.card}>
       {body}
     </Card>
   );
@@ -160,6 +163,7 @@ export default function PrivacyReceipt({ inBand = false }) {
 const styles = StyleSheet.create({
   card: { gap: spacing.sm },
   band: { gap: spacing.sm, paddingVertical: spacing.md },
+  bandPanel: { gap: spacing.xs, paddingTop: spacing.md },
   bandGutter: { paddingHorizontal: spacing.lg },
   compact: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   line: { flex: 1 },

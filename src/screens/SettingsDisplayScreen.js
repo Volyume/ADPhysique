@@ -4,11 +4,11 @@ import Switch from '../components/Switch';
 import Text from '../components/Text';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
-import { colors, withAlpha, alpha, spacing, radius, type } from '../styles/theme';
+import { colors, withAlpha, alpha, spacing, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { logError } from '../lib/errorLog';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import * as haptics from '../lib/haptics';
 import { REDESIGN_ENABLED } from '../lib/redesign';
 
@@ -93,7 +93,6 @@ export default function SettingsDisplayScreen() {
   const live = useSettingsStyles();
   const liveText = {
     sub: { ...t.type.bodySm, color: t.colors.textMuted },
-    segment: { backgroundColor: t.colors.surface2 },
   };
 
   return (
@@ -108,28 +107,18 @@ export default function SettingsDisplayScreen() {
                 ? 'Dark is the Volyume default. Light is easier to read in daylight. Changing it restarts Volyume.'
                 : 'Dark is the Volyume default. Light is easier to read in daylight. Match phone follows your system setting.'}
             </Text>
-            <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
-              {themeOptions.map((opt) => {
-                const active = currentTheme === opt.value;
-                return (
-                  <Chip
-                    key={opt.value}
-                    label={opt.label}
-                    selected={active}
-                    onPress={async () => {
-                      if (active) return;
-                      if (REDESIGN_ENABLED) { chooseAppearance(opt); return; }
-                      haptics.selection();
-                      await setAccessibilityPref('theme', opt.value);
-                    }}
-                    accessibilityRole="radio"
-                    accessibilityLabel={opt.label}
-                    style={local.segChip}
-                    labelStyle={local.segLabel}
-                  />
-                );
-              })}
-            </View>
+            <ChipRow
+              options={themeOptions}
+              value={currentTheme}
+              onChange={async (v) => {
+                if (v === currentTheme) return;
+                const opt = themeOptions.find((o) => o.value === v);
+                if (REDESIGN_ENABLED) { chooseAppearance(opt); return; }
+                haptics.selection();
+                await setAccessibilityPref('theme', opt.value);
+              }}
+              accessibilityLabel="Appearance"
+            />
           </View>
         </View>
 
@@ -299,18 +288,4 @@ const local = StyleSheet.create({
   // keep choice uses, instead of flush against the panel edge.
   block: { padding: spacing.lg },
   sub: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.md },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    padding: spacing.xxs,
-    gap: spacing.xxs,
-  },
-  segChip: {
-    flex: 1,
-    alignSelf: 'stretch',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-  },
-  segLabel: { textAlign: 'center' },
 });

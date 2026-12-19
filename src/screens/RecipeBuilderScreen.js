@@ -408,23 +408,23 @@ export default function RecipeBuilderScreen({ navigation, route }) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <PageHeader>
+        {/* Design audit 2026-12-19 (#44): Save is the header's action, on the title row just before the cross, not
+            bare grey text alone on a row under the header. */}
         <ModalHeader
           title={recipeId ? 'Edit recipe' : 'New recipe'}
           onClose={() => navigation.goBack()}
+          rightAccessory={(
+            <TextAction
+              label="Save"
+              onPress={onSave}
+              loading={saving}
+              disabled={!canSave}
+              accessibilityLabel="Save recipe"
+              accessibilityHint={saveHint || undefined}
+            />
+          )}
         />
       </PageHeader>
-
-      {/* The approved frame draws Save as one right-aligned text action under the header, Close keeping the right of the title row. */}
-      <View style={[side, styles.saveRow]}>
-        <TextAction
-          label="Save"
-          onPress={onSave}
-          loading={saving}
-          disabled={!canSave}
-          accessibilityLabel="Save recipe"
-          accessibilityHint={saveHint || undefined}
-        />
-      </View>
 
       {loading ? (
         <View style={[side, styles.loading]}>
@@ -597,7 +597,6 @@ export default function RecipeBuilderScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   keyboardAvoid: { flex: 1 },
-  saveRow: { flexDirection: 'row', justifyContent: 'flex-end' },
   loading: { paddingTop: redesignTokens.space.lg },
   loadError: { paddingVertical: redesignTokens.space.lg },
   // 32 dp is not on the design token scale, so it reads the legacy table.

@@ -285,32 +285,35 @@ export default function CommunityGroupChatScreen({ navigation, route }) {
             />
           </View>
         ) : (
-          <FlashList
-            inverted
-            data={messages}
-            keyExtractor={(item) => String(item.id)}
-            estimatedItemSize={72}
-            contentContainerStyle={[styles.list, { paddingHorizontal: t.screenPadding }]}
-            onEndReachedThreshold={0.4}
-            onEndReached={loadOlder}
-            ListEmptyComponent={(
-              <Text style={[styles.emptyLine, { color: t.colors.textMuted }]}>
-                No messages yet. Say hello to the group.
-              </Text>
-            )}
-            renderItem={({ item, index }) => {
-              const older = messages[index + 1] ?? null;
-              const boundary = !older || dayKeyOf(older.created_at) !== dayKeyOf(item.created_at);
-              return (
-                <MessageBubble
-                  message={item}
-                  dayLabel={boundary ? postDayLabel(item.created_at) : null}
-                  senderName={senderFirst(item.author)}
-                  onLongPress={() => onMessageOptions(item)}
-                />
-              );
-            }}
-          />
+          // Design audit 2026-12-19 (#82): the thread takes the room, so the composer is docked at the foot.
+          <View style={styles.flex}>
+            <FlashList
+              inverted
+              data={messages}
+              keyExtractor={(item) => String(item.id)}
+              estimatedItemSize={72}
+              contentContainerStyle={[styles.list, { paddingHorizontal: t.screenPadding }]}
+              onEndReachedThreshold={0.4}
+              onEndReached={loadOlder}
+              ListEmptyComponent={(
+                <Text style={[styles.emptyLine, { color: t.colors.textMuted }]}>
+                  No messages yet. Say hello to the group.
+                </Text>
+              )}
+              renderItem={({ item, index }) => {
+                const older = messages[index + 1] ?? null;
+                const boundary = !older || dayKeyOf(older.created_at) !== dayKeyOf(item.created_at);
+                return (
+                  <MessageBubble
+                    message={item}
+                    dayLabel={boundary ? postDayLabel(item.created_at) : null}
+                    senderName={senderFirst(item.author)}
+                    onLongPress={() => onMessageOptions(item)}
+                  />
+                );
+              }}
+            />
+          </View>
         )}
         {!errorCode ? (
           <MessageComposer

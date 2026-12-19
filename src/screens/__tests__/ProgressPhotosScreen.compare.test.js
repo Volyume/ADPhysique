@@ -326,7 +326,8 @@ describe('ProgressPhotosScreen date-range filter', () => {
     expect(headers(tree)).toEqual(['March 2026']);
     expect(flashList(tree).props.data.some((d) => d.type === 'header' && d.label === 'January 2026')).toBe(false);
     // Clearing the range restores the full timeline.
-    await press(tree, 'Clear the date filter');
+    // RE-POINTED (design audit 2026-12-19, #53): Clear is the Dates row's own compact action, spoken "Clear Dates".
+    await press(tree, 'Clear Dates');
     expect(headers(tree)).toEqual(['March 2026', 'January 2026']);
   });
 });

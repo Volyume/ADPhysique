@@ -103,12 +103,16 @@ describe('the link: muted, regular weight, with a chevron, everywhere (the appro
   });
 });
 
-describe('the group variant (the muted label over a set of Settings rows)', () => {
-  test('a muted eyebrow, still a heading to a screen reader, and it takes no link', () => {
+describe('the group variant (the label over a set of Settings rows)', () => {
+  // Design audit 2026-12-19 (#22): one heading style app-wide. The Settings group label is the same ink title every
+  // tab section uses, not a muted 14 px eyebrow.
+  test('the section title in ink, a heading to a screen reader, and it takes no link', () => {
     const tree = render({ title: 'Reminders', variant: 'group', linkLabel: 'Ignored', onLinkPress: () => {} });
     const title = text(tree, 'Reminders');
     expect(title.props.accessibilityRole).toBe('header');
-    expect(flat(title).color).toBe(t.colors.textMuted);
+    expect(flat(title).color).toBe(t.colors.textPrimary);
+    const section = render({ title: 'Reminders' });
+    expect(flat(title).fontSize).toBe(flat(text(section, 'Reminders')).fontSize);
     expect(tree.root.findAll((n) => n.props?.accessibilityRole === 'button')).toHaveLength(0);
   });
 });

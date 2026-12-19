@@ -85,7 +85,8 @@ function HeaderBrandMark({ backgroundColor }) {
  * heading that says the same words is the duplicate F-129 counted.
  *   tab    (default) a tab root: large title, optional date and trailing node.
  *   stack  a pushed screen: back chevron row, then the title (BackHeader).
- *   sheet  a modal or sheet: centred title with a 48 dp close (ModalHeader).
+ *   sheet  a modal or sheet: the left title, an optional header action and a 48 dp close (ModalHeader);
+ *          the old look keeps its centred title.
  * BackHeader and ModalHeader are thin wrappers over `stack` and `sheet`; they
  * keep their props so their many call sites do not change. The stack and sheet
  * headers pad their sides by one rule (`useStackHeaderSide`): the page-side
@@ -152,15 +153,20 @@ export function StackHeader({ title, onBack, right, backLabel }) {
 export function SheetHeader({ title, onClose, closePosition = 'right', rightAccessory = null, titleAlign = 'center' }) {
   const t = useTheme();
   const side = useStackHeaderSide();
-  if (t.redesign && titleAlign === 'left') {
-    // LOC-882 D3 (R143): the approved Add food frame draws the sheet title large and left-aligned with the close
-    // cross at the right and no rule under the bar (the kit's ModalBar), where other sheets centre the title.
+  // LOC-882 D3 (R143): the approved Add food frame draws the sheet title large and left-aligned with the close
+  // cross at the right and no rule under the bar (the kit's ModalBar). Design audit 2026-12-19 (#43, #44): that is
+  // now every redesigned sheet header (six sibling modals drew a centred 17 px title over a hairline beside it), and
+  // a header action (`rightAccessory`: Save, New recipe) sits just before the cross on the same row, never on a row
+  // of its own. `titleAlign` is still accepted; under the redesign it changes nothing.
+  if (t.redesign) {
+    void titleAlign;
     const lead_ = designRole('pageTitle', t.colors.textPrimary);
     return (
       <View style={[styles.sheetHeaderLeft, { paddingHorizontal: side }]}>
         <Text accessibilityRole="header" maxFontSizeMultiplier={lead_.maxFontSizeMultiplier} style={[lead_.style, styles.sheetTitleLeft]}>
           {title}
         </Text>
+        {rightAccessory ? <View style={[styles.side, styles.sideGrows]}>{rightAccessory}</View> : null}
         <Press label="Close" onPress={onClose} hitSlop={hitSlop} style={styles.side}>
           <Icon name="close" role="control" color={t.colors.textPrimary} />
         </Press>

@@ -3,10 +3,10 @@ import Text from '../components/Text';
 import { useShallow } from 'zustand/react/shallow';
 import { useEffect } from 'react';
 import useAppStore from '../store/useAppStore';
-import { spacing, radius } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { SettingsPage, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import * as haptics from '../lib/haptics';
 
 // Stage 2 item 11 (owner answers): one Units screen. Body weight unit moved
@@ -56,7 +56,6 @@ export default function SettingsUnitsScreen() {
   const live = useSettingsStyles();
   const liveText = {
     sub: { ...t.type.bodySm, color: t.colors.textMuted },
-    segment: { backgroundColor: t.colors.surface2 },
   };
 
   return (
@@ -67,23 +66,12 @@ export default function SettingsUnitsScreen() {
           <Text style={[local.sub, liveText.sub]}>
             How your own body weight is shown.
           </Text>
-          <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
-            {BODY_WEIGHT_UNIT_OPTIONS.map((opt) => {
-              const active = (bodyWeightUnits ?? 'st') === opt.value;
-              return (
-                <Chip
-                  key={opt.value}
-                  label={opt.label}
-                  selected={active}
-                  onPress={() => { if (!active) { haptics.selection(); setBodyWeightUnits(opt.value); } }}
-                  accessibilityRole="radio"
-                  accessibilityLabel={opt.label}
-                  style={local.segChip}
-                  labelStyle={local.segLabel}
-                />
-              );
-            })}
-          </View>
+          <ChipRow
+            options={BODY_WEIGHT_UNIT_OPTIONS}
+            value={bodyWeightUnits ?? 'st'}
+            onChange={(v) => { if (v !== (bodyWeightUnits ?? 'st')) { haptics.selection(); setBodyWeightUnits(v); } }}
+            accessibilityLabel="Body weight unit"
+          />
         </View>
       </View>
 
@@ -93,23 +81,12 @@ export default function SettingsUnitsScreen() {
           <Text style={[local.sub, liveText.sub]}>
             The weights you lift and log. This is separate from body weight.
           </Text>
-          <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
-            {GYM_UNIT_OPTIONS.map((opt) => {
-              const active = (gymUnits === 'lbs' ? 'lbs' : 'kg') === opt.value;
-              return (
-                <Chip
-                  key={opt.value}
-                  label={opt.label}
-                  selected={active}
-                  onPress={() => { if (!active) { haptics.selection(); setGymUnits(opt.value); } }}
-                  accessibilityRole="radio"
-                  accessibilityLabel={opt.label}
-                  style={local.segChip}
-                  labelStyle={local.segLabel}
-                />
-              );
-            })}
-          </View>
+          <ChipRow
+            options={GYM_UNIT_OPTIONS}
+            value={gymUnits === 'lbs' ? 'lbs' : 'kg'}
+            onChange={(v) => { if (v !== (gymUnits === 'lbs' ? 'lbs' : 'kg')) { haptics.selection(); setGymUnits(v); } }}
+            accessibilityLabel="Gym weight unit"
+          />
         </View>
       </View>
 
@@ -120,23 +97,12 @@ export default function SettingsUnitsScreen() {
             How food energy is shown. kJ (kilojoules) matches the energy on EU food labels. This changes the
             display only. Your targets and coaching stay the same.
           </Text>
-          <View style={[local.segment, liveText.segment]} accessibilityRole="radiogroup">
-            {ENERGY_OPTIONS.map((opt) => {
-              const active = currentEnergy === opt.value;
-              return (
-                <Chip
-                  key={opt.value}
-                  label={opt.label}
-                  selected={active}
-                  onPress={() => { if (!active) { haptics.selection(); setAccessibilityPref('energyUnit', opt.value); } }}
-                  accessibilityRole="radio"
-                  accessibilityLabel={opt.value === 'kj' ? 'Kilojoules' : 'Kilocalories'}
-                  style={local.segChip}
-                  labelStyle={local.segLabel}
-                />
-              );
-            })}
-          </View>
+          <ChipRow
+            options={ENERGY_OPTIONS.map((opt) => ({ ...opt, accessibilityLabel: opt.value === 'kj' ? 'Kilojoules' : 'Kilocalories' }))}
+            value={currentEnergy}
+            onChange={(v) => { if (v !== currentEnergy) { haptics.selection(); setAccessibilityPref('energyUnit', v); } }}
+            accessibilityLabel="Energy unit"
+          />
         </View>
       </View>
     </SettingsPage>
@@ -147,7 +113,4 @@ export default function SettingsUnitsScreen() {
 const local = StyleSheet.create({
   block: { padding: spacing.lg },
   sub: { marginBottom: spacing.md },
-  segment: { flexDirection: 'row', borderRadius: radius.md, padding: spacing.xxs, gap: spacing.xxs },
-  segChip: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', borderRadius: radius.sm },
-  segLabel: { textAlign: 'center' },
 });

@@ -20,6 +20,7 @@ import SegmentedControl from '../components/SegmentedControl';
 import PressableCard from '../components/PressableCard';
 import Icon from '../components/Icon';
 import SectionHeader from '../components/SectionHeader';
+import { NavRow, NavGroup } from '../components/NavRow';
 import {
   Role, AddAction, CalmNote, FieldList, HairlineRow,
 } from '../components/progress/PageParts';
@@ -1487,7 +1488,8 @@ export default function ProgressPhotosScreen({ navigation }) {
               />
             );
             // Both: the shared pair (side by side, stacked at large text, LOC-977 N3). One alone keeps its own cell.
-            if (compareLabel && showShareAction) return <ButtonPair primary={compareButton} secondary={shareButton} />;
+            // Design audit 2026-12-19 (#51): equal halves, so Share ends on the gutter as Compare and every block do.
+            if (compareLabel && showShareAction) return <ButtonPair equal primary={compareButton} secondary={shareButton} />;
             return (
               <View style={styles.buttons}>
                 {compareLabel ? <View style={styles.buttonGrow}>{compareButton}</View> : <View style={styles.shareCell}>{shareButton}</View>}
@@ -1546,31 +1548,26 @@ export default function ProgressPhotosScreen({ navigation }) {
   // The figures control is not drawn while they are off for calm mode or a flag; there is nothing to show then.
   function renderPhotoReadingControls() {
     if (loading || !captureAllowed) return null;
+    // Design audit 2026-12-19 (#53): the two controls are rows in one panel, as every other door, not bare icon text.
     return (
-      <View style={styles.dates}>
+      <NavGroup>
         {!suppressed && photos.length > 0 ? (
-          <Button
-            title={hideExactScans ? 'Show weight and confidence' : 'Hide weight and confidence'}
+          <NavRow
+            first
             icon={hideExactScans ? 'eye-outline' : 'eye-off-outline'}
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
+            label={hideExactScans ? 'Show weight and confidence' : 'Hide weight and confidence'}
             onPress={toggleHideExactScans}
             accessibilityLabel={hideExactScans ? 'Show weight and confidence on your photo sets' : 'Hide weight and confidence on your photo sets'}
-            testID="photo-hide-exact-toggle"
           />
         ) : null}
-        <Button
-          title="About photo readings"
+        <NavRow
+          first={suppressed || photos.length === 0}
           icon="information-circle-outline"
-          variant="tertiary"
-          size="sm"
-          fullWidth={false}
+          label="About photo readings"
           onPress={() => setDisclosureMode('read')}
           accessibilityLabel="About photo readings"
-          testID="photo-disclosure-open"
         />
-      </View>
+      </NavGroup>
     );
   }
 
@@ -1590,28 +1587,20 @@ export default function ProgressPhotosScreen({ navigation }) {
           onChange={setSortOrder}
           accessibilityLabel="Photo library sort order"
         />
-        <View style={styles.dates}>
-          <Button
-            title={rangeLabel}
+        {/* Design audit 2026-12-19 (#53): the date filter is a row in a panel (its current range under it), with
+            Clear as the row's own compact action while a range is set. */}
+        <NavGroup>
+          <NavRow
+            first
             icon="calendar-outline"
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
+            label="Dates"
+            sub={rangeLabel}
             onPress={() => setRangeOpen(true)}
             accessibilityLabel={hasRange ? `Filter by date, currently ${rangeLabel}. Tap to change.` : 'Filter by date'}
+            action={hasRange ? 'Clear' : undefined}
+            onAction={() => { setRangeFrom(null); setRangeTo(null); }}
           />
-          {hasRange ? (
-            <Button
-              title="Clear dates"
-              icon="close-circle"
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              onPress={() => { setRangeFrom(null); setRangeTo(null); }}
-              accessibilityLabel="Clear the date filter"
-            />
-          ) : null}
-        </View>
+        </NavGroup>
       </View>
     );
   }

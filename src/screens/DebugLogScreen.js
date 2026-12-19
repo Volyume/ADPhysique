@@ -8,7 +8,8 @@ import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily } from 
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
+import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import { SkeletonRow } from '../components/Skeleton';
 import { getRecentErrors, clearErrors, exportErrorsAsText, getCrashLog, clearCrashLog, logInfo } from '../lib/errorLog';
@@ -107,35 +108,24 @@ export default function DebugLogScreen() {
       </PageHeader>
 
       <View style={[styles.toolbar, { paddingHorizontal: t.screenPadding }]}>
-        {['all', 'error', 'warn', 'info'].map(level => {
-          const on = filter === level;
-          const count = level === 'all' ? entries.length : (counts[level] || 0);
-          return (
-            <Chip
-              key={level}
-              label={`${level} · ${count}`}
-              selected={on}
-              onPress={() => setFilter(level)}
-              accessibilityRole="radio"
-              accessibilityLabel={`${level}, ${count}`}
-            />
-          );
-        })}
+        {/* Design audit 2026-12-19 (#99): the filter is the one shared ChipRow, four equal chips. */}
+        <ChipRow
+          options={['all', 'error', 'warn', 'info'].map((level) => {
+            const count = level === 'all' ? entries.length : (counts[level] || 0);
+            return { value: level, label: `${level} · ${count}`, accessibilityLabel: `${level}, ${count}` };
+          })}
+          value={filter}
+          onChange={setFilter}
+          accessibilityLabel="Log level"
+          style={styles.filterRow}
+        />
       </View>
 
       <View style={[styles.actionsRow, { paddingHorizontal: t.screenPadding }]}>
-        <TouchableOpacity style={[styles.actionBtn, live.actionBtn]} onPress={handleShare} accessibilityRole="button" accessibilityLabel="Share logs">
-          <Ionicons name="share-outline" size={16} color={t.colors.primary} />
-          <Text style={[styles.actionLabel, live.actionLabel, { color: t.colors.primary }]}>Share</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionBtn, live.actionBtn]} onPress={handleDiagnose} accessibilityRole="button" accessibilityLabel="Run sync diagnostics">
-          <Ionicons name="medkit-outline" size={16} color={t.colors.primary} />
-          <Text style={[styles.actionLabel, live.actionLabel, { color: t.colors.primary }]}>Sync diag</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionBtn, live.actionBtn, styles.actionBtnDanger, live.actionBtnDanger]} onPress={handleClear} accessibilityRole="button" accessibilityLabel="Clear logs">
-          <Ionicons name="trash-outline" size={16} color={t.colors.error} />
-          <Text style={[styles.actionLabel, live.actionLabel, { color: t.colors.error }]}>Clear</Text>
-        </TouchableOpacity>
+        {/* Design audit 2026-12-19 (#99): the kit's compact outlined buttons, not hand-drawn 16-radius pills. */}
+        <Button size="sm" variant="secondary" icon="share-outline" title="Share" onPress={handleShare} accessibilityLabel="Share logs" />
+        <Button size="sm" variant="secondary" icon="medkit-outline" title="Sync diag" onPress={handleDiagnose} accessibilityLabel="Run sync diagnostics" />
+        <Button size="sm" variant="secondary" icon="trash-outline" title="Clear" onPress={handleClear} accessibilityLabel="Clear logs" />
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingHorizontal: t.screenPadding }]}>
@@ -211,11 +201,9 @@ function buildLevelLabelStyle(t, level) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  toolbar: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-  actionsRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  actionBtnDanger: { borderColor: colors.error },
-  actionLabel: { ...type.label, color: colors.textPrimary },
+  toolbar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+  filterRow: { flex: 1 },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   scroll: { flex: 1 },
   scrollContent: { padding: spacing.lg, paddingTop: 0, gap: spacing.sm, paddingBottom: spacing.xxl },
   crashCard: { backgroundColor: colors.errorBg, borderRadius: radius.md, borderWidth: 1, borderColor: colors.error, padding: spacing.md, gap: spacing.xs, marginBottom: spacing.sm },
@@ -244,9 +232,6 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     safe: { backgroundColor: t.colors.background },
-    actionBtn: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    actionBtnDanger: { borderColor: t.colors.error },
-    actionLabel: { ...t.type.label, color: t.colors.textPrimary },
     crashCard: { backgroundColor: t.colors.errorBg, borderColor: t.colors.error },
     crashTitle: { color: t.colors.error, fontSize: t.fontSize.sm },
     crashWhen: { ...t.type.num('caption'), color: t.colors.textMuted },

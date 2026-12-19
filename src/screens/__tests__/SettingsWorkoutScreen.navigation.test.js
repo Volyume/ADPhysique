@@ -71,15 +71,19 @@ describe('SettingsWorkoutScreen carries the moved block wholesale: same state, s
     expect(SETTINGS_WORKOUT).not.toMatch(/BODY_WEIGHT_UNIT_OPTIONS|setBodyWeightUnits/);
     expect(UNITS).toMatch(/BODY_WEIGHT_UNIT_OPTIONS/);
     expect(UNITS).toMatch(/setBodyWeightUnits/);
-    expect(UNITS).toMatch(/accessibilityRole="radiogroup"/);
+    // RE-PINNED (design audit 2026-12-19, #90/#98): the Units choices are the one shared ChipRow, which draws the
+    // radiogroup and each Chip as a radio with its checked state; the radio semantics are pinned on ChipRow itself.
+    expect(UNITS).toMatch(/<ChipRow/);
+    const CHIP_ROW = read('components/ChipRow.js');
+    expect(CHIP_ROW).toMatch(/accessibilityRole=\{multi \? undefined : 'radiogroup'\}/);
+    expect(CHIP_ROW).toMatch(/accessibilityRole=\{multi \? 'checkbox' : 'radio'\}/);
+    expect(CHIP_ROW).toMatch(/selected=\{isOn\(opt\.value\)\}/);
     // DD11 (design-consistency-audit-2026-08-06): the hand-rolled
     // TouchableOpacity segmented control was replaced with the shared Chip
     // primitive (accessibilityRole="radio", selected={active}); Chip computes
     // accessibilityState={{ checked: selected }} itself, so the radio
     // semantics are pinned via Chip's own props rather than a manually-set
     // accessibilityState here.
-    expect(UNITS).toMatch(/accessibilityRole="radio"/);
-    expect(UNITS).toMatch(/selected=\{active\}/);
   });
 
   test('default rest timer stepper, auto-start switch and rest-finished-alert switch all wired to the same store setters', () => {

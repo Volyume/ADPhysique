@@ -339,6 +339,8 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
 
             <Band>
               <SectionHeader title="Your bands" />
+              {/* Design audit 2026-12-19 (#2): the switches sit in one filled panel, as on Community privacy. */}
+              <Band panel>
               {/* SD-32: the age band never appears for a minor, exactly as
                   Join filters the same row (CommunityJoinScreen.js). */}
               {bandRows(bands, me)
@@ -397,6 +399,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
                     </Fragment>
                   );
                 })}
+              </Band>
               <BandBody style={styles.noteBody}>
                 <Button
                   variant="tertiary"
@@ -435,6 +438,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
               {/* F-054: the header said "Training together" over a switch
                   labelled "Open to training together", the same words twice. */}
               <SectionHeader title="Training partners" />
+              <Band panel>
               <SwitchRow
                 title="Open to training together"
                 subtitle="Your profile shows this, and you appear to people looking for someone to train with."
@@ -507,6 +511,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
                   />
                 </>
               ) : null}
+              </Band>
 
               <BandBody style={styles.noteBody}>
                 <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>

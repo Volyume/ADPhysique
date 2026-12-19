@@ -45,7 +45,9 @@ describe('date pager and Day tools', () => {
     expect(DIARY).toMatch(/onLongPress=\{openDiaryActions\}/);
   });
   test('Trends, the first row of the list, draws no rule above it', () => {
-    expect(DIARY).toMatch(/label="Trends"\s+accessibilityLabel="Open nutrition trends and export"\s+first/);
+    // RE-POINTED (design audit 2026-12-19, #16): Trends is a row inside the Plan panel, after Meal builder.
+    expect(DIARY).toMatch(/title="Trends"\s+accessibilityLabel="Open nutrition trends and export"/);
+    expect(DIARY.indexOf('title="Meal builder"')).toBeLessThan(DIARY.indexOf('title="Trends"'));
   });
 });
 

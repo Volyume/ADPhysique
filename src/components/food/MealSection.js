@@ -221,7 +221,8 @@ export default function MealSection({
     return { rows: tagged.map((r) => r.entry), oldNames: names };
   }, [entries, slot.key, slot.label]);
   const subtotalText = eatenEntries.length > 0 && !figuresWithheld
-    ? `${formatEnergy(slotKcal, energyUnit)} ${energyUnitLabel(energyUnit)} \u00b7 ${formatNumber(slotProtein)} g protein`
+    // Design audit 2026-12-19 (#19): "g protein" is held together, so at 360 the line never leaves "protein" alone.
+    ? `${formatEnergy(slotKcal, energyUnit)} ${energyUnitLabel(energyUnit)} \u00b7 ${formatNumber(slotProtein)} g\u00a0protein`
     : null;
   const detailLine = [oldNames.length ? `Includes ${oldNames.join(' and ')}` : null, subtotalText].filter(Boolean).join(' \u00b7 ');
   return (
@@ -370,7 +371,9 @@ const styles = StyleSheet.create({
   titleBlock: { flexShrink: 1, minWidth: 0, paddingVertical: pv.space.sm },
   // Tabular figures for the meal's kcal and protein totals (D230 4.3, pinned by numerals.p107.guard.test.js).
   detail: { marginTop: pv.space.xs / 2, fontVariant: ['tabular-nums'] },
-  addFood: { flexShrink: 0, minHeight: pv.hit.min },
+  // Design audit 2026-12-19 (#18): "+ Add" ends on the visible edge of the food rows' chevrons (the chevron glyph's
+  // stroke stops 9/24 of its box short of the box's right side), not 6 px past it.
+  addFood: { flexShrink: 0, minHeight: pv.hit.min, marginRight: Math.round((pv.iconRole.inline * 9) / 24) },
   // One-tap "usuals" chips: a quiet wrap of the foods most logged into this
   // slot, between the header and the foods. Each is the house Chip at the
   // platform touch target (D230 R4, R16).

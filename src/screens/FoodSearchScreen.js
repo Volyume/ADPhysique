@@ -1774,11 +1774,17 @@ const styles = StyleSheet.create({
   },
   // Every tab is at least the 48 dp touch target by its own height, the label centred and
   // the rule on the bottom edge.
+  // Design audit 2026-12-19 (#42): the five tabs share the row evenly, as every other tab row in the app does
+  // (SegmentedControl), instead of packing to the left; they still wrap whole at a large text size.
   tab: {
     minHeight: touchTarget.minimum,
     justifyContent: 'center',
+    alignItems: 'center',
+    flexGrow: 1,
+    flexBasis: 'auto',
   },
   tabUnderline: {
+    alignSelf: 'stretch',
     height: 2, marginTop: spacing.xs2, backgroundColor: 'transparent',
   },
 

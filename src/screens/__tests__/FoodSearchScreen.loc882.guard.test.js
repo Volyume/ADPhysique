@@ -19,14 +19,18 @@ describe('Add food sheet matches the approved frame (D3, R143)', () => {
 
   test('ScreenHeader draws the left variant as a large page title with no rule under it', () => {
     const header = read('components', 'ScreenHeader.js');
-    expect(header).toMatch(/titleAlign === 'left'/);
+    // RE-PINNED (design audit 2026-12-19, #43/#44): under the redesign every sheet header is the left page title (one
+    // header form for every sheet), so the left variant no longer needs asking for; `titleAlign` changes nothing there.
+    expect(header).toMatch(/titleAlign` is still accepted; under the redesign it changes nothing/);
     expect(header).toMatch(/designRole\('pageTitle'/);
     expect(header).toMatch(/sheetHeaderLeft:\s*\{(?![^}]*borderBottomWidth)/);
   });
 
-  test('SearchBar outlined swaps the grey fill for the page background', () => {
+  // Design audit 2026-12-19 (#47): the outlined field on paper is now every search's face under the redesign.
+  test('SearchBar outlined (and every redesigned search) swaps the grey fill for the page background', () => {
     const bar = read('components', 'SearchBar.js');
-    expect(bar).toMatch(/outlined \? t\.colors\.background : t\.colors\.inputBg/);
+    expect(bar).toMatch(/const paper = t\.redesign \|\| outlined;/);
+    expect(bar).toMatch(/paper \? t\.colors\.background : t\.colors\.inputBg/);
   });
 });
 

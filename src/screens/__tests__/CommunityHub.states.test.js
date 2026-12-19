@@ -377,7 +377,8 @@ describe('the header', () => {
   // rows at the top of every segment; each still opens the same screen.
   test('a member has no header glyphs: two labelled rows, Messages and Notifications (no avatar, no privacy shield)', async () => {
     asMember();
-    const view = await render();
+    // Design audit 2026-12-19 (#3): the inbox rows have one home, the You segment.
+    const view = await render({ segment: 'you' });
     // The rows are in the list's header element, rendered with the other parts (view.all).
     const pressables = view.all
       .flatMap((tr) => tr.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && typeof n.props.onPress === 'function'));
@@ -651,9 +652,11 @@ describe('People', () => {
   // requests) and search from the field on Find people.
   test('D231: the two doors that replaced them are still reachable (the Notifications row with the requests, and search from Find people)', async () => {
     asMember({ pending_requests: 1 });
+    // Design audit 2026-12-19 (#3): the Notifications row has one home, the You segment.
+    const you = await render({ segment: 'you' });
+    await press(you, 'Notifications');
+    expect(you.navigation.navigate).toHaveBeenCalledWith('CommunityActivity');
     const view = await render({ segment: 'people' });
-    await press(view, 'Notifications');
-    expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityActivity');
     // Search is the field on Find people, which People still opens.
     await press(view, 'Find people. People who train like you, at your gym, near you or in your discipline');
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityFindPeople');

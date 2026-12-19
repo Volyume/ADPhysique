@@ -43,13 +43,16 @@ describe('F-418, F-447: the workout editor card', () => {
 
   // RE-POINTED (LOC-918 rebuild, piece 7b): CEO ruling, Start this workout is the screen's one dark primary Button
   // (the Train "Start workout" look); Add exercise stays secondary.
-  test('the routine is named in the header, Start is the one primary, the muscle chips wrap', () => {
+  // RE-POINTED (design audit 2026-12-19, #73): the muscle counts are rows in the panel, one per muscle, so they can
+  // never run off the card's edge (the F-418 concern), and there is no horizontal scroller.
+  test('the routine is named in the header, Start is the one primary, the muscle counts stay on the card', () => {
     expect(src).toContain("<BackHeader title={routine?.name || 'Edit workout'}");
     expect(src).toMatch(/title="Start this workout"\s+variant="primary"/);
     expect(src).toMatch(/title="Add exercise"\s+icon="add"\s+variant="secondary"/);
     const chips = src.slice(src.indexOf('function MuscleTagRow'), src.indexOf('export default function RoutineDetailScreen'));
     expect(chips).not.toMatch(/<ScrollView[^>]*horizontal/);
-    expect(src).toMatch(/chipRow: \{[^}]*flexWrap: 'wrap'/);
+    expect(chips).toContain('coverage.map(');
+    expect(src).toMatch(/muscleRow: \{[^}]*justifyContent: 'space-between'/);
   });
 });
 

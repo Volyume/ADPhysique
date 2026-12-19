@@ -244,16 +244,19 @@ describe('SegmentedControl: a visible selected state (item 49)', () => {
 });
 
 describe('EmptyState and Skeleton', () => {
-  test('an empty state is a page title, one plain line and the one main button, with no icon tile or box', () => {
+  // Design audit 2026-12-19 (#46): one empty-state form under the screen's own title: the 15 semibold label, one
+  // muted line and one outlined action (it was a second 24 px page title and a second filled button).
+  test('an empty state is a row-label headline, one plain line and one outlined action, with no icon tile or box', () => {
     const onAction = jest.fn();
     const r = render(<EmptyState icon="barbell-outline" title="No programme yet" text="Pick one and your sessions appear here." actionLabel="Choose your programme" onAction={onAction} />);
     expect(allText(r)).toMatch(/No programme yet.*Pick one.*Choose your programme/);
     expect(r.root.findAll((n) => n.props.name === 'barbell-outline')).toHaveLength(0);
     const title = textNodes(r)[0];
     expect(title.props.accessibilityRole).toBe('header');
-    expect(flat(title).fontSize).toBe(dt.text.pageTitle.fontSize);
+    expect(flat(title).fontSize).toBe(dt.text.labelStrong.fontSize);
     const btn = buttonHost(r);
-    expect(flat(btn).backgroundColor).toBe(dt.color.ink);
+    expect(flat(btn).backgroundColor).not.toBe(dt.color.ink);
+    expect(flat(btn).borderWidth).toBe(1);
     act(() => btn.props.onPress());
     expect(onAction).toHaveBeenCalled();
   });

@@ -21,9 +21,11 @@ describe('PlanLibraryScreen shared empty states', () => {
     // is unchanged, so the pattern accepts either spelling.
     expect(source).toMatch(/<View style=\{(?:styles\.filterPanel|\[styles\.filterPanel, live\.filterPanel\])\}>[\s\S]*<SearchBar[\s\S]*label="Collections"/);
     expect(source).not.toMatch(/<FlatList|chipsList/);
-    expect(source).toMatch(/filterPanel: \{[\s\S]*backgroundColor: colors\.surface[\s\S]*borderBottomColor: colors\.borderSubtle/);
-    expect(source).toMatch(/paddingTop: spacing\.xxs/);
-    expect(source).toMatch(/paddingBottom: spacing\.xs/);
+    // Design audit 2026-12-19 (#48): the band is the page itself (no surface strip, no hairline under it); the
+    // Collections row sits in a panel like every other row, inside the page gutter.
+    expect(source).toMatch(/filterPanel: \{\s*backgroundColor: colors\.background,/);
+    expect(source).not.toMatch(/filterPanel: \{[^}]*borderBottom/);
+    expect(source).toMatch(/filterPanel: \{[^}]*paddingTop: spacing\.xs,[^}]*paddingBottom: spacing\.sm,/);
   });
 
   test('the plan list keeps empty states centred without leaving a heavy surface void', () => {

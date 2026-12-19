@@ -1,8 +1,8 @@
 /**
  * TextField `well` (D221 visual law V9, lane 2B). Pins: the well is a
  * `background` fill, a 1 dp `borderSubtle` edge, `radius.md`, 44 dp tall, and
- * a 1 dp `primary` ring while focused; absent the prop, the field is
- * unchanged for every other caller (surface2, 1.5 dp `border`, 50 dp).
+ * a 1 dp `primary` ring while focused. Under the redesign every field is the
+ * well (design audit 2026-12-19, #89: one field style).
  */
 // Pins the LIGHT palette's values: applied before the modules below are built (owner order 18 Dec 2026).
 import '../../__tests__/helpers/lightAppearance';
@@ -48,13 +48,21 @@ describe('the well', () => {
     expect(style.borderWidth).toBe(1);
   });
 
-  test('without the prop the field is as it was', () => {
-    const tree = render(<TextField value="" onChangeText={() => {}} accessibilityLabel="x" />);
-    const style = flat(tree.root.findByType(TextInput).parent.props.style);
-    expect(style.backgroundColor).toBe(colors.surface2);
-    expect(style.backgroundColor).toBe('#E7E8E9');
-    expect(style.borderWidth).toBe(1.5);
-    expect(style.minHeight).toBe(50);
+  // Design audit 2026-12-19 (#89): one field style. Under the redesign a field without the prop is the well too
+  // (it was the filled grey box), and a caller's `surface` no longer changes it.
+  test('without the prop the redesigned field is the same well', () => {
+    for (const el of [
+      <TextField key="a" value="" onChangeText={() => {}} accessibilityLabel="x" />,
+      <TextField key="b" surface="surface" value="" onChangeText={() => {}} accessibilityLabel="x" />,
+    ]) {
+      const tree = render(el);
+      const style = flat(tree.root.findByType(TextInput).parent.props.style);
+      expect(style.backgroundColor).toBe(colors.background);
+      expect(style.borderColor).toBe(colors.border);
+      expect(style.borderWidth).toBe(1);
+      expect(style.borderRadius).toBe(radius.md);
+      expect(style.minHeight).toBe(48);
+    }
   });
 
   test('ComposerInput passes it through', () => {

@@ -223,8 +223,8 @@ export default function TodayStrip({
               placeholder={unitLabel(bwu)}
               placeholderTextColor={t.colors.textMuted}
               keyboardType="decimal-pad"
+              trailing={<DesignText role="detail" muted style={styles.unitInside}>{unitLabel(bwu)}</DesignText>}
             />
-            <DesignText role="detail" muted style={styles.unit}>{unitLabel(bwu)}</DesignText>
           </View>
         )}
       </View>
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
     minWidth: 64,
   },
   weightField: {
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     // 48 (spacing.xxxl, as AppAlert's buttons use) for a comfortable touch
     // target on the one field a daily weigh-in is typed into.
     minHeight: spacing.xxxl,
@@ -491,6 +491,9 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   unit: { ...type.caption, color: colors.textMuted },
+  // Design audit 2026-12-19 (#9): the unit sits inside the field (as Add custom food draws it), so the field runs the
+  // full width the Save button below it does instead of stopping short with an 11 px "kg" hanging outside.
+  unitInside: { paddingRight: spacing.md },
   logBtn: {
     borderRadius: radius.sm,
     minWidth: 76,

@@ -57,6 +57,7 @@ import Type from '../components/Type';
 import Icon from '../components/Icon';
 import ScalePicker from '../components/ScalePicker';
 import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import TextField from '../components/TextField';
 import { SkeletonPage } from '../components/States';
 import { getRollupsForRange, getPlannedDaysInRange, confirmPlannedDay } from '../lib/food/db';
@@ -190,23 +191,22 @@ function Choices({ options, value, onChange, label }) {
       />
     );
   }
+  // Design audit 2026-12-19 (#30, #33): word answers are the one shared ChipRow, equal-width chips, so "No" and
+  // "Yes" (or the three calorie answers) share the row evenly instead of hugging their words. Short words share one
+  // line; longer answers go two to a line; a sentence-long answer takes the whole line, so no answer is ever cramped.
+  const longest = options.reduce((m, o) => Math.max(m, String(o.label != null ? o.label : o.value).length), 0);
+  const columns = longest <= 15 ? options.length : longest <= 24 ? 2 : 1;
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.chipRow}>
-      {options.map((opt) => {
-        const chosen = opt.value === value;
+    <ChipRow
+      options={options.map((opt) => {
         const word = opt.label != null ? String(opt.label) : String(opt.value);
-        return (
-          <Chip
-            key={String(opt.value)}
-            label={word}
-            selected={chosen}
-            accessibilityRole="radio"
-            accessibilityLabel={opt.accessibilityLabel || word}
-            onPress={() => onChange(chosen ? null : opt.value)}
-          />
-        );
+        return { value: opt.value, label: word, accessibilityLabel: opt.accessibilityLabel || word };
       })}
-    </View>
+      value={value}
+      onChange={(v) => onChange(v === value ? null : v)}
+      columns={columns}
+      accessibilityLabel={label}
+    />
   );
 }
 
@@ -287,14 +287,14 @@ function GateView({ title, onBack, icon, heading, children, primary, quiet: quie
 // check-in week (F-080), so it is not offered again that week.
 function ScanPromptCard({ onScan, onDismiss }) {
   return (
-    <Card padding="md" style={styles.panel}>
+    <Card padding="lg" style={styles.panel}>
       <Type role="label">Add a progress scan first?</Type>
       <Type role="sub" tone="muted" style={styles.panelBody}>
         A recent scan gives this check-in extra information from your photos. It is optional and skipping it changes nothing.
       </Type>
       <View style={styles.panelActions}>
-        <TextAction label="Do a scan" onPress={onScan} accessibilityLabel="Do a scan" />
-        <TextAction label="Not now" onPress={onDismiss} accessibilityLabel="Not now" />
+        <Button size="sm" variant="secondary" title="Do a scan" onPress={onScan} accessibilityLabel="Do a scan" />
+        <Button size="sm" variant="tertiary" title="Not now" onPress={onDismiss} accessibilityLabel="Not now" />
       </View>
     </Card>
   );
@@ -305,14 +305,14 @@ function ScanPromptCard({ onScan, onDismiss }) {
 // Shown only when the safety gate passes (see the effect that decides it).
 function WeightReminderAsk({ onAccept, onDecline }) {
   return (
-    <Card padding="md" style={styles.panel} testID="weight-reminder-ask">
+    <Card padding="lg" style={styles.panel} testID="weight-reminder-ask">
       <Type role="label">Daily weight reminders</Type>
       <Type role="sub" tone="muted" style={styles.panelBody}>
         Logging your weight each morning makes your coaching more accurate. A 7-day trend is much more reliable than a single reading. Would you like a daily reminder? It is optional and skipping it changes nothing.
       </Type>
       <View style={styles.panelActions}>
-        <TextAction label="Turn on reminders" onPress={onAccept} accessibilityLabel="Turn on daily weight reminders" />
-        <TextAction label="Not now" onPress={onDecline} accessibilityLabel="Not now, no weight reminders" />
+        <Button size="sm" variant="secondary" title="Turn on reminders" onPress={onAccept} accessibilityLabel="Turn on daily weight reminders" />
+        <Button size="sm" variant="tertiary" title="Not now" onPress={onDecline} accessibilityLabel="Not now, no weight reminders" />
       </View>
     </Card>
   );
@@ -1373,7 +1373,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             hint="Your weight averaged over 7 days, which evens out daily ups and downs. More reliable than a single reading."
           >
             {weighInsThisWeek > 0 ? (
-              <Card padding="md">
+              <Card padding="lg">
                 {/* C5-P22-02: distinct mornings, never raw rows - the label
                     promises days and the engine credits one weigh-in per
                     local day. */}
@@ -1466,7 +1466,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
               )
             ) : null}
             {unconfirmedPlannedDays.length > 0 ? (
-              <Card padding="md" style={styles.note}>
+              <Card padding="lg" style={styles.note}>
                 <Type role="sub">
                   You had a meal plan on {unconfirmedPlannedDays.length} {unconfirmedPlannedDays.length === 1 ? 'day' : 'days'} this
                   week but did not confirm eating {unconfirmedPlannedDays.length === 1 ? 'it' : 'them'}, so {unconfirmedPlannedDays.length === 1 ? 'it is not' : 'they are not'} counted
@@ -1494,7 +1494,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           </Question>
         ) : (
           <Question label="Calorie target">
-            <Card padding="md" onPress={() => navigation.navigate('NutritionTargets')} accessibilityLabel="Set up nutrition targets">
+            <Card padding="lg" onPress={() => navigation.navigate('NutritionTargets')} accessibilityLabel="Set up nutrition targets">
               <Type role="sub">
                 Nutrition targets not set. Tap to set them up and turn on calorie coaching.
               </Type>
@@ -1711,12 +1711,12 @@ export default function WeeklyCheckInScreen({ navigation }) {
 
     return (
       <>
-        <Type role="section" accessibilityRole="header" style={styles.stepHeading}>Quick check-in</Type>
+        <Type role="section" accessibilityRole="header" style={[styles.stepHeading, showScanPrompt && styles.headingAfterPanel]}>Quick check-in</Type>
         <Type role="sub" tone="muted" style={styles.stepSubtitle}>
           Volyume has filled in your week from what you have logged. Confirm energy and recovery, then submit.
         </Type>
 
-        <Card padding="md" style={styles.summary}>
+        <Card padding="lg" style={styles.summary}>
           {summaryRows.map(row => (
             <SummaryLine key={row.key} label={row.label} value={row.value} good={row.good} />
           ))}
@@ -1916,7 +1916,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
       )}
 
       {alreadyCheckedIn && (fastEligible || step === 0) && (
-        <Card padding="md" style={styles.panel}>
+        <Card padding="lg" style={styles.panel}>
           <View style={styles.tickRow}>
             <Icon name="check" role="inline" color={t.colors.success} />
             <Type role="sub" style={styles.flexText}>
@@ -1996,23 +1996,28 @@ const styles = StyleSheet.create({
 
   intro: { marginBottom: S.md },
   stepHeading: { marginTop: S.md },
+  // #33: a heading under the scan offer's panel starts a new section, so it sits 24 below it, not 12.
+  headingAfterPanel: { marginTop: S.xl },
   stepSubtitle: { marginTop: S.xs },
 
   question: { marginTop: S.xl },
-  requiredRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.sm },
-  requiredLabel: { flexShrink: 1 },
+  // Design audit 2026-12-19 (#31): "Required" sits in one place on every question, at the row's end; a long
+  // question wraps in its own column instead of pushing the word onto a line of its own.
+  requiredRow: { flexDirection: 'row', alignItems: 'baseline', columnGap: S.sm },
+  requiredLabel: { flex: 1, minWidth: 0 },
   hint: { marginTop: S.xs },
-  questionBody: { marginTop: S.md },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
+  // #33: 8 from a question to its control, 24 between sections.
+  questionBody: { marginTop: S.sm },
   note: { marginBottom: S.sm },
 
   panel: { marginTop: S.xl },
   panelBody: { marginTop: S.xs },
-  panelActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: S.lg, marginTop: S.xs },
+  // Design audit 2026-12-19 (#29): the offer's answers are compact kit buttons, as on Today, not bare text.
+  panelActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm, marginTop: S.md },
   tickRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
   flexText: { flex: 1 },
 
-  summary: { marginTop: S.lg },
+  summary: { marginTop: S.xl },
   summaryRow: { paddingVertical: S.xs },
   summaryValueWrap: { flexShrink: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'baseline', columnGap: S.xs },
   // Figures in the value keep their width from row to row (P107: a value column draws its figures tabular).

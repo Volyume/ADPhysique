@@ -112,7 +112,8 @@ describe('YouScreen coach hub load state', () => {
     const order = [
       at('testID="coach-status"'),
       at('onPress={openThisWeek}'),
-      at('label="Your week"'),
+      // RE-POINTED (design audit 2026-12-19, #26): the week rows are drawn by `weekRows`, placed after the panel row.
+      at('{weekRows(false)}'),
       at('<SectionHeader title="Your coaching setup" />'),
       at('<SectionHeader title="Safety checks" />'),
       at('<SectionHeader title="Community and profile" />'),

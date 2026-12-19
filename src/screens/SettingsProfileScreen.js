@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../components/Text';
+import Type from '../components/Type';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { colors, spacing, radius, type } from '../styles/theme';
@@ -8,7 +9,7 @@ import useTheme from '../hooks/useTheme';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
 import Icon from '../components/Icon';
 import TextField from '../components/TextField';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import HeightFeetInchesField from '../components/HeightFeetInchesField';
 import AgeYearsField from '../components/AgeYearsField';
 import ProfileAvatarPicker from '../components/ProfileAvatarPicker';
@@ -20,7 +21,6 @@ import { logError } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import { useToast } from '../components/Toast';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
-import { touchTarget } from '../styles/layout';
 import { SENSITIVE_NOTES } from '../lib/sensitiveFieldNotes';
 
 // AC-08 (Codex adversarial audit, 2026-07-12): height/age feed BMR and
@@ -105,9 +105,6 @@ export default function SettingsProfileScreen({ navigation }) {
   const live = useSettingsStyles();
   const liveText = {
     dietBlock: { borderBottomColor: t.colors.borderSubtle },
-    dietChipText: { ...t.type.label },
-    heightSegment: { backgroundColor: t.colors.surface2 },
-    cmUnit: { ...t.type.bodyStrong, color: t.colors.textSecondary },
   };
 
   // Prefill from the same source NutritionTargetsScreen prefills from
@@ -299,23 +296,12 @@ export default function SettingsProfileScreen({ navigation }) {
               <Text style={[settingsStyles.settingSub, live.settingSub]}>Used for calorie floors and nutrition targets. Changes apply on your next weekly check-in.</Text>
             </View>
           </View>
-          <View style={styles.dietChips}>
-            {SEX_OPTIONS.map(opt => {
-              const active = sex === opt.value;
-              return (
-                <Chip
-                  key={opt.value}
-                  label={opt.label}
-                  selected={active}
-                  onPress={() => requestSexChange(opt.value)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`Biological sex ${opt.label}`}
-                  style={styles.dietChip}
-                  labelStyle={[styles.dietChipText, liveText.dietChipText]}
-                />
-              );
-            })}
-          </View>
+          <ChipRow
+            options={SEX_OPTIONS.map((opt) => ({ ...opt, accessibilityLabel: `Biological sex ${opt.label}` }))}
+            value={sex}
+            onChange={requestSexChange}
+            accessibilityLabel="Biological sex"
+          />
         </View>
         <View style={[styles.dietBlock, liveText.dietBlock]}>
           <View style={styles.dietHeader}>
@@ -328,20 +314,7 @@ export default function SettingsProfileScreen({ navigation }) {
             </View>
           </View>
           {/* F-043: ft + in or cm. Saved as cm either way. */}
-          <View style={[styles.heightSegment, liveText.heightSegment]} accessibilityRole="radiogroup">
-            {HEIGHT_MODES.map((opt) => (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                selected={heightMode === opt.value}
-                onPress={() => switchHeightMode(opt.value)}
-                accessibilityRole="radio"
-                accessibilityLabel={opt.label}
-                style={styles.heightSegChip}
-                labelStyle={styles.heightSegLabel}
-              />
-            ))}
-          </View>
+          <ChipRow options={HEIGHT_MODES} value={heightMode} onChange={switchHeightMode} accessibilityLabel="Height unit" style={styles.heightSegment} />
           {heightMode === 'ftin' ? (
             <HeightFeetInchesField
               feet={heightFt}
@@ -365,8 +338,9 @@ export default function SettingsProfileScreen({ navigation }) {
                 keyboardType="decimal-pad"
                 maxLength={5}
                 accessibilityLabel="Height, centimetres"
+                containerStyle={styles.cmFill}
+                trailing={<Type role="detail" tone="muted">cm</Type>}
               />
-              <Text style={[styles.cmUnit, liveText.cmUnit]}>cm</Text>
             </View>
           )}
         </View>
@@ -426,35 +400,12 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     marginBottom: spacing.md,
   },
-  dietChips: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  dietChip: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'stretch',
-    minHeight: touchTarget.minimum,
-  },
-  dietChipText: {
-    ...type.label,
-    textAlign: 'center',
-  },
-  // The ft + in | cm segment, in the same pattern as Units and Display.
-  heightSegment: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    padding: spacing.xxs,
-    gap: spacing.xxs,
-    marginBottom: spacing.md,
-  },
-  heightSegChip: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', borderRadius: radius.sm },
-  heightSegLabel: { textAlign: 'center' },
+  // The ft + in | cm choice is the same ChipRow as Biological sex above it (design audit 2026-12-19, #90).
+  heightSegment: { marginBottom: spacing.md },
   // The cm field matches HeightFeetInchesField's number fields.
   cmRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  cmField: { borderRadius: radius.md, alignSelf: 'flex-start', minWidth: 120 },
+  cmField: { borderRadius: radius.md },
+  cmFill: { flex: 1 },
   cmInput: { ...type.body, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  cmUnit: { ...type.bodyStrong, color: colors.textSecondary },
+  // The unit inside the field, as Add custom food and the ft + in fields draw it (design audit 2026-12-19, #91).
 });

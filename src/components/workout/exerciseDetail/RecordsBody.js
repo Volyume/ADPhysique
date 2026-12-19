@@ -37,7 +37,8 @@ const NO_BORDER = { borderRadius: pv.round.panel, borderWidth: 2, borderColor: '
 function RecordCard({ label, value, date, testID, highlighted = false }) {
   return (
     <View style={[{ flexGrow: 1, flexBasis: 0 }, highlighted ? HIGHLIGHT_BORDER : NO_BORDER]} testID={testID} accessible accessibilityLabel={`${highlighted ? 'New record. ' : ''}${label}. ${value.spoken}${date ? `. ${date}` : ''}`}>
-      <Panel style={{ paddingVertical: pv.space.sm }}>
+      {/* Design audit 2026-12-19 (#68): the panel fills its cell, so the two cards of a row are one height. */}
+      <Panel style={{ flexGrow: 1, paddingVertical: pv.space.sm }}>
         <Type role="detailSmall" tone="muted">{label}</Type>
         <View style={{ marginTop: 2 }}>
           {value.node}
@@ -160,9 +161,11 @@ export default function RecordsBody({
         </Panel>
       ) : null}
 
-      <View style={{ flexDirection: 'row', gap: pv.space.sm }} accessibilityRole="radiogroup">
-        <Choice label="Lifetime" selected={scopeKey === 'lifetime'} flex onPress={() => onScope('lifetime')} testID="volyume-records-scope-lifetime" />
-        <Choice label="3 months" selected={scopeKey === 'threeMonths'} flex onPress={() => onScope('threeMonths')} testID="volyume-records-scope-threeMonths" />
+      {/* Design audit 2026-12-19 (#69): the same chips as History's range and metric choices, not a second,
+          full-width toggle style on the same screen. */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: pv.space.sm }} accessibilityRole="radiogroup">
+        <Choice label="Lifetime" selected={scopeKey === 'lifetime'} onPress={() => onScope('lifetime')} testID="volyume-records-scope-lifetime" />
+        <Choice label="3 months" selected={scopeKey === 'threeMonths'} onPress={() => onScope('threeMonths')} testID="volyume-records-scope-threeMonths" />
       </View>
 
       {empty ? (

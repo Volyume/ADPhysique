@@ -740,7 +740,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           onChange={setBasis}
           accessibilityLabel="The label prints its figures"
         />
-        <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>{basis === 'serving' ? 'Per serving' : 'Per 100 g'}</SectionLabel>
+        {/* Design audit 2026-12-19 (#45): no heading repeating the chosen tab ("Per 100 g" under "Per 100 g"). */}
         {basis === 'serving' ? (
           <>
             <Type role="sub" tone="muted" style={styles.note}>

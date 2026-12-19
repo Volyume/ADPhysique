@@ -513,8 +513,6 @@ export default function CommunityGroupScreen({ navigation, route }) {
           </Text>
           <Button
             variant="primary"
-            size="sm"
-            fullWidth={false}
             title="Accept invite"
             loading={accepting}
             disabled={accepting}
@@ -528,8 +526,6 @@ export default function CommunityGroupScreen({ navigation, route }) {
         <View style={styles.inviteRow}>
           <Button
             variant="primary"
-            size="sm"
-            fullWidth={false}
             title="Accept invite"
             loading={accepting}
             disabled={accepting || declining}
@@ -553,10 +549,9 @@ export default function CommunityGroupScreen({ navigation, route }) {
         </View>
       ) : null}
       {!isMember && !isMinor && group?.myState !== 'invited' && (!inviteToken || isRequested) ? (
+        // Design audit 2026-12-19 (#84): the kit's full-width 52 px primary, as every other primary in the app.
         <Button
           variant="primary"
-          size="sm"
-          fullWidth={false}
           title={isRequested ? 'Requested' : 'Join'}
           disabled={isRequested}
           loading={joining}
@@ -788,7 +783,7 @@ const styles = StyleSheet.create({
   summary: { paddingVertical: spacing.md, gap: spacing.xs },
   chatLine: { paddingVertical: spacing.xs },
   inviteRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  joinBtn: { marginTop: spacing.sm, alignSelf: 'flex-start' },
+  joinBtn: { marginTop: spacing.sm },
   togetherWrap: { gap: spacing.xxs },
   togetherTrack: { height: radius.hair, borderRadius: radius.hair, overflow: 'hidden' },
   togetherFill: { height: '100%', borderRadius: radius.hair },

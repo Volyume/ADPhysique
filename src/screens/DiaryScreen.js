@@ -66,7 +66,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { colors, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from '../components/AnimatedEntrance';
-import Card from '../components/Card';
+import PromptCard from '../components/PromptCard';
 import {
   getFoodEntriesForDay, getRecentLoggedDays, deleteFoodEntry, restoreFoodEntry, updateFoodEntry, getRollupForDay,
   applyCuratedMealToDiary,
@@ -120,12 +120,12 @@ import MealSection, { usualPortionText } from '../components/food/MealSection';
 import { friendlyFoodName } from '../components/food/EntryRow';
 import ScreenHeader from '../components/ScreenHeader';
 import { tabRootContentStyle } from '../components/Page';
-import Button, { SecondaryButton } from '../components/Button';
+import Button from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
 import SectionHeader, { SectionLink } from '../components/SectionHeader';
 import Icon, { textIconScale } from '../components/Icon';
-import { NavRow, NavGroup } from '../components/NavRow';
+import { NavGroup } from '../components/NavRow';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import FeatureRow from '../components/food/FeatureRow';
 import WaterRow from '../components/food/WaterRow';
@@ -232,6 +232,8 @@ export function editFoodFromEntry(entry, currentFood) {
     fibre_100g: fibre, fibre100g: fibre,
   };
 }
+
+const DAY_TOOLS_SPOKEN = 'Day tools. Copy from another day, and meals.';
 
 export default function DiaryScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
@@ -1908,6 +1910,9 @@ export default function DiaryScreen({ navigation, route }) {
   // glyph is dropped (the date is still the jump-to-date control) and the "Today" jump sits on its own line under
   // the row; with both inline, "Yesterday," / "Tomorrow," did not fit the room left and broke mid-word.
   const pagerLarge = pagerFontScale > 1.3;
+  // The Meals section (and so its "Day tools" link) is on the page once the day has loaded, unless it failed with nothing cached.
+  const mealsShown = loaded && !(loadError && viewEntries.length === 0);
+  const openDayTools = () => { haptics.selection(); openDiaryActions(); };
   const jumpToToday = (
     <Button
       variant="secondary"
@@ -1977,15 +1982,22 @@ export default function DiaryScreen({ navigation, route }) {
         </View>
         {/* Operability review (fault 1): copy a day and saved meals were reachable only by holding the date. The link
             carries the sheet's own title ("Day tools"); the hold stays as the shortcut. "Today" jumps back from another day. */}
-        <View style={styles.jumpTodayRow}>
-          {!isViewingToday ? jumpToToday : <View />}
-          <SectionLink
-            label="Day tools"
-            accessibilityLabel="Day tools. Copy from another day, and meals."
-            onPress={() => { haptics.selection(); openDiaryActions(); }}
-            testID="diary-day-tools-link"
-          />
-        </View>
+        {/* Design audit 2026-12-19 (#14): "Day tools" was an orphan link alone on its own row between the pager and
+            the summary. It is the Meals heading's link now (the sheet copies a day and sets the meals); this row is
+            drawn only to carry the "Today" jump, or the link itself while the Meals section is not on the page. */}
+        {!isViewingToday || !mealsShown ? (
+          <View style={styles.jumpTodayRow}>
+            {!isViewingToday ? jumpToToday : <View />}
+            {!mealsShown ? (
+              <SectionLink
+                label="Day tools"
+                accessibilityLabel={DAY_TOOLS_SPOKEN}
+                onPress={openDayTools}
+                testID="diary-day-tools-link"
+              />
+            ) : null}
+          </View>
+        ) : null}
 
         <View style={styles.macroRingsWrap}>
           {/* The day's summary is the one approved panel in every state (LOC-1119, D2): the target form when
@@ -2142,7 +2154,7 @@ export default function DiaryScreen({ navigation, route }) {
                 order) and is not re-added: the gesture still works and its
                 once-ever key is still written on first use. */}
             <View style={styles.section}>
-            <SectionHeader title="Meals" />
+            <SectionHeader title="Meals" linkLabel="Day tools" linkAccessibilityLabel={DAY_TOOLS_SPOKEN} onLinkPress={openDayTools} />
             <NavGroup>
             {plannedCount > 0 && !selectionMode ? (
               <View style={styles.plannedLineRow}>
@@ -2259,7 +2271,7 @@ export default function DiaryScreen({ navigation, route }) {
               sub="Build a day or week from your targets."
               onPress={() => { lightTap(); navigation.navigate('MealPlan', { entryDate: selectedDate }); }}
               accessibilityLabel="Open meal builder for this day or week"
-              divider={bankingAvailable}
+              divider
             />
             {bankingAvailable ? (
               <FeatureRow
@@ -2268,31 +2280,23 @@ export default function DiaryScreen({ navigation, route }) {
                 sub={bankingRowSub}
                 onPress={() => setBankSheetVisible(true)}
                 accessibilityLabel="Plan a higher-calorie day"
+                divider
               />
             ) : null}
+            {/* Design audit 2026-12-19 (#16): "Trends" and "Nutrition targets" were a second panel with no heading
+                after Plan. They are rows of the Plan panel, in its row style; the same doors and spoken names.
+                LOC-865 piece 8: Trends is the header action it used to be, moved; Nutrition targets exists only
+                once coaching is set up (the condition the summary card's link had). */}
+            <FeatureRow
+              icon="calendar"
+              title="Trends"
+              accessibilityLabel="Open nutrition trends and export"
+              onPress={() => { lightTap(); navigation.navigate('FoodInsights'); }}
+              divider={coachingSetUp}
+            />
+            {coachingSetUp ? <FeatureRow icon="list" title="Nutrition targets" onPress={openNutritionTargets} /> : null}
           </View>
           </View>
-        ) : null}
-
-        {/* LOC-865 piece 8 (the approved Diary frame): "Trends" and "Nutrition
-            targets" are two hairline rows after the tools. Trends is the
-            header action it used to be, moved; Nutrition targets is the target
-            link the summary card used to carry, moved out of it so the empty
-            summary is only the ring, the figure and the three bars. Targets
-            exist only once coaching is set up (the same condition the card's
-            link had); the destination and the cross-tab route are unchanged. */}
-        {!selectionMode ? (
-          <NavGroup style={styles.linkRows}>
-            {loaded ? (
-              <NavRow
-                label="Trends"
-                accessibilityLabel="Open nutrition trends and export"
-                first
-                onPress={() => { lightTap(); navigation.navigate('FoodInsights'); }}
-              />
-            ) : null}
-            {loaded && coachingSetUp ? <NavRow label="Nutrition targets" onPress={openNutritionTargets} /> : null}
-          </NavGroup>
         ) : null}
 
         {/* D231 (batch 3): ONE offer at a time, below the tools instead of
@@ -2308,54 +2312,44 @@ export default function DiaryScreen({ navigation, route }) {
             card shape is the barcode offer's (offCard styles reused, not
             duplicated) with a title line added since it needs one. D230 R4:
             both offers sit on the house Card. */}
+        {/* Design audit 2026-12-19 (#15): both offers are the one dismissible prompt card (PromptCard): the panel's
+            16 inset (they were 12, with their buttons 12 in), the action word, and "Not now" as the card's cross. */}
         {mealReminderOfferVisible ? (
-          <Card padding="md" style={styles.offCard}>
-            <Type role="label">Want a nudge to log?</Type>
-            <Type role="detail" tone="muted" style={styles.offCardText}>
-              A gentle reminder at your usual meal times can make logging easier. You choose the times, and you can turn it off any time.
-            </Type>
-            <View style={styles.offCardRow}>
-              <Button variant="secondary" size="sm" fullWidth={false} title="Not now" onPress={dismissMealReminderOffer} accessibilityLabel="Not now" />
-              <SecondaryButton
-                label="Set up reminders"
-                // NotificationSettings lives in ProfileStack, so this diary
-                // (DiaryStack) must cross-tab, same idiom as the OFF-consent
-                // card's "Sharing settings" button just below. Navigate
-                // first, then dismiss, so the tap is never lost. F-282: it
-                // opens at the Meal reminders section, not the top of the screen.
-                onPress={() => {
-                  navigateCrossTab(navigation, 'ProfileTab', 'NotificationSettings', { section: 'meals' });
-                  dismissMealReminderOffer();
-                }}
-                size="sm"
-                fullWidth={false}
-                accessibilityLabel="Set up meal reminders"
-              />
-            </View>
-          </Card>
+          <PromptCard
+            style={styles.offCard}
+            title="Want a nudge to log?"
+            line="A gentle reminder at your usual meal times can make logging easier. You choose the times, and you can turn it off any time."
+            actionLabel="Set up reminders"
+            accessibilityLabel="Set up meal reminders"
+            // NotificationSettings lives in ProfileStack, so this diary
+            // (DiaryStack) must cross-tab, same idiom as the OFF-consent
+            // card's "Sharing settings" just below. Navigate first, then
+            // dismiss, so the tap is never lost. F-282: it opens at the Meal
+            // reminders section, not the top of the screen.
+            onPress={() => {
+              navigateCrossTab(navigation, 'ProfileTab', 'NotificationSettings', { section: 'meals' });
+              dismissMealReminderOffer();
+            }}
+            onDismiss={dismissMealReminderOffer}
+            dismissLabel="Not now"
+          />
         ) : showOffCard && selectedDate === isoDate(new Date()) ? (
-          <Card padding="md" style={styles.offCard}>
-            <Type role="detail" tone="muted">
-              Share barcode fixes? This helps food searches improve for everyone. It is off by default and you choose.
-            </Type>
-            <View style={styles.offCardRow}>
-              <Button variant="secondary" size="sm" fullWidth={false} title="Not now" onPress={onDismissOffCard} accessibilityLabel="Not now" />
-              <SecondaryButton
-                label="Sharing settings"
-                // F4 (audit NAV-3): SettingsPrivacy lives in ProfileStack; the
-                // old bare navigate silently no-opped AFTER dismissing the
-                // card, destroying the affordance. Navigate first (cross-tab),
-                // and only dismiss once the navigation has been issued.
-                onPress={() => {
-                  navigateCrossTab(navigation, 'ProfileTab', 'SettingsPrivacy');
-                  onDismissOffCard();
-                }}
-                size="sm"
-                fullWidth={false}
-                accessibilityLabel="Open sharing settings"
-              />
-            </View>
-          </Card>
+          <PromptCard
+            style={styles.offCard}
+            line="Share barcode fixes? This helps food searches improve for everyone. It is off by default and you choose."
+            actionLabel="Sharing settings"
+            accessibilityLabel="Open sharing settings"
+            // F4 (audit NAV-3): SettingsPrivacy lives in ProfileStack; the
+            // old bare navigate silently no-opped AFTER dismissing the card,
+            // destroying the affordance. Navigate first (cross-tab), and only
+            // dismiss once the navigation has been issued.
+            onPress={() => {
+              navigateCrossTab(navigation, 'ProfileTab', 'SettingsPrivacy');
+              onDismissOffCard();
+            }}
+            onDismiss={onDismissOffCard}
+            dismissLabel="Not now"
+          />
         ) : null}
       </ScrollView>
       </GestureDetector>
@@ -2591,16 +2585,11 @@ const styles = StyleSheet.create({
   // One section of the page: its heading, then ONE panel (the rule on Coach, Settings, Train and Progress).
   section: { marginTop: redesignTokens.space.sectionGap, gap: redesignTokens.space.headingGap },
   plannedLineRow: { paddingVertical: redesignTokens.space.sm },
-  // The approved Diary's two hairline rows, Trends and Nutrition targets.
-  linkRows: { marginTop: redesignTokens.space.sectionGap },
-  // D230 R4: the house Card owns the surface, edge, radius and padding.
+  // The prompt card owns the surface, radius and inset (design audit 2026-12-19, #15); this is its place on the page.
   offCard: {
     marginTop: redesignTokens.space.sectionGap,
-    gap: redesignTokens.space.sm,
     marginBottom: redesignTokens.space.lg,
   },
-  offCardText: { marginTop: redesignTokens.space.xs },
-  offCardRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: redesignTokens.space.sm, flexWrap: 'wrap' },
   // D230 R11: layout only; the house outline Button owns its look.
   addMealRow: { minHeight: touchTarget.minimum, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
   actionRow: { marginBottom: redesignTokens.space.sm },

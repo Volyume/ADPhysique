@@ -5,7 +5,9 @@ import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, spacing, radius, type } from '../styles/theme';
+import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { selectedChoice } from '../styles/selected';
+import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
@@ -44,6 +46,10 @@ export default function WellbeingCheckScreen({ navigation }) {
   // "No" tap), not a valence mapping, so they convert mechanically.
   const t = useTheme();
   const live = buildLiveStyles(t);
+  // Design audit 2026-12-19 (#100): under the redesign each answer is the kit's choice box (the same outlined,
+  // 10-radius box as every chip and segmented choice), not a 16-radius pill. Purely how the box is drawn: the pair
+  // stays identical for either answer, so a chosen "Yes" and a chosen "No" look the same (no valence).
+  const choiceBox = (chosen) => (t.redesign ? [selectedChoice(t, chosen, { vertical: spacing.md }).box, live.choiceMin] : null);
 
   useFocusEffect(useCallback(() => {
     AsyncStorage.getItem(ANSWERS_KEY).then(raw => {
@@ -138,24 +144,24 @@ export default function WellbeingCheckScreen({ navigation }) {
               </Text>
               <View style={styles.btnRow} accessibilityRole="radiogroup" accessibilityLabel={q}>
                 <TouchableOpacity
-                  style={[styles.btn, live.btn, answers[i] === true && [styles.btnSelected, live.btnSelected]]}
+                  style={[styles.btn, live.btn, answers[i] === true && [styles.btnSelected, live.btnSelected], choiceBox(answers[i] === true)]}
                   onPress={() => toggle(i, true)}
                   activeOpacity={0.8}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: answers[i] === true }}
                   accessibilityLabel="Yes"
                 >
-                  <Text style={[styles.btnText, live.btnText, answers[i] === true && [styles.btnTextSelected, live.btnTextSelected]]}>Yes</Text>
+                  <Text style={[styles.btnText, live.btnText, answers[i] === true && [styles.btnTextSelected, live.btnTextSelected], live.choiceText]}>Yes</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.btn, live.btn, answers[i] === false && [styles.btnSelected, live.btnSelected]]}
+                  style={[styles.btn, live.btn, answers[i] === false && [styles.btnSelected, live.btnSelected], choiceBox(answers[i] === false)]}
                   onPress={() => toggle(i, false)}
                   activeOpacity={0.8}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: answers[i] === false }}
                   accessibilityLabel="No"
                 >
-                  <Text style={[styles.btnText, live.btnText, answers[i] === false && [styles.btnTextSelected, live.btnTextSelected]]}>No</Text>
+                  <Text style={[styles.btnText, live.btnText, answers[i] === false && [styles.btnTextSelected, live.btnTextSelected], live.choiceText]}>No</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -271,12 +277,18 @@ function buildLiveStyles(t) {
     content: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
     intro: { ...t.type.bodySm, color: t.colors.textSecondary },
-    item: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+    // #100: a question is the filled grey panel every other screen uses (no outline, 12 radius).
+    item: t.redesign
+      ? { backgroundColor: t.colors.surface, borderWidth: 0, borderRadius: redesignTokens.round.panel }
+      : { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     question: { ...t.type.bodySm, color: t.colors.textPrimary },
     btn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
     btnSelected: { borderColor: t.colors.primary, backgroundColor: t.colors.primaryBg },
     btnText: { ...t.type.label, color: t.colors.textPrimary },
     btnTextSelected: { color: t.colors.primary },
+    choiceText: t.redesign ? { color: t.colors.textPrimary } : null,
+    // #100: 48 dp, the kit choice box's own height, so an answer is as easy to hit as every other choice.
+    choiceMin: { minHeight: touchTarget.minimum, justifyContent: 'center' },
     saveHint: { ...t.type.captionTight, color: t.colors.textSecondary },
     privacy: { ...t.type.captionTight, color: t.colors.textMuted },
   };

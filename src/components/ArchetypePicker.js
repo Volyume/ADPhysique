@@ -21,7 +21,10 @@ import { textWidth } from '../lib/textWidth';
 
 // Redesigned path (LOC-742 Step 8, review item 62): the half-width card's own
 // padding and border, in dp, taken off its width to find the room a title has.
-const HALF_CARD_SHARE = 0.48;
+// Audit #104: a half card now grows to fill exactly half the grid less the gap,
+// so the right column meets the panel's inner edge. The words keep the 8 inset:
+// at 12 the longest whole title no longer fits a half card at 412 and the rule
+// above drops the grid to one column.
 const CARD_CHROME = 2 * (spacing.sm + 1);
 
 /**
@@ -33,7 +36,7 @@ const CARD_CHROME = 2 * (spacing.sm + 1);
  * @param {number} fontScale
  */
 export function titlesNeedOneColumn(gridWidth, titleSize, fontScale) {
-  const room = gridWidth * HALF_CARD_SHARE - CARD_CHROME;
+  const room = (gridWidth - spacing.sm) / 2 - CARD_CHROME;
   const size = titleSize * Math.max(1, fontScale || 1);
   return ARCHETYPE_OPTIONS.some((o) => textWidth(o.label, size) > room);
 }
@@ -94,7 +97,7 @@ const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   card: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: spacing.xs },
-  cardHalf: { width: '48%' },
+  cardHalf: { width: '48%', flexGrow: 1 },
   cardFull: { width: '100%' },
   cardSelected: { borderWidth: 2 },
   tick: { position: 'absolute', top: 0, right: 0, zIndex: 1 },

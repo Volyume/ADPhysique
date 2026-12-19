@@ -334,8 +334,12 @@ export default function SessionEditScreen({ navigation, route }) {
                   </View>
                 );
               })}
-              <Button title="Add a set" variant="tertiary" size="sm" icon="add" onPress={() => addSet(g)} accessibilityLabel={`Add a set to ${g.name}`} />
-              <Button title="Remove exercise" variant="tertiary" size="sm" onPress={() => removeExercise(g)} accessibilityLabel={`Remove ${g.name} from this session`} />
+              {/* Design audit 2026-12-19 (#78): the kit's compact outline pair at the foot of the exercise, left-aligned,
+                  not two bare centred words. */}
+              <View style={styles.exerciseActions}>
+                <Button title="Add a set" variant="secondary" size="sm" fullWidth={false} icon="add" onPress={() => addSet(g)} accessibilityLabel={`Add a set to ${g.name}`} />
+                <Button title="Remove exercise" variant="secondary" size="sm" fullWidth={false} onPress={() => removeExercise(g)} accessibilityLabel={`Remove ${g.name} from this session`} />
+              </View>
             </View>
           );
         })}
@@ -393,6 +397,7 @@ export default function SessionEditScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  exerciseActions: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm },
   safe: { flex: 1 },
   content: { paddingTop: S.md, paddingBottom: S.xl },
   stack: { gap: S.lg },

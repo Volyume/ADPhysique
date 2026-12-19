@@ -260,7 +260,9 @@ export default function WorkoutExerciseDetailScreen() {
     : null;
 
   const header = (
-    <View style={{ paddingHorizontal: side }}>
+    // Design audit 2026-12-19 (#67): the shared StackHeader's own 2 px above the back row and 2 px above the title, so
+    // the title lands at y76 as on every other stack screen.
+    <View style={{ paddingHorizontal: side, paddingTop: pv.space.xxs }}>
       {/* Owner order 19 Dec 2026: the shared stack header's back link (muted 20 px chevron, `link` label, 48 dp row,
           2 px above the title), not a larger bespoke Back. */}
       <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -269,7 +271,9 @@ export default function WorkoutExerciseDetailScreen() {
       </View>
       {/* LOC-1100 (owner: "Build to the PDF", p03 to p05): the exercise name stays in the fixed header at every
           text size, wrapping to two lines (the full name is one tap away), never moved into the scroll. */}
-      <ClampedName name={name} role="pageTitle" lines={2} fixedLines />
+      <View style={{ marginTop: pv.space.xxs }}>
+        <ClampedName name={name} role="pageTitle" lines={2} fixedLines />
+      </View>
       {large || !meta ? null : <Type role="eyebrow" tone="muted" style={{ marginTop: pv.space.xs, marginBottom: pv.space.xs }}>{meta}</Type>}
     </View>
   );

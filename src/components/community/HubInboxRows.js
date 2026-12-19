@@ -1,7 +1,8 @@
 /**
  * HubInboxRows (LOC-742 Step 9; review item 32): Messages and Notifications as
- * two labelled rows under every Community segment, as the approved Community
- * screen has them, in place of the three unlabelled header glyphs. Each row is
+ * two labelled rows in place of the three unlabelled header glyphs. Design audit
+ * 2026-12-19 (#3): they have one home, the You segment, in one filled panel,
+ * instead of a copy at the foot of every segment. Each row is
  * the approved hairline row (a label, a chevron, 48 dp or taller) and carries
  * the S14 mark when something is new and nothing otherwise: an ink count on
  * Messages, an ink dot on Notifications. A count of zero draws nothing at all.
@@ -20,6 +21,7 @@ import Type from '../Type';
 import Icon from '../Icon';
 import PressableCard from '../PressableCard';
 import { CountBadge, Dot } from '../Indicators';
+import Band from './Band';
 import useTheme from '../../hooks/useTheme';
 import { spacing } from '../../styles/theme';
 
@@ -46,14 +48,17 @@ function InboxRow({ label, accessibilityLabel, mark, first, onPress }) {
 export function HubSearchRow({ onPress }) {
   return (
     <View style={styles.group}>
-      <InboxRow first label="Search Community" accessibilityLabel="Search Community" mark={null} onPress={onPress} />
+      <Band panel>
+        <InboxRow first label="Search Community" accessibilityLabel="Search Community" mark={null} onPress={onPress} />
+      </Band>
     </View>
   );
 }
 
 export default function HubInboxRows({ marks, onMessages, onNotifications }) {
+  // Design audit 2026-12-19 (#2, #3): one filled panel, shown once (on the You segment).
   return (
-    <View style={styles.group}>
+    <Band panel>
       <InboxRow
         first
         label="Messages"
@@ -67,7 +72,7 @@ export default function HubInboxRows({ marks, onMessages, onNotifications }) {
         mark={marks.notifications ? <Dot /> : null}
         onPress={onNotifications}
       />
-    </View>
+    </Band>
   );
 }
 

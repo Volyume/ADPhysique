@@ -386,6 +386,23 @@ export default function YouScreen({ navigation }) {
     ? { weekStart: Number(reviewWeek) }
     : undefined;
 
+  const weekRows = (first) => (
+    <>
+      <NavRow
+        first={first}
+        label="Your week"
+        sub={YOUR_WEEK_ROW_SUB}
+        onPress={() => navigation.navigate('WeeklyStory')}
+      />
+      {pastDecision ? (
+        <NavRow
+          label="Past decisions"
+          onPress={() => navigation.navigate('CoachHeldHistory')}
+        />
+      ) : null}
+    </>
+  );
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <Page scrollRef={scrollRef} header={<ScreenHeader title="Coach" />} testID="coach-home">
@@ -414,40 +431,33 @@ export default function YouScreen({ navigation }) {
               <Type role="subject" accessibilityRole="header" style={styles.statusTitle}>{homeCopy.title}</Type>
               {homeCopy.sub ? <Type role="sub" tone="muted">{homeCopy.sub}</Type> : null}
               {decisionLine ? <Type role="label" style={styles.decisionLine} testID="coach-decision-line">{decisionLine}</Type> : null}
-              <View style={styles.statusAction}>
-                <Button title={homeCopy.action} onPress={() => navigation.navigate('CoachReview', reviewWeekParams)} />
-              </View>
+              {/* Design audit 2026-12-19 (#24): no "View coaching review" under "No weekly review yet"; the button
+                  shows once there is a review to open. */}
+              {latestDecision ? (
+                <View style={styles.statusAction}>
+                  <Button title={homeCopy.action} onPress={() => navigation.navigate('CoachReview', reviewWeekParams)} />
+                </View>
+              ) : <View style={styles.statusGap} />}
             </View>
             {user?.id && !loaded ? (
               <SkeletonRow />
             ) : (
               <NavRow
-                icon={thisWeekDecision ? 'coach' : 'calendar'}
                 label={panelLabel}
                 sub={panelDetail}
                 onPress={openThisWeek}
                 accessibilityLabel={thisWeekDecision ? "Open this week's coaching decision" : (panelDetail ? `Weekly check-in. ${panelDetail}` : 'Weekly check-in')}
               />
             )}
+            {weekRows(false)}
           </NavGroup>
-        ) : null}
-
-        <View style={styles.rows}>
-          <NavGroup>
-          <NavRow
-            first
-            label="Your week"
-            sub={YOUR_WEEK_ROW_SUB}
-            onPress={() => navigation.navigate('WeeklyStory')}
-          />
-          {pastDecision ? (
-            <NavRow
-              label="Past decisions"
-              onPress={() => navigation.navigate('CoachHeldHistory')}
-            />
-          ) : null}
-          </NavGroup>
-        </View>
+        ) : (
+          // Design audit 2026-12-19 (#26): "Your week" and "Past decisions" were a panel with no heading under the
+          // status. With coaching set up they are rows of the status panel itself (above); before it, their own panel.
+          <View style={styles.rows}>
+            <NavGroup>{weekRows(true)}</NavGroup>
+          </View>
+        )}
 
         {/* FOUNDER DECISION (fully free, no tier split): the coaching setup renders for everyone.
             Coaching-first onboarding (founder brief 2026-10-19): until it is set up the card at the
@@ -531,6 +541,7 @@ const styles = StyleSheet.create({
   statusTitle: { marginTop: S.xs, marginBottom: S.xs },
   decisionLine: { marginTop: S.sm },
   statusAction: { marginTop: S.lg, marginBottom: S.lg },
+  statusGap: { height: S.lg },
   rows: { marginTop: S.sectionGap },
   section: { marginTop: S.sectionGap, gap: S.headingGap },
 });

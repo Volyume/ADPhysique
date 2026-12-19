@@ -32,7 +32,7 @@ import SkeletonPostRow from '../components/community/SkeletonPostRow';
 import SkeletonFormBand from '../components/community/SkeletonFormBand';
 import PrivacyReceipt from '../components/community/PrivacyReceipt';
 import useAppStore from '../store/useAppStore';
-import { spacing, radius } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import * as haptics from '../lib/haptics';
 import { logError } from '../lib/errorLog';
 import { trackNow } from '../lib/telemetry/growth';
@@ -475,5 +475,5 @@ export default function CommunityComposeScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   counter: { textAlign: 'right' },
-  preview: { overflow: 'hidden', borderRadius: radius.md },
+  preview: { overflow: 'hidden', borderRadius: redesignTokens.round.panel },
 });

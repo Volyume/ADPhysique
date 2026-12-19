@@ -212,7 +212,7 @@ describe('F-439 / F-353: Add your gym', () => {
 describe('F-440: Find people', () => {
   const door = (mode, over = {}) => ({ mode, label: mode, available: true, requirement: null, key: null, ...over });
 
-  test('the doors are hairline rows, a gap before the second group, and every door is kept', async () => {
+  test('the doors are rows in panel slices, a gap before the second group, and every door is kept', async () => {
     doorsFor.mockReturnValue([door('gym'), door('area'), door('like_me'), door('might_know')]);
     const tree = await mountScreen(CommunityFindPeopleScreen);
     const list = listOf(tree);
@@ -223,7 +223,9 @@ describe('F-440: Find people', () => {
       return {
         mode: item.mode,
         gap: kids.some((k) => k && k.type === BandGap),
-        first: kids.find((k) => k && k.props && 'door' in k.props).props.first,
+        // Design audit 2026-12-19 (#2): each row is a slice of a filled panel, so the door sits one View down.
+        first: kids.flatMap((k) => (k && k.props && k.props.children ? [k, ...[].concat(k.props.children)] : [k]))
+          .find((k) => k && k.props && 'door' in k.props).props.first,
       };
     });
     expect(parts.map((p) => p.mode)).toEqual(['gym', 'area', 'like_me', 'might_know']);

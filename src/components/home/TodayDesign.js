@@ -21,7 +21,7 @@ import Icon, { ICON_MEANING, ICON_ROLES, textIconScale } from '../Icon';
 import Text from '../Text';
 import PressableCard from '../PressableCard';
 import Button from '../Button';
-import { SectionLinkFace } from '../SectionHeader';
+import PromptCard from '../PromptCard';
 import { designRole } from '../../styles/designRole';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../styles/theme';
@@ -140,42 +140,27 @@ export function TodayRow({
 }
 
 /**
- * The plain attention row (review items 46 and 50): the words, then the action
- * and a chevron at the right, between two hairlines. No fill and no underlined
- * link. `onDismiss` (a "not now" the code already offers on some lines) stays
- * as its own small control beside the row, never inside it.
+ * The attention notice (review items 46 and 50): the words, then the action word and its chevron, on the one
+ * dismissible prompt card. No underlined link. `onDismiss` (a "not now" the code already offers on some lines)
+ * stays as its own small control on the card's inner edge, never inside the tap.
  */
 export function TodayAttentionRow({
   text, actionLabel, onPress, onDismiss, accessibilityLabel, wrap = true, testID,
 }) {
+  // Design audit 2026-12-19 (#8, #12): the notice is the one dismissible prompt card (PromptCard), with the panel's
+  // own 16 inset (it was 12, 4 px off every other Today card) and the cross on the chevron column.
   return (
-    <View style={styles.attentionWrap}>
-      <PressableCard
-        onPress={onPress}
-        accessibilityLabel={accessibilityLabel || text}
-        style={styles.attention}
-        testID={testID}
-      >
-        <DesignText role="sub" style={styles.attentionText} numberOfLines={wrap ? undefined : 2}>{text}</DesignText>
-        {actionLabel ? (
-          <View style={styles.attentionAction}>
-            <SectionLinkFace label={actionLabel} />
-          </View>
-        ) : null}
-      </PressableCard>
-      {onDismiss ? (
-        <Pressable
-          onPress={onDismiss}
-          hitSlop={pv.hit.slop(44)}
-          accessibilityRole="button"
-          accessibilityLabel={`Dismiss: ${accessibilityLabel || text}`}
-          testID={testID ? `${testID}-dismiss` : undefined}
-          style={styles.dismiss}
-        >
-          <Icon name="close" role="inline" color={pv.color.muted} />
-        </Pressable>
-      ) : null}
-    </View>
+    <PromptCard
+      line={text}
+      actionLabel={actionLabel}
+      onPress={onPress}
+      onDismiss={onDismiss}
+      accessibilityLabel={accessibilityLabel || text}
+      dismissLabel={onDismiss ? `Dismiss: ${accessibilityLabel || text}` : undefined}
+      wrap={wrap}
+      testID={testID}
+      dismissTestID={testID ? `${testID}-dismiss` : undefined}
+    />
   );
 }
 
@@ -203,12 +188,6 @@ const styles = StyleSheet.create({
   labelText: { flexShrink: 1 },
   info: { justifyContent: 'center', alignItems: 'center' },
   rowTrailingStack: { alignItems: 'flex-start', marginTop: pv.space.hair * 2 },
-  // The notice is a card (the card colour, the panel radius and inset of every other card), not a table row between rules.
-  attentionWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: pv.space.md },
-  attention: { flex: 1, minHeight: 52, paddingVertical: pv.space.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: pv.space.sm },
-  attentionText: { flexShrink: 1 },
-  attentionAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs },
-  dismiss: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm, marginTop: pv.space.sm },
   chipText: { flex: 1, minWidth: 0 },
 });

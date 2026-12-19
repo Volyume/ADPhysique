@@ -54,6 +54,8 @@ function Lines({ exercise, units, setStyle }) {
 /**
  * @param {{ exercises: Array<object>, units: string, onOpenExercise?: (exerciseId: string) => void }} props
  */
+const NAME_SLOP = { top: (touchTarget.minimum - 20) / 2, bottom: (touchTarget.minimum - 20) / 2, left: 0, right: 0 };
+
 export default function SummaryExerciseRows({ exercises, units, onOpenExercise }) {
   const t = useTheme();
   const setStyle = designRole('valueSmall', t.colors.textPrimary).style;
@@ -72,11 +74,12 @@ export default function SummaryExerciseRows({ exercises, units, onOpenExercise }
                   label={`See progress for ${ex.name}`}
                   onPress={() => onOpenExercise(ex.exerciseId)}
                   style={styles.nameRow}
+                  hitSlop={NAME_SLOP}
                 >
                   {heading}
                   <Icon name="chevron" role="inline" color={t.colors.textMuted} />
                 </Press>
-              ) : heading}
+              ) : <View style={styles.nameRow}>{heading}</View>}
               <Lines exercise={ex} units={units} setStyle={setStyle} />
             </View>
           </View>
@@ -88,7 +91,9 @@ export default function SummaryExerciseRows({ exercises, units, onOpenExercise }
 
 const styles = StyleSheet.create({
   block: { paddingVertical: spacing.sm, gap: spacing.xs },
-  nameRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md, minHeight: touchTarget.minimum },
+  // Design audit 2026-12-19 (#64): one sets list. The name row is the same height whether it opens the exercise (a past
+  // session) or not (a fresh finish); the touch target reaches 48 dp through its slop, not a taller row.
+  nameRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md },
   name: { flex: 1, minWidth: 0 },
   lines: { gap: spacing.xs },
   setLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },

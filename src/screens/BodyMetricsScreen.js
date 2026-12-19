@@ -1489,7 +1489,7 @@ export default function BodyMetricsScreen() {
       { key: 'delete', label: 'Delete entry', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => confirmDelete(entry) },
     ];
     return (
-      <SwipeActionsRow key={entry.id} actions={swipeActions} haptic={false} rowBackground={t.colors.background}>
+      <SwipeActionsRow key={entry.id} actions={swipeActions} haptic={false} rowBackground={t.colors.surface}>
         {({ accessibilityActions, onAccessibilityAction }) => (
           <HairlineRow
             first={index === 0}
@@ -1518,7 +1518,7 @@ export default function BodyMetricsScreen() {
         {future.length ? (
           <View>
             <Role role="detail" muted>Future dates</Role>
-            {future.map(renderHistoryRow)}
+            <View style={[styles.historyPanel, { backgroundColor: t.colors.surface }]}>{future.map(renderHistoryRow)}</View>
           </View>
         ) : null}
         {groups.map((g) => (
@@ -1529,7 +1529,8 @@ export default function BodyMetricsScreen() {
                 withholdAverage: policy.withhold,
               }))}
             </Role>
-            {g.entries.map(renderHistoryRow)}
+            {/* Design audit 2026-12-19 (#50): each week's weigh-ins are one filled panel, as the doors below. */}
+            <View style={[styles.historyPanel, { backgroundColor: t.colors.surface }]}>{g.entries.map(renderHistoryRow)}</View>
           </View>
         ))}
         {!groups.length && !future.length ? (
@@ -1610,6 +1611,7 @@ export default function BodyMetricsScreen() {
 }
 
 const styles = StyleSheet.create({
+  historyPanel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: redesignTokens.space.lg, overflow: 'hidden' },
   safe: { flex: 1 },
   keyboardAvoid: { flex: 1 },
   content: { padding: spacing.lg, gap: pv.space.xl, paddingBottom: spacing.xxl },

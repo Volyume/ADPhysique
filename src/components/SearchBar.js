@@ -36,8 +36,9 @@ export default function SearchBar({
   // callback that key had nowhere to go before. Optional, so every
   // existing caller is byte-for-byte unchanged.
   onSubmitEditing,
-  // LOC-1117: Plan library and All sessions draw the kit's hairline field in their frames; every other search keeps
-  // the boxed field (the Food search frame draws a boxed one), so the hairline is opt-in, not the redesign default.
+  // LOC-1117 asked for a hairline field on Plan library and All sessions; retired under the redesign by the design
+  // audit 2026-12-19 (#47, one search field). Accepted and ignored there.
+  // eslint-disable-next-line no-unused-vars
   hairline = false,
   // LOC-882 D3 (R143): the Add food frame draws the field outlined on the page's own paper, not filled grey.
   outlined = false,
@@ -46,7 +47,7 @@ export default function SearchBar({
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t, hairline, outlined);
+  const live = buildLiveStyles(t, outlined);
   const { fontScale } = useWindowDimensions();
   // LOC-882 (R143, review 18 Dec): at large text an empty field lets its placeholder wrap onto a second line, as the
   // approved Add food frame draws it, instead of cutting it mid-word. Typing is still one line: Return submits.
@@ -133,14 +134,14 @@ const styles = StyleSheet.create({
 // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
 // override for the frozen `styles` block above, same "frozen base + live
 // override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
-function buildLiveStyles(t, hairlineField, outlined) {
-  // The approved field is a hairline (a rule under the value), not a boxed control (LOC-1117, R228; the kit Field), where the screen's frame draws one.
-  const hairline = t.redesign && hairlineField ? {
-    backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth,
-    borderRadius: 0, paddingLeft: 0, borderColor: t.colors.borderSubtle,
-  } : null;
+function buildLiveStyles(t, outlined) {
+  // Design audit 2026-12-19 (#47): one search field. The hairline field (Plan library, All sessions) and the grey box
+  // (Settings, Lifts, Find people) were two styles for one control; under the redesign every search is the outlined
+  // box on the page's paper (the Add food frame, R143), the same face as every TextField. `hairline` is still
+  // accepted, so its callers need no edit, and no longer changes the look.
+  const paper = t.redesign || outlined;
   return {
-    bar: { backgroundColor: t.redesign && outlined ? t.colors.background : t.colors.inputBg, borderColor: t.colors.border, ...(hairline || {}) },
+    bar: { backgroundColor: paper ? t.colors.background : t.colors.inputBg, borderColor: t.colors.border },
     input: { ...t.type.body, fontSize: Math.max(16, t.fontSize.md), color: t.colors.textPrimary },
   };
 }

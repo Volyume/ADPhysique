@@ -4,6 +4,7 @@ import { colors, fontScaleCaps, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import InfoTooltip from './InfoTooltip';
 import PressableCard from './PressableCard';
+import SectionLabel from './SectionLabel';
 import { plural } from '../lib/displayFormat';
 
 /**
@@ -56,7 +57,11 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
 
   const header = (
       <View style={styles.header}>
-        <Text style={[styles.title, live.title]}>{headerText}</Text>
+        {/* Audit #56: in the redesign the header is the page's section label (the
+            muted eyebrow SectionLabel draws), not a second white heading face. */}
+        {t.redesign
+          ? <SectionLabel style={styles.titleBox}>{headerText}</SectionLabel>
+          : <Text style={[styles.title, live.title]}>{headerText}</Text>}
         {/* CS-8: the plan week is the BLOCK's, not Monday to Sunday. */}
         <InfoTooltip
           size={12}
@@ -128,16 +133,17 @@ const styles = StyleSheet.create({
     borderColor: colors.borderSubtle,
     gap: spacing.sm,
   },
+  // Audit #56: the (i) sits right after the words, as it does on "Your block".
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
     marginBottom: spacing.xs,
   },
+  titleBox: { flexShrink: 1 },
   title: {
     ...type.label,
-    flex: 1,
+    flexShrink: 1,
     color: colors.textPrimary,
   },
   finished: {

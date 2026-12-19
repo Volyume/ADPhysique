@@ -46,10 +46,13 @@ function rightSlot(tree) {
 describe('ModalHeader right slot', () => {
   const accessory = <RNText>Save</RNText>;
 
+  // Design audit 2026-12-19 (#43, #44): the redesigned sheet header is the one left-title row (no rule under it);
+  // the header action is the slot just before the cross.
   test('grows to its content with the flag on, 44 dp at the least', () => {
     mockRedesign = true;
     const tree = create(<ModalHeader title="New recipe" closePosition="left" onClose={() => {}} rightAccessory={accessory} />);
-    const slot = rightSlot(tree);
+    const save = tree.root.findAll((n) => n.type === RNText && n.props.children === 'Save')[0];
+    const slot = StyleSheet.flatten(save.parent.props.style);
     expect(slot.width).toBeUndefined();
     expect(slot.minWidth).toBeGreaterThanOrEqual(44);
   });

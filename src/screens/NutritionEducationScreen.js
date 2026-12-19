@@ -75,7 +75,7 @@ export default function NutritionEducationScreen() {
         {SECTIONS.map((s, i) => (
           <View key={s.h} style={styles.sect}>
             {/* Owner order 19 Dec 2026: the section label above a filled panel, as the Settings screens do. */}
-            <SectionLabel heading accessibilityLabel={`${i + 1} of ${SECTIONS.length}. ${s.h}`} style={styles.label}>{s.h}</SectionLabel>
+            <SectionLabel variant="title" heading accessibilityLabel={`${i + 1} of ${SECTIONS.length}. ${s.h}`} style={styles.label}>{s.h}</SectionLabel>
             <Card style={styles.panel}>
             {s.p.map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
             {(s.rows || []).map(([name, tag, body]) => (

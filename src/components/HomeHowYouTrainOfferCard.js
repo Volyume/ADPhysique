@@ -11,47 +11,32 @@
  * moment anything is set up. The gating lives in HomeScreen.js; this file
  * renders only the card's content, on the shared Card and Button.
  */
-import { View, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { spacing, type, radius, redesignTokens } from '../styles/theme';
-import Icon from './Icon';
+import { spacing, type, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Card from './Card';
 import Button from './Button';
-import { TodayRow, TodayPanel } from './home/TodayDesign';
+import PromptCard from './PromptCard';
 
 export default function HomeHowYouTrainOfferCard({ onSetUp, onDismiss }) {
   const t = useTheme();
   if (t.redesign) {
-    // In a filled panel like every other block on Today (owner review on the phone, 19 Dec 2026).
-    // LOC-869 (F-206, F-300): the approved frame's offer is a plain row, a short title and one
-    // sentence, with no icon, no paragraph and no second button. The longer wording lives on
-    // the Injuries & limitations screen it opens. "No thanks" is a close control at the right
-    // (it retires the offer for good, same as the card's button did).
+    // Design audit 2026-12-19 (#12): the one dismissible prompt card, the same as the Community introduction and the
+    // plan notice: title, line, the action word, and the cross.
     return (
-      <TodayPanel style={styles.offerRow} testID="home-how-you-train-offer">
-        <View style={styles.offerBody}>
-          <TodayRow
-            first
-            inPanel
-            label="Any injuries or limitations?"
-            detail="Tell us once and your plan and swaps will work around them."
-            accessibilityLabel="Any injuries or limitations? Tell us once and your plan and swaps will work around them. Entirely optional. Set it up"
-            onPress={onSetUp}
-          />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="No thanks. Hides this offer for good."
-          hitSlop={redesignTokens.hit.slop(44)}
-          onPress={onDismiss}
-          style={styles.offerDismiss}
-          testID="home-how-you-train-offer-dismiss"
-        >
-          <Icon name="close" role="inline" color={redesignTokens.color.muted} />
-        </Pressable>
-      </TodayPanel>
+      <PromptCard
+        title="Any injuries or limitations?"
+        line="Tell us once and your plan and swaps will work around them."
+        actionLabel="Set it up"
+        accessibilityLabel="Any injuries or limitations? Tell us once and your plan and swaps will work around them. Entirely optional. Set it up"
+        onPress={onSetUp}
+        onDismiss={onDismiss}
+        dismissLabel="No thanks. Hides this offer for good."
+        testID="home-how-you-train-offer"
+        dismissTestID="home-how-you-train-offer-dismiss"
+      />
     );
   }
   return (
@@ -76,9 +61,6 @@ export default function HomeHowYouTrainOfferCard({ onSetUp, onDismiss }) {
 }
 
 const styles = StyleSheet.create({
-  offerRow: { flexDirection: 'row', alignItems: 'center' },
-  offerBody: { flex: 1, minWidth: 0 },
-  offerDismiss: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   card: { marginBottom: spacing.md },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   icon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },

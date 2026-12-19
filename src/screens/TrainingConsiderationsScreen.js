@@ -229,7 +229,7 @@ export default function TrainingConsiderationsScreen() {
         <TextField
           value={query}
           onChangeText={setQuery}
-          placeholder="Search, for example MS, shoulder, wheelchair"
+          placeholder="e.g. MS, shoulder, wheelchair"
           accessibilityLabel="Search conditions and injuries"
           autoCorrect={false}
           leading={<Ionicons name="search-outline" size={iconSize.md} color={t.colors.textMuted} />}

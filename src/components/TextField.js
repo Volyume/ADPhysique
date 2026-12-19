@@ -81,7 +81,7 @@ const TextField = forwardRef(function TextField({
   // D221 V9 (Community visual law): the well. `background` fill, a 1 dp
   // `borderSubtle` edge, `radius.md`, 44 dp tall, and a 1 dp `primary` ring
   // while focused. Additive: absent, the field is unchanged for every caller.
-  well = false,
+  well: wellProp = false,
   editable = true,
   multiline = false,
   onFocus,
@@ -109,6 +109,10 @@ const TextField = forwardRef(function TextField({
 }, ref) {
   const [focused, setFocused] = useState(false);
   const t = useTheme();
+  // Design audit 2026-12-19 (#89): two field styles drew side by side across the app (the outlined well on Community,
+  // Password and Join; the filled grey box on Profile, Session edit and Plan update). Under the redesign every field is
+  // the well, the outlined control on the page's own paper that the search field also draws.
+  const well = wellProp || !!t.redesign;
   // Inside a bottom sheet the input MUST be gorhom's BottomSheetTextInput
   // (library requirement): a plain TextInput fights the sheet's keyboard
   // coordination and Android dismisses the keyboard after each keystroke

@@ -188,7 +188,9 @@ describe('lane 2B: the form screens follow V1, V2, V8, V9, V10', () => {
 
   test('the well is the house input extended, not a hand-rolled one', () => {
     const field = read(path.join(ROOT, 'src/components/TextField.js'));
-    expect(field).toMatch(/well = false/);
+    // RE-PINNED (design audit 2026-12-19, #89): the well is still an opt-in prop of the house TextField (default off),
+    // and under the redesign every field takes it, so the prop now reads `well: wellProp = false`.
+    expect(field).toMatch(/well: wellProp = false/);
     expect(field).toMatch(/t\.colors\.background/);
     // LOC-861 (piece 4): the well's edge is the control outline (3:1 on the page, F-365), not
     // the 1.2:1 hairline, and the well is the full 48 dp touch target high (F-012). The rest of

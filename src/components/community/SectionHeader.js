@@ -13,7 +13,6 @@
 import { View, StyleSheet } from 'react-native';
 import SharedSectionHeader from '../SectionHeader';
 import useTheme from '../../hooks/useTheme';
-import { spacing } from '../../styles/theme';
 import { useInPage } from './pageContext';
 
 export const SECTION_HEADER_HEIGHT = 44;
@@ -41,7 +40,9 @@ const styles = StyleSheet.create({
   wrap: {
     justifyContent: 'center',
     minHeight: SECTION_HEADER_HEIGHT,
-    paddingTop: spacing.xs,
+    // Design audit 2026-12-19 (#79, #86): the shared heading carries its own top space; a second one here made the
+    // section gaps 60-80 px.
+    paddingTop: 0,
     paddingBottom: 0,
   },
 });

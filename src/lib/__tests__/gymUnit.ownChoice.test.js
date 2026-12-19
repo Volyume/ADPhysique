@@ -57,7 +57,9 @@ describe('Settings > Units', () => {
     expect(src).toMatch(/label: 'Kilograms'/);
     expect(src).toMatch(/label: 'Pounds'/);
     expect(src).toMatch(/This is separate from body weight\./);
-    expect(src).toMatch(/setGymUnits\(opt\.value\)/);
+    // RE-PINNED (design audit 2026-12-19, #98): the choice is the shared ChipRow, whose onChange hands over the
+    // chosen value as `v`; still the same store setter with the chosen option's value.
+    expect(src).toMatch(/setGymUnits\(v\)/);
     expect(src).not.toMatch(/gym weights follow/);
   });
   test('no caller decides a gym unit from the body-weight unit', () => {

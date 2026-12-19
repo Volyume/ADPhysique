@@ -606,11 +606,9 @@ export default function CommunityJoinScreen({ navigation, route }) {
                   (v) => { setPrimaryGym(v); setGymStep('picked'); },
                 )}
               />
-              {/* A text action on the page, not a button in a card (F-345). */}
+              {/* Design audit 2026-12-19 (#81): an outlined kit button the height of the field above, not bare text. */}
               <Button
-                variant="tertiary"
-                size="sm"
-                fullWidth={false}
+                variant="secondary"
                 title="Not now"
                 onPress={() => setGymStep('skipped')}
                 accessibilityLabel="Skip choosing a gym for now"
@@ -701,10 +699,10 @@ export default function CommunityJoinScreen({ navigation, route }) {
                       })}
                     />
                   ) : (
+                    // Audit: the same full-width secondary as "Use my location" above it, on both
+                    // profile screens (it was a compact secondary here and a tertiary on the other).
                     <Button
-                      variant="tertiary"
-                      size="sm"
-                      fullWidth={false}
+                      variant="secondary"
                       title="Add another gym you train at"
                       onPress={() => setAddingOtherGym(true)}
                       accessibilityLabel="Add another gym you train at"
@@ -814,6 +812,8 @@ export default function CommunityJoinScreen({ navigation, route }) {
             )}
           </BandBody>
 
+          {/* Design audit 2026-12-19 (#2): the switches sit in one filled panel, as on Community privacy. */}
+          <Band panel style={styles.switchPanel}>
           {(ageLoading ? [] : bandRows(tpBands, me))
             .filter((row) => !(isMinor && (row.key === 'age_band' || row.key === 'consistency')))
             .map((row) => {
@@ -870,6 +870,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
                 </Fragment>
               );
             })}
+          </Band>
         </Band>
         <BandGap />
 
@@ -916,13 +917,15 @@ export default function CommunityJoinScreen({ navigation, route }) {
 
 // D221 V5: the avatar picker sits at the profile hero size, with a 48 dp
 // target around each mark.
-const AVATAR_PICK = 56;
+// Design audit 2026-12-19 (#80): six presets on ONE row at 360 wide (6 x 48 + 5 gaps fits 328), never five and an orphan.
+const AVATAR_PICK = 48;
 
 const styles = StyleSheet.create({
-  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
   preset: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   noteBody: { paddingBottom: spacing.md, paddingTop: spacing.xs },
+  switchPanel: { marginTop: spacing.md },
   preview: { gap: spacing.xxs },
   removeGym: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
 });

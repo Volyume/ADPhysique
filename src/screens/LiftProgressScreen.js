@@ -15,6 +15,7 @@ import AnimatedEntrance from '../components/AnimatedEntrance';
 import Press from '../components/Press';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
+import { selectedChoice } from '../styles/selected';
 import Chip from '../components/Chip';
 import Card from '../components/Card';
 import Button from '../components/Button';
@@ -151,7 +152,8 @@ const noBreak = (text) => String(text).replace(/ /g, ' ');
 
 function trendColor(t, deltaPct) {
   if (deltaPct == null) return t.colors.textMuted;
-  if (deltaPct > 0) return t.colors.success;
+  // Design audit 2026-12-19 (#55): a rise is ink, not the light-blue `success` that no other text in the app wears.
+  if (deltaPct > 0) return t.colors.textPrimary;
   if (deltaPct < 0) return t.colors.error;
   return t.colors.textMuted;
 }
@@ -503,13 +505,15 @@ export default function LiftProgressScreen({ navigation }) {
             style={styles.chipTarget}
           />
         ))}
+        {/* Design audit 2026-12-19 (#54): the metric control wears the same chip box as its two neighbours (the kit's
+            unselected choice), with a down chevron because it opens a menu, not a bare text dropdown. */}
         <Press
           label={`Trend shown: ${currentMetric.label}. Change`}
           onPress={openMetricMenu}
-          style={styles.metricControl}
+          style={[styles.metricControl, t.redesign ? selectedChoice(t, false, { horizontal: space.md, vertical: space.sm }).box : null]}
           testID="lift-metric-control"
         >
-          <Type role="label" tone="muted">{currentMetric.label}</Type>
+          <Type role="label">{currentMetric.label}</Type>
           <Icon name="chevron-down" role="inline" color={t.colors.textMuted} />
         </Press>
       </View>

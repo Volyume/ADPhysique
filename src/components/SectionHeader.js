@@ -13,8 +13,8 @@
  *   linkLabel + onLinkPress, the one optional link (`linkAccessibilityLabel` or `linkHint` say more than
  *     the words, as "View trend. Opens Body metrics");
  *   info, a node drawn between the title and the link (the info glyph of a metric);
- *   variant, `section` (default, the 18 semibold title) or `group` (the muted eyebrow that names a group
- *     of Settings rows; it takes no link);
+ *   variant, `section` (default, the 18 semibold title) or `group` (the same title naming a group of
+ *     Settings rows, with the group's spacing; it takes no link);
  *   style, the caller's own margin around it.
  * At large text the link drops under the title instead of squeezing it, and keeps a 48 dp hit area.
  */
@@ -67,8 +67,10 @@ export function SectionLink({ label, onPress, accessibilityLabel, accessibilityH
  */
 export default function SectionHeader({ title, linkLabel, onLinkPress, linkAccessibilityLabel, linkHint, info, variant = 'section', style }) {
   if (variant === 'group') {
-    // A group label over Settings rows: the muted eyebrow, still a heading to a screen reader.
-    return <SectionLabel tone="muted" heading style={[styles.group, style]}>{title}</SectionLabel>;
+    // A group label over Settings rows. Design audit 2026-12-19 (#22): it was a 14 px muted eyebrow while every tab
+    // root drew its sections in the 18 semibold title, two heading systems one tap apart. It is the same title now,
+    // with the group's own spacing and no link.
+    return <SectionLabel variant="title" heading style={[styles.title, styles.group, style]}>{title}</SectionLabel>;
   }
   const spoken = linkAccessibilityLabel || (linkHint ? `${linkLabel}. ${linkHint}` : linkLabel);
   return (

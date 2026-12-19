@@ -121,6 +121,9 @@ export function buttonDrawnHeight(size, fs) {
   return (s.pv * 2) + Math.round(s.font * lineHeight.snug);
 }
 
+/** The one floor width of a compact boxed button, so compact buttons stacked down a column share a left edge. */
+export const COMPACT_MIN_WIDTH = 100;
+
 /** Side touch slop of a bare text action: half the smallest sibling gap (spacing.sm), so neighbours never overlap. */
 export const TEXT_ACTION_SIDE_SLOP = spacing.sm / 2;
 
@@ -347,13 +350,20 @@ export default function Button({
           backgroundColor: v.bg,
           borderColor: v.border,
           borderWidth: v.border === 'transparent' ? 0 : 1,
-          paddingVertical: s.pv,
-          paddingHorizontal: bareText ? 0 : s.ph,
+          // Design audit 2026-12-19 (#28): a borderless button carries the 1 px its outlined partner spends on
+          // the outline as padding, so a filled and an outlined button of the same size are the same box and a
+          // flex:1 pair ("Apply" and "Keep as is") splits the row exactly in half.
+          paddingVertical: s.pv + (redesign && v.border === 'transparent' ? 1 : 0),
+          paddingHorizontal: bareText ? 0 : s.ph + (redesign && v.border === 'transparent' ? 1 : 0),
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
         },
         // 52 tall like the approved main button; a compact one keeps its own
         // height and grows its TOUCH area to 48/44 through hitSlop (S3).
         redesign && { borderRadius: redesignTokens.round.button, minHeight: size === 'sm' ? 36 : 52 },
+        // Design audit 2026-12-19 (#11): compact boxed buttons stacked at the ends of rows ("Edit" over "Log food",
+        // "Log weight" over "Log food") were as wide as their words, so their left edges stepped. One floor width
+        // (the widest common compact label, "Log weight") lines them up; a longer label still grows.
+        redesign && size === 'sm' && !fullWidth && !bareText && { minWidth: COMPACT_MIN_WIDTH },
         // A fit-content button never grows past its parent: a long label wraps inside it (the row above
         // may shrink) instead of the button running off the right edge at large text or 360 wide.
         redesign && !fullWidth && { maxWidth: '100%' },

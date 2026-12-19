@@ -104,7 +104,10 @@ describe('Audit §15#1: WeeklyStoryScreen wiring', () => {
     expect(matches).toHaveLength(1);
     // Sits in the "This week" section, after its label and card and before the
     // next section, not a new section or a navigateCrossTab call.
-    const site = YOU_SCREEN.indexOf("label=\"Your week\"");
+    // RE-POINTED (design audit 2026-12-19, #26): the Your week row is written once (weekRows) and drawn inside the
+    // hero's group when coaching is set up; the site is where that group draws it.
+    expect(YOU_SCREEN.indexOf("label=\"Your week\"")).toBeGreaterThan(-1);
+    const site = YOU_SCREEN.indexOf('{weekRows(false)}');
     expect(site).toBeGreaterThan(-1);
     // RE-POINTED (LOC-866): the panel row (check-in / decision) is the first thing under the status
     // block, and Your week is the first row under it, before the coaching setup group.

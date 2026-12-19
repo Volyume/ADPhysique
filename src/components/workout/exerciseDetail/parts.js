@@ -21,11 +21,12 @@ export function useLargeText() {
   return useStackAtLargeText();
 }
 
+// Design audit 2026-12-19 (#68): the kit panel's 16 inner inset, as every other filled panel in the app.
 export function Panel({ children, style, tint = false, ...rest }) {
   const t = useTheme();
   return (
     <View
-      style={[{ backgroundColor: tint ? pv.color.amberTint : t.colors.surface, borderRadius: pv.round.panel, padding: pv.space.md }, style]}
+      style={[{ backgroundColor: tint ? pv.color.amberTint : t.colors.surface, borderRadius: pv.round.panel, padding: pv.space.lg }, style]}
       {...rest}
     >
       {children}

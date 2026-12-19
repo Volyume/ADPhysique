@@ -31,10 +31,10 @@ export default function SwitchRow({
   icon, title, subtitle, value, onValueChange, disabled = false, accessibilityLabel,
 }) {
   const t = useTheme();
-  // The same inset as an EntryRow: the page edge in a page, the panel's inner inset in a panel.
+  // The same inset as an EntryRow: the page edge in a page; in a panel the panel pays the inset (Band).
   const inPage = useInPage();
   const inPanel = useInPanel();
-  const gutter = inPage && !inPanel ? 0 : spacing.lg;
+  const gutter = inPage || inPanel ? 0 : spacing.lg;
   return (
     <View
       style={[

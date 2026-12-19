@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
-import Text from './Text';
-import { colors, spacing, radius, type } from '../styles/theme';
+import Type from './Type';
+import { spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import TextField from './TextField';
 
@@ -23,7 +23,6 @@ export default function HeightFeetInchesField({
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
   // A4 (pre-release sweep 2026-07-27): feet and inches are both numeric-pad
   // keyboards (no Return key on iOS), so returnKeyType/onSubmitEditing would
   // be inert here -- the previous wave removed exactly that dead-prop
@@ -47,9 +46,10 @@ export default function HeightFeetInchesField({
           keyboardType="number-pad"
           maxLength={1}
           accessibilityLabel="Height, feet"
+          containerStyle={styles.fill}
+          trailing={<Type role="detail" tone="muted">ft</Type>}
           onAccessoryNext={() => inchesRef.current?.focus()}
         />
-        <Text style={[styles.unitLabel, live.unitLabel]}>ft</Text>
       </View>
       <View style={styles.heightUnit}>
         <TextField
@@ -65,8 +65,9 @@ export default function HeightFeetInchesField({
           keyboardType="decimal-pad"
           maxLength={4}
           accessibilityLabel="Height, inches"
+          containerStyle={styles.fill}
+          trailing={<Type role="detail" tone="muted">in</Type>}
         />
-        <Text style={[styles.unitLabel, live.unitLabel]}>in</Text>
       </View>
     </View>
   );
@@ -77,33 +78,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.lg,
   },
-  heightUnit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
+  // Design audit 2026-12-19 (#91): the unit sits INSIDE its field, as Add custom food draws it, and the two fields
+  // share the row, so the ft and in words no longer hang outside short boxes.
+  heightUnit: { flex: 1, minWidth: 0 },
+  fill: { flex: 1 },
   numInputField: {
     borderRadius: radius.md,
-    alignSelf: 'flex-start',
-    minWidth: 120,
   },
   numInput: {
     ...type.body,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
-  unitLabel: {
-    ...type.bodyStrong,
-    color: colors.textSecondary,
-  },
 });
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. heightRow/heightUnit/numInputField/
-// numInput have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    unitLabel: { ...t.type.bodyStrong, color: t.colors.textSecondary },
-  };
-}

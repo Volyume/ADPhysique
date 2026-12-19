@@ -88,12 +88,19 @@ export default function Card({
   const backgroundColor = surface
     ? (SURFACES[surface] || t.colors.surface)
     : elevated ? t.colors.surfaceElevated : t.colors.surface;
-  const pad = padding === 'none' ? 0 : (spacing[padding] ?? spacing.lg);
+  // Design audit 2026-12-19 (batch 1): the redesigned panel has ONE inset, 16, and ONE radius, 12. A card
+  // asking for the old 12 inset (`padding="md"`) or the 10/16/20 corner (`radius` md/lg/xl) drew text 4 px off
+  // the cards above and below it (Today, Nutrition, Coach, Check-in, Targets) and mixed 12 and 16 corners on
+  // one screen, so under the redesign those keys resolve to the panel's own. Tighter keys (xs, sm, hair) and
+  // 'none' are still honoured for the few nested boxes that need them.
+  const padKey = redesign && padding === 'md' ? 'lg' : padding;
+  const pad = padKey === 'none' ? 0 : (spacing[padKey] ?? spacing.lg);
+  const panelCorner = redesign && (radiusKey === 'md' || radiusKey === 'lg' || radiusKey === 'xl');
   const cardStyle = [
     styles.base,
     {
       backgroundColor,
-      borderRadius: redesign && radiusKey === 'lg' ? redesignTokens.round.panel : (radius[radiusKey] ?? radius.lg),
+      borderRadius: panelCorner ? redesignTokens.round.panel : (radius[radiusKey] ?? radius.lg),
       padding: pad,
       // borderColor + the LT-3 light-only shadow used to live in the frozen
       // module-scope `styles.base` below (read once at import, via the

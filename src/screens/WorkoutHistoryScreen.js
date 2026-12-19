@@ -698,7 +698,19 @@ export default function WorkoutHistoryScreen({ navigation }) {
       { key: 'edit', label: 'Edit session', shortLabel: 'Edit', icon: 'create-outline', onPress: () => sessionOptions.editSession(item.workout) },
       { key: 'delete', label: 'Delete session', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => sessionOptions.deleteSession(item.workout) },
     ];
+    // Design audit 2026-12-19 (#50): each month's sessions are one filled panel (r12, 16 inset), as the Filter
+    // panel above them, not bare hairline rows beside it. The list is virtualised, so each row draws its own slice.
+    const firstInMonth = index === 0 || entries[index - 1]?.type === 'header';
+    const lastInMonth = index === entries.length - 1 || entries[index + 1]?.type === 'header';
     return (
+      <View
+        style={[
+          styles.panelSlice,
+          { backgroundColor: t.colors.surface },
+          firstInMonth && styles.panelSliceFirst,
+          lastInMonth && styles.panelSliceLast,
+        ]}
+      >
       <SwipeActionsRow actions={swipeActions}>
           <RecentSessionCard
             workout={item.workout}
@@ -712,6 +724,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
             swipeA11y={swipeAccessibilityProps(swipeActions)}
           />
       </SwipeActionsRow>
+      </View>
     );
   }
 
@@ -878,6 +891,9 @@ export default function WorkoutHistoryScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  panelSlice: { paddingHorizontal: redesignTokens.space.lg, overflow: 'hidden' },
+  panelSliceFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  panelSliceLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   safe: { flex: 1 },
   fixed: { gap: S.sm, paddingBottom: S.sm },
   countRow: {

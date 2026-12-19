@@ -34,10 +34,10 @@
  *              recoveryLearningCopy)
  */
 import { useState } from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { spacing, radius, iconSize } from '../styles/theme';
+import { TextAction } from './Button';
+import { spacing, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { muscleDisplayName } from '../lib/algorithms';
 import {
@@ -333,17 +333,17 @@ export default function RecoveryLearningCard({ personal = null }) {
         </View>
       ) : null}
       {copy.evidence ? <Text style={live.meta}>{copy.evidence}</Text> : null}
-      <TouchableOpacity
-        style={styles.howToggle}
+      {/* Audit #59: the kit's one tertiary text action (the face "Show details"
+          uses on the same screen), not a one-off underlined link. */}
+      <TextAction
+        label="How this is worked out"
+        trailingIcon={open ? 'chevron-up' : 'chevron-down'}
         onPress={() => setOpen((v) => !v)}
-        accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel="How this is worked out"
         accessibilityHint={open ? 'Hides the method' : 'Shows the method'}
-      >
-        <Text style={live.howText}>How this is worked out</Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.textSecondary} />
-      </TouchableOpacity>
+        style={styles.howToggle}
+      />
       {open ? (
         <View style={styles.method}>
           <Text style={live.body}>{copy.body}</Text>
@@ -382,9 +382,7 @@ const styles = StyleSheet.create({
   progress: { gap: spacing.xs },
   progressTrack: { height: spacing.xs2, borderRadius: radius.full, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: radius.full },
-  howToggle: {
-    minHeight: spacing.xxxl, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start',
-  },
+  howToggle: { minHeight: spacing.xxxl, alignSelf: 'flex-start' },
   method: { gap: spacing.sm },
 });
 
@@ -404,7 +402,6 @@ function buildLiveStyles(t) {
     summary: { ...t.type.bodySm, color: t.colors.textSecondary },
     progressFill: { backgroundColor: t.colors.textSecondary },
     meta: { ...t.type.bodySm, color: t.colors.textMuted },
-    howText: { ...t.type.label, color: t.colors.textSecondary, textDecorationLine: 'underline' },
     body: { ...t.type.bodySm, color: t.colors.textSecondary },
     footer: { ...t.type.bodySm, color: t.colors.textMuted },
   };

@@ -14,7 +14,7 @@ import {
 } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { spacing, motion } from '../styles/theme';
+import { spacing, motion, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import InfoTooltip from '../components/InfoTooltip';
@@ -29,6 +29,7 @@ import Press from '../components/Press';
 import Type from '../components/Type';
 import SectionLabel from '../components/SectionLabel';
 import ScreenHeader from '../components/ScreenHeader';
+import HeaderAction from '../components/HeaderAction';
 import EmptyState from '../components/EmptyState';
 import { SkeletonPage } from '../components/States';
 import { PageSideContext, usePageSide } from '../components/Page';
@@ -1807,14 +1808,12 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           title={headerTitle}
           onBack={handleDone}
           right={readOnly && workoutId && sessionReady ? (
-            <Button
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              title="Options"
-              testID="summary-options"
+            // Design audit 2026-12-19 (#66): the kit's header action (glyph and word), not bare header text.
+            <HeaderAction
+              ink
+              icon="ellipsis-horizontal"
+              label="Options"
               accessibilityLabel={`Options for ${headerTitle}`}
-              accessibilityHint="Repeat or delete this session"
               onPress={() => sessionOptions.openOptions({ id: workoutId, routineId: routineId ?? null, routineName })}
             />
           ) : undefined}
@@ -1878,7 +1877,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             that same read, never before it has settled (F-226). */}
         {comparisonLine ? (
           <Card style={styles.comparison} accessible accessibilityLabel={`${comparisonLine.headline}. ${comparisonLine.sub}`}>
-            <Icon name={comparisonLine.icon} role="inline" color={chevronColor} />
+            {/* Design audit 2026-12-19 (#62): the same glyph size and gap as the milestone and photo panels, so the
+                text of adjacent panels starts on one edge. */}
+            <Icon name={comparisonLine.icon} role="row" color={chevronColor} />
             <View style={styles.flex1}>
               <Type role="labelStrong">{comparisonLine.headline}</Type>
               <Type role="detail" tone="muted">{comparisonLine.sub}</Type>
@@ -1933,11 +1934,13 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   <Type role="sub" tone="muted" paragraph>{milestone.body}</Type>
                 </View>
               </View>
+              {/* Design audit 2026-12-19 (#63): the kit's compact outline, not bare bold text. */}
               <Button
                 title="Share milestone"
-                variant="tertiary"
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
+                style={styles.alignUnderText}
                 onPress={handleShareMilestone}
                 accessibilityLabel="Share this milestone"
               />
@@ -2032,6 +2035,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           <RevealSection delay={1160}>
             <View style={styles.section}>
               <SectionLabel variant="title" heading>Your block</SectionLabel>
+              {/* Design audit 2026-12-19: the block strip sits in a filled panel like every other section on this page. */}
+              <Card style={styles.panel}>
               {mesoWeek.mesoName ? (
                 <Type role="labelStrong">{mesoWeek.mesoName}</Type>
               ) : null}
@@ -2053,6 +2058,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   Next up: {nextSessionName}
                 </Type>
               ) : null}
+              </Card>
             </View>
           </RevealSection>
         )}
@@ -2064,7 +2070,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             showProgressLink/showCoachLink above), never as a generic upsell. */}
         {(showProgressLink || showCoachLink) && (
           <RevealSection delay={1360}>
-            <View>
+            {/* Design audit 2026-12-19: the onward rows sit in a panel like every other row group on this page. */}
+            <Card>
               {showProgressLink && (
                 <SummaryRow
                   first
@@ -2080,7 +2087,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput')}
                 />
               )}
-            </View>
+            </Card>
           </RevealSection>
         )}
 
@@ -2206,13 +2213,16 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           return (
             <View style={styles.section}>
               <SectionLabel variant="title" heading>Your sets</SectionLabel>
-              <SummaryExerciseRows
-                exercises={display}
-                units={unitLabel}
-                onOpenExercise={readOnly
-                  ? (exerciseId) => navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId })
-                  : undefined}
-              />
+              {/* Design audit 2026-12-19 (#50, #64): the sets sit in one filled panel, as Personal bests above. */}
+              <Card>
+                <SummaryExerciseRows
+                  exercises={display}
+                  units={unitLabel}
+                  onOpenExercise={readOnly
+                    ? (exerciseId) => navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId })
+                    : undefined}
+                />
+              </Card>
             </View>
           );
         })()}</RevealSection>
@@ -2309,7 +2319,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                       <Type role="labelStrong">{rows[0].judgement.label}</Type>
                     </View>
                   ) : null}
-                  <View>
+                  {/* Design audit 2026-12-19 (#50, #65): one filled panel for the muscle list. */}
+                  <Card>
                     {rows.map((r, mi) => (
                       <SummaryRow
                         key={r.muscle}
@@ -2318,13 +2329,13 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                         detail={r.detail}
                         trailing={uniform ? null : (
                           <View style={styles.statusWrap}>
-                            <View style={[styles.toneDot, { backgroundColor: r.color }]} />
+                            <View style={[styles.toneDot, styles.statusDot, { backgroundColor: r.color }]} />
                             <Type role="detail" style={styles.statusText}>{r.judgement.label}</Type>
                           </View>
                         )}
                       />
                     ))}
-                  </View>
+                  </Card>
                   {withWhy.length > 0 ? (
                     <>
                       <Press
@@ -2457,11 +2468,15 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         {(!readOnly || allowRating) && (
           <View style={styles.section}>
             {!readOnly && (
+              <View style={styles.sectionHead}>
+                <SectionLabel variant="title" heading>Workout feedback</SectionLabel>
+                <Type role="detail" tone="muted">Optional</Type>
+              </View>
+            )}
+            {/* Design audit 2026-12-19: the feedback controls sit in one filled panel under the heading. */}
+            <Card style={styles.panel}>
+            {!readOnly && (
               <>
-                <View style={styles.sectionHead}>
-                  <SectionLabel variant="title" heading>Workout feedback</SectionLabel>
-                  <Type role="detail" tone="muted">Optional</Type>
-                </View>
                 <Type role="label">How did the session feel?</Type>
                 {/* C5-P17-03 (D96): the purpose sentence sat INSIDE the
                     expander, so the user had to decide to rate before being
@@ -2547,6 +2562,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 />
               </>
             )}
+            </Card>
           </View>
         )}
 
@@ -2579,17 +2595,16 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         {/* LOC-1024 (F-405): the summary offers Repeat itself (it had none), through the app's one repeat path. */}
         {workoutId && sessionReady && (readOnly || exerciseData.length > 0) ? (
           <RevealSection delay={1650}>
-            <Button
-              title="Repeat this workout"
-              variant="tertiary"
-              size="sm"
-              icon="repeat-outline"
-              fullWidth={false}
-              testID="summary-repeat"
-              onPress={handleRepeat}
-              accessibilityLabel="Repeat this workout"
-              accessibilityHint="Starts a new workout with the exercises you did in this one"
-            />
+            {/* Design audit 2026-12-19 (#63): a row in a panel, as the video row above it, not a bare icon link. */}
+            <NavGroup>
+              <NavRow
+                first
+                icon="repeat-outline"
+                label="Repeat this workout"
+                onPress={handleRepeat}
+                accessibilityLabel="Repeat this workout"
+              />
+            </NavGroup>
           </RevealSection>
         ) : null}
 
@@ -2803,11 +2818,13 @@ const styles = StyleSheet.create({
   statCellStacked: { flex: 0, alignSelf: 'stretch' },
   figureRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.xs },
   statLabelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.xs },
-  comparison: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.sm },
+  comparison: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.md },
   section: { gap: spacing.sm },
   sectionHead: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
   panel: { gap: spacing.md },
   panelHead: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.md },
+  // A panel's action starts under its text, past the 22 px glyph and its gap.
+  alignUnderText: { marginLeft: redesignTokens.iconRole.row + spacing.md, alignSelf: 'flex-start' },
   stripBody: { gap: spacing.xs },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
   toggleRow: {
@@ -2817,7 +2834,9 @@ const styles = StyleSheet.create({
   detailLines: { gap: spacing.sm },
   whyBlock: { gap: spacing.xxs },
   statusLine: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },
-  statusWrap: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, flexShrink: 1, maxWidth: '50%' },
+  // Design audit 2026-12-19 (#65): a status that wraps keeps its dot on its first line, not centred on two.
+  statusWrap: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.xs, flexShrink: 1, maxWidth: '50%' },
+  statusDot: { marginTop: spacing.xs },
   statusText: { flexShrink: 1 },
   toneDot: { width: spacing.sm, height: spacing.sm, borderRadius: spacing.xs },
   adjustedLine: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.sm },

@@ -27,7 +27,8 @@ function useGutter() {
   const t = useTheme();
   const inPage = useInPage();
   const inPanel = useInPanel();
-  if (inPanel) return spacing.lg;
+  // The panel pays its own inner inset (below), so nothing inside it adds a second one.
+  if (inPanel) return 0;
   return inPage ? 0 : t.screenPadding;
 }
 
@@ -35,7 +36,9 @@ export default function Band({ children, style, panel = false }) {
   const gutter = useGutter();
   const t = useTheme();
   if (panel) {
-    // The Settings panel: `surface` fill, the panel radius, rows clipped to it (owner order 19 Dec 2026).
+    // The Settings panel: `surface` fill, the panel radius, rows clipped to it (owner order 19 Dec 2026). Design audit
+    // 2026-12-19 (#2): the panel pays the kit's inner inset (16) itself, as NavGroup does, so every row inside it
+    // (EntryRow, PersonRow, CohortRow, GroupRow) starts on the same edge and the hairlines stop at the inset.
     return (
       <PanelContext.Provider value>
         <View style={[{ marginHorizontal: gutter, backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel }, styles.panel, style]}>{children}</View>
@@ -77,8 +80,9 @@ export function BandLine({ text, action }) {
 }
 
 const styles = StyleSheet.create({
-  panel: { overflow: 'hidden' },
+  panel: { overflow: 'hidden', paddingHorizontal: redesignTokens.space.lg },
   gap: { height: spacing.lg },
-  body: { paddingBottom: spacing.md, gap: spacing.sm },
+  // Design audit 2026-12-19 (#79): no foot padding; the BandGap alone is the space to the next section (it read 60-80).
+  body: { gap: spacing.sm },
   line: { paddingVertical: spacing.md, alignItems: 'flex-start', gap: spacing.xs },
 });

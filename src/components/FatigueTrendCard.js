@@ -59,11 +59,11 @@ export default function FatigueTrendCard({ sessions }) {
         <SvgBarSparkline
           data={data}
           maxValue={FATIGUE_SCALE_MAX}
-          width={240}
+          // The chart is exactly as wide as its bars, so the first bar starts on the text edge.
+          width={Math.max(1, data.length) * 22 + Math.max(0, data.length - 1) * 8}
           height={64}
           barWidth={22}
           barGap={8}
-          alignRight
           accessibilityLabel={`Fatigue trend, oldest to newest: ${data
             .map(d => `${d.label || 'session'} level ${d.value} of ${FATIGUE_SCALE_MAX}`)
             .join(', ')}`}
@@ -86,8 +86,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: spacing.sm,
   },
+  // Audit #60: the bars start on the card's text edge, under the title, rather
+  // than right-aligned inside a centred box (which sat them ~50 px off centre).
   chartWrap: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     paddingVertical: spacing.xs,
   },
 });

@@ -274,16 +274,6 @@ const DIFFICULTY_LABELS = ['Beginner', 'Intermediate', 'Advanced'];
 // prop-drilled `live`/`t` from PlanLibraryScreen), so its own useTheme() call
 // is cleaner than threading two extra props through. Same shared
 // buildLiveStyles(t) as the parent screen.
-function PlanBadge({ label, amber }) {
-  const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
-
-  return (
-    <View style={[styles.badge, live.badge, amber && [styles.badgeAmber, live.badgeAmber]]}>
-      <Type role="detailSmall" tone={amber ? 'ink' : 'muted'}>{label}</Type>
-    </View>
-  );
-}
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
@@ -508,9 +498,11 @@ export default function PlanLibraryScreen({ navigation, route }) {
           hairline
           style={styles.searchRow}
         />
+        {/* Design audit 2026-12-19 (#48): the filter rows sit in one panel inside the gutter; the old rule under them
+            ran from the screen's edge. */}
+        <NavGroup>
         <NavRow
           first
-          inPanel
           label="Collections"
           sub={activeCollectionLabel}
           onPress={() => setCollectionSheet(true)}
@@ -518,14 +510,13 @@ export default function PlanLibraryScreen({ navigation, route }) {
         />
         {showDivisionRow ? (
           <NavRow
-            inPanel
             label="Division"
             sub={selectedDivisionLabel}
             onPress={() => setDivisionSheet(true)}
             accessibilityLabel={`Division: ${selectedDivisionLabel}. Opens the list of divisions`}
           />
         ) : null}
-
+        </NavGroup>
       </View>
 
       <View style={[styles.listBand, live.listBand]}>
@@ -628,7 +619,14 @@ export default function PlanLibraryScreen({ navigation, route }) {
             // LOC-918 piece 7b: the list is ONE grey panel with hairline-divided rows (the approved Train form),
             // not a card per plan. The list is virtualised, so each row draws its own slice of the panel: the
             // first rounds the top, the last the bottom, and a hairline sits between neighbours.
-            <View style={styles.planRow}>
+            <View
+              style={[
+                styles.planRow,
+                { backgroundColor: t.colors.surface },
+                index === 0 && styles.planRowFirst,
+                index === filtered.length - 1 && styles.planRowLast,
+              ]}
+            >
               {index > 0 ? <Divider /> : null}
               <Press
                 style={styles.planCardMain}
@@ -655,32 +653,23 @@ export default function PlanLibraryScreen({ navigation, route }) {
                       {sessionMinutes != null ? `~${sessionMinutes} min` : ''}
                     </Type>
                   ) : null}
-                {/* F-157: the tags sit in one wrapped row under the text, so card tops are even. */}
-                  <View style={styles.badgeRow}>
-                    {/* CC28: the computed compatibility chip. Shown only
-                        with active constraints; conflicts render as an
-                        honest count, never hidden. */}
-                    {compatibility?.byPlan?.get(plan.id)?.fullyCompatible === true && (
-                      <PlanBadge label="Fits your limitations" />
-                    )}
-                    {compatibility && compatibility.byPlan?.get(plan.id)
-                      && !compatibility.byPlan.get(plan.id).fullyCompatible && (
-                      <PlanBadge label={`${compatibility.byPlan.get(plan.id).conflicts.length + compatibility.byPlan.get(plan.id).unknowns.length} to swap`} />
-                    )}
-                    {isFeatured && <PlanBadge label="Featured" amber />}
-                    {/* EL-12: style badge (Kettlebell/Circuit), same slot
-                        as a division badge - a plan never carries both. */}
-                    {styleLabel && <PlanBadge label={styleLabel.charAt(0).toUpperCase() + styleLabel.slice(1)} />}
-                    {division && <PlanBadge label={division.label} />}
-                    {!division && isWomen && <PlanBadge label="For women" />}
-                    {!division && isMen && <PlanBadge label="For men" />}
-                    {plan.difficulty != null && (
-                      <PlanBadge label={DIFFICULTY_LABELS[plan.difficulty] ?? 'Intermediate'} />
-                    )}
-                    {/* C5-P10-04 (D96): what you need to run this plan,
-                        answered before adding it rather than after. */}
-                    <PlanBadge label={equipmentLabel} />
-                  </View>
+                {/* Design audit 2026-12-19 (#49): the tags are ONE muted caption (dot-separated), not a row of loose grey
+                    words beside the details line. CC28's compatibility fact leads; a conflict is an honest count. */}
+                {(() => {
+                  const fit = compatibility?.byPlan?.get(plan.id);
+                  const tags = [
+                    fit?.fullyCompatible === true ? 'Fits your limitations' : null,
+                    fit && !fit.fullyCompatible ? `${fit.conflicts.length + fit.unknowns.length} to swap` : null,
+                    isFeatured ? 'Featured' : null,
+                    styleLabel ? styleLabel.charAt(0).toUpperCase() + styleLabel.slice(1) : null,
+                    division ? division.label : null,
+                    !division && isWomen ? 'For women' : null,
+                    !division && isMen ? 'For men' : null,
+                    plan.difficulty != null ? (DIFFICULTY_LABELS[plan.difficulty] ?? 'Intermediate') : null,
+                    equipmentLabel,
+                  ].filter(Boolean);
+                  return tags.length ? <Type role="detail" tone="muted">{tags.join(' · ')}</Type> : null;
+                })()}
               </Press>
             </View>
           );
@@ -815,13 +804,11 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
 
   filterPanel: {
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
+    backgroundColor: colors.background,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxs,
-    paddingBottom: spacing.xs,
-    gap: spacing.xxs,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
   },
   searchRow: {
     margin: 0,
@@ -845,15 +832,14 @@ const styles = StyleSheet.create({
 
   // Plan card. Card owns background/radius/border; overflow clips the
   // footer's top border to the rounded corner.
-  planRow: {},
+  // Design audit 2026-12-19 (#49, #50): the rows draw the one filled panel the comment above promises (r12, 16 inset).
+  planRow: { paddingHorizontal: redesignTokens.space.lg },
+  planRowFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  planRowLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   planCardMain: { paddingVertical: spacing.md, gap: spacing.sm },
   planCardTopRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
   },
-  // The tags are plain muted words in one wrapped line (no fill, no box); the featured one is told apart by its ink.
-  badgeRow: { flexDirection: 'row', columnGap: spacing.md, rowGap: spacing.xxs, flexWrap: 'wrap' },
-  badge: { flexDirection: 'row', alignItems: 'center' },
-  badgeAmber: {},
 
   skeletonWrap: { gap: spacing.md },
 
@@ -906,7 +892,7 @@ function buildLiveStyles(t) {
   return {
     listContent: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
-    filterPanel: { paddingHorizontal: t.screenPadding, backgroundColor: t.colors.background, borderBottomColor: t.colors.borderSubtle },
+    filterPanel: { paddingHorizontal: t.screenPadding, backgroundColor: t.colors.background },
     listBand: { backgroundColor: t.colors.background },
     quizDot: { backgroundColor: t.colors.border },
     quizDotActive: { backgroundColor: t.colors.primary },

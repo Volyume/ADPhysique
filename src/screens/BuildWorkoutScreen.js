@@ -534,8 +534,7 @@ export default function BuildWorkoutScreen({ navigation }) {
           <Button
             testID="volyume-btn-start-empty"
             title="Start blank workout"
-            icon="play-skip-forward-outline"
-            size="lg"
+            icon="play"
             loading={starting}
             onPress={handleSkip}
             accessibilityLabel="Start a blank workout and add exercises as you go"
@@ -545,8 +544,7 @@ export default function BuildWorkoutScreen({ navigation }) {
           <Button
             testID="volyume-btn-start-training"
             title={`Start workout (${exercises.length})`}
-            icon="play-circle"
-            size="lg"
+            icon="play"
             loading={starting}
             onPress={handleStartTraining}
           />

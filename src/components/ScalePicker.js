@@ -155,6 +155,9 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
                 </PressableCard>
               );
             })}
+            {/* Design audit 2026-12-19 (#93): a short last row (7 days as 4 then 3) keeps every box the width of the
+                row above it, so no box is wider than its neighbours. */}
+            {Array.from({ length: Math.max(0, rows[0] - count) }, (_, k) => <View key={`pad-${k}`} style={styles.spacer} />)}
           </View>
         );
       })}
@@ -167,6 +170,7 @@ const styles = StyleSheet.create({
   wrapCompact: { gap: GAP_COMPACT },
   row: { flexDirection: 'row', gap: GAP },
   rowCompact: { gap: GAP_COMPACT },
+  spacer: { flex: 1 },
   box: {
     flex: 1,
     minHeight: touchTarget.minimum,

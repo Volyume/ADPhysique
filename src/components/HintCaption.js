@@ -1,12 +1,17 @@
 import { StyleSheet, View } from 'react-native';
+import Press from './Press';
 import Type from './Type';
-import Button from './Button';
+import Icon from './Icon';
+import useTheme from '../hooks/useTheme';
 import TextBesideAction from './TextBesideAction';
 import { usePageSide } from './Page';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { redesignTokens } from '../styles/theme';
 
 const pv = redesignTokens;
+// The cross is drawn 24 dp and grown to 48 by its slop, so the caption row stays as compact as it was.
+const CROSS = 24;
+const CROSS_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
 /**
  * A quiet, one-time caption for a long-press gesture that otherwise has no
@@ -31,12 +36,22 @@ const pv = redesignTokens;
 export default function HintCaption({ text, onDismiss, style }) {
   const side = usePageSide();
   const stacked = useStackAtLargeText();
+  const t = useTheme();
   return (
     <TextBesideAction
       style={[styles.row, { paddingHorizontal: side }, style]}
       action={(
         <View style={[styles.dismiss, stacked && styles.dismissStacked]}>
-          <Button variant="secondary" size="sm" fullWidth={false} title="Got it" onPress={onDismiss} accessibilityLabel="Got it, dismiss this hint" />
+          {/* Design audit 2026-12-19 (#17): the hint is put away with the prompt card's cross, not a boxed "Got it"
+              button inside a data card. Same handler, same spoken name, a 48 dp target through the slop. */}
+          <Press
+            onPress={onDismiss}
+            label="Got it, dismiss this hint"
+            hitSlop={CROSS_SLOP}
+            style={styles.cross}
+          >
+            <Icon name="close" role="inline" color={t.colors.textMuted} />
+          </Press>
         </View>
       )}
     >
@@ -52,6 +67,7 @@ const styles = StyleSheet.create({
   },
   // "Got it" only hides the hint: the kit's compact outlined button. Button grows its own target to 48 dp.
   dismiss: { alignItems: 'center', justifyContent: 'center' },
+  cross: { minWidth: CROSS, minHeight: CROSS, alignItems: 'center', justifyContent: 'center' },
   // Under the words the action starts at the text's own left edge.
   dismissStacked: { alignItems: 'flex-start' },
 });

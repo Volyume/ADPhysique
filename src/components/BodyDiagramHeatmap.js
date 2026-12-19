@@ -1,7 +1,7 @@
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Svg, { G, Path } from 'react-native-svg';
-import { spacing, radius, withAlpha, alpha } from '../styles/theme';
+import { spacing, withAlpha, alpha, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import InfoTooltip from './InfoTooltip';
 import LegendRow from './LegendRow';
@@ -606,10 +606,11 @@ export default function BodyDiagramHeatmap({
 // type role is live (buildLiveStyles below), the same frozen-plus-live
 // pattern the tree carries.
 const styles = StyleSheet.create({
+  // Design audit 2026-12-19 (#58): the filled panel every other card on Recovery and Volume is (r12, no outline),
+  // not a bordered r16 box among them.
   container: {
-    borderRadius: radius.lg,
+    borderRadius: redesignTokens.round.panel,
     padding: spacing.lg,
-    borderWidth: 1,
     gap: spacing.md,
   },
   // The figure never grows past its drawing's own width, so the labels under
@@ -644,7 +645,7 @@ const styles = StyleSheet.create({
 // pattern as BottomSheet.js's buildLiveStyles).
 function buildLiveStyles(t) {
   return {
-    container: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+    container: { backgroundColor: t.colors.surface },
     figureLabel: { ...t.type.overline, color: t.colors.textMuted },
     legendWrap: { borderTopColor: t.colors.border },
     divisionLegendText: { ...t.type.caption, color: t.colors.textMuted },

@@ -740,7 +740,9 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
   test('the target is wired only with coaching set up and targets present, through the cross-tab door Day tools used', () => {
     // RE-POINTED (LOC-1119): the summary carries no target link; the Nutrition targets row is shown only with coaching set up.
     expect(SRC).not.toMatch(/onTargetPress=/);
-    expect(SRC).toMatch(/\{loaded && coachingSetUp \? <NavRow label="Nutrition targets" onPress=\{openNutritionTargets\} \/> : null\}/);
+    // RE-POINTED (design audit 2026-12-19, #16): the row sits in the Plan panel, which is drawn only once the day has loaded.
+    expect(SRC).toMatch(/\{coachingSetUp \? <FeatureRow icon="list" title="Nutrition targets" onPress=\{openNutritionTargets\} \/> : null\}/);
+    expect(SRC).toMatch(/\{loaded && !selectionMode \? \(\s*<View style=\{styles\.section\}>\s*<SectionHeader title="Plan" \/>/);
     expect(SRC).toMatch(
       /const openNutritionTargets = useCallback\(\(\) => \{\s*haptics\.selection\(\);\s*navigateCrossTab\(navigation, 'ProfileTab', 'NutritionTargets'\);\s*\}, \[navigation\]\);/,
     );
@@ -755,7 +757,8 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
 
   test('one offer: the reminder offer first, else the barcode offer, in one conditional after the tools', () => {
     expect(SRC).toMatch(
-      /\{mealReminderOfferVisible \? \(\s*<Card padding="md" style=\{styles\.offCard\}>[\s\S]*?\) : showOffCard && selectedDate === isoDate\(new Date\(\)\) \? \(\s*<Card padding="md" style=\{styles\.offCard\}>[\s\S]*?\) : null\}/,
+      // RE-POINTED (design audit 2026-12-19, #15): each offer is the one prompt card.
+      /\{mealReminderOfferVisible \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : showOffCard && selectedDate === isoDate\(new Date\(\)\) \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : null\}/,
     );
     expect(SRC.indexOf('title="Higher-calorie day"')).toBeLessThan(SRC.indexOf('{mealReminderOfferVisible ? ('));
     // The reminder offer's gate is the lib's, with both safety reads failing closed (untouched).

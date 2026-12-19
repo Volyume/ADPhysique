@@ -23,7 +23,9 @@ export default function FieldRow({ label, value, onPress, accessibilityLabel, st
         accessibilityLabel={accessibilityLabel || `${label}. ${value}`}
       >
         <Text maxFontSizeMultiplier={v.maxFontSizeMultiplier} style={[v.style, styles.text]}>{value}</Text>
-        <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+        {/* Design audit 2026-12-19 (#75): a field that opens a picker draws the Dropdown's down chevron, so one form
+            never mixes chevron-down and chevron-right for the same kind of control. */}
+        <Icon name="chevron-down" role="inline" color={t.colors.textMuted} />
       </PressableCard>
     </View>
   );

@@ -224,7 +224,8 @@ describe('DiaryScreen meal-planning entry point', () => {
     // RE-POINTED (LOC-865 piece 8, the approved Diary frame): "Trends" left the header's right slot for a
     // hairline row after the tools, with the same destination and the same spoken label.
     expect(SRC).not.toMatch(/<HeaderAction/);
-    expect(SRC).toMatch(/<NavRow\s+label="Trends"\s+accessibilityLabel="Open nutrition trends and export"[\s\S]{0,160}navigation\.navigate\('FoodInsights'\)/);
+    // RE-POINTED (design audit 2026-12-19, #16): Trends is a row of the Plan panel (not a headless second panel).
+    expect(SRC).toMatch(/<FeatureRow\s+icon="calendar"\s+title="Trends"\s+accessibilityLabel="Open nutrition trends and export"[\s\S]{0,160}navigation\.navigate\('FoodInsights'\)/);
   });
 
   test('small diary actions use button chrome instead of loose text links', () => {
@@ -234,10 +235,11 @@ describe('DiaryScreen meal-planning entry point', () => {
     // RE-POINTED (LOC-865 piece 8): the offers use the shared buttons with no local button styles: a quiet
     // text action ("Not now") and the outlined one (the CTA), as the approved frame draws them.
     // RE-POINTED (kit pass on the tab roots): "Not now" is the kit's compact outlined button, not bare words.
-    expect(SRC).toMatch(/<Button variant="secondary" size="sm" fullWidth=\{false\} title="Not now" onPress=\{dismissMealReminderOffer\}/);
-    expect(SRC).toMatch(/<SecondaryButton\s+label="Set up reminders"/);
-    expect(SRC).not.toMatch(/offCardButton/);
-    expect(SRC).toMatch(/offCardRow: \{[\s\S]*flexWrap: 'wrap'/);
+    // RE-POINTED (design audit 2026-12-19, #15): both offers are the one dismissible prompt card: the action word with
+    // its chevron, and "Not now" as the card's cross (same handler, same spoken name). Never loose text.
+    expect(SRC).toMatch(/onDismiss=\{dismissMealReminderOffer\}\s+dismissLabel="Not now"/);
+    expect(SRC).toMatch(/actionLabel="Set up reminders"/);
+    expect(SRC).not.toMatch(/offCardButton|offCardRow/);
     // RE-POINTED (D231, batch 3): the planned banner's button chrome is gone
     // with the banner; its replacement (PlannedMealsLine) wraps and draws its
     // two actions in ink, pinned in DiaryScreen.batch3Nutrition.test.js.
