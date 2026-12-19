@@ -19,7 +19,7 @@ describe('item 11 Settings landing', () => {
     expect(heads).toEqual(['Training', 'Nutrition', 'Reminders', 'Display and accessibility', 'Privacy and data', 'Account and help']);
   });
   // RE-POINTED (D231, app layout rework batch 5; the owner amended item 11):
-  // "Injuries & limitations" and "Nutrition targets" left Settings (the owner
+  // "Injuries and limitations" and "Nutrition targets" left Settings (the owner
   // answered "Remove both"). Every other row and its order is the owner's table.
   test('rows in the owner order', () => {
     const labels = [...src.matchAll(/label="([^"]+)"/g)].map((m) => m[1]);

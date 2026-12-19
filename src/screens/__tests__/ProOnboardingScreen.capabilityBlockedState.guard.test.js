@@ -34,7 +34,7 @@ describe('T1-13: the graded total-block state', () => {
     expect(SOURCE).not.toMatch(/safe to perform/i);
   });
 
-  test('three actions in the given order: Open Injuries & limitations, a plain hold, Try again', () => {
+  test('three actions in the given order: Open Injuries and limitations, a plain hold, Try again', () => {
     const site = SOURCE.indexOf("if (planResult.error === 'plan_blocked_by_exclusions' && planResult.blockedByCapability) {");
     // The outer else (the ORIGINAL generic-alert fallback) is found by its
     // own unique D88 comment, not by the first "} else {" textually - the
@@ -43,7 +43,7 @@ describe('T1-13: the graded total-block state', () => {
     const end = SOURCE.indexOf('// D88: the caught error is logged just above, never shown.', site);
     expect(end).toBeGreaterThan(site);
     const block = SOURCE.slice(site, end);
-    const openIdx = block.indexOf("text: 'Open Injuries & limitations'");
+    const openIdx = block.indexOf("text: 'Open Injuries and limitations'");
     // Round 11 (R11-3): the dismiss says 'Got it' - 'Not now' is the
     // capability lane's decline word and this cancel writes nothing.
     const dismissIdx = block.indexOf("text: 'Got it'");
@@ -51,7 +51,7 @@ describe('T1-13: the graded total-block state', () => {
     expect(openIdx).toBeGreaterThan(-1);
     expect(dismissIdx).toBeGreaterThan(openIdx);
     expect(tryAgainIdx).toBeGreaterThan(dismissIdx);
-    // "Open Injuries & limitations" navigates; the hold is a plain cancel dismiss
+    // "Open Injuries and limitations" navigates; the hold is a plain cancel dismiss
     // (no browse-plans action - first run has no library route from this
     // screen, matching FreeStarterScreen's own fromFirstRun precedent).
     expect(block).toMatch(/onPress: \(\) => navigation\.navigate\('HowYouTrain'\)/);

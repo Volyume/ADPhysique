@@ -1,9 +1,9 @@
 /**
- * HomeHowYouTrainOfferCard - the one-time Injuries & limitations offer on
+ * HomeHowYouTrainOfferCard - the one-time Injuries and limitations offer on
  * Home (founder decision D134, 2026-09-03; renamed in copy by D152, the
  * file name is deliberately unchanged).
  *
- * Shown to a person with nothing set up under Injuries & limitations,
+ * Shown to a person with nothing set up under Injuries and limitations,
  * once the welcome card has retired and only when no ranked banner holds Home's attention
  * slot. It is an OFFER in the person's words, never a question that asks
  * them to classify themselves (banked research: the DfE door). Either

@@ -232,23 +232,24 @@ describe('EL-7 livePrescription exclusion', () => {
 // which would let a ballistic kettlebell set fabricate an e1RM or a PR
 // on the one screen that shows them most prominently.
 describe('EL-7: ExerciseDetailScreen inline e1RM sites honour evidence classes', () => {
-  const fs = require('fs');
-  const path = require('path');
-  const src = fs.readFileSync(path.resolve(__dirname, '../../screens/ExerciseDetailScreen.js'), 'utf8');
+  // RE-POINTED (exercise detail merge): the sites live in the one exercise detail's model and target card.
+  const src = require('../../__tests__/helpers/exerciseDetailSource').exerciseDetailSource();
   test('imports the shared predicates', () => {
     // RE-POINTED (LOC-970): the PR list no longer filters rows inline (no isBallisticEvidenceRow here); it reads the one
     // records function, whose eligibility is isE1rmEligibleRow (pinned below). The screen keeps the trend and
     // estimated-max predicates for its chart.
-    expect(src).toMatch(/isEstimatedMaxRow, isTrendEligibleRow(?:, muscleDisplayName)? \} from '\.\.\/lib\/algorithms'/);
+    expect(src).toMatch(/calculate1RM, isEstimatedMaxRow \} from '\.\.\/\.\.\/lib\/algorithms'/);
+    expect(src).toMatch(/detectPR, isTrendEligibleRow \} from '\.\/algorithms'/);
   });
   test('the chart series and the working-set dates use the trend predicate', () => {
-    expect(src).toMatch(/if \(!isTrendEligibleRow\(s\)\) continue;/);
+    // RE-POINTED (lead review 2026-12-19): the "Top set lifted" lens, and its own loop, were dropped; the series builder
+    // (liftProgress) applies the trend predicate to every lens, pinned in its own tests.
     expect(src).toMatch(/&& isTrendEligibleRow\(s\)\s*\n\s*&& \(s\.exerciseId \?\? s\.exercise_id\) === exerciseId/);
   });
   test('the PR list and the session e1RM exclude ballistic rows', () => {
     // RE-POINTED (LOC-970): the PR list is buildExerciseHistory's records (the one function, no inline filter), and
     // that function leaves a ballistic row out of every record. Behavioural, against the real function.
-    expect(src).toMatch(/buildExerciseHistory\(\{ sets: mySets/);
+    expect(src).toMatch(/buildExerciseHistory\(\{\s*sets:/);
     const { buildExerciseHistory } = require('../exerciseHistory');
     const ballistic = { id: 'b1', workoutId: 'w1', exerciseId: 'kb', setType: 'straight', evidenceClass: 'ballistic', weight: 24, actualReps: 20, createdAt: Date.UTC(2026, 8, 1) };
     const strength = { id: 's1', workoutId: 'w2', exerciseId: 'kb', setType: 'straight', weight: 20, actualReps: 5, createdAt: Date.UTC(2026, 8, 2) };

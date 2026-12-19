@@ -19,7 +19,8 @@ const fs = require('fs');
 const path = require('path');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const DETAIL = read('ExerciseDetailScreen.js');
+// RE-POINTED (exercise detail merge): the exercise page's similar exercises are the Guide tab's GuideExtras.
+const DETAIL = read('../components/exercise/GuideExtras.js');
 const ACTIVE = read('ActiveWorkoutScreen.js');
 // D228 item 9 (monolith first cut): the swap Modal's JSX, with its calm
 // fail-closed line, moved to SessionSheets.js.

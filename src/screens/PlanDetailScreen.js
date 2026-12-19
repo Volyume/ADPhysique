@@ -516,7 +516,7 @@ export default function PlanDetailScreen({ navigation, route }) {
 
   async function handleArchive() {
     appAlert(
-      'Archive plan?',
+      'Archive programme?',
       isActive
         ? 'Train will then have no plan and your current block ends. Session history remains intact.'
         : 'The plan will be hidden. Session history remains intact.',
@@ -880,7 +880,7 @@ export default function PlanDetailScreen({ navigation, route }) {
                   onPress={() => { haptics.selection(); setIsReordering(prev => !prev); }}
                 />
               ) : null}
-              <NavRow label="Archive plan" onPress={handleArchive} />
+              <NavRow label="Archive programme" onPress={handleArchive} />
             </NavGroup>
           </View>
         )}

@@ -485,7 +485,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // CC31 (section 19): conditional question replaces joint-pain when user has
   // an active episode-role capability constraint. episodeOverdue marks a
   // restriction past its expected end (founder order 2026-08-21): the
-  // question gains a hint pointing at Injuries & limitations, so the weekly loop
+  // question gains a hint pointing at Injuries and limitations, so the weekly loop
   // surfaces an overdue restriction without the user opening Settings.
   // Wording only - the rules stay in force until the user acts (fail safe).
   const [hasActiveEpisode, setHasActiveEpisode] = useState(false);
@@ -1575,8 +1575,8 @@ export default function WeeklyCheckInScreen({ navigation }) {
               : 'How did you get on training around your temporary change?'}
             hint={episodeOverdue
               ? (episodeSubject
-                ? `You thought you would be back to ${episodeSubject} by about now. When you are ready, you can end this under Injuries & limitations and everything comes back.`
-                : 'This has been going longer than you expected. If you are done with it, you can end it under Injuries & limitations.')
+                ? `You thought you would be back to ${episodeSubject} by about now. When you are ready, you can end this under Injuries and limitations and everything comes back.`
+                : 'This has been going longer than you expected. If you are done with it, you can end it under Injuries and limitations.')
               : undefined}
           >
             <Choices

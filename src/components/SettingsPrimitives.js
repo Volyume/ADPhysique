@@ -141,7 +141,7 @@ export function SectionHeader({ title }) {
 // header; the SafeAreaView then owns the top inset too, since no native bar
 // is left to claim it. Screens not yet converted omit `title` and keep
 // relying on the stack header, so this stays a no-op for them.
-// `scrollRef` (additive, 2026-09-03, D133): Injuries & limitations scrolls to the
+// `scrollRef` (additive, 2026-09-03, D133): Injuries and limitations scrolls to the
 // card the add wizard just made, so a flow ends on the thing it created.
 // `keepTapsWithKeyboard` (additive, F-037): the Settings search field keeps its
 // keyboard up while the results show, and without this the first tap on a

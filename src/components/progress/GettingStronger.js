@@ -47,7 +47,7 @@ export default function GettingStronger({ pass, units, navigation }) {
               icon="trending-up-outline"
               label={r.name}
               sub={r.detail}
-              onPress={() => navigation.navigate('ExerciseDetail', { exerciseId: r.exerciseId })}
+              onPress={() => navigation.navigate('ExerciseDetail', { exerciseId: r.exerciseId, tab: 'history' })}
             />
           ))}
         </NavGroup>

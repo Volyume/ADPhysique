@@ -15,6 +15,8 @@ import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import { instructionsFor } from '../../../lib/exerciseInstructions';
+import { formTipFor } from '../../../lib/formTips';
+import { splitInstructionSteps } from '../../exercise/detailFormat';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { formatRange } from '../../../lib/displayFormat';
 import { Panel } from './parts';
@@ -25,6 +27,33 @@ function Block({ label, text, first }) {
       <Type role="labelStrong">{label}</Type>
       <Type role="body" tone="muted" style={{ marginTop: 2 }}>{text}</Type>
     </View>
+  );
+}
+
+// A custom exercise (no corpus row) keeps its own notes, shown as numbered steps when they read as steps (moved from
+// the old Exercise detail screen's "How to do it"), else as the one paragraph, else one calm line.
+function HowTo({ first, exercise }) {
+  const text = formTipFor(exercise) ?? exercise?.notes;
+  const steps = splitInstructionSteps(text);
+  if (steps.length >= 2) {
+    return (
+      <View style={{ marginTop: first ? 0 : pv.space.lg }}>
+        <Type role="labelStrong">How to do it</Type>
+        {steps.map((step, i) => (
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', columnGap: pv.space.md, marginTop: 2 }}>
+            <Type role="labelStrong" style={{ minWidth: pv.space.xl }}>{`${i + 1}.`}</Type>
+            <Type role="body" tone="muted" style={{ flex: 1 }}>{step}</Type>
+          </View>
+        ))}
+      </View>
+    );
+  }
+  return (
+    <Block
+      first={first}
+      label="How to do it"
+      text={text || 'No instructions for this exercise yet. Start light, move with control and stop a couple of reps before you truly cannot do any more.'}
+    />
   );
 }
 
@@ -59,6 +88,7 @@ export default function GuideBody({
   prescriptionReason = null,
   onRevertAdjustment = null,
   onDismissReadiness = null,
+  children = null,
 }) {
   const instructions = instructionsFor(exercise);
   const routineNotes = routineExercise?.notes || null;
@@ -120,13 +150,10 @@ export default function GuideBody({
           {instructions.watch ? <Block label="Watch" text={instructions.watch} /> : null}
         </>
       ) : (
-        <Block
-          first={!routineNotes}
-          label="How to do it"
-          text={exercise?.notes || 'No instructions for this exercise yet. Start light, move with control and stop a couple of reps before you truly cannot do any more.'}
-        />
+        <HowTo first={!routineNotes} exercise={exercise} />
       )}
       </Panel>
+      {children}
     </View>
   );
 }

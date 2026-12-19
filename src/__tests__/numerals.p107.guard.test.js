@@ -196,6 +196,8 @@ describe('AC-0.3 (L13 stacking rule): a set never runs out of its box', () => {
     expect(parts).toMatch(/const STACK_AT = 1\.3;/);
     expect(parts).toMatch(/const stacked = \(Number\(fontScale\) \|\| 1\) >= STACK_AT;/);
     expect(parts).toMatch(/factStacked: \{ flexDirection: 'column'/);
-    expect(read('src/screens/ExerciseDetailScreen.js')).toMatch(/<FactRow\s+key=\{pr\.id\}/);
+    // RE-POINTED (exercise detail merge): the record rows of the one exercise detail are the Records tab's cards and
+    // rep-count rows, and the target card keeps the FactRow, so the stacking rule still reaches them.
+    expect(read('src/components/exercise/TargetSection.js')).toMatch(/<FactRow\s/);
   });
 });

@@ -226,7 +226,8 @@ describe('T2-26 - the suspension core exists (section 25)', () => {
 
 describe('T1-02 / T2-10 - the remaining raw-library paths in this lane', () => {
   test('ExerciseDetail similar-exercises passes the capability question', () => {
-    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'ExerciseDetailScreen.js'), 'utf8');
+    // RE-POINTED (exercise detail merge): the similar exercises moved to the Guide tab's GuideExtras, unchanged.
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'exercise', 'GuideExtras.js'), 'utf8');
     expect(src).toContain('isCapabilityEligible(capState, row)');
     expect(src).toContain('rankSwaps(ex, pool,');
   });

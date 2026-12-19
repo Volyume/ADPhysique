@@ -483,7 +483,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
         // equipment, preference AND capability, under the block-scoped
         // intent state (loadScopedIntentState, the R6-1 loader). Fed the
         // raw library, the fingerprint described a plan generation never
-        // built, and the coverage line named "Injuries & limitations" as a cause
+        // built, and the coverage line named "Injuries and limitations" as a cause
         // it never checked. Best-effort on failure: the lines render
         // ABSENT (round 8's A1 posture, stated below) - the round-7
         // wording here claimed a raw-library fallback that no longer
@@ -864,11 +864,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
       // last-known state still filters with the user's own rules).
       const capUnknown = !!(state?.capability?.unavailable && state?.capability?.empty);
       if (state?.unavailable && capUnknown) {
-        toast.show('Avoided movements and Injuries & limitations could not be checked, so nothing is filtered here.', { variant: 'warning' });
+        toast.show('Avoided movements and Injuries and limitations could not be checked, so nothing is filtered here.', { variant: 'warning' });
       } else if (state?.unavailable) {
         toast.show('Avoided movements could not be checked, so nothing is filtered for them here.', { variant: 'warning' });
       } else if (capUnknown) {
-        toast.show('Volyume could not check Injuries & limitations just now, so nothing is filtered for it here.', { variant: 'warning' });
+        toast.show('Volyume could not check Injuries and limitations just now, so nothing is filtered for it here.', { variant: 'warning' });
       }
     } catch (_) { /* personalisation is additive: the structural list stands */ }
     // D222 phase 7 (R75): on a plan the structure engine built, only exercises
@@ -1230,7 +1230,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
           { text: 'Add exercise', onPress: () => setShowAddExercise(true) },
           {
             text: 'Start blank workout',
-            onPress: () => navigation.navigate('HomeTab', { screen: 'BuildWorkout', initial: false }),
+            onPress: () => navigation.navigate('BuildWorkout'),
           },
         ],
       );
@@ -1283,7 +1283,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
     // branch uses for the equivalent pushed-detail screen.
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-        <PageHeader><BackHeader title="Edit workout" /></PageHeader>
+        <PageHeader><BackHeader title="Workout" /></PageHeader>
         <View style={[styles.list, live.list]}>
           <Skeleton width={'100%'} height={48} radius={radius.md} />
           <Skeleton width={'60%'} height={14} style={{ marginTop: spacing.sm }} />
@@ -1588,7 +1588,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
-      <PageHeader><BackHeader title={routine?.name || 'Edit workout'} right={reorderToggle} /></PageHeader>
+      <PageHeader><BackHeader title={routine?.name || 'Workout'} right={reorderToggle} /></PageHeader>
       {isReordering ? (
         // D32 (2026-07-10): true long-press drag, block-aware (see
         // handleMoveExercise's own comment). FlashList's virtualisation

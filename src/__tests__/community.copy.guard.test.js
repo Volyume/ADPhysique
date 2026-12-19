@@ -426,7 +426,7 @@ function proOnboardingStep5Slice() {
   const src = fs.readFileSync(PROONBOARDING, 'utf8');
   const slice = src.slice(
     src.indexOf('  if (step === 5) {'),
-    src.indexOf('// ── Step 6, Injuries & limitations'),
+    src.indexOf('// ── Step 6, Injuries and limitations'),
   );
   // If either marker ever moves, `.slice` silently returns '' or the
   // wrong range rather than throwing -- fail loudly instead of passing

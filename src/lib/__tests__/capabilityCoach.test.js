@@ -309,7 +309,7 @@ describe('CC31 — CONSTRAINED limiter and per-muscle holds', () => {
 
     it('an overdue restriction adds the close-it hint to the question (2026-08-21)', () => {
       expect(src.includes('episodeOverdue')).toBe(true);
-      expect(src).toContain('This has been going longer than you expected. If you are done with it, you can end it under Injuries & limitations.');
+      expect(src).toContain('This has been going longer than you expected. If you are done with it, you can end it under Injuries and limitations.');
       // Detection uses the real status machine, not a re-derived clock rule.
       expect(/constraintStatus\(r,\s*Date\.now\(\)\)\s*===\s*EPISODE_STATUS\.AWAITING_CONFIRMATION/.test(src)).toBe(true);
     });

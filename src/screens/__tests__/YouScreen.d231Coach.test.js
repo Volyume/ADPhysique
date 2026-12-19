@@ -26,7 +26,7 @@
  *   1. The order, top to bottom: This week, Your progress, Looking back, Your
  *      coaching setup, Safety checks; and what left: the subtitle, the profile
  *      card, "Weekly coaching decision", the three "This week" rows, "Your
- *      body" (Injuries & limitations), the Community row, Coaching reminders.
+ *      body" (Injuries and limitations), the Community row, Coaching reminders.
  *   2. The ONE This week card's three states: the countdown ("First review
  *      <date>"), "Check-in is open" (it was "Weekly check-in is open"), and
  *      "This week's decision · See why", each opening its screen; the check-in
@@ -501,7 +501,7 @@ describe('Coach: top to bottom', () => {
       'Answer a few questions so your coach knows how your week went.',
       'Your latest coaching decision, kept here to look back on.',
       'Your body',
-      'Injuries & limitations',
+      'Injuries and limitations',
       'Connect with other lifters',
       'Coaching reminders',
       'Update goal and phase',

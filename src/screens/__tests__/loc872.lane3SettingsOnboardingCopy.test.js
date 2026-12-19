@@ -9,7 +9,7 @@
  *          no "Off by default." prefix, "Helps us" becomes "Volyume", and the
  *          App lock row does not carry a slash in its title.
  *   F-048  "and", never "&", in the Settings files (the feature name
- *          "Injuries & limitations" is the one exception, as the approved
+ *          "Injuries and limitations" is the one exception, as the approved
  *          frames spell it); no "+" in running text.
  *   F-445  Snapshots, Import and Credits say what happens to the person's
  *          data, not how.
@@ -118,8 +118,8 @@ describe('F-048: one "and" convention', () => {
     });
   });
 
-  test('the wizard keeps only the approved "Injuries & limitations" spelling', () => {
-    const src = code('screens/ProOnboardingScreen.js').replace(/Injuries & limitations/g, 'Injuries and limitations (approved)');
+  test('the wizard keeps only the approved "Injuries and limitations" spelling', () => {
+    const src = code('screens/ProOnboardingScreen.js').replace(/Injuries and limitations/g, 'Injuries and limitations (approved)');
     expect(src.replace(/&&/g, '')).not.toContain('&');
   });
 });

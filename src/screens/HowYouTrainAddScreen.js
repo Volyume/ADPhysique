@@ -1,5 +1,5 @@
 /**
- * HowYouTrainAddScreen - the "Add something" wizard for Injuries & limitations
+ * HowYouTrainAddScreen - the "Add something" wizard for Injuries and limitations
  * (flow audit 2026-09-03; ruling D133).
  *
  * The add flow used to be a card that replaced its own button in the
@@ -271,7 +271,7 @@ export default function HowYouTrainAddScreen() {
         }
       }
       if (supersedeFailed > 0) {
-        toast.show('Saved, but the old version could not be closed. It still applies alongside this one until you remove it under Injuries & limitations.', { variant: 'warning' });
+        toast.show('Saved, but the old version could not be closed. It still applies alongside this one until you remove it under Injuries and limitations.', { variant: 'warning' });
       }
       const isEpisode = draft.role === CONSTRAINT_ROLE.EPISODE && draft.kind !== ADD_KIND.ALLOW;
       const subject = draftSubject(draft);
@@ -781,11 +781,11 @@ export default function HowYouTrainAddScreen() {
             <View style={[settingsStyles.section, live.section]}>
               {saved?.supersedeFailed ? (
                 <SettingRow icon="alert-circle-outline" destructive showArrow={false}
-                  label="The old version could not be closed. It still applies alongside this one until you remove it under Injuries & limitations." />
+                  label="The old version could not be closed. It still applies alongside this one until you remove it under Injuries and limitations." />
               ) : null}
               {saved?.planUnchecked ? (
                 <SettingRow icon="alert-circle-outline" showArrow={false}
-                  label="Volyume could not check your current plan just now. It will ask you about this under Injuries & limitations." />
+                  label="Volyume could not check your current plan just now. It will ask you about this under Injuries and limitations." />
               ) : null}
               {whatHappensNext(draft, { nowMs: saved?.nowMs ?? Date.now(), planDecision: saved?.planDecision === 'mixed' ? 'applied' : saved?.planDecision }).map((s, i) => (
                 <SettingRow key={i} icon="arrow-forward-outline" label={s} showArrow={false} />
@@ -899,7 +899,7 @@ function footerFor({ step, draft, plan, busy, showLines, t, onNext, onSave, onAg
         <>
           <Button variant="emphatic" title="Agree and save" onPress={onAgreeAndSave} loading={busy} />
           <Button title="Leave it for now" variant="secondary" onPress={onLeave} />
-          {hint('Leaving means your answers here are not kept. You can still avoid specific exercises from Injuries & limitations without this.')}
+          {hint('Leaving means your answers here are not kept. You can still avoid specific exercises from Injuries and limitations without this.')}
         </>
       );
     case ADD_STEP.PLAN:

@@ -757,9 +757,15 @@ describe('D231 Train: the order and the cut text', () => {
     pressByLabel(tree, 'View full plan');
     expect(nav.navigate).toHaveBeenCalledWith('PlanDetail', { planId: 'p1', isLibrary: false });
     expect(findByLabel(tree, 'Start workout').length).toBeGreaterThan(0);
-    expect(findByLabel(tree, 'Manage programme').length).toBeGreaterThan(0);
-    // The control says what it does: three dots said nothing (owner, 4.2.0).
-    expect(flattenText(tree)).toContain('Manage');
+    // Re-pinned 2026-12-19: the header "Manage" link and its menu are gone (they duplicated the Manage programme
+    // list below, and "Switch programme", "Move to folder" and "Start this plan again" were menu-only). The list is the
+    // one place, with those three as visible rows, so there is no control named "Manage programme" any more.
+    expect(findByLabel(tree, 'Manage programme')).toHaveLength(0);
+    const text = flattenText(tree);
+    expect(text).toContain('Manage programme');
+    expect(text).toContain('Switch programme');
+    expect(text).toContain('Move to folder');
+    expect(text).toContain('Start this plan again');
   });
 });
 
@@ -1459,6 +1465,8 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(action).toBeTruthy();
     const Button = require('../../components/Button').default;
     const btn = tree.root.findAll((n) => n.type === Button && n.props.title === 'Choose programme')[0];
+    // Re-pinned 2026-12-19: Choose programme is the screen's one primary (EmptyState could only draw it outline).
+    expect(btn.props.variant).toBe('primary');
     expect(btn.props.fullWidth).toBe(true);
     const text = flattenText(tree);
     expect(text).not.toContain('Plan library');

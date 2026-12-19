@@ -207,7 +207,8 @@ describe('History', () => {
     expect(text).toContain('RIR 1');
     expect(text.match(/RIR/g)).toHaveLength(2);
     expect(text).toContain('Felt strong');
-    expect(text).toContain('Session volume');
+    // RE-PINNED (lead review 2026-12-19): a weight moved is "Total lifted", never "Volume".
+    expect(text).toContain('Total lifted');
     expect(text).toMatch(/[+\u2212]\d+(\.\d)?% vs prior session/);
   });
 
@@ -312,8 +313,8 @@ describe('Records', () => {
     setLogger();
     const tree = await mount({ tab: 'records' });
     const text = textOf(tree.toJSON());
-    for (const label of ['Heaviest lift', 'Best at 70 kg', 'Estimated 1RM', 'Best session volume']) expect(text).toContain(label);
-    expect(text).toContain('Estimated 1RM is calculated, not a tested maximum.');
+    for (const label of ['Heaviest lift', 'Best at 70 kg', 'Est. max', 'Most lifted in a session']) expect(text).toContain(label);
+    expect(text).toContain('Estimated max is calculated, not a tested maximum.');
     expect(press(tree, 'volyume-records-scope-lifetime')).toBeTruthy();
     expect(press(tree, 'volyume-records-scope-threeMonths')).toBeTruthy();
     await act(async () => { press(tree, 'volyume-records-manage').props.onPress(); });
@@ -388,7 +389,7 @@ describe('Records', () => {
     const tree = await mount({ tab: 'records' }, { exercise: { ...BENCH, loadSemantics: 'assisted' } });
     const text = textOf(tree.toJSON());
     expect(text).toContain('Least assistance');
-    expect(text).not.toContain('Estimated 1RM is calculated');
+    expect(text).not.toContain('Estimated max is calculated');
     expect(text).not.toContain('Heaviest lift');
   });
 

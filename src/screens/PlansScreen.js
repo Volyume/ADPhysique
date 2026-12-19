@@ -162,7 +162,7 @@ export default function PlansScreen({ navigation, route }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const pageSide = usePageSide();
-  // The y of the Manage programme section, so "Switch plan" in the programme options can bring the list into view.
+  // The y of the Manage programme section, so "Switch programme" in the programme options can bring the list into view.
   const manageYRef = useRef(0);
   const [activePlan, setActivePlanData] = useState(null);
   const [myPlans, setMyPlans] = useState([]);
@@ -1223,6 +1223,12 @@ export default function PlansScreen({ navigation, route }) {
     );
   }
 
+  function handleSwitchProgramme() {
+    if (myPlans.length === 0) { navigation.navigate('PlanLibrary'); return; }
+    setPreviousExpanded(true);
+    setTimeout(() => scrollRef.current?.scrollTo({ y: manageYRef.current, animated: true }), 0);
+  }
+
   async function handlePlanOptions(plan) {
     // R9 (D70): every peek-menu-opening tap ticks selection().
     haptics.selection();
@@ -1248,12 +1254,8 @@ export default function PlansScreen({ navigation, route }) {
       // programme's own menu now: it opens the previous plans in place, or the library when there are none.
       items.push({
         icon: 'swap-horizontal-outline',
-        label: 'Switch plan',
-        onPress: () => {
-          if (myPlans.length === 0) { navigation.navigate('PlanLibrary'); return; }
-          setPreviousExpanded(true);
-          setTimeout(() => scrollRef.current?.scrollTo({ y: manageYRef.current, animated: true }), 0);
-        },
+        label: 'Switch programme',
+        onPress: handleSwitchProgramme,
       });
     } else {
       items.push({
@@ -1277,7 +1279,7 @@ export default function PlansScreen({ navigation, route }) {
     if (!isActiveForUser) {
       items.push({
         icon: 'archive-outline',
-        label: 'Archive plan',
+        label: 'Archive programme',
         destructive: true,
         // R9 (D70): archiving is reversible by its own copy (the Archived section restores it), so per the house
         // rule it commits immediately with an undo toast instead of a blocking confirm.
@@ -1479,7 +1481,9 @@ export default function PlansScreen({ navigation, route }) {
         ) : activePlan ? (
           <View style={styles.section}>
             {/* The approved open programme overview: no card, no Active badge, no weekday cells. */}
-            <ProgrammeOptionsRow label="Active programme" onOptions={() => handlePlanOptions(activePlan)} />
+            {/* Layout fix 2026-12-19: no header "Manage" link; every item its menu held now has a visible row under
+                "Manage programme" below (View full plan is the Workouts link). */}
+            <ProgrammeOptionsRow label="Active programme" />
             <ClampedName
               testID="train-plan-name"
               name={planHeadingName(activePlan.name)}
@@ -1526,14 +1530,21 @@ export default function PlansScreen({ navigation, route }) {
         ) : (
           <View style={styles.section}>
             {/* No active plan: the one approved empty block, then Plans and Your setup below. */}
+            {/* Layout fix 2026-12-19: EmptyState draws its action as the outline button, so the screen's one filled
+                primary is drawn here, as Today's no-programme state does. */}
             <EmptyState
               icon="barbell-outline"
               title="Choose your programme"
-              actionLabel="Choose programme"
-              onAction={handleChooseProgramme}
-              actionAccessibilityLabel="Choose programme"
-              busy={preparingPlan}
-              stretch
+            />
+            {/* sweep-allow competing-primary: the no-programme branch; the other primary is the with-programme branch, never both */}
+            <Button
+              variant="primary"
+              title="Choose programme"
+              fullWidth
+              onPress={handleChooseProgramme}
+              accessibilityLabel="Choose programme"
+              loading={preparingPlan}
+              testID="train-choose-programme"
             />
             <Button
               variant="secondary"
@@ -1679,7 +1690,7 @@ export default function PlansScreen({ navigation, route }) {
           <>
           {activePlan || hasPrevious || hasArchived ? (
           <View style={styles.section} onLayout={(e) => { manageYRef.current = e.nativeEvent.layout.y; }}>
-            <SectionHeader title={activePlan ? 'Manage programme' : 'Plans'} />
+            <SectionHeader title={activePlan ? 'Manage programme' : 'Programmes'} />
             <NavGroup>
               {activePlan ? (
                 <NavRow first label="Adjust training plan" onPress={() => navigation.navigate('PlanUpdate')} />
@@ -1743,6 +1754,10 @@ export default function PlansScreen({ navigation, route }) {
               {/* With a plan, Injuries and limitations is the last row of the one Manage programme list. */}
               {activePlan ? (
                 <>
+                  {/* Moved from the header Manage menu (2026-12-19), so the one list holds them: switch, file, restart. */}
+                  <NavRow label="Switch programme" onPress={handleSwitchProgramme} />
+                  <NavRow label="Move to folder" onPress={() => handleMovePlanOptions(activePlan)} />
+                  <NavRow label="Start this plan again" onPress={handleStartPlanAgain} />
                   <NavRow label="Injuries and limitations" sub={hytSummary.empty ? undefined : (hytSummary.sub || undefined)} onPress={() => navigation.navigate('HowYouTrain')} />
                   {/* The always-on lines from Today (works around an injury, the build-back line, could-not-check). */}
                   <InjuryLines lines={injuryLines} hasPlan={!!activePlan} />

@@ -114,17 +114,21 @@ describe('Reload on focus (C6)', () => {
   test('WorkoutHistoryScreen and ExerciseDetailScreen load through useFocusEffect', () => {
     const hist = read('WorkoutHistoryScreen.js');
     expect(hist).toMatch(/useFocusEffect\(\s*useCallback\(\(\) => \{\s*loadWorkouts\(\{ quiet: loadedOnceRef\.current \}\)/);
-    const ex = read('ExerciseDetailScreen.js');
-    expect(ex).toMatch(/useFocusEffect\(\s*useCallback\(\(\) => \{\s*if \(exerciseId\) \{\s*loadData\(\{ quiet: loadedOnceRef\.current \}\)/);
+    // RE-POINTED (exercise detail merge): the one exercise detail (the old ExerciseDetail route is its alias) reloads its
+    // sets and records on every focus, as the old screen's loadData did.
+    const ex = read('WorkoutExerciseDetailScreen.js');
+    expect(ex).toMatch(/useFocusEffect\(useCallback\(\(\) => \{[\s\S]*?loadExerciseRecordSources\(/);
   });
 
   test('a later (quiet) load never shows the spinner or wipes the screen on failure', () => {
     const hist = body(read('WorkoutHistoryScreen.js'), 'async function loadWorkouts', 'async function');
     expect(hist).toMatch(/if \(!quiet\) \{\s*setLoading\(true\)/);
     expect(hist).toMatch(/if \(!quiet\) setLoadError\(true\)/);
-    const ex = body(read('ExerciseDetailScreen.js'), 'async function loadData', 'function showCongratsBanner');
-    expect(ex).toMatch(/if \(!quiet\) \{\s*setLoadingExercise\(true\)/);
-    expect(ex).toMatch(/if \(!quiet\) \{\s*setExercise\(null\);\s*setLoadError\('read_failed'\)/);
+    // RE-POINTED (exercise detail merge): a reload on focus never shows the loading line over what is on screen (the
+    // loading line is for the first read, while priorSets is still null) and a failed reload keeps what it had.
+    const ex = read('WorkoutExerciseDetailScreen.js');
+    expect(ex).toMatch(/if \(!cancelled\) setPriorSets\(\(p\) => p \?\? \[\]\)/);
+    expect(ex).toMatch(/priorSets === null/);
   });
 });
 

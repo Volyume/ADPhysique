@@ -167,7 +167,7 @@ export default function ExerciseConflictSheet({
                         // Same route as the picker's confirm flow: update
                         // the restriction first, then the plan follows.
                         <Button
-                          title="Open Injuries & limitations"
+                          title="Open Injuries and limitations"
                           size="sm"
                           style={styles.actionBtn}
                           variant="secondary"
@@ -182,7 +182,7 @@ export default function ExerciseConflictSheet({
                               if (navigationRef.isReady()) navigationRef.navigate('HowYouTrain');
                             } catch (_e) { /* best effort */ }
                           }}
-                          accessibilityLabel={`Open Injuries & limitations for ${c.exerciseName}`}
+                          accessibilityLabel={`Open Injuries and limitations for ${c.exerciseName}`}
                         />
                       ) : !blocked ? (
                         <Button
@@ -202,7 +202,7 @@ export default function ExerciseConflictSheet({
           </ScrollView>
           {!blocked ? (
             <Text style={[styles.footnote, live.footnote, { paddingHorizontal: side }]}>
-              Keeping one here does not change what Volyume suggests elsewhere. It stays out of suggestions until you allow it again under Injuries & limitations.
+              Keeping one here does not change what Volyume suggests elsewhere. It stays out of suggestions until you allow it again under Injuries and limitations.
             </Text>
           ) : null}
           <Button

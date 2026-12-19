@@ -465,13 +465,6 @@ export default function CommunityPrivacyScreen({ navigation }) {
                   />
                 </>
               ) : null}
-              <EntryRow
-                icon="body-outline"
-                title="Training profile"
-                subtitle="The bands worked out from your training, and what you share of them."
-                accessibilityLabel="Training profile"
-                onPress={() => goCommunity(navigation, 'CommunityTrainingProfile')}
-              />
             </Band>
             <BandGap />
 
@@ -542,28 +535,11 @@ export default function CommunityPrivacyScreen({ navigation }) {
             <BandGap />
 
             <SectionHeader title="Your Community account" />
+            {/* B12: Edit profile, Followers, Connections and Community rules live on You (CommunityHubScreen); this panel keeps only what belongs to privacy and leaving. */}
             <Band panel>
-              <EntryRow
-                first
-                icon="create-outline"
-                title="Edit profile"
-                onPress={() => goCommunity(navigation, 'CommunityEditProfile')}
-                accessibilityLabel="Edit my Community profile"
-              />
-              <EntryRow
-                icon="people-outline"
-                title="Followers"
-                onPress={() => goCommunity(navigation, 'CommunityFollowers')}
-                accessibilityLabel="See and manage your followers"
-              />
-              <EntryRow
-                icon="link-outline"
-                title="Connections"
-                onPress={() => goCommunity(navigation, 'CommunityConnections')}
-                accessibilityLabel="See and manage your connections"
-              />
               {me?.is_moderator ? (
                 <EntryRow
+                  first
                   icon="shield-outline"
                   title="Moderation queue"
                   onPress={() => goCommunity(navigation, 'CommunityModeration')}
@@ -571,12 +547,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
                 />
               ) : null}
               <EntryRow
-                icon="document-text-outline"
-                title="Community rules"
-                onPress={() => goCommunity(navigation, 'CommunityRules')}
-                accessibilityLabel="Read the Community rules"
-              />
-              <EntryRow
+                first={!me?.is_moderator}
                 icon="exit-outline"
                 title="Leave Community"
                 destructive

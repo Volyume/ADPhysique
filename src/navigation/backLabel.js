@@ -31,7 +31,7 @@ export const ROUTE_LABELS = Object.freeze({
   ClipCamera: 'Clip',
   PlanUpdate: 'Adjust training plan',
   PlanDetail: 'Plan',
-  RoutineDetail: 'Edit workout',
+  RoutineDetail: 'Workout',
   ExerciseDetail: 'Exercise',
   ManualBuilder: 'Create your own',
   PlanLibrary: 'Plan library',

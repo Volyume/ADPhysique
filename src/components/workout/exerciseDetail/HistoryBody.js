@@ -23,10 +23,13 @@ import Icon from '../../Icon';
 import Press from '../../Press';
 import Button from '../../Button';
 import VolyumeChart from '../../VolyumeChart';
+import { AttentionLine } from '../../States';
+import SectionHeader from '../../SectionHeader';
 import useTheme from '../../../hooks/useTheme';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { CHART_RANGES, paddedScale, withEdgeLabels } from '../../../lib/exerciseDetailModel';
 import { plural } from '../../../lib/displayFormat';
+import { lockupSet } from '../../exercise/detailFormat';
 import {
   Panel, Hairline, Section, TextBtn, SetCell, Figure, trim, weightText, setText, useLargeText,
 } from './parts';
@@ -41,7 +44,7 @@ function rowsOf(sets, n) {
   return out;
 }
 
-function SetGrid({ session, units, focused, large, keyPrefix, inPanel = false }) {
+function SetGrid({ session, units, focused, large, keyPrefix, inPanel = false, kind = 'weight_reps' }) {
   // Three cells to a row; one cell per set, never clipped: a row wraps to the next.
   const perRow = large ? 1 : 3;
   return (
@@ -58,6 +61,7 @@ function SetGrid({ session, units, focused, large, keyPrefix, inPanel = false })
               caption={focused?.setIndex === index ? focused.caption : null}
               testID={`${keyPrefix}-set-${index}`}
               inPanel={inPanel}
+              kind={kind}
             />
           ))}
           {row.length < perRow ? Array.from({ length: perRow - row.length }).map((_, k) => <View key={`pad-${k}`} style={{ flex: 1 }} />) : null}
@@ -67,11 +71,11 @@ function SetGrid({ session, units, focused, large, keyPrefix, inPanel = false })
   );
 }
 
-function SessionRow({ session, units, expanded, onToggle, first, focused, onLayoutY }) {
+function SessionRow({ session, units, expanded, onToggle, first, focused, onLayoutY, onOpenSession, kind }) {
   const best = session.sets.find((s) => s.isBest) || session.sets[0];
   const large = useLargeText();
   const summary = best
-    ? `${session.sets.length} ${plural(session.sets.length, 'set')} · best ${setText(best.weight, best.reps, units)}`
+    ? `${session.sets.length} ${plural(session.sets.length, 'set')} · best ${kind === 'duration' || kind === 'distance' ? lockupSet({ weight: best.weight, reps: best.reps }, { units, exerciseType: kind }) : setText(best.weight, best.reps, units)}`
     : `${session.sets.length} sets`;
   return (
     <View onLayout={(e) => onLayoutY?.(session.sessionKey, e.nativeEvent.layout.y)} testID={`volyume-history-session-${session.sessionKey}`}>
@@ -90,8 +94,12 @@ function SessionRow({ session, units, expanded, onToggle, first, focused, onLayo
       </Press>
       {expanded ? (
         <View style={{ paddingBottom: pv.space.md }}>
-          <SetGrid session={session} units={units} focused={focused} large={large} keyPrefix={`prev-${session.sessionKey}`} inPanel />
+          <SetGrid session={session} units={units} focused={focused} large={large} keyPrefix={`prev-${session.sessionKey}`} inPanel kind={kind} />
           {session.notes.length > 0 ? <Type role="sub" tone="muted" style={{ marginTop: pv.space.sm }}>{session.notes.join(' · ')}</Type> : null}
+          {/* Merge of the two exercise detail screens: the old Progress-side history row opened its session's summary. */}
+          {onOpenSession && session.workoutId ? (
+            <Button variant="tertiary" size="sm" fullWidth={false} title="Open session" accessibilityLabel={`Open the ${session.dateLabel} session`} onPress={() => onOpenSession(session.workoutId)} style={{ alignSelf: 'center', marginTop: pv.space.sm }} testID={`volyume-history-open-${session.sessionKey}`} />
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -111,12 +119,20 @@ export default function HistoryBody({
   onUseSet = null,
   useSetNumber = null,
   onScrollToY = null,
+  prDates = null,
+  takeaway = '',
+  plateauText = '',
+  sessionCount = 0,
+  onOpenSession = null,
+  onBuild = null,
+  kind = 'weight_reps',
 }) {
   const t = useTheme();
   const large = useLargeText();
   const { width: windowWidth } = useWindowDimensions();
   const side = pv.space.pageSide(windowWidth);
-  const chartWidth = Math.max(240, windowWidth - 2 * side);
+  // The chart sits in a filled card (16 in each side).
+  const chartWidth = Math.max(220, windowWidth - 2 * side - 2 * pv.space.lg);
   const [rangeOpen, setRangeOpen] = useState(false);
   // The session before the last one opens expanded, as the design shows it.
   const [expanded, setExpanded] = useState(() => new Set(history[1] ? [history[1].sessionKey] : []));
@@ -172,6 +188,11 @@ export default function HistoryBody({
         <Panel>
           <Type role="label">{NO_SESSIONS_TEXT}</Type>
           <Type role="detail" tone="muted" style={{ marginTop: 2 }}>Your sets appear here once you finish a workout with this exercise.</Type>
+          {onBuild ? (
+            <View style={{ marginTop: pv.space.sm }}>
+              <Button variant="secondary" size="md" fullWidth title="Build a workout" accessibilityLabel="Build a workout" onPress={onBuild} testID="volyume-history-build" />
+            </View>
+          ) : null}
         </Panel>
       </View>
     );
@@ -183,9 +204,22 @@ export default function HistoryBody({
   const workingCount = last.workingSetCount;
   const rangeLabel = (CHART_RANGES.find((r) => r.key === rangeKey) || CHART_RANGES[0]).label;
   const showChart = chart?.enough && chartData.length >= 2;
+  // CP-5 (moved from the old Exercise detail screen): the sessions that earned a personal best are marked on the line.
+  const prIndices = prDates && prDates.size > 0 && chart?.points ? chart.points.reduce((acc, p, i) => (prDates.has(p.at) ? [...acc, i] : acc), []) : [];
+  const lensNote = chart?.metric === 'volume'
+    ? "Total weight moved: each set's weight times reps, added up."
+    : chart?.metric === 'e1rm'
+      ? 'Estimated from your top set using standard strength formulas. Best for rep ranges 2 to 10.'
+      : '';
 
   return (
     <View testID="volyume-history-body">
+      {/* F-241 (moved from the old Exercise detail screen): the title says how long, never "stalled"; the body is the engine's own. */}
+      {plateauText ? (
+        <View style={{ marginBottom: pv.space.lg }}>
+          <AttentionLine>{plateauText}</AttentionLine>
+        </View>
+      ) : null}
       {useTarget ? (
         <Panel tint style={{ marginBottom: pv.space.lg }} testID="volyume-history-focus">
           <Type role="labelStrong">
@@ -211,8 +245,11 @@ export default function HistoryBody({
         right={<Type role="detail" tone="muted">{`${last.dateLabel} · ${workingCount} working ${plural(workingCount, 'set')}`}</Type>}
       >
         <View style={{ marginTop: pv.space.xs }}>
-          <SetGrid session={last} units={units} focused={lastFocus} large={large} keyPrefix="last" />
+          <SetGrid session={last} units={units} focused={lastFocus} large={large} keyPrefix="last" kind={kind} />
         </View>
+        {onOpenSession && last.workoutId ? (
+          <Button variant="tertiary" size="sm" fullWidth={false} title="Open session" accessibilityLabel={`Open the ${last.dateLabel} session`} onPress={() => onOpenSession(last.workoutId)} style={{ alignSelf: 'center', marginTop: pv.space.sm }} testID="volyume-history-open-last" />
+        ) : null}
       </Section>
 
       {last.notes.length > 0 ? (
@@ -225,7 +262,7 @@ export default function HistoryBody({
       {last.volume > 0 ? (
         <Panel style={{ marginTop: pv.space.md, flexDirection: large ? 'column' : 'row', alignItems: large ? 'flex-start' : 'center', justifyContent: 'space-between', paddingVertical: pv.space.sm }} testID="volyume-history-volume">
           <View>
-            <Type role="detailSmall" tone="muted">Session volume</Type>
+            <Type role="detailSmall" tone="muted">Total lifted</Type>
             <Figure text={weightText(last.volume, units)} role="value" />
           </View>
           {volumeChange ? (
@@ -239,10 +276,10 @@ export default function HistoryBody({
         </Panel>
       ) : null}
 
-      <Section
+      <SectionHeader
         title="Progress"
         style={{ marginTop: pv.space.xl }}
-        right={showChart || chart?.enough ? (
+        meta={showChart || chart?.enough ? (
           <Press
             label={`Date range, ${rangeLabel.toLowerCase()}. Change`}
             onPress={() => setRangeOpen((o) => !o)}
@@ -257,7 +294,7 @@ export default function HistoryBody({
       />
       {rangeOpen ? (
         <ChipRow
-          style={{ marginTop: pv.space.xs }}
+          style={{ marginBottom: pv.space.sm }}
           accessibilityLabel="Date range"
           options={CHART_RANGES.map((r) => ({ value: r.key, label: r.label, testID: `volyume-history-range-${r.key}` }))}
           value={rangeKey}
@@ -266,54 +303,60 @@ export default function HistoryBody({
         />
       ) : null}
       {!chart?.enough ? (
-        <Panel style={{ marginTop: pv.space.xs }} testID="volyume-history-chart-empty">
+        <Panel testID="volyume-history-chart-empty">
           <Type role="label">Not enough sessions for a graph yet</Type>
           <Type role="detail" tone="muted" style={{ marginTop: 2 }}>A graph appears once you have three sessions.</Type>
         </Panel>
       ) : (
         <View>
+          {/* The lenses are one row of equal chips (three for a lift), then one filled card holding the read, the chart and its caption. */}
           {chart.metrics.length > 1 ? (
             <ChipRow
-              style={{ marginTop: pv.space.xs }}
               accessibilityLabel="Progress metric"
               options={chart.metrics.map((m) => ({ value: m.key, label: m.label, testID: `volyume-history-metric-${m.key}` }))}
               value={chart.metric}
               onChange={onMetric}
-              columns={chart.metrics.length > 3 ? 2 : undefined}
+              columns={chart.metrics.length}
             />
           ) : null}
-          {showChart ? (
-            <View style={{ marginTop: pv.space.md }} testID="volyume-history-chart">
-              <VolyumeChart
-                data={chartData}
-                width={chartWidth}
-                height={170}
-                min={scale.min}
-                max={scale.max}
-                sections={2}
-                showDots
-                latestMarker
-                interactive
-                curved={false}
-                showViewData={false}
-                onPointPress={openPoint}
-                accessibilityLabel={`${chart.metrics.find((m) => m.key === chart.metric)?.label ?? 'Progress'} per session, in ${chart.unit}. Tap a point to open its session.`}
-                formatTooltip={(i) => ({ title: chart.points[i]?.label ?? '', sub: `${trim(chart.points[i]?.value)} ${chart.unit}` })}
-              />
-            </View>
-          ) : (
-            <Panel style={{ marginTop: pv.space.md }}>
-              <Type role="label">Not enough sessions in this date range</Type>
-              <Type role="detail" tone="muted" style={{ marginTop: 2 }}>Choose a longer range to see your progress.</Type>
-            </Panel>
-          )}
-          {showChart ? <Type role="detail" tone="muted">{`${chart.unit} · Tap a point to view its session`}</Type> : null}
+          <Panel style={{ marginTop: pv.space.sm }}>
+            {takeaway ? <Type role="sub" testID="volyume-history-takeaway">{takeaway}</Type> : null}
+            {showChart ? (
+              <View style={{ marginTop: takeaway ? pv.space.md : 0 }} testID="volyume-history-chart">
+                <VolyumeChart
+                  data={chartData}
+                  width={chartWidth}
+                  height={170}
+                  min={scale.min}
+                  max={scale.max}
+                  sections={2}
+                  showDots
+                  latestMarker
+                  interactive
+                  curved={false}
+                  showViewData={false}
+                  onPointPress={openPoint}
+                  highlightIndices={prIndices}
+                  accessibilityLabel={`${chart.metrics.find((m) => m.key === chart.metric)?.label ?? 'Progress'} per session, in ${chart.unit}. Tap a point to open its session.`}
+                  formatTooltip={(i) => ({ title: chart.points[i]?.label ?? '', sub: `${trim(chart.points[i]?.value)} ${chart.unit}` })}
+                />
+              </View>
+            ) : (
+              <>
+                <Type role="label">Not enough sessions in this date range</Type>
+                <Type role="detail" tone="muted" style={{ marginTop: 2 }}>Choose a longer range to see your progress.</Type>
+              </>
+            )}
+            {showChart ? (
+              <Type role="detail" tone="muted" style={{ marginTop: pv.space.sm }}>{`${chart.unit} · Tap a point to view its session${lensNote ? `. ${lensNote}` : ''}`}</Type>
+            ) : null}
+          </Panel>
         </View>
       )}
 
       {previous.length > 0 ? (
         <View style={{ marginTop: pv.space.xl }}>
-          <Section title="Previous sessions" />
+          <SectionHeader title="Previous sessions" meta={sessionCount > 0 ? <Type role="detail" tone="muted" testID="volyume-history-times-logged">{`${sessionCount} ${plural(sessionCount, 'session')}`}</Type> : null} />
           {/* Design pass round 2 (2026-12-19): the sessions are one panel of rows (16 in), parted by its hairline. */}
           <Panel style={{ marginTop: pv.space.sm, paddingVertical: 0 }}>
           {previous.slice(0, visible).map((session, i) => (
@@ -326,6 +369,8 @@ export default function HistoryBody({
               onToggle={() => toggle(session.sessionKey)}
               focused={focus && focus.session.sessionKey === session.sessionKey ? focus : null}
               onLayoutY={onRowLayout}
+              onOpenSession={onOpenSession}
+              kind={kind}
             />
           ))}
           {previous.length > visible ? (

@@ -1,8 +1,8 @@
 /**
  * CC33 D112 R6 (injury/disability audit W4, 2026-08-28) - closes audit
  * T1-20: the preference lane (this screen) and the capability lane
- * (Injuries & limitations) never cross-referenced each other. Adds one
- * quiet, always-visible line pointing to Injuries & limitations.
+ * (Injuries and limitations) never cross-referenced each other. Adds one
+ * quiet, always-visible line pointing to Injuries and limitations.
  *
  * Source-level guard (fs.readFileSync + regex): this screen has no
  * existing render harness (it reads live capability/db state on focus),
@@ -16,25 +16,25 @@ const path = require('path');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'AvoidedMovementsScreen.js'), 'utf8');
 
-describe('T1-20: AvoidedMovementsScreen cross-references Injuries & limitations', () => {
+describe('T1-20: AvoidedMovementsScreen cross-references Injuries and limitations', () => {
   test('renders the exact cross-lane line', () => {
     // RE-WORDED (LOC-864, F-399): "live under" was jargon; the line says what to do.
-    expect(SRC).toContain('For an injury, pain or a condition, use Injuries & limitations.');
+    expect(SRC).toContain('For an injury, pain or a condition, use Injuries and limitations.');
   });
 
   test('is tappable through to the HowYouTrain route', () => {
-    const site = SRC.indexOf('For an injury, pain or a condition, use Injuries & limitations.');
+    const site = SRC.indexOf('For an injury, pain or a condition, use Injuries and limitations.');
     expect(site).toBeGreaterThan(-1);
     const before = SRC.slice(Math.max(0, site - 400), site);
     expect(before).toMatch(/onPress=\{\(\) => \{ haptics\.selection\(\); navigation\.navigate\('HowYouTrain'\); \}\}/);
     // RE-POINTED (LOC-918, piece 7b): the row is the shared Press now, which sets the button role itself and takes its spoken name as `label`.
     expect(before).toContain('<Press');
-    expect(before).toContain('label="For an injury, pain or a condition, use Injuries & limitations"');
+    expect(before).toContain('label="For an injury, pain or a condition, use Injuries and limitations"');
   });
 
   test('renders unconditionally (above the unavailable/loading/empty/list branches), so it is visible regardless of list state', () => {
     const headerSite = SRC.indexOf('<BackHeader title="Avoided movements"');
-    const crossLaneSite = SRC.indexOf('For an injury, pain or a condition, use Injuries & limitations.');
+    const crossLaneSite = SRC.indexOf('For an injury, pain or a condition, use Injuries and limitations.');
     const unavailableSite = SRC.indexOf('{unavailable ? (');
     expect(headerSite).toBeGreaterThan(-1);
     expect(crossLaneSite).toBeGreaterThan(headerSite);

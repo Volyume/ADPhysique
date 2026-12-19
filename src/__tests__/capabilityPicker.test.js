@@ -28,7 +28,7 @@ describe('section 9.4: the manual-conflict flows', () => {
   test('clinician-reported: no inline override, one-tap route to the restriction editor', () => {
     const clin = src.slice(src.indexOf('capReason === CAPABILITY_BLOCK.CLINICIAN'), src.indexOf('capReason === CAPABILITY_BLOCK.UNKNOWN'));
     // Natural coach-language wording (2026-08-21) names the destination.
-    expect(clin).toMatch(/update it under Injuries & limitations first/i);
+    expect(clin).toMatch(/update it under Injuries and limitations first/i);
     expect(clin).toMatch(/navigationRef\.navigate\('HowYouTrain'\)/);
     expect(clin).not.toMatch(/writeAllowance|Add anyway/);
   });
@@ -84,9 +84,9 @@ describe('red-team finding 1 (bundle): the capability read failure is never sile
   test('the no-known-state posture gets its own visible notice', () => {
     // Fires ONLY when the capability read failed with no known state this
     // session (unavailable && !stale) - the one posture where nothing is
-    // filtered for Injuries & limitations (section 9.6 / CAP-17).
+    // filtered for Injuries and limitations (section 9.6 / CAP-17).
     expect(src).toMatch(/state\?\.capability\?\.unavailable && !state\.capability\.stale/);
-    expect(src).toMatch(/Injuries & limitations could not be checked right now, so nothing is filtered for it\./);
+    expect(src).toMatch(/Injuries and limitations could not be checked right now, so nothing is filtered for it\./);
   });
   test('the notice is consent-gated so users without the feature never see it', () => {
     expect(src).toMatch(/getLocalCapabilityConsent\(userId\)/);

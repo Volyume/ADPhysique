@@ -175,7 +175,7 @@ describe('detail-list names resolve via getAllExercises and never fall back to t
   });
 });
 
-describe('the render: one quiet line, secondary text style, independent of readOnly-gated links, with an Injuries & limitations link', () => {
+describe('the render: one quiet line, secondary text style, independent of readOnly-gated links, with an Injuries and limitations link', () => {
   test('gated on constraintEffect alone - a sibling conditional to showProgressLink/showCoachLink, not nested inside it', () => {
     const showLinksIdx = SRC.indexOf('{(showProgressLink || showCoachLink) && (');
     const showLinksCloseIdx = SRC.indexOf(')}', showLinksIdx) + 2;

@@ -476,8 +476,6 @@ export default function MyMealsScreen({ navigation, route }) {
             stretch
             actionLabel="Create a saved meal"
             onAction={startCreate}
-            secondaryLabel="Back to diary"
-            onSecondary={() => navigation.goBack()}
           />
         </View>
       ) : (

@@ -171,7 +171,9 @@ describe('WorkoutSummaryScreen: the video row, in its two forms', () => {
     expect(SUMMARY).toMatch(/title="Share workout"\s+icon="share-social-outline"\s+variant="secondary"/);
     expect(SUMMARY).not.toContain('Share with your video');
     const footer = SUMMARY.slice(SUMMARY.indexOf('testID="summary-share-footer"') - 600, SUMMARY.indexOf('testID="summary-share-footer"'));
-    expect(footer).toMatch(/onPress=\{handleShareCard\}/);
+    // RE-POINTED (C7, 2026-12-19): the footer is the summary's one share entry; handleShareFooter opens the normal
+    // share screen directly, or asks first what to share when a milestone or finished block also exists.
+    expect(footer).toMatch(/onPress=\{handleShareFooter\}/);
     expect(footer).not.toContain('handleUseClip');
   });
 

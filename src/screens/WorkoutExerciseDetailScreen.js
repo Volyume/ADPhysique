@@ -23,6 +23,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
@@ -32,6 +33,13 @@ import Icon from '../components/Icon';
 import { BackLink } from '../components/ScreenHeader';
 import Button from '../components/Button';
 import ClampedName from '../components/ClampedName';
+import QuietEmpty from '../components/QuietEmpty';
+import GuideExtras from '../components/exercise/GuideExtras';
+import TargetSection from '../components/exercise/TargetSection';
+import useExercisePlateau from '../components/exercise/useExercisePlateau';
+import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
+import { survivorExerciseId } from '../lib/exercise/retiredIds';
+import { exerciseNameFor, exerciseTypeOf, loadSemanticsOf } from '../lib/exercise/lookup';
 import SegmentedControl from '../components/SegmentedControl';
 import useTheme from '../hooks/useTheme';
 import { redesignTokens as pv } from '../styles/theme';
@@ -47,14 +55,14 @@ import { exerciseMetaLine } from '../lib/exerciseDisplay';
 import { gymUnitFor } from '../lib/gymLoad';
 import { formatSeconds } from '../lib/workoutHelpers';
 import {
-  getExerciseById,
+  getExerciseById, getCompletedSetHistoryForExercise, getExerciseLookup,
 } from '../lib/database';
 import { loadExerciseRecordSources, recordSetsOf, sessionRecordFocus } from '../lib/exerciseRecordSources';
 import { setsBefore } from '../lib/recordsResets';
 import { buildExerciseHistory } from '../lib/exerciseHistory';
 import { formatDate } from '../lib/displayFormat';
 import {
-  buildChartModel, resolveFocus, exerciseKindOf, restSecondsLeft,
+  buildChartModel, resolveFocus, exerciseKindOf, restSecondsLeft, derivePRSessionDates, chartTakeawayLine,
 } from '../lib/exerciseDetailModel';
 
 const TABS = [
@@ -123,7 +131,9 @@ export default function WorkoutExerciseDetailScreen() {
   const { width } = useWindowDimensions();
   const side = pv.space.pageSide(width);
   const params = route.params || {};
-  const exerciseId = params.exerciseId ?? null;
+  // D218 (audit F-6): a retired exercise id in the route (a stale link, a stored reference) is read as the exercise it
+  // became, for the exercise, its history and its target alike; every other id is unchanged.
+  const exerciseId = params.exerciseId != null ? survivorExerciseId(params.exerciseId) : null;
   const { user, gymUnits, activeWorkout, workoutStartTime } = useAppStore(useShallow((s) => ({
     user: s.user, gymUnits: s.gymUnits, activeWorkout: s.activeWorkout, workoutStartTime: s.workoutStartTime,
   })));
@@ -133,17 +143,46 @@ export default function WorkoutExerciseDetailScreen() {
   const inWorkout = !!ctx && !!activeWorkout && ctx.exercise?.id === exerciseId;
 
   const [exercise, setExercise] = useState(inWorkout ? ctx.exercise : null);
+  // 'loading' | 'ok' | 'not_found' | 'read_failed' (the merged screen keeps the old Exercise detail's two calm error cards).
+  const [loadState, setLoadState] = useState(inWorkout ? 'ok' : 'loading');
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
-    if (inWorkout) { setExercise(ctx.exercise); return undefined; }
+    if (inWorkout) { setExercise(ctx.exercise); setLoadState('ok'); return undefined; }
     let cancelled = false;
     (async () => {
       try {
-        const row = exerciseId ? await getExerciseById(exerciseId) : null;
-        if (!cancelled) setExercise(row ?? null);
-      } catch (e) { logError('WorkoutExerciseDetail.exercise', e, { exerciseId }); }
+        let row = exerciseId ? await getExerciseById(exerciseId) : null;
+        if (!row && exerciseId) {
+          // D218 (audit F-5): the app links here from a History row and a Lift Progress row for an exercise the
+          // library cannot resolve (an id from another device, a row that was never seeded) although the sets are
+          // right there. With sets, render from a STAND-IN named by the shared lookup (the sets' own name snapshot,
+          // a retired name read as its survivor, else "Exercise"): history, chart and records, with no target,
+          // similar exercises, edit or delete (there is no row to attach them to). With no sets the card says so.
+          const mySets = await getCompletedSetHistoryForExercise(exerciseId, userId);
+          if (Array.isArray(mySets) && mySets.length > 0) {
+            let lookup = null;
+            try { lookup = await getExerciseLookup(); } catch (_) { lookup = null; } // naming aid only
+            const byName = lookup?.resolve(mySets[0]) ?? null;
+            row = {
+              id: exerciseId,
+              name: exerciseNameFor(lookup, mySets[0]),
+              exerciseType: exerciseTypeOf(byName),
+              loadSemantics: loadSemanticsOf(byName),
+              isCustom: 0,
+              unresolved: true,
+            };
+          }
+        }
+        if (cancelled) return;
+        setExercise(row ?? null);
+        setLoadState(row ? 'ok' : 'not_found');
+      } catch (e) {
+        logError('WorkoutExerciseDetail.exercise', e, { exerciseId });
+        if (!cancelled) { setExercise(null); setLoadState('read_failed'); }
+      }
     })();
     return () => { cancelled = true; };
-  }, [inWorkout, ctx?.exercise, exerciseId]);
+  }, [inWorkout, ctx?.exercise, exerciseId, userId, reloadKey]);
 
   const [tab, setTab] = useState(params.tab || 'history');
   const [focus, setFocus] = useState(params.focus || null);
@@ -219,10 +258,25 @@ export default function WorkoutExerciseDetailScreen() {
   }, [focus, viewBefore, activeWorkout?.id, todaySets, priorSets, loadSemantics, kind, unit, floorMs]);
 
   const [metric, setMetric] = useState(null);
+  // The chosen lens survives a reopen (as the old Exercise detail's did); a lens the exercise does not offer reads its first.
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem('@volyume_chart_metric_detail').then((v) => { if (!cancelled && v) setMetric(v); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+  const chooseMetric = useCallback((key) => {
+    setMetric(key);
+    AsyncStorage.setItem('@volyume_chart_metric_detail', key).catch(() => {});
+  }, []);
   const [rangeKey, setRangeKey] = useState('3m');
   const chart = useMemo(() => buildChartModel({
     sets: priorSets || [], exerciseId: exerciseId || 'x', loadSemantics, exerciseType: kind === 'weight_reps' ? 'weight_reps' : kind, metric, rangeKey, units: unit,
   }), [priorSets, exerciseId, loadSemantics, kind, metric, rangeKey, unit]);
+
+  const prDates = useMemo(() => derivePRSessionDates(priorSets || [], exercise), [priorSets, exercise]);
+  const takeaway = useMemo(() => chartTakeawayLine(chart, { units: unit, loadSemantics }), [chart, unit, loadSemantics]);
+  const plateauText = useExercisePlateau({ exercise, exerciseId, userId, sets: priorSets });
+  const sessionCount = useMemo(() => new Set((priorSets || []).map((x) => x.workoutId ?? x.workout_id ?? `t:${x.createdAt}`)).size, [priorSets]);
 
   const resolvedFocus = useMemo(() => resolveFocus(historyModel.history, focus), [historyModel, focus]);
 
@@ -250,6 +304,10 @@ export default function WorkoutExerciseDetailScreen() {
   function openRecord(row) {
     setFocus({ session: row.workoutId ?? 'latest', match: { weight: row.weight, reps: row.reps }, source: 'record' });
     setTab('history');
+  }
+  // F-224 (moved from the old Exercise detail): a history row opens that session's summary.
+  function openSession(workoutId) {
+    navigation.navigate('WorkoutSummary', { workoutId, readOnly: true });
   }
   function openManage() {
     navigation.navigate('ManageRecords', { exerciseId, exerciseName: name });
@@ -279,7 +337,20 @@ export default function WorkoutExerciseDetailScreen() {
   );
 
   let body;
-  if (tab === 'guide') {
+  if (loadState === 'read_failed' || loadState === 'not_found') {
+    body = (
+      <View accessibilityLiveRegion="polite">
+        <QuietEmpty
+          title="Could not load exercise details"
+          text="Could not load this on your device. Try again. Your workout history has not been changed."
+          actionLabel="Try again"
+          onAction={() => { setLoadState('loading'); setReloadKey((k) => k + 1); }}
+          actionAccessibilityLabel="Try loading exercise details again"
+          busy={loadState === 'loading'}
+        />
+      </View>
+    );
+  } else if (tab === 'guide') {
     body = (
       <GuideBody
         exercise={exercise}
@@ -292,7 +363,9 @@ export default function WorkoutExerciseDetailScreen() {
         prescriptionReason={inWorkout ? ctx.prescriptionReason : null}
         onRevertAdjustment={inWorkout ? () => { ctx.revertSessionAdjustment?.(exerciseId); goBack(); } : null}
         onDismissReadiness={inWorkout ? () => { ctx.dismissReadinessTweak?.(); goBack(); } : null}
-      />
+      >
+        <GuideExtras exercise={exercise} navigation={navigation} />
+      </GuideBody>
     );
   } else if (priorSets === null) {
     body = <Type role="detail" tone="muted" testID="volyume-detail-loading">Loading</Type>;
@@ -302,7 +375,7 @@ export default function WorkoutExerciseDetailScreen() {
         history={historyModel.history}
         volumeChange={historyModel.volumeChange}
         chart={chart}
-        onMetric={setMetric}
+        onMetric={chooseMetric}
         rangeKey={rangeKey}
         onRange={setRangeKey}
         units={unit}
@@ -311,6 +384,13 @@ export default function WorkoutExerciseDetailScreen() {
         onUseSet={inWorkout && ctx.applySet ? applySet : null}
         useSetNumber={inWorkout ? ctx.setNumber : null}
         onScrollToY={scrollToY}
+        prDates={prDates}
+        takeaway={takeaway}
+        plateauText={plateauText}
+        sessionCount={sessionCount}
+        onOpenSession={openSession}
+        kind={kind}
+        onBuild={inWorkout ? null : () => navigateInStackOrCrossTab(navigation, 'HomeTab', 'BuildWorkout')}
       />
     );
   } else {
@@ -332,6 +412,15 @@ export default function WorkoutExerciseDetailScreen() {
         units={unit}
         onOpenRecord={openRecord}
         onManage={openManage}
+        targetSlot={!viewBefore && exercise ? (
+          <TargetSection
+            exercise={exercise}
+            exerciseId={exerciseId}
+            priorSets={priorSets}
+            recordsBestMax={recordsModel.records.lifetime?.bestEstimatedMax?.value ?? 0}
+            units={unit}
+          />
+        ) : null}
       />
     );
   }

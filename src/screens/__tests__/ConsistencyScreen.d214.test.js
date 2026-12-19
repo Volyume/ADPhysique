@@ -352,7 +352,8 @@ describe('Your block: one total, no percent, a gated recovery week (item 4, CS-5
   test('tap opens the block, as today; no plan offers the library', () => {
     const tree = render();
     tree.root.findByProps({ accessibilityHint: 'Opens training block' }).props.onPress();
-    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'PlansTab', 'MesocycleBuilder');
+    // C9 (2026-12-19): the call carries the tab to return to, so Back lands on Consistency.
+    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'PlansTab', 'MesocycleBuilder', expect.objectContaining({ returnToTab: null }));
     const none = render({ activeMeso: null });
     // RE-ANCHORED 2026-10-02 (D214 addendum 9, census K1): the lead's two sentences, title then line.
     expect(texts(none)).toContain('No plan is running yet');

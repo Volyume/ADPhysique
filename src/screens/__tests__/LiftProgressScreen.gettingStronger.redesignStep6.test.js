@@ -151,7 +151,7 @@ describe('Lifts "Getting stronger" (review items 48 and 55)', () => {
     const row = header.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string'
       && /^Barbell Squat\./.test(n.props.accessibilityLabel) && typeof n.props.onPress === 'function')[0];
     act(() => { row.props.onPress(); });
-    expect(nav.navigate).toHaveBeenCalledWith('ExerciseDetail', { exerciseId: 'squat' });
+    expect(nav.navigate).toHaveBeenCalledWith('ExerciseDetail', { exerciseId: 'squat', tab: 'history' });
   });
 
   test('with the redesign off the block is absent (the screen is unchanged)', async () => {

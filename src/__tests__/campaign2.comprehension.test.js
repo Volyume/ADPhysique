@@ -1,3 +1,4 @@
+const { exerciseDetailSource } = require('./helpers/exerciseDetailSource');
 /**
  * campaign2.comprehension.test.js — Campaign 2 (comprehension,
  * explanation, terminology; D93) pins.
@@ -135,7 +136,8 @@ describe('PR comprehension', () => {
     expect(GLOSSARY.pr).toMatch(/most reps/);
     expect(GLOSSARY.pr).toMatch(/estimated max/);
     expect(GLOSSARY.pr).toMatch(/never needs a one-rep max attempt/);
-    expect(read('screens/ExerciseDetailScreen.js')).toContain('GLOSSARY.pr');
+    // RE-POINTED (exercise detail merge): the PR definition now sits on the Records tab of the one exercise detail.
+    expect(exerciseDetailSource()).toContain('GLOSSARY.pr');
     // Re-anchored under FB-16 (D96): BlockReflection's list is no longer
     // presented as records. Its rows are the best estimated max per
     // exercise WITHIN the block -- never compared against a prior block or
@@ -150,7 +152,7 @@ describe('PR comprehension', () => {
 
   test('the record-type labels are canonical everywhere: Est. max / Heaviest weight / Most reps', () => {
     for (const p of ['screens/ExerciseDetailScreen.js', 'screens/BlockReflectionScreen.js', 'screens/LiftProgressScreen.js']) {
-      const src = read(p);
+      const src = p === 'screens/ExerciseDetailScreen.js' ? exerciseDetailSource() : read(p);
       expect(src).not.toContain("'Est. 1RM'");
       expect(src).not.toContain("'Heaviest set'");
       // RE-POINTED (LOC-868, F-236): the exercise page's lead is the approved "Best set" (the set that
@@ -158,8 +160,11 @@ describe('PR comprehension', () => {
       // record rows keep the three canonical labels, pinned below for this screen.
       if (p !== 'screens/ExerciseDetailScreen.js') expect(src).not.toContain("label: 'Best set'");
     }
-    const detail = read('screens/ExerciseDetailScreen.js');
-    for (const word of ["'Est. max'", "'Heaviest weight'", "'Most reps'"]) expect(detail).toContain(word);
+    // RE-PINNED (exercise detail merge): the one exercise detail's record cards are the Records tab's (the owner's
+    // LOC-960 design): "Heaviest lift" and "Est. max" (a calculated figure, said as such beside them) and the
+    // rep-count rows. The old three-label card is gone with the old screen; the glossary above still defines all three.
+    const detail = exerciseDetailSource();
+    for (const word of ["'Heaviest lift'", "'Est. max'", "'Most reps in a set'"]) expect(detail).toContain(word);
   });
 });
 

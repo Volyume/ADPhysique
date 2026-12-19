@@ -460,7 +460,8 @@ describe('5. Community privacy and sharing, opened from Settings in the Coach st
     expect(src).toContain("navigateInStackOrCrossTab(navigation, 'CommunityTab', screen, params)");
     // Every destination it names is a Community-stack screen.
     const names = new Set([...src.matchAll(/goCommunity\(navigation, '(\w+)'/g)].map((m) => m[1]));
-    expect(names.size).toBeGreaterThan(5);
+    // B12 (2026-12-19): Edit profile, Followers, Connections, Community rules and Training profile moved to their one home on You, so fewer destinations remain here.
+    expect(names.size).toBeGreaterThan(0);
     for (const name of names) expect({ name, inCommunityStack: !!community[name] || name === 'Community' }).toEqual({ name, inCommunityStack: true });
   });
 

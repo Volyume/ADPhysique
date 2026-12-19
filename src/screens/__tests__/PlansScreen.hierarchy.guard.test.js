@@ -55,14 +55,14 @@ describe('LOC-864: section order (programme -> block decision -> Volume -> Recen
     const volumeIdx = idx('label="Volume"');
     const recentIdx = idx('title="Recent sessions"');
     const savedIdx = idx('title="Saved workouts"');
-    const manageIdx = idx("title={activePlan ? 'Manage programme' : 'Plans'}");
+    const manageIdx = idx("title={activePlan ? 'Manage programme' : 'Programmes'}");
     expect(volumeIdx).toBeLessThan(recentIdx);
     expect(recentIdx).toBeLessThan(savedIdx);
     expect(savedIdx).toBeLessThan(manageIdx);
   });
 
   test('Training blocks, the library and Create your own precede Previous plans, which precede Archived plans', () => {
-    const manageIdx = idx("title={activePlan ? 'Manage programme' : 'Plans'}");
+    const manageIdx = idx("title={activePlan ? 'Manage programme' : 'Programmes'}");
     const blocksIdx = idx('label="Training blocks"', manageIdx);
     const libraryIdx = idx('label="Plan library"', manageIdx);
     const previousIdx = idx('label="Previous plans"', manageIdx);

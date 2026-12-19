@@ -56,7 +56,6 @@ import useAppStore from '../store/useAppStore';
 import { SkeletonRow } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import useSessionOptions from '../hooks/useSessionOptions';
-import { SectionLinkFace } from '../components/SectionHeader';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -745,14 +744,6 @@ export default function WorkoutHistoryScreen({ navigation }) {
           <View style={[styles.countRow, { paddingHorizontal: side }]}>
             <Type role="sub" tone="muted">{countLine}</Type>
             <View style={styles.countActions}>
-            {/* F-172: a workout that was done on another day is logged here, on the list of sessions it will join. */}
-            <Press
-              label="Log a past workout"
-              onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })}
-              style={styles.logTarget}
-            >
-              <SectionLinkFace label="Log a past workout" />
-            </Press>
             <Press
               label={viewMode === 'calendar' ? 'Switch to list view' : 'Switch to calendar view'}
               onPress={() => {
@@ -805,6 +796,14 @@ export default function WorkoutHistoryScreen({ navigation }) {
                 sub={FILTERS.find(f => f.key === filter)?.label ?? 'All'}
                 onPress={() => setFilterSheet(true)}
                 accessibilityLabel={`Filter: ${FILTERS.find(f => f.key === filter)?.label ?? 'All'}. Opens the list of filters`}
+              />
+              {/* F-172: a workout that was done on another day is logged here, on the list of sessions it will join. It is a row
+                  beside Filter (not a wrapping header link); the calendar toggle above stays, as it does something else: it
+                  switches this list between the month calendar and the list. */}
+              <NavRow
+                label="Log a past workout"
+                onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })}
+                accessibilityLabel="Log a past workout"
               />
             </NavGroup>
           </View>
@@ -904,7 +903,6 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.minimum,
   },
   countActions: { flexDirection: 'row', alignItems: 'center' },
-  logTarget: { minHeight: touchTarget.minimum, paddingHorizontal: S.sm, alignItems: 'center', justifyContent: 'center' },
   navTarget: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: S.sm },
   scopeText: { flexShrink: 1 },

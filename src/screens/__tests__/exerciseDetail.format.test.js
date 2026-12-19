@@ -1,5 +1,5 @@
 /**
- * ExerciseDetailScreen.format.test.js
+ * exerciseDetail.format.test.js (was ExerciseDetailScreen.format.test.js)
  *
  * LOC-868 (F-163, F-233, F-241, F-242): the pure writing rules of the Exercise
  * Detail screen (components/exercise/detailFormat.js) and the one takeaway

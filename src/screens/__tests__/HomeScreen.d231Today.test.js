@@ -775,7 +775,7 @@ describe('D231: the plan-rebuilt note is a Today line occupant that opens a shee
 });
 
 describe('D231: a limitation waiting for a decision is a Today line occupant', () => {
-  test('exactly one "Still need it?" prompt pending: its own sentence, tap opens Injuries & limitations', async () => {
+  test('exactly one "Still need it?" prompt pending: its own sentence, tap opens Injuries and limitations', async () => {
     useAppStore.setState(PRO_USER);
     mockCapRestrictions = [LIMITATION_ROW()];
     established();
@@ -785,7 +785,7 @@ describe('D231: a limitation waiting for a decision is a Today line occupant', (
     const sentence = 'You thought you would be back to your shoulder by about now. Still need it?';
     expect(REGION.todayLineText(tree)).toBe(sentence);
     expect(REGION.todayLineAction(tree)).toBe('Open');
-    // One place only: the old row in the Injuries & limitations group is gone.
+    // One place only: the old row in the Injuries and limitations group is gone.
     expect(count(flattenText(tree), sentence)).toBe(1);
     await press(todayLineNode(tree));
     expect(nav.navigate).toHaveBeenCalledWith('HowYouTrain');
@@ -831,7 +831,7 @@ describe('D231: a limitation waiting for a decision is a Today line occupant', (
     established();
     const { tree } = await mountHome({});
     expect(REGION.todayLine(tree)).toBe(false);
-    expect(findByLabel(tree, /Open Injuries & limitations$/).length).toBe(0);
+    expect(findByLabel(tree, /Open Injuries and limitations$/).length).toBe(0);
     expect(flattenText(tree)).not.toContain('Training leaves your shoulder out at the moment.');
   });
 });
@@ -1020,7 +1020,7 @@ describe('D231: one offer at a time, directly under the main card', () => {
 
   test('nothing eligible: no offer at all', async () => {
     useAppStore.setState({ ...PRO_USER, ...NEW_ACCOUNT });
-    // Something is already set up under Injuries & limitations (mockCapNothingSetUp is false), and the
+    // Something is already set up under Injuries and limitations (mockCapNothingSetUp is false), and the
     // Community introduction was dismissed for good.
     await AsyncStorage.setItem(`@volyume_community_intro_${UID}`, JSON.stringify({ count: 2, sessionsAtDismiss: 1 }));
     established();
@@ -1166,7 +1166,7 @@ describe('D231: what left Today', () => {
     expect(mockUseCommunityMe).toHaveBeenCalled();
   });
 
-  test('the old standalone cards are gone from the scroll and the rows left the Injuries & limitations group', async () => {
+  test('the old standalone cards are gone from the scroll and the rows left the Injuries and limitations group', async () => {
     useAppStore.setState(PRO_USER);
     mockPlanChoice = true;
     mockPlanNote = NOTE;
@@ -1181,7 +1181,7 @@ describe('D231: what left Today', () => {
     expect(txt).not.toContain('Still need it?');
   });
 
-  // ── Batch 2 (Train): the last-session row and the Injuries & limitations group ──
+  // ── Batch 2 (Train): the last-session row and the Injuries and limitations group ──
   test('no last-session row, however much history there is: no "Last session", no Repeat, no door to History', async () => {
     useAppStore.setState(PRO_USER);
     established({
@@ -1198,17 +1198,17 @@ describe('D231: what left Today', () => {
     expect(REGION.heroPlanned(tree)).toBe(true);
   });
 
-  test('no Injuries & limitations group: the works-around line is not on Today', async () => {
+  test('no Injuries and limitations group: the works-around line is not on Today', async () => {
     useAppStore.setState(PRO_USER);
     mockCapRestrictions = [LIMITATION_ROW({ __awaiting: false })];
     established();
     const { tree } = await mountHome({});
     expect(flattenText(tree)).not.toContain('Training leaves your shoulder out at the moment.');
-    expect(flattenText(tree)).not.toMatch(/Injuries & limitations/);
-    expect(findByLabel(tree, /Open Injuries & limitations/)).toHaveLength(0);
+    expect(flattenText(tree)).not.toMatch(/Injuries and limitations/);
+    expect(findByLabel(tree, /Open Injuries and limitations/)).toHaveLength(0);
   });
 
-  test('no Injuries & limitations group: the reintroduction line is not on Today, whatever the week\'s rows carry', async () => {
+  test('no Injuries and limitations group: the reintroduction line is not on Today, whatever the week\'s rows carry', async () => {
     useAppStore.setState(PRO_USER);
     established({
       getCurrentMesocycleWeek: async () => ({ id: 'w1', weekIndex: 2, plannedWeeks: 6, isDeload: false, blockStartMs: Date.now() - 7 * 86400000 }),
@@ -1218,16 +1218,16 @@ describe('D231: what left Today', () => {
     expect(flattenText(tree)).not.toContain('builds back up to your plan from here');
   });
 
-  test('no Injuries & limitations group: the could-not-check line is not on Today, even when the capability read failed', async () => {
+  test('no Injuries and limitations group: the could-not-check line is not on Today, even when the capability read failed', async () => {
     useAppStore.setState(PRO_USER);
     mockCapUnavailable = true;
     established();
     const { tree } = await mountHome({});
-    expect(flattenText(tree)).not.toContain('could not check Injuries & limitations');
-    expect(flattenText(tree)).not.toMatch(/Injuries & limitations/);
+    expect(flattenText(tree)).not.toContain('could not check Injuries and limitations');
+    expect(flattenText(tree)).not.toMatch(/Injuries and limitations/);
   });
 
-  test('what stays: the limitation decision is still a Today line occupant, and still opens Injuries & limitations', async () => {
+  test('what stays: the limitation decision is still a Today line occupant, and still opens Injuries and limitations', async () => {
     useAppStore.setState(PRO_USER);
     mockCapRestrictions = [LIMITATION_ROW()];
     established();

@@ -178,7 +178,9 @@ describe('scope', () => {
       'src/components/workout/exerciseDetail/HistoryBody.js', 'src/components/workout/exerciseDetail/RecordsBody.js',
       'src/lib/exerciseDetailModel.js', 'src/lib/workoutDetailBridge.js', 'src/lib/recordsResets.js',
     ];
-    const allowed = /^(react|react-native|react-native-safe-area-context|@react-navigation\/native|zustand\/react\/shallow|\.{1,2}\/)/;
+    // The merged exercise detail also keeps the chart lens choice in AsyncStorage (an existing dependency, as the old
+    // Exercise detail screen did), so nothing new is named in the manifest.
+    const allowed = /^(react|react-native|react-native-safe-area-context|@react-navigation\/native|@react-native-async-storage\/async-storage|zustand\/react\/shallow|\.{1,2}\/)/;
     for (const rel of files) {
       for (const m of read(rel).matchAll(/from '([^']+)'/g)) expect(m[1]).toMatch(allowed);
     }

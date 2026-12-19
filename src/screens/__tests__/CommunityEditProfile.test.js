@@ -530,11 +530,10 @@ describe('who can send a connection request, and the two discovery links', () =>
     expect(mockToastShow).toHaveBeenCalledWith('Could not change that just now.', { variant: 'error' });
   });
 
-  test('"Training profile" opens its own screen', async () => {
-    const { tree, navigation } = await mount(CommunityPrivacyScreen);
-    await act(async () => { byLabel(tree, 'Training profile').props.onPress(); });
-
-    expect(navigation.navigate).toHaveBeenCalledWith('CommunityTrainingProfile');
+  // B12 (2026-12-19): Training profile has one home, on You; the privacy screen no longer repeats it.
+  test('"Training profile" is not repeated on the privacy screen', async () => {
+    const { tree } = await mount(CommunityPrivacyScreen);
+    expect(byLabel(tree, 'Training profile')).toBeFalsy();
   });
 });
 

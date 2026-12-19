@@ -33,8 +33,9 @@ describe('D139 item 1: "Start with a plan" previews before it generates', () => 
     const block = source.slice(emptyStateIdx, source.indexOf("{/* The coach's block decision"));
     // LOC-1117 Q1 (owner ruling): the one main button is "Choose programme"; the list it opens starts with the
     // plan built from the person's answers, which runs the same preview step.
-    expect(block).toContain('onAction={handleChooseProgramme}');
-    expect(block).toContain('actionLabel="Choose programme"');
+    // Re-pinned 2026-12-19: the action is the screen's own primary Button, not EmptyState's outline one.
+    expect(block).toContain('onPress={handleChooseProgramme}');
+    expect(block).toContain('title="Choose programme"');
     const chooser = source.slice(source.indexOf('function handleChooseProgramme()'), source.indexOf('async function handleChoosePlanOption'));
     expect(chooser).toContain('onPress: handleStartWithPlanPress');
     expect(chooser.indexOf('Plan built from your answers')).toBeLessThan(chooser.indexOf("'Plan library'"));

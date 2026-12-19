@@ -32,7 +32,8 @@ const MANUAL = read('screens/ManualBuilderScreen.js');
 
 describe('Q1: no plan yet', () => {
   test('one main button opens the list: the plan built from the answers first, then the library', () => {
-    expect(PLANS).toContain('actionLabel="Choose programme"');
+    // Re-pinned 2026-12-19: drawn as the screen's own primary Button (EmptyState's action is outline).
+    expect(PLANS).toContain('title="Choose programme"');
     const fn = PLANS.slice(PLANS.indexOf('function handleChooseProgramme()'), PLANS.indexOf('async function handleChoosePlanOption'));
     expect(fn.indexOf('handleStartWithPlanPress')).toBeLessThan(fn.indexOf("navigate('PlanLibrary')"));
   });
@@ -83,10 +84,10 @@ describe('Q9, Q11: the plan screen', () => {
   test('"Why this plan" is one row that opens its text', () => {
     expect(DETAIL).toMatch(/<NavRow first label="Why this plan, for you" onPress=\{\(\) => setWhyOpen\(true\)\}/);
   });
-  test('Archive plan is offered for the active plan too, behind the confirm', () => {
-    expect(DETAIL).not.toContain('{!isActive ? <NavRow label="Archive plan"');
-    expect(DETAIL).toMatch(/<NavRow label="Archive plan" onPress=\{handleArchive\}/);
-    expect(DETAIL).toContain("'Archive plan?'");
+  test('Archive programme is offered for the active plan too, behind the confirm', () => {
+    expect(DETAIL).not.toContain('{!isActive ? <NavRow label="Archive programme"');
+    expect(DETAIL).toMatch(/<NavRow label="Archive programme" onPress=\{handleArchive\}/);
+    expect(DETAIL).toContain("'Archive programme?'");
     expect(DETAIL).not.toContain('Copy to my plans');
   });
 });

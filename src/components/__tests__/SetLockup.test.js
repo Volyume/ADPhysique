@@ -202,7 +202,9 @@ describe('the sites that write or draw a set use the one helper and the one comp
     // showSet), and those call kg and kgByReps for the writing; a kilogram user gets the same text as before.
     expect(read('components/workout/exerciseDetail/parts.js')).toContain('return showLoad(weight, units);');
     expect(read('components/workout/exerciseDetail/parts.js')).toContain('return showSet(weight, reps, units);');
-    expect(read('screens/ExerciseDetailScreen.js')).toContain('kg(Math.round(raw), { units })');
+    // RE-POINTED (exercise detail merge): the old trend tooltip is gone; the chart's own tooltip and the History and
+    // Records bodies write every weight through parts.js weightText (pinned just above), so no hand-joined figure remains.
+    expect(read('components/workout/exerciseDetail/HistoryBody.js')).toContain('weightText(');
     // RE-POINTED (LOC-868, F-245): the narrative's own `kg(tonnage, { units })` sentence is gone (it
     // restated the stat); the "Total weight lifted" stat is the one tonnage figure.
     expect(read('screens/BlockReflectionScreen.js')).toContain('loadTotal(data.tonnage, units)');

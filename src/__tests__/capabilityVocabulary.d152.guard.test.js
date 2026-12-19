@@ -7,7 +7,7 @@
  * limitations lane - it reads as split, frequency or training style, so a
  * person with a bad shoulder, limited grip or a long-term disability could
  * not predict the door. Lead ruling D152 renamed the lane, in COPY only,
- * to "Injuries & limitations". Route ids, file names and exported symbols
+ * to "Injuries and limitations". Route ids, file names and exported symbols
  * (HowYouTrain, HowYouTrainAdd, howYouTrainSummary, HOW_YOU_TRAIN_OFFER)
  * deliberately keep the old identifiers: they are internal.
  *
@@ -66,7 +66,7 @@ function offendingLines(pattern) {
   return hits;
 }
 
-describe('D152 / F-01: the lane is called "Injuries & limitations" everywhere a person can read', () => {
+describe('D152 / F-01: the lane is called "Injuries and limitations" everywhere a person can read', () => {
   test('this guard is reading the real tree', () => {
     expect(FILES.length).toBeGreaterThan(200);
     expect(FILES.some((f) => f.endsWith(path.join('screens', 'HowYouTrainScreen.js')))).toBe(true);
@@ -85,9 +85,9 @@ describe('D152 / F-01: the lane is called "Injuries & limitations" everywhere a 
     const NAME = 'Injuries and limitations'; // C1: one spelling, "and", on every screen this build touches
     // 1. Coach tab row, 2. Train tab row, 3. Settings row.
     // RE-POINTED (D231, app layout rework batch 4): the Coach tab no longer has an
-    // "Injuries & limitations" row (its home is Train); the name is on Train and on
+    // "Injuries and limitations" row (its home is Train); the name is on Train and on
     // the feature's own page.
-    // RE-POINTED (LOC-872, F-429): the redesigned Coach screen draws one "Injuries & limitations" row
+    // RE-POINTED (LOC-872, F-429): the redesigned Coach screen draws one "Injuries and limitations" row
     // (suggestion S7), only when a limitation is recorded, so the feature has ONE name everywhere.
     // howYouTrainEntries.guard pins that the row is gated and is the only door.
     // RE-POINTED (LOC-1118, R226): the Coach row carries the approved frame's wording "Injuries and limitations".
@@ -100,7 +100,7 @@ describe('D152 / F-01: the lane is called "Injuries & limitations" everywhere a 
     // Your setup now (it was a hand-built Card with a Text child).
     expect(read('screens/PlansScreen.js')).toContain(`label="${NAME}"`);
     // RE-POINTED (D231, app layout rework batch 5): Settings no longer has an
-    // "Injuries & limitations" row (the owner answered "Remove both"); the
+    // "Injuries and limitations" row (the owner answered "Remove both"); the
     // other surfaces below are untouched by this batch.
     expect(read('screens/SettingsScreen.js')).not.toContain(`label="${NAME}"`);
     // 4. Today's grouped section label. RE-POINTED (D231, app layout rework batch
@@ -111,7 +111,7 @@ describe('D152 / F-01: the lane is called "Injuries & limitations" everywhere a 
     expect(read('screens/HowYouTrainScreen.js')).toContain(`<SettingsPage title="${NAME}"`);
     // 6. The onboarding step label.
     expect(read('screens/ProOnboardingScreen.js')).toMatch(
-      /const STEP_LABELS = \[[^\]]*'Injuries & limitations'[^\]]*\];/,
+      /const STEP_LABELS = \[[^\]]*'Injuries and limitations'[^\]]*\];/,
     );
   });
 });

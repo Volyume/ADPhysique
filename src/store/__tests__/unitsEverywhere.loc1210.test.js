@@ -166,7 +166,8 @@ describe('F-174: the typed boxes convert, and the logger keeps its storage unit'
     expect(read('screens/SessionEditScreen.js')).toMatch(/draftSetsToEntry\(opened, lk, entryUnit\)/);
     expect(read('screens/RoutineDetailScreen.js')).toMatch(/startWeightKg\(editStartWeight\)/);
     expect(read('screens/BuildWorkoutScreen.js')).toMatch(/lbToKg\(startingWeight\)/);
-    expect(read('screens/ExerciseDetailScreen.js')).toMatch(/entryTextToStoredKg\(goalWeightInput, unit, goal\?\.targetWeight\)/);
+    // RE-POINTED (exercise detail merge): the target box moved to TargetSection with its unchanged conversion.
+    expect(read('components/exercise/TargetSection.js')).toMatch(/entryTextToStoredKg\(weightInput, unit, goal\?\.targetWeight\)/);
   });
   test('distance is metres whatever the gym unit', () => {
     expect(read('lib/workoutHelpers.js')).toMatch(/const distUnit = 'm';/);

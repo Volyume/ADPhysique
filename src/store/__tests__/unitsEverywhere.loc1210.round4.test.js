@@ -47,7 +47,8 @@ describe('every stored-load edit box goes through the edit check', () => {
   test('SessionEdit, RoutineDetail and ExerciseDetail use entryTextToStoredKg, not a bare conversion', () => {
     expect(read('screens/SessionEditScreen.js')).toMatch(/entryTextToStoredKg\(s\.weight, unit, openedKg\.get\(s\.key\)\)/);
     expect(read('screens/RoutineDetailScreen.js')).toMatch(/entryTextToStoredKg\(text, unit, stored\)/);
-    expect(read('screens/ExerciseDetailScreen.js')).toMatch(/entryTextToStoredKg\(goalWeightInput, unit, goal\?\.targetWeight\)/);
+    // RE-POINTED (exercise detail merge): the target box moved to TargetSection with its unchanged conversion.
+    expect(read('components/exercise/TargetSection.js')).toMatch(/entryTextToStoredKg\(weightInput, unit, goal\?\.targetWeight\)/);
     expect(read('screens/SessionEditScreen.js')).not.toMatch(/[^a-zA-Z]entryTextToKg\(/);
   });
 });

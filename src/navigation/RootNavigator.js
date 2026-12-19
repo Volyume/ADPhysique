@@ -712,7 +712,7 @@ function PlansStack({ navigation }) {
           long-press (RoutineDetailScreen); this is the list home with per-row
           removal. */}
       {sharedScreen('AvoidedMovements')}
-      {/* CC26: capability settings home ("Injuries & limitations"). Free tier, CAP-19. */}
+      {/* CC26: capability settings home ("Injuries and limitations"). Free tier, CAP-19. */}
       {sharedScreen('HowYouTrain')}
       {sharedScreen('HowYouTrainAdd')}
       {/* Gap-closure Phase D: free-tier discovery surface (CAP-19), unguarded like HowYouTrain. */}
@@ -818,7 +818,7 @@ function ProfileStack({ navigation }) {
       {sharedScreen('WorkoutExerciseDetail')}
       {sharedScreen('ManageRecords')}
       {sharedScreen('AllRecords')}
-      {/* SettingsScreen's "Injuries & limitations" row links here, and the 1.3.0
+      {/* SettingsScreen's "Injuries and limitations" row links here, and the 1.3.0
           release note sends users to it by name, so this stack has to carry the
           route rather than rely on PlansStack having it. TrainingConsiderations
           rides along as HowYouTrain's own outbound target (transitive closure).

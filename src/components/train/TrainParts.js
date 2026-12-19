@@ -19,13 +19,13 @@ export const OPTIONS_WORD = 'Manage';
 /**
  * The eyebrow line of the programme with its control, the word "Manage" (it was three dots, which said nothing of
  * what they open: view or adjust the plan, switch plan, move it, start it again), 48 dp and named.
- * @param {{ label: string, onOptions: () => void, optionsLabel?: string }} props
+ * @param {{ label: string, onOptions?: () => void, optionsLabel?: string }} props
  */
 export function ProgrammeOptionsRow({ label, onOptions, optionsLabel = 'Manage programme' }) {
   return (
     <View style={styles.eyebrowRow}>
       <SectionLabel>{label}</SectionLabel>
-      <SectionLink label={OPTIONS_WORD} accessibilityLabel={optionsLabel} onPress={onOptions} style={styles.more} />
+      {onOptions ? <SectionLink label={OPTIONS_WORD} accessibilityLabel={optionsLabel} onPress={onOptions} style={styles.more} /> : null}
     </View>
   );
 }

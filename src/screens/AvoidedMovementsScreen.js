@@ -138,10 +138,10 @@ export default function AvoidedMovementsScreen({ navigation }) {
           <Press
             onPress={() => { haptics.selection(); navigation.navigate('HowYouTrain'); }}
             style={styles.crossLaneRow}
-            label="For an injury, pain or a condition, use Injuries & limitations"
+            label="For an injury, pain or a condition, use Injuries and limitations"
           >
             <Type role="detail" tone="muted" style={styles.crossLaneText}>
-              For an injury, pain or a condition, use Injuries & limitations.
+              For an injury, pain or a condition, use Injuries and limitations.
             </Type>
             <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
           </Press>
@@ -188,7 +188,7 @@ export default function AvoidedMovementsScreen({ navigation }) {
              one list - and its icon chip was `surface` ON a `surface` card,
              i.e. invisible. The rows are the shared SettingRow inside one
              grouped section now, exactly like the sibling capability lane
-             (Injuries & limitations) this screen points at, so the two surfaces read
+             (Injuries and limitations) this screen points at, so the two surfaces read
              as one feature. Copy, ordering and the remove action are
              unchanged. */
           <View style={[settingsStyles.section, settings.section]}>
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
   crossLaneText: { flex: 1 },
   emptyPanel: { paddingTop: spacing.xs },
   crossLaneRow: {
-    // The row is a real control (it routes to Injuries & limitations): floored at the 48 dp touch target.
+    // The row is a real control (it routes to Injuries and limitations): floored at the 48 dp touch target.
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     gap: spacing.xs, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
     minHeight: touchTarget.minimum,
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
   // ~26dp of box relying on hitSlop to clear the floor. Slop is invisible:
   // it does not show the user where to press and adjacent slop regions
   // steal each other's taps. The box carries the floor itself now (the
-  // shape Injuries & limitations' own per-row Remove uses), and hitSlop stays as
+  // shape Injuries and limitations' own per-row Remove uses), and hitSlop stays as
   // the belt to that braces. Pinned by capabilityTouchTargets.guard.
   removeTap: {
     minHeight: touchTarget.minimum,

@@ -595,3 +595,49 @@ describe('MyMealsScreen: Edit this meal (D230 R12)', () => {
     expect(byTitle(tree, 'Save')).toBeTruthy();
   });
 });
+
+async function mountEmptyState() {
+  const nav = { navigate: jest.fn(), push: jest.fn(), goBack: jest.fn(), replace: jest.fn(), setParams: jest.fn() };
+  let tree;
+  await act(async () => { tree = create(<MyMealsScreen navigation={nav} route={{ params: { mealSlot: 'snack', entryDate: '2026-07-03' } }} />); });
+  await flush();
+  return { nav, tree };
+}
+
+const emptyStateNode = (tree) => tree.root.findAll((n) => n.props?.title === 'Save your go-to meals' && typeof n.props?.onAction === 'function')[0];
+const createSheet = (tree) => tree.root.findAll((n) => typeof n.props?.onAddFood === 'function' && typeof n.props?.onSave === 'function')[0];
+
+// B16 (2026-12-19): the empty Saved meals screen is not a dead end. With nothing saved it shows "Save your go-to meals"
+// with a real primary action, "Create a saved meal", which opens the create sheet (the same sheet as "Edit this meal",
+// empty, nothing written until Save), and keeps "Back to diary" as the quiet second action.
+describe('B16: the empty saved-meals state offers to create one', () => {
+  beforeEach(() => { listSavedMeals.mockResolvedValue([]); });
+
+  test('it names the one action "Create a saved meal" and no bare "Back to diary" (the close cross already goes back)', async () => {
+    const { tree } = await mountEmptyState();
+    const empty = emptyStateNode(tree);
+    expect(empty).toBeTruthy();
+    expect(empty.props.actionLabel).toBe('Create a saved meal');
+    // RE-PINNED (lead review 2026-12-19): the bare "Back to diary" text is gone; the close cross does it.
+    expect(empty.props.secondaryLabel).toBeUndefined();
+    expect(empty.props.text).toContain('Save as meal');
+  });
+
+  test('the primary action opens the create sheet, empty, and writes nothing', async () => {
+    const { tree } = await mountEmptyState();
+    expect(createSheet(tree).props.visible).toBe(false);
+    await act(async () => { emptyStateNode(tree).props.onAction(); });
+    const sheet = createSheet(tree);
+    expect(sheet.props.visible).toBe(true);
+    expect(sheet.props.title).toBe('Create a saved meal');
+    expect(sheet.props.seed).toEqual({ mealId: null, name: '', drafts: [] });
+    expect(updateSavedMeal).not.toHaveBeenCalled();
+    expect(logFoodEntries).not.toHaveBeenCalled();
+  });
+
+  // RE-PINNED (lead review 2026-12-19): the empty state has no second action; the close cross goes back.
+  test('there is no second action on the empty state', async () => {
+    const { tree } = await mountEmptyState();
+    expect(emptyStateNode(tree).props.onSecondary).toBeUndefined();
+  });
+});

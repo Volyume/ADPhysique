@@ -86,13 +86,14 @@ describe('fit rule 4: the JS-thread Animated API is a frozen allowlist', () => {
     'components/RestTimer.js',
     'components/Skeleton.js',
     'components/Toast.js',
+    // RE-POINTED (exercise detail merge): the target's "You have hit your target" banner (its Animated user) moved here.
+    'components/exercise/TargetSection.js',
     // F-183: the one-shot 1.8 s auto-advance track (CountdownLine.js) is gone with the auto-advance.
     // LOC-1016 (L2): the record line of the exercise card (D220 addendum 36) is gone with its enter
     // animation, so its file left this list; the module that remains draws and animates nothing.
     // components/food/MacroRings.js left this list in E15-4 (RollingNumber
     // + UI-thread ring; the Animated.Value listener is retired).
     // D148 (2026-09-04): the animated in-app splash left RootNavigator.
-    'screens/ExerciseDetailScreen.js',
     'screens/ProOnboardingScreen.js',
     // ProSetupCompleteScreen left this list in E9 (staged Reanimated reveal).
     // WelcomeScreen left this list in LOC-870 (F-024): its only Animated use was the

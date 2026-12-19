@@ -1,5 +1,5 @@
 /**
- * capability/summary.js - the one-line "Injuries & limitations" status a row
+ * capability/summary.js - the one-line "Injuries and limitations" status a row
  * can carry outside the feature (founder decision D134, 2026-09-03: the
  * primary entries live where plans are built and where the coach's inputs
  * are, not only in Settings).

@@ -1,7 +1,7 @@
 /**
  * "Cannot do this?" answered "Just for today" (founder flow polish,
  * 2026-10-19): the summary asks once whether it was a one-off or belongs in
- * Injuries & limitations.
+ * Injuries and limitations.
  *
  * This suite pins:
  *  1. ActiveWorkoutScreen records the swap on the session's effects record

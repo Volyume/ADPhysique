@@ -793,3 +793,132 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
     }
   });
 });
+
+
+// ---------------------------------------------------------------------------------------------------------------------
+// B2 + F-212 (2026-12-19). Pinned here, in the file that already mounts the summary for real:
+//   B2    LEAVING BY BACK. Any removal of the summary that is not Done (Android hardware back, iOS swipe-back, a header
+//         back) runs the SAME finish chain once and then carries on with the removal it interrupted: the first back is
+//         held (preventDefault) and the save runs; a second back while that save is in flight is held and does NOT save
+//         again (the latch); once the save has gone through a later removal passes untouched. A plain history view
+//         (read-only, no rating) has nothing to save and is never intercepted. The chain's own contents are pinned by the
+//         allowRating suite.
+//   F-212 THE VOLUME FOLD. With more than five muscles listed and four or more in the week's most common state, the list
+//         folds behind "Show all N"; opening it shows every muscle and the control reads "Show fewer", which folds it back.
+// A navigation double that records the beforeRemove listener so a test can fire it as the navigator would.
+function makeNav() {
+  const listeners = {};
+  const navigation = {
+    navigate: jest.fn(), goBack: jest.fn(), popToTop: jest.fn(), setParams: jest.fn(), dispatch: jest.fn(),
+    addListener: jest.fn((name, fn) => { listeners[name] = fn; return () => { delete listeners[name]; }; }),
+  };
+  return { navigation, listeners };
+}
+
+function removalEvent(action = { type: 'GO_BACK' }) {
+  return { data: { action }, preventDefault: jest.fn() };
+}
+
+async function renderWithListeners(params) {
+  const { navigation, listeners } = makeNav();
+  const out = await renderScreen(params, navigation);
+  return { ...out, listeners };
+}
+
+const FOLD_LIB = [
+  { id: 'e1', name: 'Bench Press', primaryMuscle: 'chest', exerciseType: 'weight_reps', loadSemantics: 'total' },
+  { id: 'e2', name: 'Cable Row', primaryMuscle: 'back', exerciseType: 'weight_reps', loadSemantics: 'total' },
+  { id: 'e3', name: 'Squat', primaryMuscle: 'quads', exerciseType: 'weight_reps', loadSemantics: 'total' },
+  { id: 'e4', name: 'Curl', primaryMuscle: 'biceps', exerciseType: 'weight_reps', loadSemantics: 'total' },
+  { id: 'e5', name: 'Pushdown', primaryMuscle: 'triceps', exerciseType: 'weight_reps', loadSemantics: 'total' },
+  { id: 'e6', name: 'Lateral Raise', primaryMuscle: 'side_delts', exerciseType: 'weight_reps', loadSemantics: 'total' },
+];
+const sixMuscleSets = FOLD_LIB.flatMap((ex, i) => [0, 1, 2, 3].map((n) => ({
+  id: `${ex.id}-${n}`, workoutId: 'w1', exerciseId: ex.id, setNumber: n + 1, setType: 'straight', weight: 50, actualReps: 8, createdAt: T0 + i * 10_000 + n * 1000,
+})));
+
+
+function setUpFold(sets = []) {
+  setUp({ sets });
+  database.getAllExercises.mockResolvedValue(FOLD_LIB);
+}
+
+const leaveParams = (extra = {}) => pastParams({ exerciseNames: FOLD_LIB.map((e) => e.name), exerciseCount: 6, setCount: 24, workingSetCount: 24, ...extra });
+
+
+describe('B2: leaving the summary by back runs the finish chain once, then carries on', () => {
+  test('a plain history view (read-only, no rating) is never intercepted', async () => {
+    const { listeners } = await renderWithListeners(leaveParams());
+    const e = removalEvent();
+    listeners.beforeRemove(e);
+    expect(e.preventDefault).not.toHaveBeenCalled();
+    expect(database.updateWorkout).not.toHaveBeenCalled();
+  });
+
+  test('the first back is held, saves once, then dispatches the interrupted removal', async () => {
+    const { listeners, navigation } = await renderWithListeners(leaveParams({ allowRating: true }));
+    const action = { type: 'GO_BACK' };
+    const e = removalEvent(action);
+    await act(async () => { listeners.beforeRemove(e); });
+    await flush();
+    expect(e.preventDefault).toHaveBeenCalledTimes(1);
+    expect(database.updateWorkout).toHaveBeenCalledTimes(1);
+    expect(navigation.dispatch).toHaveBeenCalledWith(action);
+  });
+
+  test('the latch: a second back while the save is in flight is held and does not save again', async () => {
+    let release;
+    database.updateWorkout.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+    const { listeners, navigation } = await renderWithListeners(leaveParams({ allowRating: true }));
+    const first = removalEvent();
+    const second = removalEvent();
+    await act(async () => { listeners.beforeRemove(first); });
+    await flush();
+    await act(async () => { listeners.beforeRemove(second); });
+    expect(first.preventDefault).toHaveBeenCalledTimes(1);
+    expect(second.preventDefault).toHaveBeenCalledTimes(1);
+    expect(database.updateWorkout).toHaveBeenCalledTimes(1);
+    expect(navigation.dispatch).not.toHaveBeenCalled();
+    await act(async () => { release(); });
+    await flush();
+    expect(database.updateWorkout).toHaveBeenCalledTimes(1);
+    expect(navigation.dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  test('once the save has gone through, the dispatched removal passes untouched', async () => {
+    const { listeners } = await renderWithListeners(leaveParams({ allowRating: true }));
+    await act(async () => { listeners.beforeRemove(removalEvent()); });
+    await flush();
+    const again = removalEvent();
+    listeners.beforeRemove(again);
+    expect(again.preventDefault).not.toHaveBeenCalled();
+    expect(database.updateWorkout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('F-212: the volume list folds behind "Show all N" and opens and closes again', () => {
+  test('six muscles in one state fold, "Show all 6" opens them, "Show fewer" folds them back', async () => {
+    setUpFold(sixMuscleSets);
+    const { tree } = await renderWithListeners(leaveParams());
+    const open = byLabel(tree, 'Show all 6');
+    expect(open).toHaveLength(1);
+    expect(byLabel(tree, 'Show fewer muscles')).toHaveLength(0);
+    const folded = text(tree);
+    await act(async () => { open[0].props.onPress(); });
+    const expanded = text(tree);
+    expect(byLabel(tree, 'Show fewer muscles')).toHaveLength(1);
+    expect(byLabel(tree, 'Show all 6')).toHaveLength(0);
+    expect(expanded).toContain('Show fewer');
+    expect(expanded.length).toBeGreaterThan(folded.length);
+    await act(async () => { byLabel(tree, 'Show fewer muscles')[0].props.onPress(); });
+    expect(byLabel(tree, 'Show all 6')).toHaveLength(1);
+    expect(text(tree)).toBe(folded);
+  });
+
+  test('five or fewer muscles do not fold at all', async () => {
+    setUpFold(sixMuscleSets.filter((s) => s.exerciseId !== 'e6'));
+    const { tree } = await renderWithListeners(leaveParams());
+    expect(byLabel(tree, 'Show all 5')).toHaveLength(0);
+    expect(byLabel(tree, 'Show fewer muscles')).toHaveLength(0);
+  });
+});

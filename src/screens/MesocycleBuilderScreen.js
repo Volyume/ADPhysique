@@ -7,6 +7,7 @@
  * created by the plan flow (`activatePlanWithBlock`, 6 weeks), never here.
  */
 import { useState, useCallback, useMemo } from 'react';
+import useReturnToTab from '../hooks/useReturnToTab';
 import {
   View, StyleSheet,
 } from 'react-native';
@@ -50,7 +51,9 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-export default function MesocycleBuilderScreen({ navigation }) {
+export default function MesocycleBuilderScreen({ navigation, route }) {
+  // C9: opened across tabs (Consistency), Back returns to the tab the person came from.
+  useReturnToTab(navigation, route);
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user } = useAppStore(useShallow(s => ({
     user: s.user,

@@ -245,7 +245,7 @@ export function limitationDecisionText(f) {
 
 // D231 rank 4.2 — a limitation waiting for the person's decision (an episode
 // past its planned end still applying, or a rule that arrived undecided).
-// Tap opens Injuries & limitations, as the two rows it replaces did. No
+// Tap opens Injuries and limitations, as the two rows it replaces did. No
 // dismissal: those rows had none. The rule's own condition is the caller's.
 function resolveLimitationDecision(facts) {
   const f = facts?.limitation;
@@ -256,7 +256,7 @@ function resolveLimitationDecision(facts) {
     text,
     onPress: f.onPress,
     onDismiss: null,
-    accessibilityLabel: `${text} Open Injuries & limitations`,
+    accessibilityLabel: `${text} Open Injuries and limitations`,
     wrap: true,
   };
 }

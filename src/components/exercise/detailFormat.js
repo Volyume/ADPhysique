@@ -108,3 +108,23 @@ export function chartSeries(points, key, now = new Date()) {
     ...(i === 0 || i === last ? { label: detailDate(p.date, now) } : {}),
   }));
 }
+
+/**
+ * Split form-tip or notes prose into ordered steps for numbered rendering (moved unchanged from the old Exercise
+ * detail screen). Explicit line breaks win; otherwise it splits on sentence boundaries (". " before a capital or a
+ * digit), which leaves en-dash ranges ("30–45°", "2–10") whole. A caller showing fewer than 2 steps should fall back
+ * to the paragraph, since one "step" is just the original text.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function splitInstructionSteps(text) {
+  if (!text || typeof text !== 'string') return [];
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  const lines = trimmed.split(/\r?\n+/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length > 1) return lines;
+  return trimmed
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}

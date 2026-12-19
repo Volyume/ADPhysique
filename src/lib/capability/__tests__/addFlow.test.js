@@ -184,7 +184,7 @@ describe('savedSentence / whatHappensNext - the flow ends by saying what it did'
   test('a dated temporary rule says when Volyume will ask and that nothing ends by itself', () => {
     const next = whatHappensNext(demandDraft({ role: CONSTRAINT_ROLE.EPISODE, endDays: 14 }), { nowMs: NOW });
     expect(next[0]).toBe('Around 17 Sep, Volyume asks whether you still need this. Nothing ends until you say so.');
-    expect(next[1]).toMatch(/end it under Injuries & limitations/);
+    expect(next[1]).toMatch(/end it under Injuries and limitations/);
   });
   test('an applied plan decision is reported first', () => {
     const next = whatHappensNext(demandDraft({ role: CONSTRAINT_ROLE.EPISODE }), { nowMs: NOW, planDecision: 'applied' });

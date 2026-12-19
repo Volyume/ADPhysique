@@ -32,10 +32,12 @@ describe('chart model', () => {
     expect(m.sessionCount).toBe(2);
   });
 
-  test('three or more sessions offer Estimated 1RM, Heaviest and Volume', () => {
+  // Merge of the two exercise detail screens: the old Progress-side trend's other lenses ("Total reps", "Top set
+  // lifted") are kept, so the chart offers five for a lift (an assistance machine still charts reps only).
+  test('three or more sessions offer exactly Est. max, Heaviest and Total lifted', () => {
     const m = buildChartModel({ sets: four, now: NOW, rangeKey: 'all' });
     expect(m.enough).toBe(true);
-    expect(m.metrics.map((x) => x.label)).toEqual(['Estimated 1RM', 'Heaviest', 'Volume']);
+    expect(m.metrics.map((x) => x.label)).toEqual(['Est. max', 'Heaviest', 'Total lifted']);
     expect(m.points).toHaveLength(4);
     expect(m.points.map((p) => p.sessionKey)).toEqual(['w1', 'w2', 'w3', 'w4']);
   });

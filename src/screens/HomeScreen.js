@@ -388,7 +388,7 @@ export default function HomeScreen({ navigation, route }) {
   // welcome-dismissed flag is set (an existing user who retired the card).
   // Defaults to true so the question never flashes before the flag is read.
   const [welcomeDismissed, setWelcomeDismissed] = useState(true);
-  // D134 (founder 2026-09-03): the one-time Injuries & limitations offer. Defaults
+  // D134 (founder 2026-09-03): the one-time Injuries and limitations offer. Defaults
   // dismissed so it never flashes before the stored flag is read; shown only
   // for a person with NOTHING set up (no rows at all, history included).
   const [hytOfferDismissed, setHytOfferDismissed] = useState(true);
@@ -1444,7 +1444,7 @@ export default function HomeScreen({ navigation, route }) {
       setBlockProgress(buildBlockProgressRows(planned, actual, { limit: 8 }));
       // D231 (app layout rework, batch 2): the reintroduction line that was read
       // off this week's planned rows here moved to Train with the rest of the
-      // Injuries & limitations lines (src/lib/capability/injuryLines.js).
+      // Injuries and limitations lines (src/lib/capability/injuryLines.js).
     } catch (_e) {}
   }
 
@@ -2211,7 +2211,7 @@ export default function HomeScreen({ navigation, route }) {
   // safety gate are unchanged and evaluated right here; only the choice of
   // which one shows is new (src/lib/home/offerSlot.js).
   const shownOfferKey = resolveOfferSlot({
-    // D134: nothing set up under Injuries & limitations, not dismissed. It
+    // D134: nothing set up under Injuries and limitations, not dismissed. It
     // waits for the first logged session (or the old welcome-dismissed flag,
     // for an existing user), the moment the Welcome card used to retire.
     howYouTrain: !initialLoading && hytNothingSetUp && !hytOfferDismissed
@@ -2308,8 +2308,8 @@ export default function HomeScreen({ navigation, route }) {
     // day now, logged or not, so there is no conflict day left to resolve.
     // resolveFirstReview in the arbiter handles the absent fact as null.
     // D231: the two "Still need it?" and "waiting for your decision" rows that
-    // were in the Injuries & limitations group. Same facts, same tap (opens
-    // Injuries & limitations); the sentence is todayLineArbiter's. No safety
+    // were in the Injuries and limitations group. Same facts, same tap (opens
+    // Injuries and limitations); the sentence is todayLineArbiter's. No safety
     // check existed for them and none is added: they report the person's own
     // limitation rules.
     limitation: {
@@ -3042,10 +3042,10 @@ export default function HomeScreen({ navigation, route }) {
         {/* History / Lifts / Volume quick links removed from Train (founder
             2026-06-03): they are Progress items and live on the Progress tab. */}
 
-        {/* D231 (app layout rework, batch 2): the "Injuries & limitations" group
+        {/* D231 (app layout rework, batch 2): the "Injuries and limitations" group
             that was the last thing on Today is gone. Its works-around line, its
             reintroduction line and its could-not-check line are on Train, under
-            the Injuries & limitations row; its two decision rows have been
+            the Injuries and limitations row; its two decision rows have been
             Today-line occupants since batch 1. */}
 
         </>)}

@@ -31,7 +31,8 @@ const USER_INPUT_SURFACES = [
   'screens/WeeklyCheckInScreen.js',
   'screens/SettingsProfileScreen.js',
   'screens/ProOnboardingScreen.js',
-  'screens/ExerciseDetailScreen.js',
+  // RE-POINTED (exercise detail merge): the target weight box (the one number typed on the exercise detail) is here.
+  'components/exercise/TargetSection.js',
   'screens/ActiveWorkoutScreen.js',
   'screens/RoutineDetailScreen.js',
   'components/food/QuickAddSheet.js',

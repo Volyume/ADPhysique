@@ -2,7 +2,7 @@
  * capability/addFlow.js - the add flow's pure core (flow audit 2026-09-03,
  * ruling D133).
  *
- * "Injuries & limitations" used to stage its add flow as a card that replaced its
+ * "Injuries and limitations" used to stage its add flow as a card that replaced its
  * own button mid-page: no title, no step count, no Back on eight of nine
  * stages, no Cancel, a readback that restated only the rule labels, and a
  * plan decision that arrived afterwards as a modal nobody had been told
@@ -394,7 +394,7 @@ export function whatHappensNext(draft, { nowMs, planDecision = null } = {}) {
   const out = [];
   if (draft.kind === ADD_KIND.ALLOW) {
     out.push('It shows up in your sessions and suggestions like any other exercise.');
-    out.push('You can remove this any time under Injuries & limitations.');
+    out.push('You can remove this any time under Injuries and limitations.');
     return out;
   }
   if (planDecision === 'applied') out.push('Your current plan is updated for this from your next session.');
@@ -404,10 +404,10 @@ export function whatHappensNext(draft, { nowMs, planDecision = null } = {}) {
     out.push(when
       ? `Around ${when}, Volyume asks whether you still need this. Nothing ends until you say so.`
       : 'Volyume keeps working around this until you end it. It never ends it for you.');
-    out.push('When it has passed, end it under Injuries & limitations and training builds back up to your plan.');
+    out.push('When it has passed, end it under Injuries and limitations and training builds back up to your plan.');
   } else {
     out.push('Volyume takes this into account when it picks exercises and builds your plans.');
-    out.push('You can change or remove it any time under Injuries & limitations.');
+    out.push('You can change or remove it any time under Injuries and limitations.');
   }
   return out;
 }

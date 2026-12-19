@@ -16,6 +16,7 @@ import useTheme from '../../../hooks/useTheme';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { showLoad, showSet } from '../../../lib/gymLoad';
+import { lockupSet } from '../../exercise/detailFormat';
 
 /** The layouts stack at the app's one large-text switch (hooks/useStackAtLargeText). */
 export function useLargeText() {
@@ -127,12 +128,16 @@ export function TextBtn({ icon, label, onPress, testID, accessibilityLabel, grow
 }
 
 /** One set as a compact cell: "Set 2", the weight, "8 reps · RIR 2" (RIR only where the row has it). */
-export function SetCell({ set, number, units = 'kg', highlighted = false, caption = null, testID, inPanel = false }) {
+export function SetCell({ set, number, units = 'kg', highlighted = false, caption = null, testID, inPanel = false, kind = 'weight_reps' }) {
   const t = useTheme();
   // Non-breaking spaces keep "12 reps" and "RIR 3" whole, so a narrow cell breaks between them, not inside one.
+  // A timed or distance set is read as a time or a distance (sessionSetFormat), never as a weight and a rep count
+  // ("0:45", not "BW x 45"): the old Exercise detail screen did, and the merged one keeps it.
+  const measured = kind === 'duration' || kind === 'distance';
+  const measure = measured ? lockupSet({ weight: set.weight, reps: set.reps }, { units, exerciseType: kind }) : '';
   const rirText = set.rir != null ? ` · RIR\u00A0${set.rir}` : '';
   const failedText = set.failed ? ' · not completed' : '';
-  const label = `Set ${number}, ${weightText(set.weight, units)} for ${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}${set.rir != null ? `, ${set.rir} reps in reserve` : ''}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}`;
+  const label = measured ? `Set ${number}, ${measure}${caption ? `. ${caption}` : ''}` : `Set ${number}, ${weightText(set.weight, units)} for ${set.reps} ${set.reps === 1 ? 'rep' : 'reps'}${set.rir != null ? `, ${set.rir} reps in reserve` : ''}${set.failed ? ', not completed' : ''}${caption ? `. ${caption}` : ''}`;
   return (
     <View style={{ flex: 1 }} testID={testID}>
       <View
@@ -151,8 +156,10 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
           {/* The weight and its unit from the one producer, at the one figure size ("75 kg", as the approved PDF): the
               unit is no longer set small beside the number (LOC-1083, X3). DisplayFigure wraps the unit under the
               number in a cell too narrow for both, never clipping it. */}
-          <Figure text={weightText(set.weight, units)} role="bigCompact" />
-          <Type role="detailSmall" tone="muted">{`${set.reps}\u00A0${set.reps === 1 ? 'rep' : 'reps'}${rirText}${failedText}`}</Type>
+          <Figure text={measured ? measure : weightText(set.weight, units)} role="bigCompact" />
+          {measured ? (failedText ? <Type role="detailSmall" tone="muted">{failedText.replace(' · ', '')}</Type> : null) : (
+            <Type role="detailSmall" tone="muted">{`${set.reps}\u00A0${set.reps === 1 ? 'rep' : 'reps'}${rirText}${failedText}`}</Type>
+          )}
         </Panel>
       </View>
       {caption ? <Type role="detailSmall" style={{ marginTop: pv.space.xs }}>{caption}</Type> : null}

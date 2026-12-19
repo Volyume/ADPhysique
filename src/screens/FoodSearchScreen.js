@@ -18,6 +18,7 @@
  */
 import { todayLocalKey } from '../lib/dayKey';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import useReturnToTab from '../hooks/useReturnToTab';
 import {
   View, StyleSheet, Keyboard,
   ActivityIndicator, ScrollView,
@@ -190,6 +191,8 @@ export default function FoodSearchScreen({ navigation, route }) {
   // Bumped by the empty Recent tab's "Search for a food": a new key remounts the search box, which focuses on mount.
   const [searchFocusKey, setSearchFocusKey] = useState(0);
   useScreenReady('FoodSearch', recentsLoaded);
+  // C8: Today's "Log food" passes `returnToTab`, so Back goes to Today rather than the diary this stack roots on.
+  useReturnToTab(navigation, route);
   // food_ref -> last portion used in THIS slot (Campaign 17B job 2).
   const [slotPortions, setSlotPortions] = useState(() => new Map());
   // D230 R7: the foods eaten around this clock time on other days, resolved,

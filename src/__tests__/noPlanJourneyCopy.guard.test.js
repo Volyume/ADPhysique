@@ -68,8 +68,9 @@ describe('no-plan / start-plan copy', () => {
     expect(block).toContain('Choose your programme');
     // RE-POINTED (LOC-1117 Q1, owner ruling): the one main button is "Choose programme" and opens the list that
     // starts with the plan built from the user's answers; the generator is reached through that list.
-    expect(block).toContain('actionLabel="Choose programme"');
-    expect(block).toContain('onAction={handleChooseProgramme}');
+    // Re-pinned 2026-12-19: the action is the screen's own primary Button, not EmptyState's outline one.
+    expect(block).toContain('title="Choose programme"');
+    expect(block).toContain('onPress={handleChooseProgramme}');
     expect(block).not.toContain('No active plan yet');
     // RE-ANCHORED (D139): the action may reach the generator directly or
     // through the shared prepare/commit helper that previews first
@@ -98,7 +99,7 @@ describe('no-plan / start-plan copy', () => {
     // is unchanged.
     // RE-POINTED (LOC-864, piece 7): the two labels are one approved list, "Manage programme" (or "Plans" with no
     // plan), drawn by SectionHeader.
-    expect(PLANS).toContain("title={activePlan ? 'Manage programme' : 'Plans'}");
+    expect(PLANS).toContain("title={activePlan ? 'Manage programme' : 'Programmes'}");
     expect(PLANS).not.toContain('<SectionLabel>Plan tools</SectionLabel>');
     expect(PLANS).not.toMatch(/<SectionLabel>\s*\{isProWithPlan \? 'Switch your plan' : 'Start with a plan'\}/);
     expect(PLANS).not.toContain('Start or build a plan');

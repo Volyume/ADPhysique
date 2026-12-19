@@ -42,13 +42,13 @@ function strip(source) {
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }
 const CODE = strip(SRC);
-const STEP5 = SRC.slice(SRC.indexOf('  if (step === 5) {'), SRC.indexOf('// ── Step 6, Injuries & limitations'));
+const STEP5 = SRC.slice(SRC.indexOf('  if (step === 5) {'), SRC.indexOf('// ── Step 6, Injuries and limitations'));
 const COMPLETION = SRC.slice(SRC.indexOf('async function advanceFrom8'), SRC.indexOf('// ── Step 1, Create account'));
 
 describe('the wizard has the step, in its place', () => {
   test('eight steps, "Your gym" fifth, between Training week and Injuries', () => {
     expect(SRC).toMatch(/const TOTAL_STEPS = 8;/);
-    expect(SRC).toMatch(/const STEP_LABELS = \['Account', 'About you', 'Body fat', 'Training week', 'Your gym', 'Injuries & limitations', 'Training focus', 'Weekly check-in'\];/);
+    expect(SRC).toMatch(/const STEP_LABELS = \['Account', 'About you', 'Body fat', 'Training week', 'Your gym', 'Injuries and limitations', 'Training focus', 'Weekly check-in'\];/);
     expect(STEP5.length).toBeGreaterThan(0);
     expect(STEP5).toMatch(/title="Where you train, and Community"/);
   });

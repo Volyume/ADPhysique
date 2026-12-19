@@ -3,7 +3,7 @@
  * item 11 layout).
  *
  * What this suite pins, written to fail against the previous screen:
- *   - "Injuries & limitations" and "Nutrition targets" have no row in Settings
+ *   - "Injuries and limitations" and "Nutrition targets" have no row in Settings
  *     (the owner answered "Remove both"); the six headings stay, and Nutrition
  *     keeps "Dietary needs";
  *   - the "Community" row, under Privacy & data, opens Community privacy and
@@ -71,10 +71,10 @@ beforeEach(() => { jest.clearAllMocks(); });
 require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
 describe('D231: Settings loses two rows', () => {
-  test('no Injuries & limitations row and no Nutrition targets row, and nothing opens either screen', () => {
+  test('no Injuries and limitations row and no Nutrition targets row, and nothing opens either screen', () => {
     const { tree, navigation } = mount();
     const labels = [...new Set(rowsOf(tree).map((n) => n.props.accessibilityLabel))];
-    expect(labels).not.toContain('Injuries & limitations');
+    expect(labels).not.toContain('Injuries and limitations');
     expect(labels).not.toContain('Nutrition targets');
     for (const n of rowsOf(tree)) { act(() => { n.props.onPress(); }); }
     const opened = navigation.navigate.mock.calls.map((c) => c[0]);

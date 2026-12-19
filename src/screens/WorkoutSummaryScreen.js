@@ -21,6 +21,7 @@ import InfoTooltip from '../components/InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
 import RollingNumber from '../components/RollingNumber';
 import BlockShapeCard from '../components/BlockShapeCard';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import Chip from '../components/Chip';
@@ -106,6 +107,7 @@ import SummaryRow from '../components/workout/summary/SummaryRow';
 import SummaryExerciseRows from '../components/workout/summary/SummaryExerciseRows';
 import ShareOfferRow from '../components/workout/summary/ShareOfferRow';
 import SaveWorkoutSheet from '../components/workout/summary/SaveWorkoutSheet';
+import ShareChoiceSheet from '../components/workout/summary/ShareChoiceSheet';
 import PastSetsState from '../components/workout/summary/PastSetsState';
 
 const RATING_LABELS = {
@@ -234,6 +236,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // stats stack one under another, each full width, so a large figure is never
   // cut. LOC-868: the page gutter is the Page token (24, or 16 at 360 and under).
   const { fontScale } = useWindowDimensions();
+  const stackVolumeFooter = useStackAtLargeText();
   const stackStats = !!t.redesign && fontScale >= 1.5;
   const pageSide = usePageSide();
   const live = {
@@ -1580,6 +1583,21 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     });
   }
 
+  // C7: the summary's ONE share entry. Usually it opens the normal share screen at once. When the session also
+  // crossed a milestone or finished a block, one question first names what to share, so those two artefacts keep
+  // a way in without a button each. Never pre-selects a video (founder 2026-10-17).
+  const [shareChoiceVisible, setShareChoiceVisible] = useState(false);
+  const shareChoices = [];
+  if (milestone || (!readOnly && blockStory && !calmSuppressed)) {
+    shareChoices.push({ key: 'workout', icon: 'share-social-outline', label: 'This workout', onPress: handleShareCard });
+    if (milestone) shareChoices.push({ key: 'milestone', icon: 'ribbon-outline', label: 'Milestone', sub: milestone.title, onPress: handleShareMilestone });
+    if (!readOnly && blockStory && !calmSuppressed) shareChoices.push({ key: 'block', icon: 'calendar-outline', label: 'Block finished', sub: blockStory.name || undefined, onPress: handleShareBlock });
+  }
+  function handleShareFooter() {
+    if (shareChoices.length === 0) { handleShareCard(); return; }
+    setShareChoiceVisible(true);
+  }
+
   // D2: share the phase-completion (a block finished) as a free artefact.
   function handleShareBlock() {
     if (!blockStory) return;
@@ -1965,16 +1983,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   <Type role="sub" tone="muted" paragraph>{milestone.body}</Type>
                 </View>
               </View>
-              {/* Design audit 2026-12-19 (#63): the kit's compact outline, not bare bold text. */}
-              <Button
-                title="Share milestone"
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                style={styles.alignUnderText}
-                onPress={handleShareMilestone}
-                accessibilityLabel="Share this milestone"
-              />
+              {/* C7: the milestone is shared from the footer's one Share button, which offers it. */}
             </Card>
           </RevealSection>
         ) : null}
@@ -2364,7 +2373,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                       Audit: a long list that repeats one state is noise, so the muscles NOT in the week's most common
                       state come first and the common ones fold behind "Show all N". Numbers and wording of the states
                       are untouched; only what is drawn at first changes. */}
-                  {visibleRows.length > 0 ? (
+                  {visibleRows.length > 0 || foldable ? (
                     <Card>
                       {visibleRows.map((r, mi) => (
                         <SummaryRow
@@ -2380,25 +2389,34 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                           )}
                         />
                       ))}
-                    </Card>
-                  ) : null}
-                  {foldable ? (
-                    <>
-                      {!showAllVolume && !uniform ? (
-                        <Type role="detail" tone="muted">
-                          {`${commonRows.length} ${commonRows.length === 1 ? 'muscle' : 'muscles'}: ${commonLabel}.`}
-                        </Type>
+                      {/* Layout fix 2026-12-19: the fold summary and its toggle are the panel's last row, after a
+                          hairline, not bare text on the page under it. Summary left, toggle right; from 1.3x text
+                          the toggle drops to its own full-width row so neither is squeezed. */}
+                      {foldable ? (
+                        <View
+                          style={[
+                            styles.foldFooter,
+                            stackVolumeFooter && styles.foldFooterStacked,
+                            visibleRows.length > 0 && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth },
+                          ]}
+                        >
+                          {!showAllVolume && !uniform ? (
+                            <Type role="detail" tone="muted" style={stackVolumeFooter ? null : styles.foldSummary}>
+                              {`${commonRows.length} ${commonRows.length === 1 ? 'muscle' : 'muscles'}: ${commonLabel}.`}
+                            </Type>
+                          ) : <View style={styles.foldSummary} />}
+                          <Press
+                            label={showAllVolume ? 'Show fewer muscles' : `Show all ${rows.length}`}
+                            onPress={() => setShowAllVolume((v) => !v)}
+                            accessibilityState={{ expanded: showAllVolume }}
+                            style={[styles.toggleRow, !stackVolumeFooter && styles.foldToggle]}
+                          >
+                            <Type role="action">{showAllVolume ? 'Show fewer' : `Show all ${rows.length}`}</Type>
+                            <Icon name={showAllVolume ? 'chevron-up' : 'chevron-down'} role="inline" color={chevronColor} />
+                          </Press>
+                        </View>
                       ) : null}
-                      <Press
-                        label={showAllVolume ? 'Show fewer muscles' : `Show all ${rows.length}`}
-                        onPress={() => setShowAllVolume((v) => !v)}
-                        accessibilityState={{ expanded: showAllVolume }}
-                        style={styles.toggleRow}
-                      >
-                        <Type role="action">{showAllVolume ? 'Show fewer' : `Show all ${rows.length}`}</Type>
-                        <Icon name={showAllVolume ? 'chevron-up' : 'chevron-down'} role="inline" color={chevronColor} />
-                      </Press>
-                    </>
+                    </Card>
                   ) : null}
                   {withWhy.length > 0 ? (
                     <>
@@ -2473,13 +2491,6 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   ? `${mesoWeek.plannedWeeks} weeks completed, including your recovery week.`
                   : 'A full training block completed.'}
               </Type>
-              {/* Stage 1 honesty (2026-08-09): the old line promised
-                  "sensible progressions from this one" which the app does
-                  not make yet (seeding is a fresh ramp until the Stage 6
-                  ledger); point to the real decision instead. */}
-              <Type role="sub" tone="muted" paragraph>
-                What comes next: choose your next block from the Train tab when you are ready.
-              </Type>
               <View style={styles.actions}>
                 <Button
                   title="Watch your block story"
@@ -2490,17 +2501,23 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'RecapStory', { variant: 'block', mesocycleId: blockStory.mesocycleId, blockName: blockStory.name })}
                   accessibilityLabel="Watch your block story"
                 />
-                <Button
-                  title="Share block"
-                  icon="share-social-outline"
-                  variant="tertiary"
-                  size="sm"
-                  fullWidth={false}
-                  onPress={handleShareBlock}
-                  accessibilityLabel="Share block finished"
-                />
               </View>
             </Card>
+            <View style={styles.blockNext}>
+              {/* Stage 1 honesty (2026-08-09): the old line promised "sensible progressions from this one" which the
+                  app does not make yet (seeding is a fresh ramp until the Stage 6 ledger); point to the real decision
+                  instead. C7: that pointer is a real row now, not plain text telling the person to find a tab. */}
+              <NavGroup>
+                <NavRow
+                  first
+                  icon="calendar-outline"
+                  label="Choose your next block"
+                  sub="When you are ready, from Train."
+                  onPress={() => navigateCrossTab(navigation, 'PlansTab', 'Plans')}
+                  accessibilityLabel="Choose your next block in Train"
+                />
+              </NavGroup>
+            </View>
           </RevealSection>
         )}
 
@@ -2742,7 +2759,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               title="Share workout"
               icon="share-social-outline"
               variant="secondary"
-              onPress={handleShareCard}
+              onPress={handleShareFooter}
               accessibilityLabel="Share workout"
               testID="summary-share-footer"
             />
@@ -2760,6 +2777,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           design standard section 5): the shared BottomSheet chrome, never a
           hand-rolled sheet (checklist item 9). It owns the scrim, drag handle
           and keyboard avoidance (SaveWorkoutSheet). */}
+      <ShareChoiceSheet visible={shareChoiceVisible} onClose={() => setShareChoiceVisible(false)} choices={shareChoices} />
       <SaveWorkoutSheet
         visible={templateModalVisible}
         onClose={() => setTemplateModalVisible(false)}
@@ -2868,6 +2886,7 @@ export function StatBox({ value, label, tooltip, animateOrder = 0, stacked = fal
 }
 
 const styles = StyleSheet.create({
+  blockNext: { marginTop: spacing.sm },
   safe: { flex: 1 },
   flex: { flex: 1 },
   flex1: { flex: 1, minWidth: 0 },
@@ -2896,6 +2915,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md,
     minHeight: touchTarget.minimum,
   },
+  // The fold footer inside the muscle panel: summary left, toggle right; stacked at large text.
+  foldFooter: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md },
+  foldFooterStacked: { flexDirection: 'column', alignItems: 'stretch' },
+  foldSummary: { flex: 1, minWidth: 0 },
+  foldToggle: { flexShrink: 0 },
   detailLines: { gap: spacing.sm },
   whyBlock: { gap: spacing.xxs },
   statusLine: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.sm },

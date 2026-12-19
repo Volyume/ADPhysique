@@ -87,7 +87,7 @@ describe('week 1 with a block: the first-activation dialogue, not silence', () =
 describe('the other branches keep their own honest message', () => {
   test('mid-block names the week it is restarting', async () => {
     getActiveBlock.mockResolvedValue({ startDate: weeksAgo(2), plannedWeeks: 6 });
-    answerWith('Switch plan');
+    answerWith('Switch programme');
     await expect(confirmPlanSwitchMidBlock('u1', { mode: 'rebuild' })).resolves.toBe(true);
     const [title, body] = appAlert.mock.calls[0];
     expect(title).toBe('Restart your training block?');
@@ -99,7 +99,7 @@ describe('the other branches keep their own honest message', () => {
 
   test('an activation names the plan it is activating', async () => {
     getActiveBlock.mockResolvedValue({ startDate: weeksAgo(2), plannedWeeks: 6 });
-    answerWith('Switch plan');
+    answerWith('Switch programme');
     await confirmPlanSwitchMidBlock('u1', { newPlanName: 'Push Pull Legs' });
     expect(appAlert.mock.calls[0][1]).toContain('Activating "Push Pull Legs" starts a fresh block from week 1.');
   });
@@ -184,7 +184,7 @@ describe('D140: the recovery week gets its own dialogue (the branch matched the 
 
   test('the recovery-week dialogue can be accepted', async () => {
     getActiveBlock.mockResolvedValue({ startDate: weeksAgo(5), plannedWeeks: 6 });
-    answerWith('Switch plan');
+    answerWith('Switch programme');
     await expect(confirmPlanSwitchMidBlock('u1', {})).resolves.toBe(true);
   });
 });

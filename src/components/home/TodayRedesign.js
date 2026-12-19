@@ -355,7 +355,7 @@ export default function TodayRedesign({ v }) {
         <TodayTextAction
           label="Log food"
           accessibilityLabel="Log food"
-          onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'DiaryTab', 'FoodSearch', { entryDate: todayLocalKey() }); }}
+          onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'DiaryTab', 'FoodSearch', { entryDate: todayLocalKey(), returnToTab: 'HomeTab' }); }}
         />
       )}
     />

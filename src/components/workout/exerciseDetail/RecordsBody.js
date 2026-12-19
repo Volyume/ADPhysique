@@ -16,6 +16,8 @@ import { View } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
+import InfoTooltip from '../../InfoTooltip';
+import { GLOSSARY } from '../../../lib/coachGlossary';
 import ChipRow from '../../ChipRow';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { formatSeconds } from '../../../lib/workoutHelpers';
@@ -93,8 +95,8 @@ export function recordCards({ kind, loadSemantics, records, weightForBest, units
   return [
     { key: 'heaviest', label: 'Heaviest lift', value: r.heaviest ? figureValue(setText(r.heaviest.weight, r.heaviest.reps, units), `${weightText(r.heaviest.weight, units)} for ${r.heaviest.reps} reps`) : NONE, date: r.heaviest?.dateLabel },
     { key: 'mostRepsAtWeight', label: weightForBest ? `Best at ${weightText(weightForBest, units)}` : 'Best at your working weight', value: r.mostRepsAtWeight ? figureValue(`${r.mostRepsAtWeight.reps} ${r.mostRepsAtWeight.reps === 1 ? 'rep' : 'reps'}`) : NONE, date: r.mostRepsAtWeight?.dateLabel },
-    { key: 'bestEstimatedMax', label: 'Estimated 1RM', value: r.bestEstimatedMax ? figureValue(weightText(r.bestEstimatedMax.value, units), `${weightText(r.bestEstimatedMax.value, units)}, estimated`) : NONE, date: r.bestEstimatedMax?.dateLabel },
-    { key: 'bestSessionVolume', label: 'Best session volume', value: r.bestSessionVolume ? figureValue(weightText(r.bestSessionVolume.value, units)) : NONE, date: r.bestSessionVolume?.dateLabel },
+    { key: 'bestEstimatedMax', label: 'Est. max', value: r.bestEstimatedMax ? figureValue(weightText(r.bestEstimatedMax.value, units), `${weightText(r.bestEstimatedMax.value, units)}, estimated`) : NONE, date: r.bestEstimatedMax?.dateLabel },
+    { key: 'bestSessionVolume', label: 'Most lifted in a session', value: r.bestSessionVolume ? figureValue(weightText(r.bestSessionVolume.value, units)) : NONE, date: r.bestSessionVolume?.dateLabel },
   ];
 }
 
@@ -119,6 +121,7 @@ export default function RecordsBody({
   units = 'kg',
   onOpenRecord,
   onManage,
+  targetSlot = null,
 }) {
   const large = useLargeText();
   // Fixed column widths do not grow with the text: at the largest size they widen so a heading never runs into the next and a date never breaks.
@@ -167,15 +170,21 @@ export default function RecordsBody({
 
       {/* Design audit 2026-12-19 (#69): the same chips as History's range and metric choices, not a second,
           full-width toggle style on the same screen. */}
-      <ChipRow
-        accessibilityLabel="Records window"
-        options={[
-          { value: 'lifetime', label: 'Lifetime', testID: 'volyume-records-scope-lifetime' },
-          { value: 'threeMonths', label: '3 months', testID: 'volyume-records-scope-threeMonths' },
-        ]}
-        value={scopeKey}
-        onChange={onScope}
-      />
+      {/* D93 (moved from the old Exercise detail): the records carry the one PR definition, one tap from the window choice. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <ChipRow
+            accessibilityLabel="Records window"
+            options={[
+              { value: 'lifetime', label: 'Lifetime', testID: 'volyume-records-scope-lifetime' },
+              { value: 'threeMonths', label: '3 months', testID: 'volyume-records-scope-threeMonths' },
+            ]}
+            value={scopeKey}
+            onChange={onScope}
+          />
+        </View>
+        <InfoTooltip text={GLOSSARY.pr} />
+      </View>
 
       {empty ? (
         <Panel style={{ marginTop: pv.space.md }} testID="volyume-records-empty">
@@ -190,8 +199,11 @@ export default function RecordsBody({
         </View>
       ))}
       {kind === 'weight_reps' && !assisted ? (
-        <Type role="detailSmall" tone="muted" style={{ marginTop: pv.space.sm }}>Estimated 1RM is calculated, not a tested maximum.</Type>
+        <Type role="detailSmall" tone="muted" style={{ marginTop: pv.space.sm }}>Estimated max is calculated, not a tested maximum.</Type>
       ) : null}
+
+      {/* Merge of the two exercise detail screens: the target (set, edit, remove, progress) lives with the records it is measured against. */}
+      {targetSlot}
 
       {hasRepTable ? (
         <>

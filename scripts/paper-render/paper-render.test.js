@@ -992,7 +992,6 @@ const journeyParams = async () => journeyResult.params;
 const VARIANT_JOURNEY = {
   journeyGuide: journeyPrepare('guide'),
   journeyHistory: journeyPrepare('history'),
-  journeyStrip: journeyPrepare('strip'),
   journeyLastCell: journeyPrepare('lastCell'),
   journeyRecords: journeyPrepare('records'),
   journeyRecordLine: journeyPrepare('recordLine', { logFirst: 'typeAndLogPersonalBest' }),

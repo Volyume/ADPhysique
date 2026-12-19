@@ -143,7 +143,7 @@ const TOTAL_STEPS = 8;
 // funnel reader never compares a step 6 of one wizard with a step 6 of the
 // other (D160; integer-only payload, the Campaign 1 privacy law).
 const ONBOARDING_WIZARD_VERSION = 2;
-const STEP_LABELS = ['Account', 'About you', 'Body fat', 'Training week', 'Your gym', 'Injuries & limitations', 'Training focus', 'Weekly check-in'];
+const STEP_LABELS = ['Account', 'About you', 'Body fat', 'Training week', 'Your gym', 'Injuries and limitations', 'Training focus', 'Weekly check-in'];
 // What each step sets, said once under the title as one plain muted line
 // ("Sets: Calorie baseline, Weight trend"). It used to be a block of chips with
 // glyphs, which looked tappable and was not (LOC-870, F-034).
@@ -1622,7 +1622,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
   // CC28 (section 11.2): the capability step is OPTIONAL and one-tap
   // skippable - no gate, no required field. The full add flow (consent,
-  // cards, durability, readback) is the shared Injuries & limitations surface;
+  // cards, durability, readback) is the shared Injuries and limitations surface;
   // this step only offers the entry choice, so the two paths cannot
   // drift (section 12: "Add flows = the onboarding cards").
   function advanceFrom6() {
@@ -2425,7 +2425,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
               'Volyume could not build a full plan within your limitations.',
               "Your profile and targets are saved. Every session needed at least one movement that clashes with an injury or limitation you have set right now.",
               [
-                { text: 'Open Injuries & limitations', onPress: () => navigation.navigate('HowYouTrain') },
+                { text: 'Open Injuries and limitations', onPress: () => navigation.navigate('HowYouTrain') },
                 // First run has no plan library route from this screen
                 // (AUDIT-A precedent, FreeStarterScreen's own fromFirstRun
                 // branch): a plain hold instead of a browse action that
@@ -3320,10 +3320,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
     );
   }
 
-  // ── Step 6, Injuries & limitations (CC28, section 11.2) ───────────────────
+  // ── Step 6, Injuries and limitations (CC28, section 11.2) ───────────────────
   // OPTIONAL, one-tap skippable, skip is first-class. The full add flow
   // (consent moment, functional cards, durability, readback) is the shared
-  // Injuries & limitations surface, so the two entry points can never drift.
+  // Injuries and limitations surface, so the two entry points can never drift.
 
   if (step === 6) {
     return (
@@ -3364,7 +3364,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
           </QuestionGroup>
 
           <Text style={[styles.fieldHint, live.fieldHint]}>
-            You can add this any time under Injuries & limitations, in the Coach tab or Settings.
+            You can add this any time under Injuries and limitations, in the Coach tab or Settings.
           </Text>
           {coachingMode ? null : <FinishLater onPress={finishLater} />}
         </ScrollView>

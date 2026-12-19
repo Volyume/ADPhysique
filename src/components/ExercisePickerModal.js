@@ -177,14 +177,14 @@ function describeCapabilityConflict(capabilityState, exercise, reason) {
       const base = rulePhrase({ ...first, laterality: null });
       if (shape === 'both_sides' && base) return `You have said ${base} does not work on either side`;
     }
-    return `Involves ${demandLabel(first.ruleValue).toLowerCase()}, which you keep out under Injuries & limitations`;
+    return `Involves ${demandLabel(first.ruleValue).toLowerCase()}, which you keep out under Injuries and limitations`;
   }
   // CC33 D112 R6 (closes audit T2-33/T1-19): the capability lane never
   // borrows the preference lane's "set aside" (RoutineDetailScreen's own
   // exclusion copy owns that verb). Every branch here names how the user
   // trains, not what they set aside.
-  if (first?.ruleKind === 'family') return `Involves ${familyLabel(first.ruleValue)}, which you keep out under Injuries & limitations`;
-  return 'You keep this movement out under Injuries & limitations.';
+  if (first?.ruleKind === 'family') return `Involves ${familyLabel(first.ruleValue)}, which you keep out under Injuries and limitations`;
+  return 'You keep this movement out under Injuries and limitations.';
 }
 
 // saveLabel / actionLabel are aliases for the create-form's save button text
@@ -258,7 +258,7 @@ export default function ExercisePickerModal({
   const [intentUnavailable, setIntentUnavailable] = useState(false);
   // Red-team finding 1 (bundle), section 9.6: true only when the CAPABILITY
   // read failed with NO known state this session - the one posture where
-  // the browse list filters nothing for Injuries & limitations - AND the user has
+  // the browse list filters nothing for Injuries and limitations - AND the user has
   // the feature turned on (local consent flag), so it is a true notice,
   // never noise.
   const [capabilityUnavailable, setCapabilityUnavailable] = useState(false);
@@ -374,7 +374,7 @@ export default function ExercisePickerModal({
               .then((consented) => {
                 if (consented === true) {
                   setCapabilityUnavailable(true);
-                  try { AccessibilityInfo.announceForAccessibility('Injuries & limitations could not be checked right now, so nothing is filtered for it.'); } catch (_a) { /* best effort */ }
+                  try { AccessibilityInfo.announceForAccessibility('Injuries and limitations could not be checked right now, so nothing is filtered for it.'); } catch (_a) { /* best effort */ }
                 }
               })
               .catch(() => {});
@@ -490,11 +490,11 @@ export default function ExercisePickerModal({
       // No inline override for a clinician-reported rule (CAP-7).
       appAlert(
         `${item.name} is one you are keeping out`,
-        `${describeCapabilityConflict(intentState.capability, item, capReason)}. If that is changed, update it under Injuries & limitations first.`,
+        `${describeCapabilityConflict(intentState.capability, item, capReason)}. If that is changed, update it under Injuries and limitations first.`,
         [
           { text: 'Cancel', style: 'cancel' },
           {
-            text: 'Open Injuries & limitations',
+            text: 'Open Injuries and limitations',
             onPress: () => {
               onClose?.();
               try {
@@ -917,13 +917,13 @@ export default function ExercisePickerModal({
 
             {/* Red-team finding 1 (bundle), section 9.6: the capability
                 lane's read failed with no known state, so the list is not
-                filtered for Injuries & limitations. Same visible-notice posture as
+                filtered for Injuries and limitations. Same visible-notice posture as
                 the intent row above; shown only when the feature is on. */}
             {capabilityUnavailable ? (
               <View style={styles.constraintsUnavailableRow} accessibilityLiveRegion="polite">
                 <Ionicons name="information-circle-outline" size={14} color={t.colors.textMuted} />
                 <Text style={[styles.constraintsUnavailableText, live.constraintsUnavailableText]}>
-                  Injuries & limitations could not be checked right now, so nothing is filtered for it.
+                  Injuries and limitations could not be checked right now, so nothing is filtered for it.
                 </Text>
               </View>
             ) : null}

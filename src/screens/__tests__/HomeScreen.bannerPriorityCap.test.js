@@ -136,7 +136,7 @@ describe('Campaign 22 Phase 2 Stage 1: the senior ranks moved to the Today line 
     }
     // Plan update: the Plan update flow on tap, the stored "Not now" on dismiss.
     expect(block).toMatch(/planChoice: \{\s*\n\s*eligible: planChoiceProgrammeId != null,\s*\n\s*onPress: \(\) => \{ haptics\.selection\(\); navigateCrossTab\(navigation, 'PlansTab', 'PlanUpdate'\); \},\s*\n\s*onDismiss: dismissPlanChoice,/);
-    // Limitation decision: opens Injuries & limitations, as the two rows did.
+    // Limitation decision: opens Injuries and limitations, as the two rows did.
     expect(block).toMatch(/limitation: \{[\s\S]*?navigation\.navigate\('HowYouTrain'\)/);
     // Plan-rebuilt note: opens the sheet; its "Got it" is the only retirement.
     expect(block).toMatch(/planNote: \{\s*\n\s*eligible: planRebuildNote != null,\s*\n\s*onPress: \(\) => \{ haptics\.selection\(\); setShowPlanRebuildNote\(true\); \},/);

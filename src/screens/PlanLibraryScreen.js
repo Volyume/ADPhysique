@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import useReturnToTab from '../hooks/useReturnToTab';
 import { View, StyleSheet, RefreshControl } from 'react-native';
 import Text from '../components/Text';
 // E8 perf: the vertical plans list recycles via FlashList.
@@ -284,6 +285,8 @@ const DIFFICULTY_LABELS = ['Beginner', 'Intermediate', 'Advanced'];
 const COLLECTION_KEYS = new Set(COLLECTIONS.map(c => c.key));
 
 export default function PlanLibraryScreen({ navigation, route }) {
+  // C9: opened across tabs (Consistency), Back returns to the tab the person came from.
+  useReturnToTab(navigation, route);
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user } = useAppStore(useShallow(s => ({
     user: s.user,

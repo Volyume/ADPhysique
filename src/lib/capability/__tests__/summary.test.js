@@ -1,5 +1,5 @@
 /**
- * summary.test.js - the one-line Injuries & limitations status rows carry
+ * summary.test.js - the one-line Injuries and limitations status rows carry
  * on the Train and Coach tabs (D134). Pins: the offer when nothing is set
  * up, the person's own words when something is, attention only when a
  * decision or a check-in is waiting, and no diagnosis or "injury" wording

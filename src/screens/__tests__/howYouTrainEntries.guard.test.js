@@ -1,5 +1,5 @@
 /**
- * howYouTrainEntries.guard.test.js - where "Injuries & limitations" lives
+ * howYouTrainEntries.guard.test.js - where "Injuries and limitations" lives
  * (founder decision D134, 2026-09-03; renamed in copy by D152, 2026-09-05;
  * repo convention: fs.readFileSync + regex).
  *
@@ -29,12 +29,12 @@ const summary = read('lib/capability/summary.js');
 const settings = read('screens/SettingsScreen.js');
 
 describe('1. Train tab: a row in Manage programme, always shown', () => {
-  // RE-POINTED (LOC-864, piece 7): the Injuries & limitations row is the last row of the approved Manage programme
+  // RE-POINTED (LOC-864, piece 7): the Injuries and limitations row is the last row of the approved Manage programme
   // list (the former "Your setup" group is one list now), always shown with or without a plan, still carrying the
   // live line, and the three always-on lines from Today sit under it. Avoided movements has no row of its own;
   // HowYouTrain offers it.
   test('the row sits in Manage programme and carries the live line', () => {
-    const manage = plans.slice(plans.indexOf("title={activePlan ? 'Manage programme' : 'Plans'}"));
+    const manage = plans.slice(plans.indexOf("title={activePlan ? 'Manage programme' : 'Programmes'}"));
     const rowAt = manage.indexOf('label="Injuries and limitations"');
     expect(rowAt).toBeGreaterThan(-1);
     const block = manage.slice(manage.lastIndexOf('<NavRow', rowAt), manage.indexOf('/>', rowAt) + 2);
@@ -58,20 +58,21 @@ describe('1. Train tab: a row in Manage programme, always shown', () => {
   });
 });
 
-// RE-POINTED (D231, app layout rework batch 4): "Injuries & limitations" leaves
+// RE-POINTED (D231, app layout rework batch 4): "Injuries and limitations" leaves
 // the Coach tab (its home is Train, section 1 above; Settings lost its row in
 // batch 5). The Coach screen carries no row for it, no door to HowYouTrain and no
 // read of the capability summary; HowYouTrain stays registered in the Coach stack
 // because screens that open it from there (Settings) and the capability sweep
 // need it.
-describe('2. Coach tab: no Injuries & limitations row (home: Train)', () => {
-  test('the Coach screen has no Injuries & limitations row, no "Your body" group and no door to HowYouTrain', () => {
+describe('2. Coach tab: no Injuries and limitations row (home: Train)', () => {
+  test('the Coach screen has no Injuries and limitations row, no "Your body" group and no door to HowYouTrain', () => {
     // RE-POINTED (LOC-872, F-429): the redesigned row now carries the feature's one
-    // name, "Injuries & limitations" (the approved Coach frame's spelling), so the
+    // name, "Injuries and limitations" (the approved Coach frame's spelling), so the
     // literal may appear once, and only inside the gated row checked below.
     // RE-POINTED (LOC-1118, R226): the Coach row says "Injuries and limitations" (the frame's wording); "&" against
     // "and" app-wide is an open owner question (owner question 3), so either spelling appears exactly once.
-    expect(coach.split('label="Injuries & limitations"').length - 1 + coach.split('label="Injuries and limitations"').length - 1).toBe(1);
+    // C1 (2026-12-19): one spelling, "and"; the old "&" alternative is retired.
+    expect(coach.split('label="Injuries and limitations"').length - 1).toBe(1);
     expect(coach).not.toContain('<SectionLabel>Your body</SectionLabel>');
     // RE-POINTED (LOC-847 combine of Step 8): the redesigned Coach draws one
     // "Injuries and limitations" row (suggestion S7), only when a limitation is
@@ -137,7 +138,7 @@ describe('the live line and the entries that stay', () => {
   // owner answered "Remove both"); the feature is reached from Train, Today's
   // need-moment rows and the offer, which other assertions here pin.
   test('the Settings row is gone', () => {
-    expect(settings).not.toContain('label="Injuries & limitations"');
+    expect(settings).not.toContain('label="Injuries and limitations"');
     expect(settings).not.toContain("navigation.navigate('HowYouTrain')");
   });
   test('no em dash in any of the new copy', () => {

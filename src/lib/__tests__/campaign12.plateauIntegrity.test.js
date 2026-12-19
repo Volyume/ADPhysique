@@ -277,7 +277,8 @@ describe('C12 job 3: every surface reads the same verdict', () => {
     expect(surf).toMatch(/sessions: result\.sessions/);
     expect(surf).not.toMatch(/distinctWeeks|spanDays\s*=/);
     // Exercise Detail reads detectPlateau's own result object.
-    expect(read('screens/ExerciseDetailScreen.js')).toMatch(/detectPlateau\(/);
+    // RE-POINTED (exercise detail merge): the plateau line is the History tab's, read by useExercisePlateau.
+    expect(read('components/exercise/useExercisePlateau.js')).toMatch(/detectPlateau\(/);
   });
 
   test('editing or deleting the qualifying history changes the verdict at once', () => {

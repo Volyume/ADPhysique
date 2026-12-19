@@ -18,13 +18,18 @@
  * to the logger through workoutDetailBridge.
  */
 import { buildExerciseMetricSeries } from './liftProgress';
+import { detectPR, isTrendEligibleRow } from './algorithms';
+import { e1rmTakeaway } from './chartWindows';
 import { isPounds, kgToUnit, unitWord } from './gymLoad';
 import { formatDate, formatRange } from './displayFormat';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_RANGE_KEY = '3m';
 
 /** Date ranges for the chart (D3). `ms: null` is everything on record. */
 export const CHART_RANGES = Object.freeze([
+  // Merge of the two exercise detail screens: the old Progress-side trend offered one month, so it is kept.
+  { key: '1m', label: 'Last month', ms: 30 * DAY_MS },
   { key: '3m', label: 'Last 3 months', ms: 90 * DAY_MS },
   { key: '6m', label: 'Last 6 months', ms: 180 * DAY_MS },
   { key: '1y', label: 'Last year', ms: 365 * DAY_MS },
@@ -35,9 +40,11 @@ export const CHART_RANGES = Object.freeze([
 export const MIN_SESSIONS_FOR_CHART = 3;
 
 const METRIC_LABELS = Object.freeze({
-  e1rm: 'Estimated 1RM',
+  // One name for the estimate across the app: "Est. max" (the logger's). A weight moved is "Total lifted", never
+  // "Volume" (the app's Volume is weekly hard sets).
+  e1rm: 'Est. max',
   heaviest: 'Heaviest',
-  volume: 'Volume',
+  volume: 'Total lifted',
   reps: 'Reps',
 });
 
@@ -125,7 +132,7 @@ export function buildChartModel({
   const sessionCount = sessions.length;
   const enough = sessionCount >= MIN_SESSIONS_FOR_CHART && metrics.length > 0;
   const chosen = metrics.find((m) => m.key === metric)?.key ?? metrics[0]?.key ?? null;
-  const range = CHART_RANGES.find((r) => r.key === rangeKey) ?? CHART_RANGES[0];
+  const range = CHART_RANGES.find((r) => r.key === rangeKey) ?? CHART_RANGES.find((r) => r.key === DEFAULT_RANGE_KEY);
   if (!enough || !chosen) return { ...empty, sessionCount, metrics, metric: chosen, rangeKey: range.key };
   // N-07: load figures (estimated max, heaviest, volume) are stored in kilograms and shown in the lifter's gym unit,
   // to one decimal in pounds like the set rows beside the chart; reps are unitless.
@@ -134,7 +141,7 @@ export function buildChartModel({
   const points = [];
   sessions.forEach((session, i) => {
     if (session.at < cutoff) return;
-    points.push({ value: chosen === 'reps' ? series[chosen][i] : asGymUnit(series[chosen][i]), label: shortDate(session.at), sessionKey: session.key, at: session.at });
+    points.push({ value: chosen === 'reps' ? series[chosen][i] : asGymUnit(series[chosen][i]), kgValue: series[chosen][i], label: shortDate(session.at), sessionKey: session.key, at: session.at });
   });
   return {
     sessionCount,
@@ -298,4 +305,71 @@ export function recordHighlights(focus) {
     if (h.cardKey && !out.some((o) => o.cardKey === h.cardKey)) out.push({ type: r.type, ...h });
   }
   return out;
+}
+
+/**
+ * Which sessions earned a personal best, for the trend chart's markers (moved here unchanged from the old Exercise
+ * detail screen when the two screens became one). Replays the app's own `detectPR` oldest to newest over the working
+ * sets, against every set logged strictly before; the very first lift is the honest "first lift", not a record
+ * (the same gate as the logger). Distance and duration exercises never mark. A session's key is its latest set time
+ * (the `at` a chart point carries).
+ * @param {Array<object>} sets every logged set of the exercise
+ * @param {object} exercise
+ * @returns {Set<number>}
+ */
+export function derivePRSessionDates(sets, exercise) {
+  const dates = new Set();
+  const exerciseId = exercise?.id;
+  if (exerciseId == null) return dates;
+  const exerciseType = exercise?.exerciseType ?? exercise?.exercise_type ?? 'weight_reps';
+  if (exerciseType === 'distance' || exerciseType === 'duration') return dates;
+  const working = (sets || []).filter((s) => (
+    s && isTrendEligibleRow(s)
+    && (s.exerciseId ?? s.exercise_id) === exerciseId
+    && (Number(s.weight) || 0) > 0
+    && (Number(s.actualReps ?? s.actual_reps) || 0) > 0
+  ));
+  working.sort((a, b) => (Number(a.createdAt ?? a.created_at) || 0) - (Number(b.createdAt ?? b.created_at) || 0));
+  const bySession = new Map();
+  for (const s of working) {
+    const at = Number(s.createdAt ?? s.created_at) || 0;
+    const key = s.workoutId ?? s.workout_id ?? `t:${at}`;
+    if (!bySession.has(key)) bySession.set(key, { at: 0, sets: [] });
+    const sess = bySession.get(key);
+    sess.at = Math.max(sess.at, at);
+    sess.sets.push(s);
+  }
+  const history = [];
+  for (const sess of [...bySession.values()].sort((a, b) => a.at - b.at)) {
+    let hit = false;
+    for (const s of sess.sets) {
+      const prs = detectPR(s, history, exercise, 'kg');
+      if (prs.length > 0 && history.length > 0) hit = true;
+      history.push(s);
+    }
+    if (hit) dates.add(sess.at);
+  }
+  return dates;
+}
+
+const TAKEAWAY_WINDOW = { '1m': '1M', '3m': '3M', '6m': '6M', '1y': 'Y' };
+
+/**
+ * The one-line read under the chart ("Over 3 months: best 82.5 kg, up 5 kg."), moved here from the old Exercise
+ * detail screen. Only for the two load lenses of a lift with an estimated max or heaviest (an assistance machine's
+ * "best" would be its most help, and a total or a rep count reads oddly as a best), and only from two points on.
+ * @param {ReturnType<typeof buildChartModel>} chart
+ * @param {{ units?: string, loadSemantics?: string }} [opts]
+ */
+export function chartTakeawayLine(chart, { units = 'kg', loadSemantics = 'total' } = {}) {
+  if (!chart?.enough || !Array.isArray(chart.points) || chart.points.length < 2) return '';
+  if (loadSemantics === 'assisted' || (chart.metric !== 'e1rm' && chart.metric !== 'heaviest')) return '';
+  return e1rmTakeaway({
+    windowKey: TAKEAWAY_WINDOW[chart.rangeKey] ?? '3M',
+    coversAll: chart.rangeKey === 'all' || chart.points.length === chart.sessionCount,
+    points: chart.points,
+    dateOf: (p) => p.at,
+    values: chart.points.map((p) => p.kgValue),
+    unit: units,
+  });
 }

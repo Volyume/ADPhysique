@@ -9,6 +9,7 @@
  * without provenance; lapse is not failure.
  */
 import fs from 'fs';
+const { exerciseDetailSource } = require('./helpers/exerciseDetailSource');
 import path from 'path';
 
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
@@ -279,8 +280,14 @@ describe('PHASES 10 + 11: the mature record system (D97-18)', () => {
   test('P10-1: the records wall derives from all completed history, never a rolling window', () => {
     const db = read('lib/database.js');
     expect(db).toMatch(/export async function getCompletedSetHistoryForExercise/);
-    const screen = read('screens/ExerciseDetailScreen.js');
-    expect(screen).toMatch(/getCompletedSetHistoryForExercise\(exerciseId, user\.id\)/);
+    // RE-POINTED (exercise detail merge): the one exercise detail reads every earlier completed set through the
+    // shared records loader (getAllCompletedSetsForExercise, no row cap), and only its stand-in path reads
+    // getCompletedSetHistoryForExercise; neither is a rolling window.
+    const screen = exerciseDetailSource();
+    const loader = read('lib/exerciseRecordSources.js');
+    expect(loader).toMatch(/getAllCompletedSetsForExercise\(exerciseId/);
+    expect(screen).toMatch(/loadExerciseRecordSources\(/);
+    expect(screen).toMatch(/getCompletedSetHistoryForExercise\(exerciseId, userId\)/);
     expect(screen).not.toMatch(/getWorkoutSetsForExercise\(exerciseId, user\.id, 200\)/);
   });
 });

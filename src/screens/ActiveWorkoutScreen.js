@@ -1073,7 +1073,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   //
   // Round 14 (R14-2): reload on FOCUS too. The round-13 B5 ruling exists
   // for a rule captured mid-session through "Work around this" - which
-  // navigates to Injuries & limitations and back - yet this state only ever
+  // navigates to Injuries and limitations and back - yet this state only ever
   // reloaded on exercise change or swap-sheet open, so the freshly
   // captured rule stayed invisible on the very row it was captured from
   // (the class R6-2 closed on RoutineDetailScreen). Same burst-window
@@ -2242,11 +2242,11 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       // last-known state still filters with the user's own rules).
       const capUnknown = !!(state?.capability?.unavailable && state?.capability?.empty);
       if (state?.unavailable && capUnknown) {
-        toast.show('Avoided movements and Injuries & limitations could not be checked, so nothing is filtered here.', { variant: 'warning' });
+        toast.show('Avoided movements and Injuries and limitations could not be checked, so nothing is filtered here.', { variant: 'warning' });
       } else if (state?.unavailable) {
         toast.show('Avoided movements could not be checked, so nothing is filtered for them here.', { variant: 'warning' });
       } else if (capUnknown) {
-        toast.show('Volyume could not check Injuries & limitations just now, so nothing is filtered for it here.', { variant: 'warning' });
+        toast.show('Volyume could not check Injuries and limitations just now, so nothing is filtered for it here.', { variant: 'warning' });
       }
     } catch (_) { /* personalisation is additive: the structural list stands */ }
     // EL-11 (docs/exercise-library-expansion-2026-09-05/05-DECISIONS.md):
@@ -2373,7 +2373,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     }
     // "Cannot do this?" answered "Just for today": recorded on the session's
     // effects record so the summary can ask once whether it was a one-off or
-    // belongs in Injuries & limitations. Its own effect name, so every reader
+    // belongs in Injuries and limitations. Its own effect name, so every reader
     // that counts 'omitted' / 'substituted' (coaching, check-in, block
     // ledger) never sees it.
     if (workAroundSwapRef.current && user?.id && activeWorkout?.id && exercise?.id && newExercise?.id && newExercise.id !== exercise.id) {

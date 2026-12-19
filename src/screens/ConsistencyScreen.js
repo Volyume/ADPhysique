@@ -6,6 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, spacing, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { currentTabName } from '../hooks/useReturnToTab';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import AnimatedEntrance from '../components/AnimatedEntrance';
@@ -147,8 +148,8 @@ export default function ConsistencyScreen({ navigation }) {
       rirTarget={blockWeek?.rirTarget ?? currentMesoWeek?.rirTarget}
       finished={!!currentMesoWeek?.awaitingDecision}
       note={block.note}
-      onPress={() => navigateCrossTab(navigation, 'PlansTab', 'MesocycleBuilder')}
-      onBuild={() => navigateCrossTab(navigation, 'PlansTab', 'PlanLibrary')}
+      onPress={() => navigateCrossTab(navigation, 'PlansTab', 'MesocycleBuilder', { returnToTab: currentTabName(navigation) })}
+      onBuild={() => navigateCrossTab(navigation, 'PlansTab', 'PlanLibrary', { returnToTab: currentTabName(navigation) })}
     >
       {/* D2: programme-arc visibility, "Week N of M" dots + effort word, so the
           block reads as a journey with a destination (the recovery week) rather

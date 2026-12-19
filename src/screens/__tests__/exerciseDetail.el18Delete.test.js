@@ -10,21 +10,23 @@
 const fs = require('fs');
 const path = require('path');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'ExerciseDetailScreen.js'), 'utf8');
+// RE-POINTED (exercise detail merge): the delete moved, unchanged in behaviour, to the Guide tab's GuideExtras (the one
+// exercise detail; the old ExerciseDetail route is its alias). Only the names and the optional-chained user id differ.
+const source = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'exercise', 'GuideExtras.js'), 'utf8');
 
-describe('ExerciseDetailScreen — EL-18 custom exercise delete', () => {
+describe('Exercise detail (Guide tab) — EL-18 custom exercise delete', () => {
   test('imports deleteExercise and getRoutinesReferencingExercise from database.js', () => {
     expect(source).toMatch(/deleteExercise, getRoutinesReferencingExercise/);
   });
 
   test('the delete Button is reachable ONLY for a custom exercise, never a canonical row', () => {
-    expect(source).toMatch(/\{exercise\?\.isCustom \? \(/);
+    expect(source).toMatch(/\{exercise\.isCustom \? \(/);
     expect(source).toMatch(/title="Delete exercise"/);
     expect(source).toMatch(/variant="destructive"/);
   });
 
   test('the handler bails out if the exercise is somehow not custom (defence in depth)', () => {
-    expect(source).toMatch(/async function handleDeleteExercise\(\) \{\s*\n\s*if \(!exercise\?\.isCustom\) return;/);
+    expect(source).toMatch(/async function handleDelete\(\) \{\s*\n\s*if \(!exercise\?\.isCustom\) return;/);
   });
 
   test('confirms through AppAlert with Cancel and a destructive Delete before deleting anything', () => {
@@ -34,7 +36,7 @@ describe('ExerciseDetailScreen — EL-18 custom exercise delete', () => {
   });
 
   test('checks routine usage first and discloses it in the confirm copy, rather than silently blocking or stripping the routine', () => {
-    expect(source).toMatch(/getRoutinesReferencingExercise\(user\.id, exercise\.id\)\.catch\(\(\) => \[\]\)/);
+    expect(source).toMatch(/getRoutinesReferencingExercise\(user\?\.id, exercise\.id\)\.catch\(\(\) => \[\]\)/);
     expect(source).toMatch(/you will not be able to add it to a routine again/);
   });
 
@@ -48,7 +50,7 @@ describe('ExerciseDetailScreen — EL-18 custom exercise delete', () => {
   });
 
   test('a failed delete logs the error and shows a calm error toast, never a crash', () => {
-    expect(source).toMatch(/logError\('ExerciseDetailScreen\.deleteExercise', e, \{ exerciseId: exercise\.id \}\)/);
+    expect(source).toMatch(/logError\('ExerciseDetail\.deleteExercise', e, \{ exerciseId: exercise\.id \}\)/);
     expect(source).toMatch(/Could not delete that exercise\. Please try again\./);
   });
 });

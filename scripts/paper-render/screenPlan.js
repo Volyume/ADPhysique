@@ -151,6 +151,8 @@ function buildPlan(ctx) {
     // Train
     PlanDetailScreen: { planId: seed.programmeId, isLibrary: false },
     RoutineDetailScreen: { routineId: R.upperA },
+    // The 'ExerciseDetail' route is an alias of the one three-tab exercise detail (WorkoutExerciseDetailScreen); this
+    // renders it as the Progress-side entry does: no tab asked for, so it opens on History.
     ExerciseDetailScreen: { exerciseId: bench.id },
     // LOC-970: the full-screen exercise detail pushed over the logger (route params read at
     // WorkoutExerciseDetailScreen.js `params`), and the Manage records screen it opens.
@@ -237,7 +239,6 @@ function buildPlan(ctx) {
       ...[
         { suffix: 'journey-guide', prepareKey: 'journeyGuide', note: 'the Guide button on the logger card' },
         { suffix: 'journey-history', prepareKey: 'journeyHistory', note: 'the History button on the logger card' },
-        { suffix: 'journey-strip', prepareKey: 'journeyStrip', note: 'the "Last session · best set" strip on the logger card' },
         { suffix: 'history-lastcell', prepareKey: 'journeyLastCell', note: 'the LAST value in the second set row of the logger card' },
         { suffix: 'journey-records', prepareKey: 'journeyRecords', note: 'the Records button on the logger card' },
         { suffix: 'journey-records-companion', prepareKey: 'journeyRecordsCompanion', note: 'LOC-1167: Records from the logger after a set detectPR does not celebrate (85 kg x 2): the Heaviest lift card and the 2-rep row are named and marked' },

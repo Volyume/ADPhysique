@@ -124,12 +124,11 @@ test('rules_outdated sends the person to CommunityRules and reverts the switch',
   expect(byLabel(tree, 'Show my place').props.value).toBe(true);
 });
 
-test('Followers and Connections rows navigate to their screens', async () => {
-  const { tree, navigation } = await mount();
-  await act(async () => { byLabel(tree, 'See and manage your followers').props.onPress(); });
-  expect(navigation.navigate).toHaveBeenCalledWith('CommunityFollowers');
-  await act(async () => { byLabel(tree, 'See and manage your connections').props.onPress(); });
-  expect(navigation.navigate).toHaveBeenCalledWith('CommunityConnections');
+// B12 (2026-12-19): the Followers and Connections rows are on You (the one home), so this screen no longer carries them.
+test('Followers and Connections rows are not repeated here', async () => {
+  const { tree } = await mount();
+  expect(byLabel(tree, 'See and manage your followers')).toBeUndefined();
+  expect(byLabel(tree, 'See and manage your connections')).toBeUndefined();
 });
 const stripped = (f) => require('fs').readFileSync(require('path').join(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
@@ -183,12 +182,13 @@ describe('F-054 Community privacy headings and wording', () => {
     expect(src).not.toMatch(/Nobody can send/);
   });
 
+  // B12 (2026-12-19): the profile, followers, connections, rules and training profile rows were duplicates of You's rows and are gone from this screen.
   test('the one receipt stays, and every row is still there', async () => {
     const { tree } = await mount();
     const src = stripped('../CommunityPrivacyScreen.js');
     expect(src.match(/<PrivacyReceipt/g)).toHaveLength(1);
     expect(src).toContain('<PrivacyReceipt inBand />');
-    for (const label of ['Show my gym', 'Show my place', 'Edit my Community profile', 'See and manage your followers', 'See and manage your connections', 'Read the Community rules', 'Leave Community']) {
+    for (const label of ['Show my gym', 'Show my place', 'Leave Community']) {
       expect(byLabel(tree, label)).toBeTruthy();
     }
   });

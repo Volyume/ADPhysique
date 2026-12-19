@@ -26,6 +26,7 @@
  */
 import '../../__tests__/helpers/lightAppearance';
 import fs from 'fs';
+const { exerciseDetailSource } = require('../../__tests__/helpers/exerciseDetailSource');
 import path from 'path';
 import { create, act } from 'react-test-renderer';
 import WindowChips from '../WindowChips';
@@ -139,6 +140,6 @@ describe('the Volume heatmap\'s two controls', () => {
   });
 
   test('no other caller passes the prop, so the exercise lift chart is unchanged', () => {
-    expect(code(read('screens/ExerciseDetailScreen.js'))).not.toContain('inkSelected');
+    expect(code(exerciseDetailSource())).not.toContain('inkSelected');
   });
 });
