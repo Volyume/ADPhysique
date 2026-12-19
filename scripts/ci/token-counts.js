@@ -54,7 +54,8 @@
  *     count on the day it was committed (6459ae489, 2026-12-12), partly because the counter
  *     had false positives (Press visual, nested text) and counted toast display times.
  *   - tests.reactTestRendererFiles was 416 in the baseline against 443 real files that day.
- *     It is set to the real count now (470). Those are test files only, nothing user-visible;
+ *     It is set to the real count now (471: 470 was a Windows reading, where the helper file
+ *     in a __tests__ folder was missed because its path was matched with forward slashes). Those are test files only, nothing user-visible;
  *     the renderer is deprecated under React 19 and the migration is planned, not started
  *     (docs/test-renderer-migration-plan.md). The number may now only fall.
  *   - Every other count was locked at its real value with --update, so a rise of even one
@@ -194,7 +195,7 @@ function countAll(root = ROOT) {
     }
     counts['a11y.iconOnlyNoSize'] += iconOnlyNoSize(source).length;
   }
-  const tests = walk(path.join(root, 'src'), (p) => /\.test\.js$/.test(p) || /\/__tests__\/[^/]+\.js$/.test(p));
+  const tests = walk(path.join(root, 'src'), (p) => /\.test\.js$/.test(p) || /\/__tests__\/[^/]+\.js$/.test(p.split(path.sep).join('/')));
   for (const file of tests) {
     if (/from 'react-test-renderer'|require\('react-test-renderer'\)/.test(fs.readFileSync(file, 'utf8'))) counts['tests.reactTestRendererFiles'] += 1;
   }
