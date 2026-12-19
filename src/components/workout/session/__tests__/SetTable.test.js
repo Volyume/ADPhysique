@@ -172,16 +172,16 @@ describe('SetTable column labels', () => {
     expect(wellLabelsOf(render({ columnsLabel: undefined }))).toEqual(['kg', 'Reps']);
   });
 
-  // RE-PINNED (owner review, 19 Dec 2026, one inner edge): set 32 and Last 72, and the label row takes the rows' own
-  // 12 dp inset (the panels' inner inset), so "Set" starts on the set numbers and "Done" centres on the check box.
-  test('the labels sit on the row grid: the same widths and inset, an 8 dp gap, a set label 32 wide, a Last label 72 wide, a 48 dp check column', () => {
+  // RE-PINNED (design pass 2026-12-19, item 5; moves the owner review's one inner edge from 12 to 16): set 32 and Last 68, and the label row takes the rows' own
+  // 16 dp inset (the panels' inner inset), so "Set" starts on the set numbers and "Done" centres on the check box.
+  test('the labels sit on the row grid: the same widths and inset, an 8 dp gap, a set label 32 wide, a Last label 68 wide, a 48 dp check column', () => {
     const tree = render({});
     expect(flat(labelText(tree, 'Set').props.style).width).toBe(SET_COLUMNS.marker);
     expect(flat(labelText(tree, 'Last').props.style).width).toBe(SET_COLUMNS.last);
-    expect(SET_COLUMNS).toEqual({ marker: 32, last: 72, check: 48 });
+    expect(SET_COLUMNS).toEqual({ marker: 32, last: 68, check: 48 });
     const bar = flat(header(tree).props.style);
     expect(bar.paddingHorizontal).toBe(SetRowModule.ROW_INSET);
-    expect(SetRowModule.ROW_INSET).toBe(12);
+    expect(SetRowModule.ROW_INSET).toBe(16);
     expect(bar.flexDirection).toBe('row');
     expect(bar.gap).toBe(8);
     const check = header(tree).findAll((n) => typeof n.type === 'string' && flat(n.props.style).width === SET_COLUMNS.check);

@@ -36,7 +36,7 @@ describe('Coach and weekly check-in copy polish', () => {
     // RE-POINTED (LOC-866, F-077): "Add more detail" is now the kit's tertiary text
     // action under the one main button (no second boxed button, no local style, no
     // amber text), so the pin is that it is a TextAction and nothing local remains.
-    expect(weeklyCheckInSource).toMatch(/<TextAction\s+label="Add more detail"/);
+    expect(weeklyCheckInSource).toMatch(/<Button\s+variant="tertiary"\s+title="Add more detail"/);
     expect(weeklyCheckInSource).not.toMatch(/fastExpandBtn|fastExpandText|create-outline/);
   });
 });

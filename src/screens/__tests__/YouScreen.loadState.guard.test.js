@@ -8,7 +8,7 @@ const { liveShellSource } = require('../../__tests__/redesignSource');
 // load-failure retry is the shared AttentionLine ("Try again", it was a tap-to-retry card), the one panel row
 // replaced the "This week" section label, section titles are `<SectionLabel variant="title" heading>`,
 // the screen has no `t.redesign` gate (the flag is permanently on) and no Progress section, and the
-// Settings gear was retired with the redesign (Settings is the "Your profile" row, pinned in the mounted
+// Settings gear was retired with the redesign (Settings is the "Settings" row, pinned in the mounted
 // suites). Every rule about what is read, never presented as a decision, and kept reachable is unchanged.
 // REWRITTEN under D232 (LOC-742 Step 3, decisions register
 // docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md): the redesign's
@@ -83,12 +83,12 @@ describe('YouScreen coach hub load state', () => {
   // row exists ONLY in the redesigned branch, in its own "Community and
   // profile" group, never under "Safety checks" (review item 27); the screen
   // without the redesign flag still has no Community row.
-  test('Community has no "Support" heading, and its Coach row exists only in the redesigned "Community and profile" group', () => {
+  test('Community has no "Support" heading, and its Coach row exists only in the redesigned "Community and settings" group', () => {
     expect(source).not.toMatch(/<SectionLabel>Support<\/SectionLabel>/);
     const rowAt = source.indexOf('label="Community"');
     expect(rowAt).toBeGreaterThan(-1);
     expect(source.indexOf('label="Community"', rowAt + 1)).toBe(-1);
-    const groupAt = source.lastIndexOf('<SectionHeader title="Community and profile" />', rowAt);
+    const groupAt = source.lastIndexOf('<SectionHeader title="Community and settings" />', rowAt);
     expect(groupAt).toBeGreaterThan(-1);
     // The group comes after Safety checks.
     expect(groupAt).toBeGreaterThan(source.indexOf('<SectionHeader title="Safety checks" />'));
@@ -107,7 +107,7 @@ describe('YouScreen coach hub load state', () => {
   });
 
   // RE-PINNED (LOC-882 D2, R174 "Restore the approved compact grouping"): the approved Coach frame order.
-  test('the sections run in the approved order: status, the panel row, Your week, Your coaching setup, Safety checks, Community and profile', () => {
+  test('the sections run in the approved order: status, the panel row, Your week, Your coaching setup, Safety checks, Community and settings', () => {
     const at = (needle) => source.indexOf(needle);
     const order = [
       at('testID="coach-status"'),
@@ -116,7 +116,7 @@ describe('YouScreen coach hub load state', () => {
       at('{weekRows(false)}'),
       at('<SectionHeader title="Your coaching setup" />'),
       at('<SectionHeader title="Safety checks" />'),
-      at('<SectionHeader title="Community and profile" />'),
+      at('<SectionHeader title="Community and settings" />'),
     ];
     for (const i of order) expect(i).toBeGreaterThan(-1);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -127,7 +127,7 @@ describe('YouScreen coach hub load state', () => {
 // tab's root (YouScreen) must lead with coach content, not account chrome.
 // Settings moves to a header gear (a secondary entry point, never removed).
 describe('Audit item 3: Coach-tab root leads with coach content, not settings', () => {
-  test('Settings is one door, the "Your profile" row; no header gear and no App settings section', () => {
+  test('Settings is one door, the "Settings" row; no header gear and no App settings section', () => {
     expect(source).not.toMatch(/<SectionLabel>App settings<\/SectionLabel>/);
     expect(source).not.toMatch(/accessibilityLabel="Settings"/);
     expect(source).not.toMatch(/settings-outline/);

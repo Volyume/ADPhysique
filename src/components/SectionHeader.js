@@ -19,13 +19,13 @@
  *   style, the caller's own margin around it.
  * At large text the link drops under the title instead of squeezing it, and keeps a 48 dp hit area.
  */
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import SectionLabel from './SectionLabel';
 import Type from './Type';
 import Icon from './Icon';
 import Press from './Press';
 import useTheme from '../hooks/useTheme';
-import { spacing } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 
 /**
@@ -67,6 +67,7 @@ export function SectionLink({ label, onPress, accessibilityLabel, accessibilityH
  *   linkHint?: string, info?: any, meta?: any, variant?: 'section'|'group', style?: any }} props
  */
 export default function SectionHeader({ title, linkLabel, onLinkPress, linkAccessibilityLabel, linkHint, info, meta, variant = 'section', style }) {
+  const { width, fontScale } = useWindowDimensions();
   if (variant === 'group') {
     // A group label over Settings rows. Design audit 2026-12-19 (#22): it was a 14 px muted eyebrow while every tab
     // root drew its sections in the 18 semibold title, two heading systems one tap apart. It is the same title now,
@@ -78,14 +79,63 @@ export default function SectionHeader({ title, linkLabel, onLinkPress, linkAcces
     <View style={[styles.head, style]}>
       {/* Design pass round 3 (2026-12-19): the info glyph sits directly after the title on every screen (it was
           pushed to the far right wherever the heading had no link). A trailing read-out ("Yesterday") is `meta`. */}
-      <View style={styles.titleGroup}>
-        <SectionLabel variant="title" heading style={styles.title}>{title}</SectionLabel>
-        {info ?? null}
-      </View>
+      {info && mayWrap(title, width, fontScale, !!(linkLabel && onLinkPress)) ? <TitleWithInfo title={title} info={info} /> : (
+        <View style={styles.titleGroup}>
+          <SectionLabel variant="title" heading style={styles.title}>{title}</SectionLabel>
+          {info ?? null}
+        </View>
+      )}
       {meta ?? null}
       {linkLabel && onLinkPress ? (
         <SectionLink label={linkLabel} accessibilityLabel={spoken} onPress={onLinkPress} />
       ) : null}
+    </View>
+  );
+}
+
+// About how wide one character of the 18 semibold title draws, before the phone's text scale.
+const TITLE_CHAR_WIDTH = 9.6;
+
+/**
+ * Whether a title is long enough, at this width and text size, that it may wrap to a second line. A title that
+ * surely fits one line stays one Text (the glyph follows it); only one that might wrap takes the word-by-word
+ * layout below, which keeps the glyph on the last word.
+ */
+function mayWrap(title, width, fontScale, hasLink) {
+  const room = width - 2 * redesignTokens.space.pageSide(width) - (hasLink ? 120 : 0) - 28;
+  return String(title).length * TITLE_CHAR_WIDTH * Math.min(Math.max(fontScale || 1, 1), 2) > room * 0.85;
+}
+
+/**
+ * A title that carries an info glyph. The glyph must sit right after the LAST WORD even when the title wraps
+ * to a second line (design pass 2026-12-19, item 3), so the title is laid out word by word in a wrapping row
+ * and the last word is glued to the glyph in a row that cannot break. One accessible heading names the whole
+ * title; the glyph stays its own control beside it.
+ */
+function TitleWithInfo({ title, info }) {
+  const words = String(title).split(/\s+/).filter(Boolean);
+  const last = words.pop();
+  // The first word speaks the whole title as the heading; every other word is hidden from the screen reader.
+  const word = (w, i) => (
+    <SectionLabel
+      key={`${i}-${w}`}
+      variant="title"
+      style={styles.word}
+      {...(i === 0
+        ? { accessibilityRole: 'header', accessibilityLabel: String(title) }
+        : { importantForAccessibility: 'no', accessibilityElementsHidden: true, testID: 'section-title-word' })}
+    >
+      {w}
+      
+    </SectionLabel>
+  );
+  return (
+    <View style={styles.titleWords}>
+      {words.map((w, i) => word(w, i))}
+      <View style={styles.titleTail}>
+        {word(last, words.length)}
+        {info}
+      </View>
     </View>
   );
 }
@@ -95,6 +145,10 @@ const HEAD_LINK_HEIGHT = 28;
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md },
   title: { flexShrink: 1 },
+  // Word by word so the info glyph can follow the last word of a wrapped title.
+  titleWords: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', flexShrink: 1, columnGap: spacing.xs },
+  titleTail: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs },
+  word: {},
   titleGroup: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, columnGap: spacing.xs },
   // The drawn link is 28 tall; Press (visual 20) grows its hit area to 48 dp with a hitSlop, so the heading row
   // no longer carries 20 dp of dead space above and below the title (owner polish 18 Dec 2026).

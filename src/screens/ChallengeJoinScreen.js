@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import Card from '../components/Card';
 import SectionHeader from '../components/SectionHeader';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
@@ -374,24 +374,16 @@ export default function ChallengeJoinScreen({ navigation, route }) {
 
           <SectionHeader title="How you appear on the board" style={styles.sectionHead} />
           <Card style={styles.panelForm}>
-            <View style={styles.modeRowFirst} accessibilityRole="radiogroup" accessibilityLabel="How you appear on the board">
-              <Chip
-                label="My name"
-                selected={mode === 'name'}
-                onPress={() => setMode('name')}
-                accessibilityRole="radio"
-                accessibilityLabel="Show my first name and initial"
-              />
-              {profileExists && handle ? (
-                <Chip
-                  label="My handle"
-                  selected={mode === 'handle'}
-                  onPress={() => setMode('handle')}
-                  accessibilityRole="radio"
-                  accessibilityLabel="Show my Community handle"
-                />
-              ) : null}
-            </View>
+            <ChipRow
+              style={styles.modeRowFirst}
+              options={[
+                { value: 'name', label: 'My name', accessibilityLabel: 'Show my first name and initial' },
+                ...(profileExists && handle ? [{ value: 'handle', label: 'My handle', accessibilityLabel: 'Show my Community handle' }] : []),
+              ]}
+              value={mode}
+              onChange={setMode}
+              accessibilityLabel="How you appear on the board"
+            />
             {mode === 'name' ? (
               <TextField
                 value={name}
@@ -478,5 +470,5 @@ const styles = StyleSheet.create({
   rowNext: { borderTopWidth: StyleSheet.hairlineWidth },
   scoreRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, paddingVertical: spacing.md, gap: spacing.md },
   scoreLabel: { flexShrink: 1 },
-  modeRowFirst: { flexDirection: 'row', gap: spacing.sm },
+  modeRowFirst: {},
 });

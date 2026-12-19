@@ -205,7 +205,8 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     marginTop: pv.space.md,
     paddingVertical: pv.space.sm,
-    paddingHorizontal: pv.space.md,
+    // The app's one inner inset, 16 (design pass 2026-12-19, item 5), shared with the set table and the rest panel.
+    paddingHorizontal: pv.space.lg,
     borderRadius: pv.round.panel,
   },
   stripStacked: { flexDirection: 'column', alignItems: 'stretch' },

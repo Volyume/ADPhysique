@@ -3,7 +3,7 @@
  * was rebuilt on the kit's Type, Icon and Press parts). The suite pins, against
  * the REAL component:
  *
- *   - the grid: set 32, Last 72, check 48, inset by the panels' 12 dp, a 56 dp row with a hairline above it
+ *   - the grid: set 32, Last 68, check 48, inset by the panels' 16 dp, a 56 dp row with a hairline above it
  *     and an 8 dp gap, fields as outlined boxes (1 dp outline, 2 dp ink while
  *     one is being edited);
  *   - THREE distinct set states, told apart by shape and weight so none depends
@@ -120,12 +120,13 @@ const thinTicksIn = (host) => glyphsIn(host).filter((n) => n.props.name === 'che
 const withCheck = (props) => render({ testIDs: { check: 'c', row: 'r' }, ...props });
 
 describe('SetRow grid', () => {
-  // RE-PINNED (owner review, 19 Dec 2026, one inner edge): the row is inset by the panels' own 12 dp, so the set number
+  // RE-PINNED (design pass 2026-12-19, item 5, moving the owner review's one inner edge from 12 to the app's 16; delegated
+  // design ruling): the row is inset by the panels' own 16 dp, so the set number
   // starts where the Best label and the rest panel's clock start and the check box ends on the panels' inner right edge.
-  // The set and Last columns gave up the room the inset took (44 to 32, 80 to 72), so each field is no narrower at 360.
-  test('the columns are set 32, Last 72, check 48, and the row is inset by the panels\' 12 dp', () => {
-    expect(SET_COLUMNS).toEqual({ marker: 32, last: 72, check: 48 });
-    expect(SetRowModule.ROW_INSET).toBe(12);
+  // The set and Last columns gave up the room the inset took (Last 80 to 68), so each field is no narrower at 360.
+  test('the columns are set 32, Last 68, check 48, and the row is inset by the panels\' 16 dp', () => {
+    expect(SET_COLUMNS).toEqual({ marker: 32, last: 68, check: 48 });
+    expect(SetRowModule.ROW_INSET).toBe(16);
     const row = flat(one(byId(render({ testIDs: { row: 'r' } }), 'r')).props.style);
     expect(row.paddingHorizontal).toBe(SetRowModule.ROW_INSET);
     expect(row.paddingLeft).toBeUndefined();

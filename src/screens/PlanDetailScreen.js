@@ -755,7 +755,7 @@ export default function PlanDetailScreen({ navigation, route }) {
             // drag handle is hidden from screen readers, see
             // DragReorderList's own header comment). No blocks at the
             // day level, so this degrades to a plain single-item reorder.
-            <View testID="plan-detail-workout-panel">
+            <Card padding="none" style={styles.workoutPanel} testID="plan-detail-workout-panel">
               <DragReorderList
                 items={workouts}
                 keyExtractor={(w) => w.id}
@@ -795,11 +795,12 @@ export default function PlanDetailScreen({ navigation, route }) {
                   </View>
                 )}
               />
-            </View>
+            </Card>
           ) : (
-            // Owner ruling (LOC-1117 Q9): plain hairline numbered rows, no panel and no per-row Start link. A library
-            // plan's row is read-only; the user's own plan opens the workout on the row, which has Start.
-            <View testID="plan-detail-workout-panel">
+            // Design pass 2026-12-19 (item 4): the numbered rows sit in one filled panel, split by in-panel hairlines
+            // (supersedes the LOC-1117 Q9 "plain rows, no panel" ruling). No per-row Start link. A library plan's row
+            // is read-only; the user's own plan opens the workout on the row, which has Start.
+            <Card padding="none" style={styles.workoutPanel} testID="plan-detail-workout-panel">
               {workouts.map((routine, i) => (
                 <View key={routine.id}>
                   {i > 0 ? <Divider /> : null}
@@ -820,7 +821,7 @@ export default function PlanDetailScreen({ navigation, route }) {
                   </View>
                 </View>
               ))}
-            </View>
+            </Card>
           )}
         </View>
 
@@ -934,6 +935,7 @@ const styles = StyleSheet.create({
   },
   emptyCardText: { ...type.bodySm, color: colors.textMuted, textAlign: 'center' },
   panel: { paddingHorizontal: spacing.lg },
+  workoutPanel: { paddingHorizontal: spacing.lg },
   workoutRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
   workoutBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   workoutNumber: { width: 28 },

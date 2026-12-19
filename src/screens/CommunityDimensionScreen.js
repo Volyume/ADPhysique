@@ -83,7 +83,7 @@ import RespectAllRow from '../components/community/RespectAllRow';
 import GymSummary, { gymSummaryHasContent } from '../components/community/GymSummary';
 import BottomSheet from '../components/BottomSheet';
 import ModalHeader from '../components/ModalHeader';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import ComposerInput from '../components/community/ComposerInput';
 import Button from '../components/Button';
 import { useToast } from '../components/Toast';
@@ -247,17 +247,13 @@ function GymReportSheet({ visible, onClose, venueId }) {
         <Type role="sub" tone="muted">
           Pick the closest reason. Two matching reports send this for a moderator to check.
         </Type>
-        <View style={styles.reportChips}>
-          {Object.entries(REPORT_KINDS).map(([key, label]) => (
-            <Chip
-              key={key}
-              label={label}
-              selected={kind === key}
-              accessibilityRole="radio"
-              onPress={() => setKind(key)}
-            />
-          ))}
-        </View>
+        <ChipRow
+          options={Object.entries(REPORT_KINDS).map(([key, label]) => ({ value: key, label }))}
+          value={kind}
+          onChange={setKind}
+          columns={2}
+          accessibilityLabel="Reason"
+        />
         <ComposerInput
           value={detail}
           onChangeText={(v) => setDetail(v.slice(0, REPORT_DETAIL_MAX))}

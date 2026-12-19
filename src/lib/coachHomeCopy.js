@@ -26,7 +26,7 @@ import { formatEnergy, energyUnitLabel } from './format';
  * The press test in YouScreen.redesign.test.js reads this constant, so it fails if the row stops opening its target.
  */
 export const COMMUNITY_TARGET = Object.freeze({ tab: 'CommunityTab', screen: 'Community' });
-export const PROFILE_ROW_LABEL = 'Your profile';
+export const PROFILE_ROW_LABEL = 'Settings';
 export const PROFILE_ROW_SUB = 'Account, settings and privacy';
 /**
  * The row lines under Your week, Nutrition targets and the two Safety checks. Owner brief section 7 asks for the

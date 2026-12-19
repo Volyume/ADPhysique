@@ -5,12 +5,12 @@
  * joined 2 px segment under them (ft + in / cm, and Units and Display), wrapped chips that left one alone on a
  * second line (Meal builder's "Mixed", Reminders' days 4-up then 3-up, the check-in's five ratings) and square
  * tiles (session length). This is the one: equal-width chips that share the row with the kit's 8 px gap, each the
- * house Chip (the thin selected edge, the tick, 48 dp to touch), a label that wraps whole inside its chip rather
+ * house Chip (the thin selected edge, 48 dp to touch; a radio row shows no tick, a multi row keeps it: one tick rule, design pass 2026-12-19), a label that wraps whole inside its chip rather
  * than pushing a chip onto a line of its own. A row that cannot fit on one line (`columns`) breaks into rows of
  * equal chips, so no chip is ever left alone and every chip keeps one width.
  *
  * Props:
- *   options, [{ value, label, accessibilityLabel? }];
+ *   options, [{ value, label, accessibilityLabel?, disabled?, testID? }];
  *   value, the chosen option's value (or an array of values with `multi`);
  *   onChange(value), called with the pressed option's value;
  *   multi, the chips are checkboxes, not radios;
@@ -25,7 +25,7 @@ import { redesignTokens } from '../styles/theme';
 const GAP = redesignTokens.space.sm;
 
 /**
- * @param {{ options: Array<{ value: any, label: string, accessibilityLabel?: string, disabled?: boolean }>, value: any,
+ * @param {{ options: Array<{ value: any, label: string, accessibilityLabel?: string, disabled?: boolean, testID?: string }>, value: any,
  *   onChange: (v: any) => void, multi?: boolean, columns?: number, accessibilityLabel?: string, style?: any,
  *   chipStyle?: any, testID?: string }} props
  */
@@ -47,9 +47,7 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
               onPress={() => onChange(opt.value)}
               accessibilityRole={multi ? 'checkbox' : 'radio'}
               accessibilityLabel={opt.accessibilityLabel || opt.label}
-              // Four or more across leaves no room for the tick: the label would wrap. The
-              // amber edge, the fill and the heavier label still mark the choice.
-              showTick={perLine < 4}
+              testID={opt.testID}
               style={[styles.chip, chipStyle]}
               labelStyle={styles.label}
             />

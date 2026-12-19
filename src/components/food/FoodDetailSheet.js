@@ -13,6 +13,7 @@ import BottomSheet from '../BottomSheet';
 // M4 (audit 03b §3.3b): the save CTA rides the Button primitive's
 // idle → loading → success morph; the commit haptic is its success beat.
 import Button from '../Button';
+import ChipRow from '../ChipRow';
 import Chip from '../Chip';
 import CollapsibleSection from '../CollapsibleSection';
 import SectionLabel from '../SectionLabel';
@@ -497,20 +498,17 @@ export default function FoodDetailSheet({
                 and a portion is one tap. Typing the amount is first-class: the typed field is the
                 Stepper's centre, so a number is one tap and a few digits, with the buttons beside
                 it for a nudge. */}
-            <View style={[styles.unitRow, styles.unitRowWrap]}>
-              {units.map(u => (
-                <Chip
-                  key={u.key}
-                  label={u.key !== 'g' ? `${u.label} (${Math.round(u.grams)}${NBSP}g)` : 'Grams'}
-                  selected={unitKey === u.key}
-                  onPress={() => { haptics.selection(); selectUnit(u.key); }}
-                  style={[styles.choice, styles.choiceWrap]}
-                  accessibilityRole="radio"
-                  accessibilityLabel={u.key !== 'g' ? `Per ${portionNoun(u.label)}` : 'Grams'}
-                  numberOfLines={2}
-                />
-              ))}
-            </View>
+            <ChipRow
+              accessibilityLabel="Amount unit"
+              options={units.map(u => ({
+                value: u.key,
+                label: u.key !== 'g' ? `${u.label} (${Math.round(u.grams)}${NBSP}g)` : 'Grams',
+                accessibilityLabel: u.key !== 'g' ? `Per ${portionNoun(u.label)}` : 'Grams',
+              }))}
+              value={unitKey}
+              onChange={(key) => { haptics.selection(); selectUnit(key); }}
+              columns={3}
+            />
             {/* The typed field IS the Stepper's centre (the house Stepper's
                 `centre` slot, D230 lane 2B note 1): one number, between the
                 two buttons; a screen reader reaches the buttons and the
@@ -585,24 +583,15 @@ export default function FoodDetailSheet({
               {showWeightChoice ? (
                 <View style={styles.block}>
                   <SectionLabel>Weighed</SectionLabel>
-                  <View style={styles.unitRow}>
-                    <Chip
-                      label="Raw"
-                      selected={weightState === 'raw'}
-                      onPress={() => switchWeightState('raw')}
-                      style={styles.choice}
-                      accessibilityRole="radio"
-                      accessibilityLabel="Weighed raw"
-                    />
-                    <Chip
-                      label="Cooked"
-                      selected={weightState === 'cooked'}
-                      onPress={() => switchWeightState('cooked')}
-                      style={styles.choice}
-                      accessibilityRole="radio"
-                      accessibilityLabel="Weighed cooked"
-                    />
-                  </View>
+                  <ChipRow
+                    accessibilityLabel="Weighed"
+                    options={[
+                      { value: 'raw', label: 'Raw', accessibilityLabel: 'Weighed raw' },
+                      { value: 'cooked', label: 'Cooked', accessibilityLabel: 'Weighed cooked' },
+                    ]}
+                    value={weightState}
+                    onChange={switchWeightState}
+                  />
                 </View>
               ) : null}
               {/* Item 27: a curated food named cooked or dry with no pair has
@@ -640,19 +629,13 @@ export default function FoodDetailSheet({
           <View style={styles.block} testID="food-sheet-meal">
             {dateLine ? <Type role="sub" tone="muted">{dateLine}</Type> : null}
             <SectionLabel>Meal</SectionLabel>
-            <View style={styles.mealRow} accessibilityRole="radiogroup" accessibilityLabel="Meal">
-              {mealChoices.map(s => (
-                <Chip
-                  key={s.key}
-                  label={s.label}
-                  selected={mealSlot === s.key}
-                  onPress={() => { haptics.selection(); setMealSlot(s.key); }}
-                  style={styles.mealChoice}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`Meal: ${s.label}`}
-                />
-              ))}
-            </View>
+            <ChipRow
+              accessibilityLabel="Meal"
+              options={mealChoices.map(s => ({ value: s.key, label: s.label, accessibilityLabel: `Meal: ${s.label}` }))}
+              value={mealSlot}
+              onChange={(key) => { haptics.selection(); setMealSlot(key); }}
+              columns={mealChoices.length > 3 ? 3 : undefined}
+            />
             {/* D230 R20: the note. One line, optional, saved as NULL when blank.
                 Its label is the house SectionLabel, as Meal and Eaten at are
                 (food Diary audit 2026-10-16, item 13). */}

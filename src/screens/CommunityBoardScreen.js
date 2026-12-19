@@ -46,7 +46,7 @@ import { CommunityListScreen, listContent } from '../components/community/Commun
 import EmptyState from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import Band from '../components/community/Band';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import PersonRow from '../components/community/PersonRow';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
@@ -77,6 +77,8 @@ function BoardRow({ row, window, onOpenPerson }) {
     </Band>
   );
 }
+
+const COHORT_CHIP = '__cohort';
 
 export default function CommunityBoardScreen({ navigation, route }) {
   const t = useTheme();
@@ -197,44 +199,34 @@ export default function CommunityBoardScreen({ navigation, route }) {
       {!isGroup ? (
         <View style={styles.group}>
           <Type role="eyebrow" tone="muted">Who</Type>
-          <View style={styles.chipRow} accessibilityLabel="Scope">
-            {scopeChips.map((key) => (
-              <Chip
-                key={key}
-                label={BOARD_SCOPES[key]}
-                selected={scope === key}
-                accessibilityRole="radio"
-                onPress={() => (key !== scope
-                  ? navigation.setParams({ scope: key, scopeKey: null, label: null })
-                  : null)}
-              />
-            ))}
-            {arrivingCohort ? (
-              <Chip
-                label={arrivingCohort.label}
-                selected={scope === arrivingCohort.scope && scopeKey === arrivingCohort.scopeKey}
-                accessibilityRole="radio"
-                onPress={() => navigation.setParams({
+          <ChipRow
+            options={[
+              ...scopeChips.map((key) => ({ value: key, label: BOARD_SCOPES[key] })),
+              ...(arrivingCohort ? [{ value: COHORT_CHIP, label: arrivingCohort.label }] : []),
+            ]}
+            value={arrivingCohort && scope === arrivingCohort.scope && scopeKey === arrivingCohort.scopeKey ? COHORT_CHIP : scope}
+            onChange={(key) => {
+              if (key === COHORT_CHIP) {
+                navigation.setParams({
                   scope: arrivingCohort.scope, scopeKey: arrivingCohort.scopeKey, label: arrivingCohort.label,
-                })}
-              />
-            ) : null}
-          </View>
+                });
+              } else if (key !== scope) {
+                navigation.setParams({ scope: key, scopeKey: null, label: null });
+              }
+            }}
+            columns={arrivingCohort ? 2 : undefined}
+            accessibilityLabel="Scope"
+          />
         </View>
       ) : null}
       <View style={styles.group}>
         <Type role="eyebrow" tone="muted">When</Type>
-        <View style={styles.chipRow} accessibilityLabel="Window">
-          {BOARD_WINDOW_ORDER.map((key) => (
-            <Chip
-              key={key}
-              label={BOARD_WINDOWS[key]}
-              selected={window === key}
-              accessibilityRole="radio"
-              onPress={() => setWindow(key)}
-            />
-          ))}
-        </View>
+        <ChipRow
+          options={BOARD_WINDOW_ORDER.map((key) => ({ value: key, label: BOARD_WINDOWS[key] }))}
+          value={window}
+          onChange={setWindow}
+          accessibilityLabel="Window"
+        />
       </View>
     </View>
   );

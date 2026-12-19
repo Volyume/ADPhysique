@@ -16,7 +16,7 @@
  *      tab, and what the D3 `screen_viewed` measure counts);
  *   3. the Coach home draws exactly ONE Community row with the flag on (Step
  *      3's interim block, between its `redesign-shell` markers, has been
- *      removed in favour of this step's "Community and profile" group).
+ *      removed in favour of this step's "Community and settings" group).
  * On this branch (no shellTabs.js) the suite checks only what it can, and says
  * so: the seam checks below are skipped, never silently passed.
  */

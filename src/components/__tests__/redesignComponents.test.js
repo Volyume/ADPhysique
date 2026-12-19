@@ -213,9 +213,17 @@ describe('SegmentedControl: a visible selected state (item 49)', () => {
 
   // RE-PINNED (design pass round 3, 2026-12-19): one switch grammar. A range, metric, sort or single-choice filter is
   // the kit chip row (the default); the underline is only for a screen's top-level views (`variant="tabs"`).
-  test('by default it is the kit chip row: equal chips, the chosen one ticked and semibold, no underline', () => {
+  // RE-PINNED (design pass 2026-12-19, item 1): one tick rule. A single-choice (radio) chip row shows NO tick, whatever
+  // its width; a multi-select (checkbox) chip keeps it.
+  test('by default it is the kit chip row: equal chips, the chosen one semibold with no tick, no underline', () => {
     const r = render(<SegmentedControl options={OPTIONS} value={8} onChange={() => {}} accessibilityLabel="Range" />);
     const radios = hosts(r, (n) => n.props.accessibilityRole === 'radio');
+    const ticks = (node) => node.findAll((x) => typeof x.type === 'string' && x.props.viewBox === '0 0 24 24');
+    for (const n of radios) expect(ticks(n)).toHaveLength(0);
+    const ChipRowMulti = require('../ChipRow').default;
+    const m = render(<ChipRowMulti multi options={OPTIONS} value={[8]} onChange={() => {}} />);
+    const boxes = hosts(m, (n) => n.props.accessibilityRole === 'checkbox');
+    expect(boxes.map((n) => ticks(n).length)).toEqual([0, 1, 0]);
     expect(radios.map((n) => n.props.accessibilityState.checked)).toEqual([false, true, false]);
     expect(hosts(r, (n) => n.props.testID === 'segment-underline')).toHaveLength(0);
     expect(hosts(r, (n) => n.props.accessibilityRole === 'radiogroup')).toHaveLength(1);

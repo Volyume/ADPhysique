@@ -84,18 +84,17 @@ import { formatSeconds } from '../../../lib/workoutHelpers';
 const pv = redesignTokens;
 const INPUT_ROLE = designRole('valueSmall', pv.color.ink);
 
-// The grid: set 32, Last 72, check 48, the two fields share what is left with
+// The grid: set 32, Last 68, check 48, the two fields share what is left with
 // an 8 dp gap between every column. SetTable lays its column labels on the same
-// widths. Owner review, 19 Dec 2026 (one inner edge): the row is inset by the panels'
-// own 12 dp (ROW_INSET), so the set numbers start where the Best label and the rest
+// widths. Owner review, 19 Dec 2026 (one inner edge), moved from 12 to the app's 16 in the design pass
+// of the same day (item 5): the row is inset by the panels' own 16 dp (ROW_INSET), so the set numbers start where the Best label and the rest
 // panel's clock start and the check box ends where the panels' words end. The set and
-// Last columns gave up the 16 dp the inset took, so at 360 wide each field is 60 dp,
-// 2 dp wider than before: 304 inner, less 32 + 72 + 48 and three 8 dp gaps, is 128 for
-// two fields and their 8 dp gap. "· 102.5 × 15" is 62 dp in the detail role, the PB
+// Last columns give up room for the inset: at 360 wide the inner row is 296, less 32 + 68 + 48 and
+// three 8 dp gaps, is 124 for two fields and their 8 dp gap, so each field is 58 dp, the minimum. "· 102.5 × 15" is 62 dp in the detail role, the PB
 // marker (dot, "PB", chevron) 49, "W" and "10" 15 in the set number's role.
-export const SET_COLUMNS = Object.freeze({ marker: 32, last: 72, check: 48 });
+export const SET_COLUMNS = Object.freeze({ marker: 32, last: 68, check: 48 });
 /** The row's (and the column labels') side inset: the panels' inner inset. */
-export const ROW_INSET = pv.space.md;
+export const ROW_INSET = pv.space.lg;
 /** From 1.3x text the Last column has left the row, and the set column takes 48 of the room it gave back, so the
  *  "Set" label (39 dp at 2.0x) and a two-digit set number at 2.0x are never cut. */
 export const MARKER_STACKED = 48;

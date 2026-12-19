@@ -120,9 +120,9 @@ describe('the Coach tab no longer carries a "Volume targets" row', () => {
     // row lives in its own group (LOC-847 combine, CEO ruling 1 Dec).
     // RE-POINTED (owner order 19 Dec 2026): section titles are `<SectionHeader title="..." />` now.
     const setupAt = YOU.indexOf('<SectionHeader title="Your coaching setup" />');
-    // The group after the coaching setup is Safety checks, then Community and profile.
+    // The group after the coaching setup is Safety checks, then Community and settings.
     const nextAt = YOU.indexOf('<SectionHeader title="Safety checks" />', setupAt);
-    const communityAt = YOU.indexOf('<SectionHeader title="Community and profile" />', setupAt);
+    const communityAt = YOU.indexOf('<SectionHeader title="Community and settings" />', setupAt);
     expect(setupAt).toBeGreaterThan(-1);
     expect(nextAt).toBeGreaterThan(setupAt);
     expect(communityAt).toBeGreaterThan(nextAt);

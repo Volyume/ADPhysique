@@ -25,6 +25,7 @@ import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import QuietEmpty from '../components/QuietEmpty';
+import Card from '../components/Card';
 import {
   SettingRow, settingsStyles, useSettingsStyles,
 } from '../components/SettingsPrimitives';
@@ -130,16 +131,22 @@ export default function AvoidedMovementsScreen({ navigation }) {
           cross-referenced each other. This is a preference surface -
           things the body needs training built around belong to the
           capability lane instead, so this quiet line points there. */}
-      <Press
-        onPress={() => { haptics.selection(); navigation.navigate('HowYouTrain'); }}
-        style={[styles.crossLaneRow, { paddingHorizontal: t.screenPadding }]}
-        label="For an injury, pain or a condition, use Injuries & limitations"
-      >
-        <Type role="detail" tone="muted" style={styles.crossLaneText}>
-          For an injury, pain or a condition, use Injuries & limitations.
-        </Type>
-        <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
-      </Press>
+      {/* Design pass 2026-12-19 (item 4): the line sits in a filled kit panel, as the page's other rows do
+          (supersedes the quiet unboxed line of CC33 D112 R6; the words, the target and the route are unchanged). */}
+      <View style={[styles.crossLane, { paddingHorizontal: t.screenPadding }]}>
+        <Card padding="none">
+          <Press
+            onPress={() => { haptics.selection(); navigation.navigate('HowYouTrain'); }}
+            style={styles.crossLaneRow}
+            label="For an injury, pain or a condition, use Injuries & limitations"
+          >
+            <Type role="detail" tone="muted" style={styles.crossLaneText}>
+              For an injury, pain or a condition, use Injuries & limitations.
+            </Type>
+            <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
+          </Press>
+        </Card>
+      </View>
       {unavailable ? (
         <View style={[styles.noticeRow, { paddingHorizontal: t.screenPadding }]}>
           <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
@@ -167,11 +174,14 @@ export default function AvoidedMovementsScreen({ navigation }) {
             <Skeleton height={64} radius={radius.lg} />
           </>
         ) : rows.length === 0 ? (
-          <QuietEmpty
-            icon="shield-checkmark-outline"
-            title="Nothing avoided"
-            text="Movements you choose to leave out show up here, and you can allow them again any time."
-          />
+          // QuietEmpty draws its own 12 dp on top, so the panel gives 4 and the words sit 16 in on every side.
+          <Card padding="lg" style={styles.emptyPanel}>
+            <QuietEmpty
+              icon="shield-checkmark-outline"
+              title="Nothing avoided"
+              text="Movements you choose to leave out show up here, and you can allow them again any time."
+            />
+          </Card>
         ) : (
           /* Restyle 2026-09-02: each avoided movement was its own bordered
              Card, so the screen read as a stack of loose boxes rather than
@@ -232,17 +242,17 @@ export default function AvoidedMovementsScreen({ navigation }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   sheet: { gap: spacing.md },
-  list: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxl },
+  // 24 between the sections (the Add button, then the list or its empty panel), as the design law says.
+  list: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
+  crossLane: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
+  crossLaneText: { flex: 1 },
+  emptyPanel: { paddingTop: spacing.xs },
   crossLaneRow: {
-    // The row is a real control (it routes to Injuries & limitations), and a caption
-    // between 8dp and 4dp of padding stood about 30dp tall - under the 48dp
-    // floor in docs/rules/styling.md. Floored on the token; the line stays
-    // exactly as quiet as T1-20 specified.
+    // The row is a real control (it routes to Injuries & limitations): floored at the 48 dp touch target.
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    gap: spacing.xs, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs,
+    gap: spacing.xs, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
     minHeight: touchTarget.minimum,
   },
-  crossLaneText: { flex: 1 },
   noticeRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
     paddingHorizontal: spacing.lg, paddingBottom: spacing.sm,

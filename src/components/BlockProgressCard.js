@@ -4,7 +4,7 @@ import { colors, fontScaleCaps, spacing, radius, type, redesignTokens } from '..
 import useTheme from '../hooks/useTheme';
 import InfoTooltip from './InfoTooltip';
 import PressableCard from './PressableCard';
-import SectionLabel from './SectionLabel';
+import SectionHeader from './SectionHeader';
 import { plural } from '../lib/displayFormat';
 
 /**
@@ -55,22 +55,24 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
     ? `Sets done so far this plan week · ${sessionsText}`
     : 'Sets done so far this plan week';
 
-  const header = (
-      <View style={styles.header}>
-        {/* Audit #56: in the redesign the header is the page's section label (the
-            muted eyebrow SectionLabel draws), not a second white heading face. */}
-        {/* Design pass round 2 (2026-12-19): the page's one heading face (SectionLabel's title), as
-            every other heading on the screen; the muted eyebrow was a second, smaller heading style. */}
-        {t.redesign
-          ? <SectionLabel variant="title" style={styles.titleBox}>{headerText}</SectionLabel>
-          : <Text style={[styles.title, live.title]}>{headerText}</Text>}
-        {/* CS-8: the plan week is the BLOCK's, not Monday to Sunday. */}
-        <InfoTooltip
-          size={12}
-          text={'Plan weeks run for seven days from the day your block started, so a plan week can begin on any day of the week. These rows count the sets logged during this plan week, against the sets planned for each muscle. A set counts once for the muscle it works most and half for each muscle that helps.'}
-        />
-      </View>
+  // Design pass 2026-12-19 (item 3): in the redesign this is the kit SectionHeader, whose info glyph sits right
+  // after the last word even when the title wraps to a second line.
+  const planWeekInfo = (
+    <InfoTooltip
+      size={12}
+      text={'Plan weeks run for seven days from the day your block started, so a plan week can begin on any day of the week. These rows count the sets logged during this plan week, against the sets planned for each muscle. A set counts once for the muscle it works most and half for each muscle that helps.'}
+    />
   );
+  const header = t.redesign ? (
+    <SectionHeader title={headerText} info={planWeekInfo} />
+  ) : (
+    <View style={styles.header}>
+      <Text style={[styles.title, live.title]}>{headerText}</Text>
+      {/* CS-8: the plan week is the BLOCK's, not Monday to Sunday. */}
+      {planWeekInfo}
+    </View>
+  );
+
   const cardContent = (
     <>
       {finishedText ? <Text style={[styles.finished, live.finished]}>{finishedText}</Text> : null}
@@ -144,7 +146,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  titleBox: { flexShrink: 1 },
   title: {
     ...type.label,
     flexShrink: 1,

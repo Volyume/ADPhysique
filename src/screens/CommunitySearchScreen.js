@@ -38,6 +38,7 @@ import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import SectionHeader from '../components/community/SectionHeader';
 import Band, { BandGap } from '../components/community/Band';
 import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import ProfileCard from '../components/community/ProfileCard';
 import GroupRow from '../components/community/GroupRow';
 import useTheme from '../hooks/useTheme';
@@ -191,10 +192,12 @@ export default function CommunitySearchScreen({ navigation, route }) {
           loading={loading}
           accessibilityLabel="Search Community"
         />
-        <View style={styles.modeRow} accessibilityLabel="Search mode">
-          <Chip label="People" selected={mode === 'people'} accessibilityRole="radio" onPress={() => setMode('people')} />
-          <Chip label="Groups" selected={mode === 'groups'} accessibilityRole="radio" onPress={() => setMode('groups')} />
-        </View>
+        <ChipRow
+          options={[{ value: 'people', label: 'People' }, { value: 'groups', label: 'Groups' }]}
+          value={mode}
+          onChange={setMode}
+          accessibilityLabel="Search mode"
+        />
       </View>
       <BandGap />
       <FlashList

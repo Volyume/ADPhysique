@@ -43,7 +43,7 @@ import Button from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
 import Icon from '../components/Icon';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import { selectedChoice } from '../styles/selected';
 import SectionLabel from '../components/SectionLabel';
 import BottomSheet from '../components/BottomSheet';
@@ -2588,24 +2588,21 @@ export default function ShareCardScreen({ navigation, route }) {
           {/* One wrapping group of chips, the shared selected grammar (F-347):
               "Full screen" no longer wraps inside a five-way box. Every format
               and the default stay. */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -t.screenPadding }} contentContainerStyle={[styles.chipRow, { paddingHorizontal: t.screenPadding }]} accessibilityLabel="Format">
-            {[
-              { label: 'Story', value: 'story' },
-              { label: 'Full screen', value: 'full' },
-              { label: 'Feed', value: 'portrait' },
-              { label: 'Square', value: 'square' },
-              { label: 'Sticker', value: 'sticker' },
-            ].map((opt) => (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                selected={format === opt.value}
-                disabled={locked}
-                accessibilityRole="radio"
-                onPress={() => setFormat(opt.value)}
-              />
-            ))}
-          </ScrollView>
+          {/* Design pass 2026-12-19 (item 6): the kit ChipRow, three then two, so the page is exactly as wide as the
+              phone (the sideways scroller overflowed it). */}
+          <ChipRow
+            accessibilityLabel="Format"
+            columns={3}
+            options={[
+              { label: 'Story', value: 'story', disabled: locked },
+              { label: 'Full screen', value: 'full', disabled: locked },
+              { label: 'Feed', value: 'portrait', disabled: locked },
+              { label: 'Square', value: 'square', disabled: locked },
+              { label: 'Sticker', value: 'sticker', disabled: locked },
+            ]}
+            value={format}
+            onChange={setFormat}
+          />
           {isSticker ? (
             <Type role="detail" tone="muted">
               A small transparent panel to place on your own story photo.
@@ -3250,8 +3247,8 @@ function OptionRow({ title, meta, note, selected, onPress, last, disabled = fals
 // made, audit item 2); it looks it and says so.
 function SegmentBtn({ label, active, onPress, icon, stacked = false, accessibilityLabel = null, disabled = false, half = false }) {
   const t = useTheme();
-  // Design pass round 3: the kit chip's face (selectedChoice: the thin edge and faint wash when chosen, the tick
-  // in place of the icon), so these rows read as the one chip row the rest of the app uses.
+  // Design pass round 3: the kit chip's face (selectedChoice: the thin edge and faint wash when chosen, no tick:
+  // the one tick rule of the 2026-12-19 design pass), so these rows read as the one chip row the rest of the app uses.
   const choice = selectedChoice(t, active, { horizontal: spacing.sm, vertical: spacing.sm });
   return (
     <Press
@@ -3266,7 +3263,7 @@ function SegmentBtn({ label, active, onPress, icon, stacked = false, accessibili
       // segmented control (SettingsWorkoutScreen.js).
       accessibilityState={disabled ? { selected: active, disabled: true } : { selected: active }}
     >
-      {active ? <Icon name="check" role="inline" color={t.colors.textPrimary} /> : icon}
+      {icon}
       <Type
         role={active ? 'labelStrong' : 'label'}
         tone="ink"
@@ -3334,7 +3331,6 @@ const styles = StyleSheet.create({
   templateTile: { gap: spacing.xs, alignItems: 'center', justifyContent: 'center', minWidth: 96 },
   tileLabel: { textAlign: 'center' },
   hintCentre: { textAlign: 'center' },
-  chipRow: { flexDirection: 'row', gap: spacing.sm },
   secondaryColumn: { gap: spacing.md },
   retryWrap: { alignSelf: 'center' },
   sheetTitle: { marginBottom: spacing.xs },

@@ -18,6 +18,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import Type from '../../Type';
+import ChipRow from '../../ChipRow';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import Button from '../../Button';
@@ -27,7 +28,7 @@ import { redesignTokens as pv } from '../../../styles/theme';
 import { CHART_RANGES, paddedScale, withEdgeLabels } from '../../../lib/exerciseDetailModel';
 import { plural } from '../../../lib/displayFormat';
 import {
-  Panel, Hairline, Section, Choice, TextBtn, SetCell, Figure, trim, weightText, setText, useLargeText,
+  Panel, Hairline, Section, TextBtn, SetCell, Figure, trim, weightText, setText, useLargeText,
 } from './parts';
 
 const FIRST_PAGE = 4;
@@ -255,11 +256,14 @@ export default function HistoryBody({
         ) : null}
       />
       {rangeOpen ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: pv.space.sm, marginTop: pv.space.xs }} accessibilityRole="radiogroup">
-          {CHART_RANGES.map((r) => (
-            <Choice key={r.key} label={r.label} selected={r.key === rangeKey} small onPress={() => { onRange(r.key); setRangeOpen(false); }} testID={`volyume-history-range-${r.key}`} />
-          ))}
-        </View>
+        <ChipRow
+          style={{ marginTop: pv.space.xs }}
+          accessibilityLabel="Date range"
+          options={CHART_RANGES.map((r) => ({ value: r.key, label: r.label, testID: `volyume-history-range-${r.key}` }))}
+          value={rangeKey}
+          onChange={(k) => { onRange(k); setRangeOpen(false); }}
+          columns={2}
+        />
       ) : null}
       {!chart?.enough ? (
         <Panel style={{ marginTop: pv.space.xs }} testID="volyume-history-chart-empty">
@@ -269,11 +273,14 @@ export default function HistoryBody({
       ) : (
         <View>
           {chart.metrics.length > 1 ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: pv.space.sm, marginTop: pv.space.xs }} accessibilityRole="radiogroup">
-              {chart.metrics.map((m) => (
-                <Choice key={m.key} label={m.label} selected={m.key === chart.metric} small onPress={() => onMetric(m.key)} testID={`volyume-history-metric-${m.key}`} />
-              ))}
-            </View>
+            <ChipRow
+              style={{ marginTop: pv.space.xs }}
+              accessibilityLabel="Progress metric"
+              options={chart.metrics.map((m) => ({ value: m.key, label: m.label, testID: `volyume-history-metric-${m.key}` }))}
+              value={chart.metric}
+              onChange={onMetric}
+              columns={chart.metrics.length > 3 ? 2 : undefined}
+            />
           ) : null}
           {showChart ? (
             <View style={{ marginTop: pv.space.md }} testID="volyume-history-chart">

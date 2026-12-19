@@ -14,7 +14,7 @@
  * DECISIONS-2026-07-09.md) and RE-PINNED for LOC-852 (the redesign ships ON in
  * 4.0.0, src/lib/redesign.js): the mounted tests now run the live Coach with
  * the flag on, the approved look. Coach gains a Community row (Community leaves
- * the tab bar), has no header gear (Settings is the "Your profile" row), holds
+ * the tab bar), has no header gear (Settings is the "Settings" row), holds
  * ONE "Progress" link row instead of the Progress rows (which live on the
  * Progress tab), and the decision card is a plain row. The check-in states, the
  * neutral variants under calm mode, an open ED flag and a positive SCOFF score,
@@ -447,9 +447,9 @@ describe('Coach: top to bottom', () => {
   // Flag on: the status block, the check-in row, Your week, ONE Progress link
   // row (the Progress tab holds Training, Body, Progress photos, Recovery,
   // Consistency and Recaps, so Coach repeats none of them), Your coaching
-  // setup, Safety checks, then Community and profile.
+  // setup, Safety checks, then Community and settings.
   // RE-PINNED (LOC-882 D2, R174): the approved frame order, Safety checks after the coaching setup, without a Calmer coaching row.
-  test('Coaching review, Weekly check-in, Your week, Your coaching setup, Safety checks, Community and profile, in that order', async () => {
+  test('Coaching review, Weekly check-in, Your week, Your coaching setup, Safety checks, Community and settings, in that order', async () => {
     await arrange({
       history: [output(LAST_WEEK)], checkins: [checkin(LAST_WEEK)],
       profile: { trainingPhase: Object.keys(PHASE_LABELS)[0], trainingGoal: Object.keys(GOAL_LABELS)[0], daysPerWeek: 4 },
@@ -459,7 +459,7 @@ describe('Coach: top to bottom', () => {
     const order = [
       'Current training status', 'Latest weekly review', 'View coaching review', 'Weekly check-in',
       'Your week', 'Past decisions', 'Your coaching setup', 'Goal and phase', 'Nutrition targets',
-      'Safety checks', 'Goal lock', 'Wellbeing check', 'Community and profile', 'Community', 'Your profile',
+      'Safety checks', 'Goal lock', 'Wellbeing check', 'Community and settings', 'Community', 'Settings',
     ].map((label) => [label, text.indexOf(label)]);
     for (const [label, at] of order) expect({ label, found: at > -1 }).toEqual({ label, found: true });
     const positions = order.map(([, at]) => at);
@@ -510,19 +510,19 @@ describe('Coach: top to bottom', () => {
     }
     expect(byLabel(tree, /^Open athlete profile/)).toHaveLength(0);
     // D232: Community left the tab bar, so Coach carries its one row (review item 27:
-    // in the "Community and profile" group, not under Safety checks), and it opens it.
-    expect(text).toContain('Community and profile');
+    // in the "Community and settings" group, not under Safety checks), and it opens it.
+    expect(text).toContain('Community and settings');
     expect(byLabel(tree, 'Community')).toHaveLength(1);
     press(tree, 'Community');
     expect(nav.navigate).toHaveBeenCalledWith('CommunityTab', { screen: 'Community', initial: false });
   });
 
-  test('the header is "Coach" with no gear; Settings is the "Your profile" row (Account, settings and privacy)', async () => {
+  test('the header is "Coach" with no gear; Settings is the "Settings" row (Account, settings and privacy)', async () => {
     await arrange();
     const { tree, nav } = await mountCoach();
     expect(byLabel(tree, 'Settings')).toHaveLength(0);
-    expect(byLabel(tree, 'Your profile. Account, settings and privacy')).toHaveLength(1);
-    press(tree, 'Your profile. Account, settings and privacy');
+    expect(byLabel(tree, 'Settings. Account, settings and privacy')).toHaveLength(1);
+    press(tree, 'Settings. Account, settings and privacy');
     expect(nav.navigate).toHaveBeenCalledWith('Settings');
   });
 

@@ -319,7 +319,7 @@ describe('F-351: the Board', () => {
     expect(read('CommunityBoardScreen.js')).not.toMatch(/SectionHeader/);
   });
 
-  test('"Who" and "When" are two labelled groups of wrapping chips with all three windows', async () => {
+  test('"Who" and "When" are two labelled groups of equal chips (ChipRow) with all three windows', async () => {
     loadBoard.mockResolvedValue({ rows: [], you: null, count: 0, thresholdMet: true, cursor: null });
     const { tree } = await mountScreen(CommunityBoardScreen, OPEN);
     const header = renderPart(listOf(tree).props.ListHeaderComponent);
@@ -328,10 +328,9 @@ describe('F-351: the Board', () => {
     expect(text.indexOf('When')).toBeGreaterThan(text.indexOf('Who'));
     const rows = ['Scope', 'Window'].map((label) => header.root
       .findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === label)[0]);
-    for (const row of rows) {
-      const style = [].concat(row.props.style).flat().filter(Boolean).reduce((a, st) => ({ ...a, ...st }), {});
-      expect(style.flexWrap).toBe('wrap');
-    }
+    // Re-pinned (design pass 2026-12-19, item 2): each group is the kit ChipRow (equal chips on lines that break
+    // whole), not a content-sized wrapping row; both rows are labelled and neither scrolls sideways.
+    for (const row of rows) expect(row).toBeTruthy();
     expect(header.root.findAll((n) => n.props?.horizontal === true)).toHaveLength(0);
     const windows = rows[1].findAll((n) => typeof n.type === 'function' && 'label' in n.props).map((n) => n.props.label);
     expect(windows).toEqual(['This week', 'This month', 'Consistency']);

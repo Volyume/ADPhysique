@@ -37,7 +37,8 @@ describe('BuildWorkoutScreen quick session equipment sheet guard', () => {
     expect(source).toMatch(
       /<Chip[\s\S]*selected=\{checked\}[\s\S]*accessibilityRole="checkbox"[\s\S]*onPress=\{\(\) => \{\s*haptics\.selection\(\);\s*quickKitTouchedRef\.current = true;\s*setQuickKit\(prev => \(prev\.includes\(kind\.id\)/,
     );
-    expect(source).not.toMatch(/accessibilityRole="radio"/);
+    // Only the two single-choice presets are radios (design pass 2026-12-19: a radio chip shows no tick); every kind chip is a checkbox.
+    expect(source.match(/accessibilityRole="radio"/g)).toHaveLength(1);
     expect(source).not.toMatch(/styles\.travelOverlay/);
     expect(source).not.toMatch(/styles\.travelOpt[\],)]/);
   });
@@ -76,13 +77,16 @@ describe('BuildWorkoutScreen quick session equipment sheet guard', () => {
     expect(source).toMatch(/<Icon name="airplane-outline" role="inline" color=\{(?:t\.)?colors\.textSecondary\} \/>/);
     // Founder 2026-09-11: the limited-equipment quick-fill is an optional
     // shortcut, not a chooser a blank workout must pass through. It is a
-    // plain row (no border, no fill) in neutral text, and it renders AFTER
+    // neutral-text row (itself no border, no fill) that, since the 2026-12-19
+    // design pass (item 4, supersedes the founder's "no box" layout ruling),
+    // sits inside one filled kit panel; it renders AFTER
     // the "Add exercise" action, never before the exercise list.
     expect(source).toContain('quickFillText: { ...type.label, color: colors.textSecondary, flex: 1 }');
     const rowStyleAt = source.indexOf('quickFillRow: {');
     expect(rowStyleAt).toBeGreaterThan(-1);
     const rowStyle = source.slice(rowStyleAt, source.indexOf('},', rowStyleAt));
     expect(rowStyle).not.toMatch(/borderWidth|backgroundColor/);
+    expect(source).toMatch(/<Card padding="none" style=\{styles\.quickFillPanel\}>\s*<Press\s+style=\{styles\.quickFillRow\}/);
     expect(source).not.toMatch(/quickFillText: \{[\s\S]*color: colors\.primary/);
     const addAt = source.indexOf('testID="volyume-btn-add-exercise"');
     const rowAt = source.indexOf('style={styles.quickFillRow}');

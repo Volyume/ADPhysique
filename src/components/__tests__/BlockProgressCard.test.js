@@ -39,8 +39,13 @@ const BLOCK_PROGRESS = [
   { muscle: 'calves', label: 'Calves', actual: 0, planned: 6 },
 ];
 
+// A heading drawn word by word (SectionHeader with an info glyph) speaks its whole title on its first word; the
+// other words are hidden from the reader, so they are left out here.
+const headingText = (n) => (n.props.accessibilityRole === 'header' && typeof n.props.accessibilityLabel === 'string'
+  ? n.props.accessibilityLabel
+  : [].concat(n.props.children).join(''));
 function texts(tree) {
-  return tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+  return tree.root.findAllByType(Text).filter((n) => n.props.testID !== 'section-title-word').map(headingText);
 }
 
 function render(props) {

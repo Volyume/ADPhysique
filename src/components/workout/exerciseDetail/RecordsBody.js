@@ -16,13 +16,14 @@ import { View } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
+import ChipRow from '../../ChipRow';
 import { redesignTokens as pv } from '../../../styles/theme';
 import { formatSeconds } from '../../../lib/workoutHelpers';
 import { keepRangeTogether } from '../../../lib/displayFormat';
 import { repRecordRows, recordHighlights } from '../../../lib/exerciseDetailModel';
 import { recordTexts } from '../session/recordFeedback';
 import {
-  Panel, Hairline, Section, Choice, Figure, trim, weightText, setText, useLargeText,
+  Panel, Hairline, Section, Figure, trim, weightText, setText, useLargeText,
 } from './parts';
 
 export const NO_RECORDS_TEXT = 'No records yet for this exercise';
@@ -166,10 +167,15 @@ export default function RecordsBody({
 
       {/* Design audit 2026-12-19 (#69): the same chips as History's range and metric choices, not a second,
           full-width toggle style on the same screen. */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: pv.space.sm }} accessibilityRole="radiogroup">
-        <Choice label="Lifetime" selected={scopeKey === 'lifetime'} onPress={() => onScope('lifetime')} testID="volyume-records-scope-lifetime" />
-        <Choice label="3 months" selected={scopeKey === 'threeMonths'} onPress={() => onScope('threeMonths')} testID="volyume-records-scope-threeMonths" />
-      </View>
+      <ChipRow
+        accessibilityLabel="Records window"
+        options={[
+          { value: 'lifetime', label: 'Lifetime', testID: 'volyume-records-scope-lifetime' },
+          { value: 'threeMonths', label: '3 months', testID: 'volyume-records-scope-threeMonths' },
+        ]}
+        value={scopeKey}
+        onChange={onScope}
+      />
 
       {empty ? (
         <Panel style={{ marginTop: pv.space.md }} testID="volyume-records-empty">

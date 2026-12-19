@@ -66,7 +66,10 @@ jest.mock('../../components/InfoTooltip', () => {
 });
 jest.mock('../../components/SectionLabel', () => {
   const { Text: RNText } = require('react-native');
-  return ({ children }) => <RNText>{children}</RNText>;
+  // Forwards the accessibility props and testID: a heading drawn word by word names its whole title on its first word.
+  return ({ children, accessibilityRole, accessibilityLabel, testID }) => (
+    <RNText accessibilityRole={accessibilityRole} accessibilityLabel={accessibilityLabel} testID={testID}>{children}</RNText>
+  );
 });
 jest.mock('../../components/Skeleton', () => {
   const { Text: RNText } = require('react-native');
@@ -140,8 +143,13 @@ function baseProgress(over = {}) {
   };
 }
 
+// A heading drawn word by word (SectionHeader with an info glyph) speaks its whole title on its first word; the
+// other words are hidden from the reader, so they are left out here.
+const headingText = (n) => (n.props.accessibilityRole === 'header' && typeof n.props.accessibilityLabel === 'string'
+  ? n.props.accessibilityLabel
+  : [].concat(n.props.children).join(''));
 function texts(tree) {
-  return tree.root.findAllByType(Text).map((n) => plain([].concat(n.props.children).join('')));
+  return tree.root.findAllByType(Text).filter((n) => n.props.testID !== 'section-title-word').map((n) => plain(headingText(n)));
 }
 function render(over = {}, store = {}) {
   mockProgressState = baseProgress(over);

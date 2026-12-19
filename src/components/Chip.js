@@ -44,7 +44,10 @@ export default function Chip({
   // the `label` type role at the reading cap (fontScaleCaps.reading, 2.0);
   // left unset here so the live theme picks the default.
   maxFontSizeMultiplier,
-  showTick = true,
+  // One tick rule (design pass 2026-12-19): only a multi-select chip (checkbox or a plain toggle button)
+  // carries the tick; a single-choice chip (radio or tab) is marked by the amber edge, the fill and the
+  // semibold label alone. A caller may force either with an explicit boolean.
+  showTick,
   testID,
 }) {
   // CP-10 stage 1: live theme (src/hooks/useTheme.js) instead of the static
@@ -67,6 +70,7 @@ export default function Chip({
   // (the 10 button radius, not a pill) and "selected" is the one shared
   // grammar: SemiBold ink label, a tick that is not a colour, an ink edge
   // (`styles/selected.js`). The legacy look below stays as it was.
+  const tickOn = showTick ?? (accessibilityRole !== 'radio' && accessibilityRole !== 'tab');
   const labelCap = maxFontSizeMultiplier ?? fontScaleCaps.reading;
   const choice = t.redesign ? selectedChoice(t, selected, { horizontal: spacing.md, vertical: spacing.sm }) : null;
 
@@ -88,7 +92,7 @@ export default function Chip({
       ]}
       testID={testID}
     >
-      {choice && selected && showTick ? (
+      {choice && selected && tickOn ? (
         <View style={styles.icon}><Icon name="check" role="inline" color={t.colors.textPrimary} /></View>
       ) : icon ? (
         <View style={styles.icon}>

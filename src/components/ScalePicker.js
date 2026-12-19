@@ -25,7 +25,6 @@ import { useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import PressableCard from './PressableCard';
 import Type from './Type';
-import Icon from './Icon';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { selectedChoice } from '../styles/selected';
@@ -128,11 +127,9 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
                 >
                   {compact ? (
                     <>
-                      <Type role="detailSmall" style={styles.word}>{word}</Type>
-                      {/* The tick that marks the chosen point rides on the figure's own line, so choosing never
-                          changes a cell's height or squeezes its word. */}
+                      <Type role="detailSmall" numberOfLines={2} style={styles.word}>{word}</Type>
+                      {/* One tick rule (design pass 2026-12-19): a single-choice box shows no tick; the edge, the wash and the semibold word mark it. */}
                       <View style={styles.inner}>
-                        {s.tick ? <Icon name="check" role="inline" color={s.label.color} /> : null}
                         {opt.label != null ? <Type role="valueSmall" tone="muted">{String(opt.value)}</Type> : null}
                       </View>
                     </>
@@ -140,14 +137,12 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
                     // One point to a line at large text: "Low 1" on ONE line, the word then its figure (the approved
                     // frame; LOC-1017 K4). Label and number used to take two lines, so the list stood twice as tall.
                     <View style={styles.inner}>
-                      {s.tick ? <Icon name="check" role="inline" color={s.label.color} /> : null}
                       <Type role={s.labelRole} style={styles.word}>{word}</Type>
                       {opt.label != null ? <Type role="valueSmall" tone="muted">{String(opt.value)}</Type> : null}
                     </View>
                   ) : (
                     <>
                       <View style={styles.inner}>
-                        {s.tick ? <Icon name="check" role="inline" color={s.label.color} /> : null}
                         <Type role={s.labelRole} style={styles.word}>{word}</Type>
                       </View>
                     </>

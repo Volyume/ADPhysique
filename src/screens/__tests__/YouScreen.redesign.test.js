@@ -14,7 +14,7 @@
  *      the Body figure and the Progress photos row are withheld (S15).
  *   2. Review items 28 and 46: ONE check-in prompt, a plain row. No amber
  *      banner, no "Start check-in" link, no second row repeating it.
- *   3. Review item 27: Community sits in "Community and profile", not under
+ *   3. Review item 27: Community sits in "Community and settings", not under
  *      "Safety checks"; the profile line (S8) is the neutral "Account,
  *      settings and privacy"; the header gear is gone with it.
  *   4. Suggestion S7: "Injuries and limitations" only when one is recorded.
@@ -522,17 +522,17 @@ describe('Coach home, redesigned: one plain check-in row (items 28 and 46)', () 
 });
 
 // ─── 3. Community, profile, the gear ──────────────────────────────────────
-describe('Coach home, redesigned: Community and profile (item 27, S8)', () => {
-  test('Community and Your profile sit in their own group after Safety checks', async () => {
+describe('Coach home, redesigned: Community and settings (item 27, S8)', () => {
+  test('Community and Settings sit in their own group after Safety checks', async () => {
     await arrange({});
     const { tree, nav } = await mountCoach();
     const text = flat(tree);
     const at = (s) => text.indexOf(s);
     expect(at('Safety checks')).toBeGreaterThan(-1);
-    expect(at('Wellbeing check')).toBeLessThan(at('Community and profile'));
-    expect(at('Community and profile')).toBeLessThan(at('Account, settings and privacy'));
-    expect(byLabel(tree, 'Your profile. Account, settings and privacy')).toHaveLength(1);
-    press(tree, 'Your profile. Account, settings and privacy');
+    expect(at('Wellbeing check')).toBeLessThan(at('Community and settings'));
+    expect(at('Community and settings')).toBeLessThan(at('Account, settings and privacy'));
+    expect(byLabel(tree, 'Settings. Account, settings and privacy')).toHaveLength(1);
+    press(tree, 'Settings. Account, settings and privacy');
     expect(nav.navigate).toHaveBeenCalledWith('Settings');
     expect(byLabel(tree, 'Community')).toHaveLength(1);
   });

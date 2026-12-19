@@ -636,7 +636,7 @@ const styles = StyleSheet.create({
   // Owner review on the phone, 19 Dec 2026: the outlined card was the one outlined box on a screen of filled panels
   // and read as left over from the old design. It is the same filled panel as the lift summary above the sets, and
   // it carries the next exercise as its last row (`footer`) so nothing floats between it and Next exercise.
-  // Every row of this panel is inset by the same 12 dp as the Best / Today panel above it, so the two panels' words
+  // Every row of this panel is inset by the same 16 dp as the Best / Today panel above it, so the two panels' words
   // and chevrons share one left and one right edge (owner review on the phone, 19 Dec 2026).
   container: {
     backgroundColor: pv.color.surface,
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
     columnGap: pv.space.md,
     rowGap: pv.space.sm,
     paddingVertical: pv.space.sm,
-    paddingHorizontal: pv.space.md,
+    paddingHorizontal: pv.space.lg,
   },
   // The readout takes the room between the clock and Adjust and may shrink (minWidth: 0), so Adjust stays on screen.
   timerReadout: { flex: 1, minWidth: 0 },
@@ -662,7 +662,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: pv.space.sm,
-    paddingHorizontal: pv.space.md,
+    paddingHorizontal: pv.space.lg,
     paddingBottom: pv.space.md,
   },
   adjustThird: { flexGrow: 1, flexBasis: 0 },
@@ -686,24 +686,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: pv.space.sm,
-    paddingHorizontal: pv.space.md,
+    paddingHorizontal: pv.space.lg,
     minHeight: 48,
   },
-  // The idle panel's rest length row: the clock, the words and the length, and the Change link, on the panel's 12 dp inset.
+  // The idle panel's rest length row: the clock, the words and the length, and the Change link, on the panel's 16 dp inset.
   lengthRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: pv.space.md,
     minHeight: 56,
     paddingVertical: pv.space.sm,
-    paddingHorizontal: pv.space.md,
+    paddingHorizontal: pv.space.lg,
   },
   lengthText: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: pv.space.sm },
   // At large text the words and the length stack, so neither is cut short beside the Change link.
   lengthTextStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
-  footerAlone: { paddingHorizontal: pv.space.md, paddingVertical: pv.space.md },
+  footerAlone: { paddingHorizontal: pv.space.lg, paddingVertical: pv.space.md },
   footer: {
-    paddingHorizontal: pv.space.md,
+    paddingHorizontal: pv.space.lg,
     paddingVertical: pv.space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: pv.color.outlineQuiet,

@@ -46,6 +46,7 @@ import BackHeader from '../components/BackHeader';
 import { PageHeader, usePageSide } from '../components/Page';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import Type from '../components/Type';
 import TextField from '../components/TextField';
 import ProfileAvatarMark from '../components/ProfileAvatarMark';
@@ -431,17 +432,13 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             <Band>
               <SectionHeader title="Goal" />
               <BandBody>
-                <View style={styles.chips}>
-                  {Object.entries(COMMUNITY_GOALS).map(([key, label]) => (
-                    <Chip
-                      key={key}
-                      label={label}
-                      selected={goal === key}
-                      accessibilityRole="radio"
-                      onPress={() => setGoal(goal === key ? null : key)}
-                    />
-                  ))}
-                </View>
+                <ChipRow
+                  options={Object.entries(COMMUNITY_GOALS).map(([key, label]) => ({ value: key, label }))}
+                  value={goal}
+                  onChange={(key) => setGoal(goal === key ? null : key)}
+                  columns={2}
+                  accessibilityLabel="Goal"
+                />
               </BandBody>
             </Band>
             <BandGap />
@@ -449,17 +446,13 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             <Band>
               <SectionHeader title="Where you train" />
               <BandBody>
-                <View style={styles.chips}>
-                  {Object.entries(COMMUNITY_SETTINGS).map(([key, label]) => (
-                    <Chip
-                      key={key}
-                      label={label}
-                      selected={setting === key}
-                      accessibilityRole="radio"
-                      onPress={() => setSetting(setting === key ? null : key)}
-                    />
-                  ))}
-                </View>
+                <ChipRow
+                  options={Object.entries(COMMUNITY_SETTINGS).map(([key, label]) => ({ value: key, label }))}
+                  value={setting}
+                  onChange={(key) => setSetting(setting === key ? null : key)}
+                  columns={2}
+                  accessibilityLabel="Where you train"
+                />
               </BandBody>
             </Band>
             <BandGap />
@@ -604,20 +597,12 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             <Band>
               <SectionHeader title="Who can follow you" />
               <BandBody>
-                <View style={styles.chips} accessibilityLabel="Who can follow you">
-                  <Chip
-                    label="Anyone"
-                    selected={visibility === 'public'}
-                    onPress={() => setVisibility('public')}
-                    accessibilityRole="radio"
-                  />
-                  <Chip
-                    label="People I approve"
-                    selected={visibility === 'followers'}
-                    onPress={() => setVisibility('followers')}
-                    accessibilityRole="radio"
-                  />
-                </View>
+                <ChipRow
+                  options={[{ value: 'public', label: 'Anyone' }, { value: 'followers', label: 'People I approve' }]}
+                  value={visibility}
+                  onChange={setVisibility}
+                  accessibilityLabel="Who can follow you"
+                />
                 <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
                   {visibility === 'public'
                     ? 'Anyone signed in can follow you and see what you post.'
@@ -671,7 +656,7 @@ const AVATAR_PICK = 48;
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
   preset: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   noteBody: { paddingBottom: spacing.md, paddingTop: spacing.xs },

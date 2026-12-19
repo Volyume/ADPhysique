@@ -19,7 +19,7 @@
  */
 
 import { useState } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { StyleSheet, ScrollView } from 'react-native';
 import Type from '../components/Type';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
@@ -27,9 +27,8 @@ import Button from '../components/Button';
 import TextField from '../components/TextField';
 import Band, { BandGap, BandBody } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import { useToast } from '../components/Toast';
-import { spacing } from '../styles/theme';
 import {
   createGroup, updateGroup, GROUP_NAME_MAX, GROUP_BLURB_MAX, GROUP_ACCESS, GROUP_ACCESS_ORDER,
   GROUP_PURPOSE_LINE,
@@ -124,17 +123,12 @@ export default function CommunityGroupCreateScreen({ navigation, route }) {
         <Band>
           <SectionHeader title="Who can join" />
           <BandBody>
-            <View style={styles.chipRow} accessibilityLabel="Access">
-              {GROUP_ACCESS_ORDER.map((key) => (
-                <Chip
-                  key={key}
-                  label={GROUP_ACCESS[key]}
-                  selected={access === key}
-                  accessibilityRole="radio"
-                  onPress={() => setAccess(key)}
-                />
-              ))}
-            </View>
+            <ChipRow
+              options={GROUP_ACCESS_ORDER.map((key) => ({ value: key, label: GROUP_ACCESS[key] }))}
+              value={access}
+              onChange={setAccess}
+              accessibilityLabel="Access"
+            />
             <Type role="sub" tone="muted">
               {access === 'open'
                 ? 'Anyone can join straight away.'
@@ -160,5 +154,4 @@ export default function CommunityGroupCreateScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   counter: { textAlign: 'right' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2 },
 });

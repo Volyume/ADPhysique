@@ -18,7 +18,7 @@
  *     that only opened it was a redundant shortcut (LOC-1118, owner brief section 7: "Remove the
  *     redundant Progress shortcut now that Progress has its own dedicated tab");
  *   - Your coaching setup, then Safety checks (Goal lock, Wellbeing check; LOC-882 D2: Calmer coaching is
- *     reached from Settings, Coaching, as the approved frame has no row for it), then Community and profile
+ *     reached from Settings, Coaching, as the approved frame has no row for it), then Community and settings
  *     (compact hairline rows).
  * The Today weigh-in trend door (`focusWeightTrend`) is routed to the Progress tab by
  * navigation/shellRouting.js, so Coach never receives it.
@@ -514,7 +514,7 @@ export default function YouScreen({ navigation }) {
         </View>
 
         <View style={styles.section}>
-          <SectionHeader title="Community and profile" />
+          <SectionHeader title="Community and settings" />
           <NavGroup>
           <NavRow
             first

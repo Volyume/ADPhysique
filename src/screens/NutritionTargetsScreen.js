@@ -27,7 +27,7 @@ import { PrimaryButton, SecondaryButton, TextAction } from '../components/Button
 import { selectedChoice } from '../styles/selected';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import SectionHeader from '../components/SectionHeader';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import TextField from '../components/TextField';
@@ -202,21 +202,17 @@ const sentenceCase = (text) => (typeof text === 'string' && text ? text.charAt(0
 const oneDp = (n) => (Number.isFinite(Number(n)) ? Number(Number(n).toFixed(1)) : n);
 
 function PillGroup({ options, selected, onSelect, keyExtractor, labelExtractor }) {
+  const rows = options.map(opt => ({
+    value: keyExtractor ? keyExtractor(opt) : opt.key ?? opt,
+    label: labelExtractor ? labelExtractor(opt) : opt.label ?? String(opt),
+  }));
   return (
-    <View style={styles.pillWrap}>
-      {options.map(opt => {
-        const key   = keyExtractor ? keyExtractor(opt) : opt.key ?? opt;
-        const label = labelExtractor ? labelExtractor(opt) : opt.label ?? String(opt);
-        return (
-          <Chip
-            key={key}
-            label={label}
-            selected={selected === key}
-            onPress={() => { haptics.selection(); onSelect(key); }}
-          />
-        );
-      })}
-    </View>
+    <ChipRow
+      options={rows}
+      value={selected}
+      onChange={(key) => { haptics.selection(); onSelect(key); }}
+      columns={rows.length > 3 ? 2 : undefined}
+    />
   );
 }
 
@@ -1526,21 +1522,17 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                           sub below name the true, wider consequence. */}
                       <Type role="label" style={styles.perMealLabel}>Diary meals per day</Type>
                       <Type role="detail" tone="muted">Sets how many meal slots your diary shows and how suggestions split what is left today. Also splits the protein target above.</Type>
-                      <View style={styles.pillWrap}>
-                        {[3, 4, 5, 6, 7, 8].map(n => {
-                          const active = effectiveMeals === n;
-                          const isRecommended = recommended === n;
-                          return (
-                            <Chip
-                              key={n}
-                              label={String(n)}
-                              selected={active}
-                              onPress={() => { haptics.selection(); changeMealsPerDay(n); }}
-                              accessibilityLabel={`${n} meals per day${isRecommended ? ', recommended' : ''}`}
-                            />
-                          );
-                        })}
-                      </View>
+                      <ChipRow
+                        options={[3, 4, 5, 6, 7, 8].map(n => ({
+                          value: n,
+                          label: String(n),
+                          accessibilityLabel: `${n} meals per day${recommended === n ? ', recommended' : ''}`,
+                        }))}
+                        value={effectiveMeals}
+                        onChange={(n) => { haptics.selection(); changeMealsPerDay(n); }}
+                        columns={3}
+                        accessibilityLabel="Diary meals per day"
+                      />
 
                       <Type role="detail" tone="muted">{`Recommended: ${recommended} meals per day for this protein target`}</Type>
 

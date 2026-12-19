@@ -57,7 +57,7 @@ describe('premium tab IA', () => {
     // goes"), so the header carries the title and the gear and nothing else.
     expect(COACH).not.toContain('Weekly coaching based on what you log.');
     expect(COACH).not.toMatch(/<ScreenHeader[^>]*subtitle=/);
-    // RE-POINTED (LOC-866, F-337): no gear any more, Settings is the "Your profile" row.
+    // RE-POINTED (LOC-866, F-337): no gear any more, Settings is the "Settings" row.
     expect(COACH).toMatch(/<ScreenHeader title="Coach" \/>/);
     expect(COACH).not.toMatch(/<ScreenHeader[^>]*right=/);
     // Same-meaning re-anchor (C5-P7-08, D96): the Free pitch used to describe

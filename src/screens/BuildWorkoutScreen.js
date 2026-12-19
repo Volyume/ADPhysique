@@ -19,6 +19,7 @@ import ExercisePickerModal from '../components/ExercisePickerModal';
 import Stepper from '../components/Stepper';
 import TextField from '../components/TextField';
 import BottomSheet from '../components/BottomSheet';
+import Card from '../components/Card';
 import Chip from '../components/Chip';
 import { getAllExercises, createWorkout, getActiveBlock, uid, createWorkoutTemplateFromWorkout } from '../lib/database';
 import SaveWorkoutSheet from '../components/workout/summary/SaveWorkoutSheet';
@@ -512,7 +513,10 @@ export default function BuildWorkoutScreen({ navigation }) {
             called "Create workout", so it read as the way to create one.
             It is an optional shortcut, so it sits below the blank path as
             a plain row (no box), says what it does, and its sheet says
-            plainly that closing it and adding your own exercises is fine. */}
+            plainly that closing it and adding your own exercises is fine.
+            Design pass 2026-12-19 (item 4): it sits in a filled kit panel like every other row on the page
+            (supersedes "a plain row, no box"); the row inside stays borderless and unfilled. */}
+        <Card padding="none" style={styles.quickFillPanel}>
         <Press
           style={styles.quickFillRow}
           onPress={() => setShowTravelModal(true)}
@@ -522,6 +526,7 @@ export default function BuildWorkoutScreen({ navigation }) {
           <Text style={[styles.quickFillText, live.quickFillText]}>Away from your gym? Fill this with a quick full-body session</Text>
           <Icon name="chevron-forward" role="inline" color={t.colors.textMuted} />
         </Press>
+        </Card>
 
         <View style={{ height: spacing.xxl }} />
       </ScrollView>
@@ -600,6 +605,7 @@ export default function BuildWorkoutScreen({ navigation }) {
                 key={preset.id}
                 label={preset.label}
                 selected={presetSelected}
+                accessibilityRole="radio"
                 accessibilityLabel={preset.label}
                 onPress={() => {
                   haptics.selection();
@@ -761,6 +767,7 @@ const styles = StyleSheet.create({
   // Travel mode chip + modal
   // Founder 2026-09-11: a plain row, no border and no fill, so the optional
   // quick-fill never reads as a box you must pass through.
+  quickFillPanel: { paddingHorizontal: spacing.lg },
   quickFillRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     paddingVertical: spacing.sm,

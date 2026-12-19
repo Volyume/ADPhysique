@@ -22,6 +22,7 @@ import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import EmptyState from '../components/community/QuietEmpty';
 import ComposerInput from '../components/community/ComposerInput';
 import { useToast } from '../components/Toast';
@@ -409,17 +410,12 @@ export default function CommunityComposeScreen({ navigation, route }) {
                 <Band>
                   <SectionHeader title="Who can see it" />
                   <BandBody>
-                    <View style={styles.chipRow} accessibilityLabel="Who can see it">
-                      {visibilityOptions.map((opt) => (
-                        <Chip
-                          key={opt.value}
-                          label={opt.label}
-                          selected={visibility === opt.value}
-                          onPress={() => pickVisibility(opt.value)}
-                          accessibilityRole="radio"
-                        />
-                      ))}
-                    </View>
+                    <ChipRow
+                      options={visibilityOptions.map((opt) => ({ value: opt.value, label: opt.label }))}
+                      value={visibility}
+                      onChange={pickVisibility}
+                      accessibilityLabel="Who can see it"
+                    />
                     {/* L12 (D221): the audience is said out loud, once, with the
                         privacy receipt below it, so nothing is posted to a crowd
                         the person did not expect (F-346: one line, not two). */}

@@ -73,9 +73,10 @@ describe('Q3: a finished block is one short line and one button', () => {
 });
 
 describe('Q9, Q11: the plan screen', () => {
-  test('workouts are plain hairline rows: no panel and no per-row Start link', () => {
-    expect(DETAIL).not.toContain('plan-detail-workout-panel"\n') ;
-    expect(DETAIL).not.toMatch(/<Card padding="none"/);
+  // Re-pinned in the 2026-12-19 design pass (item 4): LOC-1117 Q9 asked for plain rows with no panel; the delegated
+  // design ruling puts the numbered workout rows in one filled panel split by hairlines. No per-row Start link.
+  test('workouts are hairline rows in one filled panel, with no per-row Start link', () => {
+    expect(DETAIL).toMatch(/<Card padding="none" style=\{styles\.workoutPanel\} testID="plan-detail-workout-panel">/);
     expect(DETAIL).not.toContain('styles.workoutStart');
     expect(DETAIL).toContain("navigation.navigate('RoutineDetail', { routineId: routine.id })");
   });

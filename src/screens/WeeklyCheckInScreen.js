@@ -1966,8 +1966,9 @@ export default function WeeklyCheckInScreen({ navigation }) {
           action under the main one (F-077). */}
       {fastEligible && (
         <View style={styles.addMore}>
-          <TextAction
-            label="Add more detail"
+          <Button
+            variant="tertiary"
+            title="Add more detail"
             onPress={() => { setForceFullWizard(true); setStep(0); }}
             // M4 review: do not let the fast card jump into the wizard
             // mid-submit-beat and strand the success marker.

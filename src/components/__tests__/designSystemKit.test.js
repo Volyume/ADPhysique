@@ -262,7 +262,7 @@ describe('ScalePicker: one scale picker (F-222, F-322)', () => {
     expect(keeping).toHaveBeenCalledWith(3);
   });
 
-  test('every option is at least 48 dp high and wide; the chosen one carries a tick, the word SemiBold', () => {
+  test('every option is at least 48 dp high and wide; the chosen one carries no tick (one tick rule, design pass 2026-12-19), the word SemiBold', () => {
     const r = render(<ScalePicker options={five} value={2} onChange={() => {}} />);
     const radios = byRole(r, 'radio');
     for (const n of radios) {
@@ -271,7 +271,7 @@ describe('ScalePicker: one scale picker (F-222, F-322)', () => {
       expect(s.minWidth).toBeGreaterThanOrEqual(48);
     }
     const chosen = radios[1];
-    expect(chosen.findAll((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24').length).toBe(1); // the check
+    expect(chosen.findAll((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24').length).toBe(0); // a single-choice box has no tick
     expect(radios[0].findAll((n) => typeof n.type === 'string' && n.props.viewBox === '0 0 24 24').length).toBe(0);
     const word = (n) => n.findAll((x) => typeof x.type === 'string' && x.type === 'Text')[0];
     expect(flat(word(chosen)).fontFamily).toBe(dt.text.labelStrong.fontFamily);

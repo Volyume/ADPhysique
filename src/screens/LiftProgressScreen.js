@@ -16,7 +16,7 @@ import Press from '../components/Press';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import { selectedChoice } from '../styles/selected';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import PeekMenu from '../components/PeekMenu';
@@ -496,15 +496,14 @@ export default function LiftProgressScreen({ navigation }) {
         accessibilityLabel="Search lifts"
       />
       <View testID="lift-filter-row" style={styles.filterRow}>
-        {['all', 'best'].map(f => (
-          <Chip
-            key={f}
-            label={f === 'all' ? 'All lifts' : 'Recent bests'}
-            selected={filter === f}
-            onPress={() => setFilter(f)}
-            style={styles.chipTarget}
-          />
-        ))}
+        <ChipRow
+          style={styles.filterChips}
+          chipStyle={styles.chipTarget}
+          options={[{ value: 'all', label: 'All lifts' }, { value: 'best', label: 'Recent bests' }]}
+          value={filter}
+          onChange={setFilter}
+          accessibilityLabel="Lift filter"
+        />
         {/* Design audit 2026-12-19 (#54): the metric control wears the same chip box as its two neighbours (the kit's
             unselected choice), with a down chevron because it opens a menu, not a bare text dropdown. */}
         <Press
@@ -914,7 +913,8 @@ const styles = StyleSheet.create({
   searchBar: { marginBottom: space.sm },
   // One row: the two filter chips and the single trend control. It wraps whole
   // at large text, never clips; every control is at least 48 dp tall.
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: space.sm },
+  filterChips: { flex: 2, minWidth: 200 },
   chipTarget: { minHeight: touchTarget.minimum },
   metricControl: {
     flexDirection: 'row',

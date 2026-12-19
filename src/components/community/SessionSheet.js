@@ -87,7 +87,7 @@ export default function SessionSheet({
           <SectionHeader flush title="Day" />
           <View style={styles.chips}>
             {SESSION_DAYS.map((d) => (
-              <Chip key={d.key} label={d.label} selected={day === d.key} onPress={() => setDay(d.key)} />
+              <Chip accessibilityRole="radio" key={d.key} label={d.label} selected={day === d.key} onPress={() => setDay(d.key)} />
             ))}
           </View>
         </View>
@@ -96,7 +96,7 @@ export default function SessionSheet({
           <SectionHeader flush title="Time" />
           <View style={styles.chips}>
             {SESSION_TIME_BANDS.map((b) => (
-              <Chip key={b.key} label={b.label} selected={band === b.key} onPress={() => setBand(b.key)} />
+              <Chip accessibilityRole="radio" key={b.key} label={b.label} selected={band === b.key} onPress={() => setBand(b.key)} />
             ))}
           </View>
         </View>
@@ -105,7 +105,7 @@ export default function SessionSheet({
           <SectionHeader flush title="Where" />
           <View style={styles.chips}>
             {gymChips.map((g) => (
-              <Chip key={g.id} label={g.label} selected={gymId === g.id} onPress={() => setGymId(g.id)} />
+              <Chip accessibilityRole="radio" key={g.id} label={g.label} selected={gymId === g.id} onPress={() => setGymId(g.id)} />
             ))}
           </View>
         </View>

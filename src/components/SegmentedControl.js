@@ -23,7 +23,7 @@ import ChipRow from './ChipRow';
 // Design pass round 3 (2026-12-19): one switch grammar. `variant="tabs"` (the underline) is ONLY for the
 // top-level views of a screen (Community Feed/People/Groups/You, an exercise's Guide/History/Records). Every
 // other use (a time range, a metric, a sort, a single-choice filter, training days, session length) is the kit
-// chip row (ChipRow): equal chips, the house selected edge and tick. Same options, same order, same handler.
+// chip row (ChipRow): equal chips, the house selected edge (no tick on a single choice). Same options, same order, same handler.
 export default function SegmentedControl({ options, value, onChange, accessibilityLabel, equalWidth = true, error = false, variant = 'chips' }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment

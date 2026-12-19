@@ -394,6 +394,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
             </Band>
             <BandGap />
 
+            <SectionHeader title="Gym and place" />
             <Band panel>
               <SwitchRow
                 icon="business-outline"
@@ -412,6 +413,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
             </Band>
             <BandGap />
 
+            <SectionHeader title="What you share" />
             <Band panel>
               {share ? (
                 <SwitchRow
@@ -539,6 +541,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
             </Band>
             <BandGap />
 
+            <SectionHeader title="Your Community account" />
             <Band panel>
               <EntryRow
                 first

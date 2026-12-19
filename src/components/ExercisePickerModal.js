@@ -734,6 +734,7 @@ export default function ExercisePickerModal({
               <View style={styles.chipRow}>
                 {PICKER_MUSCLES.map(m => (
                   <Chip
+                    accessibilityRole="radio"
                     key={m}
                     label={MUSCLE_DISPLAY_NAMES[m]}
                     selected={createMuscle === m}
@@ -766,6 +767,7 @@ export default function ExercisePickerModal({
               <View style={styles.chipRow}>
                 {PICKER_EQUIPMENT.map(eq => (
                   <Chip
+                    accessibilityRole="radio"
                     key={eq}
                     label={eq}
                     selected={createEquipment === eq}
@@ -781,6 +783,7 @@ export default function ExercisePickerModal({
               <View style={styles.chipRow}>
                 {EXERCISE_TYPE_OPTIONS.map(opt => (
                   <Chip
+                    accessibilityRole="radio"
                     key={opt.key}
                     label={opt.label}
                     selected={createExerciseType === opt.key}
@@ -798,6 +801,7 @@ export default function ExercisePickerModal({
                   <View style={styles.chipRow}>
                     {LOAD_SEMANTICS_OPTIONS.map(opt => (
                       <Chip
+                        accessibilityRole="radio"
                         key={opt.key}
                         label={opt.label}
                         selected={createLoadSemantics === opt.key}
@@ -824,6 +828,7 @@ export default function ExercisePickerModal({
                     <View style={styles.chipRow}>
                       {spec.options.map(opt => (
                         <Chip
+                          accessibilityRole="radio"
                           key={String(opt.key)}
                           label={opt.label}
                           selected={createDemands[spec.field] === opt.key}
@@ -975,6 +980,7 @@ export default function ExercisePickerModal({
                 >
                   {PICKER_MUSCLES.map(m => (
                     <Chip
+                      accessibilityRole="radio"
                       key={m}
                       label={MUSCLE_DISPLAY_NAMES[m]}
                       selected={muscleFilter === m}
@@ -995,6 +1001,7 @@ export default function ExercisePickerModal({
                 >
                   {PICKER_EQUIPMENT.map(eq => (
                     <Chip
+                      accessibilityRole="radio"
                       key={eq}
                       label={eq}
                       selected={equipmentFilter === eq}
