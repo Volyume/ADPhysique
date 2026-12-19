@@ -36,10 +36,11 @@ describe('Eat meal-card polish', () => {
     // RE-POINTED (LOC-865 piece 8, F-265): ONE shared text action, titled "Add food", with the plus glyph, beside
     // the meal name on its own row (the approved Diary); never a full-width pill, never an icon pile.
     // RE-POINTED (kit pass on the tab roots): the same one action is now the kit's compact outlined button.
-    expect(MEAL_SECTION).toMatch(/<Button\s+variant="secondary"\s+size="sm"\s+fullWidth=\{false\}\s+title="Add food"\s+icon="add"/);
-    expect((MEAL_SECTION.match(/title="Add food"/g) || []).length).toBe(1);
+    expect(MEAL_SECTION).toMatch(/<Button\s+variant="tertiary"\s+size="sm"\s+fullWidth=\{false\}\s+title="Add"\s+icon="add"/);
+    expect((MEAL_SECTION.match(/title="Add"/g) || []).length).toBe(1);
+    expect(MEAL_SECTION).toContain('accessibilityLabel={`Add food to ${slot.label}`}');
     expect(MEAL_SECTION).toContain('style={styles.addFood}');
-    expect(MEAL_SECTION).toContain('addFood: { flexShrink: 0 }');
+    expect(MEAL_SECTION).toContain('addFood: { flexShrink: 0, minHeight: pv.hit.min }');
     expect(MEAL_SECTION).not.toContain('style={styles.shortcutButton}');
     expect(MEAL_SECTION).not.toContain('accessibilityLabel={`Add saved meal to ${slot.label}`}');
     expect(MEAL_SECTION).not.toContain('accessibilityLabel={`Scan barcode for ${slot.label}`}');

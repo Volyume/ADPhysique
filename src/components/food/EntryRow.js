@@ -106,7 +106,7 @@ export function EntryRow({
   const facts = [isPlanned ? 'Planned' : null, weightStateLabel, brand, noteLine, mealLabel].filter(Boolean).join(' \u00b7 ');
   return (
     <Press
-      style={[styles.entryRow, { backgroundColor: selected ? t.colors.surface2 : t.colors.background }]}
+      style={[styles.entryRow, { backgroundColor: selected ? t.colors.surface2 : t.colors.surface }]}
       // E10 read-only lapse views: a view-only row carries no edit, selection
       // or long-press affordance; it is a plain fact of what was logged.
       // Haptics completion pass (2026-07-10, campaign item 5): a tap either

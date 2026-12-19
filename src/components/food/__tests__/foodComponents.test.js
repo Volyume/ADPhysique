@@ -162,7 +162,7 @@ describe('EntryRow', () => {
     const unselected = rowBackground({});
     expect(unselected).toBeTruthy();
     expect(unselected).not.toBe('transparent');
-    expect(unselected.toLowerCase()).toBe(colors.background.toLowerCase());
+    expect(unselected.toLowerCase()).toBe(colors.surface.toLowerCase());
     expect(rowBackground({ selectionMode: true, selected: true }).toLowerCase()).toBe(colors.surface2.toLowerCase());
   });
 

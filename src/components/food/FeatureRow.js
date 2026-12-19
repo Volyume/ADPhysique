@@ -27,7 +27,7 @@ export default function FeatureRow({ icon, title, sub, onPress, accessibilityLab
     <Press
       label={accessibilityLabel || (sub ? `${title}. ${sub}` : title)}
       onPress={onPress}
-      style={[styles.row, divider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.borderSubtle }]}
+      style={[styles.row, divider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: redesignTokens.color.lineInPanel }]}
     >
       <Icon name={icon} role="row" color={t.colors.textMuted} />
       <View style={styles.copy}>

@@ -63,7 +63,7 @@ describe('D231 (was D12 item 2): the bulk mark-as-eaten is the planned-meals lin
   test('the planned-meals line carries the same gating and the same two handlers the banner had', () => {
     expect(SRC).toMatch(/import PlannedMealsLine from '\.\.\/components\/food\/PlannedMealsLine';/);
     expect(SRC).toMatch(
-      /\{plannedCount > 0 && !selectionMode \? \(\s*<PlannedMealsLine\s+count=\{plannedCount\}\s+canMarkEaten=\{!isFutureDay\}\s+onMarkAllEaten=\{handleConfirmPlanned\}\s+onClear=\{handleClearPlanned\}/,
+      /\{plannedCount > 0 && !selectionMode \? \(\s*(?:<View style=\{styles\.plannedLineRow\}>\s*)?<PlannedMealsLine\s+count=\{plannedCount\}\s+canMarkEaten=\{!isFutureDay\}\s+onMarkAllEaten=\{handleConfirmPlanned\}\s+onClear=\{handleClearPlanned\}/,
     );
   });
 

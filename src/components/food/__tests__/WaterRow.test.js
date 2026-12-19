@@ -133,19 +133,17 @@ describe('WaterRow: the one-time hint', () => {
 // F-278 (LOC-865 piece 8): the water card is compact, and as the approved Diary draws it the "Water" heading is
 // its own line ABOVE the control row (review round 1: it had been put inline beside the buttons).
 describe('WaterRow: compact (F-278)', () => {
-  test('the "Water" heading is its own line above the stepper row, with no droplet row above it', () => {
+  // RE-POINTED (Nutrition panel pass): the "Water" heading is the page's SectionHeader above the panel, so it is
+  // said once; the panel itself holds the control row (and the hint) and no heading, no droplet.
+  test('the panel holds the stepper row and no heading of its own: "Water" is the screen\'s section heading', () => {
     const { tree } = render();
     const control = tree.root.findAll((n) => typeof n.type === 'string' && JSON.stringify(n.props?.style || {}).includes('"flexWrap":"wrap"'));
     expect(control.length).toBeGreaterThan(0);
-    // The Add and Remove buttons are in the wrapping control row; the heading is NOT inside it.
     expect(control[0].findAll((n) => n.props?.accessibilityLabel === ADD).length).toBeGreaterThan(0);
-    expect(control[0].findAll((n) => n.props?.accessibilityRole === 'header')).toHaveLength(0);
-    // The heading comes before the control row in the panel, and is a header the screen reader can land on.
-    const all = tree.root.findAll(() => true);
-    const headingAt = all.findIndex((n) => n.props?.accessibilityRole === 'header');
-    expect(headingAt).toBeGreaterThanOrEqual(0);
-    expect(headingAt).toBeLessThan(all.indexOf(control[0]));
+    expect(tree.root.findAll((n) => n.props?.accessibilityRole === 'header')).toHaveLength(0);
     expect(tree.root.findAll((n) => n.type === 'Ionicons' && n.props.name === 'water-outline')).toHaveLength(0);
+    const diary = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', 'screens', 'DiaryScreen.js'), 'utf8');
+    expect(diary).toMatch(/<SectionHeader title="Water" \/>\s*<WaterRow/);
   });
 
   test('the function is unchanged: a tap adds 250 ml and a hold adds 500 ml', () => {

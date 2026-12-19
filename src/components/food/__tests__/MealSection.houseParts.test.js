@@ -104,9 +104,10 @@ describe('the card, the chips and the add button are house parts', () => {
     const buttons = tree.root.findAllByType(Button);
     expect(buttons).toHaveLength(1);
     const add = buttons[0];
-    expect(add.props.title).toBe('Add food');
-    // RE-POINTED (kit pass on the tab roots): a row-end action is the kit's compact outlined button, not bare words.
-    expect(add.props.variant).toBe('secondary');
+    expect(add.props.title).toBe('Add');
+    // RE-POINTED (Nutrition panel pass): the meals share ONE panel, so the add action is the quiet ghost
+    // (tertiary) button, "Add" with the plus glyph; its spoken label still names the meal.
+    expect(add.props.variant).toBe('tertiary');
     expect(add.props.size).toBe('sm');
     expect(add.props.icon).toBe('add');
     expect(add.props.accessibilityLabel).toBe('Add food to Breakfast');

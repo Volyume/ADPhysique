@@ -78,9 +78,9 @@ describe('DiaryScreen food-logging tap count (§15 item 10)', () => {
       // not a log write); still exactly ONE tap, TAP_BUDGET unaffected, so
       // the regex tolerates the wrap without loosening the tap-count pin.
       expect(MEAL_SECTION_SRC).toMatch(
-        /<Button[^>]*?title="Add food"[^>]*?onPress=\{\(\) => \{ (?:haptics\.selection\(\); )?onAdd\?\.\(\); \}\}[^>]*?\/>/,
+        /<Button[^>]*?title="Add"[^>]*?onPress=\{\(\) => \{ (?:haptics\.selection\(\); )?onAdd\?\.\(\); \}\}[^>]*?\/>/,
       );
-      expect(MEAL_SECTION_SRC).toMatch(/Add food/);
+      expect(MEAL_SECTION_SRC).toMatch(/Add food to/);
     });
 
     test('TAP #1: MealSection.onAdd is connected to DiaryScreen.addFood()', () => {

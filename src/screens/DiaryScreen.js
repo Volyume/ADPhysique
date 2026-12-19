@@ -112,7 +112,6 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import NutritionSummary from '../components/food/NutritionSummary';
 import { bankingAvailableFor } from '../lib/food/remainingToday';
-import ButtonPair from '../components/ButtonPair';
 import MacroBreakdownSheet from '../components/food/MacroBreakdownSheet';
 import FoodDetailSheet from '../components/food/FoodDetailSheet';
 import EmptyState from '../components/EmptyState';
@@ -124,7 +123,7 @@ import { tabRootContentStyle } from '../components/Page';
 import Button, { SecondaryButton } from '../components/Button';
 import Type from '../components/Type';
 import Press from '../components/Press';
-import { SectionLink } from '../components/SectionHeader';
+import SectionHeader, { SectionLink } from '../components/SectionHeader';
 import Icon, { textIconScale } from '../components/Icon';
 import { NavRow, NavGroup } from '../components/NavRow';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
@@ -148,6 +147,7 @@ import { scaleMacrosAsWeighed } from '../lib/food/cookYield';
 import { deriveDiaryDayViewModel } from '../lib/food/diaryViewModel';
 import { parseLocalDay } from '../lib/dayKey';
 import { touchTarget } from '../styles/layout';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { getRecentIntakeSummary } from '../lib/food/db';
 import { WELLBEING_KEY, isCalm } from '../lib/wellbeing';
 import { deriveSafetyState, withholdsFiguresWiderChain } from '../lib/safetyState';
@@ -1878,6 +1878,7 @@ export default function DiaryScreen({ navigation, route }) {
     && Object.keys(yesterdaySlotEntries).length > 0
     && (isViewingToday || entries.length === 0);
   const showDayChips = loaded && !selectionMode;
+  const stackActions = useStackAtLargeText();
   const dateHeading = isViewingToday ? 'Today' : friendlyDate(selectedDate);
   // Item 12 (food Diary audit 2026-10-16): a day further back than yesterday
   // is already named by its date ("Tue 15 Sept"), so the line under it is not
@@ -2039,60 +2040,59 @@ export default function DiaryScreen({ navigation, route }) {
           // floating scan button (hidden below) so a food and a scan are
           // reached from the same place at every text size.
           <>
-          <ButtonPair
-            style={[styles.actionRow, showDayChips && styles.actionRowTight]}
-            primary={(
-              <Button
-                title="Log food"
-                icon="add"
-                onPress={() => { lightTap(); addFood(likelyMealSlot); }}
-                accessibilityLabel="Log food"
-              />
-            )}
-            secondary={(
-              <Button
-                title="Scan"
-                icon="barcode-outline"
-                variant="outline"
-                onPress={() => {
-                  haptics.selection();
-                  navigation.navigate('ScanBarcode', { entryDate: selectedDate, mealSlot: likelyMealSlot });
-                }}
-                accessibilityLabel="Scan barcode"
-                // D230 R16: say what the tap does before it opens the camera.
-                accessibilityHint="Opens the camera to scan a barcode."
-              />
-            )}
+          <Button
+            title="Log food"
+            icon="add"
+            onPress={() => { lightTap(); addFood(likelyMealSlot); }}
+            accessibilityLabel="Log food"
+            style={styles.actionRow}
           />
           {showDayChips ? (
-            // Owner standard 2026-12-19: the two day shortcuts that used to hide behind Day tools sit
-            // right under the one primary action as two quiet secondary buttons (not Chip: raceGuard pins no Chip here). They call the SAME handlers the
-            // sheet rows call (copyFromDate, the Meals sheet); Day tools keeps its rows. "Copy yesterday"
-            // is offered when yesterday has food, on today or on an empty day (never a future day);
-            // copying has its Undo toast and the in-flight guard in copyFromDate.
+            // One row of equal-width secondary doors under the one primary: Scan, Saved meals and, when it applies,
+            // Copy yesterday. They call the SAME handlers the sheet rows call (copyFromDate, the Meals sheet); Day
+            // tools keeps its rows. "Copy yesterday" is offered when yesterday has food, on today or on an empty
+            // day (never a future day); copying has its Undo toast and the in-flight guard in copyFromDate.
+            // At large text each takes its own line, full width.
             <View style={styles.dayChips}>
-              {showCopyYesterday ? (
+              <View style={stackActions ? styles.actionCellStacked : styles.actionCell}>
                 <Button
-                  title="Copy yesterday"
-                  icon="copy-outline"
+                  title="Scan"
+                  icon="barcode-outline"
                   variant="secondary"
                   size="sm"
-                  fullWidth={false}
-                  onPress={() => copyFromDate(shiftDate(selectedDate, -1))}
-                  accessibilityLabel="Copy everything you ate yesterday into this day"
-                  testID="diary-copy-yesterday"
+                  onPress={() => {
+                    haptics.selection();
+                    navigation.navigate('ScanBarcode', { entryDate: selectedDate, mealSlot: likelyMealSlot });
+                  }}
+                  accessibilityLabel="Scan barcode"
+                  // D230 R16: say what the tap does before it opens the camera.
+                  accessibilityHint="Opens the camera to scan a barcode."
                 />
+              </View>
+              <View style={stackActions ? styles.actionCellStacked : styles.actionCell}>
+                <Button
+                  title="Saved meals"
+                  icon="restaurant-outline"
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => { lightTap(); navigation.navigate('MyMeals', { mealSlot: likelyMealSlot, entryDate: selectedDate }); }}
+                  accessibilityLabel="Saved meals: log a meal you have saved into this day"
+                  testID="diary-saved-meals"
+                />
+              </View>
+              {showCopyYesterday ? (
+                <View style={stackActions ? styles.actionCellStacked : styles.actionCell}>
+                  <Button
+                    title="Copy yesterday"
+                    icon="copy-outline"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => copyFromDate(shiftDate(selectedDate, -1))}
+                    accessibilityLabel="Copy everything you ate yesterday into this day"
+                    testID="diary-copy-yesterday"
+                  />
+                </View>
               ) : null}
-              <Button
-                title="Saved meals"
-                icon="restaurant-outline"
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                onPress={() => { lightTap(); navigation.navigate('MyMeals', { mealSlot: likelyMealSlot, entryDate: selectedDate }); }}
-                accessibilityLabel="Saved meals: log a meal you have saved into this day"
-                testID="diary-saved-meals"
-              />
             </View>
           ) : null}
           </>
@@ -2141,13 +2141,18 @@ export default function DiaryScreen({ navigation, route }) {
                 A hold-to-select caption was removed 2026-07-13 (founder
                 order) and is not re-added: the gesture still works and its
                 once-ever key is still written on first use. */}
+            <View style={styles.section}>
+            <SectionHeader title="Meals" />
+            <NavGroup>
             {plannedCount > 0 && !selectionMode ? (
-              <PlannedMealsLine
-                count={plannedCount}
-                canMarkEaten={!isFutureDay}
-                onMarkAllEaten={handleConfirmPlanned}
-                onClear={handleClearPlanned}
-              />
+              <View style={styles.plannedLineRow}>
+                <PlannedMealsLine
+                  count={plannedCount}
+                  canMarkEaten={!isFutureDay}
+                  onMarkAllEaten={handleConfirmPlanned}
+                  onClear={handleClearPlanned}
+                />
+              </View>
             ) : null}
             {visibleSlots.map((slot, i) => (
               <View
@@ -2157,7 +2162,7 @@ export default function DiaryScreen({ navigation, route }) {
                 <AnimatedEntrance index={i}>
                   <MealSection
                     slot={slot}
-                    first={i === 0}
+                    first={i === 0 && !(plannedCount > 0 && !selectionMode)}
                     entries={entriesBySlot[slot.key] ?? []}
                     usuals={(entriesBySlot[slot.key]?.length) ? null : (slotUsuals[slot.key] ?? null)}
                     onLogUsual={(food) => onLogUsual(food, slot.key)}
@@ -2192,24 +2197,28 @@ export default function DiaryScreen({ navigation, route }) {
                 </AnimatedEntrance>
               </View>
             ))}
-            {/* D230 R11: "Add another meal", the house outline Button, so it
-                no longer shares a label with MyMeals' "Add meal" (log a saved
-                meal). It extends today's ladder by one; Day tools -> Meals
-                sets the standing number. */}
+            {/* D230 R11: "Add another meal" keeps its words (it no longer shares a label with MyMeals'
+                "Add meal", log a saved meal). It is the LAST row of the meals panel, a quiet full-width
+                action. It extends today's ladder by one; Day tools -> Meals sets the standing number. */}
             {!selectionMode ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                title="Add another meal"
-                onPress={() => { lightTap(); setAddedMeals((n) => n + 1); }}
-                style={styles.addMealRow}
-                accessibilityLabel="Add another meal"
-              />
+              <View style={styles.addMealRow}>
+                <Button
+                  variant="tertiary"
+                  size="sm"
+                  icon="add"
+                  title="Add another meal"
+                  onPress={() => { lightTap(); setAddedMeals((n) => n + 1); }}
+                  accessibilityLabel="Add another meal"
+                />
+              </View>
             ) : null}
+            </NavGroup>
+            </View>
           </>
         )}
 
+        <View style={styles.section}>
+        <SectionHeader title="Water" />
         <WaterRow
           ml={waterMl}
           targetMl={waterTargetMl}
@@ -2219,6 +2228,7 @@ export default function DiaryScreen({ navigation, route }) {
           showHint={showWaterHint}
           onDismissHint={dismissWaterHint}
         />
+        </View>
 
         {/* RE-ANCHORED 2026-09-22/23 (founder order, live screenshot of the
             Nutrition tab: the day-tools Chips read as "ugly pills... only
@@ -2240,6 +2250,8 @@ export default function DiaryScreen({ navigation, route }) {
             not a row any more (Day tools -> Copy from another day lists
             yesterday first). */}
         {loaded && !selectionMode ? (
+          <View style={styles.section}>
+          <SectionHeader title="Plan" />
           <View style={[styles.featureRows, { backgroundColor: t.colors.surface }]}>
             <FeatureRow
               icon="nutrition"
@@ -2258,6 +2270,7 @@ export default function DiaryScreen({ navigation, route }) {
                 accessibilityLabel="Plan a higher-calorie day"
               />
             ) : null}
+          </View>
           </View>
         ) : null}
 
@@ -2572,24 +2585,29 @@ const styles = StyleSheet.create({
   // the use site from the theme.
   featureRows: {
     borderRadius: redesignTokens.round.panel,
-    paddingHorizontal: redesignTokens.space.md,
+    paddingHorizontal: redesignTokens.space.lg,
     overflow: 'hidden',
-    marginTop: redesignTokens.space.md,
   },
+  // One section of the page: its heading, then ONE panel (the rule on Coach, Settings, Train and Progress).
+  section: { marginTop: redesignTokens.space.sectionGap, gap: redesignTokens.space.headingGap },
+  plannedLineRow: { paddingVertical: redesignTokens.space.sm },
   // The approved Diary's two hairline rows, Trends and Nutrition targets.
-  linkRows: { marginTop: redesignTokens.space.md },
+  linkRows: { marginTop: redesignTokens.space.sectionGap },
   // D230 R4: the house Card owns the surface, edge, radius and padding.
   offCard: {
+    marginTop: redesignTokens.space.sectionGap,
     gap: redesignTokens.space.sm,
     marginBottom: redesignTokens.space.lg,
   },
   offCardText: { marginTop: redesignTokens.space.xs },
   offCardRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: redesignTokens.space.sm, flexWrap: 'wrap' },
   // D230 R11: layout only; the house outline Button owns its look.
-  addMealRow: { alignSelf: 'flex-start', marginBottom: redesignTokens.space.md },
-  actionRow: { marginBottom: redesignTokens.space.md },
-  actionRowTight: { marginBottom: redesignTokens.space.sm },
-  dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: redesignTokens.space.sm, marginBottom: redesignTokens.space.md },
+  addMealRow: { minHeight: touchTarget.minimum, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
+  actionRow: { marginBottom: redesignTokens.space.sm },
+  dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: redesignTokens.space.sm },
+  // Equal-width cells: they share the row and wrap whole (never mid-button); at large text each is a full line.
+  actionCell: { flexGrow: 1, flexBasis: touchTarget.minimum * 2, minWidth: 0 },
+  actionCellStacked: { flexBasis: '100%' },
 });
 
 // CP-10 batch E (2026-07-10): the frozen `styles` block above stays byte-

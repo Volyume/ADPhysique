@@ -582,8 +582,11 @@ describe('Copy yesterday (F-279)', () => {
     expect(saved.length).toBeGreaterThan(0);
     expect(tree.root.findAll((n) => n.props?.testID === 'diary-copy-yesterday').length).toBeGreaterThan(0);
     const texts = textOf(tree);
-    expect(texts.indexOf('Log food')).toBeLessThan(texts.indexOf('Copy yesterday'));
-    expect(texts.indexOf('Copy yesterday')).toBeLessThan(texts.indexOf('Saved meals'));
+    // One row of equal secondary doors under the one primary: Scan, Saved meals, then Copy yesterday.
+    expect(texts.indexOf('Log food')).toBeLessThan(texts.indexOf('Scan'));
+    expect(texts.indexOf('Scan')).toBeLessThan(texts.indexOf('Saved meals'));
+    expect(texts.indexOf('Saved meals')).toBeLessThan(texts.indexOf('Copy yesterday'));
+    expect(texts.indexOf('Copy yesterday')).toBeLessThan(texts.indexOf('Meals'));
     // Source pin: it goes to the saved meals list for the viewed day and the likely meal.
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'DiaryScreen.js'), 'utf8');
     expect(src).toMatch(/navigate\('MyMeals', \{ mealSlot: likelyMealSlot, entryDate: selectedDate \}\)/);
@@ -709,7 +712,8 @@ describe('ONE offer at a time, below the tools', () => {
     dayWith({ [TODAY]: [], [shiftDate(TODAY, -1)]: [entry({ id: 'y1', entry_date: shiftDate(TODAY, -1) })] });
     const text = textOf(await mountDiary());
     expect(text).toContain(REMINDER);
-    expect(text).toContain('Add food');
+    expect(text).toContain('Meals');
+    expect(text).toContain('Add another meal');
     expect(text.indexOf('Meal builder')).toBeLessThan(text.indexOf(REMINDER));
     expect(text.indexOf('Nutrition targets')).toBeLessThan(text.indexOf(REMINDER));
   });

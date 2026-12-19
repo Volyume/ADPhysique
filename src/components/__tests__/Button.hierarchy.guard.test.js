@@ -107,7 +107,7 @@ describe('the hand-rolled fills on the reviewed screens follow the same rule', (
   test('the Nutrition scan is the shared outlined button, not a hand-rolled disc', () => {
     const diary = read('screens/DiaryScreen.js');
     expect(diary).not.toMatch(/styles\.scanFab|scanFabStyle/);
-    expect(diary).toMatch(/<Button\s+title="Scan"\s+icon="barcode-outline"\s+variant="outline"/);
+    expect(diary).toMatch(/<Button\s+title="Scan"\s+icon="barcode-outline"\s+variant="secondary"\s+size="sm"/);
   });
   test('the workout logger primaries are raised surfaces with white labels', () => {
     // D228 item 9 (monolith first cut): supPrimaryBtn and staleResume moved

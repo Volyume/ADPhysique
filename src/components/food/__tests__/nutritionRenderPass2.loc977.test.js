@@ -170,8 +170,11 @@ describe('N3: paired buttons stack at large text', () => {
 
   test('the Diary reads the shared pair, not a wrapping row of its own', () => {
     const diary = read('screens/DiaryScreen.js');
-    expect(diary).toContain("import ButtonPair from '../components/ButtonPair'");
-    expect(diary).toMatch(/<ButtonPair[\s\S]*?title="Log food"[\s\S]*?title="Scan"/);
+    // RE-POINTED (Nutrition panel pass): "Log food" is the one full-width primary; Scan, Saved meals and Copy
+    // yesterday are ONE row of equal secondary cells that stack, full width, at large text (the same switch).
+    expect(diary).toContain("import useStackAtLargeText from '../hooks/useStackAtLargeText'");
+    expect(diary).toMatch(/title="Log food"[\s\S]*?title="Scan"[\s\S]*?title="Saved meals"[\s\S]*?title="Copy yesterday"/);
+    expect(diary).toMatch(/actionCellStacked: \{ flexBasis: '100%' \}/);
     expect(diary).not.toMatch(/actionRow: \{[^}]*flexWrap/);
     expect(diary).not.toMatch(/actionGrow|actionScan/);
   });

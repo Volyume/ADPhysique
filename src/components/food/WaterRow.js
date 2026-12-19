@@ -21,7 +21,6 @@
  * the one-time hint are unchanged.
  */
 import { View, StyleSheet } from 'react-native';
-import Type from '../Type';
 import Stepper from '../Stepper';
 import HintCaption from '../HintCaption';
 import * as haptics from '../../lib/haptics';
@@ -57,7 +56,6 @@ export default function WaterRow({
   };
   return (
     <View style={[styles.waterRow, { backgroundColor: t.colors.surface }]}>
-      <Type role="label" accessibilityRole="header">Water</Type>
       <View style={styles.controlRow}>
         {/* NU-9: a hold moves a bottle (500 ml) at a time, so a full day of
             water no longer needs 12 taps; the value doubles as the target
@@ -96,8 +94,8 @@ export default function WaterRow({
 const styles = StyleSheet.create({
   waterRow: {
     borderRadius: pv.round.panel,
-    paddingHorizontal: pv.space.md,
-    paddingVertical: pv.space.sm,
+    paddingHorizontal: pv.space.lg,
+    paddingVertical: pv.space.md,
     gap: pv.space.sm,
   },
   // The control row: the buttons sit at the two edges.

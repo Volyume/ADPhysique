@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Type from '../Type';
 import { redesignTokens } from '../../styles/theme';
-import useTheme from '../../hooks/useTheme';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import Chip from '../Chip';
 import Button from '../Button';
@@ -143,7 +142,6 @@ export default function MealSection({
   figuresWithheld = false,
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
-  const t = useTheme();
   // One look for every meal: the name and "Add food" share a line, and only at large text does the button drop under the name.
   const stackHeader = useStackAtLargeText();
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
@@ -227,7 +225,7 @@ export default function MealSection({
     : null;
   const detailLine = [oldNames.length ? `Includes ${oldNames.join(' and ')}` : null, subtotalText].filter(Boolean).join(' \u00b7 ');
   return (
-    <View style={[styles.meal, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.borderSubtle }]}>
+    <View style={[styles.meal, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: pv.color.lineInPanel }]}>
       <View style={[styles.header, !stackHeader && styles.headerOneLine]}>
         {/* D230 R16: the meal name is a heading, so the screen-reader
             heading rotor walks the Diary meal by meal. */}
@@ -250,10 +248,10 @@ export default function MealSection({
             (DiaryScreen.foodLogTapCount.guard.test.js). */}
         {showActionHub ? (
           <Button
-            variant="secondary"
+            variant="tertiary"
             size="sm"
             fullWidth={false}
-            title="Add food"
+            title="Add"
             icon="add"
             onPress={() => { haptics.selection(); onAdd?.(); }}
             accessibilityLabel={`Add food to ${slot.label}`}
@@ -372,7 +370,7 @@ const styles = StyleSheet.create({
   titleBlock: { flexShrink: 1, minWidth: 0, paddingVertical: pv.space.sm },
   // Tabular figures for the meal's kcal and protein totals (D230 4.3, pinned by numerals.p107.guard.test.js).
   detail: { marginTop: pv.space.xs / 2, fontVariant: ['tabular-nums'] },
-  addFood: { flexShrink: 0 },
+  addFood: { flexShrink: 0, minHeight: pv.hit.min },
   // One-tap "usuals" chips: a quiet wrap of the foods most logged into this
   // slot, between the header and the foods. Each is the house Chip at the
   // platform touch target (D230 R4, R16).
