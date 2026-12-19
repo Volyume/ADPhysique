@@ -42,7 +42,7 @@
  * its own "Last" line under it), the same rule as SetRow.
  *
  * Every row stays visible (LOC-1016, L2): the approved frame keeps each logged
- * set on the page and marks a record only with the row's own "Personal best"
+ * set on the page and marks a record only with the row's own personal best
  * marker, so no fold hides logged rows behind a count line.
  */
 import React from 'react';

@@ -455,7 +455,7 @@ async function clearLoggedSets(seed) {
     await database.deleteWorkoutSet(seed.userId, set.id);
   }
 }
-const INTERACT_CLEANUP = { logOneMoreSet: clearLoggedSets, warmupAmongRows: clearLoggedSets, logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, typeAndLogCompanionSet: clearLoggedSets, showSuggestionToast: clearLoggedSets };
+const INTERACT_CLEANUP = { logOneMoreSet: clearLoggedSets, warmupAmongRows: clearLoggedSets, logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, typeAndLogCompanionSet: clearLoggedSets, showUndoToast: clearLoggedSets, somethingLeft: clearLoggedSets };
 const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks, progressScans: clearProgressScans, earlyOffDay: clearEarlyCheckin, earlyDayLate: clearEarlyCheckin, earlyFirstWeek: clearEarlyCheckin, earlyFewWeights: clearEarlyCheckin, noCoachHistory: clearNoCoachHistory, noReviewsFewWeights: clearNoReviewsEarly, noReviewsFirstWeek: clearNoReviewsEarly, noReviewsPlain: clearNoCoachHistory };
 // LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
 // isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
@@ -621,34 +621,21 @@ const settle = () => ENV.TestRenderer.act(async () => {
   }
 });
 async function logPersonalBest(tree) {
-  // The logger's first tap on numbers it filled in only confirms them ("These numbers are a suggestion. Tap
-  // again to log them", LOC-860 F-180), so the set is logged by the second tap, on the button as it is then.
-  // The first match is the CheckButton the set row draws; its onPress is the screen's own.
-  for (const tap of ['confirm the suggested numbers', 'log the set']) {
-    const buttons = pressAll(tree, 'volyume-btn-complete-set');
-    if (!buttons.length) throw new Error(`logPersonalBest: no "Log set" button (testID volyume-btn-complete-set) to ${tap}`);
-    // eslint-disable-next-line no-await-in-loop
-    await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
-    // eslint-disable-next-line no-await-in-loop
-    await settle();
-    // The toasts are one at a time, first in first out (Toast.js): the suggestion toast the first tap raised
-    // would hold the personal-best one in the queue for its 2.5 s. The person taps it away; so does the step,
-    // on the toast's own dismiss control, and waits for its leave to finish (the provider's 240 ms fallback).
-    const dismiss = tree.root.findAll((n) => typeof n.props.accessibilityLabel === 'string'
-      && n.props.accessibilityLabel.startsWith('Dismiss notification') && typeof n.props.onPress === 'function');
-    if (tap === 'confirm the suggested numbers' && dismiss.length) {
-      // eslint-disable-next-line no-await-in-loop
-      await ENV.TestRenderer.act(async () => { await dismiss[0].props.onPress(); await new Promise((r) => setTimeout(r, 400)); });
-      // eslint-disable-next-line no-await-in-loop
-      await settle();
-    }
-  }
+  // Owner order 19 Dec 2026: one tap logs the numbers the logger filled in (it used to take two, the first only
+  // confirming them with a "These numbers are a suggestion" toast, LOC-860 F-180). The old second tap found no Log set
+  // button once the exercise was done, which failed this frame. The first match is the CheckButton the set row draws;
+  // its onPress is the screen's own.
+  const buttons = pressAll(tree, 'volyume-btn-complete-set');
+  if (!buttons.length) throw new Error('logPersonalBest: no "Log set" button (testID volyume-btn-complete-set) to log the set');
+  await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+  await settle();
   const texts = JSON.stringify(tree.toJSON());
-  // The record's one signal is the row's "Personal best" marker. The "New personal best" toast is raised only when it
-  // carries Share (a saved video of the set, ActiveWorkoutScreen noteRecord), and the persona has none, so the toast is
-  // not part of this state (LOC-1100: it was the harness's stale expectation that failed this frame).
-  for (const want of ['Personal best']) {
-    if (!texts.includes(want)) throw new Error(`logPersonalBest: the logged set drew no "${want}" (the row's "Personal best" marker is the state this variant renders)`);
+  // The record's one signal is the row's personal best marker ("PB" in the Last column, "Personal best" under the row at
+  // large text; testID volyume-record-flag either way). The "New personal best" toast is raised only when it carries
+  // Share (a saved video of the set, ActiveWorkoutScreen noteRecord), and the persona has none, so the toast is not part
+  // of this state (LOC-1100: it was the harness's stale expectation that failed this frame).
+  for (const want of ['"volyume-record-flag"']) {
+    if (!texts.includes(want)) throw new Error(`logPersonalBest: the logged set drew no ${want} (the row's personal best marker is the state this variant renders)`);
   }
 }
 // LOC-1162: the logger on Barbell Bench Press with a heavier set typed in and logged: the open set's weight and reps
@@ -684,7 +671,7 @@ async function typeAndLogSet(tree, weightText, repsText, { expectMarker }) {
     await settle();
   }
   const texts = JSON.stringify(tree.toJSON());
-  if (expectMarker && !texts.includes('Personal best')) {
+  if (expectMarker && !texts.includes('"volyume-record-flag"')) {
     const leaves = []; const walk = (n) => { if (typeof n === 'string') leaves.push(n); else if (n && n.children) n.children.forEach(walk); }; walk(tree.toJSON());
     throw new Error(`typeAndLogPersonalBest: the logged set drew no "Personal best" marker :: ${leaves.join('|').slice(0, 900)}`);
   }
@@ -705,15 +692,42 @@ async function scanResolving(tree) {
   await settle();
   if (!JSON.stringify(tree.toJSON()).includes('Looking it up')) throw new Error('scanResolving: the screen did not draw "Looking it up"');
 }
-// LOC-1100 (defect 15): the logger with a real toast showing. The first tap on numbers the screen suggested only
-// raises "These numbers are a suggestion..." (a toast); the step leaves it on screen so the picture shows where a toast
-// sits against the rest card and Previous / Next exercise.
-async function showSuggestionToast(tree) {
-  const buttons = pressAll(tree, 'volyume-btn-complete-set');
-  if (!buttons.length) throw new Error('showSuggestionToast: no "Log set" button (testID volyume-btn-complete-set)');
-  await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+// LOC-1100 (defect 15): the logger with a real toast showing. RE-POINTED (19 Dec 2026): the "These numbers are a
+// suggestion" toast is gone (owner order: one tap logs a suggested set), which is why this frame failed. The toast here is
+// the app's own "Set removed" undo toast, raised by removing a set still to come through its row sheet (the screen's
+// own removePendingRow), so the picture still shows where a toast sits against the rest card and Previous / Next.
+async function showUndoToast(tree) {
+  await pendingRowSheet(tree);
+  const remove = pressAll(tree, 'volyume-setrow-sheet-remove');
+  if (!remove.length) throw new Error('showUndoToast: no Remove set row in the row sheet');
+  await ENV.TestRenderer.act(async () => { await remove[0].props.onPress(); await new Promise((r) => setTimeout(r, 50)); });
   await settle();
-  if (!JSON.stringify(tree.toJSON()).includes('These numbers are a suggestion')) throw new Error('showSuggestionToast: no toast is showing');
+  if (!JSON.stringify(tree.toJSON()).includes('Set removed')) throw new Error('showUndoToast: no toast is showing');
+}
+// Owner review on the phone, 19 Dec 2026: the warm-up actions are the first rows of the exercise's More sheet (the header
+// is a six-cell toolbar), so the steps open More (the toolbar's sixth cell) to reach them. A row closes the sheet; a
+// look-only check closes it through the sheet's own onClose.
+async function openMore(tree, why = 'openMore') {
+  const more = pressAll(tree, 'volyume-section-more');
+  if (!more.length) throw new Error(`${why}: no More cell (testID volyume-section-more)`);
+  await ENV.TestRenderer.act(async () => { await more[0].props.onPress(); });
+  await settle();
+}
+async function closeMore(tree) {
+  const sheet = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && n.props.visible === true && typeof n.props.onClose === 'function');
+  if (!sheet.length) return;
+  await ENV.TestRenderer.act(async () => { sheet[0].props.onClose(); });
+  await settle();
+}
+async function moreHas(tree, testID) {
+  await openMore(tree);
+  const has = pressAll(tree, testID).length > 0;
+  await closeMore(tree);
+  return has;
+}
+async function pressInMore(tree, testID, why) {
+  await openMore(tree, why);
+  await press1(tree, testID, why);
 }
 // LOC-1170: the logger with the warm-up ramp queued. Taps the screen's own "Add warm-up sets", so the row of actions under
 // the table also draws "Skip warm-ups". A step that finds no such control fails loudly.
@@ -728,13 +742,16 @@ async function queueWarmups(tree) {
   await settle();
   const find = () => tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string'
     && n.props.accessibilityLabel.startsWith('Add warm-up sets before') && typeof n.props.onPress === 'function');
+  await openMore(tree, 'queueWarmups');
   // A ramp already lined up (the logger restores the exercise's saved draft) leaves nothing to add: the state is reached.
   if (!find().length && !pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('queueWarmups: no "Add warm-up sets" control on this exercise');
   if (find().length) {
     await ENV.TestRenderer.act(async () => { await find()[0].props.onPress(); });
     await settle();
+  } else {
+    await closeMore(tree);
   }
-  if (!pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('queueWarmups: no "Skip warm-ups" after the ramp was queued');
+  if (!(await moreHas(tree, 'volyume-btn-skip-warmups'))) throw new Error('queueWarmups: no "Skip warm-ups" after the ramp was queued');
 }
 // LOC-1197 (R116, R250): the warm-up ramp is queued, then the person flips the entry to Working (the set type picker's
 // own option) and logs a working set with the ramp outstanding. The warm-ups stay: the next one loads as the entry.
@@ -756,40 +773,39 @@ async function logWorkingSetWithWarmupsOutstanding(tree, afterQueued) {
   if (!working.length) throw new Error('warmups after working set: no Working option in the set type picker');
   await ENV.TestRenderer.act(async () => { await working[0].props.onPress(); });
   await settle();
-  // the first tap on numbers the screen filled in only confirms them; the second logs the set
-  for (let tap = 0; tap < 2; tap += 1) {
+  // Owner order 19 Dec 2026: one tap logs the numbers the screen filled in (it used to take two, the first only
+  // confirming them). The old second tap logged a second set, which on a superset logged the partner's set and jumped
+  // back, so the warmups-superset frame never saw the jump.
+  {
     const buttons = pressAll(tree, 'volyume-btn-complete-set');
     if (!buttons.length) throw new Error('warmups after working set: no Log set button');
-    // eslint-disable-next-line no-await-in-loop
     await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
-    // eslint-disable-next-line no-await-in-loop
     await settle();
   }
-  if (!pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups after working set: Skip warm-ups is gone, the ramp was dropped');
+  if (!(await moreHas(tree, 'volyume-btn-skip-warmups'))) throw new Error('warmups after working set: Skip warm-ups is gone, the ramp was dropped');
 }
 // (a) the picture is taken here: the warm-up is the entry, the rest still lined up, Skip warm-ups under the table.
 const warmupsAfterWorking = logWorkingSetWithWarmupsOutstanding;
 // (b) every outstanding warm-up logged in turn: the working entry comes back and Skip warm-ups is gone.
 async function warmupsLastLogged(tree) {
   await logWorkingSetWithWarmupsOutstanding(tree);
-  for (let guard = 0; guard < 8 && pressAll(tree, 'volyume-btn-skip-warmups').length; guard += 1) {
-    for (let tap = 0; tap < 2; tap += 1) {
-      const buttons = pressAll(tree, 'volyume-btn-complete-set');
-      if (!buttons.length) throw new Error('warmups last logged: no Log set button');
-      // eslint-disable-next-line no-await-in-loop
-      await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
-      // eslint-disable-next-line no-await-in-loop
-      await settle();
-    }
+  // eslint-disable-next-line no-await-in-loop
+  for (let guard = 0; guard < 8 && (await moreHas(tree, 'volyume-btn-skip-warmups')); guard += 1) {
+    // one tap logs (owner order 19 Dec 2026)
+    const buttons = pressAll(tree, 'volyume-btn-complete-set');
+    if (!buttons.length) throw new Error('warmups last logged: no Log set button');
+    // eslint-disable-next-line no-await-in-loop
+    await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+    // eslint-disable-next-line no-await-in-loop
+    await settle();
   }
-  if (pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups last logged: warm-ups still outstanding after logging them all');
+  if (await moreHas(tree, 'volyume-btn-skip-warmups')) throw new Error('warmups last logged: warm-ups still outstanding after logging them all');
 }
 // (c) Skip warm-ups tapped with warm-ups outstanding after a working set.
 async function warmupsSkipped(tree) {
   await logWorkingSetWithWarmupsOutstanding(tree);
-  await ENV.TestRenderer.act(async () => { await pressAll(tree, 'volyume-btn-skip-warmups')[0].props.onPress(); });
-  await settle();
-  if (pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups skipped: Skip warm-ups is still drawn');
+  await pressInMore(tree, 'volyume-btn-skip-warmups', 'warmupsSkipped');
+  if (await moreHas(tree, 'volyume-btn-skip-warmups')) throw new Error('warmups skipped: Skip warm-ups is still drawn');
 }
 // (d) a superset: A and the next exercise share a group; the working set on A jumps to the partner; back on A the
 // warm-up entry and the rest of the ramp are there.
@@ -820,7 +836,7 @@ async function warmupsSuperset(tree) {
     await ENV.TestRenderer.act(async () => { await headsUp()[0].props.onPrimary(); });
     await settle();
   }
-  if (!pressAll(tree, 'volyume-btn-skip-warmups').length) throw new Error('warmups superset: back on the first exercise the warm-ups are gone');
+  if (!(await moreHas(tree, 'volyume-btn-skip-warmups'))) throw new Error('warmups superset: back on the first exercise the warm-ups are gone');
 }
 // LOC-1086: the workout summary with a toast showing. Taps the screen's own "Save this workout to reuse", then
 // confirms the name sheet it opens (its onConfirm), so the app's own "saved to Saved workouts" toast is on screen.
@@ -855,11 +871,8 @@ async function pendingRowSheet(tree) {
   await settle();
 }
 async function logOneMoreSet(tree) {
-  // the first tap on numbers the screen filled in only confirms them; the second logs the set
-  for (let tap = 0; tap < 2; tap += 1) {
-    // eslint-disable-next-line no-await-in-loop
-    await press1(tree, 'volyume-btn-complete-set', 'logOneMoreSet');
-  }
+  // Owner order 19 Dec 2026: one tap logs the numbers the screen filled in (it used to take two).
+  await press1(tree, 'volyume-btn-complete-set', 'logOneMoreSet');
 }
 async function queueWarmupsIsolation(tree) {
   await ENV.TestRenderer.act(async () => {
@@ -868,11 +881,28 @@ async function queueWarmupsIsolation(tree) {
     }));
   });
   await settle();
-  await press1(tree, 'volyume-btn-add-warmups', 'queueWarmupsIsolation');
+  await pressInMore(tree, 'volyume-btn-add-warmups', 'queueWarmupsIsolation');
 }
 async function warmupsAddAnother(tree) {
   await queueWarmupsIsolation(tree);
-  await press1(tree, 'volyume-btn-add-warmups', 'warmupsAddAnother');
+  await pressInMore(tree, 'volyume-btn-add-warmups', 'warmupsAddAnother');
+}
+// Owner review on the phone, 19 Dec 2026: the rest panel with Adjust open: -15 s, +15 s, Skip and Rest length.
+const openRestAdjust = (tree) => press1(tree, 'volyume-rest-adjust', 'openRestAdjust');
+// The app's own "Something left" dialog (AppAlert, rebuilt on the kit Button): on the last exercise, every set is logged
+// through the screen's own check while earlier exercises are untouched, so the screen raises the dialog itself. The
+// variant mounts AppAlertHost (`alertHost`), as App.js does above every screen.
+async function somethingLeft(tree) {
+  const shown = () => JSON.stringify(tree.toJSON()).includes('Something left');
+  for (let tap = 0; tap < 16 && !shown(); tap += 1) {
+    const buttons = pressAll(tree, 'volyume-btn-complete-set');
+    if (!buttons.length) break;
+    // eslint-disable-next-line no-await-in-loop
+    await ENV.TestRenderer.act(async () => { await buttons[0].props.onPress(); });
+    // eslint-disable-next-line no-await-in-loop
+    await settle();
+  }
+  if (!shown()) throw new Error('somethingLeft: the "Something left" dialog did not show after logging the last exercise');
 }
 async function warmupAmongRows(tree) {
   await queueWarmups(tree);
@@ -884,7 +914,7 @@ async function oneExerciseWorkout(tree) {
   });
   await settle();
 }
-const VARIANT_INTERACT = { openExercisesSheet, openMoreSheet, nextRowSheet, pendingRowSheet, logOneMoreSet, queueWarmupsIsolation, warmupsAddAnother, warmupAmongRows, oneExerciseWorkout, queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showSuggestionToast, saveSummaryTemplate };
+const VARIANT_INTERACT = { openRestAdjust, somethingLeft, openExercisesSheet, openMoreSheet, nextRowSheet, pendingRowSheet, logOneMoreSet, queueWarmupsIsolation, warmupsAddAnother, warmupAmongRows, oneExerciseWorkout, queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showUndoToast, saveSummaryTemplate };
 
 // LOC-1162: a phone-height picture (a first view, or the view scrolled to the end) instead of one full-length
 // page. PAPER_RENDER_PHONE_HEIGHT (the phone's height in CSS px, 640 to 1000) turns it on for a variant that sets
@@ -1015,12 +1045,16 @@ async function processScreen(config, seed, theme, variant = {}) {
     const Screen = config.mount ? config.mount() : require(`../../src/screens/${config.name}`).default;
     const tabBar = variant.tabBar !== undefined ? variant.tabBar : config.tabBar;
     const tabBarEl = tabBar ? buildTabBarElement(tabBar.index, tabBar.nested) : null;
+    // `alertHost`: the app's one AppAlertHost (App.js mounts it above every screen), for a variant that shows a dialog.
+    const extraEl = variant.alertHost
+      ? ENV.React.createElement(ENV.React.Fragment, {}, tabBarEl, ENV.React.createElement(require('../../src/components/AppAlert').AppAlertHost))
+      : tabBarEl;
 
     const rawParams = variant.params !== undefined ? variant.params : (config.params || {});
     // A journey variant's params are what the logger itself sent when its control was tapped (journeyParams).
     const params = typeof rawParams === 'function' ? await rawParams(seed) : rawParams;
     global.__PAPER_RENDER_REAL_TOAST__ = !!variant.realToast;
-    const mounted = await mountScreen(Screen, { Screen, params, extra: tabBarEl, routeName: variant.route || config.route, behind: variant.behind });
+    const mounted = await mountScreen(Screen, { Screen, params, extra: extraEl, routeName: variant.route || config.route, behind: variant.behind });
     tree = mounted.tree;
     const { errors } = mounted;
     if (!tree) { entry.error = `mount produced no tree${errors.length ? `: ${errors.join(' | ')}` : ''}`; return entry; }
@@ -1516,7 +1550,7 @@ test('seed the persona and paper-render every registered screen in dark theme', 
         seed, A11Y.prefs.theme,
         {
           suffix: `-${v.suffix}`, params: v.params === 'journey' ? journeyParams : v.params, prepare, behind: v.behind, viewport: !!v.viewport, tabBar: v.tabBar, note: v.note,
-          interact: VARIANT_INTERACT[v.interactKey], realToast: !!v.realToast, storeOverride: v.storeOverride,
+          interact: VARIANT_INTERACT[v.interactKey], realToast: !!v.realToast, alertHost: !!v.alertHost, storeOverride: v.storeOverride,
         },
       ));
     }

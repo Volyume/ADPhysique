@@ -157,15 +157,15 @@ describe('the approved logger: secondary actions are organised, not crowded', ()
   // sheet, whose own rows include Rest timer. There is no second menu and no "More options" row.
   // RE-PINNED (owner review on the phone, 19 Dec 2026): the Rest timer and Remove set rows left the overflow (a running
   // rest is adjusted on the rest panel; a set still to come is removed by its swipe or row sheet). The sheet is still ONE
-  // level and keeps its own rows, Rest length among them.
+  // level and keeps its own rows. Rest length left it too (19 Dec 2026): the rest panel is rest's one home.
   test('the overflow is one level, without Rest timer or Remove set; Previous exercise is a card button, only after the first exercise', async () => {
     await withScreen({}, async (tree) => {
       for (const id of ['volyume-btn-extra-set', 'volyume-menu-swap', 'volyume-tool-notes', 'volyume-tool-guide', 'volyume-section-more']) {
         expect(anyId(tree, id)).toBeTruthy();
       }
-      // RE-PINNED (owner order, 19 Dec 2026: no duplicated doors): the strip cells open History and Records, so a full
-      // strip leaves no History or Records button on the bar.
-      for (const id of ['volyume-tool-history', 'volyume-tool-records']) expect(anyId(tree, id)).toBeUndefined();
+      // RE-PINNED (owner review on the phone, 19 Dec 2026, "you got rid of history and records"): History and Records are
+      // always toolbar cells; the strip cells are read-outs.
+      for (const id of ['volyume-tool-history', 'volyume-tool-records']) expect(anyId(tree, id)).toBeTruthy();
       expect(anyId(tree, 'volyume-btn-previous-exercise')).toBeUndefined();
       await flush(() => byId(tree, 'volyume-section-more').props.onPress());
       expect(anyId(tree, 'volyume-tool-rest')).toBeUndefined();
@@ -173,7 +173,10 @@ describe('the approved logger: secondary actions are organised, not crowded', ()
       expect(JSON.stringify(tree.toJSON())).not.toContain('"children":["Swap exercise"]');
       expect(anyId(tree, 'volyume-menu-swap')).toBeTruthy();
       expect(anyId(tree, 'volyume-btn-remove-set')).toBeUndefined();
-      expect(hosts(tree, (p) => p.accessibilityLabel === 'Rest length for Incline Machine Press').length).toBeGreaterThan(0);
+      // RE-PINNED (owner review on the phone, 19 Dec 2026, "Why have we got rest under more"): Rest length left the sheet;
+      // the rest panel is its one home.
+      expect(hosts(tree, (p) => p.accessibilityLabel === 'Rest length for Incline Machine Press')).toHaveLength(0);
+      expect(anyId(tree, 'volyume-rest-length')).toBeTruthy();
       for (const id of ['volyume-menu-more', 'volyume-menu-previous', 'volyume-menu-warmups', 'volyume-menu-add-set', 'volyume-menu-info']) {
         expect(anyId(tree, id)).toBeUndefined();
       }
@@ -193,13 +196,17 @@ describe('the approved logger: secondary actions are organised, not crowded', ()
     });
   });
 
-  test('the close control opens the leave sheet: Skip, Minimise, Finish now, Discard', async () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026: no second door to the same action): Skip this exercise left the
+  // sheet (Next exercise does that); the sheet is "Leave workout".
+  test('the close control opens the Leave workout sheet: Minimise, Finish workout now, Discard workout', async () => {
     await withScreen({}, async (tree) => {
       await flush(() => byId(tree, 'volyume-workout-close').props.onPress());
-      for (const id of ['volyume-leave-skip', 'volyume-leave-minimise', 'volyume-leave-finish', 'volyume-leave-discard']) {
+      for (const id of ['volyume-leave-minimise', 'volyume-leave-finish', 'volyume-leave-discard']) {
         expect(anyId(tree, id)).toBeTruthy();
       }
-      expect(pageText(tree)).toMatch(/Move on to Seated Leg Curl\./);
+      expect(anyId(tree, 'volyume-leave-skip')).toBeUndefined();
+      expect(pageText(tree)).toMatch(/Leave workout/);
+      expect(pageText(tree)).not.toMatch(/Move on to Seated Leg Curl\./);
     });
   });
 });

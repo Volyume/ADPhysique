@@ -65,7 +65,7 @@ describe('jump is jump: tapping another exercise never skips, reorders or advanc
     expect(fn).not.toContain('handleNextExercise');
   });
 
-  test('the Exercises sheet rows tap into handleJumpToExercise; the exercise menu and overflow sheet reach the existing reorder sheet', () => {
+  test('the Exercises sheet rows tap into handleJumpToExercise; the same sheet is the one place to reorder and add', () => {
     // RE-PINNED (LOC-863, piece 6): the navigator is now the Exercises sheet
     // (opened from the position control in the top bar); its row tap is the
     // jump handler. The one order-changing path is still the overflow sheet's
@@ -73,15 +73,17 @@ describe('jump is jump: tapping another exercise never skips, reorders or advanc
     // options" row (handleOpenOverflow).
     expect(SRC).toContain('onJump={handleJumpToExercise}');
     expect(SRC).toContain('onExercises={() => { Keyboard.dismiss(); setShowExercisesSheet(true); }}');
-    expect(LOGGER_SHEETS).toContain('onPress: it.current ? undefined : () => onJump(it.index),');
+    // RE-PINNED (19 Dec 2026): the Reorder sheet merged into the Exercises sheet; a row's tap closes the sheet, then jumps.
+    expect(LOGGER_SHEETS).toContain('if (!it.current) setTimeout(() => onJump(it.index), 0);');
     // RE-PINNED (LOC-1100): the overflow is ONE level. The icon opens the overflow sheet itself (handleOpenOverflow);
     // there is no second menu with a "More options" row in front of it.
     // RE-PINNED (slice 1, 2026-12-18): "More" under the table opens it; the header's bare icon is gone.
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the last button of the header's action bar.
-    expect(SRC).toContain("onPress: handleOpenOverflow, testID: 'volyume-section-more'");
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the sixth cell of the header's toolbar.
+    expect(SRC).toContain('onMore={handleOpenOverflow}');
     expect(SRC).not.toContain("label: 'More options'");
-    expect(SHEETS).toContain('onPress={() => { setShowOverflow(false); setShowReorderSheet(true); }}');
-    // Jumping is the only thing the sheet does with a row: it never reorders.
+    // The More sheet no longer carries a Reorder exercises row: the Exercises sheet is the one place.
+    expect(SHEETS).not.toContain('setShowReorderSheet');
+    // The sheet never writes the workout itself: reordering goes through the screen's handlers, a tap only jumps.
     expect(LOGGER_SHEETS).not.toMatch(/setWorkoutExercises|handleReorder|_timeCrunchSkipped/);
     expect(SRC).not.toContain('<WorkoutOutline');
   });
@@ -115,10 +117,11 @@ describe('one workout surface: the outline navigator keeps every exercise reacha
     expect(SRC).not.toContain('collapsedSectionsAfter');
     expect(SRC).toContain('const exerciseSheetItems = outlineItemsShown.map((item, i) => ({');
     expect(SRC).toMatch(/<ExercisesSheet[\s\S]*?items=\{exerciseSheetItems\}\s*onJump=\{handleJumpToExercise\}/);
-    expect(LOGGER_SHEETS).toContain('const rows = items.map((it) => {');
-    // The top bar's position control is the way in.
+    expect(LOGGER_SHEETS).toContain('const infoFor = new Map(entries.map((e, i) => [e, items[i]]));');
+    // The top bar's position bar and its list control (the end of the bar, on every exercise) are the ways in.
     expect(TOP_BAR).toContain('testID="volyume-exercise-position"');
-    expect(TOP_BAR).toMatch(/onPress=\{onExercises\}/);
+    expect(TOP_BAR).toContain('testID="volyume-top-exercises"');
+    expect(TOP_BAR.match(/onPress=\{onExercises\}/g)).toHaveLength(2);
     // The horizontal pill strip stays retired, and so does the phase-2
     // card-per-exercise list.
     expect(SRC).not.toContain('<ExerciseNav');
@@ -188,9 +191,12 @@ describe('the continuous set sequence: completed above, active entry, upcoming b
 
 describe('the reorder engine is the untouched block-aware sheet', () => {
   test('DragReorderList + swapAdjacentBlocks + index re-pointing all remain', () => {
-    expect(SHEETS).toContain('<DragReorderList');
-    expect(SHEETS).toContain('onReorder={handleReorderWorkoutExercises}');
-    expect(SHEETS).toContain('getGroupId={(e) => e.supersetGroupId ?? null}');
+    // RE-PINNED (19 Dec 2026): the list lives in the Exercises sheet (LoggerSheets.js), handed the same handlers.
+    expect(LOGGER_SHEETS).toContain('<DragReorderList');
+    expect(LOGGER_SHEETS).toContain('onReorder={onReorder}');
+    expect(LOGGER_SHEETS).toContain('getGroupId={groupOf}');
+    expect(LOGGER_SHEETS).toContain("const groupOf = (e) => e?.supersetGroupId ?? null;");
+    expect(SRC).toMatch(/<ExercisesSheet[\s\S]*?onReorder=\{handleReorderWorkoutExercises\}/);
     const fn = SRC.match(/function handleReorderWorkoutExercises\(nextExercises\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
     expect(fn).toContain('const movedEntry = workoutExercises[currentExerciseIndex];');
     expect(fn).toContain('const newIndex = nextExercises.indexOf(movedEntry);');

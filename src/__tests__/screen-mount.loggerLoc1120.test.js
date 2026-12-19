@@ -29,6 +29,10 @@ async function actFlush(fn) {
 }
 const host = (tree, id) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === id)[0];
 const pressable = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
+// RE-POINTED (owner review on the phone, 19 Dec 2026): the warm-up actions are the first rows of the More sheet (the
+// header is a six-cell toolbar); a test opens More, the toolbar's sixth cell, to reach them. A row closes the sheet.
+const openMore = (tree) => actFlush(() => pressable(tree, 'volyume-section-more').props.onPress());
+const closeMore = (tree) => actFlush(() => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && typeof n.props.onClose === 'function')[0].props.onClose());
 const pressableByLabel = (tree, test) => tree.root.findAll(
   (n) => n.props && typeof n.props.onPress === 'function' && typeof n.props.accessibilityLabel === 'string' && test(n.props.accessibilityLabel),
 )[0];
@@ -98,14 +102,18 @@ describe('LOC-1120: the logger conforms to the owner rows it was audited against
   test('R116: Skip warm-ups drops the lined-up ramp and gives the working entry back, logging nothing', async () => {
     await withMountedLogger('exL1', async ({ tree, calls }) => {
       expect(wellValue(tree, 'weight')).toBe('80');
+      await openMore(tree);
       expect(pressable(tree, 'volyume-btn-skip-warmups')).toBeUndefined();
       await actFlush(() => pressableByLabel(tree, (l) => /^Add warm-up sets before /.test(l)).props.onPress());
       // The first warm-up is the entry (lighter than the working 80) and the skip control is there.
       expect(Number(wellValue(tree, 'weight'))).toBeLessThan(80);
+      await openMore(tree);
       expect(pressable(tree, 'volyume-btn-skip-warmups')).toBeDefined();
       await actFlush(() => pressable(tree, 'volyume-btn-skip-warmups').props.onPress());
       expect(wellValue(tree, 'weight')).toBe('80');
+      await openMore(tree);
       expect(pressable(tree, 'volyume-btn-skip-warmups')).toBeUndefined();
+      await closeMore(tree);
       expect(calls).toHaveLength(0);
       // The next log is a working set, not a warm-up.
       // Owner order 19 Dec 2026: one tap logs the suggested working entry (was two, with the F-180 confirming tap).

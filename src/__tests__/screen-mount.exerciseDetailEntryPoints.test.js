@@ -43,6 +43,7 @@ async function actFlush(fn) {
 const hosts = (tree, pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
 const byId = (tree, id) => hosts(tree, (p) => p.testID === id && typeof p.onPress === 'function')[0];
 const anyId = (tree, id) => hosts(tree, (p) => p.testID === id)[0];
+const inside = (node, pred) => node.findAll((n) => typeof n.type === 'string' && pred(n.props || {}));
 const allText = (node, out = []) => {
   if (node == null) return out;
   if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return out; }
@@ -106,23 +107,21 @@ async function withLogger(run, { older = [] } = {}) {
   }
 }
 
-describe('the three labelled buttons and the name', () => {
-  // RE-PINNED (owner order, 19 Dec 2026: no duplicated doors): with the strip drawn, its Today/Last session cell is the
-  // door to History and its Best cell the door to Records, so the action bar draws neither button.
-  test('Guide is a button; History and Records are the strip cells, not bar buttons; each pushes the exercise detail on its tab; the name opens the Guide', async () => {
+describe('the toolbar doors and the plain name', () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026: "you got rid of history and records", and no duplicated doors):
+  // Guide, History and Records are always toolbar cells, the one door each; the strip is read-only and the name is
+  // plain text.
+  test('Guide, History and Records are toolbar cells that push the exercise detail on their tab; the name is plain text', async () => {
     await withLogger(async ({ tree, navigation }) => {
-      expect(anyId(tree, 'volyume-tool-history')).toBeUndefined();
-      expect(anyId(tree, 'volyume-tool-records')).toBeUndefined();
       await actFlush(() => byId(tree, 'volyume-tool-guide').props.onPress());
-      await actFlush(() => byId(tree, 'volyume-strip-best').props.onPress());
-      await actFlush(() => byId(tree, 'volyume-strip-estimate').props.onPress());
+      await actFlush(() => byId(tree, 'volyume-tool-history').props.onPress());
+      await actFlush(() => byId(tree, 'volyume-tool-records').props.onPress());
       const calls = navigation.navigate.mock.calls.filter((c) => c[0] === 'WorkoutExerciseDetail');
       expect(calls.map((c) => c[1].tab)).toEqual(['guide', 'history', 'records']);
       for (const c of calls) expect(c[1]).toMatchObject({ exerciseId: 'exDetail', exerciseName: 'Bench Press' });
-      navigation.navigate.mockClear();
-      const nameTap = hosts(tree, (p) => p.accessibilityLabel === 'Bench Press. Exercise guide' && typeof p.onPress === 'function')[0];
-      await actFlush(() => nameTap.props.onPress());
-      expect(navigation.navigate).toHaveBeenCalledWith('WorkoutExerciseDetail', expect.objectContaining({ tab: 'guide', exerciseId: 'exDetail' }));
+      // The name is not a door: nothing pressable carries it.
+      expect(hosts(tree, (p) => /Bench Press\. Exercise guide/.test(p.accessibilityLabel || '') && typeof p.onPress === 'function')).toHaveLength(0);
+      expect(inside(anyId(tree, 'volyume-section-name'), (p) => typeof p.onPress === 'function')).toHaveLength(0);
     });
   });
 
@@ -130,26 +129,28 @@ describe('the three labelled buttons and the name', () => {
     await withLogger(async ({ tree }) => {
       await actFlush(() => byId(tree, 'volyume-section-more').props.onPress());
       for (const id of ['volyume-menu-info', 'volyume-menu-add-set']) expect(anyId(tree, id)).toBeUndefined();
-      // RE-PINNED (owner review on the phone, 19 Dec 2026): Notes and Swap are action bar buttons, Add set closes the table.
+      // RE-PINNED (owner review on the phone, 19 Dec 2026): Notes and Swap are toolbar cells, Add set closes the table.
       for (const id of ['volyume-btn-extra-set', 'volyume-tool-notes', 'volyume-menu-swap']) expect(byId(tree, id)).toBeTruthy();
     });
   });
 });
 
 describe('the strip: Best and Last session · best set', () => {
-  // RE-PINNED (owner review on the phone, 19 Dec 2026): "Estimated 1RM" alone had no reference; the cell is "Best".
-  test('shows both, each a button; Best opens Records and the best set opens that session captioned', async () => {
-    await withLogger(async ({ tree, navigation }) => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): the strip is read-only (History and Records are the toolbar's
+  // doors); each cell keeps its spoken label.
+  test('shows both, read-only, each with a spoken label', async () => {
+    await withLogger(async ({ tree }) => {
       const text = allText(tree.toJSON()).join(' ');
       expect(text).not.toContain('Estimated 1RM');
       expect(allText(anyId(tree, 'volyume-strip-estimate')).join(' ')).toMatch(/^Best /);
       expect(text).toContain('Last session · best set');
-      await actFlush(() => byId(tree, 'volyume-strip-estimate').props.onPress());
-      expect(navigation.navigate).toHaveBeenLastCalledWith('WorkoutExerciseDetail', expect.objectContaining({ tab: 'records', exerciseId: 'exDetail' }));
-      await actFlush(() => byId(tree, 'volyume-strip-best').props.onPress());
-      expect(navigation.navigate).toHaveBeenLastCalledWith('WorkoutExerciseDetail', expect.objectContaining({
-        tab: 'history', focus: { session: 'latest', source: 'best' },
-      }));
+      for (const id of ['volyume-strip-estimate', 'volyume-strip-best']) {
+        const cell = anyId(tree, id);
+        expect(cell.props.accessibilityLabel).toBeTruthy();
+        expect(typeof cell.props.onPress).not.toBe('function');
+        expect(inside(cell, (p) => typeof p.onPress === 'function')).toHaveLength(0);
+      }
+      expect(anyId(tree, 'volyume-strip-best').props.accessibilityLabel).toMatch(/^Last session, best set /);
     });
   });
 });
@@ -183,8 +184,9 @@ describe('R76 (PDF p02): the Best cell shows the estimate Records shows, and the
       expect(stripText).toMatch(/^Best 100 kg × 5 /);
       expect(stripText).toContain(`Est. max ${plain(recordsFigure)}`);
       expect(stripText).not.toMatch(/last session|Estimated 1RM/i);
-      expect(plain(byId(tree, 'volyume-strip-estimate').props.accessibilityLabel))
-        .toBe(`Best set, 100 kg × 5. Est. max ${plain(recordsFigure)}. Open records`);
+      // RE-PINNED (owner review on the phone, 19 Dec 2026): the cell is read-only, so its label no longer says "Open records".
+      expect(plain(anyId(tree, 'volyume-strip-estimate').props.accessibilityLabel))
+        .toBe(`Best set, 100 kg × 5. Est. max ${plain(recordsFigure)}`);
     }, { older: olderSession });
   });
 });

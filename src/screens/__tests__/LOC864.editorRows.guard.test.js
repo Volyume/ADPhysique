@@ -103,8 +103,9 @@ describe('F-428: the camera', () => {
   });
 });
 
-describe('F-413: the reorder sheet chevrons are 48 dp each, side by side, with no overlapping slop', () => {
-  const src = read('components/workout/session/SessionSheets.js');
+describe('F-413: the Exercises sheet (the merged reorder list) chevrons are 48 dp each, side by side, with no overlapping slop', () => {
+  // RE-PINNED (19 Dec 2026): the Reorder sheet merged into the Exercises sheet, so the chevrons live in LoggerSheets.js.
+  const src = read('components/workout/session/LoggerSheets.js');
   test('geometry', () => {
     // RE-PINNED (LOC-1120, D2): the chevrons are two shared Press controls of 48 by 48.
     expect(src).toMatch(/chevrons: \{ flexDirection: 'row' \}/);

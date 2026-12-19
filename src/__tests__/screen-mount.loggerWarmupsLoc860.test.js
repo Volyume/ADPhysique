@@ -147,6 +147,10 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
   // "Add warm-up sets" action above the table lines the ramp up in a tap. The tests that picked a row from that sheet now
   // use the action (see the two re-pointed tests below).
   const addWarmupsAction = (tree) => pressableByLabel(tree, (l) => /^Add (warm-up sets|another warm-up) before /.test(l));
+  // RE-POINTED (owner review on the phone, 19 Dec 2026): the warm-up actions are the first rows of the More sheet (the
+  // header is a six-cell toolbar), so a test opens More, the toolbar's sixth cell, to reach them. A row closes the sheet.
+  const openMore = (tree) => actFlush(() => pressable(tree, 'volyume-section-more').props.onPress());
+  const closeMore = (tree) => actFlush(() => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && typeof n.props.onClose === 'function')[0].props.onClose());
 
   // The ramp the screen offers for an 80 kg entry on a machine lift: three rows.
   const RAMP = warmupRamp(80, { isBarbell: false });
@@ -178,7 +182,9 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
   // starts from the action, then "Add another warm-up" lines up one empty warm-up after the ramp, and Skip hands the entry back.
   test('Add another warm-up lines one empty warm-up up after the ramp; skipping it hands the working entry back', async () => {
     await withMountedLogger('exW1', async ({ tree, calls }) => {
+      await openMore(tree);
       await actFlush(() => addWarmupsAction(tree).props.onPress());
+      await openMore(tree);
       expect(addWarmupsAction(tree).props.accessibilityLabel).toMatch(/^Add another warm-up before /);
       await actFlush(() => addWarmupsAction(tree).props.onPress());
       expect(tree.root.findAll((n) => n.props && /^volyume-pending-warmup-row-/.test(String(n.props.testID)) && typeof n.type === 'string')).toHaveLength(3);
@@ -189,6 +195,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
       expect(calls.map((c) => c.weight)).toEqual(RAMP.map((r) => r.weight));
       // The fourth warm-up is the empty one: nothing to log until it is filled in; Skip gives the working entry back.
       expect(wellValue(tree, 'weight')).toBe('');
+      await openMore(tree);
       await actFlush(() => pressable(tree, 'volyume-btn-skip-warmups').props.onPress());
       expect(wellValue(tree, 'weight')).toBe('80');
       expect(calls).toHaveLength(3);
@@ -197,6 +204,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
 
   test('the card chip "Add warm-up sets": the same ramp, the same result (passes on main too, LOC-832)', async () => {
     await withMountedLogger('exW2', async ({ tree, calls }) => {
+      await openMore(tree);
       await actFlush(() => pressableByLabel(tree, (l) => /^Add warm-up sets before /.test(l)).props.onPress());
       await logRampInOrder(tree, calls);
       expect(wellValue(tree, 'weight')).toBe('80');
@@ -208,9 +216,12 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
   // suggested uninvited), and flipping it back brings the action back.
   test('an entry the lifter set to Warm-up by hand is its own warm-up: no warm-up action until it is a working set again', async () => {
     await withMountedLogger('exW3', async ({ tree, calls }) => {
+      await openMore(tree);
       expect(addWarmupsAction(tree)).toBeTruthy();
+      await closeMore(tree);
       await openSetTypeList(tree);
       await actFlush(() => pressableByLabel(tree, (l) => /^Warm-up\. /.test(l)).props.onPress());
+      await openMore(tree);
       expect(tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string' && /^Add (warm-up sets|another warm-up) before /.test(n.props.accessibilityLabel))).toHaveLength(0);
       expect(calls).toHaveLength(0);
     });
@@ -344,6 +355,7 @@ describe('LOC-860: a three-warm-up ramp survives logging the first warm-up', () 
 
   test('F-180: the working entry a finished warm-up ramp hands back is a suggestion too: one tap stores nothing, the second logs it unmarked', async () => {
     await withMountedLogger('exC2', async ({ tree, calls }) => {
+      await openMore(tree);
       await actFlush(() => pressableByLabel(tree, (l) => /^Add warm-up sets before /.test(l)).props.onPress());
       await logRampInOrder(tree, calls);
       expect(calls).toHaveLength(3);

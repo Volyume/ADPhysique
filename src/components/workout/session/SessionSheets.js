@@ -7,13 +7,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { redesignTokens } from '../../../styles/theme';
 import useTheme from '../../../hooks/useTheme';
 import BottomSheet from '../../BottomSheet';
-import DragReorderList from '../../DragReorderList';
 import Button, { TextAction } from '../../Button';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';
-import { swapAdjacentBlocks } from '../../../lib/reorder';
 import { GLOSSARY } from '../../../lib/coachGlossary';
 import { plural } from '../../../lib/displayFormat';
 
@@ -217,12 +215,10 @@ function SessionSheets({
   workAroundSwapRef,
   navigation,
   workAroundPreselect,
-  openAddExercisePicker,
-  currentSGI,
-  setShowRestLengthFor,
+  // The More sheet's first rows (warm-ups, Film a set, Why this target), built by the screen: [{ key, label, detail, icon, onPress, testID, a11y }].
+  exerciseRows = [],
   currentExerciseIndex,
   workoutExercises,
-  setShowReorderSheet,
   unilateralExercises,
   canUseLastSession,
   handleUseLastSession,
@@ -239,11 +235,6 @@ function SessionSheets({
   // and deleting your own videos is never withheld; only Film is gated.
   clipCount = 0,
   onOpenClips = null,
-  showReorderSheet,
-  reorderSheetScroll,
-  keyForWorkoutExercise,
-  handleReorderWorkoutExercises,
-  handleSheetMoveExercise,
   showSwapModal,
   setSwapStylePoolKey,
   setSwapStyleShowAll,
@@ -436,9 +427,9 @@ function SessionSheets({
           ) : null}
         </WorkoutBottomSheet>
 
-        {/* The warm-up ramp sheet that used to sit here is gone (slice W, 2026-12-18): "Add warm-up sets" (the header's action bar since
-            19 Dec 2026) lines the ramp up in one tap, so no second route (More, then Warm-up sets) is left. Warm-ups are still pull, never
-            push, and nothing is logged for the user. */}
+        {/* The warm-up ramp sheet that used to sit here is gone (slice W, 2026-12-18): "Add warm-up sets" (the first row of the More sheet
+            since 19 Dec 2026) lines the ramp up in one tap, with no second sheet in between. Warm-ups are still pull, never push, and
+            nothing is logged for the user. */}
 
         {/* Exercise overflow sheet (COMP-001): secondary and destructive
             exercise actions, off the permanent surface. Remove keeps its
@@ -455,10 +446,22 @@ function SessionSheets({
                 {/* Slice 4 (2026-12-18): the rows are grouped under three plain headings so a lifter can find a row by what it
                     acts on. Wording, handlers and the order inside each group are as they were. */}
                 <Type role="detailSmall" tone="muted" accessibilityRole="header" style={styles.groupHead}>This exercise</Type>
-                {/* Owner review on the phone, 19 Dec 2026: Film a set and Why this target are buttons of the header's action bar
-                    now, and Remove set and Rest timer are gone from here (a set still to come is removed by its own swipe or
-                    row sheet; a running rest is adjusted on the rest panel). What stays is what has no other door. */}
-                {/* Swap exercise left this sheet too (19 Dec 2026): it is the action bar's Swap button, one door. */}
+                {/* Owner review on the phone, 19 Dec 2026 ("all the buttons are off screen"): the header's toolbar is six fixed
+                    cells (Guide, History, Records, Notes, Swap, More), and what no longer fits there opens here, first, in the
+                    screen's order: Add warm-up sets (or Add another warm-up), Skip warm-ups, Film a set, Why this target. Each
+                    row is present only when the screen passes it. Rest length is not here: the rest panel is rest's one home
+                    ("Why have we got rest under more when the same function is on the rest bar"). */}
+                {(exerciseRows || []).map((row) => (
+                  <OptionRow
+                    key={row.key}
+                    icon={row.icon}
+                    label={row.label}
+                    detail={row.detail || undefined}
+                    a11y={row.a11y}
+                    testID={row.testID}
+                    onPress={() => { setShowOverflow(false); row.onPress(); }}
+                  />
+                ))}
                 {/* CC29 (section 17): "this movement is a problem today" -
                     substitute now via the ordinary swap sheet, and the option
                     to note a temporary change through the standard How you
@@ -494,16 +497,6 @@ function SessionSheets({
                   }}
                   a11y={exercise?.name ? `I cannot do ${exercise.name} today` : 'I cannot do this exercise today'}
                 />
-                {/* D220 addendum 10: the exercise's rest length lives here,
-                    off the card (a grouped station rests by the group). */}
-                {currentSGI == null ? (
-                  <OptionRow
-                    icon="timer-outline"
-                    label="Rest length"
-                    a11y={`Rest length for ${exercise?.name ?? 'this exercise'}`}
-                    onPress={() => { setShowOverflow(false); setShowRestLengthFor(currentExerciseIndex); }}
-                  />
-                ) : null}
                 {/* D9: per-exercise "log per side" preference. Shown only for
                     metadata-flagged unilateral exercises - the manual override
                     alongside the one-time suggestion prompt; flipping it here
@@ -542,19 +535,9 @@ function SessionSheets({
                   a11y="Remove exercise from workout"
                   onPress={() => { setShowOverflow(false); handleRemoveExercise(); }}
                 />
-                <Type role="detailSmall" tone="muted" accessibilityRole="header" style={styles.groupHead}>This workout</Type>
-                <OptionRow
-                  icon="add-circle-outline"
-                  label="Add exercise"
-                  a11y="Add exercise to workout"
-                  onPress={() => { setShowOverflow(false); openAddExercisePicker(); }}
-                />
-                {workoutExercises.length > 1 ? (
-                  <OptionRow
-                    icon="reorder-three-outline"
-                    label="Reorder exercises"
-                    onPress={() => { setShowOverflow(false); setShowReorderSheet(true); }}
-                  />
+                {/* The heading is drawn only while a row follows it: Shorten session, Undo shortening or Your videos. */}
+                {workoutExercises.length > currentExerciseIndex + 1 || timeCrunchActive || (clipCount > 0 && onOpenClips) ? (
+                  <Type role="detailSmall" tone="muted" accessibilityRole="header" style={styles.groupHead}>This workout</Type>
                 ) : null}
                 {!timeCrunchActive && workoutExercises.length > currentExerciseIndex + 1 ? (
                   <OptionRow
@@ -595,95 +578,11 @@ function SessionSheets({
                     setShowOverflow(false);
                     appAlert(
                       'How logging works',
-                      `${GLOSSARY.rep} ${GLOSSARY.set} Enter weight and reps, then tap the check when done. Tap the exercise name to see its info and form tips. The buttons under the name add warm-ups, swap the exercise and more.`,
+                      `${GLOSSARY.rep} ${GLOSSARY.set} Enter weight and reps, then tap the check when done. The buttons under the name open the guide, your history and records, a note for the session, a swap, and More, where warm-ups and the other exercise options are. Rest is adjusted on the rest panel.`,
                     );
                   }}
                 />
               </View>
-            </>
-          ) : null}
-        </WorkoutBottomSheet>
-
-        {/* Reorder sheet (D32, 2026-07-10, campaign item 20): the whole
-            workout as a draggable list, opened from the overflow menu above.
-            Block-aware: a superset/giant-set group moves and lands whole
-            (src/lib/reorder.js). Every row also carries its own up/down
-            chevrons as the accessible move path (drag's handle is hidden from
-            screen readers, see DragReorderList's own header comment). Both
-            persist through the same setWorkoutExercises ->
-            _persistActiveWorkout flow every other order-affecting action
-            uses; completed/in-progress sets are untouched (order metadata
-            only), and currentExerciseIndex is re-pointed at the same
-            exercise after either path. */}
-        <WorkoutBottomSheet
-          visible={showReorderSheet}
-          onClose={() => setShowReorderSheet(false)}
-          accessibilityLabel="Reorder exercises"
-          scrollRef={reorderSheetScroll.scrollRef}
-          onScroll={reorderSheetScroll.onScroll}
-          onContentSizeChange={reorderSheetScroll.onContentSizeChange}
-        >
-          {showReorderSheet ? (
-            <>
-              <SheetHead
-                title="Reorder exercises"
-                explainer="Hold and drag the handle, or use the arrows. Exercises in a superset or giant set move together."
-              />
-              <DragReorderList
-                items={workoutExercises}
-                keyExtractor={keyForWorkoutExercise}
-                getGroupId={(e) => e.supersetGroupId ?? null}
-                onReorder={handleReorderWorkoutExercises}
-                handleAccessibilityLabel={(e) => `Drag to reorder ${e.exercise?.name ?? 'exercise'}`}
-                gap={0}
-                scrollRef={reorderSheetScroll.scrollRef}
-                scrollOffset={reorderSheetScroll.scrollOffset}
-                renderRow={({ item, index }) => {
-                  const gid = item.supersetGroupId ?? null;
-                  // Same 2-vs-3+ naming the heads-up uses (item 21):
-                  // "Superset" for a pair, "Giant set" for three or more.
-                  const groupSize = gid != null
-                    ? workoutExercises.filter((e) => (e.supersetGroupId ?? null) === gid).length
-                    : 0;
-                  const rowIsCircuit = item.routineExercise?.groupKind === 'circuit';
-                  const canUp = swapAdjacentBlocks(workoutExercises, index, 'up', (e) => e.supersetGroupId ?? null) !== workoutExercises;
-                  const canDown = swapAdjacentBlocks(workoutExercises, index, 'down', (e) => e.supersetGroupId ?? null) !== workoutExercises;
-                  const setsLogged = item.sets?.length ?? 0;
-                  const itemName = item.exercise?.name ?? 'exercise';
-                  return (
-                    <View style={styles.reorderRow}>
-                      <View style={styles.rowText}>
-                        <Type role="label" numberOfLines={1}>{item.exercise?.name ?? 'Exercise'}</Type>
-                        <Type role="detail" tone="muted">
-                          {gid != null
-                            ? `${setsLogged} ${plural(setsLogged, 'set')} logged · ${rowIsCircuit ? 'Circuit' : (groupSize > 2 ? 'Giant set' : 'Superset')}`
-                            : `${setsLogged} ${plural(setsLogged, 'set')} logged`}
-                        </Type>
-                      </View>
-                      <View style={styles.chevrons}>
-                        <Press
-                          onPress={() => handleSheetMoveExercise(index, 'up')}
-                          disabled={!canUp}
-                          style={[styles.moveControl, !canUp && styles.chevronOff]}
-                          accessibilityState={{ disabled: !canUp }}
-                          label={`Move ${itemName} up`}
-                        >
-                          <Icon name="chevron-up" role="inline" />
-                        </Press>
-                        <Press
-                          onPress={() => handleSheetMoveExercise(index, 'down')}
-                          disabled={!canDown}
-                          style={[styles.moveControl, !canDown && styles.chevronOff]}
-                          accessibilityState={{ disabled: !canDown }}
-                          label={`Move ${itemName} down`}
-                        >
-                          <Icon name="chevron-down" role="inline" />
-                        </Press>
-                      </View>
-                    </View>
-                  );
-                }}
-              />
             </>
           ) : null}
         </WorkoutBottomSheet>
@@ -852,18 +751,6 @@ const styles = StyleSheet.create({
   primary: { marginTop: pv.space.lg },
   secondary: { marginTop: pv.space.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: pv.space.lg, marginTop: pv.space.sm },
-  reorderRow: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: pv.space.md,
-    borderTopWidth: 1,
-    borderTopColor: pv.color.line,
-    paddingVertical: pv.space.sm,
-  },
-  chevrons: { flexDirection: 'row' },
-  moveControl: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  chevronOff: { opacity: 0.3 },
   rowOff: { opacity: 0.5 },
   swapSafe: { flex: 1, backgroundColor: pv.color.paper },
   swapHeader: {

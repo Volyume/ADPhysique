@@ -85,7 +85,9 @@ describe('the logger', () => {
     expect(aw).toContain("onGuide={() => openExerciseDetail('guide')}");
     expect(aw).toContain("onHistory={() => openExerciseDetail('history')}");
     expect(aw).toContain("onRecords={() => openExerciseDetail('records')}");
-    expect(aw).toContain("openExerciseDetail('history', { session: 'latest', source: 'best' })");
+    // RE-PINNED (owner review on the phone, 19 Dec 2026: one door each): the "Last session · best set" cell is a read-out
+    // now, so it no longer opens that session; the toolbar's History cell is the door to History.
+    expect(aw).not.toContain("openExerciseDetail('history', { session: 'latest', source: 'best' })");
   });
 
   test('the PR check reads the reset floor in every path that compares against history', () => {

@@ -661,7 +661,9 @@ function renderNode(node, ctx, forceInlineText) {
   if (type === 'BottomSheetModal') return renderBottomSheet(node, ctx);
 
   if (isModalLike(node)) {
-    if (!node.props.visible) return '';
+    // React Native's Modal is visible unless `visible` is false (its default is true): a dialog that leaves the prop
+    // out (AppAlertHost renders its Modal only while an alert is up) is drawn, never dropped.
+    if (node.type === 'Modal' ? node.props.visible === false : !node.props.visible) return '';
     // A visible bare Modal/Sheet: render its content as a plain container
     // (real device would show it as an overlay; a static paper render has
     // no meaningful "on top of" -- content still needs to be visible).

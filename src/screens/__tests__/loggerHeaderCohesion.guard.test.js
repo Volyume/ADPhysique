@@ -64,9 +64,13 @@ describe('R2-2 header: the top bar controls and clock', () => {
     expect(TOP_BAR).toContain('label="Leave workout"');
   });
 
-  test('the elapsed timer keeps tabular figures and sits beside the position', () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): the clock is on the bar's centre line, between equal side
+  // slots, in Finish's own role (action) at the muted tone.
+  test('the elapsed timer keeps tabular figures and sits on the bar\'s centre line in Finish\'s role', () => {
     expect(CLOCK).toContain("clock: { fontVariant: ['tabular-nums'], flexShrink: 0 }");
-    expect(TOP_BAR).toContain('{startTime ? <SessionClock startTime={startTime} /> : null}');
+    expect(TOP_BAR).toContain('{startTime ? <SessionClock startTime={startTime} role="action" /> : null}');
+    expect(TOP_BAR).toMatch(/sideStart: \{ flex: 1, flexBasis: 0, minWidth: 0,/);
+    expect(TOP_BAR).toMatch(/sideEnd: \{ flex: 1, flexBasis: 0, minWidth: 0,/);
   });
 });
 
@@ -101,9 +105,11 @@ describe('R2-3 RestTimer row cannot clip a control off the right edge', () => {
     const b = styleBlock(REST, 'adjust');
     expect(b).toContain('minHeight: 48');
     expect(b).toContain('minWidth: 64');
-    // All three controls (two adjustments, one Skip) share the one style.
-    expect(REST).toMatch(/style=\{styles\.adjust\}[\s\S]*?visual=\{48\}[\s\S]*?label=\{spoken\}/);
-    expect(REST).toMatch(/onPress=\{stopRestTimer\}\s*style=\{styles\.adjust\}\s*visual=\{48\}\s*label="Skip rest timer"/);
+    // All four controls (two adjustments, Skip and, since 19 Dec 2026, Rest length) share the one style; the three share
+    // a row in equal thirds (two to a row at large text) and Rest length takes the row under them.
+    expect(REST).toMatch(/style=\{\[styles\.adjust, stacked \? styles\.adjustHalf : styles\.adjustThird\]\}[\s\S]*?visual=\{48\}[\s\S]*?label=\{spoken\}/);
+    expect(REST).toMatch(/onPress=\{stopRestTimer\}\s*style=\{\[styles\.adjust, stacked \? styles\.adjustHalf : styles\.adjustThird\]\}\s*visual=\{48\}\s*label="Skip rest timer"/);
+    expect(REST).toMatch(/style=\{\[styles\.adjust, styles\.adjustWhole\]\}\s*visual=\{48\}[\s\S]*?testID="volyume-rest-length"/);
   });
 });
 

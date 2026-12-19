@@ -5,10 +5,10 @@
  *   LoggerTopBar   "Exercise n of m" with a compact segment bar, a LABELLED
  *                  Finish, a close control that opens the leave sheet; the old
  *                  five caption-less glyphs are gone (F-186, F-184)
- *   ExerciseHeader the name (wraps, never fit-scaled, F-198), the prescription
- *                  ("3 × 8–10 reps"), "Best set" and History, the menu
- *                  control and the name tap that opens the exercise guide
- *   LoggerSheets   the leave sheet (Skip, Minimise, Finish now, Discard), the
+ *   ExerciseHeader the name (wraps, never fit-scaled, F-198, plain text), the
+ *                  prescription ("3 × 8–10 reps"), the six-cell toolbar and the
+ *                  Best / Today read-outs
+ *   LoggerSheets   the leave sheet (Minimise, Finish now, Discard), the
  *                  Exercises sheet (how an earlier exercise is revisited) and
  *                  the exercise menu (the secondary actions off the main table)
  *
@@ -37,7 +37,6 @@ jest.mock('../../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest
 
 const LoggerTopBar = require('../LoggerTopBar').default;
 const ExerciseHeader = require('../ExerciseHeader').default;
-const Button = require('../../../Button').default;
 const { LeaveSheet, ExercisesSheet } = require('../LoggerSheets');
 
 const render = (el) => { let tree; act(() => { tree = create(el); }); return tree; };
@@ -108,6 +107,22 @@ describe('LoggerTopBar: position, progress, a labelled Finish', () => {
     expect(segments(render(<LoggerTopBar {...props()} index={2} count={5} />))).toEqual([pv.color.ink, pv.color.ink, pv.color.amber, pv.color.ringTrack, pv.color.ringTrack]);
   });
 
+  // Owner review on the phone, 19 Dec 2026 ("Add exercise only on the last one is bad"): a list control ends the bar, on every exercise.
+  test('the list control ends the segment bar on every exercise: 48 dp, muted row glyph, its own spoken label, opens the same sheet as the bar', () => {
+    for (const index of [0, 3, 6]) {
+      const p = props();
+      const tree = render(<LoggerTopBar {...p} index={index} />);
+      const list = byId(tree, 'volyume-top-exercises');
+      expect(list.props.accessibilityLabel).toBe('Exercises. Jump, reorder or add');
+      expect(list.props.onPress).toBe(p.onExercises);
+      act(() => list.props.onPress());
+      expect(p.onExercises).toHaveBeenCalledTimes(1);
+      expect(flat(list.props.style)).toMatchObject({ width: 48, height: 48, alignItems: 'flex-end' });
+    }
+    // The plus (add straight from the bar) is gone: adding lives in the sheet.
+    expect(byId(render(<LoggerTopBar {...props()} />), 'volyume-top-add-exercise')).toBeUndefined();
+  });
+
   // Owner review on the phone, 19 Dec 2026: the position lives in the spoken label only.
   test('the spoken position never runs past the count', () => {
     const tree = render(<LoggerTopBar {...props()} index={9} count={3} />);
@@ -157,55 +172,124 @@ describe('LoggerTopBar: position, progress, a labelled Finish', () => {
     expect(hosts(tree, (p) => p.accessibilityRole === 'timer').length).toBe(1);
     expect(hosts(render(<LoggerTopBar {...props()} />), (p) => p.accessibilityRole === 'timer').length).toBe(0);
   });
+
+  // Owner review on the phone, 19 Dec 2026 ("the time ... is not in alignment with the rest"): the clock was centred in
+  // the space left between a 48 dp close and a wider Finish, about 5 dp off the screen's centre, in a small stray role.
+  test('the clock is on the screen\'s centre line: close and Finish sit in equal side slots, the clock in Finish\'s role, muted, tabular', () => {
+    const { designRole } = require('../../../../styles/designRole');
+    const theme = require('../../../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' });
+    const tree = render(<LoggerTopBar {...props()} startTime={Date.now() - 65000} />);
+    // The bar's first row: the host whose host children are the three slots.
+    const hostKids = (n) => {
+      const out = [];
+      const walk = (c) => { if (typeof c === 'string') return; if (typeof c.type === 'string') out.push(c); else (c.children || []).forEach(walk); };
+      (n.children || []).forEach(walk);
+      return out;
+    };
+    const row = hostKids(byId(tree, 'volyume-logger-top-bar'))[0];
+    const slots = hostKids(row);
+    expect(slots.length).toBe(3);
+    const [start, mid, end] = slots.map((c) => flat(c.props.style));
+    // Equal side slots from a zero basis, so the middle is centred whatever Finish's width.
+    for (const s of [start, end]) expect(s).toMatchObject({ flex: 1, flexBasis: 0, minWidth: 0 });
+    expect(start.justifyContent).toBe('flex-start');
+    expect(end.justifyContent).toBe('flex-end');
+    expect(mid.flex).toBeUndefined();
+    expect(slots[0].findAll((n) => n.props.testID === 'volyume-workout-close').length).toBeGreaterThan(0);
+    expect(slots[1].findAll((n) => n.props.accessibilityRole === 'timer').length).toBeGreaterThan(0);
+    expect(slots[2].findAll((n) => n.props.testID === 'volyume-workout-finish').length).toBeGreaterThan(0);
+    // One size: the clock uses Finish's own role (action) at the muted tone, with tabular figures.
+    const clock = hosts(tree, (q) => q.accessibilityRole === 'timer')[0];
+    const cs = flat(clock.props.style);
+    const action = flat(designRole('action', theme.colors.textMuted).style);
+    expect(cs.fontSize).toBe(action.fontSize);
+    expect(cs.fontFamily).toBe(action.fontFamily);
+    expect(cs.color).toBe(theme.colors.textMuted);
+    expect(cs.fontVariant).toEqual(['tabular-nums']);
+    // The close glyph keeps the left margin and Finish the right one.
+    expect(flat(byId(tree, 'volyume-workout-close').props.style)).toMatchObject({ width: 48, height: 48, alignItems: 'flex-start' });
+    expect(flat(byId(tree, 'volyume-workout-finish').props.style)).toMatchObject({ minHeight: 48, alignItems: 'flex-end' });
+  });
 });
 
-describe('ExerciseHeader: name, prescription, Guide | History | Records, the two figures', () => {
-  // RE-PINNED (LOC-970, LOC-960 plan D4, the owner's design page 02): the card's "More" menu and the "Best set | History"
-  // row are replaced by three labelled buttons and a two-cell strip (Estimated 1RM, Last session best set).
+describe('ExerciseHeader: name, prescription, the six-cell toolbar, the two figures', () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026: "all the buttons are off screen", "you got rid of history and
+  // records", "stop repeating things and duplication"): the scrolling action bar is ONE fixed toolbar of six equal cells,
+  // Guide, History, Records, Notes, Swap, More, always all six; the strip cells are read-outs, not doors; the name is text.
   const base = () => ({
     name: 'Incline dumbbell press',
     prescription: '3 × 8–10 reps',
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): { best, recent } in place of { estimateText, bestText }.
     strip: {
-      best: { value: '72.5 kg × 8', detail: 'Est. max 91.1 kg', onPress: jest.fn() },
-      recent: { kind: 'last', value: '34 kg × 8', detail: null, onPress: jest.fn() },
+      best: { value: '72.5 kg × 8', detail: 'Est. max 91.1 kg' },
+      recent: { kind: 'last', value: '34 kg × 8', detail: null },
     },
     onGuide: jest.fn(),
     onHistory: jest.fn(),
     onRecords: jest.fn(),
-    onPressName: jest.fn(),
+    onNotes: jest.fn(),
+    onSwap: jest.fn(),
+    onMore: jest.fn(),
   });
+  const ORDER = [
+    ['volyume-tool-guide', 'Guide', 'onGuide'],
+    ['volyume-tool-history', 'History', 'onHistory'],
+    ['volyume-tool-records', 'Records', 'onRecords'],
+    ['volyume-tool-notes', 'Notes', 'onNotes'],
+    ['volyume-menu-swap', 'Swap', 'onSwap'],
+    ['volyume-section-more', 'More', 'onMore'],
+  ];
+  const cells = (tree) => byId(tree, 'volyume-action-bar').findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button');
 
-  // RE-PINNED (owner order, 19 Dec 2026: no duplicated doors): History is drawn as a button only when the strip has no
-  // `recent` cell, Records only when it has no `best` cell; a cell present is the door instead.
-  test('draws the prescription; with a full strip only Guide is a button, and the strip cells are the History and Records doors', () => {
+  test('the toolbar is exactly six cells in order, each an icon over its label, each opening its own handler', () => {
     const p = base();
     const tree = render(<ExerciseHeader {...p} />);
-    const text = allText(tree);
-    expect(text).toContain('3 × 8–10 reps');
-    expect(text).toContain('Guide');
-    expect(byId(tree, 'volyume-tool-history')).toBeUndefined();
-    expect(byId(tree, 'volyume-tool-records')).toBeUndefined();
-    act(() => byId(tree, 'volyume-tool-guide').props.onPress());
-    act(() => byId(tree, 'volyume-strip-best').props.onPress());
-    act(() => byId(tree, 'volyume-strip-estimate').props.onPress());
-    expect(p.onGuide).toHaveBeenCalledTimes(1);
-    expect(p.strip.recent.onPress).toHaveBeenCalledTimes(1);
-    expect(p.strip.best.onPress).toHaveBeenCalledTimes(1);
-    expect(p.onHistory).not.toHaveBeenCalled();
-    expect(p.onRecords).not.toHaveBeenCalled();
+    const found = cells(tree);
+    expect(found.map((n) => n.props.testID)).toEqual(ORDER.map(([id]) => id));
+    found.forEach((cell, i) => {
+      expect(textOf(cell)).toBe(ORDER[i][1]);
+      expect(cell.props.accessibilityLabel).toBeTruthy();
+      act(() => cell.props.onPress());
+      expect(p[ORDER[i][2]]).toHaveBeenCalledTimes(1);
+    });
   });
 
-  test('a missing strip cell brings its button back, and the button opens its tab', () => {
-    const p = base();
-    const noRecent = render(<ExerciseHeader {...p} strip={{ best: p.strip.best, recent: null }} />);
-    expect(byId(noRecent, 'volyume-tool-records')).toBeUndefined();
-    act(() => byId(noRecent, 'volyume-tool-history').props.onPress());
-    expect(p.onHistory).toHaveBeenCalledTimes(1);
-    const noBest = render(<ExerciseHeader {...p} strip={{ best: null, recent: p.strip.recent }} />);
-    expect(byId(noBest, 'volyume-tool-history')).toBeUndefined();
-    act(() => byId(noBest, 'volyume-tool-records').props.onPress());
-    expect(p.onRecords).toHaveBeenCalledTimes(1);
+  test('History and Records are always there, whatever the strip holds', () => {
+    for (const strip of [base().strip, { best: null, recent: null }, null, { best: base().strip.best, recent: null }]) {
+      const tree = render(<ExerciseHeader {...base()} strip={strip} />);
+      expect(byId(tree, 'volyume-tool-history')).toBeTruthy();
+      expect(byId(tree, 'volyume-tool-records')).toBeTruthy();
+    }
+  });
+
+  test('the toolbar never scrolls: no ScrollView anywhere in the header, and no gesture wrapper', () => {
+    const tree = render(<ExerciseHeader {...base()} />);
+    expect(tree.root.findAll((n) => n.type === 'RCTScrollView' || (n.props && n.props.horizontal === true))).toHaveLength(0);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ExerciseHeader.js'), 'utf8');
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(code).not.toMatch(/ScrollView|GestureDetector|actionBarGesture/);
+  });
+
+  test('six equal cells: one flex share each on a zero basis, at least 48 dp tall', () => {
+    const tree = render(<ExerciseHeader {...base()} />);
+    cells(tree).forEach((cell) => {
+      const st = flat(cell.props.style);
+      expect(st.flex).toBe(1);
+      expect(st.flexBasis).toBe(0);
+      expect(st.minHeight).toBeGreaterThanOrEqual(48);
+    });
+  });
+
+  test.each([1.15, 1.3, 2])('at %fx text the toolbar is two rows of three, the same six in order', (scale) => {
+    const tree = withWindow(360, scale, () => render(<ExerciseHeader {...base()} />));
+    const bar = byId(tree, 'volyume-action-bar');
+    const rows = bar.children.filter((c) => typeof c !== 'string');
+    expect(rows).toHaveLength(2);
+    expect(cells(tree).map((n) => n.props.testID)).toEqual(ORDER.map(([id]) => id));
+  });
+
+  test('at normal text the toolbar is one row of six', () => {
+    const tree = withWindow(360, 1, () => render(<ExerciseHeader {...base()} />));
+    expect(byId(tree, 'volyume-action-bar').children.filter((c) => typeof c !== 'string')).toHaveLength(1);
   });
 
   // LOC-1100 (defect 4, PDF p02): the plan note is no longer a header line; it is a labelled panel under the actions
@@ -214,13 +298,8 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     expect(byId(render(<ExerciseHeader {...base()} note="Pause one second on the chest" />), 'volyume-plan-note')).toBeUndefined();
   });
 
-  // RE-PINNED (owner review on the phone, 19 Dec 2026: "What's the value of the estimated 1RM when you can't see what your
-  // target 1RM on the active session or logged 1RM is?"): the left cell is "Best", the all-time best set with its estimate
-  // as a quiet second line, and still opens Records; the right cell is "Last session · best set" until a working set is
-  // logged today, then "Today" with its estimate against the best in words. Each is named for a screen reader.
-  test('the Best cell opens Records and the last-session cell opens that session; each is named for a screen reader', () => {
-    const p = base();
-    const tree = render(<ExerciseHeader {...p} />);
+  test('the Best and last-session cells are read-outs: named for a screen reader, not pressable, no chevron', () => {
+    const tree = render(<ExerciseHeader {...base()} />);
     const text = allText(tree);
     expect(text).toContain('Best');
     expect(text).toContain('72.5 kg × 8');
@@ -230,17 +309,20 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     expect(text).toContain('34 kg × 8');
     const best = byId(tree, 'volyume-strip-estimate');
     const last = byId(tree, 'volyume-strip-best');
-    expect(best.props.accessibilityLabel).toBe('Best set, 72.5 kg × 8. Est. max 91.1 kg. Open records');
-    expect(last.props.accessibilityLabel).toBe('Last session, best set 34 kg × 8. Open that session');
-    act(() => best.props.onPress());
-    act(() => last.props.onPress());
-    expect(p.strip.best.onPress).toHaveBeenCalledTimes(1);
-    expect(p.strip.recent.onPress).toHaveBeenCalledTimes(1);
+    expect(best.props.accessibilityLabel).toBe('Best set, 72.5 kg × 8. Est. max 91.1 kg');
+    expect(last.props.accessibilityLabel).toBe('Last session, best set 34 kg × 8');
+    for (const cell of [best, last]) {
+      expect(cell.props.accessible).toBe(true);
+      expect(cell.props.onPress).toBeUndefined();
+      expect(cell.props.accessibilityRole).toBeUndefined();
+    }
+    const strip = byId(tree, 'volyume-record-strip');
+    expect(strip.findAll((n) => n.props && n.props.name === 'chevron')).toHaveLength(0);
+    expect(strip.findAll((n) => typeof n.type === 'string' && typeof n.props.onPress === 'function')).toHaveLength(0);
   });
 
   test('once a working set is logged the right cell is "Today": the set, its estimate and the comparison in words', () => {
-    const onPress = jest.fn();
-    const tree = render(<ExerciseHeader {...base()} strip={{ ...base().strip, recent: { kind: 'today', value: '22.5 kg × 16', detail: 'Est. max 34.5 kg', onPress } }} />);
+    const tree = render(<ExerciseHeader {...base()} strip={{ ...base().strip, recent: { kind: 'today', value: '22.5 kg × 16', detail: 'Est. max 34.5 kg' } }} />);
     const text = allText(tree);
     expect(text).toContain('Today');
     expect(text).toContain('22.5 kg × 16');
@@ -248,13 +330,12 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     expect(text).not.toContain('Last session · best set');
     expect(byId(tree, 'volyume-strip-best')).toBeUndefined();
     const today = byId(tree, 'volyume-strip-today');
-    expect(today.props.accessibilityLabel).toBe('Today, best set 22.5 kg × 16. Est. max 34.5 kg. Open history');
-    act(() => today.props.onPress());
-    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(today.props.accessibilityLabel).toBe('Today, best set 22.5 kg × 16. Est. max 34.5 kg');
+    expect(today.props.onPress).toBeUndefined();
   });
 
-  test('a cell with nothing true to show is left out; no strip at all shows nothing; the buttons stay', () => {
-    const noBest = render(<ExerciseHeader {...base()} strip={{ best: null, recent: { kind: 'last', value: '34 kg × 8', onPress: jest.fn() } }} />);
+  test('a cell with nothing true to show is left out; no strip at all shows nothing; the toolbar stays', () => {
+    const noBest = render(<ExerciseHeader {...base()} strip={{ best: null, recent: { kind: 'last', value: '34 kg × 8' } }} />);
     expect(byId(noBest, 'volyume-strip-estimate')).toBeUndefined();
     expect(byId(noBest, 'volyume-strip-best')).toBeTruthy();
     const noRecent = render(<ExerciseHeader {...base()} strip={{ best: base().strip.best, recent: null }} />);
@@ -264,8 +345,7 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     const none = render(<ExerciseHeader {...base()} strip={null} prescription={null} />);
     expect(byId(none, 'volyume-record-strip')).toBeUndefined();
     expect(byId(none, 'volyume-prescription')).toBeUndefined();
-    expect(byId(none, 'volyume-tool-records')).toBeTruthy();
-    expect(byId(none, 'volyume-tool-history')).toBeTruthy();
+    expect(cells(none)).toHaveLength(6);
   });
 
   test('the name wraps in two lines and is never fit-scaled (F-198)', () => {
@@ -275,86 +355,20 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
     expect(heading.props.numberOfLines).toBeGreaterThanOrEqual(2);
   });
 
-  // RE-PINNED (slice 1, 2026-12-18): the bare "..." on the name line is gone (owner: not self-explanatory). The header has
-  // no menu control; "More" is a labelled action under the set table (screen guards pin it).
-  test('the header draws no overflow control; the name opens the guide', () => {
-    const p = base();
-    const tree = render(<ExerciseHeader {...p} onMenu={jest.fn()} />);
-    expect(byId(tree, 'volyume-section-more')).toBeUndefined();
-    const name = hosts(tree, (pr) => pr.accessibilityLabel === 'Incline dumbbell press. Exercise guide')[0];
-    act(() => name.props.onPress());
-    expect(p.onPressName).toHaveBeenCalledTimes(1);
+  // RE-PINNED (owner review on the phone, 19 Dec 2026: no duplicated doors): the name no longer opens the Guide (the
+  // Guide cell is the door), and nothing on the name line is a control (LOC-976 D5: nothing there to run past the margin).
+  test('the name is plain text: no "Exercise guide" press on it, even when a stale onPressName is passed', () => {
+    const onPressName = jest.fn();
+    const tree = render(<ExerciseHeader {...base()} onPressName={onPressName} />);
+    expect(hosts(tree, (pr) => pr.accessibilityLabel === 'Incline dumbbell press. Exercise guide')).toHaveLength(0);
+    const nameBox = byId(tree, 'volyume-section-name');
+    expect(nameBox.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && n.props.accessibilityLabel !== 'Show the whole name')).toHaveLength(0);
   });
 
-  // LOC-1100 (owner ruling, LOC-960 review section 1): the overflow is icon-only. No visible "More" text in any state,
-  // and a caller that still passes a hint cannot draw one.
-  test.each([['no hint', {}], ['a stale hint prop', { menuHint: 'More' }]])('the header draws no "More" text or control (%s)', (_n, extra) => {
-    const tree = render(<ExerciseHeader {...base()} {...extra} />);
-    expect(allText(tree).join(" ")).not.toMatch(/\bMore\b/);
-    expect(byId(tree, 'volyume-section-more')).toBeUndefined();
-  });
-
-  // LOC-976 D5: the trailing control ended past the page margin (about 10 dp at 412, past the 16 dp margin at 360 and
-  // 2.0x). The old style gave it minWidth 48 and a -12 marginRight, right only for a lone 24 dp glyph; with the "More"
-  // cue beside the glyph the box was wider than 48 and its far edge sat 12 dp over the margin. The row producer now
-  // gives a trailing control no negative margin and no minimum width, so it ends on the margin whatever it holds, and
-  // the 48 dp target comes from hitSlop.
-  test('D5: there is no trailing control on the name line to run past the page margin', () => {
-    const tree = render(<ExerciseHeader {...base()} />);
-    expect(byId(tree, 'volyume-section-more')).toBeUndefined();
-  });
-
-  test('D5: nothing in the name line (the row that holds the trailing control) uses a negative horizontal margin', () => {
+  test('nothing in the header uses a negative horizontal margin', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ExerciseHeader.js'), 'utf8');
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): the ONE negative margin in the file is the action bar's
-    // deliberate bleed to the screen edges (padded back to the page side), never the name line.
-    expect(code.match(/margin(?:Right|Left|Horizontal|End|Start)?\s*:\s*-/g)).toEqual(['marginHorizontal: -']);
-    expect(code).toContain('style={[styles.bar, gutter ? { marginHorizontal: -gutter } : null]}');
-    expect(code).toContain('contentContainerStyle={[styles.barContent, gutter ? { paddingHorizontal: gutter } : null]}');
-    const nameLine = code.match(/nameLine: \{[^}]*\}/)[0];
-    expect(nameLine).not.toMatch(/margin/);
-  });
-
-  test('the action bar: one horizontal row of compact secondary buttons, Guide, then the screen\'s own, in order (History and Records only when the strip lacks their cell)', () => {
-    const notes = jest.fn();
-    const more = jest.fn();
-    const actions = [
-      { key: 'notes', title: 'Notes', icon: 'create-outline', onPress: notes, testID: 'volyume-tool-notes', accessibilityLabel: 'Session note' },
-      { key: 'more', title: 'More', icon: 'ellipsis-horizontal', onPress: more, testID: 'volyume-section-more', accessibilityLabel: 'More actions for this exercise' },
-    ];
-    const tree = render(<ExerciseHeader {...base()} actions={actions} gutter={16} />);
-    const bar = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-action-bar' && n.props.horizontal === true)[0];
-    expect(bar).toBeTruthy();
-    expect(bar.props.showsHorizontalScrollIndicator).toBe(false);
-    expect(bar.props.keyboardShouldPersistTaps).toBe('handled');
-    const kit = bar.findAll((n) => n.type === Button);
-    expect(kit.map((b) => b.props.testID)).toEqual(['volyume-tool-guide', 'volyume-tool-notes', 'volyume-section-more']);
-    kit.forEach((b) => {
-      expect(b.props.variant).toBe('secondary');
-      expect(b.props.size).toBe('sm');
-      expect(b.props.fullWidth).toBe(false);
-    });
-    expect(kit[2].props.accessibilityLabel).toBe('More actions for this exercise');
-    act(() => byId(tree, 'volyume-tool-notes').props.onPress());
-    act(() => byId(tree, 'volyume-section-more').props.onPress());
-    expect(notes).toHaveBeenCalledTimes(1);
-    expect(more).toHaveBeenCalledTimes(1);
-  });
-
-  test('the action bar never stacks or wraps: at 2.0x text it is still one horizontal row', () => {
-    const tree = withWindow(360, 2, () => render(<ExerciseHeader {...base()} />));
-    const bar = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-action-bar' && n.props.horizontal === true);
-    expect(bar.length).toBeGreaterThan(0);
-    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ExerciseHeader.js'), 'utf8');
-    expect(src).toMatch(/barItem: \{ flexShrink: 0 \}/);
-    expect(src).toMatch(/barContent: \{ flexDirection: 'row', alignItems: 'center', gap: pv\.space\.sm \}/);
-    expect(src).not.toMatch(/barStacked|buttonsStacked/);
-  });
-
-  test('the bar takes the screen\'s gesture so a sideways drag on it scrolls the bar, not the exercise', () => {
-    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ExerciseHeader.js'), 'utf8');
-    expect(src).toContain('{barActions.length > 0 ? (actionBarGesture ? <GestureDetector gesture={actionBarGesture}>{bar}</GestureDetector> : bar) : null}');
+    expect(code.match(/margin(?:Right|Left|Horizontal|End|Start)?\s*:\s*-/g)).toBeNull();
   });
 
   test('a time-crunch skip says so', () => {
@@ -372,29 +386,36 @@ describe('ExerciseHeader: name, prescription, Guide | History | Records, the two
 describe('LoggerSheets', () => {
   jest.useFakeTimers();
 
-  test('LeaveSheet: Skip, Minimise, Finish now, Discard, each its own handler, the sheet closes first', () => {
-    const h = { onClose: jest.fn(), onSkip: jest.fn(), onMinimise: jest.fn(), onFinish: jest.fn(), onDiscard: jest.fn() };
-    const tree = render(<LeaveSheet visible nextName="Seated leg curl" {...h} />);
-    expect(allText(tree)).toEqual(expect.arrayContaining(['Skip or end early', 'Skip this exercise', 'Move on to Seated leg curl.', 'Minimise', 'Finish workout now', 'Discard workout']));
-    for (const [id, fn] of [['volyume-leave-skip', h.onSkip], ['volyume-leave-minimise', h.onMinimise], ['volyume-leave-finish', h.onFinish], ['volyume-leave-discard', h.onDiscard]]) {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026: no second door to the same action): "Skip this exercise" left the
+  // sheet (Next exercise does that), and the sheet is "Leave workout".
+  test('LeaveSheet: "Leave workout" with Minimise, Finish workout now, Discard workout, in that order, each its own handler, the sheet closes first', () => {
+    const h = { onClose: jest.fn(), onMinimise: jest.fn(), onFinish: jest.fn(), onDiscard: jest.fn() };
+    const tree = render(<LeaveSheet visible {...h} />);
+    const text = allText(tree);
+    expect(text[0]).toBe('Leave workout');
+    expect(text.filter((t) => ['Minimise', 'Finish workout now', 'Discard workout'].includes(t))).toEqual(['Minimise', 'Finish workout now', 'Discard workout']);
+    expect(text).not.toContain('Skip this exercise');
+    expect(text).not.toContain('Skip or end early');
+    expect(byId(tree, 'volyume-leave-skip')).toBeUndefined();
+    for (const [id, fn] of [['volyume-leave-minimise', h.onMinimise], ['volyume-leave-finish', h.onFinish], ['volyume-leave-discard', h.onDiscard]]) {
       act(() => byId(tree, id).props.onPress());
       act(() => { jest.runAllTimers(); });
       expect(fn).toHaveBeenCalledTimes(1);
     }
-    expect(h.onClose).toHaveBeenCalledTimes(4);
+    expect(h.onClose).toHaveBeenCalledTimes(3);
   });
 
   test('LeaveSheet has a close X in its header, as the approved frame draws it; the other sheets have none', () => {
     const onClose = jest.fn();
-    const tree = render(<LeaveSheet visible nextName={null} onClose={onClose} onMinimise={jest.fn()} onFinish={jest.fn()} onDiscard={jest.fn()} />);
+    const tree = render(<LeaveSheet visible onClose={onClose} onMinimise={jest.fn()} onFinish={jest.fn()} onDiscard={jest.fn()} />);
     const x = byId(tree, 'volyume-sheet-close');
     expect(x.props.accessibilityLabel).toBe('Close');
     act(() => x.props.onPress());
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  test('LeaveSheet: no Skip row when there is no next exercise', () => {
-    const tree = render(<LeaveSheet visible nextName={null} onClose={jest.fn()} onMinimise={jest.fn()} onFinish={jest.fn()} onDiscard={jest.fn()} />);
+  test('LeaveSheet: a stale skip handler draws no Skip row', () => {
+    const tree = render(<LeaveSheet visible nextName="Leg extension" onSkip={jest.fn()} onClose={jest.fn()} onMinimise={jest.fn()} onFinish={jest.fn()} onDiscard={jest.fn()} />);
     expect(byId(tree, 'volyume-leave-skip')).toBeUndefined();
     expect(byId(tree, 'volyume-leave-discard')).toBeTruthy();
   });
@@ -406,38 +427,78 @@ describe('LoggerSheets', () => {
     { key: 'd', index: 3, name: 'Leg extension', done: 0, total: 3, skipped: false, groupLabel: null, current: false, complete: false },
   ];
 
-  test('ExercisesSheet: every exercise with its state, a tap jumps (earlier exercises are revisited), the current one does not', () => {
-    const onJump = jest.fn();
-    const tree = render(<ExercisesSheet visible onClose={jest.fn()} sessionName="Legs, Delts & Lats" items={ITEMS} onJump={onJump} />);
+  // The workout's own entries, in the same order as ITEMS (the sheet reorders these and hands them back).
+  const entriesFor = (items, groups = {}) => items.map((it) => ({ exercise: { name: it.name }, supersetGroupId: groups[it.index] ?? null }));
+  const sheetProps = (items, extra = {}) => {
+    const entries = entriesFor(items, extra.groups);
+    const keys = new Map(entries.map((e, i) => [e, `k${i}`]));
+    return { visible: true, onClose: jest.fn(), sessionName: 'Legs, Delts & Lats', items, entries, keyForEntry: (e) => keys.get(e), onJump: jest.fn(), ...extra };
+  };
+
+  test('ExercisesSheet: one explainer line, every exercise with its state, a tap closes then jumps (earlier exercises are revisited), the current one does not', () => {
+    const p = sheetProps(ITEMS, { groups: { 1: 'g', 2: 'g' } });
+    const tree = render(<ExercisesSheet {...p} />);
     const text = allText(tree);
-    // Slice 1 (2026-12-18): a plain status per row (Now, Done, "1 of 3 sets", Not started).
-    expect(text).toEqual(expect.arrayContaining(['Exercises', 'Legs, Delts & Lats', '1. Incline machine press', 'Done', 'Superset · 1 of 3 sets', 'Now', 'Left out for time', 'Not started']));
+    expect(text).toEqual(expect.arrayContaining([
+      'Exercises', 'Legs, Delts & Lats', 'Tap an exercise to open it. Hold and drag the handle to reorder.',
+      '1. Incline machine press', 'Done', 'Superset · Now', 'Left out for time', 'Not started',
+    ]));
     expect(byId(tree, 'volyume-exercise-row-0').props.accessibilityLabel).toMatch(/^Exercise 1, Incline machine press, done/);
     expect(byId(tree, 'volyume-exercise-row-1').props.accessibilityLabel).toMatch(/current/);
     expect(byId(tree, 'volyume-exercise-row-2').props.accessibilityLabel).toMatch(/left out/);
+    // A drag handle on every row (the drag itself is a gesture, which Jest cannot drive).
+    expect(hosts(tree, (pr) => String(pr.accessibilityLabel || '').startsWith('Drag to reorder')).length).toBe(4);
     act(() => byId(tree, 'volyume-exercise-row-0').props.onPress());
+    expect(p.onClose).toHaveBeenCalledTimes(1);
     act(() => { jest.runAllTimers(); });
-    expect(onJump).toHaveBeenCalledWith(0);
+    expect(p.onJump).toHaveBeenCalledWith(0);
     act(() => byId(tree, 'volyume-exercise-row-1').props.onPress());
     act(() => { jest.runAllTimers(); });
-    expect(onJump).toHaveBeenCalledTimes(1);
+    expect(p.onJump).toHaveBeenCalledTimes(1);
   });
 
-  test('ExercisesSheet is the hub: part-done reads "1 of 3 sets", and Add exercise and Reorder close the sheet first', () => {
-    const onClose = jest.fn(); const onAdd = jest.fn(); const onReorder = jest.fn();
+  test('ExercisesSheet: part-done reads "1 of 3 sets", and Add exercise (a full-width secondary button under the list) closes the sheet first', () => {
     const items = [
       { key: 'a', index: 0, name: 'A', done: 1, total: 3, skipped: false, groupLabel: null, current: false, complete: false },
       { key: 'b', index: 1, name: 'B', done: 0, total: 3, skipped: false, groupLabel: null, current: true, complete: false },
     ];
-    const tree = render(<ExercisesSheet visible onClose={onClose} items={items} onJump={jest.fn()} onAddExercise={onAdd} onReorder={onReorder} />);
-    expect(allText(tree)).toEqual(expect.arrayContaining(['1 of 3 sets', 'Add exercise', 'Reorder']));
+    const onAdd = jest.fn();
+    const p = sheetProps(items, { onAddExercise: onAdd });
+    const tree = render(<ExercisesSheet {...p} />);
+    expect(allText(tree)).toEqual(expect.arrayContaining(['1 of 3 sets', 'Add exercise']));
+    // The old footer row is gone: Reorder is the list itself.
+    expect(byId(tree, 'volyume-exercises-reorder')).toBeUndefined();
     act(() => byId(tree, 'volyume-exercises-add').props.onPress());
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(p.onClose).toHaveBeenCalledTimes(1);
     expect(onAdd).not.toHaveBeenCalled();
     act(() => { jest.runAllTimers(); });
     expect(onAdd).toHaveBeenCalledTimes(1);
-    act(() => byId(tree, 'volyume-exercises-reorder').props.onPress());
-    act(() => { jest.runAllTimers(); });
-    expect(onReorder).toHaveBeenCalledTimes(1);
+  });
+
+  test('ExercisesSheet: no Add exercise button without a handler', () => {
+    expect(byId(render(<ExercisesSheet {...sheetProps(ITEMS)} />), 'volyume-exercises-add')).toBeUndefined();
+  });
+
+  test('ExercisesSheet: the accessible move controls call the move handler with the row and direction, and are disabled at the ends', () => {
+    const onMove = jest.fn();
+    const p = sheetProps(ITEMS, { onMove });
+    const tree = render(<ExercisesSheet {...p} />);
+    const down = hosts(tree, (pr) => pr.accessibilityLabel === 'Move Incline machine press down')[0];
+    act(() => down.props.onPress());
+    expect(onMove).toHaveBeenCalledWith(0, 'down');
+    const up = hosts(tree, (pr) => pr.accessibilityLabel === 'Move Seated leg curl up')[0];
+    act(() => up.props.onPress());
+    expect(onMove).toHaveBeenCalledWith(1, 'up');
+    // The first row cannot move up, the last cannot move down.
+    expect(hosts(tree, (pr) => pr.accessibilityLabel === 'Move Incline machine press up')[0].props.accessibilityState).toEqual({ disabled: true });
+    expect(hosts(tree, (pr) => pr.accessibilityLabel === 'Move Leg extension down')[0].props.accessibilityState).toEqual({ disabled: true });
+  });
+
+  test('ExercisesSheet: a superset moves as one block (the move control skips over the pair)', () => {
+    const onMove = jest.fn();
+    const tree = render(<ExercisesSheet {...sheetProps(ITEMS, { onMove, groups: { 1: 'g', 2: 'g' } })} />);
+    // The pair (rows 1 and 2) is one block: row 1 cannot move down inside it, it swaps with the block below as a whole.
+    act(() => hosts(tree, (pr) => pr.accessibilityLabel === 'Move Seated leg curl down')[0].props.onPress());
+    expect(onMove).toHaveBeenCalledWith(1, 'down');
   });
 });

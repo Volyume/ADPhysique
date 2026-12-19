@@ -1,8 +1,10 @@
 /**
  * SessionClock
  *
- * The session's elapsed time as small muted tabular figures, placed by the
- * logger's top bar beside "Exercise n of m" (LOC-863), ticking from
+ * The session's elapsed time as muted tabular figures, placed by the logger's
+ * top bar on its centre line between Close and Finish, in Finish's own role
+ * (LOC-863; owner review 19 Dec 2026), and by the exercise detail screen in
+ * the small detail role, ticking from
  * `startTime`
  * (epoch ms, the store's workoutStartTime) on its OWN one-second interval, so
  * the screen that hosts it stops re-rendering once a second
@@ -80,14 +82,15 @@ export function useSessionClock(startTime) {
   return startTime ? now - startTime : 0;
 }
 
-export default function SessionClock({ startTime }) {
+export default function SessionClock({ startTime, role = 'detail' }) {
   const elapsedMs = useSessionClock(startTime);
 
-  // A fact beside the exercise position: figures in the small muted detail
-  // role (tabular where the role has it), no caption: a running clock says what it is.
+  // Figures in the small muted detail role by default, tabular so the digits do not jitter, no caption: a running
+  // clock says what it is. The logger's top bar passes Finish's own role (action), muted, so the clock reads as part
+  // of the bar rather than a stray label (owner review on the phone, 19 Dec 2026).
   return (
     <Type
-      role="detail"
+      role={role}
       tone="muted"
       accessibilityRole="timer"
       accessibilityLabel={`Elapsed ${spokenClock(elapsedMs)}`}

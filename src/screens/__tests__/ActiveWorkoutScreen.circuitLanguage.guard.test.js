@@ -111,9 +111,14 @@ describe('F-13 (c): rounds, not sets, wherever a circuit is described', () => {
     expect(SRC).toContain("entry.routineExercise?.groupKind === 'circuit'\n          ? 'Circuit'");
   });
 
-  test('the reorder sheet chip labels a circuit station "Circuit", with the repeat icon', () => {
-    expect(SHEETS).toContain("const rowIsCircuit = item.routineExercise?.groupKind === 'circuit';");
-    expect(SHEETS).toContain("{rowIsCircuit ? 'Circuit' : (groupSize > 2 ? 'Giant set' : 'Superset')}");
+  test('the Exercises sheet (the merged reorder list) labels a circuit station "Circuit" from the same group label', () => {
+    // 19 Dec 2026: the Reorder sheet's own chip is gone; each row of the Exercises sheet draws the screen's groupLabel.
+    expect(SRC).toContain("groupSize > 2 ? 'Giant set' : 'Superset'");
+    const SHEET_SRC = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'LoggerSheets.js'),
+      'utf8',
+    );
+    expect(SHEET_SRC).toContain('it.groupLabel ? `${it.groupLabel} · ${status}` : status');
   });
 
   test('the notification body counts rounds when the caller says it is a circuit', () => {

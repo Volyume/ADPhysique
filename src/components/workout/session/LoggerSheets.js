@@ -6,12 +6,13 @@
  * BottomSheet, so a secondary action is one organised place away and never a
  * verb under the sets:
  *
- *   LeaveSheet     the close control: Skip this exercise, Minimise, Finish
- *                  workout now, Discard workout (the approved "Skip or end
- *                  early" frame, with the two capabilities the old X carried)
- *   ExercisesSheet "Exercise n of m": the workout's hub. Every exercise is a row with a plain
- *                  status (Now, Done, "1 of 3 sets", Not started), a tap jumps to it, and Add
- *                  exercise and Reorder sit under the list
+ *   LeaveSheet     the close control, "Leave workout": Minimise, Finish workout
+ *                  now, Discard workout. Skipping an exercise is Next exercise's
+ *                  job, so it is not here (owner review on the phone, 19 Dec
+ *                  2026: no second door to the same action)
+ *   ExercisesSheet the workout's one home for its structure: every exercise is a draggable row with a
+ *                  plain status (Now, Done, "1 of 3 sets", Not started); a tap jumps to it, a drag or the
+ *                  move controls reorder it, and Add exercise sits under the list
  *
  * (The exercise's own secondary actions are the rows of the ONE overflow sheet, SessionSheets: LOC-1100 retired the
  * second menu that fronted it.)
@@ -24,12 +25,14 @@
  */
 import { ScrollView, StyleSheet, View } from 'react-native';
 import BottomSheet from '../../BottomSheet';
+import Button from '../../Button';
+import DragReorderList from '../../DragReorderList';
+import { swapAdjacentBlocks } from '../../../lib/reorder';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
 import { StatusMark } from '../../WorkoutMarks';
 import { redesignTokens } from '../../../styles/theme';
-import { plural } from '../../../lib/displayFormat';
 
 const pv = redesignTokens;
 
@@ -66,7 +69,7 @@ export function RowsSheet({ visible, onClose, title, subtitle, rows, footerRows 
       <View testID={testID} style={styles.sheet}>
         <View style={styles.titleLine}>
           <View style={styles.titleText}><Type role="sheetTitle" accessibilityRole="header">{title}</Type></View>
-          {/* The approved "Skip or end early" frame has a close X in its header. */}
+          {/* The leave sheet has a close X in its header, as the approved frame draws it. */}
           {closeControl ? (
             <Press testID="volyume-sheet-close" label="Close" onPress={onClose} visual={24} style={styles.close}>
               <Icon name="close" role="control" />
@@ -89,58 +92,137 @@ export function RowsSheet({ visible, onClose, title, subtitle, rows, footerRows 
 
 /**
  * The close control's sheet.
- * @param {{ visible: boolean, onClose: Function, nextName?: string | null, onSkip?: Function, onMinimise: Function, onFinish: Function, onDiscard: Function }} props
+ * @param {{ visible: boolean, onClose: Function, onMinimise: Function, onFinish: Function, onDiscard: Function }} props
  */
-export function LeaveSheet({ visible, onClose, nextName = null, onSkip, onMinimise, onFinish, onDiscard }) {
+export function LeaveSheet({ visible, onClose, onMinimise, onFinish, onDiscard }) {
   const rows = [];
-  if (nextName && onSkip) rows.push({ key: 'skip', label: 'Skip this exercise', detail: `Move on to ${nextName}.`, onPress: onSkip, testID: 'volyume-leave-skip' });
   rows.push({ key: 'minimise', label: 'Minimise', detail: 'Keep the workout running and come back to it from the bar above the tabs.', onPress: onMinimise, testID: 'volyume-leave-minimise' });
   rows.push({ key: 'finish', label: 'Finish workout now', detail: 'Save what you have logged.', onPress: onFinish, testID: 'volyume-leave-finish' });
   rows.push({ key: 'discard', label: 'Discard workout', detail: 'Delete this workout. Your plan will not move on.', onPress: onDiscard, testID: 'volyume-leave-discard' });
-  return <RowsSheet visible={visible} onClose={onClose} title="Skip or end early" rows={rows} testID="volyume-leave-sheet" closeControl />;
+  return <RowsSheet visible={visible} onClose={onClose} title="Leave workout" rows={rows} testID="volyume-leave-sheet" closeControl />;
 }
 
 /**
- * The exercise list.
- * @param {{ visible: boolean, onClose: Function, sessionName?: string, items: { key: string, index: number, name: string, done: number, total: number, skipped: boolean, groupLabel: string | null, current: boolean, complete: boolean }[], onJump: (i: number) => void }} props
+ * The Exercises sheet: the one home for the whole workout's structure (owner review on the phone, 19 Dec 2026: "Add
+ * exercise only on the last one is bad", "we've lost reordering exercises"). Every exercise is a draggable row: tap it to
+ * open it, hold and drag its handle to reorder, or use its move up / move down controls (the accessible path, since the
+ * drag handle is hidden from screen readers). Add exercise sits under the list. A superset, giant set or circuit moves as
+ * one block (src/lib/reorder.js, through DragReorderList and the screen's move handler).
+ *
+ * `items` is the screen's per-exercise summary and `entries` the workout's own exercise entries, in the same order: the
+ * summary draws, the entries are what DragReorderList reorders and hands back to `onReorder`.
+ * @param {{ visible: boolean, onClose: Function, sessionName?: string, items: { key: string, index: number, name: string, done: number, total: number, skipped: boolean, groupLabel: string | null, current: boolean, complete: boolean }[], entries: any[], keyForEntry: (e: any) => string, onJump: (i: number) => void, onAddExercise?: Function, onReorder?: (next: any[]) => void, onMove?: (index: number, direction: 'up' | 'down') => void, scroll?: { scrollRef: any, scrollOffset: any, onScroll: Function, onContentSizeChange: Function } }} props
  */
-export function ExercisesSheet({ visible, onClose, sessionName, items, onJump, onAddExercise, onReorder }) {
-  const rows = items.map((it) => {
-    // A plain status for every row: Now, Done, "1 of 3 sets", "Not started" (a left-out one says so).
-    let status;
-    if (it.current) status = 'Now';
-    else if (it.skipped) status = 'Left out for time';
-    else if (it.complete) status = 'Done';
-    else if (it.done > 0) status = `${it.done} of ${it.total} sets`;
-    else status = 'Not started';
-    // The detail line keeps what the row has always said about its size.
-    let detail;
-    if (it.skipped) detail = 'Left out for time';
-    else if (it.complete) detail = `${it.done} ${plural(it.done, 'set')} done`;
-    else if (it.done > 0) detail = `${it.done} of ${it.total} sets`;
-    else detail = `${it.total} ${plural(it.total, 'set')}`;
-    if (it.groupLabel) detail = `${it.groupLabel} · ${detail}`;
-    const shown = it.current ? detail : (it.groupLabel ? it.groupLabel : null);
-    const state = it.current ? 'current' : it.complete ? 'done' : it.skipped ? 'left out' : 'to do';
-    return {
-      key: it.key,
-      label: `${it.index + 1}. ${it.name}`,
-      detail: shown,
-      a11y: `Exercise ${it.index + 1}, ${it.name}, ${state}, ${status}`,
-      testID: `volyume-exercise-row-${it.index}`,
-      trailing: (
-        <View style={styles.status}>
-          <Type role="detail" tone="muted">{status}</Type>
-          {it.complete && !it.current ? <StatusMark state="done" size={20} /> : null}
-        </View>
-      ),
-      onPress: it.current ? undefined : () => onJump(it.index),
-    };
-  });
-  const actions = [];
-  if (onAddExercise) actions.push({ key: 'add', label: 'Add exercise', icon: 'add', testID: 'volyume-exercises-add', onPress: onAddExercise });
-  if (onReorder && items.length > 1) actions.push({ key: 'reorder', label: 'Reorder', icon: 'reorder-three-outline', testID: 'volyume-exercises-reorder', onPress: onReorder });
-  return <RowsSheet visible={visible} onClose={onClose} title="Exercises" subtitle={sessionName} rows={rows} footerRows={actions} testID="volyume-exercises-sheet" />;
+export function ExercisesSheet({ visible, onClose, sessionName, items, entries = [], keyForEntry, onJump, onAddExercise, onReorder, onMove, scroll = {} }) {
+  const infoFor = new Map(entries.map((e, i) => [e, items[i]]));
+  const groupOf = (e) => e?.supersetGroupId ?? null;
+  return (
+    <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Exercises">
+      <View testID="volyume-exercises-sheet" style={styles.sheet}>
+        <Type role="sheetTitle" accessibilityRole="header">Exercises</Type>
+        {sessionName ? <Type role="detail" tone="muted" style={styles.subtitle}>{sessionName}</Type> : null}
+        <Type role="sub" tone="muted" style={styles.explainer}>Tap an exercise to open it. Hold and drag the handle to reorder.</Type>
+        <ScrollView
+          ref={scroll.scrollRef}
+          onScroll={scroll.onScroll}
+          onContentSizeChange={scroll.onContentSizeChange}
+          scrollEventThrottle={scroll.onScroll ? 16 : undefined}
+          style={styles.rows}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {visible ? (
+            <DragReorderList
+              items={entries}
+              keyExtractor={keyForEntry}
+              getGroupId={groupOf}
+              onReorder={onReorder}
+              handleAccessibilityLabel={(e) => `Drag to reorder ${e?.exercise?.name ?? 'exercise'}`}
+              gap={0}
+              scrollRef={scroll.scrollRef}
+              scrollOffset={scroll.scrollOffset}
+              renderRow={({ item, index }) => {
+                const it = infoFor.get(item);
+                if (!it) return null;
+                // A plain status for every row: Now, Done, "1 of 3 sets", "Not started" (a left-out one says so).
+                let status;
+                if (it.current) status = 'Now';
+                else if (it.skipped) status = 'Left out for time';
+                else if (it.complete) status = 'Done';
+                else if (it.done > 0) status = `${it.done} of ${it.total} sets`;
+                else status = 'Not started';
+                const state = it.current ? 'current' : it.complete ? 'done' : it.skipped ? 'left out' : 'to do';
+                const name = it.name || 'exercise';
+                const canUp = !!onMove && swapAdjacentBlocks(entries, index, 'up', groupOf) !== entries;
+                const canDown = !!onMove && swapAdjacentBlocks(entries, index, 'down', groupOf) !== entries;
+                return (
+                  <View style={styles.dragRow}>
+                    <Press
+                      testID={`volyume-exercise-row-${it.index}`}
+                      style={styles.dragMain}
+                      onPress={() => {
+                        onClose();
+                        // After the close, so jumping starts clean.
+                        if (!it.current) setTimeout(() => onJump(it.index), 0);
+                      }}
+                      visual={56}
+                      label={`Exercise ${index + 1}, ${name}, ${state}, ${status}`}
+                    >
+                      <View style={styles.text}>
+                        <Type role="label" tone="ink" numberOfLines={1}>{`${index + 1}. ${name}`}</Type>
+                        <View style={styles.statusLine}>
+                          {it.complete && !it.current ? <StatusMark state="done" size={20} /> : null}
+                          <Type role="detail" tone="muted" style={styles.statusText}>{it.groupLabel ? `${it.groupLabel} · ${status}` : status}</Type>
+                        </View>
+                      </View>
+                    </Press>
+                    {onMove ? (
+                      <View style={styles.chevrons}>
+                        <Press
+                          testID={`volyume-exercise-up-${it.index}`}
+                          onPress={() => onMove(index, 'up')}
+                          disabled={!canUp}
+                          style={[styles.moveControl, !canUp && styles.chevronOff]}
+                          accessibilityState={{ disabled: !canUp }}
+                          label={`Move ${name} up`}
+                        >
+                          <Icon name="chevron-up" role="inline" />
+                        </Press>
+                        <Press
+                          testID={`volyume-exercise-down-${it.index}`}
+                          onPress={() => onMove(index, 'down')}
+                          disabled={!canDown}
+                          style={[styles.moveControl, !canDown && styles.chevronOff]}
+                          accessibilityState={{ disabled: !canDown }}
+                          label={`Move ${name} down`}
+                        >
+                          <Icon name="chevron-down" role="inline" />
+                        </Press>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              }}
+            />
+          ) : null}
+        </ScrollView>
+        {onAddExercise ? (
+          <Button
+            testID="volyume-exercises-add"
+            variant="secondary"
+            icon="add"
+            title="Add exercise"
+            onPress={() => {
+              onClose();
+              // After the close, so the picker opens clean.
+              setTimeout(() => onAddExercise(), 0);
+            }}
+            style={styles.add}
+          />
+        ) : null}
+      </View>
+    </BottomSheet>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -149,7 +231,7 @@ const styles = StyleSheet.create({
   titleText: { flex: 1, minWidth: 0 },
   close: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   subtitle: { marginTop: pv.space.xs },
-  rows: { marginTop: pv.space.sm, maxHeight: 480 },
+  rows: { marginTop: pv.space.sm, maxHeight: 480, flexGrow: 0 },
   row: {
     minHeight: 56,
     flexDirection: 'row',
@@ -162,5 +244,14 @@ const styles = StyleSheet.create({
   icon: { width: 24, alignItems: 'center' },
   status: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, flexShrink: 1 },
   footer: { marginTop: pv.space.xs },
+  explainer: { marginTop: pv.space.xs },
+  dragRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderTopWidth: 1, borderTopColor: pv.color.line },
+  dragMain: { flex: 1, minWidth: 0, minHeight: 56, justifyContent: 'center', paddingVertical: pv.space.sm },
+  statusLine: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm },
+  statusText: { flexShrink: 1 },
+  chevrons: { flexDirection: 'row' },
+  moveControl: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  chevronOff: { opacity: 0.3 },
+  add: { marginTop: pv.space.md },
   text: { flex: 1, minWidth: 0, gap: pv.space.hair },
 });

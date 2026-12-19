@@ -237,12 +237,15 @@ describe('D219 learner data path: the logger records whether an entry was typed 
   const screenText = (tree) => collect(tree.toJSON()).join('  ').replace(/\u00a0/g, ' ');
   const hostsWith = (tree, id) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === id);
 
-  test('a set that beats the record: the row says "Personal best" and nothing is drawn under the table for it', async () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): at normal text the row's marker is "PB" in its Last column, spoken
+  // as a personal best; nothing else is drawn for it.
+  test('a set that beats the record: the row says "PB" (a personal best) and nothing is drawn under the table for it', async () => {
     await withMountedLogger('exET6', async ({ tree }) => {
       await typeWeight(tree, 90);
       await tapLog(tree);
       expect(hostsWith(tree, 'volyume-record-flag').length).toBeGreaterThan(0);
-      expect(screenText(tree)).toMatch(/Personal best/);
+      expect(screenText(tree)).toMatch(/\bPB\b/);
+      expect(hostsWith(tree, 'volyume-record-flag').some((n) => /personal best/.test(String(n.props.accessibilityLabel)))).toBe(true);
       expect(hostsWith(tree, 'volyume-record-line')).toHaveLength(0);
       expect(screenText(tree)).not.toMatch(/New (heaviest weight|estimated max)|Most reps at/);
       // RE-POINTED (LOC-970, plan D4, the owner's design page 02): the card's strip names the LAST SESSION's best set

@@ -15,6 +15,8 @@ import useAppStore from '../store/useAppStore';
 import { restCountdown, restDone, selection as hapticSelection } from '../lib/haptics';
 import { playRestBeep, preloadRestBeeps } from '../lib/restSound';
 import { clampRestDelta } from '../lib/restTimerMath';
+import { formatSeconds } from '../lib/workoutHelpers';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 // The rest cues' vibration has its own switch (Workout Settings), independent
 // of the rest sounds. Read at fire time so a change applies mid-rest. Absent
@@ -67,11 +69,28 @@ const TIME_ADJUSTMENTS = [
 
 const pv = redesignTokens;
 
+// "1 minute 30 seconds", "45 seconds": a rest length as a screen reader should say it.
+function spokenLength(total) {
+  const n = Math.max(0, Math.round(Number(total) || 0));
+  const m = Math.floor(n / 60);
+  const sec = n % 60;
+  const parts = [];
+  if (m > 0) parts.push(`${m} minute${m === 1 ? '' : 's'}`);
+  if (sec > 0 || m === 0) parts.push(`${sec} second${sec === 1 ? '' : 's'}`);
+  return parts.join(' ');
+}
+
 // controlsHidden: while a well is being typed into the keyboard bar sits
 // directly under the strip, so the strip keeps its readout and its drain
-// line and hides its three controls (D220 addendum 30, audit D5: two rows
+// line and hides its controls (D220 addendum 30, audit D5: two rows
 // of controls stacked, a thumb aimed at one hit the other).
-export default function RestTimer({ controlsHidden = false, footer = null } = {}) {
+//
+// onRestLength / restLengthSeconds: the exercise's rest length (owner review on the phone, 19 Dec 2026: "Why have we got
+// rest under more when the same function is on the rest bar"). This panel is rest's one home, so the length is set here:
+// with no rest running the panel's first row is "Rest length 1:30" and its Change link; with a rest running it is the
+// "Rest length" control beside -15 s, +15 s and Skip under Adjust. Both open the screen's rest length sheet through
+// onRestLength. No onRestLength (a grouped station rests by its group) means no rest length control.
+export default function RestTimer({ controlsHidden = false, footer = null, onRestLength = null, restLengthSeconds = null } = {}) {
   // Subscribe to only the fields this component needs; using
   // `useAppStore()` without a selector re-renders this on every store
   // mutation (PR celebrations, set saves, profile updates, etc.) which
@@ -99,10 +118,12 @@ export default function RestTimer({ controlsHidden = false, footer = null } = {}
   // readout, the countdown digits take over for the last three, and the words
   // "Start next set" say it is over.
   const side = usePageSide();
+  const stacked = useStackAtLargeText();
+  const lengthText = restLengthSeconds != null ? formatSeconds(restLengthSeconds) : null;
 
   const intervalRef = useRef(null);
   const [showDone, setShowDone] = useState(false);
-  // PDF p02: the card shows Adjust; its -15 s, +15 s and Skip controls open under it.
+  // PDF p02: the card shows Adjust; its -15 s, +15 s, Skip and Rest length controls open under it.
   const [adjustOpen, setAdjustOpen] = useState(false);
   useEffect(() => { if (!restTimerActive) setAdjustOpen(false); }, [restTimerActive]);
   // Track all queued timeouts so we can cancel them on unmount (was
@@ -455,11 +476,29 @@ export default function RestTimer({ controlsHidden = false, footer = null } = {}
   const isCountdown = restTimerActive && restTimerRemaining <= 3 && restTimerRemaining > 0;
 
   if (!restTimerActive && restTimerRemaining === 0 && !showDone) {
-    // No rest to show. The next exercise still gets its panel, so the line never floats loose above the button.
-    if (!footer) return null;
+    // No rest running. The panel still carries the rest length (its one home) and the next exercise, so neither floats
+    // loose above the button; with the keypad up only the next exercise stays, as before.
+    const lengthRow = onRestLength && !controlsHidden ? (
+      <Press
+        onPress={() => { hapticSelection(); onRestLength(); }}
+        style={styles.lengthRow}
+        visual={48}
+        label={lengthText ? `Rest length, ${spokenLength(restLengthSeconds)}. Change` : 'Rest length. Change'}
+        testID="volyume-rest-length"
+      >
+        <Icon name="timer-outline" role="row" color={pv.color.muted} />
+        <View style={[styles.lengthText, stacked && styles.lengthTextStacked]}>
+          <Type role="label" numberOfLines={stacked ? undefined : 1}>Rest length</Type>
+          {lengthText ? <Type role="valueSmall" tone="muted" numberOfLines={1}>{lengthText}</Type> : null}
+        </View>
+        <SectionLinkFace label="Change" />
+      </Press>
+    ) : null;
+    if (!footer && !lengthRow) return null;
     return (
-      <View style={[styles.container, { marginHorizontal: side }]}>
-        <View style={styles.footerAlone}>{footer}</View>
+      <View style={[styles.container, { marginHorizontal: side }]} testID="volyume-rest-idle">
+        {lengthRow}
+        {footer ? <View style={lengthRow ? styles.footer : styles.footerAlone}>{footer}</View> : null}
       </View>
     );
   }
@@ -547,11 +586,11 @@ export default function RestTimer({ controlsHidden = false, footer = null } = {}
         );
       })()}
       {controlsHidden || !adjustOpen ? null : (
-        <View style={styles.actions}>
+        <View style={styles.actions} testID="volyume-rest-controls">
           {TIME_ADJUSTMENTS.map(({ delta, label, spoken, bigSpoken }) => (
             <Press
               key={delta}
-              style={styles.adjust}
+              style={[styles.adjust, stacked ? styles.adjustHalf : styles.adjustThird]}
               onPress={() => handleAdjust(delta)}
               onLongPress={() => startRepeat(delta)}
               delayLongPress={300}
@@ -561,17 +600,29 @@ export default function RestTimer({ controlsHidden = false, footer = null } = {}
               accessibilityActions={[{ name: 'adjustMore', label: bigSpoken }]}
               onAccessibilityAction={(e) => { if (e?.nativeEvent?.actionName === 'adjustMore') handleAdjust(delta * 4); }}
             >
-              <Type role="action">{label}</Type>
+              <Type role="action" numberOfLines={1}>{label}</Type>
             </Press>
           ))}
           <Press
             onPress={stopRestTimer}
-            style={styles.adjust}
+            style={[styles.adjust, stacked ? styles.adjustHalf : styles.adjustThird]}
             visual={48}
             label="Skip rest timer"
           >
-            <Type role="action">Skip</Type>
+            <Type role="action" numberOfLines={1}>Skip</Type>
           </Press>
+          {/* The exercise's rest length, under the three: the sheet that sets how long every rest of this exercise runs. */}
+          {onRestLength ? (
+            <Press
+              onPress={() => { hapticSelection(); onRestLength(); }}
+              style={[styles.adjust, styles.adjustWhole]}
+              visual={48}
+              label={lengthText ? `Rest length, ${spokenLength(restLengthSeconds)}. Change` : 'Rest length. Change'}
+              testID="volyume-rest-length"
+            >
+              <Type role="action">{lengthText ? `Rest length · ${lengthText}` : 'Rest length'}</Type>
+            </Press>
+          ) : null}
         </View>
       )}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
@@ -585,6 +636,8 @@ const styles = StyleSheet.create({
   // Owner review on the phone, 19 Dec 2026: the outlined card was the one outlined box on a screen of filled panels
   // and read as left over from the old design. It is the same filled panel as the lift summary above the sets, and
   // it carries the next exercise as its last row (`footer`) so nothing floats between it and Next exercise.
+  // Every row of this panel is inset by the same 12 dp as the Best / Today panel above it, so the two panels' words
+  // and chevrons share one left and one right edge (owner review on the phone, 19 Dec 2026).
   container: {
     backgroundColor: pv.color.surface,
     borderRadius: pv.round.panel,
@@ -599,17 +652,22 @@ const styles = StyleSheet.create({
     columnGap: pv.space.md,
     rowGap: pv.space.sm,
     paddingVertical: pv.space.sm,
-    paddingHorizontal: pv.space.lg,
+    paddingHorizontal: pv.space.md,
   },
   // The readout takes the room between the clock and Adjust and may shrink (minWidth: 0), so Adjust stays on screen.
   timerReadout: { flex: 1, minWidth: 0 },
+  // -15 s, +15 s and Skip share one row in equal thirds and Rest length takes the row under them, so the four fit at
+  // 360 wide; at large text the first three wrap two to a row (the third grows to the full width), never cut.
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: pv.space.sm,
-    paddingHorizontal: pv.space.lg,
+    paddingHorizontal: pv.space.md,
     paddingBottom: pv.space.md,
   },
+  adjustThird: { flexGrow: 1, flexBasis: 0 },
+  adjustHalf: { flexGrow: 1, flexBasis: '40%' },
+  adjustWhole: { flexBasis: '100%' },
   // An outlined button: a 48 dp target that says what it does.
   // sweep-allow container-border: the outlined button on the rest card, design system rule 5
   adjust: {
@@ -628,12 +686,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: pv.space.sm,
-    paddingHorizontal: pv.space.lg,
+    paddingHorizontal: pv.space.md,
     minHeight: 48,
   },
-  footerAlone: { paddingHorizontal: pv.space.lg, paddingVertical: pv.space.md },
+  // The idle panel's rest length row: the clock, the words and the length, and the Change link, on the panel's 12 dp inset.
+  lengthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: pv.space.md,
+    minHeight: 56,
+    paddingVertical: pv.space.sm,
+    paddingHorizontal: pv.space.md,
+  },
+  lengthText: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: pv.space.sm },
+  // At large text the words and the length stack, so neither is cut short beside the Change link.
+  lengthTextStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+  footerAlone: { paddingHorizontal: pv.space.md, paddingVertical: pv.space.md },
   footer: {
-    paddingHorizontal: pv.space.lg,
+    paddingHorizontal: pv.space.md,
     paddingVertical: pv.space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: pv.color.outlineQuiet,

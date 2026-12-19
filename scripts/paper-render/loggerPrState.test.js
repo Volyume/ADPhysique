@@ -40,7 +40,9 @@ describe('the logger personal-best state is a named, reachable harness state', (
     const driver = read('paper-render.test.js');
     expect(driver).toMatch(/const VARIANT_INTERACT = \{[^}]*logPersonalBest[^}]*\}/);
     expect(driver).toMatch(/interact: VARIANT_INTERACT\[v\.interactKey\]/);
-    expect(driver).toMatch(/for \(const want of \['Personal best'\]\)[\s\S]{0,200}throw new Error/);
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the marker is "PB" in the Last column at normal text, so the
+    // step looks for the marker's own testID, at every text size.
+    expect(driver).toMatch(/for \(const want of \['"volyume-record-flag"'\]\)[\s\S]{0,200}throw new Error/);
     // A render whose step threw must be reported as FAIL, not OK.
     expect(driver).toMatch(/entry\.mounted && !entry\.error \? 'OK {2}' : 'FAIL'/);
   });

@@ -44,10 +44,15 @@
  *   busy       true while the screen is saving
  *   onLayout   passed to the row's root view
  *   check      'logged' | 'next' | 'pending'
- *   record     true marks the row a personal best: a line under the row with an
- *              amber dot and the words "Personal best" (the words carry it)
- *   onPressRecord  makes the "Personal best" marker a button that opens Records at
- *              the record this row earned (LOC-960 D4, ruled onto the row in
+ *   record     true marks the row a personal best. Owner review on the phone, 19 Dec
+ *              2026 ("Personal best ... looks out of place and takes things out of
+ *              alignment"): the marker sits IN the Last column, in place of last
+ *              session's figure, as an amber dot and "PB", so the row keeps the height
+ *              and the columns of every other row. In the stacked large-text layout
+ *              (where the Last figure has left the row) it is the line under the row
+ *              with the full words "Personal best"
+ *   onPressRecord  makes the marker a 48 dp button, with a chevron, that opens Records
+ *              at the record this row earned (LOC-960 D4, ruled onto the row in
  *              LOC-1070). Only a marked row takes it; other rows get no affordance
  *   clip       true marks a set with a filmed clip: a camera glyph on the row
  *   markerLabel a string that replaces the marker button's spoken name
@@ -267,6 +272,35 @@ function LastCell({ last, onPress, testID, kind, units, stacked }) {
   );
 }
 
+// The personal best marker in the Last column: an amber dot and "PB" (and the chevron when it opens Records), in the
+// column's own width and height, so the record row lines up with every other row.
+function RecordCell({ name, onPress }) {
+  const face = (
+    <>
+      <View style={styles.pbDot} />
+      <Type role="detail" numberOfLines={1}>PB</Type>
+      {onPress ? <Icon name="chevron" role="inline" /> : null}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View style={[styles.lastCol, styles.pbCell]} testID="volyume-record-flag" accessible accessibilityLabel={`${name} is a personal best`}>
+        {face}
+      </View>
+    );
+  }
+  return (
+    <Press
+      testID="volyume-record-flag"
+      style={[styles.lastCol, styles.pbCell, styles.lastPress]}
+      onPress={onPress}
+      label={`${name}, personal best, open records`}
+    >
+      {face}
+    </Press>
+  );
+}
+
 function WellCell({ field, word, text, spoken, wellState, editingField, ghost, input, onPress, testID, name, unitWord }) {
   const isEditingThis = wellState === 'editing' && editingField === field;
   // Focus through the input's own focus method, not autoFocus: on the new
@@ -410,7 +444,9 @@ export default function SetRow({
           rowActions={rowActions}
           hint={onLongPressRow && !onPressMarker ? LONG_PRESS_HINT : undefined}
         />
-        {stacked ? null : <LastCell last={last} onPress={onPressLast} testID={ids.last} kind={kind} units={units} stacked={false} />}
+        {stacked ? null : record
+          ? <RecordCell name={name} onPress={onPressRecord} />
+          : <LastCell last={last} onPress={onPressLast} testID={ids.last} kind={kind} units={units} stacked={false} />}
         <View style={styles.wells}>
           {specs.map((spec) => {
             const value = w[spec.field];
@@ -453,7 +489,8 @@ export default function SetRow({
           <LastCell last={last} onPress={onPressLast} testID={ids.last} kind={kind} units={units} stacked />
         </View>
       ) : null}
-      {record && onPressRecord ? (
+      {/* Stacked (large text) only: the Last figure has left the row, so the marker is the line under it, in full words. */}
+      {stacked && record && onPressRecord ? (
         <Press
           testID="volyume-record-flag"
           style={[styles.pbRow, styles.pbPress]}
@@ -467,7 +504,7 @@ export default function SetRow({
               distinction between interactive and non-interactive). The plain row below has none. */}
           <Icon name="chevron" role="inline" />
         </Press>
-      ) : record ? (
+      ) : stacked && record ? (
         <View style={styles.pbRow} testID="volyume-record-flag" accessible accessibilityLabel={`${name} is a personal best`}>
           <View style={styles.pbDot} />
           <Type role="detail">Personal best</Type>
@@ -589,4 +626,5 @@ const styles = StyleSheet.create({
   pbRow: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingLeft: SET_COLUMNS.marker, paddingBottom: pv.space.sm },
   pbPress: { minHeight: 44 },
   pbDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.amber },
+  pbCell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: pv.space.xs },
 });

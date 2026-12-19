@@ -19,31 +19,33 @@ const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 const ACTIVE = read('screens/ActiveWorkoutScreen.js');
 const SHEETS = read('components/workout/session/SessionSheets.js');
 const SETTINGS = read('screens/SettingsWorkoutScreen.js');
-// RE-PINNED (owner review on the phone, 19 Dec 2026): the screen's own exercise actions are the header's action bar
-// (`exerciseActions`), no longer rows handed to the overflow sheet.
-const rows = ACTIVE.slice(ACTIVE.indexOf('const exerciseActions = ['), ACTIVE.indexOf('].filter(Boolean);', ACTIVE.indexOf('const exerciseActions = [')));
+// RE-PINNED (owner review on the phone, 19 Dec 2026, "all the buttons are off screen"): the header is a six-cell toolbar
+// and the screen's rarer exercise actions are the first rows of the ONE overflow sheet (`moreExerciseRows`).
+const rows = ACTIVE.slice(ACTIVE.indexOf('const moreExerciseRows = ['), ACTIVE.indexOf('].filter(Boolean);', ACTIVE.indexOf('const moreExerciseRows = [')));
 const overflow = SHEETS.slice(SHEETS.indexOf('visible={showOverflow}'), SHEETS.indexOf('</WorkoutBottomSheet>', SHEETS.indexOf('visible={showOverflow}')));
 
 describe('the overflow is one level (defect 2)', () => {
   test('the icon opens the overflow sheet; no second menu, no More options row', () => {
     // RE-PINNED (slice 1, 2026-12-18): the bare "..." beside the title is gone (owner: not self-explanatory). "More" is one of
     // four labelled actions under the set table and opens the same overflow sheet.
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the action bar's last button, the same handler.
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the toolbar's sixth cell, the same handler, and the
+    // screen's rows are drawn inside the one overflow sheet (still one level: no sheet opens a second menu).
     expect(rows.length).toBeGreaterThan(0);
-    expect(rows).toContain("{ key: 'more', title: 'More', icon: 'ellipsis-horizontal', onPress: handleOpenOverflow, testID: 'volyume-section-more'");
-    expect(rows.trim().endsWith("accessibilityHint: 'Rest length, per side, superset, remove exercise and more' },")).toBe(true);
+    expect(ACTIVE).toContain('onMore={handleOpenOverflow}');
+    expect(ACTIVE).toContain('exerciseRows={moreExerciseRows}');
+    expect(overflow).toContain('{(exerciseRows || []).map((row) => (');
     expect(ACTIVE).not.toContain('onMenu=');
     expect(ACTIVE).not.toMatch(/showExerciseMenu|handleOpenExerciseMenu|<ExerciseMenu/);
     expect(rows).not.toContain("'More options'");
-    // The sheet no longer takes rows from the screen: everything it draws is its own, one level.
     expect(ACTIVE).not.toContain('menuRows');
     expect(SHEETS).not.toContain('menuRows');
     expect(overflow).not.toContain("'More options'");
   });
 
   test('Previous exercise and the duplicate Add warm-up sets are not overflow rows', () => {
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): read in the overflow sheet itself; the action bar holds the one
-    // warm-up action, and Previous exercise is the button beside Next, in neither.
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the one warm-up action is the screen's More row (one
+    // 'Add warm-up sets' in the screen, none written into the sheet itself), and Previous exercise is the button beside
+    // Next, in neither.
     expect(overflow.length).toBeGreaterThan(0);
     expect(overflow).not.toContain('Previous exercise');
     expect(overflow).not.toMatch(/label=\{?["'`][^"'`]*[Ww]arm-up/);
@@ -142,7 +144,9 @@ describe('R76: the card matches PDF p02 (LOC-1100, CEO ruling 13 Dec)', () => {
     const button = ACTIVE.slice(start, ACTIVE.indexOf(') : null;', start));
     expect(button).toContain('label="Previous exercise"');
     expect(button).not.toContain('icon=');
-    expect(ACTIVE).toContain('<View style={styles.advancePrevious}>{previousButton}</View>');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): on the last exercise there is no Next, so Previous takes the full
+    // width (advanceCell); beside Next it keeps the width its label needs.
+    expect(ACTIVE).toContain('<View style={isLastExercise ? styles.advanceCell : styles.advancePrevious}>{previousButton}</View>');
     expect(ACTIVE).toMatch(/advancePrevious: \{ flexShrink: 0 \}/);
   });
 

@@ -165,15 +165,19 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // RE-PINNED (LOC-863, piece 6): form tips and info open from the exercise
     // menu's "Exercise info" row (the name is no longer a tap), and the menu
     // control wears a one-word cue until the first-use help has been opened.
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the header action bar's last button, same handler.
-    expect(ACTIVE_WORKOUT).toContain("onPress: handleOpenOverflow, testID: 'volyume-section-more'");
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the header toolbar's sixth cell, same handler.
+    expect(ACTIVE_WORKOUT).toContain('onMore={handleOpenOverflow}');
+    expect(EXERCISE_HEADER).toMatch(/key: 'more', title: 'More'[^\n]*prop: 'onMore', testID: 'volyume-section-more'/);
     // LOC-1100: no "More" cue on the control any more.
     expect(ACTIVE_WORKOUT).not.toContain('menuHint');
     // RE-PINNED (LOC-970, LOC-960 plan D4): the "Exercise info" menu row is gone. The Guide is a labelled button on the
     // card and the name tap opens it too; both go through handleOpenExerciseDetails to the full-screen exercise detail.
     expect(ACTIVE_WORKOUT).not.toMatch(/\{ key: 'info', label: 'Exercise info'/);
     expect(ACTIVE_WORKOUT).toContain("onGuide={() => openExerciseDetail('guide')}");
-    expect(ACTIVE_WORKOUT).toContain('onPressName={handleOpenExerciseDetails}');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026: one door each): the name no longer opens the Guide; the Guide
+    // cell of the toolbar is the one door.
+    expect(ACTIVE_WORKOUT).not.toMatch(/onPressName=|handleOpenExerciseDetails/);
+    expect(EXERCISE_HEADER).not.toMatch(/onPressName|Exercise guide/);
     expect(SHEETS).not.toContain('accessibilityLabel="More options for this exercise"');
     expect(ACTIVE_WORKOUT).not.toContain('accessibilityLabel="More options for this exercise"');
     // The hint's RENDER is gone (its frozen style entries await the queued
@@ -287,8 +291,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(EXERCISE_HEADER).not.toMatch(/adjustsFontSizeToFit|minimumFontScale|NAME_MIN_SCALE/);
     // The exercise's info is one tap from the menu control at the end of the
     // name line (see the "Exercise info" row pinned in the education test).
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the header action bar's last button, same handler.
-    expect(ACTIVE_WORKOUT).toContain("onPress: handleOpenOverflow, testID: 'volyume-section-more'");
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the header toolbar's sixth cell, same handler.
+    expect(ACTIVE_WORKOUT).toContain('onMore={handleOpenOverflow}');
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.exerciseNameChevron}');
     expect(ACTIVE_WORKOUT).not.toContain('targetRow:');
     expect(ACTIVE_WORKOUT).not.toContain('targetText:');
@@ -309,10 +313,13 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // caption, and it sits on the top bar's position line (SessionHeader and
     // SessionToolbar are deleted). It stays a fact, never decoration.
     const CLOCK = fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/SessionClock.js'), 'utf8');
-    expect(CLOCK).toContain('role="detail"');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the top bar draws the clock in Finish's own role
+    // (action), muted, so it reads as part of the bar; the detail role stays the default elsewhere.
+    expect(CLOCK).toContain("export default function SessionClock({ startTime, role = 'detail' })");
+    expect(CLOCK).toContain('role={role}');
     expect(CLOCK).toContain('tone="muted"');
     expect(CLOCK).toContain("clock: { fontVariant: ['tabular-nums'], flexShrink: 0 }");
-    expect(TOP_BAR).toContain('{startTime ? <SessionClock startTime={startTime} /> : null}');
+    expect(TOP_BAR).toContain('{startTime ? <SessionClock startTime={startTime} role="action" /> : null}');
     // letterSpacing: 0 literal removed (design campaign D3, 2026-07-09): raw
     // letterSpacing literals are swept to tokens/deleted app-wide; 0 was
     // value-identical to the RN default so the property is simply gone now.
@@ -351,10 +358,12 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // minimum width and no negative margin, which pushed the control past the margin (LOC-976 D5).
     // RE-PINNED (slice 1, 2026-12-18): the header no longer carries a menu control; "More" is a labelled action under the
     // set table (a Button, whose own shortfall rule takes it to 48 dp, pinned above).
-    expect(EXERCISE_HEADER).not.toMatch(/onMenu|menu: \{|volyume-section-more/);
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): the action bar's last button, a compact secondary Button.
-    expect(ACTIVE_WORKOUT).toMatch(/title: 'More'[\s\S]*?testID: 'volyume-section-more'/);
-    expect(EXERCISE_HEADER).toMatch(/<Button\s+variant="secondary"\s+size="sm"/);
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): More is the toolbar's sixth cell, a plain Press with a 56 dp
+    // minimum height (over the 48 dp target), never a menu control on the name line.
+    expect(EXERCISE_HEADER).not.toMatch(/onMenu|menu: \{/);
+    expect(EXERCISE_HEADER).toMatch(/testID: 'volyume-section-more'/);
+    expect(EXERCISE_HEADER).toMatch(/tool: \{[\s\S]*?minHeight: 56,/);
+    expect(EXERCISE_HEADER).toMatch(/<Press\s+testID=\{cell\.testID\}/);
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.swapBtn}');
     expect(ACTIVE_WORKOUT).not.toContain('swapBtnText');
     // R3 rebuild: the header's finish control and the bar's actions moved
@@ -422,7 +431,9 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // gained a live.sheetOptionLabel override in its style array (source:
     // useTheme.js); the frozen `styles.sheetOptionLabel` is byte-identical.
     // RE-PINNED (LOC-1120, D2): the option is a kit row named "Add exercise".
-    expect(SHEETS).toContain('label="Add exercise"');
+    // RE-PINNED (19 Dec 2026): Add exercise left the More sheet; it is the full-width button of the Exercises sheet.
+    expect(SHEETS).not.toContain('label="Add exercise"');
+    expect(fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/LoggerSheets.js'), 'utf8')).toContain('title="Add exercise"');
     // R3 rebuild (founder ruling 2026-07-12): the corner pencil was a
     // one-way latch (open only, dead after its first tap) and is DELETED.
     // NowCard's note row is the one entry point and toggles honestly both
@@ -472,8 +483,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(SHEETS).toContain('function WorkoutSheetScroll');
     expect(SHEETS).toContain('function WorkoutBottomSheet');
     expect(SHEETS).toContain('<BottomSheet');
-    // RE-PINNED (slice W): the warm-up ramp sheet is gone, so one fewer WorkoutBottomSheet (was 4).
-    expect(SHEETS.match(/<WorkoutBottomSheet/g)?.length).toBeGreaterThanOrEqual(3);
+    // RE-PINNED (19 Dec 2026): the Reorder sheet merged into the Exercises sheet, so one fewer WorkoutBottomSheet (was 3).
+    expect(SHEETS.match(/<WorkoutBottomSheet/g)?.length).toBeGreaterThanOrEqual(2);
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.sheetOverlay}');
     expect(ACTIVE_WORKOUT).not.toContain('style={styles.sheetHost}');
     expect(ACTIVE_WORKOUT).not.toContain('styles.sheetHandle');
@@ -486,8 +497,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
   // RE-POINTED (slice W): the ramp sheet and its wording are gone with it; the card action carries the gym-floor words.
   test('warm-up helper uses gym-floor language, not internal ramp wording', () => {
     expect(SHEETS).not.toContain('accessibilityLabel="Warm-up sets"');
-    // RE-PINNED (owner review on the phone, 19 Dec 2026): the same words, as the action bar button's title.
-    expect(ACTIVE_WORKOUT).toContain("title: warmupQueued ? 'Add another warm-up' : 'Add warm-up sets',");
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): the same words, as the More sheet row's label.
+    expect(ACTIVE_WORKOUT).toContain("label: warmupQueued ? 'Add another warm-up' : 'Add warm-up sets',");
     expect(ACTIVE_WORKOUT).toContain('One empty warm-up is lined up for you to fill in.');
     expect(ACTIVE_WORKOUT).not.toContain('Tap a row to load it as a warm-up');
     expect(ACTIVE_WORKOUT).not.toContain('<Text style={styles.sheetOptionLabel}>Warm-up ramp</Text>');

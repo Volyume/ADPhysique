@@ -94,8 +94,9 @@ describe('the personal-best indicator (item 15)', () => {
     expect(recordMarks(tie)).toHaveLength(0);
     const flags = recordMarks(better);
     expect(flags).toHaveLength(1);
-    // The words carry it (greyscale safe): "Personal best", with its own spoken label.
-    expect(wordsOf(flags[0])).toBe('Personal best');
+    // The words carry it (greyscale safe): "PB" in the Last column at normal text (owner review on the phone, 19 Dec
+    // 2026; the stacked layout spells out "Personal best"), with its own spoken label.
+    expect(wordsOf(flags[0])).toBe('PB');
     expect(flags[0].props.accessibilityLabel).toBe('Set 2 is a personal best');
     // The retired mark: no "PR" text under the set number on either row.
     expect(tree.root.findAll((n) => n.type === 'Text' && n.props.children === 'PR')).toHaveLength(0);

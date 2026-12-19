@@ -62,8 +62,11 @@ describe('the rest strip does not move the sets (item 14)', () => {
     const rest = read('components/RestTimer.js');
     const idle = rest.slice(rest.indexOf('if (!restTimerActive && restTimerRemaining === 0 && !showDone) {'));
     const idleBranch = idle.slice(0, idle.indexOf('\n  }\n') + 4);
-    expect(idleBranch).toMatch(/if \(!footer\) return null;/);
-    expect(idleBranch).toMatch(/<View style=\{styles\.footerAlone\}>\{footer\}<\/View>/);
+    // RE-PINNED again (owner review on the phone, 19 Dec 2026, "Why have we got rest under more"): idle, the panel's
+    // only addition is the exercise's rest length row (rest's one home). Still no clock readout, drain line or controls.
+    expect(idleBranch).toMatch(/if \(!footer && !lengthRow\) return null;/);
+    expect(idleBranch).toMatch(/\{footer \? <View style=\{lengthRow \? styles\.footer : styles\.footerAlone\}>\{footer\}<\/View> : null\}/);
+    expect(idleBranch).toMatch(/testID="volyume-rest-length"/);
     expect(idleBranch).not.toMatch(/drainTrack|volyume-rest-readout|Adjust|Skip/);
   });
 });

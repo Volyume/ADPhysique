@@ -185,12 +185,14 @@ describe('set row: the check box, told apart by shape (item 9)', () => {
 });
 
 describe('set row: the personal best flag', () => {
-  test('a record row draws an amber dot and the words "Personal best" on its own flagged line', () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): at normal text the flag is the Last column's cell, "PB" with the
+  // amber dot, never a line of its own (the stacked layout keeps the full words; SetRow.test.js pins that).
+  test('a record row draws an amber dot and "PB" in its Last column', () => {
     const tree = renderPlain(<SetRow {...ROW} wells={{ weight: 70, reps: 8, state: 'logged' }} check="logged" record />);
     const flag = one(byId(tree, 'volyume-record-flag'));
     expect(flag.props.accessible).toBe(true);
     expect(flag.props.accessibilityLabel).toBe('Set 2 is a personal best');
-    expect(wordsOf(flag)).toBe('Personal best');
+    expect(wordsOf(flag)).toBe('PB');
     const dot = flag.findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor === dt.color.amber);
     expect(dot).toHaveLength(1);
     expect(flat(dot[0].props.style).width).toBe(8);

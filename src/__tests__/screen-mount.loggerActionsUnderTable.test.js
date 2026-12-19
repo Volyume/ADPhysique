@@ -122,20 +122,26 @@ describe('Add set closes the set table and Notes and Swap sit in the action bar,
     });
   }
 
-  test('warm-ups queued: Skip warm-ups joins the action bar, in the scroll', async () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): the warm-up action and Skip warm-ups are rows of the More sheet
+  // (the toolbar's sixth cell), never a button in the toolbar or under the table.
+  test('warm-ups queued: Skip warm-ups is a More sheet row, not in the toolbar', async () => {
     const over = {};
     await withScreen(over, async (tree) => {
       useAppStore.setState((st) => ({
         workoutExercises: st.workoutExercises.map((we, i) => (i === st.currentExerciseIndex ? { ...we, exercise: { ...we.exercise, compoundIsolation: 'compound' } } : we)),
       }));
       await TestRenderer.act(async () => { await Promise.resolve(); });
+      const more = () => hosts(tree, (p) => p.testID === 'volyume-section-more' && typeof p.onPress === 'function')[0];
+      await TestRenderer.act(async () => { more().props.onPress(); await Promise.resolve(); });
       const add = hosts(tree, (p) => typeof p.accessibilityLabel === 'string' && p.accessibilityLabel.startsWith('Add warm-up sets before') && typeof p.onPress === 'function')[0];
       expect(add).toBeTruthy();
+      expect(inBar(add)).toBe(false);
       await TestRenderer.act(async () => { add.props.onPress(); });
+      expect(anyId(tree, 'volyume-btn-skip-warmups')).toBeUndefined();
+      await TestRenderer.act(async () => { more().props.onPress(); await Promise.resolve(); });
       const skip = anyId(tree, 'volyume-btn-skip-warmups');
       expect(skip).toBeTruthy();
-      expect(inScroll(skip)).toBe(true);
-      expect(inBar(skip)).toBe(true);
+      expect(inBar(skip)).toBe(false);
       expectRowInScrollAfterTable(tree);
     });
   });

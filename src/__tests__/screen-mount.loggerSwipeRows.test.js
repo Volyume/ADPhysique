@@ -181,23 +181,30 @@ describe('slice W: the one warm-up action', () => {
     st.workoutExercises[0].routineExercise = { id: 'reI', recommendedSets: 3, recommendedRepsMin: 10, recommendedRepsMax: 12, startingWeight: weight };
     return st;
   }
-  const action = (tree) => tree.root.findAll((n) => n.props && n.props.testID === 'volyume-btn-add-warmups' && typeof n.props.onPress === 'function')[0];
+  const action = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && n.props && n.props.testID === 'volyume-btn-add-warmups' && typeof n.props.onPress === 'function')[0];
   const press = async (n) => { await TestRenderer.act(async () => { n.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); }); };
   const warmupRows = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /^volyume-pending-warmup-row-/.test(String(n.props?.testID)));
+  // RE-POINTED (owner review on the phone, 19 Dec 2026): the warm-up action is the first row of the More sheet (the header
+  // is a six-cell toolbar), so each test opens More, the toolbar's sixth cell, to reach it. A row closes the sheet.
+  const openMore = (tree) => press(tree.root.findAll((n) => n.props && n.props.testID === 'volyume-section-more' && typeof n.props.onPress === 'function')[0]);
 
-  test('an isolation exercise has the action, and one tap lines the ramp up with no sheet', async () => {
+  test('an isolation exercise has the action, and one tap lines the ramp up with no further sheet', async () => {
     await withScreen(isolationState(60), async (tree) => {
+      await openMore(tree);
       expect(action(tree)).toBeTruthy();
       await press(action(tree));
       expect(warmupRows(tree).length).toBeGreaterThan(0);
+      await openMore(tree);
       expect(action(tree).props.accessibilityLabel).toMatch(/^Add another warm-up before/);
     });
   });
 
   test('Add another warm-up adds one empty warm-up after the lined-up ones', async () => {
     await withScreen(isolationState(60), async (tree) => {
+      await openMore(tree);
       await press(action(tree));
       const before = warmupRows(tree).length;
+      await openMore(tree);
       await press(action(tree));
       expect(warmupRows(tree).length).toBe(before + 1);
     });
@@ -205,16 +212,19 @@ describe('slice W: the one warm-up action', () => {
 
   test('with no weight to build a ramp from, one empty warm-up is lined up and a line says why', async () => {
     await withScreen(isolationState(0), async (tree) => {
+      await openMore(tree);
       await press(action(tree));
       const call = mockToastShow.mock.calls.find((c) => /One empty warm-up is lined up/.test(String(c[0])));
       expect(call).toBeTruthy();
       expect(call[0]).not.toMatch(/\u2014/);
+      await openMore(tree);
       expect(tree.root.findAll((n) => n.props && n.props.testID === 'volyume-btn-skip-warmups' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
     });
   });
 
   test('a lined-up warm-up swipes: Delete drops that one with an Undo, and nothing is logged', async () => {
     await withScreen(isolationState(60), async (tree) => {
+      await openMore(tree);
       await press(action(tree));
       const before = warmupRows(tree).length;
       // rows: the entry (warm-up), the lined-up warm-ups, then the working sets
@@ -229,12 +239,14 @@ describe('slice W: the one warm-up action', () => {
     });
   });
 
-  test('the More sheet no longer carries a warm-up row', async () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026): the More sheet carries the ONE warm-up row ("Add warm-up sets"),
+  // never the old "Warm-up sets" ramp row.
+  test('the More sheet carries the one warm-up row and no old ramp row', async () => {
     await withScreen(isolationState(60), async (tree) => {
-      const more = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-section-more' && typeof n.props.onPress === 'function')[0];
-      await press(more);
-      const labels = tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string' && typeof n.props.onPress === 'function').map((n) => n.props.accessibilityLabel);
+      await openMore(tree);
+      const labels = tree.root.findAll((n) => typeof n.type === 'string' && n.props && typeof n.props.accessibilityLabel === 'string' && typeof n.props.onPress === 'function').map((n) => n.props.accessibilityLabel);
       expect(labels.some((l) => /^Warm-up sets$|^Add a warm-up set/.test(l))).toBe(false);
+      expect(labels.filter((l) => /^Add warm-up sets before /.test(l))).toHaveLength(1);
     });
   });
 });
@@ -309,17 +321,179 @@ describe('slice 4: the More sheet groups its rows', () => {
       const more = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-section-more' && typeof n.props.onPress === 'function')[0];
       await TestRenderer.act(async () => { more.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); });
       const json = JSON.stringify(tree.toJSON());
-      const marks = ['This exercise', 'Remove exercise', 'This workout', 'Add exercise', 'Reorder exercises', 'Help', 'How logging works'].map((t) => [t, json.lastIndexOf('"' + t + '"')]);
+      const marks = ['This exercise', 'Remove exercise', 'This workout', 'Shorten session', 'Help', 'How logging works'].map((t) => [t, json.lastIndexOf('"' + t + '"')]);
       const pos = Object.fromEntries(marks);
       expect(pos['This exercise']).toBeGreaterThan(-1);
       // Swap exercise left the sheet (owner order, 19 Dec 2026): it lives only on the action bar (its label there is an accessibilityLabel, not a row).
       expect(json).not.toContain('"children":["Swap exercise"]');
       expect(pos['This exercise']).toBeLessThan(pos['Remove exercise']);
       expect(pos['Remove exercise']).toBeLessThan(pos['This workout']);
-      expect(pos['This workout']).toBeLessThan(pos['Add exercise']);
-      expect(pos['Add exercise']).toBeLessThan(pos['Reorder exercises']);
-      expect(pos['Reorder exercises']).toBeLessThan(pos.Help);
+      // Add exercise and Reorder exercises left this sheet (owner order, 19 Dec 2026): both live in the Exercises sheet, so
+      // "This workout" now heads Shorten session (and Undo shortening / Your videos when they apply).
+      expect(json).not.toContain('"children":["Add exercise"]');
+      expect(json).not.toContain('"Reorder exercises"');
+      expect(pos['This workout']).toBeLessThan(pos['Shorten session']);
+      expect(pos['Shorten session']).toBeLessThan(pos.Help);
       expect(pos.Help).toBeLessThan(pos['How logging works']);
+    });
+  });
+});
+
+// ─── Owner review on the phone, 19 Dec 2026: what left the header's bar opens first in More; rest is the rest panel's ──
+describe('the More sheet opens with what left the bar, and has no Rest length row', () => {
+  beforeEach(async () => { mockToastShow.mockClear(); await require('@react-native-async-storage/async-storage').default.clear(); });
+  const press = async (n) => { await TestRenderer.act(async () => { n.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); }); };
+  const byId = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
+  const ORDER = [
+    /^Add (warm-up sets|another warm-up) before /,
+    /^Skip the remaining warm-up sets$/,
+    /^Film a set|^Record a set|video/i,
+    /^Why this target for /,
+    /^I cannot do /,
+    /per side$/,
+    /^Use last session$/,
+    /^(Pair as superset|Unpair from) /,
+    /^Remove exercise from workout$/,
+  ];
+
+  test('rows in order: warm-up, Skip warm-ups (while queued), then I cannot do this, superset and Remove exercise; no Rest length', async () => {
+    const st = baseState(0, 3);
+    st.workoutExercises[0].routineExercise.startingWeight = 60;
+    await withScreen(st, async (tree) => {
+      await press(byId(tree, 'volyume-section-more'));
+      await press(byId(tree, 'volyume-btn-add-warmups'));
+      await press(byId(tree, 'volyume-section-more'));
+      const sheet = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && typeof n.props.onClose === 'function')[0];
+      expect(sheet).toBeTruthy();
+      const labels = sheet.findAll((n) => typeof n.type === 'string' && typeof n.props.accessibilityLabel === 'string' && typeof n.props.onPress === 'function')
+        .map((n) => n.props.accessibilityLabel).filter((l, i, all) => all.indexOf(l) === i);
+      const rowsInOrder = labels.filter((l) => ORDER.some((re) => re.test(l)));
+      const ranks = rowsInOrder.map((l) => ORDER.findIndex((re) => re.test(l)));
+      expect(ranks).toEqual([...ranks].sort((x, y) => x - y));
+      expect(rowsInOrder[0]).toMatch(ORDER[0]);
+      expect(rowsInOrder[1]).toMatch(ORDER[1]);
+      // the first row of the sheet's own list is the warm-up row (the sheet's chrome, such as its close control, aside)
+      expect(labels.findIndex((l) => ORDER[0].test(l))).toBeLessThan(labels.findIndex((l) => ORDER[4].test(l)));
+      [ORDER[4], ORDER[7], ORDER[8]].forEach((re) => expect(labels.some((l) => re.test(l))).toBe(true));
+      expect(labels.some((l) => /Rest length/.test(l))).toBe(false);
+      const sheetWords = sheet.findAll((n) => n.type === 'Text').map((n) => [].concat(n.props.children).join(''));
+      expect(sheetWords).toContain('Remove exercise');
+      expect(sheetWords).not.toContain('Rest length');
+      expect(byId(tree, 'volyume-btn-skip-warmups')).toBeTruthy();
+    });
+  });
+
+  test('Rest length opens the rest length sheet from the rest panel with no rest running', async () => {
+    await withScreen(baseState(1, 3), async (tree) => {
+      const restSheetOpen = () => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Rest between sets' && n.props.visible === true).length > 0;
+      expect(restSheetOpen()).toBe(false);
+      const row = byId(tree, 'volyume-rest-length');
+      expect(row).toBeTruthy();
+      expect(row.props.label).toMatch(/^Rest length, .+\. Change$/);
+      await press(row);
+      expect(restSheetOpen()).toBe(true);
+    });
+  });
+
+  test('Rest length sits with -15 s, +15 s and Skip under Adjust while a rest runs, and opens the same sheet', async () => {
+    const st = { ...baseState(1, 3), restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 90 };
+    await withScreen(st, async (tree) => {
+      expect(byId(tree, 'volyume-rest-length')).toBeUndefined();
+      await press(byId(tree, 'volyume-rest-adjust'));
+      const controls = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-rest-controls' && typeof n.type === 'string')[0];
+      expect(controls).toBeTruthy();
+      const names = controls.findAll((n) => typeof n.type === 'string' && typeof n.props.onPress === 'function').map((n) => n.props.accessibilityLabel);
+      expect(names.slice(0, 3)).toEqual(['Remove 15 seconds', 'Add 15 seconds', 'Skip rest timer']);
+      expect(names[3]).toMatch(/^Rest length, /);
+      await press(byId(tree, 'volyume-rest-length'));
+      expect(tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Rest between sets' && n.props.visible === true).length).toBeGreaterThan(0);
+    });
+  });
+});
+
+// ─── The Exercises sheet is the one home for the workout's structure (owner review on the phone, 19 Dec 2026) ───────
+describe('the Exercises sheet: jump, reorder and add from every exercise; Finish on the last', () => {
+  beforeEach(async () => { mockToastShow.mockClear(); await require('@react-native-async-storage/async-storage').default.clear(); });
+  const byTestId = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
+  const sheetOpen = (tree) => tree.root.findAll((n) => n.props && n.props.testID === 'volyume-exercises-sheet').length > 0;
+  const press = async (tree, id) => {
+    const node = byTestId(tree, id);
+    expect(node).toBeTruthy();
+    await TestRenderer.act(async () => { node.props.onPress(); await new Promise((r) => setTimeout(r, 5)); for (let i = 0; i < 10; i++) await Promise.resolve(); });
+  };
+  const position = (tree) => tree.root.findAll((n) => n.props && n.props.testID === 'volyume-exercise-position' && n.props.accessibilityLabel)[0].props.accessibilityLabel;
+  const stateAt = (index) => ({ ...baseState(0, 3), currentExerciseIndex: index });
+
+  test.each([0, 1])('the list control on the top bar opens the Exercises sheet on exercise %i, and the sheet lists both exercises as rows', async (index) => {
+    await withScreen(stateAt(index), async (tree) => {
+      expect(sheetOpen(tree)).toBe(false);
+      await press(tree, 'volyume-top-exercises');
+      expect(sheetOpen(tree)).toBe(true);
+      expect(byTestId(tree, 'volyume-exercise-row-0')).toBeTruthy();
+      expect(byTestId(tree, 'volyume-exercise-row-1')).toBeTruthy();
+      expect(byTestId(tree, 'volyume-exercises-add')).toBeTruthy();
+    });
+  });
+
+  test('Add exercise in the sheet closes it and opens the exercise picker in add mode', async () => {
+    await withScreen(stateAt(0), async (tree) => {
+      await press(tree, 'volyume-top-exercises');
+      const picker = () => tree.root.findAll((n) => n.props && n.props.visible === true && n.props.actionLabel === 'Add to workout');
+      expect(picker().length).toBe(0);
+      await press(tree, 'volyume-exercises-add');
+      expect(sheetOpen(tree)).toBe(false);
+      expect(picker().length).toBeGreaterThan(0);
+    });
+  });
+
+  test('a row tap jumps to that exercise and closes the sheet; the current exercise stays', async () => {
+    await withScreen(stateAt(1), async (tree) => {
+      expect(position(tree)).toMatch(/^Exercise 2 of 2/);
+      await press(tree, 'volyume-top-exercises');
+      await press(tree, 'volyume-exercise-row-0');
+      expect(sheetOpen(tree)).toBe(false);
+      expect(position(tree)).toMatch(/^Exercise 1 of 2/);
+    });
+  });
+
+  test('a reorder through the accessible move control calls the reorder path: the workout order changes and the current exercise is kept', async () => {
+    await withScreen(stateAt(0), async (tree) => {
+      await press(tree, 'volyume-top-exercises');
+      const down = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Move Barbell Bench Press down' && typeof n.props.onPress === 'function')[0];
+      expect(down).toBeTruthy();
+      await TestRenderer.act(async () => { down.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); });
+      expect(useAppStore.getState().workoutExercises.map((e) => e.exercise.name)).toEqual(['Barbell Row', 'Barbell Bench Press']);
+      // The lifter stays on the exercise they were on (now second).
+      expect(position(tree)).toMatch(/^Exercise 2 of 2/);
+    });
+  });
+
+  // RE-PINNED (owner review on the phone, 19 Dec 2026, "stop repeating things and duplication"): the last exercise's
+  // forward slot holds nothing. Finish is the top bar's alone; Previous exercise takes the row.
+  test('the last exercise has no forward button (no Finish, no Add exercise, no Next): Previous exercise alone, and Finish is the top bar\'s', async () => {
+    await withScreen(stateAt(1), async (tree) => {
+      expect(byTestId(tree, 'volyume-btn-add-exercise')).toBeUndefined();
+      expect(byTestId(tree, 'volyume-btn-next-exercise')).toBeUndefined();
+      expect(byTestId(tree, 'volyume-btn-finish-last')).toBeUndefined();
+      expect(byTestId(tree, 'volyume-btn-previous-exercise')).toBeTruthy();
+      expect(byTestId(tree, 'volyume-workout-finish')).toBeTruthy();
+    });
+  });
+
+  test('a one-exercise workout draws no advance row at all', async () => {
+    const st = baseState(0, 3);
+    st.workoutExercises = [st.workoutExercises[0]];
+    await withScreen(st, async (tree) => {
+      expect(byTestId(tree, 'volyume-btn-next-exercise')).toBeUndefined();
+      expect(byTestId(tree, 'volyume-btn-previous-exercise')).toBeUndefined();
+      expect(byTestId(tree, 'volyume-btn-finish-last')).toBeUndefined();
+    });
+  });
+
+  test('a first exercise shows Next exercise, not Finish workout', async () => {
+    await withScreen(stateAt(0), async (tree) => {
+      expect(byTestId(tree, 'volyume-btn-next-exercise')).toBeTruthy();
+      expect(byTestId(tree, 'volyume-btn-finish-last')).toBeUndefined();
     });
   });
 });
@@ -351,30 +525,47 @@ describe('round 2: layout and the rest card', () => {
   const byId = (tree, id) => tree.root.findAll((n) => n.props && n.props.testID === id && typeof n.props.onPress === 'function')[0];
   const press = async (n) => { await TestRenderer.act(async () => { n.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); }); };
 
-  // RE-PINNED (owner review on the phone, 19 Dec 2026): the warm-up action and Skip warm-ups are neighbouring buttons of
-  // the header's ONE action bar; Notes, Swap and More are in that bar too; the row that closes the set table holds Add set
-  // (and Log remaining when it applies), never Skip, Notes, Swap or More.
-  test('Skip warm-ups sits beside the warm-up action in the action bar, and the table closes with Add set alone', async () => {
+  // RE-PINNED (owner review on the phone, 19 Dec 2026, "all the buttons are off screen"): the header is ONE toolbar of six
+  // cells; the warm-up action and Skip warm-ups are neighbouring rows of the More sheet; the row that closes the set table
+  // holds Add set (and Log remaining when it applies), never Skip, Notes, Swap or More.
+  test('the toolbar is six cells in order with no scroll view; Skip warm-ups follows the warm-up row in More; the table closes with Add set alone', async () => {
     const st = baseState(0, 3);
     st.workoutExercises[0].routineExercise.startingWeight = 60;
     await withScreen(st, async (tree) => {
-      await press(byId(tree, 'volyume-btn-add-warmups'));
       const bar = tree.root.findAll((n) => n.props?.testID === 'volyume-action-bar' && typeof n.type === 'string')[0];
       expect(bar).toBeTruthy();
       const order = bar.findAll((n) => typeof n.type === 'string' && typeof n.props?.testID === 'string' && n.props.testID !== 'volyume-action-bar')
         .map((n) => n.props.testID).filter((id, i, all) => all.indexOf(id) === i);
-      const at = order.indexOf('volyume-btn-add-warmups');
-      expect(at).toBeGreaterThan(-1);
-      expect(order[at + 1]).toBe('volyume-btn-skip-warmups');
-      ['volyume-tool-notes', 'volyume-menu-swap', 'volyume-section-more'].forEach((id) => expect(order).toContain(id));
-      expect(order.indexOf('volyume-menu-swap')).toBeLessThan(at);
-      expect(order[order.length - 1]).toBe('volyume-section-more');
+      expect(order).toEqual(['volyume-tool-guide', 'volyume-tool-history', 'volyume-tool-records', 'volyume-tool-notes', 'volyume-menu-swap', 'volyume-section-more']);
+      const header = tree.root.findAll((n) => n.props?.testID === 'volyume-exercise-header' && typeof n.type === 'string')[0];
+      expect(header.findAll((n) => n.type === 'RCTScrollView' || n.props?.horizontal === true)).toHaveLength(0);
+      await press(byId(tree, 'volyume-section-more'));
+      await press(byId(tree, 'volyume-btn-add-warmups'));
+      await press(byId(tree, 'volyume-section-more'));
+      const sheet = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && typeof n.props.onClose === 'function')[0];
+      const rows = sheet.findAll((n) => typeof n.type === 'string' && typeof n.props?.testID === 'string').map((n) => n.props.testID).filter((id, i, all) => all.indexOf(id) === i);
+      expect(rows.indexOf('volyume-btn-skip-warmups')).toBe(rows.indexOf('volyume-btn-add-warmups') + 1);
       const footer = tree.root.findAll((n) => n.props?.testID === 'volyume-set-table-footer' && typeof n.type === 'string')[0];
       expect(footer).toBeTruthy();
       expect(footer.findAll((n) => n.props?.testID === 'volyume-btn-extra-set').length).toBeGreaterThan(0);
       ['volyume-btn-skip-warmups', 'volyume-tool-notes', 'volyume-menu-swap', 'volyume-section-more'].forEach((id) => {
         expect(footer.findAll((n) => n.props?.testID === id)).toHaveLength(0);
       });
+    });
+  });
+
+  // The owner's report, 19 Dec 2026: "The more button also doesn't work after you've gone in once". More is a plain Press
+  // with no gesture wrapper; open, close and open again.
+  test('More opens its sheet again after it has been opened and closed once', async () => {
+    await withScreen(baseState(1, 3), async (tree) => {
+      const sheetOpen = () => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && n.props.visible === true).length > 0;
+      for (let round = 0; round < 3; round += 1) {
+        await press(byId(tree, 'volyume-section-more'));
+        expect(sheetOpen()).toBe(true);
+        const sheet = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Exercise options' && typeof n.props.onClose === 'function')[0];
+        await TestRenderer.act(async () => { sheet.props.onClose(); for (let i = 0; i < 10; i++) await Promise.resolve(); });
+        expect(sheetOpen()).toBe(false);
+      }
     });
   });
 

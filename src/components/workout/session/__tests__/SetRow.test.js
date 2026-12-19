@@ -663,24 +663,49 @@ describe('SetRow personal best and clip', () => {
     expect(words(tree.toJSON())).not.toContain('Personal best');
   });
 
-  test('record: a row with an amber dot and the words "Personal best" in ink, named for the set', () => {
+  // Owner review on the phone, 19 Dec 2026 ("Personal best ... looks out of place and takes things out of alignment"):
+  // at normal text the marker is IN the Last column, an amber dot and "PB", with no line under the row.
+  test('record: the Last column holds an amber dot and "PB" in ink, named for the set', () => {
     const tree = render({ record: true });
     const flag = one(byId(tree, 'volyume-record-flag'));
     expect(flag.props.accessible).toBe(true);
     expect(flag.props.accessibilityLabel).toBe('Set 2 is a personal best');
+    expect(flat(flag.props.style).width).toBe(SET_COLUMNS.last);
     const dot = one(flag.findAll((n) => typeof n.type === 'string' && flat(n.props.style).backgroundColor === pv.color.amber));
     expect(flat(dot.props.style).borderRadius).toBeGreaterThan(0);
     const label = one(flag.findAll((n) => n.type === 'Text'));
-    expect(words(label).join('')).toBe('Personal best');
+    expect(words(label).join('')).toBe('PB');
     expect(flat(label.props.style).color).toBe(pv.color.ink);
+    expect(words(tree.toJSON())).not.toContain('Personal best');
+  });
+
+  test('record at normal text: no extra line under the row, and the row keeps every other row\'s columns', () => {
+    const plain = render({ testIDs: { last: 'l' } });
+    const marked = render({ record: true, onPressRecord: jest.fn(), testIDs: { last: 'l' } });
+    const lines = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && flat(n.props.style).paddingLeft === SET_COLUMNS.marker);
+    expect(lines(marked)).toHaveLength(0);
+    // the row's root holds the one line of cells and nothing under it, as a plain row does
+    const rootKids = (tree) => tree.toJSON().children.length;
+    expect(rootKids(marked)).toBe(rootKids(plain));
+  });
+
+  test('a pressable record marker is a 48 dp button in the Last column that opens records', () => {
+    const onPressRecord = jest.fn();
+    const tree = render({ record: true, onPressRecord });
+    const btn = one(pressOf(tree, 'Set 2, personal best, open records'));
+    expect(btn.props.testID).toBe('volyume-record-flag');
+    expect(flat(btn.props.style).width).toBe(SET_COLUMNS.last);
+    expect(flat(btn.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    press(btn);
+    expect(onPressRecord).toHaveBeenCalledTimes(1);
   });
 
   test('the personal best names a warm-up or a drop set by its own name', () => {
     expect(byLabel(render({ record: true, marker: 'D' }), 'Drop set is a personal best')).toHaveLength(1);
   });
 
-  // LOC-1100 (defect 11): a row that opens Records says so; a row that does nothing has no chevron.
-  test('a Personal best row that opens Records wears the chevron; the plain one does not', () => {
+  // LOC-1100 (defect 11): a marker that opens Records says so; one that does nothing has no chevron.
+  test('a personal best marker that opens Records wears the chevron; the plain one does not', () => {
     const tappable = render({ record: true, onPressRecord: jest.fn() });
     const plain = render({ record: true });
     const chevrons = (tree) => one(byId(tree, 'volyume-record-flag')).findAll((n) => n.props && n.props.name === 'chevron');
@@ -694,11 +719,18 @@ describe('SetRow personal best and clip', () => {
     expect(amberText).toHaveLength(0);
   });
 
-  test('record leaves the entry area alone: Last and the wells read the same', () => {
+  test('record leaves the wells alone; the marker stands in for the Last figure', () => {
     const tree = render({ record: true, testIDs: { last: 'l' } });
-    expect(words(one(byId(tree, 'l')))).toEqual([`72.5 ${TIMES} 8`]);
+    expect(byId(tree, 'l')).toHaveLength(0);
     expect(words(one(byLabel(tree, 'Set 2 weight'))).join('')).toBe('70');
     expect(words(one(byLabel(tree, 'Set 2 reps'))).join('')).toBe('8');
+  });
+
+  test.each([1.3, 2.0])('stacked at %fx: the marker is the line under the row with the full words "Personal best"', (fontScale) => {
+    const tree = render({ record: true, onPressRecord: jest.fn() }, { width: 360, fontScale });
+    const flag = one(byId(tree, 'volyume-record-flag'));
+    expect(words(flag).join(' ')).toContain('Personal best');
+    expect(flat(flag.props.style).paddingLeft).toBe(SET_COLUMNS.marker);
   });
 
   test('clip: a camera glyph in a view named Filmed', () => {

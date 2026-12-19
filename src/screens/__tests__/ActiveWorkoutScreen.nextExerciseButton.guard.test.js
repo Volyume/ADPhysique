@@ -65,7 +65,9 @@ describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one
     // workspace scroll, so Previous and Next exercise are on screen at 360 and at large text, not below the fold.
     // RE-PINNED (slice T3, 2026-12-18): the block is always drawn while no well is open, because the last exercise holds a
     // secondary Add exercise where Next would be (a one-exercise workout must not be a dead end).
-    expect(SRC).toContain('{!inputOpen ? (\n          <View style={[styles.advance, { paddingHorizontal: pageSide }]}>');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026: no second door to the same action): the block is drawn while no
+    // well is open and there is somewhere to go, so a one-exercise workout has no advance row.
+    expect(SRC).toContain('{!inputOpen && (previousExerciseName || !isLastExercise) ? (\n          <View style={[styles.advance, { paddingHorizontal: pageSide }]}>');
     expect(SRC.indexOf('<View style={[styles.advance, { paddingHorizontal: pageSide }]}>')).toBeGreaterThan(SRC.indexOf('<RestTimer controlsHidden={inputOpen} />'));
     const advIdx = SRC.indexOf('<View style={[styles.advance, { paddingHorizontal: pageSide }]}>');
     const advance = SRC.slice(advIdx, SRC.indexOf('</View>\n        ) : null}', advIdx));
@@ -74,19 +76,22 @@ describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one
     expect(advance).toContain('onPress={handleNextExercise}');
     expect(advance).toContain('testID="volyume-btn-next-exercise"');
     expect(advance).toContain('{!isLastExercise ? (');
-    // Slice T3: where Next would be, the last exercise holds a secondary Add exercise (same handler as the menu's row).
-    expect(advance).toContain('<SecondaryButton');
-    expect(advance).toContain('label="Add exercise"');
-    expect(advance).toContain('onPress={openAddExercisePicker}');
-    expect(advance).toContain('testID="volyume-btn-add-exercise"');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026, "stop repeating things and duplication"): on the last exercise
+    // the forward slot holds nothing. Finish is the top bar's alone and Add exercise is the Exercises sheet's, so neither
+    // is drawn here, and Previous exercise takes the full width (advanceCell) when Next is absent.
+    expect(advance).toContain('{!isLastExercise ? (');
+    expect(advance).not.toContain('label="Finish workout"');
+    expect(advance).not.toContain('handleFinishWorkout');
+    expect(SRC).not.toContain('volyume-btn-finish-last');
+    expect(advance).toContain('<View style={isLastExercise ? styles.advanceCell : styles.advancePrevious}>{previousButton}</View>');
+    expect(advance).not.toContain('<SecondaryButton');
+    expect(advance).not.toContain('volyume-btn-add-exercise');
+    expect(advance).not.toContain('openAddExercisePicker');
     // RE-PINNED (LOC-1100, large text): the Previous button is one element (previousButton); it is docked here
     // beside Next at normal text and drawn at the foot of the sets at large text.
     expect(advance).toContain('{previousButton}');
     expect(SRC).toContain('testID="volyume-btn-previous-exercise"');
-    // No second finish control is drawn with it (R3 law): the advance block
-    // never offers Finish, and the bottom bar and the finish primary stay gone.
-    expect(advance).not.toContain('handleFinishWorkout');
-    expect(advance).not.toMatch(/Finish workout/);
+    // The old bottom bar and the finish primary stay gone.
     expect(SRC).not.toContain('<WorkoutBottomBar');
     expect(SRC).not.toContain("testID: 'volyume-btn-finish-primary'");
     expect(SRC).not.toContain('<ExerciseSection');

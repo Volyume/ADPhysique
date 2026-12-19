@@ -6,7 +6,7 @@
  * are unproven until run on a device.
  */
 import {
-  exerciseSwipeTarget as t, SWIPE_DISTANCE, SWIPE_FLICK_VELOCITY, SWIPE_MIN_FLICK_DISTANCE, LEFT_EDGE_GUARD,
+  exerciseSwipeTarget as t, SWIPE_DISTANCE, SWIPE_FLICK_VELOCITY, SWIPE_MIN_FLICK_DISTANCE, LEFT_EDGE_GUARD, HORIZONTAL_RATIO,
 } from '../exerciseSwipe';
 
 const mid = { index: 2, count: 6 };
@@ -32,14 +32,18 @@ describe('exerciseSwipeTarget', () => {
   });
   test('mostly vertical travel is a scroll, not a swipe', () => {
     expect(t({ dx: -100, dy: 90, ...mid })).toBeNull();
-    expect(t({ dx: 100, dy: -61, ...mid })).toBeNull();
+    expect(t({ dx: 100, dy: -76, ...mid })).toBeNull();
     expect(t({ dx: -100, dy: 40, ...mid })).toBe('next');
+    // RE-PINNED (owner review on the phone, 19 Dec 2026): a thumb swipe arcs; 61 px of drift over 100 px now counts.
+    expect(HORIZONTAL_RATIO).toBe(0.75);
+    expect(t({ dx: 100, dy: -61, ...mid })).toBe('previous');
+    expect(t({ dx: -100, dy: 75, ...mid })).toBe('next');
   });
   test('first exercise: right does nothing, left still goes next', () => {
     expect(t({ dx: 150, index: 0, count: 6 })).toBeNull();
     expect(t({ dx: -150, index: 0, count: 6 })).toBe('next');
   });
-  test('last exercise: left does nothing (the button there is Add exercise), right goes back', () => {
+  test('last exercise: left does nothing (there is no Next exercise there), right goes back', () => {
     expect(t({ dx: -150, index: 5, count: 6 })).toBeNull();
     expect(t({ dx: 150, index: 5, count: 6 })).toBe('previous');
   });

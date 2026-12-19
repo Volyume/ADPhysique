@@ -50,6 +50,8 @@ const SHAPES = {
   minus: [['path', { d: 'M5 12h14' }]],
   arrowUp: [['path', { d: 'M12 19V5m-6 6 6-6 6 6' }]],
   arrowDown: [['path', { d: 'M12 5v14m-6-6 6 6 6-6' }]],
+  // 19 Dec 2026: the list control on the logger's segment bar (jump, reorder or add an exercise).
+  list: [['path', { d: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01' }]],
   cloudOff: [['path', { d: 'M7 18a4 4 0 0 1-.6-7.9A6 6 0 0 1 18 9.5 4 4 0 0 1 17.5 18H7Z' }], ['path', { d: 'M4 4l16 16' }]],
 };
 

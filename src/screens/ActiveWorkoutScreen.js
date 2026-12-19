@@ -4,7 +4,8 @@ import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Keyboard, Platform, BackHandler, AppState, AccessibilityInfo, InputAccessoryView } from 'react-native';
 import TextInput from '../components/TextInput';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Reanimated from 'react-native-reanimated';
 import useExerciseSwipeGesture from '../components/workout/session/useExerciseSwipeGesture';
 import { useFocusEffect } from '@react-navigation/native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -692,7 +693,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // (whole-workout drag), opened from the existing overflow menu. NO in-view
   // drag on this screen -- the single-exercise focus view stays untouched;
   // see the sheet's own render block further down for the rationale.
-  const [showReorderSheet, setShowReorderSheet] = useState(false);
   // Logger rebuild stage A (D220): the toolbar's Rest and Notes tools open
   // the full rest view and the session note. The note is `workouts.notes`,
   // the same column the summary screen reads and writes, seeded from the
@@ -730,9 +730,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     if (routineTitle && routineTitle.trim()) return routineTitle.trim();
     return names.length ? shareSessionName(null, names) : 'Workout';
   })();
-  // D35: edge auto-scroll for the reorder sheet's own scroll area
-  // (WorkoutSheetScroll's ScrollView, threaded through WorkoutBottomSheet
-  // below). Declared unconditionally here alongside showReorderSheet.
+  // D35: edge auto-scroll for the Exercises sheet's own scroll area (its drag-to-reorder list).
   const reorderSheetScroll = useDragAutoScrollBridge();
   // B8 gym basics: the warm-up helper opens ONLY from the exercise overflow menu,
   // pull, never push (the recorded no-auto-suggest decision below stands).
@@ -1614,20 +1612,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     }
   }
 
-  // Stage A (D220): the exercise details and the overflow, opened from the
-  // active section's header chevron and footer. The bodies are the title
-  // row's old handlers; the overflow tap is audited as before. There is no
-  // first-use "More" cue any more (LOC-1100, owner ruling): the overflow is icon-only.
-  function handleOpenExerciseDetails() {
-    openExerciseDetail('guide');
-  }
+  // The exercise's More sheet, opened from the toolbar's More cell; the tap is audited as before.
   function handleOpenOverflow() {
     audit('workout.overflow.open', { exerciseId: exercise?.id });
     setShowOverflow(true);
   }
   // LOC-960 (D1, D4): Guide, History and Records are one full-screen detail pushed over this screen, which stays
   // mounted (so the entered values, scroll, completed sets and the rest timer's end timestamp are untouched). The
-  // name tap, the Guide button and every History or Records entry point come through here.
+  // toolbar's Guide, History and Records cells, a set row's Last figure and its personal best marker come through here.
   function openExerciseDetail(tab, focus = null) {
     Keyboard.dismiss();
     if (!exercise?.id) return;
@@ -5060,7 +5052,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       'Something left',
       `You have not done ${missedNamesPhrase(missed)} yet.`,
       [
-        { text: 'Keep going', style: 'cancel' },
         { text: 'Go back', onPress: () => { jumpRef.current?.(missed[0].index); } },
         {
           text: 'Finish anyway',
@@ -5070,6 +5061,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             finishRef.current?.();
           },
         },
+        { text: 'Keep going', style: 'cancel' },
       ],
     );
   }
@@ -6950,7 +6942,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const best = weightBest ? {
       value: setText(weightBest),
       detail: estimate(weightBest.value),
-      onPress: () => openExerciseDetail('records'),
     } : null;
     let recent = null;
     if (workingLogged > 0) {
@@ -6967,13 +6958,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           const word = ref != null && todayE1rm.value > ref ? 'new best' : null;
           detail = word ? `${estimate(todayE1rm.value)} · ${word}` : estimate(todayE1rm.value);
         }
-        recent = { kind: 'today', value, detail, onPress: () => openExerciseDetail('history') };
+        recent = { kind: 'today', value, detail };
       }
     }
     if (!recent) {
       const last = previousHistory?.history?.[0];
       const value = setText(last?.sets.find((x) => x.isBest));
-      if (value) recent = { kind: 'last', value, detail: null, onPress: () => openExerciseDetail('history', { session: 'latest', source: 'best' }) };
+      if (value) recent = { kind: 'last', value, detail: null };
     }
     if (!best && !recent) return null;
     return { best, recent };
@@ -7001,10 +6992,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const stackAdvance = useStackAtLargeText();
   // Swipe left / right on the exercise page = Next / Previous exercise. The SAME handlers the two buttons call
   // (handleNextExercise, handleJumpToExercise(index - 1)); nothing is blocked here that the buttons allow, except that
-  // the swipe sleeps while a field, sheet, prompt or the rest view is open. On the last exercise the button is Add
+  // the swipe sleeps while a field, sheet, prompt or the rest view is open. On the last exercise there is no Next
   // exercise, so a left swipe does nothing there (exerciseSwipeTarget, isLast).
   const exerciseSwipeBlocked = inputOpen || showExercisePicker || !!rowSheet || showRestLengthFor != null || !!durationOffer
-    || !!structureOffer || showSetTypePicker || showOverflow || showReorderSheet || showRestSheet || showWhyTarget
+    || !!structureOffer || showSetTypePicker || showOverflow || showRestSheet || showWhyTarget
     || showNotesSheet || showLeaveSheet || showExercisesSheet || showStaleModal || showSwapModal || finishing;
   const exerciseSwipe = useExerciseSwipeGesture({
     onNext: () => { hapticsVocab.selection(); handleNextExercise(); },
@@ -7013,6 +7004,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     count: workoutExercises.length,
     isLast: isLastExercise,
     blocked: exerciseSwipeBlocked,
+    reduceMotion: !!reduceMotion,
   });
   const previousButton = previousExerciseName ? (
     <SecondaryButton
@@ -7075,48 +7067,37 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     } : null);
   }, [exercise, routineExercise, adjustedSetCount, sessionAdjustment, readinessReduces, readinessTweak, readinessRestoreLabel, prescriptionReason, todayWeight, prescribedBand?.min, prescribedBand?.max, setTableKind, workingLogged]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => publishWorkoutDetailContext(null), []);
-  // Owner review on the phone, 19 Dec 2026 ("the raw text links seem bad design against what we have modernised"): ONE
-  // action bar under the exercise's meta line, the header's Guide, History and Records buttons followed by these, every
-  // one the same compact secondary button, in a row that scrolls sideways (MacroFactor's exercise action bar). Each keeps
-  // the handler, testID and words it had as a text link or an overflow row. Remove set and Rest timer left the overflow:
-  // a set still to come is removed by its own swipe or its row sheet (removePendingRow), and a running rest is adjusted
-  // on the rest panel. More stays, as the bar's last button, because the exercise options sheet still holds actions with
-  // no other door (rest length, per side, superset, remove exercise, shorten session, your videos, How logging works).
-  const exerciseActions = [
-    { key: 'notes', title: 'Notes', icon: 'create-outline', onPress: () => setShowNotesSheet(true), testID: 'volyume-tool-notes', accessibilityLabel: 'Session note' },
-    { key: 'swap', title: 'Swap', icon: 'swap-horizontal-outline', onPress: handleOpenSwap, testID: 'volyume-menu-swap', accessibilityLabel: 'Swap exercise' },
+  // Owner review on the phone, 19 Dec 2026 ("all the buttons are off screen", "stop repeating things and duplication"):
+  // the header's toolbar is six fixed cells (Guide, History, Records, Notes, Swap, More; ExerciseHeader), and the rarer
+  // exercise actions that used to scroll off its right edge are the first rows of the More sheet, in this order, each
+  // with the handler, testID and words it had. Rest length is not among them: the rest panel is rest's one home.
+  const moreExerciseRows = [
     // Slice W: "Add warm-up sets" until warm-ups are lined up, then "Add another warm-up" (handleAddWarmups).
     canAddWarmups
       ? {
         key: 'warmup',
-        title: warmupQueued ? 'Add another warm-up' : 'Add warm-up sets',
+        label: warmupQueued ? 'Add another warm-up' : 'Add warm-up sets',
         icon: 'flame-outline',
         onPress: handleAddWarmups,
         testID: 'volyume-btn-add-warmups',
-        accessibilityLabel: warmupQueued
+        a11y: warmupQueued
           ? `Add another warm-up before ${exercise?.name ?? 'this exercise'}`
           : `Add warm-up sets before ${exercise?.name ?? 'this exercise'}`,
       }
       : null,
-    // Round 2 (2026-12-18): Skip warm-ups sat beside the warm-up action; it follows it in the bar, while warm-ups are lined up.
+    // Round 2 (2026-12-18): Skip warm-ups follows the warm-up row, while warm-ups are lined up.
     warmupQueued
-      ? { key: 'skip-warmups', title: 'Skip warm-ups', icon: 'play-skip-forward-outline', onPress: handleSkipWarmups, testID: 'volyume-btn-skip-warmups', accessibilityLabel: 'Skip the remaining warm-up sets' }
+      ? { key: 'skip-warmups', label: 'Skip warm-ups', icon: 'play-skip-forward-outline', onPress: handleSkipWarmups, testID: 'volyume-btn-skip-warmups', a11y: 'Skip the remaining warm-up sets' }
       : null,
-    // D229 addendum 9, item 1: when the numbers in the next row would be a record the Film button says so, in the rule's
-    // own words, and only while there is room for another video. Fail closed: only on an explicit false.
+    // D229 addendum 9, item 1: when the numbers in the next row would be a record the Film row says so, in the rule's own
+    // words, as its detail line, and only while there is room for another video. Fail closed: only on an explicit false.
     clipsSuppressed === false
-      ? { key: 'film', title: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : CLIP_STRINGS.filmLabel, icon: 'videocam-outline', onPress: handleRecordClip, testID: 'volyume-btn-film-set', accessibilityLabel: CLIP_STRINGS.rowA11y, accessibilityHint: 'A video of your next set.' }
+      ? { key: 'film', label: CLIP_STRINGS.filmLabel, detail: nextSetWouldBePR && !isFull(clipFlow.count) ? CLIP_STRINGS.prOfferText : null, icon: 'videocam-outline', onPress: handleRecordClip, testID: 'volyume-btn-film-set', a11y: CLIP_STRINGS.rowA11y }
       : null,
-    // Brief section 10 / decision 4: the explanation is on demand only, from this labelled button, never on the set card.
-    // No packet yet (history still loading) means no button.
-    packet ? { key: 'why-target', title: 'Why this target', icon: 'help-circle-outline', onPress: () => setShowWhyTarget(true), testID: 'volyume-btn-why-target', accessibilityLabel: `Why this target for ${exercise?.name ?? 'this exercise'}` } : null,
-    { key: 'more', title: 'More', icon: 'ellipsis-horizontal', onPress: handleOpenOverflow, testID: 'volyume-section-more', accessibilityLabel: 'More actions for this exercise', accessibilityHint: 'Rest length, per side, superset, remove exercise and more' },
+    // Brief section 10 / decision 4: the explanation is on demand only, from this labelled row, never on the set card.
+    // No packet yet (history still loading) means no row.
+    packet ? { key: 'why-target', label: 'Why this target', icon: 'help-circle-outline', onPress: () => setShowWhyTarget(true), testID: 'volyume-btn-why-target', a11y: `Why this target for ${exercise?.name ?? 'this exercise'}` } : null,
   ].filter(Boolean);
-  // The action bar scrolls sideways inside the page that swipes between exercises. A drag that starts on the bar belongs
-  // to the bar: its native scroll gesture blocks the exercise swipe (the swipe waits for it to fail, and on the bar it
-  // never does while the finger is down). Touches anywhere else never reach this handler, so the swipe is unchanged
-  // there. Unproven until run on a device: Jest cannot drive gestures.
-  const actionBarGesture = useMemo(() => Gesture.Native().blocksExternalGesture(exerciseSwipe), [exerciseSwipe]);
   // Built only while the sheet is open, from the same live packet the set card is prescribed from.
   const whyTarget = showWhyTarget && packet
     ? explainRecommendation(packet, { index: workingLogged + 1, evidenceClass: currentEvidenceClass })
@@ -7150,10 +7131,17 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         {/* LOC-863 (piece 6 of LOC-855): the approved logger. The top bar is
             the exercise position, a segment bar and a labelled Finish; the
-            close control opens the leave sheet (Skip, Minimise, Finish now,
-            Discard). Finish stays the ONE finish control in the bar, always
+            close control opens the Leave workout sheet (Minimise, Finish
+            workout now, Discard workout). Finish stays the ONE finish control in the bar, always
             present; the cancel and finish handlers and their test ids are
             the ones the toolbar had. */}
+        {/* Owner review on the phone, 19 Dec 2026 ("I can't do it on the exercise name or bar of exercises"): ONE
+            swipe detector wraps the whole logger body, the top bar with its segment bar, the scroll area and the docked
+            column (rest panel, Previous / Next), so a sideways swipe works anywhere. Only the exercise page moves with
+            the finger; the top bar and the docked column stay put. The keypad's bar is outside it (the swipe sleeps
+            while a field is open). */}
+        <GestureDetector gesture={exerciseSwipe.gesture}>
+        <View style={styles.swipeBody} testID="volyume-swipe-body">
         <LoggerTopBar
           index={currentExerciseIndex}
           count={workoutExercises.length}
@@ -7185,8 +7173,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             in the slot at the head of the docked column below this scroll area
             (ToastSlot inline), above the rest bar and number bar, so it covers neither them nor the
             scroll's last item at any text size. */}
-        <GestureDetector gesture={exerciseSwipe}>
-        <View style={styles.scrollHost}>
+        <Reanimated.View style={[styles.scrollHost, exerciseSwipe.pageStyle]} testID="volyume-exercise-page">
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
@@ -7250,10 +7237,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             onGuide={() => openExerciseDetail('guide')}
             onHistory={() => openExerciseDetail('history')}
             onRecords={() => openExerciseDetail('records')}
-            onPressName={handleOpenExerciseDetails}
-            actions={exerciseActions}
-            gutter={pageSide}
-            actionBarGesture={actionBarGesture}
+            onNotes={() => setShowNotesSheet(true)}
+            onSwap={handleOpenSwap}
+            onMore={handleOpenOverflow}
           />
           {canAddWarmups || warmupQueued ? <FeatureSeen feature="warmup_chip" /> : null}
 
@@ -7597,8 +7583,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
           </View>
         </ScrollView>
-        </View>
-        </GestureDetector>
+        </Reanimated.View>
 
         {/* A2 (audit CL-4): the rest strip docks HERE, under the sets and
             outside the workspace scroll, at a stable position, so rest state is
@@ -7618,6 +7603,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         {/* So the lifter can see whether that machine is free: the exercise Next will go to, as the rest card's last
             row (owner review on the phone, 19 Dec 2026: the loose line between the card and the button read as
             disconnected). None when Next would not move, and none while the keypad is up. */}
+        {/* The rest panel is rest's one home (owner review on the phone, 19 Dec 2026): it carries the exercise's rest length
+            control, running or not, and opens the same rest length sheet the More sheet used to. A grouped station rests by
+            its group (D220 addendum 10), so it has none. */}
         <RestTimer
           controlsHidden={inputOpen}
           footer={!inputOpen && !isLastExercise && nextExerciseName ? (
@@ -7626,20 +7614,24 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               <Type role="label" numberOfLines={1} style={styles.upNextName}>{nextExerciseName}</Type>
             </View>
           ) : null}
+          onRestLength={currentSGI == null ? () => setShowRestLengthFor(currentExerciseIndex) : null}
+          restLengthSeconds={currentSGI == null ? restSecondsForEntry(workoutExercises[currentExerciseIndex]) : null}
         />
 
         {/* Next exercise: the prominent advance of the approved layout. The
             lifter presses it to move on; nothing moves the screen for them
-            (F-183). On the last exercise there is nothing to move
-            on to and Finish is the top bar's, so no second finish control is
-            drawn (the R3 law). */}
-        {!inputOpen ? (
+            (F-183). On the last exercise there is nothing to move on to and
+            Finish is the top bar's, so the forward slot holds nothing and
+            Previous exercise takes the full width (owner review on the phone,
+            19 Dec 2026: no second door to the same action). A one-exercise
+            workout has no advance row at all. */}
+        {!inputOpen && (previousExerciseName || !isLastExercise) ? (
           <View style={[styles.advance, { paddingHorizontal: pageSide }]}>
             {/* LOC-1100 (PDF p02): Previous exercise is a visible button beside Next exercise, not a row in the
                 overflow. It is left out on the first exercise, and Next is left out on the last. */}
             <View style={[styles.advanceRow, stackAdvance ? styles.advanceStacked : null]}>
               {previousExerciseName && !stackAdvance ? (
-                <View style={styles.advancePrevious}>{previousButton}</View>
+                <View style={isLastExercise ? styles.advanceCell : styles.advancePrevious}>{previousButton}</View>
               ) : null}
               {!isLastExercise ? (
                 <View style={stackAdvance ? null : styles.advanceCell}>
@@ -7650,18 +7642,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     accessibilityLabel={`Next exercise${nextExerciseName ? `, ${nextExerciseName}` : ''}`}
                   />
                 </View>
-              ) : (
-                // Slice T3: on the last exercise the slot where Next would be holds a secondary Add exercise, so a
-                // one-exercise (blank) workout is never a dead end. Finish stays the top bar's.
-                <View style={stackAdvance ? null : styles.advanceCell}>
-                  <SecondaryButton
-                    label="Add exercise"
-                    onPress={openAddExercisePicker}
-                    testID="volyume-btn-add-exercise"
-                    accessibilityLabel="Add exercise to this workout"
-                  />
-                </View>
-              )}
+              ) : null}
               {/* Round 2 (2026-12-18): at large text the buttons stack, and Previous exercise comes last, directly under
                   Next exercise (it used to be drawn above the rest timer, on main too). */}
               {previousExerciseName && stackAdvance ? <View>{previousButton}</View> : null}
@@ -7676,6 +7657,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             spacer here while no well is open; the keyboard's step bar carries
             it while one is. */}
         </View>
+        </View>
+        </GestureDetector>
         {inputOpen ? null : <View style={{ height: safeBottom }} />}
         {/* D220 addendum 23: on iOS the bar rides the keyboard as the open
             well's input accessory; on Android the window resizes for the
@@ -7740,8 +7723,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         <LeaveSheet
           visible={showLeaveSheet}
           onClose={() => setShowLeaveSheet(false)}
-          nextName={nextExerciseName}
-          onSkip={handleNextExercise}
           onMinimise={handleMinimise}
           onFinish={handleFinishWorkout}
           onDiscard={handleCancelWorkout}
@@ -7752,8 +7733,12 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           sessionName={sessionTitle}
           items={exerciseSheetItems}
           onJump={handleJumpToExercise}
+          entries={workoutExercises}
+          keyForEntry={keyForWorkoutExercise}
           onAddExercise={openAddExercisePicker}
-          onReorder={() => setShowReorderSheet(true)}
+          onReorder={handleReorderWorkoutExercises}
+          onMove={handleSheetMoveExercise}
+          scroll={reorderSheetScroll}
         />
         {/* Stages B and C (D220, 12-BUILD-SPEC section 4): the row's overflow.
             The next row's note is the one the next logged set carries
@@ -7872,12 +7857,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           workAroundSwapRef={workAroundSwapRef}
           navigation={navigation}
           workAroundPreselect={workAroundPreselect}
-          openAddExercisePicker={openAddExercisePicker}
-          currentSGI={currentSGI}
-          setShowRestLengthFor={setShowRestLengthFor}
+          exerciseRows={moreExerciseRows}
           currentExerciseIndex={currentExerciseIndex}
           workoutExercises={workoutExercises}
-          setShowReorderSheet={setShowReorderSheet}
           unilateralExercises={unilateralExercises}
           canUseLastSession={canUseLastSession}
           handleUseLastSession={handleUseLastSession}
@@ -7888,11 +7870,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           handleRevertTimeCrunch={handleRevertTimeCrunch}
           timeCrunchMsg={timeCrunchMsg}
           handleRemoveExercise={handleRemoveExercise}
-          showReorderSheet={showReorderSheet}
-          reorderSheetScroll={reorderSheetScroll}
-          keyForWorkoutExercise={keyForWorkoutExercise}
-          handleReorderWorkoutExercises={handleReorderWorkoutExercises}
-          handleSheetMoveExercise={handleSheetMoveExercise}
           showSwapModal={showSwapModal}
           setSwapStylePoolKey={setSwapStylePoolKey}
           setSwapStyleShowAll={setSwapStyleShowAll}
@@ -7944,6 +7921,8 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   // Holds the scroll and the toast slot at its foot (LOC-1016, L1); the same flex the scroll had.
   scrollHost: { flex: 1 },
+  // The one swipe area: the top bar, the scroll area and the docked column.
+  swipeBody: { flex: 1 },
   // The page: one focused exercise on the page padding the token gives (set
   // inline from usePageSide), at the logger's own vertical rhythm.
   sessionScrollContent: { paddingTop: spacing.sm, paddingBottom: spacing.xl },

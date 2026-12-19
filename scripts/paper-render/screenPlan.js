@@ -258,7 +258,7 @@ function buildPlan(ctx) {
       // LOC-1170: the last exercise (no Next exercise), rest running, at a phone-height viewport.
       { suffix: 'last', viewport: true, storeOverride: { currentExerciseIndex: 5, restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger on the last exercise (no Next exercise) with a rest running' },
       // LOC-1170: the warm-up ramp queued on an exercise with nothing logged: "Skip warm-ups" joins the row under the table.
-      { suffix: 'warmups', viewport: true, interactKey: 'queueWarmups', storeOverride: { currentExerciseIndex: 2 }, note: 'the logger with the warm-up ramp queued: Skip warm-ups, Add set, Notes and Swap exercise under the table' },
+      { suffix: 'warmups', viewport: true, interactKey: 'queueWarmups', storeOverride: { currentExerciseIndex: 2 }, note: 'the logger with the warm-up ramp queued: the lined-up warm-up rows (Skip warm-ups is a More row)' },
       // LOC-1197 (R116, R250): the warm-ups that stay after a working set is logged.
       { suffix: 'warmups-after-working', viewport: true, interactKey: 'warmupsAfterWorking', storeOverride: { currentExerciseIndex: 2 }, note: 'a working set logged with the ramp outstanding: the next warm-up is the entry, the rest still lined up, Skip warm-ups under the table' },
       { suffix: 'warmups-last-logged', viewport: true, interactKey: 'warmupsLastLogged', storeOverride: { currentExerciseIndex: 2 }, note: 'the last outstanding warm-up logged: the working entry is back and Skip warm-ups is gone' },
@@ -267,18 +267,22 @@ function buildPlan(ctx) {
       // LOC-1162: the same exercise the exercise detail journey is about (Barbell Bench Press), at a phone-height viewport.
       { suffix: 'bench', viewport: true, storeOverride: { currentExerciseIndex: 0 }, note: 'the logger on Barbell Bench Press (the journey exercise), first set logged' },
       { suffix: 'bench-pr', viewport: true, storeOverride: { currentExerciseIndex: 0 }, interactKey: 'typeAndLogPersonalBest', realToast: true, note: 'the logger on Barbell Bench Press the moment a personal best is logged' },
-      { suffix: 'toast', viewport: true, interactKey: 'showSuggestionToast', realToast: true, storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with the app own toast showing over a running rest: it covers neither the rest card nor Previous / Next exercise (LOC-1100 defect 15)' },
+      { suffix: 'toast', viewport: true, interactKey: 'showUndoToast', realToast: true, storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with the app own toast showing over a running rest: it covers neither the rest card nor Previous / Next exercise (LOC-1100 defect 15)' },
       // Slice 2, W and 4 (2026-12-18): the interaction states the owner asked to see.
       { suffix: 'two-logged', viewport: true, interactKey: 'logOneMoreSet', storeOverride: { currentExerciseIndex: 0 }, note: 'two logged sets, the next set and a set still to come, every row the same boxes with the tick column' },
       { suffix: 'exlist', viewport: true, interactKey: 'openExercisesSheet', storeOverride: { currentExerciseIndex: 1 }, note: 'the exercise list sheet from the top bar, on a middle exercise' },
-      { suffix: 'more', viewport: true, interactKey: 'openMoreSheet', storeOverride: { currentExerciseIndex: 1 }, note: 'the More sheet grouped under This exercise, This workout and Help' },
+      { suffix: 'more', viewport: true, interactKey: 'openMoreSheet', storeOverride: { currentExerciseIndex: 1 }, note: 'the More sheet: the warm-up, Film and Why this target rows first, then the rest grouped under This exercise, This workout and Help' },
       { suffix: 'rowsheet-pending', viewport: true, interactKey: 'pendingRowSheet', storeOverride: { currentExerciseIndex: 0 }, note: 'the row sheet of a set still to come: Add set and Remove set' },
       { suffix: 'rowsheet-next', viewport: true, interactKey: 'nextRowSheet', storeOverride: { currentExerciseIndex: 0 }, note: 'the row sheet of the next set: Set type, Add set and Remove set' },
       { suffix: 'one-exercise', viewport: true, interactKey: 'oneExerciseWorkout', storeOverride: { currentExerciseIndex: 0 }, note: 'a one-exercise workout: Exercise 1 of 1 with one full-width segment' },
       { suffix: 'warmups-isolation', viewport: true, interactKey: 'queueWarmupsIsolation', storeOverride: { currentExerciseIndex: 2 }, note: 'an isolation exercise with the ramp lined up by the one action' },
       { suffix: 'warmups-another', viewport: true, interactKey: 'warmupsAddAnother', storeOverride: { currentExerciseIndex: 2 }, note: 'Add another warm-up pressed: one more empty warm-up after the ramp' },
       { suffix: 'warmup-among', viewport: true, interactKey: 'warmupAmongRows', storeOverride: { currentExerciseIndex: 2 }, note: 'a logged warm-up among the rows, the next warm-up as the entry and the rest lined up' },
-      { suffix: 'pr', viewport: true, interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the "Personal best" row marker (the toast comes only with a saved video, so none here)' },
+      { suffix: 'pr', viewport: true, interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the PB marker in the Last column (the toast comes only with a saved video, so none here)' },
+      // Owner review on the phone, 19 Dec 2026: the rest panel with Adjust open (-15 s, +15 s, Skip, Rest length), and the
+      // app's own "Something left" dialog (AppAlert on the kit Button) raised by logging the last exercise with others left.
+      { suffix: 'rest-adjust', viewport: true, interactKey: 'openRestAdjust', storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the rest panel with Adjust open: -15 s, +15 s and Skip in one row, Rest length under them' },
+      { suffix: 'something-left', viewport: true, interactKey: 'somethingLeft', alertHost: true, storeOverride: { currentExerciseIndex: 5 }, note: 'the "Something left" dialog: Go back, Finish anyway, Keep going' },
     ],
     WorkoutSummaryScreen: [
       { suffix: 'history', params: ctx.historyParams || { workoutId: ids.workoutId, readOnly: true },

@@ -41,6 +41,13 @@ const SHEETS = fs.readFileSync(
   'utf8',
 );
 
+// 19 Dec 2026 (owner review on the phone): the separate Reorder sheet was merged into the Exercises sheet
+// (LoggerSheets.js), the one home for the workout's structure. The reorder pins now read that sheet.
+const EXERCISES_SHEET = fs.readFileSync(
+  path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'LoggerSheets.js'),
+  'utf8',
+);
+
 describe('ActiveWorkoutScreen in-session exercise reorder (L07-F9, re-pinned D43 S3)', () => {
   test('D43 S3: handleMoveExercise/canMoveUp/canMoveDown (the old overflow one-step move) are gone -- the reorder sheet is the one path', () => {
     expect(ACTIVE_WORKOUT).not.toContain('function handleMoveExercise(direction)');
@@ -50,10 +57,9 @@ describe('ActiveWorkoutScreen in-session exercise reorder (L07-F9, re-pinned D43
     expect(ACTIVE_WORKOUT).not.toContain('accessibilityLabel="Move exercise down"');
   });
 
-  test('D32: no new dependency -- the reorder sheet reuses DragReorderList (gesture-handler + Reanimated), never a reorder library', () => {
-    // The import path is relative to the new file's folder.
-    expect(SHEETS).toContain("import DragReorderList from '../../DragReorderList';");
-    expect(SHEETS).toContain('<DragReorderList');
+  test('D32: no new dependency -- the Exercises sheet reuses DragReorderList (gesture-handler + Reanimated), never a reorder library', () => {
+    expect(EXERCISES_SHEET).toContain("import DragReorderList from '../../DragReorderList';");
+    expect(EXERCISES_SHEET).toContain('<DragReorderList');
     expect(ACTIVE_WORKOUT).not.toMatch(/draggable-flatlist/i);
     expect(ACTIVE_WORKOUT).not.toMatch(/react-native-sortable/i);
   });
@@ -70,12 +76,19 @@ describe('ActiveWorkoutScreen in-session exercise reorder (L07-F9, re-pinned D43
     expect(moveWindow).toContain("swapAdjacentBlocks(workoutExercises, index, direction, (e) => e.supersetGroupId ?? null)");
   });
 
-  test('D32: the overflow menu opens the reorder sheet (only when there is more than one exercise)', () => {
-    expect(ACTIVE_WORKOUT).toContain('const [showReorderSheet, setShowReorderSheet] = useState(false);');
-    // RE-PINNED (LOC-1120, D2): the row is a kit OptionRow behind the same condition.
-    expect(SHEETS).toContain('{workoutExercises.length > 1 ? (');
-    expect(SHEETS).toContain('onPress={() => { setShowOverflow(false); setShowReorderSheet(true); }}');
-    expect(SHEETS).toContain('accessibilityLabel="Reorder exercises"');
+  test('19 Dec 2026: the separate Reorder sheet is gone -- the Exercises sheet is the one reorder path, wired to the same handlers and the drag auto-scroll bridge', () => {
+    expect(ACTIVE_WORKOUT).not.toContain('showReorderSheet');
+    expect(ACTIVE_WORKOUT).not.toContain('setShowReorderSheet');
+    expect(SHEETS).not.toContain('Reorder exercises');
+    expect(SHEETS).not.toContain('<DragReorderList');
+    const sheet = ACTIVE_WORKOUT.match(/<ExercisesSheet[\s\S]*?\/>/)?.[0] ?? '';
+    expect(sheet).toContain('entries={workoutExercises}');
+    expect(sheet).toContain('onReorder={handleReorderWorkoutExercises}');
+    expect(sheet).toContain('onMove={handleSheetMoveExercise}');
+    expect(sheet).toContain('scroll={reorderSheetScroll}');
+    expect(sheet).toContain('onAddExercise={openAddExercisePicker}');
+    expect(EXERCISES_SHEET).toContain('scrollRef={scroll.scrollRef}');
+    expect(EXERCISES_SHEET).toContain('scrollOffset={scroll.scrollOffset}');
   });
 
   test('D32: the sheet is block-aware -- a paired exercise moves and lands as a unit, via the shared reorder helper', () => {
@@ -102,8 +115,8 @@ describe('ActiveWorkoutScreen in-session exercise reorder (L07-F9, re-pinned D43
     expect(sheetHandlerWindow).not.toMatch(/\.sets\b/);
   });
 
-  test('D32: the sheet is tier-blind (no tier reference anywhere in its render block)', () => {
-    const sheetWindow = SHEETS.match(/\{\/\* Reorder sheet \(D32[\s\S]*?<\/WorkoutBottomSheet>/)?.[0] ?? '';
+  test('D32: the Exercises sheet is tier-blind (no tier reference anywhere in it)', () => {
+    const sheetWindow = EXERCISES_SHEET.match(/export function ExercisesSheet[\s\S]*?\n\}\n/)?.[0] ?? '';
     expect(sheetWindow.length).toBeGreaterThan(0);
     expect(sheetWindow).not.toMatch(/\btier\b/);
   });
