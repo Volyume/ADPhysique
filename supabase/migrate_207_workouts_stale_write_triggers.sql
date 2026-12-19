@@ -17,8 +17,20 @@
 --                      * NEW.updated_at < OLD.updated_at  -> RETURN OLD (the
 --                        stale write is refused; the row keeps the newer
 --                        content)
---                      * NEW.updated_at NULL or unchanged -> stamp now()
---                      * otherwise                        -> accept
+--                      * NEW.updated_at NULL              -> stamp now()
+--                      * otherwise (equal or newer)       -> accept as sent
+--
+-- Differs from 047/134 on purpose (audited against production 19 Dec 2026,
+--                    before the first apply): an UNCHANGED updated_at is
+--                    accepted WITHOUT re-stamping. Three local writes change a
+--                    set without moving its edit time (database.js
+--                    updateWorkoutSetPostRating, the exercise id remap and the
+--                    exercise name backfill). Re-stamping an equal write with
+--                    the server's now() would put the cloud row ahead of the
+--                    phone's own edit time, and the phone's next such write
+--                    would then be refused as stale. Accepting equal writes as
+--                    sent keeps today's behaviour for them exactly; only a
+--                    strictly older write is refused.
 --
 -- Safe because:      both pushes already ship the row's own edit time, not
 --                    the push time (sync.js: `updated_at: new Date(w.updatedAt
@@ -58,7 +70,7 @@ BEGIN
     RETURN OLD;
   END IF;
 
-  IF NEW.updated_at IS NULL OR NEW.updated_at = OLD.updated_at THEN
+  IF NEW.updated_at IS NULL THEN
     NEW.updated_at := now();
   END IF;
 
@@ -85,7 +97,7 @@ BEGIN
     RETURN OLD;
   END IF;
 
-  IF NEW.updated_at IS NULL OR NEW.updated_at = OLD.updated_at THEN
+  IF NEW.updated_at IS NULL THEN
     NEW.updated_at := now();
   END IF;
 
