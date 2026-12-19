@@ -84,15 +84,28 @@ import { formatSeconds } from '../../../lib/workoutHelpers';
 const pv = redesignTokens;
 const INPUT_ROLE = designRole('valueSmall', pv.color.ink);
 
-// The grid: set 44, Last 80, check 48, the two fields share what is left with
+// The grid: set 32, Last 72, check 48, the two fields share what is left with
 // an 8 dp gap between every column. SetTable lays its column labels on the same
-// widths.
-export const SET_COLUMNS = Object.freeze({ marker: 44, last: 80, check: 48 });
+// widths. Owner review, 19 Dec 2026 (one inner edge): the row is inset by the panels'
+// own 12 dp (ROW_INSET), so the set numbers start where the Best label and the rest
+// panel's clock start and the check box ends where the panels' words end. The set and
+// Last columns gave up the 16 dp the inset took, so at 360 wide each field is 60 dp,
+// 2 dp wider than before: 304 inner, less 32 + 72 + 48 and three 8 dp gaps, is 128 for
+// two fields and their 8 dp gap. "· 102.5 × 15" is 62 dp in the detail role, the PB
+// marker (dot, "PB", chevron) 49, "W" and "10" 15 in the set number's role.
+export const SET_COLUMNS = Object.freeze({ marker: 32, last: 72, check: 48 });
+/** The row's (and the column labels') side inset: the panels' inner inset. */
+export const ROW_INSET = pv.space.md;
+/** From 1.3x text the Last column has left the row, and the set column takes 48 of the room it gave back, so the
+ *  "Set" label (39 dp at 2.0x) and a two-digit set number at 2.0x are never cut. */
+export const MARKER_STACKED = 48;
 /** From this text scale up the rows stack (the kit's 1.3 rule). */
 export const LARGE_TEXT = 1.3;
 
 const FIELD_HEIGHT = 44;
-const CHECK_HEIGHT = 40;
+// The check box beside the two fields is their height and their corner (whole-screen review, 19 Dec 2026: a 40 dp box
+// with a 10 dp corner beside 44 dp fields with an 8 dp corner sat 2 dp in from their top and bottom edges).
+const CHECK_HEIGHT = FIELD_HEIGHT;
 const FIELD_HIT_SLOP = { top: 2, bottom: 2, left: 4, right: 4 };
 const LONG_PRESS_MS = 300;
 const LONG_PRESS_HINT = 'Hold for more options';
@@ -208,23 +221,24 @@ function wellsFor(kind, units) {
   ];
 }
 
-function MarkerCell({ marker, onPress, testID, hint, label, rowActions }) {
+function MarkerCell({ marker, onPress, testID, hint, label, rowActions, stacked }) {
   const text = <Type role="valueSmall" numberOfLines={1}>{String(marker)}</Type>;
+  const col = [styles.markerCol, stacked ? styles.markerColStacked : null];
   if (!onPress) {
     if (hint) {
       // Not a button, but it still has to say the row answers a hold.
       return (
-        <View style={styles.markerCol} testID={testID} accessible accessibilityLabel={capitalise(markerName(marker))} accessibilityHint={hint}>
+        <View style={col} testID={testID} accessible accessibilityLabel={capitalise(markerName(marker))} accessibilityHint={hint}>
           {text}
         </View>
       );
     }
-    return <View style={styles.markerCol} testID={testID}>{text}</View>;
+    return <View style={col} testID={testID}>{text}</View>;
   }
   return (
     <Press
       testID={testID}
-      style={[styles.markerCol, styles.markerPress]}
+      style={[...col, styles.markerPress]}
       onPress={onPress}
       visual={24}
       label={label || `Set type for ${markerName(marker)}`}
@@ -443,6 +457,7 @@ export default function SetRow({
           label={markerLabel}
           rowActions={rowActions}
           hint={onLongPressRow && !onPressMarker ? LONG_PRESS_HINT : undefined}
+          stacked={stacked}
         />
         {stacked ? null : record
           ? <RecordCell name={name} onPress={onPressRecord} />
@@ -555,7 +570,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderTopWidth: 1,
     borderTopColor: pv.color.line,
-    paddingHorizontal: pv.space.xs,
+    paddingHorizontal: ROW_INSET,
   },
   // A pending row inside a swipe wrapper: the page colour, so the actions behind it stay hidden until it slides.
   rowOpaque: { backgroundColor: pv.color.paper },
@@ -573,6 +588,7 @@ const styles = StyleSheet.create({
   edge_last: { borderBottomLeftRadius: pv.round.secondary, borderBottomRightRadius: pv.round.secondary, borderTopColor: pv.color.lineInPanel },
   line: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, minHeight: 56 },
   markerCol: { width: SET_COLUMNS.marker, alignItems: 'flex-start', justifyContent: 'center' },
+  markerColStacked: { width: MARKER_STACKED },
   markerPress: { minHeight: 48 },
   lastCol: { width: SET_COLUMNS.last, justifyContent: 'center' },
   lastLineWrap: { flexDirection: 'row', alignItems: 'baseline', gap: pv.space.sm, flexWrap: 'wrap', paddingBottom: pv.space.sm },
@@ -608,7 +624,7 @@ const styles = StyleSheet.create({
     height: CHECK_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: pv.round.button,
+    borderRadius: pv.round.secondary,
     backgroundColor: pv.color.paper,
   },
   // Owner order 19 Dec 2026 (one tick system): the three boxes share one size, one corner and one glyph size, and differ
@@ -623,7 +639,8 @@ const styles = StyleSheet.create({
   // Out of the row's flow, so a filmed set's row keeps the same columns as every other row.
   clipDot: { position: 'absolute', top: 2, right: SET_COLUMNS.check, alignItems: 'center', justifyContent: 'center' },
   plannedFigure: { fontVariant: ['tabular-nums'] },
-  pbRow: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingLeft: SET_COLUMNS.marker, paddingBottom: pv.space.sm },
+  // On the row's inner edge, as the "Last" line above it is, so the two lines under a row start at one x.
+  pbRow: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, paddingBottom: pv.space.sm },
   pbPress: { minHeight: 44 },
   pbDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: pv.color.amber },
   pbCell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: pv.space.xs },

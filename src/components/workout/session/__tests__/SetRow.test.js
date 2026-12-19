@@ -3,7 +3,7 @@
  * was rebuilt on the kit's Type, Icon and Press parts). The suite pins, against
  * the REAL component:
  *
- *   - the grid: set 44, Last 80, check 48, a 56 dp row with a hairline above it
+ *   - the grid: set 32, Last 72, check 48, inset by the panels' 12 dp, a 56 dp row with a hairline above it
  *     and an 8 dp gap, fields as outlined boxes (1 dp outline, 2 dp ink while
  *     one is being edited);
  *   - THREE distinct set states, told apart by shape and weight so none depends
@@ -111,7 +111,7 @@ const lineRow = (tree) => one(hosts(tree, (p) => {
   return s.flexDirection === 'row' && s.minHeight === 56 && s.gap === 8;
 }));
 // The drawn check box (the 48 by 40 view inside the check's button).
-const checkBox = (tree, id = 'c') => one(one(byId(tree, id)).findAll((n) => typeof n.type === 'string' && flat(n.props.style).height === 40));
+const checkBox = (tree, id = 'c') => one(one(byId(tree, id)).findAll((n) => typeof n.type === 'string' && flat(n.props.style).height === 44)); // the check box: the fields' 44;
 const glyphsIn = (host) => host.findAll((n) => n.type === Icon);
 // Slice T2 (2026-12-18): every unlogged box holds a thin Icon tick; a logged box holds the bold Ionicons checkmark.
 const Ionicons = require('@expo/vector-icons/Ionicons').default;
@@ -120,8 +120,23 @@ const thinTicksIn = (host) => glyphsIn(host).filter((n) => n.props.name === 'che
 const withCheck = (props) => render({ testIDs: { check: 'c', row: 'r' }, ...props });
 
 describe('SetRow grid', () => {
-  test('the columns are set 44, Last 80, check 48', () => {
-    expect(SET_COLUMNS).toEqual({ marker: 44, last: 80, check: 48 });
+  // RE-PINNED (owner review, 19 Dec 2026, one inner edge): the row is inset by the panels' own 12 dp, so the set number
+  // starts where the Best label and the rest panel's clock start and the check box ends on the panels' inner right edge.
+  // The set and Last columns gave up the room the inset took (44 to 32, 80 to 72), so each field is no narrower at 360.
+  test('the columns are set 32, Last 72, check 48, and the row is inset by the panels\' 12 dp', () => {
+    expect(SET_COLUMNS).toEqual({ marker: 32, last: 72, check: 48 });
+    expect(SetRowModule.ROW_INSET).toBe(12);
+    const row = flat(one(byId(render({ testIDs: { row: 'r' } }), 'r')).props.style);
+    expect(row.paddingHorizontal).toBe(SetRowModule.ROW_INSET);
+    expect(row.paddingLeft).toBeUndefined();
+    expect(row.paddingRight).toBeUndefined();
+  });
+
+  test('at 360 wide each field is at least the 58 dp it was before the inset', () => {
+    const GAP = 8;
+    const inner = 360 - 2 * 16 - 2 * SetRowModule.ROW_INSET; // page sides 16 at 360, then the row inset
+    const wells = inner - SET_COLUMNS.marker - SET_COLUMNS.last - SET_COLUMNS.check - 3 * GAP;
+    expect((wells - GAP) / 2).toBeGreaterThanOrEqual(58);
   });
 
   test('the row is 56 dp tall with a hairline above it and an 8 dp gap between the columns', () => {
@@ -375,14 +390,19 @@ describe('SetRow set states (F-188, F-189)', () => {
     }
   });
 
-  test('the check has a 48 dp reach: a 40 dp box in a 48 dp column with a slop', () => {
+  // RE-PINNED (whole-screen review, 19 Dec 2026): the box beside the two fields is their height (44) and their corner, so
+  // the three controls share one top edge, one bottom edge and one corner (it was 40 high with a 10 dp corner).
+  test('the check has a 48 dp reach: a box the fields\' height and corner, in a 48 dp column with a slop', () => {
     const tree = withCheck({});
     const col = flat(one(byId(tree, 'c')).props.style);
     expect(col.width).toBe(SET_COLUMNS.check);
     expect(col.minHeight).toBe(48);
     const box = flat(checkBox(tree).props.style);
-    expect(box.height).toBe(40);
-    expect(one(byId(tree, 'c')).props.hitSlop).toEqual(hitSlopFor(40));
+    const field = flat(one(pressOf(withCheck({ onPressWell: () => {} }), 'Set 2 weight')).props.style);
+    expect(box.height).toBe(44);
+    expect(box.height).toBe(field.minHeight);
+    expect(box.borderRadius).toBe(field.borderRadius);
+    expect(one(byId(tree, 'c')).props.hitSlop).toEqual(hitSlopFor(44));
   });
 
   test('onCheck is called with no arguments', () => {
@@ -607,7 +627,7 @@ describe('SetRow marker', () => {
 });
 
 describe('SetRow Last cell', () => {
-  test('in the row it is 80 dp wide and shows the set as written', () => {
+  test('in the row it is the Last column\'s width and shows the set as written', () => {
     const tree = render({ testIDs: { last: 'l' } });
     expect(flat(one(byId(tree, 'l')).props.style).width).toBe(SET_COLUMNS.last);
     expect(words(one(byId(tree, 'l')))).toEqual([`72.5 ${TIMES} 8`]);
@@ -682,8 +702,7 @@ describe('SetRow personal best and clip', () => {
   test('record at normal text: no extra line under the row, and the row keeps every other row\'s columns', () => {
     const plain = render({ testIDs: { last: 'l' } });
     const marked = render({ record: true, onPressRecord: jest.fn(), testIDs: { last: 'l' } });
-    const lines = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && flat(n.props.style).paddingLeft === SET_COLUMNS.marker);
-    expect(lines(marked)).toHaveLength(0);
+    expect(words(marked.toJSON())).not.toContain('Personal best');
     // the row's root holds the one line of cells and nothing under it, as a plain row does
     const rootKids = (tree) => tree.toJSON().children.length;
     expect(rootKids(marked)).toBe(rootKids(plain));
@@ -730,7 +749,10 @@ describe('SetRow personal best and clip', () => {
     const tree = render({ record: true, onPressRecord: jest.fn() }, { width: 360, fontScale });
     const flag = one(byId(tree, 'volyume-record-flag'));
     expect(words(flag).join(' ')).toContain('Personal best');
-    expect(flat(flag.props.style).paddingLeft).toBe(SET_COLUMNS.marker);
+    // RE-PINNED (owner review, 19 Dec 2026, one inner edge): on the row's inner edge, as the "Last" line above it is,
+    // so the two lines under a stacked row start at one x (it was indented by the set column, the Last line was not).
+    expect(flat(flag.props.style).paddingLeft).toBeUndefined();
+    expect(flat(flag.props.style).paddingHorizontal).toBeUndefined();
   });
 
   test('clip: a camera glyph in a view named Filmed', () => {
@@ -878,7 +900,7 @@ describe('SetRow large text (F-192)', () => {
     expect(LARGE_TEXT).toBe(1.3);
   });
 
-  test('below 1.3x the Last column is in the row at 80 dp and there is no second line', () => {
+  test('below 1.3x the Last column is in the row at its fixed width and there is no second line', () => {
     const tree = render({ testIDs: { last: 'l' } }, { fontScale: 1.29 });
     expect(flat(one(byId(tree, 'l')).props.style).width).toBe(SET_COLUMNS.last);
     expect(textsIn(lineRow(tree)).map((n) => words(n).join(''))).toContain(figure);
@@ -894,8 +916,11 @@ describe('SetRow large text (F-192)', () => {
     expect(words(tree.toJSON())).toContain('Last');
     expect(words(tree.toJSON())).toContain(figure);
     expect(flat(one(byId(tree, 'l')).props.style).width).toBeUndefined();
-    const marker = hosts(tree, (p) => flat(p.style).width === SET_COLUMNS.marker);
+    // Stacked, the set column takes 48 of the room the Last column gave back, so "Set" and "10" at 2.0x are never cut.
+    expect(SetRowModule.MARKER_STACKED).toBe(48);
+    const marker = hosts(tree, (p) => flat(p.style).width === SetRowModule.MARKER_STACKED);
     expect(marker.length).toBeGreaterThan(0);
+    expect(hosts(tree, (p) => flat(p.style).width === SET_COLUMNS.marker)).toHaveLength(0);
   });
 
   test('stacked, the figure is still spoken in words and a press still uses the last set', () => {

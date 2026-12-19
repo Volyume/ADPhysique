@@ -163,10 +163,15 @@ describe('R76: the card matches PDF p02 (LOC-1100, CEO ruling 13 Dec)', () => {
     expect(ACTIVE).toMatch(/import \{[^}]*\bkeepRangeTogether\b[^}]*\} from '..\/lib\/displayFormat'/);
   });
 
-  test('the strip cells size to their label, so "Last session · best set" stays on one line at 360 (R76)', () => {
+  // RE-PINNED (owner review, 19 Dec 2026, "Alignment of best and last session is wrong"): label-sized cells put the
+  // divider off the panel's centre (190 on one exercise, 203 on another, never 206 at 412). The cells are now EXACTLY
+  // equal halves, and the label that needed the room is "Last session", which fits half the panel at 360 on one line.
+  test('the strip cells are equal halves and the right label is "Last session", so the divider is on the centre line', () => {
     const HEADER = read('components/workout/session/ExerciseHeader.js');
-    expect(HEADER).toMatch(/cellGrow: \{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 \}/);
-    expect(HEADER).not.toMatch(/cellGrow: \{ flex: 1/);
+    expect(HEADER).toMatch(/cellHalf: \{ flex: 1, flexBasis: 0, minWidth: 0 \}/);
+    expect(HEADER).not.toMatch(/flexBasis: 'auto'/);
+    expect(HEADER).toContain("label={today ? 'Today' : 'Last session'}");
+    expect(HEADER).not.toContain('Last session · best set');
   });
 
   test('the strip reads the same best estimated 1RM Records reads, under the label "Estimated 1RM"', () => {

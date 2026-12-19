@@ -15,9 +15,9 @@
  *     always there. At the app's large-text switch for a pair
  *     (useStackAtLargeText, 1.3) the four cells are two rows of two, equal widths; below it they are one row.
  *     The rarer exercise actions (warm-ups, Film a set, Why this target), Swap exercise and the session note are rows of the More sheet (SessionSheets);
- *   - a two-cell strip under it: "Best" (the all-time best set by estimated max, with
+ *   - a two-cell strip under it, two equal halves: "Best" (the all-time best set by estimated max, with
  *     the estimate as a quiet second line) and, until a working set is logged today,
- *     "Last session · best set"; once one is, "Today" (the best working set so far this
+ *     "Last session" (that session's best set, with its estimate when it has one); once one is, "Today" (the best working set so far this
  *     session, with its estimate against the Best figure in words: "new best" only when
  *     beaten). Owner review, 19 Dec 2026: an estimated 1RM on its own told the lifter
  *     nothing, because nothing on the page gave it a reference. Each cell is left out
@@ -70,6 +70,8 @@ export const TOOLBAR_CELLS = Object.freeze([
 ]);
 
 const TOOLS_PER_STACKED_ROW = 2;
+// A no-break space: an empty detail line that still takes one line of the detail role's height.
+const EMPTY_LINE = '\u00A0';
 
 function ToolCell({ cell, onPress }) {
   return (
@@ -87,18 +89,21 @@ function ToolCell({ cell, onPress }) {
   );
 }
 
-// A read-out, not a button: the toolbar's History and Records are the doors (one door each).
-function StripCell({ label, value, detail, testID, accessibilityLabel, stacked }) {
+// A read-out, not a button: the toolbar's History and Records are the doors (one door each). Three lines, label, value
+// and detail. Beside another cell (`paired`) a cell with no detail keeps the line empty at the same height, so the two
+// cells' labels, values and details sit on three shared lines whichever cell has an estimate.
+function StripCell({ label, value, detail, testID, accessibilityLabel, stacked, paired }) {
   return (
     <View
       accessible
       accessibilityLabel={accessibilityLabel}
       testID={testID}
-      style={[styles.cell, stacked ? null : styles.cellGrow]}
+      style={[styles.cell, stacked ? null : styles.cellHalf]}
     >
-      <Type role="detailSmall" tone="muted">{label}</Type>
+      <Type role="detailSmall" tone="muted" numberOfLines={1}>{label}</Type>
       <Type role="value" numberOfLines={2}>{value}</Type>
       {detail ? <Type role="detailSmall" tone="muted" testID={testID ? `${testID}-detail` : undefined}>{detail}</Type> : null}
+      {!detail && paired ? <Type role="detailSmall" tone="muted" testID={testID ? `${testID}-detail-empty` : undefined}>{EMPTY_LINE}</Type> : null}
     </View>
   );
 }
@@ -116,6 +121,8 @@ export default function ExerciseHeader({
   const best = strip?.best?.value ? strip.best : null;
   const recent = strip?.recent?.value ? strip.recent : null;
   const today = recent?.kind === 'today';
+  // Side by side (not stacked, both cells there): the empty detail line holds the two cells to one height and one grid.
+  const paired = !!(best && recent) && !stacked;
   const handlers = { onGuide, onHistory, onRecords, onMore };
   const rows = toolsStacked ? [TOOLBAR_CELLS.slice(0, TOOLS_PER_STACKED_ROW), TOOLBAR_CELLS.slice(TOOLS_PER_STACKED_ROW)] : [TOOLBAR_CELLS];
 
@@ -146,19 +153,21 @@ export default function ExerciseHeader({
               testID="volyume-strip-estimate"
               accessibilityLabel={`Best set, ${best.value}${best.detail ? `. ${best.detail}` : ''}`}
               stacked={stacked}
+              paired={paired}
             />
           ) : null}
           {best && recent ? <View style={stacked ? styles.dividerAcross : styles.dividerDown} /> : null}
           {recent ? (
             <StripCell
-              label={today ? 'Today' : 'Last session · best set'}
+              label={today ? 'Today' : 'Last session'}
               value={recent.value}
               detail={recent.detail}
               testID={today ? 'volyume-strip-today' : 'volyume-strip-best'}
               accessibilityLabel={today
                 ? `Today, best set ${recent.value}${recent.detail ? `. ${recent.detail}` : ''}`
-                : `Last session, best set ${recent.value}`}
+                : `Last session, best set ${recent.value}${recent.detail ? `. ${recent.detail}` : ''}`}
               stacked={stacked}
+              paired={paired}
             />
           ) : null}
         </View>
@@ -188,8 +197,9 @@ const styles = StyleSheet.create({
     borderRadius: pv.round.secondary,
   },
   toolLabel: { textAlign: 'center' },
-  // Owner review on the phone, 19 Dec 2026: the cells stretch to one height and their words start at the top, so the
-  // two labels ("Best", "Last session · best set") sit on one line whatever each cell holds below it.
+  // Owner review on the phone, 19 Dec 2026 ("Alignment of best and last session is wrong"): two EXACTLY equal halves,
+  // the divider on the panel's centre line on every exercise, and each cell three lines (label, value, detail), so the
+  // labels, the values and the details share three lines and the panel agrees with the equal toolbar above it.
   strip: {
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -200,9 +210,10 @@ const styles = StyleSheet.create({
   },
   stripStacked: { flexDirection: 'column', alignItems: 'stretch' },
   cell: { minHeight: 56, justifyContent: 'flex-start' },
-  // Each cell takes the width its label needs and shares what is left (flexBasis auto), so "Last session · best set"
-  // stays on one line at 360 as PDF p02 draws it, where equal halves wrapped it (LOC-1100).
-  cellGrow: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
+  // Equal halves: flex 1 on a zero basis, so no label or value moves the divider. "Last session" (not "Last session · best
+  // set", which wrapped at half width, LOC-1100) fits half of 360 with room; the full meaning is in the spoken label.
+  // A single cell takes the whole width, its words on the left edge.
+  cellHalf: { flex: 1, flexBasis: 0, minWidth: 0 },
   dividerDown: { width: 1, alignSelf: 'stretch', backgroundColor: pv.color.lineInPanel, marginHorizontal: pv.space.md },
   dividerAcross: { height: 1, backgroundColor: pv.color.lineInPanel, marginVertical: pv.space.xs },
 });

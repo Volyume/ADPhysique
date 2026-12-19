@@ -6894,7 +6894,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // PDF p02 (LOC-1100, R68): the sets and the rep range read as one unbreakable "3 × 6–10 reps" (keepRangeTogether), so
   // the prescription wraps whole or not at all at large text.
   // LOC-960 (D4): the two figures under the card's three buttons. "Estimated 1RM" (the best estimate Records shows;
-  // opens Records) and "Last session · best set" (opens that session in History with the set
+  // opens Records) and "Last session" (opens that session in History with the set
   // captioned). Each is left out when there is nothing true to show: a first-time exercise has neither, an assistance
   // machine has no estimated max, a distance exercise no best-set line.
   // LOC-1100 (R76, PDF p02): the label is "Estimated 1RM" and the figure is the SAME best Records shows: the same
@@ -6911,7 +6911,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // 1RM on the active session or logged 1RM is?"): the estimate alone had no reference, and Hevy and MacroFactor show
   // none on the live screen. So the left cell is "Best", the all-time best set by estimated max (recordsBest above, the
   // SAME figure Records shows, today's sets included, so the two cannot disagree), with the estimate as a quiet second
-  // line. The right cell stays "Last session · best set" until a working set is logged here today; then it is "Today",
+  // line. The right cell stays "Last session" (that session's best set) until a working set is logged here today; then it is "Today",
   // the best working set so far this session (by estimated max, the same builder over this session's sets alone; warm-ups
   // never count, the builder drops them), with its estimate against the best BEFORE today in words, so a set that beats
   // it reads "new best" (and is then the Best cell's figure too). Display only: PR detection is untouched.
@@ -6962,9 +6962,21 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       }
     }
     if (!recent) {
+      // "Last session": that session's best set by estimated max with its estimate, the same builder and the same
+      // reading as the Best and Today cells (one session's sets, no reset floor: the log is never floored). A kind or
+      // session with no estimate (reps only, timed, assisted, every set past the estimate's rep range) shows its best
+      // set as History marks it, with no estimate line.
       const last = previousHistory?.history?.[0];
-      const value = setText(last?.sets.find((x) => x.isBest));
-      if (value) recent = { kind: 'last', value, detail: null };
+      const lastE1rm = setTableKind === 'weight_reps' && last
+        ? buildExerciseHistory({
+          sets: allTimeSets.filter((x) => String(x?.workoutId ?? x?.workout_id ?? '__none__') === last.sessionKey),
+          units,
+          kind: setTableKind,
+          loadSemantics: exerciseLoadSemantics,
+        }).records.lifetime.bestEstimatedMax
+        : null;
+      const value = setText(lastE1rm?.value != null ? lastE1rm : last?.sets.find((x) => x.isBest));
+      if (value) recent = { kind: 'last', value, detail: lastE1rm?.value != null ? estimate(lastE1rm.value) : null };
     }
     if (!best && !recent) return null;
     return { best, recent };
@@ -7609,7 +7621,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           footer={!inputOpen && !isLastExercise && nextExerciseName ? (
             <View style={styles.upNext} testID="volyume-up-next" accessible accessibilityLabel={`Up next: ${nextExerciseName}`}>
               <Type role="detail" tone="muted" numberOfLines={1}>Up next</Type>
-              <Type role="label" numberOfLines={1} style={styles.upNextName}>{nextExerciseName}</Type>
+              {/* Two lines, so a long name at large text wraps under the label instead of being cut (360 at 2.0x). */}
+              <Type role="label" numberOfLines={2} style={styles.upNextName}>{nextExerciseName}</Type>
             </View>
           ) : null}
           onRestLength={currentSGI == null ? () => setShowRestLengthFor(currentExerciseIndex) : null}

@@ -51,7 +51,7 @@ import Type from '../../Type';
 import Button from '../../Button';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../../styles/theme';
-import SetRow, { SET_COLUMNS, LARGE_TEXT } from './SetRow';
+import SetRow, { SET_COLUMNS, LARGE_TEXT, ROW_INSET, MARKER_STACKED } from './SetRow';
 import SwipeableSetRow from './SwipeableSetRow';
 
 const pv = redesignTokens;
@@ -97,7 +97,7 @@ export default function SetTable({
   return (
     <View>
       <View style={styles.columns} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Type role="detailSmall" tone="muted" style={styles.colMarker} numberOfLines={1}>Set</Type>
+        <Type role="detailSmall" tone="muted" style={[styles.colMarker, stacked ? styles.colMarkerStacked : null]} numberOfLines={1}>Set</Type>
         {stacked ? null : <Type role="detailSmall" tone="muted" style={styles.colLast} numberOfLines={1}>Last</Type>}
         <View style={styles.colWells}>
           {wellLabels.map((label) => (
@@ -161,10 +161,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: pv.space.sm,
-    paddingHorizontal: pv.space.xs,
+    // The rows' own inset (ROW_INSET, the panels' 12 dp), so each label sits over its column.
+    paddingHorizontal: ROW_INSET,
     paddingBottom: pv.space.xs,
   },
   colMarker: { width: SET_COLUMNS.marker },
+  colMarkerStacked: { width: MARKER_STACKED },
   colLast: { width: SET_COLUMNS.last },
   colWells: { flex: 1, minWidth: 0, flexDirection: 'row', gap: pv.space.sm },
   // The label starts where the figure inside the box starts: one border and the box's own padding in. The two columns are

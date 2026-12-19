@@ -172,12 +172,16 @@ describe('SetTable column labels', () => {
     expect(wellLabelsOf(render({ columnsLabel: undefined }))).toEqual(['kg', 'Reps']);
   });
 
-  test('the labels sit on the row grid: the same widths, an 8 dp gap, a set label 44 wide, a Last label 80 wide, a 48 dp check column', () => {
+  // RE-PINNED (owner review, 19 Dec 2026, one inner edge): set 32 and Last 72, and the label row takes the rows' own
+  // 12 dp inset (the panels' inner inset), so "Set" starts on the set numbers and "Done" centres on the check box.
+  test('the labels sit on the row grid: the same widths and inset, an 8 dp gap, a set label 32 wide, a Last label 72 wide, a 48 dp check column', () => {
     const tree = render({});
     expect(flat(labelText(tree, 'Set').props.style).width).toBe(SET_COLUMNS.marker);
     expect(flat(labelText(tree, 'Last').props.style).width).toBe(SET_COLUMNS.last);
-    expect(SET_COLUMNS).toEqual({ marker: 44, last: 80, check: 48 });
+    expect(SET_COLUMNS).toEqual({ marker: 32, last: 72, check: 48 });
     const bar = flat(header(tree).props.style);
+    expect(bar.paddingHorizontal).toBe(SetRowModule.ROW_INSET);
+    expect(SetRowModule.ROW_INSET).toBe(12);
     expect(bar.flexDirection).toBe('row');
     expect(bar.gap).toBe(8);
     const check = header(tree).findAll((n) => typeof n.type === 'string' && flat(n.props.style).width === SET_COLUMNS.check);
@@ -208,6 +212,15 @@ describe('SetTable column labels', () => {
     expect(headerLabels(render({}, { fontScale: 1.29 }))).toEqual(['Set', 'Last', 'kg', 'Reps']);
     [1.3, 2.0].forEach((fontScale) => {
       expect(headerLabels(render({}, { width: 360, fontScale }))).toEqual(['Set', 'kg', 'Reps']);
+    });
+  });
+
+  // With the set column at 32 (one inner edge, 19 Dec 2026), "Set" at 2.0x (39 dp) would be cut: from 1.3x the label
+  // takes the rows' stacked set column (48), the room the Last column gave back.
+  test('from 1.3x the "Set" label is as wide as the rows\' stacked set column, below it the normal one', () => {
+    expect(flat(labelText(render({}, { fontScale: 1.29 }), 'Set').props.style).width).toBe(SET_COLUMNS.marker);
+    [1.3, 2.0].forEach((fontScale) => {
+      expect(flat(labelText(render({}, { width: 360, fontScale }), 'Set').props.style).width).toBe(SetRowModule.MARKER_STACKED);
     });
   });
 });

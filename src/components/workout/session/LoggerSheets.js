@@ -169,7 +169,8 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, entries =
                       label={`Exercise ${index + 1}, ${name}, ${state}, ${status}`}
                     >
                       <View style={styles.text}>
-                        <Type role="label" tone="ink" numberOfLines={1}>{`${index + 1}. ${name}`}</Type>
+                        {/* Two lines: at 360 wide one line cut most names to "Barbell Bench..." beside the move controls. */}
+                        <Type role="label" tone="ink" numberOfLines={2}>{`${index + 1}. ${name}`}</Type>
                         <View style={styles.statusLine}>
                           {it.complete && !it.current ? <StatusMark state="done" size={20} /> : null}
                           <Type role="detail" tone="muted" style={styles.statusText}>{it.groupLabel ? `${it.groupLabel} · ${status}` : status}</Type>

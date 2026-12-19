@@ -256,7 +256,9 @@ describe('D219 learner data path: the logger records whether an entry was typed 
       // the record reads "new best" there too; the left cell is "Best", the all-time best by estimated max (now today's).
       expect(screenText(tree)).toMatch(/Today\s+90\s*kg\s*\u00D7\s*\d+\s+Est\. max [\d.]+\s*kg · new best/);
       expect(screenText(tree)).toMatch(/Best\s+90\s*kg\s*\u00D7\s*\d+\s+Est\. max [\d.]+\s*kg/);
-      expect(screenText(tree)).not.toMatch(/Last session · best set/);
+      // The label is "Last session" now (owner review, 19 Dec 2026: equal halves); the cell is gone once Today is there.
+      expect(screenText(tree)).not.toMatch(/Last session/);
+      expect(hostsWith(tree, 'volyume-strip-best')).toHaveLength(0);
       expect(screenText(tree)).not.toMatch(/would be a new PR/);
     }, { allTime: true });
   });

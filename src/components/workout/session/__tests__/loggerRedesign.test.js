@@ -15,7 +15,7 @@
  *    depends on hue (9, F-188, F-189);
  *  - the personal best is SetRow's own flagged line (an amber dot and the words
  *    "Personal best"), not a "PR" under the number (F-422);
- *  - the Last figure: in a fixed 80 dp column of the row up to 1.3x text; from
+ *  - the Last figure: in a fixed 72 dp column of the row up to 1.3x text; from
  *    1.3x (LARGE_TEXT) it leaves the row and sits on its own "Last" line, so at
  *    360 wide and 2.0x text no column is cut (42, F-192).
  *
@@ -219,7 +219,7 @@ describe('set row: the Last figure by text size (item 42)', () => {
     const tree = draw(width, scale);
     const cell = one(byId(tree, 'last'));
     expect(flat(cell.props.style).width).toBe(SET_COLUMNS.last);
-    expect(SET_COLUMNS.last).toBe(80);
+    expect(SET_COLUMNS.last).toBe(72);
     // Same line as the set number, the fields and the check.
     expect(hostParent(cell)).toBe(hostParent(one(byId(tree, 'marker'))));
     expect(hostParent(cell)).toBe(hostParent(one(byId(tree, 'check'))));
@@ -233,7 +233,7 @@ describe('set row: the Last figure by text size (item 42)', () => {
   test.each([[360, 2.0], [412, 2.0], [360, LARGE_TEXT]])('at %i wide and %fx text the figure leaves the row and sits on its own "Last" line', (width, scale) => {
     const tree = draw(width, scale);
     const cell = one(byId(tree, 'last'));
-    // Not in the row's line, and not in a fixed 80 dp column that would cut it.
+    // Not in the row's line, and not in a fixed 72 dp column that would cut it.
     const line = hostParent(one(byId(tree, 'marker')));
     expect(hostParent(cell)).not.toBe(line);
     expect(line.findAll((n) => n.props && n.props.testID === 'last')).toHaveLength(0);

@@ -8,7 +8,7 @@
  *     Guide; the "More" menu no longer holds Exercise info, Swap, Add set or the
  *     note (they are on the card);
  *   - the strip shows "Best" (the all-time best set, its estimate under it; opens
- *     Records) and "Last session · best set" (opens that exact session in History
+ *     Records) and "Last session" (that session's best set and its estimate)
  *     with the best set captioned) until a working set is logged today (owner
  *     review on the phone, 19 Dec 2026);
  *   - every Last value (the set you are on and a set still to come) opens the
@@ -135,7 +135,7 @@ describe('the toolbar doors and the plain name', () => {
   });
 });
 
-describe('the strip: Best and Last session · best set', () => {
+describe('the strip: Best and Last session', () => {
   // RE-PINNED (owner review on the phone, 19 Dec 2026): the strip is read-only (History and Records are the toolbar's
   // doors); each cell keeps its spoken label.
   test('shows both, read-only, each with a spoken label', async () => {
@@ -143,14 +143,21 @@ describe('the strip: Best and Last session · best set', () => {
       const text = allText(tree.toJSON()).join(' ');
       expect(text).not.toContain('Estimated 1RM');
       expect(allText(anyId(tree, 'volyume-strip-estimate')).join(' ')).toMatch(/^Best /);
-      expect(text).toContain('Last session · best set');
+      // RE-PINNED (owner review, 19 Dec 2026, "Alignment of best and last session is wrong"): the label is "Last session"
+      // (half the panel at 360), and the cell carries its set's estimate as its third line, read by the same builder as
+      // the Best cell, so it can never read above Best (Best is read over every session, this one included).
+      expect(text).not.toContain('Last session · best set');
+      const lastText = allText(anyId(tree, 'volyume-strip-best')).join(' ');
+      expect(lastText).toMatch(/^Last session 85\s?kg\s?×\s?8 Est\. max [\d.]+\s?kg$/);
+      const est = (t) => Number((t.match(/Est\. max ([\d.]+)/) || [])[1]);
+      expect(est(lastText)).toBeLessThanOrEqual(est(allText(anyId(tree, 'volyume-strip-estimate')).join(' ')));
       for (const id of ['volyume-strip-estimate', 'volyume-strip-best']) {
         const cell = anyId(tree, id);
         expect(cell.props.accessibilityLabel).toBeTruthy();
         expect(typeof cell.props.onPress).not.toBe('function');
         expect(inside(cell, (p) => typeof p.onPress === 'function')).toHaveLength(0);
       }
-      expect(anyId(tree, 'volyume-strip-best').props.accessibilityLabel).toMatch(/^Last session, best set /);
+      expect(anyId(tree, 'volyume-strip-best').props.accessibilityLabel).toMatch(/^Last session, best set .*\. Est\. max /);
     });
   });
 });
@@ -187,6 +194,12 @@ describe('R76 (PDF p02): the Best cell shows the estimate Records shows, and the
       // RE-PINNED (owner review on the phone, 19 Dec 2026): the cell is read-only, so its label no longer says "Open records".
       expect(plain(anyId(tree, 'volyume-strip-estimate').props.accessibilityLabel))
         .toBe(`Best set, 100 kg × 5. Est. max ${plain(recordsFigure)}`);
+      // Owner review, 19 Dec 2026 (equal halves, three lines each): "Last session" is that session's best set by
+      // estimated max with its estimate, the SAME builder over that session's sets alone, so it reads under Best here.
+      const lastBest = buildExerciseHistory({ sets: sets.filter((x) => x.workoutId === 'histW1'), units: 'kg' }).records.lifetime.bestEstimatedMax;
+      const lastText = plain(allText(anyId(tree, 'volyume-strip-best')).join(' '));
+      expect(lastText).toBe(`Last session ${lastBest.weight} kg × ${lastBest.reps} Est. max ${plain(kg(lastBest.value, { units: 'kg' }))}`);
+      expect(lastBest.value).toBeLessThan(best.value);
     }, { older: olderSession });
   });
 });

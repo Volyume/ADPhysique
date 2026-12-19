@@ -312,7 +312,10 @@ describe('ExerciseHeader: name, prescription, the four-cell toolbar, the two fig
     expect(text).toContain('72.5 kg × 8');
     expect(text).toContain('Est. max 91.1 kg');
     expect(text).not.toContain('Estimated 1RM');
-    expect(text).toContain('Last session · best set');
+    // RE-PINNED (owner review, 19 Dec 2026, "Alignment of best and last session is wrong"): the label is "Last session",
+    // which fits half the panel at 360; the full meaning stays in the spoken label.
+    expect(text).toContain('Last session');
+    expect(text).not.toContain('Last session · best set');
     expect(text).toContain('34 kg × 8');
     const best = byId(tree, 'volyume-strip-estimate');
     const last = byId(tree, 'volyume-strip-best');
@@ -326,6 +329,47 @@ describe('ExerciseHeader: name, prescription, the four-cell toolbar, the two fig
     const strip = byId(tree, 'volyume-record-strip');
     expect(strip.findAll((n) => n.props && n.props.name === 'chevron')).toHaveLength(0);
     expect(strip.findAll((n) => typeof n.type === 'string' && typeof n.props.onPress === 'function')).toHaveLength(0);
+  });
+
+  // Owner review, 19 Dec 2026 ("Alignment of best and last session is wrong"): the two cells are EXACTLY equal halves
+  // (flex 1 on a zero basis), so the divider is on the panel's centre line whatever each cell holds, and each cell is three
+  // lines (label, value, detail): a cell with no detail keeps an empty detail line, so the two values share one baseline.
+  test('the two cells are equal halves, three lines each, the divider between them', () => {
+    const tree = withWindow(360, 1, () => render(<ExerciseHeader {...base()} />));
+    const best = byId(tree, 'volyume-strip-estimate');
+    const last = byId(tree, 'volyume-strip-best');
+    for (const cell of [best, last]) {
+      const st = flat(cell.props.style);
+      expect(st.flex).toBe(1);
+      expect(st.flexBasis).toBe(0);
+      expect(st.minWidth).toBe(0);
+      expect(st.flexGrow).toBeUndefined();
+      expect(cell.findAll((n) => n.type === 'Text')).toHaveLength(3);
+    }
+    // The last-session cell here has no estimate: its detail line is there, empty, one line high.
+    const empty = byId(tree, 'volyume-strip-best-detail-empty');
+    expect(empty).toBeDefined();
+    expect(textOf(empty).trim()).toBe('');
+    const strip = byId(tree, 'volyume-record-strip');
+    const kids = strip.children.filter((c) => typeof c !== 'string');
+    expect(kids).toHaveLength(3);
+    expect(flat(kids[1].props.style).width).toBe(1);
+  });
+
+  test('a Last session cell with an estimate shows it as its third line and says it', () => {
+    const tree = render(<ExerciseHeader {...base()} strip={{ ...base().strip, recent: { kind: 'last', value: '34 kg × 8', detail: 'Est. max 42.5 kg' } }} />);
+    const last = byId(tree, 'volyume-strip-best');
+    expect(textOf(last)).toContain('Est. max 42.5 kg');
+    expect(byId(tree, 'volyume-strip-best-detail-empty')).toBeUndefined();
+    expect(last.props.accessibilityLabel).toBe('Last session, best set 34 kg × 8. Est. max 42.5 kg');
+  });
+
+  test('a single cell takes the whole width, with no empty line under it', () => {
+    const tree = render(<ExerciseHeader {...base()} strip={{ best: null, recent: { kind: 'last', value: '34 kg × 8' } }} />);
+    const strip = byId(tree, 'volyume-record-strip');
+    expect(strip.children.filter((c) => typeof c !== 'string')).toHaveLength(1);
+    expect(flat(byId(tree, 'volyume-strip-best').props.style).flex).toBe(1);
+    expect(byId(tree, 'volyume-strip-best-detail-empty')).toBeUndefined();
   });
 
   test('once a working set is logged the right cell is "Today": the set, its estimate and the comparison in words', () => {
