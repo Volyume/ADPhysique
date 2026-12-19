@@ -172,6 +172,7 @@ export const WHATS_NEW = {
   // new look and the five tabs (D232: Community is not one of them).
   // 4.1.0 (2026-12-18): empty on the owner's order ("I don't want what's new
   // popping up"). An empty list keeps the sheet silent for this version.
+  '4.4.0': [],
   '4.3.0': [],
   '4.2.0': [],
   '4.1.0': [],
