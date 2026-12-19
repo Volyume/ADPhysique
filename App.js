@@ -1105,7 +1105,6 @@ export default function App() {
     <ErrorBoundary>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <KeyboardProvider>
-        <BottomSheetModalProvider>
           {/* R2 (remediation 2026-07-11): the provider prop is `initialMetrics`.
               The old `initialWindowMetrics={...}` passed an UNRECOGNISED prop,
               so the provider mounted with no metrics and every consumer read
@@ -1127,16 +1126,22 @@ export default function App() {
             <StatusBar
               style={t.resolvedTheme === 'light' ? 'dark' : 'light'}
             />
+            {/* Order matters (audit, 18 Dec 2026): ToastProvider wraps
+                BottomSheetModalProvider, so a toast draws after the sheet
+                portal and shows over an open sheet. The other way round, the
+                account sheet covered its own error messages: "Create account"
+                with empty fields looked as if nothing had happened. */}
             <ToastProvider>
+              <BottomSheetModalProvider>
               <FeedbackProvider>
                 <RootNavigator />
                 <CrashRecoveryToast priorCrash={priorCrash} />
                 <AppAlertHost />
                 <PostLapseSheetHost />
               </FeedbackProvider>
+              </BottomSheetModalProvider>
             </ToastProvider>
           </SafeAreaProvider>
-        </BottomSheetModalProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>
     </ErrorBoundary>
