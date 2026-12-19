@@ -77,8 +77,14 @@ const store = {
 // MO-4/D7: walk the rendered JSON tree and collect every `entering` prop
 // value seen (undefined for a static mount, or the {__kind} sentinel from
 // the reanimated mock above for a staged FadeInDown/FadeInUp mount).
+// The screen now renders two roots under the (mocked, pass-through) SafeAreaView: the ScrollView
+// and the pinned footer holding Start training, so toJSON() returns an array. Walk every root.
 function collectEnteringProps(node, acc = []) {
   if (node == null || typeof node !== 'object') return acc;
+  if (Array.isArray(node)) {
+    node.forEach(n => collectEnteringProps(n, acc));
+    return acc;
+  }
   if (node.props && Object.prototype.hasOwnProperty.call(node.props, 'entering')) {
     acc.push(node.props.entering);
   }

@@ -2341,7 +2341,16 @@ export default function ShareCardScreen({ navigation, route }) {
             Where a thumbnail can't render (Skia unavailable, e.g. tests or a
             pre-rebuild session), the tile falls back to its label so the
             selection contract and accessibility stay intact. */}
-        {availableTypes.length > 1 && (
+        {availableTypes.length > 1 && !availableTypes.some(({ type: tType }) => thumbs[tType]) && (
+          // Owner order 19 Dec 2026: with no thumbnails to show the picker is the screen's one segmented control, the
+          // same track as Background and Theme, not a second control of another height and radius.
+          <View style={[styles.segmentRow, live.segmentRow]} accessibilityLabel="Card type">
+            {availableTypes.map(({ type: tType, label }) => (
+              <SegmentBtn key={tType} disabled={locked} label={label} active={cardType === tType} onPress={() => setCardType(tType)} />
+            ))}
+          </View>
+        )}
+        {availableTypes.length > 1 && availableTypes.some(({ type: tType }) => thumbs[tType]) && (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -2570,7 +2579,7 @@ export default function ShareCardScreen({ navigation, route }) {
           {/* One wrapping group of chips, the shared selected grammar (F-347):
               "Full screen" no longer wraps inside a five-way box. Every format
               and the default stay. */}
-          <View style={styles.chipRow} accessibilityLabel="Format">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -t.screenPadding }} contentContainerStyle={[styles.chipRow, { paddingHorizontal: t.screenPadding }]} accessibilityLabel="Format">
             {[
               { label: 'Story', value: 'story' },
               { label: 'Full screen', value: 'full' },
@@ -2587,7 +2596,7 @@ export default function ShareCardScreen({ navigation, route }) {
                 onPress={() => setFormat(opt.value)}
               />
             ))}
-          </View>
+          </ScrollView>
           {isSticker ? (
             <Type role="detail" tone="muted">
               A small transparent panel to place on your own story photo.
@@ -2873,7 +2882,7 @@ export default function ShareCardScreen({ navigation, route }) {
               resizeMode="contain"
             />
           ) : previewStatus === 'error' ? (
-            <View style={[styles.previewPlaceholder, live.previewPlaceholder, styles.previewErrorBox, { width: previewW, height: previewH }]}>
+            <View style={[styles.previewPlaceholder, live.previewPlaceholder, styles.previewErrorBox, { width: previewW }]}>
               <Icon name="alert-circle-outline" role="control" color={t.colors.textMuted} />
               <Type role="sub" tone="muted" style={styles.previewErrorText}>Could not build the preview.</Type>
               <View style={styles.retryWrap}>
@@ -3314,7 +3323,7 @@ const styles = StyleSheet.create({
   templateTile: { gap: spacing.xs, alignItems: 'center', justifyContent: 'center', minWidth: 96 },
   tileLabel: { textAlign: 'center' },
   hintCentre: { textAlign: 'center' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chipRow: { flexDirection: 'row', gap: spacing.sm },
   secondaryColumn: { gap: spacing.md },
   retryWrap: { alignSelf: 'center' },
   sheetTitle: { marginBottom: spacing.xs },
@@ -3382,7 +3391,7 @@ const styles = StyleSheet.create({
   },
   // EP-17/UI-05: the compact error card shown in place of an endlessly
   // spinning preview when the card can't be rendered.
-  previewErrorBox: { gap: spacing.sm, padding: spacing.md },
+  previewErrorBox: { gap: spacing.sm, padding: spacing.xl },
   // The one grey panel, borderless (F-347); its rows are divided by the hairline.
   togglesCard: {
     backgroundColor: colors.surface, borderRadius: radius.lg, overflow: 'hidden',

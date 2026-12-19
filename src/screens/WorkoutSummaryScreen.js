@@ -1877,13 +1877,13 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             firstSessionLine. A past session draws its own comparison only past
             that same read, never before it has settled (F-226). */}
         {comparisonLine ? (
-          <View style={styles.comparison} accessible accessibilityLabel={`${comparisonLine.headline}. ${comparisonLine.sub}`}>
+          <Card style={styles.comparison} accessible accessibilityLabel={`${comparisonLine.headline}. ${comparisonLine.sub}`}>
             <Icon name={comparisonLine.icon} role="inline" color={chevronColor} />
             <View style={styles.flex1}>
               <Type role="labelStrong">{comparisonLine.headline}</Type>
               <Type role="detail" tone="muted">{comparisonLine.sub}</Type>
             </View>
-          </View>
+          </Card>
         ) : null}
 
         {recordRows.length > 0 ? (
@@ -1901,7 +1901,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 <InfoTooltip text={GLOSSARY.pr} />
               </View>
               {prCountLine ? <Type role="detail" tone="muted">{prCountLine}</Type> : null}
-              <View>
+              <Card>
                 {recordRows.map((row, i) => (
                   <SummaryRow
                     key={row.key}
@@ -1913,7 +1913,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                       : undefined}
                   />
                 ))}
-              </View>
+              </Card>
             </View>
           </RevealSection>
         ) : null}

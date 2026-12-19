@@ -116,9 +116,19 @@ describe('every converted screen: the scroll container pays no gutter and a Band
 describe('the Hub band sections (approved layout, LOC-871)', () => {
   test('a band is flat: no card, no border, no radius, and the page pays the side once', () => {
     const band = code(read('src/components/community/Band.js'));
-    expect(band).not.toMatch(/borderWidth|borderRadius|backgroundColor|radius\./);
-    expect(band).toMatch(/useInPage\(\) \? 0 : t\.screenPadding/);
+    // The default Band stays flat. The only surface it can draw is the opt-in `panel` branch (the Settings panel,
+    // owner order 19 Dec 2026): take that branch out and nothing is left that fills, rounds or borders a band.
+    const panelAt = band.indexOf('if (panel) {');
+    expect(panelAt).toBeGreaterThan(-1);
+    const panelEnd = band.indexOf('\n  }\n', panelAt);
+    expect(panelEnd).toBeGreaterThan(panelAt);
+    const flat = band.slice(0, panelAt) + band.slice(panelEnd);
+    expect(flat).not.toMatch(/borderWidth|borderRadius|backgroundColor|radius\./);
+    expect(band).not.toMatch(/borderWidth/);
+    expect(band).toMatch(/panel = false/);
+    expect(band).toMatch(/return inPage \? 0 : t\.screenPadding/);
     const hub = code(read('src/screens/CommunityHubScreen.js'));
+    expect(hub).not.toMatch(/<Band[^>]*\bpanel\b/);
     expect(/<Band[\s>]/.test(hub)).toBe(true);
     expect(hub).toMatch(/listContent\(/);
   });

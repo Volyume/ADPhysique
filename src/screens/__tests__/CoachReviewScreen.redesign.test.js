@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: re-pointed for the decision panel's label above the panel and its buttons under it.
+ *
  * CoachReviewScreen on the redesigned path (LOC-742 plan Step 8, review items
  * 30, 31 and 64): the REAL screen mounted with the redesign palette (the same
  * `resolveTheme` the app uses, with the explicit `redesign` override; the
@@ -158,7 +160,9 @@ describe('CoachReviewScreen, redesigned', () => {
   test('item 64: the stats row wraps whole cells, each sized by its own content, with no divider', async () => {
     const tree = await mount();
     const flatStyle = (s) => require('react-native').StyleSheet.flatten(s) || {};
-    const row = tree.root.findAll((n) => typeof n.type === 'string' && flatStyle(n.props.style).flexWrap === 'wrap' && flatStyle(n.props.style).flexDirection === 'row');
+    // A section heading row also wraps (SectionHeader), so the stats row is the wrapping row whose children are auto-basis cells.
+    const row = tree.root.findAll((n) => typeof n.type === 'string' && flatStyle(n.props.style).flexWrap === 'wrap' && flatStyle(n.props.style).flexDirection === 'row'
+      && n.children.some((c) => typeof c !== 'string' && flatStyle(c.props.style).flexBasis === 'auto'));
     expect(row.length).toBeGreaterThan(0);
     const cells = row[0].children.filter((c) => typeof c !== 'string');
     // two cells here (sessions, total sets) plus most trained: three cells, no divider element between them

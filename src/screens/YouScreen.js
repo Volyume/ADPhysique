@@ -33,14 +33,13 @@ import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
 import Page from '../components/Page';
 import Type from '../components/Type';
-import Card from '../components/Card';
 import Button from '../components/Button';
 import { AttentionLine } from '../components/States';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
-import { NavRow } from '../components/NavRow';
-import SectionLabel from '../components/SectionLabel';
-import { SkeletonCard } from '../components/Skeleton';
+import { NavRow, NavGroup } from '../components/NavRow';
+import SectionHeader from '../components/SectionHeader';
+import { SkeletonRow } from '../components/Skeleton';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import {
@@ -60,7 +59,7 @@ import { deriveSafetyState } from '../lib/safetyState';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { COACH_OFFERED_APPLY_KEY_FOR, readOfferedApplyKeys } from '../lib/home/unseenCoachChange';
 import {
-  buildCoachHomeCopy, decisionVerdictLine, checkinDueLine, limitationsLine,
+  buildCoachHomeCopy, decisionVerdictLine, decisionNumbersLine, checkinDueLine, limitationsLine,
   COMMUNITY_TARGET, PROFILE_ROW_LABEL, PROFILE_ROW_SUB,
   YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB,
 } from '../lib/coachHomeCopy';
@@ -68,10 +67,6 @@ import {
 // D231: how many of the latest coach outputs are read to find this week's
 // decision and the most recent past one (completed ones only).
 const DECISION_HISTORY_LIMIT = 8;
-
-// D231: the slot the This week card holds while the first read settles (the
-// card is 40 dp of icon inside 16 dp of padding each side, about 74 dp).
-const CARD_SKELETON_HEIGHT = 74;
 
 // D231: the This week card's line once this week's decision exists.
 const THIS_WEEK_DECISION_TITLE = "This week's decision";
@@ -186,9 +181,10 @@ export default function YouScreen({ navigation }) {
   // section 1, entry point 2): it was read only to pass through to the
   // partner hook, and nothing on this screen consults tier now (fully-free
   // product, D137).
-  const { user, userProfile } = useAppStore(useShallow(s => ({
+  const { user, userProfile, energyUnit } = useAppStore(useShallow(s => ({
     user: s.user,
     userProfile: s.userProfile,
+    energyUnit: s.accessibility?.energyUnit ?? 'kcal',
   })));
   // D231: this week's completed decision (null until one exists for the week)
   // and the most recent completed decision from an earlier week.
@@ -350,6 +346,9 @@ export default function YouScreen({ navigation }) {
   const suppressed = !coachReadiness || !!coachReadiness.edSuppressed || loadError;
   const latestDecision = thisWeekDecision || pastDecision;
   const homeCopy = buildCoachHomeCopy(latestDecision, { suppressed });
+  // The latest decision in numbers (owner order 19 Dec 2026): the decision screen's own wording, absent whenever
+  // the status verdict is neutral (calm mode, an open ED flag, a positive screening score, a failed read).
+  const decisionLine = decisionNumbersLine(latestDecision, { suppressed, energyUnit });
 
   // The one panel row under the status: this week's decision once it exists (and whether the plan
   // changed), else the weekly check-in with its real status or due day. Neutral under calm mode and
@@ -403,36 +402,38 @@ export default function YouScreen({ navigation }) {
           </AttentionLine>
         ) : null}
 
+        {/* One composed block (owner order 19 Dec 2026): what the coach decided and what to do next. The status,
+            the review's date, the decision in numbers, the one primary button, then the weekly check-in row in the
+            same panel as the lists below. Kit pass 2: the check-in is offered only once coaching is set up; its page
+            for a person who has not set up is a plain gate with no button (src/lib/coachingSetup.js, F-262), and the
+            one set-up offer is the card above. */}
         {coachingSetUp ? (
-          <View style={styles.status} testID="coach-status">
-            <Type role="eyebrow" tone="muted">{homeCopy.eyebrow}</Type>
-            <Type role="subject" accessibilityRole="header" style={styles.statusTitle}>{homeCopy.title}</Type>
-            {homeCopy.sub ? <Type role="sub" tone="muted">{homeCopy.sub}</Type> : null}
-            <View style={styles.statusAction}>
-              <Button title={homeCopy.action} onPress={() => navigation.navigate('CoachReview', reviewWeekParams)} />
+          <NavGroup style={styles.hero}>
+            <View style={styles.status} testID="coach-status">
+              <Type role="eyebrow" tone="muted">{homeCopy.eyebrow}</Type>
+              <Type role="subject" accessibilityRole="header" style={styles.statusTitle}>{homeCopy.title}</Type>
+              {homeCopy.sub ? <Type role="sub" tone="muted">{homeCopy.sub}</Type> : null}
+              {decisionLine ? <Type role="label" style={styles.decisionLine} testID="coach-decision-line">{decisionLine}</Type> : null}
+              <View style={styles.statusAction}>
+                <Button title={homeCopy.action} onPress={() => navigation.navigate('CoachReview', reviewWeekParams)} />
+              </View>
             </View>
-          </View>
+            {user?.id && !loaded ? (
+              <SkeletonRow />
+            ) : (
+              <NavRow
+                icon={thisWeekDecision ? 'coach' : 'calendar'}
+                label={panelLabel}
+                sub={panelDetail}
+                onPress={openThisWeek}
+                accessibilityLabel={thisWeekDecision ? "Open this week's coaching decision" : (panelDetail ? `Weekly check-in. ${panelDetail}` : 'Weekly check-in')}
+              />
+            )}
+          </NavGroup>
         ) : null}
 
-        {/* Kit pass 2: the check-in is offered only once coaching is set up. Its page for a person who has not set up is
-            a plain gate with no button (src/lib/coachingSetup.js, F-262), and the one set-up offer is the card above. */}
-        {!coachingSetUp ? null : user?.id && !loaded ? (
-          <SkeletonCard height={CARD_SKELETON_HEIGHT} />
-        ) : (
-          <Card padding="md" style={styles.panel}>
-            <NavRow
-              first
-              inPanel
-              icon={thisWeekDecision ? 'coach' : 'calendar'}
-              label={panelLabel}
-              sub={panelDetail}
-              onPress={openThisWeek}
-              accessibilityLabel={thisWeekDecision ? "Open this week's coaching decision" : (panelDetail ? `Weekly check-in. ${panelDetail}` : 'Weekly check-in')}
-            />
-          </Card>
-        )}
-
         <View style={styles.rows}>
+          <NavGroup>
           <NavRow
             first
             label="Your week"
@@ -445,6 +446,7 @@ export default function YouScreen({ navigation }) {
               onPress={() => navigation.navigate('CoachHeldHistory')}
             />
           ) : null}
+          </NavGroup>
         </View>
 
         {/* FOUNDER DECISION (fully free, no tier split): the coaching setup renders for everyone.
@@ -452,7 +454,8 @@ export default function YouScreen({ navigation }) {
             top is the way in. "Goal and phase" carries the focus line (phase, goal, days a week). */}
         {coachingSetUp ? (
           <View style={styles.section}>
-            <SectionLabel variant="title" heading>Your coaching setup</SectionLabel>
+            <SectionHeader title="Your coaching setup" />
+            <NavGroup>
             <NavRow
               first
               label="Goal and phase"
@@ -472,6 +475,7 @@ export default function YouScreen({ navigation }) {
                 onPress={() => navigation.navigate('HowYouTrain')}
               />
             ) : null}
+            </NavGroup>
           </View>
         ) : null}
 
@@ -483,7 +487,8 @@ export default function YouScreen({ navigation }) {
             YouScreen is the ONLY route to WellbeingCheckScreen. No screen, question, score, threshold, flag
             or floor is changed by its wording. */}
         <View style={styles.section}>
-          <SectionLabel variant="title" heading>Safety checks</SectionLabel>
+          <SectionHeader title="Safety checks" />
+          <NavGroup>
           <NavRow
             first
             label="Goal lock"
@@ -495,10 +500,12 @@ export default function YouScreen({ navigation }) {
             sub={WELLBEING_ROW_SUB}
             onPress={() => navigation.navigate('WellbeingCheck')}
           />
+          </NavGroup>
         </View>
 
         <View style={styles.section}>
-          <SectionLabel variant="title" heading>Community and profile</SectionLabel>
+          <SectionHeader title="Community and profile" />
+          <NavGroup>
           <NavRow
             first
             label="Community"
@@ -509,6 +516,7 @@ export default function YouScreen({ navigation }) {
             sub={PROFILE_ROW_SUB}
             onPress={() => navigation.navigate('Settings')}
           />
+          </NavGroup>
         </View>
       </Page>
     </SafeAreaView>
@@ -518,10 +526,11 @@ export default function YouScreen({ navigation }) {
 const S = redesignTokens.space;
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  status: { paddingTop: S.xxs },
-  statusTitle: { marginTop: S.xs, marginBottom: S.sm },
+  hero: { marginTop: S.xs },
+  status: { paddingTop: S.lg },
+  statusTitle: { marginTop: S.xs, marginBottom: S.xs },
+  decisionLine: { marginTop: S.sm },
   statusAction: { marginTop: S.lg, marginBottom: S.lg },
-  panel: { marginTop: S.xs, paddingVertical: S.xs },
-  rows: { marginTop: S.md },
-  section: { marginTop: S.xl },
+  rows: { marginTop: S.sectionGap },
+  section: { marginTop: S.sectionGap, gap: S.headingGap },
 });

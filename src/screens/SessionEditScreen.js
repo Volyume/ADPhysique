@@ -275,18 +275,15 @@ export default function SessionEditScreen({ navigation, route }) {
           </View>
         </Press>
 
-        <View style={[styles.row, line]}>
-          <Type role="label">Length (minutes)</Type>
-          <View style={styles.durationField}>
-            <TextField
-              value={durationText}
-              onChangeText={setDurationText}
-              keyboardType="number-pad"
-              placeholder="Minutes"
-              accessibilityLabel="Workout length in minutes"
-            />
-          </View>
-        </View>
+        {/* Owner order 19 Dec 2026: the one field, label above, the same width and height as every set field. */}
+        <TextField
+          label="Length (minutes)"
+          value={durationText}
+          onChangeText={setDurationText}
+          keyboardType="number-pad"
+          placeholder="Minutes"
+          accessibilityLabel="Workout length in minutes"
+        />
 
         {groups.map((g) => {
           const f = fieldsFor(g.exerciseType, units);
@@ -403,7 +400,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: touchTarget.minimum, borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  durationField: { width: 120 },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   group: { gap: S.sm },
   setRow: { gap: S.sm, paddingBottom: S.md, borderBottomWidth: StyleSheet.hairlineWidth },

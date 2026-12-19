@@ -129,7 +129,12 @@ describe('the converted screens follow V1, V2, V8, V10', () => {
     // Round 3R (SF5): the bare "inBand appears" check is retired; the layout guard now
     // asserts, per converted screen, no gutter on the scroll container and a Band drawn.
     // The post and its comments sit in bands of their own (PostRow, CommentRow).
-    if (name === 'CommunityPostScreen.js') expect(src).toMatch(/<Band>\s*<CommentRow/);
+    // A comment is a CommentRow built once (`row`) and drawn inside its own Band; your own comment is wrapped in a
+    // SwipeActionsRow inside that Band, everyone else's is the bare row, so every comment is in a band either way.
+    if (name === 'CommunityPostScreen.js') {
+      expect(src).toMatch(/const row = \(\s*<CommentRow/);
+      expect(src).toMatch(/<Band>\s*\{item\.mine \? \(\s*<SwipeActionsRow[\s\S]*?\{row\}\s*<\/SwipeActionsRow>\s*\) : row\}\s*<\/Band>/);
+    }
   });
 });
 

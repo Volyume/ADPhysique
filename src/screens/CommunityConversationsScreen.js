@@ -30,7 +30,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useFocusEffect } from '@react-navigation/native';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import Band from '../components/community/Band';
 import ConversationRow from '../components/community/ConversationRow';

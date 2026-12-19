@@ -19,9 +19,9 @@ import Type from '../components/Type';
 import Icon from '../components/Icon';
 import BackHeader from '../components/BackHeader';
 import EmptyState from '../components/EmptyState';
-import SectionLabel from '../components/SectionLabel';
+import SectionHeader from '../components/SectionHeader';
 import { navigateCrossTab, navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
-import { NavRow } from '../components/NavRow';
+import { NavRow, NavGroup } from '../components/NavRow';
 import { reviewDecisionLabel } from '../lib/coachHomeCopy';
 import { formatWeekRange } from '../lib/checkinDerive';
 // D219 (design 5.3, lane A5): the check-in review reads the ONE judgement every
@@ -471,8 +471,9 @@ export default function CoachReviewScreen({ route }) {
           <>
             {/* -- The week in numbers: whole cells that wrap, so three sit across where they fit and the
                    most trained muscle drops whole to the next row at large text (review item 64). -- */}
-            <Card padding="md" style={styles.stats}>
-              <Type role="eyebrow" tone="muted">{isCurrentWeek ? 'Week so far' : 'That week'}</Type>
+            <View style={styles.stats}>
+              <SectionHeader title={isCurrentWeek ? 'Week so far' : 'That week'} />
+              <Card padding="md">
               <View style={styles.statsRow}>
                 {sessionCount != null ? (
                   <View style={styles.stat} accessible accessibilityLabel={`${sessionCount} ${plural(sessionCount, 'session')}`}>
@@ -491,12 +492,13 @@ export default function CoachReviewScreen({ route }) {
                   </View>
                 ) : null}
               </View>
-            </Card>
+              </Card>
+            </View>
 
             {/* -- Volume status -- */}
             {trainedMuscles.length > 0 && (
               <View style={styles.section}>
-                <SectionLabel variant="title" heading>{`Volume ${weekWord}`}</SectionLabel>
+                <SectionHeader title={`Volume ${weekWord}`} />
                 <Type role="sub" tone="muted">
                   How much training each muscle group received, and whether it falls within a helpful range for growth.
                 </Type>
@@ -510,7 +512,7 @@ export default function CoachReviewScreen({ route }) {
 
             {/* -- What went well -- */}
             <View style={styles.section}>
-              <SectionLabel variant="title" heading>What went well</SectionLabel>
+              <SectionHeader title="What went well" />
               {wellRows.length === 0 ? (
                 <Card padding="md" style={styles.list}>
                   <Type role="body" tone="muted">Keep logging sessions and patterns will show up here.</Type>
@@ -529,7 +531,7 @@ export default function CoachReviewScreen({ route }) {
 
             {/* -- What to watch -- */}
             <View style={styles.section}>
-              <SectionLabel variant="title" heading>What stood out</SectionLabel>
+              <SectionHeader title="What stood out" />
               {watchMuscles.length === 0 && !showDeloadSuggestion && !jointFlag ? (
                 <Card padding="md" style={styles.list}>
                   <Type role="body" tone="muted">{`Nothing to flag ${weekWord}. Your training is looking nicely balanced.`}</Type>
@@ -577,11 +579,13 @@ export default function CoachReviewScreen({ route }) {
             Coach home carries the way into the weekly story. */}
         {hasRequestedWeek ? (
           <View style={styles.section}>
-            <NavRow
-              first
-              label={reviewDecisionLabel(isCurrentWeek)}
-              onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: weekRange.start ? weekRange.start.getTime() : requestedWeekStart })}
-            />
+            <NavGroup>
+              <NavRow
+                first
+                label={reviewDecisionLabel(isCurrentWeek)}
+                onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: weekRange.start ? weekRange.start.getTime() : requestedWeekStart })}
+              />
+            </NavGroup>
           </View>
         ) : null}
       </Page>
@@ -594,11 +598,11 @@ export default function CoachReviewScreen({ route }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   skeletons: { gap: S.md },
-  stats: { marginTop: S.md },
-  statsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: S.lg, rowGap: S.md, marginTop: S.sm },
+  stats: { marginTop: S.xl, gap: S.headingGap },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: S.lg, rowGap: S.md },
   stat: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', alignItems: 'flex-start' },
-  section: { marginTop: S.xl },
-  list: { marginTop: S.sm },
+  section: { marginTop: S.xl, gap: S.headingGap },
+  list: {},
   muscleRow: { paddingVertical: S.sm },
   muscleTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', columnGap: S.md },
   muscleName: { flexShrink: 1 },

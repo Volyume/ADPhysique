@@ -1,3 +1,4 @@
+// Owner order 19 Dec 2026: re-pointed for the composed Coach hero (status, decision line, button and check-in row in one panel) and the shared SectionHeader headings.
 const fs = require('fs');
 const path = require('path');
 
@@ -66,8 +67,8 @@ describe('YouScreen coach hub load state', () => {
     // RE-POINTED (D231): no subtitle; "Setup" is "Your coaching setup".
     expect(source).not.toContain('subtitle=');
     expect(source).not.toContain('Weekly coaching based on what you log.');
-    expect(source).toMatch(/<SectionLabel variant="title" heading>Your coaching setup<\/SectionLabel>/);
-    expect(source).toMatch(/<SectionLabel variant="title" heading>Safety checks<\/SectionLabel>/);
+    expect(source).toMatch(/<SectionHeader title="Your coaching setup" \/>/);
+    expect(source).toMatch(/<SectionHeader title="Safety checks" \/>/);
     expect(source).not.toMatch(/<SectionLabel>Setup<\/SectionLabel>/);
     expect(source).not.toMatch(/<SectionLabel>Coach actions<\/SectionLabel>/);
     expect(source).not.toMatch(/<SectionLabel>Safety<\/SectionLabel>/);
@@ -87,10 +88,10 @@ describe('YouScreen coach hub load state', () => {
     const rowAt = source.indexOf('label="Community"');
     expect(rowAt).toBeGreaterThan(-1);
     expect(source.indexOf('label="Community"', rowAt + 1)).toBe(-1);
-    const groupAt = source.lastIndexOf('<SectionLabel variant="title" heading>Community and profile</SectionLabel>', rowAt);
+    const groupAt = source.lastIndexOf('<SectionHeader title="Community and profile" />', rowAt);
     expect(groupAt).toBeGreaterThan(-1);
     // The group comes after Safety checks.
-    expect(groupAt).toBeGreaterThan(source.indexOf('<SectionLabel variant="title" heading>Safety checks</SectionLabel>'));
+    expect(groupAt).toBeGreaterThan(source.indexOf('<SectionHeader title="Safety checks" />'));
   });
 
   // RE-POINTED (LOC-847 combine of Steps 3 and 8, CEO ruling 1 Dec): Step 3's
@@ -110,11 +111,11 @@ describe('YouScreen coach hub load state', () => {
     const at = (needle) => source.indexOf(needle);
     const order = [
       at('testID="coach-status"'),
-      at('<Card padding="md" style={styles.panel}>'),
+      at('onPress={openThisWeek}'),
       at('label="Your week"'),
-      at('<SectionLabel variant="title" heading>Your coaching setup</SectionLabel>'),
-      at('<SectionLabel variant="title" heading>Safety checks</SectionLabel>'),
-      at('<SectionLabel variant="title" heading>Community and profile</SectionLabel>'),
+      at('<SectionHeader title="Your coaching setup" />'),
+      at('<SectionHeader title="Safety checks" />'),
+      at('<SectionHeader title="Community and profile" />'),
     ];
     for (const i of order) expect(i).toBeGreaterThan(-1);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -150,8 +151,8 @@ describe('Audit item 3: Coach-tab root leads with coach content, not settings', 
   });
 
   test('the panel row renders before the coaching setup and the safety checks, which render before nothing settings-shaped', () => {
-    const panelIdx = source.indexOf('<Card padding="md" style={styles.panel}>');
-    const setupIdx = source.indexOf('<SectionLabel variant="title" heading>Your coaching setup</SectionLabel>');
+    const panelIdx = source.indexOf('onPress={openThisWeek}');
+    const setupIdx = source.indexOf('<SectionHeader title="Your coaching setup" />');
     const appSettingsIdx = source.indexOf('App settings');
     expect(panelIdx).toBeGreaterThan(-1);
     expect(setupIdx).toBeGreaterThan(-1);

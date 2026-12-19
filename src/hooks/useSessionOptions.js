@@ -107,12 +107,17 @@ export default function useSessionOptions({ navigation, onDeleted }) {
   // Swipe/backdrop/back dismiss replaces the Cancel row.
   // LOC-868 (D2): the row carries no buttons; this menu, opened by the row's one
   // named options control, holds all three actions. Their logic is unchanged.
+  // The one Edit route, shared by the menu and the row's swipe (a faster way to the same screen).
+  function editSession(workout) {
+    navigation.navigate('SessionEdit', { workoutId: workout.id });
+  }
+
   function openOptions(workout) {
     peekRef.current?.open({
       title: workout.routineName || workout.name || 'Session',
       items: [
         { icon: 'repeat-outline', label: 'Repeat', onPress: () => repeat(workout) },
-        { icon: 'create-outline', label: 'Edit session', onPress: () => navigation.navigate('SessionEdit', { workoutId: workout.id }) },
+        { icon: 'create-outline', label: 'Edit session', onPress: () => editSession(workout) },
         { icon: 'trash-outline', label: 'Delete', destructive: true, onPress: () => deleteSession(workout) },
       ],
     });
@@ -121,6 +126,9 @@ export default function useSessionOptions({ navigation, onDeleted }) {
   return {
     openOptions,
     repeat,
+    // The same Edit and Delete the menu runs, for a row's swipe actions (Delete keeps its confirmation and its Undo).
+    editSession,
+    deleteSession,
     menu: (
       <>
         <PeekMenu ref={peekRef} />

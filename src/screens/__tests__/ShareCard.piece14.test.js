@@ -8,7 +8,7 @@
  *
  *   F-347  (1) the section labels draw in sentence case (a guard: with the
  *              redesign on they already drew the eyebrow, so this pins it);
- *          (2) Format is one wrapping group of the shared Chip, every format
+ *          (2) Format is one horizontally scrolling row of the shared Chip, every format
  *              and the default kept, "Full screen" never wraps inside a
  *              five-way box;
  *          (3) the "Quote or caption" row never shows the raw word "None": it
@@ -192,11 +192,18 @@ describe('F-347 (1): section labels are sentence case', () => {
   });
 });
 
-describe('F-347 (2): Format is a wrapping group of chips', () => {
-  test('five Chips in one wrapping group, in order, Full screen the default, none wrapping inside a box', async () => {
+describe('F-347 (2): Format is one horizontally scrolling row of chips', () => {
+  test('five Chips in one scrolling row, in order, Full screen the default, none wrapping inside a box', async () => {
     const tree = await mount(SESSION);
     const group = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Format')[0];
-    expect(group.props.style).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    // One horizontally scrolling row: the scroller bleeds out to the page edges (negative side margin) and its
+    // content is a single row that does not wrap (no flexWrap), so the chips scroll sideways instead of stacking.
+    expect(group.props.style).toMatchObject({ marginHorizontal: expect.any(Number) });
+    expect(group.props.style.marginHorizontal).toBeLessThan(0);
+    expect(group.props.horizontal).toBe(true);
+    expect(group.props.contentContainerStyle).toEqual(expect.arrayContaining([expect.objectContaining({ flexDirection: 'row' })]));
+    expect(JSON.stringify(group.props.contentContainerStyle)).not.toContain('flexWrap');
+    expect(SCREEN).toMatch(/<ScrollView horizontal[^>]*accessibilityLabel="Format">/);
     const chips = group.findAll((n) => n.type === Chip);
     expect(chips.map((c) => c.props.label)).toEqual(['Story', 'Full screen', 'Feed', 'Square', 'Sticker']);
     expect(chips.map((c) => c.props.selected)).toEqual([false, true, false, false, false]);

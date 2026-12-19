@@ -49,7 +49,7 @@ import { backLabelFor } from '../navigation/backLabel';
 const BACK_CHEVRON_SIZE = 20;
 const BACK_CHEVRON_STROKE = 1.7;
 
-function BackChevron({ color }) {
+export function BackChevron({ color }) {
   return (
     <Svg
       width={BACK_CHEVRON_SIZE}
@@ -112,20 +112,30 @@ function useBackLabel() {
   try { return backLabelFor(navigation?.getState?.(), route?.key); } catch (_) { return 'Back'; }
 }
 
+// The one back link: muted 20 px chevron and the `link` label in a 48 dp row.
+// Screens that draw their own header (the exercise detail) use this so the
+// link cannot drift from the stack header's.
+export function BackLink({ label, spoken, onPress, testID }) {
+  const t = useTheme();
+  const link_ = designRole('link', t.colors.textMuted);
+  return (
+    <Press label={spoken} onPress={onPress} hitSlop={hitSlop} style={styles.backTarget} testID={testID}>
+      <BackChevron color={t.colors.textMuted} />
+      <Text maxFontSizeMultiplier={link_.maxFontSizeMultiplier} style={link_.style}>{label}</Text>
+    </Press>
+  );
+}
+
 export function StackHeader({ title, onBack, right, backLabel }) {
   const t = useTheme();
   const side = useStackHeaderSide();
   const title_ = designRole('pageTitle', t.colors.textPrimary);
   const derived = useBackLabel();
   const label = backLabel || derived;
-  const link_ = designRole('link', t.colors.textMuted);
   return (
     <View style={[styles.stackHeader, { paddingHorizontal: side }]}>
       <View style={styles.stackRow}>
-        <Press label={label === 'Back' ? 'Go back' : `Back to ${label}`} onPress={onBack} hitSlop={hitSlop} style={styles.backTarget}>
-          <BackChevron color={t.colors.textMuted} />
-          <Text maxFontSizeMultiplier={link_.maxFontSizeMultiplier} style={link_.style}>{label}</Text>
-        </Press>
+        <BackLink label={label} spoken={label === 'Back' ? 'Go back' : `Back to ${label}`} onPress={onBack} />
         <View style={styles.stackRight}>{right ?? null}</View>
       </View>
       <Text

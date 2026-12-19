@@ -1,6 +1,6 @@
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import { colors, spacing, radius, type } from '../styles/theme';
+import { colors, fontScaleCaps, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import InfoTooltip from './InfoTooltip';
 import PressableCard from './PressableCard';
@@ -76,11 +76,11 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
             accessibilityRole="text"
             accessibilityLabel={`${p.label}: ${p.actual} of ${p.planned} sets so far`}
           >
-            <Text style={[styles.muscle, live.muscle]} numberOfLines={1}>{p.label}</Text>
+            <Text style={[styles.muscle, live.muscle]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>{p.label}</Text>
             <View style={[styles.barBg, live.barBg]}>
               <View style={[styles.barFill, live.barFill, { width: `${Math.round(pct * 100)}%` }]} />
             </View>
-            <Text style={[styles.sets, live.sets]}>{`${p.actual} of ${p.planned}`}</Text>
+            <Text style={[styles.sets, live.sets]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{`${p.actual} of ${p.planned}`}</Text>
           </View>
         );
       })}

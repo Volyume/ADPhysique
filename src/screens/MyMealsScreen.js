@@ -48,6 +48,7 @@ import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
+import SwipeActionsRow, { swipeAccessibilityProps } from '../components/SwipeActionsRow';
 import { usePageSide } from '../components/Page';
 import { energyUnitLabel, formatEnergy, joinDot } from '../lib/format';
 import ModalHeader from '../components/ModalHeader';
@@ -302,42 +303,45 @@ export default function MyMealsScreen({ navigation, route }) {
     reload();
   }
 
+  function startRename(meal) { setRenaming(meal); setRenameText(meal.name); }
+
+  // The one delete route (confirmation first), shared by the "More actions" menu and the row's swipe.
+  function confirmDeleteMeal(meal) {
+    appAlert(
+      `Delete "${meal.name}"?`,
+      'The meal goes from your list. Anything you already logged from it stays in your diary.',
+      [
+        { text: 'Keep it', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteSavedMeal(userId, meal.id);
+            } catch (e) {
+              logError('MyMeals.deleteSavedMeal', e, { hasId: !!meal.id });
+              toast.show('That meal was not deleted. Try again in a moment.', { variant: 'error' });
+              return;
+            }
+            // Haptics completion pass (2026-07-10): data-first, this
+            // deletes the saved-meal TEMPLATE (past diary entries
+            // logged from it are unaffected), so it carries none of
+            // the diary-marking exclusion.
+            haptics.commit();
+            reload();
+          },
+        },
+      ],
+    );
+  }
+
   function openMenu(meal) {
     appAlert(
       meal.name,
       undefined,
       [
-        { text: 'Rename', onPress: () => { setRenaming(meal); setRenameText(meal.name); } },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => appAlert(
-            `Delete "${meal.name}"?`,
-            'The meal goes from your list. Anything you already logged from it stays in your diary.',
-            [
-              { text: 'Keep it', style: 'cancel' },
-              {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: async () => {
-                  try {
-                    await deleteSavedMeal(userId, meal.id);
-                  } catch (e) {
-                    logError('MyMeals.deleteSavedMeal', e, { hasId: !!meal.id });
-                    toast.show('That meal was not deleted. Try again in a moment.', { variant: 'error' });
-                    return;
-                  }
-                  // Haptics completion pass (2026-07-10): data-first, this
-                  // deletes the saved-meal TEMPLATE (past diary entries
-                  // logged from it are unaffected), so it carries none of
-                  // the diary-marking exclusion.
-                  haptics.commit();
-                  reload();
-                },
-              },
-            ],
-          ),
-        },
+        { text: 'Rename', onPress: () => startRename(meal) },
+        { text: 'Delete', style: 'destructive', onPress: () => confirmDeleteMeal(meal) },
         { text: 'Cancel', style: 'cancel' },
       ],
     );
@@ -361,13 +365,21 @@ export default function MyMealsScreen({ navigation, route }) {
   function renderItem({ item }) {
     // The one macro format of the app (the diary's "50 P · 0 C · 6 F"), whole numbers.
     const { protein = 0, carbs = 0, fat = 0 } = item.totals ?? {};
+    // Swipe left: Rename and Delete, the menu's own routes (Delete keeps its confirmation, so no full swipe).
+    // Adding stays the row's tap, which opens the foods to check first.
+    const swipeActions = [
+      { key: 'rename', label: `Rename ${item.name}`, shortLabel: 'Rename', icon: 'create-outline', onPress: () => startRename(item) },
+      { key: 'delete', label: `Delete ${item.name}`, shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => confirmDeleteMeal(item) },
+    ];
     return (
+      <SwipeActionsRow actions={swipeActions} rowBackground={t.colors.background}>
       <Press
         style={[styles.row, { paddingHorizontal: side }]}
         onPress={() => setOpened(item)}
         onLongPress={() => openMenu(item)}
         label={`Add ${item.name}`}
         accessibilityHint="Opens the foods in this meal so you can change them before adding. Use more actions to rename or delete"
+        {...swipeAccessibilityProps(swipeActions)}
       >
         <View style={styles.rowText}>
           <T role="label" numberOfLines={1}>{item.name}</T>
@@ -393,6 +405,7 @@ export default function MyMealsScreen({ navigation, route }) {
           </Press>
         </View>
       </Press>
+      </SwipeActionsRow>
     );
   }
 

@@ -61,7 +61,7 @@ import { CommunityListScreen, listContent } from '../components/community/Commun
 import HubSegments from '../components/community/HubSegments';
 import HubInboxRows, { HubSearchRow } from '../components/community/HubInboxRows';
 import Band, { BandGap, BandLine } from '../components/community/Band';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import PrivacyReceipt from '../components/community/PrivacyReceipt';
 import SectionHeader from '../components/community/SectionHeader';
@@ -886,6 +886,7 @@ export default function CommunityHubScreen({ navigation, route }) {
           </Type>
           <View style={styles.heroActions}>
             <PrimaryButton
+              size="lg"
               icon="person-add-outline"
               label="Join Community"
               onPress={() => navigation.navigate('CommunityJoin')}
@@ -1059,7 +1060,7 @@ export default function CommunityHubScreen({ navigation, route }) {
           // F-353: the one outlined secondary, a control a person can see is a
           // control; the screen's one filled button is never beside it.
           <SecondaryButton
-            fullWidth={false}
+            size="lg"
             label={scopeEmpty.label}
             onPress={scopeEmpty.onPress}
             accessibilityLabel={scopeEmpty.label}
@@ -1187,6 +1188,7 @@ export default function CommunityHubScreen({ navigation, route }) {
           <Type role="section" accessibilityRole="header">Train with others</Type>
           <Type role="sub" tone="muted">{GROUP_PURPOSE_LINE}</Type>
           <PrimaryButton
+            size="lg"
             icon="add"
             label="New group"
             onPress={() => navigation.navigate('CommunityGroupCreate')}
@@ -1468,7 +1470,7 @@ const styles = StyleSheet.create({
   browsingLine: { flex: 1 },
   // The approved compose well: one borderless grey panel holding one hairline row.
   well: { marginTop: spacing.md, paddingHorizontal: spacing.md },
-  scopeEmpty: { paddingTop: spacing.lg, paddingBottom: spacing.sm, alignItems: 'flex-start', gap: spacing.md },
+  scopeEmpty: { paddingTop: spacing.lg, paddingBottom: spacing.sm, alignItems: 'stretch', gap: spacing.md },
   trainWith: { alignItems: 'stretch', gap: spacing.sm, paddingBottom: spacing.lg },
   note: { paddingBottom: spacing.sm },
   footer: { paddingVertical: spacing.lg },

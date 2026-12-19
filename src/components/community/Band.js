@@ -12,24 +12,36 @@
  * form section: its fields and hints, a `spacing.sm` rhythm. `BandLine` is the
  * section-empty state: one muted line with at most one text action beneath it.
  *
- * Props (Band): children, style. Props (BandBody): children, style.
+ * Props (Band): children, style, panel (the surface panel of rows). Props (BandBody): children, style.
  * Props (BandLine): text, action { label, onPress, accessibilityLabel? }.
  */
 import { View, StyleSheet } from 'react-native';
 import Type from '../Type';
 import Button from '../Button';
 import useTheme from '../../hooks/useTheme';
-import { spacing } from '../../styles/theme';
-import { useInPage } from './pageContext';
+import { spacing, redesignTokens } from '../../styles/theme';
+import { useInPage, useInPanel, PanelContext } from './pageContext';
 
-/** The side gutter outside a Page: none inside one. */
+/** The side gutter outside a Page: none inside one; the panel's inner inset inside a panel. */
 function useGutter() {
   const t = useTheme();
-  return useInPage() ? 0 : t.screenPadding;
+  const inPage = useInPage();
+  const inPanel = useInPanel();
+  if (inPanel) return spacing.lg;
+  return inPage ? 0 : t.screenPadding;
 }
 
-export default function Band({ children, style }) {
+export default function Band({ children, style, panel = false }) {
   const gutter = useGutter();
+  const t = useTheme();
+  if (panel) {
+    // The Settings panel: `surface` fill, the panel radius, rows clipped to it (owner order 19 Dec 2026).
+    return (
+      <PanelContext.Provider value>
+        <View style={[{ marginHorizontal: gutter, backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel }, styles.panel, style]}>{children}</View>
+      </PanelContext.Provider>
+    );
+  }
   return <View style={[{ marginHorizontal: gutter }, style]}>{children}</View>;
 }
 
@@ -65,6 +77,7 @@ export function BandLine({ text, action }) {
 }
 
 const styles = StyleSheet.create({
+  panel: { overflow: 'hidden' },
   gap: { height: spacing.lg },
   body: { paddingBottom: spacing.md, gap: spacing.sm },
   line: { paddingVertical: spacing.md, alignItems: 'flex-start', gap: spacing.xs },

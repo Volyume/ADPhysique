@@ -38,6 +38,7 @@ import { SkeletonCard } from '../components/Skeleton';
 import Card from '../components/Card';
 import Page from '../components/Page';
 import Type from '../components/Type';
+import SectionHeader from '../components/SectionHeader';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import {
@@ -127,14 +128,16 @@ export default function WeeklyStoryScreen() {
           </View>
         )}
 
-        {/* One grey panel per chapter, the chapter's name as its eyebrow (the approved
-            WeeklyStory frame, src/preview/b/coach/Review.js). Every chapter and the
+        {/* Owner order 19 Dec 2026: each chapter is a heading above its panel (the approved WeeklyStory frame,
+            src/preview/b/coach/Review.js, drew the name inside the panel as an eyebrow). Every chapter and the
             suppression behaviour are unchanged; only the drawing is. */}
         {!loading && story.chapters.map((c) => (
-          <Card key={c.key} padding="md" style={styles.chapter}>
-            <Type role="eyebrow" tone="muted" accessibilityRole="header">{c.heading}</Type>
-            <Type role="body" tone={c.empty ? 'muted' : 'ink'} style={styles.chapterBody}>{c.body}</Type>
-          </Card>
+          <View key={c.key} style={styles.chapter}>
+            <SectionHeader title={c.heading} />
+            <Card padding="md">
+              <Type role="body" tone={c.empty ? 'muted' : 'ink'}>{c.body}</Type>
+            </Card>
+          </View>
         ))}
       </Page>
     </SafeAreaView>
@@ -146,6 +149,5 @@ const S = redesignTokens.space;
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   skeletons: { gap: S.md, marginTop: S.md },
-  chapter: { marginTop: S.md },
-  chapterBody: { marginTop: S.xs },
+  chapter: { marginTop: S.sectionGap, gap: S.headingGap },
 });

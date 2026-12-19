@@ -46,14 +46,20 @@ export function CardTitle({ title, tooltip }) {
 
 /**
  * The panel the decision sits in: a grey panel with one padded body, and an optional footer
- * that runs the panel's full width (the hairline row).
+ * that runs the panel's full width (the hairline row). Owner order 19 Dec 2026: the panel's name is its label
+ * ABOVE the panel (`title`, with its own (i) when it has one), and the decision's buttons (`actions`) are drawn
+ * under the panel, never inside the tinted card.
  */
-export function DecisionPanel({ children, footer = null, testID }) {
+export function DecisionPanel({ children, footer = null, testID, title = null, tooltip = null, actions = null }) {
   return (
-    <Card padding="none" testID={testID}>
-      <View style={[styles.panelBody, footer && styles.panelBodyWithFooter]}>{children}</View>
-      {footer}
-    </Card>
+    <View style={styles.decisionBlock}>
+      {title ? <CardTitle title={title} tooltip={tooltip} /> : null}
+      <Card padding="none" testID={testID}>
+        <View style={[styles.panelBody, footer && styles.panelBodyWithFooter]}>{children}</View>
+        {footer}
+      </Card>
+      {actions}
+    </View>
   );
 }
 
@@ -165,6 +171,7 @@ export function RapidLossAlert() {
 }
 
 const styles = StyleSheet.create({
+  decisionBlock: { gap: S.headingGap, marginBottom: S.sm },
   titleRow: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
   titleText: { flexShrink: 1 },
   panelBody: { paddingHorizontal: S.lg, paddingTop: S.lg, paddingBottom: S.lg, gap: S.sm },

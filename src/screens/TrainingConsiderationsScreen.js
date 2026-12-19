@@ -37,7 +37,7 @@ import { touchTarget } from '../styles/layout';
 import PressableCard from '../components/PressableCard';
 import Card from '../components/Card';
 import TextField from '../components/TextField';
-import EmptyState from '../components/EmptyState';
+import QuietEmpty from '../components/QuietEmpty';
 import * as haptics from '../lib/haptics';
 import {
   SettingsPage, SettingRow, SectionHeader, settingsStyles, useSettingsStyles,
@@ -237,7 +237,7 @@ export default function TrainingConsiderationsScreen() {
       </View>
 
       {results.length === 0 ? (
-        <EmptyState
+        <QuietEmpty
           icon="search-outline"
           title="Nothing matches that"
           text="Try a different word, or say what you cannot do under Injuries & limitations instead. You never need a name to get the same support."
@@ -264,7 +264,7 @@ export default function TrainingConsiderationsScreen() {
 const styles = StyleSheet.create({
   // Screen-edge blocks match the Settings family's own rhythm: the shared
   // page already pads its scroll content, so these only add vertical space.
-  intro: { paddingHorizontal: spacing.xs, paddingBottom: spacing.md, gap: spacing.sm },
+  intro: { paddingBottom: spacing.md, gap: spacing.sm },
   introBody: { ...type.body },
   introHint: { ...type.bodySm },
   lead: { paddingHorizontal: spacing.xs, paddingBottom: spacing.sm },

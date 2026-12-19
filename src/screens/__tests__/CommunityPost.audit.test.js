@@ -201,3 +201,13 @@ describe('pull to refresh', () => {
     act(() => { tree.unmount(); });
   });
 });
+
+describe('CommunityPostScreen own-comment swipe (source guard)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'CommunityPostScreen.js'), 'utf8');
+  test('only the person\'s own comment swipes, to the existing delete with its confirm; no full swipe', () => {
+    expect(src).toMatch(/\{item\.mine \? \(\s*<SwipeActionsRow\s*actions=\{\[\{ key: 'delete'.*onPress: \(\) => handleDeleteComment\(item\) \}\]\}/);
+    expect(src).not.toMatch(/fullSwipeKey/);
+    // Report, mute and block stay where they were.
+    expect(src).toMatch(/onReport=\{item\.mine \? undefined : \(\) => setReportTarget/);
+  });
+});

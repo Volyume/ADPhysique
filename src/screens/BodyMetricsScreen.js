@@ -53,6 +53,7 @@ import {
   Role, AddAction, Stat, Stats, HairlineRow,
 } from '../components/progress/PageParts';
 import Button from '../components/Button';
+import SwipeActionsRow from '../components/SwipeActionsRow';
 import ButtonPair from '../components/ButtonPair';
 import TextField from '../components/TextField';
 import SegmentedControl from '../components/SegmentedControl';
@@ -1480,16 +1481,28 @@ export default function BodyMetricsScreen() {
     const title = t.redesign ? keepFigureWithUnit(rawTitle) : rawTitle;
     const detail = historyRowDetail(entry, SITE_LABELS);
     const note = noteForDisplay(entry);
+    // Swipe left: Edit and Delete, the row's own routes (the tap opens the form; Delete is the form's confirm). Delete has
+    // no Undo, so a full swipe only opens the buttons. No haptic here (this weight screen has none). The swipe is only a
+    // route to what the row already does; the row's content and what shows under calm mode or an ED flag are unchanged.
+    const swipeActions = [
+      { key: 'edit', label: 'Edit weigh-in', shortLabel: 'Edit', icon: 'create-outline', onPress: () => openEdit(entry) },
+      { key: 'delete', label: 'Delete entry', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => confirmDelete(entry) },
+    ];
     return (
-      <HairlineRow
-        key={entry.id}
-        first={index === 0}
-        label={title}
-        detail={detail}
-        detail2={note}
-        onPress={() => openEdit(entry)}
-        accessibilityLabel={`Edit weigh-in. ${title.replace(' · ', ', ')}${note ? `. ${note}` : ''}`}
-      />
+      <SwipeActionsRow key={entry.id} actions={swipeActions} haptic={false} rowBackground={t.colors.background}>
+        {({ accessibilityActions, onAccessibilityAction }) => (
+          <HairlineRow
+            first={index === 0}
+            label={title}
+            detail={detail}
+            detail2={note}
+            onPress={() => openEdit(entry)}
+            accessibilityLabel={`Edit weigh-in. ${title.replace(' · ', ', ')}${note ? `. ${note}` : ''}`}
+            accessibilityActions={accessibilityActions}
+            onAccessibilityAction={onAccessibilityAction}
+          />
+        )}
+      </SwipeActionsRow>
     );
   }
 

@@ -50,7 +50,7 @@ import { FlashList } from '@shopify/flash-list';
 import SearchBar from '../SearchBar';
 import Chip from '../Chip';
 import Button from '../Button';
-import EmptyState from '../EmptyState';
+import EmptyState from './QuietEmpty';
 import GymRow from './GymRow';
 import useTheme from '../../hooks/useTheme';
 import { spacing, type } from '../../styles/theme';

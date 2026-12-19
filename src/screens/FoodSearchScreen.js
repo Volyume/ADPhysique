@@ -25,7 +25,7 @@ import {
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
-import { NavRow } from '../components/NavRow';
+import { NavRow, NavGroup } from '../components/NavRow';
 import DismissButton from '../components/DismissButton';
 import { usePageSide } from '../components/Page';
 import { FlashList } from '@shopify/flash-list';
@@ -87,6 +87,7 @@ import QuickAddSheet from '../components/food/QuickAddSheet';
 import CuratedMealSheet from '../components/food/CuratedMealSheet';
 import BottomSheet from '../components/BottomSheet';
 import FoodRow from '../components/food/FoodRow';
+import SwipeActionsRow, { swipeAccessibilityProps } from '../components/SwipeActionsRow';
 import SearchBar from '../components/SearchBar';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { mealSlotLabel, foldedMealSlot, buildMealSlots, inferMealSlotForHour, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
@@ -573,6 +574,60 @@ export default function FoodSearchScreen({ navigation, route }) {
       ...macros,
     };
     setPlate((p) => [...p, item]);
+  }
+
+  // One-tap re-log (the owner's 2026-12-19 standard: a repeat is ONE tap). On the
+  // Recent, Favourites and Often tabs (no typed search, nothing already on the
+  // plate) the row's "+" logs that food NOW at the amount the row states (the
+  // last-used portion for this meal, else one serving), into the meal and day
+  // this screen was opened for, with the house undo toast, and the screen STAYS
+  // OPEN so several can be added in a row. Everywhere else (a typed search, the
+  // Suggested and More tabs, a plate already started) "+" still adds to the plate
+  // for a deliberate multi-pick, and "Log N" writes it. The row body still opens
+  // the amount sheet. The allergen guard runs FIRST, exactly as for the plate and
+  // the sheet, so a food that shows a warning is still confirmed before it is
+  // written. The toast carries no figures (calm mode shows the same words), and
+  // the tap makes no haptic: it writes the diary (diary-marking exception).
+  const isOneTapLog = () => !isRecipePick
+    && (activeTab === 'recents' || activeTab === 'favourites' || activeTab === 'frequents')
+    && query.trim().length < 2
+    && plate.length === 0
+    && !(lineParked && lineParked.length > 0);
+
+  async function quickLogFood(food) {
+    if (!userId || loggingPlateRef.current) return; // in-flight guard: a double-tap never logs twice
+    loggingPlateRef.current = true;
+    try {
+      if (!(await confirmAllergen(food))) return;
+      const quantityG = resolveServingG(food);
+      audit('food.add', {
+        source: food.source ?? 'unknown',
+        mealSlot,
+        fromScan: false,
+        surface: 'oneTapRelog',
+      });
+      const entryId = await logFoodEntry(userId, buildFoodEntryPayload({
+        entryDate,
+        mealSlot,
+        foodRef: food.food_ref,
+        quantityG,
+        food,
+      }));
+      await upsertSlotRecent(userId, buildSlotRecentPayload({
+        mealSlot,
+        foodRef: food.food_ref,
+        quantityG,
+      })).catch((e) => { logError('FoodSearchScreen.quickLogFood.slotRecent', e, { mealSlot }); }); // derived memory only; never fail the log
+      toast.show(`${food.name ?? 'Food'} added to ${slotName(mealSlot)}.`, {
+        variant: 'undo',
+        action: { label: 'Undo', onPress: async () => { await deleteFoodEntry(entryId, userId); } },
+      });
+    } catch (e) {
+      logError('FoodSearchScreen.quickLogFood', e, { mealSlot });
+      toast.show('That food was not added. Try again in a moment.', { variant: 'error', duration: 5000 });
+    } finally {
+      loggingPlateRef.current = false;
+    }
   }
 
   function removeFromPlate(key) {
@@ -1171,19 +1226,28 @@ export default function FoodSearchScreen({ navigation, route }) {
 
   function renderItem({ item }) {
     if (item.type === 'cta') {
-      // The approved hairline row (NavRow): glyph, label, chevron, a full 48 dp target. NavRow
-      // ticks the selection haptic itself.
+      // The approved hairline rows (NavRow), one panel for the run: the first cta draws the whole run
+      // (owner order 19 Dec 2026: rows on the bare page read as loose text), the rest draw nothing.
+      // NavRow ticks the selection haptic itself.
+      const run = listData.filter((x) => x.type === 'cta');
+      if (run[0].key !== item.key) return null;
       return (
-        <NavRow
-          icon={item.icon}
-          label={item.label}
-          onPress={() => {
-            if (item.action === 'custom') return newCustomFood();
-            if (item.action === 'scan') return navigation.navigate('ScanBarcode', { mealSlot, entryDate });
-            if (item.action === 'meals') return navigation.navigate('MyMeals', { mealSlot, entryDate });
-            return navigation.navigate('MyRecipes', { mealSlot, entryDate });
-          }}
-        />
+        <NavGroup style={styles.ctaPanel}>
+          {run.map((cta, i) => (
+            <NavRow
+              key={cta.key}
+              first={i === 0}
+              icon={cta.icon}
+              label={cta.label}
+              onPress={() => {
+                if (cta.action === 'custom') return newCustomFood();
+                if (cta.action === 'scan') return navigation.navigate('ScanBarcode', { mealSlot, entryDate });
+                if (cta.action === 'meals') return navigation.navigate('MyMeals', { mealSlot, entryDate });
+                return navigation.navigate('MyRecipes', { mealSlot, entryDate });
+              }}
+            />
+          ))}
+        </NavGroup>
       );
     }
     if (item.type === 'allergenNote') {
@@ -1247,19 +1311,32 @@ export default function FoodSearchScreen({ navigation, route }) {
     // edit mode, never gated behind the row's own long-press (already the
     // favourite/exclude preference cycle).
     const isEditableCustomFood = activeTab === 'custom' && food.source === 'custom' && !!food.id;
+    const editCustomFood = isEditableCustomFood
+      ? () => navigation.navigate('AddCustomFood', { mealSlot, entryDate, editFoodId: food.id })
+      : undefined;
+    const oneTapLog = isOneTapLog();
+    const addFood = isRecipePick ? undefined : () => (oneTapLog ? quickLogFood(food) : addToPlate(food));
+    // Swipe left: Add (the row's "+") and, on the Custom tab, Edit (its pencil). The same handlers, a faster route.
+    // A "don't suggest" row has no "+", so no Add here either.
+    const swipeActions = [
+      ...(addFood && preference !== 'dislike' ? [{ key: 'add', label: `Add ${food.name}`, shortLabel: 'Add', icon: 'plus', onPress: addFood }] : []),
+      ...(editCustomFood ? [{ key: 'edit', label: `Edit ${food.name}`, shortLabel: 'Edit', icon: 'create-outline', onPress: editCustomFood }] : []),
+    ];
     return (
-      <FoodRow
-        key={key}
-        food={food}
-        preference={preference}
-        allergenLine={allergenRowLine(allergenHits(food, allergenTags))}
-        onPress={() => openPicker(food)}
-        onLongPress={() => onLongPress(food)}
-        onAdd={isRecipePick ? undefined : () => addToPlate(food)}
-        onEdit={isEditableCustomFood
-          ? () => navigation.navigate('AddCustomFood', { mealSlot, entryDate, editFoodId: food.id })
-          : undefined}
-      />
+      <SwipeActionsRow key={key} actions={swipeActions} rowBackground={t.colors.background}>
+        <FoodRow
+            food={food}
+            preference={preference}
+            allergenLine={allergenRowLine(allergenHits(food, allergenTags))}
+            onPress={() => openPicker(food)}
+            onLongPress={() => onLongPress(food)}
+            onAdd={addFood}
+            addAccessibilityLabel={oneTapLog ? `Add ${food.name} to ${slotName(mealSlot)}` : undefined}
+            addMode={oneTapLog ? 'log' : 'plate'}
+            onEdit={editCustomFood}
+            swipeA11y={swipeAccessibilityProps(swipeActions)}
+          />
+      </SwipeActionsRow>
     );
   }
 
@@ -1736,6 +1813,7 @@ const styles = StyleSheet.create({
   suggestMacros: { marginTop: spacing.xxs },
 
   // Under a list of results: the two notes (F-258, F-260), then the fallback, the outlined secondary button.
+  ctaPanel: { marginBottom: spacing.md },
   allergenNote: { paddingVertical: spacing.md, gap: spacing.xs, alignItems: 'flex-start' },
   footerNotes: { gap: spacing.sm, paddingTop: spacing.md },
   footer: {

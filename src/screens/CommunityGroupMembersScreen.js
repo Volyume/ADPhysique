@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import { usePageSide } from '../components/Page';

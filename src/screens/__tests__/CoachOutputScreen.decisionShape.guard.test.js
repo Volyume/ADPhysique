@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: re-pointed for the decision panel's label above the panel and its buttons under it.
+ *
  * Item 15 (owner 2026-10-20): the Coaching decision screen shows both
  * adjustment cards when there are two or fewer (the collapse is for more),
  * says when the decision is looked at again on EVERY decision (hold weeks
@@ -21,8 +23,7 @@ describe('Coaching decision screen shape', () => {
     // RE-PINNED (LOC-866, F-135): the line is a Type role "detail" inside DecisionFooter, and the hold-week
     // panel (no hero) is a DecisionPanel that takes the same footer.
     expect(SCREEN).toMatch(/<Type role="detail" tone="muted">\{timingLine\}<\/Type>/);
-    expect(SCREEN).toMatch(/Nothing to change\. The plan is working\.'\}\s+<\/Type>\s+<PanelRule \/>\s+<\/DecisionPanel>/);
-    expect(SCREEN).toMatch(/<DecisionPanel footer=\{decisionFooter\}>\s+\{decisionEyebrow\}/);
+    expect(SCREEN).toMatch(/Nothing to change\. The plan is working\.'\}\s+footer=\{decisionFooter\}\s+>\s+\{decisionEyebrow\}\s+<PanelRule \/>\s+<\/DecisionPanel>/);
     expect(SCREEN).toMatch(/footer=\{zones\.heroKind === 'training' \? decisionFooter : null\}/);
   });
 

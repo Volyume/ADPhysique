@@ -29,6 +29,7 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackHeader from '../components/BackHeader';
+import { PageHeader, usePageSide } from '../components/Page';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
 import Band, { BandGap, BandBody } from '../components/community/Band';
@@ -108,6 +109,7 @@ export function bandRows(bands, me) {
 
 export default function CommunityTrainingProfileScreen({ navigation }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   // F12 fix: `loading` (renamed `meLoading`) gates the "opens at 18" copy
   // below -- `emptyMe()` now defaults `is_minor` to true (unknown means
@@ -306,8 +308,10 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
+      <PageHeader>
       <BackHeader title="Training profile" />
-      <ScrollView contentContainerStyle={styles.content}>
+      {/* The one screen gutter is the page side; Band and the rows add none inside it (owner order 19 Dec 2026). */}
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
         <Band>
           <BandBody style={styles.introBody}>
             <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
@@ -513,6 +517,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
           </>
         )}
       </ScrollView>
+      </PageHeader>
     </SafeAreaView>
   );
 }

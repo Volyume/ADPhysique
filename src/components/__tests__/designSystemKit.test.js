@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: a chosen box is a thin 1 px edge (amber in dark, ink in light) with the faint tint and the tick; the old 2 px edge pins are re-pointed.
+ *
  * LOC-861 (LOC-855 piece 4): the shared design-system parts and the cross-app
  * rules, rendered against the REAL components with the redesign palette.
  *
@@ -293,7 +295,7 @@ describe('the one selected grammar (F-322)', () => {
     expect(off.tick).toBe(false);
     expect(on.labelRole).toBe('labelStrong');
     expect(off.labelRole).toBe('label');
-    expect(on.box.borderWidth).toBe(2);
+    expect(on.box.borderWidth).toBe(1);
     expect(off.box.borderWidth).toBe(1);
     expect(on.box.borderRadius).toBe(dt.round.button);
   });
@@ -345,7 +347,7 @@ describe('the one selected grammar (F-322)', () => {
     const box = (r) => flat(byRole(r, 'button')[0]);
     expect(box(off).borderRadius).toBe(10);
     expect(box(on).borderRadius).toBe(10);
-    expect(box(on).borderWidth).toBe(2);
+    expect(box(on).borderWidth).toBe(1);
     expect(box(on).borderColor).toBe(t.colors.textPrimary);
     expect(box(off).borderColor).toBe(t.colors.border);
     expect(svgs(on).length).toBe(1);
@@ -362,7 +364,7 @@ describe('the one selected grammar (F-322)', () => {
     const r = render(<OptionCard icon="flame-outline" label="Build" active onPress={() => {}} />);
     const card = byRole(r, 'radio')[0];
     expect(flat(card).borderColor).toBe(t.colors.textPrimary);
-    expect(flat(card).borderWidth).toBe(2);
+    expect(flat(card).borderWidth).toBe(1);
   });
 });
 

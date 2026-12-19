@@ -1145,9 +1145,6 @@ export default function ManualBuilderScreen({ navigation, route }) {
               <TextField
                 label="Plan name"
                 accessibilityLabel="Plan name"
-                containerStyle={styles.hairlineContainer}
-                fieldStyle={[styles.planNameField, styles.hairlineField, live.planNameField]}
-                inputStyle={[styles.textInput, live.textInput, styles.hairlineInput]}
                 value={planName}
                 onChangeText={setPlanName}
                 placeholder="e.g. My Push Pull Legs"

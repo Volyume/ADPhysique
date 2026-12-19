@@ -1,6 +1,6 @@
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import { colors, fontSize, fontWeight, spacing, type, circle, fontFamily } from '../styles/theme';
+import { colors, fontScaleCaps, fontSize, fontWeight, spacing, type, circle, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { plural } from '../lib/displayFormat';
 
@@ -87,7 +87,7 @@ export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = fal
                 ]}
               />
               {!compact && (
-                <Text style={[styles.dotLabel, live.dotLabel, isCurrent && [styles.dotLabelCurrent, live.dotLabelCurrent]]} numberOfLines={1}>
+                <Text style={[styles.dotLabel, live.dotLabel, isCurrent && [styles.dotLabelCurrent, live.dotLabelCurrent]]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>
                   {PHASE_WORD(i, n)}
                 </Text>
               )}

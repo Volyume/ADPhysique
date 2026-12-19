@@ -12,7 +12,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { appAlert } from '../components/AppAlert';
 import Button from '../components/Button';
 import ButtonPair from '../components/ButtonPair';
-import EmptyState from '../components/EmptyState';
+import QuietEmpty from '../components/QuietEmpty';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import { SkeletonCard } from '../components/Skeleton';
@@ -1681,7 +1681,7 @@ export default function ProgressPhotosScreen({ navigation }) {
     }
     if (loadError && photos.length === 0) {
       return (
-        <EmptyState
+        <QuietEmpty
           icon="warning-outline"
           title="Could not load progress photos"
           text="Try again. Volyume has not deleted or changed your photo library."
@@ -1693,7 +1693,7 @@ export default function ProgressPhotosScreen({ navigation }) {
     }
     if (photos.length === 0) {
       return (
-        <EmptyState
+        <QuietEmpty
           icon="camera-outline"
           title="No saved photos yet"
           // A JSX attribute string keeps "\n" as two characters; the
@@ -1706,7 +1706,7 @@ export default function ProgressPhotosScreen({ navigation }) {
     // One set and no filter: the Latest set block is the whole library, so there is nothing to say under it.
     if (poseFilter === 'all' && !hasRange) return null;
     return (
-      <EmptyState
+      <QuietEmpty
         icon="images-outline"
         text={poseFilter !== 'all' && hasRange
           ? 'No photos match this pose and date range.'

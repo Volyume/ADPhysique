@@ -123,7 +123,15 @@ jest.mock('../../lib/food/frequents', () => ({
   refreshFrequentsIfStale: jest.fn(() => Promise.resolve()),
   mergeFrequents: (...a) => jest.requireActual('../../lib/food/frequents').mergeFrequents(...a),
 }));
-jest.mock('../../lib/food/waterfall', () => ({ searchFoods: jest.fn(() => Promise.resolve([])) }));
+const mockSearchFoods = jest.fn(() => Promise.resolve([]));
+jest.mock('../../lib/food/waterfall', () => ({ searchFoods: (...a) => mockSearchFoods(...a) }));
+// The shared allergen guard, so a test can say "this food asks first" (the real guard is
+// pinned in allergenGuard's own suite; here only that the one-tap path calls it).
+const mockConfirmFood = jest.fn(() => Promise.resolve(true));
+jest.mock('../../lib/food/allergenGuard', () => ({
+  confirmFoodBeforeLogging: (...a) => mockConfirmFood(...a),
+  confirmItemsBeforeLogging: jest.fn(() => Promise.resolve(true)),
+}));
 const mockResolveFoodRefs = jest.fn((userId, refs) => Promise.resolve(new Map(refs.map((r) => [r, {
   food_ref: r, name: `Clock ${r}`, kcal_100g: 100, protein_100g: 10, carbs_100g: 10, fat_100g: 2,
 }]))));
@@ -192,6 +200,8 @@ beforeEach(() => {
   useAppStore.mockImplementation((selector) => selector(store));
   mockGetSlotRecents.mockResolvedValue([]);
   mockGetEntriesForClockWindow.mockResolvedValue([]);
+  mockConfirmFood.mockResolvedValue(true);
+  mockSearchFoods.mockResolvedValue([]);
 });
 
 describe('R7: "Around this time" on the Recent tab', () => {
@@ -327,12 +337,14 @@ describe('R6: the plate closes with one undo toast that removes every row it wro
   async function plateOf(foods) {
     // A renamed meal: the toast names the person's own meal.
     setMealLabelOverrides({ meal_1: 'Brekkie' });
-    mockGetSlotRecents.mockResolvedValue(foods.map((f) => ({ food_ref: f.food_ref, last_quantity_g: f.serving_g })));
-    const byRef = new Map(foods.map((f) => [f.food_ref, f]));
-    require('../../lib/food/db').resolveSlotRecentRefs.mockImplementation((userId, refs) => (
-      Promise.resolve(new Map(refs.map((r) => [r, byRef.get(r)])))
-    ));
+    // The deliberate multi-pick is a typed search: its "+" adds to the plate. (On the
+    // Recent, Favourites and Often tabs "+" logs at once, pinned in the next describe.)
+    mockSearchFoods.mockResolvedValue(foods);
     const mounted = await mount({ mealSlot: 'meal_1', entryDate: '2026-07-03' });
+    const box = mounted.tree.root.findByProps({ accessibilityLabel: 'Search foods or brands' });
+    await act(async () => { box.props.onChangeText('food'); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+    await flush();
     for (const f of foods) {
       await act(async () => { mockRowProps[f.name].onAdd(); });
     }
@@ -429,5 +441,96 @@ describe('R4/R16: the tab strip', () => {
       expect(p.label.color).toBe(colors.textMuted);
       expect(p.rule.backgroundColor).toBe('transparent');
     }
+  });
+});
+
+
+describe('One-tap re-log: "+" on Recent, Favourites and Often logs at once', () => {
+  const OATS = { food_ref: 'off:oats', name: 'Oats', serving_g: 40, kcal_100g: 375, protein_100g: 13, carbs_100g: 60, fat_100g: 7 };
+  const MILK = { food_ref: 'off:milk', name: 'Milk', serving_g: 200, kcal_100g: 46, protein_100g: 3.5, carbs_100g: 4.8, fat_100g: 1.6 };
+
+  async function mountRecents(extra = {}) {
+    mockGetSlotRecents.mockResolvedValue([OATS, MILK].map((f) => ({ food_ref: f.food_ref, last_quantity_g: 55 })));
+    const byRef = new Map([OATS, MILK].map((f) => [f.food_ref, f]));
+    require('../../lib/food/db').resolveSlotRecentRefs.mockImplementation((userId, refs) => (
+      Promise.resolve(new Map(refs.map((r) => [r, byRef.get(r)])))
+    ));
+    return mount({ mealSlot: 'meal_1', entryDate: '2026-07-03', ...extra });
+  }
+
+  test('one tap on "+" writes the last-used portion into the opened meal and day, with an Undo toast, and the screen stays open', async () => {
+    mockLogFoodEntry.mockResolvedValueOnce('e1');
+    const { tree, nav } = await mountRecents();
+    expect(mockRowProps.Oats.addMode).toBe('log');
+    await act(async () => { await mockRowProps.Oats.onAdd(); });
+    expect(mockLogFoodEntry).toHaveBeenCalledTimes(1);
+    expect(mockLogFoodEntries).not.toHaveBeenCalled();
+    expect(mockLogFoodEntry.mock.calls[0][1]).toEqual(expect.objectContaining({
+      entryDate: '2026-07-03', mealSlot: 'meal_1', foodRef: 'off:oats', quantityG: 55,
+    }));
+    const [message, opts] = mockToastShow.mock.calls[0];
+    expect(message).toBe('Oats added to Meal 1.');
+    expect(message).not.toMatch(/\d+\s*(kcal|kJ|g)\b/); // no figures in the toast: calm mode reads the same
+    expect(opts).toEqual(expect.objectContaining({ variant: 'undo', action: expect.objectContaining({ label: 'Undo' }) }));
+    expect(nav.goBack).not.toHaveBeenCalled();
+    // No plate bar: nothing waits to be logged.
+    expect(tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && /^Log \d+ foods/.test(n.props.accessibilityLabel))).toHaveLength(0);
+    await act(async () => { await opts.action.onPress(); });
+    expect(mockDeleteFoodEntry).toHaveBeenCalledWith('e1', 'u1');
+  });
+
+  test('several can be added in a row, one entry and one toast each', async () => {
+    mockLogFoodEntry.mockResolvedValueOnce('e1').mockResolvedValueOnce('e2');
+    const { nav } = await mountRecents();
+    await act(async () => { await mockRowProps.Oats.onAdd(); });
+    await act(async () => { await mockRowProps.Milk.onAdd(); });
+    expect(mockLogFoodEntry).toHaveBeenCalledTimes(2);
+    expect(mockToastShow).toHaveBeenCalledTimes(2);
+    expect(nav.goBack).not.toHaveBeenCalled();
+  });
+
+  test('a double tap on the same "+" writes once', async () => {
+    let release;
+    mockLogFoodEntry.mockImplementationOnce(() => new Promise((r) => { release = () => r('e1'); }));
+    await mountRecents();
+    await act(async () => { mockRowProps.Oats.onAdd(); mockRowProps.Oats.onAdd(); });
+    await act(async () => { release(); });
+    await flush();
+    expect(mockLogFoodEntry).toHaveBeenCalledTimes(1);
+  });
+
+  test('a food that carries an allergen warning is confirmed first; declining writes nothing', async () => {
+    mockConfirmFood.mockResolvedValueOnce(false);
+    await mountRecents();
+    await act(async () => { await mockRowProps.Oats.onAdd(); });
+    expect(mockConfirmFood).toHaveBeenCalledWith('u1', expect.objectContaining({ food_ref: 'off:oats' }), expect.anything());
+    expect(mockLogFoodEntry).not.toHaveBeenCalled();
+    expect(mockToastShow).not.toHaveBeenCalled();
+  });
+
+  test('a failed write says so calmly and offers no Undo', async () => {
+    mockLogFoodEntry.mockRejectedValueOnce(new Error('disk'));
+    await mountRecents();
+    await act(async () => { await mockRowProps.Oats.onAdd(); });
+    expect(mockToastShow).toHaveBeenCalledWith('That food was not added. Try again in a moment.', expect.objectContaining({ variant: 'error' }));
+  });
+
+  test('the row body still opens the amount editor (onPress is unchanged)', async () => {
+    await mountRecents();
+    expect(typeof mockRowProps.Oats.onPress).toBe('function');
+    expect(mockLogFoodEntry).not.toHaveBeenCalled();
+  });
+
+  test('the Favourites and Often tabs are one-tap too, and a typed search is not', async () => {
+    mockGetSlotRecents.mockResolvedValue([]);
+    mockSearchFoods.mockResolvedValue([OATS]);
+    const { tree } = await mount({ mealSlot: 'meal_1', entryDate: '2026-07-03', initialTab: 'favourites' });
+    const fav = mockListProps.renderItem({ item: { type: 'row', key: 'f', food: OATS } });
+    expect(fav.props.children.props.addMode).toBe('log');
+    const box = tree.root.findByProps({ accessibilityLabel: 'Search foods or brands' });
+    await act(async () => { box.props.onChangeText('oats'); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+    await flush();
+    expect(mockRowProps.Oats.addMode).toBe('plate');
   });
 });

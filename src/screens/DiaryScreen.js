@@ -126,7 +126,7 @@ import Type from '../components/Type';
 import Press from '../components/Press';
 import { SectionLink } from '../components/SectionHeader';
 import Icon, { textIconScale } from '../components/Icon';
-import { NavRow } from '../components/NavRow';
+import { NavRow, NavGroup } from '../components/NavRow';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import FeatureRow from '../components/food/FeatureRow';
 import WaterRow from '../components/food/WaterRow';
@@ -1796,45 +1796,56 @@ export default function DiaryScreen({ navigation, route }) {
   // leaves planned meals out and keeps each row's time of day. The toast's
   // Undo removes exactly the rows this copy wrote. Used by the "copy a previous
   // day" picker (food audit F-3), which since D231 also covers copying yesterday.
+  // In-flight guard (release audit 2026-12, P2): a second call while one is running (a double tap on
+  // the Copy yesterday chip, or the chip then a sheet row) would write the day twice, because the
+  // button stays up until load() refreshes. It is held from the first read until the reload after the
+  // write has finished, whichever route called it, and is always released.
+  const copyingRef = useRef(false);
   const copyFromDate = useCallback(async (sourceDate) => {
     if (!userId || !sourceDate) return;
-    const srcEntries = await getFoodEntriesForDay(userId, sourceDate).catch(() => []);
-    if (!srcEntries || srcEntries.length === 0) {
-      toast.show('Nothing logged that day to copy.', { variant: 'info' });
-      return;
-    }
+    if (copyingRef.current) return;
+    copyingRef.current = true;
     try {
-      if (!(await confirmItemsBeforeLogging(userId, srcEntries, mealPlanExcludeTags))) return;
-      const { ids, skipped } = await copyEntriesToDate(userId, srcEntries, selectedDate);
-      await load();
-      if (ids.length === 0) {
-        if (skipped > 0) {
-          // Every eaten row on that day is one that can never be logged, so
-          // "try again" would be a dead end; say plainly that it cannot.
-          toast.show('That day could not be copied.', { variant: 'error' });
-        } else {
-          // The day held only planned meals, which are never copied.
-          toast.show('Nothing logged that day to copy.', { variant: 'info' });
-        }
+      const srcEntries = await getFoodEntriesForDay(userId, sourceDate).catch(() => []);
+      if (!srcEntries || srcEntries.length === 0) {
+        toast.show('Nothing logged that day to copy.', { variant: 'info' });
         return;
       }
-      // D88: one word for one thing. These rows are "entries" when deleted and
-      // added, so they are entries here too.
-      trackEntriesMoved('copy', ids.length);
-      const left = skipped > 0 ? ` ${skipped} could not be copied.` : '';
-      toast.show(`Copied ${ids.length} ${plural(ids.length, 'entry', 'entries')}.${left}`, {
-        variant: 'undo',
-        action: {
-          label: 'Undo',
-          onPress: async () => {
-            try { await deleteFoodEntries(userId, ids); } catch (e) { logError('DiaryScreen.undoCopyFromDate', e, { userId, count: ids.length }); }
-            await load();
+      try {
+        if (!(await confirmItemsBeforeLogging(userId, srcEntries, mealPlanExcludeTags))) return;
+        const { ids, skipped } = await copyEntriesToDate(userId, srcEntries, selectedDate);
+        await load();
+        if (ids.length === 0) {
+          if (skipped > 0) {
+            // Every eaten row on that day is one that can never be logged, so
+            // "try again" would be a dead end; say plainly that it cannot.
+            toast.show('That day could not be copied.', { variant: 'error' });
+          } else {
+            // The day held only planned meals, which are never copied.
+            toast.show('Nothing logged that day to copy.', { variant: 'info' });
+          }
+          return;
+        }
+        // D88: one word for one thing. These rows are "entries" when deleted and
+        // added, so they are entries here too.
+        trackEntriesMoved('copy', ids.length);
+        const left = skipped > 0 ? ` ${skipped} could not be copied.` : '';
+        toast.show(`Copied ${ids.length} ${plural(ids.length, 'entry', 'entries')}.${left}`, {
+          variant: 'undo',
+          action: {
+            label: 'Undo',
+            onPress: async () => {
+              try { await deleteFoodEntries(userId, ids); } catch (e) { logError('DiaryScreen.undoCopyFromDate', e, { userId, count: ids.length }); }
+              await load();
+            },
           },
-        },
-      });
-    } catch (e) {
-      logError('DiaryScreen.copyFromDate', e, { userId, sourceDate });
-      toast.show('That day was not copied. Try again in a moment.', { variant: 'error' });
+        });
+      } catch (e) {
+        logError('DiaryScreen.copyFromDate', e, { userId, sourceDate });
+        toast.show('That day was not copied. Try again in a moment.', { variant: 'error' });
+      }
+    } finally {
+      copyingRef.current = false;
     }
   }, [userId, selectedDate, load, toast, mealPlanExcludeTags]);
 
@@ -1860,6 +1871,13 @@ export default function DiaryScreen({ navigation, route }) {
 
   const todayIso = isoDate(new Date());
   const isViewingToday = selectedDate === todayIso;
+  // The chips under "Log food" (owner standard 2026-12-19). Copy yesterday keeps the rule the old
+  // empty-day button had (yesterday has eaten food, not a future day, not while selecting) and now also
+  // shows on today when it already has entries; on any other day it shows only while the day is empty.
+  const showCopyYesterday = !selectionMode && !isFutureDay
+    && Object.keys(yesterdaySlotEntries).length > 0
+    && (isViewingToday || entries.length === 0);
+  const showDayChips = loaded && !selectionMode;
   const dateHeading = isViewingToday ? 'Today' : friendlyDate(selectedDate);
   // Item 12 (food Diary audit 2026-10-16): a day further back than yesterday
   // is already named by its date ("Tue 15 Sept"), so the line under it is not
@@ -2020,8 +2038,9 @@ export default function DiaryScreen({ navigation, route }) {
           // one charcoal "Log food" and an outlined "Scan". They replace the
           // floating scan button (hidden below) so a food and a scan are
           // reached from the same place at every text size.
+          <>
           <ButtonPair
-            style={styles.actionRow}
+            style={[styles.actionRow, showDayChips && styles.actionRowTight]}
             primary={(
               <Button
                 title="Log food"
@@ -2045,6 +2064,38 @@ export default function DiaryScreen({ navigation, route }) {
               />
             )}
           />
+          {showDayChips ? (
+            // Owner standard 2026-12-19: the two day shortcuts that used to hide behind Day tools sit
+            // right under the one primary action as two quiet secondary buttons (not Chip: raceGuard pins no Chip here). They call the SAME handlers the
+            // sheet rows call (copyFromDate, the Meals sheet); Day tools keeps its rows. "Copy yesterday"
+            // is offered when yesterday has food, on today or on an empty day (never a future day);
+            // copying has its Undo toast and the in-flight guard in copyFromDate.
+            <View style={styles.dayChips}>
+              {showCopyYesterday ? (
+                <Button
+                  title="Copy yesterday"
+                  icon="copy-outline"
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => copyFromDate(shiftDate(selectedDate, -1))}
+                  accessibilityLabel="Copy everything you ate yesterday into this day"
+                  testID="diary-copy-yesterday"
+                />
+              ) : null}
+              <Button
+                title="Saved meals"
+                icon="restaurant-outline"
+                variant="secondary"
+                size="sm"
+                fullWidth={false}
+                onPress={() => { lightTap(); navigation.navigate('MyMeals', { mealSlot: likelyMealSlot, entryDate: selectedDate }); }}
+                accessibilityLabel="Saved meals: log a meal you have saved into this day"
+                testID="diary-saved-meals"
+              />
+            </View>
+          ) : null}
+          </>
         ) : null}
 
         {!loaded ? (
@@ -2096,21 +2147,6 @@ export default function DiaryScreen({ navigation, route }) {
                 canMarkEaten={!isFutureDay}
                 onMarkAllEaten={handleConfirmPlanned}
                 onClear={handleClearPlanned}
-              />
-            ) : null}
-            {/* LOC-1024 (F-279): copying a whole day is one tap with its name on it, on an empty day
-                whose yesterday has food (it was three taps behind an icon with no label). Day tools ->
-                Copy from another day still reaches any other recent day. */}
-            {entries.length === 0 && Object.keys(yesterdaySlotEntries).length > 0 && !selectionMode && !isFutureDay ? (
-              <Button
-                title="Copy yesterday"
-                icon="copy-outline"
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                onPress={() => copyFromDate(shiftDate(selectedDate, -1))}
-                accessibilityLabel="Copy everything you ate yesterday into this day"
-                testID="diary-copy-yesterday"
               />
             ) : null}
             {visibleSlots.map((slot, i) => (
@@ -2233,7 +2269,7 @@ export default function DiaryScreen({ navigation, route }) {
             exist only once coaching is set up (the same condition the card's
             link had); the destination and the cross-tab route are unchanged. */}
         {!selectionMode ? (
-          <View style={styles.linkRows}>
+          <NavGroup style={styles.linkRows}>
             {loaded ? (
               <NavRow
                 label="Trends"
@@ -2243,7 +2279,7 @@ export default function DiaryScreen({ navigation, route }) {
               />
             ) : null}
             {loaded && coachingSetUp ? <NavRow label="Nutrition targets" onPress={openNutritionTargets} /> : null}
-          </View>
+          </NavGroup>
         ) : null}
 
         {/* D231 (batch 3): ONE offer at a time, below the tools instead of
@@ -2552,6 +2588,8 @@ const styles = StyleSheet.create({
   // D230 R11: layout only; the house outline Button owns its look.
   addMealRow: { alignSelf: 'flex-start', marginBottom: redesignTokens.space.md },
   actionRow: { marginBottom: redesignTokens.space.md },
+  actionRowTight: { marginBottom: redesignTokens.space.sm },
+  dayChips: { flexDirection: 'row', flexWrap: 'wrap', gap: redesignTokens.space.sm, marginBottom: redesignTokens.space.md },
 });
 
 // CP-10 batch E (2026-07-10): the frozen `styles` block above stays byte-

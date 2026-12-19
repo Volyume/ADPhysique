@@ -43,7 +43,7 @@ import { FlashList } from '@shopify/flash-list';
 import Type from '../components/Type';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import Band from '../components/community/Band';
 import Chip from '../components/Chip';

@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: re-pointed for the decision panel's label above the panel and its buttons under it.
+ *
  * R2 design-cohesion census guard for CoachOutputScreen (remediation
  * 2026-07-11, TASKBOARD R2: the app styled uniformly as one package on the
  * shared design system, primitives only).
@@ -81,7 +83,7 @@ describe('CoachOutputScreen R2 radius cohesion', () => {
       expect(body).not.toMatch(/borderRadius/);
       expect(rendersThroughCard(card)).toBe(true);
     }
-    expect(SOURCE).toMatch(/<DecisionPanel footer=\{decisionFooter\}>/);
+    expect(SOURCE).toMatch(/<DecisionPanel\s+title=\{[^}]*\}[^>]*footer=\{decisionFooter\}\s*>/);
     const CARDS = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'coachOutput', 'CoachOutputCards.js'), 'utf8');
     expect(CARDS).toMatch(/export function DecisionPanel[\s\S]*?<Card padding="none"/);
     expect(CARDS).not.toMatch(/borderRadius/);

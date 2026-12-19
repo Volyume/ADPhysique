@@ -30,6 +30,8 @@ import CollapsibleSection from '../components/CollapsibleSection';
 import BackHeader from '../components/BackHeader';
 import Page from '../components/Page';
 import Type from '../components/Type';
+import SectionHeader from '../components/SectionHeader';
+import Card from '../components/Card';
 
 // The page's one-sentence opener. It says what the page is and no more: the
 // first section below carries what the coach reads (F-138: the old paragraph
@@ -171,17 +173,24 @@ export default function MethodologyScreen({ route }) {
       <Page header={<BackHeader title="How your coach decides" />}>
         <Type role="body">{INTRO}</Type>
 
+        {/* Owner order 19 Dec 2026: the sections sit in one panel under a heading, and an open section's body is
+            the 'body' role in ink, not long grey text. Same sections, same copy, same order. */}
         <View style={styles.sections}>
-          {SECTIONS.map((s, i) => (
-            <CollapsibleSection
-              key={s.key}
-              first={i === 0}
-              title={s.title}
-              body={s.body}
-              open={!!openKeys[s.key]}
-              onToggle={() => toggle(s.key)}
-            />
-          ))}
+          <SectionHeader title="How it works" />
+          <Card padding="none" style={styles.panel}>
+            {SECTIONS.map((s, i) => (
+              <CollapsibleSection
+                key={s.key}
+                first={i === 0}
+                inPanel
+                title={s.title}
+                open={!!openKeys[s.key]}
+                onToggle={() => toggle(s.key)}
+              >
+                <Type role="body" paragraph>{s.body}</Type>
+              </CollapsibleSection>
+            ))}
+          </Card>
         </View>
 
         <Type role="detail" tone="muted" style={styles.credentialNote}>
@@ -195,6 +204,7 @@ export default function MethodologyScreen({ route }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  sections: { marginTop: redesignTokens.space.lg },
+  sections: { marginTop: redesignTokens.space.sectionGap, gap: redesignTokens.space.headingGap },
+  panel: { paddingHorizontal: redesignTokens.space.lg },
   credentialNote: { textAlign: 'center', marginTop: redesignTokens.space.xl },
 });

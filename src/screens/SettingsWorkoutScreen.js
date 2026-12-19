@@ -13,6 +13,7 @@ import Icon from '../components/Icon';
 import NumericStepper from '../components/Stepper';
 import { withAlpha, alpha, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
+import { selectedChoice } from '../styles/selected';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import * as haptics from '../lib/haptics';
@@ -30,16 +31,13 @@ const R = redesignTokens;
 
 // The five equal choices. Equal widths come from every box being flex 1 in its row, and the short second row at
 // large text carries a hidden spacer so its two boxes are as wide as the three above. Selected is a border and a
-// fill (no tick), the label turns semibold; the box keeps its size either way.
+// fill (no tick), the label turns semibold (owner order 19 Dec 2026: the one chosen-box style, styles/selected.js); the box keeps its size either way.
 function SessionLengthChoices({ value, onChange }) {
   const t = useTheme();
   const large = useStackAtLargeText();
   const perRow = large ? STACKED_PER_ROW : SESSION_LENGTHS.length;
   const rows = [];
   for (let i = 0; i < SESSION_LENGTHS.length; i += perRow) rows.push(SESSION_LENGTHS.slice(i, i + perRow));
-  const quiet = t.redesign ? R.color.outlineQuiet : t.colors.border;
-  const fillOn = t.colors.markerTint || t.colors.primaryBg;
-  const edgeOn = t.colors.marker || t.colors.primary;
   return (
     <View>
       <View accessibilityRole="radiogroup" accessibilityLabel="Session length" testID="volyume-session-length" style={local.group}>
@@ -55,10 +53,7 @@ function SessionLengthChoices({ value, onChange }) {
                   accessibilityState={{ checked: chosen }}
                   testID={`volyume-session-length-${min}`}
                   onPress={() => onChange(min)}
-                  style={[
-                    local.box,
-                    { borderWidth: chosen ? 2 : 1, borderColor: chosen ? edgeOn : quiet, backgroundColor: chosen ? fillOn : t.colors.background },
-                  ]}
+                  style={[local.box, selectedChoice(t, chosen, { horizontal: 0, vertical: 0 }).box]}
                 >
                   <Type role={chosen ? 'labelStrong' : 'label'} tone={chosen ? 'ink' : 'muted'} style={local.word}>{String(min)}</Type>
                 </Press>
@@ -161,6 +156,7 @@ export default function SettingsWorkoutScreen() {
 
   return (
     <SettingsPage title="Workout">
+      <SectionHeader title="Session" />
       <View style={[styles.section, live.section]}>
         {/* F-087: the control sits on its own row under the words, so the
             description never shares a sliver of width with five chips. */}
@@ -179,30 +175,6 @@ export default function SettingsWorkoutScreen() {
             }}
           />
         </SettingsChoice>
-
-        {/* LOC-970 (D12): the stepper sits at the right of its row at normal text and drops under its sentence, full
-            size, at large text. SettingRow already restacks a control under its words at the pairing switch. */}
-        <SettingRow
-          icon="time-outline"
-          label="Default rest timer"
-          sub="For exercises without a prescribed rest."
-          showArrow={false}
-          rightElement={
-            <NumericStepper
-              value={restSeconds}
-              onChange={setDefaultRestSeconds}
-              min={30}
-              max={600}
-              step={15}
-              size={stackedText ? 'md' : 'compact'}
-              label="default rest timer"
-              decreaseLabel="Decrease Default rest timer"
-              increaseLabel="Increase Default rest timer"
-              valueLabel={`Default rest timer ${formatRestSeconds(restSeconds)}`}
-              formatValue={formatRestSeconds}
-            />
-          }
-        />
 
         {/* LOC-1090 (F-175): the bar the warm-up ramp starts from and the plate caption subtracts. */}
         <SettingRow
@@ -242,6 +214,34 @@ export default function SettingsWorkoutScreen() {
                 formatValue={(v) => kg(v)}
               />
             )
+          }
+        />
+
+      </View>
+
+      <SectionHeader title="Rest timer" />
+      <View style={[styles.section, live.section]}>
+        {/* LOC-970 (D12): the stepper sits at the right of its row at normal text and drops under its sentence, full
+            size, at large text. SettingRow already restacks a control under its words at the pairing switch. */}
+        <SettingRow
+          icon="time-outline"
+          label="Default rest timer"
+          sub="For exercises without a prescribed rest."
+          showArrow={false}
+          rightElement={
+            <NumericStepper
+              value={restSeconds}
+              onChange={setDefaultRestSeconds}
+              min={30}
+              max={600}
+              step={15}
+              size={stackedText ? 'md' : 'compact'}
+              label="default rest timer"
+              decreaseLabel="Decrease Default rest timer"
+              increaseLabel="Increase Default rest timer"
+              valueLabel={`Default rest timer ${formatRestSeconds(restSeconds)}`}
+              formatValue={formatRestSeconds}
+            />
           }
         />
 
@@ -329,6 +329,10 @@ export default function SettingsWorkoutScreen() {
             />
           }
         />
+      </View>
+
+      <SectionHeader title="Sound and haptics" />
+      <View style={[styles.section, live.section]}>
         <SettingRow
           icon="musical-note-outline"
           label="Set logged sound"
@@ -357,6 +361,10 @@ export default function SettingsWorkoutScreen() {
             />
           }
         />
+      </View>
+
+      <SectionHeader title="During a workout" />
+      <View style={[styles.section, live.section]}>
         <SettingRow
           icon="sunny-outline"
           label="Keep screen awake"

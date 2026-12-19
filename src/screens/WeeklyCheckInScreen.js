@@ -172,17 +172,41 @@ function SummaryLine({ label, value, good }) {
   );
 }
 
-/** A 1 to 5 scale (numbers under the words) or a word choice; a second tap clears it. */
+/**
+ * A 1 to 5 scale (numbers under the words, the shared ScalePicker) or a word choice (the shared Chip, one pill per
+ * answer, wrapping), so the check-in's controls are the same family as every other chip in the app (owner order
+ * 19 Dec 2026). Either way a second tap on the chosen answer clears it. What each answer stores is the caller's.
+ */
 function Choices({ options, value, onChange, label }) {
+  if (isNumericScale(options)) {
+    return (
+      <ScalePicker
+        options={options}
+        value={value}
+        onChange={onChange}
+        allowClear
+        showValues
+        accessibilityLabel={label}
+      />
+    );
+  }
   return (
-    <ScalePicker
-      options={options}
-      value={value}
-      onChange={onChange}
-      allowClear
-      showValues={isNumericScale(options)}
-      accessibilityLabel={label}
-    />
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.chipRow}>
+      {options.map((opt) => {
+        const chosen = opt.value === value;
+        const word = opt.label != null ? String(opt.label) : String(opt.value);
+        return (
+          <Chip
+            key={String(opt.value)}
+            label={word}
+            selected={chosen}
+            accessibilityRole="radio"
+            accessibilityLabel={opt.accessibilityLabel || word}
+            onPress={() => onChange(chosen ? null : opt.value)}
+          />
+        );
+      })}
+    </View>
   );
 }
 
@@ -335,6 +359,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   const maxStepRef = useRef(0);
   const formShownRef = useRef(false);
   const submittedRef = useRef(false);
+  const submittingRef = useRef(false);
   useEffect(() => { maxStepRef.current = Math.max(maxStepRef.current, step); }, [step]);
   // COMP-008 Fast Check-In: when set, the user has chosen to expand the
   // condensed card into the full four-step wizard. Lets the fast path stay an
@@ -1030,7 +1055,10 @@ export default function WeeklyCheckInScreen({ navigation }) {
   }, [user?.id, confirmingPlanned, unconfirmedPlannedDays, autoDerived.calsMeta, weekAnchorMs, mealPlanExcludeTags]);
 
   const handleSubmit = useCallback(async () => {
-    if (busy || submitSuccess) return;
+    // `busy` is state, so two taps inside one frame both read it as false.
+    // The ref closes that gap: the second tap returns before anything is saved.
+    if (busy || submitSuccess || submittingRef.current) return;
+    submittingRef.current = true;
     audit('checkin.weekly.submit');
     // M4 (audit 03b §3.3b): the commit beat moved from tap time into the
     // Button primitive's success phase, so the week's one deliberate
@@ -1224,6 +1252,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
         'Nothing has been lost. Please try again in a moment.',
       );
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1974,6 +2003,7 @@ const styles = StyleSheet.create({
   requiredLabel: { flexShrink: 1 },
   hint: { marginTop: S.xs },
   questionBody: { marginTop: S.md },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
   note: { marginBottom: S.sm },
 
   panel: { marginTop: S.xl },

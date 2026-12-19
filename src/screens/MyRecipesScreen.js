@@ -38,6 +38,7 @@ import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
+import SwipeActionsRow, { swipeAccessibilityProps } from '../components/SwipeActionsRow';
 import { usePageSide } from '../components/Page';
 import { SkeletonRow } from '../components/Skeleton';
 import ModalHeader from '../components/ModalHeader';
@@ -306,13 +307,20 @@ export default function MyRecipesScreen({ navigation, route }) {
     const busy = loggingId === item.id;
     // L05-MR1 / F-290: per serving, in the app's one macro format ("15 P · 20 C · 5 F").
     const per = item.totals ? perServingTotals(item.totals, item.total_servings) : null;
+    // Swipe left: Edit and Delete, the row's own buttons (Delete keeps its confirmation, so no full swipe). Logging stays the tap.
+    const swipeActions = [
+      { key: 'edit', label: `Edit ${item.name}`, shortLabel: 'Edit', icon: 'create-outline', onPress: () => onEdit(item) },
+      { key: 'delete', label: `Delete ${item.name}`, shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => onDelete(item) },
+    ];
     return (
+      <SwipeActionsRow actions={swipeActions} enabled={!loggingId} rowBackground={t.colors.background}>
       <View style={[styles.row, { paddingHorizontal: side }]}>
         <Press
           style={styles.rowMain}
           onPress={() => { haptics.selection(); onLog(item); }}
           disabled={!!loggingId}
           label={`Log ${item.name}`}
+          {...swipeAccessibilityProps(swipeActions)}
           accessibilityHint="Choose servings before adding it to your diary. Use the info button to view what is inside, or edit or delete"
         >
           <View style={styles.rowText}>
@@ -374,6 +382,7 @@ export default function MyRecipesScreen({ navigation, route }) {
           </Press>
         </View>
       </View>
+      </SwipeActionsRow>
     );
   }
 

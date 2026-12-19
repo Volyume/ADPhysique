@@ -199,11 +199,14 @@ describe('ProgressPhotoPrompt, one primary and tertiary actions through Button (
     expect(SRC).not.toMatch(/optOutBtn|actionButton|radius\.full/);
   });
 
-  test('"Add a photo" is the only primary; "Not now" and "Don\'t ask again" are tertiary Buttons', () => {
+  // Owner order 19 Dec 2026: the prompt's one action is a secondary button; the two quiet choices are tertiary Buttons
+  // at the standard size (48 dp), not tiny text beside a cream primary.
+  test('"Add a photo" is the one secondary; "Not now" and "Don\'t ask again" are tertiary Buttons', () => {
     expect(SRC.match(/<Button\b/g)).toHaveLength(3);
+    expect(SRC).toMatch(/title="Add a photo"\s+variant="secondary"/);
     expect(SRC).toMatch(/title="Not now"\s+variant="tertiary"/);
     expect(SRC).toMatch(/title="Don't ask again"\s+variant="tertiary"/);
-    expect(SRC).not.toMatch(/title="Add a photo"\s+variant=/);
+    expect(SRC).not.toMatch(/title="Not now"[^>]*size="sm"/);
   });
 
   test('the three actions render in the order primary, then the two quiet ones', async () => {

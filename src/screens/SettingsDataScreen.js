@@ -19,10 +19,11 @@ import { countDeviceOnlyVideos, clearHistoryVideoNote } from '../lib/deviceOnlyM
 import { getStatus as getSyncStatus, syncAll, deleteUserPref, setUserPref } from '../lib/sync';
 import { getQueueStats, retryFailedOps } from '../lib/syncQueue';
 import { formatLastSynced } from '../lib/syncStatusLabel';
-import { withAlpha, alpha, colors, radius, spacing, type } from '../styles/theme';
+import { withAlpha, alpha, colors, radius, spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import Chip from '../components/Chip';
+import SettingsChoice from '../components/SettingsChoice';
 import ImportHistorySheet from '../components/food/ImportHistorySheet';
 import {
   getClipsStorage, getKeepDays, setKeepDays, sweepExpiredClips, deleteAllClipsForUser, countExpiredClips,
@@ -52,8 +53,6 @@ export default function SettingsDataScreen({ navigation }) {
   const t = useTheme();
   const live = useSettingsStyles();
   const liveText = {
-    title: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    sub: { ...t.type.bodySm, color: t.colors.textMuted },
     segment: { backgroundColor: t.colors.surface2 },
   };
 
@@ -471,6 +470,7 @@ export default function SettingsDataScreen({ navigation }) {
 
   return (
     <SettingsPage title="Your data">
+      <SectionHeader title="Sync" />
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="cloud-outline"
@@ -488,6 +488,9 @@ export default function SettingsDataScreen({ navigation }) {
             showArrow={!retryingFailed}
           />
         ) : null}
+      </View>
+      <SectionHeader title="Food library" />
+      <View style={[styles.section, live.section]}>
         <SettingRow
           icon="nutrition-outline"
           label={refreshingFood ? 'Refreshing...' : 'Refresh food library'}
@@ -513,6 +516,9 @@ export default function SettingsDataScreen({ navigation }) {
             }
           />
         ) : null}
+      </View>
+      <SectionHeader title="Import" />
+      <View style={[styles.section, live.section]}>
         <SettingRow
           icon="swap-horizontal-outline"
           label="Import from another app"
@@ -529,6 +535,9 @@ export default function SettingsDataScreen({ navigation }) {
           onPress={importing ? null : handleImportFood}
           showArrow={!importing}
         />
+      </View>
+      <SectionHeader title="Backup" />
+      <View style={[styles.section, live.section]}>
         <SettingRow
           icon="save-outline"
           label="Back up your data to a file"
@@ -547,6 +556,9 @@ export default function SettingsDataScreen({ navigation }) {
           sub="Automatic safety copies from before each app update"
           onPress={() => navigation.navigate('Snapshots')}
         />
+      </View>
+      <SectionHeader title="Export" />
+      <View style={[styles.section, live.section]}>
         <SettingRow
           icon="download-outline"
           label="Export everything (CSV)"
@@ -577,9 +589,7 @@ export default function SettingsDataScreen({ navigation }) {
         />
         {/* The keep choices, in SettingsDisplayScreen's segment pattern: the
             words above, then one segment of chips. */}
-        <View style={localStyles.block}>
-          <Text style={[localStyles.title, liveText.title]}>{CLIP_STRINGS.settingsKeepLabel}</Text>
-          <Text style={[localStyles.sub, liveText.sub]}>{settingsKeepSub(keepDays ?? DEFAULT_KEEP_DAYS)}</Text>
+        <SettingsChoice label={CLIP_STRINGS.settingsKeepLabel} sub={settingsKeepSub(keepDays ?? DEFAULT_KEEP_DAYS)}>
           <View
             style={[localStyles.segment, liveText.segment]}
             accessibilityRole="radiogroup"
@@ -599,7 +609,7 @@ export default function SettingsDataScreen({ navigation }) {
               />
             ))}
           </View>
-        </View>
+        </SettingsChoice>
         <SettingRow
           icon="trash-outline"
           label={deletingVideos ? CLIP_STRINGS.settingsDeletingLabel : CLIP_STRINGS.settingsDeleteAllLabel}
@@ -645,9 +655,6 @@ export default function SettingsDataScreen({ navigation }) {
 // pattern (a title and a sub above one segment of chips). Frozen styles here,
 // live colour and type mirrors built in the component from the live theme.
 const localStyles = StyleSheet.create({
-  block: { padding: spacing.lg },
-  title: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.xs },
-  sub: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.md },
   segment: {
     flexDirection: 'row',
     backgroundColor: colors.surface2,

@@ -271,7 +271,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]}>
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingHorizontal: t.narrow ? spacing.lg : spacing.xl }]} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scrollFlex} contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
         <View style={styles.mainBlock}>
           {/* Same header furniture as the wizard steps, so this reads as the
               last beat of that flow rather than a different screen: brand row,
@@ -460,20 +460,6 @@ export default function ProSetupCompleteScreen({ navigation }) {
             no tabs yet, so a live link would be the silent-drop class C5
             closed). Neutral by design: it must never imply Standard is
             unsafe or that safety rules differ between modes. */}
-        <Text style={[styles.calmPointer, live.calmPointer]}>
-          Prefer gentler coaching? You can turn on Calmer coaching any time in Settings, under Coaching.
-        </Text>
-
-        <Animated.View entering={(reduceMotion || motionSuppressed) ? undefined : FadeInUp.duration(motion.enter).delay(5 * motion.micro)}>
-          <Button variant="emphatic"
-            title="Start training"
-            trailingIcon="arrow-forward"
-            size="lg"
-            onPress={handleStart}
-            style={styles.startBtn}
-          />
-        </Animated.View>
-
         <View style={styles.mainBlock}>
           {/* 3. Hit your calorie + macro targets */}
           {nutritionSummary?.targetKcal ? (
@@ -638,13 +624,30 @@ export default function ProSetupCompleteScreen({ navigation }) {
         </View>
 
       </ScrollView>
+      {/* Owner order 19 Dec 2026: the screen's one primary is pinned at the foot, not set between the step cards. */}
+      <View style={[styles.footer, { paddingHorizontal: t.screenPadding, borderTopColor: t.colors.borderSubtle }]}>
+        <Text style={[styles.calmPointer, live.calmPointer]}>
+          Prefer gentler coaching? You can turn on Calmer coaching any time in Settings, under Coaching.
+        </Text>
+
+        <Animated.View entering={(reduceMotion || motionSuppressed) ? undefined : FadeInUp.duration(motion.enter).delay(5 * motion.micro)}>
+          <Button variant="emphatic" fullWidth
+            title="Start training"
+            trailingIcon="arrow-forward"
+            size="lg"
+            onPress={handleStart}
+          />
+        </Animated.View>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  scroll: { flexGrow: 1, padding: spacing.xl, paddingBottom: spacing.xxxl },
+  scrollFlex: { flex: 1 },
+  scroll: { flexGrow: 1, paddingTop: spacing.xl, paddingBottom: spacing.xl },
+  footer: { paddingTop: spacing.md, paddingBottom: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
 
   mainBlock: { flex: 1, marginTop: spacing.sm },
 
@@ -683,8 +686,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
   },
@@ -697,7 +698,7 @@ const styles = StyleSheet.create({
   // backgroundColor/borderRadius/padding come from Card's defaults
   // (surface, radius.lg, spacing.lg) and match what this used to set.
   routineCardChrome: {
-    borderWidth: 1.5, borderColor: colors.border,
+    borderWidth: 0,
     marginBottom: spacing.md,
   },
   // Card 3 (the collapsible split card) stays a hand-rolled TouchableOpacity:
@@ -705,7 +706,7 @@ const styles = StyleSheet.create({
   // it keeps its own full chrome rather than going through Card.
   routineCard: {
     backgroundColor: colors.surface, borderRadius: radius.lg,
-    borderWidth: 1.5, borderColor: colors.borderSubtle,
+    borderWidth: 0,
     padding: spacing.lg, marginBottom: spacing.md,
   },
   routineCardOpen: { borderColor: withAlpha(colors.primary, 0.314) },
@@ -787,12 +788,11 @@ const styles = StyleSheet.create({
   whyPlanBullet: { width: 6, height: 6, borderRadius: circle(6), backgroundColor: colors.primary, marginTop: 7 },
   whyPlanText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
 
-  startBtn: { marginTop: spacing.md },
 
   // FQ-1(c): the quiet calm-coaching pointer above the start button.
   calmPointer: {
     ...type.bodySm, color: colors.textSecondary,
-    textAlign: 'center', marginTop: spacing.md, paddingHorizontal: spacing.md,
+    textAlign: 'center', paddingHorizontal: spacing.md, marginBottom: spacing.sm,
   },
 });
 
@@ -813,10 +813,10 @@ function buildLiveStyles(t) {
     doneEyebrow: { ...t.type.num('caption'), color: t.colors.primary },
     headline: { ...t.type.h2, color: t.colors.textPrimary },
     sub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    readyItem: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+    readyItem: { backgroundColor: t.colors.surface },
     readyText: { ...t.type.label, color: t.colors.textPrimary },
-    routineCardChrome: { borderColor: t.colors.border },
-    routineCard: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+    routineCardChrome: {},
+    routineCard: { backgroundColor: t.colors.surface },
     routineCardOpen: { borderColor: withAlpha(t.colors.primary, 0.314) },
     routineIconWrap: { backgroundColor: t.colors.primaryBg },
     routineTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },

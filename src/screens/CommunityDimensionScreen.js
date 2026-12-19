@@ -72,7 +72,7 @@ import Press from '../components/Press';
 import { FlashList } from '@shopify/flash-list';
 import { usePageSide } from '../components/Page';
 import CommunityScreen, { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import SectionHeader from '../components/community/SectionHeader';
 import Band, { BandGap } from '../components/community/Band';

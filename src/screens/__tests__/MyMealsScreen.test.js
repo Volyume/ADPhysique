@@ -55,7 +55,18 @@ jest.mock('../../lib/haptics', () => ({
 // onPress/onLongPress on.
 let capturedListProps = null;
 jest.mock('@shopify/flash-list', () => ({
-  FlashList: (props) => { capturedListProps = props; return null; },
+  // The row sits inside SwipeActionsRow (a swipe wrapper that adds no behaviour of its own): the tests read the row itself.
+  FlashList: (props) => {
+    capturedListProps = {
+      ...props,
+      rawRenderItem: props.renderItem,
+      renderItem: props.renderItem && ((info) => {
+        const el = props.renderItem(info);
+        return el && el.props && Array.isArray(el.props.actions) && el.props.children && !Array.isArray(el.props.children) ? el.props.children : el;
+      }),
+    };
+    return null;
+  },
 }));
 
 jest.mock('../../lib/food/db', () => ({
@@ -351,6 +362,26 @@ describe('MyMealsScreen saved-meal sheet', () => {
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Bare meal');
     expect(text).toContain('No food-by-food detail is stored for this meal.');
+  });
+
+  // The swipe is a faster route to the menu's own Rename and Delete. The pan itself is unproven until run on a device.
+  test('swipe actions: Rename and Delete, Delete goes through the same confirmation as the menu, no full swipe', async () => {
+    const nav = makeNav();
+    const route = { params: { mealSlot: 'snack', entryDate: '2026-07-03' } };
+    await act(async () => { create(<MyMealsScreen navigation={nav} route={route} />); });
+    await flush();
+
+    const wrapper = capturedListProps.rawRenderItem({ item: MEAL });
+    expect(wrapper.props.fullSwipeKey).toBeUndefined();
+    expect(wrapper.props.actions.map((a) => a.key)).toEqual(['rename', 'delete']);
+    expect(wrapper.props.actions[1].destructive).toBe(true);
+    // Every action is also an accessibility action on the row itself.
+    const row = capturedListProps.renderItem({ item: MEAL });
+    expect(row.props.accessibilityActions.map((a) => a.name)).toEqual(['rename', 'delete']);
+
+    await act(async () => { wrapper.props.actions[1].onPress(); });
+    expect(require('../../lib/food/db').deleteSavedMeal).not.toHaveBeenCalled();
+    expect(appAlert).toHaveBeenCalledWith('Delete "Chicken and rice"?', expect.any(String), expect.any(Array));
   });
 
   test('long press still opens the rename/delete menu', async () => {

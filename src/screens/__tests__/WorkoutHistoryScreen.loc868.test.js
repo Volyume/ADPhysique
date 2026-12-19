@@ -227,12 +227,33 @@ describe('the frame: header, month sections, hairline rows', () => {
     expect(text).not.toMatch(/View summary|Repeat|Delete/);
     expect(sessionRows(tree)).toHaveLength(1);
     expect(tree.root.findAll((n) => String(n.props?.accessibilityLabel).startsWith('Options for ') && typeof n.props.onPress === 'function')).toHaveLength(0);
-    expect(sessionRows(tree)[0].props.accessibilityActions).toEqual([{ name: 'options', label: 'Options for Session w1' }]);
+    // Options first (as before), then the swipe's Edit and Delete as accessibility actions too (SwipeActionsRow).
+    expect(sessionRows(tree)[0].props.accessibilityActions).toEqual([
+      { name: 'options', label: 'Options for Session w1' },
+      { name: 'edit', label: 'Edit session' },
+      { name: 'delete', label: 'Delete session' },
+    ]);
     await act(async () => { sessionRows(tree)[0].props.onLongPress(); });
     const menu = mockPeekOpen.mock.calls[0][0];
     // RE-POINTED (LOC-1024, F-405): "View in Plans" was not a repeat and is gone; LOC-1091 adds Edit session.
     expect(menu.items.map((i) => i.label)).toEqual(['Repeat', 'Edit session', 'Delete']);
     expect(menu.items.find((i) => i.label === 'Delete').destructive).toBe(true);
+  });
+
+  // The swipe is a faster route to the menu's own Edit session and Delete. The pan itself is unproven until run on a device.
+  test('swipe actions: Edit session and Delete run the menu\'s own routes; Delete still confirms (no full swipe)', async () => {
+    const navigation = { navigate: jest.fn() };
+    const tree = await mount(navigation);
+    const sw = tree.root.findAll((n) => n.type === 'Swipeable')[0];
+    expect(sw).toBeTruthy();
+    let actions;
+    await act(async () => { actions = create(<>{sw.props.renderRightActions({}, { addListener: () => 'id', removeListener: () => {} })}</>); });
+    const press = (id) => actions.root.findAll((n) => n.props?.testID === id && typeof n.props.onPress === 'function')[0];
+    await act(async () => { press('volyume-swipe-edit').props.onPress(); });
+    expect(navigation.navigate).toHaveBeenCalledWith('SessionEdit', { workoutId: 'w1' });
+    const { appAlert } = require('../../components/AppAlert');
+    await act(async () => { press('volyume-swipe-delete').props.onPress(); });
+    expect(appAlert).toHaveBeenCalledWith('Delete this workout?', expect.any(String), expect.any(Array));
   });
 
   test('F-212: a row prints each fact once, in one line ("50 min · 20 sets"; the load lifted is on the summary, LOC-1117), with no repeated word', async () => {

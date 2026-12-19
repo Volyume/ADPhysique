@@ -14,7 +14,7 @@ import DietaryPreferencesEditor from '../components/food/DietaryPreferencesEdito
 export default function SettingsDietaryScreen() {
   return (
     <SettingsPage title="Dietary needs">
-      <DietaryPreferencesEditor />
+      <DietaryPreferencesEditor sectioned />
     </SettingsPage>
   );
 }

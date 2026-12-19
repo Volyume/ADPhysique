@@ -22,7 +22,7 @@ import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import ComposerInput from '../components/community/ComposerInput';
 import { useToast } from '../components/Toast';
 import PostRow from '../components/community/PostRow';

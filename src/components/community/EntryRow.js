@@ -38,7 +38,7 @@ import Icon from '../Icon';
 import PressableCard from '../PressableCard';
 import useTheme from '../../hooks/useTheme';
 import { spacing } from '../../styles/theme';
-import { useInPage } from './pageContext';
+import { useInPage, useInPanel } from './pageContext';
 
 const ROW_MIN = 52;
 const NOOP = () => {};
@@ -55,7 +55,8 @@ export default function EntryRow({
   const t = useTheme();
   // `gutter` lets a row on a bleed (a sheet's menu rows) carry the page token itself (LOC-975, D12).
   const inPage = useInPage();
-  const gutter = gutterProp != null ? gutterProp : (inPage ? 0 : spacing.lg);
+  const inPanel = useInPanel();
+  const gutter = gutterProp != null ? gutterProp : (inPage && !inPanel ? 0 : spacing.lg);
   const actions = trailingActions ?? hasInteractiveTrailing(trailing);
   const label = accessibilityLabel || [title, subtitle].filter(Boolean).join('. ');
   const pressable = !disabled && !!(onPress || onPressWithLayout);

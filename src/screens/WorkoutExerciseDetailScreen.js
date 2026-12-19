@@ -29,7 +29,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
-import Press from '../components/Press';
+import { BackLink } from '../components/ScreenHeader';
 import Button from '../components/Button';
 import ClampedName from '../components/ClampedName';
 import SegmentedControl from '../components/SegmentedControl';
@@ -261,16 +261,10 @@ export default function WorkoutExerciseDetailScreen() {
 
   const header = (
     <View style={{ paddingHorizontal: side }}>
+      {/* Owner order 19 Dec 2026: the shared stack header's back link (muted 20 px chevron, `link` label, 48 dp row,
+          2 px above the title), not a larger bespoke Back. */}
       <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Press
-          label={`Back to ${backLabel.toLowerCase()}`}
-          onPress={goBack}
-          style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs, marginLeft: -pv.space.sm, paddingRight: pv.space.md }}
-          testID="volyume-detail-back"
-        >
-          <Icon name="chevron-back" role="control" />
-          <Type role="label">{backLabel}</Type>
-        </Press>
+        <BackLink label={backLabel} spoken={`Back to ${backLabel.toLowerCase()}`} onPress={goBack} testID="volyume-detail-back" />
         {inWorkout && workoutStartTime ? <SessionClock startTime={workoutStartTime} /> : null}
       </View>
       {/* LOC-1100 (owner: "Build to the PDF", p03 to p05): the exercise name stays in the fixed header at every

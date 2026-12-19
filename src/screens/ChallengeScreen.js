@@ -23,8 +23,8 @@ import { View, StyleSheet, ScrollView, RefreshControl, Linking } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Text from '../components/Text';
 import BackHeader from '../components/BackHeader';
-import { PageHeader } from '../components/Page';
-import EmptyState from '../components/EmptyState';
+import { PageHeader, usePageSide } from '../components/Page';
+import EmptyState from '../components/community/QuietEmpty';
 import SectionHeader from '../components/community/SectionHeader';
 import Band, { BandGap, BandLine } from '../components/community/Band';
 import EntryRow from '../components/community/EntryRow';
@@ -54,6 +54,7 @@ const COACHING_CARD_BODY = 'Coaching adds up to 20 more points to your score. Wi
 
 export default function ChallengeScreen({ navigation, route }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const challengeId = route?.params?.id ?? null;
   const userId = useAppStore((s) => s.user?.id);
@@ -142,10 +143,11 @@ export default function ChallengeScreen({ navigation, route }) {
   const secondary = { color: t.colors.textSecondary };
   const closed = challenge?.status === 'closed';
 
-  function renderPart(p) {
+  function renderPart(p, first) {
     return (
       <EntryRow
         key={p.key}
+        first={first}
         title={p.label}
         subtitle={p.detail}
         trailing={(
@@ -237,7 +239,7 @@ export default function ChallengeScreen({ navigation, route }) {
 
         <Band>
           <SectionHeader title="Your points" />
-          {core.map(renderPart)}
+          <Band panel>{core.map((p, i) => renderPart(p, i === 0))}</Band>
         </Band>
 
         {coaching.length ? (
@@ -245,7 +247,7 @@ export default function ChallengeScreen({ navigation, route }) {
             <BandGap />
             <Band>
               <SectionHeader title="With coaching" />
-              {coaching.map(renderPart)}
+              <Band panel>{coaching.map((p, i) => renderPart(p, i === 0))}</Band>
             </Band>
           </>
         ) : null}
@@ -253,7 +255,7 @@ export default function ChallengeScreen({ navigation, route }) {
         {coachingCard ? (
           <>
             <BandGap />
-            <View style={{ marginHorizontal: t.screenPadding }} testID="challenge-coaching-note">
+            <View testID="challenge-coaching-note">
               <Text style={[t.type.body, { color: t.colors.textSecondary }]}>{COACHING_CARD_BODY}</Text>
             </View>
           </>
@@ -287,7 +289,7 @@ export default function ChallengeScreen({ navigation, route }) {
                   metricRole="score"
                 />
               ) : null}
-              <Text style={[styles.counts, { paddingHorizontal: t.screenPadding }, t.type.bodySm, secondary]}>{countsLine(shownBoard.counts, challenge)}</Text>
+              <Text style={[styles.counts, t.type.bodySm, secondary]}>{countsLine(shownBoard.counts, challenge)}</Text>
             </Band>
           </>
         ) : null}
@@ -310,9 +312,10 @@ export default function ChallengeScreen({ navigation, route }) {
         ) : null}
 
         <BandGap />
-        <Band>
+        <Band panel>
           {terms ? (
             <EntryRow
+              first
               icon="document-text-outline"
               title="Terms and prizes"
               onPress={openTerms}
@@ -321,6 +324,7 @@ export default function ChallengeScreen({ navigation, route }) {
           ) : null}
           {!closed ? (
             <EntryRow
+              first={!terms}
               icon="exit-outline"
               title="Leave the challenge"
               destructive
@@ -335,9 +339,11 @@ export default function ChallengeScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
-      <PageHeader><BackHeader title="Challenge" /></PageHeader>
+      <PageHeader>
+      <BackHeader title="Challenge" />
+      {/* The one screen gutter is the page side; Band, the headings and the rows add none inside it (owner order 19 Dec 2026). */}
       <ScrollView
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingHorizontal: side }]}
         refreshControl={phase === 'ready' ? (
           <RefreshControl
             refreshing={refreshing}
@@ -352,6 +358,7 @@ export default function ChallengeScreen({ navigation, route }) {
       >
         {body()}
       </ScrollView>
+      </PageHeader>
     </SafeAreaView>
   );
 }
@@ -369,12 +376,12 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   postCard: { marginBottom: spacing.lg },
-  skeletonScreen: { paddingHorizontal: spacing.lg },
+  skeletonScreen: {},
   // CommunityGroupScreen `summary`.
-  summary: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.xs },
+  summary: { paddingVertical: spacing.md, gap: spacing.xs },
   scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   // CommunityGroupScreen `togetherTrack` / `togetherFill`: the neutral 2 dp bar.
   track: { height: radius.hair, borderRadius: radius.hair, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.hair },
-  counts: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  counts: { paddingVertical: spacing.md },
 });

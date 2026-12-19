@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: a chosen box is a thin 1 px edge (amber in dark, ink in light) with the faint tint and the tick; the old 2 px edge pins are re-pointed.
+ *
  * LOC-970 (D12, owner page 06): Workout settings.
  *
  * The owner's design draws the session length as title and sentence on top and the five choices (30, 45, 60, 75, 90)
@@ -100,7 +102,8 @@ describe('session length: five equal choices on their own row', () => {
     expect(group(tree).findAllByType(Icon)).toHaveLength(0); // no tick
     const chosen = flat(rs[1].props.style);
     const other = flat(rs[0].props.style);
-    expect(chosen.borderWidth).toBeGreaterThan(other.borderWidth);
+    // Owner order 19 Dec 2026: the one chosen-box style (styles/selected.js), a thin edge in both states, the colour and the wash differ.
+    expect(chosen.borderWidth).toBe(other.borderWidth);
     expect(chosen.borderColor).not.toBe(other.borderColor);
     expect(chosen.backgroundColor).not.toBe(other.backgroundColor);
     expect(chosen.minHeight).toBeGreaterThanOrEqual(48);

@@ -58,6 +58,8 @@
  *     in a __tests__ folder was missed because its path was matched with forward slashes). Those are test files only, nothing user-visible;
  *     the renderer is deprecated under React 19 and the migration is planned, not started
  *     (docs/test-renderer-migration-plan.md). The number may now only fall.
+ *   - 19 Dec 2026: 472. One new file, SwipeActionsRow.test.js, for the shared swipe row. The repo has no
+ *     other renderer installed, so a new component test can only use this one until the migration.
  *   - Every other count was locked at its real value with --update, so a rise of even one
  *     fails (several had fallen by hundreds, which used to leave room to climb unseen).
  *

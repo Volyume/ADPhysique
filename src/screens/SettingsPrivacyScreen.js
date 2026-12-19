@@ -109,6 +109,7 @@ export default function SettingsPrivacyScreen({ navigation }) {
 
   return (
     <SettingsPage title="Privacy">
+      <SectionHeader title="Data sharing" />
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="share-social-outline"
@@ -241,7 +242,8 @@ export default function SettingsPrivacyScreen({ navigation }) {
             : healthConsent === false
               ? 'Withdrawn. Account deletion is in progress or complete.'
               : 'Not recorded yet.'}
-          value={healthConsent === true ? 'Delete account' : healthConsent === false ? 'Withdrawn' : '-'}
+          value={healthConsent === true ? undefined : healthConsent === false ? 'Withdrawn' : '-'}
+          accessibilityLabel={healthConsent === true ? 'Delete account and withdraw consent: Delete account' : undefined}
           onPress={healthConsent === true && !withdrawing ? handleWithdrawConsent : undefined}
           showArrow={healthConsent === true}
           destructive={healthConsent === true}

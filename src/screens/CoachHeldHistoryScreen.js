@@ -10,7 +10,7 @@ import Card from '../components/Card';
 import Page, { Divider } from '../components/Page';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
-import { NavRow } from '../components/NavRow';
+import { NavRow, NavGroup } from '../components/NavRow';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { getCoachOutputHistory, getOpenEdPatternFlag } from '../lib/database';
@@ -294,11 +294,13 @@ export default function CoachHeldHistoryScreen({ navigation }) {
         {/* F-122: the third door to the methodology page, for a reader who has just
             seen what stayed the same and wants to know why. */}
         <View style={styles.methodology}>
-          <NavRow
-            first
-            label="How your coach decides"
-            onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'Methodology', { source: 'held_decisions' })}
-          />
+          <NavGroup>
+            <NavRow
+              first
+              label="How your coach decides"
+              onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'Methodology', { source: 'held_decisions' })}
+            />
+          </NavGroup>
         </View>
       </Page>
     </SafeAreaView>

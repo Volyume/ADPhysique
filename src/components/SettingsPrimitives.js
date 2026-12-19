@@ -39,12 +39,13 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
     // glyph: the approved Settings frames draw none, on the landing or any
     // sub-page, so the row ignores `icon` here (LOC-975, D13); the legacy row
     // below still draws it. At least 52 dp tall, and the words wrap
-    // whole at large text. A destructive row is ink with the word "delete" or
-    // "sign out" carrying the meaning: the approved design has no alarm colour.
+    // whole at large text. A destructive row keeps the word "delete" or "sign out"
+    // carrying the meaning and also wears the error ink on its label (owner order
+    // 19 Dec 2026), so a destructive row is not read as a routine one.
     // At large text a row that carries a control or a value drops it under the
     // words (the kit's SwitchRow rule, S2), so the label is never squeezed to
     // a sliver beside it.
-    const label_ = designRole('label', t.colors.textPrimary);
+    const label_ = designRole('label', destructive ? t.colors.error : t.colors.textPrimary);
     const detail_ = designRole('detail', t.colors.textMuted);
     const value_ = designRole('detail', t.colors.textMuted);
     const stacked = stackAtLargeText && !!(value || rightElement);
@@ -61,7 +62,8 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
             {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designSub]}>{sub}</Text> : null}
           </View>
         </View>
-        <View style={[styles.settingRight, stacked && styles.designRightStacked]}>
+        {/* A control (switch, stepper) never shrinks, so it can not sit over the words: the text column takes the rest. */}
+        <View style={[styles.settingRight, !!rightElement && !value && styles.designRightFixed, stacked && styles.designRightStacked]}>
           {value ? <Text maxFontSizeMultiplier={value_.maxFontSizeMultiplier} style={[value_.style, styles.designValue]}>{value}</Text> : null}
           {isValidElement(rightElement) && rightElement.props.accessibilityLabel == null
             ? cloneElement(rightElement, { accessibilityLabel: label })
@@ -283,6 +285,7 @@ export const settingsStyles = StyleSheet.create({
   designHead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
   designHeadStacked: { flex: 0, alignSelf: 'stretch' },
   designRightStacked: { alignSelf: 'flex-start', maxWidth: '100%', flexWrap: 'wrap' },
+  designRightFixed: { flexShrink: 0 },
   designText: { flex: 1, minWidth: 0 },
   designSub: { marginTop: 2 },
   designValue: { flexShrink: 1, textAlign: 'right' },

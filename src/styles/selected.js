@@ -9,18 +9,19 @@
  * boxed choices (Chip, OptionCard, ScalePicker); SegmentedControl already draws
  * the bar form and is the other half of the same rule.
  *
- * A chosen box also gets the heavier ink edge, but the edge is a second cue,
- * never the only one: the label weight and the tick differ without any colour.
+ * Owner order 19 Dec 2026: a chosen box is a THIN edge (1 px, amber in dark, ink in light) with the faint
+ * amber wash, never a heavy fill; the edge is a second cue, never the only one: the label weight and the
+ * tick differ without any colour.
  * The box keeps its size either way, so choosing never moves the neighbours:
  * the caller passes the padding it draws the box with (`pad`), and each side's
- * padding gives up exactly the edge it gains (a 2 px edge on the chosen, 1 px
- * on the others), so edge plus padding is the same on every side. It is
+ * padding gives up exactly the edge it has (1 px, chosen or not), so edge plus
+ * padding is the same on every side. It is
  * returned as paddingHorizontal and paddingVertical because a box that sets
  * those (Chip, ScalePicker) would otherwise beat a plain `padding` (React
  * Native lets the edge-specific padding win whatever the order), which is
  * the defect the first review found.
  */
-import { redesignTokens } from './theme';
+import { redesignTokens, withAlpha, alpha } from './theme';
 
 /**
  * @param {{ colors: Record<string,string>, redesign?: boolean }} t useTheme()
@@ -30,10 +31,12 @@ import { redesignTokens } from './theme';
  */
 export function selectedChoice(t, selected, pad = {}) {
   const c = t.colors;
-  // Graphite dark: a chosen box is the amber tint with a 1 px amber outline and off-white words (the same idiom as
-  // the chosen "Estimated 1RM" chip); the edge stays 1 px for every box, so nothing moves. Light is unchanged.
+  // Owner order 19 Dec 2026: a chosen box is a thin (1 px) edge, the faint tint and the tick, never a heavy
+  // fill. Dark: the amber edge (3:1 on every dark surface) over the barest amber wash (the named `ghost` stop, 8%). Light:
+  // amber on white is only 2:1, so the edge is the ink and the wash is the light palette's own `markerTint`.
+  // The edge is 1 px for every box, chosen or not, so nothing moves; the unchosen box is the quiet outline with no fill, so it takes the panel or page it sits on.
   const dark = t.resolvedTheme === 'dark';
-  const edge = selected && !dark ? 2 : 1;
+  const edge = 1;
   return {
     box: {
       borderRadius: redesignTokens.round.button,
@@ -41,7 +44,7 @@ export function selectedChoice(t, selected, pad = {}) {
       paddingHorizontal: Math.max(0, (pad.horizontal || 0) - edge),
       paddingVertical: Math.max(0, (pad.vertical || 0) - edge),
       borderColor: selected ? (dark ? c.marker : c.textPrimary) : c.border,
-      backgroundColor: selected ? (dark ? c.markerTint : c.surface) : c.background,
+      backgroundColor: selected ? (dark ? withAlpha(c.marker, alpha.ghost) : c.markerTint) : 'transparent',
     },
     label: { color: c.textPrimary },
     tick: !!selected,

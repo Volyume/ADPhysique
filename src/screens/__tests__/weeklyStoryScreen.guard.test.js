@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: re-pointed for the composed Coach hero (status, decision line, button and check-in row in one panel) and the shared SectionHeader headings.
+ *
  * Audit §15 item 1 (connected weekly story surface): source guards for the
  * screen wiring. A full jest render would need to mock SQLite, AsyncStorage,
  * the store and the wellbeing/ED-flag reads all at once, so — in this repo's
@@ -62,7 +64,7 @@ describe('Audit §15#1: WeeklyStoryScreen wiring', () => {
     expect(SCREEN).toContain("`This week: ${story.weekLabel}`");
     // RE-POINTED (LOC-872 rebase on LOC-866): the rebuilt screen draws the overline as the
     // shared eyebrow type role, sentence case, with no text transform (checked below).
-    expect(SCREEN).toContain('<Type role="eyebrow" tone="muted" accessibilityRole="header">{c.heading}</Type>');
+    expect(SCREEN).toContain('<SectionHeader title={c.heading} />');
     // No text transform or hand-typed capitals anywhere on the screen.
     expect(SCREEN).not.toMatch(/textTransform|toUpperCase/);
   });
@@ -106,10 +108,10 @@ describe('Audit §15#1: WeeklyStoryScreen wiring', () => {
     expect(site).toBeGreaterThan(-1);
     // RE-POINTED (LOC-866): the panel row (check-in / decision) is the first thing under the status
     // block, and Your week is the first row under it, before the coaching setup group.
-    const label = YOU_SCREEN.indexOf('<Card padding="md" style={styles.panel}>');
+    const label = YOU_SCREEN.indexOf('onPress={openThisWeek}');
     expect(label).toBeGreaterThan(-1);
     expect(label).toBeLessThan(site);
-    expect(site).toBeLessThan(YOU_SCREEN.indexOf('<SectionLabel variant="title" heading>Your coaching setup'));
+    expect(site).toBeLessThan(YOU_SCREEN.indexOf('<SectionHeader title="Your coaching setup"'));
     expect(YOU_SCREEN.slice(label, site)).toContain('onPress={openThisWeek}');
   });
 

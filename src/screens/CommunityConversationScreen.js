@@ -42,7 +42,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useFocusEffect } from '@react-navigation/native';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen } from '../components/community/CommunityScreen';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import Button from '../components/Button';
 import { Skeleton } from '../components/Skeleton';
 import ProfileAvatarMark from '../components/ProfileAvatarMark';

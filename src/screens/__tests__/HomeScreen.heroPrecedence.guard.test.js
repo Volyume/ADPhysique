@@ -189,7 +189,10 @@ describe('D-2 — the Manual-mode ownership note renders on hold weeks too', () 
     // DecisionPanel that takes the footer.
     expect(coachOutput.slice(footerAt, footerAt + 1200)).toMatch(/\{applyDisabled \? \(\s*\n\s*<Type[^>]*>\s*\n\s*Manual mode:/);
     // The hold card draws the footer; each hero-capable card receives it.
-    expect(coachOutput).toMatch(/<DecisionPanel footer=\{decisionFooter\}>\s*\n\s*\{decisionEyebrow\}/);
+    // RE-ANCHORED (owner order 19 Dec 2026): the hold card's DecisionPanel now carries a title prop on its own
+    // line before the footer; it still takes `decisionFooter` and still opens with the eyebrow, exactly once.
+    expect(coachOutput).toMatch(/<DecisionPanel\s+title=\{[\s\S]*?\}\s+footer=\{decisionFooter\}\s*>\s*\n\s*\{decisionEyebrow\}/);
+    expect((coachOutput.match(/footer=\{decisionFooter\}/g) || []).length).toBe(1);
     expect((coachOutput.match(/footer=\{zones\.heroKind === '(training|nutrition|dietBreak)' \? decisionFooter : null\}/g) || []).length).toBe(3);
   });
 });

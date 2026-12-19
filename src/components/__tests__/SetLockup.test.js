@@ -235,7 +235,7 @@ describe('the sites that write or draw a set use the one helper and the one comp
   test('the lifted-weight strings in lib (chart takeaway, coach report, recomp lines) go through kg()', () => {
     expect(read('lib/chartWindows.js')).toContain("kg(n, { units: unit, maxDp: 1 })");
     expect(read('lib/chartWindows.js')).not.toMatch(/\$\{num1\(/);
-    expect(read('lib/coachReport.js')).toContain('kg(recap.tonnage, { maxDp: 0 })');
+    expect(read('lib/coachReport.js')).toContain('kg(recap.tonnage, { maxDp: 0, units: gu })');
     expect(read('lib/coachReport.js')).not.toContain('${p.value} kg');
     expect(read('lib/recompReframe.js')).toContain("kg(vm.lift.deltaKg)");
     expect(read('lib/recompReframe.js')).not.toMatch(/deltaKg\} kg|deltaLb\} lbs/);

@@ -245,13 +245,25 @@ describe('matches the onboarding wizard (founder 2026-10-19: match what is used 
   });
 
   it('the page padding block is the wizard\'s, and the option rows, button and hint are the shared parts', () => {
-    expect(style(WIZ, 'scroll')).toBe(style(SRC, 'scroll'));
+    // The wizard's scroll block is `flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl,
+    // paddingBottom: spacing.xxxl`, with the side re-set live from t.screenPadding. This screen pins Continue in a
+    // footer outside the scroll (so the foot needs no clearance), takes the same side from t.screenPadding on
+    // both the scroll and the footer, and keeps the wizard's top padding and flexGrow exactly.
     expect(style(WIZ, 'scroll')).not.toBe('');
+    expect(style(WIZ, 'scroll')).toContain('flexGrow: 1');
+    expect(style(WIZ, 'scroll')).toContain('paddingTop: spacing.xl');
+    expect(style(SRC, 'scroll')).toBe('{ flexGrow: 1, paddingTop: spacing.xl, paddingBottom: spacing.xl }');
+    expect(WIZ).toMatch(/scroll: \{ paddingHorizontal: t\.screenPadding \}/);
+    expect(SRC).toMatch(/contentContainerStyle=\{\[styles\.scroll, \{ paddingHorizontal: t\.screenPadding \}\]\}/);
+    expect(SRC).toMatch(/<View style=\{\[styles\.cta, \{ paddingHorizontal: t\.screenPadding \}\]\}>/);
+    // Continue sits after the ScrollView closes, never inside it.
+    expect(SRC.indexOf('</ScrollView>')).toBeGreaterThan(-1);
+    expect(SRC.indexOf('title="Continue"')).toBeGreaterThan(SRC.indexOf('</ScrollView>'));
     // Rows are Press with the one selected grammar; no TouchableOpacity, no local button, no pill.
     expect(SRC).toMatch(/<Press\b/);
     expect(SRC).toMatch(/selectedChoice\(t, active/);
     expect(SRC).not.toMatch(/TouchableOpacity|primaryBtn|recBadge|radius\.full|borderWidth/);
-    expect(SRC).toMatch(/title="Continue"\s+trailingIcon="arrow-forward"/);
+    expect(SRC).toMatch(/title="Continue"\s+size="lg"\s+fullWidth\s+trailingIcon="arrow-forward"/);
     expect(SRC).not.toMatch(/variant="emphatic"/);
     const button = SRC.slice(SRC.indexOf('<Button'), SRC.indexOf('/>', SRC.indexOf('<Button')));
     expect(button).not.toMatch(/\bstyle=/);

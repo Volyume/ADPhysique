@@ -16,9 +16,12 @@ const DISPLAY = read('screens/SettingsDisplayScreen.js');
 const UNITS = read('screens/SettingsUnitsScreen.js');
 const DATA = read('screens/SettingsDataScreen.js');
 
+// Owner order 19 Dec 2026: the group name is now the shared SectionHeader above the panel, not a bold title inside
+// it. The padding rule stands for the sentence and the control that remain in the block.
 describe('inner padding on the Appearance, Nutrients shown, Body weight and Energy blocks', () => {
   test('the Data screen\'s block is the reference: spacing.lg all round', () => {
-    expect(DATA).toMatch(/block: \{ padding: spacing\.lg \}/);
+    expect(DATA).toMatch(/<SettingsChoice label=\{CLIP_STRINGS\.settingsKeepLabel\}/);
+    expect(DISPLAY).toMatch(/block: \{ padding: spacing\.lg \}/);
   });
 
   test.each([
@@ -27,10 +30,12 @@ describe('inner padding on the Appearance, Nutrients shown, Body weight and Ener
   ])('%s: each title sits inside a spacing.lg block, not flush on the panel', (_n, src, titles) => {
     expect(src).toMatch(/block: \{ padding: spacing\.lg \}/);
     for (const t of titles) {
-      const at = src.indexOf(`>${t}</Text>`);
+      const at = src.indexOf(`<SectionHeader title="${t}" />`);
       expect(at).toBeGreaterThan(0);
-      const before = src.slice(0, at);
-      expect(before.lastIndexOf('<View style={local.block}>')).toBeGreaterThan(before.lastIndexOf('<View style={[styles.section, live.section]}>'));
+      const after = src.slice(at);
+      expect(after.indexOf('<View style={[styles.section, live.section]}>')).toBeGreaterThan(0);
+      expect(after.indexOf('<View style={local.block}>')).toBeGreaterThan(after.indexOf('<View style={[styles.section, live.section]}>'));
+      expect(src).not.toContain(`>${t}</Text>`);
     }
   });
 });

@@ -211,8 +211,12 @@ describe('the Display settings follow the flag', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../screens/SettingsDisplayScreen.js'), 'utf8');
     expect(src).toMatch(/import \{ REDESIGN_ENABLED \} from '\.\.\/lib\/redesign';/);
     // Owner order 18 Dec 2026 (supersedes D1): the Appearance row is shown, with Dark and Light on the `appearance` key.
-    expect(src).toMatch(/<View style=\{\[styles\.section, live\.section\]\}>\s*<View style=\{local\.block\}>\s*<Text style=\{\[local\.title, liveText\.title\]\}>Appearance</);
-    expect(src).not.toMatch(/\{!REDESIGN_ENABLED && \(\s*<View style=\{\[styles\.section, live\.section\]\}>\s*<View style=\{local\.block\}>\s*<Text style=\{\[local\.title, liveText\.title\]\}>Appearance</);
+    // RE-ANCHORED (owner order 19 Dec 2026): the Appearance title is a SectionHeader above the section panel.
+    expect(src).toMatch(/<SectionHeader title="Appearance" \/>\s*<View style=\{\[styles\.section, live\.section\]\}>\s*<View style=\{local\.block\}>/);
+    expect(src).not.toMatch(/\{!REDESIGN_ENABLED && \(\s*<SectionHeader title="Appearance" \/>/);
+    // With the flag on the choice is exactly Dark and Light, on the `appearance` key.
+    expect(src).toMatch(/const APPEARANCE_OPTIONS = \[\s*\{ value: 'dark', label: 'Dark' \},\s*\{ value: 'light', label: 'Light' \},\s*\];/);
+    expect(src).toMatch(/REDESIGN_ENABLED \? APPEARANCE_OPTIONS : THEME_OPTIONS/);
     expect(src).toMatch(/\{!REDESIGN_ENABLED && \(\s*<SettingRow\s+icon="contrast-outline"/);
     expect(src).toMatch(/\{!REDESIGN_ENABLED && \(\s*<SettingRow\s+icon="eye-outline"/);
   });

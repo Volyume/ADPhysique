@@ -45,7 +45,7 @@ import Type from '../components/Type';
 import { FlashList } from '@shopify/flash-list';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import SectionHeader from '../components/community/SectionHeader';
 import HeaderGlyph from '../components/community/HeaderGlyph';

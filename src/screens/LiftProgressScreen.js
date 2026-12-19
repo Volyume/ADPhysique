@@ -22,7 +22,7 @@ import PeekMenu from '../components/PeekMenu';
 import InfoTooltip from '../components/InfoTooltip';
 import SectionLabel from '../components/SectionLabel';
 import SearchBar from '../components/SearchBar';
-import EmptyState from '../components/EmptyState';
+import QuietEmpty from '../components/QuietEmpty';
 import SetLockup from '../components/SetLockup';
 import { Divider, PageSideContext, usePageSide } from '../components/Page';
 import { SkeletonRow } from '../components/Skeleton';
@@ -559,7 +559,7 @@ export default function LiftProgressScreen({ navigation }) {
               </View>
             ) : loadError ? (
               <View style={styles.emptyStateWrap}>
-                <EmptyState
+                <QuietEmpty
                   icon="cloud-offline-outline"
                   title="Couldn't load lifts"
                   text="Your workout history is safe. This is a loading problem, not lost data."
@@ -570,7 +570,7 @@ export default function LiftProgressScreen({ navigation }) {
               </View>
             ) : (
               <View style={styles.emptyStateWrap}>
-                <EmptyState
+                <QuietEmpty
                   icon={q ? 'search-outline' : 'barbell-outline'}
                   title={q ? 'No matching lifts' : filter === 'best' ? 'Your bests will show here' : 'Your lifts start here'}
                   text={q
@@ -921,7 +921,7 @@ const styles = StyleSheet.create({
   },
   rowMain: { flex: 1, minWidth: 0, gap: space.hair },
   statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.xs, rowGap: space.hair, marginTop: space.xs },
-  rowTrend: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  rowTrend: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   building: { width: 84, textAlign: 'center' },
 
   // ── Below the list ──

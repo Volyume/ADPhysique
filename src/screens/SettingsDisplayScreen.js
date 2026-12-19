@@ -7,7 +7,7 @@ import useAppStore from '../store/useAppStore';
 import { colors, withAlpha, alpha, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { logError } from '../lib/errorLog';
-import { SettingsPage, SettingRow, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
+import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import Chip from '../components/Chip';
 import * as haptics from '../lib/haptics';
 import { REDESIGN_ENABLED } from '../lib/redesign';
@@ -92,7 +92,6 @@ export default function SettingsDisplayScreen() {
   const t = useTheme();
   const live = useSettingsStyles();
   const liveText = {
-    title: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     sub: { ...t.type.bodySm, color: t.colors.textMuted },
     segment: { backgroundColor: t.colors.surface2 },
   };
@@ -101,9 +100,9 @@ export default function SettingsDisplayScreen() {
     <SettingsPage title="Display">
       {/* Appearance: Dark (the default) or Light. With the redesign on it is the two-option
           `appearance` choice; the old three-option `theme` choice is shown only with it off. */}
+        <SectionHeader title="Appearance" />
         <View style={[styles.section, live.section]}>
           <View style={local.block}>
-            <Text style={[local.title, liveText.title]}>Appearance</Text>
             <Text style={[local.sub, liveText.sub]}>
               {REDESIGN_ENABLED
                 ? 'Dark is the Volyume default. Light is easier to read in daylight. Changing it restarts Volyume.'
@@ -147,9 +146,9 @@ export default function SettingsDisplayScreen() {
           built, this row (and the accessibility.showHomeNutrition field in
           useAppStore.js) returns with it. */}
 
+      <SectionHeader title="Nutrients shown" />
       <View style={[styles.section, live.section]}>
         <View style={local.block}>
-          <Text style={[local.title, liveText.title]}>Nutrients shown</Text>
           <Text style={[local.sub, liveText.sub]}>
             Which extra nutrients appear under a food's calories and macros, when the food carries them. Shown for that food only. This never changes your targets or daily totals.
           </Text>
@@ -201,6 +200,7 @@ export default function SettingsDisplayScreen() {
         />
       </View>
 
+      <SectionHeader title="Accessibility" />
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="text-outline"
@@ -298,7 +298,6 @@ const local = StyleSheet.create({
   // the panel's inner padding, the same spacing.lg block the Your data screen's
   // keep choice uses, instead of flush against the panel edge.
   block: { padding: spacing.lg },
-  title: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.xs },
   sub: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.md },
   segment: {
     flexDirection: 'row',

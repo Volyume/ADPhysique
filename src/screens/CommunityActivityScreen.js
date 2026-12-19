@@ -44,7 +44,7 @@ import { FlashList } from '@shopify/flash-list';
 import { setCommunityUnseen } from '../lib/community/unseen';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import SectionHeader from '../components/community/SectionHeader';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import Band, { BandGap } from '../components/community/Band';

@@ -127,7 +127,7 @@ export function FieldList({ fields }) {
  * right, a chevron when it opens something. Rows sit on the page, separated by their own top hairline, with no box.
  */
 export function HairlineRow({
-  label, detail, detail2, value, onPress, onPressWithLayout, first = false, accessibilityLabel, accessibilityHint, children,
+  label, detail, detail2, value, onPress, onPressWithLayout, first = false, accessibilityLabel, accessibilityHint, accessibilityActions, onAccessibilityAction, children,
 }) {
   const t = useTheme();
   const spoken = accessibilityLabel ?? joinSep(label, value, detail, detail2);
@@ -155,6 +155,8 @@ export function HairlineRow({
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityHint={accessibilityHint}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
     >
       {body}
     </PressableCard>

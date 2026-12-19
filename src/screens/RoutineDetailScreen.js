@@ -53,6 +53,7 @@ import { rankSwaps } from '../lib/swapEngine';
 import { authoredSwapOptions, authoredWeekEffortLine, authoredPlanState } from '../lib/library/authored';
 import { swapAdjacentBlocks } from '../lib/reorder';
 import DragReorderList from '../components/DragReorderList';
+import SwipeActionsRow, { swipeAccessibilityProps } from '../components/SwipeActionsRow';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
 import { logError } from '../lib/errorLog';
 import { audit } from '../lib/observability';
@@ -1388,7 +1389,15 @@ export default function RoutineDetailScreen({ navigation, route }) {
   // row is a segment of the same surface, divided from the one above by the panel hairline (none on the first), the
   // first and last rounding the panel's corners. The main press (edit, or re-link) and the "..." menu or move
   // chevrons are SIBLINGS, never nested.
+  // Swipe left: Edit sets and reps, and Remove from workout (the row menu's own routes). Remove already writes at once
+  // and holds an eight-second Undo, so a full swipe may run it. Off while reordering (the drag list owns the gesture)
+  // and for a broken-link row (its tap re-links).
+  const rowSwipeActions = (routineExercise, exercise) => (isReordering || exercise.unresolved ? [] : [
+    { key: 'edit', label: `Edit sets and reps for ${exercise.name}`, shortLabel: 'Edit', icon: 'create-outline', onPress: () => openEdit(routineExercise, exercise) },
+    { key: 'remove', label: `Remove ${exercise.name} from workout`, shortLabel: 'Remove', icon: 'trash-outline', destructive: true, onPress: () => removeExercise(routineExercise, exercise.name) },
+  ]);
   const renderExerciseRow = ({ item: { routineExercise, exercise }, index }) => (
+          <SwipeActionsRow actions={rowSwipeActions(routineExercise, exercise)} fullSwipeKey="remove">
           <View
             style={[
               styles.exerciseRow, live.exerciseRow,
@@ -1399,6 +1408,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
           >
           <Press
             style={styles.exerciseBody}
+            {...swipeAccessibilityProps(rowSwipeActions(routineExercise, exercise))}
             onPress={() => {
               if (isReordering) return;
               if (exercise.unresolved) {
@@ -1576,6 +1586,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
               </Press>
             )}
           </View>
+          </SwipeActionsRow>
   );
 
   const addExerciseFooter = (

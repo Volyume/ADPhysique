@@ -33,6 +33,11 @@ const mockToastShow = jest.fn();
 // LOC-852: the global flag is on, and `Text.js` reads it, so the flag-off test
 // below must flip it too, not only the mocked theme. A live getter keeps it
 // tied to `mockRedesign` (true again before every test).
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 jest.mock('../../lib/redesign', () => ({
   __esModule: true,
   get REDESIGN_ENABLED() { return mockRedesign; },

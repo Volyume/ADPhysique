@@ -43,7 +43,17 @@ jest.mock('../../components/food/FoodRow', () => () => null);
 
 let capturedListProps = null;
 jest.mock('@shopify/flash-list', () => ({
-  FlashList: (props) => { capturedListProps = props; return null; },
+  // The row sits inside SwipeActionsRow (a swipe wrapper that adds no behaviour of its own): the tests read the row itself.
+  FlashList: (props) => {
+    capturedListProps = {
+      ...props,
+      renderItem: props.renderItem && ((info) => {
+        const el = props.renderItem(info);
+        return el && el.props && Array.isArray(el.props.actions) && el.props.children && !Array.isArray(el.props.children) ? el.props.children : el;
+      }),
+    };
+    return null;
+  },
 }));
 
 jest.mock('@react-native-async-storage/async-storage', () => ({

@@ -18,12 +18,12 @@
 import { View, StyleSheet } from 'react-native';
 import Switch from '../Switch';
 import Text from '../Text';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import useTheme from '../../hooks/useTheme';
-import { spacing, radius, iconSize, withAlpha, alpha } from '../../styles/theme';
+import { spacing, withAlpha, alpha } from '../../styles/theme';
+import Icon from '../Icon';
+import { useInPage, useInPanel } from './pageContext';
 import { touchTarget } from '../../styles/layout';
 
-const MARK = 32;
 const ROW_ONE_LINE = 56;
 const ROW_TWO_LINES = 64;
 
@@ -31,17 +31,19 @@ export default function SwitchRow({
   icon, title, subtitle, value, onValueChange, disabled = false, accessibilityLabel,
 }) {
   const t = useTheme();
+  // The same inset as an EntryRow: the page edge in a page, the panel's inner inset in a panel.
+  const inPage = useInPage();
+  const inPanel = useInPanel();
+  const gutter = inPage && !inPanel ? 0 : spacing.lg;
   return (
     <View
       style={[
         styles.row,
-        { minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE, borderBottomColor: t.colors.borderSubtle },
+        { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE, borderBottomColor: t.colors.borderSubtle },
       ]}
     >
       {icon ? (
-        <View style={[styles.mark, { backgroundColor: t.colors.surface2 }]}>
-          <Ionicons name={icon} size={iconSize.md} color={t.colors.textPrimary} />
-        </View>
+        <Icon name={icon} role="row" color={t.colors.textMuted} />
       ) : null}
       <View style={styles.text}>
         <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>
@@ -69,11 +71,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   text: { flex: 1, minWidth: 0 },
-  mark: { width: MARK, height: MARK, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   control: { minHeight: touchTarget.minimum, justifyContent: 'center' },
 });

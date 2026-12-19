@@ -14,7 +14,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getPlanLandmarks, getPlanRoles } from '../lib/effectiveLandmarks';
 import BackHeader from '../components/BackHeader';
 import SectionLabel from '../components/SectionLabel';
-import EmptyState from '../components/EmptyState';
+import QuietEmpty from '../components/QuietEmpty';
 import RangeBar from '../components/RangeBar';
 import { SkeletonCard } from '../components/Skeleton';
 import BodyDiagramHeatmap from '../components/BodyDiagramHeatmap';
@@ -675,7 +675,7 @@ export default function VolumeHeatmapScreen({ route }) {
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Volume" /></PageHeader>
         <View style={[styles.content, { paddingHorizontal: side }]}>
-          <EmptyState
+          <QuietEmpty
             icon="warning-outline"
             title="Couldn't load volume heatmap"
             text="Couldn't load this on your device. Try again."
@@ -749,7 +749,7 @@ export default function VolumeHeatmapScreen({ route }) {
         )}
 
         {showNoVolumeGuidance && (
-          <EmptyState
+          <QuietEmpty
             icon={hasAnyCompletedSets ? 'time-outline' : 'barbell-outline'}
             title={noVolumeTitle}
             text={noVolumeText}

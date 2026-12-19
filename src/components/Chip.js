@@ -120,6 +120,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
+    // A long label wraps inside the chip rather than pushing it past the screen edge.
+    maxWidth: '100%',
     borderWidth: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -133,5 +135,5 @@ const styles = StyleSheet.create({
   },
   chipDisabled: { opacity: 0.5 },
   icon: { marginRight: spacing.xs },
-  label: {},
+  label: { flexShrink: 1 },
 });

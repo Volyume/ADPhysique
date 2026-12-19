@@ -190,29 +190,31 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto, onDecided
           <Type role="sub" tone="muted" paragraph>The scale can&apos;t tell muscle from water. Photos can.</Type>
         </View>
       </View>
+      {/* Owner order 19 Dec 2026: one secondary action, then the two quiet choices as tertiary buttons at the
+          standard size (a 48 dp target each), side by side, not tiny text beside a cream button. */}
+      <Button
+        title="Add a photo"
+        variant="secondary"
+        onPress={handleAdd}
+        accessibilityLabel="Add a photo"
+      />
       <View style={styles.actions}>
-        <Button
-          title="Add a photo"
-          onPress={handleAdd}
-          accessibilityLabel="Add a photo"
-          fullWidth={false}
-        />
-        <Button
-          title="Not now"
-          variant="tertiary"
-          size="sm"
-          onPress={handleNotNow}
-          accessibilityLabel="Not now"
-          fullWidth={false}
-        />
-        <Button
-          title="Don't ask again"
-          variant="tertiary"
-          size="sm"
-          onPress={handleOptOut}
-          accessibilityLabel="Don't ask again"
-          fullWidth={false}
-        />
+        <View style={styles.quiet}>
+          <Button
+            title="Not now"
+            variant="tertiary"
+            onPress={handleNotNow}
+            accessibilityLabel="Not now"
+          />
+        </View>
+        <View style={styles.quiet}>
+          <Button
+            title="Don't ask again"
+            variant="tertiary"
+            onPress={handleOptOut}
+            accessibilityLabel="Don't ask again"
+          />
+        </View>
       </View>
     </Card>
   );
@@ -222,5 +224,6 @@ const styles = StyleSheet.create({
   card: { gap: spacing.md },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   headerText: { flex: 1, minWidth: 0, gap: spacing.xs },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: spacing.xs },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.xs },
+  quiet: { flexGrow: 1, flexBasis: 0, minWidth: 120 },
 });

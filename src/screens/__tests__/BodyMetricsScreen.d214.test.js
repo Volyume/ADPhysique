@@ -42,6 +42,11 @@ const mockCaptured = { chart: null, legend: null, picker: null };
 const mockAlert = jest.fn();
 const mockToastShow = jest.fn();
 
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));

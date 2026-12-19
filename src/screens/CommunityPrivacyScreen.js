@@ -30,6 +30,7 @@ import {
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackHeader from '../components/BackHeader';
+import { PageHeader, usePageSide } from '../components/Page';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
 import Band, { BandGap, BandBody, BandLine } from '../components/community/Band';
@@ -37,7 +38,7 @@ import SectionHeader from '../components/community/SectionHeader';
 import EntryRow from '../components/community/EntryRow';
 import SwitchRow from '../components/community/SwitchRow';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import ProfileCard from '../components/community/ProfileCard';
 import PrivacyReceipt from '../components/community/PrivacyReceipt';
 import { appAlert } from '../components/AppAlert';
@@ -84,6 +85,7 @@ const CONNECT_FROM_HEADING = 'Connection requests';
 
 export default function CommunityPrivacyScreen({ navigation }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const { me, refresh } = useCommunityMe();
   const joined = hasProfile(me);
@@ -336,8 +338,10 @@ export default function CommunityPrivacyScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
+      <PageHeader>
       <BackHeader title="Community privacy" />
-      <ScrollView contentContainerStyle={styles.content}>
+      {/* The one screen gutter is the page side; Band and the rows add none inside it (owner order 19 Dec 2026). */}
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
         <PrivacyReceipt inBand />
         <BandGap />
 
@@ -401,7 +405,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
             </Band>
             <BandGap />
 
-            <Band>
+            <Band panel>
               <SwitchRow
                 icon="business-outline"
                 title="Show my gym"
@@ -419,7 +423,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
             </Band>
             <BandGap />
 
-            <Band>
+            <Band panel>
               {share ? (
                 <SwitchRow
                   icon="share-social-outline"
@@ -547,8 +551,9 @@ export default function CommunityPrivacyScreen({ navigation }) {
             </Band>
             <BandGap />
 
-            <Band>
+            <Band panel>
               <EntryRow
+                first
                 icon="create-outline"
                 title="Edit profile"
                 onPress={() => goCommunity(navigation, 'CommunityEditProfile')}
@@ -591,6 +596,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
           </>
         )}
       </ScrollView>
+      </PageHeader>
     </SafeAreaView>
   );
 }

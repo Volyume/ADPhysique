@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: re-pointed, the Apply and Keep as is buttons are drawn by AdjustmentActions under the panel (same handlers, states and labels).
+ *
  * coachOutputApplyMorph.guard.test.js — source guards for the Wave 6 M4
  * Apply-row state morph on CoachOutputScreen (audit 03b §3.3b; the NU-3
  * "held at your safe minimum" settle).
@@ -114,7 +116,7 @@ describe('M4 morph wiring', () => {
     expect(SCREEN).not.toMatch(/applyBtnQuiet|applyBtnBusy|applyBtnText/);
     // Every apply Button carries the morph state.
     const stateProps = SCREEN.match(/state=\{applyState/g) || [];
-    const stateForProps = SCREEN.match(/applyState=\{applyStateFor\(/g) || [];
+    const stateForProps = SCREEN.match(/applyState[:=]\{? ?applyStateFor\(/g) || [];
     expect(stateProps.length + stateForProps.length).toBeGreaterThanOrEqual(4);
   });
 
@@ -124,7 +126,7 @@ describe('M4 morph wiring', () => {
     // rule holds), every other Apply is the outlined secondary: the same mapping as
     // `emphasis ? 'emphatic' : 'secondary'` / `hero ? 'emphatic' : 'secondary'` was, now one literal each.
     expect(SCREEN).toMatch(/\{emphasis \? \(\s*<MainAction \{\.\.\.applyProps\} \/>\s*\) : \(\s*<Button \{\.\.\.applyProps\} variant="secondary" \/>/);
-    expect(SCREEN).toMatch(/\{hero \? <MainAction \{\.\.\.applyProps\} \/> : <Button \{\.\.\.applyProps\} variant="secondary" \/>\}/);
+    expect(SCREEN).toMatch(/\{hero\s+\? <MainAction \{\.\.\.applyProps\} style=\{stacked \? undefined : styles\.equalWidth\} \/>\s+: <Button \{\.\.\.applyProps\} variant="secondary"/);
     // Every Apply still carries the morph state, the settle callback and its spoken name.
     expect((SCREEN.match(/state: applyState,\s+onSettled: onApplySettled,/g) || []).length).toBe(2);
     expect(SCREEN).toMatch(/accessibilityLabel: `Apply: \$\{label\}`/);
@@ -155,7 +157,7 @@ describe('M4 morph wiring', () => {
   test('a pre-tap hold renders static: only tap-time holds animate in', () => {
     // HoldEnter without `live` is a plain View; the calorie row derives
     // live-ness from the tap-time notice, never the pre-tap classification.
-    expect(SCREEN).toMatch(/holdArrived=\{!!calorieNotice\}/);
+    expect(SCREEN).toMatch(/holdArrived: !!calorieNotice,/);
     expect(SCREEN).toMatch(/if \(reduceMotion \|\| !live\) return <View>\{children\}<\/View>;/);
   });
 });

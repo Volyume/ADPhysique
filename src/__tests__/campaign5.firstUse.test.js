@@ -1163,11 +1163,12 @@ describe('FREE: the tier is told the truth about itself (C5-P7-*, C5-P8-*, D96)'
 
   test('the safety screener is reachable on every tier (W-8 / C5-P7-07)', () => {
     const coach = read('screens/YouScreen.js');
-    const section = coach.slice(coach.indexOf('<SectionLabel variant="title" heading>Safety checks</SectionLabel>') - 600);
+    const section = coach.slice(coach.indexOf('<SectionHeader title="Safety checks" />') - 600);
+    expect(coach.indexOf('<SectionHeader title="Safety checks" />')).toBeGreaterThan(-1);
     // YouScreen is the ONLY route to the wellbeing screener in the app, and
     // it sat inside the isPro branch. Guardrails never consult tier.
     expect(section).toContain("navigation.navigate('WellbeingCheck')");
-    expect(coach).not.toMatch(/\{isPro \? \([\s\S]{0,200}<SectionLabel[^>]*>Safety checks<\/SectionLabel>/);
+    expect(coach).not.toMatch(/\{isPro \? \([\s\S]{0,200}<SectionHeader title="Safety checks" \/>/);
     // Both destinations are registered ungated, so the rows cannot dead-end.
     const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     expect(nav).toMatch(/name="WellbeingCheck" component=\{WellbeingCheckScreen\}/);
@@ -2150,16 +2151,21 @@ describe('REVIEW A: the brand-new-user findings stay fixed (RA-1..RA-10, D96)', 
     expect(src).toMatch(/if \(sex !== 'male' && sex !== 'female'\) errs\.sex = /);
   });
 
-  test('RA-5: the first session needs stand above Start training; the rest follow it', () => {
+  // Owner order 19 Dec 2026: the screen's one primary is pinned at the foot, below the scroll, instead of sitting
+  // between the step cards. The first-session needs (weight, split) still lead the scroll; Start training follows
+  // every card, in a footer outside the ScrollView.
+  test('RA-5: the first session needs lead the scroll; Start training is pinned at the foot', () => {
     const src = read('screens/ProSetupCompleteScreen.js');
     const a = src.indexOf('>2. Train your split<');
-    const b = src.indexOf('title="Start training"');
     const c = src.indexOf('>3. Hit your daily targets<');
     const d = src.indexOf('Check in once a week`');
+    const scrollEnd = src.indexOf('</ScrollView>');
+    const b = src.indexOf('title="Start training"');
     expect(a).toBeGreaterThan(-1);
-    expect(b).toBeGreaterThan(a);
-    expect(c).toBeGreaterThan(b);
+    expect(c).toBeGreaterThan(a);
     expect(d).toBeGreaterThan(c);
+    expect(scrollEnd).toBeGreaterThan(d);
+    expect(b).toBeGreaterThan(scrollEnd);
   });
 
   // RA-10 (trial confirmation chip) removed: Volyume is fully free (founder

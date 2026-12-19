@@ -14,6 +14,7 @@
 import { format } from 'date-fns/format';
 import { joinSep, plural } from './displayFormat';
 import { decisionChangeState } from './coachOutput/applyAll';
+import { formatEnergy, energyUnitLabel } from './format';
 
 /**
  * Where the Community row goes: a tab and the root screen of that
@@ -136,6 +137,47 @@ export function buildCoachHomeCopy(decision, { suppressed = true, now = Date.now
     sub: date ? joinSep(STATUS_TITLE, date) : STATUS_TITLE,
     action: REVIEW_BUTTON_LABEL,
   };
+}
+
+/**
+ * The decision screen's signed calorie figure ("+150 kcal", "-628 kJ"), the same two format primitives as
+ * coachApplyView.signedEnergyChange. Written here, not imported, because that module sits beside the apply engine
+ * and this one imports none (coachScreens.redesign.guard: "hard bounds"); a test pins the two identical.
+ */
+function signedEnergyChange(change, energyUnit = 'kcal') {
+  const sign = change > 0 ? '+' : '-';
+  return `${sign}${formatEnergy(Math.abs(change), energyUnit)} ${energyUnitLabel(energyUnit)}`;
+}
+
+/**
+ * The Coach home's one line stating the latest decision in numbers (owner order 19 Dec 2026): the calorie
+ * target change and the training change, worded exactly as the decision screen words them (its row labels:
+ * signedEnergyChange for the calories, "Add 1 set to each muscle group" / "Pull back 1 set per muscle group" for
+ * training), read from the saved decision's own fields and never recomputed. "Targets unchanged" when neither moves.
+ * Null when there is nothing to read, and, like the status verdict, whenever the state is not known to be clear
+ * (calm mode, an open ED flag, a positive screening score, a failed read) or the decision carries an ED-pattern
+ * lockout: a calorie figure is weight-adjacent, so under any of those the line is simply absent.
+ * @param {object|null} decision
+ * @param {{ suppressed?: boolean, energyUnit?: string }} [opts] defaults to suppressed
+ * @returns {string|null}
+ */
+export function decisionNumbersLine(decision, { suppressed = true, energyUnit = 'kcal' } = {}) {
+  if (!decision || suppressed) return null;
+  if (trainingVerdict(decision) === null) return null;
+  const change = Number(decision.adjustments?.calories?.change);
+  const calories = Number.isFinite(change) && change !== 0 ? `Calorie target ${signedEnergyChange(change, energyUnit)}` : null;
+  let training = null;
+  if (decision.deloadSuggested) {
+    training = 'Recovery week suggested';
+  } else {
+    const signal = Number(decision.volumeSignal ?? 0);
+    const mag = Math.abs(signal);
+    if (Number.isFinite(signal) && mag > 0) {
+      training = `${signal > 0 ? 'Add' : 'Pull back'} ${mag} ${plural(mag, 'set')} ${signal > 0 ? 'to each' : 'per'} muscle group`;
+    }
+  }
+  if (!calories && !training) return 'Targets unchanged';
+  return joinSep(calories || 'Calorie target unchanged', training);
 }
 
 /**

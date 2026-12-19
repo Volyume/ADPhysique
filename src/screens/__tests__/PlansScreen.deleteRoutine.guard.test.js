@@ -20,3 +20,29 @@ test('the saved-workout delete logs and tells the user on failure, in calm copy'
   expect(body).toMatch(/Could not delete that workout\. Please try again/);
   expect(body).not.toMatch(/toast\.show\(e\?\.message/);
 });
+
+// Swipe (owner order 19 Dec 2026): a faster route to actions the rows already have, never a new capability.
+describe('Train rows swipe to the existing routes', () => {
+  test('Recent sessions: Edit session and Delete are the History hook\'s own, and Repeat stays visible', () => {
+    expect(src).toMatch(/useSessionOptions\(\{ navigation \}\)/);
+    expect(src).toMatch(/onPress: \(\) => sessionOptions\.editSession\(w\)/);
+    expect(src).toMatch(/destructive: true, onPress: \(\) => sessionOptions\.deleteSession\(w\)/);
+    expect(src).toMatch(/action=\{i === 0 \? 'Repeat' : undefined\}/);
+    // A deleted session leaves the list while its Undo window is open.
+    expect(src).toMatch(/recentSessions = pendingDeletes\.size\s*\? trainWeek\.recentSessions\.filter\(\(w\) => !pendingDeletes\.has\(w\.id\)\)/);
+  });
+
+  test('Saved workouts: Start and Delete are the Options menu\'s own functions; Options stays; no full swipe', () => {
+    expect(src).toMatch(/onPress: \(\) => handleStartTemplate\(routine\) \},\s*\{ key: 'delete'.*onPress: \(\) => confirmDeleteTemplate\(routine\)/);
+    expect(src).toMatch(/label: 'Delete workout', destructive: true, onPress: \(\) => confirmDeleteTemplate\(routine\)/);
+    expect(src).toMatch(/action="Options"\s*actionKind="link"\s*onAction=\{\(\) => handleTemplateOptions\(routine\)\}/);
+    expect(src).not.toMatch(/fullSwipeKey/);
+  });
+
+  test('the swipe row hands the panel a hairline of its own and fills with the surface (clips to the panel)', () => {
+    const row = fs.readFileSync(path.resolve(__dirname, '..', '..', 'components', 'train', 'SwipePanelRow.js'), 'utf8');
+    expect(row).toMatch(/rowBackground=\{t\.colors\.surface\}/);
+    expect(row).toMatch(/lineInPanel/);
+    expect(row).toMatch(/first: true/);
+  });
+});

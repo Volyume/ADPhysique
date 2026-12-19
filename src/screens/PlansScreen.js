@@ -23,6 +23,8 @@ import { SegmentBar } from '../components/WorkoutMarks';
 import SectionHeader, { SectionLinkFace } from '../components/SectionHeader';
 import { ProgrammeOptionsRow, WorkoutSequence } from '../components/train/TrainParts';
 import BlockDecisionPanel from '../components/train/BlockDecisionPanel';
+import SwipePanelRow from '../components/train/SwipePanelRow';
+import useSessionOptions from '../hooks/useSessionOptions';
 import { buildWorkoutSequence, blockProgress, recentSessionDetail, noPlanWeekLine } from '../lib/trainDisplay';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
@@ -254,6 +256,19 @@ export default function PlansScreen({ navigation }) {
   // week's days, the volume strip, Recent sessions) and the always-on Injuries &
   // limitations lines Train took over from Today. Both read on focus.
   const trainWeek = useTrainWeek();
+  // Recent sessions' swipe: Edit session and Delete are History's own routes (the hook's confirm and five seconds of Undo).
+  const sessionOptions = useSessionOptions({ navigation });
+  // A session deleted inside its Undo window leaves this list at once; when the window closes the week is re-read.
+  const pendingDeletes = sessionOptions.pendingDeletes;
+  const hadPendingDeletes = useRef(false);
+  useEffect(() => {
+    if (pendingDeletes.size) { hadPendingDeletes.current = true; return; }
+    if (hadPendingDeletes.current) { hadPendingDeletes.current = false; trainWeek.refresh?.(); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingDeletes]);
+  const recentSessions = pendingDeletes.size
+    ? trainWeek.recentSessions.filter((w) => !pendingDeletes.has(w.id))
+    : trainWeek.recentSessions;
   const injuryLines = useInjuryLines();
   // Repeat on the newest Recent session: the same flow Today's last-session row
   // had. The rows are assembled first (a calm toast names anything left out),
@@ -1267,6 +1282,30 @@ export default function PlansScreen({ navigation }) {
     peekRef.current?.open({ title: planHeadingName(plan.name), items });
   }
 
+  // The one delete route for a saved workout: the Options menu and the row's swipe both run it.
+  function confirmDeleteTemplate(routine) {
+    appAlert(
+      'Delete saved workout?',
+      `"${routine.name}" will be removed.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await softDeleteRoutine(routine.id);
+              await loadData();
+            } catch (e) {
+              logError('PlansScreen.handleDeleteRoutine', e, { userId: user?.id, routineId: routine?.id });
+              toast.show("Could not delete that workout. Please try again.", { variant: 'error' });
+            }
+          },
+        },
+      ],
+    );
+  }
+
   // The saved workout's options open the app's own sheet, as the plan options do (one idiom on Train).
   function handleTemplateOptions(routine) {
     haptics.selection();
@@ -1274,31 +1313,7 @@ export default function PlansScreen({ navigation }) {
       title: routine.name,
       items: [
         { icon: 'play-outline', label: 'Start workout', onPress: () => handleStartTemplate(routine) },
-        {
-          icon: 'trash-outline',
-          label: 'Delete workout',
-          destructive: true,
-          onPress: () => appAlert(
-            'Delete saved workout?',
-            `"${routine.name}" will be removed.`,
-            [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: async () => {
-                  try {
-                    await softDeleteRoutine(routine.id);
-                    await loadData();
-                  } catch (e) {
-                    logError('PlansScreen.handleDeleteRoutine', e, { userId: user?.id, routineId: routine?.id });
-                    toast.show("Could not delete that workout. Please try again.", { variant: 'error' });
-                  }
-                },
-              },
-            ],
-          ),
-        },
+        { icon: 'trash-outline', label: 'Delete workout', destructive: true, onPress: () => confirmDeleteTemplate(routine) },
       ],
     });
   }
@@ -1529,7 +1544,7 @@ export default function PlansScreen({ navigation }) {
         ) : null}
 
         {/* Recent sessions: compact rows (date, minutes, sets), the newest with a subdued Repeat. */}
-        {trainWeek.recentSessions.length > 0 ? (
+        {recentSessions.length > 0 ? (
           <View style={styles.section}>
             <SectionHeader
               title="Recent sessions"
@@ -1538,25 +1553,39 @@ export default function PlansScreen({ navigation }) {
               onLinkPress={() => navigation.navigate('WorkoutHistory')}
             />
             <NavGroup>
-              {trainWeek.recentSessions.map((w, i) => {
+              {recentSessions.map((w, i) => {
                 // L04-1 / D218: the rows open the read-only Workout Summary with the shared session report's params.
                 const mySets = trainWeek.allSets.filter((set) => set.workoutId === w.id);
                 const params = sessionSummaryParams(w, mySets, trainWeek.exerciseLookup);
+                // Swipe left: the same Edit session and Delete the All sessions row offers. Delete keeps its confirmation
+                // and its five seconds of Undo; the visible Repeat stays on the newest row.
+                const swipeActions = [
+                  { key: 'edit', label: 'Edit session', shortLabel: 'Edit', icon: 'create-outline', onPress: () => sessionOptions.editSession(w) },
+                  { key: 'delete', label: 'Delete session', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => sessionOptions.deleteSession(w) },
+                ];
                 return (
-                  <NavRow
+                  <SwipePanelRow
                     key={w.id}
                     first={i === 0}
-                    label={w.routineName || w.name || 'Session'}
-                    sub={recentSessionDetail(w, params.workingSetCount) || undefined}
-                    onPress={() => navigation.navigate('WorkoutSummary', {
-                      ...params,
-                      // Founder device report 2026-08-24: without the routine the summary has nothing to title the
-                      // session with and its share card falls back to a join of the first two exercise names.
-                      routineId: w.routineId ?? null,
-                      routineName: w.routineName ?? null,
-                    })}
-                    action={i === 0 ? 'Repeat' : undefined}
-                    onAction={i === 0 ? () => handleRepeatSession(w) : undefined}
+                    actions={swipeActions}
+                    renderRow={({ first, accessibilityActions, onAccessibilityAction }) => (
+                      <NavRow
+                        first={first}
+                        label={w.routineName || w.name || 'Session'}
+                        sub={recentSessionDetail(w, params.workingSetCount) || undefined}
+                        onPress={() => navigation.navigate('WorkoutSummary', {
+                          ...params,
+                          // Founder device report 2026-08-24: without the routine the summary has nothing to title the
+                          // session with and its share card falls back to a join of the first two exercise names.
+                          routineId: w.routineId ?? null,
+                          routineName: w.routineName ?? null,
+                        })}
+                        action={i === 0 ? 'Repeat' : undefined}
+                        onAction={i === 0 ? () => handleRepeatSession(w) : undefined}
+                        accessibilityActions={accessibilityActions}
+                        onAccessibilityAction={onAccessibilityAction}
+                      />
+                    )}
                   />
                 );
               })}
@@ -1570,15 +1599,28 @@ export default function PlansScreen({ navigation }) {
             <SectionHeader title="Saved workouts" />
             <NavGroup>
               {templates.length > 0 ? templates.map((routine, i) => (
-                <NavRow
+                // Swipe left: the Options menu's own Start workout and Delete workout (Delete keeps its confirmation; it
+                // has no Undo, so a full swipe only opens the buttons). The Options link stays.
+                <SwipePanelRow
                   key={routine.id}
                   first={i === 0}
-                  label={routine.name}
-                  sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} exercises` : undefined}
-                  onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
-                  action="Options"
-                  actionKind="link"
-                  onAction={() => handleTemplateOptions(routine)}
+                  actions={[
+                    { key: 'start', label: `Start ${routine.name}`, shortLabel: 'Start', icon: 'play-outline', onPress: () => handleStartTemplate(routine) },
+                    { key: 'delete', label: `Delete ${routine.name}`, shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => confirmDeleteTemplate(routine) },
+                  ]}
+                  renderRow={({ first, accessibilityActions, onAccessibilityAction }) => (
+                    <NavRow
+                      first={first}
+                      label={routine.name}
+                      sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} exercises` : undefined}
+                      onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
+                      action="Options"
+                      actionKind="link"
+                      onAction={() => handleTemplateOptions(routine)}
+                      accessibilityActions={accessibilityActions}
+                      onAccessibilityAction={onAccessibilityAction}
+                    />
+                  )}
                 />
               )) : (
                 <NavRow

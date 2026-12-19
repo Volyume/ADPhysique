@@ -26,7 +26,6 @@ import { Text, StyleSheet } from 'react-native';
 import useAppStore from '../../store/useAppStore';
 import { useSettingsStyles, SettingsPage } from '../../components/SettingsPrimitives';
 import SettingsAccountScreen from '../SettingsAccountScreen';
-import SettingsDietaryScreen from '../SettingsDietaryScreen';
 import * as theme from '../../styles/theme';
 
 jest.mock('@react-navigation/native', () => ({
@@ -150,7 +149,11 @@ describe('CP-10 stage 3 (Settings family): useSettingsStyles() reads the live th
       removeMealPlanExcludedFood: jest.fn(),
     });
     let tree;
-    act(() => { tree = create(<SettingsDietaryScreen />); });
+    // The Settings page drops the icon tiles (owner order 19 Dec 2026); the meal builder's sheet keeps them,
+    // so the live-colour check mounts the editor in that form.
+    // eslint-disable-next-line global-require
+    const DietaryPreferencesEditor = require('../../components/food/DietaryPreferencesEditor').default;
+    act(() => { tree = create(<DietaryPreferencesEditor />); });
     const icon = tree.root.findByProps({ name: 'nutrition-outline' });
     const darkChoiceColor = icon.props.color;
     expect(darkChoiceColor).toBe(theme.resolveTheme({ theme: 'dark' }).colors.primary);

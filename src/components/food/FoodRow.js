@@ -116,6 +116,9 @@ export default function FoodRow({
   onLongPress,
   onAdd,
   addAccessibilityLabel,
+  // 'plate' (default): "+" adds to the foods to log. 'log': "+" logs the row's portion straight
+  // away (the Recent / Favourites / Often one-tap re-log), so the hint says so.
+  addMode = 'plate',
   longPressHint,
   // D138: a plain edit affordance for a custom food (the Custom tab only).
   // A trailing pencil, matching the house pattern of a small icon button
@@ -126,6 +129,8 @@ export default function FoodRow({
   editAccessibilityLabel,
   // LOC-1024 (F-260): a line under the macros when the food's name matches an allergen the person set.
   allergenLine = null,
+  // The row's swipe actions as accessibility actions (src/components/SwipeActionsRow.js): { accessibilityActions, onAccessibilityAction }.
+  swipeA11y = null,
 }) {
   const t = useTheme();
   const sourceTag = SOURCE_LABEL[food.source] ?? null;
@@ -162,6 +167,8 @@ export default function FoodRow({
       label={`${food.name}${a11yBrand}, ${portion.spoken}, ${spokenEnergy(kcal, energyUnit)}, ${spokenMacros}.${a11yPref}${allergenLine ? ` ${allergenLine}.` : ''}`}
       onPress={onPress}
       onLongPress={onLongPress}
+      accessibilityActions={swipeA11y?.accessibilityActions}
+      onAccessibilityAction={swipeA11y?.onAccessibilityAction}
       accessibilityHint={onLongPress ? (longPressHint ?? 'Long-press to cycle favourite, Don\'t suggest again, neutral') : undefined}
       style={[styles.row, { borderBottomColor: t.colors.borderSubtle }]}
     >
@@ -207,7 +214,7 @@ export default function FoodRow({
         <Press
           label={addAccessibilityLabel || `Add ${food.name}`}
           onPress={onAdd}
-          accessibilityHint={`Adds ${portion.spoken} to the foods to log.`}
+          accessibilityHint={addMode === 'log' ? `Adds ${portion.spoken} now. You can undo it.` : `Adds ${portion.spoken} to the foods to log.`}
           style={styles.glyph}
         >
           <Icon name="plus" role="control" color={t.colors.textPrimary} />

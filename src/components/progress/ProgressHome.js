@@ -294,7 +294,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
 
       <View>
         <SectionHeader title="Looking back" />
-        <NavGroup>
+        <NavGroup style={styles.underHead}>
           {/* `first`: a heading sits above the group, so the first row draws no hairline of its own (LOC-977). The three rows draw no glyph, as the approved frame has them (R233, ruled 14 Dec). */}
           <NavRow first label="Consistency" onPress={go('Consistency')} />
           <NavRow label="Recaps" sub={doors.recap.sub} onPress={openRecap} />
@@ -314,6 +314,8 @@ const styles = StyleSheet.create({
   tight: { marginTop: pv.space.xs },
   tightBlock: { marginTop: pv.space.sm },
   gap: { marginTop: pv.space.md },
+  // A heading and the panel under it: the one heading-to-content gap of the tab roots.
+  underHead: { marginTop: pv.space.headingGap },
   pbCard: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md, borderRadius: pv.round.panel, padding: pv.space.lg, minHeight: pv.hit.min },
   pbText: { flex: 1, minWidth: 0, gap: pv.space.xs },
 });

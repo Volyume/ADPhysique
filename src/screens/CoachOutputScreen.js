@@ -150,6 +150,7 @@ import { getTrainingStatus, gainCeilingFor } from '../lib/trainingStatus';
 import { enforceEnergyChoice } from '../lib/energyChoiceEnforce';
 import { colors, motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { displayWeekLabel } from '../lib/coachGoalLabel';
 // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): NO haptics
 // import here. coachOutputApplyMorph.guard.test.js pins this screen as
@@ -187,7 +188,7 @@ import {
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Page from '../components/Page';
-import { NavRow } from '../components/NavRow';
+import { NavRow, NavGroup } from '../components/NavRow';
 import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
 import useSafetyState from '../hooks/useSafetyState';
 
@@ -270,21 +271,11 @@ function MainAction(props) {
 const CombinedApplyContext = createContext(null);
 
 function AdjustmentRow({
-  onDecline, declined = false,
+  declined = false,
   label, note, detail, holdNote, holdArrived, applied,
-  onApply, applyState = 'idle', onApplySettled, emphasis, tooltip,
+  applyState = 'idle', tooltip,
 }) {
   const settling = applyState === 'success';
-  const showApply = (!!onApply && !applied && !holdNote) || settling;
-  const applyProps = {
-    title: 'Apply',
-    state: applyState,
-    onSettled: onApplySettled,
-    onPress: onApply,
-    accessibilityLabel: `Apply: ${label}`,
-  };
-  const combined = useContext(CombinedApplyContext);
-  if (combined?.label && onApply && onApply === combined.handler) applyProps.accessibilityLabel = combined.label;
   return (
     <View style={styles.adjustment}>
       <View style={styles.adjustmentLabelRow}>
@@ -306,30 +297,52 @@ function AdjustmentRow({
           You chose to keep this as it is.
         </Type>
       ) : null}
-      {showApply && (
-        <ApplyExit style={styles.applySlot}>
-          {emphasis ? (
-            <MainAction {...applyProps} />
-          ) : (
-            <Button {...applyProps} variant="secondary" />
-          )}
-          {onDecline ? (
-            <Button
-              title="Keep as is"
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              onPress={onDecline}
-              style={styles.keepAsIs}
-              accessibilityLabel={`Keep as is, do not apply: ${label}`}
-            />
-          ) : null}
-        </ApplyExit>
-      )}
       {applied && !settling ? (
         <Type role="action" accessibilityRole="text" style={styles.applied}>Applied</Type>
       ) : null}
     </View>
+  );
+}
+
+// Owner order 19 Dec 2026: the two choices are drawn at the foot of the decision, OUTSIDE the grey panel (a button
+// never sits inside a tinted card): one primary button and one secondary button of equal width (stacked, full width
+// each, at large text). Same handlers, same states, same labels as before; only where and how they are drawn moved.
+// `emphasis` marks the hero decision (the screen's ONE solid Apply); any other row's Apply is the outlined secondary.
+function AdjustmentActions({
+  onDecline, label, holdNote, applied,
+  onApply, applyState = 'idle', onApplySettled, emphasis,
+}) {
+  const stacked = useStackAtLargeText();
+  const settling = applyState === 'success';
+  const showApply = (!!onApply && !applied && !holdNote) || settling;
+  const applyProps = {
+    title: 'Apply',
+    state: applyState,
+    onSettled: onApplySettled,
+    onPress: onApply,
+    accessibilityLabel: `Apply: ${label}`,
+    style: stacked ? undefined : styles.equalWidth,
+  };
+  const combined = useContext(CombinedApplyContext);
+  if (combined?.label && onApply && onApply === combined.handler) applyProps.accessibilityLabel = combined.label;
+  if (!showApply) return null;
+  return (
+    <ApplyExit style={[styles.applySlot, !stacked && styles.applySlotRow]}>
+      {emphasis ? (
+        <MainAction {...applyProps} />
+      ) : (
+        <Button {...applyProps} variant="secondary" />
+      )}
+      {onDecline ? (
+        <Button
+          title="Keep as is"
+          variant="secondary"
+          onPress={onDecline}
+          style={stacked ? undefined : styles.equalWidth}
+          accessibilityLabel={`Keep as is, do not apply: ${label}`}
+        />
+      ) : null}
+    </ApplyExit>
   );
 }
 
@@ -372,27 +385,32 @@ function NextWeekCard({
   // (change === 0) has nothing to write, so no button.
   const caloriesApplyable = caloriesOfferApply({ calories, hold: !!calorieHold });
 
+  const rowProps = calories !== null ? {
+    label: calories.applied && calories.newKcal
+      ? `${calLabel} → ${formatEnergy(calories.newKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day`
+      : calLabel,
+    note: calories.note,
+    detail: calorieDetail,
+    holdNote: calorieHold,
+    holdArrived: !!calorieNotice,
+    applied: !!calories.applied,
+    onApply: caloriesApplyable && !declined ? onApplyCalories : undefined,
+    applyState: applyStateFor('calories'),
+    onApplySettled: () => onApplySettled('calories'),
+    emphasis: hero && heroRow === 'calories',
+    onDecline: caloriesApplyable && !declined ? onDeclineCalories : undefined,
+    declined,
+  } : null;
+
   return (
-    <DecisionPanel footer={footer}>
+    <DecisionPanel
+      title="Nutrition"
+      footer={footer}
+      actions={rowProps ? <AdjustmentActions {...rowProps} /> : null}
+    >
       {eyebrow}
-      <CardTitle title="Nutrition" />
-      {calories !== null ? (
-        <AdjustmentRow
-          label={calories.applied && calories.newKcal
-            ? `${calLabel} → ${formatEnergy(calories.newKcal, energyUnit)} ${energyUnitLabel(energyUnit)}/day`
-            : calLabel}
-          note={calories.note}
-          detail={calorieDetail}
-          holdNote={calorieHold}
-          holdArrived={!!calorieNotice}
-          applied={!!calories.applied}
-          onApply={caloriesApplyable && !declined ? onApplyCalories : undefined}
-          applyState={applyStateFor('calories')}
-          onApplySettled={() => onApplySettled('calories')}
-          emphasis={hero && heroRow === 'calories'}
-          onDecline={caloriesApplyable && !declined ? onDeclineCalories : undefined}
-          declined={declined}
-        />
+      {rowProps ? (
+        <AdjustmentRow {...rowProps} />
       ) : (
         <AdjustmentRow
           label="Calorie target stays the same"
@@ -464,30 +482,43 @@ function TrainingNextWeekCard({
   const deloadDeclined = isDeclined(output, 'deload');
   const deloadNeedsNote = deloadSuggested && !canApply && !deloadApplied;
 
+  const rowProps = deloadSuggested ? {
+    label: deloadApplied ? 'Recovery week set for next week' : 'Take a recovery week',
+    note: deloadApplied && output.appliedAdjustments?.deload?.sharePct
+      // Review #4/#5 honesty: the target is the share of the
+      // muscle's achieved peak CAPPED at its current row, so
+      // "recent working volume" is the claim the maths supports,
+      // not "heaviest completed week".
+      ? `Recovery week eased to about ${output.appliedAdjustments.deload.sharePct}% of the sets each muscle has been doing recently.`
+      : deloadNote,
+    tooltip: GLOSSARY.deload,
+    applied: deloadApplied,
+    onApply: canApply && !deloadApplied && !deloadDeclined ? onApplyDeload : undefined,
+    onDecline: canApply && !deloadApplied && !deloadDeclined ? onDeclineDeload : undefined,
+    declined: deloadDeclined,
+    applyState: applyStateFor('deload'),
+    onApplySettled: () => onApplySettled('deload'),
+    emphasis: hero,
+  } : {
+    label: applied && output.appliedAdjustments?.training?.musclesChanged
+      ? `${shownLabel} · ${output.appliedAdjustments.training.musclesChanged} updated`
+      : shownLabel,
+    note,
+    applied,
+    onApply: applyable ? onApply : undefined,
+    onDecline: applyable ? onDecline : undefined,
+    declined,
+    applyState: applyStateFor('training'),
+    onApplySettled: () => onApplySettled('training'),
+    emphasis: hero,
+  };
+
   return (
-    <DecisionPanel footer={footer}>
+    <DecisionPanel title="Training next week" tooltip={GLOSSARY.volume} footer={footer} actions={<AdjustmentActions {...rowProps} />}>
       {eyebrow}
-      <CardTitle title="Training next week" tooltip={GLOSSARY.volume} />
       {deloadSuggested ? (
         <>
-          <AdjustmentRow
-            label={deloadApplied ? 'Recovery week set for next week' : 'Take a recovery week'}
-            note={deloadApplied && output.appliedAdjustments?.deload?.sharePct
-              // Review #4/#5 honesty: the target is the share of the
-              // muscle's achieved peak CAPPED at its current row, so
-              // "recent working volume" is the claim the maths supports,
-              // not "heaviest completed week".
-              ? `Recovery week eased to about ${output.appliedAdjustments.deload.sharePct}% of the sets each muscle has been doing recently.`
-              : deloadNote}
-            tooltip={GLOSSARY.deload}
-            applied={deloadApplied}
-            onApply={canApply && !deloadApplied && !deloadDeclined ? onApplyDeload : undefined}
-            onDecline={canApply && !deloadApplied && !deloadDeclined ? onDeclineDeload : undefined}
-            declined={deloadDeclined}
-            applyState={applyStateFor('deload')}
-            onApplySettled={() => onApplySettled('deload')}
-            emphasis={hero}
-          />
+          <AdjustmentRow {...rowProps} />
           {deloadNeedsNote || footer ? <PanelRule /> : null}
           {deloadNeedsNote ? (
             <Type role="detail" tone="muted">
@@ -499,19 +530,7 @@ function TrainingNextWeekCard({
         </>
       ) : (
         <>
-          <AdjustmentRow
-            label={applied && output.appliedAdjustments?.training?.musclesChanged
-              ? `${shownLabel} · ${output.appliedAdjustments.training.musclesChanged} updated`
-              : shownLabel}
-            note={note}
-            applied={applied}
-            onApply={applyable ? onApply : undefined}
-            onDecline={applyable ? onDecline : undefined}
-            declined={declined}
-            applyState={applyStateFor('training')}
-            onApplySettled={() => onApplySettled('training')}
-            emphasis={hero}
-          />
+          <AdjustmentRow {...rowProps} />
           <PanelRule />
           {v2 ? (
             <View style={styles.checkinLines}>
@@ -577,6 +596,7 @@ function TrainingNextWeekCard({
 // NU-3: a tap-time null renders its reason (notice) instead of silence.
 function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, declined = false, onApply, onDecline, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null }) {
   const combinedApplyCtx = useContext(CombinedApplyContext);
+  const stacked = useStackAtLargeText();
   const settling = applyState === 'success';
   const applyProps = {
     title: 'Set maintenance calories',
@@ -586,10 +606,26 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, de
     accessibilityLabel: 'Set maintenance calories for a diet break',
     ...(combinedApplyCtx?.label && onApply && onApply === combinedApplyCtx.handler ? { accessibilityLabel: combinedApplyCtx.label } : {}),
   };
+  // Owner order 19 Dec 2026: drawn at the foot of the decision, outside the panel (see AdjustmentActions).
+  const dietBreakActions = ((onApply && dietBreakOffersApply({ applied, declined, notice, allowApplyWithNotice })) || settling) ? (
+    <ApplyExit style={[styles.applySlot, !stacked && styles.applySlotRow]}>
+      {hero
+        ? <MainAction {...applyProps} style={stacked ? undefined : styles.equalWidth} />
+        : <Button {...applyProps} variant="secondary" style={stacked ? undefined : styles.equalWidth} />}
+      {onDecline && !settling ? (
+        <Button
+          title="Keep as is"
+          variant="secondary"
+          onPress={onDecline}
+          style={stacked ? undefined : styles.equalWidth}
+          accessibilityLabel="Keep as is, do not set maintenance calories"
+        />
+      ) : null}
+    </ApplyExit>
+  ) : null;
   return (
-    <DecisionPanel footer={footer}>
+    <DecisionPanel title="Diet break worth considering" tooltip={GLOSSARY.maintenanceCalories} footer={footer} actions={dietBreakActions}>
       {eyebrow}
-      <CardTitle title="Diet break worth considering" tooltip={GLOSSARY.maintenanceCalories} />
       <Type role="body">
         {!continuityEvidenced
           // C6 P-2 (D97-20): after a coaching gap, claim only the provable
@@ -616,22 +652,6 @@ function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, de
           You chose to keep this as it is.
         </Type>
       ) : null}
-      {((onApply && dietBreakOffersApply({ applied, declined, notice, allowApplyWithNotice })) || settling) && (
-        <ApplyExit style={styles.applySlot}>
-          {hero ? <MainAction {...applyProps} /> : <Button {...applyProps} variant="secondary" />}
-          {onDecline && !settling ? (
-            <Button
-              title="Keep as is"
-              variant="tertiary"
-              size="sm"
-              fullWidth={false}
-              onPress={onDecline}
-              style={styles.keepAsIs}
-              accessibilityLabel="Keep as is, do not set maintenance calories"
-            />
-          ) : null}
-        </ApplyExit>
-      )}
       {applied && !settling ? (
         <Type role="action" accessibilityRole="text" style={styles.applied}>Applied</Type>
       ) : null}
@@ -3360,13 +3380,13 @@ export default function CoachOutputScreen({ navigation, route }) {
             claiming the plan is simply working. */}
         <Reanimated.View entering={stage(0, motion.hero)}>
           {heroCardEl ?? (
-            <DecisionPanel footer={decisionFooter}>
+            <DecisionPanel
+              title={heldDecisions && heldDecisions.length > 0
+                ? 'No changes this week.'
+                : 'Nothing to change. The plan is working.'}
+              footer={decisionFooter}
+            >
               {decisionEyebrow}
-              <Type role="section" accessibilityRole="header">
-                {heldDecisions && heldDecisions.length > 0
-                  ? 'No changes this week.'
-                  : 'Nothing to change. The plan is working.'}
-              </Type>
               <PanelRule />
             </DecisionPanel>
           )}
@@ -3523,7 +3543,7 @@ export default function CoachOutputScreen({ navigation, route }) {
             (blueprint §5/§7); no haptic on either (wellbeing-adjacent). */}
         <View style={styles.section}>
           <SectionLabel variant="title" heading>Plan ahead</SectionLabel>
-          <View>
+          <NavGroup>
             <NavRow
               first
               label="Plan next week's meals"
@@ -3551,7 +3571,7 @@ export default function CoachOutputScreen({ navigation, route }) {
               haptic={false}
               accessibilityLabel={COACHING_HISTORY_TITLE}
             />
-          </View>
+          </NavGroup>
         </View>
 
         <Button
@@ -3587,7 +3607,7 @@ const styles = StyleSheet.create({
   // The page's blocks, 16 apart; a section (its title and its group) sits a little further
   // from the block above it, as the Coach tab's sections do.
   stack: { gap: S.lg },
-  section: { gap: S.sm, marginTop: S.sm },
+  section: { gap: redesignTokens.space.headingGap, marginTop: S.sm },
   // The once-ever coach note and the cycle-phase note: one small muted line with a glyph.
   coachNoteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
   coachNoteText: { flex: 1, minWidth: 0 },
@@ -3598,7 +3618,9 @@ const styles = StyleSheet.create({
   // No wrap: the label gives way and wraps its own words beside its (i), so the glyph never sits alone at 2.0x.
   adjustmentLabelRow: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
   adjustmentLabel: { flexShrink: 1 },
-  applySlot: { alignSelf: 'stretch', gap: S.sm, marginTop: S.sm },
+  applySlot: { alignSelf: 'stretch', gap: S.sm },
+  applySlotRow: { flexDirection: 'row' },
+  equalWidth: { flex: 1, minWidth: 0 },
   keepAsIs: { alignSelf: 'center' },
   applied: { textAlign: 'center', paddingVertical: S.md },
   quietActionSpace: { marginTop: S.xs },

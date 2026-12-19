@@ -278,9 +278,14 @@ describe('addendum 15: the keep window is wired in', () => {
     // and a sub above one segment container of chips, in StyleSheet.create
     // with live mirrors; no loose chips under an inert row.
     expect(SETTINGS).toMatch(/accessibilityRole="radiogroup"\s*accessibilityLabel=\{CLIP_STRINGS\.settingsKeepLabel\}/);
-    expect(SETTINGS).toMatch(/\{CLIP_STRINGS\.settingsKeepLabel\}<\/Text>\s*<Text style=\{\[localStyles\.sub, liveText\.sub\]\}>\{settingsKeepSub\(keepDays \?\? DEFAULT_KEEP_DAYS\)\}/);
+    // RE-ANCHORED (owner order 19 Dec 2026): the title and sub above the segment are the shared SettingsChoice
+    // block (a title, a muted line, the control under them), wrapping the radio group.
+    expect(SETTINGS).toMatch(/<SettingsChoice label=\{CLIP_STRINGS\.settingsKeepLabel\} sub=\{settingsKeepSub\(keepDays \?\? DEFAULT_KEEP_DAYS\)\}>\s*<View\s+style=\{\[localStyles\.segment, liveText\.segment\]\}\s+accessibilityRole="radiogroup"/);
+    expect(SETTINGS).toContain("import SettingsChoice from '../components/SettingsChoice';");
     expect(SETTINGS).toMatch(/const localStyles = StyleSheet\.create\(\{[\s\S]*segment: \{[\s\S]*segChip: \{[\s\S]*segLabel:/);
-    expect(SETTINGS).not.toMatch(/label=\{CLIP_STRINGS\.settingsKeepLabel\}/);
+    // The keep label is never an inert SettingRow with loose chips beneath it: only SettingsChoice carries it.
+    expect(SETTINGS).not.toMatch(/<SettingRow\b(?:(?!\/>)[\s\S])*?label=\{CLIP_STRINGS\.settingsKeepLabel\}/);
+    expect(SETTINGS.match(/label=\{CLIP_STRINGS\.settingsKeepLabel\}/g)).toHaveLength(1);
     expect(SETTINGS).toMatch(/KEEP_OPTIONS\.map\(\(days\) => \([\s\S]*?onPress=\{\(\) => chooseKeepDays\(days\)\}[\s\S]*?accessibilityRole="radio"/);
     expect(SETTINGS).toMatch(/await setKeepDays\(days\);\s*setKeepDaysState\(days\);\s*await sweepExpiredClips\(user\?\.id, \{ force: true \}\);/);
     // A shorter window counts what it would remove NOW and asks first; the

@@ -24,7 +24,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import SectionHeader from '../components/community/SectionHeader';
 import SkeletonPostRow from '../components/community/SkeletonPostRow';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
@@ -37,6 +37,7 @@ import PostRow from '../components/community/PostRow';
 import CommentRow, { CommentComposer } from '../components/community/CommentRow';
 import JoinToInteractRow from '../components/community/JoinToInteractRow';
 import ReportSheet from '../components/community/ReportSheet';
+import SwipeActionsRow from '../components/SwipeActionsRow';
 import ProfileMenuSheet from '../components/community/ProfileMenuSheet';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
@@ -350,8 +351,8 @@ export default function CommunityPostScreen({ navigation, route }) {
                 colors={[t.colors.primary]}
               />
             )}
-            renderItem={({ item }) => (
-              <Band>
+            renderItem={({ item }) => {
+              const row = (
                 <CommentRow
                   comment={item}
                   author={item.author}
@@ -364,8 +365,23 @@ export default function CommunityPostScreen({ navigation, route }) {
                     : undefined}
                   onReport={item.mine ? undefined : () => setReportTarget({ targetKind: 'comment', targetId: item.id })}
                 />
-              </Band>
-            )}
+              );
+              // Your OWN comment swipes to the row's existing Delete (same confirm; no Undo, so a full swipe only opens it).
+              // Other people's comments are untouched: report and the post author's delete stay where they are. The visible
+              // Delete button is already a screen-reader route, so the swipe adds no second accessibility action.
+              return (
+                <Band>
+                  {item.mine ? (
+                    <SwipeActionsRow
+                      actions={[{ key: 'delete', label: 'Delete comment', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => handleDeleteComment(item) }]}
+                      rowBackground={t.colors.background}
+                    >
+                      {row}
+                    </SwipeActionsRow>
+                  ) : row}
+                </Band>
+              );
+            }}
           />
           {joined ? (
             <CommentComposer onSubmit={handleAddComment} inputRef={composerRef} />

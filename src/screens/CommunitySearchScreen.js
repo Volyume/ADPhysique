@@ -31,8 +31,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 // pull-to-refresh, an empty state); the list underneath recycles.
 import { FlashList } from '@shopify/flash-list';
 import BackHeader from '../components/BackHeader';
+import { PageHeader, usePageSide } from '../components/Page';
 import SearchBar from '../components/SearchBar';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import SectionHeader from '../components/community/SectionHeader';
 import Band, { BandGap } from '../components/community/Band';
@@ -58,6 +59,7 @@ export function groupLine(group) {
 
 export default function CommunitySearchScreen({ navigation, route }) {
   const t = useTheme();
+  const side = usePageSide();
   const [query, setQuery] = useState(route?.params?.q ?? '');
   // D221 2.3: "Browse open groups" on the Hub opens this screen on groups.
   const [mode, setMode] = useState(route?.params?.mode === 'groups' ? 'groups' : 'people');
@@ -177,8 +179,10 @@ export default function CommunitySearchScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
+      <PageHeader>
       <BackHeader title="Search" />
-      <Band style={styles.controls}>
+      {/* The one screen gutter is the page side; the bands and the empty line add none inside it (owner order 19 Dec 2026). */}
+      <View style={[styles.controls, { paddingHorizontal: side }]}>
         <SearchBar
           value={query}
           onChangeText={setQuery}
@@ -191,7 +195,7 @@ export default function CommunitySearchScreen({ navigation, route }) {
           <Chip label="People" selected={mode === 'people'} accessibilityRole="radio" onPress={() => setMode('people')} />
           <Chip label="Groups" selected={mode === 'groups'} accessibilityRole="radio" onPress={() => setMode('groups')} />
         </View>
-      </Band>
+      </View>
       <BandGap />
       <FlashList
         data={results}
@@ -222,7 +226,7 @@ export default function CommunitySearchScreen({ navigation, route }) {
           </Band>
         )}
         ListEmptyComponent={empty}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingHorizontal: side }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={(
           <RefreshControl
@@ -236,6 +240,7 @@ export default function CommunitySearchScreen({ navigation, route }) {
           />
         )}
       />
+      </PageHeader>
     </SafeAreaView>
   );
 }

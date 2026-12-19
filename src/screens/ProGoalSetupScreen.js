@@ -25,7 +25,7 @@ import SectionLabel from '../components/SectionLabel';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
-import { NavRow } from '../components/NavRow';
+import { NavRow, NavGroup } from '../components/NavRow';
 import { usePageSide, PageHeader } from '../components/Page';
 import { useToast } from '../components/Toast';
 import {
@@ -310,12 +310,14 @@ export default function ProGoalSetupScreen({ navigation }) {
         <Type role="detail" tone="muted" style={styles.sectionSub}>
           {`${userProfile?.daysPerWeek ?? 4} days a week, ${userProfile?.sessionLengthMinutes ?? 60} minutes a session. Your category, training style, experience, days and equipment are set on the Train tab, which also changes your goal.`}
         </Type>
-        <NavRow
-          icon="train"
-          label="Adjust training plan"
-          sub="Opens the Train tab"
-          onPress={() => navigateCrossTab(navigation, 'PlansTab', 'PlanUpdate')}
-        />
+        <NavGroup style={styles.rowsPanel}>
+          <NavRow
+            icon="train"
+            label="Adjust training plan"
+            sub="Opens the Train tab"
+            onPress={() => navigateCrossTab(navigation, 'PlansTab', 'PlanUpdate')}
+          />
+        </NavGroup>
 
         {/* ── Protein target ── */}
         <SectionLabel variant="title" style={styles.sectionLabelSpaced}>Protein target</SectionLabel>
@@ -409,6 +411,7 @@ const styles = StyleSheet.create({
   scroll: { paddingTop: S.md, paddingBottom: S.xl },
 
   sectionLabelSpaced: { marginTop: S.xl, marginBottom: S.xs },
+  rowsPanel: { marginTop: S.sm },
   sectionSub: { marginBottom: S.md },
   options: { gap: S.sm },
   option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md },

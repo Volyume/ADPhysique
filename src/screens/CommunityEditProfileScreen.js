@@ -43,6 +43,7 @@ import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import BackHeader from '../components/BackHeader';
+import { PageHeader, usePageSide } from '../components/Page';
 import Button from '../components/Button';
 import Chip from '../components/Chip';
 import Type from '../components/Type';
@@ -99,6 +100,7 @@ const REFUSALS = {
 
 export default function CommunityEditProfileScreen({ navigation, route }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const { me, loading: meLoading, refresh } = useCommunityMe();
   const profile = me?.profile ?? null;
@@ -352,8 +354,10 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
+      <PageHeader>
       <BackHeader title="Edit profile" />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {/* The one screen gutter is the page side; Band and the rows add none inside it (owner order 19 Dec 2026). */}
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: side }]} keyboardShouldPersistTaps="handled">
         {meLoading ? (
           // First paint: nothing below can render honestly until `me`
           // resolves (the form otherwise flashes its empty defaults,
@@ -585,8 +589,9 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
+            <Band panel>
               <EntryRow
+                first
                 icon="body-outline"
                 title="Training profile"
                 subtitle="The bands worked out from your training, and what you share of them."
@@ -646,6 +651,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
           </>
         )}
       </ScrollView>
+      </PageHeader>
 
       <GymDetailSheet
         visible={!!pendingGym}

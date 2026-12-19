@@ -224,7 +224,7 @@ describe('the shared stack header draws the label', () => {
     const t = mount(<ScreenHeader variant="stack" title="All sessions" onBack={() => {}} />);
     const label = t.root.findAllByType(Text).find((n) => n.props.children === 'Train');
     expect(label.props.maxFontSizeMultiplier).toBe(require('../../styles/theme').fontScaleCaps.reading);
-    const press = t.root.findAll((n) => n.props?.accessibilityLabel === 'Back to Train' && typeof n.props.onPress === 'function')[0];
+    const press = t.root.findAll((n) => n.props?.accessibilityLabel === 'Back to Train' && typeof n.props.onPress === 'function' && n.props.style)[0];
     const style = [].concat(press.props.style).reduce((a, s) => ({ ...a, ...(s || {}) }), {});
     expect(style.width).toBeUndefined();
     expect(style.minWidth).toBeGreaterThanOrEqual(44);

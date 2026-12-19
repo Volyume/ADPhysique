@@ -139,7 +139,7 @@ export default function StartChoiceScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView style={styles.scrollFlex} contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]}>
         <View style={styles.headerBlock}>
           <View style={styles.brandRow}>
             <VolyumeIcon size={22} />
@@ -195,18 +195,20 @@ export default function StartChoiceScreen({ navigation }) {
           })}
         </View>
 
-        <View style={styles.cta}>
-          <Button
-            title="Continue"
-            trailingIcon="arrow-forward"
-            onPress={onContinue}
-            disabled={!choice}
-            disabledReason="Still needed: choose how you want to start."
-            accessibilityLabel="Continue"
-            testID="start-choice-continue"
-          />
-        </View>
       </ScrollView>
+      <View style={[styles.cta, { paddingHorizontal: t.screenPadding }]}>
+        <Button
+          title="Continue"
+          size="lg"
+          fullWidth
+          trailingIcon="arrow-forward"
+          onPress={onContinue}
+          disabled={!choice}
+          disabledReason="Still needed: choose how you want to start."
+          accessibilityLabel="Continue"
+          testID="start-choice-continue"
+        />
+      </View>
     </SafeAreaView>
   );
 }
@@ -216,7 +218,8 @@ export default function StartChoiceScreen({ navigation }) {
 // wizard's steps cannot look different.
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
+  scrollFlex: { flex: 1 },
+  scroll: { flexGrow: 1, paddingTop: spacing.xl, paddingBottom: spacing.xl },
   headerBlock: { marginBottom: spacing.lg },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   stepTitle: { marginBottom: spacing.sm },
@@ -225,5 +228,5 @@ const styles = StyleSheet.create({
   opt: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64 },
   optCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
   optTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  cta: { marginBottom: spacing.md },
+  cta: { paddingTop: spacing.md, paddingBottom: spacing.md },
 });

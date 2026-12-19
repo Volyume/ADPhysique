@@ -39,10 +39,11 @@ import Icon from '../components/Icon';
 import SectionLabel from '../components/SectionLabel';
 import Button from '../components/Button';
 import ChoiceSheet from '../components/ChoiceSheet';
-import { NavRow } from '../components/NavRow';
+import { NavRow, NavGroup } from '../components/NavRow';
 import EmptyState from '../components/EmptyState';
 import SearchBar from '../components/SearchBar';
 import RecentSessionCard from '../components/RecentSessionCard';
+import SwipeActionsRow, { swipeAccessibilityProps } from '../components/SwipeActionsRow';
 import { getRecentCompletedWorkouts, getCompletedWorkoutCount, getCompletedWorkoutsBetween, getWorkoutSetsForWorkoutIds, getExerciseLookup } from '../lib/database';
 import { logError } from '../lib/errorLog';
 import { buildSessionReport, sessionSummaryParams } from '../lib/sessionReport';
@@ -691,17 +692,26 @@ export default function WorkoutHistoryScreen({ navigation }) {
       );
     }
     const item = entry.item;
+    // Swipe left: Edit and Delete, the menu's own routes (Delete keeps its confirmation and its five seconds of Undo,
+    // so a full swipe only opens the buttons).
+    const swipeActions = [
+      { key: 'edit', label: 'Edit session', shortLabel: 'Edit', icon: 'create-outline', onPress: () => sessionOptions.editSession(item.workout) },
+      { key: 'delete', label: 'Delete session', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => sessionOptions.deleteSession(item.workout) },
+    ];
     return (
-      <RecentSessionCard
-        workout={item.workout}
-        atMs={workoutDayMs(item.workout)}
-        stats={{ setCount: item.setCount, workingSetCount: item.workingSetCount, tonnage: item.tonnage }}
-        units={units}
-        // The first row under a month heading (or the first of the list) draws no hairline above it, as the approved frame.
-        first={index === 0 || entries[index - 1]?.type === 'header'}
-        onPress={() => openSummary(item)}
-        onOptions={() => sessionOptions.openOptions(item.workout)}
-      />
+      <SwipeActionsRow actions={swipeActions}>
+          <RecentSessionCard
+            workout={item.workout}
+            atMs={workoutDayMs(item.workout)}
+            stats={{ setCount: item.setCount, workingSetCount: item.workingSetCount, tonnage: item.tonnage }}
+            units={units}
+            // The first row under a month heading (or the first of the list) draws no hairline above it, as the approved frame.
+            first={index === 0 || entries[index - 1]?.type === 'header'}
+            onPress={() => openSummary(item)}
+            onOptions={() => sessionOptions.openOptions(item.workout)}
+            swipeA11y={swipeAccessibilityProps(swipeActions)}
+          />
+      </SwipeActionsRow>
     );
   }
 
@@ -774,13 +784,15 @@ export default function WorkoutHistoryScreen({ navigation }) {
 
           {/* LOC-1117 (CEO ruling c): the filter is one plain row that opens a picker, not a row of chips. */}
           <View style={{ paddingHorizontal: side }}>
-            <NavRow
-              first
-              label="Filter"
-              sub={FILTERS.find(f => f.key === filter)?.label ?? 'All'}
-              onPress={() => setFilterSheet(true)}
-              accessibilityLabel={`Filter: ${FILTERS.find(f => f.key === filter)?.label ?? 'All'}. Opens the list of filters`}
-            />
+            <NavGroup>
+              <NavRow
+                first
+                label="Filter"
+                sub={FILTERS.find(f => f.key === filter)?.label ?? 'All'}
+                onPress={() => setFilterSheet(true)}
+                accessibilityLabel={`Filter: ${FILTERS.find(f => f.key === filter)?.label ?? 'All'}. Opens the list of filters`}
+              />
+            </NavGroup>
           </View>
         </View>
 

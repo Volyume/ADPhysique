@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../../store/useAppStore';
 import { colors, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
-import { settingsStyles, useSettingsStyles } from '../SettingsPrimitives';
+import { settingsStyles, useSettingsStyles, SectionHeader } from '../SettingsPrimitives';
 import Chip from '../Chip';
 import Icon from '../Icon';
 import { designRole } from '../../styles/designRole';
@@ -48,7 +48,7 @@ const AVOID_LIST_NUDGE_THRESHOLD = 15;
 // dietary sheet) -- one source of truth, no duplicated state, no second
 // store. This component owns only the selection content; the page chrome
 // (BackHeader / sheet title) stays with whichever screen renders it.
-export default function DietaryPreferencesEditor() {
+export default function DietaryPreferencesEditor({ sectioned = false }) {
   const {
     userProfile, setDietPreference, setAllergenExcludes, removeMealPlanExcludedFood,
   } = useAppStore(
@@ -98,108 +98,118 @@ export default function DietaryPreferencesEditor() {
     removeMealPlanExcludedFood(foodKey);
   }
 
-  return (
-    <View style={[settingsStyles.section, live.section]}>
-      <View style={[styles.block, liveText.block]}>
-        <View style={styles.blockHeader}>
-          <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-            <Icon name="nutrition-outline" role="row" color={t.colors.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Diet</Text>
-            <Text style={[settingsStyles.settingSub, live.settingSub]}>Filters the meals Volyume suggests and the plans it builds.</Text>
-          </View>
-        </View>
-        <View style={styles.chipGrid}>
-          {DIET_OPTIONS.map(opt => {
-            const active = diet === opt.value;
-            return (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                selected={active}
-                onPress={() => { haptics.selection(); setDiet(opt.value); setDietPreference(opt.value); }}
-                accessibilityRole="radio"
-                accessibilityLabel={`Diet preference ${opt.label}`}
-                style={styles.gridChip}
-                labelStyle={[styles.chipText, liveText.chipText]}
-              />
-            );
-          })}
-        </View>
-      </View>
-
-      <View style={[styles.block, liveText.block]}>
-        <View style={styles.blockHeader}>
-          <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-            <Icon name="warning-outline" role="row" color={t.colors.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Allergens to avoid</Text>
-            <Text style={[settingsStyles.settingSub, live.settingSub]}>Meals and plan suggestions leave these out.</Text>
-          </View>
-        </View>
-        <View style={styles.chipGrid}>
-          {ALLERGENS.map(({ tag, label }) => {
-            const checked = excludedTags.includes(tag);
-            return (
-              <Chip
-                key={tag}
-                label={ALLERGEN_DISPLAY_LABELS[tag] ?? label}
-                selected={checked}
-                onPress={() => toggleAllergen(tag)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked }}
-                accessibilityLabel={label}
-                style={styles.gridChip}
-                labelStyle={[styles.chipText, liveText.chipText]}
-              />
-            );
-          })}
-        </View>
-        <Text maxFontSizeMultiplier={detail.maxFontSizeMultiplier} style={[styles.caption, liveText.caption]}>
-          Volyume filters the foods and meals it knows about. Packaged food data can be incomplete, so always check the label.
-        </Text>
-      </View>
-
-      <View style={[styles.block, liveText.block, styles.lastBlock]}>
-        <View style={styles.blockHeader}>
-          <View style={[settingsStyles.settingIcon, live.settingIcon]}>
-            <Icon name="close-circle-outline" role="row" color={t.colors.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[settingsStyles.settingLabel, live.settingLabel]}>Foods to leave out</Text>
-            <Text style={[settingsStyles.settingSub, live.settingSub]}>Volyume will not suggest these. You can still search for them and log them whenever you like.</Text>
-          </View>
-        </View>
-        {excludedFoods.length > AVOID_LIST_NUDGE_THRESHOLD ? (
-          <Text maxFontSizeMultiplier={detail.maxFontSizeMultiplier} style={[styles.caption, liveText.caption]}>
-            A longer list narrows what Volyume can suggest. Keep it to foods you really won't eat.
-          </Text>
-        ) : null}
-        {excludedFoods.length === 0 ? (
-          <Text maxFontSizeMultiplier={detail.maxFontSizeMultiplier} style={[styles.emptyRow, liveText.emptyRow]}>Nothing here yet. You can leave a food out from any meal plan.</Text>
+  // `sectioned` (the Settings page): each group is the Settings pattern, a muted label above its own panel
+  // with no icon tile (owner order 19 Dec 2026). The meal builder's sheet keeps its one panel with icon heads.
+  const group = (key, title, icon, sub, children, last) => {
+    const body = (
+      <View key={key} style={[styles.block, sectioned ? styles.lastBlock : liveText.block, !sectioned && last && styles.lastBlock]}>
+        {sectioned ? (
+          <Text style={[settingsStyles.settingSub, live.settingSub, styles.groupSub]}>{sub}</Text>
         ) : (
-          excludedFoods.map((foodKey) => {
-            const name = CURATED_FOODS[foodKey]?.name ?? foodKey;
-            return (
-              <View key={foodKey} style={styles.foodRow}>
-                <Text style={[styles.foodName, liveText.foodName]}>{name}</Text>
-                <Chip
-                  label="Remove"
-                  onPress={() => removeFood(foodKey)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Suggest ${name} again`}
-                  style={styles.removeChip}
-                  labelStyle={[styles.removeChipText, liveText.removeChipText]}
-                />
-              </View>
-            );
-          })
+          <View style={styles.blockHeader}>
+            <View style={[settingsStyles.settingIcon, live.settingIcon]}>
+              <Icon name={icon} role="row" color={t.colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[settingsStyles.settingLabel, live.settingLabel]}>{title}</Text>
+              <Text style={[settingsStyles.settingSub, live.settingSub]}>{sub}</Text>
+            </View>
+          </View>
         )}
+        {children}
       </View>
+    );
+    if (!sectioned) return body;
+    return (
+      <View key={key}>
+        <SectionHeader title={title} />
+        <View style={[settingsStyles.section, live.section]}>{body}</View>
+      </View>
+    );
+  };
+
+  const dietBody = (
+    <View style={styles.chipGrid}>
+      {DIET_OPTIONS.map(opt => {
+        const active = diet === opt.value;
+        return (
+          <Chip
+            key={opt.value}
+            label={opt.label}
+            selected={active}
+            onPress={() => { haptics.selection(); setDiet(opt.value); setDietPreference(opt.value); }}
+            accessibilityRole="radio"
+            accessibilityLabel={`Diet preference ${opt.label}`}
+            style={styles.gridChip}
+            labelStyle={[styles.chipText, liveText.chipText]}
+          />
+        );
+      })}
     </View>
   );
+
+  const allergenBody = (
+    <>
+      <View style={styles.chipGrid}>
+        {ALLERGENS.map(({ tag, label }) => {
+          const checked = excludedTags.includes(tag);
+          return (
+            <Chip
+              key={tag}
+              label={ALLERGEN_DISPLAY_LABELS[tag] ?? label}
+              selected={checked}
+              onPress={() => toggleAllergen(tag)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked }}
+              accessibilityLabel={label}
+              style={styles.gridChip}
+              labelStyle={[styles.chipText, liveText.chipText]}
+            />
+          );
+        })}
+      </View>
+      <Text maxFontSizeMultiplier={detail.maxFontSizeMultiplier} style={[styles.caption, liveText.caption]}>
+        Volyume filters the foods and meals it knows about. Packaged food data can be incomplete, so always check the label.
+      </Text>
+    </>
+  );
+
+  const foodsBody = (
+    <>
+      {excludedFoods.length > AVOID_LIST_NUDGE_THRESHOLD ? (
+        <Text maxFontSizeMultiplier={detail.maxFontSizeMultiplier} style={[styles.caption, liveText.caption]}>
+          A longer list narrows what Volyume can suggest. Keep it to foods you really won't eat.
+        </Text>
+      ) : null}
+      {excludedFoods.length === 0 ? (
+        <Text maxFontSizeMultiplier={detail.maxFontSizeMultiplier} style={[styles.emptyRow, liveText.emptyRow]}>Nothing here yet. You can leave a food out from any meal plan.</Text>
+      ) : (
+        excludedFoods.map((foodKey) => {
+          const name = CURATED_FOODS[foodKey]?.name ?? foodKey;
+          return (
+            <View key={foodKey} style={styles.foodRow}>
+              <Text style={[styles.foodName, liveText.foodName]}>{name}</Text>
+              <Chip
+                label="Remove"
+                onPress={() => removeFood(foodKey)}
+                accessibilityRole="button"
+                accessibilityLabel={`Suggest ${name} again`}
+                style={styles.removeChip}
+                labelStyle={[styles.removeChipText, liveText.removeChipText]}
+              />
+            </View>
+          );
+        })
+      )}
+    </>
+  );
+
+  const groups = [
+    group('diet', 'Diet', 'nutrition-outline', 'Filters the meals Volyume suggests and the plans it builds.', dietBody),
+    group('allergens', 'Allergens to avoid', 'warning-outline', 'Meals and plan suggestions leave these out.', allergenBody),
+    group('foods', 'Foods to leave out', 'close-circle-outline', 'Volyume will not suggest these. You can still search for them and log them whenever you like.', foodsBody, true),
+  ];
+  return sectioned ? <View>{groups}</View> : <View style={[settingsStyles.section, live.section]}>{groups}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -217,6 +227,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     marginBottom: spacing.md,
   },
+  groupSub: { marginBottom: spacing.md },
   chipGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

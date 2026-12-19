@@ -567,7 +567,7 @@ describe('MealPlanScreen — Dietary needs row (founder ask 2026-07-09, inline f
     expect(source).toContain("import DietaryPreferencesEditor from '../components/food/DietaryPreferencesEditor';");
     expect(settingsScreenSource).toContain("import DietaryPreferencesEditor from '../components/food/DietaryPreferencesEditor';");
     expect(source).toContain('<DietaryPreferencesEditor />');
-    expect(settingsScreenSource).toContain('<DietaryPreferencesEditor />');
+    expect(settingsScreenSource).toContain('<DietaryPreferencesEditor sectioned />');
     // No more cross-tab jump to Settings from the meal builder for this.
     expect(source).not.toContain("navigateCrossTab(navigation, 'ProfileTab', 'SettingsDietary')");
   });

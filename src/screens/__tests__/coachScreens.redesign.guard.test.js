@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: re-pointed for the composed Coach hero (status, decision line, button and check-in row in one panel) and the shared SectionHeader headings.
+ *
  * Coach screens, redesigned path: source guards (LOC-742 plan Step 8).
  *
  * The plan lists three defects the 2b trace found in today's Coach screens and
@@ -35,7 +37,8 @@ describe('word answers carry no number line (the chips "Yes yes" and "No no")', 
     expect(CHECKIN).toMatch(/import \{ scalePickerOptions, isNumericScale \} from '\.\.\/lib\/checkInChipText';/);
     expect(CHECKIN).toMatch(/const ENERGY_OPTIONS = scalePickerOptions\(/);
     expect(CHECKIN).toMatch(/const EAT_OPTIONS = scalePickerOptions\(/);
-    expect(choices).toMatch(/showValues=\{isNumericScale\(options\)\}/);
+    expect(choices).toMatch(/if \(isNumericScale\(options\)\)/);
+    expect(choices).toMatch(/showValues/);
     expect(CHECKIN).not.toMatch(/wordOnly/);
   });
   test('the stored values and the clear-on-second-tap are untouched', () => {

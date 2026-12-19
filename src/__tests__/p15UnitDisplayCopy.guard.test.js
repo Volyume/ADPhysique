@@ -130,7 +130,8 @@ describe('Settings body-weight-unit preference reads "Body weight unit" (P-15)',
   });
 
   test('the body-weight preference label, now on SettingsUnitsScreen, drops the hyphen too (same setting, same defect)', () => {
-    expect(SETTINGS_UNITS).toMatch(/>Body weight<\/Text>/);
+    // RE-ANCHORED (owner order 19 Dec 2026): the label is the section's SectionHeader, drawn above the panel.
+    expect(SETTINGS_UNITS).toMatch(/<SectionHeader title="Body weight" \/>\s*<View style=\{\[styles\.section, live\.section\]\}>/);
     expect(SETTINGS_UNITS).not.toMatch(/Body-weight unit/);
   });
 });

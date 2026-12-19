@@ -57,6 +57,7 @@ const DIFFICULTY_WORDS = ['', 'Very Easy', 'Easy', 'Moderate', 'Hard', 'Brutal']
  */
 export default function RecentSessionCard({
   workout, onPress, onRepeat = null, onOptions = null, stats = null, atMs = null, first = false,
+  swipeA11y = null,
 }) {
   const t = useTheme();
   // D214 (PR-9): the routine's name, else the session's own `name`, else
@@ -81,14 +82,24 @@ export default function RecentSessionCard({
     : `View summary for ${title}`;
   const accessibilityLabel = stats ? `${base}, ${[dateText, ...factParts].filter(Boolean).join(', ')}${hasNotes ? ', has notes' : ''}` : base;
 
+  // The row's swipe actions (Edit, Delete) as accessibility actions too, beside Options (src/components/SwipeActionsRow.js).
+  const a11yActions = [
+    ...(onOptions ? [{ name: 'options', label: `Options for ${title}` }] : []),
+    ...(swipeA11y?.accessibilityActions ?? []),
+  ];
+  const onA11yAction = (e) => {
+    if (onOptions && e?.nativeEvent?.actionName === 'options') { onOptions(); return; }
+    swipeA11y?.onAccessibilityAction?.(e);
+  };
+
   const line = (
     <View style={styles.line}>
       <Press
         label={accessibilityLabel}
         onPress={onPress}
         onLongPress={onOptions || undefined}
-        accessibilityActions={onOptions ? [{ name: 'options', label: `Options for ${title}` }] : undefined}
-        onAccessibilityAction={onOptions ? (e) => { if (e?.nativeEvent?.actionName === 'options') onOptions(); } : undefined}
+        accessibilityActions={a11yActions.length ? a11yActions : undefined}
+        onAccessibilityAction={a11yActions.length ? onA11yAction : undefined}
         style={styles.main}
       >
         <View style={styles.text}>

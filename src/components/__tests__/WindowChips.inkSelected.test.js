@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: a chosen box is a thin 1 px edge (amber in dark, ink in light) with the faint tint and the tick; the old 2 px edge pins are re-pointed.
+ *
  * WindowChips: the ink-selected variant (D214 addendum 9, census 6.2, 6.3, H4).
  *
  * Plan 7.0 rule 3 is "amber never on a fact; one amber per screen, on the thing
@@ -67,9 +69,9 @@ describe('the default is unchanged: the selected chip is the Chip\'s own primary
   test('selected: ink label, panel fill, 2 px ink edge (live theme)', () => {
     const selected = chips(render({}))[1];
     expect(labelStyle(selected).color).toBe(live.primary);
-    expect(chipStyle(selected).backgroundColor).toBe(live.surface);
+    expect(chipStyle(selected).backgroundColor).toBe(live.markerTint);
     expect(chipStyle(selected).borderColor).toBe(live.primary);
-    expect(chipStyle(selected).borderWidth).toBe(2);
+    expect(chipStyle(selected).borderWidth).toBe(1);
     // Flag on: that primary is ink, and the retired amber is nowhere on the chip.
     expect(live.primary).toBe(live.textPrimary);
     expect(labelStyle(selected).color).not.toBe(RETIRED.primary);

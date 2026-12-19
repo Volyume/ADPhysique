@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: re-pointed, the Apply and Keep as is buttons are drawn by AdjustmentActions under the panel (same handlers, states and labels).
+ *
  * coachOutputApplyAll.test.js
  *
  * LOC-876 s5 (F-071, F-072, F-121; owner answer 11 Dec 2026: "One combined
@@ -176,8 +178,8 @@ describe('F-071: what the screen offers is what is waiting, and every offer can 
   });
   test('the screen draws "Keep as is" beside the training, recovery week and diet break Apply', () => {
     const SCREEN = require('fs').readFileSync(require('path').resolve(__dirname, '../../screens/CoachOutputScreen.js'), 'utf8');
-    expect(SCREEN).toMatch(/onDecline=\{applyable \? onDecline : undefined\}/);
-    expect(SCREEN).toMatch(/onDecline=\{canApply && !deloadApplied && !deloadDeclined \? onDeclineDeload : undefined\}/);
+    expect(SCREEN).toMatch(/onDecline: applyable \? onDecline : undefined,/);
+    expect(SCREEN).toMatch(/onDecline: canApply && !deloadApplied && !deloadDeclined \? onDeclineDeload : undefined,/);
     expect(SCREEN).toMatch(/accessibilityLabel="Keep as is, do not set maintenance calories"/);
     expect(SCREEN).toMatch(/onDecline=\{rowDecline\('training', 'training'\)\}/);
     expect(SCREEN).toMatch(/onDeclineDeload=\{rowDecline\('deload', 'training'\)\}/);

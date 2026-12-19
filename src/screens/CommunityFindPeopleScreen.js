@@ -27,7 +27,7 @@ import { FlashList } from '@shopify/flash-list';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import SearchBar from '../components/SearchBar';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import EntryRow from '../components/community/EntryRow';
 import Band, { BandGap } from '../components/community/Band';

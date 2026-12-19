@@ -24,7 +24,10 @@ export default function SectionHeader({ title, trailing, flush = false }) {
   const gutter = flush || inPage ? 0 : t.screenPadding;
   return (
     <View style={[styles.wrap, { paddingHorizontal: gutter }]}>
+      {/* A group of rows or settings takes the Settings label (the muted eyebrow); only a heading with its own
+          link keeps the section title, since the group label takes no link (owner order 19 Dec 2026). */}
       <SharedSectionHeader
+        variant={trailing ? 'section' : 'group'}
         title={title}
         linkLabel={trailing ? trailing.label : undefined}
         onLinkPress={trailing ? trailing.onPress : undefined}
@@ -38,7 +41,7 @@ const styles = StyleSheet.create({
   wrap: {
     justifyContent: 'center',
     minHeight: SECTION_HEADER_HEIGHT,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
+    paddingTop: spacing.xs,
+    paddingBottom: 0,
   },
 });

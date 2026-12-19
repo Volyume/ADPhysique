@@ -146,7 +146,6 @@ export default function SnapshotsScreen() {
               icon="time-outline"
               label={snap.label}
               sub={formatSize(snap.sizeBytes)}
-              destructive
               onPress={() => handleRestore(snap)}
             />
           ))

@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: re-pointed for the composed Coach hero (status, decision line, button and check-in row in one panel) and the shared SectionHeader headings.
+ *
  * F-123 (LOC-876, owner s6): every user-facing safety control (Goal lock,
  * Wellbeing check, Calmer coaching) sits together in the ungated Safety
  * checks section. The section stays tier-blind and is never conditional;
@@ -8,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'YouScreen.js'), 'utf8');
-const start = src.indexOf('>Safety checks</SectionLabel>');
+const start = src.indexOf('title="Safety checks" />');
 const end = src.indexOf('</View>', start);
 const section = src.slice(start, end);
 

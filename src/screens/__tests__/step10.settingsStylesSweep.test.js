@@ -72,12 +72,20 @@ function liveStyles() {
   render(<Probe />);
   return live;
 }
+// Owner order 19 Dec 2026: a chosen box (Chip) is the thin amber edge over the barest amber wash, from
+// styles/selected.js. That one pair, edge AND wash together, is the sanctioned selected grammar, not a stale
+// amber chip; any other amber fill, or an amber fill without the matching edge, is still flagged.
+const SELECTED_BOX = require('../../styles/selected').selectedChoice(
+  require('../../styles/theme').resolveTheme({ redesign: true, theme: 'dark' }), true,
+).box;
+const isSelectedBox = (st) => st.backgroundColor === SELECTED_BOX.backgroundColor && st.borderColor === SELECTED_BOX.borderColor;
 const staleColours = (r) => {
   const bad = [];
   r.root.findAll((n) => typeof n.type === 'string').forEach((n) => {
     const st = mergeStyle(n.props.style);
     // A node that is not displayed draws nothing, whatever its static fill is.
     if (st.display === 'none') return;
+    if (isSelectedBox(st)) return;
     COLOUR_KEYS.forEach((k) => {
       if (typeof st[k] === 'string' && (AMBER.test(st[k]) || DARK_RULE.test(st[k]))) bad.push(`${k}: ${st[k]}`);
     });
@@ -143,5 +151,8 @@ describe('Profile and Dietary needs with the redesign on', () => {
   test('DietaryPreferencesEditor draws no amber chip and no dark rule', async () => {
     const r = await mount(<DietaryPreferencesEditor />);
     expect(staleColours(r)).toEqual([]);
+    // The one amber on the page is the chosen diet's box, drawn in the shared selected grammar.
+    const chosen = r.root.findAll((n) => typeof n.type === 'string' && isSelectedBox(mergeStyle(n.props.style)));
+    expect(chosen.length).toBeGreaterThanOrEqual(1);
   });
 });

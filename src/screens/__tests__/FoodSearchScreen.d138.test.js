@@ -32,7 +32,18 @@ jest.mock('../../lib/observability', () => ({ audit: jest.fn() }));
 
 let capturedListProps = null;
 jest.mock('@shopify/flash-list', () => ({
-  FlashList: (props) => { capturedListProps = props; return null; },
+  // The row sits inside SwipeActionsRow (a swipe wrapper that adds no behaviour of its own): the tests read the row itself.
+  FlashList: (props) => {
+    capturedListProps = {
+      ...props,
+      rawRenderItem: props.renderItem,
+      renderItem: props.renderItem && ((info) => {
+        const el = props.renderItem(info);
+        return el && el.props && Array.isArray(el.props.actions) && el.props.children && !Array.isArray(el.props.children) ? el.props.children : el;
+      }),
+    };
+    return null;
+  },
 }));
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -217,7 +228,7 @@ describe('D138 item 2: the plate bar names the fastest path plainly', () => {
   test('reads "N to log", keeping the tap-to-review affordance', async () => {
     const nav = makeNav();
     let tree;
-    await act(async () => { tree = create(<FoodSearchScreen navigation={nav} route={{ params: { mealSlot: 'snack', entryDate: '2026-09-01' } }} />); });
+    await act(async () => { tree = create(<FoodSearchScreen navigation={nav} route={{ params: { mealSlot: 'snack', entryDate: '2026-09-01', initialTab: 'custom' } }} />); });
     await flush();
 
     // Drive a plate item through the real addToPlate path via the captured
@@ -255,6 +266,28 @@ describe('D138 item 6: a custom food is editable from the More tab', () => {
 
     expect(typeof row.props.onEdit).toBe('function');
     row.props.onEdit();
+    expect(nav.navigate).toHaveBeenCalledWith('AddCustomFood', {
+      mealSlot: 'snack', entryDate: '2026-09-01', editFoodId: 'cf-1',
+    });
+  });
+
+  // The swipe is a faster route to the row's own "+" and pencil. The pan itself is unproven until run on a device.
+  test('swipe actions on a custom row: Add and Edit, the very handlers the row\'s "+" and pencil carry', async () => {
+    const nav = makeNav();
+    await act(async () => {
+      create(<FoodSearchScreen navigation={nav} route={{ params: { mealSlot: 'snack', entryDate: '2026-09-01', initialTab: 'custom' } }} />);
+    });
+    await flush();
+
+    const item = { type: 'row', key: 'custom-custom:cf-1', food: {
+      food_ref: 'custom:cf-1', id: 'cf-1', name: 'My chilli', source: 'custom', kcal_100g: 120,
+    } };
+    const wrapper = capturedListProps.rawRenderItem({ item });
+    expect(wrapper.props.fullSwipeKey).toBeUndefined();
+    expect(wrapper.props.actions.map((a) => a.key)).toEqual(['add', 'edit']);
+    const row = capturedListProps.renderItem({ item });
+    expect(row.props.swipeA11y.accessibilityActions.map((a) => a.name)).toEqual(['add', 'edit']);
+    wrapper.props.actions[1].onPress();
     expect(nav.navigate).toHaveBeenCalledWith('AddCustomFood', {
       mealSlot: 'snack', entryDate: '2026-09-01', editFoodId: 'cf-1',
     });
@@ -300,9 +333,12 @@ describe('recipe pick mode: Add custom food carries the pick mode', () => {
       create(<FoodSearchScreen navigation={nav} route={{ params }} />);
     });
     await flush();
-    const cta = capturedListProps.renderItem({ item: {
+    // Owner order 19 Dec 2026 overturns the boxless rows: the first cta draws the whole run in one NavGroup panel,
+    // so the "Add custom food" row is the first NavRow child of that panel.
+    const panel = capturedListProps.renderItem({ item: {
       type: 'cta', key: 'cta-new-custom', label: 'Add custom food', icon: 'add-circle-outline', action: 'custom',
     } });
+    const cta = [].concat(panel.props.children)[0];
     await act(async () => { cta.props.onPress(); });
     return nav;
   }

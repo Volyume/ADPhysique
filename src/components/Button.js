@@ -91,9 +91,11 @@ function buildVariants(c) {
 // glyph sits inside the charcoal fill only, where it clears 8.5:1. A
 // destructive button keeps the status red: the design defines no other alarm
 // colour (open point, see the step report).
-function buildRedesignVariants(c) {
+function buildRedesignVariants(c, quietDisabled = false) {
   const fill = c.primaryFill; // charcoal in the redesign palette
-  const filled = { bg: fill, fg: c.onPrimary, border: 'transparent', iconFg: c.markerOnPrimary ?? c.marker };
+  const filled = quietDisabled
+    ? { bg: c.surface3, fg: c.textSecondary, border: 'transparent', iconFg: c.textSecondary }
+    : { bg: fill, fg: c.onPrimary, border: 'transparent', iconFg: c.markerOnPrimary ?? c.marker };
   const outlined = { bg: c.background, fg: c.textPrimary, border: c.border, iconFg: c.textPrimary };
   return {
     emphatic: filled,
@@ -176,7 +178,10 @@ export default function Button({
 }) {
   const t = useTheme();
   const redesign = !!t.redesign;
-  const VARIANTS = redesign ? buildRedesignVariants(t.colors) : buildVariants(t.colors);
+  // Owner order 19 Dec 2026: a disabled FILLED button (primary, emphatic) is not the cream fill at half opacity (muddy),
+  // it is the quiet track surface with the muted ink: same radius and height as enabled, label 4.5:1 or better.
+  const quietDisabled = redesign && disabled && !loading && (state === undefined || state === 'idle');
+  const VARIANTS = redesign ? buildRedesignVariants(t.colors, quietDisabled) : buildVariants(t.colors);
   const SIZES = buildSizes(t.fontSize);
   const v = VARIANTS[variant] || VARIANTS.primary;
   const s = SIZES[size] || SIZES.md;
@@ -349,7 +354,10 @@ export default function Button({
         // 52 tall like the approved main button; a compact one keeps its own
         // height and grows its TOUCH area to 48/44 through hitSlop (S3).
         redesign && { borderRadius: redesignTokens.round.button, minHeight: size === 'sm' ? 36 : 52 },
-        isDisabled && phase === 'idle' && styles.disabled,
+        // A fit-content button never grows past its parent: a long label wraps inside it (the row above
+        // may shrink) instead of the button running off the right edge at large text or 360 wide.
+        redesign && !fullWidth && { maxWidth: '100%' },
+        isDisabled && phase === 'idle' && !(quietDisabled && (v === VARIANTS.primary || v === VARIANTS.emphatic)) && styles.disabled,
         style,
       ]}
     >

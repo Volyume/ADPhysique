@@ -81,7 +81,7 @@ jest.mock('../../lib/food/db', () => ({
 }));
 jest.mock('../../lib/food/sources/localCache', () => ({ resolveFoodRef: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
-jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() }));
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn(), press: jest.fn() }));
 
 import MyRecipesScreen from '../MyRecipesScreen';
 import { ICON_ROLES } from '../../components/Icon';
@@ -201,6 +201,30 @@ describe('MyRecipesScreen failures are full sentences with a logged cause (D230 
 
     expect(logError).toHaveBeenCalledWith('MyRecipes.deleteRecipe', expect.any(Error), { hasId: true });
     expect(mockToastShow).toHaveBeenCalledWith('That recipe was not deleted. Try again in a moment.', { variant: 'error' });
+  });
+});
+
+// The swipe is a faster route to the row's own Edit and Delete buttons. The pan itself is unproven until run on a device.
+describe('MyRecipesScreen swipe actions', () => {
+  test('Edit and Delete run the same handlers as the row buttons; Delete still confirms and there is no full swipe', async () => {
+    const { nav, tree } = await mount();
+    const sw = tree.root.findAll((n) => n.type === 'Swipeable')[0];
+    expect(sw).toBeTruthy();
+    let actions;
+    await act(async () => { actions = create(<>{sw.props.renderRightActions({}, { addListener: () => 'id', removeListener: () => {} })}</>); });
+    const press = (id) => actions.root.findAll((n) => n.props?.testID === id && typeof n.props.onPress === 'function')[0];
+
+    await act(async () => { byLabel(tree, 'Edit Chilli').props.onPress(); });
+    const viaButton = nav.navigate.mock.calls.slice();
+    nav.navigate.mockClear();
+    await act(async () => { press('volyume-swipe-edit').props.onPress(); });
+    expect(nav.navigate.mock.calls).toEqual(viaButton);
+
+    await act(async () => { press('volyume-swipe-delete').props.onPress(); });
+    expect(deleteRecipe).not.toHaveBeenCalled();
+    expect(appAlert).toHaveBeenCalledWith('Delete "Chilli"?', expect.any(String), expect.any(Array));
+    // Every swipe action is an accessibility action on the Log row.
+    expect(byLabel(tree, 'Log Chilli').props.accessibilityActions.map((a) => a.name)).toEqual(['edit', 'delete']);
   });
 });
 

@@ -53,12 +53,13 @@ import { useFocusEffect } from '@react-navigation/native';
 // pull-to-refresh, an empty state); the list underneath recycles.
 import { FlashList } from '@shopify/flash-list';
 import BackHeader from '../components/BackHeader';
+import { PageHeader, usePageSide } from '../components/Page';
 import ClampedName from '../components/ClampedName';
 import { profileIdentity } from '../lib/community/hubDisplay';
 import BottomSheet from '../components/BottomSheet';
 import ModalHeader from '../components/ModalHeader';
 import Button from '../components/Button';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import { Skeleton } from '../components/Skeleton';
 import SkeletonPostRow from '../components/community/SkeletonPostRow';
 import SectionHeader from '../components/community/SectionHeader';
@@ -120,6 +121,7 @@ async function findInMyBlocked({ handle, userId }) {
 
 export default function CommunityProfileScreen({ navigation, route }) {
   const t = useTheme();
+  const side = usePageSide();
   const toast = useToast();
   const { me } = useCommunityMe();
   // The deep link carries `h` (volyume://u/?h=handle); the in-app routes
@@ -444,11 +446,10 @@ export default function CommunityProfileScreen({ navigation, route }) {
       </View>
 
       {isMe ? (
-        <View style={styles.actions}>
+        <View style={styles.actionsStack}>
           <Button
             variant="primary"
-            size="sm"
-            fullWidth={false}
+            size="lg"
             title="Edit profile"
             icon="create-outline"
             onPress={() => navigation.navigate('CommunityEditProfile')}
@@ -456,8 +457,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
           />
           <Button
             variant="secondary"
-            size="sm"
-            fullWidth={false}
+            size="lg"
             title="Share link"
             onPress={async () => {
               try { await Share.share({ message: profileUrl(card.handle) }); }
@@ -604,6 +604,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
+      <PageHeader>
       <BackHeader title={card && !t.redesign ? `@${card.handle}` : 'Profile'} right={headerRight} />
       <FlashList
         data={listData}
@@ -624,7 +625,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
         )}
         ListHeaderComponent={hero}
         ListEmptyComponent={empty}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingHorizontal: side }]}
         onEndReachedThreshold={0.4}
         onEndReached={() => { /* the profile read returns the latest 20; there is no deeper page */ }}
         refreshControl={(
@@ -639,6 +640,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
           />
         )}
       />
+      </PageHeader>
 
       <ProfileMenuSheet
         visible={menuOpen}
@@ -717,6 +719,8 @@ const styles = StyleSheet.create({
   heroBody: { flex: 1, gap: spacing.xxs },
   counts: { flexDirection: 'row', gap: spacing.lg },
   count: { minHeight: touchTarget.minimum, textAlignVertical: 'center', lineHeight: touchTarget.minimum },
+  // The one main action spans the page, the quieter one under it (owner order 19 Dec 2026).
+  actionsStack: { gap: spacing.sm, alignSelf: 'stretch' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   loading: { paddingVertical: spacing.xxl, alignItems: 'center' },
   skeletonHero: {

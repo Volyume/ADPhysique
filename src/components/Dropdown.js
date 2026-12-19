@@ -133,14 +133,15 @@ function buildLiveStyles(t) {
   // not a boxed control: no fill, no outline, no radius (loc742-samples PlanUpdate, kit Field).
   const hairline = t.redesign ? {
     // The approved field: a muted `detail` label over the value in the `label` role (fieldIdiom), not the legacy caption.
-    fieldLabel: { ...roleText(FIELD_LABEL_ROLE), color: t.colors.textMuted, marginBottom: 0 },
+    // Owner order 19 Dec 2026: one input style. A choice is drawn as the shared TextField is (a label above, a filled
+    // box, the same outline, radius and 50 dp height), not a hairline field beside boxed ones.
+    fieldLabel: { ...roleText(FIELD_LABEL_ROLE), color: t.colors.textMuted, marginBottom: spacing.sm },
     dropdownValue: { ...roleText(FIELD_VALUE_ROLE), color: t.colors.textPrimary },
-    // The same gap under every field as the screens' own field blocks (redesign space.xl).
     dropdownWrap: { marginBottom: redesignTokens.space.xl },
-    dropdownTrigger: { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 0, paddingHorizontal: 0, paddingVertical: 0, paddingTop: redesignTokens.space.xxs, paddingBottom: redesignTokens.space.sm },
-    dropdownTriggerFilled: { borderColor: t.colors.borderSubtle },
-    dropdownTriggerOpen: { borderColor: t.colors.borderSubtle },
-    dropdownList: { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0 },
+    dropdownTrigger: { backgroundColor: t.colors.surface2, borderColor: t.colors.border, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, minHeight: 50 },
+    dropdownTriggerFilled: { borderColor: t.colors.border },
+    dropdownTriggerOpen: { borderColor: withAlpha(t.colors.primary, alpha.strong) },
+    dropdownList: { backgroundColor: t.colors.surface2, borderColor: withAlpha(t.colors.primary, alpha.strong), borderWidth: 1.5, borderTopWidth: 0 },
   } : null;
   const base = {
     fieldLabel: { ...t.type.captionStrong, color: t.colors.textMuted },

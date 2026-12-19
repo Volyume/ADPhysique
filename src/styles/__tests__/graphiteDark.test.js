@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: the chosen box's fill is the barest amber wash (alpha.ghost); the edge stays 1 px in both palettes.
+ *
  * Graphite: the DARK palette of the redesign, the default (owner order 18 Dec 2026, supersedes D1 "light only").
  * Pins: the default and the stale-choice rules, the light table byte-identical to the one shipped before dark
  * existed, every light key present in the dark table, and the same contrast and colour-vision pins the light
@@ -293,8 +295,9 @@ describe('Graphite dark: polish pass tokens (owner polish 18 Dec 2026)', () => {
     const box = selectedChoice(t, true, { horizontal: 12, vertical: 8 }).box;
     expect(box.borderWidth).toBe(1);
     expect(box.borderColor).toBe(c.marker);
-    expect(box.backgroundColor).toBe(c.markerTint);
+    // Owner order 19 Dec 2026: the barest amber wash (alpha.ghost), no heavy brown fill; light keeps a thin ink edge.
+    expect(box.backgroundColor).toBe('rgba(245, 166, 35, 0.08)');
     const light = selectedChoice(resolveTheme({ appearance: 'light' }), true, { horizontal: 12, vertical: 8 }).box;
-    expect(light.borderWidth).toBe(2);
+    expect(light.borderWidth).toBe(1);
   });
 });

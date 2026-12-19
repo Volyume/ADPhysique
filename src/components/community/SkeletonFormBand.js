@@ -47,6 +47,6 @@ export default function SkeletonFormBand({ bands = 3, wells = 2 }) {
 }
 
 const styles = StyleSheet.create({
-  header: { height: HEADER, justifyContent: 'center', paddingHorizontal: spacing.lg },
-  body: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.sm },
+  header: { height: HEADER, justifyContent: 'center' },
+  body: { paddingBottom: spacing.lg, gap: spacing.sm },
 });

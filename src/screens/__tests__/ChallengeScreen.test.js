@@ -239,9 +239,12 @@ test('no rows: the title is Leaderboard and the zero-row line stays', async () =
   expect(none.text()).not.toContain('Top');
 });
 
-test('the board\'s counts footer uses the screen padding token, not a fixed 24 dp', () => {
+// Owner order 19 Dec 2026: the whole screen sits on the one page gutter (the scroller pays `usePageSide()`), so the
+// counts footer pays none of its own: a second gutter put it, and the headings, at 48 dp.
+test('the board\'s counts footer adds no gutter of its own inside the page', () => {
   const src = require('fs').readFileSync(require('path').resolve(__dirname, '..', 'ChallengeScreen.js'), 'utf8');
-  expect(src).toContain('{ paddingHorizontal: t.screenPadding }, t.type.bodySm, secondary]}>{countsLine(');
+  expect(src).toContain('<Text style={[styles.counts, t.type.bodySm, secondary]}>{countsLine(');
+  expect(src).toContain('{ paddingHorizontal: side }');
 });
 
 test('the board lists ten rows, marks you and prints the counts', async () => {

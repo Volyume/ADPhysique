@@ -568,11 +568,39 @@ describe('Copy yesterday (F-279)', () => {
     expect(written.every((e) => e.entryDate === TODAY || e.entry_date === TODAY)).toBe(true);
   });
 
-  test('it is not offered once the day has entries, or when yesterday has none', async () => {
+  test('it is offered on today even once today has entries, but not on another day that has entries, nor when yesterday has none', async () => {
     dayWith({ [TODAY]: [entry({ id: 't1' })], [YDAY]: [yEntry('y1', 'meal_1', 'global:oats')] });
-    expect(byLabel(await mountDiary(), 'Copy everything you ate yesterday into this day')).toHaveLength(0);
+    expect(byLabel(await mountDiary(), 'Copy everything you ate yesterday into this day')).toHaveLength(1);
     dayWith({ [TODAY]: [], [YDAY]: [] });
     expect(byLabel(await mountDiary(), 'Copy everything you ate yesterday into this day')).toHaveLength(0);
+  });
+
+  test('"Copy yesterday" and "Saved meals" sit straight under Log food; Saved meals is a control that opens the saved meals list', async () => {
+    dayWith({ [TODAY]: [], [YDAY]: [yEntry('y1', 'meal_1', 'global:oats')] });
+    const tree = await mountDiary();
+    const saved = tree.root.findAll((n) => n.props?.testID === 'diary-saved-meals' && typeof n.props.onPress === 'function');
+    expect(saved.length).toBeGreaterThan(0);
+    expect(tree.root.findAll((n) => n.props?.testID === 'diary-copy-yesterday').length).toBeGreaterThan(0);
+    const texts = textOf(tree);
+    expect(texts.indexOf('Log food')).toBeLessThan(texts.indexOf('Copy yesterday'));
+    expect(texts.indexOf('Copy yesterday')).toBeLessThan(texts.indexOf('Saved meals'));
+    // Source pin: it goes to the saved meals list for the viewed day and the likely meal.
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'DiaryScreen.js'), 'utf8');
+    expect(src).toMatch(/navigate\('MyMeals', \{ mealSlot: likelyMealSlot, entryDate: selectedDate \}\)/);
+  });
+
+  test('FAULT FIXED: two quick taps on Copy yesterday write the day once, and a later tap works again', async () => {
+    dayWith({ [TODAY]: [], [YDAY]: [yEntry('y1', 'meal_1', 'global:oats'), yEntry('y2', 'meal_2', 'global:rice')] });
+    const tree = await mountDiary();
+    const door = byLabel(tree, 'Copy everything you ate yesterday into this day')[0];
+    await act(async () => { door.props.onPress(); door.props.onPress(); });
+    await flush();
+    expect(logFoodEntries).toHaveBeenCalledTimes(1);
+    // The guard is released once the reload has finished, so a deliberate second copy later is not blocked.
+    const again = byLabel(tree, 'Copy everything you ate yesterday into this day')[0];
+    await act(async () => { again.props.onPress(); });
+    await flush();
+    expect(logFoodEntries).toHaveBeenCalledTimes(2);
   });
 
   test('the per-meal chip stays while yesterday\'s meal has a food today\'s does not, and copies only those foods', async () => {

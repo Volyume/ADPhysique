@@ -223,7 +223,8 @@ describe('every screen with docked bottom controls puts a slot directly above th
     const raw = read('screens/ActiveWorkoutScreen.js');
     const src = strip(raw);
     // LOC-1086: the slot is in the flow of the column under the scroll host; the scroll host holds no slot.
-    expect(src).toMatch(/<\/ScrollView>\s*<\/View>\s*<View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*(?:\{showRestHint[\s\S]*?\) : null\}\s*)?<RestTimer controlsHidden=\{inputOpen\} \/>/);
+    // The scroll host is now wrapped in the exercise-swipe GestureDetector, which closes before the docked column opens.
+    expect(src).toMatch(/<\/ScrollView>\s*<\/View>\s*<\/GestureDetector>\s*<View>\s*<ToastSlot inline navigation=\{navigation\} \/>\s*(?:\{showRestHint[\s\S]*?\) : null\}\s*)?<RestTimer controlsHidden=\{inputOpen\} \/>/);
     expect(src.match(/<ToastSlot/g)).toHaveLength(1);
     expect(src).not.toMatch(/<ToastSlot navigation=\{navigation\} \/>/);
   });

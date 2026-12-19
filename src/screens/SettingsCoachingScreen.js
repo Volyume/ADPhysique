@@ -13,7 +13,7 @@ import { getWellbeingMode, setWellbeingMode } from '../lib/wellbeing';
 import { enforceEnergyChoice } from '../lib/energyChoiceEnforce';
 import { getCycleTracking, setCycleTracking } from '../lib/cyclePrefs';
 import { deleteUserPref, setUserPref } from '../lib/sync';
-import { SettingsPage, SettingRow, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
+import { SettingsPage, SettingRow, SectionHeader, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
 import SettingsChoice from '../components/SettingsChoice';
 import ScalePicker from '../components/ScalePicker';
 import Type from '../components/Type';
@@ -136,6 +136,7 @@ export default function SettingsCoachingScreen() {
 
   return (
     <SettingsPage title="Coaching">
+      <SectionHeader title="Calmer coaching" />
       <View style={[settingsStyles.section, live.section]}>
         {/* W-3 / W-4 (D96, wording only): the row was described in nine
             words for a mode that changes behaviour on a dozen surfaces, and
@@ -175,6 +176,9 @@ export default function SettingsCoachingScreen() {
             </Type>
           ))}
         </View>
+      </View>
+      <SectionHeader title="Session readiness" />
+      <View style={[settingsStyles.section, live.section]}>
         <SettingRow
           icon={ICON_MEANING.readiness}
           label="Questions before a session"
@@ -206,6 +210,9 @@ export default function SettingsCoachingScreen() {
             />
           }
         />
+      </View>
+      <SectionHeader title="Coaching preferences" />
+      <View style={[settingsStyles.section, live.section]}>
         {/* C1: coaching tone register. Same facts, same decisions, same
             honesty rules in every tone; only the prose shape changes.
             Safety copy is identical whatever is chosen. F-087: plain option

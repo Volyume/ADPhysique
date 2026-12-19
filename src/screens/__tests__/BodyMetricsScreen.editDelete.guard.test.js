@@ -92,7 +92,9 @@ describe('BodyMetricsScreen edit/delete (D16 NAV-2) source guard', () => {
 
   test('BM-49: one tappable row opens the entry; no bordered icon pair on any row', () => {
     expect(source).toMatch(/onPress=\{\(\) => openEdit\(entry\)\}/);
-    expect(source).not.toMatch(/pencil-outline|trash-outline|historyActionBtn|historyActions/);
+    // The swipe's own bin icon (SwipeActionsRow buttons, drawn only on a swipe) is the one allowed use of it.
+    const withoutSwipe = source.replace(/key: 'delete', label: 'Delete entry', shortLabel: 'Delete', icon: 'trash-outline'/, '');
+    expect(withoutSwipe).not.toMatch(/pencil-outline|trash-outline|historyActionBtn|historyActions/);
     // edit and delete live inside the entry, in place of the row
     expect(source).toMatch(/formMode === 'edit' && editingEntry\?\.id === entry\.id/);
     expect(source).toMatch(/onPress=\{\(\) => confirmDelete\(editingEntry\)\}/);
@@ -112,5 +114,21 @@ describe('BodyMetricsScreen edit/delete (D16 NAV-2) source guard', () => {
   test('"Show earlier weeks" pages the history eight weeks at a time', () => {
     expect(source).toMatch(/title="Show earlier weeks"/);
     expect(source).toMatch(/historyWeeks \+ HISTORY_PAGE_WEEKS/);
+  });
+});
+
+describe('BodyMetricsScreen weigh-in swipe (owner order 19 Dec 2026)', () => {
+  const body = fnBody(source, '  function renderHistoryRow(entry, index) {');
+  test('Edit and Delete swipe to the row\'s own routes; Delete keeps its confirm, so there is no full swipe', () => {
+    expect(body).toMatch(/key: 'edit'.*onPress: \(\) => openEdit\(entry\)/);
+    expect(body).toMatch(/key: 'delete'.*destructive: true, onPress: \(\) => confirmDelete\(entry\)/);
+    expect(body).not.toMatch(/fullSwipeKey/);
+  });
+  test('weight screen: the swipe is silent, and the row\'s own content and tap are unchanged', () => {
+    expect(body).toMatch(/haptic=\{false\}/);
+    expect(body).toMatch(/label=\{title\}\s*detail=\{detail\}\s*detail2=\{note\}\s*onPress=\{\(\) => openEdit\(entry\)\}/);
+    expect(body).toMatch(/accessibilityActions=\{accessibilityActions\}/);
+    // No calm or ED branch was added to the row: History's visibility stays policy.show.history.
+    expect(body.replace(/^\s*\/\/.*$/gm, '')).not.toMatch(/policy|edFlag|calm/);
   });
 });

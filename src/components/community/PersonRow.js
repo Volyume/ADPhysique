@@ -145,7 +145,7 @@ export default function PersonRow({
       accessible={trailing ? false : undefined}
       style={isOwn && !inPage ? [inBand ? null : styles.own, { backgroundColor: withAlpha(t.colors.textPrimary, alpha.ghost) }] : null}
     >
-      <View style={[styles.row, inBand && styles.inBand, inBand && { paddingHorizontal: t.screenPadding }]}>
+      <View style={[styles.row, inBand && styles.inBand, inBand && { paddingHorizontal: inPage ? 0 : t.screenPadding }]}>
         <View
           style={styles.group}
           accessible={trailing ? true : undefined}

@@ -133,6 +133,7 @@ const AMBER_COUNTS = [
   ['PresenceBand.js', 0],
   ['ChallengeSheet.js', 0],
   ['ProgressStrip.js', 1], // the tallest of the eight weekly-history bars
+  ['QuietEmpty.js', 0], // owner order 19 Dec 2026: a quiet title and muted line, the button carries its own colour
   ['ReportSheet.js', 0],
   ['SectionHeader.js', 0], // D221 V2: no amber in a section header
   ['SkeletonPostRow.js', 0], // a placeholder carries no colour of its own

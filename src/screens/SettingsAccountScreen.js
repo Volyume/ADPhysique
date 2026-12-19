@@ -71,7 +71,6 @@ export default function SettingsAccountScreen({ navigation }) {
           icon="log-out-outline"
           label={backingUp ? 'Backing up...' : signingOut ? 'Signing out...' : 'Sign out'}
           sub={signOutNote === undefined ? 'Ends this session.' : (signOutNote ?? 'Ends this session after your local data is safe.')}
-          destructive
           onPress={signingOut || backingUp ? undefined : handleSignOut}
         />
         <SettingRow

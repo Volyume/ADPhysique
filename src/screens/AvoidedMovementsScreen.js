@@ -24,7 +24,7 @@ import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
-import EmptyState from '../components/EmptyState';
+import QuietEmpty from '../components/QuietEmpty';
 import {
   SettingRow, settingsStyles, useSettingsStyles,
 } from '../components/SettingsPrimitives';
@@ -167,7 +167,7 @@ export default function AvoidedMovementsScreen({ navigation }) {
             <Skeleton height={64} radius={radius.lg} />
           </>
         ) : rows.length === 0 ? (
-          <EmptyState
+          <QuietEmpty
             icon="shield-checkmark-outline"
             title="Nothing avoided"
             text="Movements you choose to leave out show up here, and you can allow them again any time."

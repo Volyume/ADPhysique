@@ -1,4 +1,6 @@
 /**
+ * Owner order 19 Dec 2026: re-pointed for the decision panel's label above the panel and its buttons under it.
+ *
  * CoachOutputScreen.redesign.guard.test.js
  *
  * D206, the founder's orders of 2026-09-26 on the Coaching decision
@@ -77,7 +79,8 @@ describe('one loud line', () => {
     // RE-PINNED (LOC-866, F-135): there is no h2 (or h3) style on the screen any more; the decision
     // title is Type role "section" (18 semibold) in the panel, and every other title is the same role.
     expect(CODE).not.toMatch(/type\.h[123]\b|\.\.\.t\.type/);
-    expect(CODE).toMatch(/<Type role="section" accessibilityRole="header">\s*\{heldDecisions && heldDecisions\.length > 0/);
+    expect(CODE).toMatch(/<DecisionPanel\s+title=\{heldDecisions && heldDecisions\.length > 0/);
+    expect(fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'coachOutput', 'CoachOutputCards.js'), 'utf8')).toMatch(/<Type role="section" accessibilityRole="header"/);
   });
 });
 

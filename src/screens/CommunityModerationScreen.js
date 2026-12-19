@@ -38,7 +38,7 @@ import ModalHeader from '../components/ModalHeader';
 import PressableCard from '../components/PressableCard';
 import Chip from '../components/Chip';
 import Button from '../components/Button';
-import EmptyState from '../components/EmptyState';
+import EmptyState from '../components/community/QuietEmpty';
 import Band, { BandGap } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
 import SkeletonReportRow from '../components/community/SkeletonReportRow';

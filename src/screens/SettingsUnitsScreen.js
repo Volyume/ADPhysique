@@ -3,9 +3,9 @@ import Text from '../components/Text';
 import { useShallow } from 'zustand/react/shallow';
 import { useEffect } from 'react';
 import useAppStore from '../store/useAppStore';
-import { spacing, radius, type } from '../styles/theme';
+import { spacing, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { SettingsPage, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
+import { SettingsPage, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import Chip from '../components/Chip';
 import * as haptics from '../lib/haptics';
 
@@ -55,16 +55,15 @@ export default function SettingsUnitsScreen() {
   const t = useTheme();
   const live = useSettingsStyles();
   const liveText = {
-    title: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     sub: { ...t.type.bodySm, color: t.colors.textMuted },
     segment: { backgroundColor: t.colors.surface2 },
   };
 
   return (
     <SettingsPage title="Units">
+      <SectionHeader title="Body weight" />
       <View style={[styles.section, live.section]}>
         <View style={local.block}>
-          <Text style={[local.title, liveText.title]}>Body weight</Text>
           <Text style={[local.sub, liveText.sub]}>
             How your own body weight is shown.
           </Text>
@@ -88,9 +87,9 @@ export default function SettingsUnitsScreen() {
         </View>
       </View>
 
+      <SectionHeader title="Gym weights" />
       <View style={[styles.section, live.section]}>
         <View style={local.block}>
-          <Text style={[local.title, liveText.title]}>Gym weights</Text>
           <Text style={[local.sub, liveText.sub]}>
             The weights you lift and log. This is separate from body weight.
           </Text>
@@ -114,9 +113,9 @@ export default function SettingsUnitsScreen() {
         </View>
       </View>
 
+      <SectionHeader title="Energy" />
       <View style={[styles.section, live.section]}>
         <View style={local.block}>
-          <Text style={[local.title, liveText.title]}>Energy</Text>
           <Text style={[local.sub, liveText.sub]}>
             How food energy is shown. kJ (kilojoules) matches the energy on EU food labels. This changes the
             display only. Your targets and coaching stay the same.
@@ -147,7 +146,6 @@ export default function SettingsUnitsScreen() {
 // F-044 (LOC-870): inner padding, the same spacing.lg block the Your data screen uses.
 const local = StyleSheet.create({
   block: { padding: spacing.lg },
-  title: { ...type.bodyStrong, marginBottom: spacing.xs },
   sub: { marginBottom: spacing.md },
   segment: { flexDirection: 'row', borderRadius: radius.md, padding: spacing.xxs, gap: spacing.xxs },
   segChip: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', borderRadius: radius.sm },

@@ -23,7 +23,7 @@ import { getPlanDays, planEquipmentAllows, scorePlanRecommendation } from '../li
 import { SkeletonCard } from '../components/Skeleton';
 import SearchBar from '../components/SearchBar';
 import Card from '../components/Card';
-import { NavRow } from '../components/NavRow';
+import { NavRow, NavGroup } from '../components/NavRow';
 import ChoiceSheet from '../components/ChoiceSheet';
 import SectionHeader from '../components/SectionHeader';
 import EmptyState from '../components/EmptyState';
@@ -510,6 +510,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
         />
         <NavRow
           first
+          inPanel
           label="Collections"
           sub={activeCollectionLabel}
           onPress={() => setCollectionSheet(true)}
@@ -517,6 +518,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
         />
         {showDivisionRow ? (
           <NavRow
+            inPanel
             label="Division"
             sub={selectedDivisionLabel}
             onPress={() => setDivisionSheet(true)}
@@ -538,26 +540,30 @@ export default function PlanLibraryScreen({ navigation, route }) {
           <>
             {/* The approved plain row (LOC-1117, R228/R233): no card, no icon disc; the whole row opens the quiz. */}
             {showQuizBanner ? (
-            <NavRow
-              first
-              label="Not sure where to start?"
-              sub="Answer two quick questions and your coach will point you to the right plan."
-              onPress={openQuiz}
-              accessibilityLabel="Not sure where to start? Answer two quick questions for a plan suggestion"
-            />
+            <NavGroup>
+              <NavRow
+                first
+                label="Not sure where to start?"
+                sub="Answer two quick questions and your coach will point you to the right plan."
+                onPress={openQuiz}
+                accessibilityLabel="Not sure where to start? Answer two quick questions for a plan suggestion"
+              />
+            </NavGroup>
             ) : null}
             {showYourPlans ? (
               <>
                 <SectionHeader title="Your plans" style={styles.sectionGap} />
-                {[yourPlans.active, ...yourPlans.previous].filter(Boolean).map((p, i) => (
-                  <NavRow
-                    key={`mine-${p.id}`}
-                    first={i === 0}
-                    label={planHeadingName(p.name)}
-                    sub={yourPlans.active && p.id === yourPlans.active.id ? 'Active' : 'Previous'}
-                    onPress={() => navigation.navigate('PlanDetail', { planId: p.id, isLibrary: false })}
-                  />
-                ))}
+                <NavGroup style={styles.panelUnderHead}>
+                  {[yourPlans.active, ...yourPlans.previous].filter(Boolean).map((p, i) => (
+                    <NavRow
+                      key={`mine-${p.id}`}
+                      first={i === 0}
+                      label={planHeadingName(p.name)}
+                      sub={yourPlans.active && p.id === yourPlans.active.id ? 'Active' : 'Previous'}
+                      onPress={() => navigation.navigate('PlanDetail', { planId: p.id, isLibrary: false })}
+                    />
+                  ))}
+                </NavGroup>
                 <SectionHeader title="Library" style={styles.sectionGap} />
               </>
             ) : null}
@@ -827,6 +833,7 @@ const styles = StyleSheet.create({
   // The section gap Train draws between its sections (PlansScreen content gap): spacing.lg above each heading.
   // The full section gap (redesign space.xl) above "Your plans" and "Library".
   sectionGap: { marginTop: redesignTokens.space.xl },
+  panelUnderHead: { marginTop: redesignTokens.space.headingGap },
   listEmptyWrap: {
     minHeight: 340,
     justifyContent: 'center',

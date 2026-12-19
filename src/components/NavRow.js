@@ -16,7 +16,7 @@
  * type-bearing keys so the row follows a theme change with no restart (the
  * tree's frozen-plus-live pattern).
  */
-import { useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Icon from './Icon';
@@ -38,6 +38,9 @@ import useStackAtLargeText from '../hooks/useStackAtLargeText';
 // FOUNDER DECISION (fully free, no tier split): the `pro` flag (ProBadge +
 // "Part of Pro" accessibility suffix) is retired -- no row on this screen
 // gates on tier any more.
+// True inside a NavGroup: the row then reads the panel's hairline and drops its own first rule.
+const NavGroupContext = createContext(false);
+
 export function NavRow({
   icon, label, sub, onPress, haptic = true,
   // LOC-864 (Train, the approved RowLink): `leading` draws a status mark where the glyph sits, `action` is a subdued
@@ -46,13 +49,17 @@ export function NavRow({
   // hairline, `expanded` marks a row that opens a list in place. An absent `icon` draws no glyph, as the approved Manage programme rows do.
   // `actionKind`: 'button' (default) is an action that does something in place, drawn as the kit's compact outlined
   // button ("Repeat"); 'link' is a word that goes somewhere, drawn as the kit's link with its chevron ("Options").
-  leading, action, onAction, actionKind = 'button', chevron = true, first = false, inPanel = false, expanded,
+  leading, action, onAction, actionKind = 'button', chevron = true, first = false, inPanel: inPanelProp = false, expanded,
   // LOC-866: a spoken name that says more than "label. sub" (a decision row names the week it opens).
   accessibilityLabel,
+  // A row's swipe actions as accessibility actions (src/components/SwipeActionsRow.js); absent, nothing changes.
+  accessibilityActions, onAccessibilityAction,
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const stacked = useStackAtLargeText();
+  const grouped = useContext(NavGroupContext);
+  const inPanel = inPanelProp || grouped;
   // R9 (D70): the house selection() beat on every nav-row tap, added once
   // here so all consumers gain it together (haptics vocabulary rule;
   // navigation taps are never the ED diary-marking exception).
@@ -80,13 +87,13 @@ export function NavRow({
         {chevron && (!action || actionKind === 'button') ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : null}
       </>
     );
-    const rowStyle = [styles.designRow, first ? styles.designRowFirst : { borderTopColor: ruleColour }];
+    const rowStyle = [styles.designRow, grouped && styles.designRowGrouped, first ? styles.designRowFirst : { borderTopColor: ruleColour }];
     if (action) {
       // The action is the row's own sibling control: the body opens the row, the action does the one thing named.
       // LOC-1017 (T1): at large text it drops under the body, at its full width (TextBesideAction, the one switch).
       return (
         <TextBesideAction
-          style={[styles.designRowAction, first ? styles.designRowFirst : { borderTopColor: ruleColour }]}
+          style={[styles.designRowAction, grouped && styles.designRowGrouped, first ? styles.designRowFirst : { borderTopColor: ruleColour }]}
           gap={redesignTokens.space.md - 1}
           action={(
             actionKind === 'link' ? (
@@ -112,6 +119,8 @@ export function NavRow({
             onPress={handlePress}
             accessibilityLabel={accessibilityLabel || (sub ? `${label}. ${sub}` : label)}
             accessibilityState={expanded == null ? undefined : { expanded }}
+            accessibilityActions={accessibilityActions}
+            onAccessibilityAction={onAccessibilityAction}
           >
             {body}
           </PressableCard>
@@ -124,6 +133,8 @@ export function NavRow({
         onPress={handlePress}
         accessibilityLabel={accessibilityLabel || (sub ? `${label}. ${sub}` : label)}
         accessibilityState={expanded == null ? undefined : { expanded }}
+        accessibilityActions={accessibilityActions}
+        onAccessibilityAction={onAccessibilityAction}
       >
         {body}
       </PressableCard>
@@ -152,21 +163,23 @@ export function NavRow({
 /**
  * NavGroup
  *
- * One grouped list for a run of NavRows. Each row used to be its own Card,
- * so a section of four links rendered as four separate surfaces with four
- * borders and four sets of padding -- ten near-identical boxes down the
- * screen, with the athlete's own profile card carrying exactly the same
- * weight as a link to a settings page. Nothing ranked.
- *
- * The rows now share one container and are separated by the hairline the
- * rest of the app uses, which is the same shape Settings has always had
- * (SettingsPrimitives' `section` + SettingRow), so the two nav surfaces
- * finally read as one system. The hero cards above keep the Card treatment
- * and are once again the only card-weight objects on the screen.
+ * One panel for a run of NavRows (owner order, 19 Dec 2026: rows drawn straight
+ * on the page read as loose text, and Train and Coach did not match Settings).
+ * The rows share one surface with the panel radius and are separated by the
+ * panel's hairline: the same shape as a Settings section
+ * (SettingsPrimitives' `section`), so every list of doors in the app is one
+ * system. A row inside reads the panel's rule by itself; each rule is pulled
+ * up by its own width, so the panel clips the one above the first row.
  */
-export function NavGroup({ children }) {
+export function NavGroup({ children, style }) {
   const t = useTheme();
-  if (t.redesign) return <View style={styles.designGroup}>{children}</View>;
+  if (t.redesign) {
+    return (
+      <NavGroupContext.Provider value>
+        <View style={[styles.designGroup, { backgroundColor: t.colors.surface }, style]}>{children}</View>
+      </NavGroupContext.Provider>
+    );
+  }
   return (
     <View style={[styles.navGroup, { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle }]}>
       {children}
@@ -199,8 +212,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   navRowText: { flex: 1, minWidth: 0 },
-  // Redesign: rows on the page, separated by the hairline, no box around them.
-  designGroup: { overflow: 'hidden' },
+  // Redesign: one panel for the run of rows, as a Settings section.
+  designGroup: { overflow: 'hidden', borderRadius: redesignTokens.round.panel, paddingHorizontal: redesignTokens.space.lg },
+  designRowGrouped: { marginTop: -StyleSheet.hairlineWidth },
   designRow: {
     flexDirection: 'row',
     alignItems: 'center',
