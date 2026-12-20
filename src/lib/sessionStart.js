@@ -20,6 +20,7 @@ import { logError } from './errorLog';
 import { markSnapshotStarted } from './routineVersionSnapshot';
 import { computeAndLogSessionAdjustments } from './sessionAdjustments';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
+import { openWorkoutTitle, exerciseNamesOf, rememberedOpenWorkoutName } from './openWorkout';
 
 export const INTENT_PROMPT_OFF_KEY = '@volyume_intent_prompt_off';
 
@@ -122,14 +123,25 @@ export async function commitBlankStart({ userId, startWorkout, openLogger }) {
  * says so and offers to return to it. Returns true when the start is refused.
  * `alert` and `openLive` are passed in so the rule is testable without a screen.
  */
-export function refuseStartWhileLive({ activeWorkout, alert, openLive }) {
+export function refuseStartWhileLive({ activeWorkout, alert, openLive, workoutName }) {
   if (!activeWorkout) return false;
+  // B1 (e): the message names the open workout (the caller's name, else the one Today resolved for this
+  // routine, else the open session's exercises) and "Return to workout" is the one primary action.
+  let title = null;
+  try {
+    // eslint-disable-next-line global-require
+    const st = require('../store/useAppStore').default.getState();
+    title = openWorkoutTitle({
+      routineName: workoutName || rememberedOpenWorkoutName(activeWorkout.routineId),
+      exerciseNames: exerciseNamesOf(st?.workoutExercises),
+    });
+  } catch (_) { title = openWorkoutTitle({ routineName: workoutName || rememberedOpenWorkoutName(activeWorkout.routineId) }); }
   alert(
-    'A workout is already running',
-    'Finish it, or go back to it, before you start another.',
+    title === 'Workout' ? 'Your workout is still open' : `${title} is still open`,
+    'Return to it to finish or discard it before you start another workout.',
     [
-      { text: 'Not now', style: 'cancel' },
       { text: 'Return to workout', onPress: openLive },
+      { text: 'Not now', style: 'cancel' },
     ],
   );
   return true;

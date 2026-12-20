@@ -8,12 +8,11 @@ describe('WorkoutSummaryScreen feedback controls', () => {
     expect(SOURCE).toContain("const values = field === 'jointDiscomfort'");
     expect(SOURCE).toContain('? [0, 1, 2, 3]');
     expect(SOURCE).toContain(': Array.from({ length: max }, (_, i) => i + 1);');
-    // RE-POINTED (LOC-868): each rating value is a kit Chip (48 dp minimum height, its own tick for the
-    // selected one, radio role) in a wrapping row, instead of a hand-sized bordered button with a
-    // hitSlop; the stable values above are unchanged.
-    expect(SOURCE).toMatch(/<Chip\s+key=\{i\}\s+label=\{String\(i\)\}\s+selected=\{value === i\}/);
-    expect(SOURCE).toMatch(/ratingChoices: \{ flexDirection: 'row', flexWrap: 'wrap'/);
-    expect(SOURCE).toContain('accessibilityRole="radio"');
+    // Re-pinned 2026-12-20: usability round one. The values are the kit's ChipRow (equal cells across the panel, radio
+    // role and 48 dp from the kit), each chip speaking its number and its word, with the words for the two ends drawn
+    // under the row so the scale is named before a tap. The stable values above are unchanged.
+    expect(SOURCE).toMatch(/<ChipRow\s+options=\{values\.map\(\(i\) => \(\{ value: i, label: String\(i\), accessibilityLabel: labels\?\.\[i\] \? `\$\{i\}, \$\{labels\[i\]\}` : String\(i\) \}\)\)\}\s+value=\{value\}\s+onChange=\{onChange\}/);
+    expect(SOURCE).toMatch(/ratingEnds: \{ flexDirection: 'row', justifyContent: 'space-between'/);
   });
 
   // RE-POINTED (LOC-868): the footer is the approved frame's two stacked full-width actions: "Done" the

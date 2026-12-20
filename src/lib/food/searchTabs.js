@@ -17,11 +17,17 @@
 // stays 'custom' (state, telemetry and empty-copy keys are unchanged).
 // D230 R15 (food level-up 2026-10-16): "Frequents" is not a word people use;
 // the tab reads "Often". The key stays 'frequents' for the same reason.
+// Usability round one (2026-12-20, N-003, lead ruling): the tabs say what they hold. Same five keys, same order,
+// same behaviour; only two labels change. 'frequents' reads "Most eaten" (it ranks by how often the food is logged).
+// 'suggested' reads "Fits today" because that is what it does: it ranks curated meals and the person's own foods by
+// how well they fit ONE meal's share of the targets still left today (mealSuggest.rankSuggestions: remaining macros
+// divided by the meals still to come, protein first, kcal not overshot). It is not a "suggestion" in the loose sense.
+// The empty-state copy and telemetry keep the keys, which did not change.
 export const SEARCH_TABS = [
   { key: 'recents', label: 'Recent' },
-  { key: 'suggested', label: 'Suggested' },
+  { key: 'suggested', label: 'Fits today' },
   { key: 'favourites', label: 'Favourites' },
-  { key: 'frequents', label: 'Often' },
+  { key: 'frequents', label: 'Most eaten' },
   { key: 'custom', label: 'My foods' },
 ];
 

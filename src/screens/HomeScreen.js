@@ -76,10 +76,14 @@ import { decisionChangeState } from '../lib/coachOutput/applyAll';
 import { BODY_WEIGHT_MIN_KG, BODY_WEIGHT_MAX_KG, BODY_WEIGHT_RANGE_MESSAGE } from '../lib/bodyMetricValidate';
 import { commitBlankStart } from '../lib/sessionStart';
 import {
+  openWorkoutTitle, exerciseNamesOf, countLoggedSets, setsLoggedLine, startedLine,
+  rememberOpenWorkoutName,
+} from '../lib/openWorkout';
+import {
   getAllWorkouts, getWorkoutSetsSince, getActivePlan, getRoutinesForPlan,
   recordSessionResolution,
   getAllRoutineExerciseCounts, getRoutineExercisesWithDetails,
-  getExerciseById,
+  getExerciseById, getRoutineById,
   getCurrentMesocycleWeek, getPlannedMuscleVolume, getExerciseLookup, getWorkoutSetsForWorkoutIds,
   getMorningWeightToday, getMorningWeights, logMorningWeight,
   getLatestCoachOutput,
@@ -183,9 +187,28 @@ export default function HomeScreen({ navigation, route }) {
   // FOUNDER DECISION (fully free, no tier split): `tier` is no longer read
   // here -- every branch that used to fork on it now runs the single
   // full-access behaviour for everyone (see proGate.js FULL_ACCESS_FOR_ALL).
-  const { user, userProfile, startWorkout, activeWorkout, bodyWeightUnits, restoreActiveWorkout, migrateFoodDayKeysOnce, setSessionAdjustments } = useAppStore(
-    useShallow(s => ({ user: s.user, userProfile: s.userProfile, startWorkout: s.startWorkout, activeWorkout: s.activeWorkout, bodyWeightUnits: s.bodyWeightUnits, restoreActiveWorkout: s.restoreActiveWorkout, migrateFoodDayKeysOnce: s.migrateFoodDayKeysOnce, setSessionAdjustments: s.setSessionAdjustments }))
+  const { user, userProfile, startWorkout, activeWorkout, bodyWeightUnits, restoreActiveWorkout, migrateFoodDayKeysOnce, setSessionAdjustments, workoutStartTime, workoutExercises } = useAppStore(
+    useShallow(s => ({ user: s.user, userProfile: s.userProfile, startWorkout: s.startWorkout, activeWorkout: s.activeWorkout, bodyWeightUnits: s.bodyWeightUnits, restoreActiveWorkout: s.restoreActiveWorkout, migrateFoodDayKeysOnce: s.migrateFoodDayKeysOnce, setSessionAdjustments: s.setSessionAdjustments, workoutStartTime: s.workoutStartTime, workoutExercises: s.workoutExercises }))
   );
+  // B1 (d): true from first render until the kill-recovery read has settled, so Today never draws
+  // "Start workout" for a few frames over a session that is about to come back.
+  const [restoreSettledFor, setRestoreSettledFor] = useState(null);
+  const restorePending = !!user?.id && !activeWorkout && restoreSettledFor !== user.id;
+  // B1 (b): the open workout's routine name (the workout row holds only the routine id).
+  const [openRoutineName, setOpenRoutineName] = useState(null);
+  const openRoutineId = activeWorkout?.routineId ?? null;
+  useEffect(() => {
+    let cancelled = false;
+    if (!openRoutineId) { setOpenRoutineName(null); return undefined; }
+    getRoutineById(openRoutineId)
+      .then((r) => {
+        if (cancelled) return;
+        setOpenRoutineName(r?.name ?? null);
+        rememberOpenWorkoutName(openRoutineId, r?.name);
+      })
+      .catch(() => { /* best effort: no routine name falls back to the exercises */ });
+    return () => { cancelled = true; };
+  }, [openRoutineId]);
 
   // CP-10 stage 3 (theming batch 2): live theme (src/hooks/useTheme.js).
   // `styles` below stays frozen (byte-identical StyleSheet.create, matching
@@ -250,11 +273,13 @@ export default function HomeScreen({ navigation, route }) {
   useEffect(() => {
     if (user?.id && !activeWorkout) {
       // Growth telemetry: a workout restored here was left open (workout_abandoned).
+      const restoringFor = user.id;
       Promise.resolve(restoreActiveWorkout(user.id)).then((restored) => {
+        setRestoreSettledFor(restoringFor);
         if (!restored) return;
         // eslint-disable-next-line global-require
         require('../lib/telemetry/workoutAbandoned').trackWorkoutAbandonedIfOpen(useAppStore.getState(), user.id);
-      }).catch(() => { /* telemetry never blocks recovery */ });
+      }).catch(() => { setRestoreSettledFor(restoringFor); /* telemetry never blocks recovery */ });
     }
     if (user?.id) {
       migrateFoodDayKeysOnce(user.id);
@@ -2401,6 +2426,12 @@ export default function HomeScreen({ navigation, route }) {
         setShowBlockShape,
         setShowChangeWorkout,
         hasActiveWorkout,
+        restorePending,
+        openWorkout: hasActiveWorkout ? {
+          title: openWorkoutTitle({ routineName: openRoutineName, exerciseNames: exerciseNamesOf(workoutExercises) }),
+          started: startedLine(workoutStartTime ?? activeWorkout?.startedAt),
+          setsLine: setsLoggedLine(countLoggedSets(workoutExercises)),
+        } : null,
         blockAwaitingDecision,
         currentMesoWeek,
         weekComplete,
@@ -3083,7 +3114,12 @@ export default function HomeScreen({ navigation, route }) {
         nextWorkout={nextWorkout}
         exerciseCounts={exerciseCounts}
         selectedWorkoutOverride={selectedWorkoutOverride}
-        onSelectOverride={setSelectedWorkoutOverride}
+        onSelectOverride={(pick) => {
+          setSelectedWorkoutOverride(pick);
+          // B3: the pick is confirmed in words, so Start stays one tap on the hero.
+          const pickedName = pick?.routine?.name ?? nextWorkout?.routine?.name;
+          if (pickedName) toast.show(`Today's workout is now ${pickedName}.`, { variant: 'success' });
+        }}
         navigation={navigation}
         onSkip={canSkipThisWorkout ? () => { haptics.selection(); handleSkipThisWorkout(); } : null}
         skipAccessibilityLabel={

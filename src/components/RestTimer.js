@@ -87,9 +87,10 @@ function spokenLength(total) {
 //
 // onRestLength / restLengthSeconds: the exercise's rest length (owner review on the phone, 19 Dec 2026: "Why have we got
 // rest under more when the same function is on the rest bar"). This panel is rest's one home, so the length is set here:
-// with no rest running the panel's first row is "Rest length 1:30" and its Change link; with a rest running it is the
-// "Rest length" control beside -15 s, +15 s and Skip under Adjust. Both open the screen's rest length sheet through
-// onRestLength. No onRestLength (a grouped station rests by its group) means no rest length control.
+// with no rest running the panel's first row is "Rest length 1:30" and its Change link; with a rest running it is not
+// drawn. While a rest runs the strip carries only -15 s, +15 s and Skip (Round 3, 2026-12-20, usability round one:
+// rest controls in one tap, no Adjust link); the rest length is set from the idle panel. No onRestLength (a grouped
+// station rests by its group) means no rest length control.
 export default function RestTimer({ controlsHidden = false, footer = null, onRestLength = null, restLengthSeconds = null } = {}) {
   // Subscribe to only the fields this component needs; using
   // `useAppStore()` without a selector re-renders this on every store
@@ -123,9 +124,6 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
 
   const intervalRef = useRef(null);
   const [showDone, setShowDone] = useState(false);
-  // PDF p02: the card shows Adjust; its -15 s, +15 s, Skip and Rest length controls open under it.
-  const [adjustOpen, setAdjustOpen] = useState(false);
-  useEffect(() => { if (!restTimerActive) setAdjustOpen(false); }, [restTimerActive]);
   // Track all queued timeouts so we can cancel them on unmount (was
   // leaking three uncancelled setTimeouts per cycle, haptics + done-flag).
   const timeoutsRef = useRef([]);
@@ -546,85 +544,63 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
           -15 s, +15 s and Skip controls below), and Adjust is drawn as the app's link face (words and a chevron), as
           "Change" is on Today. The controls below are their own targets, unchanged. With the keypad up (controlsHidden)
           the face is plain. */}
+      {/* Round 3 (2026-12-20, usability round one, U-002): -15 s, +15 s and Skip are on the strip the whole time a rest runs.
+          No Adjust link, no open and closed state. The countdown stays the big thing at the left; the three controls sit in
+          one row at its right, equal height (48 dp targets), Skip last. At large text there is no room beside the time, so
+          the same three become one row of equal width under it. With the keypad up (controlsHidden) they are not drawn. */}
       {(() => {
-        const face = (
-          <>
-            <Icon name="timer-outline" role="row" color={pv.color.muted} />
-            <View style={styles.timerReadout}>
-              <Type role="detailSmall" tone="muted" numberOfLines={1}>Rest timer</Type>
-              <Type role="big" testID="volyume-rest-readout">{isCountdown ? String(restTimerRemaining) : timeStr}</Type>
-            </View>
-            {controlsHidden ? null : <SectionLinkFace label="Adjust" />}
-          </>
-        );
-        if (controlsHidden) {
-          return (
-            <View
-              style={styles.row}
-              accessible
-              accessibilityLabel={isCountdown
-                ? `Rest, ${restTimerRemaining} second${restTimerRemaining === 1 ? '' : 's'} remaining`
-                : `Rest timer, ${mins} minute${mins === 1 ? '' : 's'} ${secs} second${secs === 1 ? '' : 's'} remaining`}
+        const showControls = !controlsHidden;
+        const spokenNow = isCountdown
+          ? `Rest, ${restTimerRemaining} second${restTimerRemaining === 1 ? '' : 's'} remaining`
+          : `Rest timer, ${mins} minute${mins === 1 ? '' : 's'} ${secs} second${secs === 1 ? '' : 's'} remaining`;
+        const controls = showControls ? (
+          <View style={[styles.actions, stacked ? styles.actionsUnder : styles.actionsBeside]} testID="volyume-rest-controls">
+            {TIME_ADJUSTMENTS.map(({ delta, label, spoken, bigSpoken }) => (
+              <Press
+                key={delta}
+                style={[styles.adjust, stacked ? styles.adjustEqual : null]}
+                onPress={() => handleAdjust(delta)}
+                onLongPress={() => startRepeat(delta)}
+                delayLongPress={300}
+                onPressOut={stopRepeat}
+                visual={48}
+                label={spoken}
+                accessibilityActions={[{ name: 'adjustMore', label: bigSpoken }]}
+                onAccessibilityAction={(e) => { if (e?.nativeEvent?.actionName === 'adjustMore') handleAdjust(delta * 4); }}
+                testID={delta < 0 ? 'volyume-rest-minus' : 'volyume-rest-plus'}
+              >
+                <Type role="action" numberOfLines={1}>{label}</Type>
+              </Press>
+            ))}
+            <Press
+              onPress={stopRestTimer}
+              style={[styles.adjust, stacked ? styles.adjustEqual : null]}
+              visual={48}
+              label="Skip rest timer"
+              testID="volyume-rest-skip"
             >
-              {face}
-            </View>
-          );
-        }
+              <Type role="action" numberOfLines={1}>Skip</Type>
+            </Press>
+          </View>
+        ) : null;
         return (
-          <Press
-            onPress={() => { hapticSelection(); setAdjustOpen((v) => !v); }}
-            style={styles.row}
-            visual={48}
-            label={isCountdown
-              ? `Rest, ${restTimerRemaining} second${restTimerRemaining === 1 ? '' : 's'}. Adjust`
-              : `Rest timer, ${mins} minute${mins === 1 ? '' : 's'} ${secs} second${secs === 1 ? '' : 's'}. Adjust`}
-            accessibilityState={{ expanded: adjustOpen }}
-            testID="volyume-rest-adjust"
-          >
-            {face}
-          </Press>
+          <View style={[styles.row, stacked && styles.rowStacked]}>
+            <View
+              style={styles.face}
+              accessible
+              accessibilityLabel={spokenNow}
+              testID="volyume-rest-face"
+            >
+              <Icon name="timer-outline" role="row" color={pv.color.muted} />
+              <View style={styles.timerReadout}>
+                <Type role="detailSmall" tone="muted" numberOfLines={1}>Rest timer</Type>
+                <Type role="big" testID="volyume-rest-readout">{isCountdown ? String(restTimerRemaining) : timeStr}</Type>
+              </View>
+            </View>
+            {controls}
+          </View>
         );
       })()}
-      {controlsHidden || !adjustOpen ? null : (
-        <View style={styles.actions} testID="volyume-rest-controls">
-          {TIME_ADJUSTMENTS.map(({ delta, label, spoken, bigSpoken }) => (
-            <Press
-              key={delta}
-              style={[styles.adjust, stacked ? styles.adjustHalf : styles.adjustThird]}
-              onPress={() => handleAdjust(delta)}
-              onLongPress={() => startRepeat(delta)}
-              delayLongPress={300}
-              onPressOut={stopRepeat}
-              visual={48}
-              label={spoken}
-              accessibilityActions={[{ name: 'adjustMore', label: bigSpoken }]}
-              onAccessibilityAction={(e) => { if (e?.nativeEvent?.actionName === 'adjustMore') handleAdjust(delta * 4); }}
-            >
-              <Type role="action" numberOfLines={1}>{label}</Type>
-            </Press>
-          ))}
-          <Press
-            onPress={stopRestTimer}
-            style={[styles.adjust, stacked ? styles.adjustHalf : styles.adjustThird]}
-            visual={48}
-            label="Skip rest timer"
-          >
-            <Type role="action" numberOfLines={1}>Skip</Type>
-          </Press>
-          {/* The exercise's rest length, under the three: the sheet that sets how long every rest of this exercise runs. */}
-          {onRestLength ? (
-            <Press
-              onPress={() => { hapticSelection(); onRestLength(); }}
-              style={[styles.adjust, styles.adjustWhole]}
-              visual={48}
-              label={lengthText ? `Rest length, ${spokenLength(restLengthSeconds)}. Change` : 'Rest length. Change'}
-              testID="volyume-rest-length"
-            >
-              <Type role="action">{lengthText ? `Rest length · ${lengthText}` : 'Rest length'}</Type>
-            </Press>
-          ) : null}
-        </View>
-      )}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
   );
@@ -645,6 +621,8 @@ const styles = StyleSheet.create({
     marginTop: pv.space.sm,
     marginBottom: pv.space.md,
   },
+  // The running strip: the countdown at the left, the three controls at its right in one row. At large text the row
+  // wraps and the controls become one full-width row of three equal parts under the time.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -654,28 +632,22 @@ const styles = StyleSheet.create({
     paddingVertical: pv.space.sm,
     paddingHorizontal: pv.space.lg,
   },
-  // The readout takes the room between the clock and Adjust and may shrink (minWidth: 0), so Adjust stays on screen.
-  timerReadout: { flex: 1, minWidth: 0 },
-  // -15 s, +15 s and Skip share one row in equal thirds and Rest length takes the row under them, so the four fit at
-  // 360 wide; at large text the first three wrap two to a row (the third grows to the full width), never cut.
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: pv.space.sm,
-    paddingHorizontal: pv.space.lg,
-    paddingBottom: pv.space.md,
-  },
-  adjustThird: { flexGrow: 1, flexBasis: 0 },
-  adjustHalf: { flexGrow: 1, flexBasis: '40%' },
-  adjustWhole: { flexBasis: '100%' },
+  rowStacked: { flexDirection: 'column', alignItems: 'stretch' },
+  face: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md, flexShrink: 1, minWidth: 0 },
+  // The readout takes the room beside the clock and may shrink (minWidth: 0).
+  timerReadout: { flexShrink: 1, minWidth: 0 },
+  actions: { flexDirection: 'row', gap: pv.space.sm },
+  actionsBeside: { marginLeft: 'auto', flexShrink: 0 },
+  actionsUnder: { alignSelf: 'stretch' },
+  adjustEqual: { flex: 1, flexBasis: 0, minWidth: 0 },
   // An outlined button: a 48 dp target that says what it does.
   // sweep-allow container-border: the outlined button on the rest card, design system rule 5
   adjust: {
     minHeight: 48,
-    minWidth: 64,
+    minWidth: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: pv.space.md,
+    paddingHorizontal: pv.space.sm,
     borderWidth: 1,
     borderColor: pv.color.outline,
     borderRadius: pv.round.button,

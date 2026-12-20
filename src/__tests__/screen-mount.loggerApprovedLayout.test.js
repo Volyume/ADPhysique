@@ -237,7 +237,8 @@ describe('the approved logger: the set table', () => {
   });
 });
 
-describe('the approved logger: the rest timer is a card with Adjust (LOC-1100, owner "Build to the PDF", PDF p02)', () => {
+// Re-pinned 2026-12-20: usability round one (A1, U-002): the rest controls are on the strip, no Adjust link.
+describe('the approved logger: the rest timer is a card with -15 s, +15 s and Skip on it (LOC-1100, re-pinned 2026-12-20)', () => {
   // The card draws the countdown from the wall clock (RestTimer ticks against Date.now), so the exact
   // "1:32" below is only deterministic if the clock is frozen. The end time is derived from the frozen value.
   const FROZEN_NOW = 1_800_000_000_000;
@@ -245,28 +246,24 @@ describe('the approved logger: the rest timer is a card with Adjust (LOC-1100, o
   beforeAll(() => { nowSpy = jest.spyOn(Date, 'now').mockReturnValue(FROZEN_NOW); });
   afterAll(() => { nowSpy.mockRestore(); });
   const rest = () => ({ restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 92, restTimerEndsAt: FROZEN_NOW + 92000 });
-  const openAdjust = async (tree) => {
-    const adjust = hosts(tree, (p) => p.testID === 'volyume-rest-adjust' && typeof p.onPress === 'function')[0];
-    expect(adjust).toBeTruthy();
-    await flush(() => adjust.props.onPress());
-  };
+  // Re-pinned 2026-12-20: usability round one. There is nothing to open: the controls are always on the strip.
+  const openAdjust = async () => {};
 
-  test('the card shows "Rest timer", the countdown and one Adjust control; -15 s, +15 s and Skip are not drawn until Adjust is pressed', async () => {
+  test('the strip shows "Rest timer", the countdown and -15 s, +15 s, Skip at once, in that order, with no Adjust link', async () => {
     await withScreen(rest(), async (tree) => {
       expect(anyId(tree, 'volyume-rest-strip')).toBeTruthy();
       const text = pageText(tree);
-      expect(text).toMatch(/Rest timer\s+1:32\s+Adjust/);
-      expect(text).not.toMatch(/\+15 s/);
-      expect(hosts(tree, (p) => p.accessibilityLabel === 'Skip rest timer').length).toBe(0);
-      await openAdjust(tree);
-      expect(pageText(tree)).toMatch(/\+15 s/);
-      expect(hosts(tree, (p) => p.accessibilityLabel === 'Skip rest timer').length).toBeGreaterThan(0);
-      expect(hosts(tree, (p) => p.accessibilityLabel === 'Add 15 seconds').length).toBeGreaterThan(0);
-      expect(hosts(tree, (p) => p.accessibilityLabel === 'Remove 15 seconds').length).toBeGreaterThan(0);
+      expect(text).toMatch(/Rest timer\s+1:32/);
+      expect(text).not.toMatch(/Adjust/);
+      expect(anyId(tree, 'volyume-rest-adjust')).toBeFalsy();
+      const controls = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-rest-controls' && typeof n.type === 'string')[0];
+      expect(controls).toBeTruthy();
+      const names = controls.findAll((n) => typeof n.type === 'string' && typeof n.props.onPress === 'function').map((n) => n.props.accessibilityLabel);
+      expect(names).toEqual(['Remove 15 seconds', 'Add 15 seconds', 'Skip rest timer']);
     });
   });
 
-  test('Adjust keeps the old behaviour: +15 s and -15 s move the store end time, Skip stops the rest', async () => {
+  test('the controls:  +15 s and -15 s move the store end time, Skip stops the rest', async () => {
     await withScreen(rest(), async (tree) => {
       await openAdjust(tree);
       const before = useAppStore.getState().restTimerEndsAt;

@@ -17,6 +17,8 @@ const pv = redesignTokens;
 export const EMPTY_NAME_TOP = pv.space.md + pv.space.hair;
 
 /** The word the options control shows: three dots said nothing of what they open (owner, 4.2.0). */
+// B3 (usability round one, 2026-12-20): "Change workout" was tried and read cleanly at 412 and 360 dp, but at font scale 2.0 it pushes the
+// "Next workout" eyebrow onto two lines. The ruling's fallback applies: the word stays "Change" and its spoken label is "Change workout".
 export const OPTIONS_WORD = 'Change';
 
 /** What the options button holds, said to a screen reader (the word alone does not list it). */

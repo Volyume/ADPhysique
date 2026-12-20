@@ -203,6 +203,9 @@ function _persistActiveWorkout(state) {
       workoutExercises: state.workoutExercises,
       currentExerciseIndex: state.currentExerciseIndex,
       workoutStartTime: state.workoutStartTime,
+      // B1 (usability round one): the real last activity, so a restore after a kill can tell the
+      // session was left open for hours (the logger's "Resume workout?" check reads it).
+      lastActivityAt: Number.isFinite(state.lastActivityAt) ? state.lastActivityAt : null,
       // COMP-015: persist the computed session adjustments so a crash-recovery
       // restore rehydrates them WITHOUT recomputing — which would otherwise
       // re-log duplicate adaptation_events.
@@ -1653,7 +1656,11 @@ const useAppStore = create((set, get) => ({
     set({ currentExerciseIndex: i });
     _persistActiveWorkout(get());
   },
-  updateLastActivity: () => set({ lastActivityAt: Date.now() }),
+  updateLastActivity: () => {
+    set({ lastActivityAt: Date.now() });
+    // B1: the snapshot carries it, so it is written with it (a no-op when no session is live).
+    _persistActiveWorkout(get());
+  },
 
   // Use the functional set() form so two near-simultaneous calls (rapid
   // double-tap on Add set / Add exercise) both land, the previous
@@ -1916,7 +1923,11 @@ const useAppStore = create((set, get) => ({
         workoutExercises: withSetsArrays(snap.workoutExercises),
         currentExerciseIndex: snap.currentExerciseIndex ?? 0,
         workoutStartTime: snap.workoutStartTime ?? Date.now(),
-        lastActivityAt: Date.now(),
+        // B1: restore the real last activity (an older snapshot has none: its save time is the
+        // nearest truth). Resetting it to now hid a session left open for hours from the 4 h check.
+        lastActivityAt: Number.isFinite(snap.lastActivityAt) && snap.lastActivityAt > 0
+          ? snap.lastActivityAt
+          : (Number.isFinite(snap.savedAt) && snap.savedAt > 0 ? snap.savedAt : Date.now()),
         // COMP-015: rehydrate the already-computed adjustments; do NOT recompute
         // on restore (that would re-log duplicate adaptation_events).
         sessionAdjustments: Array.isArray(snap.sessionAdjustments) ? snap.sessionAdjustments : [],

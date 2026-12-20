@@ -16,7 +16,7 @@
  *    anything beneath that trigger is unreachable.
  *  - three answers (Sharp, Average, Below par): one tap starts the session,
  *    carrying whatever readiness is set;
- *  - Skip: starts with null intent and no readiness;
+ *  - Start without answering (was Skip, 2026-12-20): starts with null intent and no readiness;
  *  - D2 (founder decision 2026-07-03, Option A): the standing opt-out persists
  *    the flag, then starts exactly as Skip would, null intent, no readiness, no
  *    fabricated input. Reversible in Settings, Coaching. Coaching input is never
@@ -40,6 +40,7 @@ import useAppStore from '../store/useAppStore';
 import BottomSheet from './BottomSheet';
 import Chip from './Chip';
 import PressableCard from './PressableCard';
+import Button from './Button';
 import * as haptics from '../lib/haptics';
 
 // COMP-008: the three pre-workout readiness rows shown above the intent
@@ -94,7 +95,6 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
     intentOptionLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     intentOptionSub: { ...t.type.caption, color: t.colors.textSecondary },
     readinessLabel: { ...t.type.caption, color: t.colors.textSecondary },
-    intentSkipText: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
     intentOptOutText: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
     intentOptOutSub: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
   };
@@ -153,7 +153,9 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
       ))}
 
       {/* The three answers: one tap starts the session instantly, carrying
-          whatever readiness is set above. */}
+          whatever readiness is set above. Usability round one (2026-12-20, A6 / U-005): the cue says so, in words,
+          right above them; the answers' spoken labels already end "Starts the workout." */}
+      <Text style={[styles.intentCue, live.intentSub]} testID="volyume-intent-cue">Tap how you feel to start.</Text>
       {INTENT_OPTIONS.map((opt, i) => (
         <PressableCard
           key={opt.key}
@@ -172,14 +174,16 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
         </PressableCard>
       ))}
 
-      <TouchableOpacity
-        style={styles.intentSkip}
-        accessibilityRole="button"
-        accessibilityLabel="Skip and start without answering"
+      {/* A6: the way through without answering is a kit tertiary button directly under the three answers, the same
+          handler Skip had (null intent, no readiness, nothing fabricated). */}
+      <Button
+        variant="tertiary"
+        title="Start without answering"
         onPress={() => { haptics.selection(); onConfirm(null, NO_READINESS); }}
-      >
-        <Text style={[styles.intentSkipText, live.intentSkipText]}>Skip</Text>
-      </TouchableOpacity>
+        accessibilityLabel="Start without answering"
+        testID="volyume-intent-start-without"
+        style={styles.intentSkip}
+      />
 
       {/* D2 (Option A): the standing opt-out. Persists, then starts this
           session exactly as Skip would, null intent, no readiness, no
@@ -280,13 +284,11 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   intentSkip: {
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
     marginTop: spacing.xs,
   },
-  intentSkipText: {
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
+  intentCue: {
+    textAlign: 'center',
+    marginTop: spacing.sm,
   },
   intentOptOut: {
     alignItems: 'center',

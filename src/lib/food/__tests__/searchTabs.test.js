@@ -25,11 +25,15 @@ describe('SEARCH_TABS (GAP row 28 + curated suggestions)', () => {
   // D230 R15 (food level-up 2026-10-16): plain words, one name per thing.
   // "Frequents" is not a word people use; the tab reads "Often". Keys are
   // unchanged so state, telemetry and empty-copy keys stay stable.
-  test('the five labels read Recent, Suggested, Favourites, Often, My foods', () => {
+  // Re-pinned 2026-12-20: usability round one (N-003): "Often" reads "Most eaten" and "Suggested" reads "Fits today"
+  // (it ranks by fit to one meal's share of what is left today). Keys and order are unchanged.
+  test('the five labels read Recent, Fits today, Favourites, Most eaten, My foods', () => {
     expect(SEARCH_TABS.map((t) => t.label)).toEqual([
-      'Recent', 'Suggested', 'Favourites', 'Often', 'My foods',
+      'Recent', 'Fits today', 'Favourites', 'Most eaten', 'My foods',
     ]);
     expect(SEARCH_TABS.map((t) => t.label)).not.toContain('Frequents');
+    expect(SEARCH_TABS.map((t) => t.label)).not.toContain('Often');
+    expect(SEARCH_TABS.map((t) => t.label)).not.toContain('Suggested');
   });
 
   test('Suggested has no selectTabRows list (the screen renders meals, not rows)', () => {

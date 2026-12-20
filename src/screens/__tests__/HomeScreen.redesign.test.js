@@ -590,7 +590,9 @@ describe('Today, redesigned: the main card in each state', () => {
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     expect(byLabel(tree, 'Continue active workout').length).toBeGreaterThan(0);
-    expect(flattenText(tree)).toContain('Tap to return to your workout');
+    // Re-pinned 2026-12-20: usability round one (B1b): the hero names the workout and says when it started and how many sets are in it.
+    expect(flattenText(tree)).toContain('Started ');
+    expect(flattenText(tree)).toMatch(/No sets logged yet/);
     expect(darkButtons(tree)).toHaveLength(1);
   });
 
@@ -1096,6 +1098,18 @@ describe('Today, redesigned: the approved frame (LOC-869)', () => {
     const btn = byTestID(tree, 'today-options')[0];
     expect(btn.props.accessibilityLabel).toBe('Change workout');
     expect(btn.props.accessibilityHint).toMatch(/view the workout.*skip.*different session/i);
+  });
+
+  test('B3: the link is spoken as "Change workout" (the word stays "Change": the long form wraps the eyebrow at font scale 2.0), and picking another day says so in a toast', async () => {
+    useAppStore.setState(PRO_USER);
+    planned();
+    mockToastShow.mockClear();
+    const { tree } = await mountHome({});
+    expect(byTestID(tree, 'today-options')[0].props.accessibilityLabel).toBe('Change workout');
+    const sheet = tree.root.find((n) => typeof n.type === 'function' && n.props.onSelectOverride && n.props.planAllWorkouts);
+    await TestRenderer.act(async () => { sheet.props.onSelectOverride({ routine: { id: 'r2', name: 'Pull B' }, total: 2, idx: 1 }); });
+    expect(mockToastShow).toHaveBeenCalledWith("Today's workout is now Pull B.", { variant: 'success' });
+    expect(flattenText(tree)).toContain('Pull B');
   });
 
   test('owner brief: "On track" is the Coaching link in the approved place, never a chip above Start', async () => {

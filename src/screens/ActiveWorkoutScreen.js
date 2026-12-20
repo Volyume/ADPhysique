@@ -39,6 +39,7 @@ import LoggerTopBar from '../components/workout/session/LoggerTopBar';
 import ExerciseHeader from '../components/workout/session/ExerciseHeader';
 import { LeaveSheet, ExercisesSheet } from '../components/workout/session/LoggerSheets';
 import RestSheet from '../components/workout/session/RestSheet';
+import RestAlertOffer from '../components/workout/session/RestAlertOffer';
 import SessionNotesSheet from '../components/workout/session/SessionNotesSheet';
 // Logger phase 2B (physical-device corrective redesign): the whole session
 // renders as ONE compact outline navigator under the header (WorkoutOutline)
@@ -259,19 +260,12 @@ const UNILATERAL_WALKTHROUGH_SEEN_KEY = '@volyume_seen_unilateral_walkthrough';
 // the announcement.
 const SUPERSET_WALKTHROUGH_SEEN_KEY = '@volyume_seen_superset_walkthrough';
 
-// Activation ruling (first-run coherence pass): the rest timer starts itself
-// the moment a set is logged, which on a first workout arrives unannounced -
-// a counting strip appears at the thumb with no explanation of where it came
-// from. One caption, the first time the strip is ever seen on this install,
-// same once-ever '@volyume_seen_*' convention as the two keys above.
-const REST_HINT_SEEN_KEY = '@volyume_seen_rest_hint';
-
-// The same first appearance is the honest moment to ask for notification
-// access: the lock-screen rest countdown this app already builds
-// (lib/notifications/activeWorkout.js, restForeground.js) cannot show
-// without it. Asked at most ONCE per install, in context, and only when the
-// user has not already answered the OS prompt either way.
-const REST_NOTIF_ASKED_KEY = '@volyume_rest_notif_asked';
+// Usability round one (2026-12-20, A3 / U-009): the OS notification prompt no longer fires by itself at the first rest,
+// mid-workout and cold. While a rest runs and the phone has not been asked yet, ONE quiet line under the rest strip says
+// what the alert is for and offers "Turn on alerts" (this is the only thing that raises the OS prompt) and "Not now".
+// "Not now" is remembered as the epoch ms it was tapped, and the line stays away for 14 days.
+const REST_ALERT_OFFER_DISMISSED_KEY = '@volyume_rest_alert_offer_dismissed_at';
+const REST_ALERT_OFFER_QUIET_MS = 14 * 24 * 60 * 60 * 1000;
 
 // B8: keep-awake tag so this screen's activate/deactivate can never release
 // a keep-awake hold some other surface owns. Per-INSTANCE suffix because the
@@ -2870,38 +2864,39 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercise?.id, exercise?.laterality, exercise?.name, unilateralPrefsLoaded, unilateralAsked, supersetHeadsUp, sidedRuleBearsOnThis, resolvedExercise, intentState]);
 
-  // Activation ruling (first-run coherence pass), rest strip introduction.
-  //
-  // Two things happen at the FIRST rest of this install, in this order:
-  //   1. (retired, LOC-1100: the caption under the strip is gone), and
-  //   2. if - and only if - the OS prompt has never been answered, the
-  //      notification ask runs once, so the lock-screen countdown the rest
-  //      code already builds is allowed to appear.
-  // A user who has already granted or denied is never asked again, and the
-  // ask never fires on mount - only when a rest is actually running.
-  // RestTimer's own exact-alarm ask is untouched and keeps its own key.
-  const restHintCheckedRef = useRef(false);
+  // Usability round one (2026-12-20, A3 / U-009): ask for the rest alert in context, never by a cold OS prompt.
+  // When a rest starts, read the permission WITHOUT prompting; only 'undetermined' (never asked) and not dismissed in the
+  // last 14 days shows the offer line under the strip. Granted or denied: nothing is said here (a denial is shown, and
+  // opened, in Settings > Workout). The OS prompt is raised only by the person's tap on "Turn on alerts".
+  const [restAlertOffer, setRestAlertOffer] = useState(false);
   useEffect(() => {
-    if (!restTimerActive) return;
-    if (restHintCheckedRef.current) return;
-    restHintCheckedRef.current = true;
+    if (!restTimerActive) { setRestAlertOffer(false); return undefined; }
+    let cancelled = false;
     (async () => {
       try {
-        if (await AsyncStorage.getItem(REST_HINT_SEEN_KEY) === 'true') return;
-        await AsyncStorage.setItem(REST_HINT_SEEN_KEY, 'true');
-        if (await AsyncStorage.getItem(REST_NOTIF_ASKED_KEY) === 'true') return;
-        // Non-prompting read first: 'granted' or 'denied' means the user has
-        // already decided and we say nothing.
+        const dismissedAt = Number(await AsyncStorage.getItem(REST_ALERT_OFFER_DISMISSED_KEY)) || 0;
+        if (dismissedAt && Date.now() - dismissedAt < REST_ALERT_OFFER_QUIET_MS) return;
         const status = await getNotificationPermissionStatus();
-        if (status !== 'undetermined') return;
-        await AsyncStorage.setItem(REST_NOTIF_ASKED_KEY, 'true');
-        await requestNotificationPermissions();
+        if (!cancelled && status === 'undetermined') setRestAlertOffer(true);
       } catch (e) {
-        // Never interrupt a rest over a hint or a permission read.
-        logError('ActiveWorkoutScreen.restHint', e, {});
+        // Never interrupt a rest over an offer or a permission read.
+        logError('ActiveWorkoutScreen.restAlertOffer', e, {});
       }
     })();
+    return () => { cancelled = true; };
   }, [restTimerActive]);
+  async function handleRestAlertTurnOn() {
+    setRestAlertOffer(false);
+    try {
+      await requestNotificationPermissions();
+    } catch (e) {
+      logError('ActiveWorkoutScreen.restAlertTurnOn', e, {});
+    }
+  }
+  function handleRestAlertNotNow() {
+    setRestAlertOffer(false);
+    AsyncStorage.setItem(REST_ALERT_OFFER_DISMISSED_KEY, String(Date.now())).catch(() => {}); // best effort: worst case the line shows again
+  }
 
   // Workout timer, always derived from workoutStartTime so backgrounding never
   // causes drift. Re-syncs on every tick and on app-foreground events.
@@ -6009,9 +6004,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     : (parseDecimalInput(activeSource?.weight ?? currentSet.weight) || 0);
   const weightStepKg = resolveBarLoadStep(barLoadBase, barLoadOpts, 'up');
   const weightStepDownKg = resolveBarLoadStep(barLoadBase, barLoadOpts, 'down');
-  // The reps well gets no step keys (D220 addendum 24): a rep count is typed,
-  // and "- 1 / + 1" beside the keyboard read as nothing. Weight steps by the
-  // plate; a time well steps by 5 s inside the bar.
+  // The reps well has no step keys: a rep count is typed (founder, D220 addendum 24). Weight steps by the plate; a
+  // time well steps by 5 s inside the bar.
   const activeStep = activeField === 'weight' ? (setTableKind === 'distance' ? 1 : weightStepKg) : 1;
   const inputOpen = activeField != null;
   useEffect(() => {
@@ -6032,9 +6026,20 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // `inputActivity` is bumped by every keystroke, step, Next and well open,
   // which re-arms the clock; after it fires nothing re-arms until the next
   // touch.
+  //
+  // Usability round one (2026-12-20, A2 / U-010): the clock NEVER closes the keyboard while the focused row holds a
+  // number the person typed or stepped and has not logged (an edit of a logged set: while it differs from what was
+  // saved). The 5 seconds itself is kept: it is the founder's own order of 2026-10-15 ("like 5 seconds inactivity"),
+  // so the lead's ruling to move it to 15 s is not applied here (see the report).
   const [inputActivity, setInputActivity] = useState(0);
   const idleDismissRef = useRef(null);
+  // The row a change was made on: exercise, slot and sets logged so far. Logging a set, or moving to another
+  // exercise, changes the key, so a change made on one row never holds the next row's keyboard open.
+  const entryChangeKey = `${currentExerciseIndex}|${exercise?.id ?? ''}|${loggedSets.length}`;
+  const changedEntryKeyRef = useRef(null);
   idleDismissRef.current = () => {
+    const holdsUnloggedChange = editingSet ? editIsDirty() : changedEntryKeyRef.current === entryChangeKey;
+    if (holdsUnloggedChange) return;
     Keyboard.dismiss();
     if (!editingSet) handleInputOk();
   };
@@ -6044,6 +6049,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     return () => clearTimeout(id);
   }, [inputOpen, inputActivity]);
   function writeActiveField(field, next) {
+    changedEntryKeyRef.current = entryChangeKey;
     if (editingSet) setEditValue((v) => ({ ...(v || {}), [field]: next, isGhost: false }));
     else handleCurrentSetChange({ ...currentSet, [field]: next, isGhost: false });
   }
@@ -7663,6 +7669,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           onRestLength={currentSGI == null ? () => setShowRestLengthFor(currentExerciseIndex) : null}
           restLengthSeconds={currentSGI == null ? restSecondsForEntry(workoutExercises[currentExerciseIndex]) : null}
         />
+        {/* A3: the one quiet line under the strip, only while a rest runs, the phone has not been asked, and not with the keypad up. */}
+        {restAlertOffer && restTimerActive && !inputOpen ? (
+          <RestAlertOffer onTurnOn={handleRestAlertTurnOn} onNotNow={handleRestAlertNotNow} />
+        ) : null}
 
         {/* Next exercise: the prominent advance of the approved layout. The
             lifter presses it to move on; nothing moves the screen for them

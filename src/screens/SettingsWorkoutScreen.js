@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Platform, StyleSheet } from 'react-native';
+import { View, Platform, StyleSheet, Linking } from 'react-native';
 import Switch from '../components/Switch';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { canScheduleExactAlarms, requestExactAlarmAccess } from '../lib/notifications/restForeground';
+import { getNotificationPermissionStatus } from '../lib/notifications/permissions';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import SettingsChoice from '../components/SettingsChoice';
 import ChipRow from '../components/ChipRow';
@@ -111,6 +112,18 @@ export default function SettingsWorkoutScreen() {
         .then((v) => { if (active) setExactAlarmsGranted(!!v); })
         .catch(() => {});
     }
+    return () => { active = false; };
+  }, []));
+
+  // Usability round one (2026-12-20, A3 / U-009): when the phone's own notification permission is denied, the
+  // "Rest finished alert" switch can do nothing, so the row says so and opens the phone's settings instead of
+  // showing a dead switch. Re-read on focus because the change happens on a SYSTEM screen with no result callback.
+  const [osAlertsDenied, setOsAlertsDenied] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    getNotificationPermissionStatus()
+      .then((v) => { if (active) setOsAlertsDenied(v === 'denied'); })
+      .catch(() => {});
     return () => { active = false; };
   }, []));
 
@@ -264,20 +277,30 @@ export default function SettingsWorkoutScreen() {
         {/* A2 rest-end alert off switch (founder decision 2026-07-01): the
             lock-screen "Rest done" alert is loud by design, so it carries its
             own in-app disable rather than relying on OS channel settings. */}
-        <SettingRow
-          icon="notifications-outline"
-          label="Rest finished alert"
-          sub="Sound and vibration when rest ends."
-          showArrow={false}
-          rightElement={
-            <Switch
-              value={!!restEndAlertEnabled}
-              onValueChange={v => { haptics.selection(); setRestEndAlertEnabled(v); }}
-              trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-              thumbColor={restEndAlertEnabled ? t.colors.primary : t.colors.textMuted}
-            />
-          }
-        />
+        {osAlertsDenied ? (
+          <SettingRow
+            icon="notifications-off-outline"
+            label="Rest finished alert"
+            sub="Off in your phone's settings"
+            accessibilityLabel="Rest finished alert. Off in your phone's settings. Opens your phone's settings."
+            onPress={() => { haptics.selection(); Linking.openSettings().catch(() => {}); }}
+          />
+        ) : (
+          <SettingRow
+            icon="notifications-outline"
+            label="Rest finished alert"
+            sub="Sound and vibration when rest ends."
+            showArrow={false}
+            rightElement={
+              <Switch
+                value={!!restEndAlertEnabled}
+                onValueChange={v => { haptics.selection(); setRestEndAlertEnabled(v); }}
+                trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
+                thumbColor={restEndAlertEnabled ? t.colors.primary : t.colors.textMuted}
+              />
+            }
+          />
+        )}
 
         {/* C10C: the in-app cues, separate from the lock-screen alert above.
             A user training with the app open may want silence without

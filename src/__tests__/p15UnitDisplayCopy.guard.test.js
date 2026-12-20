@@ -125,7 +125,8 @@ describe('Settings body-weight-unit preference reads "Body weight unit" (P-15)',
   test('Settings root row sub-copy drops the hyphen', () => {
     // LOC-1018 (S1): the approved wording again (tag loc742-samples).
     expect(SETTINGS_ROOT).toMatch(/sub="Session length, default rest timer and rest alerts"/);
-    expect(SETTINGS_ROOT).toMatch(/sub="Body weight and food energy"/);
+    // Re-pinned 2026-12-20: usability round one (B8): the Units page also holds the gym weights, so the row says so.
+    expect(SETTINGS_ROOT).toMatch(/sub="Gym weights, body weight and food energy"/);
     expect(SETTINGS_ROOT).not.toMatch(/Body-weight unit/);
   });
 

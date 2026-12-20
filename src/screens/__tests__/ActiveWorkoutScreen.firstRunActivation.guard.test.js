@@ -101,9 +101,12 @@ describe('the first-time prefill line', () => {
 });
 
 describe('the rest timer introduction and its one permission ask', () => {
-  test('the once-ever keys exist, on the same @volyume_seen_ convention', () => {
-    expect(ACTIVE_WORKOUT).toContain("const REST_HINT_SEEN_KEY = '@volyume_seen_rest_hint';");
-    expect(ACTIVE_WORKOUT).toContain("const REST_NOTIF_ASKED_KEY = '@volyume_rest_notif_asked';");
+  // Re-pinned 2026-12-20: usability round one (A3, U-009): no cold OS prompt at the first rest. The once-ever keys are gone;
+  // one dismissal key (epoch ms, 14 days quiet) replaces them. Behaviour is proven in restAlertOffer.test.js.
+  test('the dismissal key exists and the two retired once-ever keys are gone', () => {
+    expect(ACTIVE_WORKOUT).toContain("const REST_ALERT_OFFER_DISMISSED_KEY = '@volyume_rest_alert_offer_dismissed_at';");
+    expect(ACTIVE_WORKOUT).not.toContain('REST_HINT_SEEN_KEY');
+    expect(ACTIVE_WORKOUT).not.toContain('REST_NOTIF_ASKED_KEY');
   });
 
   test('no caption explains the rest strip any more (LOC-1100, owner: minimal explanatory text)', () => {
@@ -117,36 +120,17 @@ describe('the rest timer introduction and its one permission ask', () => {
     expect(ACTIVE_WORKOUT.match(/<RestTimer\b/g)).toHaveLength(1);
   });
 
-  test('it fires on the first running rest, not on mount, and clears when the rest ends', () => {
+  test('the OS prompt is raised only by the tap on "Turn on alerts", never by an effect', () => {
     const effect = ACTIVE_WORKOUT.slice(
-      ACTIVE_WORKOUT.indexOf('const restHintCheckedRef = useRef(false);'),
+      ACTIVE_WORKOUT.indexOf('const [restAlertOffer, setRestAlertOffer] = useState(false);'),
       ACTIVE_WORKOUT.indexOf('// Workout timer, always derived from workoutStartTime'),
     );
-    expect(effect).toContain('if (!restTimerActive) return;');
-    expect(effect).toContain('}, [restTimerActive]);');
-    expect(effect).toContain("if (await AsyncStorage.getItem(REST_HINT_SEEN_KEY) === 'true') return;");
-    expect(effect).toContain("await AsyncStorage.setItem(REST_HINT_SEEN_KEY, 'true');");
-  });
-
-  test('the notification ask is gated on an UNDETERMINED status and runs at most once per install', () => {
-    const effect = ACTIVE_WORKOUT.slice(
-      ACTIVE_WORKOUT.indexOf('const restHintCheckedRef = useRef(false);'),
-      ACTIVE_WORKOUT.indexOf('// Workout timer, always derived from workoutStartTime'),
-    );
-    // Non-prompting read first (permissions.js), then the single ask.
     expect(effect).toContain('const status = await getNotificationPermissionStatus();');
-    expect(effect).toContain("if (status !== 'undetermined') return;");
-    expect(effect).toContain('await requestNotificationPermissions();');
-    expect(effect).toContain("if (await AsyncStorage.getItem(REST_NOTIF_ASKED_KEY) === 'true') return;");
-    // Order: the once-ever mark, then the status read, then the ask. A user who
-    // has already granted or denied never reaches the last line.
-    const markAt = effect.indexOf("await AsyncStorage.setItem(REST_HINT_SEEN_KEY, 'true');");
-    const statusAt = effect.indexOf('const status = await getNotificationPermissionStatus();');
-    const askAt = effect.indexOf('await requestNotificationPermissions();');
-    expect(markAt).toBeGreaterThan(-1);
-    expect(statusAt).toBeGreaterThan(markAt);
-    expect(askAt).toBeGreaterThan(statusAt);
-    // Non-prompting helper imported from the permissions module itself.
+    expect(effect).toContain("status === 'undetermined'");
+    // requestNotificationPermissions appears once in that region: inside the tap handler.
+    expect((effect.match(/requestNotificationPermissions\(\)/g) || [])).toHaveLength(1);
+    const handlerAt = effect.indexOf('async function handleRestAlertTurnOn()');
+    expect(effect.indexOf('requestNotificationPermissions()')).toBeGreaterThan(handlerAt);
     expect(ACTIVE_WORKOUT).toContain(
       "import { getNotificationPermissionStatus, requestNotificationPermissions } from '../lib/notifications/permissions';",
     );

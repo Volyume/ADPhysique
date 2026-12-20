@@ -125,7 +125,7 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="scale-outline"
           label="Units"
-          sub="Body weight and food energy"
+          sub="Gym weights, body weight and food energy"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsUnits'); }}
         />
         {Platform.OS === 'android' && (

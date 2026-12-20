@@ -887,8 +887,6 @@ async function warmupsAddAnother(tree) {
   await queueWarmupsIsolation(tree);
   await pressInMore(tree, 'volyume-btn-add-warmups', 'warmupsAddAnother');
 }
-// Owner review on the phone, 19 Dec 2026: the rest panel with Adjust open: -15 s, +15 s, Skip and Rest length.
-const openRestAdjust = (tree) => press1(tree, 'volyume-rest-adjust', 'openRestAdjust');
 // The app's own "Something left" dialog (AppAlert, rebuilt on the kit Button): on the last exercise, every set is logged
 // through the screen's own check while earlier exercises are untouched, so the screen raises the dialog itself. The
 // variant mounts AppAlertHost (`alertHost`), as App.js does above every screen.
@@ -914,7 +912,7 @@ async function oneExerciseWorkout(tree) {
   });
   await settle();
 }
-const VARIANT_INTERACT = { openRestAdjust, somethingLeft, openExercisesSheet, openMoreSheet, nextRowSheet, pendingRowSheet, logOneMoreSet, queueWarmupsIsolation, warmupsAddAnother, warmupAmongRows, oneExerciseWorkout, queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showUndoToast, saveSummaryTemplate };
+const VARIANT_INTERACT = { somethingLeft, openExercisesSheet, openMoreSheet, nextRowSheet, pendingRowSheet, logOneMoreSet, queueWarmupsIsolation, warmupsAddAnother, warmupAmongRows, oneExerciseWorkout, queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showUndoToast, saveSummaryTemplate };
 
 // LOC-1162: a phone-height picture (a first view, or the view scrolled to the end) instead of one full-length
 // page. PAPER_RENDER_PHONE_HEIGHT (the phone's height in CSS px, 640 to 1000) turns it on for a variant that sets

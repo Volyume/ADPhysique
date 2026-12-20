@@ -129,7 +129,9 @@ describe('rest is a compact strip docked outside the workspace scroll (failure 2
     expect(REST).not.toMatch(/container: \{\s*backgroundColor: pv\.color\.ink,/);
     const container = REST.match(/\n  container: \{[^}]*\}/)?.[0] ?? '';
     expect(container).not.toMatch(/border(Width|Color)/);
-    expect(REST).toContain('testID="volyume-rest-adjust"');
+    // Re-pinned 2026-12-20: usability round one (A1): no Adjust link; the readout face is "volyume-rest-face".
+    expect(REST).toContain('testID="volyume-rest-face"');
+    expect(REST).not.toContain('SectionLinkFace label="Adjust"');
     expect(REST).not.toMatch(/minHeight: 64/);
     expect(REST).not.toMatch(/fontSize: 2\d/);
     expect(REST).toMatch(/adjust: \{\s*minHeight: 48,/);
@@ -179,7 +181,8 @@ describe('the check is the one control that logs a set; the bar is gone', () => 
 
 describe('the phone\'s keyboard is the input, with the step bar above it (D220 addendum 18)', () => {
   test('the entry and the in-place edit write through the existing handlers', () => {
-    expect(SRC).toMatch(/function writeActiveField\(field, next\) \{\s*if \(editingSet\) setEditValue/);
+    // Re-pinned 2026-12-20: usability round one (A2): the write first notes which row was changed (the idle clock's hold).
+    expect(SRC).toMatch(/function writeActiveField\(field, next\) \{\s*changedEntryKeyRef\.current = entryChangeKey;\s*if \(editingSet\) setEditValue/);
     expect(SRC).toContain('else handleCurrentSetChange({ ...currentSet, [field]: next, isGhost: false });');
     expect(SRC).toContain('if (changed) handleSaveEditedSet(); else closeEditSet();');
     // The open well is a TextInput on the phone's keyboard, the one path.

@@ -255,7 +255,7 @@ function buildPlan(ctx) {
       // LOC-1100: first use of an exercise in the session: nothing logged, no rest running, every row still to do.
       { suffix: 'first', viewport: true, storeOverride: { currentExerciseIndex: 2 }, note: 'the logger on an exercise with nothing logged yet and no rest running' },
       // LOC-1100 (PDF p02): the rest card with the countdown running, Previous and Next exercise docked under it.
-      { suffix: 'rest', viewport: true, storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with a rest running: the rest card (Rest timer, countdown, Adjust) above Previous and Next exercise' },
+      { suffix: 'rest', viewport: true, storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger with a rest running: the rest card (Rest timer, countdown, -15 s, +15 s, Skip) above Previous and Next exercise' },
       // LOC-1170: the last exercise (no Next exercise), rest running, at a phone-height viewport.
       { suffix: 'last', viewport: true, storeOverride: { currentExerciseIndex: 5, restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the logger on the last exercise (no Next exercise) with a rest running' },
       // LOC-1170: the warm-up ramp queued on an exercise with nothing logged: "Skip warm-ups" joins the row under the table.
@@ -280,9 +280,8 @@ function buildPlan(ctx) {
       { suffix: 'warmups-another', viewport: true, interactKey: 'warmupsAddAnother', storeOverride: { currentExerciseIndex: 2 }, note: 'Add another warm-up pressed: one more empty warm-up after the ramp' },
       { suffix: 'warmup-among', viewport: true, interactKey: 'warmupAmongRows', storeOverride: { currentExerciseIndex: 2 }, note: 'a logged warm-up among the rows, the next warm-up as the entry and the rest lined up' },
       { suffix: 'pr', viewport: true, interactKey: 'logPersonalBest', realToast: true, note: 'the logger the moment a personal best is logged: the PB marker in the Last column (the toast comes only with a saved video, so none here)' },
-      // Owner review on the phone, 19 Dec 2026: the rest panel with Adjust open (-15 s, +15 s, Skip, Rest length), and the
+      // Round 3 (2026-12-20): the rest-adjust frame is retired (the controls are always on the strip, see the 'rest' frame). The
       // app's own "Something left" dialog (AppAlert on the kit Button) raised by logging the last exercise with others left.
-      { suffix: 'rest-adjust', viewport: true, interactKey: 'openRestAdjust', storeOverride: { restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 84 }, note: 'the rest panel with Adjust open: -15 s, +15 s and Skip in one row, Rest length under them' },
       { suffix: 'something-left', viewport: true, interactKey: 'somethingLeft', alertHost: true, storeOverride: { currentExerciseIndex: 5 }, note: 'the "Something left" dialog: Go back, Finish anyway, Keep going' },
     ],
     WorkoutSummaryScreen: [

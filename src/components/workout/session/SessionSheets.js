@@ -11,6 +11,7 @@ import Button, { TextAction } from '../../Button';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
+import { NavRow } from '../../NavRow';
 import { styleLabelFor } from '../../../lib/exercise/stylePools';
 import { GLOSSARY } from '../../../lib/coachGlossary';
 import { plural } from '../../../lib/displayFormat';
@@ -675,23 +676,40 @@ function SessionSheets({
               }}
               ListEmptyComponent={
                 <View style={styles.swapEmpty}>
-                  {swapUnavailable ? null : (
+                  {swapUnavailable || swapClosedList ? null : (
                     <Type role="label">
                       {swapNarrowedCount > 0 ? 'No close matches within your limitations.' : 'No close matches yet'}
                     </Type>
                   )}
-                  <Type role="sub" tone="muted" paragraph>
-                    {swapUnavailable
-                      ? 'Swaps are not available right now. Try again in a moment.'
-                      : (swapClosedList ? 'This plan lists no other exercise for this one here.' : 'Search the full library instead.')}
-                  </Type>
+                  {/* Usability round one (2026-12-20, A5 / U-008): a closed list's reason is said once, in the footer
+                      under the list, with the way out. */}
+                  {swapClosedList && !swapUnavailable ? null : (
+                    <Type role="sub" tone="muted" paragraph>
+                      {swapUnavailable
+                        ? 'Swaps are not available right now. Try again in a moment.'
+                        : 'Search the full library instead.'}
+                    </Type>
+                  )}
                 </View>
               }
               ListFooterComponent={swapClosedList ? (
-                // D227 F1: an authored plan's list is closed, so there is no
-                // way out to the full library from here.
-                swapUnavailable ? null
-                  : <Type role="sub" tone="muted" paragraph style={styles.swapFooter}>This plan offers only the alternatives it lists for this exercise.</Type>
+                // D227 F1: an authored plan's list is closed (the rule and the list are unchanged), so there is no
+                // way out to the full library from here. Usability round one (2026-12-20, A5 / U-008): the sheet is
+                // never a dead end. It says why in one plain line and ends with ONE way on: add a different exercise
+                // for today only, through the normal picker in add mode (the plan is not changed).
+                swapUnavailable ? null : (
+                  <View style={styles.swapFooter} testID="volyume-swap-closed-footer">
+                    <Type role="sub" tone="muted" paragraph>This plan sets the swaps for this exercise so your block stays balanced.</Type>
+                    <NavRow
+                      label="Add a different exercise for today"
+                      onPress={() => {
+                        setShowSwapModal(false);
+                        setPickerMode('add');
+                        setShowExercisePicker(true);
+                      }}
+                    />
+                  </View>
+                )
               ) : (
                 // Escape hatch from the ranked suggestions: search the whole
                 // library or add your own. Always present, so it works whether

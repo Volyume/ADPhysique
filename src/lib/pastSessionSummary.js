@@ -54,6 +54,14 @@ export function personalBestRows(prs, units = 'kg') {
   }));
 }
 
+/** 1st, 2nd, 3rd, 4th, 11th, 22nd. */
+const ordinal = (n) => {
+  const v = Math.abs(Math.round(Number(n)));
+  const last2 = v % 100;
+  if (last2 >= 11 && last2 <= 13) return `${v}th`;
+  return `${v}${({ 1: 'st', 2: 'nd', 3: 'rd' })[v % 10] || 'th'}`;
+};
+
 /**
  * The comparison line's words for a compareWithPriorSessions verdict, or null
  * when there is nothing true to say. `past` is a session opened from History:
@@ -95,7 +103,9 @@ export function comparisonCopy(comparison, { past = false, calmSuppressed = fals
       verdict,
       icon: 'trending-up-outline',
       headline: `${signed} vs your 4-week average`,
-      sub: `Position ${position} of ${total} sessions in the window.`,
+      // B6 (usability round one, 2026-12-20): the rank is by total weight lifted among this workout's sessions in the last
+      // 4 weeks (sessionShareData.compareWithPriorSessions), so it is said that way. The numbers are unchanged.
+      sub: `${ordinal(position)} most weight lifted of your ${total} sessions of this workout in the last 4 weeks.`,
     };
   }
   if (verdict === 'down') {

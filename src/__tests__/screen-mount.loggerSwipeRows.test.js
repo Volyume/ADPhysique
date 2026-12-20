@@ -396,18 +396,15 @@ describe('the More sheet opens with what left the bar, and has no Rest length ro
     });
   });
 
-  test('Rest length sits with -15 s, +15 s and Skip under Adjust while a rest runs, and opens the same sheet', async () => {
+  // Re-pinned 2026-12-20: usability round one (A1). While a rest runs the strip carries only -15 s, +15 s and Skip.
+  test('while a rest runs the strip has exactly -15 s, +15 s and Skip, no Rest length row and no Adjust', async () => {
     const st = { ...baseState(1, 3), restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 90 };
     await withScreen(st, async (tree) => {
       expect(byId(tree, 'volyume-rest-length')).toBeUndefined();
-      await press(byId(tree, 'volyume-rest-adjust'));
       const controls = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-rest-controls' && typeof n.type === 'string')[0];
       expect(controls).toBeTruthy();
       const names = controls.findAll((n) => typeof n.type === 'string' && typeof n.props.onPress === 'function').map((n) => n.props.accessibilityLabel);
-      expect(names.slice(0, 3)).toEqual(['Remove 15 seconds', 'Add 15 seconds', 'Skip rest timer']);
-      expect(names[3]).toMatch(/^Rest length, /);
-      await press(byId(tree, 'volyume-rest-length'));
-      expect(tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Rest between sets' && n.props.visible === true).length).toBeGreaterThan(0);
+      expect(names).toEqual(['Remove 15 seconds', 'Add 15 seconds', 'Skip rest timer']);
     });
   });
 });
@@ -597,17 +594,17 @@ describe('round 2: layout and the rest card', () => {
     });
   });
 
-  test('the rest card is one press target that opens Adjust, labelled with what it does; the controls under it still work', async () => {
+  // Re-pinned 2026-12-20: usability round one (A1). There is no Adjust target; the face is a plain labelled readout.
+  test('the rest card reads out the time with its words and has no Adjust link; the three controls are drawn at once', async () => {
     const st = { ...baseState(1, 3), restTimerActive: true, restTimerDuration: 90, restTimerRemaining: 90 };
     await withScreen(st, async (tree) => {
-      const card = byId(tree, 'volyume-rest-adjust');
-      expect(card).toBeTruthy();
-      expect(card.props.label).toBe('Rest timer, 1 minute 30 seconds. Adjust');
-      expect(JSON.stringify(tree.toJSON())).toContain('Adjust'); // drawn through the link face
-      expect(tree.root.findAll((n) => n.props && n.props.label === 'Skip rest timer')).toHaveLength(0);
-      await press(card);
+      const face = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-rest-face' && typeof n.type === 'string')[0];
+      expect(face).toBeTruthy();
+      expect(face.props.accessibilityLabel).toBe('Rest timer, 1 minute 30 seconds remaining');
+      expect(JSON.stringify(tree.toJSON())).not.toContain('Adjust');
       expect(tree.root.findAll((n) => n.props && n.props.label === 'Skip rest timer' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
-      expect(tree.root.findAll((n) => n.props && typeof n.props.label === 'string' && /^(Add|Take off) 15 seconds|15 seconds/.test(n.props.label)).length).toBeGreaterThan(0);
+      expect(tree.root.findAll((n) => n.props && n.props.label === 'Add 15 seconds' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
     });
   });
+
 });

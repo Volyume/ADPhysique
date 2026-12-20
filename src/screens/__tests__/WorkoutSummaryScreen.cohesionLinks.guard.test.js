@@ -48,8 +48,10 @@ describe('CO-3: onward links render only under a genuinely relevant state', () =
 describe('CO-3: onward links use the quiet CO-2 link register, not a banner', () => {
   // RE-POINTED (LOC-868): the links are hairline SummaryRows (the kit's row), not pills; neutral by
   // construction (no tint prop exists on the row).
+  // Re-pinned 2026-12-20: usability round one (B7): the photo prompt moved below the sets and the week's volume, so this block's end anchor is
+  // now the "Your sets" section that follows it. The block's own content is unchanged.
   test('renders as hairline rows (SummaryRow), not pills', () => {
-    const block = SOURCE.slice(SOURCE.indexOf('{((showProgressLink && !blockShown) || showCoachLink) && ('), SOURCE.indexOf('{/* Photos LOOP-3'));
+    const block = SOURCE.slice(SOURCE.indexOf('{((showProgressLink && !blockShown) || showCoachLink) && ('), SOURCE.indexOf('<RevealSection delay={1220}>'));
     expect(block.match(/<SummaryRow/g)).toHaveLength(3); // progress, coach, and the constraint line's own link
     expect(SOURCE).not.toMatch(/onwardLink/);
   });
@@ -83,7 +85,7 @@ describe('CO-3: training-only copy, no weight/body/intake references', () => {
   test('neither link string mentions weight, calories, kg or intake', () => {
     const block = SOURCE.slice(
       SOURCE.indexOf('{((showProgressLink && !blockShown) || showCoachLink) && ('),
-      SOURCE.indexOf('{/* Photos LOOP-3'),
+      SOURCE.indexOf('<RevealSection delay={1220}>'),
     );
     expect(block.toLowerCase()).not.toMatch(/kg\b|calorie|weight|intake|bodyweight/);
   });
@@ -115,7 +117,7 @@ describe('CO-3: navigation targets are pinned to the correct destinations', () =
   test('neither new link uses a raw getParent().navigate (navigateCrossTab.guard.test.js convention)', () => {
     const block = SOURCE.slice(
       SOURCE.indexOf('{((showProgressLink && !blockShown) || showCoachLink) && ('),
-      SOURCE.indexOf('{/* Photos LOOP-3'),
+      SOURCE.indexOf('<RevealSection delay={1220}>'),
     );
     expect(block).not.toMatch(/getParent\(\)\??\.navigate\(/);
   });

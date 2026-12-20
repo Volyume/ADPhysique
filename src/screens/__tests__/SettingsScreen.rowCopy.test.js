@@ -47,7 +47,8 @@ const APPROVED = {
   'Dietary needs': 'Diet, allergies and foods to avoid',
   // LOC-1027 (F-039/F-040): the two reminder rows became one Reminders row.
   Reminders: 'Every reminder in one place',
-  Units: 'Body weight and food energy',
+  // Re-pinned 2026-12-20: usability round one (B8): the Units page also holds the gym weights.
+  Units: 'Gym weights, body weight and food energy',
   'Home screen widget': 'How to add Volyume to your home screen',
   'Your data': 'Sync, backup, import, export',
   'Privacy and legal': 'Consent, data sharing and policy',

@@ -33,12 +33,12 @@ const CROSS = pv.iconRole.inline;
 /**
  * @param {{ title?: string, line?: string, icon?: string, actionLabel?: string, actionKind?: 'link'|'button',
  *   onPress?: () => void, onAction?: () => void, accessibilityLabel?: string, actionAccessibilityLabel?: string,
- *   onDismiss?: () => void, dismissLabel?: string, wrap?: boolean, testID?: string, dismissTestID?: string,
+ *   onDismiss?: () => void, dismissLabel?: string, wrap?: boolean, testID?: string, dismissTestID?: string, actionTestID?: string,
  *   style?: any }} props
  */
 export default function PromptCard({
   title, line, icon, actionLabel, actionKind = 'link', onPress, onAction, accessibilityLabel, actionAccessibilityLabel,
-  onDismiss, dismissLabel, wrap = true, testID, dismissTestID, style,
+  onDismiss, dismissLabel, wrap = true, testID, dismissTestID, actionTestID, style,
 }) {
   const t = useTheme();
   const glyph = useGlyphScale();
@@ -91,6 +91,7 @@ export default function PromptCard({
           title={actionLabel}
           onPress={onAction}
           accessibilityLabel={actionAccessibilityLabel || actionLabel}
+          testID={actionTestID}
         />
       ) : null}
     </View>

@@ -23,6 +23,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import EmptyState from '../EmptyState';
+import { SkeletonCard } from '../Skeleton';
 import TodayStrip from '../TodayStrip';
 import HomeHowYouTrainOfferCard from '../HomeHowYouTrainOfferCard';
 import HomeCommunityIntroCard from '../HomeCommunityIntroCard';
@@ -71,6 +72,8 @@ export default function TodayRedesign({ v }) {
     setShowBlockShape,
     setShowChangeWorkout,
     hasActiveWorkout,
+    restorePending,
+    openWorkout,
     blockAwaitingDecision,
     calendarWeekCount,
     currentMesoWeek,
@@ -158,9 +161,10 @@ export default function TodayRedesign({ v }) {
     hero = (
       <TodayHero
         eyebrow="Workout in progress"
-        name="Workout in progress"
+        // B1: the open workout is named, with when it started and how many sets are in it.
+        name={openWorkout?.title || 'Workout in progress'}
         plainName
-        sub="Tap to return to your workout"
+        sub={openWorkout ? joinSep(openWorkout.started, openWorkout.setsLine) : 'Tap to return to your workout'}
         primary={{ title: 'Return to workout', icon: 'play', onPress: () => openLiveWorkout(navigation), accessibilityLabel: 'Continue active workout' }}
       />
     );
@@ -291,6 +295,11 @@ export default function TodayRedesign({ v }) {
   // While the first load settles the skeleton stands in; a plan-less hero
   // must not flash up before the plan is read.
   if (initialLoading) hero = null;
+  // B1 (d): while the kill-recovery read settles, an open workout may be about to appear, so the hero
+  // area is the same skeleton the first load uses, never a "Start workout" that then swaps to "Return".
+  if (restorePending && !hasActiveWorkout && !initialLoading) {
+    hero = <View testID="today-restore-pending"><SkeletonCard height={160} /></View>;
+  }
 
   // The weigh-in row: every signed-in person, in every Today state including no plan (F-127), logged or not (F-092, F-093; it
   // was coached users only and vanished once the weight was in). Same prompt rule

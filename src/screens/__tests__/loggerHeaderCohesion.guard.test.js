@@ -93,23 +93,23 @@ describe('R2-3 RestTimer row cannot clip a control off the right edge', () => {
   // WRAP instead, so a control that does not fit drops to the next line and is
   // never cut off; the readout may still shrink (minWidth: 0); the container
   // clips only its own rounded corners.
-  test('the readout may shrink and the row and its controls wrap', () => {
+  // Re-pinned 2026-12-20: usability round one (A1). The three controls are on the strip beside the time (equal-width row
+  // under it at large text); there is no Rest length control while a rest runs and no Adjust.
+  test('the readout may shrink and the row wraps', () => {
     const b = styleBlock(REST, 'timerReadout');
     expect(b).toBeTruthy();
     expect(b).toContain('minWidth: 0');
     expect(styleBlock(REST, 'row')).toContain("flexWrap: 'wrap'");
-    expect(styleBlock(REST, 'actions')).toContain("flexWrap: 'wrap'");
+    expect(styleBlock(REST, 'rowStacked')).toContain("flexDirection: 'column'");
   });
 
   test('the +15 s, -15 s and Skip controls keep a fixed thumb-sized box (so they stay reachable on-screen)', () => {
     const b = styleBlock(REST, 'adjust');
     expect(b).toContain('minHeight: 48');
-    expect(b).toContain('minWidth: 64');
-    // All four controls (two adjustments, Skip and, since 19 Dec 2026, Rest length) share the one style; the three share
-    // a row in equal thirds (two to a row at large text) and Rest length takes the row under them.
-    expect(REST).toMatch(/style=\{\[styles\.adjust, stacked \? styles\.adjustHalf : styles\.adjustThird\]\}[\s\S]*?visual=\{48\}[\s\S]*?label=\{spoken\}/);
-    expect(REST).toMatch(/onPress=\{stopRestTimer\}\s*style=\{\[styles\.adjust, stacked \? styles\.adjustHalf : styles\.adjustThird\]\}\s*visual=\{48\}\s*label="Skip rest timer"/);
-    expect(REST).toMatch(/style=\{\[styles\.adjust, styles\.adjustWhole\]\}\s*visual=\{48\}[\s\S]*?testID="volyume-rest-length"/);
+    expect(b).toContain('minWidth: 52');
+    expect(styleBlock(REST, 'adjustEqual')).toContain('flexBasis: 0');
+    expect(REST).toMatch(/style=\{\[styles\.adjust, stacked \? styles\.adjustEqual : null\]\}[\s\S]*?visual=\{48\}[\s\S]*?label=\{spoken\}/);
+    expect(REST).toMatch(/onPress=\{stopRestTimer\}\s*style=\{\[styles\.adjust, stacked \? styles\.adjustEqual : null\]\}\s*visual=\{48\}\s*label="Skip rest timer"/);
   });
 });
 

@@ -70,7 +70,9 @@ describe('HomeScreen pre-workout readiness sheet scrolls within a bounded height
     expect(src).toContain("label: 'Average'");
     expect(src).toContain("label: 'Below par'");
     expect(win).toContain('INTENT_OPTIONS.map(');
-    expect(win).toContain('accessibilityLabel="Skip and start without answering"');
+    // Re-pinned 2026-12-20: usability round one (A6): Skip is the kit tertiary "Start without answering".
+    expect(win).toContain('title="Start without answering"');
+    expect(win).toContain('accessibilityLabel="Start without answering"');
     expect(win).toContain("accessibilityLabel=\"Do not ask before each session\"");
   });
 });

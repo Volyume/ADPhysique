@@ -24,7 +24,7 @@ import BlockShapeCard from '../components/BlockShapeCard';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Button from '../components/Button';
 import Card from '../components/Card';
-import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import Type from '../components/Type';
@@ -161,6 +161,13 @@ function RatingRow({ label, field, value, max, onChange, hint }) {
   const values = field === 'jointDiscomfort'
     ? [0, 1, 2, 3]
     : Array.from({ length: max }, (_, i) => i + 1);
+  // Usability round one (2026-12-20): a scale nobody has to guess. The numbers are equal cells across the panel (the
+  // kit's ChipRow), and the words for the two ends sit under them, so "1" and "5" are named before anything is tapped;
+  // the chosen value's own word shows beside the heading as before. At large text the row breaks by the kit's rule and
+  // the end words are dropped, because the ends are no longer the row's two edges (each chip still speaks its word).
+  const stacked = useStackAtLargeText();
+  const first = labels?.[values[0]];
+  const last = labels?.[values[values.length - 1]];
   return (
     <View style={styles.ratingRow}>
       <View style={styles.ratingLabelRow}>
@@ -168,18 +175,18 @@ function RatingRow({ label, field, value, max, onChange, hint }) {
         {labels?.[value] ? <Type role="detail">{labels[value]}</Type> : null}
       </View>
       {hint ? <Type role="detail" tone="muted">{hint}</Type> : null}
-      <View style={styles.ratingChoices} accessibilityRole="radiogroup" accessibilityLabel={label}>
-        {values.map((i) => (
-          <Chip
-            key={i}
-            label={String(i)}
-            selected={value === i}
-            onPress={() => onChange(i)}
-            accessibilityRole="radio"
-            accessibilityLabel={labels?.[i] ? `${i}, ${labels[i]}` : String(i)}
-          />
-        ))}
-      </View>
+      <ChipRow
+        options={values.map((i) => ({ value: i, label: String(i), accessibilityLabel: labels?.[i] ? `${i}, ${labels[i]}` : String(i) }))}
+        value={value}
+        onChange={onChange}
+        accessibilityLabel={label}
+      />
+      {!stacked && first && last ? (
+        <View style={styles.ratingEnds}>
+          <Type role="detail" tone="muted">{first}</Type>
+          <Type role="detail" tone="muted">{last}</Type>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -2235,21 +2242,6 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           </RevealSection>
         ) : null}
 
-        {/* Photos LOOP-3 (D4): the calm, opt-in "mark the moment" invitation,
-            appended inside the celebration surface on a competence win only (a
-            PB or a session-streak milestone). ProgressPhotoPrompt owns every
-            gate itself (fail-closed suppression, permanent opt-out, ≤1/day
-            + per-milestone dedupe); a null milestone id renders nothing.
-            Design pass round 3: no wrapper View, so a hidden prompt (it
-            returns null) leaves no empty child in the page's gap stack. */}
-        {photoPromptMilestoneId ? (
-          <ProgressPhotoPrompt
-            milestoneId={photoPromptMilestoneId}
-            onAddPhoto={() => navigateCrossTab(navigation, 'ProfileTab', 'ProgressPhotos')}
-            onDecided={setPhotoPromptShown}
-          />
-        ) : null}
-
         <RevealSection delay={1220}>{(() => {
           const display = readOnly
             ? readOnlyExerciseData
@@ -2287,6 +2279,24 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             </View>
           );
         })()}</RevealSection>
+
+        {/* B5 (usability round one, 2026-12-20): the ONE rating that lets weights go up is not hidden. Difficulty is the single
+            session-effort answer the engine reads (livePrescription nextSessionOpeningLoad holds the load without it), so it is
+            shown open as one row of chips right after "Your sets". Same options, same stored values and the same handler
+            (rateFeedback) as the row it replaces; still optional, nothing selected until the person taps. The rest of the
+            feedback card stays collapsed under "Workout feedback" further down. */}
+        {!readOnly && (
+          <View style={styles.section} testID="summary-effort-row">
+            <Card style={styles.panel}>
+              <RatingRow label="Difficulty" field="sessionDifficulty" value={realFieldsRef.current.has('sessionDifficulty') ? feedback.sessionDifficulty : null} max={5} onChange={rateFeedback('sessionDifficulty')} />
+              {!realFieldsRef.current.has('sessionDifficulty') ? (
+                <Type role="sub" tone="muted" testID="summary-difficulty-nudge">Rate Difficulty so your weights can go up.</Type>
+              ) : (
+                <Type role="sub" tone="muted">Optional. Change it any time before you tap Done.</Type>
+              )}
+            </Card>
+          </View>
+        )}
 
         {/* F-227: a past session's own note, shown. Display only. */}
         {readOnly && pastNotes ? (
@@ -2482,6 +2492,23 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           </View>
         )}
 
+        {/* Photos LOOP-3 (D4): the calm, opt-in "mark the moment" invitation,
+            appended inside the celebration surface on a competence win only (a
+            PB or a session-streak milestone). ProgressPhotoPrompt owns every
+            gate itself (fail-closed suppression, permanent opt-out, ≤1/day
+            + per-milestone dedupe); a null milestone id renders nothing.
+            Design pass round 3: no wrapper View, so a hidden prompt (it
+            returns null) leaves no empty child in the page's gap stack.
+            B7 (usability round one, 2026-12-20): it sits below "Your sets" and the week's volume, never between the
+            personal bests and the sets. Same component, same two dismissals. */}
+        {photoPromptMilestoneId ? (
+          <ProgressPhotoPrompt
+            milestoneId={photoPromptMilestoneId}
+            onAddPhoto={() => navigateCrossTab(navigation, 'ProfileTab', 'ProgressPhotos')}
+            onDecided={setPhotoPromptShown}
+          />
+        ) : null}
+
         {/* COMP-005 + D2: block-end recap. Under calm/ED this stays the quiet
             neutral link (the recap is still reachable, no celebration cues). */}
         {!readOnly && blockStory && calmSuppressed && (
@@ -2590,11 +2617,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                     (livePrescription.js nextSessionOpeningLoad, HOLD_EFFORT_UNKNOWN), so an unrated session silently holds the
                     load. Say so at the point of asking while Difficulty is still unanswered, short here, in full in the info
                     sheet. Presentation only: the engine rule is unchanged. */}
-                {!realFieldsRef.current.has('sessionDifficulty') ? (
-                  <Type role="sub" tone="muted" testID="summary-difficulty-nudge">Rate Difficulty so your weights can go up.</Type>
-                ) : (
-                  <Type role="sub" tone="muted">Skip anything you are not sure about.</Type>
-                )}
+                <Type role="sub" tone="muted">Skip anything you are not sure about.</Type>
               </>
             )}
             <Press
@@ -2626,7 +2649,10 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                     used to open with "Moderate" / "None" pre-selected -
                     four answers the user never gave, contradicting its own
                     "Skip anything you're not sure about". */}
-                <RatingRow label="Difficulty" field="sessionDifficulty" value={realFieldsRef.current.has('sessionDifficulty') ? feedback.sessionDifficulty : null} max={5} onChange={rateFeedback('sessionDifficulty')} />
+                {/* B5 (usability round one, 2026-12-20): on the live summary Difficulty is the open row after "Your sets" (the one
+                    answer that lets weights go up), so it is not asked a second time in here. The "Rate your last session" reopen
+                    (readOnly) has no such row and keeps it here, unchanged. */}
+                {readOnly ? <RatingRow label="Difficulty" field="sessionDifficulty" value={realFieldsRef.current.has('sessionDifficulty') ? feedback.sessionDifficulty : null} max={5} onChange={rateFeedback('sessionDifficulty')} /> : null}
                 <RatingRow label="Muscle engagement" field="overallPump" value={realFieldsRef.current.has('overallPump') ? feedback.overallPump : null} max={3} onChange={rateFeedback('overallPump')} />
                 <RatingRow label="Joint discomfort" field="jointDiscomfort" value={realFieldsRef.current.has('jointDiscomfort') ? feedback.jointDiscomfort : null} max={3} onChange={rateFeedback('jointDiscomfort')} hint="Joints and tendons, not normal muscle soreness" />
                 <RatingRow label="Fatigue" field="fatigueLevel" value={realFieldsRef.current.has('fatigueLevel') ? feedback.fatigueLevel : null} max={5} onChange={rateFeedback('fatigueLevel')} />
@@ -2948,7 +2974,7 @@ const styles = StyleSheet.create({
   feedbackHeadRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   ratingRow: { gap: spacing.xs },
   ratingLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.sm },
-  ratingChoices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xs, rowGap: spacing.xs },
+  ratingEnds: { flexDirection: 'row', justifyContent: 'space-between', columnGap: spacing.sm },
   notesInput: { minHeight: 56, textAlignVertical: 'top' },
   stickyFooter: {
     borderTopWidth: StyleSheet.hairlineWidth,

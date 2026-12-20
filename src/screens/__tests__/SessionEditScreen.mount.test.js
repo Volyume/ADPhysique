@@ -217,3 +217,26 @@ describe('log mode never defaults to a future start, whatever the time of day', 
     expect(mockApply).not.toHaveBeenCalled();
   });
 });
+
+describe('B4 (usability round one): Save is pinned at the foot, once, outside the scrolling form', () => {
+  const saveNodes = (tree, label) => tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function');
+  const insideScroll = (node) => { for (let p = node.parent; p; p = p.parent) { if (p.type === 'RCTScrollView' || p.props?.keyboardShouldPersistTaps) return true; } return false; };
+
+  test('edit mode: one "Save changes", not inside the ScrollView', async () => {
+    const { tree } = await mount({ workoutId: 'w1' });
+    const nodes = saveNodes(tree, 'Save changes');
+    expect(nodes.length).toBeGreaterThan(0);
+    // Control: a set field IS inside the scroll, so the check can tell the two apart.
+    expect(insideScroll(field(tree, 'Set 1 of Bench Press, Weight (kg)'))).toBe(true);
+    expect(nodes.every((n) => !insideScroll(n))).toBe(true);
+  });
+
+  test('log mode: "Save workout" is pinned the same way and the screen draws no second copy', async () => {
+    const { tree } = await mount({ mode: 'log' });
+    const nodes = saveNodes(tree, 'Save workout');
+    expect(nodes.length).toBeGreaterThan(0);
+    expect(nodes.every((n) => !insideScroll(n))).toBe(true);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'SessionEditScreen.js'), 'utf8');
+    expect(src.match(/'Save changes'/g)).toHaveLength(1);
+  });
+});

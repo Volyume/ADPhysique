@@ -1148,7 +1148,8 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     expect(text).toContain('Below par');
     expect(text).toContain('Do not ask before each session');
     expect(mockStartWorkout).not.toHaveBeenCalled();
-    await pressAsync(tree, 'Skip and start without answering');
+    // Re-pinned 2026-12-20: usability round one (A6): Skip became "Start without answering".
+    await pressAsync(tree, 'Start without answering');
     // The workout row is made for the repeated routine with no intent and no readiness.
     expect(createWorkout).toHaveBeenCalledWith('u1', 'r-upper', expect.objectContaining({
       intent: null, soreness24hBefore: null, sleepQuality: null, energyScore: null,
@@ -1216,7 +1217,7 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
       'One exercise from that session is not on this device, so it was left out.',
       expect.objectContaining({ variant: 'info' }),
     );
-    await pressAsync(tree, 'Skip and start without answering');
+    await pressAsync(tree, 'Start without answering');
     expect(mockStartWorkout.mock.calls[0][1].map((e) => e.exercise.id)).toEqual(['e1']);
   });
 
@@ -1532,7 +1533,8 @@ describe('D231 Train: Manage plan (the approved list: one entry per destination,
     patchModule(require('../../components/AppAlert'), 'appAlert', alertSpy);
     const { tree } = await mountTrain({});
     await pressAsync(tree, 'Start a blank workout');
-    expect(alertSpy).toHaveBeenCalledWith('A workout is already running', expect.any(String), expect.any(Array));
+    // Re-pinned 2026-12-20: usability round one (B1e): the message names the open workout.
+    expect(alertSpy).toHaveBeenCalledWith('Your workout is still open', expect.any(String), expect.any(Array));
     expect(createWorkout).not.toHaveBeenCalled();
     expect(mockStartWorkout).not.toHaveBeenCalled();
     useAppStore.setState({ activeWorkout: null });

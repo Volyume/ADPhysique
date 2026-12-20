@@ -71,9 +71,10 @@ jest.mock('../../components/PRCelebration', () => ({ MilestoneBurst: () => null 
 let mockPhotoPromptShowing = false;
 jest.mock('../../components/ProgressPhotoPrompt', () => {
   const { useEffect } = require('react');
+  const { Text } = require('react-native');
   return function MockPhotoPrompt({ onDecided }) {
     useEffect(() => { onDecided?.(mockPhotoPromptShowing); }, [onDecided]);
-    return null;
+    return mockPhotoPromptShowing ? <Text>photo-prompt</Text> : null;
   };
 });
 jest.mock('../../components/clips/HistoryClipsRow', () => {
@@ -545,6 +546,57 @@ describe('the fresh finish', () => {
     }
     const { tree: later } = await renderScreen(fresh());
     expect(byLabel(later, 'Show people who follow you which days you trained').length).toBeGreaterThan(0);
+  });
+
+  test('B5: Difficulty is an open row of chips right after "Your sets", nothing preselected, and the card below keeps the rest collapsed', async () => {
+    setUpFresh();
+    const { tree } = await renderScreen(fresh());
+    const all = lines(tree);
+    const at = (needle) => all.findIndex((l) => l === needle);
+    expect(at('Your sets')).toBeGreaterThan(-1);
+    expect(at('Difficulty')).toBeGreaterThan(at('Your sets'));
+    expect(at('Workout feedback')).toBeGreaterThan(at('Difficulty'));
+    const groupsOf = (label) => tree.root.findAll((n) => n.props?.accessibilityRole === 'radiogroup' && n.props.accessibilityLabel === label
+      && !(n.parent?.props?.accessibilityRole === 'radiogroup' && n.parent.props.accessibilityLabel === label));
+    const group = groupsOf('Difficulty');
+    expect(group).toHaveLength(1);
+    const chips = (g) => g.findAll((n) => n.props?.accessibilityRole === 'radio' && typeof n.props.onPress === 'function' && !(n.parent?.props?.accessibilityRole === 'radio'));
+    expect(chips(group[0]).map((c) => c.props.accessibilityLabel)).toEqual(['1, Very Easy', '2, Easy', '3, Moderate', '4, Hard', '5, Brutal']);
+    expect(chips(group[0]).some((c) => c.props.accessibilityState?.selected || c.props.selected)).toBe(false);
+    // The other three questions stay behind "Rate this workout"; Difficulty is not asked twice.
+    expect(groupsOf('Muscle engagement')).toHaveLength(0);
+    await act(async () => { byLabel(tree, 'Rate this workout')[0].props.onPress(); });
+    expect(groupsOf('Muscle engagement')).toHaveLength(1);
+    expect(groupsOf('Difficulty')).toHaveLength(1);
+  });
+
+  test('B5: tapping a Difficulty chip is the same rating as before: it selects, drops the nudge, and Done stores sessionDifficulty', async () => {
+    setUpFresh();
+    database.updateWorkout.mockResolvedValue(undefined);
+    const { tree } = await renderScreen(fresh());
+    expect(text(tree)).toContain('Rate Difficulty so your weights can go up.');
+    const radio = tree.root.findAll((n) => n.props?.accessibilityRole === 'radio' && n.props.accessibilityLabel === '4, Hard' && typeof n.props.onPress === 'function')[0];
+    await act(async () => { radio.props.onPress(); });
+    expect(text(tree)).not.toContain('Rate Difficulty so your weights can go up.');
+    await act(async () => { byLabel(tree, 'Done')[0]?.props.onPress(); });
+    await flush();
+    const written = database.updateWorkout.mock.calls.map((c) => c[1]).find((d) => d && 'sessionDifficulty' in d);
+    expect(written).toMatchObject({ sessionDifficulty: 4 });
+  });
+
+  test('B7: the photo invitation sits below "Your sets", never between the personal bests and the sets', async () => {
+    setUpFresh();
+    mockPhotoPromptShowing = true;
+    try {
+      const { tree } = await renderScreen(fresh());
+      const all = lines(tree);
+      const at = (needle) => all.findIndex((l) => l === needle);
+      expect(at('photo-prompt')).toBeGreaterThan(-1);
+      expect(at('Personal bests')).toBeLessThan(at('Your sets'));
+      expect(at('photo-prompt')).toBeGreaterThan(at('Your sets'));
+    } finally {
+      mockPhotoPromptShowing = false;
+    }
   });
 
   test('F-211: the share offer\'s accept is the solid primary, listed first, and its decline is the quiet tertiary', async () => {

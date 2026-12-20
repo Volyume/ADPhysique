@@ -80,7 +80,8 @@ describe('comparisonCopy', () => {
   test('up: signed percentage against the 4-week average', () => {
     const c = comparisonCopy(up);
     expect(c.headline).toBe('+12% vs your 4-week average');
-    expect(c.sub).toBe('Position 2 of 5 sessions in the window.');
+    // Re-pinned 2026-12-20: usability round one (B6): the rank is by weight lifted over the last 4 weeks, said in plain words.
+    expect(c.sub).toBe('2nd most weight lifted of your 5 sessions of this workout in the last 4 weeks.');
   });
 
   test('down: a true minus, and the calm sentence about sessions varying', () => {

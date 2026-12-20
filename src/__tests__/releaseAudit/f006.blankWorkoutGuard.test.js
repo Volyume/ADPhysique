@@ -78,9 +78,10 @@ describe('F-006 a second workout started through the builder', () => {
     expect(onClose).toHaveBeenCalled();
     expect(mockAlert).toHaveBeenCalledTimes(1);
     const [title, , buttons] = mockAlert.mock.calls[0];
-    expect(title).toBe('A workout is already running');
-    expect(buttons.map((b) => b.text)).toEqual(['Not now', 'Return to workout']);
-    buttons[1].onPress();
+    // Re-pinned 2026-12-20: usability round one (B1e): the message names the open workout and "Return to workout" leads.
+    expect(title).toBe('Your workout is still open');
+    expect(buttons.map((b) => b.text)).toEqual(['Return to workout', 'Not now']);
+    buttons[0].onPress();
     expect(mockOpenLive).toHaveBeenCalled();
   });
 

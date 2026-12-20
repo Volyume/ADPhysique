@@ -28,7 +28,8 @@ describe('the logger keyboard idle dismiss', () => {
   });
 
   test("when it fires: the keyboard goes; an entry keeps what was typed (the bar's OK); an edit stays open, never saved by the clock", () => {
-    expect(SRC).toMatch(/idleDismissRef\.current = \(\) => \{\s*Keyboard\.dismiss\(\);\s*if \(!editingSet\) handleInputOk\(\);\s*\};/);
+    // Re-pinned 2026-12-20: usability round one (A2): the clock first checks the "changed and not logged" hold.
+    expect(SRC).toMatch(/idleDismissRef\.current = \(\) => \{\s*const holdsUnloggedChange = editingSet \? editIsDirty\(\) : changedEntryKeyRef\.current === entryChangeKey;\s*if \(holdsUnloggedChange\) return;\s*Keyboard\.dismiss\(\);\s*if \(!editingSet\) handleInputOk\(\);\s*\};/);
     const at = SRC.indexOf('idleDismissRef.current = () => {');
     const fire = SRC.slice(at, SRC.indexOf('};', at));
     expect(fire).not.toContain('handleInputDone');

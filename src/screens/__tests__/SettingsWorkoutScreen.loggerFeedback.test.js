@@ -9,6 +9,8 @@ import { create, act } from 'react-test-renderer';
 jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), press: jest.fn(), commit: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn(), logInfo: jest.fn() }));
+// Added 2026-12-20 (usability round one, A3): the screen reads the phone's notification permission, never prompting.
+jest.mock('../../lib/notifications/permissions', () => ({ getNotificationPermissionStatus: jest.fn(async () => 'granted') }));
 jest.mock('../../lib/notifications/restForeground', () => ({
   canScheduleExactAlarms: jest.fn(async () => true),
   requestExactAlarmAccess: jest.fn(async () => {}),
