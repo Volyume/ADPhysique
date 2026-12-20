@@ -47,6 +47,7 @@ import { PageHeader } from '../components/Page';
 import InfoTooltip from '../components/InfoTooltip';
 import LegendRow from '../components/LegendRow';
 import { NavRow, NavGroup } from '../components/NavRow';
+import DisclosedText from '../components/DisclosedText';
 import DisplayFigure from '../components/DisplayFigure';
 import SectionHeader from '../components/SectionHeader';
 import {
@@ -1438,8 +1439,13 @@ export default function BodyMetricsScreen() {
               <Role role="detail" muted>{maintenanceVm.figure.estimated}</Role>
             </View>
           ) : null}
-          <Role role="body">{maintenanceVm.line}</Role>
-          {policy.show.intake && intakeText ? <Role role="body" muted>{intakeText}</Role> : null}
+          {/* Design round 4 (2026-12-20, X-030): three lines at most; the rest (every word) is behind the one quiet "Show more". */}
+          <DisclosedText
+            text={maintenanceVm.line}
+            lines={3}
+            role="body"
+            more={policy.show.intake && intakeText ? <Role role="body" muted>{intakeText}</Role> : null}
+          />
         </View>
       </View>
     );
@@ -1454,13 +1460,15 @@ export default function BodyMetricsScreen() {
         <SectionHeader
           title="Recomposition"
           info={<InfoTooltip text={GLOSSARY.recomposition} size={14} />}
-          linkLabel={shareParams ? 'Create share image' : undefined}
-          onLinkPress={() => navigation.navigate('ShareCard', { milestoneData: shareParams })}
         />
         <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
           {lines.map((line, i) => (
             <Role key={line} role="body" muted={i !== 0}>{line}</Role>
           ))}
+          {/* Design round 4 (2026-12-20, X-027): the share door is the panel's last row, not a bare link at the heading's end. */}
+          {shareParams ? (
+            <NavRow inPanel first={false} icon="share-social-outline" label="Create share image" onPress={() => navigation.navigate('ShareCard', { milestoneData: shareParams })} accessibilityLabel="Create share image" />
+          ) : null}
         </View>
       </View>
     );
@@ -1481,9 +1489,6 @@ export default function BodyMetricsScreen() {
       <View style={styles.section}>
         <SectionHeader
           title="Measurements"
-          linkLabel={policy.show.actions && formMode !== 'measure' ? 'Add measurements' : undefined}
-          onLinkPress={() => openNew('measure')}
-          linkAccessibilityLabel="Add measurements"
         />
         {has ? (
           <View style={[styles.historyPanel, { backgroundColor: t.colors.surface }]}>
@@ -1512,10 +1517,13 @@ export default function BodyMetricsScreen() {
               changeUnit: 'cm',
               detail: shortDate(s.latest.metric_date),
             }))}
+            {/* Design round 4 (2026-12-20, X-027): the add action is the panel's last row. */}
+            {policy.show.actions && formMode !== 'measure' ? <NavRow inPanel icon="plus" label="Add measurements" chevron={false} onPress={() => openNew('measure')} accessibilityLabel="Add measurements" /> : null}
           </View>
         ) : (
           <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
             <Role role="body" muted>Body fat and tape measurements you add are kept here.</Role>
+            {policy.show.actions && formMode !== 'measure' ? <NavRow inPanel icon="plus" label="Add measurements" chevron={false} onPress={() => openNew('measure')} accessibilityLabel="Add measurements" /> : null}
           </View>
         )}
         {policy.show.actions && formMode === 'measure' ? renderEntryForm() : null}

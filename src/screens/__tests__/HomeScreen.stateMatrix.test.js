@@ -441,8 +441,8 @@ const REGION = {
   firstReviewLine: (tree) => findByTestID(tree, 'first-review-line').length > 0,
   heroActive: (tree) => findByLabel(tree, 'Continue active workout').length > 0,
   heroPlanned: (tree) => findByLabel(tree, /^Change workout$/).length > 0,
-  // LOC-869: the approved empty frame says "Choose your programme" (it said "No active plan yet").
-  heroNoPlan: (tree) => flattenText(tree).includes('Choose your programme'),
+  // LOC-869: the approved empty frame says "Choose your plan" (it said "No active plan yet").
+  heroNoPlan: (tree) => flattenText(tree).includes('Choose your plan'),
   // F-18 (evidence B-1/B-2/B-3): the three hero states added by the final
   // certification repair. Matched on their own copy, as heroNoPlan already
   // is, because none of them carries the training hero's options button.
@@ -1026,7 +1026,7 @@ describe('State matrix — S16: check-in due on the scheduled day', () => {
     });
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
-    expect(REGION.todayLineText(tree)).toBe(withAction("Your weekly check-in is ready. It shapes this week's coaching decision.", 'check_in'));
+    expect(REGION.todayLineText(tree)).toBe(withAction("Your weekly check\u2011in is ready. It shapes this week's coaching decision.", 'check_in'));
     // The old bottom-of-screen nudge idiom is gone; this is the only mention.
     expect(flattenText(tree)).not.toMatch(/It's your check-in day/);
   });

@@ -74,7 +74,8 @@ describe('F-431 period chips fit and the mini charts say what they are', () => {
   test('a line says once that each bar is a week, and each chart\'s spoken name says what it shows', () => {
     // LOC-1117 Q21 (owner ruling): the paragraph is gone; each chart's spoken name keeps saying what it shows.
     expect(SRC).not.toContain('Each bar is one week of sets for that muscle.');
-    expect(SRC).toMatch(/accessibilityLabel=\{`\$\{MUSCLE_DISPLAY_NAMES\[muscle\]\} sets a week, last \$\{weeks\} weeks, one bar a week/);
+    // Re-pinned 2026-12-20 (design round 4, X-012): one bar per muscle; the row's spoken name says the average and the window.
+    expect(SRC).toMatch(/accessibilityLabel=\{`\$\{MUSCLE_DISPLAY_NAMES\[muscle\]\}, \$\{figureLabel\}, last \$\{weeks\} weeks`\}/);
   });
 });
 

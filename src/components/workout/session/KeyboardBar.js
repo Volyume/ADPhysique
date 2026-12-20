@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     paddingTop: pv.space.sm,
     backgroundColor: pv.color.paper,
     borderTopWidth: 1,
-    borderTopColor: pv.color.line,
+    borderTopColor: pv.color.rule,
   },
   key: {
     flexGrow: 1,

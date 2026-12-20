@@ -377,6 +377,10 @@ const designColorLight = Object.freeze({
   ink: '#191B1E',
   muted: '#5C6269',
   line: '#E7E8E9',
+  // Round 4 (P-001/Y-001, 2026-12-20): `rule`, the hairline between list rows on the page, was `line` (#E7E8E9, 1.1:1 on white).
+  // #C0C3C6 is 1.77:1 on white and 1.62:1 on the panel, the same tone as `lineInPanel`. Light only: dark has no `rule` and
+  // keeps `line`. (`line` itself is also the surface2 fill, so it stays.)
+  rule: '#C0C3C6',
   // Light audit T-007: the hairline inside a panel was #DEDFE0 (1.22:1 on the #F4F5F5 panel). #D3D5D7 is 1.35:1 on the
   // panel and 1.5:1 on white: still quiet decoration, but visible (dark's divider is 1.2:1 on its panel and sits on a dark ground).
   // Round 3 light audit (Y-001): darkened again to #C0C3C6, 1.62:1 on the panel and 1.77:1 on white (a low-vision reader
@@ -395,14 +399,17 @@ const designColorLight = Object.freeze({
   // target band; `meterMarker` the ink bullet, 3.5:1 on the band. Dark has none and keeps its own track and ink.
   meterTrack: '#C0C3C6',
   meterRange: '#878D93',
-  meterBand: '#6B7177',
+  // Round 4 (P-002/Y-002, 2026-12-20): the band is drawn ON the range stretch (#878D93), where #6B7177 was 1.4:1; #383D42 is 3.2:1
+  // against it (the bullet, ink, is 1.7:1 on the band and 5:1 on the range either side).
+  meterBand: '#383D42',
   meterMarker: '#191B1E',
   amberTint: '#FFF4DF',
   // Round 2 light audit (U-003, U-004, U-005), light palette only. `panelEdge`: the 1 px hairline round a grey panel,
   // so it separates from the white page (1.5:1 on white; the panel fill alone is 1.09:1). `switchOff`: the OFF track of a
   // switch, 3.07:1 on the #F4F5F5 panel (the pale track was 1.2:1) with a white knob (3.35:1 on it). `amberGraphic`: the
   // amber for a ring, bar or fill on a light surface, 3.76:1 on the panel and 4.1:1 on white (bright amber is 1.9:1).
-  panelEdge: '#CFD1D3',
+  // Round 4 (P-001, 2026-12-20): #A0A6AC, 2.4:1 on white (was #CFD1D3, 1.5:1) and 2.2:1 on the panel, so the edge reads.
+  panelEdge: '#A0A6AC',
   switchOff: '#878D93',
   amberGraphic: '#B06F00',
   scrim: 'rgba(25, 27, 30, 0.33)',
@@ -474,6 +481,7 @@ const designColor = Object.freeze({
   get muted() { return activeDesign.muted; },
   get line() { return activeDesign.line; },
   get lineInPanel() { return activeDesign.lineInPanel; },
+  get rule() { return activeDesign.rule ?? activeDesign.line; },
   get surface() { return activeDesign.surface; },
   get paper() { return activeDesign.paper; },
   get raised() { return activeDesign.raised ?? activeDesign.surface; },
@@ -676,8 +684,8 @@ function buildDesignText(cap) {
     // the gutter is sized from it (VolyumeChart, review items 45, 57, 58).
     axisLabel: t(designFace.regular, 11, 1.2, { cap: cap.numeral }),
     // Four equal segments in one row: the chrome cap, so they never collide.
-    switchLabel: t(designFace.medium, 15, 1.35, { cap: cap.numeral }),
-    switchLabelActive: t(designFace.semibold, 15, 1.35, { cap: cap.numeral }),
+    switchLabel: t(designFace.medium, 15, 1.35, { cap: cap.chrome }),
+    switchLabelActive: t(designFace.semibold, 15, 1.35, { cap: cap.chrome }),
   });
 }
 
@@ -1303,7 +1311,9 @@ export const hitSlop = { top: 12, bottom: 12, left: 12, right: 12 };
 //            platform guidance and the owner's ruling ask for.
 //   numeral  numerals in fixed geometry (the rest readout, the session clock,
 //            the set wells, the kcal ring, share heroes): 1.15x.
-export const fontScaleCaps = Object.freeze({ reading: 2.0, chrome: 1.3, numeral: 1.15 });
+//   control  (round 4, Q-007, 2026-12-20) chip, pill and segment-tab labels in a row of siblings: 1.5x, where they still fit
+//            without wrapping at 412 and 360. The bottom tab bar stays on `chrome`.
+export const fontScaleCaps = Object.freeze({ reading: 2.0, chrome: 1.3, numeral: 1.15, control: 1.5 });
 
 /**
  * The approved design's tokens as one frozen table (LOC-742 Step 1), for the

@@ -100,7 +100,7 @@ import useTheme from '../hooks/useTheme';
 import Type from './Type';
 import Icon from './Icon';
 import Press from './Press';
-import { TextAction } from './Button';
+import { NavRow } from './NavRow';
 import LabelValueRow from './LabelValueRow';
 import { MUSCLE_DISPLAY_NAMES, allocateExerciseVolume, calculateWeeklyVolume, muscleDisplayName } from '../lib/algorithms';
 import { trainingRecency } from '../lib/trainingRecency';
@@ -489,6 +489,12 @@ export function MuscleDetail({
   );
 }
 
+/** "Trained 1 day ago" as "1 day ago": the row's right-hand fact (the group heading says these are muscles trained). */
+function recencyShort(entry, nowMs, lastTrainedAt) {
+  const label = trainingRecency(lastTrainedAt ?? entry.lastSessionEndMs, nowMs).label;
+  return capitalise(String(label).replace(/^Trained\s+/i, ''));
+}
+
 function MuscleRecoveryRow({
   entry, nowMs, lastTrainedAt, expanded, onToggle, t, live, learnedSpeed, splits, registerRow, extra, first = false,
 }) {
@@ -549,9 +555,12 @@ function MuscleRecoveryRow({
             ]}
           />
         </View>
-        <Type role="detail" tone="muted">
-          {muscleRecoveryRowMeta(entry, nowMs, lastTrainedAt)}
-        </Type>
+        {/* Design round 4 (2026-12-20, X-013): the ready-by clause on the left and the trained-ago fact on the right
+            ("1 day ago"), each on one line, so neither wraps at 360. */}
+        <View style={styles.metaRow}>
+          <Type role="detail" tone="muted" style={styles.metaReady}>{capitalise(muscleReadyClause(entry, nowMs))}</Type>
+          <Type role="detail" tone="muted" style={styles.metaAgo}>{recencyShort(entry, nowMs, lastTrainedAt)}</Type>
+        </View>
         {intent ? <Type role="detail" tone="muted">{intent}</Type> : null}
       </Press>
       {expanded ? (
@@ -595,6 +604,8 @@ export default function MuscleRecoveryList({
   const live = buildLiveStyles(t);
   // The recovered group is one line of names until the person asks for the
   // rows; a recovered muscle chosen on the figure opens it by itself.
+  // Design round 4 (2026-12-20, X-013): every group is one line of names until the person asks for all the muscles; a
+  // muscle chosen on the figure opens them by itself.
   const [showRecovered, setShowRecovered] = useState(false);
   const list = Array.isArray(rows) ? rows : [];
   const groups = groupMuscleRecoveryRows(list);
@@ -646,19 +657,17 @@ export default function MuscleRecoveryList({
                   {group.rows.map((r) => muscleDisplayName(r.muscle)).join(', ')}
                 </Type>
               )}
-              {/* F-432: the one shared tertiary text action, not a one-off underlined link. */}
-              <View style={[styles.rowRuled, live.rule]}>
-                <TextAction
-                  label={open ? 'Hide details' : 'Show details'}
-                  onPress={() => {
-                    if (open && selectedHere) onSelect?.(null);
-                    setShowRecovered(!open);
-                  }}
-                  accessibilityState={{ expanded: open }}
-                  accessibilityLabel={open ? 'Hide details for the recovered muscles' : 'Show details for the recovered muscles'}
-                  style={styles.detailsLink}
-                />
-              </View>
+              {/* Design round 4 (2026-12-20, X-013): the disclosure is the panel's last row, a NavRow ("Show all muscles"), not a bare bold row. */}
+              <NavRow
+                inPanel
+                label={open ? 'Hide muscles' : 'Show all muscles'}
+                onPress={() => {
+                  if (open && selectedHere) onSelect?.(null);
+                  setShowRecovered(!open);
+                }}
+                expanded={open}
+                accessibilityLabel={open ? 'Hide details for the recovered muscles' : 'Show details for the recovered muscles'}
+              />
             </Card>
           </View>
         );
@@ -687,6 +696,9 @@ const styles = StyleSheet.create({
   row: { paddingVertical: S.sm },
   rowRuled: { borderTopWidth: StyleSheet.hairlineWidth },
   rowBody: { gap: S.xs },
+  metaRow: { flexDirection: 'row', alignItems: 'baseline', columnGap: S.sm },
+  metaAgo: { marginLeft: 'auto', flexShrink: 0 },
+  metaReady: { flexShrink: 1 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   rowTopText: { flex: 1, minWidth: 0 },
   track: { height: spacing.xs2, borderRadius: radius.xs, overflow: 'hidden' },

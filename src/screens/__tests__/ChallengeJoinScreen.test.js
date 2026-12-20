@@ -155,7 +155,7 @@ test('shows the challenge, prizes, scoring with coaching marked, and the verbati
   expect(text).toContain('With coaching');
   expect(text.split('With coaching').length - 1).toBe(1);
   expect(text).not.toContain('(with coaching)');
-  expect(text).toContain('Weekly check-in');
+  expect(text).toContain('Weekly check\u2011in');
   expect(text).toContain('Food logging');
   expect(text).toContain('Weekly weigh-in');
   expect(text).toContain('Coaching adds up to 20 more points. Without it you can still reach 80.');
@@ -174,12 +174,12 @@ test('the device gate alone (server silent) leaves out the food and weigh-in row
   const text = allText(r);
   expect(text).toContain('Train to your plan');
   expect(text).toContain('With coaching');
-  expect(text).toContain('Weekly check-in');
+  expect(text).toContain('Weekly check\u2011in');
   expect(text).not.toContain('(with coaching)');
   expect(text).not.toContain('Food logging');
   expect(text).not.toContain('Weekly weigh-in');
   expect(text).not.toContain('Coaching adds up to 20 more points');
-  expect(text).toContain('Weekly check-ins with coaching add up to 10 more points.');
+  expect(text).toContain('Weekly check\u2011ins with coaching add up to 10 more points.');
   // Joining itself still works for a withheld person.
   await joinNow(r);
   expect(mockJoin).toHaveBeenCalledTimes(1);

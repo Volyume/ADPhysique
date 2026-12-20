@@ -471,13 +471,13 @@ describe('PLAN: the library answers what it is asking of you (C5-P10-02/03/04/09
     // the action wired here is the preview-step handler, not a direct call to
     // generateAndSavePlan; the actual generation call lives in the shared
     // startWithPlan.js module the handler calls through to.
-    // RE-POINTED (LOC-1117 Q1, owner ruling): the button is "Choose programme"; the list it opens starts with the
+    // RE-POINTED (LOC-1117 Q1, owner ruling): the button is "Choose plan"; the list it opens starts with the
     // plan built from the answers, which runs the same preview step (handleStartWithPlanPress).
     // Re-pinned 2026-12-19: the action is the screen's own primary Button, no longer EmptyState's outline one.
     expect(empty).toContain('onPress={handleChooseProgramme}');
     expect(read('screens/PlansScreen.js')).toContain('onPress: handleStartWithPlanPress');
     // RE-POINTED (LOC-864, F-155): the library is the Plan library row below the empty block, in both states.
-    expect(empty).toContain('Choose programme');
+    expect(empty).toContain('Choose plan');
     expect(block).toContain('label="Plan library"');
     expect(stripComments(block)).not.toContain('No active plan · Start with a plan, browse the library');
     expect(read('lib/startWithPlan.js')).toContain('generateAndSavePlan');

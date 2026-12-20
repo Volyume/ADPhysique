@@ -104,7 +104,7 @@ export default function Page({ children, header, footer, testID, scrollRef }) {
 
 /** @param {{ inPanel?: boolean }} props */
 export function Divider({ inPanel }) {
-  return <View style={[styles.divider, { backgroundColor: inPanel ? redesignTokens.color.lineInPanel : redesignTokens.color.line }]} />;
+  return <View style={[styles.divider, { backgroundColor: inPanel ? redesignTokens.color.lineInPanel : redesignTokens.color.rule }]} />;
 }
 
 const styles = StyleSheet.create({

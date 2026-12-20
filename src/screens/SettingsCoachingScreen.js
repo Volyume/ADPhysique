@@ -252,7 +252,7 @@ export default function SettingsCoachingScreen() {
             the old words (settingsSearchIndex.js). */}
         <SettingRow
           icon="flask-outline"
-          label="Show the reasons behind coaching"
+          label="Show reasons"
           // RC-5 (D96, Review C): the old sub promised plural "terms"
           // on plural "explanations"; the layer's one live mapping is
           // the weight-trend term. Say what it does. (No live coach

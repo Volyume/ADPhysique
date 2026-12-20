@@ -68,7 +68,7 @@ describe('Q1 states: the brief is reached only from a drawn "Latest review" row 
   });
   test('no active plan: no brief text on Today', () => {
     const r = render(base({ activePlan: null, displayWorkout: null }));
-    expect(text(r)).toContain('Choose your programme');
+    expect(text(r)).toContain('Choose your plan');
     expect(text(r)).not.toContain('ZZ-BRIEF-BODY-ZZ');
     for (const row of reviewRow(r)) act(() => row.props.onPress());
     expect(text(r)).not.toContain('ZZ-BRIEF-BODY-ZZ');

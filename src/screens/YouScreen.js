@@ -460,7 +460,8 @@ export default function YouScreen({ navigation }) {
                 </View>
               ) : <View style={styles.statusGap} />}
             </View>
-            {user?.id && !loaded ? (
+            {/* Design round 4 (2026-12-20, Z-003): while the primary "Do your weekly check-in" is showing, no row opens the same action. */}
+            {!latestDecision && pendingCoachCopy.open === true ? null : user?.id && !loaded ? (
               <SkeletonRow />
             ) : (
               <NavRow

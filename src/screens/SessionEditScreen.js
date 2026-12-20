@@ -329,7 +329,8 @@ export default function SessionEditScreen({ navigation, route }) {
                     <View style={styles.setHead}>
                       <Press label={`${label} type, ${TYPE_LABELS[s.setType]}. Change`} onPress={() => openTypeMenu(s, position, g.name)} style={styles.typeTarget}>
                         <Type role="labelStrong">{label}</Type>
-                        <Type role="detail" tone="muted">{TYPE_LABELS[s.setType]}</Type>
+                        {/* Design round 4 (2026-12-20, X-008): a tag only when the set is not a working set; the type is still one tap away. */}
+                        {s.setType !== 'straight' ? <Type role="detail" tone="muted">{TYPE_LABELS[s.setType]}</Type> : null}
                       </Press>
                       <Press label={`Remove ${label} of ${g.name}`} onPress={() => removeSet(s)} style={styles.iconTarget}>
                         <Icon name="close" role="control" color={t.colors.textSecondary} />

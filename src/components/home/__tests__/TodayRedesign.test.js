@@ -303,7 +303,7 @@ describe('the weekly pane (S15, Today row 2)', () => {
 
   test('nothing withheld: the rows with their counts', () => {
     const r = render(<EvidencePanel panel={resolveEvidencePanel({ ...facts, edFlagOpen: false })} onPress={() => {}} testID="evidence-panel" />);
-    expect(allText(r)).toContain('Since your check-in');
+    expect(allText(r)).toContain('Since your check\u2011in');
     expect(allText(r)).toMatch(/2 of 3 morning weigh-ins this week/);
   });
 

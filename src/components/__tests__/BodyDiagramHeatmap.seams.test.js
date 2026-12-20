@@ -18,7 +18,7 @@
  */
 import { create } from 'react-test-renderer';
 import { resolveTheme } from '../../styles/theme';
-import { toneColors, TONE } from '../../lib/volumeJudgement';
+import { quietToneColors as toneColors, TONE } from '../../lib/volumeJudgement';
 import { VOLUME_TONE_LABELS } from '../../lib/volumeBandLabels';
 import { LOOKBACK_DAYS } from '../../lib/recovery/constants';
 

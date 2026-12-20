@@ -39,7 +39,7 @@ function checkScreen(name, source) {
     expect(body).toMatch(/finally \{\s*\n\s*startWithPlanRef\.current = false;\s*\n\s*setPreparingPlan\(false\);\s*\n\s*\}/);
   });
 
-  // Re-pinned 2026-12-19: Train's Choose programme is its own primary Button (loading), Today's stays EmptyState (busy).
+  // Re-pinned 2026-12-19: Train's Choose plan is its own primary Button (loading), Today's stays EmptyState (busy).
   test(`${name} passes preparingPlan to the no-plan action as busy`, () => {
     expect(source).toMatch(/(onAction|onPress)=\{(handleStartWithPlanPress|handleChooseProgramme)\}[\s\S]{0,200}(busy|loading)=\{preparingPlan\}/);
   });

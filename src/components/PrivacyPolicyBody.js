@@ -313,7 +313,7 @@ function Body({ children }) {
   // useTheme() call, same reasoning as Section above.
   const t = useTheme();
   const live = buildLiveStyles(t);
-  return <Text style={[styles.body, live.body]}>{children}</Text>;
+  return <Text verbatim style={[styles.body, live.body]}>{children}</Text>;
 }
 
 const styles = StyleSheet.create({

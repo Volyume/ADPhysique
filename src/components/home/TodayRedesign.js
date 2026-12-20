@@ -273,16 +273,16 @@ export default function TodayRedesign({ v }) {
     emptyToday = true;
     hero = (
       <TodayHero
-        name="Choose your programme"
+        name="Choose your plan"
         plainName
         empty
         sub="Build a plan or pick one from the library, and your next workout appears here."
         testID="today-empty-block"
         primary={{
-          title: 'Choose programme',
+          title: 'Choose plan',
           // A3 / B8: the same menu Train's Choose programme opens (plan built from your answers, library, create your own).
           onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'Plans', { chooseProgramme: Date.now() }); },
-          accessibilityLabel: 'Choose programme',
+          accessibilityLabel: 'Choose plan',
           testID: 'today-choose-programme',
         }}
       />

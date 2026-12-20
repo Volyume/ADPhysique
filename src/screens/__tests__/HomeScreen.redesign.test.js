@@ -602,7 +602,7 @@ describe('Today, redesigned: the main card in each state', () => {
     const text = flattenText(tree);
     // LOC-869 (F-088): the approved empty frame, one main action. "Start your first
     // workout" is no longer a second row: a blank workout is a quiet text action.
-    expect(text).toContain('Choose your programme');
+    expect(text).toContain('Choose your plan');
     expect(text).not.toContain('No active plan yet');
     // LOC-975 (D11, CEO ruling): the empty Today is the approved frame, so a blank workout is no longer offered here.
     expect(byLabel(tree, 'Start a blank workout. You do not need a plan to start.')).toHaveLength(0);
@@ -610,15 +610,15 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(darkButtons(tree)).toHaveLength(1);
   });
 
-  // LOC-975 (D11): the CEO ruled the empty Today matches the approved frame, which shows "Choose your programme"
+  // LOC-975 (D11): the CEO ruled the empty Today matches the approved frame, which shows "Choose your plan"
   // and nothing else. The render check found four blocks production added to it; this fails if any comes back.
-  test('D11: the empty Today draws "Choose your programme" only: no "Build a plan for me", no "Start a blank workout", no "Your week" (the weight and nutrition panel is drawn: F-127)', async () => {
+  test('D11: the empty Today draws "Choose your plan" only: no "Build a plan for me", no "Start a blank workout", no "Your week" (the weight and nutrition panel is drawn: F-127)', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({ db: { getActivePlan: async () => null } });
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     const text = flattenText(tree);
-    expect(text).toContain('Choose your programme');
+    expect(text).toContain('Choose your plan');
     // 1 and 2: the two text actions under the primary.
     expect(text).not.toContain('Build a plan for me');
     expect(text).not.toContain('Start a blank workout');
@@ -637,7 +637,7 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(darkButtons(tree)).toHaveLength(1);
   });
 
-  test('no plan (the approved B01 empty frame, TodayScreens.js:131-132): the title, the one sentence and ONE primary, "Choose programme", that opens the library, and nothing else (D11)', async () => {
+  test('no plan (the approved B01 empty frame, TodayScreens.js:131-132): the title, the one sentence and ONE primary, "Choose plan", that opens the library, and nothing else (D11)', async () => {
     useAppStore.setState(PRO_USER);
     applyFixture({ db: { getActivePlan: async () => null } });
     const nav = makeNav();
@@ -645,17 +645,17 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(errors).toEqual([]);
     const block = byTestID(tree, 'today-empty-block')[0];
     const words = nodeText(block);
-    expect(words).toContain('Choose your programme');
+    expect(words).toContain('Choose your plan');
     expect(words).toContain('Build a plan or pick one from the library, and your next workout appears here.');
     // The old second button and the six-week sentence are not in the block.
     expect(words).not.toContain('Browse plans');
     expect(words).not.toContain('six-week');
-    // ONE primary: the dark button is "Choose programme" and it goes to the library.
+    // ONE primary: the dark button is "Choose plan" and it goes to the library.
     expect(darkButtons(tree)).toHaveLength(1);
     const primary = byTestID(tree, 'today-choose-programme')[0];
-    expect(nodeText(primary)).toBe('Choose programme');
+    expect(nodeText(primary)).toBe('Choose plan');
     await TestRenderer.act(async () => { primary.props.onPress(); });
-    // RE-PINNED (A3/B8): Choose programme opens Train's own menu (plan built from your answers, library, create your own)
+    // RE-PINNED (A3/B8): Choose plan opens Train's own menu (plan built from your answers, library, create your own)
     // instead of going straight to the library, so Today and Train have one door with the same choices.
     expect(nav.navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ screen: 'Plans', params: expect.objectContaining({ chooseProgramme: expect.any(Number) }) }));
     // LOC-975 (D11): the two text actions the block carried are gone; the empty frame has the one primary only.
@@ -673,7 +673,7 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(errors).toEqual([]);
     const block = byTestID(tree, 'today-empty-block')[0];
     const flatStyle = (n) => Object.assign({}, ...[].concat(n.props.style).flat(Infinity).filter(Boolean));
-    const heading = block.findAll((n) => typeof n.type === 'string' && n.type === 'Text' && nodeText(n) === 'Choose your programme')[0];
+    const heading = block.findAll((n) => typeof n.type === 'string' && n.type === 'Text' && nodeText(n) === 'Choose your plan')[0];
     expect(heading).toBeTruthy();
     expect(flatStyle(heading).marginTop).toBe(13);
     // The producer's own constant, and the populated name is left at 2.
@@ -982,7 +982,7 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     const { tree } = await mountHome({ navigation: nav });
     const review = rowText(byTestID(tree, 'today-latest-review')[0]);
     expect(review).toMatch(/^Latest review\|[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
-    expect(rowText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check-in\|(In \d+ days|Tomorrow|Check-in is open)/);
+    expect(rowText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check\u2011in\|(In \d+ days|Tomorrow|Check\u2011in is open)/);
     // E1 (no Last workout row) is superseded: the approved frame draws it and the brief asks for it to be reachable.
     const last = byTestID(tree, 'today-last-workout-row')[0];
     expect(rowText(last)).toBe('Session|Yesterday'); // 2026-12-19 re-pin: the day is folded into the row detail (no separate meta). The fixture row has no minutes or sets, so no facts line
@@ -1157,7 +1157,7 @@ describe('Today, redesigned: the approved frame (LOC-869)', () => {
     expect(text).not.toContain('Since your check-in');
     expect(byTestID(tree, 'evidence-panel')).toHaveLength(0);
     expect(text).not.toMatch(/to your next check-in|Check-in is today/);
-    expect(nodeText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check-in\|(In \d+ days|Tomorrow|Check-in is open)/);
+    expect(nodeText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check\u2011in\|(In \d+ days|Tomorrow|Check\u2011in is open)/);
   });
 
   test('F-300: a withheld state (open flag) draws no block link in the Coaching head, as the approved frame', async () => {
@@ -1181,7 +1181,7 @@ describe('Today, redesigned: the approved frame (LOC-869)', () => {
     applyFixture({ db: { getActivePlan: async () => null } });
     const { tree } = await mountHome({});
     const text = flattenText(tree);
-    expect(text).toContain('Choose your programme');
+    expect(text).toContain('Choose your plan');
     expect(byTestID(tree, 'coaching-setup-card')).toHaveLength(0);
     expect(byTestID(tree, 'coaching-setup-row')).toHaveLength(0);
     expect(text).not.toMatch(/Your current plan stays in place/);

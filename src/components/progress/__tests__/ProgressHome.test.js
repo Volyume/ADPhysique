@@ -220,7 +220,7 @@ describe('Strength, Personal best and the doors', () => {
   });
 
   test('weights are in the person\'s unit with the unit kept to the figure', () => {
-    expect(allText(mount('normal').r)).toMatch(/150\u00a0kg × 5\u00a0reps/);
+    expect(allText(mount('normal').r)).toMatch(/150\u00a0kg\u00a0×\u00a05\u00a0reps/);
   });
 
   test('the Coach tab\'s Looking back doors are kept and navigate', () => {

@@ -264,8 +264,9 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
   // LOC-865 (F-270): Quick add calories is a visible door by name, under the search box, on every
   // tab, in place of a row hidden under "More". Its sheet (QuickAddSheet) is the same one.
   test('Quick add calories is a door by name under the search box, not a row under More', () => {
-    expect(SCREEN_SOURCE).toMatch(/title="Quick add calories"[\s\S]{0,200}onPress=\{openQuickAdd\}/);
-    const door = SCREEN_SOURCE.indexOf('title="Quick add calories"');
+    // Re-pinned 2026-12-20 (design round 4, Z-005): the door is a NavRow (label=), a row of one panel under the search field.
+    expect(SCREEN_SOURCE).toMatch(/label="Quick add calories"[\s\S]{0,200}onPress=\{openQuickAdd\}/);
+    const door = SCREEN_SOURCE.indexOf('label="Quick add calories"');
     expect(SCREEN_SOURCE.indexOf('<SearchBar')).toBeLessThan(door);
     expect(SCREEN_SOURCE).toMatch(/<QuickAddSheet/);
   });

@@ -49,7 +49,6 @@ import HistoryBody from '../components/workout/exerciseDetail/HistoryBody';
 import RecordsBody from '../components/workout/exerciseDetail/RecordsBody';
 import { useLargeText } from '../components/workout/exerciseDetail/parts';
 import { useWorkoutDetailContext } from '../lib/workoutDetailBridge';
-import { backLabelFor } from '../navigation/backLabel';
 import { logError } from '../lib/errorLog';
 import { exerciseMetaLine } from '../lib/exerciseDisplay';
 import { gymUnitFor } from '../lib/gymLoad';
@@ -294,7 +293,8 @@ export default function WorkoutExerciseDetailScreen() {
   const name = exercise?.name ?? params.exerciseName ?? '';
   const meta = exerciseMetaLine(exercise);
 
-  const backLabel = backLabelFor(navigation.getState?.(), route.key);
+  // Design round 4 (2026-12-20, X-009): the label is always "Back" here; it used to alternate with the screen it came from.
+  const backLabel = 'Back';
   const goBack = useCallback(() => { navigation.goBack(); }, [navigation]);
 
   function applySet(set) {
@@ -324,7 +324,7 @@ export default function WorkoutExerciseDetailScreen() {
       {/* Owner order 19 Dec 2026: the shared stack header's back link (muted 20 px chevron, `link` label, 48 dp row,
           2 px above the title), not a larger bespoke Back. */}
       <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <BackLink label={backLabel} spoken={`Back to ${backLabel.toLowerCase()}`} onPress={goBack} testID="volyume-detail-back" />
+        <BackLink label={backLabel} spoken="Back" onPress={goBack} testID="volyume-detail-back" />
         {/* Design round 2 (2026-12-19, W-009): the figure is the live workout's elapsed time, so it wears a clock glyph and
             shows only inside a workout (it never draws when this opens from Records). */}
         {inWorkout && workoutStartTime ? (

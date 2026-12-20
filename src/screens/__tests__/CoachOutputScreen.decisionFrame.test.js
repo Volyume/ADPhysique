@@ -343,7 +343,7 @@ describe('F-135: the Coaching decision matches the approved Decision frame', () 
       TestRenderer.act(() => { tree = TestRenderer.create(React.createElement(HeldDecisionsCard, { decisions: shown, energyUnit: 'kcal' })); });
       const text = flat(tree);
       // the card splits the reason at its first full stop, so each sentence is on screen
-      for (const sentence of hold.reason.split(/(?<=\.) /)) expect(text).toContain(sentence.replace(/\.$/, ''));
+      for (const sentence of hold.reason.split(/(?<=\.) /)) expect(text).toContain(sentence.replace(/\.$/, '').replace(/([Cc]heck)-(ins?)/g, '$1\u2011$2')); // 2026-12-20 (round 4, Q-001): non-breaking hyphen
       TestRenderer.act(() => { tree.unmount(); });
     }
   });

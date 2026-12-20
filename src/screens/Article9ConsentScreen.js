@@ -394,7 +394,7 @@ function BulletList({ items }) {
       {items.map((text, i) => (
         <View key={i} style={styles.bulletRow}>
           <Text style={[styles.bulletDot, live.bulletDot]}>-</Text>
-          <Text style={[styles.bulletText, live.bulletText]}>{text}</Text>
+          <Text verbatim style={[styles.bulletText, live.bulletText]}>{text}</Text>
         </View>
       ))}
     </View>

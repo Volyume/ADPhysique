@@ -42,7 +42,7 @@ function idx(needle, from = 0) {
 // coach's decision next, a plan is never hidden, the previous-row Set active reaches handleSetActive, archived
 // rows never carry it inline, and no hero-weight per-plan card exists. The mounted order is pinned in
 // PlansScreen.d231Train.test.js.
-describe('LOC-864: section order (programme -> block decision -> Volume -> Recent sessions -> Saved workouts -> Manage programme)', () => {
+describe('LOC-864: section order (programme -> block decision -> Volume -> Recent sessions -> Saved workouts -> Manage plan)', () => {
   test('the programme overview renders before the block decision, which renders before Volume', () => {
     const heroIdx = idx('<ProgrammeOptionsRow');
     const blockIdx = idx('<BlockDecisionPanel');
@@ -51,18 +51,18 @@ describe('LOC-864: section order (programme -> block decision -> Volume -> Recen
     expect(blockIdx).toBeLessThan(volumeIdx);
   });
 
-  test('Volume, Recent sessions, Saved workouts and Manage programme follow in that order', () => {
+  test('Volume, Recent sessions, Saved workouts and Manage plan follow in that order', () => {
     const volumeIdx = idx('label="Volume"');
     const recentIdx = idx('title="Recent sessions"');
     const savedIdx = idx('title="Saved workouts"');
-    const manageIdx = idx("title={activePlan ? 'Programme' : 'Programmes'}");
+    const manageIdx = idx("title={activePlan ? 'Plan' : 'Plans'}");
     expect(volumeIdx).toBeLessThan(recentIdx);
     expect(recentIdx).toBeLessThan(savedIdx);
     expect(savedIdx).toBeLessThan(manageIdx);
   });
 
   test('Training blocks, the library and Create your own precede Previous plans, which precede Archived plans', () => {
-    const manageIdx = idx("title={activePlan ? 'Programme' : 'Programmes'}");
+    const manageIdx = idx("title={activePlan ? 'Plan' : 'Plans'}");
     const blocksIdx = idx('label="Training blocks"', manageIdx);
     const libraryIdx = idx('label="Plan library"', manageIdx);
     // The Previous/Archived rows sit in "Library and setup" with a plan (and in "Programmes" without one, earlier in
@@ -176,7 +176,7 @@ describe('Campaign 25: free/pro tier logic is retired (FOUNDER DECISION: fully f
   // the no-plan EmptyState's own "Browse plans"). RE-POINTED (D231, batch 2): the
   // actionCards table became NavRows in Your setup and Plans.
   test('Adjust training plan and the library row are gated on having an active plan, never on tier', () => {
-    // RE-POINTED (design audit r8 V-012): Manage programme is two panels now, "Programme" and "Library and setup".
+    // RE-POINTED (design audit r8 V-012): Manage plan is two panels now, "Programme" and "Library and setup".
     expect(source).toMatch(/<NavRow first label="Adjust training plan"/);
     // LOC-864 (F-155): the library is a door in both states, so it is no longer gated on a plan.
     expect(source).toMatch(/<NavRow first label="Plan library"/);

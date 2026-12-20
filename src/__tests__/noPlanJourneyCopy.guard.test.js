@@ -62,14 +62,14 @@ describe('no-plan / start-plan copy', () => {
     const start = PLANS.indexOf('icon="barbell-outline"');
     expect(start).toBeGreaterThan(-1);
     const block = PLANS.slice(start, PLANS.indexOf("{/* The coach's block decision"));
-    // RE-POINTED (LOC-864, piece 7; F-156, F-155): the approved empty state is "Choose your programme" (one block,
+    // RE-POINTED (LOC-864, piece 7; F-156, F-155): the approved empty state is "Choose your plan" (one block,
     // not the same "No active plan yet" paragraph Today carries), with the one action; the library is the Plan
     // library row below it in both states, so there is no second "Browse plans" door.
-    expect(block).toContain('Choose your programme');
-    // RE-POINTED (LOC-1117 Q1, owner ruling): the one main button is "Choose programme" and opens the list that
+    expect(block).toContain('Choose your plan');
+    // RE-POINTED (LOC-1117 Q1, owner ruling): the one main button is "Choose plan" and opens the list that
     // starts with the plan built from the user's answers; the generator is reached through that list.
     // Re-pinned 2026-12-19: the action is the screen's own primary Button, not EmptyState's outline one.
-    expect(block).toContain('title="Choose programme"');
+    expect(block).toContain('title="Choose plan"');
     expect(block).toContain('onPress={handleChooseProgramme}');
     expect(block).not.toContain('No active plan yet');
     // RE-ANCHORED (D139): the action may reach the generator directly or
@@ -97,9 +97,9 @@ describe('no-plan / start-plan copy', () => {
     // RE-POINTED (D231, app layout rework batch 2): the one "Plan tools" label is
     // two labels now, "Your setup" and "Plans" (NavRow groups). The verb guarantee
     // is unchanged.
-    // RE-POINTED (LOC-864, piece 7): the two labels are one approved list, "Manage programme" (or "Plans" with no
+    // RE-POINTED (LOC-864, piece 7): the two labels are one approved list, "Manage plan" (or "Plans" with no
     // plan), drawn by SectionHeader.
-    expect(PLANS).toContain("title={activePlan ? 'Programme' : 'Programmes'}");
+    expect(PLANS).toContain("title={activePlan ? 'Plan' : 'Plans'}");
     expect(PLANS).not.toContain('<SectionLabel>Plan tools</SectionLabel>');
     expect(PLANS).not.toMatch(/<SectionLabel>\s*\{isProWithPlan \? 'Switch your plan' : 'Start with a plan'\}/);
     expect(PLANS).not.toContain('Start or build a plan');

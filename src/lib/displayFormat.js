@@ -201,8 +201,24 @@ export const keepRangeTogether = (text) => (typeof text === 'string'
 const WEB_ADDRESS = /\b[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z][A-Za-z0-9-]*)*\.(?:com|org|app|uk|net|io|gov|dev|eu)\b(?:\/\S*)?/g;
 export const breakAtDots = (text) => (typeof text === 'string' ? text.replace(WEB_ADDRESS, (a) => a.replace(/\./g, '.​')) : text);
 
-/** Both rules for inline text, in the one order every caller uses. */
-export const shapeInline = (text) => breakAtDots(joinFigureUnit(text));
+/**
+ * Round 4 (Q-001/N-005, 2026-12-20): "check-in" never breaks at its hyphen ("From your weekly check- / in"). Drawn with
+ * U+2011 (the non-breaking hyphen, in every Inter face the app ships). Display only: Text applies it at render and
+ * hands a screen reader the plain-hyphen words; stored data and engine strings keep their source.
+ */
+const CHECK_IN = /\b(check)-(ins?)\b/gi;
+export const holdCheckIn = (text) => (typeof text === 'string' ? text.replace(CHECK_IN, '$1\u2011$2') : text);
+
+/**
+ * Round 4 (Q-002): a weight (or any figure) times its reps is one unit: "85 kg × 2" and "3 × 8" never break at the
+ * multiplication sign, so the count is not left alone on a line. No-break spaces round the sign, only between a figure
+ * or unit before it and a digit after it.
+ */
+const TIMES_FIGURE = /(\d|%|kg|lbs?|lb|g) × (?=\d)/g;
+export const keepTimesTogether = (text) => (typeof text === 'string' ? text.replace(TIMES_FIGURE, `$1${NBSP}×${NBSP}`) : text);
+
+/** Every rule for inline text, in the one order every caller uses. */
+export const shapeInline = (text) => holdCheckIn(keepTimesTogether(breakAtDots(joinFigureUnit(text))));
 
 const UNIT_PIECE = /^(\S*\d) ((?:kg|lbs?|kcal|g|cm|mins?|reps?|sets?|%)(?![A-Za-z0-9])\S*)(?: (.+))?$/;
 /**

@@ -709,14 +709,10 @@ export default function NotificationSettingsScreen({ route }) {
             ) : null}
           </>
         )}
-        <SectionNote>
+        {/* C5-P28-03 (D96): the 19:30 backstop rides this same reminder and was named on no screen the user could reach. Disclosure
+            only (the `also` text, behind the same "Show more"); what is scheduled, and its ED gates, are unchanged. */}
+        <SectionNote also="If the morning gets away from you, a quiet backstop at 7.30 pm offers one more chance that day. It goes quiet as soon as the weight is logged, and it turns off with this reminder.">
           Body weight shifts naturally each day with fluid, food, and hormones. Logging every other day at minimum gives your coach enough readings to see the trend. Three or more readings per week opens up the weekly check-in.
-        </SectionNote>
-        {/* C5-P28-03 (D96): the 19:30 backstop rides this same reminder
-            and was named on no screen the user could reach. Disclosure
-            only; what is scheduled, and its ED gates, are unchanged. */}
-        <SectionNote>
-          If the morning gets away from you, a quiet backstop at 7.30 pm offers one more chance that day. It goes quiet as soon as the weight is logged, and it turns off with this reminder.
         </SectionNote>
       </View>
       {/* Check-in (moved here from Coaching reminders, F-039). */}
@@ -774,12 +770,7 @@ export default function NotificationSettingsScreen({ route }) {
             />
           )}
         />
-        {coaching.checkinEnabled && coaching.lastCheckinMs > 0 ? (
-          <SectionNote>
-            Your next check-in will be {formatNextFire(coaching.nextFire)}{coaching.bumped ? ', so your coach has a full week of fresh information to work from' : ''}.
-          </SectionNote>
-        ) : null}
-        <SectionNote>
+        <SectionNote also={coaching.checkinEnabled && coaching.lastCheckinMs > 0 ? `Your next check-in will be ${formatNextFire(coaching.nextFire)}${coaching.bumped ? ', so your coach has a full week of fresh information to work from' : ''}.` : undefined}>
           You can change the day any time. The next reminder will be at least 7 days after your last check-in so the trend has enough data to be useful.
         </SectionNote>
       </View>
@@ -1047,9 +1038,11 @@ function ReminderSwitch({ value, onValueChange, accessibilityLabel }) {
 // A helper line that belongs to the group above it. Design audit r13 R6 (V-116, W-032): it is the LAST ROW of that
 // group's panel (the panel's own side padding, a hairline over it), never a paragraph floating between panels.
 // Design round 3 (2026-12-20, X-034): a note shows three lines at most; the rest is behind "More" (the wording is unchanged).
-function SectionNote({ children }) {
+// Design round 4 (2026-12-20, Z-019): at most one "Show more" per panel, so a panel's second note rides in `also` and opens with the first.
+function SectionNote({ children, also }) {
   const text = Children.toArray(children).filter((c) => typeof c === 'string').join('').replace(/\s+/g, ' ').trim();
-  return <DisclosedText text={text} lines={3} role="detail" tone="muted" charsPerLine={44} style={local.sectionNote} />;
+  const more = also ? <Type role="detail" tone="muted" paragraph style={local.alsoNote}>{also}</Type> : null;
+  return <DisclosedText text={text} more={more} lines={3} role="detail" tone="muted" charsPerLine={44} style={local.sectionNote} />;
 }
 
 const local = StyleSheet.create({
@@ -1057,4 +1050,5 @@ const local = StyleSheet.create({
   // A held or shifted weigh-in note sits inside the panel under its switch row, on the panel's own side padding.
   heldNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   sectionNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  alsoNote: { marginTop: spacing.sm },
 });

@@ -24,8 +24,8 @@ describe('PlansScreen R58 removed copy', () => {
   test('the rows and the empty-state title and action remain', () => {
     expect(source).toContain('label="Adjust training plan"');
     expect(source).toContain('label="Training blocks"');
-    expect(source).toContain('title="Choose your programme"');
+    expect(source).toContain('title="Choose your plan"');
     // Re-pinned 2026-12-19: the action is the screen's own primary Button, not EmptyState's outline one.
-    expect(source).toContain('title="Choose programme"');
+    expect(source).toContain('title="Choose plan"');
   });
 });

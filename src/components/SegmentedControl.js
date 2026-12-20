@@ -50,7 +50,7 @@ export default function SegmentedControl({ options, value, onChange, accessibili
     // muted at weight 500, so the selected state is visible without colour
     // and the control is plainly not the block-progress bar. Segments share
     // the row (equal width, or content-sized when `equalWidth` is false), keep
-    // a 48/44 dp hit area, and their labels stop growing at the 1.15x chrome
+    // a 48/44 dp hit area, and their labels stop growing at the 1.3x chrome (round 4, Q-007)
     // cap so four never collide at 2.0x. A label wider than its segment wraps.
     return (
       <View style={[styles.designRow, error ? { borderBottomColor: t.colors.error } : { borderBottomColor: t.colors.borderSubtle }]} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>

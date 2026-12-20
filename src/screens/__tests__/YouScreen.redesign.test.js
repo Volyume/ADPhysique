@@ -489,10 +489,12 @@ describe('Coach home, redesigned: one plain check-in row (items 28 and 46)', () 
     await arrange({ checkinDay: new Date().getDay() });
     const { tree, nav } = await mountCoach();
     const text = flat(tree);
-    expect(text).toContain('Check-in is open');
+    // Re-pinned 2026-12-20 (design round 4, Z-003): the primary "Do your weekly check-in" is the one door; the row that opened
+    // the same action is gone.
+    expect(text).toContain('Do your weekly check');
     expect(text).not.toMatch(/Start check-in/);
-    expect(byLabel(tree, /^Weekly check-in/)).toHaveLength(1);
-    press(tree, /^Weekly check-in/);
+    expect(byLabel(tree, /^Weekly check-in/)).toHaveLength(0);
+    press(tree, /^Do your weekly check-in/);
     expect(nav.navigate).toHaveBeenCalledWith('WeeklyCheckIn');
   });
 

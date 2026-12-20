@@ -37,7 +37,7 @@ import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
 import SectionHeader from '../components/SectionHeader';
 import { VOLUME_BAND_LABELS, volumeGroupHeading } from '../lib/volumeBandLabels';
 import {
-  GROUP_ORDER, judgeWeek, roleFor, rangeBarFor, toneColors, toneForGroup,
+  GROUP_ORDER, judgeWeek, roleFor, rangeBarFor, quietToneColors, toneForGroup,
 } from '../lib/volumeJudgement';
 // D200-1 (docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md):
 // the 2/4-week windows read the AVERAGE working sets per week against the
@@ -60,7 +60,6 @@ import { SESSION_STATE } from '../lib/blockProgression';
 import { useFocusEffect } from '@react-navigation/native';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
-import VolyumeChart from '../components/VolyumeChart';
 import { VOLUME_WINDOWS, windowByKey, volumeTakeaway } from '../lib/chartWindows';
 import { track } from '../lib/engineTelemetry';
 import { trainingRecency } from '../lib/trainingRecency';
@@ -503,7 +502,7 @@ export default function VolumeHeatmapScreen({ route }) {
   // One model per muscle: the rounded figure that is both shown and judged
   // (D214, VH-2: round once), its band word, the bar's numbers and the recency.
   const rowModels = useMemo(() => {
-    const tones = toneColors(t.colors);
+    const tones = quietToneColors(t.colors);
     return muscles.map((muscle) => {
       const credit = view?.raw[muscle]?.workingSets || 0;
       const avg = view?.perWeek[muscle]?.workingSets || 0;
@@ -561,7 +560,7 @@ export default function VolumeHeatmapScreen({ route }) {
   // with no sets in the window carries none; in a recovery week every trained
   // muscle takes one neutral shade (no verdict colour, D214 section 7.4 item 3).
   const volumeByMuscle = useMemo(() => {
-    const tones = toneColors(t.colors);
+    const tones = quietToneColors(t.colors);
     const map = {};
     for (const r of rowModels) {
       map[r.muscle] = {
@@ -613,6 +612,7 @@ export default function VolumeHeatmapScreen({ route }) {
     fullWeeks: fullWeeksCount,
   });
   const trendWeeks = (windowByKey(VOLUME_WINDOWS, trendWindowKey) ?? windowByKey(VOLUME_WINDOWS, '4W')).weeks;
+  const trendBarMax = trainedMuscles.reduce((m, mu) => Math.max(m, weeklyAverage(trendData, mu)), 0);
 
   const showNoVolumeGuidance = !view || view.musclesWorked === 0;
   const noVolumeTitle = hasAnyCompletedSets
@@ -692,7 +692,7 @@ export default function VolumeHeatmapScreen({ route }) {
     );
   }
 
-  const bandTones = toneColors(t.colors);
+  const bandTones = quietToneColors(t.colors);
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
@@ -852,6 +852,7 @@ export default function VolumeHeatmapScreen({ route }) {
                   first={i === 0}
                   muscle={muscle}
                   trendData={trendData}
+                  barMax={trendBarMax}
                   role={roleFor(planContext.roles, muscle)}
                   weeks={trendWeeks}
                 />
@@ -911,71 +912,35 @@ function VolumeRow({ row, first, expanded, onToggle, onLayout }) {
   );
 }
 
-const SPARK_BAR_WIDTH = 8;
-const SPARK_BAR_GAP = 2;
-const SPARK_MAX_HEIGHT = 24;
+// Design round 4 (2026-12-20, X-012): one bar per muscle (its average sets a week over the window), not a glyph of one
+// bar a week. Neutral ink on the neutral track: the verdict colour lives in the dots above, never here.
+function weeklyAverage(trendData, muscle) {
+  const counts = trendData.map((w) => Math.round(w.volumeByMuscle?.[muscle] || 0));
+  // The current week is half done, so the average reads the completed weeks when there are any.
+  const done = counts.length > 1 ? counts.slice(0, -1) : counts;
+  return done.length ? Math.round(done.reduce((a, b) => a + b, 0) / done.length) : 0;
+}
 
-// CP-10 batch G (2026-07-11): sibling function-component scope (rendered
-// once per trained muscle inside the ScrollView, not prop-drilled from
-// VolumeHeatmapScreen), so its own useTheme() call is cleaner than
-// threading extra props through.
-function MuscleTrendRow({ muscle, first, trendData, role: _role, weeks }) {
-  // trendData is the window's weekly array (oldest to newest), each entry has
-  // volumeByMuscle. COMP-019 Stage 1b: bars render through VolyumeChart's bar
-  // variant with tap-and-hold scrub; since a 24px row has no room for a tooltip
-  // card, the scrubbed week's count surfaces in the label above instead.
+function MuscleTrendRow({ muscle, first, trendData, barMax, role: _role, weeks }) {
   const t = useTheme();
-  // Rounded once: the figure shown and the figure judged are the same number.
-  const counts = trendData.map(w => Math.round(w.volumeByMuscle?.[muscle] || 0));
-  const lastIdx = counts.length - 1;
-  const [scrubIdx, setScrubIdx] = useState(null);
-
-  // A completed week is judged against the weekly band; the current week is
-  // half done, so it is never coloured by a full-week band (VH-19) -- it takes
-  // ink. A week with no sets is the empty track.
-  const barColorFor = (count, idx) => {
-    if (count === 0) return t.colors.surface3;
-    if (idx === lastIdx) return t.colors.textMuted;
-    // Design round 2 (2026-12-19, W-013): completed weeks are ink too; the verdict colour lives in the dots, not the bars.
-    return t.colors.textSecondary;
-  };
-
-  const barData = counts.map((c, i) => ({ value: c, color: barColorFor(c, i) }));
-  const chartWidth = counts.length * SPARK_BAR_WIDTH + Math.max(0, counts.length - 1) * SPARK_BAR_GAP;
-
-  const showIdx = scrubIdx != null && scrubIdx >= 0 && scrubIdx < counts.length ? scrubIdx : lastIdx;
-  const showCount = counts[showIdx] ?? 0;
-  const setsWord = showCount === 1 ? 'set' : 'sets';
-  let figureLabel;
-  if (showIdx === lastIdx) figureLabel = `this week so far: ${showCount} ${setsWord}`;
-  else if (lastIdx - showIdx === 1) figureLabel = `last week: ${showCount} ${setsWord}`;
-  else figureLabel = `${lastIdx - showIdx} weeks ago: ${showCount} ${setsWord}`;
-
+  const avg = weeklyAverage(trendData, muscle);
+  const setsWord = avg === 1 ? 'set' : 'sets';
+  const figureLabel = `about ${avg} ${setsWord} a week`;
+  const fill = barMax > 0 ? Math.min(1, avg / barMax) : 0;
   return (
-    <View style={[trendStyles.row, !first && [styles.rowRuled, { borderTopColor: redesignTokens.color.lineInPanel }]]}>
+    <View
+      style={[trendStyles.row, !first && [styles.rowRuled, { borderTopColor: redesignTokens.color.lineInPanel }]]}
+      accessible
+      accessibilityLabel={`${MUSCLE_DISPLAY_NAMES[muscle]}, ${figureLabel}, last ${weeks} weeks`}
+    >
       <View style={trendStyles.head}>
         <Type role="label" style={trendStyles.muscleName}>
           {MUSCLE_DISPLAY_NAMES[muscle]}
         </Type>
         <Type role="detail" tone="muted">{figureLabel}</Type>
       </View>
-      <View style={trendStyles.sparkContainer}>
-        <VolyumeChart
-          variant="bar"
-          data={barData}
-          width={chartWidth}
-          height={SPARK_MAX_HEIGHT}
-          barWidth={SPARK_BAR_WIDTH}
-          barGap={SPARK_BAR_GAP}
-          color={t.colors.textSecondary}
-          interactive
-          onScrubIndex={setScrubIdx}
-          accessibilityLabel={`${MUSCLE_DISPLAY_NAMES[muscle]} sets a week, last ${weeks} weeks, one bar a week, ${figureLabel}`}
-          formatTooltip={(i) => ({
-            title: MUSCLE_DISPLAY_NAMES[muscle],
-            sub: `${trendData[i]?.weekLabel ?? `week ${i + 1}`}: ${counts[i]} sets`,
-          })}
-        />
+      <View style={[trendStyles.track, { backgroundColor: t.colors.surface3 }]}>
+        <View style={[trendStyles.fill, { width: `${Math.round(fill * 100)}%`, backgroundColor: t.colors.textSecondary }]} />
       </View>
     </View>
   );
@@ -996,11 +961,8 @@ const trendStyles = StyleSheet.create({
     columnGap: S.sm,
   },
   muscleName: { flexShrink: 1 },
-  sparkContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    height: SPARK_MAX_HEIGHT,
-  },
+  track: { height: S.sm, borderRadius: S.xs, overflow: 'hidden' },
+  fill: { height: S.sm, borderRadius: S.xs },
 });
 
 const styles = StyleSheet.create({

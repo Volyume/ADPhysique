@@ -26,6 +26,7 @@ import Type from '../Type';
 import Button from '../Button';
 import ComposerInput from './ComposerInput';
 import useTheme from '../../hooks/useTheme';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { PageSideContext } from '../Page';
 import { spacing } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
@@ -38,6 +39,9 @@ export default function MessageComposer({
   placeholder = 'Write a message', onSend, disabled = false, maxLength = MESSAGE_MAX,
 }) {
   const t = useTheme();
+  // Round 4 (Q-008): at large text the field is a few words wide, so a long prompt falls back to "Message" and Send is 56 high.
+  const large = useStackAtLargeText();
+  const drawnPlaceholder = large && String(placeholder).length > 14 ? 'Message' : placeholder;
   // Inside the kit page the composer takes the page side; outside it keeps its own gutter.
   const pageSide = useContext(PageSideContext);
   const [body, setBody] = useState('');
@@ -67,7 +71,7 @@ export default function MessageComposer({
           well
           value={body}
           onChangeText={(v) => setBody(v.slice(0, maxLength))}
-          placeholder={placeholder}
+          placeholder={drawnPlaceholder}
           maxLength={maxLength}
           minHeight={touchTarget.minimum}
           editable={!disabled}
@@ -85,7 +89,7 @@ export default function MessageComposer({
         variant="primary"
         title="Send"
         fullWidth={false}
-        style={styles.send}
+        style={[styles.send, large && styles.sendLarge]}
         onPress={send}
         disabled={!trimmed || disabled}
         loading={sending}
@@ -105,5 +109,6 @@ const styles = StyleSheet.create({
   },
   field: { flex: 1, gap: spacing.xxs },
   send: { minHeight: touchTarget.minimum },
+  sendLarge: { minHeight: 56, alignSelf: 'flex-end' },
   count: { textAlign: 'right' },
 });

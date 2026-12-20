@@ -12,7 +12,6 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, StyleSheet, useWindowDimensions, Share } from 'react-native';
-import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import T from '../components/Type';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -23,7 +22,9 @@ import Card from '../components/Card';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
 import Chip from '../components/Chip';
-import ChipRow from '../components/ChipRow';
+import SegmentedControl from '../components/SegmentedControl';
+import SectionHeader from '../components/SectionHeader';
+import InfoTooltip from '../components/InfoTooltip';
 import HintCaption from '../components/HintCaption';
 import { NavRow, NavGroup } from '../components/NavRow';
 import DietaryPreferencesEditor from '../components/food/DietaryPreferencesEditor';
@@ -361,7 +362,6 @@ export default function MealPlanScreen({ navigation, route }) {
   // screens, recomputed on layout change (rotation / split-screen) rather than
   // frozen at module load.
   const { height: windowHeight } = useWindowDimensions();
-  const stackLarge = useStackAtLargeText();
   const swapListMaxHeight = Math.min(360, Math.round(windowHeight * 0.6));
 
   const [loading, setLoading] = useState(true);
@@ -1380,10 +1380,10 @@ export default function MealPlanScreen({ navigation, route }) {
             {dayWeightStates.length ? (
               // Design audit 2026-12-19 (#39): the label sits above one ChipRow of equal chips, so "Mixed" is never
               // left alone on a second line. Mixed is a state shown, not a choice: pressing it does nothing.
-              <View style={[styles.weightRow, stackLarge && styles.weightRowDay]}>
+              <View style={[styles.weightRow, styles.weightRowDay]}>
                 <FeatureSeen feature="raw_cooked_toggle" />
                 <T role="detail" tone="muted">Show weights</T>
-                <ChipRow
+                <SegmentedControl
                   accessibilityLabel="Show weights"
                   options={[
                     { value: 'raw', label: 'Raw', accessibilityLabel: 'Show every weight raw or dry', disabled: busy },
@@ -1431,14 +1431,15 @@ export default function MealPlanScreen({ navigation, route }) {
                   onPress={handleOpenDietaryChip}
                   accessibilityLabel={`Dietary needs, ${dietaryChip.label}`}
                 />
+                {/* Design round 4 (2026-12-20, Z-007): the one-time tip is inside the panel, not floating under it with its cross outside. */}
+                {showDietaryChipHint ? (
+                  <HintCaption
+                    text="Tap to set your diet, your allergens, and foods you do not want suggested."
+                    onDismiss={dismissDietaryChipHint}
+                    style={styles.hint}
+                  />
+                ) : null}
               </NavGroup>
-              {showDietaryChipHint ? (
-                <HintCaption
-                  text="Tap to set your diet, your allergens, and foods you do not want suggested."
-                  onDismiss={dismissDietaryChipHint}
-                  style={styles.hint}
-                />
-              ) : null}
             </View>
 
             <Card style={styles.panel}>
@@ -1458,17 +1459,23 @@ export default function MealPlanScreen({ navigation, route }) {
               {prefsOpen ? <View style={styles.panelBody}>{preferencesControls}</View> : null}
             </Card>
 
+            {/* Design round 4 (2026-12-20, Z-007): the instruction paragraphs are one two-line hint; the full words are behind the
+                heading's info icon. */}
             <View style={styles.reviewHeader}>
-              <T role="section" accessibilityRole="header">Review meals</T>
-              <T role="sub" tone="muted">
-                {hasSwappableFoods
-                  ? 'Tap a food to swap it. Hold a swappable food, or open its swap list, and choose "Don\'t suggest again" to leave it out of future plans.'
-                  : 'Review the meals and add the plan when it looks right.'}
+              <SectionHeader
+                title="Review meals"
+                info={(
+                  <InfoTooltip
+                    text={`${hasSwappableFoods
+                      ? 'Tap a food to swap it. Hold a swappable food, or open its swap list, and choose "Don\'t suggest again" to leave it out of future plans.'
+                      : 'Review the meals and add the plan when it looks right.'}\n\n${ADDITIONS_INTRO}`}
+                    size={14}
+                  />
+                )}
+              />
+              <T role="sub" tone="muted" numberOfLines={2}>
+                {hasSwappableFoods ? 'Tap a food to swap it. Optional extras can season any meal.' : 'Review the meals and add the plan when it looks right.'}
               </T>
-              {/* Season-to-taste intro, shown once above the meals (founder 2026-07-01:
-                  novices don't realise a suggested meal is a base they can season and
-                  build on). British English and flavour-first. */}
-              <T role="sub" tone="muted">{ADDITIONS_INTRO}</T>
             </View>
 
             {/* Meals */}
@@ -1497,7 +1504,7 @@ export default function MealPlanScreen({ navigation, route }) {
                       disabled={busy}
                       variant="tertiary"
                       size="sm"
-                      fullWidth={false}
+                      style={styles.mealAction}
                       accessibilityLabel={`Swap ${slot.name} for something else`}
                     />
                     {/* Campaign 17A closeout: the live pin. "Keep" is a narrow instruction about THIS meal and never regenerates the
@@ -1510,7 +1517,7 @@ export default function MealPlanScreen({ navigation, route }) {
                         disabled={busy}
                         variant="tertiary"
                         size="sm"
-                        fullWidth={false}
+                        style={styles.mealAction}
                         accessibilityLabel={pinnedMealIds.includes(slot.mealId)
                           ? `${slot.name} is kept in your plan. Tap to stop keeping it.`
                           : `Keep ${slot.name} in your plan`}
@@ -1632,8 +1639,11 @@ export default function MealPlanScreen({ navigation, route }) {
 
             {/* F-276: ONE main action. Refresh, shopping list, repeat and the
                 day or week switch are quiet text actions beneath it. */}
+            {/* Design round 4 (2026-12-20, X-023): the heading sits over its panel, on the page edge like "Review meals", not inside it. */}
+            <View style={styles.reviewHeader}>
+              <T role="section" accessibilityRole="header">{isDayPlan ? `Ready to add ${todayWord}` : `Ready to add ${planStartLabel} onwards`}</T>
+            </View>
             <Card style={styles.panel}>
-              <T role="section">{isDayPlan ? `Ready to add ${todayWord}` : `Ready to add ${planStartLabel} onwards`}</T>
               <T role="detail" tone="muted">
                 {isDayPlan
                   ? `Adds the meals that are still empty on ${todayWord}. Food you have logged stays, and planned meals already there are replaced.`
@@ -2047,7 +2057,9 @@ const styles = StyleSheet.create({
   mealReason: { paddingTop: S.xs },
   season: { paddingTop: S.sm, gap: S.xs },
   seasonHead: { paddingTop: S.xs },
+  // Design round 4 (2026-12-20, Z-007): Swap and Keep are two equal cells on the card's left edge, 44 pt tall.
   mealActions: { flexDirection: 'row', gap: S.sm, paddingTop: S.sm },
+  mealAction: { flex: 1, minHeight: 44 },
   totalsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: S.sm },
   totalsText: { flexShrink: 1, textAlign: 'right' },
   quietActions: { marginTop: S.xs },

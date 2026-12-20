@@ -31,11 +31,11 @@ describe('D139 item 1: "Start with a plan" previews before it generates', () => 
     const emptyStateIdx = source.indexOf('icon="barbell-outline"');
     expect(emptyStateIdx).toBeGreaterThan(-1);
     const block = source.slice(emptyStateIdx, source.indexOf("{/* The coach's block decision"));
-    // LOC-1117 Q1 (owner ruling): the one main button is "Choose programme"; the list it opens starts with the
+    // LOC-1117 Q1 (owner ruling): the one main button is "Choose plan"; the list it opens starts with the
     // plan built from the person's answers, which runs the same preview step.
     // Re-pinned 2026-12-19: the action is the screen's own primary Button, not EmptyState's outline one.
     expect(block).toContain('onPress={handleChooseProgramme}');
-    expect(block).toContain('title="Choose programme"');
+    expect(block).toContain('title="Choose plan"');
     const chooser = source.slice(source.indexOf('function handleChooseProgramme()'), source.indexOf('async function handleChoosePlanOption'));
     expect(chooser).toContain('onPress: handleStartWithPlanPress');
     expect(chooser.indexOf('Plan built from your answers')).toBeLessThan(chooser.indexOf("'Plan library'"));
@@ -80,11 +80,11 @@ describe('D139 item 1: "Start with a plan" previews before it generates', () => 
 });
 
 describe('D139 item 2: "Adjust training plan" only with an active plan', () => {
-  // RE-POINTED (LOC-864, piece 7): the rows are the approved Manage programme list. "Adjust training plan" renders
+  // RE-POINTED (LOC-864, piece 7): the rows are the approved Manage plan list. "Adjust training plan" renders
   // only with an active plan (with none there is nothing for it to adjust), the plan library and "Create your own"
   // are doors in both states (F-155: the library used to be a different door, "Browse plans", with no plan).
   test('Adjust training plan renders only with an active plan; the library and Create your own always', () => {
-    // RE-POINTED (design audit r8 V-012): Manage programme is two panels now, "Programme" and "Library and setup".
+    // RE-POINTED (design audit r8 V-012): Manage plan is two panels now, "Programme" and "Library and setup".
     expect(source).toMatch(/<NavRow first label="Adjust training plan"/);
     expect(source).toMatch(/<NavRow first label="Plan library"/);
     expect(source).toMatch(/<NavRow label="Create your own"/);

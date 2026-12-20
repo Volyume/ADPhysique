@@ -33,7 +33,7 @@ const MANUAL = read('screens/ManualBuilderScreen.js');
 describe('Q1: no plan yet', () => {
   test('one main button opens the list: the plan built from the answers first, then the library', () => {
     // Re-pinned 2026-12-19: drawn as the screen's own primary Button (EmptyState's action is outline).
-    expect(PLANS).toContain('title="Choose programme"');
+    expect(PLANS).toContain('title="Choose plan"');
     const fn = PLANS.slice(PLANS.indexOf('function handleChooseProgramme()'), PLANS.indexOf('async function handleChoosePlanOption'));
     expect(fn.indexOf('handleStartWithPlanPress')).toBeLessThan(fn.indexOf("navigate('PlanLibrary')"));
   });
@@ -85,11 +85,11 @@ describe('Q9, Q11: the plan screen', () => {
     // RE-PINNED (layout, design audit r8 V-014): the row is first only when no fixed-plan note stands above it in the same panel.
     expect(DETAIL).toMatch(/<NavRow first=\{!fixedNote\} label="Why this plan, for you" onPress=\{\(\) => setWhyOpen\(true\)\}/);
   });
-  test('Archive programme is offered for the active plan too, behind the confirm', () => {
-    expect(DETAIL).not.toContain('{!isActive ? <NavRow label="Archive programme"');
+  test('Archive plan is offered for the active plan too, behind the confirm', () => {
+    expect(DETAIL).not.toContain('{!isActive ? <NavRow label="Archive plan"');
     // 2026-12-19 re-pin: the archive row is destructive, last and in its own group (R3).
-    expect(DETAIL).toMatch(/<NavRow first destructive label="Archive programme" onPress=\{handleArchive\}/);
-    expect(DETAIL).toContain("'Archive programme?'");
+    expect(DETAIL).toMatch(/<NavRow first destructive label="Archive plan" onPress=\{handleArchive\}/);
+    expect(DETAIL).toContain("'Archive plan?'");
     expect(DETAIL).not.toContain('Copy to my plans');
   });
 });

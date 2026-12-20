@@ -117,6 +117,21 @@ export function toneColors(c) {
   };
 }
 
+/**
+ * Design round 4 (2026-12-20, X-012): the Volume heat map's own palette, on the app's palette: neutral inks and the one
+ * amber accent (growth), never green, blue or purple. Order, not hue, carries the band: below holds the faintest ink,
+ * building the middle ink, growth the accent, beyond the strongest ink (still a note, never an alarm). The band is also
+ * said in words and by the state dot, so colour is never the only channel.
+ */
+export function quietToneColors(c) {
+  return {
+    [TONE.BELOW]: c.textMuted,
+    [TONE.BUILDING]: c.textSecondary,
+    [TONE.GROWTH]: c.marker,
+    [TONE.BEYOND]: c.textPrimary,
+  };
+}
+
 const setsWord = (n) => (n === 1 ? 'set' : 'sets');
 
 /** Where a total sits against the evidence bands, in words for a sentence. */

@@ -710,7 +710,7 @@ function StandingSection({
         >
           <View style={styles.rowMain}>
             <Type role="label">Strength level</Type>
-            {summary ? <Type role="sub" tone="muted">{summary}</Type> : null}
+            {summary ? <Type role="sub" tone="muted" numberOfLines={2}>{summary}</Type> : null}
           </View>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
         </Press>

@@ -268,7 +268,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
             })() : activePlan ? (
               // C5-P11-03 (D96): the block is created with the plan, at a fixed length; there is nothing to set up.
               <View style={styles.block}>
-                <SectionLabel>Active programme</SectionLabel>
+                <SectionLabel>Active plan</SectionLabel>
                 <ClampedName testID="mesocycle-plan-name" name={planHeadingName(activePlan.name)} role="subject" />
                 <Type role="sub" tone="muted">
                   {`Making a plan active also starts a training block of ${BLOCK_PLANNED_WEEKS} weeks, the last of them a lighter recovery week.`}

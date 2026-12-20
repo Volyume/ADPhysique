@@ -2463,7 +2463,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                         try { require('../lib/errorLog').logError('ProOnboardingScreen.generateAndSavePlan.retry', retryResult.error, { userId: user.id }); } catch (_) {} // logging must never break the retry
                         appAlert(
                           'Plan setup did not finish',
-                          'Your profile is saved, but your training plan did not generate. Open Train, tap Choose programme, then Plan built from your answers to retry.',
+                          'Your profile is saved, but your training plan did not generate. Open Train, tap Choose plan, then Plan built from your answers to retry.',
                         );
                       }
                     } catch (e) {
@@ -2488,7 +2488,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             // user saw at the end of setup could be a JS or database error.
             appAlert(
               'Plan setup did not finish',
-              'Your profile is saved, but your training plan did not generate. Open Train, tap Choose programme, then Plan built from your answers to retry.',
+              'Your profile is saved, but your training plan did not generate. Open Train, tap Choose plan, then Plan built from your answers to retry.',
             );
           }
         } else if (libraryKit) {

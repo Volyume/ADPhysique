@@ -94,7 +94,8 @@ const pressOf = (tree, label) => tree.root.findAll((n) => n.type === Press && n.
 const press = (node) => act(() => { node.props.onPress(); });
 function words(node) {
   if (node == null) return [];
-  if (typeof node === 'string' || typeof node === 'number') return [String(node)];
+  // 2026-12-20 (round 4, Q-002): Text draws a figure times its reps with no-break spaces round the sign; read it as the plain " × ".
+  if (typeof node === 'string' || typeof node === 'number') return [String(node).replace(/\u00a0×\u00a0/g, ' × ')];
   if (Array.isArray(node)) return node.flatMap(words);
   return words(node.children);
 }

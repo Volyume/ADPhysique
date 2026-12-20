@@ -39,7 +39,8 @@ jest.mock('../../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest
 
 import SetRowSheet from '../SetRowSheet';
 
-const hostText = (node) => node.children.map((c) => (typeof c === 'string' ? c : hostText(c))).join('');
+// 2026-12-20 (round 4, Q-002): the no-break spaces Text puts round a × between figures read as plain spaces here.
+const hostText = (node) => node.children.map((c) => (typeof c === 'string' ? c.replace(/\u00a0×\u00a0/g, ' × ') : hostText(c))).join('');
 const hosts = (tree, kind) => tree.root.findAll((n) => n.type === kind);
 const allText = (tree) => hosts(tree, 'Text').map(hostText);
 const byTestId = (tree, id) => tree.root.findAll(

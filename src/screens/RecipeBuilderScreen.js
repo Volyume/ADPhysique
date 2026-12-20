@@ -42,7 +42,8 @@ import { spacing, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import { formatCount, formatGrams } from '../lib/displayFormat';
 import useTheme from '../hooks/useTheme';
-import { formatEnergy, energyUnitLabel } from '../lib/format';
+import { formatEnergy, energyUnitLabel, NBSP } from '../lib/format';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import {
   createRecipe, updateRecipe, getRecipeWithIngredients,
   setRecipeIngredients, computeRecipeMacros,
@@ -57,8 +58,7 @@ import { useToast } from '../components/Toast';
 import EmptyState from '../components/EmptyState';
 import ModalHeader from '../components/ModalHeader';
 import { PageHeader } from '../components/Page';
-import { SecondaryButton } from '../components/Button';
-import HeaderAction from '../components/HeaderAction';
+import Button from '../components/Button';
 import TextField from '../components/TextField';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -425,25 +425,25 @@ export default function RecipeBuilderScreen({ navigation, route }) {
     : name.trim().length === 0 ? 'Add a name to save this recipe.' : 'Total servings needs a number above zero.';
   const side = { paddingHorizontal: t.screenPadding };
   const grams = (n) => formatGrams(formatCount(n));
+  // Round 4 (Q-003, 2026-12-20): a macro is one unit: its figure, unit and letter ("12 g P") are joined by no-break spaces
+  // at every size, and from the large-text switch up kcal, P, C and F each take a line (the whole-recipe line wrapped
+  // as "P / 0 g · C 0 g").
+  const stackMacros = useStackAtLargeText();
+  const macro = (n, letter) => `${grams(n)}${NBSP}${letter}`;
+  const perServingMacros = [macro(macros.perServing.protein, 'P'), macro(macros.perServing.carbs, 'C'), macro(macros.perServing.fat, 'F')];
+  const wholeParts = [
+    `${formatEnergy(macros.total.kcal, energyUnit)}${NBSP}${energyUnitLabel(energyUnit)}`,
+    `P${NBSP}${grams(macros.total.protein)}`, `C${NBSP}${grams(macros.total.carbs)}`, `F${NBSP}${grams(macros.total.fat)}`,
+  ];
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <PageHeader>
-        {/* Design audit 2026-12-19 (#44): Save is the header's action, on the title row just before the cross, not
-            bare grey text alone on a row under the header. */}
+        {/* Design round 4 (2026-12-20, X-020): the header carries the close and nothing else; "Save recipe" is the one
+            primary, pinned at the bottom. */}
         <ModalHeader
           title={recipeId ? 'Edit recipe' : 'New recipe'}
           onClose={() => navigation.goBack()}
-          rightAccessory={(
-            <HeaderAction
-              icon="checkmark"
-              label="Save"
-              onPress={onSave}
-              disabled={!canSave || saving}
-              accessibilityLabel="Save recipe"
-              accessibilityHint={saveHint || undefined}
-            />
-          )}
         />
       </PageHeader>
 
@@ -474,31 +474,34 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             edge, and "Import" is a full-width outlined button under its link field, not a button squeezed
             beside it at its own height. */}
         <View style={[styles.section, side]}>
-          <TextField
-            label="Import from web"
-            value={importUrl}
-            onChangeText={setImportUrl}
-            placeholder="Paste a recipe link"
-            placeholderTextColor={t.colors.textMuted}
-            well
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            editable={!importing}
-            accessibilityLabel="Recipe web address"
-          />
-          <SecondaryButton
-            label="Import"
-            onPress={onImportFromWeb}
-            loading={importing}
-            disabled={importing || importUrl.trim().length === 0}
-            accessibilityLabel="Import from web"
-            disabledReason={importUrl.trim().length === 0 && !importing ? 'Paste a recipe link to import it.' : undefined}
-            style={styles.importAction}
-          />
-          <Type role="detail" tone="muted" style={styles.hint}>
-            Each ingredient is matched to a food with a rough amount. Check the amounts after importing.
-          </Type>
+          {/* Design round 4 (2026-12-20, X-020): Import is the last row of its panel, a NavRow, not a second button. */}
+          <NavGroup>
+            <View style={styles.importField}>
+              <TextField
+                label="Import from web"
+                value={importUrl}
+                onChangeText={setImportUrl}
+                placeholder="Paste a recipe link"
+                placeholderTextColor={t.colors.textMuted}
+                well
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                editable={!importing}
+                accessibilityLabel="Recipe web address"
+              />
+              <Type role="detail" tone="muted" style={styles.hint}>
+                Each ingredient is matched to a food with a rough amount. Check the amounts after importing.
+              </Type>
+            </View>
+            <NavRow
+              icon="download-outline"
+              label={importing ? 'Importing' : 'Import recipe'}
+              sub={importUrl.trim().length === 0 && !importing ? 'Paste a recipe link first' : undefined}
+              onPress={onImportFromWeb}
+              accessibilityLabel="Import from web"
+            />
+          </NavGroup>
         </View>
 
         <View style={[styles.section, side]}>
@@ -513,7 +516,6 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             autoFocus={!recipeId}
             accessibilityLabel="Name"
           />
-          {saveHint ? <Type role="detail" tone="muted" style={styles.hint} testID="recipe-save-hint">{saveHint}</Type> : null}
         </View>
 
         <View style={[styles.section, side]}>
@@ -605,15 +607,36 @@ export default function RecipeBuilderScreen({ navigation, route }) {
         <View style={[styles.macros, { backgroundColor: t.colors.surface, marginHorizontal: t.screenPadding }]}>
           <Type role="detail" tone="muted">Per serving</Type>
           <Type role="big" style={styles.macrosFigure}>{`${formatEnergy(macros.perServing.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}</Type>
-          <Type role="label">{`${grams(macros.perServing.protein)} P \u00b7 ${grams(macros.perServing.carbs)} C \u00b7 ${grams(macros.perServing.fat)} F`}</Type>
-          <Type role="detail" tone="muted" style={styles.macrosSub}>
-            {/* R15 number grammar (food audit 2026-10-16): grouped figures, a space before the unit, and the
-                house middle dot. */}
-            {`Whole recipe: ${formatEnergy(macros.total.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} \u00b7 P ${grams(macros.total.protein)} \u00b7 C ${grams(macros.total.carbs)} \u00b7 F ${grams(macros.total.fat)}`}
-          </Type>
+          {stackMacros ? perServingMacros.map((m) => <Type key={m} role="label">{m}</Type>) : <Type role="label">{perServingMacros.join(' \u00b7 ')}</Type>}
+          {stackMacros ? (
+            <View style={styles.macrosSub}>
+              <Type role="detail" tone="muted">Whole recipe</Type>
+              {wholeParts.map((m) => <Type key={m} role="detail" tone="muted">{m}</Type>)}
+            </View>
+          ) : (
+            <Type role="detail" tone="muted" style={styles.macrosSub}>
+              {/* R15 number grammar (food audit 2026-10-16): grouped figures, a space before the unit, and the
+                  house middle dot. */}
+              {`Whole recipe: ${wholeParts.join(' \u00b7 ')}`}
+            </Type>
+          )}
         </View>
       </KeyboardAwareScrollView>
       </KeyboardGestureArea>
+      )}
+      {/* Design round 4 (2026-12-20, X-020): the one primary, pinned, disabled until the recipe is valid, with the reason under it. */}
+      {loading || loadError ? null : (
+        <View style={[styles.footer, side, { backgroundColor: t.colors.background }]}>
+          <Button
+            variant="primary"
+            title="Save recipe"
+            onPress={onSave}
+            disabled={!canSave || saving}
+            loading={saving}
+            disabledReason={saveHint || undefined}
+            accessibilityLabel="Save recipe"
+          />
+        </View>
       )}
     </SafeAreaView>
   );
@@ -629,7 +652,8 @@ const styles = StyleSheet.create({
 
   section: { paddingTop: redesignTokens.space.lg },
   hint: { marginTop: redesignTokens.space.xs },
-  importAction: { marginTop: redesignTokens.space.sm },
+  importField: { paddingTop: redesignTokens.space.md, paddingBottom: redesignTokens.space.sm },
+  footer: { paddingTop: redesignTokens.space.md, paddingBottom: redesignTokens.space.md },
   notesField: { minHeight: 72 },
   notesInput: { minHeight: 72 },
 

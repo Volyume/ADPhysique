@@ -516,7 +516,7 @@ export default function PlanDetailScreen({ navigation, route }) {
 
   async function handleArchive() {
     appAlert(
-      'Archive programme?',
+      'Archive plan?',
       isActive
         ? 'Train will then have no plan and your current block ends. Session history remains intact.'
         : 'The plan will be hidden. Session history remains intact.',
@@ -613,7 +613,7 @@ export default function PlanDetailScreen({ navigation, route }) {
         <AnimatedEntrance index={0}>
         {activeOwn ? (
           <View style={styles.activeHeader}>
-            <SectionLabel>Active programme</SectionLabel>
+            <SectionLabel>Active plan</SectionLabel>
             <ClampedName testID="plan-detail-name" name={planHeadingName(plan.name)} role="subject" />
             {/* The frame draws one sub line, "Week 3 of 8 · 4 workouts per week"; a plan with no days tag
                 counts its own workouts. */}
@@ -884,7 +884,7 @@ export default function PlanDetailScreen({ navigation, route }) {
             </NavGroup>
             {/* Design round 2 (2026-12-19, R3): Archive is not an additive door; it sits last, apart, in the error ink. */}
             <NavGroup style={styles.destructiveGroup}>
-              <NavRow first destructive label="Archive programme" onPress={handleArchive} />
+              <NavRow first destructive label="Archive plan" onPress={handleArchive} />
             </NavGroup>
           </View>
         )}

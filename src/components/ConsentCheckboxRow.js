@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, spacing, radius, type } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
+import useGlyphScale from '../hooks/useGlyphScale';
 
 export default function ConsentCheckboxRow({
   checked,
@@ -21,6 +22,8 @@ export default function ConsentCheckboxRow({
   // Consent surface: style-token change only, no copy/logic touched.
   const t = useTheme();
   const live = buildLiveStyles(t);
+  // Round 4 (Q-004, 2026-12-20): the box grows with the text (cap 1.5); the whole row stays the 48 dp press target.
+  const glyph = useGlyphScale();
   const compact = size === 'sm';
 
   // Kit tick row (kit pass 2, finding 5): the box, then the label beside it, the whole row one 48 dp press. The row is
@@ -43,12 +46,13 @@ export default function ConsentCheckboxRow({
       <View style={[
         styles.checkbox,
         compact ? [styles.checkboxSm, live.checkboxSm] : [styles.checkboxMd, live.checkboxMd],
+        glyph > 1 && { width: Math.round((compact ? 22 : 24) * glyph), height: Math.round((compact ? 22 : 24) * glyph) },
         checked && [styles.checkboxChecked, live.checkboxChecked],
       ]}>
         {checked ? (
           <Ionicons
             name="checkmark"
-            size={compact ? 13 : 18}
+            size={Math.round((compact ? 13 : 18) * glyph)}
             color={t.colors.onPrimary}
           />
         ) : null}

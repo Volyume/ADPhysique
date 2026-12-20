@@ -307,9 +307,9 @@ export default function CommunityRulesScreen({ navigation, route }) {
             <NavRow
               first
               icon="flag-outline"
-              label="Ask us to look at a decision again"
+              label="Appeal a decision"
               onPress={() => navigation?.navigate?.('CommunityAppeal')}
-              accessibilityLabel="Ask us to look at a decision again"
+              accessibilityLabel="Appeal a decision"
             />
             <NavRow
               icon="mail-outline"

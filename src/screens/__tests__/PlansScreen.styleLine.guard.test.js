@@ -22,7 +22,7 @@ describe('PlansScreen training style line', () => {
   });
   // RE-POINTED (LOC-864, piece 7; the owner's rules above are unchanged): the line is plain muted text under the
   // week row of the open programme overview, never a tappable row (rule 3, one door per screen: Adjust training
-  // plan in Manage programme is the door). It renders only when a label exists.
+  // plan in Manage plan is the door). It renders only when a label exists.
   test('renders only when a label exists, after the block week row, as plain text', () => {
     const i = plans.indexOf('{styleLabel ? <Type');
     expect(i).toBeGreaterThan(plans.indexOf('styles.weekRow'));

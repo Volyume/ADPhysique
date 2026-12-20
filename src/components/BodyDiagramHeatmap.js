@@ -7,7 +7,7 @@ import InfoTooltip from './InfoTooltip';
 import LegendRow from './LegendRow';
 import { GLOSSARY } from '../lib/coachGlossary';
 import { LOOKBACK_DAYS } from '../lib/recovery/constants';
-import { TONE, toneColors } from '../lib/volumeJudgement';
+import { TONE, quietToneColors } from '../lib/volumeJudgement';
 import { VOLUME_TONE_LABELS } from '../lib/volumeBandLabels';
 
 // The body figure (register D214, build lane 1 of the Progress elevation;
@@ -298,7 +298,7 @@ function recoveryPaint(c, entry) {
 // paints (volumeJudgement.toneColors: no warning or error token; the highest
 // band is an information colour), in the words of volumeBandLabels.js.
 function volumeLegendItems(c) {
-  const tone = toneColors(c);
+  const tone = quietToneColors(c);
   return [
     { key: TONE.BELOW, label: VOLUME_TONE_LABELS[TONE.BELOW], swatch: { fill: tone[TONE.BELOW] } },
     { key: TONE.BUILDING, label: VOLUME_TONE_LABELS[TONE.BUILDING], swatch: { fill: tone[TONE.BUILDING] } },

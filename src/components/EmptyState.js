@@ -5,6 +5,7 @@ import Press from './Press';
 import Button from './Button';
 import { colors, spacing, radius, type, withAlpha, alpha, redesignTokens, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useGlyphScale from '../hooks/useGlyphScale';
 import { designRole } from '../styles/designRole';
 
 /**
@@ -78,6 +79,7 @@ export default function EmptyState({
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
+  const glyph = useGlyphScale();
   const live = buildLiveStyles(t);
   if (t.redesign) {
     // LOC-742 Step 2 (kit EmptyBlock): a page title, one plain muted line and
@@ -125,7 +127,7 @@ export default function EmptyState({
           onPress={onDismiss}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <Icon name="close" role="inline" color={t.colors.textMuted} />
+          <Icon name="close" role="inline" scale={glyph} color={t.colors.textMuted} />
         </Press>
       )}
 

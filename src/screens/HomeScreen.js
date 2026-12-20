@@ -3,6 +3,8 @@ import {
   View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Platform, AppState,
 } from 'react-native';
 import Text from '../components/Text';
+import useGlyphScale from '../hooks/useGlyphScale';
+import { hitSlopFor } from '../components/Press';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -193,6 +195,7 @@ export default function HomeScreen({ navigation, route }) {
   // identical rest values. Keys with no colour/fontSize token (pure layout:
   // flex/gap/padding/width/etc.) are omitted -- there is nothing to unfreeze.
   const t = useTheme();
+  const glyphScale = useGlyphScale();
   const live = {
     safe: { backgroundColor: t.colors.background },
     continueCard: { backgroundColor: t.colors.success },
@@ -2927,11 +2930,11 @@ export default function HomeScreen({ navigation, route }) {
             </View>
             <TouchableOpacity
               onPress={dismissActivationNudge}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={hitSlopFor(Math.round(16 * glyphScale))}
               accessibilityRole="button"
               accessibilityLabel="Dismiss"
             >
-              <Ionicons name="close" size={16} color={t.colors.textMuted} />
+              <Ionicons name="close" size={Math.round(16 * glyphScale)} color={t.colors.textMuted} />
             </TouchableOpacity>
           </TouchableOpacity>
         )}
@@ -3008,11 +3011,11 @@ export default function HomeScreen({ navigation, route }) {
             </View>
             <TouchableOpacity
               onPress={dismissPlateauBanner}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={hitSlopFor(Math.round(16 * glyphScale))}
               accessibilityRole="button"
               accessibilityLabel="Dismiss plateau banner"
             >
-              <Ionicons name="close" size={16} color={t.colors.textMuted} />
+              <Ionicons name="close" size={Math.round(16 * glyphScale)} color={t.colors.textMuted} />
             </TouchableOpacity>
           </TouchableOpacity>
         )}

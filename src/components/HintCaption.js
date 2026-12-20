@@ -3,6 +3,7 @@ import Press from './Press';
 import Type from './Type';
 import Icon from './Icon';
 import useTheme from '../hooks/useTheme';
+import useGlyphScale from '../hooks/useGlyphScale';
 import { usePageSide } from './Page';
 import { redesignTokens } from '../styles/theme';
 
@@ -35,6 +36,7 @@ const CROSS_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 export default function HintCaption({ text, onDismiss, style, crossless = false }) {
   const side = usePageSide();
   const t = useTheme();
+  const glyph = useGlyphScale();
   if (crossless) {
     // Design round 2 (2026-12-19, V-052): a hint inside a data card carries no stray cross; tapping the words puts it away.
     return (
@@ -59,7 +61,7 @@ export default function HintCaption({ text, onDismiss, style, crossless = false 
           hitSlop={CROSS_SLOP}
           style={styles.cross}
         >
-          <Icon name="close" role="inline" color={t.colors.textMuted} />
+          <Icon name="close" role="inline" scale={glyph} color={t.colors.textMuted} />
         </Press>
       </View>
     </View>

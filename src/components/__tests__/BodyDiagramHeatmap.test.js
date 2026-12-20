@@ -438,6 +438,7 @@ describe('the volume palette and its legend', () => {
   // colours); it names the four tones of the one judgement (volumeJudgement.js),
   // and none of them is a warning or an error token.
   test('the legend names five entries, in order, through LegendRow, with the tooltip kept', () => {
+    // Re-pinned 2026-12-20 (design round 4, X-012): the Volume heat map is on the app's palette (neutral inks and the one amber marker), not green, blue and purple.
     const t = resolveTheme({});
     const tree = create(<BodyDiagramHeatmap volumeByMuscle={VOLUME_BY_MUSCLE} onMuscleTap={() => {}} />);
     const group = host(tree, (n) => n.props.accessible === true && String(n.props.accessibilityLabel).startsWith('Key: '))[0];
@@ -445,7 +446,7 @@ describe('the volume palette and its legend', () => {
     expect(legend).toEqual(['Low', 'Steady', 'Growing', 'Very high', 'No sets']);
     const sw = swatches(tree);
     expect(sw.map((s) => s.backgroundColor)).toEqual([
-      t.colors.textMuted, t.colors.volumeMinimum, t.colors.success, t.colors.volumeBeyond, undefined,
+      t.colors.textMuted, t.colors.textSecondary, t.colors.marker, t.colors.textPrimary, undefined,
     ]);
     expect(sw.map((s) => s.backgroundColor)).not.toContain(t.colors.error);
     expect(sw.map((s) => s.backgroundColor)).not.toContain(t.colors.warning);
@@ -459,11 +460,11 @@ describe('the volume palette and its legend', () => {
   test('under the colour-blind-safe palette "Maintenance to growth" and "Growth range" are different colours', () => {
     mockPrefs = { colorBlindSafe: true };
     const t = resolveTheme(mockPrefs);
-    expect(t.colors.volumeMinimum).not.toBe(t.colors.success);
+    expect(t.colors.textSecondary).not.toBe(t.colors.marker);
     const tree = create(<BodyDiagramHeatmap volumeByMuscle={VOLUME_BY_MUSCLE} onMuscleTap={() => {}} />);
     const sw = swatches(tree);
-    expect(sw[1].backgroundColor).toBe(t.colors.volumeMinimum);
-    expect(sw[2].backgroundColor).toBe(t.colors.success);
+    expect(sw[1].backgroundColor).toBe(t.colors.textSecondary);
+    expect(sw[2].backgroundColor).toBe(t.colors.marker);
     expect(sw[1].backgroundColor).not.toBe(sw[2].backgroundColor);
   });
 

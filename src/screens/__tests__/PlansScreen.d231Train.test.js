@@ -630,7 +630,7 @@ preloadModuleGraph(require.resolve('../PlansScreen'));
 // is the same claim about what the person sees, re-pinned to the new layout. Behaviour (the programme position,
 // the block advisor's decision, the retry state, the Repeat flow, every destination) is unchanged and still pinned.
 describe('D231 Train: the order and the cut text', () => {
-  test('active programme, name, week, workouts, Start workout, block card, Volume, Recent sessions, Saved workouts, Manage programme', async () => {
+  test('active programme, name, week, workouts, Start workout, block card, Volume, Recent sessions, Saved workouts, Manage plan', async () => {
     useAppStore.setState(USER);
     applyFixture({
       db: planDb({
@@ -653,7 +653,7 @@ describe('D231 Train: the order and the cut text', () => {
     const text = flattenText(tree);
     // Each label is found after the one before it (the search moves forward only).
     const labels = [
-      'Active programme',
+      'Active plan',
       'Upper Lower Split',          // plan name
       'Week 2 of 6',                // block position
       '4 workouts per week',
@@ -668,7 +668,7 @@ describe('D231 Train: the order and the cut text', () => {
       'Recent sessions',
       'Saved workouts',
       'My pull day',
-      'Programme',
+      'Plan',
       'Adjust training plan',
       'Training blocks',
       'Library and setup',
@@ -703,7 +703,7 @@ describe('D231 Train: the order and the cut text', () => {
     expect(findByLabel(tree, /^Pick from the plan library/)).toHaveLength(0);
     expect(text).not.toContain('Start next workout');
     expect(text).not.toContain('M T W T F S S');
-    // The only "Active" on the page is the eyebrow "Active programme": no badge.
+    // The only "Active" on the page is the eyebrow "Active plan": no badge.
     expect(text.match(/Active/g)).toHaveLength(1);
     expect(findByLabel(tree, 'View plan')).toHaveLength(0);
     expect(findByLabel(tree, /^Avoided movements/)).toHaveLength(0);
@@ -749,7 +749,7 @@ describe('D231 Train: the order and the cut text', () => {
     expect(findByLabel(tree, /block|what is a block/i).length).toBeGreaterThan(0);
   });
 
-  test('View full plan and Start workout keep their destinations; Manage programme opens the plan menu', async () => {
+  test('View full plan and Start workout keep their destinations; Manage plan opens the plan menu', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
     withPosition(planPosition());
@@ -759,15 +759,15 @@ describe('D231 Train: the order and the cut text', () => {
     pressByLabel(tree, 'View full plan');
     expect(nav.navigate).toHaveBeenCalledWith('PlanDetail', { planId: 'p1', isLibrary: false });
     expect(findByLabel(tree, 'Start workout').length).toBeGreaterThan(0);
-    // Re-pinned 2026-12-19: the header "Manage" link and its menu are gone (they duplicated the Manage programme
-    // list below, and "Switch programme", "Move to folder" and "Start this plan again" were menu-only). The list is the
-    // one place, with those three as visible rows, so there is no control named "Manage programme" any more.
-    expect(findByLabel(tree, 'Manage programme')).toHaveLength(0);
+    // Re-pinned 2026-12-19: the header "Manage" link and its menu are gone (they duplicated the Manage plan
+    // list below, and "Switch plan", "Move to folder" and "Start this plan again" were menu-only). The list is the
+    // one place, with those three as visible rows, so there is no control named "Manage plan" any more.
+    expect(findByLabel(tree, 'Manage plan')).toHaveLength(0);
     const text = flattenText(tree);
-    // Design audit r8 V-012: two panels, "Programme" and "Library and setup", replace the one "Manage programme" list.
-    expect(text).toContain('Programme Adjust training plan');
+    // Design audit r8 V-012: two panels, "Programme" and "Library and setup", replace the one "Manage plan" list.
+    expect(text).toContain('Plan Adjust training plan');
     expect(text).toContain('Library and setup');
-    expect(text).toContain('Switch programme');
+    expect(text).toContain('Switch plan');
     expect(text).toContain('Move to folder');
     expect(text).toContain('Start this plan again');
   });
@@ -852,10 +852,10 @@ describe('D231 Train: this week\'s workouts, in programme order (the sequence)',
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const { tree, errors } = await mountTrain({});
     expect(errors).toEqual([]);
-    expect(flattenText(tree)).toContain('Choose your programme');
+    expect(flattenText(tree)).toContain('Choose your plan');
     expect(flattenText(tree)).not.toContain('No active plan yet');
-    // LOC-1117 Q1 (owner ruling): the one main button is "Choose programme".
-    expect(findByLabel(tree, 'Choose programme').length).toBeGreaterThan(0);
+    // LOC-1117 Q1 (owner ruling): the one main button is "Choose plan".
+    expect(findByLabel(tree, 'Choose plan').length).toBeGreaterThan(0);
     expect(byTestID(tree, 'train-plan-week')).toHaveLength(1);
     expect(flattenText(tree)).toMatch(/1 session so far this week/);
     restoreAll();
@@ -1423,7 +1423,7 @@ describe('D231 Train: Your setup and the Injuries and limitations lines moved fr
 });
 
 // ═══ 5. Plans ═════════════════════════════════════════════════════════════
-describe('D231 Train: Manage programme (the approved list: one entry per destination, a name of its own each)', () => {
+describe('D231 Train: Manage plan (the approved list: one entry per destination, a name of its own each)', () => {
   test('Plan library, Create your own and Training blocks keep their destinations, each with one short line', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
@@ -1441,9 +1441,9 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(findByLabel(tree, /^Past blocks/)).toHaveLength(0);
   });
 
-  // RE-PINNED (B8): the empty Train state carried "Plan library" and "Create your own" as rows under the Choose programme
+  // RE-PINNED (B8): the empty Train state carried "Plan library" and "Create your own" as rows under the Choose plan
   // menu that already offers them. The menu (plan built from your answers, Plan library, Create your own) is the one door.
-  test('with no active plan: the Choose programme menu is the one door to the library, so no Plan library or Create your own rows', async () => {
+  test('with no active plan: the Choose plan menu is the one door to the library, so no Plan library or Create your own rows', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const nav = makeNav();
@@ -1455,7 +1455,7 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     const menu = chooser.slice(chooser.indexOf('function handleChooseProgramme()'), chooser.indexOf('async function handleChoosePlanOption'));
     expect(menu).toContain("label: 'Plan library'");
     expect(menu).toContain("label: 'Create your own'");
-    // LOC-1117 Q1: Training blocks is not in the empty state; it stays under Manage programme with a plan.
+    // LOC-1117 Q1: Training blocks is not in the empty state; it stays under Manage plan with a plan.
     expect(text).not.toContain('Training blocks');
     expect(text).not.toContain('Browse plans');
     expect(text).not.toContain('Adjust training plan');
@@ -1465,11 +1465,11 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     useAppStore.setState(USER);
     applyFixture({ db: { ...richDb(), getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const { tree } = await mountTrain({});
-    const action = findByLabel(tree, 'Choose programme').find((n) => typeof n.props.onPress === 'function');
+    const action = findByLabel(tree, 'Choose plan').find((n) => typeof n.props.onPress === 'function');
     expect(action).toBeTruthy();
     const Button = require('../../components/Button').default;
-    const btn = tree.root.findAll((n) => n.type === Button && n.props.title === 'Choose programme')[0];
-    // Re-pinned 2026-12-19: Choose programme is the screen's one primary (EmptyState could only draw it outline).
+    const btn = tree.root.findAll((n) => n.type === Button && n.props.title === 'Choose plan')[0];
+    // Re-pinned 2026-12-19: Choose plan is the screen's one primary (EmptyState could only draw it outline).
     expect(btn.props.variant).toBe('primary');
     expect(btn.props.fullWidth).toBe(true);
     const text = flattenText(tree);

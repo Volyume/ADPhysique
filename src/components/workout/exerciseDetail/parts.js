@@ -100,9 +100,13 @@ export function Choice({ label, selected, onPress, flex, small, testID, accessib
 }
 
 export function Section({ title, right, children, style, testID }) {
+  // Round 4 (Q-002): at large text a trailing link ("All reps") drops under the heading instead of squeezing it to two lines.
+  const stacked = useStackAtLargeText() && !!right;
   return (
     <View style={style} testID={testID}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 }}>
+      <View style={stacked
+        ? { flexDirection: 'column', alignItems: 'flex-start', minHeight: 32 }
+        : { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 }}>
         {/* Design pass round 2 (2026-12-19): the app's one section heading face, not a smaller label. */}
         <SectionLabel variant="title" heading style={{ flexShrink: 1 }}>{title}</SectionLabel>
         {right}

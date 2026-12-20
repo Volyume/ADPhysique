@@ -28,8 +28,9 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import PressableCard from './PressableCard';
-import { colors, spacing, radius, type } from '../styles/theme';
+import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useGlyphScale from '../hooks/useGlyphScale';
 import { touchTarget } from '../styles/layout';
 
 // F-028 (LOC-870): the compact buttons are drawn at the 48 dp touch minimum
@@ -65,6 +66,8 @@ export default function Stepper({
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
+  // Round 4 (Q-005): the plus and minus grow with the text (cap 1.5); the 48 dp button is the hit area and stays.
+  const glyph = useGlyphScale();
   const live = buildLiveStyles(t, outlined);
   const clamp = (n) => Math.max(min, Math.min(max, n));
   const dec = () => onChange?.(clamp(value - step));
@@ -132,7 +135,7 @@ export default function Stepper({
       >
         <Ionicons
           name="remove"
-          size={sizeStyle.icon}
+          size={Math.round(sizeStyle.icon * glyph)}
           color={atMin ? t.colors.textMuted : t.colors.textPrimary}
         />
       </PressableCard>
@@ -160,7 +163,7 @@ export default function Stepper({
       >
         <Ionicons
           name="add"
-          size={sizeStyle.icon}
+          size={Math.round(sizeStyle.icon * glyph)}
           color={atMax ? t.colors.textMuted : t.colors.textPrimary}
         />
       </PressableCard>
@@ -237,7 +240,11 @@ const styles = StyleSheet.create({
 // them.
 function buildLiveStyles(t, outlined) {
   return {
-    rowCompact: { backgroundColor: t.colors.surface },
+    // Round 4 (P-003, 2026-12-20): in LIGHT the compact row's fill is the panel's own grey, so it drew as bare glyphs. Light
+    // gives it the control look (white fill, 1 px control outline, 3:1). Dark is unchanged.
+    rowCompact: t.redesign && t.resolvedTheme === 'light'
+      ? { backgroundColor: redesignTokens.color.paper, borderWidth: 1, borderColor: redesignTokens.color.outline }
+      : { backgroundColor: t.colors.surface },
     btn: { backgroundColor: outlined ? t.colors.background : t.colors.surface2, borderColor: t.colors.border },
     value: { ...t.type.numBody, color: t.colors.textPrimary },
   };

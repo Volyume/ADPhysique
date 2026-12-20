@@ -155,7 +155,7 @@ export default function AvoidedMovementsScreen({ navigation }) {
           </>
         ) : rows.length === 0 ? (
           // QuietEmpty draws its own 12 dp on top, so the panel gives 4 and the words sit 16 in on every side.
-          <Card padding="lg" style={styles.emptyPanel}>
+          <Card padding="none" style={styles.emptyPanel}>
             <QuietEmpty
               icon="shield-checkmark-outline"
               title="Nothing avoided"
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   list: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
   crossLane: { paddingTop: spacing.xl },
   crossLaneText: { flex: 1 },
-  emptyPanel: { paddingTop: spacing.xs },
+  emptyPanel: { padding: spacing.xs },
   crossLaneRow: {
     // The row is a real control (it routes to Injuries and limitations): floored at the 48 dp touch target.
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

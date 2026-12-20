@@ -162,7 +162,8 @@ describe('the tabs', () => {
     const tree = await mount({ tab: 'guide' });
     const text = textOf(tree.toJSON());
     expect(text).toContain('Barbell Bench Press');
-    expect(text).toContain('Workout');
+    // Re-pinned 2026-12-20 (design round 4, X-009): the back label is always "Back" here.
+    expect(text).toContain('Back');
     for (const t of ['Guide', 'History', 'Records']) expect(text).toContain(t);
     expect(byId(tree, 'volyume-detail-back')).toBeTruthy();
     const tabs = all(tree, (p) => p.accessibilityRole === 'tab' || p.accessibilityLabel === 'History');
@@ -420,7 +421,7 @@ describe('the footer and the way back', () => {
   test('the back control pops too and is named for where it returns to', async () => {
     setLogger();
     const tree = await mount({ tab: 'history' });
-    expect(press(tree, 'volyume-detail-back').props.accessibilityLabel).toBe('Back to workout');
+    expect(press(tree, 'volyume-detail-back').props.accessibilityLabel).toBe('Back'); // Re-pinned 2026-12-20 (X-009): always "Back"
     await act(async () => { press(tree, 'volyume-detail-back').props.onPress(); });
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });

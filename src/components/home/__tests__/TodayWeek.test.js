@@ -71,7 +71,7 @@ describe('Coaching (D2)', () => {
   test('Latest review is a title and a date; Next check-in is the countdown; both open their destination', () => {
     const a = jest.fn(); const b = jest.fn();
     const r = render(<TodayCoaching latestReview={{ date: 'Mon 23 Nov', onPress: a }} nextCheckIn={{ countdown: 'In 3 days', onPress: b }} />);
-    expect(text(r)).toBe('Coaching|Latest review|Mon 23 Nov|Next check-in|In 3 days');
+    expect(text(r)).toBe('Coaching|Latest review|Mon 23 Nov|Next check\u2011in|In 3 days');
     act(() => hosts(r, (n) => n.props.testID === 'today-latest-review')[0].props.onPress());
     act(() => hosts(r, (n) => n.props.testID === 'today-next-checkin')[0].props.onPress());
     expect(a).toHaveBeenCalled();
@@ -81,11 +81,11 @@ describe('Coaching (D2)', () => {
   test('each row appears only when there is something to say', () => {
     expect(render(<TodayCoaching latestReview={null} nextCheckIn={null} />).toJSON()).toBeNull();
     const r = render(<TodayCoaching latestReview={null} nextCheckIn={{ countdown: 'Check-in is open', onPress: () => {} }} />);
-    expect(text(r)).toBe('Coaching|Next check-in|Check-in is open');
+    expect(text(r)).toBe('Coaching|Next check\u2011in|Check\u2011in is open');
     // F-127: the plain row until the check-in is flagged open; then it carries its own "Check in" action.
     expect(hosts(r, (n) => n.props.testID === 'today-checkin-action')).toHaveLength(0);
     const open = render(<TodayCoaching latestReview={null} nextCheckIn={{ countdown: 'Check-in is open', open: true, onPress: () => {} }} />);
-    expect(text(open)).toBe('Coaching|Next check-in|Check-in is open|Check in');
+    expect(text(open)).toBe('Coaching|Next check\u2011in|Check\u2011in is open|Check in');
     const pressed = jest.fn();
     const action = render(<TodayCoaching latestReview={null} nextCheckIn={{ countdown: 'Check-in is open', open: true, onPress: pressed }} />);
     act(() => hosts(action, (n) => n.props.testID === 'today-checkin-action')[0].props.onPress());

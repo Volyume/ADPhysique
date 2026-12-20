@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: pv.space.md,
     borderTopWidth: 1,
-    borderTopColor: pv.color.line,
+    borderTopColor: pv.color.rule,
     paddingVertical: pv.space.sm,
   },
   rowDisabled: { opacity: 0.5 },

@@ -621,7 +621,9 @@ describe('the normal screen, in the spec\'s order', () => {
         expect(all).toContain('2,450 kcal a day');
     expect(all).toContain('estimated');
     expect(all).toContain('About 2,450 kcal a day, estimated from 23 weigh-ins and food logged on 6 of the last 7 days.');
-    expect(all).toContain('Over the last 7 days you logged food on 6 days, averaging 2,100 kcal.');
+    // Re-pinned 2026-12-20 (design round 4, X-030): the intake line rides behind the one quiet "Show more".
+    await press(tree, 'Show more');
+    expect(visible(tree)).toContain('Over the last 7 days you logged food on 6 days, averaging 2,100 kcal.');
     // a display surface never persists the resolver's revalidation marker (BM-14)
     expect(resolveEffectiveMaintenanceForUser).toHaveBeenCalledWith(
       'u1', expect.any(Object), expect.objectContaining({ persistRevalidationMarker: false }),
@@ -630,9 +632,11 @@ describe('the normal screen, in the spec\'s order', () => {
 
   test('when the contract has not been met the card counts what is missing and shows no figure', async () => {
     const { tree } = await mount({ authority: buildingAuthority, intake: { daysLogged: 3, avgKcal: 1900 }, morning: steadyMorning({ days: 12, skip: [] }) });
+    expect(visible(tree)).toContain('Maintenance calories');
+    // Re-pinned 2026-12-20 (design round 4, X-030): the note shows three lines; the whole sentence is the spoken label and opens with "Show more".
+    await press(tree, 'Show more');
+    expect(visible(tree)).toContain('Not ready yet. Working out your maintenance calories needs 14 weigh-ins and food logged on 5 of the last 7 days. So far you have 12 weigh-ins and 3 days of logged food.');
     const all = visible(tree);
-    expect(all).toContain('Maintenance calories');
-    expect(all).toContain('Not ready yet. Working out your maintenance calories needs 14 weigh-ins and food logged on 5 of the last 7 days. So far you have 12 weigh-ins and 3 days of logged food.');
     expect(all).not.toContain('estimated');
     expect(all.filter((t) => /kcal a day/.test(t))).toEqual([]);
   });

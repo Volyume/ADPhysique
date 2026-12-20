@@ -189,7 +189,7 @@ describe('F-4: the capability lines are not touch targets on Train; the door abo
   // 68 dp tall), the screen's one door to that screen.
   test('the lines are plain text and the door is a NavRow', () => {
     expect(INJURY_LINES_VIEW).not.toMatch(/TouchableOpacity|PressableCard|onPress/);
-    // RE-POINTED (LOC-864): one line in the Manage programme list; the sub is omitted when the summary is empty.
+    // RE-POINTED (LOC-864): one line in the Manage plan list; the sub is omitted when the summary is empty.
     expect(PLANS).toMatch(/label="Injuries and limitations" sub=\{hytSummary\.empty \? undefined : \(hytSummary\.sub \|\| undefined\)\} onPress=\{\(\) => navigation\.navigate\('HowYouTrain'\)\}/);
   });
 });

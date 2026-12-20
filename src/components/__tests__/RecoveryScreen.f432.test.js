@@ -108,7 +108,8 @@ describe('F-432 the muscle list headers and the details action', () => {
 
   test('"Show details" is the shared tertiary text action, not a one-off underlined link', () => {
     const src = code(read('components/MuscleRecoveryList.js'));
-    expect(src).toMatch(/<TextAction/);
+    // Re-pinned 2026-12-20 (design round 4, X-013): the disclosure is a NavRow, the panel's last row.
+    expect(src).toMatch(/<NavRow/);
     expect(src).not.toMatch(/textDecorationLine/);
     expect(src).not.toMatch(/TouchableOpacity/);
     const tree = render(<MuscleRecoveryList rows={ROWS} nowMs={NOW} freshness={{}} />);

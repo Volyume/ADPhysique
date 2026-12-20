@@ -584,9 +584,11 @@ describe('Coach: the This week card changes through the week', () => {
   test('state 2, check-in day: "Check-in is open" (it was "Weekly check-in is open"), opening the check-in', async () => {
     await arrange({ checkinDay: new Date().getDay() });
     const { tree, nav } = await mountCoach();
-    expect(cardText(tree)).toBe('Weekly check-in. Check-in is open');
+    // Re-pinned 2026-12-20 (design round 4, Z-003): with no review yet, the primary "Do your weekly check-in" is the one door,
+    // so the "Weekly check-in. Check-in is open" row that opened the same action is gone.
+    expect(cardText(tree)).toBeUndefined();
     expect(flattenText(tree)).not.toContain('Weekly check-in is open');
-    press(tree, THIS_WEEK_CARD);
+    press(tree, /^Do your weekly check-in/);
     expect(nav.navigate).toHaveBeenCalledWith('WeeklyCheckIn');
   });
 
@@ -636,7 +638,9 @@ describe('Coach: the This week card changes through the week', () => {
       checkinDay: new Date().getDay(),
     });
     const { tree } = await mountCoach();
-    expect(cardText(tree)).toBe('Weekly check-in. Check-in is open');
+    // Re-pinned 2026-12-20 (Z-003): the check-in is the primary button, not a second row.
+    expect(cardText(tree)).toBeUndefined();
+    expect(flattenText(tree)).toContain('Do your weekly check');
     expect(flattenText(tree)).not.toContain("This week's decision");
   });
 

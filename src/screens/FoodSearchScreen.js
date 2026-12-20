@@ -1400,6 +1400,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           actionLabel={isRecipePick ? 'Search for a food' : 'Scan a barcode'}
           onAction={isRecipePick ? () => setSearchFocusKey((k) => k + 1) : () => navigation.navigate('ScanBarcode', { mealSlot, entryDate })}
           actionAccessibilityLabel={isRecipePick ? 'Search for a food' : 'Scan a barcode'}
+          stretch
           // Design audit r8 V-057: no second "Search for a food" door; the search box is on the line above it.
         />
       );
@@ -1597,13 +1598,11 @@ export default function FoodSearchScreen({ navigation, route }) {
           tab, instead of a row under "More". Not in recipe pick mode, which returns one food. */}
       {!isRecipePick ? (
         <View style={[styles.door, { paddingHorizontal: side }]}>
-          <Button
-            title="Quick add calories"
-            icon="flash-outline"
-            variant="secondary"
-            onPress={openQuickAdd}
-            accessibilityLabel="Quick add calories"
-          />
+          {/* Design round 4 (2026-12-20, Z-005): a row of one panel under the search field, not a second outline button
+              stacked over the empty state's own action. */}
+          <NavGroup>
+            <NavRow first icon="flash-outline" label="Quick add calories" onPress={openQuickAdd} accessibilityLabel="Quick add calories" />
+          </NavGroup>
         </View>
       ) : null}
 

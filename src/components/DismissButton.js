@@ -15,6 +15,7 @@ import PressableCard from './PressableCard';
 import Icon from './Icon';
 import { hitSlopFor } from './Press';
 import useTheme from '../hooks/useTheme';
+import useGlyphScale from '../hooks/useGlyphScale';
 import { touchTarget } from '../styles/layout';
 import { redesignTokens } from '../styles/theme';
 
@@ -23,16 +24,17 @@ import { redesignTokens } from '../styles/theme';
  */
 export default function DismissButton({ onPress, label = 'Dismiss', box = false, testID, style }) {
   const t = useTheme();
+  const glyph = useGlyphScale();
   return (
     <PressableCard
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      hitSlop={box ? undefined : hitSlopFor(redesignTokens.iconRole.inline)}
+      hitSlop={box ? undefined : hitSlopFor(Math.round(redesignTokens.iconRole.inline * glyph))}
       style={[box ? styles.box : styles.inline, style]}
     >
-      <Icon name="close" role={box ? 'control' : 'inline'} color={t.colors.textMuted} />
+      <Icon name="close" role={box ? 'control' : 'inline'} scale={glyph} color={t.colors.textMuted} />
     </PressableCard>
   );
 }

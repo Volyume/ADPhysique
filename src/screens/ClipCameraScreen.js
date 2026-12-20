@@ -926,7 +926,7 @@ export default function ClipCameraScreen({ navigation, route }) {
           accessibilityLabel={CLIP_STRINGS.permissionBack}
           testID="clip-camera-denied-back"
         >
-          <Text style={[styles.deniedBackText, live.value]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{CLIP_STRINGS.permissionBack}</Text>
+          <Text style={[styles.deniedBackText, live.value]} maxFontSizeMultiplier={fontScaleCaps.control}>{CLIP_STRINGS.permissionBack}</Text>
         </Pressable>
       </View>
     );
@@ -1066,7 +1066,7 @@ export default function ClipCameraScreen({ navigation, route }) {
         <View style={styles.pill} pointerEvents="none">
           <Text
             style={[styles.hint, live.hint]}
-            maxFontSizeMultiplier={fontScaleCaps.chrome}
+            maxFontSizeMultiplier={fontScaleCaps.control}
             testID="clip-camera-setup"
           >
             {setupLine}
@@ -1090,7 +1090,7 @@ export default function ClipCameraScreen({ navigation, route }) {
           <View style={styles.pill}>
             <Text
               style={[styles.hint, live.hint]}
-              maxFontSizeMultiplier={fontScaleCaps.chrome}
+              maxFontSizeMultiplier={fontScaleCaps.control}
               testID="clip-camera-countdown-caption"
             >
               {CLIP_STRINGS.getIntoPosition}
@@ -1107,7 +1107,7 @@ export default function ClipCameraScreen({ navigation, route }) {
         <View style={styles.pill}>
           <Text
             style={[styles.hint, live.hint]}
-            maxFontSizeMultiplier={fontScaleCaps.chrome}
+            maxFontSizeMultiplier={fontScaleCaps.control}
             testID="clip-camera-hint"
           >
             {phase === 'saving'
@@ -1119,7 +1119,7 @@ export default function ClipCameraScreen({ navigation, route }) {
           {!isRecording && !counting && phase !== 'saving' ? (
             <Text
               style={[styles.hintSub, live.hintSub]}
-              maxFontSizeMultiplier={fontScaleCaps.chrome}
+              maxFontSizeMultiplier={fontScaleCaps.control}
               testID="clip-camera-hint-sub"
             >
               {autoStopLine(lengthSec)}

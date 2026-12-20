@@ -162,7 +162,8 @@ describe('the Recovered group is one line of names with "Show details" (RC-19)',
     // RE-PINNED 2026-12-20 (third-round X-013): header carries the count.
     expect(all).toContain('Recovered · 3');
     expect(all).toContain('Biceps, Abs, Calves');
-    expect(all).toContain('Show details');
+    // Re-pinned 2026-12-20 (design round 4, X-013): the link is the NavRow "Show all muscles", "Hide muscles" when open.
+    expect(all).toContain('Show all muscles');
     // Not tappable as rows: only the one recovering row is a row button (the
     // composite and its host node carry the same label, so count labels).
     const rowLabels = new Set(rowButtons(tree).map((n) => n.props.accessibilityLabel).filter((l) => /percent recovered/.test(l)));
@@ -177,7 +178,7 @@ describe('the Recovered group is one line of names with "Show details" (RC-19)',
     act(() => { link().props.onPress(); });
     const open = texts(tree);
     expect(open).toContain('96% recovered');
-    expect(open).toContain('Hide details');
+    expect(open).toContain('Hide muscles');
     expect(open).not.toContain('Biceps, Abs, Calves');
     expect(link().props.accessibilityLabel).toBe('Hide details for the recovered muscles');
     // RE-PINNED (LOC-866, F-432): the shared Button adds its own disabled and busy keys to the state.
@@ -215,7 +216,9 @@ describe('one row: name, estimated percent with its status word, bar, meta line,
     // A bare "64%" is never printed: a status word rides with every percent.
     expect(all).not.toContain('64%');
     const ready = readyClause(QUADS_READY_AT, NOW);
-    expect(all).toContain(`${ready.charAt(0).toUpperCase()}${ready.slice(1)} · Trained 2 days ago`);
+    // Re-pinned 2026-12-20 (X-013): the ready-by clause and "2 days ago" are two lines of one row, so neither wraps at 360.
+    expect(all).toContain(`${ready.charAt(0).toUpperCase()}${ready.slice(1)}`);
+    expect(all).toContain('2 days ago');
     // Host nodes only: react-test-renderer also lists the composite element that shares these props.
     const fills = tree.root.findAll((n) => n.type === 'View' && n.props?.style && [].concat(n.props.style).some((st) => st && st.width === '64%'));
     expect(fills.length).toBe(1);
@@ -273,8 +276,10 @@ describe('one row: name, estimated percent with its status word, bar, meta line,
 
   test('a literal weekday and a part of the day: two days from a Wednesday noon reads "Ready by Friday afternoon"', () => {
     const all = texts(render());
-    expect(all).toContain('Ready by Friday afternoon · Trained 2 days ago');
-    expect(all).toContain('Ready by tomorrow afternoon · Trained 1 day ago');
+    expect(all).toContain('Ready by Friday afternoon');
+    expect(all).toContain('2 days ago');
+    expect(all).toContain('Ready by tomorrow afternoon');
+    expect(all).toContain('1 day ago');
   });
 
   test('each visible row registers its node with its muscle key, so the screen can scroll to it (RC-12)', () => {

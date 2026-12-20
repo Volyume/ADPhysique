@@ -40,7 +40,7 @@ const GAP = redesignTokens.space.sm;
  *   onChange: (v: any) => void, multi?: boolean, columns?: number, fillLast?: boolean, accessibilityLabel?: string, style?: any,
  *   chipStyle?: any, testID?: string }} props
  */
-export default function ChipRow({ options, value, onChange, multi = false, columns, fillLast = false, accessibilityLabel, style, chipStyle, testID }) {
+export default function ChipRow({ options, value, onChange, multi = false, columns, accessibilityLabel, style, chipStyle, testID }) {
   const large = useStackAtLargeText();
   const t = useTheme();
   const { fontScale, width: windowWidth } = useWindowDimensions();
@@ -53,7 +53,10 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
   // on one full-width chip, never a lone half).
   const narrowWrap = !columns && !large && n >= 4 && windowWidth < 400 && options.some((o) => String(o.label).length >= 8);
   const asked = Math.min(columns || (narrowWrap ? 2 : n), n);
-  const fillLastEff = fillLast || narrowWrap;
+  // Design round 4 (2026-12-20, X-039, X-040, Z-001): an odd count never ends on a full-width orphan. Every cell keeps
+  // the width of the lines above; the short last line is left-aligned with empty cells on the right. `fillLast` is kept
+  // as a prop for callers but no longer widens a chip.
+  const fillLastEff = false;
   let perLine = Math.max(1, large ? Math.min(asked, largeMax) : asked);
   if (large && columns && perLine > 1) {
     // Explicit columns at large text: two at most, one when a label would not fit on one line in a 2-column chip.
@@ -72,8 +75,8 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
       {lines.map((line, li) => (
         <View key={li} style={styles.line}>
           {line.map((opt) => (
+            <View key={String(opt.value)} style={styles.cell}>
             <Chip
-              key={String(opt.value)}
               label={opt.label}
               selected={isOn(opt.value)}
               disabled={opt.disabled}
@@ -84,6 +87,7 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
               style={[styles.chip, chipStyle]}
               labelStyle={styles.label}
             />
+            </View>
           ))}
           {/* A short last line keeps every chip the width of the lines above it. */}
           {fillLastEff ? null : Array.from({ length: perLine - line.length }, (_, k) => <View key={`pad-${k}`} style={styles.spacer} />)}
@@ -97,6 +101,9 @@ const styles = StyleSheet.create({
   wrap: { gap: GAP },
   line: { flexDirection: 'row', gap: GAP },
   chip: { flex: 1, minWidth: 0, alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: GAP },
-  spacer: { flex: 1 },
+  // Design round 4 (2026-12-20): a chip sits in a cell with no padding of its own, so a cell and an empty cell are exactly one width
+  // (a chip's own padding and edge counted against its flex share and made a short last line a few points wider).
+  cell: { flex: 1, minWidth: 0 },
+  spacer: { flex: 1, minWidth: 0 },
   label: { textAlign: 'center' },
 });

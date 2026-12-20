@@ -654,7 +654,7 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
     expect(text).toContain('Biceps are your focus this block. 27 sets a week is the higher range for a focus (20 to 30).');
     expect(text).toContain('Sets above the usual range add a little more growth.');
     // The figure and the bar paint the tone of the growth range, never error or warning.
-    expect(lastFigureInput().volumeByMuscle.biceps).toMatchObject({ workingSets: 27, status: 'focus_range', color: colors.success });
+    expect(lastFigureInput().volumeByMuscle.biceps).toMatchObject({ workingSets: 27, status: 'focus_range', color: colors.marker });
     const bar = tree.root.findAll((n) => typeof n.type === 'function' && n.props.value === 27 && n.props.rangeStart !== undefined)[0];
     expect(bar.props).toMatchObject({ rangeStart: 2, rangeEnd: 42, bandStart: 20, bandEnd: 30, max: 42 });
     expect(bar.props.fillColor).toBeUndefined(); // 2026-12-19 re-pin (W-013): the bar is neutral; the colour is the row's dot
@@ -760,7 +760,7 @@ describe('D214 (7.4 item 5): the rows are grouped with counts, in a fixed order'
     const bar = tree.root.findAll((n) => typeof n.type === 'function' && n.props.value === 25 && n.props.rangeStart !== undefined)[0];
     // 2026-12-19 re-pin (W-013): the bar is neutral ink; the tone colour is the small dot beside the muscle name.
     expect(bar.props.fillColor).toBeUndefined();
-    const dots = tree.root.findAll((n) => n.type === 'View' && [].concat(n.props.style).flat(Infinity).some((x) => x && x.backgroundColor === colors.success));
+    const dots = tree.root.findAll((n) => n.type === 'View' && [].concat(n.props.style).flat(Infinity).some((x) => x && [colors.marker, colors.textPrimary, colors.textSecondary, colors.textMuted].includes(x.backgroundColor)));
     expect(dots.length).toBeGreaterThan(0);
   });
 
@@ -908,7 +908,7 @@ describe('D214 lane 5 review S2 (plan 7.4 item 5 and 7.1 item 2): the Too few to
     const { volumeByMuscle } = lastFigureInput();
     expect(volumeByMuscle.quads).not.toHaveProperty('color'); // planned, no sets: an Under row, "No sets" on the figure
     expect(volumeByMuscle.forearms).not.toHaveProperty('color'); // unplanned, no sets: a No sets row
-    expect(volumeByMuscle.biceps.color).toBe(colors.success);
+    expect(volumeByMuscle.biceps.color).toBe(colors.marker);
   });
 
   test('the "No sets" group dot is the legend\'s own hollow swatch: a border and no fill', async () => {
@@ -1170,7 +1170,7 @@ describe('D214 (7.4 items 2 and 3, PR-14 and VH-10): a recovery week is framed, 
     getCompletedWorkoutSets.mockResolvedValue(setsOf('curl', 10, MONDAY_9AM));
     await mount();
     const { volumeByMuscle } = lastFigureInput();
-    expect(volumeByMuscle.biceps.color).toBe(colors.success); // In range
+    expect(volumeByMuscle.biceps.color).toBe(colors.marker); // In range
     expect(volumeByMuscle.chest).not.toHaveProperty('color'); // zero sets: "No sets", not "Under the range"
   });
 });
@@ -1234,21 +1234,18 @@ describe('D214 (7.4 item 6): the trend card', () => {
     const tree = await trendTree();
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Sets a week, last 4 weeks');
-    expect(text).toContain('this week so far: 5 sets');
-    const figure = tree.root.findAll((n) => n.type === 'Text' && flattenText(n.props.children) === 'this week so far: 5 sets')[0];
+    // Re-pinned 2026-12-20 (design round 4, X-012): one bar per muscle, labelled by its average sets a week over the window.
+    expect(text).toContain('about 12 sets a week');
+    const figure = tree.root.findAll((n) => n.type === 'Text' && flattenText(n.props.children) === 'about 12 sets a week')[0];
     // RE-PINNED (LOC-866, F-431): the figure is Type detail in the muted ink (still no band colour).
     expect(flatStyle(figure.props.style).color).toBe(colors.textMuted);
   });
 
-  test('the current half-finished week is drawn in ink, full weeks by their band, empty weeks as the empty track', async () => {
+  test('each muscle is ONE bar (its average over the full weeks), not four bars a week', async () => {
     const tree = await trendTree();
-    const chart = tree.root.findAll((n) => n.type === 'VolyumeChart')[0];
-    const data = chart.props.data;
-    expect(data).toHaveLength(4);
-    // 2026-12-19 re-pin (design round 2, W-013): bars are ink, not verdict colours; the band's colour lives in the dots.
-    expect(data[3].color).toBe(colors.textMuted); // this week so far: never a full-week verdict
-    expect(data[2].color).toBe(colors.textSecondary); // a full week: ink
-    expect(data[0].color).toBe(colors.textSecondary);
+    // Re-pinned 2026-12-20 (design round 4, X-012): the four-bar glyph (a VolyumeChart per muscle) is gone.
+    expect(tree.root.findAll((n) => n.type === 'VolyumeChart')).toHaveLength(0);
+    expect(flattenText(tree.toJSON())).toContain('about 12 sets a week');
   });
 
   test('the takeaway counts LOGGED sets per Monday week, never the credits', async () => {

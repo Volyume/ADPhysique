@@ -470,8 +470,8 @@ const REGION = {
   firstReviewLine: (tree) => findByTestID(tree, 'first-review-line').length > 0,
   heroActive: (tree) => findByLabel(tree, 'Continue active workout').length > 0,
   heroPlanned: (tree) => findByLabel(tree, /^Change workout$/).length > 0,
-  // LOC-869: the approved empty frame says "Choose your programme" (it said "No active plan yet").
-  heroNoPlan: (tree) => flattenText(tree).includes('Choose your programme'),
+  // LOC-869: the approved empty frame says "Choose your plan" (it said "No active plan yet").
+  heroNoPlan: (tree) => flattenText(tree).includes('Choose your plan'),
   // F-18 (evidence B-1/B-2/B-3): the three hero states added by the final
   // certification repair. Matched on their own copy, as heroNoPlan already
   // is, because none of them carries the training hero's options button.

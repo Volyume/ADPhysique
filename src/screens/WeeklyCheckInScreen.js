@@ -140,13 +140,10 @@ function MainAction(props) {
 function Question({ label, hint, required = false, children }) {
   return (
     <View style={styles.question}>
-      {required ? (
-        // Kit pass 2: a question that holds the main button says so beside its name.
-        <View style={styles.requiredRow}>
-          <Type role="label" style={styles.requiredLabel}>{label}</Type>
-          <Type role="detail" tone="muted">Required</Type>
-        </View>
-      ) : <Type role="label">{label}</Type>}
+      <Type role="label">{label}</Type>
+      {/* Design round 4 (2026-12-20, X-035): "Required" is a muted detail under the label, so a question label always has the
+          whole line (it wrapped beside the word at 360). Kit pass 2: a question that holds the main button says so. */}
+      {required ? <Type role="detail" tone="muted">Required</Type> : null}
       {hint ? <Type role="sub" tone="muted" style={styles.hint}>{hint}</Type> : null}
       <View style={styles.questionBody}>{children}</View>
     </View>

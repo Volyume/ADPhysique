@@ -15,18 +15,16 @@
  * section of the Community rules.
  */
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet } from 'react-native';
-import Press from '../components/Press';
+import { Linking } from 'react-native';
 import EntryRow from '../components/community/EntryRow';
 import Type from '../components/Type';
 import { useToast } from '../components/Toast';
 import Button from '../components/Button';
 import CommunityScreen from '../components/community/CommunityScreen';
-import Band, { BandBody } from '../components/community/Band';
+import Band, { BandBody, BandGap } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
 import { myStatus, isModeratedStatus, REPORT_REASONS } from '../lib/community';
 import { COMMUNITY_RULES_TEXT } from './CommunityRulesScreen';
-import { breakAtDots } from '../lib/displayFormat';
 
 export const COMMUNITY_APPEAL_TEXT = Object.freeze({
   title: 'Ask us to look again',
@@ -121,17 +119,21 @@ export default function CommunityAppealScreen({ navigation }) {
             accessibilityLabel={t.action}
             accessibilityHint={t.actionHint}
           />
-          {/* Design audit r13 V-141: the address is a link, not plain text. */}
-          <Press
-            label={`Write to ${address}`}
-            accessibilityRole="link"
-            onPress={() => Linking.openURL(`mailto:${address}`).catch(() => toast.show(t.mailFailed(address), { variant: 'error' }))}
-            style={styles.addressLink}
-          >
-            <Type role="detail" style={styles.addressText}>{breakAtDots(address)}</Type>
-          </Press>
         </BandBody>
       </Band>
+      <BandGap />
+
+      {/* Design round 4 (2026-12-20, Z-011): the address is a row of a panel with a mail glyph, not bare underlined text. */}
+      <Band panel>
+        <EntryRow
+          first
+          icon="mail-outline"
+          title={`Write to ${address}`}
+          onPress={() => Linking.openURL(`mailto:${address}`).catch(() => toast.show(t.mailFailed(address), { variant: 'error' }))}
+          accessibilityLabel={`Write to ${address}`}
+        />
+      </Band>
+      <BandGap />
 
       {/* The way on to the rules is a row of a panel, not a bare text button. */}
       <Band panel>
@@ -146,7 +148,3 @@ export default function CommunityAppealScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  addressLink: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
-  addressText: { textDecorationLine: 'underline' },
-});

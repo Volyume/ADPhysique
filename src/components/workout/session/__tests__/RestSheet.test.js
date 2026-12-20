@@ -57,8 +57,8 @@ const NEXT = 'Set 3 of 3 · 70 kg × 6 to 10';
 const LAST = 'Last time 72.5 kg × 8';
 // Flag on: the sheet joins a figure to its unit with a no-break space (U+00A0,
 // displayFormat.joinFigureUnit, review items 60 and 61), so this is what is drawn.
-const NEXT_SHOWN = 'Set 3 of 3 · 70\u00a0kg × 6 to 10';
-const LAST_SHOWN = 'Last time 72.5\u00a0kg × 8';
+const NEXT_SHOWN = 'Set 3 of 3 · 70\u00a0kg\u00a0×\u00a06 to 10'; // 2026-12-20 (round 4, Q-002): no-break spaces round the ×
+const LAST_SHOWN = 'Last time 72.5\u00a0kg\u00a0×\u00a08';
 
 const hostText = (node) => node.children.map((c) => (typeof c === 'string' ? c : hostText(c))).join('');
 const hosts = (tree, kind) => tree.root.findAll((n) => n.type === kind);

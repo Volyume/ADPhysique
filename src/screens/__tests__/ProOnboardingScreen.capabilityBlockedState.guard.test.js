@@ -73,8 +73,8 @@ describe('T1-13: the graded total-block state', () => {
   test('a non-capability plan_blocked_by_exclusions (or any other failure) still gets the ORIGINAL generic copy, unchanged', () => {
     // The exact string ProOnboardingScreen.polish.guard.test.js already
     // pins - this addition must never remove or alter it.
-    expect(SOURCE).toContain('Open Train, tap Choose programme, then Plan built from your answers to retry.');
-    const genericCount = (SOURCE.match(/'Your profile is saved, but your training plan did not generate\. Open Train, tap Choose programme, then Plan built from your answers to retry\.'/g) ?? []).length;
+    expect(SOURCE).toContain('Open Train, tap Choose plan, then Plan built from your answers to retry.');
+    const genericCount = (SOURCE.match(/'Your profile is saved, but your training plan did not generate\. Open Train, tap Choose plan, then Plan built from your answers to retry\.'/g) ?? []).length;
     // Once for the retry's own failure copy, once for the else branch
     // (non-capability failures) - never fewer than the pre-existing one.
     expect(genericCount).toBeGreaterThanOrEqual(1);

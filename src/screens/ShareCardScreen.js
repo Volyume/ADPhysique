@@ -3273,7 +3273,7 @@ function SegmentBtn({ label, active, onPress, icon, stacked = false, accessibili
         style={stacked ? styles.segmentTextStacked : undefined}
         numberOfLines={stacked ? 2 : undefined}
         adjustsFontSizeToFit={stacked}
-        maxFontSizeMultiplier={fontScaleCaps.chrome}
+        maxFontSizeMultiplier={fontScaleCaps.control}
       >
         {label}
       </Type>

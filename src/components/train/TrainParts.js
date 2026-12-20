@@ -21,7 +21,7 @@ export const OPTIONS_WORD = 'Manage';
  * what they open: view or adjust the plan, switch plan, move it, start it again), 48 dp and named.
  * @param {{ label: string, onOptions?: () => void, optionsLabel?: string }} props
  */
-export function ProgrammeOptionsRow({ label, onOptions, optionsLabel = 'Manage programme' }) {
+export function ProgrammeOptionsRow({ label, onOptions, optionsLabel = 'Manage plan' }) {
   return (
     <View style={styles.eyebrowRow}>
       <SectionLabel>{label}</SectionLabel>

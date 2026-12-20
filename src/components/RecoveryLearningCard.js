@@ -303,7 +303,7 @@ function SpeedScale({ copy, personal, live }) {
             textStyle={live.youLabel}
             width={moved ? LABEL_WIDTH : LABEL_WIDTH_WIDE}
           />
-          <View style={[styles.track, live.track]}>
+          <View style={[styles.track, live.track, large && { height: Math.round(spacing.xs * Math.min(fontScale, 1.5)) }]}>
             {moved ? <View style={[styles.span, live.span, { left: pct(from), width: pct(to - from) }]} /> : null}
           </View>
           <View style={[styles.tick, live.tick, { left: pct(start), top: boxH / 2 - TICK_ABOVE }]} />

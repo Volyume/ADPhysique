@@ -28,6 +28,8 @@ import { fontFamily } from '../styles/fontFamily';
 // Design round 3 (2026-12-20, X-045): the visible title of a card is one line at 360; the one name that wraps there is shortened on the
 // card only ("Upper-body density" is "Upper density"). The full name stays the spoken label and every other surface's name.
 const CARD_TITLES = { upper_density: 'Upper density' };
+// Design round 4 (2026-12-20, Z-007 onboarding cards): "Also known as ..." is not drawn on the card (three lines at most); it stays in the card's spoken label.
+const cardDescription = (d) => String(d).replace(/\s*Also known as [^.]*\.?\s*$/i, '');
 const CARD_CHROME = 2 * (spacing.sm + 1);
 
 /**
@@ -80,7 +82,7 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
                 ) : null}
                 <BodyDiagramHeatmap compact volumeByMuscle={paint} />
                 <Text style={[styles.name, live.name]}>{CARD_TITLES[opt.value] || opt.label}</Text>
-                <Text style={[styles.desc, live.desc]}>{opt.description}</Text>
+                <Text style={[styles.desc, live.desc]} numberOfLines={3} ellipsizeMode="tail">{cardDescription(opt.description)}</Text>
               </View>
             </PressableCard>
           );

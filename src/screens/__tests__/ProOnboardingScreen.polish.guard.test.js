@@ -95,7 +95,7 @@ describe('ProOnboardingScreen premium polish guards', () => {
   });
 
   test('plan-generation failure copy points to the current Today flow', () => {
-    expect(SOURCE).toContain('Open Train, tap Choose programme, then Plan built from your answers to retry.');
+    expect(SOURCE).toContain('Open Train, tap Choose plan, then Plan built from your answers to retry.');
     expect(SOURCE).not.toContain('Open Home and tap "Build my plan" to retry.');
   });
 

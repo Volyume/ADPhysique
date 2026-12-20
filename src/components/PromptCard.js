@@ -23,6 +23,7 @@ import Button from './Button';
 import { SectionLinkFace } from './SectionHeader';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import useGlyphScale from '../hooks/useGlyphScale';
 import { designRole } from '../styles/designRole';
 import { redesignTokens } from '../styles/theme';
 
@@ -40,6 +41,7 @@ export default function PromptCard({
   onDismiss, dismissLabel, wrap = true, testID, dismissTestID, style,
 }) {
   const t = useTheme();
+  const glyph = useGlyphScale();
   // At large text the copy takes the whole row and the action drops under it (the kit's 1.3 rule): beside it, at
   // 2.0x, the copy was squeezed to a word a line ("Any / injuries / or / limitations?") on Today. A button action
   // always sits under the copy, at its left edge: beside it, a two-sentence prompt was squeezed into a 160 column.
@@ -99,12 +101,12 @@ export default function PromptCard({
       {onDismiss ? (
         <Press
           onPress={onDismiss}
-          hitSlop={pv.hit.slop(CROSS)}
+          hitSlop={pv.hit.slop(Math.round(CROSS * glyph))}
           label={dismissLabel || `Dismiss: ${spoken}`}
           testID={dismissTestID}
-          style={[styles.cross, title ? styles.crossTop : null]}
+          style={[styles.cross, title ? styles.crossTop : null, glyph > 1 && { width: Math.round(CROSS * glyph), minHeight: Math.round(CROSS * glyph) }]}
         >
-          <Icon name="close" role="inline" color={muted} />
+          <Icon name="close" role="inline" scale={glyph} color={muted} />
         </Press>
       ) : null}
     </View>

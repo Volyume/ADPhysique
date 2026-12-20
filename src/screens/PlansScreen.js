@@ -537,7 +537,7 @@ export default function PlansScreen({ navigation, route }) {
   function handleChooseProgramme() {
     haptics.selection();
     peekRef.current?.open({
-      title: 'Choose programme',
+      title: 'Choose plan',
       items: [
         { icon: 'sparkles-outline', label: 'Plan built from your answers', onPress: handleStartWithPlanPress },
         { icon: 'library-outline', label: 'Plan library', onPress: () => navigation.navigate('PlanLibrary') },
@@ -1254,7 +1254,7 @@ export default function PlansScreen({ navigation, route }) {
       // programme's own menu now: it opens the previous plans in place, or the library when there are none.
       items.push({
         icon: 'swap-horizontal-outline',
-        label: 'Switch programme',
+        label: 'Switch plan',
         onPress: handleSwitchProgramme,
       });
     } else {
@@ -1279,7 +1279,7 @@ export default function PlansScreen({ navigation, route }) {
     if (!isActiveForUser) {
       items.push({
         icon: 'archive-outline',
-        label: 'Archive programme',
+        label: 'Archive plan',
         destructive: true,
         // R9 (D70): archiving is reversible by its own copy (the Archived section restores it), so per the house
         // rule it commits immediately with an undo toast instead of a blocking confirm.
@@ -1482,10 +1482,10 @@ export default function PlansScreen({ navigation, route }) {
           <View style={styles.section}>
             {/* The approved open programme overview: no card, no Active badge, no weekday cells. */}
             {/* Layout fix 2026-12-19: no header "Manage" link; every item its menu held now has a visible row under
-                "Manage programme" below (View full plan is the Workouts link). */}
+                "Manage plan" below (View full plan is the Workouts link). */}
             {/* Design audit r8 V-010: the programme header (name, week, bar) is one filled panel, as Today's hero is. */}
             <View style={[styles.heroPanel, { backgroundColor: t.colors.surface }]}>
-            <ProgrammeOptionsRow label="Active programme" />
+            <ProgrammeOptionsRow label="Active plan" />
             <ClampedName
               testID="train-plan-name"
               name={planHeadingName(activePlan.name)}
@@ -1538,15 +1538,15 @@ export default function PlansScreen({ navigation, route }) {
                 primary is drawn here, as Today's no-programme state does. */}
             <EmptyState
               icon="barbell-outline"
-              title="Choose your programme"
+              title="Choose your plan"
             />
             {/* sweep-allow competing-primary: the no-programme branch; the other primary is the with-programme branch, never both */}
             <Button
               variant="primary"
-              title="Choose programme"
+              title="Choose plan"
               fullWidth
               onPress={handleChooseProgramme}
-              accessibilityLabel="Choose programme"
+              accessibilityLabel="Choose plan"
               loading={preparingPlan}
               testID="train-choose-programme"
             />
@@ -1694,16 +1694,16 @@ export default function PlansScreen({ navigation, route }) {
           <>
           {/* Design audit r8 V-012: the eight-row list is two panels under two headings. "Programme" is what you do to
               the plan you are on; "Library and setup" is where plans come from, the plans you have set aside, and the
-              limits the plan works around. (With no programme the one "Programmes" list stays, as before.) */}
+              limits the plan works around. (With no programme the one "Plans" list stays, as before.) */}
           <View style={styles.section} onLayout={(e) => { manageYRef.current = e.nativeEvent.layout.y; }}>
-            <SectionHeader title={activePlan ? 'Programme' : 'Programmes'} />
+            <SectionHeader title={activePlan ? 'Plan' : 'Plans'} />
             <NavGroup>
               {activePlan ? (
                 <>
                   <NavRow first label="Adjust training plan" sub="Change goal, days or equipment" onPress={() => navigation.navigate('PlanUpdate')} />
                   <NavRow label="Training blocks" onPress={() => navigation.navigate('MesocycleBuilder')} />
                   {/* Moved from the header Manage menu (2026-12-19), so the one list holds them: switch, restart, file. */}
-                  <NavRow label="Switch programme" onPress={handleSwitchProgramme} />
+                  <NavRow label="Switch plan" onPress={handleSwitchProgramme} />
                   <NavRow label="Start this plan again" onPress={handleStartPlanAgain} />
                   <NavRow label="Move to folder" onPress={() => handleMovePlanOptions(activePlan)} />
                 </>

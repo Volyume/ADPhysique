@@ -248,12 +248,12 @@ describe('SegmentedControl: a visible selected state (item 49)', () => {
     expect(flat(labels[0]).fontFamily).toBe(dt.text.switchLabel.fontFamily);
   });
 
-  test('variant="tabs": every segment has the hit minimum and its label is capped at 1.15x so four never collide', () => {
+  test('variant="tabs": every segment has the hit minimum and its label is capped at 1.3x so four never collide', () => {
     const r = render(<SegmentedControl options={OPTIONS} value={4} onChange={() => {}} variant="tabs" />);
     for (const n of hosts(r, (x) => x.props.accessibilityRole === 'radio')) {
       expect(flat(n).minHeight).toBe(dt.hit.min);
     }
-    for (const n of textNodes(r)) expect(n.props.maxFontSizeMultiplier).toBe(fontScaleCaps.numeral);
+    for (const n of textNodes(r)) expect(n.props.maxFontSizeMultiplier).toBe(fontScaleCaps.chrome); // re-pinned 2026-12-20 (round 4, Q-007), was numeral 1.15
   });
 
   test.each(['chips', 'tabs'])('%s: choosing a segment reports its value; it is not a progress bar', (variant) => {
@@ -270,8 +270,8 @@ describe('EmptyState and Skeleton', () => {
   // muted line and one outlined action (it was a second 24 px page title and a second filled button).
   test('an empty state is a row-label headline, one plain line and one outlined action, with no icon tile or box', () => {
     const onAction = jest.fn();
-    const r = render(<EmptyState icon="barbell-outline" title="No programme yet" text="Pick one and your sessions appear here." actionLabel="Choose your programme" onAction={onAction} />);
-    expect(allText(r)).toMatch(/No programme yet.*Pick one.*Choose your programme/);
+    const r = render(<EmptyState icon="barbell-outline" title="No programme yet" text="Pick one and your sessions appear here." actionLabel="Choose your plan" onAction={onAction} />);
+    expect(allText(r)).toMatch(/No programme yet.*Pick one.*Choose your plan/);
     expect(r.root.findAll((n) => n.props.name === 'barbell-outline')).toHaveLength(0);
     const title = textNodes(r)[0];
     expect(title.props.accessibilityRole).toBe('header');

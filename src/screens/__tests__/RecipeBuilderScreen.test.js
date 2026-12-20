@@ -277,7 +277,9 @@ describe('RecipeBuilderScreen sentences, logged causes and the 48 dp remove icon
   // and the line under them. Save now says what is missing, and the per-serving line is ONE format with units.
   test('a recipe with no name says why it cannot be saved yet, and the hint goes with the name', async () => {
     const { tree } = await mountWith({});
-    const hint = tree.root.findAll((n) => n.props?.testID === 'recipe-save-hint' && typeof n.type === 'string');
+    // Re-pinned 2026-12-20 (design round 4, X-020): Save recipe is the pinned footer primary and its reason line is the kit's
+    // disabled-reason text under it (it was a hint under the name).
+    const hint = tree.root.findAll((n) => n.props?.testID === 'button-disabled-reason' && typeof n.type === 'string');
     expect(hint.length).toBe(1);
     expect(JSON.stringify(hint[0].props.children)).toContain('Add a name to save this recipe.');
     const save = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Save recipe' && typeof n.type === 'string')[0];

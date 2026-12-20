@@ -28,13 +28,13 @@ const card = read('components/HomeHowYouTrainOfferCard.js');
 const summary = read('lib/capability/summary.js');
 const settings = read('screens/SettingsScreen.js');
 
-describe('1. Train tab: a row in Manage programme, always shown', () => {
-  // RE-POINTED (LOC-864, piece 7): the Injuries and limitations row is the last row of the approved Manage programme
+describe('1. Train tab: a row in Manage plan, always shown', () => {
+  // RE-POINTED (LOC-864, piece 7): the Injuries and limitations row is the last row of the approved Manage plan
   // list (the former "Your setup" group is one list now), always shown with or without a plan, still carrying the
   // live line, and the three always-on lines from Today sit under it. Avoided movements has no row of its own;
   // HowYouTrain offers it.
-  test('the row sits in Manage programme and carries the live line', () => {
-    const manage = plans.slice(plans.indexOf("title={activePlan ? 'Programme' : 'Programmes'}"));
+  test('the row sits in Manage plan and carries the live line', () => {
+    const manage = plans.slice(plans.indexOf("title={activePlan ? 'Plan' : 'Plans'}"));
     const rowAt = manage.indexOf('label="Injuries and limitations"');
     expect(rowAt).toBeGreaterThan(-1);
     const block = manage.slice(manage.lastIndexOf('<NavRow', rowAt), manage.indexOf('/>', rowAt) + 2);
