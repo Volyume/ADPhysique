@@ -140,6 +140,7 @@ jest.mock('../../lib/food/sources/localCache', () => ({
   }),
 }));
 
+const mockSaveNutritionTargets = jest.fn(() => Promise.resolve('nt-own'));
 const mockGetNutritionTargets = jest.fn(() => Promise.resolve(null));
 const mockGetOpenEdPatternFlag = jest.fn(() => Promise.resolve(false));
 const mockGetLatestCoachOutput = jest.fn(() => Promise.resolve(null));
@@ -149,9 +150,11 @@ jest.mock('../../lib/database', () => ({
   getLatestBodyWeight: jest.fn(() => Promise.resolve(null)),
   getLatestBodyComposition: jest.fn(() => Promise.resolve(null)),
   getLatestCoachOutput: (...a) => mockGetLatestCoachOutput(...a),
+  saveNutritionTargets: (...a) => mockSaveNutritionTargets(...a),
 }));
 
 import DiaryScreen from '../DiaryScreen';
+import OwnTargetsSheet from '../../components/food/OwnTargetsSheet';
 import NutritionSummary from '../../components/food/NutritionSummary';
 import useAppStore from '../../store/useAppStore';
 import { isoDate, shiftDate } from '../../lib/food/diaryDates';
@@ -968,5 +971,173 @@ describe('Select foods and Save as a meal are reachable without a hold (F2-6)', 
 describe('the mounted Diaries are not carried from test to test', () => {
   test('no Diary from an earlier test is still mounted', () => {
     expect(mountedDiaries.size).toBe(0);
+  });
+});
+
+/**
+ * Lane F4 (usability round one, 2026-12-20): the Nutrition tab for a person who has not set coaching up.
+ *
+ * Pins, each written to fail against the old screen:
+ *  - F4-1e: with no coaching, no own row, the figures not withheld and the Article 9 consent given, the kit prompt
+ *    "Set my own targets" is drawn and the Plan list carries "Nutrition targets: Your own numbers".
+ *  - SAFETY: no consent, or a withhold (calm mode), draws no door and no sheet; a save with consent missing writes nothing.
+ *  - F4-1c: an own row lights the summary's "remaining" and keeps every engine-driven thing closed (the
+ *    higher-calorie day door, the day-type chip, the "Targets updated" footer).
+ *  - F4-2: the "Meal builder" and "Higher-calorie day" doors are not drawn without coaching; a coached person keeps both.
+ *  - A coached person keeps the existing "Nutrition targets" row (no "Your own numbers", no prompt).
+ * Harness: DiaryScreen.batch3Nutrition.test.js.
+ */
+
+const OWN = {
+  id: 'own1', userId: 'u1', bmr: null, tdee: null, targetKcal: 2200, proteinG: 150, carbsG: null, fatG: null,
+  phase: null, bmrMethod: 'own', goal: null, floorApplied: false, warnings: null, gdprConsented: 1,
+};
+const NOT_SET_UP = { firstName: 'Test', coachingDeferred: true, units: 'metric', sex: 'female' };
+const setUpStore = (over = {}) => useAppStore.setState({ userProfile: NOT_SET_UP, healthConsent: true, ...over });
+
+describe('F4-1e the own-targets door', () => {
+  test('not set up, no row, consent given: the prompt and the "Your own numbers" row are drawn, the closed doors are not', async () => {
+    setUpStore();
+    mockGetNutritionTargets.mockResolvedValue(null);
+    dayWith({ [TODAY]: [entry()] });
+    const tree = await mountDiary();
+    const text = textOf(tree);
+    expect(text).toContain('Set a calorie and protein target to log against.');
+    expect(byLabel(tree, 'Set my own targets').length).toBeGreaterThan(0);
+    expect(text).toContain('Your own numbers');
+    expect(text).not.toContain('Meal builder');
+    expect(text).not.toContain('Higher-calorie day');
+  });
+
+  test('no Article 9 consent: no door, no row, nothing to save against', async () => {
+    setUpStore({ healthConsent: null });
+    mockGetNutritionTargets.mockResolvedValue(null);
+    dayWith({ [TODAY]: [entry()] });
+    const text = textOf(await mountDiary());
+    expect(text).not.toContain('Set a calorie and protein target to log against.');
+    expect(text).not.toContain('Your own numbers');
+  });
+
+  test('under a withhold (calm mode) no door is drawn and an existing own row shows no figure', async () => {
+    await AsyncStorage.setItem(WELLBEING_KEY, 'calm');
+    setUpStore();
+    mockGetNutritionTargets.mockResolvedValue(OWN);
+    dayWith({ [TODAY]: [entry()] });
+    const tree = await mountDiary();
+    const text = textOf(tree);
+    expect(text).not.toContain('Set a calorie and protein target to log against.');
+    expect(text).not.toContain('Your own numbers');
+    expect(text).not.toContain('2,200');
+    expect(text).not.toMatch(/\bkcal remaining\b/);
+  });
+
+  test('a coached person keeps the coached rows and sees no own-targets door', async () => {
+    useAppStore.setState({ healthConsent: true });
+    mockGetNutritionTargets.mockResolvedValue(targets);
+    dayWith({ [TODAY]: [entry()] });
+    const tree = await mountDiary();
+    const text = textOf(tree);
+    expect(text).toContain('Meal builder');
+    expect(text).toContain('Nutrition targets');
+    expect(text).not.toContain('Your own numbers');
+    expect(text).not.toContain('Set a calorie and protein target to log against.');
+  });
+});
+
+describe('F4-1c an own row is read, and nothing the engine drives opens', () => {
+  test('the summary shows what is left from the own row, with no prompt and no higher-calorie day', async () => {
+    setUpStore({ userProfile: { ...NOT_SET_UP, calorieBank: { bigDayKey: TODAY, bankedKcal: 300 } } });
+    mockGetNutritionTargets.mockResolvedValue(OWN);
+    dayWith({ [TODAY]: [entry()] });
+    const tree = await mountDiary();
+    const text = textOf(tree);
+    // 2,200 less the 227 eaten: the same arithmetic the coached summary does, and the bank did not move it.
+    expect(text.split('\n')).toEqual(expect.arrayContaining(['1,973', 'kcal remaining']));
+    expect(text).not.toContain('Set a calorie and protein target to log against.');
+    expect(text).toContain('Your own numbers');
+    expect(text).not.toContain('Higher-calorie day');
+    expect(text).not.toContain('Lower-calorie day');
+    expect(text).not.toContain('Targets updated');
+    expect(text).not.toContain('Meal builder');
+  });
+
+  test('an ordinary (non-own) stored row without coaching is still no targets', async () => {
+    setUpStore();
+    mockGetNutritionTargets.mockResolvedValue({ ...targets, bmrMethod: 'mifflin' });
+    dayWith({ [TODAY]: [entry()] });
+    const text = textOf(await mountDiary());
+    expect(text).not.toContain('kcal remaining');
+  });
+});
+
+describe('F4-1e the sheet saves only what the floor and the consent allow', () => {
+  const sheetOf = (tree) => tree.root.findAll((n) => n.props?.title === 'Save targets' && typeof n.props?.onPress === 'function')[0];
+  const fieldOf = (tree, id) => tree.root.findAll((n) => n.props?.testID === id && typeof n.props?.onChangeText === 'function')[0];
+  async function openSheet(tree) {
+    const open = byLabel(tree, 'Set my own targets')[0];
+    await act(async () => { open.props.onAction ? open.props.onAction() : open.props.onPress(); });
+    await flush();
+  }
+
+  test('a target below the sex floor leaves Save off with the reason; a valid one saves the own row', async () => {
+    setUpStore();
+    mockGetNutritionTargets.mockResolvedValue(null);
+    dayWith({ [TODAY]: [entry()] });
+    const tree = await mountDiary();
+    await openSheet(tree);
+    await act(async () => { fieldOf(tree, 'own-targets-kcal').props.onChangeText('1100'); });
+    expect(sheetOf(tree).props.disabled).toBe(true);
+    expect(sheetOf(tree).props.disabledReason).toBe('The lowest target Volyume will set for you is 1,200 kcal.');
+    expect(mockSaveNutritionTargets).not.toHaveBeenCalled();
+    await act(async () => { fieldOf(tree, 'own-targets-kcal').props.onChangeText('2100'); });
+    await act(async () => { fieldOf(tree, 'own-targets-protein').props.onChangeText('140'); });
+    expect(sheetOf(tree).props.disabled).toBe(false);
+    await act(async () => { await sheetOf(tree).props.onPress(); });
+    expect(mockSaveNutritionTargets).toHaveBeenCalledTimes(1);
+    expect(mockSaveNutritionTargets).toHaveBeenCalledWith('u1', expect.objectContaining({
+      targetKcal: 2100, proteinG: 140, carbsG: null, fatG: null, bmr: null, tdee: null, phase: null,
+      bmrMethod: 'own', gdprConsented: true,
+    }));
+  });
+
+  test('the fields start empty: no suggested figure, no pre-filled calories', async () => {
+    setUpStore();
+    mockGetNutritionTargets.mockResolvedValue(null);
+    dayWith({ [TODAY]: [entry()] });
+    const tree = await mountDiary();
+    await openSheet(tree);
+    expect(fieldOf(tree, 'own-targets-kcal').props.value).toBe('');
+    expect(fieldOf(tree, 'own-targets-protein').props.value).toBe('');
+  });
+
+  test('consent withdrawn between opening the sheet and saving: nothing is written', async () => {
+    setUpStore();
+    mockGetNutritionTargets.mockResolvedValue(null);
+    dayWith({ [TODAY]: [entry()] });
+    const tree = await mountDiary();
+    await openSheet(tree);
+    await act(async () => { fieldOf(tree, 'own-targets-kcal').props.onChangeText('2100'); });
+    // The sheet's own save handler, held from before the consent changed: even a stale call must write nothing.
+    const onSave = tree.root.findByType(OwnTargetsSheet).props.onSave;
+    await act(async () => { useAppStore.setState({ healthConsent: null }); });
+    await act(async () => { await onSave({ kcal: 2100, proteinG: null }); });
+    expect(mockSaveNutritionTargets).not.toHaveBeenCalled();
+  });
+
+  test('Remove targets clears the figures and the marker, and the undo toast restores them', async () => {
+    setUpStore();
+    mockGetNutritionTargets.mockResolvedValue(OWN);
+    dayWith({ [TODAY]: [entry()] });
+    const tree = await mountDiary();
+    const row = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Nutrition targets, your own numbers' && typeof n.props?.onPress === 'function')[0];
+    await act(async () => { row.props.onPress(); });
+    await flush();
+    const remove = tree.root.findAll((n) => n.props?.title === 'Remove targets' && typeof n.props?.onPress === 'function')[0];
+    await act(async () => { await remove.props.onPress(); });
+    expect(mockSaveNutritionTargets).toHaveBeenCalledWith('u1', expect.objectContaining({ targetKcal: null, proteinG: null, bmrMethod: null }));
+    const toast = mockToastShow.mock.calls.find((c) => c[0] === 'Targets removed.');
+    expect(toast[1].action.label).toBe('Undo');
+    await act(async () => { await toast[1].action.onPress(); });
+    expect(mockSaveNutritionTargets).toHaveBeenLastCalledWith('u1', expect.objectContaining({ targetKcal: 2200, proteinG: 150, bmrMethod: 'own' }));
   });
 });

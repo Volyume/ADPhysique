@@ -59,6 +59,7 @@ const store = {
   userProfile: { firstName: 'Alex', trainingGoal: 'lean_gain', trainingPhase: 'build', daysPerWeek: 4, planWeakPoints: [] },
   accessibility: { reduceMotion: true, energyUnit: 'kcal' },
   completeFirstRun: jest.fn(),
+  setPostSetupLanding: jest.fn(),
 };
 
 function flattenText(node) {
@@ -95,21 +96,43 @@ describe('F-446: ProSetupComplete', () => {
     getOpenEdPatternFlag.mockResolvedValue(null);
   });
 
-  test('without a targets card the steps are 1, 2, 3 (no gap)', async () => {
+  test('without a targets card the steps are 1, 2, 3, 4 (no gap)', async () => {
     withTargets(false);
     const text = await renderScreen();
     expect(text).toContain('1. Log your weight');
     expect(text).toContain('2. Train your split');
-    expect(text).toContain('3. Check in once a week');
-    expect(text).not.toContain('4. Check in once a week');
+    // Re-pinned 2026-12-20: usability round one (F4-6): "Log your first meal" is step 3, so the check-in is 4.
+    expect(text).toContain('3. Log your first meal');
+    expect(text).toContain('4. Check in once a week');
+    expect(text).not.toContain('5. Check in once a week');
     expect(text).not.toContain('Hit your daily targets');
   });
 
-  test('with the targets card the steps are 1, 2, 3, 4', async () => {
+  test('with the targets card the steps are 1 to 5 (no gap)', async () => {
     withTargets(true);
     const text = await renderScreen();
     expect(text).toContain('3. Hit your daily targets');
-    expect(text).toContain('4. Check in once a week');
+    expect(text).toContain('4. Log your first meal');
+    expect(text).toContain('5. Check in once a week');
+  });
+
+  // F4-6 (2026-12-20): the food step lands the person on the Nutrition tab (post-setup landing, then first run completes),
+  // its action is the quiet row kind, and the screen keeps ONE primary ("Start training").
+  test('"Log your first meal" sets the Nutrition landing, then completes first run; Start training stays the one primary', async () => {
+    withTargets(false);
+    const calls = [];
+    store.setPostSetupLanding.mockImplementation((v) => calls.push(['landing', v]));
+    store.completeFirstRun.mockImplementation(async () => { calls.push(['complete']); });
+    let tree;
+    await act(async () => { tree = create(<ProSetupCompleteScreen navigation={{ navigate: jest.fn() }} />); });
+    await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    const row = tree.root.findAll((n) => n.props?.testID === 'setup-log-first-meal' && typeof n.props?.onPress === 'function')[0];
+    expect(row.props.accessibilityRole).toBe('button');
+    expect(row.props.accessibilityLabel).toBe('Log your first meal. Opens the Nutrition tab.');
+    await act(async () => { await row.props.onPress(); });
+    expect(calls).toEqual([['landing', 'DiaryTab'], ['complete']]);
+    const text = flattenText(tree.toJSON());
+    expect(text.split('Start training')).toHaveLength(2);
   });
 
   test('one name for the gentler mode, full sentences, no Precision Coaching in the body', async () => {

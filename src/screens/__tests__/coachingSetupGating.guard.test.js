@@ -49,14 +49,17 @@ describe('coaching setup gating', () => {
     expect(src).not.toMatch(/CoachingSetupGate/);
     expect(src).not.toMatch(/if \(!coachingSetUp\) \{\n\s+return/);
     expect(src).not.toMatch(/CoachingSetupCard/);
-    expect(src).toMatch(/targets=\{coachingSetUp \? effectiveTargets : null\}/);
+    // Re-pinned 2026-12-20: usability round one (F4-1c): a person without coaching sees targets only when the row is their own typed one (targetsForSurface).
+    expect(src).toMatch(/targets=\{surfaceTargets\}/);
+    expect(src).toMatch(/targetsForSurface\(effectiveTargets, \{ coachingSetUp \}\)/);
     // LOC-1119: the legacy rings card is gone; the one summary draws totals only when targets is null.
     expect(src).not.toMatch(/<MacroRings/);
     expect(src).toMatch(/\{loaded && coachingSetUp && !effectiveTargets \? \(/);
     // Safety reads are untouched.
     // LOC-876 F-256: calm mode now also withholds banking (a stricter withhold, never a weaker one).
     // LOC-1214 F-257: the wider chain (figuresWithheld, a positive SCOFF score too) also closes it.
-    expect(src).toMatch(/const bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld \}\);/);
+    // Re-pinned 2026-12-20: usability round one (F4-1c): also closed until coaching is set up (an own-targets row never banks).
+    expect(src).toMatch(/const bankingAvailable = coachingSetUp && bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld \}\);/);
   });
 
   it('DiaryScreen stands its only writing effect (the calorie bank clean-up) down when not set up', () => {

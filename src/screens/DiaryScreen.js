@@ -67,6 +67,10 @@ import { colors, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import PromptCard from '../components/PromptCard';
+import OwnTargetsSheet from '../components/food/OwnTargetsSheet';
+import {
+  targetsForSurface, ownTargetsDoorAvailable, isOwnTargetsRow, ownTargetsToRow, clearedOwnTargetsRow,
+} from '../lib/ownTargets';
 import {
   getFoodEntriesForDay, getRecentLoggedDays, deleteFoodEntry, restoreFoodEntry, updateFoodEntry, getRollupForDay,
   applyCuratedMealToDiary,
@@ -90,7 +94,7 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 // resolveFoodRefs batches the diary's list reads (D138 item 6); resolveFoodRef
 // stays for the single lookup the edit sheet makes when one row is opened.
 import { resolveFoodRef, resolveFoodRefs } from '../lib/food/sources/localCache';
-import { getNutritionTargets, getOpenEdPatternFlag, getLatestBodyWeight, getLatestBodyComposition, getLatestCoachOutput } from '../lib/database';
+import { getNutritionTargets, saveNutritionTargets, getOpenEdPatternFlag, getLatestBodyWeight, getLatestBodyComposition, getLatestCoachOutput } from '../lib/database';
 import { computeFFMFloor } from '../lib/nutritionEngine';
 import { getCuratedCandidates, CURATED_MEALS, mealItems } from '../lib/food/curatedMeals';
 import { rankSuggestions, mealsLeftToday } from '../lib/food/mealSuggest';
@@ -247,7 +251,7 @@ export default function DiaryScreen({ navigation, route }) {
   // and the data effects below stand down so nothing is read or written.
   const coachingSetUp = useCoachingSetUp();
   const {
-    user, calorieBank, sex, energyUnit, periWorkoutSlots, scoffScore,
+    user, calorieBank, sex, energyUnit, healthConsent, periWorkoutSlots, scoffScore,
     dietPreference, mealPlanExcludeFoods, mealPlanExcludeTags,
   } = useAppStore(useShallow((s) => ({
     user: s.user,
@@ -255,6 +259,8 @@ export default function DiaryScreen({ navigation, route }) {
     sex: s.userProfile?.sex ?? null,
     scoffScore: s.userProfile?.scoffScore,
     energyUnit: s.accessibility?.energyUnit ?? 'kcal',
+    // F4: the Article 9 consent the own-targets door and save both require (strict true, never defaulted).
+    healthConsent: s.healthConsent,
     // Pre/Post-workout meal cards are opt-in (off by default, 2026-07-11
     // fix): the same "Around training" preference the meal-plan generator
     // already gates on (MealPlanScreen.js), so one toggle controls both.
@@ -608,7 +614,9 @@ export default function DiaryScreen({ navigation, route }) {
   // R23 (LOC-1201): the one gate Today's remaining figure also uses.
   // s2 / F-257 sweep: the wider chain (a positive SCOFF score too) also
   // closes it, as it withholds the day's figures.
-  const bankingAvailable = bankingAvailableFor(targets, { edFlagOpen, calmOn, figuresWithheld });
+  // F4-1c: a person's own typed targets are not an engine target, so the bank (and the "Higher-calorie day" door it
+  // gates) stays closed until coaching is set up, exactly as before own targets existed.
+  const bankingAvailable = coachingSetUp && bankingAvailableFor(targets, { edFlagOpen, calmOn, figuresWithheld });
 
   // The banked delta to show for the day in view. Zero unless banking is
   // currently allowed, even if a bank is still persisted.
@@ -629,6 +637,55 @@ export default function DiaryScreen({ navigation, route }) {
   );
 
   const dayTypeChip = dayTypeLabel({ bankedDelta });
+
+  // F4-1: the targets the summary may use. Set up: the stored row as always. Not set up: only the person's own row.
+  const surfaceTargets = targetsForSurface(effectiveTargets, { coachingSetUp });
+  const hasOwnTargets = !coachingSetUp && isOwnTargetsRow(targets);
+  // The door is never drawn under a withhold, without the Article 9 consent, or once coaching is set up.
+  const ownDoor = ownTargetsDoorAvailable({ coachingSetUp, figuresWithheld, healthConsent, loaded });
+  const [ownSheetOpen, setOwnSheetOpen] = useState(false);
+  const saveOwn = useCallback(async ({ kcal, proteinG }) => {
+    // Re-checked at the moment of the write, from the live store: consent, the withhold and the floor.
+    const live = useAppStore.getState();
+    if (!userId || live.healthConsent !== true || figuresWithheld || coachingSetUp) return;
+    if (!(kcal >= floorKcal)) return;
+    try {
+      await saveNutritionTargets(userId, ownTargetsToRow({ kcal, proteinG, gdprConsented: live.healthConsent === true }));
+      setOwnSheetOpen(false);
+      await load();
+      toast.show('Targets saved.', { variant: 'success' });
+    } catch (e) {
+      logError('DiaryScreen.saveOwnTargets', e, { userId });
+      toast.show('Your targets were not saved. Try again in a moment.', { variant: 'error' });
+    }
+  }, [userId, figuresWithheld, coachingSetUp, floorKcal, load, toast]);
+  const removeOwn = useCallback(async () => {
+    if (!userId || !isOwnTargetsRow(targets)) return;
+    const previous = targets;
+    try {
+      await saveNutritionTargets(userId, clearedOwnTargetsRow(previous));
+      setOwnSheetOpen(false);
+      await load();
+      toast.show('Targets removed.', {
+        variant: 'undo',
+        action: {
+          label: 'Undo',
+          onPress: async () => {
+            try {
+              await saveNutritionTargets(userId, ownTargetsToRow({
+                kcal: Number(previous.targetKcal), proteinG: Number(previous.proteinG) > 0 ? Number(previous.proteinG) : null,
+                gdprConsented: useAppStore.getState().healthConsent === true,
+              }));
+            } catch (e) { logError('DiaryScreen.undoRemoveOwnTargets', e, { userId }); }
+            load();
+          },
+        },
+      });
+    } catch (e) {
+      logError('DiaryScreen.removeOwnTargets', e, { userId });
+      toast.show('Your targets were not removed. Try again in a moment.', { variant: 'error' });
+    }
+  }, [userId, targets, load, toast]);
 
   // Audit item 6 (coach receipt chip, size S): a quiet "Targets updated" link
   // shown ONLY when the COACH itself changed the calorie target recently, so
@@ -2111,14 +2168,14 @@ export default function DiaryScreen({ navigation, route }) {
           {loaded && !(loadError && viewEntries.length === 0) ? (
             <NutritionSummary
               rollup={rollup}
-              targets={coachingSetUp ? effectiveTargets : null}
+              targets={surfaceTargets}
               planned={plannedTotals}
               dayTypeLabel={coachingSetUp ? dayTypeChip : null}
               onOpenBreakdown={viewEntries.length ? () => setBreakdownVisible(true) : undefined}
               footer={summaryFooter}
               // F2-5: the card's last row, only when targets are set and the figures are shown (the panel itself
               // also draws nothing here in its withheld and totals-only forms).
-              lastRow={coachingSetUp && effectiveTargets && !figuresWithheld ? (
+              lastRow={surfaceTargets && !figuresWithheld ? (
                 <NavRow
                   inPanel
                   label="Find foods that fit what is left"
@@ -2147,6 +2204,20 @@ export default function DiaryScreen({ navigation, route }) {
                 actionAccessibilityLabel="Set nutrition targets"
               />
             </View>
+          ) : null}
+          {/* F4-1e: one door for a person with no coaching and no own targets: the kit prompt, no dismiss. */}
+          {ownDoor && !hasOwnTargets ? (
+            <PromptCard
+              style={styles.noTargetsWrap}
+              line="Set a calorie and protein target to log against."
+              actionLabel="Set my own targets"
+              actionKind="button"
+              actionAccessibilityLabel="Set my own targets"
+              accessibilityLabel="Set a calorie and protein target to log against."
+              onAction={() => { haptics.selection(); setOwnSheetOpen(true); }}
+              testID="diary-own-targets-prompt"
+              actionTestID="diary-own-targets-set"
+            />
           ) : null}
           {/* Founder device order 2026-08-17: the C5-P21-03 (D96) "New to
               macros? Read the 5-minute guide" row under the rings is
@@ -2386,14 +2457,18 @@ export default function DiaryScreen({ navigation, route }) {
           <View style={styles.section}>
           <SectionHeader title="Plan" />
           <View style={[styles.featureRows, { backgroundColor: t.colors.surface }]}>
-            <FeatureRow
-              icon="nutrition"
-              title="Meal builder"
-              sub="Build a day or week from your targets."
-              onPress={() => { lightTap(); navigation.navigate('MealPlan', { entryDate: selectedDate }); }}
-              accessibilityLabel="Open meal builder for this day or week"
-              divider
-            />
+            {/* F4-2 (N-026): the meal builder's page is closed until coaching is set up, so the door is not drawn
+                (the page keeps its closed line for a deep link). */}
+            {coachingSetUp ? (
+              <FeatureRow
+                icon="nutrition"
+                title="Meal builder"
+                sub="Build a day or week from your targets."
+                onPress={() => { lightTap(); navigation.navigate('MealPlan', { entryDate: selectedDate }); }}
+                accessibilityLabel="Open meal builder for this day or week"
+                divider
+              />
+            ) : null}
             {bankingAvailable ? (
               <FeatureRow
                 icon="trendUp"
@@ -2413,9 +2488,19 @@ export default function DiaryScreen({ navigation, route }) {
               title="Trends"
               accessibilityLabel="Open nutrition trends and export"
               onPress={() => { lightTap(); navigation.navigate('FoodInsights'); }}
-              divider={coachingSetUp}
+              divider={coachingSetUp || ownDoor}
             />
             {coachingSetUp ? <FeatureRow icon="list" title="Nutrition targets" onPress={openNutritionTargets} /> : null}
+            {/* F4-1e: for a person with no coaching the same row opens their own numbers (edit or remove). */}
+            {ownDoor ? (
+              <FeatureRow
+                icon="list"
+                title="Nutrition targets"
+                sub="Your own numbers"
+                accessibilityLabel="Nutrition targets, your own numbers"
+                onPress={() => { haptics.selection(); setOwnSheetOpen(true); }}
+              />
+            ) : null}
           </View>
           </View>
         ) : null}
@@ -2478,6 +2563,16 @@ export default function DiaryScreen({ navigation, route }) {
         ) : null}
       </ScrollView>
       </GestureDetector>
+
+      <OwnTargetsSheet
+        visible={ownSheetOpen && ownDoor}
+        onClose={() => setOwnSheetOpen(false)}
+        row={hasOwnTargets ? targets : null}
+        floorKcal={floorKcal}
+        energyUnit={energyUnit}
+        onSave={saveOwn}
+        onRemove={removeOwn}
+      />
 
       <FoodDetailSheet
         visible={!!editSheet}

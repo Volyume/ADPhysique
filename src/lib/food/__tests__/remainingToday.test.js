@@ -157,7 +157,8 @@ describe('the one chain (source guard)', () => {
   test('R23: both decide banking through the one shared gate, which includes calm mode and the flag', () => {
     const diary = read('screens/DiaryScreen.js');
     const mine = read('lib/food/remainingToday.js');
-    expect(diary).toMatch(/const bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld \}\)/);
+    // Re-pinned 2026-12-20: usability round one (F4-1c): the bank also stays closed until coaching is set up, so an own-targets row never banks.
+    expect(diary).toMatch(/const bankingAvailable = coachingSetUp && bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld \}\)/);
     expect(mine).toMatch(/bankingAvailable = bankingAvailableFor\(targets, \{ edFlagOpen, calmOn, figuresWithheld \}\)/);
     expect(mine).toMatch(/!edFlagOpen && !calmOn/);
   });
@@ -178,5 +179,25 @@ describe('F3-12: protein still to eat, on the same rollup and the same withhold'
   test('no protein target is no figure', async () => {
     mockTargets.mockResolvedValue({ targetKcal: 2400 });
     expect((await readRemainingToday({ userId: 'u', dayKey: DAY })).remainingProteinG).toBeNull();
+  });
+});
+
+// Lane F4-1c / F4-4c (2026-12-20): a person without coaching has targets only when the row is their own typed one.
+describe('Today for a person who has not set coaching up', () => {
+  const OWN = { targetKcal: 2200, proteinG: 150, carbsG: null, fatG: null, bmrMethod: 'own', phase: null };
+  test('an own row reads like the coached row: remaining calories and protein left; the bank and the reason stay closed', async () => {
+    mockTargets.mockResolvedValue(OWN);
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK, coachingSetUp: false }))
+      .toEqual({ withheld: false, eatenKcal: 1200, targetKcal: 2200, remainingKcal: 1000, remainingProteinG: 150, target: null });
+  });
+  test('a non-own stored row without coaching is no target (the wording stays today\'s)', async () => {
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', coachingSetUp: false }))
+      .toEqual({ withheld: false, eatenKcal: 1200, targetKcal: null, remainingKcal: null, remainingProteinG: null, target: null });
+  });
+  test('under calm mode an own row shows no figure at all', async () => {
+    mockTargets.mockResolvedValue(OWN);
+    mockCalm.mockResolvedValue('calm');
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, coachingSetUp: false }))
+      .toEqual(expect.objectContaining({ withheld: true, targetKcal: null, remainingKcal: null, remainingProteinG: null }));
   });
 });

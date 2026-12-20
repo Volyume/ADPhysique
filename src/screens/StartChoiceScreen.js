@@ -61,6 +61,12 @@ const OPTIONS = [
     label: 'Build my own',
     desc: 'Make your own plan and start logging. You can set up coaching any time from the Coach tab.',
   },
+  // F4-3b (N-035, 2026-12-20): for a person who only wants a food and weight tracker.
+  {
+    key: 'track',
+    label: 'Just track food and weight',
+    desc: 'Log meals and body weight without a training plan. You can add a plan or coaching any time.',
+  },
 ];
 
 export default function StartChoiceScreen({ navigation }) {
@@ -71,7 +77,10 @@ export default function StartChoiceScreen({ navigation }) {
   // Hold a blank screen until the draft check settles, so the resume action
   // is on screen from the first frame and does not pop in under the choices.
   const [checked, setChecked] = useState(false);
-  const [choice, setChoice] = useState(null);
+  // F4-3a (N-035): "Set up coaching" is preselected so Continue works at once. This is a navigation choice, not a
+  // required health field (the no-preselect rule is for sex and the other onboarding fields), and no founder
+  // verdict says otherwise (grep of src, docs and the register found none).
+  const [choice, setChoice] = useState('coaching');
   const [hasDraft, setHasDraft] = useState(false);
   // Gym challenge: set by the join screen. It adds one sentence to the
   // coaching option's description; nothing else depends on it.
@@ -106,16 +115,19 @@ export default function StartChoiceScreen({ navigation }) {
     if (checked) trackFeatureSeen('start_choice');
   }, [checked]);
 
-  async function quickStart(openRoute) {
+  async function quickStart(openRoute, profileExtra = null) {
     if (busy.current) return;
     busy.current = true;
     try {
-      trackNow('onboarding_path_chosen', {
-        path: 'quick_start',
-        plan_source: openRoute === 'PlanLibrary' ? 'library' : 'builder',
-      });
-      // The same four writes the wizard's "Finish later" runs.
-      await deferCoachingSetup({ openRoute });
+      if (openRoute) {
+        trackNow('onboarding_path_chosen', {
+          path: 'quick_start',
+          plan_source: openRoute === 'PlanLibrary' ? 'library' : 'builder',
+        });
+      }
+      // The same four writes the wizard's "Finish later" runs. "Just track" lands on Today (no route to open) and
+      // stores startChoice 'track' on the profile JSON (no schema change) beside coachingDeferred.
+      await deferCoachingSetup({ openRoute, profileExtra });
     } catch (e) {
       logError('StartChoiceScreen.quickStart', e);
       toast.show('That did not go through. Try again in a moment.', { variant: 'error' });
@@ -128,6 +140,11 @@ export default function StartChoiceScreen({ navigation }) {
     if (choice === 'coaching') {
       trackNow('onboarding_path_chosen', { path: 'coaching', plan_source: 'none' });
       navigation.replace('ProOnboarding');
+      return;
+    }
+    if (choice === 'track') {
+      trackNow('onboarding_path_chosen', { path: 'track_only', plan_source: 'none' });
+      quickStart(null, { startChoice: 'track' });
       return;
     }
     quickStart(choice === 'library' ? 'PlanLibrary' : 'ManualBuilder');

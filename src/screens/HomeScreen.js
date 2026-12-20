@@ -656,6 +656,7 @@ export default function HomeScreen({ navigation, route }) {
       sex: userProfile?.sex ?? null,
       calorieBank: userProfile?.calorieBank ?? null,
       scoffScore: userProfile?.scoffScore,
+      coachingSetUp,
     }));
   }
 

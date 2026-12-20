@@ -37,7 +37,7 @@ export const OPTIONS_HINT = 'View the workout, start a blank one, skip this one 
  *   name: string, siblings?: string[], plainName?: boolean, empty?: boolean, sub?: string|null, detail?: string|null,
  *   children?: any, primary?: { title: string, icon?: string, onPress: Function,
  *   disabled?: boolean, accessibilityLabel?: string, testID?: string }|null,
- *   actions?: { label: string, icon?: string|null, onPress: Function, accessibilityLabel?: string, testID?: string }[],
+ *   actions?: { label: string, variant?: 'secondary'|'tertiary', icon?: string|null, onPress: Function, accessibilityLabel?: string, testID?: string }[],
  *   testID?: string }} props
  */
 export default function TodayHero({
@@ -79,7 +79,9 @@ export default function TodayHero({
       ) : null}
       {actions.map((a) => (
         <View key={a.label} style={styles.action}>
-          <Button variant="secondary" title={a.label} onPress={a.onPress} accessibilityLabel={a.accessibilityLabel || a.label} testID={a.testID} />
+          {a.variant === 'tertiary'
+            ? <Button variant="tertiary" title={a.label} onPress={a.onPress} accessibilityLabel={a.accessibilityLabel || a.label} testID={a.testID} />
+            : <Button variant="secondary" title={a.label} onPress={a.onPress} accessibilityLabel={a.accessibilityLabel || a.label} testID={a.testID} />}
         </View>
       ))}
     </View>

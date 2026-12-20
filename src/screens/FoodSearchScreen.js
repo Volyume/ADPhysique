@@ -59,6 +59,8 @@ import { withCuratedServing } from '../lib/food/curatedFoods';
 import { rankSuggestions, mealsLeftToday } from '../lib/food/mealSuggest';
 // F1-4 (usability round one): the same remaining-today read and withhold the Diary and Today use.
 import { readRemainingToday } from '../lib/food/remainingToday';
+import { targetsForSurface } from '../lib/ownTargets';
+import { isCoachingSetUp } from '../lib/coachingSetup';
 // Campaign 17B job 8: one "don't suggest" instruction, obeyed everywhere the
 // app chooses food for the user.
 import { withDoNotSuggest } from '../lib/food/mealPlanService';
@@ -524,7 +526,7 @@ export default function FoodSearchScreen({ navigation, route }) {
     setSuggestLoading(true);
     try {
       const diet = userProfile?.dietPreference ?? 'omnivore';
-      const [targetsRow, rollup, loggedSlots, mealsPerRaw, left] = await Promise.all([
+      const [storedTargetsRow, rollup, loggedSlots, mealsPerRaw, left] = await Promise.all([
         getNutritionTargets(userId),
         getRollupForDay(userId, entryDate),
         getLoggedMealSlotsForDay(userId, entryDate),
@@ -539,6 +541,8 @@ export default function FoodSearchScreen({ navigation, route }) {
           scoffScore: userProfile?.scoffScore,
         }).catch(() => null),
       ]);
+      // F4-1c: a person who has not set coaching up has targets only when the row is their own typed one.
+      const targetsRow = targetsForSurface(storedTargetsRow, { coachingSetUp: isCoachingSetUp(userProfile) });
       if (!targetsRow) {
         setSuggestions([]);
         setSuggestMeta({ hasTargets: false });

@@ -79,23 +79,35 @@ beforeEach(() => {
 });
 
 describe('StartChoiceScreen', () => {
-  it('offers the three ways to start, none pre-selected', async () => {
+  // Re-pinned 2026-12-20: usability round one (F4-3): four ways to start, "Set up coaching" preselected so Continue works at once.
+  it('offers four ways to start, with "Set up coaching" preselected', async () => {
     const r = await mount();
-    ['coaching', 'library', 'builder'].forEach((k) => {
+    ['library', 'builder', 'track'].forEach((k) => {
       expect(byId(r.root, `start-choice-${k}`).props.accessibilityState).toEqual({ selected: false });
     });
+    expect(byId(r.root, 'start-choice-coaching').props.accessibilityState).toEqual({ selected: true });
+    const btn = r.root.findAll((n) => n.props?.testID === 'start-choice-continue' && n.props?.title === 'Continue')[0];
+    expect(btn.props.disabled).toBe(false);
   });
 
-  // RE-POINTED (kit pass 2, finding 4): Continue used to look live and answer a press with a hint. With nothing
-  // chosen it is now disabled with its reason printed under it (the same words), and live once a card is picked.
-  it('Continue with nothing chosen is disabled, says what is still needed and goes nowhere', async () => {
+  it('Continue straight away goes to the coaching setup', async () => {
     const r = await mount();
-    const btn = r.root.findAll((n) => n.props?.testID === 'start-choice-continue' && n.props?.title === 'Continue')[0];
-    expect(btn.props.disabled).toBe(true);
-    expect(btn.props.disabledReason).toBe('Still needed: choose how you want to start.');
     await cont(r);
-    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(navigation.replace).toHaveBeenCalledWith('ProOnboarding');
     expect(mockStore.completeFirstRun).not.toHaveBeenCalled();
+  });
+
+  it('"Just track food and weight" is the last card and finishes first run on Today with startChoice track', async () => {
+    const r = await mount();
+    const keys = r.root.findAll((n) => /^start-choice-(coaching|library|builder|track)$/.test(n.props?.testID || '') && n.props.accessibilityRole === 'radio').map((n) => n.props.testID);
+    expect(keys[keys.length - 1]).toBe('start-choice-track');
+    await choose(r, 'track');
+    await cont(r);
+    expect(mockCalls).toEqual([
+      ['save', 'u1', { name: 'A', startChoice: 'track', coachingDeferred: true }],
+      ['landing', 'HomeTab'],
+      ['complete'],
+    ]);
   });
 
   it('choosing a card marks it selected and makes Continue live', async () => {

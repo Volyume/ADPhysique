@@ -266,3 +266,27 @@ describe('LOC-1119 (D2, D8): the totals form with no target, and the approved su
     expect(text(r)).toContain('1,200 of 2,600 kcal');
   });
 });
+
+// Lane F4-1c (2026-12-20): a person's own targets set calories and protein only. Carbs and fat show what was eaten and
+// nothing to aim at: never "of 0 g", never "over".
+describe('a macro with no target shows intake only', () => {
+  const OWN = { targetKcal: 2200, proteinG: 150, carbsG: null, fatG: null };
+  test('compact: protein counts down, carbs and fat read what was eaten', () => {
+    const r = render({ targets: OWN, rollup: LOGGED });
+    expect(cellLabels(r)).toEqual(['Protein, 70 g to go', 'Carbs, 120 g', 'Fat, 30 g']);
+    expect(text(r)).not.toMatch(/over|of 0 g/);
+  });
+  test('full on an empty day: no "0 of 0 g" for the macros without a target', () => {
+    const r = render({ targets: OWN, rollup: null });
+    const t = text(r);
+    expect(t).toContain('0 of 150 g');
+    expect(t).not.toContain('of 0 g');
+  });
+  test('full once logged: "120 g" for carbs, no target wording', () => {
+    const r = render({ targets: OWN, rollup: LOGGED });
+    act(() => { r.root.findAll((n) => n.props?.accessibilityHint === 'Opens the full summary' && n.props.onPress)[0].props.onPress(); });
+    const t = text(r);
+    expect(t).toContain('120 g');
+    expect(t).not.toMatch(/120 g of|over|of 0 g/);
+  });
+});

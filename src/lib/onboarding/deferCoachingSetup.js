@@ -29,13 +29,13 @@
  *   openRoute: a Train-tab route to open once on arrival (PlanLibrary,
  *   ManualBuilder), or null to land on the tab and open nothing.
  */
-export async function deferCoachingSetup({ openRoute = null, landing = openRoute ? 'PlansTab' : 'HomeTab' } = {}) {
+export async function deferCoachingSetup({ openRoute = null, landing = openRoute ? 'PlansTab' : 'HomeTab', profileExtra = null } = {}) {
   // Lazy require: the store imports lib modules, so a top-level import here
   // would be a cycle.
   // eslint-disable-next-line global-require
   const store = require('../../store/useAppStore').default.getState();
   const uid = store.user?.id;
-  await store.saveLocalProfile(uid, { ...(store.userProfile || {}), coachingDeferred: true });
+  await store.saveLocalProfile(uid, { ...(store.userProfile || {}), ...(profileExtra || {}), coachingDeferred: true });
   store.setPostSetupLanding(landing);
   if (openRoute) store.setPostSetupOpen(openRoute);
   await store.completeFirstRun();

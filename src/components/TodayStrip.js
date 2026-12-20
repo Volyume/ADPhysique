@@ -30,11 +30,16 @@ import BottomSheet from './BottomSheet';
 import TextField from './TextField';
 import Stepper from './Stepper';
 import SegmentedControl from './SegmentedControl';
-import { colors, spacing, radius, type } from '../styles/theme';
+import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
 import { unitLabel } from '../lib/format';
 import { appAlert } from './AppAlert';
+import PromptCard from './PromptCard';
+import { useToast } from './Toast';
+import useAppStore from '../store/useAppStore';
+import { logError } from '../lib/errorLog';
+import { shouldOfferWeighInReminder, snoozeWeighInOffer, turnOnWeighInReminder } from '../lib/weighInReminderOffer';
 import { TodayPanel, TodayRow, TodayTextAction, DesignText } from './home/TodayDesign';
 import {
   BODY_WEIGHT_MIN_KG, BODY_WEIGHT_MAX_KG, BODY_WEIGHT_RANGE_MESSAGE, weighInPlausibility, plausibilityMessage,
@@ -94,6 +99,46 @@ export default function TodayStrip({
   const [weightInputSt, setWeightInputSt] = useState('');
   const [weightInputStLbs, setWeightInputStLbs] = useState('');
   const [editing, setEditing] = useState(false);
+  // F4-5: the morning weigh-in reminder offer, asked after a saved weigh-in (lib/weighInReminderOffer.js decides).
+  const [offerCheck, setOfferCheck] = useState(0);
+  const [reminderOffer, setReminderOffer] = useState(false);
+  const toast = useToast();
+  const offerUserId = useAppStore((s) => s.user?.id);
+  const offerScoff = useAppStore((s) => s.userProfile?.scoffScore);
+  useEffect(() => {
+    if (!offerCheck) return undefined;
+    let alive = true;
+    shouldOfferWeighInReminder({ userId: offerUserId, scoffScore: offerScoff })
+      .then((yes) => { if (alive) setReminderOffer(yes); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [offerCheck, offerUserId, offerScoff]);
+  // Under any later withhold the card goes at once (fail closed).
+  useEffect(() => { if (withholdFigures) setReminderOffer(false); }, [withholdFigures]);
+  const turnOnReminder = async () => {
+    haptics.selection();
+    setReminderOffer(false);
+    try {
+      const on = await turnOnWeighInReminder(offerUserId);
+      if (on) toast?.show?.('Reminder on. You can change the time in Reminders.', { variant: 'success' });
+    } catch (e) {
+      logError('TodayStrip.turnOnReminder', e);
+    }
+  };
+  const reminderCard = reminderOffer ? (
+    <PromptCard
+      style={styles.reminderCard}
+      line="Get a reminder to weigh in each morning?"
+      actionLabel="Turn on reminder"
+      actionKind="button"
+      actionAccessibilityLabel="Turn on morning weigh-in reminder"
+      accessibilityLabel="Get a reminder to weigh in each morning?"
+      onAction={turnOnReminder}
+      onDismiss={() => { setReminderOffer(false); snoozeWeighInOffer(offerUserId); }}
+      dismissLabel="Not now"
+      testID="today-weighin-reminder-offer"
+    />
+  ) : null;
   // F3-1 (N-019, 2026-12-20): 0 = today, -1 = yesterday. The sheet's one quiet date control; a save on
   // "Yesterday" goes through the same weigh-in write with that day's time, and nothing else changes.
   const [dayOffset, setDayOffset] = useState(0);
@@ -155,6 +200,8 @@ export default function TodayStrip({
     const commit = () => {
       if (dayOffset === -1) onLogWeight?.(kg, { dayOffset: -1 });
       else onLogWeight?.(kg);
+      // F4-5: a saved weigh-in is the moment the one morning-reminder offer may be made (it decides for itself).
+      setOfferCheck((n) => n + 1);
       setDayOffset(0);
       setWeightInput('');
       setWeightInputSt('');
@@ -425,6 +472,7 @@ export default function TodayStrip({
     return (
       <>
         <Wrap {...wrapProps}>{row}</Wrap>
+        {reminderCard}
         {sheet}
       </>
     );
@@ -443,6 +491,7 @@ export default function TodayStrip({
 }
 
 const styles = StyleSheet.create({
+  reminderCard: { marginHorizontal: redesignTokens.space.md, marginBottom: redesignTokens.space.md },
   designEdit: { paddingVertical: spacing.sm, gap: spacing.sm },
   card: {
     backgroundColor: colors.surface,

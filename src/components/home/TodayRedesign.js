@@ -35,6 +35,7 @@ import { todayTargetReason } from '../../lib/home/todayTargetReason';
 import RoutineVersionNotice from '../RoutineVersionNotice';
 import useAppStore from '../../store/useAppStore';
 import { TodayRow, TodayTextAction, TodayPanel } from './TodayDesign';
+import { NavRow, NavGroup } from '../NavRow';
 import { TodayWeekStats, TodayCoaching, TodayLastWorkout } from './TodayWeek';
 import * as haptics from '../../lib/haptics';
 import { sessionDisplayName } from '../../lib/blockProgression';
@@ -155,6 +156,8 @@ export default function TodayRedesign({ v }) {
     onPress: () => { haptics.selection(); setShowChangeWorkout(true); },
     accessibilityLabel: 'Do another session from your plan',
   };
+  // F4-4b: the start choice "Just track food and weight" is stored on the profile; it only changes the plan-less Today.
+  const trackOnly = userProfile?.startChoice === 'track';
   let hero = null;
   let emptyToday = false;
   if (hasActiveWorkout) {
@@ -268,29 +271,42 @@ export default function TodayRedesign({ v }) {
     );
   } else if (!initialLoading) {
     // The approved empty frame (B01, TodayScreens.js:131-132): the title, the one sentence and ONE
-    // full-width primary, "Choose programme", which opens the library, and nothing else. CEO ruling
-    // (LOC-975, D11): the empty Today matches the approved frame, so "Build a plan for me" and
-    // "Start a blank workout" are not drawn here, and neither are "Your week", "Coaching" or the
-    // last workout below it (`emptyToday`, read where each is built). The weight and nutrition panel
-    // IS drawn (F-127, CEO ruling on LOC-1025, 12 Dec: the logging rows show in every Today state).
-    // "Start with a plan" stays on Train's no-plan state.
+    // full-width primary, "Choose plan", which opens the library. CEO ruling (LOC-975, D11) said "Start a
+    // blank workout" is not drawn here; RE-RULED by the lead on 2026-12-20 (usability round one, lane F4-4,
+    // under D33): the hero gains ONE tertiary kit Button under the primary, "Start a blank workout", the
+    // same empty session Train's blank-workout entry starts (HomeScreen.startBlankSession, one start path).
+    // "Build a plan for me", "Your week", "Coaching" and the last workout stay undrawn (`emptyToday`, read
+    // where each is built). The weight and nutrition panel IS drawn (F-127, CEO ruling on LOC-1025, 12 Dec:
+    // the logging rows show in every Today state). "Start with a plan" stays on Train's no-plan state.
     emptyToday = true;
-    hero = (
-      <TodayHero
-        name="Choose your plan"
-        plainName
-        empty
-        sub="Build a plan or pick one from the library, and your next workout appears here."
-        testID="today-empty-block"
-        primary={{
-          title: 'Choose plan',
-          // A3 / B8: the same menu Train's Choose programme opens (plan built from your answers, library, create your own).
-          onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'Plans', { chooseProgramme: Date.now() }); },
-          accessibilityLabel: 'Choose plan',
-          testID: 'today-choose-programme',
-        }}
-      />
-    );
+    if (trackOnly) {
+      // F4-4b: a person who said "Just track food and weight" is not shown a hero asking them to choose a plan.
+      hero = null;
+    } else {
+      hero = (
+        <TodayHero
+          name="Choose your plan"
+          plainName
+          empty
+          sub="Build a plan or pick one from the library, and your next workout appears here."
+          testID="today-empty-block"
+          primary={{
+            title: 'Choose plan',
+            // A3 / B8: the same menu Train's Choose programme opens (plan built from your answers, library, create your own).
+            onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'Plans', { chooseProgramme: Date.now() }); },
+            accessibilityLabel: 'Choose plan',
+            testID: 'today-choose-programme',
+          }}
+          actions={[{
+            label: 'Start a blank workout',
+            variant: 'tertiary',
+            onPress: () => { haptics.selection(); startBlankSession(); },
+            accessibilityLabel: 'Start a blank workout',
+            testID: 'today-start-blank',
+          }]}
+        />
+      );
+    }
   }
   // While the first load settles the skeleton stands in; a plan-less hero
   // must not flash up before the plan is read.
@@ -477,7 +493,19 @@ export default function TodayRedesign({ v }) {
     }
     navigation.navigate('WorkoutSummary', params);
   };
-  const lastWorkout = last ? <TodayLastWorkout name={last.name} when={last.when} facts={last.facts} onPress={openLast} /> : null;
+  // F4-4b: one quiet row lower down for a person who chose to track only and has no plan yet; it opens the plan library.
+  const addPlanRow = !initialLoading && emptyToday && trackOnly ? (
+    <NavGroup>
+      <NavRow
+        first
+        label="Add a training plan"
+        sub="Pick one or build your own"
+        onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'PlanLibrary'); }}
+        testID="today-add-plan"
+      />
+    </NavGroup>
+  ) : null;
+  const lastWorkout = last ? <TodayLastWorkout name={last.name} when={last.when} facts={last.facts} onPress={openLast} /> : addPlanRow;
   // Nothing to say (follows people, none has trained yet): no row at all, so no empty slot.
   const communityHasContent = (Number(communityFriendsCount) || 0) > 0 || !!communityFollowingNone;
   const community = !initialLoading && communityRowVisible && communityHasContent ? (

@@ -44,10 +44,11 @@ const WHY_ORDER = ['schedule', 'goal', 'experience', 'progression', 'equipment',
 
 export default function ProSetupCompleteScreen({ navigation }) {
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
-  const { user, userProfile, completeFirstRun } = useAppStore(useShallow(s => ({
+  const { user, userProfile, completeFirstRun, setPostSetupLanding } = useAppStore(useShallow(s => ({
     user: s.user,
     userProfile: s.userProfile,
     completeFirstRun: s.completeFirstRun,
+    setPostSetupLanding: s.setPostSetupLanding,
   })));
   const reduceMotion = useAppStore(s => s.accessibility?.reduceMotion);
   const energyUnit = useAppStore(s => s.accessibility?.energyUnit ?? 'kcal');
@@ -245,6 +246,13 @@ export default function ProSetupCompleteScreen({ navigation }) {
   }, [user?.id, sessionLengthMinutes]);
 
   async function handleStart() {
+    await completeFirstRun();
+  }
+
+  // F4-6 (2026-12-20): "Log your first meal" lands on the Nutrition tab. Lane F3's option (a): the post-setup landing
+  // is the Nutrition tab, then first run completes; no food screen is registered in the onboarding stack.
+  async function handleLogFirstMeal() {
+    setPostSetupLanding('DiaryTab');
     await completeFirstRun();
   }
 
@@ -580,7 +588,39 @@ export default function ProSetupCompleteScreen({ navigation }) {
             </Animated.View>
           ) : null}
 
-          {/* 3 or 4. Check in once a week: numbered after the targets card only when that card shows, so the steps never skip a number. */}
+          {/* F4-6: the food step, numbered after the targets card only when that card shows. This screen's existing steps
+              (weight, targets) are not hidden under an ED state (only the dated review line and the motion are, see
+              the edSafety suite), and this step shows no figure, so it follows the same rule: always drawn. The row's
+              own action is the quiet kind; "Start training" stays the one primary. */}
+          <Animated.View entering={stage(3)}>
+          <Card style={[styles.routineCardChrome, live.routineCardChrome]}>
+            <View style={styles.routineHeader}>
+              <View style={[styles.routineIconWrap, live.routineIconWrap]}>
+                <Ionicons name="restaurant-outline" size={18} color={t.colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.routineTitle, live.routineTitle]}>{`${nutritionSummary?.targetKcal ? 4 : 3}. Log your first meal`}</Text>
+                <Text style={[styles.routineBody, live.routineBody]}>
+                  Search for a food or scan a barcode, and it goes into today in your Nutrition tab.
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              style={[styles.eduLearnRow, live.eduLearnRow]}
+              onPress={handleLogFirstMeal}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Log your first meal. Opens the Nutrition tab."
+              testID="setup-log-first-meal"
+            >
+              <Ionicons name="restaurant-outline" size={14} color={t.colors.primary} />
+              <Text style={[styles.eduLearnText, live.eduLearnText]}>Open Nutrition</Text>
+              <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
+            </TouchableOpacity>
+          </Card>
+          </Animated.View>
+
+          {/* 4 or 5. Check in once a week: numbered after the targets and food cards, so the steps never skip a number. */}
           <Animated.View entering={stage(4)}>
           <Card style={[styles.routineCardChrome, live.routineCardChrome]}>
             <View style={styles.routineHeader}>
@@ -588,7 +628,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                 <Ionicons name="calendar-outline" size={18} color={t.colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.routineTitle, live.routineTitle]}>{`${nutritionSummary?.targetKcal ? 4 : 3}. Check in once a week`}</Text>
+                <Text style={[styles.routineTitle, live.routineTitle]}>{`${nutritionSummary?.targetKcal ? 5 : 4}. Check in once a week`}</Text>
                 <Text style={[styles.routineBody, live.routineBody]}>
                   {/* F3-9 (N-039, 2026-12-20): when it happens and what it does, in two lines at most. The dated line
                       is still drawn only when the ED state allows it (firstReviewLabel stays null under a flag). */}

@@ -34,6 +34,7 @@ import { safeDayFloorKcal, displayBankedDelta } from './calorieBank';
 import { resolveEffectiveTargets } from './effectiveTargets';
 import { targetWasFloored } from './mealPlanAssembler';
 import { logWarn } from '../errorLog';
+import { targetsForSurface } from '../ownTargets';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WELLBEING_KEY, isCalm } from '../wellbeing';
 import { deriveSafetyState, withholdsFiguresWiderChain } from '../safetyState';
@@ -74,10 +75,10 @@ export function effectiveTargetsForDay(targets, { calorieBank = null, edFlagOpen
  *   `withheld` (s2 / F-257): calm mode, an open flag, a positive screening score or a failed read;
  *   the eaten, target and remaining figures are then null and Today draws none of them.
  */
-export async function readRemainingToday({ userId, dayKey, sex = null, calorieBank = null, scoffScore }) {
+export async function readRemainingToday({ userId, dayKey, sex = null, calorieBank = null, scoffScore, coachingSetUp = true }) {
   if (!userId) return null;
   try {
-    const [rollup, targets, edFlag, bodyWeight, bodyComp, calmRaw] = await Promise.all([
+    const [rollup, storedTargets, edFlag, bodyWeight, bodyComp, calmRaw] = await Promise.all([
       getRollupForDay(userId, dayKey),
       getNutritionTargets(userId).catch(() => null),
       getOpenEdPatternFlag(userId).catch(() => 'read_failed'),
@@ -85,6 +86,10 @@ export async function readRemainingToday({ userId, dayKey, sex = null, calorieBa
       getLatestBodyComposition(userId).catch(() => null),
       AsyncStorage.getItem(WELLBEING_KEY).catch(() => 'read_failed'),
     ]);
+    // F4-1c (2026-12-20): a person who has not set coaching up has targets only when the row is their own typed one,
+    // and nothing the engine drives (the bank, the target's reason) applies to it.
+    const targets = targetsForSurface(storedTargets, { coachingSetUp });
+    const ownOnly = !coachingSetUp && !!targets;
     let floorKcal = safeDayFloorKcal({ sex });
     if (bodyWeight?.weightKg > 0) {
       try {
@@ -99,13 +104,13 @@ export async function readRemainingToday({ userId, dayKey, sex = null, calorieBa
     const withheld = withholdsFiguresWiderChain(deriveSafetyState({ mode: calmRaw, edFlag, scoffScore }));
     const eatenKcal = Math.round(rollup?.kcal_total ?? 0);
     const effective = effectiveTargetsForDay(targets, {
-      calorieBank, edFlagOpen: !!edFlag, calmOn: calmRaw === 'read_failed' || isCalm(calmRaw), figuresWithheld: withheld, floorKcal, dayKey,
+      calorieBank: ownOnly ? null : calorieBank, edFlagOpen: !!edFlag, calmOn: calmRaw === 'read_failed' || isCalm(calmRaw), figuresWithheld: withheld, floorKcal, dayKey,
     });
     const targetKcal = Number.isFinite(Number(effective?.targetKcal)) && Number(effective.targetKcal) > 0
       ? Math.round(Number(effective.targetKcal))
       : null;
     const storedKcal = Number(targets?.targetKcal);
-    const target = targets ? {
+    const target = targets && !ownOnly ? {
       phase: targets.phase ?? null,
       targetKcal: Number.isFinite(storedKcal) && storedKcal > 0 ? Math.round(storedKcal) : null,
       floored: targetWasFloored(targets),

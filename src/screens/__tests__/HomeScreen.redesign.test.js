@@ -621,11 +621,12 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(errors).toEqual([]);
     const text = flattenText(tree);
     expect(text).toContain('Choose your plan');
-    // 1 and 2: the two text actions under the primary.
+    // 1 and 2: "Build a plan for me" stays out. Re-pinned 2026-12-20: usability round one (F4-4a), the lead re-ruled
+    // LOC-975 / D11: the hero gains ONE tertiary "Start a blank workout" under the primary (not a dark button).
     expect(text).not.toContain('Build a plan for me');
-    expect(text).not.toContain('Start a blank workout');
+    expect(text).toContain('Start a blank workout');
     expect(byTestID(tree, 'today-start-with-plan')).toHaveLength(0);
-    expect(byTestID(tree, 'today-start-blank')).toHaveLength(0);
+    expect(byTestID(tree, 'today-start-blank')).toHaveLength(1);
     // 3: F-127 (CEO ruling on LOC-1025, 12 Dec) supersedes D11 for the panel only: the weigh-in row and the
     // Nutrition row are the one persistent log entry on Today, so they are drawn here too.
     expect(byTestID(tree, 'today-panel')).toHaveLength(1);
@@ -660,9 +661,35 @@ describe('Today, redesigned: the main card in each state', () => {
     // RE-PINNED (A3/B8): Choose plan opens Train's own menu (plan built from your answers, library, create your own)
     // instead of going straight to the library, so Today and Train have one door with the same choices.
     expect(nav.navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ screen: 'Plans', params: expect.objectContaining({ chooseProgramme: expect.any(Number) }) }));
-    // LOC-975 (D11): the two text actions the block carried are gone; the empty frame has the one primary only.
+    // LOC-975 (D11): "Start with a plan" is gone. Re-pinned 2026-12-20 (F4-4a): the one tertiary "Start a blank workout" is drawn.
     expect(byTestID(tree, 'today-start-with-plan')).toHaveLength(0);
+    expect(byTestID(tree, 'today-start-blank')).toHaveLength(1);
+  });
+
+  // F4-4b (2026-12-20): a person who chose "Just track food and weight" and has no plan is not shown a hero asking
+  // them to choose one; Today leads with the weight and nutrition panel and one quiet "Add a training plan" row.
+  test('track-only start with no plan: no hero, the panel leads, one "Add a training plan" row opens the library', async () => {
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, startChoice: 'track', coachingDeferred: true } });
+    applyFixture({ db: { getActivePlan: async () => null } });
+    const nav = makeNav();
+    const { tree, errors } = await mountHome({ navigation: nav });
+    expect(errors).toEqual([]);
+    const text = flattenText(tree);
+    expect(text).not.toContain('Choose your plan');
+    expect(byTestID(tree, 'today-empty-block')).toHaveLength(0);
     expect(byTestID(tree, 'today-start-blank')).toHaveLength(0);
+    expect(byTestID(tree, 'today-panel')).toHaveLength(1);
+    expect(byTestID(tree, 'today-log-food')).toHaveLength(1);
+    expect(text).toContain('Add a training plan');
+    expect(text).toContain('Pick one or build your own');
+  });
+
+  test('a person who did not choose track-only still gets the hero (startChoice is the only switch)', async () => {
+    useAppStore.setState({ ...PRO_USER, userProfile: { ...PRO_USER.userProfile, startChoice: 'builder', coachingDeferred: true } });
+    applyFixture({ db: { getActivePlan: async () => null } });
+    const { tree } = await mountHome({});
+    expect(flattenText(tree)).toContain('Choose your plan');
+    expect(flattenText(tree)).not.toContain('Add a training plan');
   });
 
   // LOC-1018 (render pass 3): the empty Today's heading sat about 12 px closer to the page title than the approved

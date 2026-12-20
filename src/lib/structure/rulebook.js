@@ -470,9 +470,9 @@ const CORE = {
   // inside 8 exercises a session; the third rows and curls (chosen by
   // measurement: no muscle of a beginner's week below the Push, Pull, Legs
   // week, and two weekly exposures for 9 of the 12 trained muscles).
-  full_a: [['chest'], ['lats'], ['quads'], ['hamstrings']],
-  full_b: [['chest'], ['upper_back'], ['quads'], ['glute_max']],
-  full_c: [['chest'], ['upper_back'], ['quads'], ['hamstrings']],
+  full_a: [['chest', 'lats', 'upper_back'], ['quads', 'hamstrings', 'glute_max']],
+  full_b: [['chest', 'lats', 'upper_back'], ['quads', 'hamstrings', 'glute_max']],
+  full_c: [['chest', 'lats', 'upper_back'], ['quads', 'hamstrings', 'glute_max']],
 };
 const UPPER = ['chest', 'lats', 'upper_back', 'side_delts', 'rear_delts', 'biceps', 'triceps'];
 const LOWER = ['quads', 'hamstrings', 'glute_max', 'glute_med', 'calves', 'abs'];

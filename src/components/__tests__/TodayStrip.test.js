@@ -20,6 +20,15 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 
+const mockShould = jest.fn();
+const mockSnooze = jest.fn();
+const mockTurnOn = jest.fn();
+jest.mock('../../lib/weighInReminderOffer', () => ({
+  shouldOfferWeighInReminder: (...a) => mockShould(...a),
+  snoozeWeighInOffer: (...a) => mockSnooze(...a),
+  turnOnWeighInReminder: (...a) => mockTurnOn(...a),
+}));
+
 import TodayStrip from '../TodayStrip';
 import BottomSheet from '../BottomSheet';
 import { appAlert } from '../AppAlert';
@@ -40,6 +49,8 @@ function json(tree) { return JSON.stringify(tree.toJSON()); }
 function findByLabel(tree, label) {
   return tree.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
 }
+
+beforeEach(() => { mockShould.mockResolvedValue(false); });
 
 afterEach(() => {
   if (lastTree) { act(() => { lastTree.unmount(); }); lastTree = null; }
@@ -483,4 +494,71 @@ describe('F3-1 weigh-in sheet: number pad up, replace on type, step, and a day',
     expect(home).toMatch(/if \(!forYesterday\) setTodayWeight\(weightKg\)/);
     expect(home).toMatch(/logMorningWeight\(user\.id, \{ weightKg, loggedAt \}\)/);
   });
+});
+
+/**
+ * Lane F4-5 (2026-12-20): the morning weigh-in reminder offer under the weight row.
+ * Pins: nothing is shown before a weigh-in is saved; after a save the card is drawn only when the offer's own
+ * eligibility (which reads the ED gate) says yes; "Not now" snoozes and hides it; "Turn on reminder" turns the
+ * reminder on and hides it; a later withhold removes it at once.
+ */
+describe('F4-5 morning weigh-in reminder offer', () => {
+
+  let tree; // reminder-offer suite's own tree
+  async function mount(props = {}) {
+    await act(async () => { tree = create(<TodayStrip bwu="kg" onLogWeight={() => {}} asRows {...props} />); });
+  }
+  const byLabel = (label) => tree.root.findAll((n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+  const card = () => tree.root.findAll((n) => n.props.testID === 'today-weighin-reminder-offer');
+  async function saveWeight() {
+    await act(async () => { byLabel('Log morning weight').props.onPress(); });
+    const input = tree.root.findAll((n) => n.props.placeholder === 'kg' && typeof n.props.onChangeText === 'function')[0];
+    await act(async () => { input.props.onChangeText('82.4'); });
+    await act(async () => { byLabel('Save weight').props.onPress(); });
+  }
+
+  beforeEach(() => { jest.clearAllMocks(); mockShould.mockResolvedValue(true); mockTurnOn.mockResolvedValue(true); });
+  afterEach(() => { if (tree) { act(() => tree.unmount()); tree = null; } });
+
+  test('no card before a weigh-in is saved, and the eligibility is not even asked', async () => {
+    await mount();
+    expect(card()).toHaveLength(0);
+    expect(mockShould).not.toHaveBeenCalled();
+  });
+
+  test('after a saved weigh-in the card is drawn with its words, and "Not now" snoozes it', async () => {
+    await mount();
+    await saveWeight();
+    expect(mockShould).toHaveBeenCalledTimes(1);
+    expect(card().length).toBeGreaterThan(0);
+    expect(JSON.stringify(tree.toJSON())).toContain('Get a reminder to weigh in each morning?');
+    expect(byLabel('Turn on morning weigh-in reminder')).toBeTruthy();
+    await act(async () => { byLabel('Not now').props.onPress(); });
+    expect(mockSnooze).toHaveBeenCalledTimes(1);
+    expect(card()).toHaveLength(0);
+  });
+
+  test('when the offer says no (the ED gate, an earlier ask, a denial) no card is drawn', async () => {
+    mockShould.mockResolvedValue(false);
+    await mount();
+    await saveWeight();
+    expect(card()).toHaveLength(0);
+  });
+
+  test('"Turn on reminder" turns it on once and the card goes', async () => {
+    await mount();
+    await saveWeight();
+    await act(async () => { byLabel('Turn on morning weigh-in reminder').props.onPress(); });
+    expect(mockTurnOn).toHaveBeenCalledTimes(1);
+    expect(card()).toHaveLength(0);
+  });
+
+  test('a withhold arriving later removes the card at once', async () => {
+    await mount();
+    await saveWeight();
+    expect(card().length).toBeGreaterThan(0);
+    await act(async () => { tree.update(<TodayStrip bwu="kg" onLogWeight={() => {}} asRows withholdFigures />); });
+    expect(card()).toHaveLength(0);
+  });
+
 });

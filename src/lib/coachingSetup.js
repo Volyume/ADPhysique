@@ -13,6 +13,11 @@
  * biological sex, age, height, body weight and a training goal, never
  * defaulted (missingCoachingFields).
  *
+ * Usability round one (lane F4, 2026-12-20): a person without coaching can still use the app properly. They may type
+ * their own calorie and protein target (lib/ownTargets.js; the Diary, Today's nutrition row and food search read it,
+ * the engine never does), and the start choice's "Just track food and weight" stores `startChoice: 'track'` on the
+ * profile beside `coachingDeferred`. Neither changes what isCoachingSetUp answers.
+ *
  * Pure.
  */
 
@@ -81,6 +86,8 @@ export const COACHING_SETUP_COPY = Object.freeze({
 // snooze. coachingDeferred is cleared solely by ProOnboardingScreen on
 // finishing setup.
 export const COACHING_OFFER_SURFACE = 'coach_home';
+/** F4-3b: the profile marker the "Just track food and weight" start choice writes. Read only by the plan-less Today. */
+export const START_CHOICE_TRACK = 'track';
 const GATE_SURFACES = Object.freeze(['checkin', 'targets', 'goal_setup', 'coach_output', 'meal_plan']);
 
 /** What a surface does with the set-up offer: 'offer' (the one row), 'gate' (a plain line, no button) or 'none'. */

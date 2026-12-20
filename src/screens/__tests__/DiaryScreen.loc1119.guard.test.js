@@ -18,7 +18,8 @@ describe('Diary summary', () => {
   test('no MacroRings on the Diary; the approved summary is gated on the day having loaded', () => {
     expect(DIARY).not.toMatch(/<MacroRings\b|import MacroRings/);
     expect(DIARY).toMatch(/\{loaded && !\(loadError && viewEntries\.length === 0\) \? \(\s*<NutritionSummary/);
-    expect(DIARY).toMatch(/targets=\{coachingSetUp \? effectiveTargets : null\}/);
+    // Re-pinned 2026-12-20: usability round one (F4-1c): own typed targets are accepted without coaching (targetsForSurface).
+    expect(DIARY).toMatch(/targets=\{surfaceTargets\}/);
   });
   test('the Log food and Scan row waits for the load too', () => {
     expect(DIARY).toMatch(/\{loaded && !selectionMode \? \(\s*\/\/ LOC-742 Step 7 \(S9\)/);

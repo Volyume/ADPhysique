@@ -162,6 +162,12 @@ function line(id, text, key) {
 
 // ── the lines ────────────────────────────────────────────────────────────
 
+// structure/rulebook REST_DAY_ASSUMED.maxDays and structure/messages
+// REST_DAY_TEXT, held here because this module imports only the plan's own
+// pure modules (pinned in explain.test.js); restDayLine.test.js pins them equal.
+export const STRUCTURE_REST_DAY_MAX_DAYS = 3;
+export const STRUCTURE_REST_DAY_TEXT = 'Leave at least one rest day between sessions.';
+
 function structureLine(facts, sessions) {
   const n = sessions.length || (isObject(facts.gapRanks) ? Object.keys(facts.gapRanks).length : 0);
   if (n < 2) return null;
@@ -171,7 +177,11 @@ function structureLine(facts, sessions) {
   // claims only what is true: the count and the goal's usual sessions.
   if (family.startsWith('structure:')) {
     const list = sessions.length ? `: ${joinList(names)}` : '';
-    return line('structure', `${n} sessions a week, the way your goal is usually trained${list}.`, 'FREQUENCY.preferTwoExposuresFromWeekly');
+    // Founder ruling 2026-12-20 (structure/rulebook REST_DAY_ASSUMED): a plan
+    // of 2 or 3 days assumes a rest day between sessions, and says so once.
+    const days = Number.isInteger(facts.structure?.days) ? facts.structure.days : n;
+    const rest = days <= STRUCTURE_REST_DAY_MAX_DAYS ? ` ${STRUCTURE_REST_DAY_TEXT}` : '';
+    return line('structure', `${n} sessions a week, the way your goal is usually trained${list}.${rest}`, 'FREQUENCY.preferTwoExposuresFromWeekly');
   }
   let text;
   if (family.startsWith('division_')) {

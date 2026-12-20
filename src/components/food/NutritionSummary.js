@@ -190,10 +190,15 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
     ...m,
     value: eaten[m.key],
     max: goals[m.key],
-    remaining: macroRemainingText(eaten[m.key], goals[m.key]),
-    full: joinSep(
+    // F4-1c (2026-12-20): a macro with no target (a person's own targets set calories and protein only) shows what was
+    // eaten and nothing to aim at: no "of 0 g", no "over". A coached person always has all three targets, so nothing changes for them.
+    remaining: goals[m.key] > 0 ? macroRemainingText(eaten[m.key], goals[m.key]) : formatGrams(formatCount(eaten[m.key])),
+    full: goals[m.key] > 0 ? joinSep(
       `${formatGrams(formatCount(eaten[m.key]))} of ${formatGrams(formatCount(goals[m.key]))}`,
       macroRemainingText(eaten[m.key], goals[m.key]),
+      plannedG[m.key] > 0 ? `+${formatGrams(formatCount(plannedG[m.key]))} planned` : null,
+    ) : joinSep(
+      formatGrams(formatCount(eaten[m.key])),
       plannedG[m.key] > 0 ? `+${formatGrams(formatCount(plannedG[m.key]))} planned` : null,
     ),
   }));
@@ -276,7 +281,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         <View style={styles.fullRule}>
           {macros.map((m) => (
             <View key={m.key}>
-              <MacroBar label={m.label} figures={loggedAnything ? m.full : joinSep(`0 of ${formatGrams(formatCount(m.max))}`, plannedG[m.key] > 0 ? `+${formatGrams(formatCount(plannedG[m.key]))} planned` : null)} value={m.value} max={m.max} />
+              <MacroBar label={m.label} figures={loggedAnything ? m.full : joinSep(m.max > 0 ? `0 of ${formatGrams(formatCount(m.max))}` : formatGrams(formatCount(0)), plannedG[m.key] > 0 ? `+${formatGrams(formatCount(plannedG[m.key]))} planned` : null)} value={m.value} max={m.max} />
               {m.key === 'protein' && proteinPerKg != null ? (
                 <Label muted style={styles.tight} testID="summary-protein-per-kg">{`${proteinPerKg} g/kg bodyweight today`}</Label>
               ) : null}

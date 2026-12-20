@@ -266,6 +266,7 @@ describe('DiaryScreen meal-planning entry point', () => {
 });
 
 describe('the feature-row list never renders as an empty box, and no chip remains (fresh-eyes review 2026-09-23)', () => {
+  // Re-pinned 2026-12-20: usability round one (F4-2): the Meal builder row is drawn only once coaching is set up.
   // RE-POINTED (D230 R1, food level-up 2026-10-16): "Meal builder" is now a
   // door on every day, so it is the list's first, unconditional row and the
   // container needs no "at least one row" clause of its own: it can never be
@@ -275,7 +276,7 @@ describe('the feature-row list never renders as an empty box, and no chip remain
   // now sits below Water.
   test('the container is gated on at least one row rendering', () => {
     // RE-POINTED (LOC-865 piece 8): the doors sit in one grey panel (colour from the theme at the use site).
-    expect(SRC).toMatch(/\{loaded && !selectionMode \? \(\s*<View style=\{styles\.section\}>\s*<SectionHeader title="Plan" \/>\s*<View style=\{\[styles\.featureRows, \{ backgroundColor: t\.colors\.surface \}\]\}>\s*<FeatureRow\s+icon="nutrition"\s+title="Meal builder"/);
+    expect(SRC).toMatch(/\{loaded && !selectionMode \? \(\s*<View style=\{styles\.section\}>\s*<SectionHeader title="Plan" \/>\s*<View style=\{\[styles\.featureRows, \{ backgroundColor: t\.colors\.surface \}\]\}>[\s\S]{0,400}?<FeatureRow\s+icon="nutrition"\s+title="Meal builder"/);
     // RE-POINTED (LOC-1024, F-279): the retired door stays retired (no FeatureRow, no named const); the one-tap text
     // action above the meals is the owner's p10 answer and sits outside the tools panel.
     expect(SRC).not.toMatch(/showCopyYesterdayDoor|const copyYesterday\b/);

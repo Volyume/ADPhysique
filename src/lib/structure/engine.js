@@ -2150,6 +2150,7 @@ function buildWith(args, strategy) {
   // senseless is never returned either.
   const sense = senseCheck(plan);
   if (!sense.ok) {
+    if (process.env.E1_DEBUG) { for (const s of plan.sessions) console.log("DBG " + s.key + " " + s.exercises.map((e) => `${e.name}(${e.muscle} ${e.peak})`).join(", ")); }
     return { ok: false, refusal: { reason: 'sense_failed', failures: sense.failures, detail: sense.failures.map((f) => f.detail).join('; ') } };
   }
 

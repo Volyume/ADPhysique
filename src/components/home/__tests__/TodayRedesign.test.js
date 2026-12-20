@@ -400,8 +400,10 @@ describe('source guards', () => {
     // RE-POINTED (kit pass on the tab roots): the hero's second choice ("Do another session") is the kit's secondary
     // Button, and TodayTextAction draws the compact secondary Button; neither is filled, so Start workout stays the only one.
     const hero = read('components/home/TodayHero.js');
-    expect(hero.match(/<Button\b/g)).toHaveLength(2);
+    // Re-pinned 2026-12-20: usability round one (F4-4a): the action row draws a secondary or, for "Start a blank workout", a tertiary Button.
+    expect(hero.match(/<Button\b/g)).toHaveLength(3);
     expect(hero.match(/<Button\s+variant="secondary"/g)).toHaveLength(1);
+    expect(hero.match(/<Button\s+variant="tertiary"/g)).toHaveLength(1);
     expect(read('components/home/TodayRedesign.js')).not.toMatch(/<Button\b/);
     const design = read('components/home/TodayDesign.js');
     expect(design.match(/<Button\b/g)).toHaveLength(1);

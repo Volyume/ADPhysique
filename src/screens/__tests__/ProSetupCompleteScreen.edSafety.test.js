@@ -225,7 +225,8 @@ describe('ProSetupCompleteScreen staged-reveal motion gate (MO-4/D7)', () => {
 
     // The header, weigh-in, kcal-ring/macro, split and check-in blocks plus
     // the Start-training button: 6 Animated.View entering sites in total.
-    expect(enterings.length).toBe(6);
+    // Re-pinned 2026-12-20: usability round one (F4-6): the "Log your first meal" card is a seventh staged block.
+    expect(enterings.length).toBe(7);
     expect(enterings.every((e) => e && e.__kind)).toBe(true);
   });
 
@@ -235,7 +236,8 @@ describe('ProSetupCompleteScreen staged-reveal motion gate (MO-4/D7)', () => {
     const json = await renderScreenTree();
     const enterings = collectEnteringProps(json);
 
-    expect(enterings.length).toBe(6);
+    // Re-pinned 2026-12-20: usability round one (F4-6): the "Log your first meal" card is a seventh staged block.
+    expect(enterings.length).toBe(7);
     expect(enterings.every((e) => e === undefined)).toBe(true);
   });
 
@@ -249,7 +251,8 @@ describe('ProSetupCompleteScreen staged-reveal motion gate (MO-4/D7)', () => {
     const json = await renderScreenTree();
     const enterings = collectEnteringProps(json);
 
-    expect(enterings.length).toBe(6);
+    // Re-pinned 2026-12-20: usability round one (F4-6): the "Log your first meal" card is a seventh staged block.
+    expect(enterings.length).toBe(7);
     expect(enterings.every((e) => e === undefined)).toBe(true);
   });
 
@@ -259,7 +262,8 @@ describe('ProSetupCompleteScreen staged-reveal motion gate (MO-4/D7)', () => {
     const json = await renderScreenTree();
     const enterings = collectEnteringProps(json);
 
-    expect(enterings.length).toBe(6);
+    // Re-pinned 2026-12-20: usability round one (F4-6): the "Log your first meal" card is a seventh staged block.
+    expect(enterings.length).toBe(7);
     expect(enterings.every((e) => e === undefined)).toBe(true);
   });
 

@@ -13,7 +13,7 @@
  *
  * Pure, no I/O, deterministic.
  */
-import { PER_SESSION, FOCUS } from './rulebook';
+import { PER_SESSION, FOCUS, restDayAssumed } from './rulebook';
 
 // Plain names, the same words as the session names (round 5 user audit).
 const NAMES = {
@@ -192,6 +192,13 @@ export function refusalMessage(refusal, args) {
  * @param {{ days: number, lengthMinutes: number }} args  the engine's arguments
  * @returns {string[]}
  */
+/**
+ * Founder ruling 2026-12-20 (REST_DAY_ASSUMED): a plan of 2 or 3 days assumes
+ * a rest day between sessions, and tells the person once where the plan is
+ * described.
+ */
+export const REST_DAY_TEXT = 'Leave at least one rest day between sessions.';
+
 export function planMessages(r, args) {
   const lines = [];
   const rep = r.report;
@@ -204,6 +211,7 @@ export function planMessages(r, args) {
   } else {
     lines.push(`Sessions run about ${lo === hi ? lo : `${lo} to ${hi}`} minutes.`);
   }
+  if (restDayAssumed(args.days)) lines.push(REST_DAY_TEXT);
   // Round 8 user audit (U8-13): a pick beyond the most a focus may hold.
   if ((rep.focusDropped || []).length) {
     const dropped = rep.focusDropped.map(name);
