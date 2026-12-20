@@ -20,7 +20,7 @@ import { StyleSheet, View } from 'react-native';
 import Type from '../Type';
 import Icon from '../Icon';
 import Press from '../Press';
-import { TextAction } from '../Button';
+import Button, { TextAction } from '../Button';
 import { redesignTokens } from '../../styles/theme';
 
 const pv = redesignTokens;
@@ -29,7 +29,10 @@ const pv = redesignTokens;
  * A note on the logger: an icon, an optional title, the words, and quiet text
  * actions. Borderless grey panel; the actions keep the handlers the banner
  * always had.
- * @param {{ icon?: string, title?: string, text?: string, actions?: { label: string, onPress: Function, accessibilityLabel?: string, testID?: string }[], children?: any, testID?: string }} props
+ * Each action may say what it is (`kind`, lane T 2026-12-20): 'door' (goes somewhere: the text button with its
+ * forward chevron) or 'action' (does something in place: the compact outlined button); absent keeps the quiet text
+ * (a plain dismiss such as "Got it").
+ * @param {{ icon?: string, title?: string, text?: string, actions?: { label: string, onPress: Function, kind?: 'door' | 'action', accessibilityLabel?: string, testID?: string }[], children?: any, testID?: string }} props
  */
 export function Notice({ icon, title, text, actions = [], children, testID }) {
   return (
@@ -44,9 +47,15 @@ export function Notice({ icon, title, text, actions = [], children, testID }) {
       </View>
       {actions.length > 0 ? (
         <View style={styles.noticeActions}>
-          {actions.map((a) => (
-            <TextAction key={a.label} label={a.label} onPress={a.onPress} accessibilityLabel={a.accessibilityLabel} testID={a.testID} />
-          ))}
+          {actions.map((a) => {
+            if (a.kind === 'action') {
+              return <Button key={a.label} title={a.label} variant="secondary" size="sm" fullWidth={false} onPress={a.onPress} accessibilityLabel={a.accessibilityLabel} testID={a.testID} />;
+            }
+            if (a.kind === 'door') {
+              return <Button key={a.label} title={a.label} variant="tertiary" size="sm" fullWidth={false} trailingIcon="chevron-forward" onPress={a.onPress} accessibilityLabel={a.accessibilityLabel} testID={a.testID} />;
+            }
+            return <TextAction key={a.label} label={a.label} onPress={a.onPress} accessibilityLabel={a.accessibilityLabel} testID={a.testID} />;
+          })}
         </View>
       ) : null}
     </View>

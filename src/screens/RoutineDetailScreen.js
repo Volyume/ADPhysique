@@ -1877,16 +1877,20 @@ export default function RoutineDetailScreen({ navigation, route }) {
               never a hidden restriction, so "Show all exercises" is always
               one tap away while it applies. */}
           {swapStylePoolKey && !swapStyleShowAll && !swapClosedList ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, marginBottom: spacing.xs }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, marginBottom: spacing.xs }}>
               <Type role="detail" tone="muted" style={[styles.swapNote, { marginBottom: 0 }]}>
                 Showing {styleLabelFor(swapStylePoolKey)} exercises
               </Type>
-              <Press
+              <Button
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                trailingIcon="chevron-down"
+                accessibilityState={{ expanded: false }}
+                title="Show all exercises"
                 onPress={() => handleOpenSwap(swapState?.routineExerciseId ? { id: swapState.routineExerciseId } : null, swapState?.exercise, { relaxStyle: true })}
-                label="Show all exercises"
-              >
-                <Type role="action" style={styles.swapNote}>Show all exercises</Type>
-              </Press>
+                accessibilityLabel="Show all exercises"
+              />
             </View>
           ) : null}
           <FlashList

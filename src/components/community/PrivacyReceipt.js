@@ -96,8 +96,10 @@ export default function PrivacyReceipt({ inBand = false }) {
       variant="tertiary"
       size="sm"
       fullWidth={false}
+      trailingIcon="chevron-down"
       title="What is shared"
       onPress={() => setExpanded(true)}
+      accessibilityState={{ expanded }}
       accessibilityLabel="What is shared. Expands the full list."
     />
   );

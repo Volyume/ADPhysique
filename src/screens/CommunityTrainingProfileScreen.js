@@ -404,7 +404,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
               </Band>
               <BandBody style={styles.noteBody}>
                 <Button
-                  variant="tertiary"
+                  variant="secondary"
                   size="sm"
                   fullWidth={false}
                   title="Recalculate"

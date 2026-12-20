@@ -3184,7 +3184,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                         ) : null}
                       </View>
                       <Button
-                        variant="tertiary"
+                        variant="secondary"
                         size="sm"
                         fullWidth={false}
                         title="Change gym"
@@ -3199,7 +3199,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                     <Text style={[styles.fieldLabel, live.fieldLabel]}>Your gym</Text>
                     <Text style={[styles.fieldHint, live.fieldHint]}>No gym chosen. You can add one any time from Community.</Text>
                     <Button
-                      variant="tertiary"
+                      variant="secondary"
                       size="sm"
                       fullWidth={false}
                       title="Choose a gym"
@@ -3285,6 +3285,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   variant="tertiary"
                   size="sm"
                   fullWidth={false}
+                  trailingIcon="chevron-forward"
                   title="Community rules"
                   onPress={() => navigation.navigate('CommunityRules')}
                   accessibilityLabel="Read the Community rules"

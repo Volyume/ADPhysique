@@ -214,7 +214,7 @@ export default function CommunityGymAddScreen({ navigation, route }) {
         />
         {duplicate ? (
           <Button
-            variant="tertiary"
+            variant="secondary"
             title="Add it anyway"
             onPress={() => setDuplicate(null)}
             accessibilityLabel="Add a new gym anyway"

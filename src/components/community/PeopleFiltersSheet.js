@@ -298,7 +298,7 @@ export default function PeopleFiltersSheet({
 
       <View style={styles.footer}>
         <Button
-          variant="tertiary"
+          variant="secondary"
           size="sm"
           fullWidth={false}
           title="Clear all"

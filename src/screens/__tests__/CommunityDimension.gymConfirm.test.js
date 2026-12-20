@@ -104,7 +104,9 @@ describe('the row only shows for a genuinely pending, linked venue', () => {
     get.mockResolvedValue({ ...PENDING_VENUE });
     const { tree } = await mount({ kind: 'gym', key: 'gym:v1', label: 'PureGym Motherwell' });
     const header = renderHeader(tree);
-    expect(texts(header.toJSON())).toContain('Is this gym real? Confirm it');
+    // Re-pinned 2026-12-20: no bare text controls (lane T)
+    expect(texts(header.toJSON())).toContain('Is this gym real?');
+    expect(texts(header.toJSON())).toContain('Confirm it');
     act(() => { header.unmount(); });
   });
 
@@ -112,7 +114,8 @@ describe('the row only shows for a genuinely pending, linked venue', () => {
     get.mockResolvedValue({ ...VERIFIED_VENUE });
     const { tree } = await mount({ kind: 'gym', key: 'gym:v1', label: 'PureGym Motherwell' });
     const header = renderHeader(tree);
-    expect(texts(header.toJSON())).not.toContain('Is this gym real? Confirm it');
+    // Re-pinned 2026-12-20: no bare text controls (lane T)
+    expect(texts(header.toJSON())).not.toContain('Confirm it');
     act(() => { header.unmount(); });
   });
 
@@ -120,14 +123,16 @@ describe('the row only shows for a genuinely pending, linked venue', () => {
     const { tree } = await mount({ kind: 'gym', key: 'leeds:puregym leeds', label: 'PureGym Leeds' });
     expect(get).not.toHaveBeenCalled();
     const header = renderHeader(tree);
-    expect(texts(header.toJSON())).not.toContain('Is this gym real? Confirm it');
+    // Re-pinned 2026-12-20: no bare text controls (lane T)
+    expect(texts(header.toJSON())).not.toContain('Confirm it');
     act(() => { header.unmount(); });
   });
 
   test('does not show on a non-gym dimension', async () => {
     const { tree } = await mount({ kind: 'style', key: 'strength', label: 'Strength' });
     const header = renderHeader(tree);
-    expect(texts(header.toJSON())).not.toContain('Is this gym real? Confirm it');
+    // Re-pinned 2026-12-20: no bare text controls (lane T)
+    expect(texts(header.toJSON())).not.toContain('Confirm it');
     act(() => { header.unmount(); });
   });
 });
@@ -177,5 +182,29 @@ describe('confirming it', () => {
     expect(mockToastShow).toHaveBeenCalledWith(copy, expect.objectContaining({ variant: 'error' }));
     expect(mockToastShow).not.toHaveBeenCalledWith('Could not confirm this just now.', expect.anything());
     act(() => { header.unmount(); });
+  });
+});
+
+// Lane T guard (2026-12-20): no bare text controls. Three converted controls from src/screens keep the new shape.
+describe('lane T: no bare text controls (screens half)', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const Button = require('../../components/Button').default;
+
+  test('"Confirm it" is the compact outlined button and "Report a problem" a door with its chevron', async () => {
+    get.mockResolvedValue({ ...PENDING_VENUE });
+    const { tree } = await mount({ kind: 'gym', key: 'gym:v1', label: 'PureGym Motherwell' });
+    const header = renderHeader(tree);
+    const byTitle = (title) => header.root.findAll((n) => n.type === Button && n.props.title === title)[0];
+    const confirm = byTitle('Confirm it');
+    expect(confirm.props).toEqual(expect.objectContaining({ variant: 'secondary', size: 'sm', fullWidth: false }));
+    const report = byTitle('Report a problem with this gym');
+    expect(report.props).toEqual(expect.objectContaining({ variant: 'tertiary', trailingIcon: 'chevron-forward' }));
+    act(() => { header.unmount(); });
+  });
+
+  test('WorkoutHistory "Show all this month" is the compact outlined button', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'WorkoutHistoryScreen.js'), 'utf8');
+    expect(src).toMatch(/title="Show all this month"\s+variant="secondary"\s+size="sm"\s+fullWidth=\{false\}/);
   });
 });

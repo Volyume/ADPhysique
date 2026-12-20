@@ -400,13 +400,14 @@ export default function ProgressGhostCapture({
             camera module there is nothing a Settings trip could fix. */}
         {!noModule ? (
           <Pressable
-            style={styles.fallbackClose}
+            style={[styles.fallbackClose, styles.doorRow]}
             onPress={() => Linking.openSettings()}
             hitSlop={hitSlop}
             accessibilityRole="button"
             accessibilityLabel="Open Settings"
           >
             <Text style={[styles.fallbackCloseLabel, live.fallbackCloseLabel]}>Open Settings</Text>
+            <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textSecondary} />
           </Pressable>
         ) : null}
         <Pressable
@@ -639,10 +640,11 @@ export default function ProgressGhostCapture({
                   hitSlop={hitSlop}
                   accessibilityRole="button"
                   accessibilityLabel={banner.actionLabel}
-                  style={styles.savedBannerAction}
+                  style={[styles.savedBannerAction, styles.doorRow]}
                   testID="capture-saved-banner-action"
                 >
                   <Text style={[styles.title, live.title]}>{banner.actionLabel}</Text>
+                  <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textPrimary} />
                 </Pressable>
               ) : null}
             </View>
@@ -1131,6 +1133,8 @@ const styles = StyleSheet.create({
     ...type.bodyStrong,
     color: colors.textPrimary,
   },
+  // Lane T (2026-12-20): a word that goes somewhere carries its forward chevron.
+  doorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   fallbackClose: {
     marginTop: spacing.xs,
     padding: spacing.sm,

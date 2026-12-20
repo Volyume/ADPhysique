@@ -2977,16 +2977,17 @@ export default function ShareCardScreen({ navigation, route }) {
             <View style={styles.photoHintRow}>
               <Type role="detail" tone="muted" style={styles.hintCentre}>{clip ? 'Drag to move your video. Pinch to resize it. Press play to watch it with your look.' : 'Drag to move your photo. Pinch to resize it.'}</Type>
               {!isCentreCrop(photoCrop) ? (
-                <Press
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  title="Reset"
                   onPress={() => setPhotoCrop(null)}
-                  label={clip ? 'Reset the video to the centre' : 'Reset the photo to the centre'}
+                  accessibilityLabel={clip ? 'Reset the video to the centre' : 'Reset the photo to the centre'}
                   disabled={locked}
                   accessibilityState={lockedA11y(undefined)}
                   style={locked ? styles.lockedControl : null}
-                  visual={20}
-                >
-                  <Type role="action">Reset</Type>
-                </Press>
+                />
               ) : null}
             </View>
           ) : null}
@@ -3437,7 +3438,7 @@ const styles = StyleSheet.create({
   pickerRowStacked: { flexWrap: 'wrap' },
   pickerTextStacked: { flexBasis: '100%', flexGrow: 1 },
   photoHintRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.md,
   },
   cameraChoice: { gap: spacing.sm, marginTop: spacing.sm },
   optionRow: {

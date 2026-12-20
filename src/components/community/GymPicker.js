@@ -380,11 +380,13 @@ export default function GymPicker({
                   {`Showing the nearest ${NEAR_LIMIT}. Type the gym's name to narrow it down.`}
                 </Text>
               ) : null}
+              <Text style={[styles.hint, { ...t.type.caption, color: t.colors.textMuted }]}>Can't find your gym?</Text>
               <Button
                 variant="tertiary"
                 size="sm"
                 fullWidth={false}
-                title="Can't find your gym? Add it"
+                trailingIcon="chevron-forward"
+                title="Add it"
                 onPress={addGym}
                 accessibilityLabel="Add your gym"
               />

@@ -1790,8 +1790,12 @@ export default function MealPlanScreen({ navigation, route }) {
                     {`We will use it instead of ${foodSwapSheet.foodOutName} in your future plans.`}
                   </T>
                 </Press>
-                <TextAction
-                  label="Back"
+                <Button
+                  variant="tertiary"
+                  size="sm"
+                  fullWidth={false}
+                  icon="chevron-back"
+                  title="Back"
                   onPress={() => setFoodSwapSheet((sh) => (sh ? { ...sh, pending: null } : sh))}
                   disabled={busy}
                   accessibilityLabel="Back to the list of foods"
@@ -1825,8 +1829,11 @@ export default function MealPlanScreen({ navigation, route }) {
                     </Press>
                   ))}
                 </ScrollView>
-                <TextAction
-                  label="Don't suggest again"
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  title="Don't suggest again"
                   onPress={() => {
                     const sh = foodSwapSheet;
                     setFoodSwapSheet(null);

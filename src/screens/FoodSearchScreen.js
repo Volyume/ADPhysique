@@ -1426,6 +1426,8 @@ export default function FoodSearchScreen({ navigation, route }) {
             variant="tertiary"
             size="sm"
             fullWidth={false}
+            trailingIcon={showAllergenMatches ? 'chevron-up' : 'chevron-down'}
+            accessibilityState={{ expanded: showAllergenMatches }}
             onPress={() => setShowAllergenMatches((v) => !v)}
             accessibilityLabel={showAllergenMatches ? 'Hide the foods that match an allergen you set' : 'Show the foods that match an allergen you set'}
           />
@@ -1532,6 +1534,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           onAction={gotoCustomReplace}
           actionAccessibilityLabel="Add custom food"
           secondaryLabel="Clear search"
+          secondaryKind="action"
           onSecondary={() => setQuery('')}
           secondaryAccessibilityLabel="Clear food search"
         />

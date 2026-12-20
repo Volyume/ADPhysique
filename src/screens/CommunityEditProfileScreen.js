@@ -495,7 +495,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                   accessibilityLabel={`Trains at ${primaryGym ? venueLine(primaryGym).primary : legacyGymLabel}`}
                   trailing={(
                     <Button
-                      variant="tertiary"
+                      variant="secondary"
                       size="sm"
                       fullWidth={false}
                       title="Change"

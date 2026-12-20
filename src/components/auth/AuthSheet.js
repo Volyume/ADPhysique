@@ -486,7 +486,9 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
           <View style={styles.noticeActions}>
             <Button variant="tertiary" icon="mail-outline" title="Open mail" onPress={handleOpenMail} accessibilityLabel="Open your mail app" />
             <Button
-              variant="tertiary"
+              variant="secondary"
+              size="sm"
+              fullWidth={false}
               title={resending ? 'Sending...' : 'Send again'}
               onPress={handleResendConfirmation}
               disabled={resending || !email.trim()}

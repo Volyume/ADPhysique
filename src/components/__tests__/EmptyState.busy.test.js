@@ -28,6 +28,8 @@ jest.mock('expo-haptics', () => ({
 }));
 
 import EmptyState from '../EmptyState';
+import Button from '../Button';
+import { Notice } from '../workout/StatusStrip';
 
 describe('EmptyState busy', () => {
   test('idle: no spinner, primary action enabled', () => {
@@ -111,5 +113,39 @@ describe('EmptyState busy', () => {
     expect(secondary.props.accessibilityState.busy).toBe(false);
     act(() => { secondary.props.onPress(); });
     expect(onSecondary).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Re-pinned 2026-12-20: no bare text controls (lane T). A second action says what it is, so it never draws as bare text.
+describe('no bare text controls (lane T)', () => {
+  function buttons(el) {
+    let tree;
+    act(() => { tree = create(el); });
+    return tree.root.findAllByType(Button).map((b) => b.props);
+  }
+  test('EmptyState secondaryKind door draws the text button with its forward chevron', () => {
+    const [, second] = buttons(
+      <EmptyState title="t" text="x" actionLabel="Open" onAction={() => {}} secondaryLabel="Choose" onSecondary={() => {}} secondaryKind="door" />,
+    );
+    expect(second.variant).toBe('tertiary');
+    expect(second.trailingIcon).toBe('chevron-forward');
+  });
+  test('EmptyState secondaryKind action draws the compact outlined button; a lone second action is the outlined main one', () => {
+    const [, second] = buttons(
+      <EmptyState title="t" text="x" actionLabel="Open" onAction={() => {}} secondaryLabel="Reset" onSecondary={() => {}} secondaryKind="action" />,
+    );
+    expect(second).toMatchObject({ variant: 'secondary', size: 'sm', fullWidth: false });
+    const [only] = buttons(<EmptyState title="t" text="x" secondaryLabel="Try again" onSecondary={() => {}} />);
+    expect(only.variant).toBe('secondary');
+  });
+  test('Notice actions: kind action is outlined, kind door has a chevron, no kind stays quiet text', () => {
+    const noop = () => {};
+    const [act1, door, quiet] = buttons(
+      <Notice text="n" actions={[{ label: 'Full session', onPress: noop, kind: 'action' }, { label: 'Swap', onPress: noop, kind: 'door' }, { label: 'Got it', onPress: noop }]} />,
+    );
+    expect(act1).toMatchObject({ variant: 'secondary', size: 'sm', fullWidth: false });
+    expect(door).toMatchObject({ variant: 'tertiary', trailingIcon: 'chevron-forward' });
+    expect(quiet.variant).toBe('tertiary');
+    expect(quiet.trailingIcon).toBeUndefined();
   });
 });

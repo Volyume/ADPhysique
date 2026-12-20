@@ -805,9 +805,17 @@ export default function PlanLibraryScreen({ navigation, route }) {
                   onPress={handleQuizOpenPlan}
                   accessibilityLabel={`See ${quizResult.name}`}
                 />
-                <Press style={styles.quizSkip} onPress={handleQuizBrowse} label="Browse all plans instead">
-                  <Type role="detail" tone="muted">Browse all plans instead</Type>
-                </Press>
+                <View style={styles.quizSkip}>
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    fullWidth={false}
+                    trailingIcon="chevron-forward"
+                    title="Browse all plans instead"
+                    onPress={handleQuizBrowse}
+                    accessibilityLabel="Browse all plans instead"
+                  />
+                </View>
               </>
             ) : (
               // No result

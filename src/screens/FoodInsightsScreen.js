@@ -44,11 +44,10 @@ import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import { toEnergy, energyUnitLabel, formatEnergy } from '../lib/format';
 import BackHeader from '../components/BackHeader';
-import { TextAction } from '../components/Button';
+import Button from '../components/Button';
 import { NavRow, NavGroup } from '../components/NavRow';
 import Card from '../components/Card';
 import Type from '../components/Type';
-import Press from '../components/Press';
 import Text from '../components/Text';
 import SectionLabel from '../components/SectionLabel';
 import WindowChips from '../components/WindowChips';
@@ -544,14 +543,18 @@ export default function FoodInsightsScreen({ navigation }) {
                   {`Each point is a logged day. Faint line is your ${formatEnergy(targetKcal, energyUnit)} ${unitLabel} target.`}
                 </Type>
               ) : (
-                <Press
-                  label="Set a calorie target in Nutrition targets to see the target line"
-                  accessibilityRole="link"
-                  onPress={goToNutritionTargets}
-                  style={styles.tight}
-                >
-                  <Type role="link" tone="muted">Each point is a logged day. Set a calorie target in Nutrition targets to see the target line.</Type>
-                </Press>
+                <View style={styles.tight}>
+                  <Type role="detail" tone="muted">Each point is a logged day. Set a calorie target to see the target line.</Type>
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    fullWidth={false}
+                    trailingIcon="chevron-forward"
+                    title="Nutrition targets"
+                    onPress={goToNutritionTargets}
+                    accessibilityLabel="Set a calorie target in Nutrition targets to see the target line"
+                  />
+                </View>
               )}
             </>
           ) : null}
@@ -588,14 +591,18 @@ export default function FoodInsightsScreen({ navigation }) {
               {isWeekly ? targetLine('/day. Each bar is a weekly average.') : targetLine('.')}
             </Type>
           ) : quiet ? null : (
-            <Press
-              label="Set a calorie target in Nutrition targets to see target colours"
-              accessibilityRole="link"
-              onPress={goToNutritionTargets}
-              style={styles.tight}
-            >
-              <Type role="link" tone="muted">Set your calorie target in Nutrition targets to see target colours.</Type>
-            </Press>
+            <View style={styles.tight}>
+              <Type role="detail" tone="muted">Set your calorie target to see target colours.</Type>
+              <Button
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                trailingIcon="chevron-forward"
+                title="Nutrition targets"
+                onPress={goToNutritionTargets}
+                accessibilityLabel="Set a calorie target in Nutrition targets to see target colours"
+              />
+            </View>
           )}
         </Block>
         )}
@@ -686,8 +693,12 @@ export default function FoodInsightsScreen({ navigation }) {
               <Type role="sub" tone="muted">
                 Log food on a few days to see this view fill out.
               </Type>
-              <TextAction
-                label="Open diary"
+              <Button
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                trailingIcon="chevron-forward"
+                title="Open diary"
                 onPress={() => navigation.goBack()}
                 accessibilityLabel="Open diary"
               />

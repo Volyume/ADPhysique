@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from './Text';
+import Icon from './Icon';
 import { colors, spacing, type, circle, hitSlop } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 
@@ -48,6 +49,7 @@ export default function PlanExplainLines({ lines }) {
                 style={styles.sourceButton}
               >
                 <Text style={[styles.sourceToggle, live.sourceToggle]}>{isOpen ? 'Hide source' : 'Source'}</Text>
+                <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} role="inline" color={colors.primary} />
               </TouchableOpacity>
               {isOpen ? (
                 <Text style={[styles.sourceText, live.sourceText]}>
@@ -68,7 +70,7 @@ const styles = StyleSheet.create({
   bullet: { width: 6, height: 6, borderRadius: circle(6), backgroundColor: colors.primary, marginTop: spacing.xs2 },
   body: { flex: 1, gap: spacing.xs },
   text: { ...type.bodySm, color: colors.textSecondary },
-  sourceButton: { alignSelf: 'flex-start' },
+  sourceButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   sourceToggle: { ...type.caption, color: colors.primary },
   sourceText: { ...type.caption, color: colors.textMuted },
 });

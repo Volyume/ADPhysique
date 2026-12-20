@@ -12,6 +12,7 @@ import { useState, useMemo } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Type from './Type';
 import Press from './Press';
+import Icon from './Icon';
 import { redesignTokens } from '../styles/theme';
 
 // Characters one line holds on a 360 wide phone at the body size: below `lines` times this the note surely fits.
@@ -69,6 +70,7 @@ export default function DisclosedText({ text, lines = 3, role = 'body', tone, mo
         >
           {/* Design round 4 (2026-12-20, Z-019, X-025, X-034): a quiet muted regular-weight toggle, never bold. */}
           <Type role="detail" tone="muted">{open ? 'Show less' : 'Show more'}</Type>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} role="inline" color={redesignTokens.color.muted} />
         </Press>
       ) : null}
     </View>
@@ -76,5 +78,5 @@ export default function DisclosedText({ text, lines = 3, role = 'body', tone, mo
 }
 
 const styles = StyleSheet.create({
-  action: { alignSelf: 'flex-start', marginTop: redesignTokens.space.xs },
+  action: { alignSelf: 'flex-start', marginTop: redesignTokens.space.xs, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.xs },
 });

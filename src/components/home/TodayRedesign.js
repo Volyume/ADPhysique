@@ -271,6 +271,7 @@ export default function TodayRedesign({ v }) {
         secondaryLabel="Choose a different plan"
         onSecondary={() => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'PlanLibrary'); }}
         secondaryAccessibilityLabel="Choose a different plan from the library"
+        secondaryKind="door"
       />
     );
   } else if (!initialLoading) {

@@ -930,7 +930,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           <Button
             title="Save the food"
             accessibilityLabel={isRecipePick ? 'Save the food without adding it to the recipe' : 'Save the food without adding it to the diary'}
-            variant="tertiary"
+            variant="secondary"
             size="lg"
             loading={busyOnly}
             disabled={!canSave || busyLog}

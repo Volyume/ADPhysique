@@ -31,6 +31,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Text from './Text';
+import Icon from './Icon';
 import useTheme from '../hooks/useTheme';
 import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import { designRole, designRoleSize } from '../styles/designRole';
@@ -220,6 +221,7 @@ export default function ClampedName({ name, siblings, role = 'subject', lines = 
         // The same toggle as the name itself, drawn so a sighted person can see the name is reachable in full.
         <Pressable testID="full-name-control" accessibilityRole="button" accessibilityLabel={open ? 'Show fewer lines' : 'Show full name'} accessibilityElementsHidden importantForAccessibility="no" hitSlop={redesignTokens.hit.slop(44)} onPress={toggle} style={styles.control}>
           <Text maxFontSizeMultiplier={link.maxFontSizeMultiplier} style={link.style}>{open ? 'Show fewer lines' : 'Show full name'}</Text>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} role="inline" color={redesignTokens.color.muted} />
         </Pressable>
       ) : null}
     </View>
@@ -229,5 +231,5 @@ export default function ClampedName({ name, siblings, role = 'subject', lines = 
 const styles = StyleSheet.create({
   measure: { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0 },
   tail: { marginTop: 2 },
-  control: { minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' },
+  control: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.xs, alignSelf: 'flex-start' },
 });

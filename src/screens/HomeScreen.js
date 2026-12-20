@@ -245,7 +245,6 @@ export default function HomeScreen({ navigation, route }) {
     coachingNudgeTitle: { ...t.type.label, color: t.colors.textPrimary },
     coachingNudgeBody: { ...t.type.captionTight, color: t.colors.textSecondary },
     coachingNudgeScanSubline: { ...t.type.captionTight, color: t.colors.textMuted },
-    skipSessionText: { ...t.type.caption, color: t.colors.textMuted },
     coachBanner: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, alpha.mid) },
     coachBannerTitle: { fontSize: t.fontSize.sm, color: t.colors.primary },
     coachBannerBody: { ...t.type.bodySm, color: t.colors.textSecondary },
@@ -2704,16 +2703,17 @@ export default function HomeScreen({ navigation, route }) {
                 />
               </View>
             </View>
-            <TouchableOpacity
-              onPress={() => { haptics.selection(); setShowChangeWorkout(true); }}
-              style={styles.skipSessionRow}
-              accessibilityRole="button"
-              accessibilityLabel="Do another session from your plan"
-            >
-              <Text style={[styles.skipSessionText, live.skipSessionText]}>
-                Do another session
-              </Text>
-            </TouchableOpacity>
+            <View style={styles.skipSessionRow}>
+              <Button
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                trailingIcon="chevron-forward"
+                title="Do another session"
+                onPress={() => { haptics.selection(); setShowChangeWorkout(true); }}
+                accessibilityLabel="Do another session from your plan"
+              />
+            </View>
             {/* Community entry point 8 (social-discovery blueprint section
                 1): a finished block is the one thing worth telling people
                 about that is not a single session. Tertiary, so it never
@@ -2754,16 +2754,17 @@ export default function HomeScreen({ navigation, route }) {
                 session done for this week.", which repeats this card's own
                 title, so it is not shown here. */}
             {readinessSummary?.line !== WEEK_COMPLETE_CHIP_LINE ? readinessChipEl : null}
-            <TouchableOpacity
-              onPress={() => { haptics.selection(); setShowChangeWorkout(true); }}
-              style={styles.skipSessionRow}
-              accessibilityRole="button"
-              accessibilityLabel="Do another session from your plan"
-            >
-              <Text style={[styles.skipSessionText, live.skipSessionText]}>
-                Do another session
-              </Text>
-            </TouchableOpacity>
+            <View style={styles.skipSessionRow}>
+              <Button
+                variant="tertiary"
+                size="sm"
+                fullWidth={false}
+                trailingIcon="chevron-forward"
+                title="Do another session"
+                onPress={() => { haptics.selection(); setShowChangeWorkout(true); }}
+                accessibilityLabel="Do another session from your plan"
+              />
+            </View>
           </Card>
         ) : activePlan && displayWorkout ? (
           /* Founder device report 2026-10-17 (2.20.0): gated on the session
@@ -2864,6 +2865,7 @@ export default function HomeScreen({ navigation, route }) {
             }}
             actionAccessibilityLabel="Open your plan to add a workout"
             secondaryLabel="Choose a different plan"
+            secondaryKind="door"
             onSecondary={() => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'PlanLibrary'); }}
             secondaryAccessibilityLabel="Choose a different plan from the library"
           />
@@ -2893,6 +2895,7 @@ export default function HomeScreen({ navigation, route }) {
               onAction={handleStartWithPlanPress}
               busy={preparingPlan}
               secondaryLabel="Browse plans"
+              secondaryKind="door"
               onSecondary={() => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'PlanLibrary'); }}
             />
 
@@ -3239,8 +3242,7 @@ const WEEK_COMPLETE_CHIP_LINE = 'Every session done for this week.';
 const styles = StyleSheet.create({
   // C18 one-time skip: quiet by design. A secondary text action, never a
   // button competing with Start workout.
-  skipSessionRow: { alignSelf: 'center', paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
-  skipSessionText: { ...type.caption, color: colors.textMuted },
+  skipSessionRow: { alignSelf: 'center', paddingVertical: spacing.xs },
   safe: { flex: 1, backgroundColor: colors.background },
   scroll: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },

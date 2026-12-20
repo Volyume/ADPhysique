@@ -93,6 +93,7 @@ export default function ImportHistorySheet({ visible, userId, plan, onClose }) {
             variant="tertiary"
             size="sm"
             fullWidth={false}
+            trailingIcon={showReasons ? 'chevron-up' : 'chevron-down'}
             onPress={() => setShowReasons((v) => !v)}
             accessibilityState={{ expanded: showReasons }}
             testID="import-history-reasons-toggle"

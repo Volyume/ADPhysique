@@ -675,7 +675,8 @@ describe('AddCustomFoodScreen "Save the food" (D230 4.11)', () => {
     setInput(blank, 'Name', 'Overnight oats');
     expect(mockSaveOnlyButton).toBeTruthy();
     // RE-PINNED (design audit r8 V-059): one primary and a tertiary "Save the food", not two buttons of weight.
-    expect(mockSaveOnlyButton.variant).toBe('tertiary');
+    // Re-pinned 2026-12-20: no bare text controls (lane T): the second choice under the primary is a full-width outlined button.
+    expect(mockSaveOnlyButton.variant).toBe('secondary');
 
     mockSaveOnlyButton = null;
     getCustomFoodById.mockResolvedValueOnce({

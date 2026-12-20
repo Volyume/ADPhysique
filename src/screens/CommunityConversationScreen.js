@@ -581,6 +581,7 @@ export default function CommunityConversationScreen({ navigation, route }) {
               variant="tertiary"
               size="sm"
               fullWidth={false}
+              trailingIcon="chevron-forward"
               title="Suggest a session"
               onPress={() => setSessionSheetOpen(true)}
               accessibilityLabel="Suggest a training session"

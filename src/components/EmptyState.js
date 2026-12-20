@@ -20,6 +20,10 @@ import { designRole } from '../styles/designRole';
  *   actionAccessibilityLabel       - overrides the primary CTA's a11y label (defaults to actionLabel, same as Button)
  *   secondaryLabel / onSecondary   - secondary CTA (optional)
  *   secondaryAccessibilityLabel    - overrides the secondary CTA's a11y label (defaults to secondaryLabel)
+ *   secondaryKind                  - what the secondary CTA is, so it does not draw as bare text (lane T, 2026-12-20):
+ *                'door'   -> a word that goes somewhere: the quiet text button with its forward chevron;
+ *                'action' -> does something in place: the compact outlined button;
+ *                absent keeps today's look. A secondary that is the ONLY control always draws as the outlined main action.
  *   ghost      - if true, renders faint/dismissible "your data will look like this" style
  *   onDismiss  - if provided with ghost, shows a dismiss control
  *   compact    - tighter padding for inline use
@@ -39,7 +43,7 @@ import { designRole } from '../styles/designRole';
 // "md"; the redesign takes the Button default.
 function EmptyActions({
   containerStyle, size, stretch, actionLabel, onAction, actionAccessibilityLabel, busy,
-  secondaryLabel, onSecondary, secondaryAccessibilityLabel, quiet = false,
+  secondaryLabel, onSecondary, secondaryAccessibilityLabel, secondaryKind, quiet = false,
 }) {
   if (!actionLabel && !secondaryLabel) return null;
   return (
@@ -49,7 +53,15 @@ function EmptyActions({
       )}
       {/* sweep-allow competing-primary: the second action is outlined, or the quiet text action when the first is outlined; never a second filled button */}
       {secondaryLabel && onSecondary && (
-        <Button title={secondaryLabel} onPress={onSecondary} variant={quiet ? 'tertiary' : 'secondary'} size={size} fullWidth={false} accessibilityLabel={secondaryAccessibilityLabel} />
+        <Button
+          title={secondaryLabel}
+          onPress={onSecondary}
+          variant={!quiet || secondaryKind === 'action' || !(actionLabel && onAction) ? 'secondary' : 'tertiary'}
+          trailingIcon={quiet && secondaryKind === 'door' && actionLabel && onAction ? 'chevron-forward' : undefined}
+          size={size ?? (quiet && secondaryKind === 'action' && actionLabel && onAction ? 'sm' : undefined)}
+          fullWidth={false}
+          accessibilityLabel={secondaryAccessibilityLabel}
+        />
       )}
     </View>
   );
@@ -65,6 +77,7 @@ export default function EmptyState({
   secondaryLabel,
   onSecondary,
   secondaryAccessibilityLabel,
+  secondaryKind,
   ghost = false,
   onDismiss,
   compact = false,
@@ -106,7 +119,7 @@ export default function EmptyState({
           stretch={stretch || primary}
           quiet={!primary}
           actionLabel={actionLabel} onAction={onAction} actionAccessibilityLabel={actionAccessibilityLabel} busy={busy}
-          secondaryLabel={secondaryLabel} onSecondary={onSecondary} secondaryAccessibilityLabel={secondaryAccessibilityLabel}
+          secondaryLabel={secondaryLabel} onSecondary={onSecondary} secondaryAccessibilityLabel={secondaryAccessibilityLabel} secondaryKind={secondaryKind}
         />
       </View>
     );
@@ -149,7 +162,7 @@ export default function EmptyState({
         containerStyle={styles.actions}
         size="md"
         actionLabel={actionLabel} onAction={onAction} actionAccessibilityLabel={actionAccessibilityLabel} busy={busy}
-        secondaryLabel={secondaryLabel} onSecondary={onSecondary} secondaryAccessibilityLabel={secondaryAccessibilityLabel}
+        secondaryLabel={secondaryLabel} onSecondary={onSecondary} secondaryAccessibilityLabel={secondaryAccessibilityLabel} secondaryKind={secondaryKind}
       />
     </View>
   );

@@ -653,7 +653,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
         <View style={styles.clearDayRow}>
           <Button
             title="Show all this month"
-            variant="tertiary"
+            variant="secondary"
             size="sm"
             fullWidth={false}
             onPress={() => setSelectedDay(null)}
@@ -777,7 +777,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
               <Type role="detail" tone="muted" style={styles.scopeText}>{scopeLine}</Type>
               <Button
                 title="Search all sessions"
-                variant="tertiary"
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
                 loading={loadingMore}
@@ -861,6 +861,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
                 onAction={scopeLine ? handleSearchAll : dayPicked ? undefined : showAllSessions}
                 actionAccessibilityLabel={scopeLine ? 'Search all sessions' : 'Show all workout sessions'}
                 secondaryLabel={scopeLine ? 'Show all sessions' : undefined}
+                secondaryKind="action"
                 onSecondary={scopeLine ? showAllSessions : undefined}
                 secondaryAccessibilityLabel="Show all workout sessions"
               />
@@ -873,6 +874,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
                 onAction={() => navigateInStackOrCrossTab(navigation, 'HomeTab', 'BuildWorkout')}
                 actionAccessibilityLabel="Build a workout"
                 secondaryLabel="Log a past workout"
+                secondaryKind="door"
                 onSecondary={() => navigation.navigate('SessionEdit', { mode: 'log' })}
               />
             )

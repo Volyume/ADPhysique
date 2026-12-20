@@ -64,7 +64,6 @@ import {
   View, StyleSheet, RefreshControl, ActivityIndicator, Linking, Share,
 } from 'react-native';
 import Type from '../components/Type';
-import Press from '../components/Press';
 // E8 (founder decision 2026-07-02): every list in the app renders
 // through FlashList, never an unrecycled FlatList. The props are the
 // blueprint's own list contract (keyExtractor, onEndReached paging,
@@ -645,26 +644,28 @@ export default function CommunityDimensionScreen({ navigation, route }) {
             <Type role="label" tone="muted">{countLine}</Type>
           ) : null}
           {hasConfirm ? (
+            <Type role="sub" tone="muted">Is this gym real?</Type>
+          ) : null}
+          {hasConfirm ? (
             <Button
-              variant="tertiary"
+              variant="secondary"
               size="sm"
               fullWidth={false}
-              title="Is this gym real? Confirm it"
+              title="Confirm it"
               onPress={confirmVenue}
               disabled={confirmBusy}
               accessibilityLabel="Is this gym real? Confirm it"
             />
           ) : null}
           {venueId ? (
-            <Press
+            <Button
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              trailingIcon="chevron-forward"
+              title="Report a problem with this gym"
               onPress={() => setReportOpen(true)}
-              style={styles.reportTarget}
-              label="Report a problem with this gym"
-            >
-              <Type role="link" tone="muted" style={styles.reportLink}>
-                Report a problem with this gym
-              </Type>
-            </Press>
+            />
           ) : null}
         </Band>
       ) : null}
@@ -833,8 +834,6 @@ const styles = StyleSheet.create({
   // A post is a row on the page, a gap apart.
   postCard: { marginBottom: spacing.lg },
   header: { gap: spacing.xs, paddingVertical: spacing.md },
-  reportLink: { textDecorationLine: 'underline' },
-  reportTarget: { minHeight: 48, justifyContent: 'center' },
   coldStart: { paddingVertical: spacing.md },
   bandAction: { alignItems: 'flex-start' },
   boardRow: { marginTop: spacing.md },

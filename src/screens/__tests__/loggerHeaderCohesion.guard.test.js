@@ -121,7 +121,8 @@ describe('R2-3 the note control keeps the thumb target the pencil had', () => {
     const b = styleBlock(ACTIVE, 'noteToggle');
     expect(b).toBeTruthy();
     expect(b).toContain('minHeight: 48');
-    expect(ACTIVE).toMatch(/accessibilityState=\{\{ expanded: isNoteExpanded \}\}\s*visual=\{24\}\s*style=\{styles\.noteToggle\}/);
+    // Re-pinned 2026-12-20: no bare text controls (lane T): the toggle is the kit tertiary Button with a chevron, not a Press.
+    expect(ACTIVE).toMatch(/accessibilityState=\{\{ expanded: isNoteExpanded \}\}\s*style=\{styles\.noteToggle\}/);
   });
 });
 

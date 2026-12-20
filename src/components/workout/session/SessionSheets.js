@@ -8,6 +8,7 @@ import { redesignTokens } from '../../../styles/theme';
 import useTheme from '../../../hooks/useTheme';
 import BottomSheet from '../../BottomSheet';
 import Button, { TextAction } from '../../Button';
+import TextBesideAction from '../../TextBesideAction';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
@@ -175,7 +176,13 @@ function InfoSheet({
               {actions && actions.length ? (
                 <View style={styles.actions}>
                   {actions.map((a) => (
-                    <TextAction key={a.label} label={a.label} icon={a.icon} onPress={a.onPress} accessibilityLabel={a.a11y || a.label} />
+                    // Lane T (2026-12-20): `kind` says what the action is: 'action' (in place, compact outlined)
+                    // or 'door' (goes somewhere, chevron); absent keeps the quiet text (Discard stays text).
+                    a.kind === 'action'
+                      ? <Button key={a.label} title={a.label} variant="secondary" size="sm" fullWidth={false} onPress={a.onPress} accessibilityLabel={a.a11y || a.label} />
+                      : a.kind === 'door'
+                        ? <Button key={a.label} title={a.label} variant="tertiary" size="sm" fullWidth={false} trailingIcon="chevron-forward" onPress={a.onPress} accessibilityLabel={a.a11y || a.label} />
+                        : <TextAction key={a.label} label={a.label} icon={a.icon} onPress={a.onPress} accessibilityLabel={a.a11y || a.label} />
                   ))}
                 </View>
               ) : null}
@@ -305,6 +312,7 @@ function SessionSheets({
             // plan, not broken apart here. A superset or giant set keeps it.
             ...(headsUpIsCircuit ? [] : [{
               label: 'Unlink',
+              kind: 'action',
               a11y: 'Unlink the superset',
               onPress: () => {
                 handleTogglePair(); // unpair
@@ -313,6 +321,7 @@ function SessionSheets({
             }]),
             {
               label: 'Swap exercise',
+              kind: 'door',
               onPress: () => {
                 setSupersetHeadsUp(null);
                 handleOpenSwap();
@@ -644,12 +653,13 @@ function SessionSheets({
                   never a hidden restriction, so "Show all exercises" is always
                   one tap away while it applies. */}
               {swapStylePoolKey && !swapStyleShowAll && !swapClosedList ? (
-                <View style={styles.poolLine}>
-                  <View style={styles.rowText}>
-                    <Type role="sub" tone="muted">Showing {styleLabelFor(swapStylePoolKey)} exercises</Type>
-                  </View>
-                  <TextAction label="Show all exercises" onPress={() => handleOpenSwap({ relaxStyle: true })} accessibilityLabel="Show all exercises" />
-                </View>
+                <TextBesideAction
+                  action={(
+                  <Button title="Show all exercises" variant="tertiary" size="sm" fullWidth={false} trailingIcon="chevron-down" onPress={() => handleOpenSwap({ relaxStyle: true })} accessibilityLabel="Show all exercises" />
+                  )}
+                >
+                  <Type role="sub" tone="muted">Showing {styleLabelFor(swapStylePoolKey)} exercises</Type>
+                </TextBesideAction>
               ) : null}
             </View>
             <FlashList
@@ -796,7 +806,6 @@ const styles = StyleSheet.create({
   },
   swapClose: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   swapNotes: { paddingHorizontal: pv.space.lg, gap: pv.space.sm, paddingBottom: pv.space.sm },
-  poolLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: pv.space.sm },
   swapListContent: { paddingHorizontal: pv.space.lg, paddingBottom: pv.space.xl },
   swapItem: {
     minHeight: 56,

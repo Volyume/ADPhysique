@@ -139,7 +139,7 @@ export default function PhotoDateRangeSheet({
             {hasDraft ? (
               <Button
                 title="Clear"
-                variant="tertiary"
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
                 style={styles.actionButton}

@@ -65,7 +65,8 @@ describe('ActiveWorkoutScreen "next time" note offers a More/Less expand (EP-15/
     // RE-PINNED (LOC-863, piece 6): the toggle is now the shared Press with a
     // `label` prop (Press turns it into the accessibility label), so the two
     // state labels are pinned on that prop. Same accessible labels, same words.
-    expect(ACTIVE_WORKOUT).toContain("label={isNoteExpanded ? 'Show less of this note' : 'Show more of this note'}");
+    // Re-pinned 2026-12-20: no bare text controls (lane T): the toggle is a Button with an accessibilityLabel and a chevron.
+    expect(ACTIVE_WORKOUT).toContain("accessibilityLabel={isNoteExpanded ? 'Show less of this note' : 'Show more of this note'}");
     expect(ACTIVE_WORKOUT).toContain('accessibilityState={{ expanded: isNoteExpanded }}');
     expect(ACTIVE_WORKOUT).toMatch(/\{isNoteExpanded \? 'Less' : 'More'\}/);
   });

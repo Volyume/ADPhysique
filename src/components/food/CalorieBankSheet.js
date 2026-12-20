@@ -21,7 +21,7 @@
  * `onApply` payload are exactly as they were (R24).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import BottomSheet from '../BottomSheet';
 import SectionLabel from '../SectionLabel';
@@ -145,11 +145,15 @@ export default function CalorieBankSheet({
           <Text style={[styles.activeText, live.activeText]} numberOfLines={2}>
             A higher-calorie day is planned for {dayLabel(existingBank.bigDayKey)}.
           </Text>
-          {/* R16: a text link about 20 dp tall reaches the 48 dp target by
-              hit slop (14 on every edge). */}
-          <TouchableOpacity onPress={onClear} hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }} accessibilityRole="button" accessibilityLabel="Clear the planned higher-calorie day">
-            <Text style={[styles.clearText, live.clearText]}>Clear</Text>
-          </TouchableOpacity>
+          {/* Re-pinned 2026-12-20: no bare text controls (lane T): an in-place action is the compact outlined button. */}
+          <Button
+            title="Clear"
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            onPress={onClear}
+            accessibilityLabel="Clear the planned higher-calorie day"
+          />
         </View>
       ) : null}
 
@@ -237,7 +241,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md, gap: spacing.sm,
   },
   activeText: { flex: 1, color: colors.textSecondary, fontSize: fontSize.sm },
-  clearText: { color: colors.primary, fontSize: fontSize.sm, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
   sectionLabel: {
     marginTop: spacing.lg, marginBottom: spacing.sm,
   },
@@ -271,7 +274,6 @@ function buildLiveStyles(t) {
     ruleLine: { color: t.colors.textMuted },
     activeRow: { backgroundColor: t.colors.surface2 },
     activeText: { color: t.colors.textSecondary },
-    clearText: { color: t.colors.primary },
     preview: { color: t.colors.textSecondary },
     error: { color: t.colors.warning },
   };

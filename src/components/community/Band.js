@@ -73,6 +73,7 @@ export function BandLine({ text, action }) {
           variant="tertiary"
           size="sm"
           fullWidth={false}
+          trailingIcon="chevron-forward"
           title={action.label}
           onPress={action.onPress}
           accessibilityLabel={action.accessibilityLabel || action.label}

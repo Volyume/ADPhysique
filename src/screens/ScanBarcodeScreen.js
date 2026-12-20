@@ -419,6 +419,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
                   variant="tertiary"
                   size="sm"
                   fullWidth={false}
+                  trailingIcon="chevron-forward"
                   onPress={() => { hapticSelection(); setDetailsOpen(true); }}
                   accessibilityLabel="Details: where a barcode lookup goes"
                   testID="scan-lookup-details"

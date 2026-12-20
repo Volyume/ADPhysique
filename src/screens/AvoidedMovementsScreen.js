@@ -56,9 +56,6 @@ function untilText(row) {
 export default function AvoidedMovementsScreen({ navigation }) {
   const t = useTheme();
   const settings = useSettingsStyles();
-  const live = {
-    removeLabel: { color: t.colors.primary },
-  };
   const user = useAppStore(s => s.user);
   const toast = useToast();
   const [rows, setRows] = useState([]);
@@ -180,14 +177,15 @@ export default function AvoidedMovementsScreen({ navigation }) {
                 showArrow={false}
                 accessibilityLabel={`${row.label}, ${untilText(row)}`}
                 rightElement={(
-                  <Press
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    title="Remove"
                     onPress={() => handleRemove(row)}
                     hitSlop={hitSlop}
-                    label={`Allow ${row.label} again`}
-                    style={styles.removeTap}
-                  >
-                    <Type role="action" style={live.removeLabel}>Remove</Type>
-                  </Press>
+                    accessibilityLabel={`Allow ${row.label} again`}
+                  />
                 )}
               />
             ))}
@@ -258,14 +256,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg, paddingBottom: spacing.sm,
   },
   noticeText: { flex: 1 },
-  // ~26dp of box relying on hitSlop to clear the floor. Slop is invisible:
-  // it does not show the user where to press and adjacent slop regions
-  // steal each other's taps. The box carries the floor itself now (the
-  // shape Injuries and limitations' own per-row Remove uses), and hitSlop stays as
-  // the belt to that braces. Pinned by capabilityTouchTargets.guard.
-  removeTap: {
-    minHeight: touchTarget.minimum,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-  },
 });

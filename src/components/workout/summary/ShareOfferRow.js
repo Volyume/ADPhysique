@@ -14,9 +14,8 @@ import { StyleSheet } from 'react-native';
 import Card from '../../Card';
 import Button from '../../Button';
 import ButtonPair from '../../ButtonPair';
-import Press from '../../Press';
 import Type from '../../Type';
-import { spacing, redesignTokens } from '../../../styles/theme';
+import { spacing } from '../../../styles/theme';
 
 /**
  * Design pass round 3 (2026-12-19): the two answers are the kit pair, equal halves (the primary and a secondary;
@@ -48,18 +47,23 @@ export default function ShareOfferRow({ text, linkText, onAccept, onDecline, onO
           />
         )}
       />
-      <Press
-        label="Share your workouts from your training profile"
-        onPress={onOpenSettings}
+      {/* Re-pinned 2026-12-20: no bare text controls (lane T): the sentence is plain muted text and the door is its own control. */}
+      <Type role="sub" tone="muted">{linkText}</Type>
+      <Button
+        title="Training profile"
+        variant="tertiary"
+        size="sm"
+        fullWidth={false}
+        trailingIcon="chevron-forward"
         style={styles.link}
-      >
-        <Type role="sub" tone="muted">{linkText}</Type>
-      </Press>
+        onPress={onOpenSettings}
+        accessibilityLabel="Share your workouts from your training profile"
+      />
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: { gap: spacing.md },
-  link: { minHeight: redesignTokens.hit.min, justifyContent: 'center' },
+  link: { alignSelf: 'flex-start' },
 });

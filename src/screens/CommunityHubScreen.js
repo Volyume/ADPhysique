@@ -871,8 +871,12 @@ export default function CommunityHubScreen({ navigation, route }) {
     browsing ? (
       <View style={styles.browsingRow}>
         <Type role="detail" tone="muted" style={styles.browsingLine}>Not joined yet</Type>
-        <TextAction
-          label="Join Community"
+        <Button
+          variant="tertiary"
+          size="sm"
+          fullWidth={false}
+          trailingIcon="chevron-forward"
+          title="Join Community"
           onPress={() => navigation.navigate('CommunityJoin')}
           accessibilityLabel="Join Community"
         />

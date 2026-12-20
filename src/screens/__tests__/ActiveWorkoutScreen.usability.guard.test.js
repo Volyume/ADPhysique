@@ -406,8 +406,10 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(ACTIVE_WORKOUT).toContain('onAddSet={armExtraSet}');
     expect(fs.readFileSync(path.resolve(__dirname, '../../components/workout/session/SetTable.js'), 'utf8'))
       .toMatch(/<Button variant="secondary" size="sm" icon="add" title="Add set"[\s\S]*?testID="volyume-btn-extra-set"/);
-    expect(ACTIVE_WORKOUT).toContain("actions={[{ label: 'Cancel', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}");
-    expect(ACTIVE_WORKOUT).toContain("actions={[{ label: 'Cancel set', onPress: cancelPerSide,");
+    // Re-pinned 2026-12-20: no bare text controls (lane T): the action carries kind: 'action'.
+    expect(ACTIVE_WORKOUT).toContain("actions={[{ label: 'Cancel', kind: 'action', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}");
+    // Re-pinned 2026-12-20: no bare text controls (lane T): the action carries kind: 'action'.
+    expect(ACTIVE_WORKOUT).toContain("actions={[{ label: 'Cancel set', kind: 'action', onPress: cancelPerSide,");
     expect(ACTIVE_WORKOUT).toContain('<TextAction label="Mini-set" icon="add" onPress={addMiniSet}');
     const STATUS_STRIP_SRC = fs.readFileSync(path.resolve(__dirname, '../../components/workout/StatusStrip.js'), 'utf8');
     expect(STATUS_STRIP_SRC).toContain('<TextAction key={a.label} label={a.label} onPress={a.onPress}');

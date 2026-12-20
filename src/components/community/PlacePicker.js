@@ -110,7 +110,7 @@ export default function PlacePicker({
           />
           {gymTown ? (
             <Button
-              variant="tertiary"
+              variant="secondary"
               size="sm"
               fullWidth={false}
               title="Use my gym's town"
@@ -153,7 +153,7 @@ export default function PlacePicker({
             {`In ${label}`}
           </Text>
           <Button
-            variant="tertiary"
+            variant="secondary"
             size="sm"
             fullWidth={false}
             title="Change"
@@ -165,7 +165,7 @@ export default function PlacePicker({
       <Type role="detail" tone="muted">{HINT}</Type>
       {!editing && label ? (
         <Button
-          variant="tertiary"
+          variant="secondary"
           size="sm"
           fullWidth={false}
           title="Clear place"

@@ -501,10 +501,11 @@ describe('WorkoutHistoryScreen summary polish', () => {
     expect(WORKOUT_HISTORY_SOURCE).toMatch(/label: 'Delete', destructive: true/);
   });
 
+  // Re-pinned 2026-12-20: no bare text controls (lane T): the reset is a compact outlined button.
   test('the calendar reset is a quiet named action ("Show all this month"), not a local button style', () => {
     expect(WORKOUT_HISTORY_SOURCE).toContain('title="Show all this month"');
     expect(WORKOUT_HISTORY_SOURCE).toContain('accessibilityLabel="Show all this month"');
-    expect(WORKOUT_HISTORY_SOURCE).toMatch(/title="Show all this month"[\s\S]*?variant="tertiary"/);
+    expect(WORKOUT_HISTORY_SOURCE).toMatch(/title="Show all this month"[\s\S]*?variant="secondary"/);
     expect(WORKOUT_HISTORY_SOURCE).not.toMatch(/clearDayBtn|repeatBtn|viewBtn|deleteBtn|toggleBtn/);
   });
 });

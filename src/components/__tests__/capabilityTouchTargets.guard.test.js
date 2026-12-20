@@ -32,7 +32,8 @@ const read = (rel) => fs.readFileSync(path.join(__dirname, '..', '..', rel), 'ut
 // latter pins that every enumerated floor actually reaches its
 // control, and a deleted (or duplicated) application fails loudly.
 const ENUMERATED = [
-  ['components/ExercisePickerModal.js', [['pickerAllowAgainBtn', 1], ['createNewBtn', 1], ['showExcludedRow', 2], ['createSaveBtn', 1]]],
+  // Re-pinned 2026-12-20: no bare text controls (lane T): "Allow again" is the kit's compact outlined Button (own 44 dp floor), so its local floor style is gone.
+  ['components/ExercisePickerModal.js', [['createNewBtn', 1], ['showExcludedRow', 2], ['createSaveBtn', 1]]],
   // The shared primitives the lane delegates to. SettingRow carries the
   // floor for every settings-shaped row in the app, so a surface that
   // renders its rows through it inherits the rule structurally instead of
@@ -65,7 +66,8 @@ const ENUMERATED = [
   // that stood ~30dp with no hitSlop; `removeBtn` (RE-POINTED, LOC-918 piece 7b: now `removeTap`, the shared Press carries it) cleared the floor only
   // through hitSlop, which is invisible to a user and to the numeric
   // strays check below - both carry the box themselves now.
-  ['screens/AvoidedMovementsScreen.js', [['crossLaneRow', 1], ['removeTap', 1]]],
+  // Re-pinned 2026-12-20: no bare text controls (lane T): the per-row Remove is now the kit's compact outlined Button (hitSlop keeps 44 dp), so `removeTap` is gone.
+  ['screens/AvoidedMovementsScreen.js', [['crossLaneRow', 1]]],
   // D133 (2026-09-03): the add wizard's two local controls; its option
   // cards, rows, chips, switch and buttons are shared primitives with
   // their own floors.

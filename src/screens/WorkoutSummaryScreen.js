@@ -2045,6 +2045,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                       variant="tertiary"
                       size="sm"
                       fullWidth={false}
+                      trailingIcon="chevron-forward"
                       title={shareStripState.action.title}
                       onPress={shareStripState.action.onPress}
                       accessibilityLabel={shareStripState.action.a11y}
@@ -2055,6 +2056,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                       variant="tertiary"
                       size="sm"
                       fullWidth={false}
+                      trailingIcon="chevron-forward"
                       title={shareStripState.link.title}
                       onPress={shareStripState.link.onPress}
                       accessibilityLabel={shareStripState.link.a11y}

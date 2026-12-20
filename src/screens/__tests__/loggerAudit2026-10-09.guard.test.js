@@ -171,7 +171,8 @@ describe('the second logger audit stays fixed', () => {
     // RE-PINNED (LOC-863, piece 6): the cluster's Cancel is a Notice action
     // (a TextAction, so its button role is the shared Button's), named for the
     // screen reader.
-    expect(SRC).toContain("actions={[{ label: 'Cancel', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}");
+    // Re-pinned 2026-12-20: no bare text controls (lane T): the action carries kind: 'action'.
+    expect(SRC).toContain("actions={[{ label: 'Cancel', kind: 'action', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}");
     expect(SRC).toContain("AccessibilityInfo.announceForAccessibility('Set deleted')");
     // RE-PINNED (logger enhancements, e73be72af): the live-set reseed goes through
     // nextEntrySeed, which keeps the engine's reps where it prefills and otherwise

@@ -15,7 +15,7 @@ import { KeyboardAwareScrollView, KeyboardGestureArea } from 'react-native-keybo
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontWeight, spacing, radius, type, fontFamily } from '../styles/theme';
+import { colors, fontWeight, spacing, radius, type, fontFamily, iconSize } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { MUSCLE_DISPLAY_NAMES, muscleDisplayName } from '../lib/algorithms';
 import { getAllExercises, insertExercise, getRecentlyUsedExerciseIds, getExerciseUsageStats, getActiveBlock, clearExerciseIntent } from '../lib/database';
@@ -218,7 +218,6 @@ export default function ExercisePickerModal({
     pickerExName: { ...t.type.label, color: t.colors.textPrimary },
     pickerMuscle: { ...t.type.caption, color: t.colors.textMuted },
     pickerSetAside: { ...t.type.caption, color: t.colors.textMuted },
-    pickerAllowAgain: { ...t.type.caption, color: t.colors.primary },
     showExcludedText: { ...t.type.caption, color: t.colors.textMuted },
     constraintsUnavailableText: { ...t.type.caption, color: t.colors.textMuted },
     existingMatchText: { ...t.type.caption, color: t.colors.textMuted },
@@ -965,6 +964,7 @@ export default function ExercisePickerModal({
             {intentState?.capability && !intentState.capability.empty ? (
               <TouchableOpacity
                 accessibilityRole="button"
+                accessibilityState={{ expanded: showIncompatible }}
                 accessibilityLabel={showIncompatible ? 'Hide movements that clash with your limitations' : 'Show movements that clash with your limitations'}
                 onPress={() => setShowIncompatible(v => !v)}
                 style={styles.showExcludedRow}
@@ -973,6 +973,7 @@ export default function ExercisePickerModal({
                 <Text style={[styles.showExcludedText, live.showExcludedText]}>
                   {showIncompatible ? 'Hide movements that clash with your limitations' : 'Show movements that clash with your limitations'}
                 </Text>
+                <Ionicons name={showIncompatible ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.textMuted} />
               </TouchableOpacity>
             ) : null}
 
@@ -981,6 +982,7 @@ export default function ExercisePickerModal({
             {intentState && [...intentState.intents.keys()].length > 0 ? (
               <TouchableOpacity
                 accessibilityRole="button"
+                accessibilityState={{ expanded: showExcluded }}
                 accessibilityLabel={showExcluded ? 'Hide exercises you have set aside' : 'Show exercises you have set aside'}
                 onPress={() => setShowExcluded(v => !v)}
                 style={styles.showExcludedRow}
@@ -989,6 +991,7 @@ export default function ExercisePickerModal({
                 <Text style={[styles.showExcludedText, live.showExcludedText]}>
                   {showExcluded ? 'Hide what you have set aside' : 'Show what you have set aside'}
                 </Text>
+                <Ionicons name={showExcluded ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.textMuted} />
               </TouchableOpacity>
             ) : null}
 
@@ -1115,14 +1118,13 @@ export default function ExercisePickerModal({
                       ) : null}
                     </View>
                     {setAside ? (
-                      <TouchableOpacity
-                        accessibilityRole="button"
+                      // Re-pinned 2026-12-20: no bare text controls (lane T): an in-place action is the compact outlined button.
+                      <Button
+                        title="Allow again"
+                        variant="secondary"
+                        size="sm"
+                        fullWidth={false}
                         accessibilityLabel={`Allow ${item.name} again`}
-                        // Round 14 (J2): a caption plus 8dp of slop was
-                        // well under the 48 minimum on the lane's own
-                        // allowance control; the style gives it a real
-                        // target and the slop stays as margin for error.
-                        style={styles.pickerAllowAgainBtn}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         onPress={async () => {
                           try {
@@ -1131,9 +1133,7 @@ export default function ExercisePickerModal({
                             setIntentState(await loadExerciseIntentState(userId, { activeMesocycleId: block?.id ?? null }));
                           } catch (_) { /* best effort */ }
                         }}
-                      >
-                        <Text style={[styles.pickerAllowAgain, live.pickerAllowAgain]}>Allow again</Text>
-                      </TouchableOpacity>
+                      />
                     ) : !multi ? (
                       <Ionicons name={isSwapAction ? 'swap-horizontal' : 'add-circle-outline'} size={20} color={t.colors.textSecondary} />
                     ) : null}
@@ -1253,13 +1253,11 @@ const styles = StyleSheet.create({
   pickerMuscle: { ...type.caption, color: colors.textMuted, textTransform: 'capitalize' },
   // C9: a set-aside row states its own status and offers the way back.
   pickerSetAside: { ...type.caption, color: colors.textMuted },
-  pickerAllowAgain: { ...type.caption, color: colors.primary },
-  pickerAllowAgainBtn: { minHeight: spacing.xxxl, justifyContent: 'center', paddingHorizontal: spacing.xs },
   // Round 15 (R15-2, J2): a caption plus 8dp of slop was ~39dp effective
   // on the only control that reveals what the user's rules removed - the
   // same shape D126 ruling 5 closed one style-line above. Real 48 now.
-  showExcludedRow: { paddingHorizontal: spacing.xl, paddingBottom: spacing.sm, minHeight: spacing.xxxl, justifyContent: 'center' },
-  showExcludedText: { ...type.caption, color: colors.textMuted },
+  showExcludedRow: { paddingHorizontal: spacing.xl, paddingBottom: spacing.sm, minHeight: spacing.xxxl, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  showExcludedText: { ...type.caption, color: colors.textMuted, flexShrink: 1 },
   constraintsUnavailableRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
     paddingHorizontal: spacing.xl, paddingBottom: spacing.sm,

@@ -76,8 +76,9 @@ describe('moving and resizing the photo, right on the preview', () => {
     expect(SCREEN).toContain('}, [typefaces, wordmark, wordmarkDark, buildParams, bgPhoto, photoCrop, isSticker, cardType, format]);');
   });
 
+  // Re-pinned 2026-12-20: no bare text controls (lane T): Reset is a Button with more props before onPress.
   test('Reset appears once the photo has moved, and "None" clears the photo with its framing', () => {
-    expect(SCREEN).toMatch(/!isCentreCrop\(photoCrop\) \? \([\s\S]{0,120}onPress=\{\(\) => setPhotoCrop\(null\)\}/);
+    expect(SCREEN).toMatch(/!isCentreCrop\(photoCrop\) \? \([\s\S]{0,400}onPress=\{\(\) => setPhotoCrop\(null\)\}/);
     expect(SCREEN).toContain('Drag to move your photo. Pinch to resize it.');
     const clear = SCREEN.slice(SCREEN.indexOf('const clearPhoto = useCallback('), SCREEN.indexOf('}, []);', SCREEN.indexOf('const clearPhoto = useCallback(')));
     expect(clear).toContain('setBgPhoto(null);');

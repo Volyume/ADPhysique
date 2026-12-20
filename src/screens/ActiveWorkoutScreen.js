@@ -19,7 +19,7 @@ import useTheme from '../hooks/useTheme';
 import RestTimer from '../components/RestTimer';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
-import { PrimaryButton, SecondaryButton, TextAction } from '../components/Button';
+import Button, { PrimaryButton, SecondaryButton, TextAction } from '../components/Button';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Type from '../components/Type';
 import Press from '../components/Press';
@@ -7369,7 +7369,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     key="starter"
                     icon="flash-outline"
                     text={timeCrunchMsg}
-                    actions={[{ label: 'Full session', onPress: handleRevertTimeCrunch, accessibilityLabel: 'Do the full session instead' }]}
+                    actions={[{ label: 'Full session', kind: 'action', onPress: handleRevertTimeCrunch, accessibilityLabel: 'Do the full session instead' }]}
                   />
                 ),
               });
@@ -7428,7 +7428,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     key="pattern-avoid"
                     icon="shield-outline"
                     text={patternAvoidCopy}
-                    actions={[{ label: 'Swap', onPress: handleOpenSwap, accessibilityLabel: `Swap ${exercise?.name ?? 'this exercise'}` }]}
+                    actions={[{ label: 'Swap', kind: 'door', onPress: handleOpenSwap, accessibilityLabel: `Swap ${exercise?.name ?? 'this exercise'}` }]}
                   />
                 ),
               });
@@ -7448,7 +7448,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     key="capability-constraint"
                     icon="body-outline"
                     text={constraintNoticeCopy}
-                    actions={[{ label: 'Swap', onPress: handleOpenSwap, accessibilityLabel: `Swap ${exercise?.name ?? 'this exercise'}` }]}
+                    actions={[{ label: 'Swap', kind: 'door', onPress: handleOpenSwap, accessibilityLabel: `Swap ${exercise?.name ?? 'this exercise'}` }]}
                   />
                 ),
               });
@@ -7479,21 +7479,21 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     <Type role="sub" paragraph numberOfLines={isNoteExpanded ? undefined : 4}>
                       {note.note}
                     </Type>
-                    <Press
-                      label={isNoteExpanded ? 'Show less of this note' : 'Show more of this note'}
+                    <Button
+                      variant="tertiary"
+                      size="sm"
+                      fullWidth={false}
+                      title={isNoteExpanded ? 'Less' : 'More'}
+                      trailingIcon={isNoteExpanded ? 'chevron-up' : 'chevron-down'}
+                      accessibilityLabel={isNoteExpanded ? 'Show less of this note' : 'Show more of this note'}
                       accessibilityState={{ expanded: isNoteExpanded }}
-                      visual={24}
                       style={styles.noteToggle}
                       onPress={() => setExpandedNoteIds(prev => {
                         const next = new Set(prev);
                         if (isNoteExpanded) next.delete(note.id); else next.add(note.id);
                         return next;
                       })}
-                    >
-                      <Type role="link" tone="muted">
-                        {isNoteExpanded ? 'Less' : 'More'}
-                      </Type>
-                    </Press>
+                    />
                   </Notice>
                 ),
               });
@@ -7642,7 +7642,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           {perSide ? (
             <Notice
               title="Side one logged"
-              actions={[{ label: 'Cancel set', onPress: cancelPerSide, accessibilityLabel: 'Cancel this per-side set, nothing is logged' }]}
+              actions={[{ label: 'Cancel set', kind: 'action', onPress: cancelPerSide, accessibilityLabel: 'Cancel this per-side set, nothing is logged' }]}
             >
               <Type role="sub" paragraph>
                 {`${showSet(perSide.weight, perSide.reps, loadUnit) || `${perSide.reps} reps`}. Same on your other side`}
@@ -7659,7 +7659,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           {cluster ? (
             <Notice
               title={`${clusterLabel(cluster.setType)} cluster`}
-              actions={[{ label: 'Cancel', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}
+              actions={[{ label: 'Cancel', kind: 'action', onPress: cancelCluster, accessibilityLabel: 'Cancel cluster' }]}
             >
               <Type role="valueSmall">
                 {cluster.reps.join(' + ')} = {showSet(cluster.weight, cluster.reps.reduce((a, n) => a + n, 0), loadUnit, { noLoad: null }) || `${cluster.reps.reduce((a, n) => a + n, 0)} reps`}

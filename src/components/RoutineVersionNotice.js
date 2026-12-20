@@ -13,11 +13,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Card from './Card';
 import Press from './Press';
+import Icon from './Icon';
 import Type from './Type';
 import Button, { SecondaryButton } from './Button';
 import { appAlert } from './AppAlert';
 import { useToast } from './Toast';
-import { spacing } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import { loadCurrentSnapshot, clearSnapshot, noticeState, updatedOnLabel } from '../lib/routineVersionSnapshot';
 import { restorePreviousVersion } from '../lib/routineStructureSave';
 import { logError } from '../lib/errorLog';
@@ -93,7 +94,10 @@ export default function RoutineVersionNotice({ userId, routineId, variant, routi
         onPress={() => setOpen((v) => !v)}
       >
         <Type role="label">{`Updated after your workout${when ? ` on ${when}` : ''}`}</Type>
-        <Type role="detail" tone="muted">{open ? 'Hide what changed' : 'Tap to see what changed'}</Type>
+        <View style={styles.toggleLine}>
+          <Type role="detail" tone="muted">{open ? 'Hide what changed' : 'Tap to see what changed'}</Type>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} role="inline" color={redesignTokens.color.muted} />
+        </View>
       </Press>
       {open ? (
         <View style={styles.list}>
@@ -118,4 +122,5 @@ const styles = StyleSheet.create({
   list: { marginTop: spacing.sm, gap: spacing.xs },
   actions: { marginTop: spacing.md, gap: spacing.xs },
   startLine: { marginTop: spacing.sm, alignItems: 'flex-start' },
+  toggleLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });

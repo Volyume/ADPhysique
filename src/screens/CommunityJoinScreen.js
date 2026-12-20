@@ -642,7 +642,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
                 Not chosen yet. You can add this any time from Edit profile.
               </Type>
               <Button
-                variant="tertiary"
+                variant="secondary"
                 size="sm"
                 fullWidth={false}
                 title="Choose a gym"
@@ -667,7 +667,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
                 accessibilityLabel={`Your main gym, ${venueLine(primaryGym).primary}`}
                 trailing={(
                   <Button
-                    variant="tertiary"
+                    variant="secondary"
                     size="sm"
                     fullWidth={false}
                     title="Change gym"
