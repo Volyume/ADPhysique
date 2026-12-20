@@ -119,7 +119,8 @@ describe('share copy polish', () => {
     // RE-PINNED 19 Dec 2026 (design round 2, R1): the three source links on Credits are each the last row of their card as a
     // NavRow (neutral, a 48 dp row of its own), no longer outlined TouchableOpacity buttons inside it. Same rule: three
     // contained, neutral, non-amber, non-underlined links, each with its spoken label.
-    expect(credits.match(/<NavRow inPanel label=/g)?.length).toBe(3);
+    // Re-pinned 2026-12-20 (design round 4, Z-024): a fourth NavRow, the support mail row, closes its own panel.
+    expect(credits.match(/<NavRow inPanel label=/g)?.length).toBe(4);
     expect(credits).toContain('accessibilityLabel="Open Food Facts website"');
     expect(credits).toContain('accessibilityLabel="CoFID dataset on gov.uk"');
     expect(credits).toContain('accessibilityLabel="USDA FoodData Central website"');

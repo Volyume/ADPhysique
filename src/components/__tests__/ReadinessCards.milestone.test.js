@@ -35,6 +35,12 @@ jest.mock('@react-navigation/native', () => ({
   }),
 }));
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+// 2026-12-20: NavRow (design round 4) pulls lib/haptics, which imports expo-haptics (native EventEmitter, absent under jest).
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
   scheduleNotificationAsync: jest.fn(() => Promise.resolve('id')),

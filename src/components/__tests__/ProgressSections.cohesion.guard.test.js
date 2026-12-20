@@ -52,7 +52,8 @@ describe('ProgressSections cohesion census (R2, re-anchored D214)', () => {
 
   test('data numerals carry tabular figures', () => {
     expect(SRC).toMatch(/loadHeadline:\s*\{\s*\.\.\.type\.num\('title'\)/);
-    expect(SRC).toMatch(/loadBarValue:\s*\{\s*\.\.\.type\.num\('caption'\)/);
+    // RE-PINNED 2026-12-20 (design round 4): the bar values moved up a step to 'bodySm'; the rule (tabular figures via type.num) is unchanged.
+    expect(SRC).toMatch(/loadBarValue:\s*\{\s*\.\.\.type\.num\('bodySm'\)/);
   });
 
   test('no hand-rolled raw <Modal>', () => {

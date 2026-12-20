@@ -80,29 +80,36 @@ describe('the Recovery screen', () => {
     // RE-ANCHORED D214 addendum 9 (V3): the heading is "Still to do this plan week".
     // RE-POINTED (LOC-866, F-432): the heading is drawn through Type (a role) inside a panel.
     const still = CARDS.indexOf('Still to do this plan week</Type>');
-    const figure = CARDS.indexOf('<BodyDiagramHeatmap');
+    // RE-POINTED 2026-12-20 (design round 4, X-013): on the Recovery screen the figure, the recovery speed, the ratings and the
+    // fatigue trend are ONE "More about your recovery" panel (moreBlock) of rows that open in place, below the muscle list. The
+    // order inside it is body map, speed, ratings, fatigue trend. The old single block (sections !== 'recovery') is unchanged.
     const list = CARDS.indexOf('<MuscleRecoveryList');
-    const speed = CARDS.indexOf('<RecoveryLearningCard personal=');
-    const ratingsLast = CARDS.indexOf("{sections === 'recovery' && (slots ? <SkeletonCard height={190} /> : ratingsBlock)}");
+    const more = CARDS.indexOf("{sections === 'recovery' && (slots ? <SkeletonCard height={190} /> : moreBlock)}");
+    const moreDef = CARDS.indexOf('const moreBlock = (');
+    const figure = CARDS.indexOf('<BodyDiagramHeatmap', moreDef);
+    const speed = CARDS.indexOf('<RecoveryLearningCard personal={muscleRecovery.personal} bare />');
+    const fatigue = CARDS.indexOf('<FatigueTrendCard sessions={fatigueSessions} bare />');
     const ratingsFirst = CARDS.indexOf("{sections !== 'recovery' && (slots ? <SkeletonCard height={190} /> : ratingsBlock)}");
-    const fatigue = CARDS.indexOf("{sections === 'recovery' ? <FatigueTrendCard sessions={fatigueSessions} /> : null}");
     const trend = CARDS.indexOf('{recoveryTrendInsight && !slots && (');
     expect(byMuscle).toBeGreaterThan(-1);
-    // D214 Q7 = A: the answer line leads the block, then the sessions still
-    // to do, then the figure, then the list.
     expect(answer).toBeGreaterThanOrEqual(byMuscle);
     expect(still).toBeGreaterThan(byMuscle);
-    expect(figure).toBeGreaterThan(still);
-    expect(list).toBeGreaterThan(figure);
-    // The founder's order stands: speed after by muscle, ratings last.
-    expect(speed).toBeGreaterThan(list);
-    expect(ratingsLast).toBeGreaterThan(speed);
+    expect(list).toBeGreaterThan(still);
+    // The panel sits after the muscle list, and holds the figure, then the speed, then the ratings, then the fatigue trend.
+    expect(more).toBeGreaterThan(list);
+    expect(CARDS).toContain('title="More about your recovery"');
+    expect(figure).toBeGreaterThan(moreDef);
+    expect(speed).toBeGreaterThan(moreDef);
+    // The row order is the moreRows array's: map, speed, ratings, trend.
+    const rowAt = (k) => CARDS.indexOf(`{ key: '${k}'`);
+    expect(rowAt('map')).toBeLessThan(rowAt('speed'));
+    expect(rowAt('speed')).toBeLessThan(rowAt('ratings'));
+    expect(rowAt('ratings')).toBeLessThan(rowAt('trend'));
+    expect(fatigue).toBeGreaterThan(moreDef);
     // The separate "Next workout" block is gone (its fact is the answer line).
     expect(CARDS).not.toContain('>Next workout</Text>');
-    // The fatigue-trend bars (Q3 = A) sit with the ratings, and the trend
-    // sentence stays under them.
-    expect(fatigue).toBeGreaterThan(-1);
-    expect(trend).toBeGreaterThan(ratingsLast);
+    // The trend sentence stays under the panel.
+    expect(trend).toBeGreaterThan(more);
     // Only the old single block draws the ratings first.
     expect(ratingsFirst).toBeGreaterThan(-1);
     expect(ratingsFirst).toBeLessThan(byMuscle);

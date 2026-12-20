@@ -316,13 +316,61 @@ function SpeedScale({ copy, personal, live }) {
   );
 }
 
-export default function RecoveryLearningCard({ personal = null }) {
+// `bare` (design round 4, 2026-12-20, X-013): the card's body without its own heading and panel, for a row that
+// opens in place inside the Recovery screen's "More about your recovery" panel.
+export default function RecoveryLearningCard({ personal = null, bare = false }) {
   const t = useTheme();
   const live = buildLiveStyles(t);
   const [open, setOpen] = useState(false);
   const copy = recoveryLearningCopy(personal);
   if (!copy) return null;
   const progressPct = copy.progress ? `${Math.round((copy.progress.done / copy.progress.needed) * 100)}%` : null;
+  const body = (
+    <>
+      <View style={styles.words}>
+        <Text style={live.headline}>{copy.headline}</Text>
+        <Text style={live.summary}>{copy.summary}</Text>
+      </View>
+      <SpeedScale copy={copy} personal={personal} live={live} />
+      {copy.progress ? (
+        <View style={styles.progress}>
+          <View style={[styles.progressTrack, live.track]}>
+            <View style={[styles.progressFill, live.progressFill, { width: progressPct }]} />
+          </View>
+          <Text style={live.meta}>
+            {`${copy.progress.done} of ${copy.progress.needed} matching workouts so far`}
+          </Text>
+        </View>
+      ) : null}
+      {copy.evidence ? <Text style={live.meta}>{copy.evidence}</Text> : null}
+      {/* Audit #59: the kit's one tertiary text action (the face "Show details"
+          uses on the same screen), not a one-off underlined link. */}
+      <TextAction
+        label="How this is worked out"
+        trailingIcon={open ? 'chevron-up' : 'chevron-down'}
+        onPress={() => setOpen((v) => !v)}
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel="How this is worked out"
+        accessibilityHint={open ? 'Hides the method' : 'Shows the method'}
+        style={styles.howToggle}
+      />
+      {open ? (
+        <View style={styles.method}>
+          <Text style={live.body}>{copy.body}</Text>
+          {copy.example ? <Text style={live.body}>{`For example, ${copy.example.sentence.charAt(0).toLowerCase()}${copy.example.sentence.slice(1)}`}</Text> : null}
+          <Text style={live.footer}>{RECOVERY_SPEED_FOOTER}</Text>
+        </View>
+      ) : null}
+    </>
+  );
+  if (bare) {
+    return (
+      <View style={styles.card}>
+        <Type role="detail" tone="muted">{recoveryLearningSubtitle(copy)}</Type>
+        {body}
+      </View>
+    );
+  }
   return (
     // Not one grouped node (D210 addendum 3): a screen reader reads the
     // title as a heading and every line after it, the footer's "An estimate,
@@ -336,40 +384,7 @@ export default function RecoveryLearningCard({ personal = null }) {
         <Type role="detail" tone="muted" style={styles.sub}>{recoveryLearningSubtitle(copy)}</Type>
       </View>
       <Card style={styles.card}>
-        <View style={styles.words}>
-          <Text style={live.headline}>{copy.headline}</Text>
-          <Text style={live.summary}>{copy.summary}</Text>
-        </View>
-        <SpeedScale copy={copy} personal={personal} live={live} />
-        {copy.progress ? (
-          <View style={styles.progress}>
-            <View style={[styles.progressTrack, live.track]}>
-              <View style={[styles.progressFill, live.progressFill, { width: progressPct }]} />
-            </View>
-            <Text style={live.meta}>
-              {`${copy.progress.done} of ${copy.progress.needed} matching workouts so far`}
-            </Text>
-          </View>
-        ) : null}
-        {copy.evidence ? <Text style={live.meta}>{copy.evidence}</Text> : null}
-        {/* Audit #59: the kit's one tertiary text action (the face "Show details"
-            uses on the same screen), not a one-off underlined link. */}
-        <TextAction
-          label="How this is worked out"
-          trailingIcon={open ? 'chevron-up' : 'chevron-down'}
-          onPress={() => setOpen((v) => !v)}
-          accessibilityState={{ expanded: open }}
-          accessibilityLabel="How this is worked out"
-          accessibilityHint={open ? 'Hides the method' : 'Shows the method'}
-          style={styles.howToggle}
-        />
-        {open ? (
-          <View style={styles.method}>
-            <Text style={live.body}>{copy.body}</Text>
-            {copy.example ? <Text style={live.body}>{`For example, ${copy.example.sentence.charAt(0).toLowerCase()}${copy.example.sentence.slice(1)}`}</Text> : null}
-            <Text style={live.footer}>{RECOVERY_SPEED_FOOTER}</Text>
-          </View>
-        ) : null}
+        {body}
       </Card>
     </View>
   );

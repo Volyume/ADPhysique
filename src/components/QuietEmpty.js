@@ -21,7 +21,7 @@ import { designRole } from '../styles/designRole';
 import { spacing } from '../styles/theme';
 
 export default function QuietEmpty({
-  title, text, actionLabel, onAction, actionAccessibilityLabel, secondaryLabel, onSecondary, secondaryAccessibilityLabel, busy = false,
+  title, text, actionLabel, onAction, actionAccessibilityLabel, secondaryLabel, onSecondary, secondaryAccessibilityLabel, busy = false, style,
 }) {
   const t = useTheme();
   const title_ = designRole('labelStrong', t.colors.textPrimary);
@@ -30,7 +30,7 @@ export default function QuietEmpty({
   const hasSecondary = !!(secondaryLabel && onSecondary);
   return (
     // Design round 3 (2026-12-20, X-042): the empty state is a panel, not a bare bold heading floating on the page.
-    <Card style={styles.wrap}>
+    <Card style={[styles.wrap, style]}>
       {title ? <Text accessibilityRole="header" maxFontSizeMultiplier={title_.maxFontSizeMultiplier} style={title_.style}>{title}</Text> : null}
       {text ? <Text maxFontSizeMultiplier={text_.maxFontSizeMultiplier} style={[text_.style, title ? styles.text : null]}>{text}</Text> : null}
       {hasAction || hasSecondary ? (

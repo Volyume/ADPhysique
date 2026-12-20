@@ -654,7 +654,9 @@ export default function FoodInsightsScreen({ navigation }) {
             over target ranges throughout, so the whole block goes (label,
             rows, footnotes and its empty state). Totals live in the averages
             below. */}
-        {quiet ? null : (
+        {/* Design round 4 (2026-12-20, X-026): on a day or two the block was a heading over one sentence the "What the week shows"
+            panel at the top already says ("not enough yet for the figures below"), so it is not drawn until there is a pattern. */}
+        {quiet || (adherence && adherence.logged > 0 && early) ? null : (
         <Block heading={<BlockHeading>Macro balance</BlockHeading>}>
           {adherence && adherence.logged > 0 && early ? (
             /* F-289: no "0/1" rows on a day or two; the pattern fills in as days are logged. */

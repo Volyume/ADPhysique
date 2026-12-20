@@ -331,9 +331,10 @@ export default function ProGoalSetupScreen({ navigation }) {
 
         <Card>
         <View accessibilityRole="radiogroup" accessibilityLabel="Protein target" style={styles.options}>
-          {['standard', 'optimised', 'advanced'].map(key => (
+          {['standard', 'optimised', 'advanced'].map((key, i) => (
             <ApproachOption
               key={key}
+              first={i === 0}
               approach={PROTEIN_APPROACHES[key]}
               detail={APPROACH_SHORT[key]}
               active={proteinApproach === key}
@@ -391,15 +392,18 @@ export default function ProGoalSetupScreen({ navigation }) {
  * it never rests on colour alone, and the chosen card uses the one shared selected grammar
  * (SemiBold label, a tick, an ink edge).
  */
-function ApproachOption({ approach, detail, active, suggested, onPress, theme }) {
-  const choice = selectedChoice(theme, active, { horizontal: redesignTokens.space.lg, vertical: redesignTokens.space.lg });
+function ApproachOption({ approach, detail, active, suggested, onPress, theme, first = false }) {
+  // Design round 4 (2026-12-20, Z-010): the three approaches are rows of the one panel they sit in, split by its
+  // hairlines (they were outlined cards inside the panel, a panel in a panel). The chosen one still carries the
+  // SemiBold label and the tick, neither of them a colour.
+  const choice = selectedChoice(theme, active, {});
   return (
     <Press
       label={`${approach.label}, ${approach.range}${suggested ? ', suggested' : ''}`}
       accessibilityRole="radio"
       accessibilityState={{ checked: active }}
       onPress={onPress}
-      style={[styles.option, choice.box]}
+      style={[styles.option, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel }]}
     >
       <View style={styles.optionBody}>
         <Type role={choice.labelRole}>{approach.label}</Type>
@@ -425,8 +429,8 @@ const styles = StyleSheet.create({
   afterDropdown: { marginTop: 0 },
   rowsPanel: { marginTop: 0 },
   sectionSub: { marginBottom: S.sm },
-  options: { gap: S.sm },
-  option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md },
+  options: { gap: 0 },
+  option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md, paddingVertical: S.md },
   optionBody: { flex: 1, minWidth: 0, gap: S.xs },
   optionDetail: { marginTop: S.xs },
   noteCard: { marginTop: S.xl, gap: S.sm },

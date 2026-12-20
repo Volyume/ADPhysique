@@ -35,7 +35,9 @@ const FATIGUE_SCALE_MAX = 5;
  * screen under the ratings (D214 Q3 = A); the Consistency screen still draws
  * it until its own lane removes it.
  */
-export default function FatigueTrendCard({ sessions }) {
+// `bare` (design round 4, 2026-12-20, X-013): the chart and its lines without the heading and panel, for a row that
+// opens in place in the Recovery screen's "More about your recovery" panel.
+export default function FatigueTrendCard({ sessions, bare = false }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
@@ -54,6 +56,31 @@ export default function FatigueTrendCard({ sessions }) {
     };
   });
 
+  const body = (
+    <>
+      <View style={styles.chartWrap}>
+        <SvgBarSparkline
+          data={data}
+          maxValue={FATIGUE_SCALE_MAX}
+          // The chart is exactly as wide as its bars, so the first bar starts on the text edge.
+          width={Math.max(1, data.length) * 22 + Math.max(0, data.length - 1) * 8}
+          height={64}
+          barWidth={22}
+          barGap={8}
+          accessibilityLabel={`Fatigue trend, oldest to newest: ${data
+            .map(d => `${d.label || 'session'} level ${d.value} of ${FATIGUE_SCALE_MAX}`)
+            .join(', ')}`}
+        />
+      </View>
+      {/* Permanent scale caption, a plain caption and no "Got it" button
+          (D214, CS-10: the dismiss had no handler, so it was a dead
+          control). O23: the scale must stay visible, not exist only in the
+          screen-reader label. */}
+      <Text style={live.scaleCaption}>Self-rated fatigue after each session, 1 (fresh) to 5 (exhausted).</Text>
+      <Text style={live.coachLine}>{lastTwoSessionsLine(sessions)}</Text>
+    </>
+  );
+  if (bare) return <View style={styles.card}>{body}</View>;
   return (
     // Design pass round 2 (2026-12-19): a section like every other on the screen, the one heading
     // (SectionHeader) over the one panel (Card, radius 12, inset 16). It was its own card style,
@@ -61,26 +88,7 @@ export default function FatigueTrendCard({ sessions }) {
     <View style={styles.section}>
       <SectionHeader title="Fatigue trend" />
       <Card style={styles.card}>
-        <View style={styles.chartWrap}>
-          <SvgBarSparkline
-            data={data}
-            maxValue={FATIGUE_SCALE_MAX}
-            // The chart is exactly as wide as its bars, so the first bar starts on the text edge.
-            width={Math.max(1, data.length) * 22 + Math.max(0, data.length - 1) * 8}
-            height={64}
-            barWidth={22}
-            barGap={8}
-            accessibilityLabel={`Fatigue trend, oldest to newest: ${data
-              .map(d => `${d.label || 'session'} level ${d.value} of ${FATIGUE_SCALE_MAX}`)
-              .join(', ')}`}
-          />
-        </View>
-        {/* Permanent scale caption, a plain caption and no "Got it" button
-            (D214, CS-10: the dismiss had no handler, so it was a dead
-            control). O23: the scale must stay visible, not exist only in the
-            screen-reader label. */}
-        <Text style={live.scaleCaption}>Self-rated fatigue after each session, 1 (fresh) to 5 (exhausted).</Text>
-        <Text style={live.coachLine}>{lastTwoSessionsLine(sessions)}</Text>
+        {body}
       </Card>
     </View>
   );

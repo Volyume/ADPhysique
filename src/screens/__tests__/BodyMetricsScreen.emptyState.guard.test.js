@@ -82,8 +82,8 @@ describe('BodyMetricsScreen failed reads (item 11)', () => {
 describe('BodyMetricsScreen share control', () => {
   // RE-PINNED (layout, design audit r8 V-072): the share action is the Recomposition heading's own link (the kit
   // SectionHeader link), no longer a button floating under the panel. Still no local pill.
-  test('the recomposition share action is the heading link, not a local pill (LOC-867)', () => {
-    expect(source).toMatch(/title="Recomposition"[\s\S]*?linkLabel=\{shareParams \? 'Create share image' : undefined\}/);
+  test('the recomposition share action is the panel\'s last NavRow, not a local pill (LOC-867; RE-PINNED 2026-12-20, design round 4 X-027)', () => {
+    expect(source).toMatch(/title="Recomposition"[\s\S]*?\{shareParams \? \(\s*<NavRow[^>]*label="Create share image"/);
     expect(source).not.toMatch(/shareRow|shareText/);
   });
 

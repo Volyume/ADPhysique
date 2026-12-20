@@ -234,16 +234,16 @@ export default function MealSection({
         <View style={styles.titleBlock}>
           <Type role="label" accessibilityRole="header">{slot.label}</Type>
           {detailLine ? (
-            <Type
-              role="detail"
-              tone="muted"
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              style={styles.detail}
+            // Design round 4 (2026-12-20, Z-014): the totals are one line and "Includes ..." is its own line under them
+            // (it was the tail of the same line, cut to "Includes..." at 360). Read as one sentence.
+            <View
+              accessible
+              style={styles.detailBlock}
               accessibilityLabel={`${oldNames.length ? `Includes ${oldNames.join(' and ')}. ` : ''}${subtotalText ? `${spokenEnergy(slotKcal, energyUnit)}, ${formatNumber(slotProtein)} ${plural(slotProtein, 'gram')} of protein` : ''}`.trim()}
             >
-              {detailLine}
-            </Type>
+              {subtotalText ? <Type role="detail" tone="muted" numberOfLines={1} style={styles.detail}>{subtotalText}</Type> : null}
+              {oldNames.length ? <Type role="detail" tone="muted" style={styles.detail}>{`Includes ${oldNames.join(' and ')}`}</Type> : null}
+            </View>
           ) : null}
         </View>
         {/* E10 read-only lapse views: no add affordances on a view-only diary.
@@ -373,7 +373,8 @@ const styles = StyleSheet.create({
   headerOneLine: { flexWrap: 'nowrap' },
   titleBlock: { flexShrink: 1, minWidth: 0, paddingVertical: pv.space.sm },
   // Tabular figures for the meal's kcal and protein totals (D230 4.3, pinned by numerals.p107.guard.test.js).
-  detail: { marginTop: pv.space.xs / 2, fontVariant: ['tabular-nums'] },
+  detailBlock: { marginTop: pv.space.xs / 2 },
+  detail: { fontVariant: ['tabular-nums'] },
   // Design audit 2026-12-19 (#18): "+ Add" ends on the visible edge of the food rows' chevrons (the chevron glyph's
   // stroke stops 9/24 of its box short of the box's right side), not 6 px past it.
   addFood: { flexShrink: 0, minHeight: pv.hit.min, marginRight: Math.round((pv.iconRole.inline * 9) / 24) },

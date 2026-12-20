@@ -2041,7 +2041,7 @@ const styles = StyleSheet.create({
   weightLabel: { flexBasis: '100%' },
   // The two per-ingredient chips and the day-wide chips share one width, so Raw and Cooked sit even.
   weightChip: { minWidth: 96, justifyContent: 'center' },
-  hint: { paddingHorizontal: 0, paddingTop: S.sm, paddingBottom: 0 },
+  hint: { paddingHorizontal: 0, paddingTop: S.sm, paddingBottom: S.md },
   prefsToggle: { flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 48 },
   prefRow: { gap: S.xs },
   prefOpts: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },

@@ -41,6 +41,12 @@ jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 // require time in this suite's node env. Same fix HomeScreen's own
 // recovery test (HomeScreen.recoveryRecommendation.test.js) already
 // uses for the identical chain.
+// 2026-12-20: NavRow (design round 4) pulls lib/haptics, which imports expo-haptics (native EventEmitter, absent under jest).
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
   scheduleNotificationAsync: jest.fn(() => Promise.resolve('id')),
@@ -127,7 +133,7 @@ const ROW_LABELS = ['Soreness before sessions', 'Fatigue after sessions', 'Joint
 // dot on screen). The tests still say each row as one sentence, so the pair is joined here with the old separator.
 const RATING_NAMES = ['Soreness before sessions', 'Fatigue after sessions', 'Joint discomfort after sessions'];
 function texts(tree) {
-  const raw = tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
+  const raw = tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join('').replace(/\u2011/g, '-') /* 2026-12-20: holdCheckIn draws U+2011 */);
   const out = [];
   for (let i = 0; i < raw.length; i++) {
     if (RATING_NAMES.includes(raw[i]) && i + 1 < raw.length) { out.push(`${raw[i]} · ${raw[i + 1]}`); i += 1; } else out.push(raw[i]);

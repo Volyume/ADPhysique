@@ -836,7 +836,7 @@ export default function VolumeHeatmapScreen({ route }) {
         {/* Sets a week: the trend card. The chips name the window, and a chip
             reloads only this card. */}
         {trainedMuscles.length > 0 && (
-          <View style={styles.section}>
+          <View style={styles.trendSection}>
             <SectionLabel variant="title" heading>{`Sets a week, last ${trendWeeks} weeks`}</SectionLabel>
             <SegmentedControl
               options={VOLUME_WINDOWS.map((w) => ({ value: w.key, label: w.label, accessibilityLabel: `volume trend window: ${w.label}` }))}
@@ -1023,6 +1023,8 @@ const styles = StyleSheet.create({
   rowHeadStacked: { flexDirection: 'column', alignItems: 'flex-start', flexWrap: 'nowrap' },
   muscleName: { flexShrink: 1 },
   section: { gap: S.sm },
+  // Design round 4 (2026-12-20, Z-017): 12 from the heading to the window chips (it was 8).
+  trendSection: { gap: S.md },
 });
 
 // CP-10: the one light palette follows the live theme, so the colours read from the hook are

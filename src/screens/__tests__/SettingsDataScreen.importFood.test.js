@@ -119,7 +119,8 @@ describe('the row', () => {
     const r = row(tree, 'Import food history');
     // Wave 4 review, item 10b: MyFitnessPal emails a zip, so the row says to
     // unzip it and which file inside to choose; true for Cronometer too.
-    expect(r.props.sub).toBe('Bring your diary over from MyFitnessPal or Cronometer. MyFitnessPal emails a zip file. Unzip it, then choose the file whose name starts with Nutrition-Summary.');
+    // Re-pinned 2026-12-20 (design round 4, Z-021): the row was four lines; the refusal below still names the Nutrition-Summary file.
+    expect(r.props.sub).toBe('From MyFitnessPal or Cronometer. Unzip a MyFitnessPal file first.');
     expect(r.props.icon).toBe('restaurant-outline');
     expect(typeof r.props.onPress).toBe('function');
     expect(r.props.showArrow).not.toBe(false);

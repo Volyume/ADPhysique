@@ -155,7 +155,7 @@ export default function ManageRecordsScreen() {
   return (
     <SettingsPage title="Manage records">
       {!all && exerciseName ? <Type role="eyebrow" tone="muted" style={{ marginBottom: pv.space.sm }}>{exerciseName}</Type> : null}
-      <Panel tint={floor > 0} testID="volyume-manage-baseline">
+      <Panel testID="volyume-manage-baseline">
         <Type role="labelStrong">{loaded ? baseline : 'Loading'}</Type>
         <Type role="detail" style={{ marginTop: 2 }}>Your workout history is never deleted by a reset.</Type>
         {underAllOnly ? (
@@ -222,7 +222,7 @@ export default function ManageRecordsScreen() {
           button={all ? 'Reset all records' : 'Reset records'}
           onPress={confirmReset}
           testID="volyume-manage-reset"
-          variant="destructive"
+          variant="destructiveOutline"
           first
           last
         />

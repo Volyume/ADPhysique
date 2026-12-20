@@ -65,7 +65,8 @@ const U = { id: 'u-first-run', email: 'a@b.co', isLocal: false };
 
 function collectText(node, out = []) {
   if (node == null) return out;
-  if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return out; }
+  // 2026-12-20: holdCheckIn draws U+2011 in "check-in"; read it as '-'.
+  if (typeof node === 'string' || typeof node === 'number') { out.push(String(node).replace(/\u2011/g, '-')); return out; }
   if (Array.isArray(node)) { node.forEach((n) => collectText(n, out)); return out; }
   if (node.children) collectText(node.children, out);
   return out;

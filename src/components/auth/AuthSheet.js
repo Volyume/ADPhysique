@@ -429,6 +429,18 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
           </Text>
         </View>
 
+        {/* Design round 4 (2026-12-20, Z-025): the notice is read BEFORE the buttons that create the account, not after them. */}
+        {/* Member email notice (founder 2026-10-17): information at account
+            creation, not a checkbox and not a consent. Create-account mode
+            only, which is where Apple, Google and email sign-up all sit.
+            It lives here, never on the Article 9 health consent screen or
+            attached to its action. */}
+        {emailMode === 'signup' ? (
+          <Text style={[styles.emailNotice, live.emailNotice]} testID="member-email-signup-notice">
+            {MEMBER_EMAIL_SIGNUP_NOTICE}
+          </Text>
+        ) : null}
+
         {/* Provider sign-in: Apple and Google on both platforms. Hidden while the email form
             is open in create-account mode; the sheet then holds the form. */}
         {!(emailMode === 'signup' && emailFormOpen) ? (
@@ -537,9 +549,10 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             </>
           ) : null}
           {/* F-026: Apple and Google lead, so while the fields are closed this entry
-              button is the quieter secondary one. Once the fields are open it is the
+              button is the quietest of the three (design round 4, X-043: Google is the outline, email the text one, so the three
+              doors are not two identical outlines). Once the fields are open it is the
               sheet's one main button (F-449) and submits them, so the sheet never shows two. */}
-          <Button variant={fieldsOpen ? 'emphatic' : 'secondary'}
+          <Button variant={fieldsOpen ? 'emphatic' : 'tertiary'}
             labelScaleCap={ACCOUNT_LABEL_CAP}
             icon={fieldsOpen ? undefined : 'mail-outline'}
             title={fieldsOpen ? (emailMode === 'signup' ? 'Create account' : 'Sign in') : 'Continue with email'}
@@ -572,17 +585,6 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             onPress={() => switchEmailMode(emailMode === 'signup' ? 'signin' : 'signup')}
           />
         </View>
-
-        {/* Member email notice (founder 2026-10-17): information at account
-            creation, not a checkbox and not a consent. Create-account mode
-            only, which is where Apple, Google and email sign-up all sit.
-            It lives here, never on the Article 9 health consent screen or
-            attached to its action. */}
-        {emailMode === 'signup' ? (
-          <Text style={[styles.emailNotice, live.emailNotice]} testID="member-email-signup-notice">
-            {MEMBER_EMAIL_SIGNUP_NOTICE}
-          </Text>
-        ) : null}
 
         {/* The one legal document the app carries in-app. Terms of use has
             no page of its own yet, so it is not linked. */}

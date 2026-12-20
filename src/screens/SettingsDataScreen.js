@@ -531,7 +531,7 @@ export default function SettingsDataScreen({ navigation }) {
           // Wave 4 review, item 10b: MyFitnessPal emails a zip, which the
           // picker cannot open, so the row says what to do first. Cronometer's
           // servings export is a plain CSV.
-          sub="Bring your diary over from MyFitnessPal or Cronometer. MyFitnessPal emails a zip file. Unzip it, then choose the file whose name starts with Nutrition-Summary."
+          sub="From MyFitnessPal or Cronometer. Unzip a MyFitnessPal file first."
           onPress={importing ? null : handleImportFood}
           showArrow={!importing}
         />
@@ -556,11 +556,11 @@ export default function SettingsDataScreen({ navigation }) {
           sub="Automatic safety copies from before each app update"
           onPress={() => navigation.navigate('Snapshots')}
         />
-        {/* Design audit r13 R6: the note about backups is the Backup panel's last row, not a paragraph under the page. */}
-        <Type role="detail" tone="muted" style={localStyles.backupNote}>
-          Export your workout sets, back up your data with your photos and videos to a folder you choose, or restore an earlier copy any time. Photo image files stay on this device unless you share or export them yourself.
-        </Type>
       </View>
+      {/* Design round 4 (2026-12-20, Z-021): the note about backups is a footnote under the Backup panel, not a five-line last row inside it. */}
+      <Type role="detail" tone="muted" style={localStyles.backupNote}>
+        Export your workout sets, back up your data with your photos and videos to a folder you choose, or restore an earlier copy any time. Photo image files stay on this device unless you share or export them yourself.
+      </Type>
       <SectionHeader title="Export" />
       <View style={[styles.section, live.section]}>
         <SettingRow
@@ -660,7 +660,7 @@ export default function SettingsDataScreen({ navigation }) {
 // pattern (a title and a sub above one segment of chips). Frozen styles here,
 // live colour and type mirrors built in the component from the live theme.
 const localStyles = StyleSheet.create({
-  backupNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  backupNote: { paddingTop: spacing.sm },
   // Design audit 2026-12-19 (round 2): four chips in one row were 78 wide, so the chosen one's tick broke "7 days"
   // and "Until deleted" onto two lines; they sit two to a line, equal widths, at the chip row's 8 gap.
   segment: {

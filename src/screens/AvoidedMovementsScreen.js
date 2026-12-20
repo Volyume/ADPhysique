@@ -154,14 +154,13 @@ export default function AvoidedMovementsScreen({ navigation }) {
             <Skeleton height={64} radius={radius.lg} />
           </>
         ) : rows.length === 0 ? (
-          // QuietEmpty draws its own 12 dp on top, so the panel gives 4 and the words sit 16 in on every side.
-          <Card padding="none" style={styles.emptyPanel}>
-            <QuietEmpty
-              icon="shield-checkmark-outline"
-              title="Nothing avoided"
-              text="Movements you choose to leave out show up here, and you can allow them again any time."
-            />
-          </Card>
+          // QuietEmpty is itself the panel (radius 12, inset 16); an outer Card put the words 20 in (design round 4, Z-009).
+          <QuietEmpty
+            style={styles.emptyPanel}
+            icon="shield-checkmark-outline"
+            title="Nothing avoided"
+            text="Movements you choose to leave out show up here, and you can allow them again any time."
+          />
         ) : (
           /* Restyle 2026-09-02: each avoided movement was its own bordered
              Card, so the screen read as a stack of loose boxes rather than
@@ -247,7 +246,7 @@ const styles = StyleSheet.create({
   list: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
   crossLane: { paddingTop: spacing.xl },
   crossLaneText: { flex: 1 },
-  emptyPanel: { padding: spacing.xs },
+  emptyPanel: { marginTop: 0 },
   crossLaneRow: {
     // The row is a real control (it routes to Injuries and limitations): floored at the 48 dp touch target.
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

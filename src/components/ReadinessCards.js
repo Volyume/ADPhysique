@@ -60,6 +60,7 @@ import MuscleRecoveryList, { buildMuscleSessionSplits } from './MuscleRecoveryLi
 import NextInPlanCard from './NextInPlanCard';
 import RecoveryLearningCard from './RecoveryLearningCard';
 import FatigueTrendCard from './FatigueTrendCard';
+import CollapsibleSection from './CollapsibleSection';
 import { SkeletonCard } from './Skeleton';
 import { computeRecoveryEMAs } from '../lib/recoveryEMA';
 import { muscleDisplayName } from '../lib/algorithms';
@@ -469,7 +470,7 @@ export function checkinSummaryLine(checkin, nowMs = Date.now()) {
 // weekly volume review door lands there while this component stays
 // navigation-agnostic (it draws the node, it never navigates).
 export default function ReadinessCards({
-  userId, onRateLastSession, sections = 'all', scrollRef = null, afterByMuscle = null,
+  userId, onRateLastSession, sections = 'all', scrollRef = null, afterByMuscle = null, speedControl = null,
 }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
@@ -514,6 +515,9 @@ export default function ReadinessCards({
   // The muscle chosen on the figure or by a row tap; its breakdown is open
   // when it has a row (D201 addendum 9).
   const [selectedMuscle, setSelectedMuscle] = useState(null);
+  // Design round 4 (2026-12-20, X-013): which rows of the Recovery screen's "More about your recovery" panel are open.
+  const [moreOpen, setMoreOpen] = useState({});
+  const toggleMore = (key) => setMoreOpen((prev) => ({ ...prev, [key]: !prev[key] }));
   // D201: recommendNextWorkout's result (per-session readiness and the plan's
   // next session; D219: no recommendation), or null when there is no active
   // block, no outstanding session to describe, or the read failed.
@@ -873,6 +877,68 @@ export default function ReadinessCards({
   // sit at the bottom, below Recovery by muscle (founder, 2026-09-26: "Move
   // the ratings thing down below the recovery by muscle to the bottom"); the
   // old single block ('all') keeps them first, where they always were.
+  // Design round 4 (2026-12-20, X-013): the ratings' own lines, drawn inside the panel of 'all' and inside the
+  // "Your ratings" row of the Recovery screen's "More about your recovery" panel.
+  const ratingsBody = (
+    <>
+      {ratingsFailed ? (
+        <Text style={live.stateText}>Couldn't load your ratings just now.</Text>
+      ) : (
+        <View style={styles.ratingList}>
+          {ratingRows.map((r) => {
+            // Design round 2 (2026-12-19, W-014): the name on one line and its reading on the next, so a long
+            // reading never wraps mid-phrase ("(1.4 of / 3)"). The spoken line stays the one sentence.
+            const [name, ...rest] = ratingText(r).split(' · ');
+            return (
+              <View key={r.key} accessible accessibilityLabel={ratingText(r)}>
+                <Type role="label">{name}</Type>
+                {rest.length ? <Type role="detail" tone="muted">{rest.join(' · ')}</Type> : null}
+              </View>
+            );
+          })}
+        </View>
+      )}
+      {/* P3(a) (F3, D200-2): present only while at least one rating is
+          still short of MIN_RATED_SESSIONS -- names the two inputs and
+          when they start counting, so a missing figure is never
+          unexplained. */}
+      {!ratingsFailed && gaugesIncomplete && (
+        <Text style={live.captionText}>
+          These read the soreness you report before a session and the fatigue and joint discomfort you rate after it. They appear after two rated sessions in the last two weeks.
+        </Text>
+      )}
+      {!ratingsFailed && anyRatingShown && (
+        <Text style={live.captionText}>Averages of your rated sessions in the last two weeks, the most recent counting most.</Text>
+      )}
+
+      {/* P3(a): a one-tap path to the latest completed session's
+          summary, rating mode. Absent once that session carries both
+          post-session ratings (rateSessionParams is then null),
+          independent of gaugesIncomplete above (T2's own test (b)). */}
+      {rateSessionParams && (
+        <Button
+          title="Rate your last session"
+          variant="secondary"
+          size="sm"
+          onPress={() => onRateLastSession?.(rateSessionParams)}
+          accessibilityLabel="Rate your last session"
+        />
+      )}
+
+      {/* P3(b): the latest weekly check-in's own signals, read
+          independently of the trend-insight sentence below, and printed
+          only while the check-in is within 14 days (D214, RC-16). */}
+      {checkinValuesLine ? (
+        <>
+          <View style={[styles.recoveryDivider, live.recoveryDivider]} />
+          <View>
+            <Text style={live.checkinTitle}>From your weekly check-in</Text>
+            <Text style={live.checkinValues}>{checkinValuesLine}</Text>
+          </View>
+        </>
+      ) : null}
+    </>
+  );
   const ratingsBlock = (
     <>
       {/* Design pass round 2 (2026-12-19): the one section heading (SectionHeader, the face "Recovery
@@ -883,68 +949,54 @@ export default function ReadinessCards({
           info={<InfoTooltip text={RATINGS_NOTE} />}
         />
         <Card style={styles.recoveryCard}>
-          {ratingsFailed ? (
-            <Text style={live.stateText}>Couldn't load your ratings just now.</Text>
-          ) : (
-            <View style={styles.ratingList}>
-              {ratingRows.map((r) => {
-                // Design round 2 (2026-12-19, W-014): the name on one line and its reading on the next, so a long
-                // reading never wraps mid-phrase ("(1.4 of / 3)"). The spoken line stays the one sentence.
-                const [name, ...rest] = ratingText(r).split(' · ');
-                return (
-                  <View key={r.key} accessible accessibilityLabel={ratingText(r)}>
-                    <Type role="label">{name}</Type>
-                    {rest.length ? <Type role="detail" tone="muted">{rest.join(' · ')}</Type> : null}
-                  </View>
-                );
-              })}
-            </View>
-          )}
-          {/* P3(a) (F3, D200-2): present only while at least one rating is
-              still short of MIN_RATED_SESSIONS -- names the two inputs and
-              when they start counting, so a missing figure is never
-              unexplained. */}
-          {!ratingsFailed && gaugesIncomplete && (
-            <Text style={live.captionText}>
-              These read the soreness you report before a session and the fatigue and joint discomfort you rate after it. They appear after two rated sessions in the last two weeks.
-            </Text>
-          )}
-          {!ratingsFailed && anyRatingShown && (
-            <Text style={live.captionText}>Averages of your rated sessions in the last two weeks, the most recent counting most.</Text>
-          )}
-
-          {/* P3(a): a one-tap path to the latest completed session's
-              summary, rating mode. Absent once that session carries both
-              post-session ratings (rateSessionParams is then null),
-              independent of gaugesIncomplete above (T2's own test (b)). */}
-          {rateSessionParams && (
-            <Button
-              title="Rate your last session"
-              variant="secondary"
-              size="sm"
-              onPress={() => onRateLastSession?.(rateSessionParams)}
-              accessibilityLabel="Rate your last session"
-            />
-          )}
-
-          {/* P3(b): the latest weekly check-in's own signals, read
-              independently of the trend-insight sentence below, and printed
-              only while the check-in is within 14 days (D214, RC-16). */}
-          {checkinValuesLine ? (
-            <>
-              <View style={[styles.recoveryDivider, live.recoveryDivider]} />
-              <View>
-                <Text style={live.checkinTitle}>From your weekly check-in</Text>
-                <Text style={live.checkinValues}>{checkinValuesLine}</Text>
-              </View>
-            </>
-          ) : null}
+          {ratingsBody}
         </Card>
       </View>
-      {/* D214 Q3 = A: the fatigue-trend bars moved here from Consistency,
-          under the ratings they chart. */}
-      {sections === 'recovery' ? <FatigueTrendCard sessions={fatigueSessions} /> : null}
     </>
+  );
+
+  // Design round 4 (2026-12-20, X-013): speed, ratings and fatigue trend were three full sections (about 1,000 px) under
+  // the muscle list. They are rows of ONE panel now and open in place; nothing is removed.
+  const moreRows = [
+    !muscleRecoveryFailed && muscleRecovery ? { key: 'map', title: 'Body map' } : null,
+    muscleRecovery?.personal ? { key: 'speed', title: 'Your recovery speed' } : null,
+    { key: 'ratings', title: 'Your ratings' },
+    fatigueSessions.length >= 2 ? { key: 'trend', title: 'Fatigue trend' } : null,
+  ].filter(Boolean);
+  const moreBlock = (
+    <View testID="recovery-more-panel" style={styles.block}>
+      <SectionHeader title="More about your recovery" />
+      <Card>
+        {moreRows.map((row, i) => (
+          <CollapsibleSection key={row.key} title={row.title} first={i === 0} inPanel open={!!moreOpen[row.key]} onToggle={() => toggleMore(row.key)}>
+            {row.key === 'speed' ? (
+              <>
+                <RecoveryLearningCard personal={muscleRecovery.personal} bare />
+                {speedControl}
+              </>
+            ) : null}
+            {row.key === 'ratings' ? (
+              <View style={styles.recoveryCard}>
+                {ratingsBody}
+                <View style={styles.captionRow}>
+                  <Type role="detail" tone="muted" style={styles.captionText}>How these are rated</Type>
+                  <InfoTooltip text={RATINGS_NOTE} />
+                </View>
+              </View>
+            ) : null}
+            {row.key === 'map' ? (
+              <BodyDiagramHeatmap
+                bare
+                recoveryByMuscle={muscleRecovery.map}
+                selectedMuscle={selectedMuscle}
+                onMuscleTap={handleFigureTap}
+              />
+            ) : null}
+            {row.key === 'trend' ? <FatigueTrendCard sessions={fatigueSessions} bare /> : null}
+          </CollapsibleSection>
+        ))}
+      </Card>
+    </View>
   );
 
   const slots = !loaded && sections !== 'milestone';
@@ -1022,11 +1074,13 @@ export default function ReadinessCards({
               </View>
               {muscleRecoveryFailed ? null : (
                 <>
-                  <BodyDiagramHeatmap
-                    recoveryByMuscle={muscleRecovery.map}
-                    selectedMuscle={selectedMuscle}
-                    onMuscleTap={handleFigureTap}
-                  />
+                  {sections !== 'recovery' ? (
+                    <BodyDiagramHeatmap
+                      recoveryByMuscle={muscleRecovery.map}
+                      selectedMuscle={selectedMuscle}
+                      onMuscleTap={handleFigureTap}
+                    />
+                  ) : null}
                   <MuscleRecoveryList
                     rows={muscleRecoveryRows}
                     nowMs={muscleRecoveryNowMs}
@@ -1058,9 +1112,11 @@ export default function ReadinessCards({
             moves (RecoveryLearningCard). Present whenever the loader
             returned a reading, including the "still learning" states, and
             absent with the section above when the read failed. */}
-        {slots ? <SkeletonCard height={150} /> : muscleRecovery?.personal ? <RecoveryLearningCard personal={muscleRecovery.personal} /> : null}
+        {sections !== 'recovery' ? (slots ? <SkeletonCard height={150} /> : muscleRecovery?.personal ? <RecoveryLearningCard personal={muscleRecovery.personal} /> : null) : null}
 
-        {sections === 'recovery' && (slots ? <SkeletonCard height={190} /> : ratingsBlock)}
+        {/* Design round 4 (2026-12-20, X-013): on the Recovery screen the speed, the ratings and the fatigue trend are
+            rows of one panel (moreBlock above), each opening in place. */}
+        {sections === 'recovery' && (slots ? <SkeletonCard height={190} /> : moreBlock)}
 
         {recoveryTrendInsight && !slots && (
           <Card style={styles.trendInsightCard}>

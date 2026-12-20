@@ -110,14 +110,14 @@ const ENERGY_OPTIONS = scalePickerOptions([
 const STRESS_OPTIONS = scalePickerOptions([
   { value: 1, label: 'Low' },
   { value: 2, label: 'Mild' },
-  { value: 3, label: 'Moderate' },
+  { value: 3, label: 'Moderate', short: 'Medium' },
   { value: 4, label: 'High' },
   { value: 5, label: 'Very high' },
 ]);
 const SORENESS_OPTIONS = scalePickerOptions([
   { value: 1, label: 'None' },
   { value: 2, label: 'Mild' },
-  { value: 3, label: 'Moderate' },
+  { value: 3, label: 'Moderate', short: 'Medium' },
   { value: 4, label: 'High' },
   { value: 5, label: 'Very high' },
 ]);

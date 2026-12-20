@@ -25,8 +25,9 @@ const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n
 
 describe('nothing on the summary clips or caps its text', () => {
   test.each(FILES.map((f) => [f]))('%s has no numberOfLines and no fixed text height', (file) => {
-    // The only numberOfLines is the multiline notes field's own 3-line starting size (an input, not a cap).
-    const src = code(read(file)).replace('numberOfLines={3}', '');
+    // The only numberOfLines is the multiline notes field's own starting size (an input, not a cap). Re-pinned 2026-12-20
+    // (design round 4, X-004): the starting size is 2 lines now that the example is one short line.
+    const src = code(read(file)).replace('numberOfLines={2}', '');
     expect(src).not.toMatch(/numberOfLines=/);
     expect(src).not.toMatch(/adjustsFontSizeToFit/);
     // A fixed height may only be a 1-token dot or a skeleton block, never a row or a line of text.

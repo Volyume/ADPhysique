@@ -194,7 +194,10 @@ describe('FoodInsightsScreen — protein-consistency headline (ULTIMATE-NUT-04)'
     const text = await mountWith([rollup(days[0], true)]);
     expect(text).not.toContain('You hit your protein on');
     expect(text).not.toMatch(/\b\d\/\d\b/); // no raw "0/1" fraction anywhere
-    expect(text).toContain('You have logged 1 day so far. This fills in once there are a few days to read a pattern from.');
+    // RE-POINTED 2026-12-20 (design round 4, X-026): the empty "Macro balance" panel is not drawn on a day or two; the
+    // "What the week shows" panel at the top says the figures are not enough yet.
+    expect(text).not.toContain('Macro balance');
+    expect(text).toContain('You have logged 1 of the last 7 days.');
   });
 
   test('four logged days is enough: the hit count and the rows come back', async () => {

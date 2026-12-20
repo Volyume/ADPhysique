@@ -457,6 +457,8 @@ export default function BodyDiagramHeatmap({
   // it through volumeByMuscle ({ [muscle]: { color } }).
   compact = false,
   compactLabel = null,
+  // Design round 4 (2026-12-20, X-013): the figure drawn inside a panel row that already is the panel (no panel of its own).
+  bare = false,
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
@@ -528,7 +530,7 @@ export default function BodyDiagramHeatmap({
   }
 
   return (
-    <View style={[styles.container, live.container]}>
+    <View style={bare ? styles.bareContainer : [styles.container, live.container]}>
       <View style={styles.figureBox}>
         {/* AX-04: the SVG is one labelled summary image for assistive tech --
             see diagramSummaryLabel() above. Matches the existing
@@ -570,10 +572,11 @@ export default function BodyDiagramHeatmap({
         {recoveryByMuscle ? (
           <LegendRow items={recoveryLegendItems(t.colors)} />
         ) : neutralVolume ? (
-          <LegendRow items={neutralVolumeLegendItems(t.colors)} />
+          <LegendRow items={neutralVolumeLegendItems(t.colors)} columns={3} />
         ) : (
           <LegendRow
             items={volumeLegendItems(t.colors)}
+            columns={3}
             trailing={<InfoTooltip text={GLOSSARY.volumeHeatmapBands} size={14} />}
           />
         )}
@@ -613,6 +616,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
+  bareContainer: { gap: spacing.md },
   // The figure never grows past its drawing's own width, so the labels under
   // it stay centred under each view on a wide screen too.
   figureBox: {

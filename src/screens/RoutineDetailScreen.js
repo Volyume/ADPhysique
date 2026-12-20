@@ -11,7 +11,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, fontSize, spacing, radius, type, withAlpha, circle, iconSize, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
@@ -191,8 +190,6 @@ function MuscleTagRow({ exercises }) {
 }
 
 export default function RoutineDetailScreen({ navigation, route }) {
-  // Round 3 (N-009): at large text the one-line notes under an exercise wrap whole instead of ending in an ellipsis.
-  const largeText = useStackAtLargeText();
   const rowMenuRef = useRef(null);
   const toast = useToast();
   const { routineId } = route.params || {};
@@ -1502,7 +1499,8 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   // engine reason.
                   const chosen = explainSelection(routineExercise.selectionReason);
                   const why = chosen ?? getExerciseWhyThis(exercise.name, exercise.subregion);
-                  return why ? <Type role="detail" tone="muted" numberOfLines={largeText ? undefined : 1} style={styles.exerciseWhy}>{why}</Type> : null;
+                  // Design round 4 (2026-12-20, X-018): the reason is read in full, wrapped, never cut to "works the whole...".
+                  return why ? <Type role="detail" tone="muted" style={styles.exerciseWhy}>{why}</Type> : null;
                 })()}
                 {/* T2-32 (D112 R5, closes audit T2-32): the plan-view marker
                     for a row conflicted with the user's capability rules.

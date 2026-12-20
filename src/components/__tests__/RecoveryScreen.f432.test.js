@@ -37,6 +37,11 @@ const NOW = new Date(2026, 8, 23, 12, 0, 0).getTime();
 
 const texts = (tree) => tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join('').replace(/ /g, ' '));
 const render = (el) => { let tree; act(() => { tree = create(el); }); return tree; };
+// Design round 4 (2026-12-20, X-013): the card's muscle rows sit behind a "Muscle by muscle" row that opens in place, so a test
+// that reads the rows opens it first.
+const openRows = (tree) => {
+  act(() => { tree.root.findAll((n) => n.props?.accessibilityState?.expanded === false && n.props?.onPress)[0].props.onPress(); });
+};
 
 const MAP = {
   chest: { muscle: 'chest', status: 'recovering', recoveredPercent: 70, readyAtMs: NOW + DAY, lastSessionEndMs: NOW - DAY, basis: 'time_and_volume', contributingSessions: [] },
@@ -68,6 +73,7 @@ describe('F-432 "estimated recovered" is said once on the card', () => {
 
   test('the rendered card shows the heading once and no row repeats the phrase', () => {
     const tree = render(<NextInPlanCard card={card} nowMs={NOW} />);
+    openRows(tree);
     const all = texts(tree);
     expect(all.filter((t) => t === 'Estimated recovered')).toHaveLength(1);
     expect(all.filter((t) => /^estimated recovered/i.test(t) && t !== 'Estimated recovered')).toEqual([]);
@@ -79,6 +85,7 @@ describe('F-432 "estimated recovered" is said once on the card', () => {
 
   test('a name and its figure are one LabelValueRow (they restack at large text, never overlap)', () => {
     const tree = render(<NextInPlanCard card={card} nowMs={NOW} />);
+    openRows(tree);
     const rows = tree.root.findAll((n) => typeof n.type === 'string' && /^Back, now$/.test(n.props?.accessibilityLabel || ''));
     expect(rows.length).toBeGreaterThan(0);
     const src = code(read('components/NextInPlanCard.js'));

@@ -61,7 +61,9 @@ describe('CoachReview: the weekly volume review row on the Recovery screen', () 
     const code = stripComments(CARDS);
     const list = code.indexOf('<MuscleRecoveryList');
     const slot = code.indexOf("{sections === 'recovery' ? afterByMuscle : null}");
-    const speed = code.indexOf('<RecoveryLearningCard personal=');
+    // Re-pointed 2026-12-20 (design round 4, X-013): the recovery speed is a row of the "More about your recovery" panel,
+    // drawn after the slot.
+    const speed = code.indexOf("{sections === 'recovery' && (slots ? <SkeletonCard height={190} /> : moreBlock)}");
     expect(list).toBeGreaterThan(-1);
     expect(slot).toBeGreaterThan(list);
     expect(speed).toBeGreaterThan(slot);

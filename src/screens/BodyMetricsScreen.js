@@ -1279,6 +1279,7 @@ export default function BodyMetricsScreen() {
         <ButtonPair
           equal
           primary={(
+            // sweep-allow disabled-no-reason: Save is disabled only while saving, and its spinner is the reason, in view
             <Button
               title={editing ? 'Save changes' : 'Save'}
               onPress={saveEntry}
@@ -1362,7 +1363,7 @@ export default function BodyMetricsScreen() {
         ) : null}
         {chart.ready ? (
           <>
-            <View style={[styles.chartPanel, { backgroundColor: t.colors.surface }]}>
+            <View style={[styles.chartPanel, { backgroundColor: t.colors.surface }, policy.show.actions && formMode !== 'weight' ? styles.endsInRow : null]}>
               <VolyumeChart
                 data={chart.data}
                 data2={chart.data2}
@@ -1461,7 +1462,7 @@ export default function BodyMetricsScreen() {
           title="Recomposition"
           info={<InfoTooltip text={GLOSSARY.recomposition} size={14} />}
         />
-        <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
+        <View style={[styles.panel, { backgroundColor: t.colors.surface }, shareParams ? styles.endsInRow : null]}>
           {lines.map((line, i) => (
             <Role key={line} role="body" muted={i !== 0}>{line}</Role>
           ))}
@@ -1491,7 +1492,7 @@ export default function BodyMetricsScreen() {
           title="Measurements"
         />
         {has ? (
-          <View style={[styles.historyPanel, { backgroundColor: t.colors.surface }]}>
+          <View style={[styles.historyPanel, { backgroundColor: t.colors.surface }, policy.show.actions && formMode !== 'measure' ? styles.endsInRow : null]}>
             {bodyFat.latest ? readingRow({
               key: 'body_fat',
               first: true,
@@ -1521,7 +1522,7 @@ export default function BodyMetricsScreen() {
             {policy.show.actions && formMode !== 'measure' ? <NavRow inPanel icon="plus" label="Add measurements" chevron={false} onPress={() => openNew('measure')} accessibilityLabel="Add measurements" /> : null}
           </View>
         ) : (
-          <View style={[styles.panel, { backgroundColor: t.colors.surface }]}>
+          <View style={[styles.panel, { backgroundColor: t.colors.surface }, policy.show.actions && formMode !== 'measure' ? styles.endsInRow : null]}>
             <Role role="body" muted>Body fat and tape measurements you add are kept here.</Role>
             {policy.show.actions && formMode !== 'measure' ? <NavRow inPanel icon="plus" label="Add measurements" chevron={false} onPress={() => openNew('measure')} accessibilityLabel="Add measurements" /> : null}
           </View>
@@ -1695,6 +1696,8 @@ const styles = StyleSheet.create({
   // section's body (stats, measurements, maintenance, recomposition), which sat bare on the page.
   chartPanel: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.md },
   panel: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.sm },
+  // Design round 4 (2026-12-20): a panel whose last child is a NavRow (48 dp tall already) takes no bottom inset of its own.
+  endsInRow: { paddingBottom: 0 },
   formPanel: { borderRadius: pv.round.panel, padding: pv.space.lg },
 
   formBody: { gap: spacing.md },

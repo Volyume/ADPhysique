@@ -616,6 +616,19 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
+            {/* Design round 4 (2026-12-20, Z-012): Save is the one primary and ends the form; leaving is the last thing on the
+                screen, in a panel of its own after it (it sat above Save). */}
+            <Button
+              variant="primary"
+              title="Save"
+              disabled={handleBlocksSave}
+              disabledReason={handleBlocksSave ? 'Pick an available username to save' : undefined}
+              loading={busy}
+              onPress={save}
+              accessibilityLabel="Save profile"
+            />
+            <BandGap />
+
             {/* Round 2 (M-021): leaving is a row in a panel, the title in the error ink, the same shape as every other
                 destructive row in the app, not a small filled button beside the full-width Save. */}
             <Band panel>
@@ -632,20 +645,6 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
           </>
         )}
       </ScrollView>
-      {/* Design audit r8 V-134: Save is pinned, so it is on screen however far the form is scrolled. */}
-      {meLoading ? null : (
-        <View style={[styles.footer, { paddingHorizontal: side, backgroundColor: t.colors.background }]}>
-          <Button
-            variant="primary"
-            title="Save"
-            disabled={handleBlocksSave}
-            disabledReason={handleBlocksSave ? 'Pick an available username to save' : undefined}
-            loading={busy}
-            onPress={save}
-            accessibilityLabel="Save profile"
-          />
-        </View>
-      )}
       </PageHeader>
 
       <GymDetailSheet
@@ -669,6 +668,5 @@ const styles = StyleSheet.create({
   presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
   preset: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   noteBody: { paddingBottom: spacing.md, paddingTop: spacing.xs },
-  footer: { paddingTop: spacing.md, paddingBottom: spacing.md },
   removeGym: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
 });

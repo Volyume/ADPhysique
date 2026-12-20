@@ -29,7 +29,18 @@ import { fontFamily } from '../styles/fontFamily';
 // card only ("Upper-body density" is "Upper density"). The full name stays the spoken label and every other surface's name.
 const CARD_TITLES = { upper_density: 'Upper density' };
 // Design round 4 (2026-12-20, Z-007 onboarding cards): "Also known as ..." is not drawn on the card (three lines at most); it stays in the card's spoken label.
-const cardDescription = (d) => String(d).replace(/\s*Also known as [^.]*\.?\s*$/i, '');
+// Design round 4 (2026-12-20, X-047/ArchetypePicker): the full descriptions ran past three lines on the half-width cards and were cut
+// mid-sentence ("with one leg d..."). The card prints these shorter lines (each fits three lines at 360); the spoken label and
+// every other surface keep the full description.
+const CARD_BLURBS = {
+  balanced: 'Every muscle trained evenly. The all-round plan.',
+  v_taper: 'More back and shoulder work for width. One leg day.',
+  x_frame: 'Shoulders, back and legs all at priority.',
+  upper_density: 'Chest and back two or three times a week. One leg day.',
+  powerbuilder: 'Heavy lifts at 3 to 6 reps, with size work around them.',
+  minimalist: 'Each muscle at its weekly minimum, for shorter sessions.',
+};
+const cardDescription = (d, value) => CARD_BLURBS[value] || String(d).replace(/\s*Also known as [^.]*\.?\s*$/i, '');
 const CARD_CHROME = 2 * (spacing.sm + 1);
 
 /**
@@ -82,7 +93,7 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
                 ) : null}
                 <BodyDiagramHeatmap compact volumeByMuscle={paint} />
                 <Text style={[styles.name, live.name]}>{CARD_TITLES[opt.value] || opt.label}</Text>
-                <Text style={[styles.desc, live.desc]} numberOfLines={3} ellipsizeMode="tail">{cardDescription(opt.description)}</Text>
+                <Text style={[styles.desc, live.desc]} numberOfLines={3} ellipsizeMode="tail">{cardDescription(opt.description, opt.value)}</Text>
               </View>
             </PressableCard>
           );

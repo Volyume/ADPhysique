@@ -84,9 +84,10 @@ const STATES = {
   unknown: SAFETY_STATE_UNKNOWN,
 };
 
+// 2026-12-20: Text holds the hyphen in "check-in" with U+2011 (holdCheckIn), so rendered text is read with it as '-'.
 function flattenText(node) {
   if (node == null) return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (typeof node === 'string' || typeof node === 'number') return String(node).replace(/\u2011/g, '-');
   if (Array.isArray(node)) return node.map(flattenText).join('');
   return flattenText(node.children);
 }

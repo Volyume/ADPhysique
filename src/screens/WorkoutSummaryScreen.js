@@ -2648,13 +2648,14 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   inputStyle={styles.notesInput}
                   value={nextTimeNote}
                   onChangeText={setNextTimeNote}
+                  // Design round 4 (2026-12-20, X-004): the example is one short line (it was three lines of placeholder in a 72 dp box).
                   // WAVE-A-FINDINGS.md COPY_DEFECT (:1744): the example hard-coded
                   // kg regardless of the user's chosen unit; same root cause as
                   // the hero-stat fix above, bundled per the change plan.
-                  placeholder={`Anything to remember for next session? e.g. try ${units === 'lbs' ? formatLoad(84, 'lbs') : formatLoad(85, 'kg')}, wider grip, reduce volume`}
+                  placeholder={`Anything to remember? e.g. try ${units === 'lbs' ? formatLoad(84, 'lbs') : formatLoad(85, 'kg')}, wider grip`}
                   placeholderTextColor={t.colors.textMuted}
                   multiline
-                  numberOfLines={3}
+                  numberOfLines={2}
                 />
               </>
             )}
@@ -2947,7 +2948,7 @@ const styles = StyleSheet.create({
   ratingRow: { gap: spacing.xs },
   ratingLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.sm },
   ratingChoices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xs, rowGap: spacing.xs },
-  notesInput: { minHeight: 72, textAlignVertical: 'top' },
+  notesInput: { minHeight: 56, textAlignVertical: 'top' },
   stickyFooter: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: spacing.sm,

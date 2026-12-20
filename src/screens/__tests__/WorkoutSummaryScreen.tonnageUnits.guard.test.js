@@ -35,8 +35,9 @@ describe('WorkoutSummaryScreen "Total lifted" hero respects the store unit (Wave
   });
 
   test('the "next time" note placeholder example branches on units, not a hard-coded 85kg', () => {
+    // RE-POINTED 2026-12-20 (design round 4, X-004): the placeholder is one short line.
     expect(SOURCE).toContain(
-      "placeholder={`Anything to remember for next session? e.g. try ${units === 'lbs' ? formatLoad(84, 'lbs') : formatLoad(85, 'kg')}, wider grip, reduce volume`}"
+      "placeholder={`Anything to remember? e.g. try ${units === 'lbs' ? formatLoad(84, 'lbs') : formatLoad(85, 'kg')}, wider grip`}"
     );
   });
 });

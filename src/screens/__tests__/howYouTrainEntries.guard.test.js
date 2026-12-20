@@ -104,7 +104,8 @@ describe('3. Home: one calm, one-time offer', () => {
     // question ranks second after the full "Set up coaching" card.
     expect(home).toContain('howYouTrain: !initialLoading && hytNothingSetUp && !hytOfferDismissed');
     expect(home).toContain('&& (totalSessions > 0 || welcomeDismissed),');
-    expect(home).toContain("{shownOfferKey === 'howYouTrain' ? (");
+    // Re-pinned 2026-12-20 (design round 4, Z-015): one nudge at a time, so the offer also waits for the Today line to be absent.
+    expect(home).toContain("{shownOfferKey === 'howYouTrain' && !todayLineItem ? (");
   });
   test('"nothing" means no rows at all, history included, so a person who ended things is never re-offered', () => {
     expect(home).toContain('setHytNothingSetUp(!full.unavailable && !full.baseline.length && !full.episodes.length && !full.history.length)');

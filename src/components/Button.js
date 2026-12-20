@@ -23,6 +23,7 @@
  *   tertiary    quiet ghost button, amber label on a faint amber tint, for
  *               compact contextual actions.
  *   destructive solid error fill, light text
+ *   destructiveOutline  the same alarm as an outline in the error ink, for a destructive action inside a panel (Z-008)
  *
  * Sizes: sm | md (default) | lg. `loading` shows an inline spinner and
  * disables the button. `icon` is a leading Ionicons name.
@@ -81,6 +82,7 @@ function buildVariants(c) {
     // white in dark/CVD, while errorFill is the deeper red/magenta that clears
     // the 4.5:1 semibold-label bar (AX-06 launch accessibility audit).
     destructive: { bg: c.errorFill, fg: c.onError, border: 'transparent', iconFg: c.onError },
+    destructiveOutline: { bg: c.surface, fg: c.error, border: c.error, iconFg: c.error },
   };
 }
 
@@ -104,6 +106,9 @@ function buildRedesignVariants(c, quietDisabled = false) {
     outline: outlined,
     tertiary: { bg: 'transparent', fg: c.textPrimary, border: 'transparent', iconFg: c.textPrimary },
     destructive: { bg: c.errorFill, fg: c.onError, border: 'transparent', iconFg: c.onError },
+    // Design round 4 (2026-12-20, Z-008): the destructive action that sits inside a panel is an outline in the error ink, not a
+    // second filled button beside the screen's one primary.
+    destructiveOutline: { bg: c.background, fg: c.error, border: c.error, iconFg: c.error },
   };
 }
 

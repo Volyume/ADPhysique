@@ -300,13 +300,14 @@ export default function ProSetupCompleteScreen({ navigation }) {
           <Text style={[styles.sub, live.sub]}>{receiptLine || "Here's your daily routine."}</Text>
           {/* Design audit 2026-12-19 (round 2): the three statuses are one panel with in-panel hairlines, not three
               floating tiles. */}
+          {/* Design round 4 (2026-12-20, X-047): the three statuses wear the same 36 dp icon tile as the step cards below. */}
           <Card padding="none" style={styles.readyGrid} accessibilityLabel="Setup summary">
             <View style={[styles.readyItem, live.readyItem]}>
-              <View style={styles.readyIcon}><Ionicons name="flame-outline" size={iconSize.md} color={t.colors.primary} /></View>
+              <View style={[styles.routineIconWrap, live.routineIconWrap]}><Ionicons name="flame-outline" size={18} color={t.colors.primary} /></View>
               <Text style={[styles.readyText, live.readyText]}>Targets saved</Text>
             </View>
             <View style={[styles.readyItem, styles.readyItemNext, live.readyItem]}>
-              <View style={styles.readyIcon}><Ionicons name="barbell-outline" size={iconSize.md} color={t.colors.primary} /></View>
+              <View style={[styles.routineIconWrap, live.routineIconWrap]}><Ionicons name="barbell-outline" size={18} color={t.colors.primary} /></View>
               <Text style={[styles.readyText, live.readyText]}>{hasPlan ? 'Plan ready' : 'Plan pending'}</Text>
             </View>
             <TouchableOpacity
@@ -317,7 +318,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
               accessibilityRole={notifPermissionGranted ? undefined : 'button'}
               accessibilityLabel={notifPermissionGranted ? undefined : 'Reminders off. Enable them any time in Settings.'}
             >
-              <View style={styles.readyIcon}><Ionicons name="calendar-outline" size={iconSize.md} color={t.colors.primary} /></View>
+              <View style={[styles.routineIconWrap, live.routineIconWrap]}><Ionicons name="calendar-outline" size={18} color={t.colors.primary} /></View>
               <Text style={[styles.readyText, live.readyText]}>
                 {notifPermissionGranted ? 'Coach reminders set' : 'Reminders off. Enable them any time in Settings.'}
               </Text>
@@ -695,7 +696,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   // W-042: the glyph sits in the step cards' 36 slot, so the summary's words start where the cards' words do.
-  readyIcon: { width: 36, alignItems: 'center' },
   readyItemNext: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
   readyText: { ...type.label, color: colors.textPrimary, flexShrink: 1 },
 

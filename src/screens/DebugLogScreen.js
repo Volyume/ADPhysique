@@ -132,9 +132,15 @@ export default function DebugLogScreen() {
 
       <View style={[styles.actionsRow, { paddingHorizontal: t.screenPadding }]}>
         {/* Design audit 2026-12-19 (#99): the kit's compact outlined buttons, not hand-drawn 16-radius pills. */}
-        <Button size="sm" variant="secondary" icon="share-outline" title="Share" onPress={handleShare} accessibilityLabel="Share logs" />
-        <Button size="sm" variant="secondary" icon="medkit-outline" title="Sync diag" onPress={handleDiagnose} accessibilityLabel="Run sync diagnostics" />
-        <Button size="sm" variant="secondary" icon="trash-outline" title="Clear" onPress={handleClear} accessibilityLabel="Clear logs" />
+        <View style={styles.actionCell}>
+          <Button size="sm" variant="secondary" title="Share" onPress={handleShare} accessibilityLabel="Share logs" />
+        </View>
+        <View style={styles.actionCell}>
+          <Button size="sm" variant="secondary" title="Sync diag" onPress={handleDiagnose} accessibilityLabel="Run sync diagnostics" />
+        </View>
+        <View style={styles.actionCell}>
+          <Button size="sm" variant="secondary" title="Clear" onPress={handleClear} accessibilityLabel="Clear logs" />
+        </View>
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, { paddingHorizontal: t.screenPadding }]}>
@@ -212,7 +218,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   toolbar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   filterRow: { flex: 1 },
-  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  actionCell: { flex: 1 },
+  actionsRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   scroll: { flex: 1 },
   scrollContent: { padding: spacing.lg, paddingTop: 0, gap: spacing.sm, paddingBottom: spacing.xxl },
   crashCard: { backgroundColor: colors.errorBg, borderRadius: radius.md, borderWidth: 1, borderColor: colors.error, padding: spacing.md, gap: spacing.xs, marginBottom: spacing.sm },

@@ -2887,7 +2887,9 @@ export default function HomeScreen({ navigation, route }) {
             keeps its timing (it waits for the first logged session, or the old
             welcome-dismissed flag for an existing user) now the Welcome card
             is gone. */}
-        {shownOfferKey === 'howYouTrain' ? (
+        {/* Design round 4 (2026-12-20, Z-015): one nudge at a time. While the Today line has an occupant (the plan update, a
+            coach decision) the injuries question waits; it is not marked seen or dismissed, so it shows the moment the line clears. */}
+        {shownOfferKey === 'howYouTrain' && !todayLineItem ? (
           <HomeHowYouTrainOfferCard
             onSetUp={() => { haptics.selection(); dismissHytOffer(); navigation.navigate('HowYouTrainAdd'); }}
             onDismiss={() => { haptics.selection(); dismissHytOffer(); }}

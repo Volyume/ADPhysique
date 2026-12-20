@@ -807,7 +807,7 @@ function WeightLiftedHero({ series, units, onMakeCard }) {
     : active.weeksAgo === 1 ? 'Last week' : `${active.weeksAgo} weeks ago`;
   const unit = unitLabel(units === 'lbs' ? 'lbs' : 'kg');
   return (
-    <Card accessibilityLabel={`Weight lifted. ${weekLabel}: ${kg(active.value, { units: unit })}.`}>
+    <Card style={styles.endsInRow} accessibilityLabel={`Weight lifted. ${weekLabel}: ${kg(active.value, { units: unit })}.`}>
       <Type role="label" tone="muted">Weight lifted</Type>
       <View style={styles.heroValueRow}>
         <Type role="stat">{formatNumber(isPoundUnit(unit) ? Math.round(loadIn(active.value, unit)) : active.value)}</Type>
@@ -899,6 +899,8 @@ const styles = StyleSheet.create({
   heroValueRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: space.xs, marginTop: space.xs },
   heroChartSlot: { marginTop: space.md, minHeight: 64 },
   heroAxisRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // A panel whose last child is a NavRow (48 dp tall already) takes no bottom inset of its own (design round 4, 2026-12-20).
+  endsInRow: { paddingBottom: 0 },
 
   emptyStateWrap: { paddingTop: space.xl },
   loadingWrap: { paddingTop: space.md, paddingHorizontal: space.sm },

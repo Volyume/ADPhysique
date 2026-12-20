@@ -338,13 +338,14 @@ export function isMinorAnswer(age) {
   return !Number.isFinite(n) || n < 18;
 }
 
-function ProOnboardingProgressBar({ step, skipGym = false }) {
+// Design round 4 (2026-12-20, Z-013): the coaching run draws the same bar as the full run, from its own count (step 4 of 5).
+function ProOnboardingProgressBar({ step, skipGym = false, coaching = false }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   // Endowed Progress Effect: the bar opens with a small amount already filled
   // rather than empty, so step 1 doesn't read as "0% done, long way to go".
   const BASE = 0.12;
-  const d = displayStepOf(step, skipGym);
+  const d = coaching ? setupStepCount(step, { coaching: true }) : displayStepOf(step, skipGym);
   const advanced = d.total > 1 ? (d.n - 1) / (d.total - 1) : 1;
   const filled = Math.round((BASE + (1 - BASE) * advanced) * 100);
   return (
@@ -390,7 +391,7 @@ function ProOnboardingHeader({ step, title, sub, onBack, skipGym = false, coachi
         ) : null}
         <VolyumeIcon size={22} />
       </View>
-      {coaching ? null : <ProOnboardingProgressBar step={step} skipGym={skipGym} />}
+      <ProOnboardingProgressBar step={step} skipGym={skipGym} coaching={coaching} />
       {/* F-035: the line is the count only. The step's name is the title just
           below it, so it is not said twice; a screen reader still hears which
           step it is. */}

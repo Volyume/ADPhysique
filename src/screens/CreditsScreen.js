@@ -49,7 +49,7 @@ export default function CreditsScreen() {
         </Text>
 
         {/* OpenFoodFacts */}
-        <Card borderless style={styles.card}>
+        <Card borderless style={[styles.card, styles.endsInRow]}>
           <Text style={[styles.cardTitle, live.cardTitle]}>Open Food Facts</Text>
           <Text style={[styles.body, live.body]}>
             Branded UK food data. Some is stored in Volyume and refreshed weekly. A barcode that is not found there is looked up in Open Food Facts.
@@ -62,7 +62,7 @@ export default function CreditsScreen() {
         </Card>
 
         {/* CoFID */}
-        <Card borderless style={styles.card}>
+        <Card borderless style={[styles.card, styles.endsInRow]}>
           <Text style={[styles.cardTitle, live.cardTitle]}>McCance and Widdowson's Composition of Foods (CoFID)</Text>
           <Text style={[styles.body, live.body]}>
             Generic UK foods (raw chicken breast, plain oats, etc.) bundled into Volyume from the 7th edition (2021) dataset published by Public Health England / OHID.
@@ -75,7 +75,7 @@ export default function CreditsScreen() {
         </Card>
 
         {/* USDA */}
-        <Card borderless style={styles.card}>
+        <Card borderless style={[styles.card, styles.endsInRow]}>
           <Text style={[styles.cardTitle, live.cardTitle]}>USDA FoodData Central</Text>
           <Text style={[styles.body, live.body]}>
             North-American food data, looked up only when neither the data stored in Volyume nor Open Food Facts has a match. Used for imported items and occasional UK gaps.
@@ -87,9 +87,13 @@ export default function CreditsScreen() {
           <NavRow inPanel label="fdc.nal.usda.gov" onPress={() => openUrl('https://fdc.nal.usda.gov/')} accessibilityLabel="USDA FoodData Central website" />
         </Card>
 
-        <Text style={[styles.footnote, live.footnote]}>
-          Research, design, and code by the Volyume team. Bug reports and missing-product reports are welcome at support@volyume.app.
-        </Text>
+        {/* Design round 4 (2026-12-20, Z-024): the support address is a mail row in its own panel, not bare text. */}
+        <Card borderless style={[styles.card, styles.endsInRow]}>
+          <Text style={[styles.body, live.body]}>
+            Research, design, and code by the Volyume team. Bug reports and missing-product reports are welcome.
+          </Text>
+          <NavRow inPanel label="support@volyume.app" onPress={() => openUrl('mailto:support@volyume.app')} accessibilityLabel="Email support@volyume.app" />
+        </Card>
       </ScrollView>
     </SafeAreaView>
   );
@@ -107,6 +111,7 @@ const styles = StyleSheet.create({
   card: {
     marginBottom: spacing.md,
   },
+  endsInRow: { paddingBottom: 0 },
   cardTitle: {
     ...type.bodyStrong,
     color: colors.textPrimary,
@@ -123,11 +128,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     marginBottom: spacing.sm,
   },
-  footnote: {
-    ...type.bodySm,
-    color: colors.textMuted,
-    marginTop: spacing.lg,
-  },
 });
 
 // CP-10 batch D (2026-07-10): the frozen `styles` block above stays
@@ -143,6 +143,5 @@ function buildLiveStyles(t) {
     cardTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     body: { ...t.type.bodySm, color: t.colors.textSecondary },
     attribution: { ...t.type.bodySm, color: t.colors.textPrimary },
-    footnote: { ...t.type.bodySm, color: t.colors.textMuted },
   };
 }

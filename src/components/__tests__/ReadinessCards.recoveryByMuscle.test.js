@@ -72,6 +72,12 @@ jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 // the same defensive precedent HomeScreen.recoveryRecommendation.test.js
 // and the other ReadinessCards suites use, in case any mock here is ever
 // loosened to a partial (requireActual) mock in the future.
+// 2026-12-20: NavRow (design round 4) pulls lib/haptics, which imports expo-haptics (native EventEmitter, absent under jest).
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 jest.mock('expo-notifications', () => ({
   setNotificationHandler: jest.fn(),
   scheduleNotificationAsync: jest.fn(() => Promise.resolve('id')),
@@ -307,7 +313,9 @@ describe('rows: order, text and accessibility labels (spec section 6)', () => {
     // D214 RC-7 / plan 7.0 rule 4: a status word rides with every percent.
     expect(all).toContain('64% recovered');
     const ready = readyClause(QUADS_READY_AT, NOW);
-    expect(all).toContain(`${ready.charAt(0).toUpperCase()}${ready.slice(1)} · Trained 2 days ago`);
+    // RE-PINNED 2026-12-20 (design round 4, X-013): the meta row is two texts, the ready-by clause and "2 days ago".
+    expect(all).toContain(`${ready.charAt(0).toUpperCase()}${ready.slice(1)}`);
+    expect(all).toContain('2 days ago');
   });
 
   test('a nearly row: percent and meta line', async () => {
@@ -315,7 +323,9 @@ describe('rows: order, text and accessibility labels (spec section 6)', () => {
     const all = texts(tree);
     expect(all).toContain('80% recovered');
     const ready = readyClause(CHEST_READY_AT, NOW);
-    expect(all).toContain(`${ready.charAt(0).toUpperCase()}${ready.slice(1)} · Trained 1 day ago`);
+    // RE-PINNED 2026-12-20 (design round 4, X-013): two texts, the ready-by clause and "1 day ago".
+    expect(all).toContain(`${ready.charAt(0).toUpperCase()}${ready.slice(1)}`);
+    expect(all).toContain('1 day ago');
   });
 
   test('D214 RC-19: the recovered muscles are one line of names until "Show details"; then a row reads "Ready now"', async () => {
@@ -323,13 +333,15 @@ describe('rows: order, text and accessibility labels (spec section 6)', () => {
     const all = texts(tree);
     // RE-PINNED (LOC-866, F-432): the header is the label alone; the count lives in the answer line above.
     expect(all).toContain('Recovered · 1');
-    expect(all).toContain('Show details');
+    // RE-PINNED 2026-12-20 (design round 4, X-013): the disclosure is a NavRow reading "Show all muscles"; its accessibility label is unchanged.
+    expect(all).toContain('Show all muscles');
     expect(all).not.toContain('96% recovered');
     const link = tree.root.findAll((n) => n.props.accessibilityLabel === 'Show details for the recovered muscles' && typeof n.props.onPress === 'function')[0];
     await act(async () => { link.props.onPress(); });
     const open = texts(tree);
     expect(open).toContain('96% recovered');
-    expect(open).toContain('Ready now · Trained 3 days ago');
+    expect(open).toContain('Ready now');
+    expect(open).toContain('3 days ago');
   });
 
   test('accessibility label carries the muscle, "estimated N percent recovered", the ready-by phrase and the trained-ago fact', async () => {

@@ -162,7 +162,7 @@ export default function RecordsBody({
       ) : null}
 
       {recordLines.length > 0 ? (
-        <Panel tint style={{ marginBottom: pv.space.md }} testID="volyume-records-new-record">
+        <Panel style={{ marginBottom: pv.space.md }} testID="volyume-records-new-record">
           <Type role="labelStrong">{recordLines.length > 1 ? 'New records' : 'New record'}</Type>
           {recordLines.map((line) => <Type key={line} role="detail" style={{ marginTop: 2 }}>{line}</Type>)}
         </Panel>

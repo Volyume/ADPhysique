@@ -2,6 +2,8 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import { colors, spacing, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import Card from './Card';
+import SectionHeader from './SectionHeader';
 
 // The privacy policy text, on its own so two places can show it: the full
 // PrivacyPolicyScreen (a route with its own header) and the AuthSheet's second
@@ -298,12 +300,12 @@ function Section({ title, children }) {
   // prop-drilled `live`/`t` from PrivacyPolicyBody, matching
   // AddCustomFoodScreen's Field/NumField precedent from batch D), own
   // useTheme() call and shared buildLiveStyles(t).
-  const t = useTheme();
-  const live = buildLiveStyles(t);
+  // Design round 4 (2026-12-20, X-049): a section is the app's section (the kit heading over ONE panel, 12 between them, 24
+  // between sections), so the long policy reads as panels and not one run of loose text. The words are untouched.
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionTitle, live.sectionTitle]} accessibilityRole="header">{title}</Text>
-      {children}
+      <SectionHeader title={title} />
+      <Card style={styles.panel}>{children}</Card>
     </View>
   );
 }
@@ -318,7 +320,8 @@ function Body({ children }) {
 
 const styles = StyleSheet.create({
   updated: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.xl },
-  section: { marginBottom: spacing.xl },
+  section: { marginBottom: spacing.xl, gap: spacing.md },
+  panel: { gap: spacing.sm },
   sectionTitle: {
     ...type.label,
     color: colors.textPrimary,
@@ -327,7 +330,6 @@ const styles = StyleSheet.create({
   body: {
     ...type.bodySm,
     color: colors.textSecondary,
-    marginBottom: spacing.sm,
   },
 });
 

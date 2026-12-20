@@ -128,6 +128,7 @@ export default function GoalLockConsentScreen({ navigation, route }) {
         <View accessibilityRole="radiogroup" accessibilityLabel="Confirm your experience with aggressive cuts" style={styles.options}>
           <RadioChoice
             t={t}
+            first
             selected={choice === 'advanced'}
             onPress={() => setChoice('advanced')}
             label={OPTION_ADVANCED}
@@ -166,15 +167,17 @@ export default function GoalLockConsentScreen({ navigation, route }) {
 
 // One choice: the radio on the left, the words beside it, in a single row. The chosen one carries the shared
 // selected grammar (ink edge, SemiBold words), and the filled dot, so colour is never the only cue.
-function RadioChoice({ t, selected, onPress, label }) {
-  const choice = selectedChoice(t, selected, { horizontal: redesignTokens.space.lg, vertical: redesignTokens.space.lg });
+function RadioChoice({ t, selected, onPress, label, first = false }) {
+  // Design round 4 (2026-12-20, Z-010): the two choices are rows of the one panel, split by its hairline (they were
+  // outlined cards inside the panel, a panel in a panel). The chosen row still has the filled dot and SemiBold words.
+  const choice = selectedChoice(t, selected, {});
   return (
     <Press
       label={label}
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      style={[styles.choice, choice.box]}
+      style={[styles.choice, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel }]}
     >
       <View style={[styles.radio, { borderColor: selected ? t.colors.textPrimary : t.colors.border }]}>
         {selected ? <View style={[styles.radioDot, { backgroundColor: t.colors.textPrimary }]} /> : null}
@@ -191,8 +194,8 @@ const styles = StyleSheet.create({
   // a gap under each paragraph and a larger one above the choice, so the short paragraphs read as paragraphs
   para: {},
   fieldLabel: { marginBottom: redesignTokens.space.sm },
-  options: { gap: redesignTokens.space.sm },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
+  options: { gap: 0 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md, paddingVertical: redesignTokens.space.md },
   choiceText: { flex: 1 },
   // sweep-allow container-border: the radio ring is a control the size of its dot, not a container
   radio: {

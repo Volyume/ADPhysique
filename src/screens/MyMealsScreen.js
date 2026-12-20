@@ -55,6 +55,7 @@ import ModalHeader from '../components/ModalHeader';
 import BottomSheet from '../components/BottomSheet';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
+import QuietEmpty from '../components/QuietEmpty';
 import SavedMealDetailSheet from '../components/food/SavedMealDetailSheet';
 import SavedMealEditSheet from '../components/food/SavedMealEditSheet';
 import { SkeletonRow } from '../components/Skeleton';
@@ -465,15 +466,14 @@ export default function MyMealsScreen({ navigation, route }) {
         </View>
       ) : visibleMeals.length === 0 ? (
         <View style={[styles.empty, { paddingHorizontal: side }]}>
-          <EmptyState
-            icon="restaurant-outline"
+          {/* Design round 4 (2026-12-20, X-042): a panel with its one primary action, not a floating heading over an outline button. */}
+          <QuietEmpty
             title="Save your go-to meals"
             // D94 (Campaign 3, Phase 10): the only creation path is the
             // diary long-press, and this line never said so - the one
             // instruction for a gesture-only flow must name the gesture.
             // F-291: the button names are quoted so the sentence reads as a sentence.
             text={'Create one here, or tap an entry in your diary and choose “Select entries”, or press and hold one, then tap “Save as meal”.'}
-            stretch
             actionLabel="Create a saved meal"
             onAction={startCreate}
           />

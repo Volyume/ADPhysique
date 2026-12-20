@@ -49,9 +49,11 @@ describe('one field-label role', () => {
 
   test('Adjust training plan labels every field with the one role (no SectionLabel titles)', () => {
     expect(planUpdate).not.toMatch(/SectionLabel/);
-    for (const name of ['Goal', 'Experience', 'Equipment', 'Competing in a category?']) {
+    for (const name of ['Goal', 'Experience', 'Competing in a category?']) {
       expect(planUpdate).toContain(`label="${name}"`);
     }
+    // Re-pinned 2026-12-20 (design round 4, X-017): Equipment is a section of its own, headed by a SectionHeader.
+    expect(planUpdate).toContain('title="Equipment"');
     for (const name of ['Training days per week', 'Session length']) {
       expect(planUpdate).toMatch(new RegExp(`<FieldLabel[^>]*>${name}</FieldLabel>`));
     }

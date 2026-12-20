@@ -12,6 +12,8 @@ import useTheme from '../hooks/useTheme';
 import Dropdown from '../components/Dropdown';
 import SegmentedControl from '../components/SegmentedControl';
 import Type from '../components/Type';
+import Card from '../components/Card';
+import SectionHeader from '../components/SectionHeader';
 import FieldRow from '../components/FieldRow';
 import { usePageSide, PageHeader } from '../components/Page';
 import { weakPointDisplayLabel } from '../lib/weakPointLabels';
@@ -740,13 +742,18 @@ export default function PlanUpdateScreen({ navigation, route }) {
         <>
         {/* F-430: one sentence on what this screen does. The goal is not set here, and the
             row below says where it is, in the words the row uses. */}
-        <Type role="sub" tone="muted">
+        <Type role="sub" tone="muted" style={styles.intro}>
           Adjust your training setup and rebuild the plan around it.
         </Type>
         {/* F-141 (owner decision 11 Dec 2026): the goal (phase) is changed in the same flow as the
             days, so "switch to 5 days and cut" is one screen. It is saved after the plan, by the
             Coach tab's own producer. Protein target and show date stay on the Coach tab. */}
-        <View style={styles.firstField}>
+        {/* Design round 4 (2026-12-20, X-017): the form is three sections, each a heading over ONE panel (goal and style, the
+            week, equipment), instead of a long run of loose boxes: the same pickers and chips, with their labels, grouped. */}
+        <View style={styles.section}>
+        <SectionHeader title="Goal and style" />
+        <Card style={styles.group}>
+        <View>
           {coachingSetUp ? (
             <Dropdown
               label="Goal"
@@ -754,6 +761,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
               options={TRAINING_PHASES.map((ph) => ({ value: ph.value, label: ph.label, sub: ph.detail }))}
               onChange={setSelectedPhase}
               placeholder="Choose your goal"
+              style={styles.flush}
             />
           ) : (
             <Type role="detail" tone="muted" testID="plan-update-goal-closed">{COACHING_SETUP_COPY.closedNote}</Type>
@@ -774,6 +782,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
           options={PHYSIQUE_GOALS.map(g => ({ value: g.value, label: g.label, sub: g.subtitle }))}
           onChange={setSelectedGoal}
           placeholder="Not competing, General"
+          style={styles.flush}
         />
 
         {/* ── Training style (founder ruling 2026-10-19): not competing only ── */}
@@ -783,7 +792,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
             onLayout={(e) => { styleYRef.current = e.nativeEvent.layout.y; scrollToStyleOnce(); }}
           >
             {/* Owner ruling (LOC-1117 Q13): one field; the six styles and their body maps open in a sheet. */}
-            <View style={styles.field}>
+            <View>
               <FieldRow
                 label="Training style"
                 value={ARCHETYPE_OPTIONS.find((o) => o.value === trainingArchetype)?.label ?? 'Not chosen'}
@@ -798,7 +807,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
         {weakPointsApplicable && (
           <>
             {/* Owner ruling (LOC-1117 Q14): one "Focus muscles" field that opens the picker (up to 3). */}
-            <View style={styles.field}>
+            <View>
               <FieldRow
                 label="Focus muscles"
                 value={planWeakPoints.length ? planWeakPoints.map(weakPointDisplayLabel).join(', ') : 'None chosen'}
@@ -816,10 +825,16 @@ export default function PlanUpdateScreen({ navigation, route }) {
           options={EXPERIENCE_OPTIONS}
           onChange={setExperience}
           placeholder="Choose your experience"
+          style={styles.flush}
         />
+        </Card>
+        </View>
 
         {/* ── Training schedule ── */}
-        <View style={styles.field}>
+        <View style={styles.section}>
+        <SectionHeader title="Your week" />
+        <Card style={styles.group}>
+        <View>
         <FieldLabel style={styles.fieldLabel}>Training days per week</FieldLabel>
         <SegmentedControl
           options={DAYS_OPTIONS.map(d => ({ label: String(d), value: d }))}
@@ -827,6 +842,18 @@ export default function PlanUpdateScreen({ navigation, route }) {
           onChange={setDaysPerWeek}
           accessibilityLabel="Training days per week"
         />
+        </View>
+        <View>
+        <FieldLabel style={styles.fieldLabel}>Session length</FieldLabel>
+        {/* F-430: the same "45 min" wording as Workout settings; wraps instead of cutting a word. */}
+        <SegmentedControl
+          options={SESSION_LENGTH_OPTIONS.map(o => ({ ...o, accessibilityLabel: `Session length ${o.value} minutes` }))}
+          value={sessionLengthMinutes}
+          onChange={setSessionLengthMinutes}
+          accessibilityLabel="Session length"
+        />
+        </View>
+        </Card>
         </View>
         {targetsMayBeOutOfStep ? (
           <>
@@ -844,22 +871,13 @@ export default function PlanUpdateScreen({ navigation, route }) {
           </>
         ) : null}
 
-        <View style={styles.field}>
-        <FieldLabel style={styles.fieldLabel}>Session length</FieldLabel>
-        {/* F-430: the same "45 min" wording as Workout settings; wraps instead of cutting a word. */}
-        <SegmentedControl
-          options={SESSION_LENGTH_OPTIONS.map(o => ({ ...o, accessibilityLabel: `Session length ${o.value} minutes` }))}
-          value={sessionLengthMinutes}
-          onChange={setSessionLengthMinutes}
-          accessibilityLabel="Session length"
-        />
-        </View>
 
         {/* ── Equipment ── */}
-        <View style={styles.field} onLayout={(e) => { equipmentYRef.current = e.nativeEvent.layout.y; }}>
+        <View style={styles.section} onLayout={(e) => { equipmentYRef.current = e.nativeEvent.layout.y; }}>
+        <SectionHeader title="Equipment" />
         <EquipmentChecklist
           panel
-          label="Equipment"
+          label={null}
           items={equipmentItems}
           answer={equipment}
           onChange={(nextItems, answer) => { setEquipmentItems(nextItems); setEquipment(answer); }}
@@ -966,6 +984,11 @@ const styles = StyleSheet.create({
   // One field gap for every field on the form: each field block ends with S.xl, the same gap the shared Dropdown
   // leaves under itself (spacing.xl).
   field: { marginBottom: S.xl },
+  // Design round 4 (X-017): a section is a heading over one panel; the panel's own gap sits between its fields.
+  section: { gap: S.md, marginBottom: S.xl },
+  group: { gap: S.lg },
+  flush: { marginBottom: 0 },
+  intro: { marginBottom: S.lg },
   firstField: { marginTop: S.md },
   fieldLabel: { marginBottom: S.sm },
   sectionSub: { marginBottom: S.md },

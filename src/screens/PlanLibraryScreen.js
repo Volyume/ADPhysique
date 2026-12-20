@@ -483,6 +483,22 @@ export default function PlanLibraryScreen({ navigation, route }) {
   // a targeted recommendation. Existing filters/collections are untouched,
   // this only reorders whatever they already produced.
   const filtered = quizResult ? filteredPlans : sortBeginnerFirst(filteredPlans);
+  // Design round 4 (2026-12-20, Z-018): the seed names differ only by their "3×/Week" suffix, which the heading strips, so two
+  // rows read "Push Pull Legs". A name that repeats in the list gets its days in brackets; a unique name is untouched.
+  const repeatedNames = new Set();
+  {
+    const seen = new Set();
+    for (const p of filtered) {
+      const n = planHeadingName(p.name);
+      if (seen.has(n)) repeatedNames.add(n);
+      seen.add(n);
+    }
+  }
+  const rowName = (p) => {
+    const n = planHeadingName(p.name);
+    const d = repeatedNames.has(n) ? getPlanDays(p) : null;
+    return d != null ? `${n} (${d} days)` : n;
+  };
 
   const showQuizBanner = !queryLower && activeCollection === 'all' && !quizResult;
   const showDivisionRow = !queryLower && activeCollection === 'division';
@@ -639,7 +655,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                 style={styles.planCardMain}
                 onPress={() => navigation.navigate('PlanDetail', { planId: plan.id, isLibrary: true })}
                 label={[
-                  planHeadingName(plan.name),
+                  rowName(plan),
                   styleLabel ? `${styleLabel} style` : null,
                   plan.difficulty != null ? (DIFFICULTY_LABELS[plan.difficulty] ?? 'Intermediate') : null,
                   equipmentLabel,
@@ -653,7 +669,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                     with CC28's compatibility fact when there is one, then days, minutes, difficulty and the plan's kind. */}
                 <View style={styles.planRowBody}>
                   <View style={styles.planRowText}>
-                    <Type role="label" numberOfLines={largeText ? undefined : 2}>{planHeadingName(plan.name)}</Type>
+                    <Type role="label" numberOfLines={largeText ? undefined : 2}>{rowName(plan)}</Type>
                     {(() => {
                       const fit = compatibility?.byPlan?.get(plan.id);
                       // Design round 3 (2026-12-20, X-007): ONE sub line. The plan's kind (division, style, "For men")

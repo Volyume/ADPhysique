@@ -104,7 +104,7 @@ export default function PromptCard({
           hitSlop={pv.hit.slop(Math.round(CROSS * glyph))}
           label={dismissLabel || `Dismiss: ${spoken}`}
           testID={dismissTestID}
-          style={[styles.cross, title ? styles.crossTop : null, glyph > 1 && { width: Math.round(CROSS * glyph), minHeight: Math.round(CROSS * glyph) }]}
+          style={[styles.cross, title && line ? styles.crossTop : null, glyph > 1 && { width: Math.round(CROSS * glyph), minHeight: Math.round(CROSS * glyph) }]}
         >
           <Icon name="close" role="inline" scale={glyph} color={muted} />
         </Press>
@@ -140,6 +140,7 @@ const styles = StyleSheet.create({
   // The cross is drawn at the inline glyph's size on the panel's inner edge (the chevron column of every row);
   // its touch area is grown to 44 dp by the slop, so it never pushes the copy in.
   cross: { width: CROSS, minHeight: CROSS, alignItems: 'center', justifyContent: 'center' },
-  // Design round 3 (2026-12-20, X-024): on a titled prompt the cross sits at the top right, beside the title, not mid-right of the whole card.
+  // Design round 3 (2026-12-20, X-024): on a titled prompt with a line of copy the cross sits at the top right, beside the title, not mid-right of the whole card.
+  // Design round 4 (Z-015): a title alone is one line, so the cross is centred on it like every other row's.
   crossTop: { alignSelf: 'flex-start', marginTop: pv.space.md },
 });

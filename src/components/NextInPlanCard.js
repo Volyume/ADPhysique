@@ -45,6 +45,7 @@ import Card from './Card';
 import Type from './Type';
 import Icon from './Icon';
 import Press from './Press';
+import CollapsibleSection from './CollapsibleSection';
 import LabelValueRow from './LabelValueRow';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { redesignTokens } from '../styles/theme';
@@ -59,6 +60,8 @@ export default function NextInPlanCard({
   const t = useTheme();
   const stacked = useStackAtLargeText();
   const [openMuscle, setOpenMuscle] = useState(null);
+  // Design round 4 (2026-12-20, X-013): the six muscle rows were 350 px under the answer; they sit behind one row.
+  const [rowsOpen, setRowsOpen] = useState(false);
   if (!card) return null;
 
   return (
@@ -67,45 +70,47 @@ export default function NextInPlanCard({
       {card.musclesLine ? <Type role="sub" tone="muted">{card.musclesLine}</Type> : null}
       {card.sessionLine ? <Type role="label">{card.sessionLine}</Type> : null}
       {card.muscles.length > 0 ? (
-        <View style={styles.lines}>
-          {/* F-432: "estimated recovered" is said once, here; each row shows only its own figure. */}
-          {card.rowsHeading ? <Type role="detail" tone="muted">{card.rowsHeading}</Type> : null}
-          {card.muscles.map((line) => {
-            const expanded = openMuscle === line.muscle;
-            return (
-              <View key={line.muscle}>
-                <Press
-                  style={styles.line}
-                  onPress={() => setOpenMuscle(expanded ? null : line.muscle)}
-                  accessibilityState={{ expanded }}
-                  label={line.a11y}
-                  accessibilityHint={expanded ? 'Hides the detail behind this estimate' : 'Shows the detail behind this estimate'}
-                >
-                  {/* LabelValueRow: the name and its figure share the line, and at large text the
-                      figure drops under the name instead of overlapping it (F-221, F-432). */}
-                  <View style={[styles.lineTop, stacked && styles.lineTopStacked]}>
-                    <View style={styles.lineText}>
-                      <LabelValueRow label={line.name} value={line.figure ?? line.text} />
+        <CollapsibleSection title="Muscle by muscle" first inPanel open={rowsOpen} onToggle={() => setRowsOpen((v) => !v)}>
+          <View style={styles.lines}>
+            {/* F-432: "estimated recovered" is said once, here; each row shows only its own figure. */}
+            {card.rowsHeading ? <Type role="detail" tone="muted">{card.rowsHeading}</Type> : null}
+            {card.muscles.map((line) => {
+              const expanded = openMuscle === line.muscle;
+              return (
+                <View key={line.muscle}>
+                  <Press
+                    style={styles.line}
+                    onPress={() => setOpenMuscle(expanded ? null : line.muscle)}
+                    accessibilityState={{ expanded }}
+                    label={line.a11y}
+                    accessibilityHint={expanded ? 'Hides the detail behind this estimate' : 'Shows the detail behind this estimate'}
+                  >
+                    {/* LabelValueRow: the name and its figure share the line, and at large text the
+                        figure drops under the name instead of overlapping it (F-221, F-432). */}
+                    <View style={[styles.lineTop, stacked && styles.lineTopStacked]}>
+                      <View style={styles.lineText}>
+                        <LabelValueRow label={line.name} value={line.figure ?? line.text} />
+                      </View>
+                      <Icon name={expanded ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
                     </View>
-                    <Icon name={expanded ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
-                  </View>
-                  {line.roleLine ? <Type role="detail" tone="muted">{line.roleLine}</Type> : null}
-                </Press>
-                {expanded ? (
-                  <MuscleDetail
-                    muscle={line.muscle}
-                    entry={line.entry}
-                    role={line.role}
-                    week={weekByMuscle?.[line.muscle] ?? null}
-                    nowMs={nowMs}
-                    learnedSpeed={learnedSpeed}
-                    splits={sessionSplits?.[line.muscle]}
-                  />
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
+                    {line.roleLine ? <Type role="detail" tone="muted">{line.roleLine}</Type> : null}
+                  </Press>
+                  {expanded ? (
+                    <MuscleDetail
+                      muscle={line.muscle}
+                      entry={line.entry}
+                      role={line.role}
+                      week={weekByMuscle?.[line.muscle] ?? null}
+                      nowMs={nowMs}
+                      learnedSpeed={learnedSpeed}
+                      splits={sessionSplits?.[line.muscle]}
+                    />
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        </CollapsibleSection>
       ) : null}
     </Card>
   );

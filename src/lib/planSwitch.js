@@ -102,7 +102,7 @@ export async function confirmPlanSwitchMidBlock(userId, opts = {}) {
         stateBody,
         [
           { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-          { text: 'Switch programme', onPress: () => resolve(true) },
+          { text: 'Switch plan', onPress: () => resolve(true) },
         ],
         { cancelable: true, onDismiss: () => resolve(false) },
       );
@@ -123,7 +123,7 @@ export async function confirmPlanSwitchMidBlock(userId, opts = {}) {
       body,
       [
         { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-        { text: 'Switch programme', style: 'destructive', onPress: () => resolve(true) },
+        { text: 'Switch plan', style: 'destructive', onPress: () => resolve(true) },
       ],
       { cancelable: true, onDismiss: () => resolve(false) },
     );

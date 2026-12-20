@@ -81,7 +81,9 @@ function spokenFor(item) {
   return item.label;
 }
 
-export default function LegendRow({ items, trailing = null, style }) {
+// `columns` (design round 4, 2026-12-20, Z-017): the entries sit in that many equal columns (a legend of five words wrapped to a
+// ragged second row); absent, they flow and wrap as before.
+export default function LegendRow({ items, trailing = null, style, columns = 0 }) {
   const t = useTheme();
   const entries = Array.isArray(items) ? items.filter((item) => item && item.label) : [];
   if (!entries.length) return null;
@@ -92,7 +94,7 @@ export default function LegendRow({ items, trailing = null, style }) {
   return (
     <View style={[styles.row, style]}>
       <View
-        style={styles.items}
+        style={[styles.items, columns > 0 && styles.itemsGrid]}
         accessible
         accessibilityRole="text"
         accessibilityLabel={spoken}
@@ -101,7 +103,7 @@ export default function LegendRow({ items, trailing = null, style }) {
           const swatch = item.swatch || {};
           const isRamp = Array.isArray(swatch.ramp) && swatch.ramp.length > 0;
           return (
-            <View key={item.key ?? item.label} style={styles.item} testID={`legend-item-${item.key ?? item.label}`}>
+            <View key={item.key ?? item.label} style={[styles.item, columns > 0 && { width: `${100 / columns}%` }]} testID={`legend-item-${item.key ?? item.label}`}>
               {isRamp ? (
                 <>
                   <Text style={labelStyle}>{item.label}</Text>
@@ -137,6 +139,7 @@ const styles = StyleSheet.create({
     columnGap: spacing.md,
     rowGap: spacing.xs2,
   },
+  itemsGrid: { flex: 1, columnGap: 0 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -58,7 +58,8 @@ describe('WorkoutSummaryScreen feedback controls', () => {
     // the placeholder used to hard-code 'kg' regardless of the user's chosen
     // unit; it now branches on the store's units, matching the tonnage hero
     // fix on the same screen (UNIT_DEFECT :1220-1226).
-    expect(SOURCE).toContain("placeholder={`Anything to remember for next session? e.g. try ${units === 'lbs' ? formatLoad(84, 'lbs') : formatLoad(85, 'kg')}, wider grip, reduce volume`}");
+    // RE-POINTED 2026-12-20 (design round 4, X-004): the example is one short line, not three.
+    expect(SOURCE).toContain("placeholder={`Anything to remember? e.g. try ${units === 'lbs' ? formatLoad(84, 'lbs') : formatLoad(85, 'kg')}, wider grip`}");
     expect(SOURCE).not.toContain('Tell your coach');
     expect(SOURCE).not.toContain('const [feedbackExpanded, setFeedbackExpanded] = useState(!readOnly);');
     expect(SOURCE).not.toContain('Add session feedback');

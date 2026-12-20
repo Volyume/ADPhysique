@@ -42,6 +42,7 @@ import { usePageSide } from '../components/Page';
 import { SkeletonRow } from '../components/Skeleton';
 import ModalHeader from '../components/ModalHeader';
 import EmptyState from '../components/EmptyState';
+import QuietEmpty from '../components/QuietEmpty';
 import Stepper from '../components/Stepper';
 import Chip from '../components/Chip';
 import TextField from '../components/TextField';
@@ -455,11 +456,11 @@ export default function MyRecipesScreen({ navigation, route }) {
       ) : visibleRecipes.length === 0 ? (
         // Design round 2 (2026-12-19, R5): the empty state sits in the upper third, not hard against the header.
         <View style={{ paddingHorizontal: side, paddingTop: redesignTokens.space.sectionGap }}>
-          <EmptyState
-            icon="restaurant-outline"
+          {/* Design round 4 (2026-12-20, X-042): a panel with its one primary action, as the Community empties are, not a bold
+              heading floating on the page above an outline button. */}
+          <QuietEmpty
             title="Create your first recipe"
             text="Save the ingredients once, then log the recipe in one tap whenever you eat it."
-            stretch
             actionLabel="Create a recipe"
             onAction={onCreate}
           />

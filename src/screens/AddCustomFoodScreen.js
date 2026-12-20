@@ -769,10 +769,13 @@ export default function AddCustomFoodScreen({ navigation, route }) {
         {[protein, carbs, fat].some((v) => String(v ?? '').trim() === '') ? (
           <Type role="sub" tone="muted" style={styles.note}>A macro left blank is saved as 0 g.</Type>
         ) : null}
-        <NumField label="Fibre (optional)" value={fibre} onChange={setFibre} suffix="g" unsure={_unsure('fibre100g', fibre)} error={errFibre} />
+        {/* Design round 4 (2026-12-20, Z-006): the three optional figures are one equal row (Fibre sat alone at full width
+            beside the paired macros); the note says they are optional, each box still speaks "(optional)". */}
+        <Type role="sub" tone="muted" style={styles.note}>Optional: fibre, sugars and salt.</Type>
         <View style={[styles.row, largeText && styles.rowLarge]}>
-          <NumField label="Sugars (optional)" value={sugars} onChange={setSugars} suffix="g" error={errSugars} />
-          <NumField label="Salt (optional)" value={salt} onChange={setSalt} suffix="g" error={errSalt} />
+          <NumField label="Fibre (optional)" shown="Fibre" value={fibre} onChange={setFibre} suffix="g" unsure={_unsure('fibre100g', fibre)} error={errFibre} />
+          <NumField label="Sugars (optional)" shown="Sugars" value={sugars} onChange={setSugars} suffix="g" error={errSugars} />
+          <NumField label="Salt (optional)" shown="Salt" value={salt} onChange={setSalt} suffix="g" error={errSalt} />
         </View>
 
         <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>Portions</SectionLabel>
@@ -1034,7 +1037,8 @@ function Field({ label, value, onChange, placeholder, autoFocus }) {
   );
 }
 
-function NumField({ label, value, onChange, suffix, unsure, error }) {
+// `shown` (design round 4, 2026-12-20, Z-006): the word drawn over the box when it is shorter than the spoken name.
+function NumField({ label, shown, value, onChange, suffix, unsure, error }) {
   const stackedField = useStackAtLargeText();
   // CP-10 batch D (2026-07-10): same rationale as Field above, own useTheme()
   // call rather than prop-drilling.
@@ -1045,7 +1049,7 @@ function NumField({ label, value, onChange, suffix, unsure, error }) {
         // D230 R15: a dot beside the label as well as the border, so the mark
         // is never only a colour.
         <>
-          {label}{' '}
+          {shown ?? label}{' '}
           <Ionicons
             name="ellipse"
             size={UNSURE_DOT_SIZE}
@@ -1053,7 +1057,7 @@ function NumField({ label, value, onChange, suffix, unsure, error }) {
             accessibilityLabel="hard to read"
           />
         </>
-      ) : label}
+      ) : (shown ?? label)}
       value={value}
       onChangeText={onChange}
       keyboardType="decimal-pad"
@@ -1102,7 +1106,8 @@ const styles = StyleSheet.create({
   portionStepper: { alignSelf: 'stretch' },
   portionGramsField: { flexGrow: 1 },
   portionGramsInput: { textAlign: 'center' },
-  addPortion: { alignSelf: 'flex-start', marginBottom: spacing.md },
+  // Design round 4 (Z-006): a standalone action is a full-width outline button, not one hugging its words.
+  addPortion: { marginBottom: spacing.md },
   removePortion: { marginTop: spacing.sm, minHeight: 48 },
 
   save: { marginTop: spacing.xl },

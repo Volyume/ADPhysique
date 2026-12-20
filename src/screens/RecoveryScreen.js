@@ -28,7 +28,6 @@ import { NavRow, NavGroup } from '../components/NavRow';
 import { usePageSide, PageHeader } from '../components/Page';
 import useAppStore from '../store/useAppStore';
 import Dropdown from '../components/Dropdown';
-import SectionHeader from '../components/SectionHeader';
 import Type from '../components/Type';
 import { useToast } from '../components/Toast';
 import { RECOVERY_OPTIONS } from '../lib/recoveryOptions';
@@ -65,6 +64,22 @@ export default function RecoveryScreen({ navigation }) {
           sections="recovery"
           scrollRef={scrollRef}
           onRateLastSession={(params) => navigation.navigate('WorkoutSummary', params)}
+          speedControl={(
+            // Design round 4 (2026-12-20, X-013): "How you recover" is the last part of the "Your recovery speed" row of the
+            // "More about your recovery" panel (it was its own section). Its name is said to a screen reader through the
+            // placeholder; the small line states what it starts.
+            <View testID="recovery-rating-section" style={styles.block}>
+              <Type role="label">How you recover</Type>
+              <Type role="detail" tone="muted">Your starting estimate for the recovery times above. Your own sessions refine it over time.</Type>
+              <Dropdown
+                value={userProfile?.recoveryRating ?? 'average'}
+                options={RECOVERY_OPTIONS}
+                onChange={chooseRecovery}
+                placeholder="How you recover"
+                style={styles.field}
+              />
+            </View>
+          )}
           afterByMuscle={(
             <NavGroup>
               <NavRow
@@ -76,23 +91,6 @@ export default function RecoveryScreen({ navigation }) {
             </NavGroup>
           )}
         />
-        {/* Design pass round 2 (2026-12-19): a section like the others, the one heading (with its
-            sub line, as "Recovery by muscle" has) over the one filled field. The field's own small
-            label is not drawn (the heading names it); it still says its name to a screen reader
-            through the placeholder. */}
-        <View testID="recovery-rating-section" style={styles.block}>
-          <View>
-            <SectionHeader title="How you recover" />
-            <Type role="detail" tone="muted" style={styles.sub}>Your starting estimate for the recovery times above. Your own sessions refine it over time.</Type>
-          </View>
-          <Dropdown
-            value={userProfile?.recoveryRating ?? 'average'}
-            options={RECOVERY_OPTIONS}
-            onChange={chooseRecovery}
-            placeholder="How you recover"
-            style={styles.field}
-          />
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -101,7 +99,6 @@ export default function RecoveryScreen({ navigation }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { paddingVertical: redesignTokens.space.lg, gap: redesignTokens.space.sectionGap, paddingBottom: redesignTokens.space.xl },
-  block: { gap: redesignTokens.space.headingGap },
-  sub: { marginTop: redesignTokens.space.xxs },
+  block: { gap: redesignTokens.space.sm },
   field: { marginBottom: 0 },
 });

@@ -737,6 +737,7 @@ describe('D223: the open detail is the app\'s own rows, in plain words', () => {
     act(() => {
       tree = create(<NextInPlanCard card={card} nowMs={NOW} weekByMuscle={{ abs: ABS_WEEK }} learnedSpeed sessionSplits={{ abs: { 'w-a': { main: 3, helped: 0 } } }} />);
     });
+    act(() => { tree.root.findAll((n) => n.props?.accessibilityState?.expanded === false && n.props?.onPress)[0].props.onPress(); });
     act(() => { tree.root.findAll((n) => n.props?.accessibilityLabel === 'Abs' && n.props?.onPress)[0].props.onPress(); });
     const all = texts(tree);
     expect(all).toEqual(expect.arrayContaining(['Recovery', 'This week so far', 'Sessions counted', 'How this is worked out']));
