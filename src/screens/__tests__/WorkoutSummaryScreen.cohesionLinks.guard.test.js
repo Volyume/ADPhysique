@@ -28,12 +28,13 @@ describe('CO-3: onward links render only under a genuinely relevant state', () =
     // Reuses T2's hasUnseenCoachChange (useAppStore), the exact flag that
     // drives the Coach-tab icon badge -- not a new independent condition.
     expect(SOURCE).toContain('hasUnseenCoachChange: s.hasUnseenCoachChange,');
-    expect(SOURCE).toContain('const showCoachLink = !readOnly && hasUnseenCoachChange;');
+    // D237 addendum: the tab badge also stands down while coaching is paused, so the link does too.
+    expect(SOURCE).toContain('const showCoachLink = !readOnly && hasUnseenCoachChange && !coachingPaused;');
   });
 
   test('both links are gated out entirely on the read-only history view', () => {
     expect(SOURCE).toMatch(/const showProgressLink = !readOnly/);
-    expect(SOURCE).toMatch(/const showCoachLink = !readOnly && hasUnseenCoachChange;/);
+    expect(SOURCE).toMatch(/const showCoachLink = !readOnly && hasUnseenCoachChange && !coachingPaused;/);
   });
 
   // Volyume is fully free (founder decision 2026-09-03): the old Pro-only

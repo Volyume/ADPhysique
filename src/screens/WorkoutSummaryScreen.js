@@ -76,6 +76,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import useSessionOptions from '../hooks/useSessionOptions';
+import useCoachingPause from '../hooks/useCoachingPause';
 import { syncWorkout } from '../lib/sync';
 import { incrementSessionCount, shouldPromptReview, requestReview } from '../lib/storeReview';
 import { workoutDayMs } from '../lib/workoutDate';
@@ -228,6 +229,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   const routineId = loadedSession ? loadedSession.routineId : passedRoutineId;
   const sessionReady = !needsSessionLoad || loadedSession != null;
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
+  const { paused: coachingPaused } = useCoachingPause();
   const { user, units, session, hasUnseenCoachChange } = useAppStore(useShallow(s => ({
     user: s.user,
     units: s.units,
@@ -1709,7 +1711,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
 
   // Coach: only when there is a genuinely relevant state to point at, never
   // a generic upsell.
-  const showCoachLink = !readOnly && hasUnseenCoachChange;
+  // Paused coaching stays quiet here as on the tab bar dot (D237 addendum): no door to a change the user asked not to see.
+  const showCoachLink = !readOnly && hasUnseenCoachChange && !coachingPaused;
 
   // Photos LOOP-3 (D4): the competence-event id the photo invitation dedupes on.
   // COMPETENCE ONLY — a claimed session/consistency milestone (its stable rung
