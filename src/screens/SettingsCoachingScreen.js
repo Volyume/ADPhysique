@@ -18,6 +18,7 @@ import SettingsChoice from '../components/SettingsChoice';
 import ChipRow from '../components/ChipRow';
 import ScalePicker from '../components/ScalePicker';
 import Type from '../components/Type';
+import CollapsibleSection from '../components/CollapsibleSection';
 import { ICON_MEANING } from '../lib/iconMeaning';
 import { COACH_TONE_OPTIONS, COACH_AUTONOMY_OPTIONS, CALM_INTRO, calmFactLines, optionSub, autonomyChoiceKey } from '../lib/coachingSettingsCopy';
 
@@ -34,6 +35,7 @@ export default function SettingsCoachingScreen() {
   );
 
   const [calmEnabled, setCalmEnabled] = useState(false);
+  const [calmFactsOpen, setCalmFactsOpen] = useState(false);
   const [cycleEnabled, setCycleEnabled] = useState(false);
   const [bioSex, setBioSex] = useState(null);
   // C1/C2 (founder decision #2): coaching tone register + the opt-in science
@@ -166,17 +168,30 @@ export default function SettingsCoachingScreen() {
         />
         {/* F-087: what calm mode changes, as separate sentences under the
             switch instead of six bullets run into one paragraph. */}
-        <View style={styles.calmFacts} testID="calm-facts">
-          {calmFactLines().map((line, i, all) => (
-            <Type
-              key={line}
-              role="detail"
-              tone="muted"
-              style={i > 0 && i < all.length - 1 ? styles.calmFactItem : undefined}
-            >
-              {i > 0 && i < all.length - 1 ? `\u2022 ${line}` : line}
-            </Type>
-          ))}
+        {/* The safety line stays visible whether the list is open or not. */}
+        <View style={styles.calmSafety} testID="calm-safety-line">
+          <Type role="detail" tone="muted">{calmFactLines()[calmFactLines().length - 1]}</Type>
+        </View>
+        <View style={styles.calmCollapsible}>
+          <CollapsibleSection
+            inPanel
+            title="What calmer coaching changes"
+            open={calmFactsOpen}
+            onToggle={() => setCalmFactsOpen(v => !v)}
+          >
+            <View style={styles.calmFacts} testID="calm-facts">
+              {calmFactLines().slice(0, -1).map((line, i) => (
+                <Type
+                  key={line}
+                  role="detail"
+                  tone="muted"
+                  style={i > 0 ? styles.calmFactItem : undefined}
+                >
+                  {i > 0 ? `\u2022 ${line}` : line}
+                </Type>
+              ))}
+            </View>
+          </CollapsibleSection>
         </View>
       </View>
       <SectionHeader title="Session readiness" />
@@ -298,6 +313,9 @@ const S = redesignTokens.space;
 
 const styles = StyleSheet.create({
   // F-087: the calm-mode facts sit under the switch row inside the panel.
-  calmFacts: { paddingHorizontal: S.lg, paddingBottom: S.md, gap: S.xs },
+  calmFacts: { paddingBottom: S.md, gap: S.xs },
   calmFactItem: { paddingLeft: S.xs },
+  // The section pays the row inset itself (the rows above carry their own), so the title and rule line up with them.
+  calmCollapsible: { paddingHorizontal: S.lg },
+  calmSafety: { paddingHorizontal: S.lg, paddingBottom: S.md },
 });

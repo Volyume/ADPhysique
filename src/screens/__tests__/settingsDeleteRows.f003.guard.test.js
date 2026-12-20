@@ -21,7 +21,9 @@ describe('the two delete rows say they are the same action and point at each oth
   });
 
   test('Privacy: the withdraw row names Delete account in Account as the same action', () => {
-    expect(PRIVACY).toMatch(/Same as Delete account in Account\./);
+    // Re-pinned 2026-12-20: founder-approved presentation change (shorter row text and a reordered label; same action).
+    expect(PRIVACY).toMatch(/label=\{healthConsent === true \? 'Withdraw consent and delete account'/);
+    expect(PRIVACY).toMatch(/'Withdraws health-data consent and permanently deletes your account, cloud data and local data\.'/);
     // The wipe behind it is unchanged: still the one hook, still only when consent is held.
     expect(PRIVACY).toMatch(/onPress=\{healthConsent === true && !withdrawing \? handleWithdrawConsent : undefined\}/);
   });

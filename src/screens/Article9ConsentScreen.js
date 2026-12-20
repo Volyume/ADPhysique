@@ -11,6 +11,7 @@ import useTheme from '../hooks/useTheme';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import Button from '../components/Button';
 import Press from '../components/Press';
+import { BackLink } from '../components/ScreenHeader';
 import Icon from '../components/Icon';
 import useAppStore from '../store/useAppStore';
 import useAccountActions from '../hooks/useAccountActions';
@@ -215,15 +216,11 @@ export default function Article9ConsentScreen({ navigation }) {
           existing sign-out (with its own confirmation). It calls no navigation
           function and records nothing. */}
       <View style={{ paddingHorizontal: t.screenPadding }}>
-        <Press
-          label="Back to sign in. Signs you out so you can decide later."
+        <BackLink
+          label="Back"
+          spoken="Back to sign in. Signs you out so you can decide later."
           onPress={signingOut ? undefined : handleSignOut}
-          style={styles.backTarget}
-        >
-          <Icon name="chevron-back" role="control" color={t.colors.textPrimary} />
-          {/* Design audit r13 W-041: the arrow names itself like every other screen's Back. Layout only: same exit. */}
-          <Text style={[styles.backLabel, live.backLabel]}>Back</Text>
-        </Press>
+        />
       </View>
       <ScrollView style={styles.scrollArea} contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
         <Text style={[styles.title, live.title]}>Health and nutrition data consent</Text>
@@ -405,7 +402,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   scroll: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.md },
   title: {
-    ...type.h2,
+    ...type.h3,
     color: colors.textPrimary,
     marginTop: spacing.sm,
     marginBottom: spacing.sm,
@@ -437,15 +434,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   scrollArea: { flex: 1 },
-  backTarget: {
-    minWidth: touchTarget.minimum,
-    minHeight: touchTarget.minimum,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  backLabel: { ...type.label, color: colors.textPrimary },
   // Design audit 2026-12-19 (round 2, layout only): the kit panel, inset 16 and radius 12, as every other panel.
   summaryPanel: {
     padding: spacing.lg,
@@ -514,20 +502,21 @@ const styles = StyleSheet.create({
 // untouched -- colours only. ConsentCheckboxRow (consentRow's child) owns
 // its own colours and is out of this batch's scope.
 function buildLiveStyles(t) {
+  // Light panel recipe (Card.js): the quiet 1 px edge, taken out of the 16 inset; width is 0 in dark.
+  const edge = { borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge };
   return {
     safe: { backgroundColor: t.colors.background },
-    title: { ...t.type.h2, color: t.colors.textPrimary },
+    title: { ...t.type.h3, color: t.colors.textPrimary },
     body: { ...t.type.body, color: t.colors.textSecondary },
     subhead: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     bulletDot: { color: t.colors.primary, fontSize: t.fontSize.md },
     bulletText: { ...t.type.bodySm, color: t.colors.textSecondary },
     withdrawNote: { ...t.type.bodySm, color: t.colors.textMuted },
-    consentPanel: { backgroundColor: t.colors.surface },
-    summaryPanel: { backgroundColor: t.colors.surface },
+    consentPanel: { backgroundColor: t.colors.surface, ...edge, padding: spacing.lg - edge.borderWidth },
+    summaryPanel: { backgroundColor: t.colors.surface, ...edge, padding: spacing.lg - edge.borderWidth },
     summaryText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    backLabel: { ...t.type.label, color: t.colors.textPrimary },
-    rowsPanel: { backgroundColor: t.colors.surface },
-    declineBox: { backgroundColor: t.colors.surface },
+    rowsPanel: { backgroundColor: t.colors.surface, ...edge },
+    declineBox: { backgroundColor: t.colors.surface, ...edge, padding: spacing.lg - edge.borderWidth },
     declineBody: { ...t.type.bodySm, color: t.colors.textSecondary },
     footer: { backgroundColor: t.colors.background },
   };

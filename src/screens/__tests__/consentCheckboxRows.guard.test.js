@@ -41,7 +41,9 @@ describe('shared consent checkbox rows', () => {
   test('Article 9 uses the shared checkbox row inside a borderless panel (F-021)', () => {
     // The row's own `card` variant draws an outline; the panel is the screen's own.
     expect(article9).toMatch(/consentPanel: \{[\s\S]*backgroundColor: colors\.surface,\s*\}/);
-    expect(article9).not.toMatch(/consentPanel: \{[^}]*(borderWidth|borderColor)/);
+    // Re-pinned 2026-12-20: founder-approved presentation change (the light panel recipe: the shared quiet panelEdge, 0 wide in dark; no bespoke outline).
+    expect(article9).not.toMatch(/consentPanel: \{[^}]*(borderWidth|borderColor): /);
+    expect(article9).toMatch(/consentPanel: \{ backgroundColor: t\.colors\.surface, \.\.\.edge/);
   });
 
   test('Nutrition Targets uses the shared row in both body-data consent placements', () => {

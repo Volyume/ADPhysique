@@ -236,9 +236,9 @@ export default function SettingsPrivacyScreen({ navigation }) {
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="shield-checkmark-outline"
-          label={healthConsent === true ? 'Delete account and withdraw consent' : 'Health-data consent'}
+          label={healthConsent === true ? 'Withdraw consent and delete account' : 'Health-data consent'}
           sub={healthConsent === true
-            ? 'Same as Delete account in Account. This withdraws health-data consent and permanently deletes your Volyume account, cloud data (including your Community profile and posts) and local data.'
+            ? 'Withdraws health-data consent and permanently deletes your account, cloud data and local data.'
             : healthConsent === false
               ? 'Withdrawn. Account deletion is in progress or complete.'
               : 'Not recorded yet.'}

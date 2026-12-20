@@ -64,7 +64,10 @@ describe('F-087 Calmer coaching: one fact per sentence', () => {
   });
 
   test('the screen draws the lines through the helper, not one string with bullets', () => {
-    expect(COACHING).toMatch(/calmFactLines\(\)\.map/);
+    // Re-pinned 2026-12-20: founder-approved presentation change (the list sits in a closed collapsible; the safety line stays visible under the switch).
+    expect(COACHING).toMatch(/calmFactLines\(\)\.slice\(0, -1\)\.map/);
+    expect(COACHING).toMatch(/title="What calmer coaching changes"/);
+    expect(COACHING).toMatch(/calmFactLines\(\)\[calmFactLines\(\)\.length - 1\]/);
     expect(COACHING).not.toMatch(/\\n\\u2022/);
     expect(COACHING).not.toMatch(/Calmer coaching:\\n/);
   });
