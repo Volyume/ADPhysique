@@ -6,8 +6,9 @@ import { spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { toEnergy, energyUnitLabel } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
-import { allergenTagsOf, allergenHitsForFood } from '../../lib/food/allergenGuard';
-import { allergenHits, allergenRowLine } from '../../lib/food/allergenMatch';
+import { allergenTagsOf, allergenDetailsForFood } from '../../lib/food/allergenGuard';
+import { usePackTagsVersion } from '../../lib/food/packAllergenStore';
+import { allergenHitDetails, allergenWarningLines } from '../../lib/food/allergenMatch';
 import * as haptics from '../../lib/haptics';
 import BottomSheet from '../BottomSheet';
 // M4 (audit 03b §3.3b): the save CTA rides the Button primitive's
@@ -179,13 +180,14 @@ export default function FoodDetailSheet({
   const periWorkoutSlots = useAppStore((s) => !!s.userProfile?.mealPlanPeriWorkout);
   // LOC-1207 (F-260): the allergens the person set, so the sheet says when this food's name matches one.
   const allergenTags = useAppStore((s) => allergenTagsOf(s.userProfile));
+  usePackTagsVersion(); // F5-5: re-check this food when stored pack tags finish loading
   // A recipe is matched by its ingredients, not only its name: resolve them (async) for a `recipe:` food.
   const [recipeHits, setRecipeHits] = useState([]);
   const isRecipeFood = String(food?.food_ref ?? '').startsWith('recipe:');
   useEffect(() => {
     let live = true;
     if (!isRecipeFood || allergenTags.length === 0) { setRecipeHits([]); return undefined; }
-    allergenHitsForFood(userId, food, allergenTags).then((h) => { if (live) setRecipeHits(h); }).catch(() => {}); // best effort: the name check below still shows
+    allergenDetailsForFood(userId, food, allergenTags).then((h) => { if (live) setRecipeHits(h); }).catch(() => {}); // best effort: the name check below still shows
     return () => { live = false; };
   }, [isRecipeFood, userId, food, allergenTags]);
   // Serving model (food ease, MFP/Cronometer parity): prefer the food's own
@@ -461,7 +463,17 @@ export default function FoodDetailSheet({
     : null;
 
   const sourceText = food.source ? sourceLine(food.source) : null;
-  const allergenLine = allergenRowLine(Array.from(new Set([...allergenHits(food, allergenTags), ...recipeHits])));
+  // F5 (N-032): the name line, then what the pack lists / says it may contain (each only when there is something to say).
+  const allergenLines = (() => {
+    const seen = new Set();
+    const all = [...allergenHitDetails(food, allergenTags), ...recipeHits].filter((d) => {
+      const k = `${d.tag}|${d.source}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    return allergenWarningLines(all);
+  })();
   const sourceLabel = sourceText ? sourceText.split('. ')[0] : null;
 
   // (5) The actions, pinned under the scrolling body (large-text audit L-010): Cancel and Save stay on screen at any text size.
@@ -548,11 +560,13 @@ export default function FoodDetailSheet({
             {sourceText ? (
               <Type role="detail" tone="muted" accessibilityLabel={`Source: ${sourceLabel}`}>{sourceText}</Type>
             ) : null}
-            {allergenLine ? (
+            {allergenLines.length > 0 ? (
               <View style={styles.allergenLine} testID="food-sheet-allergen">
                 <Icon name="warning-outline" role="inline" />
                 {/* Design audit r8 V-058: a warning is copy to be read, so it wears the reading `sub` role, not the small `detail` tier. */}
-                <Type role="sub" style={styles.allergenText}>{allergenLine}</Type>
+                <View style={styles.allergenText}>
+                  {allergenLines.map((line) => <Type key={line} role="sub">{line}</Type>)}
+                </View>
               </View>
             ) : null}
           </View>
@@ -775,7 +789,7 @@ const styles = StyleSheet.create({
   // Each block keeps its own parts close; the sheet's own gap separates blocks.
   block: { gap: spacing.sm },
   brand: { flexShrink: 1 },
-  allergenLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xxs },
+  allergenLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs, marginTop: spacing.xxs },
   allergenText: { flexShrink: 1 },
   // Unit selector (household serving vs grams) and the weigh-basis row that shares its shape.
   unitRow: { flexDirection: 'row', gap: spacing.xs },

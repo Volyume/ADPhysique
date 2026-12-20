@@ -29,6 +29,8 @@
  *     unknown (null), never a verified zero.
  */
 
+import { mapOffAllergenTags, rememberPackAllergens } from '../allergenMatch';
+
 const OFF_BASE = 'https://world.openfoodfacts.org';
 
 // Single user action -> single API call. OFF asks for sensible rate
@@ -125,6 +127,11 @@ function _sodiumGrams(n, num) {
 
 function _toRow(product, sourceLabel = 'off_live') {
   if (!product) return null;
+  // F5 (N-032): the pack's own allergen and traces tags, mapped onto the app's FSA-14 keys. Held on the row
+  // (and in memory by barcode, until the app restarts) only; nothing is written to the database.
+  const packAllergens = mapOffAllergenTags(product.allergens_tags);
+  const packTraces = mapOffAllergenTags(product.traces_tags);
+  rememberPackAllergens(product.code, packAllergens, packTraces);
   const n = product.nutriments || {};
   const num = (v) => {
     const x = typeof v === 'string' ? parseFloat(v) : v;
@@ -148,6 +155,8 @@ function _toRow(product, sourceLabel = 'off_live') {
     sodium_100g: _sodiumGrams(n, num),
     sugar_100g: num(n.sugars_100g),
     barcode_ean: product.code || null,
+    pack_allergens: packAllergens,
+    pack_traces: packTraces,
     ..._microValuesFromNutriments(n),
   };
 }
@@ -190,7 +199,7 @@ export async function searchOff(query, limit = 25) {
   const url = `${OFF_BASE}/cgi/search.pl?search_terms=${encodeURIComponent(q)}`
             + `&search_simple=1&action=process&json=1&page_size=${limit}`
             + '&fields=code,product_name,product_name_en,generic_name,brands,'
-            + 'serving_quantity,serving_size,nutriments';
+            + 'serving_quantity,serving_size,nutriments,allergens_tags,traces_tags';
   try {
     const res = await _fetchWithTimeout(url, OFF_TIMEOUT_MS);
     if (!res.ok) return [];

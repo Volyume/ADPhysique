@@ -10,7 +10,8 @@
  */
 import { appAlert } from '../../components/AppAlert';
 import { logError } from '../errorLog';
-import { allergenHits, allergenMatchesIn, allergenGroupConfirmCopy } from './allergenMatch';
+import { ensurePackTagsLoaded } from './packAllergenStore';
+import { allergenHits, allergenHitDetails, allergenMatchesIn, allergenGroupConfirmCopy } from './allergenMatch';
 import { resolveFoodRefs } from './sources/localCache';
 import { getRecipeWithIngredients, getFoodEntriesForDay } from './db';
 
@@ -68,6 +69,7 @@ export async function expandRecipeFoods(userId, foods) {
  */
 export async function allergenHitsForFood(userId, food, tags) {
   if (!food || !Array.isArray(tags) || tags.length === 0) return [];
+  await ensurePackTagsLoaded(); // F5-5: stored pack tags must be in before the check
   const expanded = await expandRecipeFoods(userId, [food]);
   return Array.from(new Set(expanded.flatMap((f) => allergenHits(f, tags))));
 }
@@ -96,12 +98,14 @@ export function confirmAllergenBeforeLogging(foods, tags, { groupName = null } =
 export async function confirmFoodBeforeLogging(userId, foods, tags, opts) {
   if (!Array.isArray(tags) || tags.length === 0) return true;
   const list = Array.isArray(foods) ? foods : [foods];
+  await ensurePackTagsLoaded(); // F5-5: a check right after launch must already see stored pack tags
   return confirmAllergenBeforeLogging(await expandRecipeFoods(userId, list), tags, opts);
 }
 
 /** Resolve `items` then confirm: the form the group paths (saved meal, recipe, copied meal) use. */
 export async function confirmItemsBeforeLogging(userId, items, tags, opts) {
   if (!Array.isArray(tags) || tags.length === 0) return true;
+  await ensurePackTagsLoaded(); // F5-5
   return confirmAllergenBeforeLogging(await foodsForItems(userId, items), tags, opts);
 }
 
@@ -122,4 +126,23 @@ export async function confirmPlannedBeforeEating(userId, dates, tags, { mealSlot
   }
   if (items.length === 0) return true;
   return confirmItemsBeforeLogging(userId, items, tags, { groupName });
+}
+
+/**
+ * The same check as `allergenHitsForFood`, with where each match came from ('name', 'pack', 'pack_traces'),
+ * so the sheet can say "Pack data lists: ..." for pack matches. A recipe's ingredients bring their own pack data.
+ */
+export async function allergenDetailsForFood(userId, food, tags) {
+  if (!food || !Array.isArray(tags) || tags.length === 0) return [];
+  await ensurePackTagsLoaded(); // F5-5
+  const expanded = await expandRecipeFoods(userId, [food]);
+  const seen = new Set();
+  const out = [];
+  for (const f of expanded) {
+    for (const d of allergenHitDetails(f, tags)) {
+      const k = `${d.tag}|${d.source}`;
+      if (!seen.has(k)) { seen.add(k); out.push(d); }
+    }
+  }
+  return out;
 }

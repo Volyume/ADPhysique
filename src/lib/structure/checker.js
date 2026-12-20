@@ -16,7 +16,7 @@
 import {
   TEMPLATES, TIERS, VOLUME, FOCUS, PER_SESSION, FAST_MUSCLES, LARGE_MUSCLES, EXPERIENCE_MINIMUM,
   SESSION_LIMITS, restSecondsFor, orderKindFor, JOINT_RULES, TIME_MODEL, PROGRESSION,
-  OHP_PATTERNS, KNEE_COMPOUND_PATTERNS, ELBOW_ISOLATION_PATTERNS, restDayAssumed,
+  OHP_PATTERNS, KNEE_COMPOUND_PATTERNS, ELBOW_ISOLATION_PATTERNS, restDayAssumed, templateOf,
   SKULL_OVERHEAD_PATTERNS, REAR_DELT_HEALTH_PATTERNS, orderRanks, regionOf, PATTERNS, ruleKeyOf,
 } from './rulebook';
 import {
@@ -77,7 +77,7 @@ export function checkPlan(plan, opts = {}) {
   const beginner = plan.experience === 'beginner';
 
   // C1: the session list is the template, up to a cyclic shift.
-  const template = ((TEMPLATES[ruleKeyOf(plan)] || {})[plan.days] || []).map((s) => s.key);
+  const template = templateOf(ruleKeyOf(plan), plan.days, plan.experience).map((s) => s.key);
   const keys = sessions.map((s) => s.key);
   const shiftOk = template.length === keys.length && template.some((_, k) => template.every((t, i) => t === keys[(i + k) % keys.length]));
   if (!shiftOk) fail('C1', `sessions ${keys.join(',')} are not the ${ruleKeyOf(plan)} ${plan.days}-day template ${template.join(',')}`);
@@ -92,8 +92,9 @@ export function checkPlan(plan, opts = {}) {
     // next-day muscle whose earlier dose is light that week (R1). At 2 or 3
     // days a rest day is assumed between sessions (REST_DAY_ASSUMED, founder
     // ruling 2026-12-20), so no two sessions neighbour for this rule; at 4 or
-    // more days it is unchanged.
-    const restDay = restDayAssumed(plan.days);
+    // more days it is unchanged. A hand-built or library plan (checkFixedPlan,
+    // opts.restDay false) carries no such advice, so it keeps the test.
+    const restDay = opts.restDay !== false && restDayAssumed(plan.days);
     for (const [a, b] of pairs) {
       const muscles = restDay ? new Set() : new Set([...Object.keys(loads[a]), ...Object.keys(loads[b])]);
       for (const m of muscles) {
@@ -238,7 +239,7 @@ export function checkPlan(plan, opts = {}) {
   // C17: compound tiers first (heavy, moderate, machine, isolation), within
   // the session's own work and within the other half's visiting work, a hip
   // thrust after a hinge ranking with the hinge (orderRanks).
-  const plannedFor = (key) => new Set(((TEMPLATES[ruleKeyOf(plan)] || {})[plan.days] || []).find((t) => t.key === key)?.muscles || []);
+  const plannedFor = (key) => new Set(templateOf(ruleKeyOf(plan), plan.days, plan.experience).find((t) => t.key === key)?.muscles || []);
   for (const s of sessions) {
     const exs = s.exercises || [];
     const named = plannedFor(s.key);

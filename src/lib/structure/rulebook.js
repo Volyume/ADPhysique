@@ -773,12 +773,49 @@ const SPLIT_WITH_CORE = withCore(SPLIT_WEEKS, SESSION_CORE.general);
  * (S6, S7) and where a check-in may open an exercise read it.
  */
 export function templateFor(plan) {
-  const current = (TEMPLATES[ruleKeyOf(plan)] || {})[plan?.days] || [];
+  const current = templateOf(ruleKeyOf(plan), plan?.days, plan?.experience);
   const keys = (plan?.sessions || []).map((s) => s.key);
   const holds = (t) => t.length === keys.length && t.every((x) => keys.includes(x.key));
   if (holds(current)) return current;
   const split = SPLIT_WITH_CORE[plan?.days];
   return split && holds(split) ? split : current;
+}
+
+// E1B-2 BEGINNER START
+// Lead review of 2026-12-20 (register D222 addendum 2026-12-20; R25): a
+// beginner's 2 and 3 day general week is full body in short sessions, each
+// muscle listed in fewer sessions so no session needs more than R25's five
+// exercises: at 3 days a squat, a press and a pull or hinge each session and
+// one rotating small muscle slot, chest, back, quads and the back of the legs
+// each in two sessions; at 2 days chest and back in one session, quads and
+// back in the other.
+const BEGINNER_FULL = Object.freeze({
+  2: Object.freeze([
+    S('full_a', 'Full body A', ['chest', 'lats', 'hamstrings', 'side_delts', 'triceps', 'calves']),
+    S('full_b', 'Full body B', ['quads', 'upper_back', 'glute_max', 'rear_delts', 'biceps', 'abs', 'glute_med']),
+  ]),
+  3: Object.freeze([
+    S('full_a', 'Full body A', ['quads', 'chest', 'lats', 'side_delts', 'abs']),
+    S('full_b', 'Full body B', ['hamstrings', 'chest', 'upper_back', 'triceps', 'calves']),
+    S('full_c', 'Full body C', ['quads', 'glute_max', 'rear_delts', 'biceps', 'glute_med']),
+  ]),
+});
+const BEGINNER_CORE = Object.freeze({
+  2: { full_a: [['chest'], ['lats'], ['hamstrings']], full_b: [['quads'], ['upper_back'], ['glute_max']] },
+  3: { full_a: [['quads'], ['chest'], ['lats']], full_b: [['hamstrings'], ['chest'], ['upper_back']], full_c: [['quads'], ['glute_max']] },
+});
+// E1B-2 BEGINNER END
+const BEGINNER_TEMPLATES = Object.freeze(Object.fromEntries(Object.entries(BEGINNER_FULL)
+  .map(([d, list]) => [d, withCore({ [d]: list }, BEGINNER_CORE[d])[d]])));
+
+/**
+ * The week a rulebook key builds at a day count for an experience level: the
+ * category's week, except a beginner's general week at 2 and 3 days
+ * (BEGINNER_TEMPLATES). The builder, C1 and templateFor read it.
+ */
+export function templateOf(key, days, experience) {
+  if (key === 'general' && experience === 'beginner' && BEGINNER_TEMPLATES[days]) return BEGINNER_TEMPLATES[days];
+  return (TEMPLATES[key] || {})[days] || [];
 }
 
 // R22: when a muscle cannot reach its category minimum in the sessions its

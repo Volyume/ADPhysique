@@ -395,7 +395,10 @@ export function checkFixedPlan(sessions) {
       }).filter(Boolean),
     })),
   };
-  return checkPlan(plan).failures.filter((f) => FIXED_PLAN_CODES.has(f.code));
+  // A fixed plan is not told to leave a rest day between sessions, so C2
+  // judges its neighbours at every day count (REST_DAY_ASSUMED is for the
+  // plans the engine builds, D222 addendum 2026-12-20).
+  return checkPlan(plan, { restDay: false }).failures.filter((f) => FIXED_PLAN_CODES.has(f.code));
 }
 
 // ── R75: swaps ─────────────────────────────────────────────────────────────

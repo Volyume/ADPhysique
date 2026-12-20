@@ -465,6 +465,10 @@ async function prepareCoachingNotSet() {
 
 // LOC-1207 (F-260): the person has set milk as an allergen, so the food detail sheet draws its allergen line.
 // The next screen's setState replaces the profile whole, so nothing leaks onward.
+// F5 (N-032): milk and tree nuts set, for a scanned bar whose pack data lists milk and may contain nuts.
+async function prepareAllergenMilkNuts() {
+  ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, mealPlanExcludeTags: ['milk', 'nuts'] } });
+}
 async function prepareAllergenMilk() {
   ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, mealPlanExcludeTags: ['milk'] } });
 }
@@ -605,7 +609,7 @@ async function clearNoCoachHistory() {
 async function prepareNoReviewsFewWeights(seed) { await prepareNoCoachHistory(seed); await prepareEarlyFewWeights(seed); }
 async function prepareNoReviewsFirstWeek(seed) { await prepareNoCoachHistory(seed); await prepareEarlyFirstWeek(seed); }
 async function clearNoReviewsEarly(seed) { await clearNoCoachHistory(); await clearEarlyCheckin(seed); }
-const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, allergenMilk: prepareAllergenMilk, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans, earlyOffDay: prepareEarlyOffDay, earlyDayLate: prepareEarlyDayLate, earlyFirstWeek: prepareEarlyFirstWeek, earlyFewWeights: prepareEarlyFewWeights, noCoachHistory: prepareNoCoachHistory, noReviewsFewWeights: prepareNoReviewsFewWeights, noReviewsFirstWeek: prepareNoReviewsFirstWeek, noReviewsPlain: prepareNoCoachHistory };
+const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, allergenMilk: prepareAllergenMilk, allergenMilkNuts: prepareAllergenMilkNuts, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans, earlyOffDay: prepareEarlyOffDay, earlyDayLate: prepareEarlyDayLate, earlyFirstWeek: prepareEarlyFirstWeek, earlyFewWeights: prepareEarlyFewWeights, noCoachHistory: prepareNoCoachHistory, noReviewsFewWeights: prepareNoReviewsFewWeights, noReviewsFirstWeek: prepareNoReviewsFirstWeek, noReviewsPlain: prepareNoCoachHistory };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the

@@ -59,6 +59,11 @@ describe('the named rule', () => {
     expect(checkPlan(four).failures.some((f) => f.code === 'C2')).toBe(true);
   });
 
+  test('a hand-built or library plan of 3 sessions keeps C2: it carries no rest-day advice', () => {
+    const r = build({ days: 3 });
+    expect(checkPlan(r.plan, { restDay: false }).failures.some((f) => f.code === 'C2')).toBe(true);
+  });
+
   test('C16 still applies at 2 and 3 days: the same exercise in neighbouring sessions is a fault', () => {
     const r = build({ days: 2 });
     const copy = JSON.parse(JSON.stringify(r.plan));

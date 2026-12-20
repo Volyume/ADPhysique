@@ -73,9 +73,10 @@ import NetInfo from '@react-native-community/netinfo';
 import { resolveFoodRefs } from '../lib/food/sources/localCache';
 // Campaign 17A job 6: the ONE exclusion predicate, at the food-ref level.
 import { foodRefExcluded } from '../lib/food/foodRoles';
+import { usePackTagsVersion } from '../lib/food/packAllergenStore';
 import { LOOKUP_DISCLOSURE } from '../lib/food/lookupDisclosure';
 import {
-  allergenHits, allergenRowLine, splitByAllergen,
+  allergenHitDetails, allergenWarningText, splitByAllergen,
   ALLERGEN_SEARCH_NOTE_FILTERED, ALLERGEN_SEARCH_NOTE_PLAIN,
 } from '../lib/food/allergenMatch';
 import { audit } from '../lib/observability';
@@ -480,6 +481,7 @@ export default function FoodSearchScreen({ navigation, route }) {
     excludeTags: userProfile?.mealPlanExcludeTags,
   }), [userProfile?.mealPlanExcludeFoods, userProfile?.mealPlanExcludeTags]);
   // LOC-1024 (F-260): the person's allergen tags, [] when none are set.
+  const packVersion = usePackTagsVersion(); // F5-5: rows re-check when stored pack tags finish loading
   const allergenTags = useMemo(
     () => (Array.isArray(userProfile?.mealPlanExcludeTags) ? userProfile.mealPlanExcludeTags : []),
     [userProfile?.mealPlanExcludeTags],
@@ -1354,7 +1356,7 @@ export default function FoodSearchScreen({ navigation, route }) {
       ? splitByAllergen(tabRows, allergenTags)
       : { shown: tabRows, hidden: [] };
     for (const f of (showAllergenMatches ? tabRows : shown)) out.push({ type: 'row', key: `${activeTab}-${f.food_ref}`, food: f });
-    if (hidden.length > 0) out.push({ type: 'allergenNote', key: 'allergen-note', count: hidden.length });
+    if (hidden.length > 0) out.push({ type: 'allergenNote', key: 'allergen-note', rev: packVersion, count: hidden.length, viaPack: hidden.some((f) => allergenHitDetails(f, allergenTags).some((d) => d.source !== 'name')) });
     // F1-2: under this meal's recents, a quiet group of foods from the other meals not already shown above
     // (not repeated from this meal's list, nor from "Around this time"). Browse only: a typed search lists results.
     if (otherRows.length > 0) {
@@ -1362,7 +1364,7 @@ export default function FoodSearchScreen({ navigation, route }) {
       for (const f of otherRows) out.push({ type: 'row', key: `recents-other-${f.food_ref}`, food: f });
     }
     return out;
-  }, [activeTab, tabRows, isRecipePick, query, allergenTags, showAllergenMatches, otherRows]);
+  }, [activeTab, tabRows, isRecipePick, query, allergenTags, packVersion, showAllergenMatches, otherRows]);
 
   // LOC-865 (F-270): Quick add calories has its own door on the add screen's top area (below the
   // search box, always visible, and by name); its sheet is unchanged.
@@ -1417,7 +1419,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           <Type role="detail" tone="muted">
             {showAllergenMatches
               ? `${item.count} ${item.count === 1 ? 'food matches' : 'foods match'} an allergen you set. They are shown, each with a note.`
-              : `${item.count} ${item.count === 1 ? 'food is' : 'foods are'} hidden because the name matches an allergen you set.`}
+              : `${item.count} ${item.count === 1 ? 'food is' : 'foods are'} hidden because the ${item.viaPack ? 'name or pack data matches' : 'name matches'} an allergen you set.`}
           </Type>
           <Button
             title={showAllergenMatches ? 'Hide them again' : 'Show them'}
@@ -1488,7 +1490,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         <FoodRow
             food={food}
             preference={preference}
-            allergenLine={allergenRowLine(allergenHits(food, allergenTags))}
+            allergenLine={allergenWarningText(allergenHitDetails(food, allergenTags))}
             onPress={() => openPicker(food)}
             onLongPress={() => onLongPress(food)}
             onAdd={addFood}

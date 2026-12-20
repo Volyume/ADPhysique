@@ -138,7 +138,7 @@ describe('a single recipe food is checked by its ingredients (finding: usual chi
     const f = read('screens/FoodSearchScreen.js');
     expect(f).not.toMatch(/allergenConfirmCopy/);
     expect(f).toMatch(/const confirmAllergen = \(food\) => confirmFoodBeforeLogging\(userId, food, allergenTags\)/);
-    expect(read('components/food/FoodDetailSheet.js')).toMatch(/allergenHitsForFood\(userId, food, allergenTags\)/);
+    expect(read('components/food/FoodDetailSheet.js')).toMatch(/allergenDetailsForFood\(userId, food, allergenTags\)/); // Re-pinned 2026-12-20: usability round one (F5: the sheet reads each match's source)
   });
 });
 
@@ -183,7 +183,9 @@ describe('every log path goes through the guard (source guard)', () => {
 
   test('the food detail sheet says when the food matches an allergen the person set', () => {
     const s = read('components/food/FoodDetailSheet.js');
-    expect(s).toMatch(/allergenRowLine\(Array\.from\(new Set\(\[\.\.\.allergenHits\(food, allergenTags\), \.\.\.recipeHits\]\)\)\)/);
+    // Re-pinned 2026-12-20: usability round one (F5, N-032: the name line plus the pack lines).
+    expect(s).toMatch(/allergenWarningLines\(all\)/);
+    expect(s).toMatch(/allergenHitDetails\(food, allergenTags\), \.\.\.recipeHits/);
     expect(s).toMatch(/testID="food-sheet-allergen"/);
   });
 

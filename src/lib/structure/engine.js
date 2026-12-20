@@ -42,7 +42,7 @@
 import {
   MUSCLES, PATTERNS, TIERS, VOLUME, FOCUS, EXPERIENCE, FAST_MUSCLES, LARGE_MUSCLES,
   SESSION_LIMITS, REP_RANGES, REST_TRIM_ORDER, TIME_MODEL,
-  PROGRESSION, TEMPLATES, DAY_COUNTS, OPT_IN_MUSCLES, SIBLING_MUSCLES, CREDIT_FRACTION, rulebookCategory,
+  PROGRESSION, TEMPLATES, templateOf, DAY_COUNTS, OPT_IN_MUSCLES, SIBLING_MUSCLES, CREDIT_FRACTION, rulebookCategory,
   restSecondsFor, restClassFor, orderKindFor, PER_SESSION, LIGHT_DOSE, REP_RANGE_UNLOADED_COMPOUND,
   regionOf, LEGS_ONCE, ARCHETYPES, archetypeOfCategory, STRENGTH_REP_RANGE, STRENGTH_PATTERNS, restDayAssumed,
 } from './rulebook';
@@ -364,7 +364,7 @@ function buildWith(args, strategy) {
   const { focus, ignored: focusIgnored, dropped: focusDropped } = normaliseFocus(category, args.focus);
 
   // S1: the template, started where asked (a cyclic shift, never a reorder).
-  const template = TEMPLATES[category][days];
+  const template = templateOf(category, days, experience);
   // R40: always built from session 1; buildStructurePlan rotates the
   // finished week to where the person starts, so the start can never change
   // whether a week builds or what it holds.

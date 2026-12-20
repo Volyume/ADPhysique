@@ -1,0 +1,308 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`F5 baseline: foods with no pack tags behave as before allergenHits for every food against every single tag and the full set 1`] = `
+{
+  "Chicken breast": {
+    "ALL": [],
+    "celery": 0,
+    "cereals_gluten": 0,
+    "crustaceans": 0,
+    "eggs": 0,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 0,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 0,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Chocolate bar": {
+    "ALL": [],
+    "celery": 0,
+    "cereals_gluten": 0,
+    "crustaceans": 0,
+    "eggs": 0,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 0,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 0,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Coconut water": {
+    "ALL": [],
+    "celery": 0,
+    "cereals_gluten": 0,
+    "crustaceans": 0,
+    "eggs": 0,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 0,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 0,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Cod": {
+    "ALL": [
+      "fish",
+    ],
+    "celery": 0,
+    "cereals_gluten": 0,
+    "crustaceans": 0,
+    "eggs": 0,
+    "fish": 1,
+    "lupin": 0,
+    "milk": 0,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 0,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Egg mayo sandwich": {
+    "ALL": [
+      "eggs",
+    ],
+    "celery": 0,
+    "cereals_gluten": 0,
+    "crustaceans": 0,
+    "eggs": 1,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 0,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 0,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Houmous": {
+    "ALL": [
+      "sesame",
+    ],
+    "celery": 0,
+    "cereals_gluten": 0,
+    "crustaceans": 0,
+    "eggs": 0,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 0,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 1,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Mature Cheddar Cheese": {
+    "ALL": [
+      "milk",
+    ],
+    "celery": 0,
+    "cereals_gluten": 0,
+    "crustaceans": 0,
+    "eggs": 0,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 1,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 0,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Nameless ref": {
+    "ALL": [],
+    "celery": 0,
+    "cereals_gluten": 0,
+    "crustaceans": 0,
+    "eggs": 0,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 0,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 0,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Oats": {
+    "ALL": [
+      "cereals_gluten",
+    ],
+    "celery": 0,
+    "cereals_gluten": 1,
+    "crustaceans": 0,
+    "eggs": 0,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 0,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 0,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Prawn and mussel pasta": {
+    "ALL": [
+      "cereals_gluten",
+      "crustaceans",
+      "molluscs",
+    ],
+    "celery": 0,
+    "cereals_gluten": 1,
+    "crustaceans": 1,
+    "eggs": 0,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 0,
+    "molluscs": 1,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 0,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Protein bar": {
+    "ALL": [
+      "peanuts",
+    ],
+    "celery": 0,
+    "cereals_gluten": 0,
+    "crustaceans": 0,
+    "eggs": 0,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 0,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 1,
+    "sesame": 0,
+    "soya": 0,
+    "sulphites": 0,
+  },
+  "Soya milk": {
+    "ALL": [
+      "milk",
+      "soya",
+    ],
+    "celery": 0,
+    "cereals_gluten": 0,
+    "crustaceans": 0,
+    "eggs": 0,
+    "fish": 0,
+    "lupin": 0,
+    "milk": 1,
+    "molluscs": 0,
+    "mustard": 0,
+    "nuts": 0,
+    "peanuts": 0,
+    "sesame": 0,
+    "soya": 1,
+    "sulphites": 0,
+  },
+}
+`;
+
+exports[`F5 baseline: foods with no pack tags behave as before labels, row line, confirm copy, group copy, split and notes 1`] = `
+{
+  "cancel": "Do not add",
+  "confirm": "Add anyway",
+  "message": "Cheddar may contain milk, which you set under Dietary needs. This is based on the food's name, so read the label before you eat it.",
+  "title": "Check the label first",
+}
+`;
+
+exports[`F5 baseline: foods with no pack tags behave as before labels, row line, confirm copy, group copy, split and notes 2`] = `
+[
+  [
+    "Cod",
+    [
+      "fish",
+    ],
+  ],
+  [
+    "Mature Cheddar Cheese",
+    [
+      "milk",
+    ],
+  ],
+  [
+    "Egg mayo sandwich",
+    [
+      "eggs",
+    ],
+  ],
+  [
+    "Soya milk",
+    [
+      "milk",
+    ],
+  ],
+]
+`;
+
+exports[`F5 baseline: foods with no pack tags behave as before labels, row line, confirm copy, group copy, split and notes 3`] = `
+{
+  "cancel": "Do not add",
+  "confirm": "Add anyway",
+  "message": "Lunch has foods that may contain an allergen you set under Dietary needs: Cod (fish), Mature Cheddar Cheese (milk), Egg mayo sandwich (eggs) and Soya milk (milk). This is based on the names, so read the labels before you eat it.",
+  "title": "Check the labels first",
+}
+`;
+
+exports[`F5 baseline: foods with no pack tags behave as before labels, row line, confirm copy, group copy, split and notes 4`] = `
+{
+  "cancel": "Do not add",
+  "confirm": "Add anyway",
+  "message": "Cod may contain fish, which you set under Dietary needs. This is based on the food's name, so read the label before you eat it.",
+  "title": "Check the label first",
+}
+`;
+
+exports[`F5 baseline: foods with no pack tags behave as before labels, row line, confirm copy, group copy, split and notes 5`] = `
+[
+  [
+    "Oats",
+    "Cod",
+    "Houmous",
+    "Coconut water",
+    "Chocolate bar",
+    "Chicken breast",
+    "Egg mayo sandwich",
+    "Prawn and mussel pasta",
+    "Nameless ref",
+  ],
+  [
+    "Mature Cheddar Cheese",
+    "Protein bar",
+    "Soya milk",
+  ],
+]
+`;
+
+exports[`F5 baseline: foods with no pack tags behave as before labels, row line, confirm copy, group copy, split and notes 6`] = `"Search shows every food it finds. Set allergens under Dietary needs and search will hide foods whose name matches them. Always check the label."`;

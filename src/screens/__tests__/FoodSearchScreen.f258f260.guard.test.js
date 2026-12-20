@@ -80,9 +80,11 @@ describe('F-258: the lookup disclosure', () => {
 describe('F-260: the allergen filter', () => {
   const MATCH = read('lib/food/allergenMatch.js');
 
-  test('the typed results are split by allergen in the list, and the note says it reads names only', () => {
+  test('the typed results are split by allergen in the list, and the note says it reads names and pack data', () => {
     expect(SCREEN).toMatch(/splitByAllergen\(tabRows, allergenTags\)/);
-    expect(MATCH).toContain('It reads names only, so always check the label.');
+    // Re-pinned 2026-12-20: usability round one (F5, N-032: pack data is read too, and the note says so once).
+    expect(MATCH).toContain('It reads names and pack data, which can be incomplete, so always check the label.');
+    expect(MATCH).not.toContain('It reads names only');
     // The footer says the filtered note when an allergen is set and how to turn the filter on when none is.
     expect(SCREEN).toMatch(/allergenTags\.length > 0 \? ALLERGEN_SEARCH_NOTE_FILTERED : ALLERGEN_SEARCH_NOTE_PLAIN/);
     expect(MATCH).toContain('Set allergens under Dietary needs and search will hide foods whose name matches them.');
