@@ -729,6 +729,9 @@ function renderNode(node, ctx, forceInlineText) {
     };
     if (!forceInlineText) {
       css.display = 'block';
+      // A line feed inside a Text is a hard line break in React Native; HTML collapses it to a space, so a Text that holds one
+      // keeps its breaks (round 5: the large-text meta lines draw one fact to a line). A Text with none is unchanged.
+      if (node.children && node.children.some((c) => typeof c === 'string' && c.includes('\n'))) css['white-space'] = 'pre-line';
       // numberOfLines line-clamp.
       const n = node.props.numberOfLines;
       if (Number.isInteger(n) && n > 0) {
