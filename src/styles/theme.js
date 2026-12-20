@@ -379,7 +379,9 @@ const designColorLight = Object.freeze({
   line: '#E7E8E9',
   // Light audit T-007: the hairline inside a panel was #DEDFE0 (1.22:1 on the #F4F5F5 panel). #D3D5D7 is 1.35:1 on the
   // panel and 1.5:1 on white: still quiet decoration, but visible (dark's divider is 1.2:1 on its panel and sits on a dark ground).
-  lineInPanel: '#D3D5D7',
+  // Round 3 light audit (Y-001): darkened again to #C0C3C6, 1.62:1 on the panel and 1.77:1 on white (a low-vision reader
+  // now sees the row structure); the ring track below keeps the old tone, so rings are unchanged.
+  lineInPanel: '#C0C3C6',
   surface: '#F4F5F5',
   paper: '#FFFFFF',
   amber: '#F5A623',
@@ -388,6 +390,13 @@ const designColorLight = Object.freeze({
   track: '#DFE1E2',
   // Round 2 (U-005): the ring track is the panel hairline tone, so an empty or part-filled ring shows on the panel.
   ringTrack: '#D3D5D7',
+  // Round 3 light audit (Y-002, Y-003), light palette only: the meter family, for a bar drawn on a panel. `meterTrack`
+  // 1.62:1 on the panel (the pale track was 1.2:1); `meterRange` 3.07:1, the typical-range stretch; `meterBand` 4.52:1, the
+  // target band; `meterMarker` the ink bullet, 3.5:1 on the band. Dark has none and keeps its own track and ink.
+  meterTrack: '#C0C3C6',
+  meterRange: '#878D93',
+  meterBand: '#6B7177',
+  meterMarker: '#191B1E',
   amberTint: '#FFF4DF',
   // Round 2 light audit (U-003, U-004, U-005), light palette only. `panelEdge`: the 1 px hairline round a grey panel,
   // so it separates from the white page (1.5:1 on white; the panel fill alone is 1.09:1). `switchOff`: the OFF track of a
@@ -478,6 +487,11 @@ const designColor = Object.freeze({
   get outlineQuiet() { return activeDesign.outlineQuiet; },
   get track() { return activeDesign.track; },
   get ringTrack() { return activeDesign.ringTrack; },
+  // Round 3 (Y-002, Y-003): light-only meter family; undefined in dark, where a bar keeps its own track and ink.
+  get meterTrack() { return activeDesign.meterTrack; },
+  get meterRange() { return activeDesign.meterRange; },
+  get meterBand() { return activeDesign.meterBand; },
+  get meterMarker() { return activeDesign.meterMarker; },
   get amberTint() { return activeDesign.amberTint; },
   get scrim() { return activeDesign.scrim; },
   get onInk() { return activeDesign.onInk; },

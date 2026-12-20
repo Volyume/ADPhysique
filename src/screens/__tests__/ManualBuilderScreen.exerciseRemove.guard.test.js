@@ -120,7 +120,7 @@ describe('ManualBuilderScreen exercise row has a visible remove control (render)
     act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
 
     const nameInput = tree.root.findAll(
-      n => n.props && n.props.placeholder === 'e.g. My Push Pull Legs',
+      n => n.props && n.props.placeholder === 'e.g. Push Pull Legs',
     )[0];
     act(() => { nameInput.props.onChangeText('Remove Test'); });
     press(tree, 'Goal'); press(tree, 'Build muscle');

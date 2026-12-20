@@ -1822,7 +1822,9 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: spacing.xl,
+    // Design round 3 (2026-12-20, X-019): 16 dp between the tabs (it was 24), so the five share one row at 412 and, at 360, the strip
+    // scrolls with "My foods" part visible (never cut exactly at a tab boundary). All five stay reachable.
+    columnGap: spacing.lg,
   },
   // Every tab is at least the 48 dp touch target by its own height, the label centred and
   // the rule on the bottom edge.

@@ -633,7 +633,10 @@ describe('WORKOUT: the first session completes honestly with no history (C5-P13-
     expect(src).not.toContain('Next up: {nextSessionName}.');
     // C5-P17-03: the purpose sentence renders OUTSIDE the expander.
     const card = src.slice(src.indexOf('Workout feedback'), src.indexOf('{feedbackExpanded &&'));
-    expect(card).toContain('Your answers shape how your recovery is read');
+    // RE-POINTED 2026-12-20 (design round 3, X-004): the visible line is the short one; the full sentence ("Your answers shape how your
+    // recovery is read and, when coaching is active, ...") is kept verbatim behind the info icon (FEEDBACK_EXPLAINER_FULL).
+    expect(card).toContain('Your answers shape how recovery is read');
+    expect(src).toContain('Your answers shape how your recovery is read and, when coaching is active, whether next session');
   });
 });
 

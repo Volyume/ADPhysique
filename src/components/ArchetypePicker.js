@@ -25,6 +25,9 @@ import { fontFamily } from '../styles/fontFamily';
 // so the right column meets the panel's inner edge. The words keep the 8 inset:
 // at 12 the longest whole title no longer fits a half card at 412 and the rule
 // above drops the grid to one column.
+// Design round 3 (2026-12-20, X-045): the visible title of a card is one line at 360; the one name that wraps there is shortened on the
+// card only ("Upper-body density" is "Upper density"). The full name stays the spoken label and every other surface's name.
+const CARD_TITLES = { upper_density: 'Upper density' };
 const CARD_CHROME = 2 * (spacing.sm + 1);
 
 /**
@@ -76,7 +79,7 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
                   </View>
                 ) : null}
                 <BodyDiagramHeatmap compact volumeByMuscle={paint} />
-                <Text style={[styles.name, live.name]}>{opt.label}</Text>
+                <Text style={[styles.name, live.name]}>{CARD_TITLES[opt.value] || opt.label}</Text>
                 <Text style={[styles.desc, live.desc]}>{opt.description}</Text>
               </View>
             </PressableCard>

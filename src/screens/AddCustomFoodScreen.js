@@ -975,7 +975,7 @@ function PortionRow({ number, portion, onChange, onRemove }) {
         label={`Portion ${number} name`}
         value={portion.label}
         onChangeText={(v) => onChange({ ...portion, label: v })}
-        placeholder="e.g. 1 slice, 1 mug, 1 tbsp"
+        placeholder="e.g. 1 slice"
         maxLength={PORTION_LABEL_MAX}
         accessibilityLabel={`Portion ${number} name`}
         well

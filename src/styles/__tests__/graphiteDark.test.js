@@ -18,7 +18,7 @@ const LIGHT_BEFORE_DARK_EXISTED = {
   'border': '#7A8187',
   'borderLight': '#7A8187',
   // RE-PINNED (light audit T-007): the in-panel hairline was #E7E8E9 (1.1:1 on the #F4F5F5 panel); now #D3D5D7 (1.35:1). Pure colour literal.
-  'borderSubtle': '#D3D5D7',
+  'borderSubtle': '#C0C3C6', // re-pinned 2026-12-20 (round 3, Y-001): the in-panel hairline is 1.62:1 on the panel, was #D3D5D7 (1.35:1)
   'primary': '#191B1E',
   'primaryFill': '#191B1E',
   'primaryDim': '#5C6269',

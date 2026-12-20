@@ -14,7 +14,9 @@ import { fontFamily } from '../styles/fontFamily';
 // `accessibilityRole` (additive, 2026-09-03): the Injuries and limitations wizard uses
 // this card for multi-select steps too, where a screen reader must hear
 // "checkbox, checked" rather than "radio, selected". Default unchanged.
-export default function OptionCard({ icon, label, detail, active, onPress, iconSize = 18, accessibilityRole = 'radio' }) {
+// `inPanel` (design round 3, 2026-12-20, X-017): the card is a ROW of a shared panel (no box of its own, a hairline above
+// every row but `first`), for a list of choices that sits in one panel beside the screen's other controls.
+export default function OptionCard({ icon, label, detail, active, onPress, iconSize = 18, accessibilityRole = 'radio', inPanel = false, first = false }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
@@ -27,7 +29,9 @@ export default function OptionCard({ icon, label, detail, active, onPress, iconS
   return (
     <Press
       label={label}
-      style={[styles.card, live.card, active && [styles.cardActive, live.cardActive], choice && choice.box]}
+      style={inPanel
+        ? [styles.panelRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.borderSubtle }]
+        : [styles.card, live.card, active && [styles.cardActive, live.cardActive], choice && choice.box]}
       onPress={onPress}
       accessibilityRole={accessibilityRole}
       accessibilityState={accessibilityRole === 'checkbox' ? { checked: !!active } : { selected: !!active }}
@@ -51,6 +55,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
     padding: spacing.lg, marginBottom: spacing.sm,
   },
+  panelRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.md },
   cardActive: { backgroundColor: colors.primaryBg, borderColor: colors.primary },
   iconWrap: {
     width: 40, height: 40, borderRadius: radius.md,

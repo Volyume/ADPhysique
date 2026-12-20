@@ -26,6 +26,7 @@ import { useEffect, useState } from 'react';
 import { View, StyleSheet, Linking } from 'react-native';
 import Type from '../components/Type';
 import Button from '../components/Button';
+import { NavRow, NavGroup } from '../components/NavRow';
 import CommunityScreen from '../components/community/CommunityScreen';
 import Band, { BandBody } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
@@ -300,26 +301,24 @@ export default function CommunityRulesScreen({ navigation, route }) {
         <SectionHeader title={text.contact.heading} />
         <BandBody>
           <Type role="sub" tone="muted">{text.contact.body}</Type>
-          {/* LOC-1024 (F-359): the route for asking a moderation decision to be looked at again. */}
-          <Button
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            title="Ask us to look at a decision again"
-            onPress={() => navigation?.navigate?.('CommunityAppeal')}
-            accessibilityLabel="Ask us to look at a decision again"
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            fullWidth={false}
-            // Redesign (LOC-800 sweep): the address has no space to break at, so
-            // it is given break points beside its dots and wraps inside its box
-            // at the largest text size. The spoken label below stays whole.
-            title={breakAtDots(text.contact.address)}
-            onPress={() => Linking.openURL(`mailto:${text.contact.address}`).catch(() => {})}
-            accessibilityLabel={`Email ${text.contact.address}`}
-          />
+          {/* LOC-1024 (F-359): the route for asking a moderation decision to be looked at again. Design round 3 (2026-12-20, X-041):
+              the two ways to reach us are the rows of one panel, with a mail glyph on the address. */}
+          <NavGroup>
+            <NavRow
+              first
+              icon="flag-outline"
+              label="Ask us to look at a decision again"
+              onPress={() => navigation?.navigate?.('CommunityAppeal')}
+              accessibilityLabel="Ask us to look at a decision again"
+            />
+            <NavRow
+              icon="mail-outline"
+              label={breakAtDots(text.contact.address)}
+              chevron={false}
+              onPress={() => Linking.openURL(`mailto:${text.contact.address}`).catch(() => {})}
+              accessibilityLabel={`Email ${text.contact.address}`}
+            />
+          </NavGroup>
         </BandBody>
       </Band>
 

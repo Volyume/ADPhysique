@@ -768,7 +768,7 @@ export default function ProgressPhotoViewer({
                 inputStyle={styles.noteInput}
                 value={draftNote}
                 onChangeText={setDraftNote}
-                placeholder="A short note for yourself"
+                placeholder="A short note"
                 placeholderTextColor={t.colors.textMuted}
                 multiline
                 maxLength={280}

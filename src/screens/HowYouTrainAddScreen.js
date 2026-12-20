@@ -610,7 +610,7 @@ export default function HowYouTrainAddScreen() {
         {step === ADD_STEP.WHICH && draft.kind === ADD_KIND.FAMILY ? (
           <>
             <View style={styles.fieldWrap}>
-              <TextField value={familyQuery} onChangeText={setFamilyQuery} placeholder="Find a pattern, for example squat" accessibilityLabel="Find a movement pattern" autoCorrect={false}
+              <TextField value={familyQuery} onChangeText={setFamilyQuery} placeholder="e.g. squat" accessibilityLabel="Find a movement pattern" autoCorrect={false}
                 leading={<Ionicons name="search-outline" size={iconSize.md} color={t.colors.textMuted} />} />
             </View>
             {familyShown.map((key) => (

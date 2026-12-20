@@ -42,6 +42,7 @@ import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { VolyumeIcon } from './BrandMark';
 import Svg, { Path } from 'react-native-svg';
 import { designRole } from '../styles/designRole';
+import { holdHyphens } from '../lib/displayFormat';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { backLabelFor } from '../navigation/backLabel';
 
@@ -130,7 +131,7 @@ export function BackLink({ label, spoken, onPress, testID }) {
 
 // Round 2 (M-012): a title never breaks after a hyphen ("Weekly check-/in"). The U+2011 non-breaking hyphen is in every
 // Inter face the app ships (checked in the font tables), so it draws the same as "-"; the spoken title is the original.
-const holdHyphens = (title) => (typeof title === 'string' ? title.replace(/(\p{L})-(\p{L})/gu, '$1\u2011$2') : title);
+// The swap is displayFormat's holdHyphens (round 3, N-005: letters and digits).
 
 export function StackHeader({ title, onBack, right, backLabel }) {
   const t = useTheme();

@@ -39,7 +39,7 @@
  */
 
 import { View, StyleSheet } from 'react-native';
-import { radius, withAlpha, alpha } from '../styles/theme';
+import { radius, withAlpha, alpha, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 
 const TRACK_HEIGHT = 8;
@@ -87,6 +87,14 @@ export default function RangeBar({
   const boxHeight = slim ? SLIM_BOX_HEIGHT : BOX_HEIGHT;
   const usable = isNum(max) && max > 0;
 
+  // Round 3 (Y-002): the light palette draws the track, range, band and bullet in its own meter greys (each readable on
+  // the panel); dark has none, so every colour below falls back to the theme exactly as before.
+  const meter = redesignTokens.color;
+  const trackColour = meter.meterTrack ?? t.colors.surface3;
+  const rangeColour = meter.meterRange ?? withAlpha(t.colors.textSecondary, alpha.mid);
+  const bandColour = meter.meterBand ?? withAlpha(t.colors.textSecondary, alpha.half);
+  const markerColour = meter.meterMarker ?? t.colors.textSecondary;
+
   const range = usable ? stretch(rangeStart, rangeEnd, max) : null;
   const band = usable ? stretch(bandStart, bandEnd, max) : null;
   const fillShare = usable ? share(value, max) : null;
@@ -101,7 +109,7 @@ export default function RangeBar({
         testID="rangebar-track"
         style={[
           styles.track,
-          { top: (boxHeight - trackHeight) / 2, height: trackHeight, backgroundColor: t.colors.surface3 },
+          { top: (boxHeight - trackHeight) / 2, height: trackHeight, backgroundColor: trackColour },
         ]}
       >
         {range ? (
@@ -109,7 +117,7 @@ export default function RangeBar({
             testID="rangebar-range"
             style={[
               styles.layer,
-              { left: pct(range.from), width: pct(range.to - range.from), backgroundColor: withAlpha(t.colors.textSecondary, alpha.mid) },
+              { left: pct(range.from), width: pct(range.to - range.from), backgroundColor: rangeColour },
             ]}
           />
         ) : null}
@@ -118,7 +126,7 @@ export default function RangeBar({
             testID="rangebar-band"
             style={[
               styles.layer,
-              { left: pct(band.from), width: pct(band.to - band.from), backgroundColor: withAlpha(t.colors.textSecondary, alpha.half) },
+              { left: pct(band.from), width: pct(band.to - band.from), backgroundColor: bandColour },
             ]}
           />
         ) : null}
@@ -132,7 +140,7 @@ export default function RangeBar({
                 width: pct(fillShare),
                 top: trackHeight / 4,
                 height: trackHeight / 2,
-                backgroundColor: fillColor || t.colors.textSecondary,
+                backgroundColor: fillColor || markerColour,
               },
             ]}
           />

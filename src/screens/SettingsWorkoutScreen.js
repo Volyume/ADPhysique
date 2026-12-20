@@ -7,13 +7,13 @@ import useAppStore from '../store/useAppStore';
 import { canScheduleExactAlarms, requestExactAlarmAccess } from '../lib/notifications/restForeground';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import SettingsChoice from '../components/SettingsChoice';
+import ChipRow from '../components/ChipRow';
 import Press from '../components/Press';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import NumericStepper from '../components/Stepper';
 import { withAlpha, alpha, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
-import { selectedChoice } from '../styles/selected';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import * as haptics from '../lib/haptics';
@@ -25,49 +25,24 @@ import { gymUnitFor, kgToLb, lbToKg } from '../lib/gymLoad';
 // The session-length options and what is stored for each (minutes) are unchanged. LOC-970 (D12, owner page 06):
 // the buttons show the bare number and one "Minutes" caption names the unit, instead of "min" on every button.
 const SESSION_LENGTHS = [30, 45, 60, 75, 90];
-// One row of five at normal text; two to a row at large text (the app's one pairing switch, useStackAtLargeText).
-// Round 2 (M-011): two to a row at large text (3 + 2 left the boxes narrow); a lone last box takes its row.
-const STACKED_PER_ROW = 2;
 const R = redesignTokens;
 
-// The five equal choices. Equal widths come from every box being flex 1 in its row, and the short second row at
-// large text carries a hidden spacer so its two boxes are as wide as the three above. Selected is a border and a
-// fill (no tick), the label turns semibold (owner order 19 Dec 2026: the one chosen-box style, styles/selected.js); the box keeps its size either way.
+// Design round 3 (2026-12-20, X-032): the session length is the kit ChipRow (equal chips, the house selected edge, no tick), as every other
+// short single choice in the app, not five hand-drawn squares. Each chip names its unit ("45 min"); the spoken name is unchanged.
 function SessionLengthChoices({ value, onChange }) {
-  const t = useTheme();
-  const large = useStackAtLargeText();
-  const perRow = large ? STACKED_PER_ROW : SESSION_LENGTHS.length;
-  const rows = [];
-  for (let i = 0; i < SESSION_LENGTHS.length; i += perRow) rows.push(SESSION_LENGTHS.slice(i, i + perRow));
   return (
-    <View>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Session length" testID="volyume-session-length" style={local.group}>
-        {rows.map((row, ri) => (
-          <View key={ri} style={local.row}>
-            {row.map((min) => {
-              const chosen = min === value;
-              return (
-                <Press
-                  key={min}
-                  label={`Session length ${min} minutes`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: chosen }}
-                  testID={`volyume-session-length-${min}`}
-                  onPress={() => onChange(min)}
-                  style={[local.box, selectedChoice(t, chosen, { horizontal: 0, vertical: 0 }).box]}
-                >
-                  <Type role={chosen ? 'labelStrong' : 'label'} tone={chosen ? 'ink' : 'muted'} style={local.word}>{String(min)}</Type>
-                </Press>
-              );
-            })}
-            {Array.from({ length: row.length === 1 && rows.length > 1 ? 0 : perRow - row.length }, (_, k) => (
-              <View key={`spacer-${k}`} style={local.box} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none" testID="volyume-session-length-spacer" />
-            ))}
-          </View>
-        ))}
-      </View>
-      <Type role="detailSmall" tone="muted" style={local.caption}>Minutes</Type>
-    </View>
+    <ChipRow
+      testID="volyume-session-length"
+      accessibilityLabel="Session length"
+      options={SESSION_LENGTHS.map((min) => ({
+        value: min,
+        label: `${min} min`,
+        accessibilityLabel: `Session length ${min} minutes`,
+        testID: `volyume-session-length-${min}`,
+      }))}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
@@ -416,12 +391,6 @@ export default function SettingsWorkoutScreen() {
 }
 
 const local = StyleSheet.create({
-  group: { gap: R.space.sm },
-  row: { flexDirection: 'row', gap: R.space.sm },
-  box: { flex: 1, minWidth: 0, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center', paddingHorizontal: R.space.sm, borderRadius: R.round.button },
-  word: { textAlign: 'center' },
-  // Design audit r13 V-107: the unit caption starts on the row's own left edge (it was right-aligned under the last chip).
-  caption: { marginTop: R.space.xs, alignSelf: 'flex-start' },
   manageRow: { flexDirection: 'row', alignItems: 'center', gap: R.space.md, minHeight: touchTarget.minimum + 8, paddingVertical: R.space.md, paddingHorizontal: R.space.lg },
   manageText: { flex: 1, minWidth: 0 },
 });

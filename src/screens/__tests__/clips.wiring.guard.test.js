@@ -305,7 +305,8 @@ describe('addendum 15: the keep window is wired in', () => {
     // Delete all at zero is inert: no arrow, no press, and it says why.
     expect(SETTINGS).toMatch(/showArrow=\{!deletingVideos && !!videos\?\.count\}/);
     expect(SETTINGS).toContain('onPress={deletingVideos || !videos?.count ? null : handleDeleteAllVideos}');
-    expect(SETTINGS).toContain('videos?.count === 0 ? CLIP_STRINGS.settingsDeleteAllNone : CLIP_STRINGS.settingsDeleteAllSub');
+    // RE-POINTED 2026-12-20 (design round 3, X-033): with no videos the row is not drawn at all (the "none" line stays in CLIP_STRINGS).
+    expect(SETTINGS).toContain('videos?.count === 0 && !deletingVideos ? null');
     expect(SETTINGS).toMatch(/appAlert\(CLIP_STRINGS\.deleteAllConfirmTitle, CLIP_STRINGS\.deleteAllConfirmBody/);
     expect(SETTINGS).toContain('await deleteAllClipsForUser(user.id);');
   });

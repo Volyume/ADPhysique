@@ -178,7 +178,7 @@ export default function CommunityFindPeopleScreen({ navigation }) {
         <SearchBar
           value={query}
           onChangeText={setQuery}
-          placeholder="Search by name or username"
+          placeholder="Search people"
           accessibilityLabel="Search for people"
           onSubmitEditing={() => {
             const q = query.trim();

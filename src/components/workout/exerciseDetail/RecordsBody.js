@@ -238,7 +238,8 @@ export default function RecordsBody({
             <Panel style={{ marginTop: pv.space.sm, paddingVertical: pv.space.xs }}>
               <View style={{ flexDirection: 'row', paddingTop: pv.space.sm, paddingBottom: pv.space.xs }}>
                 <Type role="detailSmall" tone="muted" style={{ width: repsW }}>Reps</Type>
-                <Type role="detailSmall" tone="muted" style={{ flex: 1 }}>{assisted ? 'Least assistance' : 'Best weight'}</Type>
+                <Type role="detailSmall" tone="muted" style={{ flex: 1 }}>{/* Round 3 (N-008): the one-word header at large text, so it never wraps over two lines. */}
+                {large ? (assisted ? 'Assistance' : 'Weight') : (assisted ? 'Least assistance' : 'Best weight')}</Type>
                 <Type role="detailSmall" tone="muted" style={{ width: dateW, textAlign: 'right' }}>Date</Type>
                 <View style={{ width: 28 }} />
               </View>

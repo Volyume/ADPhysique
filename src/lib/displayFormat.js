@@ -77,6 +77,17 @@ export function formatSetsByReps(sets, reps) {
   return `${sets} × ${reps}`;
 }
 
+/**
+ * Round 3 (N-005): a heading or title never breaks after a hyphen ("Weekly check-/in", "Upper Lower 4-/Day"). The
+ * hyphen between two letters or digits is drawn as U+2011 (the non-breaking hyphen, present in every Inter face the
+ * app ships), which looks the same. DISPLAY ONLY, for headings and row titles: never stored, searched or spoken, so
+ * the accessibility label and any data keep the plain hyphen. Non-strings pass through.
+ * @param {any} text
+ */
+export function holdHyphens(text) {
+  return typeof text === 'string' ? text.replace(/([\p{L}\p{N}])-(?=[\p{L}\p{N}])/gu, '$1\u2011') : text;
+}
+
 /** The parts of one line joined with the one separator; empty parts are dropped. */
 export function joinSep(...parts) {
   return parts.flat().filter((p) => p !== null && p !== undefined && p !== false && p !== '').join(SEP);

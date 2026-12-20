@@ -71,6 +71,8 @@ export default function EmptyState({
   // The approved empty block's one main action spans the page (Dimension and Board frames); the default stays
   // the compact left-aligned button every other empty state draws.
   stretch = false,
+  // Design round 3 (2026-12-20, X-031): the page's single action is the kit PRIMARY (a not-set-up page, "Set up coaching"), not the outline.
+  primary = false,
 }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
@@ -98,9 +100,9 @@ export default function EmptyState({
         {!!title && <Text accessibilityRole="header" maxFontSizeMultiplier={title_.maxFontSizeMultiplier} style={title_.style}>{title}</Text>}
         {!!text && <Text maxFontSizeMultiplier={text_.maxFontSizeMultiplier} style={[text_.style, styles.designText]}>{text}</Text>}
         <EmptyActions
-          containerStyle={[styles.designActions, stretch && styles.designActionsStretch]}
-          stretch={stretch}
-          quiet
+          containerStyle={[styles.designActions, (stretch || primary) && styles.designActionsStretch]}
+          stretch={stretch || primary}
+          quiet={!primary}
           actionLabel={actionLabel} onAction={onAction} actionAccessibilityLabel={actionAccessibilityLabel} busy={busy}
           secondaryLabel={secondaryLabel} onSecondary={onSecondary} secondaryAccessibilityLabel={secondaryAccessibilityLabel}
         />

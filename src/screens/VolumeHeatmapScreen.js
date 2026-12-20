@@ -5,6 +5,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
@@ -872,6 +873,9 @@ function VolumeRow({ row, first, expanded, onToggle, onLayout }) {
   // (the reason for a muscle the plan raised, the evidence sentence for the
   // band), where it used to name the landmark table the range came from.
   const whyLines = Array.isArray(row.why) ? row.why : [];
+  // Round 3 (N-010): at large text "Trained N days ago" takes its own line under the name on every row, not beside it
+  // on the rows where it happens to fit.
+  const stacked = useStackAtLargeText();
   return (
     <View onLayout={onLayout} style={first ? null : [styles.rowRuled, { borderTopColor: redesignTokens.color.lineInPanel }]}>
       <Press
@@ -881,7 +885,7 @@ function VolumeRow({ row, first, expanded, onToggle, onLayout }) {
         accessibilityHint={whyLines.length ? 'Shows why this muscle sits in this band' : undefined}
         accessibilityState={{ expanded }}
       >
-        <View style={styles.rowHead}>
+        <View style={[styles.rowHead, stacked && styles.rowHeadStacked]}>
           {/* Design round 2 (2026-12-19, W-013): the band's colour is a small dot here and in the group heading only; the
               bar below is ink, so twelve rows are not twelve verdict colours. */}
           <View style={styles.nameRow}>
@@ -1054,6 +1058,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     columnGap: S.sm,
   },
+  rowHeadStacked: { flexDirection: 'column', alignItems: 'flex-start', flexWrap: 'nowrap' },
   muscleName: { flexShrink: 1 },
   section: { gap: S.sm },
 });

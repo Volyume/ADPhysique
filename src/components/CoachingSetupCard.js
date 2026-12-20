@@ -45,6 +45,8 @@ export default function CoachingSetupCard({ onPress, surface = 'unknown' }) {
           onPress();
         } : undefined}
         actionAccessibilityLabel="Set up coaching"
+        // Design round 3 (2026-12-20, X-031): the one action of a not-set-up page is the kit primary, on every surface alike.
+        primary
       />
     );
   }

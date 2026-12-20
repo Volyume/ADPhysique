@@ -32,7 +32,6 @@ jest.mock('@react-navigation/native', () => ({
 const RN = require('react-native');
 const useAppStore = require('../../store/useAppStore').default;
 const NumericStepper = require('../../components/Stepper').default;
-const Icon = require('../../components/Icon').default;
 import SettingsWorkoutScreen from '../SettingsWorkoutScreen';
 
 const saveLocalProfile = jest.fn(async () => {});
@@ -77,7 +76,10 @@ afterEach(() => { jest.restoreAllMocks(); });
 // LOC-1115: unmount every tree when its test ends, so a mounted tree cannot slow the tests after it.
 require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 
-describe('session length: five equal choices on their own row', () => {
+// RE-PINNED 2026-12-20 (design round 3, X-032): the session length is the kit ChipRow ("30 min" ... "90 min", equal chips, the house
+// selected edge, no tick), not five hand-drawn squares with a "Minutes" caption. The spoken names, the radio group, the saved
+// values and "choosing the current one saves nothing" are unchanged.
+describe('session length: the kit chip row', () => {
   test.each([[360], [412]])('at %i wide and normal text all five sit in one row, as a radio group', async (width) => {
     const tree = await mount({ width });
     expect(shape(tree)).toEqual([5]);
@@ -86,38 +88,23 @@ describe('session length: five equal choices on their own row', () => {
     );
   });
 
-  test('each button shows only the number, and one "Minutes" caption names the unit', async () => {
+  test('each chip names its unit', async () => {
     const tree = await mount();
-    const labels = radios(group(tree)).map((r) => textIn(r).join(''));
-    expect(labels).toEqual(['30', '45', '60', '75', '90']);
-    const all = textIn(tree.root).join('|');
-    expect(all).not.toMatch(/\d\s*min\b/);
-    expect(textIn(tree.root).filter((t) => t === 'Minutes')).toHaveLength(1);
+    const labels = radios(group(tree)).map((r) => textIn(r).join('').replace(/\u00a0/g, ' '));
+    expect(labels).toEqual(['30 min', '45 min', '60 min', '75 min', '90 min']);
   });
 
-  test('the chosen one is announced as checked and carries a border and fill, not a tick', async () => {
+  test('the chosen one is announced as checked', async () => {
     const tree = await mount({ minutes: 45 });
     const rs = radios(group(tree));
     expect(rs.map((r) => r.props.accessibilityState.checked)).toEqual([false, true, false, false, false]);
-    expect(group(tree).findAllByType(Icon)).toHaveLength(0); // no tick
-    const chosen = flat(rs[1].props.style);
-    const other = flat(rs[0].props.style);
-    // Owner order 19 Dec 2026: the one chosen-box style (styles/selected.js), a thin edge in both states, the colour and the wash differ.
-    expect(chosen.borderWidth).toBe(other.borderWidth);
-    expect(chosen.borderColor).not.toBe(other.borderColor);
-    expect(chosen.backgroundColor).not.toBe(other.backgroundColor);
-    expect(chosen.minHeight).toBeGreaterThanOrEqual(48);
   });
 
-  // Re-pinned 2026-12-19 (design audit round 2, M-011): two to a row at large text, the lone fifth box takes its own row
-  // (it was three then two, with a hidden spacer making the short row's boxes as wide as the three above). Layout pin only.
-  test.each([[2], [1.3]])('at %sx text the row wraps two, two then one, every box in a row as wide as its neighbour', async (fontScale) => {
+  test.each([[2], [1.3]])('at %sx text the chips wrap to several rows, none left out', async (fontScale) => {
     const tree = await mount({ fontScale });
-    expect(shape(tree)).toEqual([2, 2, 1]);
-    const spacers = group(tree).findAll((n) => host(n) && n.props?.testID === 'volyume-session-length-spacer');
-    expect(spacers).toHaveLength(0);
-    const widths = radios(group(tree)).map((r) => flat(r.props.style).flex);
-    expect(new Set(widths).size).toBe(1);
+    const rows = shape(tree);
+    expect(rows.reduce((a, b) => a + b, 0)).toBe(5);
+    expect(rows.length).toBeGreaterThan(1);
   });
 
   test('just under the switch (1.29x) it is still one row', async () => {

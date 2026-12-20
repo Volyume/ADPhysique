@@ -1487,6 +1487,36 @@ export default function MealPlanScreen({ navigation, route }) {
                     </View>
                     <T role="section" style={styles.mealName} numberOfLines={2} ellipsizeMode="tail">{slot.name}</T>
                   </Press>
+                  {/* Design round 3 (2026-12-20, X-021): Swap and Keep are two quiet tertiary controls in the meal's own head, under its
+                      name (icon and word, the kit small size), not a pair of full outline buttons under every meal. */}
+                  <View style={styles.mealActions}>
+                    <Button
+                      title="Swap"
+                      icon="swap-horizontal"
+                      onPress={() => handleSwapMeal(slot.slot)}
+                      disabled={busy}
+                      variant="tertiary"
+                      size="sm"
+                      fullWidth={false}
+                      accessibilityLabel={`Swap ${slot.name} for something else`}
+                    />
+                    {/* Campaign 17A closeout: the live pin. "Keep" is a narrow instruction about THIS meal and never regenerates the
+                        week. The kept state is the label and the filled bookmark, never a colour alone. */}
+                    {slot.mealId ? (
+                      <Button
+                        title={pinnedMealIds.includes(slot.mealId) ? 'Kept' : 'Keep'}
+                        icon={pinnedMealIds.includes(slot.mealId) ? 'bookmark' : 'bookmark-outline'}
+                        onPress={() => handleTogglePin(slot.mealId, slot.name)}
+                        disabled={busy}
+                        variant="tertiary"
+                        size="sm"
+                        fullWidth={false}
+                        accessibilityLabel={pinnedMealIds.includes(slot.mealId)
+                          ? `${slot.name} is kept in your plan. Tap to stop keeping it.`
+                          : `Keep ${slot.name} in your plan`}
+                      />
+                    ) : null}
+                  </View>
                   {open ? (
                     <View>
                       {(slot.items || []).map((it, i) => {
@@ -1586,35 +1616,6 @@ export default function MealPlanScreen({ navigation, route }) {
                       })()}
                     </View>
                   ) : null}
-                  <View style={styles.mealActions}>
-                    <View style={styles.grow}>
-                      <Button
-                        title="Swap"
-                        onPress={() => handleSwapMeal(slot.slot)}
-                        disabled={busy}
-                        variant="secondary"
-                        accessibilityLabel={`Swap ${slot.name} for something else`}
-                      />
-                    </View>
-                    {/* Campaign 17A closeout: the live pin. "Keep" is a narrow
-                        instruction about THIS meal and never regenerates the
-                        week. The kept state is the label and the filled
-                        bookmark, never a colour alone. */}
-                    {slot.mealId ? (
-                      <View style={styles.grow}>
-                        <Button
-                          title={pinnedMealIds.includes(slot.mealId) ? 'Kept' : 'Keep'}
-                          icon={pinnedMealIds.includes(slot.mealId) ? 'bookmark' : 'bookmark-outline'}
-                          onPress={() => handleTogglePin(slot.mealId, slot.name)}
-                          disabled={busy}
-                          variant="secondary"
-                          accessibilityLabel={pinnedMealIds.includes(slot.mealId)
-                            ? `${slot.name} is kept in your plan. Tap to stop keeping it.`
-                            : `Keep ${slot.name} in your plan`}
-                        />
-                      </View>
-                    ) : null}
-                  </View>
                 </Card>
               );
             })}
@@ -1645,7 +1646,7 @@ export default function MealPlanScreen({ navigation, route }) {
               )}
               {/* Design round 2 (2026-12-19, W-015/R1): the four quiet doors are the rows of this panel, not bold words in a line. */}
               <View style={styles.quietActions}>
-                <NavRow first inPanel label="Refresh meals" chevron={false} onPress={busy ? undefined : handleRegenerate} accessibilityLabel="Refresh meals" />
+                <NavRow first inPanel label="Refresh meals" onPress={busy ? undefined : handleRegenerate} accessibilityLabel="Refresh meals" />
                 <NavRow inPanel label="Shopping list" onPress={busy ? undefined : openGroceryList} accessibilityLabel="Shopping list" />
                 {!isDayPlan && planDayCount > 1 ? (
                   <NavRow inPanel label="Repeat day" onPress={busy ? undefined : openRepeatDay} accessibilityLabel="Repeat this day onto another day" />

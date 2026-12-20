@@ -106,7 +106,8 @@ describe('source guards', () => {
 
   test('the rules contact address gets break points (the redesign branch, the legacy one is gone), and its label stays whole', () => {
     const src = read('CommunityRulesScreen.js');
-    expect(src).toMatch(/title=\{breakAtDots\(text\.contact\.address\)\}/);
+    // Re-pinned 2026-12-20 (round 3): the address is a NavRow in the contact panel now, so the prop is `label`.
+    expect(src).toMatch(/label=\{breakAtDots\(text\.contact\.address\)\}/);
     expect(src).toMatch(/accessibilityLabel=\{`Email \$\{text\.contact\.address\}`\}/);
     expect(src).not.toMatch(/REDESIGN_ENABLED/);
   });

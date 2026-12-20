@@ -26,7 +26,7 @@ import CommunityRulesScreen, { COMMUNITY_RULES_TEXT, ACCEPT_UPDATED_RULES_LABEL 
 function headerTitles(tree) {
   return tree.root
     .findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'header')
-    .map((n) => n.props.children);
+    .map((n) => (typeof n.props.children === 'string' ? n.props.children.replace(/\u2011/g, '-') : n.props.children)); // 2026-12-20 (round 3, N-005): titles are drawn with the non-breaking hyphen (U+2011); the test reads the plain hyphen.
 }
 
 async function mount(params = {}) {

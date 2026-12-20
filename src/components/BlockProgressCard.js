@@ -169,8 +169,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     color: colors.textPrimary,
   },
+  // Design round 3 (2026-12-20, X-028): nothing on this card is below the kit caption size (13); it was 11.
   finished: {
-    ...type.caption,
+    ...type.bodySm,
     color: colors.textMuted,
   },
   row: {
@@ -184,8 +185,8 @@ const styles = StyleSheet.create({
   setsStacked: { width: undefined, flexShrink: 0 },
   barStacked: { flex: 0, alignSelf: 'stretch' },
   muscle: {
-    width: 88,
-    ...type.captionStrong,
+    width: 96,
+    ...type.label,
     color: colors.textSecondary,
   },
   barBg: {
@@ -201,8 +202,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.textSecondary,
   },
   sets: {
-    width: 56,
-    ...type.num('caption'),
+    width: 64,
+    ...type.num('bodySm'),
     color: colors.textMuted,
     textAlign: 'right',
   },
@@ -217,10 +218,10 @@ function buildLiveStyles(t) {
   return {
     card: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
     title: { ...t.type.label, color: t.colors.textPrimary },
-    finished: { ...t.type.caption, color: t.colors.textMuted },
-    muscle: { ...t.type.captionStrong, color: t.colors.textSecondary },
+    finished: { ...t.type.bodySm, color: t.colors.textMuted },
+    muscle: { ...t.type.label, color: t.colors.textSecondary },
     barBg: { backgroundColor: t.colors.surface2 },
     barFill: { backgroundColor: t.colors.textSecondary },
-    sets: { ...t.type.num('caption'), color: t.colors.textMuted },
+    sets: { ...t.type.num('bodySm'), color: t.colors.textMuted },
   };
 }

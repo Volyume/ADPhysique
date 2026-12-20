@@ -13,6 +13,7 @@ import BottomSheet from '../BottomSheet';
 // M4 (audit 03b §3.3b): the save CTA rides the Button primitive's
 // idle → loading → success morph; the commit haptic is its success beat.
 import Button from '../Button';
+import ButtonPair from '../ButtonPair';
 import ChipRow from '../ChipRow';
 import Chip from '../Chip';
 import CollapsibleSection from '../CollapsibleSection';
@@ -503,22 +504,32 @@ export default function FoodDetailSheet({
                 ) : null}
               </View>
             ) : null}
-            <Button
-              title="Cancel"
-              onPress={handleClose}
-              variant="secondary"
-              fullWidth={false}
-              style={styles.cancel}
-            />
-            {/* D230 R5: the button names the meal it adds to, and follows
-                the meal chips above. */}
-            <Button
-              title={saveTitle ?? (mode === 'edit' ? 'Save changes' : `Add to ${mealSlotLabel(mealSlot)}`)}
-              onPress={handleSave}
-              state={saved ? 'success' : submitting ? 'loading' : 'idle'}
-              onSettled={handleClose}
-              fullWidth={false}
-              style={styles.save}
+            {/* Round 3 (N-002): Cancel and the save are the kit's equal pair: halves at normal text, stacked full width
+                (save on top) at large text, so the two are one height at every size. */}
+            <ButtonPair
+              equal
+              reverseWhenStacked
+              style={styles.pair}
+              primary={(
+                <Button
+                  title="Cancel"
+                  onPress={handleClose}
+                  variant="secondary"
+                  fullWidth={false}
+                  style={styles.cancel}
+                />
+              )}
+              secondary={(
+                /* D230 R5: the button names the meal it adds to, and follows the meal chips above. */
+                <Button
+                  title={saveTitle ?? (mode === 'edit' ? 'Save changes' : `Add to ${mealSlotLabel(mealSlot)}`)}
+                  onPress={handleSave}
+                  state={saved ? 'success' : submitting ? 'loading' : 'idle'}
+                  onSettled={handleClose}
+                  fullWidth={false}
+                  style={styles.save}
+                />
+              )}
             />
           </View>
 
@@ -801,7 +812,8 @@ const styles = StyleSheet.create({
   // Select and Delete sit on their own line above Cancel and Save, so the main pair keeps its room.
   tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, flexBasis: '100%' },
   // Design pass round 3 (2026-12-19): Cancel and the save share the row in equal halves, as every paired action does.
-  cancel: { flex: 1, minHeight: touchTarget.minimum },
+  cancel: { minHeight: touchTarget.minimum },
+  pair: { flexBasis: '100%' },
   // The primary variant as the house draws it; this only fills its half.
-  save: { flex: 1, minHeight: touchTarget.minimum },
+  save: { minHeight: touchTarget.minimum },
 });

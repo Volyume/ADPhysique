@@ -32,10 +32,12 @@ describe('Train rows swipe to the existing routes', () => {
     expect(src).toMatch(/recentSessions = pendingDeletes\.size\s*\? trainWeek\.recentSessions\.filter\(\(w\) => !pendingDeletes\.has\(w\.id\)\)/);
   });
 
-  test('Saved workouts: Start and Delete are the Options menu\'s own functions; Options stays; no full swipe', () => {
+  test('Saved workouts: Start and Delete are the Options menu\'s own functions; the menu is the row\'s long-press; no full swipe', () => {
     expect(src).toMatch(/onPress: \(\) => handleStartTemplate\(routine\) \},\s*\{ key: 'delete'.*onPress: \(\) => confirmDeleteTemplate\(routine\)/);
     expect(src).toMatch(/label: 'Delete workout', destructive: true, onPress: \(\) => confirmDeleteTemplate\(routine\)/);
-    expect(src).toMatch(/action="Options"\s*actionKind="link"\s*onAction=\{\(\) => handleTemplateOptions\(routine\)\}/);
+    // RE-POINTED 2026-12-20 (design round 3, X-015): the trailing "Options" link is gone (one row anatomy: name, sub, chevron); the same
+    // menu opens on a long press, and Start and Delete stay on the swipe.
+    expect(src).toMatch(/onLongPress=\{\(\) => handleTemplateOptions\(routine\)\}/);
     expect(src).not.toMatch(/fullSwipeKey/);
   });
 

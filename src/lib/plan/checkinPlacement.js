@@ -660,7 +660,7 @@ function joinParts(parts) {
 
 const NOT_RAISED_WHY = Object.freeze({
   top: 'already at the top of its range',
-  held: 'held by an Injuries & limitations entry or a soreness answer',
+  held: 'held by an Injuries and limitations entry or a soreness answer',
   maintenance: 'kept at maintenance',
 });
 

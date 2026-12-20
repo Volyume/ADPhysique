@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import useReturnToTab from '../hooks/useReturnToTab';
-import { View, StyleSheet, RefreshControl } from 'react-native';
+import { View, StyleSheet, RefreshControl, useWindowDimensions } from 'react-native';
 import Text from '../components/Text';
 // E8 perf: the vertical plans list recycles via FlashList.
 import { FlashList } from '@shopify/flash-list';
@@ -15,6 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { colors, spacing, type, circle, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { getLibraryPlans, getPlanWorkoutCounts, getLibraryPlanExerciseRows, getActivePlan, getAllPlansForUser } from '../lib/database';
 import { estimateWorkoutMinutes } from '../lib/planEngine';
 import { styleKeyFromTags, styleLabelFor } from '../lib/exercise/stylePools';
@@ -287,6 +288,9 @@ const COLLECTION_KEYS = new Set(COLLECTIONS.map(c => c.key));
 export default function PlanLibraryScreen({ navigation, route }) {
   // C9: opened across tabs (Consistency), Back returns to the tab the person came from.
   useReturnToTab(navigation, route);
+  const narrowRow = useWindowDimensions().width < 400;
+  // Round 3 (N-009): at large text a plan's name and its muted line wrap whole instead of ending in an ellipsis.
+  const largeText = useStackAtLargeText();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user } = useAppStore(useShallow(s => ({
     user: s.user,
@@ -649,21 +653,30 @@ export default function PlanLibraryScreen({ navigation, route }) {
                     with CC28's compatibility fact when there is one, then days, minutes, difficulty and the plan's kind. */}
                 <View style={styles.planRowBody}>
                   <View style={styles.planRowText}>
-                    <Type role="label" numberOfLines={2}>{planHeadingName(plan.name)}</Type>
+                    <Type role="label" numberOfLines={largeText ? undefined : 2}>{planHeadingName(plan.name)}</Type>
                     {(() => {
                       const fit = compatibility?.byPlan?.get(plan.id);
+                      // Design round 3 (2026-12-20, X-007): ONE sub line. The plan's kind (division, style, "For men")
+                      // is dropped when the name already says it ("Bikini" under "Bikini Competition"), and the line
+                      // sheds its last parts rather than wrapping to a third line on a narrow phone; the spoken label
+                      // above still names everything.
+                      const nameWords = planHeadingName(plan.name).toLowerCase();
+                      const kind = styleLabel
+                        ? styleLabel.charAt(0).toUpperCase() + styleLabel.slice(1)
+                        : (division ? division.label : (isWomen ? 'For women' : (isMen ? 'For men' : null)));
+                      const kindRepeats = !!kind && kind.toLowerCase().split(/\s+/).filter((w) => w.length > 2 && w !== 'for')
+                        .some((w) => nameWords.includes(w));
                       const parts = [
                         fit?.fullyCompatible === true ? 'Fits your limitations' : null,
                         fit && !fit.fullyCompatible ? `${fit.conflicts.length + fit.unknowns.length} to swap` : null,
-                        days != null ? `${days} days a week` : null,
+                        days != null ? (narrowRow ? `${days} days` : `${days} days a week`) : null,
                         sessionMinutes != null ? `${sessionMinutes} min` : null,
                         plan.difficulty != null ? (DIFFICULTY_LABELS[plan.difficulty] ?? 'Intermediate') : null,
-                        styleLabel ? styleLabel.charAt(0).toUpperCase() + styleLabel.slice(1) : null,
-                        !styleLabel && division ? division.label : null,
-                        !styleLabel && !division && isWomen ? 'For women' : null,
-                        !styleLabel && !division && isMen ? 'For men' : null,
+                        kind && !kindRepeats ? kind : null,
                       ].filter(Boolean);
-                      return parts.length ? <Type role="detail" tone="muted" numberOfLines={2}>{parts.join(' · ')}</Type> : null;
+                      const budget = narrowRow ? 34 : 50;
+                      while (parts.length > 1 && parts.join(' · ').length > budget) parts.pop();
+                      return parts.length ? <Type role="detail" tone="muted" numberOfLines={largeText ? undefined : 1}>{parts.join(' · ')}</Type> : null;
                     })()}
                   </View>
                   <Icon name="chevron" role="inline" color={t.colors.textMuted} />

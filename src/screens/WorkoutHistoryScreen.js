@@ -671,13 +671,15 @@ export default function WorkoutHistoryScreen({ navigation }) {
       <Type role="detail" tone="muted" style={styles.showMoreNote}>
         {`Showing the latest ${workouts.length} of ${completedCount} sessions`}
       </Type>
-      <Button
-        title="Show more"
-        variant="secondary"
-        loading={loadingMore}
-        onPress={handleShowMore}
-        accessibilityLabel="Show more sessions"
-      />
+      {/* Design round 3 (2026-12-20, X-006): a row of its own panel with the kit chevron, not a heavier outline button. */}
+      <NavGroup>
+        <NavRow
+          first
+          label={loadingMore ? 'Loading more sessions' : 'Show more'}
+          onPress={loadingMore ? undefined : handleShowMore}
+          accessibilityLabel="Show more sessions"
+        />
+      </NavGroup>
     </View>
   ) : null;
 
@@ -764,7 +766,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
             <SearchBar
               value={search}
               onChangeText={setSearch}
-              placeholder="Search by exercise or workout name"
+              placeholder="Search workouts"
               accessibilityLabel="Search workout history by exercise or workout name"
               hairline
             />

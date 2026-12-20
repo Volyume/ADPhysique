@@ -48,7 +48,12 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
   const n = options.length;
   // Large text: the most chips a line can hold before a label wraps mid-word or touches its edge.
   const largeMax = n <= 2 ? n : n === 3 ? 1 : n <= 5 ? 2 : 4;
-  const asked = Math.min(columns || n, n);
+  // Design round 3 (2026-12-20, X-011, X-035): four or more chips with a long word ("3 months", "Very high") do not
+  // fit one line below 400 wide without the label wrapping, so a narrow phone takes two to a line (an odd count ends
+  // on one full-width chip, never a lone half).
+  const narrowWrap = !columns && !large && n >= 4 && windowWidth < 400 && options.some((o) => String(o.label).length >= 8);
+  const asked = Math.min(columns || (narrowWrap ? 2 : n), n);
+  const fillLastEff = fillLast || narrowWrap;
   let perLine = Math.max(1, large ? Math.min(asked, largeMax) : asked);
   if (large && columns && perLine > 1) {
     // Explicit columns at large text: two at most, one when a label would not fit on one line in a 2-column chip.
@@ -81,7 +86,7 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
             />
           ))}
           {/* A short last line keeps every chip the width of the lines above it. */}
-          {fillLast ? null : Array.from({ length: perLine - line.length }, (_, k) => <View key={`pad-${k}`} style={styles.spacer} />)}
+          {fillLastEff ? null : Array.from({ length: perLine - line.length }, (_, k) => <View key={`pad-${k}`} style={styles.spacer} />)}
         </View>
       ))}
     </View>

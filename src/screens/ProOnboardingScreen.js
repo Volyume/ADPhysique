@@ -12,6 +12,7 @@ import { spacing, radius, motion, circle, redesignTokens } from '../styles/theme
 import { designRole } from '../styles/designRole';
 import { selectedChoice } from '../styles/selected';
 import useTheme from '../hooks/useTheme';
+import { fontFamily } from '../styles/fontFamily';
 import useSafetyState from '../hooks/useSafetyState';
 import { weightReminderPromptAllowed, mayPromptWeightReminders } from '../lib/safetyState';
 import { VolyumeIcon } from '../components/BrandMark';
@@ -109,7 +110,7 @@ import { FIRST_CHECKIN_MIN_DAYS } from '../lib/trialActivation';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { DOT_JOIN, unitLabel } from '../lib/format';
 import { gymUnitOfProfile } from '../lib/gymLoad';
-import { keepRangeUnbroken } from '../lib/displayFormat';
+import { keepRangeUnbroken, holdHyphens } from '../lib/displayFormat';
 
 const NOTIF_PREFS_KEY = '@volyume_notification_prefs';
 
@@ -489,10 +490,13 @@ function FieldLabel({ label, note }) {
 // "Finish later", from step 4 on (F-030). A quiet text action under the step's
 // main button: the person leaves setup with coaching marked as not set up.
 function FinishLater({ onPress }) {
+  const t = useTheme();
   return (
     <View style={styles.finishLater}>
       <Button
         variant="tertiary"
+        // Design round 3 (2026-12-20, X-046): quieter than the button above it, muted and regular weight (it was white, the primary's weight).
+        textStyle={{ color: t.colors.textMuted, fontFamily: fontFamily.regular }}
         title="Finish later"
         onPress={onPress}
         accessibilityLabel="Finish later"
@@ -2874,8 +2878,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 <Text style={[styles.fieldHint, live.fieldHint]}>Sets your starting trend and first calorie target.</Text>
                 <SegmentedControl
                   options={[
-                    { label: 'Stone and lb', value: 'st' },
+                    // Design round 3 (2026-12-20, X-032): the same set, order and labels as Settings, Units (kg, Stone, lb).
                     { label: 'kg', value: 'kg' },
+                    { label: 'Stone', value: 'st' },
                     { label: 'lb', value: 'lbs' },
                   ]}
                   value={localBWUnits}
@@ -3889,7 +3894,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
               <View style={styles.notifHeader}>
                 <Icon name="calendar-outline" role="row" color={t.colors.textMuted} />
                 <View style={styles.notifCopy}>
-                  <Text style={[styles.notifTitle, live.notifTitle]}>Weekly check-in reminder</Text>
+                  <Text style={[styles.notifTitle, live.notifTitle]}>{holdHyphens('Weekly check-in reminder')}</Text>
                   <Text style={[styles.notifSub, live.notifSub]}>
                     Pick the day you are most likely to review training, food and recovery honestly.
                   </Text>

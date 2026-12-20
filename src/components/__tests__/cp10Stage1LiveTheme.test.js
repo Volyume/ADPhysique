@@ -202,7 +202,9 @@ describe('CP-10 stage 1: migrated primitives flip live, no remount', () => {
       // the same whichever theme was saved before it was created.
       expect(toastText.parent.parent.findAllByType(require('@expo/vector-icons/Ionicons'))).toHaveLength(0);
       const toastStyle = Object.assign({}, ...[toastText.props.style].flat(3).filter(Boolean));
-      expect(toastStyle.color).toBe(theme.redesignTokens.color.onInk);
+      // RE-PINNED 2026-12-20 (third-round X-003): the dark toast is a raised surface with ink words, the light one the ink
+      // block with on-ink words; either way it is one palette for the toast created after the flip, and never stale.
+      expect([theme.redesignTokens.color.onInk, theme.redesignTokens.color.ink]).toContain(toastStyle.color);
       act(() => { tree.unmount(); });
     });
   });

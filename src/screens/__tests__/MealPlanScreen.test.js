@@ -461,7 +461,8 @@ describe('MealPlanScreen review-before-add flow', () => {
     expect(source).toContain('accessibilityLabel="Refresh meals"');
     expect(source).toContain("isDayPlan ? 'Create week' : 'Create day'");
     // F-276: Swap and Keep are the shared outlined button; the footer keeps ONE main button.
-    expect(source).toMatch(/title="Swap"[\s\S]{0,160}variant="secondary"/);
+    // RE-PINNED 2026-12-20 (third-round X-021): Swap and Keep are quiet tertiary small buttons in the meal header.
+    expect(source).toMatch(/title="Swap"[\s\S]{0,240}variant="tertiary"/);
     expect((source.match(/<PrimaryButton label="Add this (day|week)"/g) || []).length).toBe(2);
   });
 

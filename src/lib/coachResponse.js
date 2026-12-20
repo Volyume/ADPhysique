@@ -283,7 +283,7 @@ function buildCue({ output, checkin, weighInsThisWeek, suppress }) {
   // 4. Joint pain.
   if (checkin?.jointPain) {
     // D204 addendum 2 ruling: pain guidance via the app's tools, never lighter loads.
-    return clean('If a movement hurts the sore joint, swap it for a pain-free option, or add it under Injuries & limitations so your plan works around it.');
+    return clean('If a movement hurts the sore joint, swap it for a pain-free option, or add it under Injuries and limitations so your plan works around it.');
   }
 
   // 5. Untracked calories.

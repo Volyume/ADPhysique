@@ -91,7 +91,7 @@ const texts = (node) => {
 const instanceText = (inst) => inst.children.map((c) => (typeof c === 'string' ? c : instanceText(c))).join(' ');
 const headers = (tree) => tree.root
   .findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'header')
-  .map((n) => n.props.children);
+  .map((n) => (typeof n.props.children === 'string' ? n.props.children.replace(/\u2011/g, '-') : n.props.children)); // 2026-12-20 (round 3, N-005): titles are drawn with the non-breaking hyphen (U+2011); the test reads the plain hyphen.
 const flush = async () => { await act(async () => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); }); };
 const listOf = (tree) => tree.root.findAll((n) => n.type === 'FlatList')[0];
 const SIDE = (side) => expect(side).toBeGreaterThan(0);

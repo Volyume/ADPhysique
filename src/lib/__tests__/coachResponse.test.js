@@ -386,8 +386,8 @@ describe('part 4: one cue for the week ahead', () => {
       checkin: fakeCheckin({ jointPain: true, calsAdherence: 'untracked' }),
       weighInsThisWeek: 7,
     });
-    // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md); D204 addendum 2: pain guidance points to a swap or Injuries & limitations.
-    expect(r.cue).toBe('If a movement hurts the sore joint, swap it for a pain-free option, or add it under Injuries & limitations so your plan works around it.');
+    // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md); D204 addendum 2: pain guidance points to a swap or Injuries and limitations. RE-PINNED 2026-12-20: spelling "Injuries and limitations" (copy ruling, third-round design pass).
+    expect(r.cue).toBe('If a movement hurts the sore joint, swap it for a pain-free option, or add it under Injuries and limitations so your plan works around it.');
   });
 
   test('priority 5: untracked calories', () => {

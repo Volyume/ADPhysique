@@ -84,7 +84,7 @@ function press(tree, label) {
 
 function setPlanName(tree, value) {
   const input = tree.root.findAll(
-    n => n.props && n.props.placeholder === 'e.g. My Push Pull Legs',
+    n => n.props && n.props.placeholder === 'e.g. Push Pull Legs',
   )[0];
   act(() => { input.props.onChangeText(value); });
 }

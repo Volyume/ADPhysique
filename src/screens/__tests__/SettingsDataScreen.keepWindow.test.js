@@ -180,10 +180,9 @@ describe('Delete all videos', () => {
   test('with none on the phone it is inert: no press, no arrow, and it says so', async () => {
     mockStore.videos = { count: 0, bytes: 0 };
     const tree = await mount();
+    // RE-PINNED 2026-12-20 (third-round X-033): with none on the phone the row is not drawn at all.
     const row = tree.root.findAll((n) => n.props.testID === 'row-Delete all videos')[0];
-    expect(row.props.onPress).toBeNull();
-    expect(row.props.showArrow).toBe(false);
-    expect(text(tree)).toContain('No videos on this phone.');
+    expect(row).toBeUndefined();
   });
 
   test('with videos it keeps its press and its arrow', async () => {

@@ -44,7 +44,8 @@ import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import { toEnergy, energyUnitLabel, formatEnergy } from '../lib/format';
 import BackHeader from '../components/BackHeader';
-import { SecondaryButton, TextAction } from '../components/Button';
+import { TextAction } from '../components/Button';
+import { NavRow, NavGroup } from '../components/NavRow';
 import Card from '../components/Card';
 import Type from '../components/Type';
 import Press from '../components/Press';
@@ -729,22 +730,23 @@ export default function FoodInsightsScreen({ navigation }) {
         {/* F-289: the export actions are for a window that has something to export. Two equal
             quiet actions, so neither reads as the screen's main button. */}
         {canExport ? (
+          // Design round 3 (2026-12-20, X-026): the two exports are the rows of ONE panel, not two outline buttons.
           <View style={styles.exportStack}>
-            <SecondaryButton
-              label={`Export ${windowDays} days as CSV`}
-              icon="download-outline"
-              onPress={() => onExport('csv')}
-              loading={exporting}
-              disabled={exporting}
-              accessibilityLabel={`Export the last ${windowDays} days as a CSV file`}
-            />
-            <SecondaryButton
-              label="Export as PDF report"
-              icon="document-text-outline"
-              onPress={() => onExport('pdf')}
-              disabled={exporting}
-              accessibilityLabel={`Export the last ${windowDays} days as a PDF report to share with a coach or GP`}
-            />
+            <NavGroup>
+              <NavRow
+                first
+                icon="download-outline"
+                label={`Export ${windowDays} days as CSV`}
+                onPress={exporting ? undefined : () => onExport('csv')}
+                accessibilityLabel={`Export the last ${windowDays} days as a CSV file`}
+              />
+              <NavRow
+                icon="document-text-outline"
+                label="Export as PDF report"
+                onPress={exporting ? undefined : () => onExport('pdf')}
+                accessibilityLabel={`Export the last ${windowDays} days as a PDF report to share with a coach or GP`}
+              />
+            </NavGroup>
           </View>
         ) : null}
         </>

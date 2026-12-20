@@ -221,7 +221,7 @@ function holdSchedule(facts, blockNumber, weekIndex) {
 }
 
 const NOT_RAISED = Object.freeze({
-  held: 'held by an Injuries & limitations entry or a soreness answer',
+  held: 'held by an Injuries and limitations entry or a soreness answer',
   top: 'already at the plan\'s weekly ceiling',
   full: 'every exercise for it is at its limit for a session',
   stalled: 'its open exercises have not progressed for 3 sessions',

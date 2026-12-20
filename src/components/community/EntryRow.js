@@ -38,6 +38,7 @@ import Icon from '../Icon';
 import PressableCard from '../PressableCard';
 import useTheme from '../../hooks/useTheme';
 import { spacing } from '../../styles/theme';
+import { holdHyphens } from '../../lib/displayFormat';
 import { useInPage, useInPanel } from './pageContext';
 
 const ROW_MIN = 52;
@@ -87,7 +88,7 @@ export default function EntryRow({
         >
           {leading || (icon ? <Icon name={icon} role="row" color={glyph} /> : null)}
           <View style={styles.text}>
-            <Type role="label" tone={tone} style={destructive ? { color: t.colors.error } : undefined}>{title}</Type>
+            <Type role="label" tone={tone} style={destructive ? { color: t.colors.error } : undefined}>{holdHyphens(title)}</Type>
             {subtitle ? <Type role="detail" tone="muted" style={styles.sub}>{subtitle}</Type> : null}
           </View>
         </View>

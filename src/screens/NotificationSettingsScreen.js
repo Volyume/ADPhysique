@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Children } from 'react';
+import DisclosedText from '../components/DisclosedText';
 import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, Linking, Platform } from 'react-native';
 import Switch from '../components/Switch';
@@ -1045,8 +1046,10 @@ function ReminderSwitch({ value, onValueChange, accessibilityLabel }) {
 
 // A helper line that belongs to the group above it. Design audit r13 R6 (V-116, W-032): it is the LAST ROW of that
 // group's panel (the panel's own side padding, a hairline over it), never a paragraph floating between panels.
+// Design round 3 (2026-12-20, X-034): a note shows three lines at most; the rest is behind "More" (the wording is unchanged).
 function SectionNote({ children }) {
-  return <Type role="detail" tone="muted" style={local.sectionNote}>{children}</Type>;
+  const text = Children.toArray(children).filter((c) => typeof c === 'string').join('').replace(/\s+/g, ' ').trim();
+  return <DisclosedText text={text} lines={3} role="detail" tone="muted" charsPerLine={44} style={local.sectionNote} />;
 }
 
 const local = StyleSheet.create({

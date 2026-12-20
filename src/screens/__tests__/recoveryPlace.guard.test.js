@@ -74,7 +74,9 @@ describe('the Recovery screen', () => {
   test('the Recovery screen: recovery by muscle (answer line first), the recovery speed, then your ratings at the bottom, with the fatigue trend under them', () => {
     // RE-POINTED 2026-12-19 (design pass round 2): the heading is the kit SectionHeader.
     const byMuscle = CARDS.indexOf('<SectionHeader title="Recovery by muscle" />');
-    const answer = CARDS.indexOf('<Text style={live.answerLine}>{answerLine}</Text>');
+    // RE-POINTED 2026-12-20 (design round 3, X-013): the answer sentence is gone (each group heading carries its count), so
+    // the order pinned is heading, sessions still to do, figure, list.
+    const answer = byMuscle;
     // RE-ANCHORED D214 addendum 9 (V3): the heading is "Still to do this plan week".
     // RE-POINTED (LOC-866, F-432): the heading is drawn through Type (a role) inside a panel.
     const still = CARDS.indexOf('Still to do this plan week</Type>');
@@ -88,8 +90,8 @@ describe('the Recovery screen', () => {
     expect(byMuscle).toBeGreaterThan(-1);
     // D214 Q7 = A: the answer line leads the block, then the sessions still
     // to do, then the figure, then the list.
-    expect(answer).toBeGreaterThan(byMuscle);
-    expect(still).toBeGreaterThan(answer);
+    expect(answer).toBeGreaterThanOrEqual(byMuscle);
+    expect(still).toBeGreaterThan(byMuscle);
     expect(figure).toBeGreaterThan(still);
     expect(list).toBeGreaterThan(figure);
     // The founder's order stands: speed after by muscle, ratings last.

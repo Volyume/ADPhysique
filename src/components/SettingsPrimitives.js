@@ -4,6 +4,7 @@ import Text from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from './Icon';
 import { colors, fontSize, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { holdHyphens } from '../lib/displayFormat';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
@@ -59,7 +60,7 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
       >
         <View style={[styles.designHead, stacked && styles.designHeadStacked]}>
           <View style={styles.designText}>
-            <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{label}</Text>
+            <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={label_.style}>{holdHyphens(label)}</Text>
             {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designSub]}>{sub}</Text> : null}
           </View>
         </View>

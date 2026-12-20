@@ -858,6 +858,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
         {/* ── Equipment ── */}
         <View style={styles.field} onLayout={(e) => { equipmentYRef.current = e.nativeEvent.layout.y; }}>
         <EquipmentChecklist
+          panel
           label="Equipment"
           items={equipmentItems}
           answer={equipment}

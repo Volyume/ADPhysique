@@ -629,14 +629,18 @@ export default function SettingsDataScreen({ navigation }) {
           destructive
           onPress={handleClearHistory}
         />
-        <SettingRow
-          icon="trash-outline"
-          label={deletingVideos ? CLIP_STRINGS.settingsDeletingLabel : CLIP_STRINGS.settingsDeleteAllLabel}
-          sub={videos?.count === 0 ? CLIP_STRINGS.settingsDeleteAllNone : CLIP_STRINGS.settingsDeleteAllSub}
-          destructive
-          showArrow={!deletingVideos && !!videos?.count}
-          onPress={deletingVideos || !videos?.count ? null : handleDeleteAllVideos}
-        />
+        {/* Design round 3 (2026-12-20, X-033): a destructive row that has nothing to destroy is not drawn (it read as live with a
+            "no videos" sub line). It shows while the count is unknown, while deleting, and whenever there is a video. */}
+        {videos?.count === 0 && !deletingVideos ? null : (
+          <SettingRow
+            icon="trash-outline"
+            label={deletingVideos ? CLIP_STRINGS.settingsDeletingLabel : CLIP_STRINGS.settingsDeleteAllLabel}
+            sub={CLIP_STRINGS.settingsDeleteAllSub}
+            destructive
+            showArrow={!deletingVideos && !!videos?.count}
+            onPress={deletingVideos || !videos?.count ? null : handleDeleteAllVideos}
+          />
+        )}
       </View>
       {/* D230 R21: the review, the write and the summary of a food-history
           import. Mounted only once a file has been read and planned. */}

@@ -157,7 +157,7 @@ export default function ConnectSheet({
             value={note}
             onChangeText={(v) => setNote(v.slice(0, CONNECT_NOTE_MAX))}
             multiline
-            placeholder="Optional. A line about why you are getting in touch."
+            placeholder="Optional note"
             accessibilityLabel="Note with your connection request"
           />
           <Text style={[styles.hint, { ...t.type.caption, color: t.colors.textMuted }]}>

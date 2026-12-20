@@ -109,7 +109,7 @@ export default function CommunityGroupCreateScreen({ navigation, route }) {
               label="About this group (optional)"
               value={blurb}
               onChangeText={(v) => setBlurb(v.slice(0, GROUP_BLURB_MAX))}
-              placeholder="What is this group about?"
+              placeholder="About the group"
               multiline
               well
               accessibilityLabel="About this group"

@@ -1147,7 +1147,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
                 accessibilityLabel="Plan name"
                 value={planName}
                 onChangeText={setPlanName}
-                placeholder="e.g. My Push Pull Legs"
+                placeholder="e.g. Push Pull Legs"
                 placeholderTextColor={t.colors.textMuted}
                 autoCapitalize="words"
                 returnKeyType="done"

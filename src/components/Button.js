@@ -177,13 +177,16 @@ export default function Button({
   // control before the tone is read) shows a small spinner in place of its icon and reports busy, but stays
   // pressable. `loading` disables; `waiting` never does.
   waiting = false,
+  // Round 3 (N-001): a caller whose label must stay on one line at every text size (the three Welcome account buttons)
+  // caps the label's text scale here; the glyph beside it is capped the same, so mark and label grow together.
+  labelScaleCap,
   children,
 }) {
   const t = useTheme();
   // Large text (L-031): the glyph beside the label grows with the phone's text size (to the 2.0 reading cap its label follows, round 2 L-031), so it is not
   // a speck beside a 2x label. At normal text the factor is 1 and nothing changes.
   const { fontScale } = useWindowDimensions();
-  const iconGrow = Math.min(Math.max(Number(fontScale) || 1, 1), 2);
+  const iconGrow = Math.min(Math.max(Number(fontScale) || 1, 1), labelScaleCap || 2);
   const redesign = !!t.redesign;
   // Owner order 19 Dec 2026: a disabled FILLED button (primary, emphatic) is not the cream fill at half opacity (muddy),
   // it is the quiet track surface with the muted ink: same radius and height as enabled, label 4.5:1 or better.
@@ -281,7 +284,7 @@ export default function Button({
   // instead of cutting a word; the legacy label keeps its size and chrome cap.
   const labelRole = redesign ? designRole(size === 'sm' ? 'action' : 'button', v.fg) : null;
   const labelProps = redesign
-    ? { maxFontSizeMultiplier: labelRole.maxFontSizeMultiplier, style: [labelRole.style, styles.redesignLabel, textStyle] }
+    ? { maxFontSizeMultiplier: labelScaleCap ? Math.min(labelScaleCap, labelRole.maxFontSizeMultiplier) : labelRole.maxFontSizeMultiplier, style: [labelRole.style, styles.redesignLabel, textStyle] }
     : { maxFontSizeMultiplier: fontScaleCaps.reading, style: [styles.label, { color: v.fg, fontSize: s.font, lineHeight: Math.round(s.font * lineHeight.snug) }, textStyle] };
 
   const content = phase === 'loading' ? (

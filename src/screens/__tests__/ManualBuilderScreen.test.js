@@ -136,13 +136,13 @@ beforeEach(() => {
 
 function setPlanName(tree, value) {
   const input = tree.root.findAll(
-    n => n.props && n.props.placeholder === 'e.g. My Push Pull Legs',
+    n => n.props && n.props.placeholder === 'e.g. Push Pull Legs',
   )[0];
   act(() => { input.props.onChangeText(value); });
 }
 
 // Page 2's editable name field (distinct from Page 1's, which carries the
-// "e.g. My Push Pull Legs" placeholder above).
+// "e.g. Push Pull Legs" placeholder above).
 function setEditablePlanName(tree, value) {
   const input = tree.root.findAll(
     n => n.props && n.props.placeholder === 'Plan name',

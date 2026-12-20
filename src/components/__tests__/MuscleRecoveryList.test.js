@@ -120,10 +120,11 @@ describe('groups: "Label · count" headers in the spec\'s order', () => {
     const all = texts(render());
     // RE-PINNED (LOC-866, F-432): the header is the label alone (sentence case, one title role); the count
     // is in the answer line above the list and in the header's spoken label, not printed a second time.
-    const iRecovering = all.indexOf('Still recovering');
-    const iNearly = all.indexOf('Nearly recovered');
-    const iRecovered = all.indexOf('Recovered');
-    expect(all.some((x) => /· \d+$/.test(x))).toBe(false);
+    // RE-PINNED 2026-12-20 (third-round X-013): the count is printed in the header again, since the answer sentence is gone.
+    const iRecovering = all.findIndex((x) => /^Still recovering · \d+$/.test(x));
+    const iNearly = all.findIndex((x) => /^Nearly recovered · \d+$/.test(x));
+    const iRecovered = all.findIndex((x) => /^Recovered · \d+$/.test(x));
+    expect(all.some((x) => /· \d+$/.test(x))).toBe(true);
     expect(iRecovering).toBeGreaterThanOrEqual(0);
     expect(iNearly).toBeGreaterThan(iRecovering);
     expect(iRecovered).toBeGreaterThan(iNearly);
@@ -158,8 +159,8 @@ describe('the Recovered group is one line of names with "Show details" (RC-19)',
   test('collapsed: the names in plain text, no recovered row, no bar, the link says "Show details"', () => {
     const tree = render({ rows: MANY, freshness: {} });
     const all = texts(tree);
-    expect(all).toContain('Recovered');
-    expect(all.some((x) => /· \d+$/.test(x))).toBe(false);
+    // RE-PINNED 2026-12-20 (third-round X-013): header carries the count.
+    expect(all).toContain('Recovered · 3');
     expect(all).toContain('Biceps, Abs, Calves');
     expect(all).toContain('Show details');
     // Not tappable as rows: only the one recovering row is a row button (the

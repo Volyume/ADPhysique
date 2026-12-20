@@ -279,8 +279,13 @@ export function ToastProvider({ children }) {
   // semibold words. `variant` still sets the hold time and the screen reader's
   // announcement; only the dressing is neutral.
   const design = !!t.redesign;
-  const msg_ = designRole('sub', redesignTokens.color.onInk);
-  const act_ = designRole('action', redesignTokens.color.onInk);
+  // Design round 3 (2026-12-20, X-003): in the dark appearance the ink block was cream, the same fill and radius as the
+  // primary button, so a toast read as a second primary. Dark draws it as the raised surface with a hairline and light
+  // words (elevation is the surface step plus outline); light keeps the ink block.
+  const raisedToast = design && t.resolvedTheme !== 'light';
+  const toastInk = raisedToast ? redesignTokens.color.ink : redesignTokens.color.onInk;
+  const msg_ = designRole('sub', toastInk);
+  const act_ = designRole('action', toastInk);
 
   // The toast itself, drawn in the root layer or in a screen's slot (hostStyle places it).
   const renderToast = (hostStyle) => (
@@ -298,7 +303,7 @@ export function ToastProvider({ children }) {
               // their own row under a full-width message.
               current.secondaryAction ? styles.toastStacked : null,
               design
-                ? { backgroundColor: redesignTokens.color.ink, borderColor: redesignTokens.color.ink, borderWidth: 0, borderLeftWidth: 0, borderRadius: redesignTokens.round.button, paddingHorizontal: redesignTokens.space.lg, paddingVertical: redesignTokens.space.md }
+                ? { backgroundColor: raisedToast ? redesignTokens.color.raised : redesignTokens.color.ink, borderColor: raisedToast ? redesignTokens.color.line : redesignTokens.color.ink, borderWidth: raisedToast ? 1 : 0, borderLeftWidth: raisedToast ? 1 : 0, borderRadius: redesignTokens.round.button, paddingHorizontal: redesignTokens.space.lg, paddingVertical: redesignTokens.space.md }
                 : {
                   backgroundColor: t.colors.surface2,
                   borderColor: t.colors.border,

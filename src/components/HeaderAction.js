@@ -32,15 +32,17 @@ const GLYPH = 18;
 // Design audit r8 P2 (ruling: header actions are plain, icon and word, no boxed outline, the same on every screen): the box
 // is gone for good, in dark and light; the 48 dp touch target stays. `plain` is still accepted by callers and is now the only look.
 // eslint-disable-next-line no-unused-vars
-export default function HeaderAction({ icon, label, onPress, accessibilityLabel, ink = false, plain = true }) {
+export default function HeaderAction({ icon, label, onPress, accessibilityLabel, ink = false, plain = true, disabled = false, accessibilityHint }) {
   const t = useTheme();
   return (
     <Pressable
-      onPress={onPress}
+      onPress={disabled ? undefined : onPress}
       hitSlop={spacing.md}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      style={styles.box}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={disabled ? { disabled: true } : undefined}
+      style={[styles.box, disabled && styles.dimmed]}
     >
       <Ionicons name={icon} size={GLYPH} color={ink ? t.colors.textSecondary : t.colors.primary} />
       <Text style={[styles.label, { color: t.colors.textPrimary }]}>{label}</Text>
@@ -49,6 +51,8 @@ export default function HeaderAction({ icon, label, onPress, accessibilityLabel,
 }
 
 const styles = StyleSheet.create({
+  // Design round 3 (2026-12-20, X-020): the one disabled treatment app-wide (half opacity), for a header "Save" that is not available yet.
+  dimmed: { opacity: 0.5 },
   box: {
     minHeight: MIN_HEIGHT,
     flexDirection: 'row',

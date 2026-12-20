@@ -570,9 +570,8 @@ function MuscleRecoveryRow({
   );
 }
 
-// F-432: a sentence-case title (no uppercase overline). The answer line above the list already
-// states how many muscles are in each state, so the count is not printed a second time here; the
-// spoken header still says it.
+// F-432: a sentence-case title (no uppercase overline). Design round 3 (2026-12-20, X-013): the count is printed
+// in the heading, the one place it is stated (the summary sentence that used to repeat it is gone).
 function GroupHeader({ label, count }) {
   return (
     <View
@@ -582,7 +581,8 @@ function GroupHeader({ label, count }) {
     >
       {/* Design pass round 2 (2026-12-19): the screen's one heading face (the section title
           "Recovery by muscle", "Your ratings" and "How you recover" use), not a smaller label. */}
-      <SectionLabel variant="title">{label}</SectionLabel>
+      {/* Design round 3 (2026-12-20, X-013): the count is printed here, once; the summary sentence it used to repeat is gone. */}
+      <SectionLabel variant="title">{`${label} · ${count}`}</SectionLabel>
     </View>
   );
 }
@@ -702,7 +702,8 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     // Light: a thicker bar (8 dp, not 6) on the grey track, so the fill reads as a bar and not a thread.
-    track: { backgroundColor: t.colors.surface2, ...(t.resolvedTheme === 'light' ? { height: spacing.sm } : null) },
+    // Round 3 (Y-003): in light the track is the 1.6:1 meter grey (it was 1.2:1 on the panel); dark keeps surface2.
+    track: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2, ...(t.resolvedTheme === 'light' ? { height: spacing.sm } : null) },
     detail: { backgroundColor: t.colors.surface2 },
     divider: { borderTopColor: t.colors.borderSubtle },
     rule: { borderTopColor: redesignTokens.color.lineInPanel },

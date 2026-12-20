@@ -392,7 +392,7 @@ export default function ChallengeJoinScreen({ navigation, route }) {
                 value={name}
                 onChangeText={(v) => setName(v.slice(0, NAME_MAX))}
                 maxLength={NAME_MAX}
-                placeholder="First name and initial, for example Sam K"
+                placeholder="e.g. Sam K"
                 accessibilityLabel="Your first name and initial"
                 surface="surface2"
                 containerStyle={styles.field}

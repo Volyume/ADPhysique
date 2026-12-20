@@ -97,9 +97,9 @@ describe('F-432 the muscle list headers and the details action', () => {
   test('headers are sentence-case titles with no printed count (the answer line has the counts)', () => {
     const tree = render(<MuscleRecoveryList rows={ROWS} nowMs={NOW} freshness={{}} />);
     const all = texts(tree);
-    expect(all).toContain('Still recovering');
-    expect(all).toContain('Recovered');
-    expect(all.some((t) => /· \d+$/.test(t))).toBe(false);
+    // RE-PINNED 2026-12-20 (third-round X-013): the answer sentence is gone, so each header prints its count.
+    expect(all).toContain('Still recovering · 1');
+    expect(all).toContain('Recovered · 1');
     const spoken = tree.root.findAll((n) => n.props?.accessibilityRole === 'header' && typeof n.type === 'string').map((n) => n.props.accessibilityLabel);
     expect(spoken).toEqual(expect.arrayContaining(['Still recovering, 1 muscle', 'Recovered, 1 muscle']));
     const src = code(read('components/MuscleRecoveryList.js'));

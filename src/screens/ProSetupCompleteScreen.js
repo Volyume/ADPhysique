@@ -17,6 +17,7 @@ import SectionLabel from '../components/SectionLabel';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { energyUnitLabel, joinDot, formatEnergy } from '../lib/format';
+import { holdHyphens } from '../lib/displayFormat';
 import { GOAL_LABELS, PHASE_LABELS, isCompetitionGoal } from '../lib/coachingGoals';
 import { getSplitRationale, getSetupReceiptLine } from '../lib/whyThisTemplates';
 import {
@@ -291,7 +292,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
             <View style={[styles.progressFill, live.progressFill]} />
           </View>
           <View style={styles.doneRow}>
-            <Ionicons name="checkmark-circle" size={iconSize.sm} color={t.colors.primary} />
+            <Ionicons name="checkmark-circle" size={iconSize.md} color={t.colors.primary} />
             <Text style={[styles.doneEyebrow, live.doneEyebrow]}>Setup complete</Text>
           </View>
 
@@ -382,7 +383,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                 {hasPlan ? (
                   <>
                     <Text style={[styles.routineBody, live.routineBody]}>
-                      {joinDot(planName ?? 'Your plan', `${planRoutines.length} workout${planRoutines.length !== 1 ? 's' : ''} per week`)}
+                      {holdHyphens(joinDot(planName ?? 'Your plan', `${planRoutines.length} workout${planRoutines.length !== 1 ? 's' : ''} per week`))}
                     </Text>
                     {/* C5-P10-01 (D96, wave C carry-over): setup generated
                         and activated a plan, so a training block is already
@@ -551,7 +552,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                   targets, with a shopping list, waiting in Meal planning. */}
               {mealsBuilt ? (
                 <View style={[styles.eduLearnRow, live.eduLearnRow]}>
-                  <Ionicons name="checkmark-circle" size={14} color={t.colors.success} />
+                  <Ionicons name="checkmark-circle" size={iconSize.md} color={t.colors.success} />
                   <Text style={[styles.eduLearnText, live.eduLearnText, { color: t.colors.textSecondary }]}>
                     Your first week of meals is ready in Meal planning.
                   </Text>

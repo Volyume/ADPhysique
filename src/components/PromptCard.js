@@ -102,7 +102,7 @@ export default function PromptCard({
           hitSlop={pv.hit.slop(CROSS)}
           label={dismissLabel || `Dismiss: ${spoken}`}
           testID={dismissTestID}
-          style={styles.cross}
+          style={[styles.cross, title ? styles.crossTop : null]}
         >
           <Icon name="close" role="inline" color={muted} />
         </Press>
@@ -138,4 +138,6 @@ const styles = StyleSheet.create({
   // The cross is drawn at the inline glyph's size on the panel's inner edge (the chevron column of every row);
   // its touch area is grown to 44 dp by the slop, so it never pushes the copy in.
   cross: { width: CROSS, minHeight: CROSS, alignItems: 'center', justifyContent: 'center' },
+  // Design round 3 (2026-12-20, X-024): on a titled prompt the cross sits at the top right, beside the title, not mid-right of the whole card.
+  crossTop: { alignSelf: 'flex-start', marginTop: pv.space.md },
 });

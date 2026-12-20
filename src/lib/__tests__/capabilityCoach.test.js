@@ -351,8 +351,9 @@ describe('CC31 — CONSTRAINED limiter and per-muscle holds', () => {
       // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
       expect(out.adjustments.training.note).toContain('You said working around your temporary change got in the way more than expected; that mainly touches your chest work');
       expect(out.adjustments.training.note).not.toMatch(/You said your chest/);
-      expect(out.adjustments.training.note).toContain('you can adjust things under Injuries & limitations');
-      expect(out.adjustments.training.note).not.toContain('you can end that under Injuries & limitations');
+      // RE-PINNED 2026-12-20: "Injuries and limitations" spelling (copy ruling, third-round design pass).
+      expect(out.adjustments.training.note).toContain('you can adjust things under Injuries and limitations');
+      expect(out.adjustments.training.note).not.toContain('you can end that under Injuries and limitations');
     });
 
     it('"mostly didn\'t come up" appends the close suggestion, muscles as OUR reading only', () => {
@@ -360,8 +361,8 @@ describe('CC31 — CONSTRAINED limiter and per-muscle holds', () => {
       // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
       expect(out.adjustments.training.note).toContain("You said working around your temporary change mostly did not get in the way; that mainly touches your chest work");
       expect(out.adjustments.training.note).not.toMatch(/You said your chest/);
-      expect(out.adjustments.training.note).toContain('you can end that under Injuries & limitations');
-      expect(out.adjustments.training.note).not.toContain('you can adjust things under Injuries & limitations');
+      expect(out.adjustments.training.note).toContain('you can end that under Injuries and limitations');
+      expect(out.adjustments.training.note).not.toContain('you can adjust things under Injuries and limitations');
     });
 
     it('no recorded muscles, or three or more, falls back to the generic wording', () => {
@@ -374,7 +375,7 @@ describe('CC31 — CONSTRAINED limiter and per-muscle holds', () => {
       });
       // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
       expect(generic.adjustments.training.note)
-        .toContain('You said your temporary change mostly did not come up. If you are done with it, you can end it under Injuries & limitations.');
+        .toContain('You said your temporary change mostly did not come up. If you are done with it, you can end it under Injuries and limitations.');
       const wide = runWeeklyCoach({
         ...baseInputs,
         physicalConstraint: {
@@ -384,7 +385,7 @@ describe('CC31 — CONSTRAINED limiter and per-muscle holds', () => {
       });
       // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
       expect(wide.adjustments.training.note)
-        .toContain('You said working around your temporary change got in the way more than expected. If that carries on, you can adjust it under Injuries & limitations.');
+        .toContain('You said working around your temporary change got in the way more than expected. If that carries on, you can adjust it under Injuries and limitations.');
     });
 
     it('"fine" acknowledges without changing anything; no answer stays silent', () => {
@@ -405,9 +406,9 @@ describe('CC31 — CONSTRAINED limiter and per-muscle holds', () => {
       // the full-data path, so a user without regular weigh-ins never saw
       // either suggestion. Now applied at every note-bearing return.
       const out = withAnswer(CAPABILITY_WEEK_ANSWER.NOT_RELEVANT);
-      expect(out.adjustments.training.note).toContain('you can end that under Injuries & limitations');
+      expect(out.adjustments.training.note).toContain('you can end that under Injuries and limitations');
       const inWay = withAnswer(CAPABILITY_WEEK_ANSWER.IN_THE_WAY);
-      expect(inWay.adjustments.training.note).toContain('you can adjust things under Injuries & limitations');
+      expect(inWay.adjustments.training.note).toContain('you can adjust things under Injuries and limitations');
     });
 
     it('suggestions never change a number: decisions identical across answers', () => {

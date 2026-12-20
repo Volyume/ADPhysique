@@ -1595,7 +1595,8 @@ describe('D231 Train: Manage programme (the approved list: one entry per destina
     expect(text).toContain('My pull day');
     expect(text).toMatch(/6\s+exercises/);
     expect(findByLabel(tree, 'My pull day. 6 exercises')).toHaveLength(1);
-    expect(findByLabel(tree, 'Options My pull day')).toHaveLength(1);
+    // RE-PINNED 2026-12-20 (third-round X-015): Options is the row's long-press, no trailing "Options" control.
+    expect(findByLabel(tree, 'Options My pull day')).toHaveLength(0);
     expect(findByLabel(tree, 'Start My pull day')).toHaveLength(0);
   });
 

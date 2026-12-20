@@ -110,6 +110,9 @@ import SaveWorkoutSheet from '../components/workout/summary/SaveWorkoutSheet';
 import ShareChoiceSheet from '../components/workout/summary/ShareChoiceSheet';
 import PastSetsState from '../components/workout/summary/PastSetsState';
 
+// The full feedback explainer, verbatim, behind the info icon (design round 3, 2026-12-20, X-004; the F-063 and C5-P17-03 words are kept).
+const FEEDBACK_EXPLAINER_FULL = "Your answers shape how your recovery is read and, when coaching is active, whether next session's workload still makes sense. Skip anything you are not sure about.\n\nRate Difficulty so your weights can go up when you reach the top of a rep range. Without it, next session keeps the same weight.";
+
 const RATING_LABELS = {
   sessionDifficulty: ['', 'Very Easy', 'Easy', 'Moderate', 'Hard', 'Brutal'],
   overallPump: ['', 'None', 'Mild', 'Good'],
@@ -2575,16 +2578,22 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             <Card style={styles.panel}>
             {!readOnly && (
               <>
-                <Type role="label">How did the session feel?</Type>
-                {/* C5-P17-03 (D96): the purpose sentence sat INSIDE the
-                    expander, so the user had to decide to rate before being
-                    told why rating matters. That is the opposite order to the
-                    pre-session prompt, which leads with its purpose line before
-                    any control. Same sentence, same words, moved above the
-                    toggle. */}
-                <Type role="sub" tone="muted" paragraph>
-                  Your answers shape how your recovery is read and, when coaching is active, whether next session's workload still makes sense. Skip anything you are not sure about.
-                </Type>
+                {/* Design round 3 (2026-12-20, X-004): the explainer is two lines at most; the full sentences (verbatim) sit behind the
+                    kit info icon on the heading. Nothing asked, no scale and no answer the coaching reads has changed. */}
+                <View style={styles.feedbackHeadRow}>
+                  <Type role="label">How did the session feel?</Type>
+                  <InfoTooltip text={FEEDBACK_EXPLAINER_FULL} />
+                </View>
+                <Type role="sub" tone="muted">Your answers shape how recovery is read.</Type>
+                {/* F-063 (LOC-876, owner s7): the engine only adds weight after a topped rep range when Difficulty is rated
+                    (livePrescription.js nextSessionOpeningLoad, HOLD_EFFORT_UNKNOWN), so an unrated session silently holds the
+                    load. Say so at the point of asking while Difficulty is still unanswered, short here, in full in the info
+                    sheet. Presentation only: the engine rule is unchanged. */}
+                {!realFieldsRef.current.has('sessionDifficulty') ? (
+                  <Type role="sub" tone="muted" testID="summary-difficulty-nudge">Rate Difficulty so your weights can go up.</Type>
+                ) : (
+                  <Type role="sub" tone="muted">Skip anything you are not sure about.</Type>
+                )}
               </>
             )}
             <Press
@@ -2598,17 +2607,6 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
               </Type>
               <Icon name={feedbackExpanded ? 'chevron-up' : 'chevron-down'} role="inline" color={chevronColor} />
             </Press>
-            {/* F-063 (LOC-876, owner s7): the engine only adds weight after a
-                topped rep range when Difficulty is rated
-                (livePrescription.js nextSessionOpeningLoad,
-                HOLD_EFFORT_UNKNOWN), so an unrated session silently holds the
-                load. Say so at the point of asking while Difficulty is still
-                unanswered. Presentation only: the engine rule is unchanged. */}
-            {!realFieldsRef.current.has('sessionDifficulty') && (
-              <Type role="sub" tone="muted" paragraph testID="summary-difficulty-nudge">
-                Rate Difficulty so your weights can go up when you reach the top of a rep range. Without it, next session keeps the same weight.
-              </Type>
-            )}
             {feedbackExpanded && (
               <View style={styles.feedbackBlock}>
                 {/* COMP-008: Soreness, Energy and Sleep moved to the
@@ -2664,45 +2662,37 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           </View>
         )}
 
-        {/* D229 addendum 5: the video row, a plain NavRow in the scroll body
-            under the stats (no third footer pill: Done would fall to about
-            84 dp). It changes with the workout. No videos: "Record a video".
-            With videos: "Use your video on the share", naming the newest, and
-            a tap opens the share screen with it. HIDDEN under calm mode or an
-            open ED flag, fail closed: it waits for the same raw wellbeing and
-            flag read that gates the share strip (calmKnown), and shows no
-            explanation in its place. Never in the read-only history view, and
-            only for a session that has a Share to use a video on. */}
-        {summaryClipRowVisible({
-          readOnly, workoutId, settled: calmKnown, suppressed: calmSuppressed, shareable: displayWorkingSets > 0,
-        }) ? (
-          <RevealSection delay={1650}>
-            <NavGroup>
-              <NavRow
-                icon="videocam-outline"
-                label={clipRowCopy.label}
-                sub={clipRowCopy.sub}
-                onPress={() => (clipRowCopy.newest
-                  ? handleUseClip(clipRowCopy.newest.id)
-                  : clipFlow.openRecorder({ source: 'summary' }))}
-              />
-            </NavGroup>
-          </RevealSection>
-        ) : null}
-
-        {/* LOC-1024 (F-405): the summary offers Repeat itself (it had none), through the app's one repeat path.
-            Design round 2 (2026-12-19, W-006/R1): "Save this workout to reuse" is the next row of the same panel, not a bare link
-            under it; its confirmation is the toast below. */}
+        {/* Design round 3 (2026-12-20, X-004, X-005): the video row, Repeat and Save are rows of ONE panel, in every state
+            (they were three separate panels with gaps). The video row changes with the workout. No videos: "Record a video".
+            With videos: "Use your video on the share", naming the newest, and a tap opens the share screen with it. HIDDEN
+            under calm mode or an open ED flag, fail closed: it waits for the same raw wellbeing and flag read that gates the
+            share strip (calmKnown), and shows no explanation in its place. Never in the read-only history view, and only for a
+            session that has a Share to use a video on. LOC-1024 (F-405): the summary offers Repeat itself, through the app's one
+            repeat path; "Save this workout to reuse" is the next row; its confirmation is the toast below. */}
         {(() => {
+          const showClip = summaryClipRowVisible({
+            readOnly, workoutId, settled: calmKnown, suppressed: calmSuppressed, shareable: displayWorkingSets > 0,
+          });
           const showRepeat = !!(workoutId && sessionReady && (readOnly || exerciseData.length > 0));
           const showSave = !readOnly && !routineId && exerciseData.length > 0;
-          if (!showRepeat && !showSave) return null;
+          if (!showClip && !showRepeat && !showSave) return null;
           return (
             <RevealSection delay={1650}>
               <NavGroup>
-                {showRepeat ? (
+                {showClip ? (
                   <NavRow
                     first
+                    icon="videocam-outline"
+                    label={clipRowCopy.label}
+                    sub={clipRowCopy.sub}
+                    onPress={() => (clipRowCopy.newest
+                      ? handleUseClip(clipRowCopy.newest.id)
+                      : clipFlow.openRecorder({ source: 'summary' }))}
+                  />
+                ) : null}
+                {showRepeat ? (
+                  <NavRow
+                    first={!showClip}
                     icon="repeat-outline"
                     label="Repeat this workout"
                     onPress={handleRepeat}
@@ -2711,7 +2701,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 ) : null}
                 {showSave ? (
                   <NavRow
-                    first={!showRepeat}
+                    first={!showClip && !showRepeat}
                     icon="bookmark-outline"
                     label="Save this workout to reuse"
                     onPress={handleSaveAsTemplate}
@@ -2953,6 +2943,7 @@ const styles = StyleSheet.create({
   toneDot: { width: spacing.sm, height: spacing.sm, borderRadius: spacing.xs },
   adjustedLine: { flexDirection: 'row', alignItems: 'flex-start', columnGap: spacing.sm },
   feedbackBlock: { gap: spacing.md },
+  feedbackHeadRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   ratingRow: { gap: spacing.xs },
   ratingLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.sm },
   ratingChoices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xs, rowGap: spacing.xs },

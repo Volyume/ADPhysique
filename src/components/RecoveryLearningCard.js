@@ -273,7 +273,13 @@ function SpeedScale({ copy, personal, live }) {
   // Round 2 (M-005): at large text the marker labels wrap to several lines, so the box round the track grows with the
   // text (room above for "You" and below for "First estimate"), and the track and markers stay on its centre line.
   const { fontScale } = useWindowDimensions();
-  const boxH = stackAtFontScale(fontScale) ? TRACK_BOX_H + Math.round((Math.min(fontScale, 2) - 1) * 110) : TRACK_BOX_H;
+  const large = stackAtFontScale(fontScale);
+  const boxH = large ? TRACK_BOX_H + Math.round((Math.min(fontScale, 2) - 1) * 110) : TRACK_BOX_H;
+  // Round 3 (N-006): at large text each label hangs off its own marker (the "You" label ends just above the block,
+  // "First estimate" starts just below the tick) instead of sitting at the box's far edge, 80 px from what it names.
+  // At normal text the box is small enough that the edges are the marker, so nothing moves.
+  const aboveEdge = large ? { top: undefined, bottom: boxH / 2 + TICK_ABOVE + spacing.xs } : styles.aboveTrack;
+  const belowEdge = large ? { bottom: undefined, top: boxH / 2 + (TICK_H - TICK_ABOVE) + spacing.xs } : styles.belowTrack;
   const sized = { height: boxH };
   const moved = copy.state === 'faster' || copy.state === 'slower';
   const start = scalePosition(personal.prior);
@@ -293,7 +299,7 @@ function SpeedScale({ copy, personal, live }) {
           <PointLabel
             text={moved ? 'You' : 'You, at the first estimate'}
             position={yours}
-            edge={styles.aboveTrack}
+            edge={aboveEdge}
             textStyle={live.youLabel}
             width={moved ? LABEL_WIDTH : LABEL_WIDTH_WIDE}
           />
@@ -302,7 +308,7 @@ function SpeedScale({ copy, personal, live }) {
           </View>
           <View style={[styles.tick, live.tick, { left: pct(start), top: boxH / 2 - TICK_ABOVE }]} />
           <View style={[styles.youMarker, live.youMarker, { left: pct(yours), top: (boxH - YOU_H) / 2 }]} />
-          {moved ? <PointLabel text="First estimate" position={start} edge={styles.belowTrack} textStyle={live.startLabel} /> : null}
+          {moved ? <PointLabel text="First estimate" position={start} edge={belowEdge} textStyle={live.startLabel} /> : null}
         </View>
         <Text style={live.scaleEnd}>Slower</Text>
       </View>
@@ -403,7 +409,8 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     scaleEnd: { ...t.type.captionTight, color: t.colors.textMuted },
-    track: { backgroundColor: t.colors.surface2 },
+    // Round 3 (Y-003): the light track is the 1.6:1 meter grey; dark keeps surface2.
+    track: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2 },
     span: { backgroundColor: t.colors.border },
     tick: { backgroundColor: t.colors.textMuted },
     youMarker: { backgroundColor: t.colors.textPrimary },

@@ -96,7 +96,8 @@ describe('ArchetypePicker, redesigned', () => {
   test('every style title is drawn whole and has no line limit', () => {
     const tree = mount(360, 2);
     for (const o of ARCHETYPE_OPTIONS) {
-      const title = tree.root.findAll((n) => typeof n.type !== 'string' && n.props?.children === o.label);
+      const title = tree.root.findAll((n) => typeof n.type !== 'string' && (n.props?.children === o.label || (o.value === 'upper_density' && n.props?.children === 'Upper density')));
+      // RE-PINNED 2026-12-20 (third-round X-045): the long "Upper-body density" is drawn as "Upper density" so every title fits one line at 360; the full label stays the spoken one.
       expect(title.length).toBeGreaterThan(0);
       expect(title[0].props.numberOfLines).toBeUndefined();
     }

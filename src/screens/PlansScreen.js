@@ -1649,7 +1649,7 @@ export default function PlansScreen({ navigation, route }) {
           </View>
         ) : null}
 
-        {/* Saved workouts: the row opens the workout; Options is the one quiet text action. With none, one row to make one. */}
+        {/* Saved workouts: one row anatomy, name, sub line and chevron. The row opens the workout; its menu (Start workout, Delete workout) is the long-press and the swipe, design round 3 (2026-12-20, X-015). With none, one row to make one. */}
         {!planUnknown ? (
           <View style={styles.section}>
             <SectionHeader title="Saved workouts" />
@@ -1670,9 +1670,7 @@ export default function PlansScreen({ navigation, route }) {
                       label={routine.name}
                       sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} exercises` : undefined}
                       onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
-                      action="Options"
-                      actionKind="link"
-                      onAction={() => handleTemplateOptions(routine)}
+                      onLongPress={() => handleTemplateOptions(routine)}
                       accessibilityActions={accessibilityActions}
                       onAccessibilityAction={onAccessibilityAction}
                     />

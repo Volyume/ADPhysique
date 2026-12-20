@@ -1000,13 +1000,13 @@ export default function ReadinessCards({
                 </View>
                 {muscleRecoveryFailed ? (
                   <Card><Text style={live.stateText}>Couldn't load the estimate just now.</Text></Card>
-                ) : (answerLine || emptyLine || stillToDoRows.length > 0) ? (
+                ) : (emptyLine || stillToDoRows.length > 0) ? (
                   <Card style={styles.answerBlock}>
-                    {answerLine ? <Text style={live.answerLine}>{answerLine}</Text> : null}
+                    {/* Design round 3 (2026-12-20, X-013): the count sentence is gone; each group heading below carries its count. */}
                     {emptyLine ? <Text style={live.nextText}>{emptyLine}</Text> : null}
                     {stillToDoRows.length > 0 ? (
                       // F-432: a titled panel, not a bare unstyled list under an uppercase label.
-                      <View style={[styles.stillToDo, (answerLine || emptyLine) ? [styles.ruled, live.rule] : null]}>
+                      <View style={[styles.stillToDo, emptyLine ? [styles.ruled, live.rule] : null]}>
                         <Type role="label">Still to do this plan week</Type>
                         {stillToDoRows.map((row) => (
                           // D219: the plan's list, a session's name per row (no
@@ -1081,7 +1081,7 @@ const styles = StyleSheet.create({
 
   // F-432: the borderless grey panel (Card); only the gap between its rows is local.
   recoveryCard: { gap: spacing.md },
-  ratingList: { gap: spacing.sm },
+  ratingList: { gap: spacing.lg },
   recoveryDivider: {
     height: 1, backgroundColor: colors.border, marginVertical: spacing.xs,
   },

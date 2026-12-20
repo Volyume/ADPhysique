@@ -15,6 +15,7 @@
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Button from './Button';
+import Card from './Card';
 import useTheme from '../hooks/useTheme';
 import { designRole } from '../styles/designRole';
 import { spacing } from '../styles/theme';
@@ -28,7 +29,8 @@ export default function QuietEmpty({
   const hasAction = !!(actionLabel && onAction);
   const hasSecondary = !!(secondaryLabel && onSecondary);
   return (
-    <View style={styles.wrap}>
+    // Design round 3 (2026-12-20, X-042): the empty state is a panel, not a bare bold heading floating on the page.
+    <Card style={styles.wrap}>
       {title ? <Text accessibilityRole="header" maxFontSizeMultiplier={title_.maxFontSizeMultiplier} style={title_.style}>{title}</Text> : null}
       {text ? <Text maxFontSizeMultiplier={text_.maxFontSizeMultiplier} style={[text_.style, title ? styles.text : null]}>{text}</Text> : null}
       {hasAction || hasSecondary ? (
@@ -48,12 +50,12 @@ export default function QuietEmpty({
           ) : null}
         </View>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingTop: spacing.md, alignItems: 'stretch' },
+  wrap: { marginTop: spacing.md, alignItems: 'stretch' },
   text: { marginTop: spacing.xxs },
   actions: { gap: spacing.sm, marginTop: spacing.lg, alignSelf: 'stretch' },
 });

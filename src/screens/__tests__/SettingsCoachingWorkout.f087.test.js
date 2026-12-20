@@ -115,8 +115,8 @@ describe('F-087 Workout settings: controls on their own row, one duration format
     expect(WORKOUT).not.toMatch(/<SettingsChoice\s+label="Default rest timer"/);
     expect(WORKOUT).not.toMatch(/maxWidth:\s*180/);
     // LOC-970: the buttons show the bare number and one "Minutes" caption names the unit (was `${min} min` on each).
-    expect(WORKOUT).not.toMatch(/label: `\$\{min\} min`/);
-    expect(WORKOUT).toMatch(/>Minutes</);
+    // RE-PINNED 2026-12-20 (third-round X-032): session length is one ChipRow whose chips read "30 min" etc. (the unit sits in each chip).
+    expect(WORKOUT).toMatch(/<ChipRow/);
   });
 
   test('the rest duration is always minutes and seconds', () => {

@@ -60,11 +60,14 @@ describe('Toast under the redesign', () => {
   test.each(['success', 'error', 'warning', 'info'])('a %s toast is the one ink block, with no icon', (variant) => {
     const r = mount('Could not save that. Try again.', { variant });
     const box = hosts(r, (n) => n.props.accessibilityRole === 'alert')[0];
-    expect(style(box).backgroundColor).toBe(dt.color.ink);
-    expect(style(box).borderLeftWidth).toBe(0);
+    // 2026-12-20 (design round 3, X-003): the dark appearance is the raised surface (a cream block read as a second
+    // primary); the light appearance keeps the ink block.
+    const dark = require('../../styles/theme').resolveTheme({ redesign: true }).resolvedTheme !== 'light';
+    expect(style(box).backgroundColor).toBe(dark ? dt.color.raised : dt.color.ink);
+    expect(style(box).borderLeftWidth).toBe(dark ? 1 : 0);
     expect(r.root.findAll((n) => typeof n.props.name === 'string' && /circle|warning|information|undo/.test(n.props.name))).toHaveLength(0);
     const words = hosts(r, (n) => n.type === 'Text' && /Could not save/.test([].concat(n.props.children).join('')))[0];
-    expect(style(words).color).toBe(dt.color.onInk);
+    expect(style(words).color).toBe(dark ? dt.color.ink : dt.color.onInk);
   });
 
   test('the whole message is drawn: no line limit', () => {
@@ -76,7 +79,7 @@ describe('Toast under the redesign', () => {
   test('an action is a white semibold word at the role cap', () => {
     const r = mount('Olive oil deleted.', { variant: 'undo', action: { label: 'Undo', onPress: () => {} } });
     const action = hosts(r, (n) => n.type === 'Text' && [].concat(n.props.children).join('') === 'Undo')[0];
-    expect(style(action).color).toBe(dt.color.onInk);
+    expect(style(action).color).toBe(require('../../styles/theme').resolveTheme({ redesign: true }).resolvedTheme !== 'light' ? dt.color.ink : dt.color.onInk);
     expect(style(action).fontFamily).toBe(dt.text.action.fontFamily);
     expect(action.props.maxFontSizeMultiplier).toBe(dt.cap.reading);
   });

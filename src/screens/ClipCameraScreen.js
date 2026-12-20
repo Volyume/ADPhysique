@@ -177,11 +177,12 @@ function ValueControl({
       accessibilityState={{ disabled: !!disabled }}
       testID={testID}
     >
-      {/* F-428: one phrase, "Countdown 3 s", not two fragments the pill wraps apart at large text. */}
+      {/* F-428: one phrase, "Countdown 3 s", not two fragments the pill wraps apart at large text.
+          Design round 3 (2026-12-20, X-050): the value never wraps: its space is a non-breaking space, so "3 s" stays whole. */}
       <Text style={[captionStyle, styles.valueControlText]} maxFontSizeMultiplier={fontScaleCaps.chrome}>
         {caption}
         {' '}
-        <Text style={valueStyle} maxFontSizeMultiplier={fontScaleCaps.chrome}>{value}</Text>
+        <Text style={valueStyle} maxFontSizeMultiplier={fontScaleCaps.chrome}>{String(value).replace(/ /g, '\u00A0')}</Text>
       </Text>
       {/* Round 2 (U-002): the control reads as a control on any picture: a lit edge, a lighter glass fill and a
           chevron say "tap to change", the same anatomy as the scanners' on-camera buttons. */}
@@ -1279,8 +1280,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   slot: { flex: 1 },
-  slotStart: { alignItems: 'flex-end', paddingRight: spacing.sm },
-  slotEnd: { alignItems: 'flex-start', paddingLeft: spacing.sm },
+  slotStart: { alignItems: 'flex-end', paddingRight: spacing.xs },
+  slotEnd: { alignItems: 'flex-start', paddingLeft: spacing.xs },
   recordRing: {
     width: RECORD_SIZE,
     height: RECORD_SIZE,
@@ -1298,7 +1299,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     columnGap: spacing.xs,
-    paddingHorizontal: spacing.md,
+    // Design round 3 (2026-12-20, X-050): a tighter side padding and a pill that never shrinks below its content, so "Countdown 3 s" is one line at 360.
+    paddingHorizontal: spacing.sm,
+    flexShrink: 0,
     paddingVertical: spacing.xs,
     borderRadius: radius.full,
     borderWidth: 1,

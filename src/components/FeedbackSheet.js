@@ -274,7 +274,7 @@ const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
           <View onTouchStart={() => scheduleAutoDismiss()}>
             <View>
               <TextField
-                placeholder="Anything specific? (optional)"
+                placeholder="Anything specific?"
                 placeholderTextColor={t.colors.textMuted}
                 multiline
                 numberOfLines={3}

@@ -57,7 +57,8 @@ import { useToast } from '../components/Toast';
 import EmptyState from '../components/EmptyState';
 import ModalHeader from '../components/ModalHeader';
 import { PageHeader } from '../components/Page';
-import { TextAction, SecondaryButton } from '../components/Button';
+import { SecondaryButton } from '../components/Button';
+import HeaderAction from '../components/HeaderAction';
 import TextField from '../components/TextField';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -434,11 +435,11 @@ export default function RecipeBuilderScreen({ navigation, route }) {
           title={recipeId ? 'Edit recipe' : 'New recipe'}
           onClose={() => navigation.goBack()}
           rightAccessory={(
-            <TextAction
+            <HeaderAction
+              icon="checkmark"
               label="Save"
               onPress={onSave}
-              loading={saving}
-              disabled={!canSave}
+              disabled={!canSave || saving}
               accessibilityLabel="Save recipe"
               accessibilityHint={saveHint || undefined}
             />
@@ -492,6 +493,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             loading={importing}
             disabled={importing || importUrl.trim().length === 0}
             accessibilityLabel="Import from web"
+            disabledReason={importUrl.trim().length === 0 && !importing ? 'Paste a recipe link to import it.' : undefined}
             style={styles.importAction}
           />
           <Type role="detail" tone="muted" style={styles.hint}>

@@ -21,6 +21,7 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Icon from './Icon';
 import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { holdHyphens } from '../lib/displayFormat';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
@@ -52,6 +53,8 @@ export function NavRow({
   leading, action, onAction, actionKind = 'button', chevron = true, first = false, inPanel: inPanelProp = false, expanded,
   // LOC-866: a spoken name that says more than "label. sub" (a decision row names the week it opens).
   accessibilityLabel,
+  // Design round 3 (2026-12-20, X-015): an optional long-press (a row's menu), so the row needs no trailing text link.
+  onLongPress,
   // A row's swipe actions as accessibility actions (src/components/SwipeActionsRow.js); absent, nothing changes.
   accessibilityActions, onAccessibilityAction,
   // Design round 2 (2026-12-19, R3): a row that removes or resets something draws its words in the error ink, so it never
@@ -84,7 +87,7 @@ export function NavRow({
       <>
         {leading || (icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null)}
         <View style={styles.navRowText}>
-          <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={destructive ? [label_.style, { color: t.colors.error }] : label_.style}>{label}</Text>
+          <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={destructive ? [label_.style, { color: t.colors.error }] : label_.style}>{holdHyphens(label)}</Text>
           {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designDetail]}>{sub}</Text> : null}
         </View>
         {/* Design audit 2026-12-19 (#1): a row with its own action draws no chevron. Inside the body it sat left of
@@ -136,6 +139,7 @@ export function NavRow({
       <PressableCard
         style={rowStyle}
         onPress={handlePress}
+        onLongPress={onLongPress}
         accessibilityLabel={accessibilityLabel || (sub ? `${label}. ${sub}` : label)}
         accessibilityState={expanded == null ? undefined : { expanded }}
         accessibilityActions={accessibilityActions}

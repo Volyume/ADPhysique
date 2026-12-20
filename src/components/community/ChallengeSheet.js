@@ -66,7 +66,7 @@ export default function ChallengeSheet({ visible, onClose, onCreate }) {
         <TextField
           value={name}
           onChangeText={(v) => setName(v.slice(0, CHALLENGE_NAME_MAX))}
-          placeholder="Name, for example October consistency"
+          placeholder="e.g. October consistency"
           well
           accessibilityLabel="Challenge name"
         />
@@ -86,7 +86,7 @@ export default function ChallengeSheet({ visible, onClose, onCreate }) {
         <TextField
           value={target}
           onChangeText={(v) => setTarget(v.replace(/[^0-9]/g, '').slice(0, 3))}
-          placeholder="For the whole group, for example 30"
+          placeholder="e.g. 30"
           well
           keyboardType="number-pad"
           accessibilityLabel="Target number of sessions"

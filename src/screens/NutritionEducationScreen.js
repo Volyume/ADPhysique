@@ -20,6 +20,7 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Type from '../components/Type';
 import SectionLabel from '../components/SectionLabel';
+import DisclosedText from '../components/DisclosedText';
 import Card from '../components/Card';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
@@ -77,25 +78,36 @@ export default function NutritionEducationScreen() {
             {/* Owner order 19 Dec 2026: the section label above a filled panel, as the Settings screens do. */}
             <SectionLabel variant="title" heading accessibilityLabel={`${i + 1} of ${SECTIONS.length}. ${s.h}`} style={styles.label}>{s.h}</SectionLabel>
             <Card style={styles.panel}>
-            {s.p.map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
-            {(s.rows || []).map(([name, tag, body]) => (
-              <View key={name} style={[styles.row, { borderTopColor: t.colors.borderSubtle }]}>
-                <View style={styles.rowHead}>
-                  <Type role="labelStrong">{name}</Type>
-                  <Type role="detail" tone="muted" style={styles.rowTag}>{tag}</Type>
+            {/* Design round 3 (2026-12-20, X-025): the first note shows three lines at most; the rest of the section (every word
+                of it, unchanged) is behind "More". */}
+            <DisclosedText
+              text={s.p[0]}
+              lines={3}
+              style={styles.para}
+              more={(
+                <View>
+                  {s.p.slice(1).map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
+                  {(s.rows || []).map(([name, tag, body]) => (
+                    <View key={name} style={[styles.row, { borderTopColor: t.colors.borderSubtle }]}>
+                      <View style={styles.rowHead}>
+                        <Type role="labelStrong">{name}</Type>
+                        <Type role="detail" tone="muted" style={styles.rowTag}>{tag}</Type>
+                      </View>
+                      <Type role="body" paragraph>{body}</Type>
+                    </View>
+                  ))}
+                  {(s.tips || []).map(([letter, lead, rest]) => (
+                    <View key={letter} style={styles.tip}>
+                      <View style={[styles.tipMark, { backgroundColor: t.colors.primaryFill }]} accessibilityElementsHidden importantForAccessibility="no">
+                        <Type role="detailSmall" tone="onInk">{letter}</Type>
+                      </View>
+                      <Type role="body" paragraph style={styles.tipBody}><Type role="labelStrong">{lead}</Type>{` ${rest}`}</Type>
+                    </View>
+                  ))}
+                  {(s.after || []).map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
                 </View>
-                <Type role="body" paragraph>{body}</Type>
-              </View>
-            ))}
-            {(s.tips || []).map(([letter, lead, rest]) => (
-              <View key={letter} style={styles.tip}>
-                <View style={[styles.tipMark, { backgroundColor: t.colors.primaryFill }]} accessibilityElementsHidden importantForAccessibility="no">
-                  <Type role="detailSmall" tone="onInk">{letter}</Type>
-                </View>
-                <Type role="body" paragraph style={styles.tipBody}><Type role="labelStrong">{lead}</Type>{` ${rest}`}</Type>
-              </View>
-            ))}
-            {(s.after || []).map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
+              )}
+            />
             </Card>
           </View>
         ))}

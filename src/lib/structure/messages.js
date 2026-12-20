@@ -494,7 +494,7 @@ export function structureCheckinCard(result) {
     }
     for (const m of result.unplaced) card.unplacedLines.push(`No room for more ${name(m)} this block.`);
     if (result.notRaised.length) {
-      card.notRaisedLine = `Not raised: ${result.notRaised.map((x) => upperFirst(name(x.muscle))).join(', ')} (held by an Injuries & limitations entry or a soreness answer).`;
+      card.notRaisedLine = `Not raised: ${result.notRaised.map((x) => upperFirst(name(x.muscle))).join(', ')} (held by an Injuries and limitations entry or a soreness answer).`;
     }
     return card;
   }

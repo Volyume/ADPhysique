@@ -1210,7 +1210,7 @@ export default function BodyMetricsScreen() {
             inputStyle={styles.noteText}
             value={form.notes}
             onChangeText={(v) => setForm((f) => ({ ...f, notes: v }))}
-            placeholder="Shown beside this weigh-in in your history"
+            placeholder="Add a note"
             placeholderTextColor={t.colors.textMuted}
             multiline
             accessibilityLabel="Note"

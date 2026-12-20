@@ -1315,7 +1315,7 @@ export function runWeeklyCoach(inputs) {
       // D204 addendum 2 ruling (lead, 2026-09-26): pain guidance is a safety
       // carve-out, but it points to the app's own tools (a swap, Injuries &
       // limitations), never to lifting lighter than the plan says.
-      safetyHoldNote = 'You flagged joint pain, so the plan stays as it is rather than adding work. If a movement hurts, swap it for a pain-free one, or add the pain under Injuries & limitations so your plan works around it.';
+      safetyHoldNote = 'You flagged joint pain, so the plan stays as it is rather than adding work. If a movement hurts, swap it for a pain-free one, or add the pain under Injuries and limitations so your plan works around it.';
     } else if (holdChangedDecision) {
       safetyHoldNote = noteFlags.injury
         ? 'Kept steady because you mentioned an injury in this check-in, rather than adding work until it settles.'
@@ -2689,16 +2689,16 @@ function appendWeeklyAnswerSuggestion(note, pcFact) {
   const subject = typeof pcFact.subject === 'string' && pcFact.subject ? pcFact.subject : null;
   const scope = constraintScopePhrase(pcFact);
   if (pcFact.weeklyAnswer === 'in_the_way') {
-    if (subject) return `${note} You said working around ${subject} got in the way more than expected. If that carries on, you can adjust things under Injuries & limitations.`;
+    if (subject) return `${note} You said working around ${subject} got in the way more than expected. If that carries on, you can adjust things under Injuries and limitations.`;
     return scope
-      ? `${note} You said working around your temporary change got in the way more than expected; that mainly touches your ${scope} work. If that carries on, you can adjust things under Injuries & limitations.`
-      : `${note} You said working around your temporary change got in the way more than expected. If that carries on, you can adjust it under Injuries & limitations.`;
+      ? `${note} You said working around your temporary change got in the way more than expected; that mainly touches your ${scope} work. If that carries on, you can adjust things under Injuries and limitations.`
+      : `${note} You said working around your temporary change got in the way more than expected. If that carries on, you can adjust it under Injuries and limitations.`;
   }
   if (pcFact.weeklyAnswer === 'not_relevant') {
-    if (subject) return `${note} You said working around ${subject} mostly did not get in the way. If you are done working around it, you can end that under Injuries & limitations.`;
+    if (subject) return `${note} You said working around ${subject} mostly did not get in the way. If you are done working around it, you can end that under Injuries and limitations.`;
     return scope
-      ? `${note} You said working around your temporary change mostly did not get in the way; that mainly touches your ${scope} work. If you are done working around it, you can end that under Injuries & limitations.`
-      : `${note} You said your temporary change mostly did not come up. If you are done with it, you can end it under Injuries & limitations.`;
+      ? `${note} You said working around your temporary change mostly did not get in the way; that mainly touches your ${scope} work. If you are done working around it, you can end that under Injuries and limitations.`
+      : `${note} You said your temporary change mostly did not come up. If you are done with it, you can end it under Injuries and limitations.`;
   }
   // D112 R4 (audit T2-17): 'fine' is an answer too. It changes no
   // number, and saying so is the point - the one question the app asked

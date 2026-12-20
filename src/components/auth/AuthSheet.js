@@ -7,7 +7,7 @@ import Press from '../Press';
 import { colors, fontSize, radius, spacing, type } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
-import OAuthButtons from './OAuthButtons';
+import OAuthButtons, { ACCOUNT_LABEL_CAP } from './OAuthButtons';
 import TextField from '../TextField';
 import Button from '../Button';
 import PrivacyPolicyBody from '../PrivacyPolicyBody';
@@ -540,6 +540,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
               button is the quieter secondary one. Once the fields are open it is the
               sheet's one main button (F-449) and submits them, so the sheet never shows two. */}
           <Button variant={fieldsOpen ? 'emphatic' : 'secondary'}
+            labelScaleCap={ACCOUNT_LABEL_CAP}
             icon={fieldsOpen ? undefined : 'mail-outline'}
             title={fieldsOpen ? (emailMode === 'signup' ? 'Create account' : 'Sign in') : 'Continue with email'}
             onPress={fieldsOpen ? handleEmailAuth : () => setEmailFormOpen(true)}
@@ -563,18 +564,13 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
               </Text>
             </Press>
           ) : null}
-          <Press
-            label={emailMode === 'signup' ? 'Switch to signing in' : 'Switch to creating an account'}
+          {/* Design round 3 (2026-12-20, X-043): the same face as the first screen's "Already have an account? Sign in": the kit tertiary button. */}
+          <Button
+            variant="tertiary"
+            title={emailMode === 'signup' ? 'Already have an account? Sign in' : 'New here? Create an account'}
+            accessibilityLabel={emailMode === 'signup' ? 'Switch to signing in' : 'Switch to creating an account'}
             onPress={() => switchEmailMode(emailMode === 'signup' ? 'signin' : 'signup')}
-            style={styles.textAction}
-          >
-            <Text style={[styles.textActionLabel, live.textActionLabel]}>
-              {emailMode === 'signup' ? 'Already have an account?' : 'New here?'}
-              <Text style={[styles.textActionAccent, live.textActionAccent]}>
-                {emailMode === 'signup' ? ' Sign in' : ' Create an account'}
-              </Text>
-            </Text>
-          </Press>
+          />
         </View>
 
         {/* Member email notice (founder 2026-10-17): information at account

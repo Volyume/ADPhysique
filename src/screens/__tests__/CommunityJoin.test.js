@@ -148,7 +148,7 @@ import CommunityJoinScreen, {
 
 function flattenText(node) {
   if (node == null) return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (typeof node === 'string' || typeof node === 'number') return String(node).replace(/\u2011/g, '-'); // 2026-12-20 (round 3, N-005): titles are drawn with the non-breaking hyphen (U+2011); the test reads the plain hyphen.
   if (Array.isArray(node)) return node.map(flattenText).join(' ');
   return flattenText(node.children);
 }

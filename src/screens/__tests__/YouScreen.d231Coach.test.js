@@ -366,7 +366,7 @@ function flattenText(tree) {
   (function visit(node) {
     if (node == null) return;
     if (Array.isArray(node)) { node.forEach(visit); return; }
-    if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return; }
+    if (typeof node === 'string' || typeof node === 'number') { out.push(String(node).replace(/\u2011/g, '-')); return; } // 2026-12-20 (round 3, N-005): titles are drawn with the non-breaking hyphen (U+2011); the test reads the plain hyphen.
     const c = node.children;
     if (Array.isArray(c)) c.forEach(visit); else if (c) visit(c);
   })(tree.toJSON());

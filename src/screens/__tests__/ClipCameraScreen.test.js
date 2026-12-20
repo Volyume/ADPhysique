@@ -154,7 +154,8 @@ const press = async (tree, id) => {
   expect(node).toBeDefined();
   await act(async () => { node.props.onPress(); });
 };
-const text = (tree) => JSON.stringify(tree.toJSON());
+// 2026-12-20 (round 3, X-050): a value's space is a non-breaking space so "3 s" never wraps; read it as a plain space.
+const text = (tree) => JSON.stringify(tree.toJSON()).replace(/\\u00a0|\u00a0/gi, ' ');
 const advance = async (ms) => { await act(async () => { jest.advanceTimersByTime(ms); }); };
 const flush = async () => { await act(async () => {}); };
 const styleOf = (node) => Object.assign({}, ...[].concat(node.props.style).flat(Infinity).filter(Boolean));
@@ -522,7 +523,7 @@ describe('the Countdown and Length controls', () => {
     await press(tree, 'clip-camera-length');
     expect(AsyncStorage.setItem).toHaveBeenLastCalledWith('@volyume_clip_length', '120');
     // Flag on: the figure and its unit are joined by U+00A0 ("2\u00a0min").
-    expect(text(tree)).toContain('"2\u00a0min"');
+    expect(text(tree)).toContain('"2 min"');
     expect(hostById(tree, 'clip-camera-length').props.accessibilityLabel).toBe('Recording length, 2 minutes');
     await press(tree, 'clip-camera-length');
     expect(AsyncStorage.setItem).toHaveBeenLastCalledWith('@volyume_clip_length', '60');

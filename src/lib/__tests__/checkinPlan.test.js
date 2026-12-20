@@ -317,7 +317,8 @@ describe('a muscle held by a capability limit or a soreness answer', () => {
     expect(read).toHaveBeenCalledTimes(1);
     // the held muscle is not raised, and the card says so
     expect(resolved.plan.notRaised).toEqual(expect.arrayContaining([{ muscle: 'triceps', why: 'held' }]));
-    expect(resolved.card.notRaisedLine).toMatch(/Triceps \(held by an Injuries & limitations entry or a soreness answer\)/);
+    // RE-PINNED 2026-12-20: "Injuries and limitations" spelling (copy ruling, third-round design pass).
+    expect(resolved.card.notRaisedLine).toMatch(/Triceps \(held by an Injuries and limitations entry or a soreness answer\)/);
     expect(resolved.changes.some((c) => c.muscle === 'triceps')).toBe(false);
   });
 

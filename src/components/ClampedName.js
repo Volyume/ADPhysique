@@ -36,6 +36,7 @@ import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import { designRole, designRoleSize } from '../styles/designRole';
 import { redesignTokens } from '../styles/theme';
 import { textWidth } from '../lib/textWidth';
+import { holdHyphens } from '../lib/displayFormat';
 
 // A name is only treated as a look-alike when two lines could hide what tells
 // it from its sibling: it is long, and it shares a long start with the sibling
@@ -168,7 +169,7 @@ export function useNameCut(name, { role = 'subject', lines = 2, expandable, rese
       maxFontSizeMultiplier={title.maxFontSizeMultiplier}
       style={[title.style, styles.measure]}
     >
-      {full}
+      {holdHyphens(full)}
     </Text>
   );
   return { allowed, cut, showControl, measure, onBoxLayout: (e) => { setBoxWidth(e.nativeEvent.layout.width); } };
@@ -197,7 +198,8 @@ export default function ClampedName({ name, siblings, role = 'subject', lines = 
       maxFontSizeMultiplier={title.maxFontSizeMultiplier}
       style={title.style}
     >
-      {full}
+      {/* Round 3 (N-005): drawn with non-breaking hyphens; the spoken label above is the plain name. */}
+      {holdHyphens(full)}
     </Text>
   );
   return (

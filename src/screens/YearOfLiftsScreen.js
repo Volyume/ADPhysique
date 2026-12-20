@@ -41,7 +41,7 @@ import {
   getLifetimeTonnage, getLifetimeWorkoutStats,
 } from '../lib/database';
 import { safeDate } from '../lib/safeFormat';
-import { formatDate, plural } from '../lib/displayFormat';
+import { formatDate, plural, holdHyphens } from '../lib/displayFormat';
 import { WELLBEING_KEY } from '../lib/wellbeing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { track } from '../lib/engineTelemetry';
@@ -506,7 +506,7 @@ function StoryCard({ card, width }) {
             {/* Large text (L-002): the 96 px marquee figure is already display size, so it does not follow the phone's text scale; it also shrinks to fit. */}
             {/* Round 2 (L-002): the figure is also sized to the card from its length (about 0.74 em a character at this weight), so a
                 "-100%" or "12,450" fits the card in the first paint too, not only after the platform's own shrink. */}
-            <Text style={[styles.statValue, live.statValue, valueFit]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={MARQUEE_FIXED_SCALE}>
+            <Text style={[styles.statValue, live.statValue, valueFit]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.4} maxFontSizeMultiplier={MARQUEE_FIXED_SCALE}>
               {card.value}
             </Text>
             <Text style={[styles.statUnit, live.statUnit]}>{card.unit}</Text>
@@ -517,7 +517,7 @@ function StoryCard({ card, width }) {
         {(card.type === 'intro' || card.type === 'outro') && (
           <>
             {/* Large text (L-001): a 44 px headline stops growing at 1.3x, so its longest word fits the card at 200% text. */}
-            <Text style={[styles.heroHeadline, live.heroHeadline]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{card.headline}</Text>
+            <Text style={[styles.heroHeadline, live.heroHeadline]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{holdHyphens(card.headline)}</Text>
             <Text style={[styles.heroSubline, live.heroSubline]}>{card.subline}</Text>
           </>
         )}

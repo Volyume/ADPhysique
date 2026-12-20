@@ -27,6 +27,7 @@ import Press from './Press';
 import useTheme from '../hooks/useTheme';
 import { spacing, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
+import { holdHyphens } from '../lib/displayFormat';
 
 /**
  * The drawn face of the end-of-heading link: the muted words and the chevron. Callers that need their own Press
@@ -72,16 +73,16 @@ export default function SectionHeader({ title, linkLabel, onLinkPress, linkAcces
     // A group label over Settings rows. Design audit 2026-12-19 (#22): it was a 14 px muted eyebrow while every tab
     // root drew its sections in the 18 semibold title, two heading systems one tap apart. It is the same title now,
     // with the group's own spacing and no link.
-    return <SectionLabel variant="title" heading style={[styles.title, styles.group, style]}>{title}</SectionLabel>;
+    return <SectionLabel variant="title" heading accessibilityLabel={typeof title === 'string' && holdHyphens(title) !== title ? title : undefined} style={[styles.title, styles.group, style]}>{holdHyphens(title)}</SectionLabel>;
   }
   const spoken = linkAccessibilityLabel || (linkHint ? `${linkLabel}. ${linkHint}` : linkLabel);
   return (
     <View style={[styles.head, style]}>
       {/* Design pass round 3 (2026-12-19): the info glyph sits directly after the title on every screen (it was
           pushed to the far right wherever the heading had no link). A trailing read-out ("Yesterday") is `meta`. */}
-      {info && mayWrap(title, width, fontScale, !!(linkLabel && onLinkPress)) ? <TitleWithInfo title={title} info={info} /> : (
+      {info && mayWrap(title, width, fontScale, !!(linkLabel && onLinkPress)) ? <TitleWithInfo title={title} info={info} fontScale={fontScale} /> : (
         <View style={styles.titleGroup}>
-          <SectionLabel variant="title" heading style={styles.title}>{title}</SectionLabel>
+          <SectionLabel variant="title" heading accessibilityLabel={typeof title === 'string' && holdHyphens(title) !== title ? title : undefined} style={styles.title}>{holdHyphens(title)}</SectionLabel>
           {info ?? null}
         </View>
       )}
@@ -95,6 +96,8 @@ export default function SectionHeader({ title, linkLabel, onLinkPress, linkAcces
 
 // About how wide one character of the 18 semibold title draws, before the phone's text scale.
 const TITLE_CHAR_WIDTH = 9.6;
+// About how wide one space of the 18 semibold title draws, before the phone's text scale.
+const TITLE_SPACE_WIDTH = 5;
 
 /**
  * Whether a title is long enough, at this width and text size, that it may wrap to a second line. A title that
@@ -112,7 +115,12 @@ function mayWrap(title, width, fontScale, hasLink) {
  * and the last word is glued to the glyph in a row that cannot break. One accessible heading names the whole
  * title; the glyph stays its own control beside it.
  */
-function TitleWithInfo({ title, info }) {
+function TitleWithInfo({ title, info, fontScale }) {
+  // Round 3 (N-007): the gap between words is the width of a real space, so it grows with the text. It was a fixed 4 dp,
+  // which at 200% left "Sets done so far this plan week" with spaces a third of their proper width. At normal text it
+  // is still spacing.xs.
+  const scale = Math.min(Math.max(Number(fontScale) || 1, 1), 2);
+  const gap = scale === 1 ? spacing.xs : Math.round(TITLE_SPACE_WIDTH * scale);
   const words = String(title).split(/\s+/).filter(Boolean);
   const last = words.pop();
   // The first word speaks the whole title as the heading; every other word is hidden from the screen reader.
@@ -125,12 +133,11 @@ function TitleWithInfo({ title, info }) {
         ? { accessibilityRole: 'header', accessibilityLabel: String(title) }
         : { importantForAccessibility: 'no', accessibilityElementsHidden: true, testID: 'section-title-word' })}
     >
-      {w}
-      
+      {holdHyphens(w)}
     </SectionLabel>
   );
   return (
-    <View style={styles.titleWords}>
+    <View style={[styles.titleWords, { columnGap: gap }]}>
       {words.map((w, i) => word(w, i))}
       <View style={styles.titleTail}>
         {word(last, words.length)}

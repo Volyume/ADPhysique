@@ -1,4 +1,4 @@
-import { View, TouchableOpacity, Platform, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, spacing, radius, fontSize, fontWeight, fontFamily, redesignTokens, fontScaleCaps } from '../../styles/theme';
@@ -53,7 +53,11 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
   const btnRole = designRole('button', t.colors.textPrimary);
   // Round 2 (M-007): the labels scale like the kit Button's (the email button below), so at 200% text all three grow
   // together and wrap alike rather than one growing alone.
-  const labelCap = btnRole.maxFontSizeMultiplier || fontScaleCaps.chrome;
+  // Round 3 (N-001): the three account buttons are one height at every text size, so the label cap is the value at which
+  // "Continue with Google" still sits on one line at 360 dp (ACCOUNT_LABEL_CAP, shared with the email button in AuthSheet).
+  const labelCap = Math.min(ACCOUNT_LABEL_CAP, btnRole.maxFontSizeMultiplier || fontScaleCaps.chrome);
+  const { fontScale } = useWindowDimensions();
+  const markSize = Math.round(18 * Math.min(Math.max(Number(fontScale) || 1, 1), labelCap));
   return (
     <View style={[styles.block, style]}>
       {(
@@ -82,7 +86,7 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
             accessibilityRole="button"
             accessibilityLabel="Continue with Apple"
           >
-            <Ionicons name="logo-apple" size={18} color={appleInk} />
+            <Ionicons name="logo-apple" size={markSize} color={appleInk} />
             <Text maxFontSizeMultiplier={labelCap} style={[btnRole.style, styles.btnLabel, { color: appleInk }]}>Continue with Apple</Text>
           </TouchableOpacity>
         )
@@ -100,7 +104,7 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
         accessibilityRole="button"
         accessibilityLabel="Continue with Google"
       >
-        <Ionicons name="logo-google" size={18} color={t.colors.textPrimary} />
+        <Ionicons name="logo-google" size={markSize} color={t.colors.textPrimary} />
         <Text maxFontSizeMultiplier={labelCap} style={[btnRole.style, styles.btnLabel]}>Continue with Google</Text>
       </TouchableOpacity>
       ) : null}
@@ -118,6 +122,10 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
 // Audit #102: Apple, Google and the kit's email Button were 48, 50 and 52 tall.
 // Every provider button is now the main button's one height.
 const BUTTON_HEIGHT = 52;
+
+/** Label text-scale cap of the three Welcome account buttons (Apple, Google, email): the largest scale at which the
+ *  longest label, "Continue with Google", plus its mark fits one line in the 360 dp sheet. */
+export const ACCOUNT_LABEL_CAP = 1.4;
 
 const styles = StyleSheet.create({
   block: { gap: spacing.sm, marginBottom: spacing.lg },

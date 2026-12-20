@@ -253,23 +253,15 @@ beforeEach(() => {
   });
 });
 
-describe('the answer line leads the section (D214 Q7 = A)', () => {
-  test('counts from the map: still recovering, nearly recovered when any, recovered', async () => {
+describe('the answer line (D214 Q7 = A)', () => {
+  // RE-PINNED 2026-12-20 (third-round design X-013): the answer sentence panel is gone; each group header carries its count ("Still recovering · 1").
+  test('counts from the map now live in the group headers, no sentence panel', async () => {
     const tree = await render();
     const all = texts(tree);
-    expect(all).toContain('1 muscle still recovering, 1 nearly recovered, 1 recovered.');
-    // It comes before the figure's list and the rows.
-    expect(all.indexOf('1 muscle still recovering, 1 nearly recovered, 1 recovered.')).toBeLessThan(all.indexOf('Still recovering'));
-  });
-
-  test('the answer line is `h3`, the largest text in the block', async () => {
-    const { resolveTheme } = require('../../styles/theme');
-    const THEME = resolveTheme({ theme: undefined, largerText: undefined, higherContrast: undefined, colorBlindSafe: undefined });
-    const tree = await render();
-    const node = tree.root.findAll((n) => n.type === 'Text'
-      && [].concat(n.props.children).join('') === '1 muscle still recovering, 1 nearly recovered, 1 recovered.')[0];
-    const style = Object.assign({}, ...[].concat(node.props.style).flat(3).filter(Boolean));
-    expect(style.fontSize).toBe(THEME.type.h3.fontSize);
+    expect(all).not.toContain('1 muscle still recovering, 1 nearly recovered, 1 recovered.');
+    expect(all).toContain('Still recovering · 1');
+    expect(all).toContain('Nearly recovered · 1');
+    expect(all).toContain('Recovered · 1');
   });
 
   test('recoveryCounts and recoveryAnswerLine: every wording', () => {
@@ -330,7 +322,7 @@ describe('rows: order, text and accessibility labels (spec section 6)', () => {
     const tree = await render();
     const all = texts(tree);
     // RE-PINNED (LOC-866, F-432): the header is the label alone; the count lives in the answer line above.
-    expect(all).toContain('Recovered');
+    expect(all).toContain('Recovered · 1');
     expect(all).toContain('Show details');
     expect(all).not.toContain('96% recovered');
     const link = tree.root.findAll((n) => n.props.accessibilityLabel === 'Show details for the recovered muscles' && typeof n.props.onPress === 'function')[0];
@@ -520,7 +512,7 @@ describe('the line under the list names EVERY muscle with no row (replaces the T
     loadMuscleRecovery.mockResolvedValue({ ...RECOVERY_RESULT, map: full });
     const tree = await render();
     expect(texts(tree).some((t) => t.startsWith('No session in the last 14 days:'))).toBe(false);
-    expect(texts(tree)).toContain('All 17 muscles recovered.');
+    expect(texts(tree)).toContain('Recovered · 17');
   });
 });
 
@@ -651,7 +643,6 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     expect(all).toContain(`Chest, Quads and Biceps: estimated recovered ${clause}. No recent session on Triceps.`);
     // It comes first in the block: before the heading, the answer line and the rows.
     expect(all.indexOf('Next in your plan: Upper A')).toBeLessThan(all.indexOf('Recovery by muscle'));
-    expect(all.indexOf('Next in your plan: Upper A')).toBeLessThan(all.indexOf('1 muscle still recovering, 1 nearly recovered, 1 recovered.'));
   });
 
   test('D214 RC-5: no recent session on any muscle it trains says exactly that, never "every muscle ... recovered"', async () => {
@@ -784,7 +775,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     // before the figure's list.
     expect(all.indexOf('Upper A')).toBeLessThan(all.indexOf('Lower B'));
     expect(all.indexOf('Still to do this plan week')).toBeLessThan(all.indexOf('Upper A'));
-    expect(all.indexOf('Lower B')).toBeLessThan(all.indexOf('Still recovering'));
+    expect(all.indexOf('Lower B')).toBeLessThan(all.findIndex((x) => x.startsWith('Still recovering')));
   });
 
   test('buildStillToDoRows: the plan\'s list, names only, whatever each session\'s readiness (ready, not ready, no evidence, unknown)', () => {
