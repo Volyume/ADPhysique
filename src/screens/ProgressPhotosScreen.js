@@ -25,7 +25,7 @@ import {
   Role, CalmNote, FieldList, HairlineRow,
 } from '../components/progress/PageParts';
 import { joinSep } from '../lib/displayFormat';
-import { colors, spacing, radius, type, iconSize, motion, redesignTokens } from '../styles/theme';
+import { colors, spacing, radius, type, iconSize, motion, redesignTokens, panelSlice } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { useToast } from '../components/Toast';
@@ -2167,9 +2167,9 @@ const styles = StyleSheet.create({
   monthHeaderAfter: { marginTop: pv.space.sectionGap },
   // One slice of a month's panel: the panel's 16 dp sides; the first and last slices carry its corners and its
   // vertical inset (the rows draw their own in-panel hairlines between them).
-  setPanel: { paddingHorizontal: pv.space.lg },
-  setPanelFirst: { borderTopLeftRadius: pv.round.panel, borderTopRightRadius: pv.round.panel, paddingTop: pv.space.xs },
-  setPanelLast: { borderBottomLeftRadius: pv.round.panel, borderBottomRightRadius: pv.round.panel, paddingBottom: pv.space.xs },
+  setPanel: { ...panelSlice.side, paddingHorizontal: pv.space.lg },
+  setPanelFirst: { ...panelSlice.first, borderTopLeftRadius: pv.round.panel, borderTopRightRadius: pv.round.panel, paddingTop: pv.space.xs },
+  setPanelLast: { ...panelSlice.last, borderBottomLeftRadius: pv.round.panel, borderBottomRightRadius: pv.round.panel, paddingBottom: pv.space.xs },
   captureRouteOverlay: {
     flex: 1,
     justifyContent: 'flex-end',

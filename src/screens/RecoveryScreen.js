@@ -24,7 +24,7 @@ import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import ReadinessCards from '../components/ReadinessCards';
-import { NavRow, NavGroup } from '../components/NavRow';
+import { NavRow } from '../components/NavRow';
 import { usePageSide, PageHeader } from '../components/Page';
 import useAppStore from '../store/useAppStore';
 import Dropdown from '../components/Dropdown';
@@ -80,15 +80,17 @@ export default function RecoveryScreen({ navigation }) {
               />
             </View>
           )}
-          afterByMuscle={(
-            <NavGroup>
-              <NavRow
-                icon="bar-chart-outline"
-                label="Weekly volume review"
-                sub="Sets per muscle this week"
-                onPress={() => navigation.navigate('CoachReview')}
-              />
-            </NavGroup>
+          // Round 8 (V8-009, 2026-12-20): the weekly volume review door is the first row of the "More about your recovery" panel,
+          // not a panel of its own between sections.
+          moreFirstRow={(
+            <NavRow
+              first
+              inPanel
+              icon="bar-chart-outline"
+              label="Weekly volume review"
+              sub="Sets per muscle this week"
+              onPress={() => navigation.navigate('CoachReview')}
+            />
           )}
         />
       </ScrollView>

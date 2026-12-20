@@ -19,7 +19,7 @@ import { View, StyleSheet } from 'react-native';
 import Switch from '../Switch';
 import Text from '../Text';
 import useTheme from '../../hooks/useTheme';
-import { spacing, withAlpha, alpha } from '../../styles/theme';
+import { spacing, withAlpha, alpha, redesignTokens } from '../../styles/theme';
 import Icon from '../Icon';
 import InfoTooltip from '../InfoTooltip';
 import { useInPage, useInPanel } from './pageContext';
@@ -40,45 +40,56 @@ export default function SwitchRow({
   // Large text (L-026): the switch drops under its text, left aligned, so the text keeps the row's full width.
   const stacked = useStackAtLargeText();
   const iconNode = icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null;
-  const textBlock = (
-    <View style={styles.text}>
-      {/* Design round 5 (V5-008): `info` keeps the long explanation one tap away, beside the title, so the line under it stays short. */}
-      {info ? (
-        <View style={styles.titleRow}>
-          <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>
-          <InfoTooltip text={info} />
-        </View>
-      ) : <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>}
-      {subtitle ? (
-        <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>{subtitle}</Text>
-      ) : null}
+  const titleNode = info ? (
+    // Design round 5 (V5-008): `info` keeps the long explanation one tap away, beside the title, so the line under it stays short.
+    <View style={styles.titleRow}>
+      <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>
+      <InfoTooltip text={info} />
+    </View>
+  ) : <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>;
+  const subtitleNode = subtitle ? (
+    <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>{subtitle}</Text>
+  ) : null;
+  const switchNode = (
+    <View style={styles.control}>
+      <Switch
+        value={!!value}
+        onValueChange={onValueChange}
+        disabled={disabled}
+        accessibilityLabel={accessibilityLabel || title}
+        trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
+        thumbColor={t.colors.primary}
+        ios_backgroundColor={t.colors.surface2}
+      />
     </View>
   );
-  return (
-    <View
-      style={[
-        styles.row,
-        stacked && styles.rowStacked,
-        { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE, borderBottomColor: t.colors.borderSubtle },
-      ]}
-    >
-      {stacked && icon ? (
-        // LQ7-005 (2026-12-20): stacked, the icon stays on the title's first line, not on a line of its own.
-        <View style={styles.headRow}>{iconNode}{textBlock}</View>
-      ) : (
-        <>{iconNode}{textBlock}</>
-      )}
-      <View style={[styles.control, stacked && styles.controlStacked]}>
-        <Switch
-          value={!!value}
-          onValueChange={onValueChange}
-          disabled={disabled}
-          accessibilityLabel={accessibilityLabel || title}
-          trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
-          thumbColor={t.colors.primary}
-          ios_backgroundColor={t.colors.surface2}
-        />
+  // Round 8 (LP8-003): in a panel the rule is the row's TOP edge, pulled up by its own width and the panel's edge, so the
+  // panel's overflow clips the first row's rule and no rule is left under the last row. Bare on a page it keeps the rule below.
+  const rule = inPanel
+    ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.borderSubtle, marginTop: -(StyleSheet.hairlineWidth + redesignTokens.color.panelEdgeWidth) }
+    : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.borderSubtle };
+  if (stacked) {
+    // Large text (L-026, LQ8-002 2026-12-20): the switch stays on the title's line (the title wraps beside it); the
+    // subtitle takes the row's full width under them.
+    return (
+      <View style={[styles.row, styles.rowStacked, rule, { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE }]}>
+        <View style={styles.headRow}>
+          {iconNode}
+          <View style={styles.text}>{titleNode}</View>
+          {switchNode}
+        </View>
+        {subtitleNode}
       </View>
+    );
+  }
+  return (
+    <View style={[styles.row, rule, { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE }]}>
+      {iconNode}
+      <View style={styles.text}>
+        {titleNode}
+        {subtitleNode}
+      </View>
+      {switchNode}
     </View>
   );
 }
@@ -90,11 +101,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, alignSelf: 'stretch' },
-  rowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  rowStacked: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
-  controlStacked: { alignSelf: 'flex-start' },
   control: { minHeight: touchTarget.minimum, justifyContent: 'center' },
 });

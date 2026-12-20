@@ -197,7 +197,7 @@ export function useSettingsStyles() {
     // page that appends `live.section` to `settingsStyles.section` gets it.
     return {
       safe: { backgroundColor: t.colors.background },
-      section: { backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel, borderWidth: 0, borderColor: 'transparent' },
+      section: { backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge },
       // Every key the old return overrode is covered, so no caller that layers
       // `[settingsStyles.X, live.X]` falls back to the static dark-palette
       // value captured at import (amber `primaryBg` chips, a dark rule).
@@ -281,7 +281,9 @@ export const settingsStyles = StyleSheet.create({
     paddingVertical: redesignTokens.space.row,
     paddingHorizontal: redesignTokens.space.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
-    marginTop: -StyleSheet.hairlineWidth,
+    // Round 8: the pull-up also takes the panel's edge width (1 in light, 0 in dark), so the first row's rule falls outside
+    // the border box as well, not on the edge itself (a darker line along the top of the panel).
+    marginTop: -(StyleSheet.hairlineWidth + redesignTokens.color.panelEdgeWidth),
   },
   designRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 8, paddingBottom: redesignTokens.space.md },
   designHead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },

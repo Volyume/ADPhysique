@@ -28,7 +28,7 @@ export default function OptionCard({ icon, label, detail, active, onPress, iconS
   const choice = t.redesign ? selectedChoice(t, !!active, { horizontal: spacing.lg, vertical: spacing.lg }) : null;
   // Design round 6 (018, 2026-12-20): a row of a shared panel takes the standard chosen-row style (selectedRow), under the panel's own
   // hairline, not a box of its own.
-  const rowStyle = inPanel && t.redesign ? selectedRow(t, !!active, { vertical: spacing.md, bleed: redesignTokens.space.sm }) : null;
+  const rowStyle = inPanel && t.redesign ? selectedRow(t, !!active, { vertical: spacing.sm, bleed: redesignTokens.space.sm }) : null;
   return (
     <>
     {inPanel && !first ? <View style={[styles.panelRule, { backgroundColor: redesignTokens.color.lineInPanel }]} /> : null}
@@ -61,8 +61,9 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
     padding: spacing.lg, marginBottom: spacing.sm,
   },
-  panelRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.md },
-  panelRule: { height: StyleSheet.hairlineWidth },
+  // Round 8 (V8-001, 2026-12-20): rows are 8 tall plus a 4 margin each side of the hairline, so two chosen rows sit 9 apart (never stacked boxes).
+  panelRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.sm },
+  panelRule: { height: StyleSheet.hairlineWidth, marginVertical: spacing.xs },
   cardActive: { backgroundColor: colors.primaryBg, borderColor: colors.primary },
   iconWrap: {
     width: 40, height: 40, borderRadius: radius.md,

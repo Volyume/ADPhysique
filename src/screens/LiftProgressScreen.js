@@ -6,7 +6,7 @@ import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { safeDate, safeFormatDate, safeNumber, safeToFixed } from '../lib/safeFormat';
 import { useFocusEffect } from '@react-navigation/native';
-import { redesignTokens } from '../styles/theme';
+import { redesignTokens, panelSlice } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import { stackAtFontScale } from '../hooks/useStackAtLargeText';
@@ -872,17 +872,17 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   rowMain: { flex: 1, minWidth: 0, gap: space.hair },
-  panelSegment: { paddingHorizontal: space.lg },
+  panelSegment: { ...panelSlice.side, paddingHorizontal: space.lg },
   panelRule: { height: StyleSheet.hairlineWidth },
-  panelFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
-  panelLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
+  panelFirst: { ...panelSlice.first, borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  panelLast: { ...panelSlice.last, borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.xs, rowGap: space.hair, marginTop: space.xs },
   rowValue: { alignItems: 'flex-end', flexShrink: 0, gap: space.hair },
 
   // ── Below the list ──
   footer: { paddingTop: space.lg },
   // Design pass round 2 (2026-12-19): the standing block is a kit panel (radius 12, 16 in), not rows on the page.
-  standing: { marginBottom: space.lg, borderRadius: redesignTokens.round.panel, paddingHorizontal: space.lg, overflow: 'hidden' },
+  standing: { marginBottom: space.lg, borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: space.lg, overflow: 'hidden' },
   disclosure: {
     flexDirection: 'row',
     alignItems: 'center',

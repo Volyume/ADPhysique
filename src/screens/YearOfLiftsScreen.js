@@ -476,7 +476,9 @@ export function buildBlockCards(data, units) {
   return cards;
 }
 
-const STORY_FRAME_SHARE = 0.72;
+// Round 8 (V8-002, 2026-12-20): 0.72 left a 200 px empty band above and below the centred group; at 0.55 the frame is a tall card whose
+// group has about 100 px of air either side (a long list or a marquee figure still grows it).
+const STORY_FRAME_SHARE = 0.55;
 
 /**
  * Single card. Layout varies by type (stat = big number, list = top-5,
@@ -909,7 +911,9 @@ const styles = StyleSheet.create({
   // simply fills it.
   card: {
     flexGrow: 1,
-    justifyContent: 'flex-end',
+    // Round 8 (V8-002, 2026-12-20): the glyph, the words and the date are one group, vertically centred in the frame, so there is no
+    // large empty area above the title (they were pinned to opposite ends of the frame, the title at the foot).
+    justifyContent: 'center',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xl,
     paddingBottom: spacing.xxl,
@@ -921,8 +925,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderSubtle,
     alignItems: 'center', justifyContent: 'center',
     alignSelf: 'flex-start',
-    // The glyph keeps the top of the frame; the words below it are pushed to the foot (the card justifies to the end).
-    marginBottom: 'auto',
+    // Round 8 (V8-002): the glyph sits with the words under it (the card's gap), not at the far top of the frame.
   },
 
   // Stat layout

@@ -283,19 +283,15 @@ describe('addendum 15: the keep window is wired in', () => {
   test('Settings > Your data has the Workout videos section: the size, the keep choices as a radio group, Delete all videos with one confirm', () => {
     expect(SETTINGS).toContain('<SectionHeader title="Workout videos" />');
     expect(SETTINGS).toContain('label={CLIP_STRINGS.settingsVideosLabel}');
-    // The keep choices use SettingsDisplayScreen's segment pattern: a title
-    // and a sub above one segment container of chips, in StyleSheet.create
-    // with live mirrors; no loose chips under an inert row.
-    expect(SETTINGS).toMatch(/accessibilityRole="radiogroup"\s*accessibilityLabel=\{CLIP_STRINGS\.settingsKeepLabel\}/);
-    // RE-ANCHORED (owner order 19 Dec 2026): the title and sub above the segment are the shared SettingsChoice
-    // block (a title, a muted line, the control under them), wrapping the radio group.
-    expect(SETTINGS).toMatch(/<SettingsChoice label=\{CLIP_STRINGS\.settingsKeepLabel\} sub=\{settingsKeepSub\(keepDays \?\? DEFAULT_KEEP_DAYS\)\}>\s*<View\s+style=\{\[localStyles\.segment, liveText\.segment\]\}\s+accessibilityRole="radiogroup"/);
+    // RE-PINNED 2026-12-20 (design round 8, V8-005): the keep choices are the kit ChipRow (outlined chips, two to a line) as a radio group,
+    // under the shared SettingsChoice block (a title, a muted line, the control); the old filled segment is gone.
+    expect(SETTINGS).toMatch(/<SettingsChoice label=\{CLIP_STRINGS\.settingsKeepLabel\} sub=\{settingsKeepSub\(keepDays \?\? DEFAULT_KEEP_DAYS\)\}>\s*<ChipRow\s+columns=\{2\}\s+accessibilityLabel=\{CLIP_STRINGS\.settingsKeepLabel\}/);
     expect(SETTINGS).toContain("import SettingsChoice from '../components/SettingsChoice';");
-    expect(SETTINGS).toMatch(/const localStyles = StyleSheet\.create\(\{[\s\S]*segment: \{[\s\S]*segChip: \{[\s\S]*segLabel:/);
+    expect(SETTINGS).toContain("import ChipRow from '../components/ChipRow';");
     // The keep label is never an inert SettingRow with loose chips beneath it: only SettingsChoice carries it.
     expect(SETTINGS).not.toMatch(/<SettingRow\b(?:(?!\/>)[\s\S])*?label=\{CLIP_STRINGS\.settingsKeepLabel\}/);
     expect(SETTINGS.match(/label=\{CLIP_STRINGS\.settingsKeepLabel\}/g)).toHaveLength(1);
-    expect(SETTINGS).toMatch(/KEEP_OPTIONS\.map\(\(days\) => \([\s\S]*?onPress=\{\(\) => chooseKeepDays\(days\)\}[\s\S]*?accessibilityRole="radio"/);
+    expect(SETTINGS).toMatch(/KEEP_OPTIONS\.map\(\(days\) => \(\{[\s\S]*?testID: `settings-keep-\$\{days\}`[\s\S]*?onChange=\{chooseKeepDays\}/);
     expect(SETTINGS).toMatch(/await setKeepDays\(days\);\s*setKeepDaysState\(days\);\s*await sweepExpiredClips\(user\?\.id, \{ force: true \}\);/);
     // A shorter window counts what it would remove NOW and asks first; the
     // chips show the new choice only once it is saved (no optimistic write).

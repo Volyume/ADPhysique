@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     backgroundColor: pv.color.surface,
   },
   expandedItem: { gap: pv.space.sm },
-  notice: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, padding: pv.space.md, gap: pv.space.xs },
+  notice: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.md, gap: pv.space.xs },
   noticeBody: { flexDirection: 'row', gap: pv.space.md, alignItems: 'flex-start' },
   noticeIcon: { paddingTop: pv.space.hair },
   noticeText: { flex: 1, minWidth: 0, gap: pv.space.xs },

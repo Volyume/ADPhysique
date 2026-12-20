@@ -716,10 +716,11 @@ const styles = StyleSheet.create({
   // it keeps its own full chrome rather than going through Card.
   routineCard: {
     backgroundColor: colors.surface, borderRadius: redesignTokens.round.panel,
-    borderWidth: 0,
+    borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
     padding: spacing.lg, marginBottom: spacing.md,
   },
-  routineCardOpen: { borderColor: withAlpha(colors.primary, 0.314) },
+  // Round 8: an open card keeps the one panel edge (the amber-tinted edge it had was never drawn in dark: width 0).
+  routineCardOpen: { borderColor: redesignTokens.color.panelEdge },
   routineHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   routineIconWrap: {
     width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.primaryBg,
@@ -826,7 +827,7 @@ function buildLiveStyles(t) {
     readyText: { ...t.type.label, color: t.colors.textPrimary },
     routineCardChrome: {},
     routineCard: { backgroundColor: t.colors.surface },
-    routineCardOpen: { borderColor: withAlpha(t.colors.primary, 0.314) },
+    routineCardOpen: { borderColor: redesignTokens.color.panelEdge },
     routineIconWrap: { backgroundColor: t.colors.primaryBg },
     routineTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     routineBody: { ...t.type.bodySm, color: t.colors.textSecondary },

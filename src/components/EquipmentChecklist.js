@@ -35,8 +35,9 @@ export default function EquipmentChecklist({
       <Type role="detail" tone="muted" style={styles.hint}>
         {hint ?? 'Tick everything you normally have access to, so swaps and exercise choices make sense.'}
       </Type>
-      {/* Design round 3 (2026-12-20, X-017): `panel` draws the whole list as rows of ONE panel (Adjust training plan, beside its
-          dropdowns and chips); onboarding keeps its separate cards. */}
+      {/* Round 8 (V8-001, 2026-12-20): every use draws the list as hairline rows (icon, title, sub, check) with the chosen rows in the
+          standard selectedRow style. `panel` wraps them in a panel of their own (Adjust training plan); onboarding drops them straight
+          into the question group's panel. */}
       {(() => {
         const rows = (
           <>
@@ -49,7 +50,7 @@ export default function EquipmentChecklist({
                 active={ticked.includes(item.key)}
                 accessibilityRole="checkbox"
                 onPress={() => toggle(item.key)}
-                inPanel={panel}
+                inPanel
                 first={i === 0}
               />
             ))}
@@ -60,7 +61,7 @@ export default function EquipmentChecklist({
               active={none}
               accessibilityRole="checkbox"
               onPress={() => onChange([], none ? null : 'bodyweight')}
-              inPanel={panel}
+              inPanel
             />
           </>
         );
@@ -77,6 +78,6 @@ const S = redesignTokens.space;
 const styles = StyleSheet.create({
   label: { marginBottom: S.xs },
   hint: { marginBottom: S.md },
-  panel: { paddingVertical: 0 },
+  panel: { paddingVertical: S.sm },
   note: { marginTop: S.xs, marginBottom: S.sm },
 });

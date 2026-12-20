@@ -44,7 +44,7 @@ export default function Band({ children, style, panel = false, form = false }) {
     // (EntryRow, PersonRow, CohortRow, GroupRow) starts on the same edge and the hairlines stop at the inset.
     return (
       <PanelContext.Provider value>
-        <View style={[{ marginHorizontal: gutter, backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel }, styles.panel, form && styles.formPanel, style]}>{children}</View>
+        <View style={[{ marginHorizontal: gutter, backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge }, styles.panel, form && styles.formPanel, style]}>{children}</View>
       </PanelContext.Provider>
     );
   }

@@ -1676,7 +1676,7 @@ export default function BodyMetricsScreen() {
 }
 
 const styles = StyleSheet.create({
-  historyPanel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: redesignTokens.space.lg, overflow: 'hidden' },
+  historyPanel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: redesignTokens.space.lg, overflow: 'hidden' },
   safe: { flex: 1 },
   keyboardAvoid: { flex: 1 },
   content: { padding: spacing.lg, gap: pv.space.xl, paddingBottom: spacing.xxl },
@@ -1698,11 +1698,11 @@ const styles = StyleSheet.create({
   groupHeader: { paddingTop: pv.space.xs },
   // Design pass round 2 (2026-12-19): the kit panel's 16 inset (the chart sat 8 in), and the same panel for every
   // section's body (stats, measurements, maintenance, recomposition), which sat bare on the page.
-  chartPanel: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.md },
-  panel: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.sm },
+  chartPanel: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg, gap: pv.space.md },
+  panel: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg, gap: pv.space.sm },
   // Design round 4 (2026-12-20): a panel whose last child is a NavRow (48 dp tall already) takes no bottom inset of its own.
   endsInRow: { paddingBottom: 0 },
-  formPanel: { borderRadius: pv.round.panel, padding: pv.space.lg },
+  formPanel: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg },
 
   formBody: { gap: spacing.md },
   formRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   },
   // Design pass round 2 (2026-12-19): the kit panel (Card): radius 12, no outline, so the text sits 16 in (it was
   // radius 16 with a 1 px outline, a 17 px inset).
-  panel: { borderRadius: redesignTokens.round.panel, borderWidth: 0 },
+  panel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge },
   // Audit #56: the (i) sits right after the words, as it does on "Your block".
   header: {
     flexDirection: 'row',

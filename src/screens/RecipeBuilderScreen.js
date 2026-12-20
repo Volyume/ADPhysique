@@ -38,8 +38,8 @@ import Icon from '../components/Icon';
 // (drag-to-dismiss) keyboard handling.
 import { KeyboardAwareScrollView, KeyboardGestureArea } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { spacing, redesignTokens } from '../styles/theme';
-import { touchTarget } from '../styles/layout';
+import { redesignTokens } from '../styles/theme';
+import { touchTarget, FORM_ACTION_GAP } from '../styles/layout';
 import { formatCount, formatGrams } from '../lib/displayFormat';
 import useTheme from '../hooks/useTheme';
 import { formatEnergy, energyUnitLabel, NBSP } from '../lib/format';
@@ -476,6 +476,8 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             edge, and "Import" is a full-width outlined button under its link field, not a button squeezed
             beside it at its own height. */}
         <View style={[styles.section, side]}>
+          {/* Round 8 (V8-003): the panel has its heading, as Recipe and Ingredients do. */}
+          <SectionHeader title="Import" style={styles.sectionHead} />
           {/* Design round 4 (2026-12-20, X-020): Import is the last row of its panel, a NavRow, not a second button. */}
           <NavGroup>
             <View style={styles.importField}>
@@ -644,8 +646,8 @@ const styles = StyleSheet.create({
   keyboardAvoid: { flex: 1 },
   loading: { paddingTop: redesignTokens.space.lg },
   loadError: { paddingVertical: redesignTokens.space.lg },
-  // 32 dp is not on the design token scale, so it reads the legacy table.
-  scrollBody: { paddingBottom: spacing.xxl },
+  // Round 8 (V8-003): the last panel to the pinned button is the form action gap (24): this end padding plus the footer's own top.
+  scrollBody: { paddingBottom: FORM_ACTION_GAP - redesignTokens.space.md },
 
   section: { paddingTop: redesignTokens.space.lg },
   sectionHead: { marginBottom: redesignTokens.space.md },
@@ -671,7 +673,7 @@ const styles = StyleSheet.create({
   qtyInput: { textAlign: 'right', paddingHorizontal: redesignTokens.space.sm, paddingVertical: redesignTokens.space.sm, minHeight: 40 },
   remove: { width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
 
-  macros: { marginTop: redesignTokens.space.xl, padding: redesignTokens.space.lg, borderRadius: redesignTokens.round.panel },
+  macros: { marginTop: redesignTokens.space.xl, padding: redesignTokens.space.lg, borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, },
   macrosFigure: { marginTop: redesignTokens.space.xs },
   macrosSub: { marginTop: redesignTokens.space.sm },
 });

@@ -469,8 +469,10 @@ export function checkinSummaryLine(checkin, nowMs = Date.now()) {
 // hands down to sit directly after the Recovery by muscle block, so the
 // weekly volume review door lands there while this component stays
 // navigation-agnostic (it draws the node, it never navigates).
+// `moreFirstRow` (Recovery screen only, round 8, V8-009): a node drawn as the FIRST row of the "More about your recovery" panel (the
+// weekly volume review door), a hairline row like the rest, so it is not a panel of its own between sections.
 export default function ReadinessCards({
-  userId, onRateLastSession, sections = 'all', scrollRef = null, afterByMuscle = null, speedControl = null,
+  userId, onRateLastSession, sections = 'all', scrollRef = null, afterByMuscle = null, speedControl = null, moreFirstRow = null,
 }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
@@ -967,8 +969,9 @@ export default function ReadinessCards({
     <View testID="recovery-more-panel" style={styles.block}>
       <SectionHeader title="More about your recovery" />
       <Card>
+        {moreFirstRow}
         {moreRows.map((row, i) => (
-          <CollapsibleSection key={row.key} title={row.title} first={i === 0} inPanel open={!!moreOpen[row.key]} onToggle={() => toggleMore(row.key)}>
+          <CollapsibleSection key={row.key} title={row.title} first={i === 0 && !moreFirstRow} inPanel open={!!moreOpen[row.key]} onToggle={() => toggleMore(row.key)}>
             {row.key === 'speed' ? (
               <>
                 <RecoveryLearningCard personal={muscleRecovery.personal} bare />

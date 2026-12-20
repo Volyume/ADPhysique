@@ -85,7 +85,10 @@ export default function Card({
   // (a tone is a status carried by words, never by an outline colour).
   const redesign = !!t.redesign;
   const accent = tone && !redesign ? (TONES[tone] || TONES.primary) : null;
-  const backgroundColor = surface
+  // Round 8 (lead ruling, 2026-12-20): in LIGHT under the redesign every Card is THE panel (the `surface` fill and the one
+  // quiet `panelEdge`): an elevated or surface2/3 card is the same panel, not a white or darker box. Dark keeps its ladder.
+  const onePanel = redesign && t.resolvedTheme === 'light';
+  const backgroundColor = onePanel ? t.colors.surface : surface
     ? (SURFACES[surface] || t.colors.surface)
     : elevated ? t.colors.surfaceElevated : t.colors.surface;
   // Design audit 2026-12-19 (batch 1): the redesigned panel has ONE inset, 16, and ONE radius, 12. A card
@@ -96,7 +99,7 @@ export default function Card({
   const padKey = redesign && padding === 'md' ? 'lg' : padding;
   // Round 2 light audit U-003: in LIGHT the panel gets a 1 px hairline (the `panelEdge` token) so it separates from the
   // white page (the grey fill alone is 1.09:1). The edge takes 1 px out of the inset so text stays on the 16 inset. Dark unchanged.
-  const panelEdge = redesign && t.resolvedTheme === 'light' && !borderless && !accent && true;
+  const panelEdge = onePanel && !accent;
   const pad0 = padKey === 'none' ? 0 : (spacing[padKey] ?? spacing.lg);
   const pad = panelEdge && pad0 > 0 ? pad0 - 1 : pad0;
   const panelCorner = redesign && (radiusKey === 'md' || radiusKey === 'lg' || radiusKey === 'xl');
@@ -117,7 +120,7 @@ export default function Card({
       ...(t.resolvedTheme === 'light' && !redesign ? t.shadow.card : null),
     },
     (borderless || redesign) && styles.borderless,
-    panelEdge && { borderWidth: 1, borderColor: redesignTokens.color.panelEdge },
+    panelEdge && { borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge },
     // alpha.mid so the accent reads as a border, not a fill (replaces the
     // old `accent + '55'` hex concat via the withAlpha helper).
     accent && !borderless && { borderColor: withAlpha(accent, alpha.mid) },

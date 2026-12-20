@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   narrative: { gap: S.sm, paddingTop: S.lg, borderTopWidth: StyleSheet.hairlineWidth },
   // One filled panel per section (kit radius and inset), rows split by an
   // in-panel hairline.
-  panel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: S.lg, overflow: 'hidden' },
+  panel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: S.lg, overflow: 'hidden' },
   factsPanel: { marginTop: S.sectionGap, paddingVertical: S.lg, gap: S.lg },
   ruled: { borderTopWidth: StyleSheet.hairlineWidth },
   section: { marginTop: S.sectionGap, gap: S.headingGap },

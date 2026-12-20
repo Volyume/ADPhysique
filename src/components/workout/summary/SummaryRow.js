@@ -17,16 +17,18 @@ import { spacing } from '../../../styles/theme';
 import { touchTarget } from '../../../styles/layout';
 
 /**
- * @param {{ label: string, detail?: string, onPress?: Function, accessibilityLabel?: string, first?: boolean, leading?: any, trailing?: any, testID?: string }} props
+ * @param {{ label: string, detail?: string, onPress?: Function, accessibilityLabel?: string, first?: boolean, leading?: any, trailing?: any, testID?: string, stackTrailing?: boolean }} props
  */
 export default function SummaryRow({
-  label, detail, onPress, accessibilityLabel, first = false, leading = null, trailing = null, testID,
+  label, detail, onPress, accessibilityLabel, first = false, leading = null, trailing = null, testID, stackTrailing: forceStack = false,
 }) {
   const t = useTheme();
   // From 1.3x text a trailing status restacks under the copy, so a long word in
   // the label is never squeezed by it (the same rule LabelValueRow follows).
   const stackAtLargeText = useStackAtLargeText();
-  const stackTrailing = !!trailing && stackAtLargeText;
+  // `stackTrailing` (round 8, V8-007): a caller whose status is a phrase ("Holds your size, some growth") puts it on its own full-width
+  // line under the copy at every size, so no word of it is left alone on a second line beside the label.
+  const stackTrailing = !!trailing && (stackAtLargeText || forceStack);
   const rule = first ? null : { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth };
   const body = (
     <>

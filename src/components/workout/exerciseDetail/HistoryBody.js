@@ -72,11 +72,22 @@ function SetGrid({ session, units, focused, large, keyPrefix, inPanel = false, k
             not wrapped into the one narrow cell it names. */}
         {/* Round 7 (2026-12-20, V7-008): the caption names the set it describes ("Set 3: Best set"), so it never reads as
             belonging to a neighbour; a caption that already starts with its set ("Set 2 of that session...") is left as it is. */}
-        {row.some(({ index }) => focused?.setIndex === index && focused.caption) ? (
-          <Type role="detailSmall" style={{ marginTop: pv.space.xs }}>
-            {/^Set \d/.test(focused.caption) ? focused.caption : `Set ${focused.setIndex + 1}: ${focused.caption}`}
-          </Type>
-        ) : null}
+        {row.some(({ index }) => focused?.setIndex === index && focused.caption) ? (() => {
+          // Round 8 (V7-008): the caption starts at the left edge of the outlined card it names: the cells are (W - 2g) / 3 wide a gap apart,
+          // so card n starts at n * (W + g) / 3, drawn as a share of the row plus a fixed gap part. A long caption in the last column,
+          // which has no room to wrap in one cell, sits on the row's whole width and ends at that card's right edge instead.
+          const col = row.findIndex(({ index }) => focused?.setIndex === index);
+          const text = /^Set \d/.test(focused.caption) ? focused.caption : `Set ${focused.setIndex + 1}: ${focused.caption}`;
+          const lastCol = perRow > 1 && col === perRow - 1;
+          const longLast = lastCol && text.length > 18;
+          return (
+            <View style={{ flexDirection: 'row', marginTop: pv.space.xs }}>
+              {col > 0 && !longLast ? <View style={{ width: `${(col * 100) / perRow}%` }} /> : null}
+              {col > 0 && !longLast ? <View style={{ width: (col * pv.space.sm) / perRow }} /> : null}
+              <Type role="detailSmall" style={[{ flex: 1, minWidth: 0 }, longLast && { textAlign: 'right' }]}>{text}</Type>
+            </View>
+          );
+        })() : null}
         </View>
       ))}
     </View>

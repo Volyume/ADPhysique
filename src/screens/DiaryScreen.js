@@ -2582,7 +2582,7 @@ const styles = StyleSheet.create({
   // short list of flush FeatureRow children (the approved Diary frame's Panel of RowLinks); the colour is set at
   // the use site from the theme.
   featureRows: {
-    borderRadius: redesignTokens.round.panel,
+    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
     paddingHorizontal: redesignTokens.space.lg,
     overflow: 'hidden',
   },

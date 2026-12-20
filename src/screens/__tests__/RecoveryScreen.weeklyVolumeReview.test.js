@@ -31,7 +31,8 @@ jest.mock('../../components/ReadinessCards', () => {
   return function MockReadinessCards(props) {
     mockCardsProps = props;
     // Draw the slot exactly where the real component does: as a child.
-    return props.afterByMuscle;
+    // RE-POINTED 2026-12-20 (design round 8, V8-009): the row is the first row of the More panel, handed down as `moreFirstRow`.
+    return props.moreFirstRow;
   };
 });
 
@@ -49,7 +50,7 @@ describe('RecoveryScreen offers the weekly volume review (D228 item 6)', () => {
     const navigation = { navigate: jest.fn() };
     let tree;
     act(() => { tree = create(<RecoveryScreen navigation={navigation} />); });
-    expect(mockCardsProps.afterByMuscle).toBeTruthy();
+    expect(mockCardsProps.moreFirstRow).toBeTruthy();
 
     const rows = tree.root.findAllByType('PressableCard');
     expect(rows).toHaveLength(1);

@@ -2134,7 +2134,7 @@ export default function PlansScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  heroPanel: { borderRadius: redesignTokens.round.panel, padding: spacing.lg, gap: spacing.sm },
+  heroPanel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, padding: spacing.lg, gap: spacing.sm },
   safe: { flex: 1, backgroundColor: colors.background },
   // The side padding comes from the page token (usePageSide), set where the scroller is drawn.
   content: { paddingBottom: redesignTokens.space.tabBottom },

@@ -412,7 +412,12 @@ const designColorLight = Object.freeze({
   // Round 4 (P-001, 2026-12-20): #A0A6AC, 2.4:1 on white (was #CFD1D3, 1.5:1) and 2.2:1 on the panel, so the edge reads.
   // Round 5 (LP-001, 2026-12-20): #8C9298 is 3.2:1 on white and 2.9:1 on the panel (the card edge is a UI boundary, WCAG 1.4.11).
   // Round 7 (LP7-001, 2026-12-20): #7D8389, 3.5:1 on the panel and 3.8:1 on white (was #8C9298, 2.9:1 on the panel).
-  panelEdge: '#7D8389',
+  // Round 8 (lead ruling, 2026-12-20): a panel is a container, not a control, so it needs no 3:1 edge. ONE quiet edge for
+  // every light panel (Card, hero, prompt, form band, nested card, sheet card): #D6D9DC, 1.4:1 on white, with the panel fill.
+  // `panelEdgeWidth` is 1 in light and 0 in dark (a module-scope style can read both, as `selectedEdge`). Controls keep
+  // `outline` (#7A8187, 3.6:1): they never read `panelEdge`.
+  panelEdge: '#D6D9DC',
+  panelEdgeWidth: 1,
   switchOff: '#878D93',
   amberGraphic: '#B06F00',
   scrim: 'rgba(25, 27, 30, 0.33)',
@@ -493,6 +498,8 @@ const designColor = Object.freeze({
   get amberGraphic() { return activeDesign.amberGraphic; },
   // Round 2 (U-003, U-004): light-only panel hairline and switch OFF track; dark has no edge and uses its track tone.
   get panelEdge() { return activeDesign.panelEdge ?? activeDesign.surface; },
+  // Round 8: the one panel edge's width: 1 in light, 0 in dark (dark panels have no edge, so no layout change).
+  get panelEdgeWidth() { return activeDesign.panelEdgeWidth ?? 0; },
   get switchOff() { return activeDesign.switchOff ?? activeDesign.track; },
   get outline() { return activeDesign.outline; },
   get outlineQuiet() { return activeDesign.outlineQuiet; },
@@ -1385,6 +1392,18 @@ export const redesignTokens = Object.freeze({
   round: Object.freeze({ secondary: 8, button: 10, panel: 12, sheet: 18, pill: 999, track: 3, badge: 9 }),
   hit: designHit,
   cap: fontScaleCaps,
+});
+
+// Round 8 (lead ruling, 2026-12-20): a virtualised list draws ONE panel as a stack of row slices (each row its own View), so
+// the panel's single quiet edge is split across them: every slice takes the side edges, the first the top, the last the bottom.
+// Spread these into the slice styles; they read the live palette (width 0 in dark, so dark is unchanged).
+export const panelSlice = Object.freeze({
+  get side() {
+    const w = designColor.panelEdgeWidth; const c = designColor.panelEdge;
+    return { borderLeftWidth: w, borderRightWidth: w, borderLeftColor: c, borderRightColor: c };
+  },
+  get first() { return { borderTopWidth: designColor.panelEdgeWidth, borderTopColor: designColor.panelEdge }; },
+  get last() { return { borderBottomWidth: designColor.panelEdgeWidth, borderBottomColor: designColor.panelEdge }; },
 });
 
 export const alpha = Object.freeze({

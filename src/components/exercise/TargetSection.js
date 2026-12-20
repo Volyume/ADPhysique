@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   barTrack: { height: S.sm, borderRadius: S.xs, overflow: 'hidden' },
   barFill: { height: S.sm, borderRadius: S.xs },
   caption: { marginTop: S.xs },
-  banner: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm, borderRadius: redesignTokens.round.panel, padding: S.md },
+  banner: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm, borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, padding: S.md },
   bannerText: { flex: 1 },
   weightInput: { textAlign: 'center' },
   removeLink: { alignSelf: 'center' },

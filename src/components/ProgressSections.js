@@ -273,6 +273,13 @@ function loadBarLabel(label) {
   return LOAD_BAR_WORDS[label] ?? String(label ?? '');
 }
 
+// Round 8 (V8-008, 2026-12-20): every bar's label is two lines, so the four sit on one baseline ("Last week" was one line beside
+// "3 weeks / ago" and "This week / so far"). "So far" is said by the headline above ("9,598 kg so far this week") and the spoken label.
+const LOAD_BAR_LINES = { '-3w': ['3 weeks', 'ago'], '-2w': ['2 weeks', 'ago'], '-1w': ['Last', 'week'], Now: ['This', 'week'] };
+function loadBarLines(label) {
+  return LOAD_BAR_LINES[label] ?? [String(label ?? ''), ' '];
+}
+
 /**
  * "Load", one card (D214, CS-1, CS-6): how much weight was lifted this week so
  * far, in the person's own unit, over four labelled bars (three full Monday
@@ -348,7 +355,6 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
       ) : (
       <View style={styles.loadBars} accessible accessibilityRole="image" accessibilityLabel={spoken}>
         {list.map((b, i) => {
-          const isNow = i === list.length - 1;
           const height = b.value > 0 ? Math.max(LOAD_BAR_MIN, Math.round((b.value / top) * LOAD_BAR_AREA)) : LOAD_BAR_MIN;
           return (
             <View key={b.label ?? i} style={styles.loadBarCol}>
@@ -356,9 +362,9 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
               <View style={styles.loadBarPlot}>
                 <View style={[styles.loadBar, live.loadBar, { height }]} />
               </View>
-              <Text style={[styles.loadBarLabel, live.loadBarLabel]}>{loadBarLabel(b.label)}</Text>
-              {/* "So far" on every open-week figure (plan rule 2). */}
-              <Text style={[styles.loadBarLabel, live.loadBarLabel]}>{isNow ? 'so far' : ' '}</Text>
+              {loadBarLines(b.label).map((line, li) => (
+                <Text key={li} style={[styles.loadBarLabel, live.loadBarLabel]}>{line}</Text>
+              ))}
             </View>
           );
         })}

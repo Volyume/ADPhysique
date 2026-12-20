@@ -33,7 +33,7 @@ import EntryRow from '../components/community/EntryRow';
 import Band, { BandGap } from '../components/community/Band';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
-import { spacing, redesignTokens } from '../styles/theme';
+import { spacing, redesignTokens, panelSlice } from '../styles/theme';
 import {
   doorsFor, doorLine, doorZeroState, findPeople, hasProfile, COMMUNITY_DISCIPLINE_LABELS,
 } from '../lib/community';
@@ -273,8 +273,8 @@ export default function CommunityFindPeopleScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  slice: { paddingHorizontal: redesignTokens.space.lg },
-  sliceFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
-  sliceLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
+  slice: { ...panelSlice.side, paddingHorizontal: redesignTokens.space.lg },
+  sliceFirst: { ...panelSlice.first, borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  sliceLast: { ...panelSlice.last, borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   explain: { paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
 });

@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { spacing, redesignTokens } from '../styles/theme';
+import { FORM_ACTION_GAP } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Type from '../components/Type';
@@ -1023,7 +1024,8 @@ const S = redesignTokens.space;
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { paddingTop: S.md, paddingBottom: S.xl },
+  // Round 8 (V8-003): the last section already ends with its own 24 (S.xl), which is the form action gap to the pinned button.
+  scroll: { paddingTop: S.md, paddingBottom: FORM_ACTION_GAP - S.xl },
 
   // One field gap for every field on the form: each field block ends with S.xl, the same gap the shared Dropdown
   // leaves under itself (spacing.xl).
@@ -1044,7 +1046,7 @@ const styles = StyleSheet.create({
     marginBottom: S.md,
   },
   cta: { marginTop: S.xl },
-  footer: { paddingTop: S.md, paddingBottom: S.md },
+  footer: { paddingTop: 0, paddingBottom: S.md },
   valuePanel: { overflow: 'hidden' },
   valueNote: { padding: S.lg },
   valueRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingVertical: S.sm },

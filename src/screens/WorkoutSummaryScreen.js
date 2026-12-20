@@ -1814,7 +1814,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   function renderStats() {
     return (
       // Design audit r8 V-017: the four result figures are one filled panel like the sections under them.
-      <View style={[styles.stats, { backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel, padding: spacing.lg }]}>
+      <View style={[styles.stats, { backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, padding: spacing.lg }]}>
         <View style={stackStats ? styles.statsStacked : styles.statsRow}>
           <StatBox
             // WAVE-A-FINDINGS.md UNIT_DEFECT (:1220-1226): hard-coded 'kg'
@@ -2400,8 +2400,9 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                           first={mi === 0}
                           label={r.name}
                           detail={r.detail}
+                          stackTrailing
                           trailing={uniform ? null : (
-                            <View style={[styles.statusWrap, stackVolumeFooter && styles.statusWrapStacked]}>
+                            <View style={[styles.statusWrap, styles.statusWrapStacked]}>
                               <View style={[styles.toneDot, styles.statusDot, { backgroundColor: r.color }]} />
                               <Type role="detail" style={styles.statusText}>{r.judgement.label}</Type>
                             </View>

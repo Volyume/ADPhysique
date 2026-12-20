@@ -130,15 +130,15 @@ export default function DebugLogScreen() {
         />
       </View>
 
-      <View style={[styles.actionsRow, { paddingHorizontal: t.screenPadding }]}>
+      <View style={[styles.actionsRow, largeText && styles.actionsStacked, { paddingHorizontal: t.screenPadding }]}>
         {/* Design audit 2026-12-19 (#99): the kit's compact outlined buttons, not hand-drawn 16-radius pills. */}
-        <View style={styles.actionCell}>
+        <View style={[styles.actionCell, largeText && styles.actionCellStacked]}>
           <Button size="sm" variant="secondary" title="Share" onPress={handleShare} accessibilityLabel="Share logs" />
         </View>
-        <View style={styles.actionCell}>
+        <View style={[styles.actionCell, largeText && styles.actionCellStacked]}>
           <Button size="sm" variant="secondary" title="Sync diag" onPress={handleDiagnose} accessibilityLabel="Run sync diagnostics" />
         </View>
-        <View style={styles.actionCell}>
+        <View style={[styles.actionCell, largeText && styles.actionCellStacked]}>
           <Button size="sm" variant="secondary" title="Clear" onPress={handleClear} accessibilityLabel="Clear logs" />
         </View>
       </View>
@@ -218,7 +218,10 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   toolbar: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   filterRow: { flex: 1 },
+  // Round 8 (LQ8-001): at large text the trio stacks full width (the kit's 1.3 rule), so "Sync diag" wrapping to two lines no longer makes it taller than its neighbours.
   actionCell: { flex: 1 },
+  actionsStacked: { flexDirection: 'column' },
+  actionCellStacked: { flex: 0, alignSelf: 'stretch' },
   actionsRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   scroll: { flex: 1 },
   scrollContent: { padding: spacing.lg, paddingTop: 0, gap: spacing.sm, paddingBottom: spacing.xxl },

@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
   // negative margin; a bare text action (tertiary, hugging its label) has no side padding any more (LOC-871), so the
   // pull moved it 12 dp OUT of the page margin: a link wrapped under its heading, or "+ Log weight", stood left of
   // the 16 dp margin and at 2.0x on the screen edge.
-  note: { borderRadius: pv.round.panel, padding: pv.space.lg, gap: pv.space.xs },
+  note: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg, gap: pv.space.xs },
   noteBare: { gap: pv.space.xs },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: pv.color.rule },
   // No column gap: the approved row spaces its figures by the first one's 8 dp right padding, the rule, then 14 dp

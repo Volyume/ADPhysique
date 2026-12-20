@@ -9,7 +9,7 @@ import PeekMenu from '../components/PeekMenu';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, spacing, radius, type, withAlpha, circle, iconSize, redesignTokens } from '../styles/theme';
+import { colors, fontSize, spacing, radius, type, withAlpha, circle, iconSize, redesignTokens, panelSlice } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
@@ -1963,6 +1963,7 @@ const styles = StyleSheet.create({
   startAction: { marginBottom: spacing.md },
   // One panel of hairline-divided rows (no card per exercise): the row is a segment of the panel surface.
   exerciseRow: {
+    ...panelSlice.side,
     flexDirection: 'row',
     alignItems: 'flex-start',
     backgroundColor: colors.surface,
@@ -1970,8 +1971,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  exerciseRowFirst: { borderTopWidth: 0, borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
-  exerciseRowLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
+  exerciseRowFirst: { borderTopWidth: 0, ...panelSlice.first, borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  exerciseRowLast: { ...panelSlice.last, borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   exerciseBody: {
     flex: 1,
     minWidth: 0,

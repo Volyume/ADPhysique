@@ -118,6 +118,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: pv.round.panel,
+    borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge,
     paddingHorizontal: pv.space.lg,
     columnGap: pv.space.md,
   },

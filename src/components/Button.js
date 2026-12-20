@@ -96,8 +96,9 @@ function buildVariants(c) {
 function buildRedesignVariants(c, quietDisabled = false, light = false) {
   const fill = c.primaryFill; // charcoal in the redesign palette
   const filled = quietDisabled
-    // Round 7 (LP7-003, 2026-12-20): in LIGHT the quiet fill (1.2:1 on a panel) takes the 1 px panel edge (3.3:1); dark is unchanged.
-    ? { bg: c.surface3, fg: c.textSecondary, border: light ? redesignTokens.color.panelEdge : 'transparent', iconFg: c.textSecondary }
+    // Round 7 (LP7-003, 2026-12-20): in LIGHT the quiet fill (1.2:1 on a panel) takes a 1 px edge; dark is unchanged.
+    // Round 8: that edge is the CONTROL outline (3.6:1), not `panelEdge`, which is now the quiet container edge.
+    ? { bg: c.surface3, fg: c.textSecondary, border: light ? redesignTokens.color.outline : 'transparent', iconFg: c.textSecondary }
     : { bg: fill, fg: c.onPrimary, border: 'transparent', iconFg: c.markerOnPrimary ?? c.marker };
   const outlined = { bg: c.background, fg: c.textPrimary, border: c.border, iconFg: c.textPrimary };
   return {

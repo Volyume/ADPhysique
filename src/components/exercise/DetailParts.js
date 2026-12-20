@@ -151,7 +151,7 @@ export function Disclosure({ title, open, onToggle, children }) {
 }
 
 const styles = StyleSheet.create({
-  panel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: S.lg, overflow: 'hidden' },
+  panel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: S.lg, overflow: 'hidden' },
   panelPadded: { paddingVertical: S.lg },
   // A row in a panel is the kit's 52 high row, its rule lifted by its own width (the panel clips the first).
   inPanel: { marginTop: -HAIRLINE, minHeight: 52, paddingVertical: S.row },

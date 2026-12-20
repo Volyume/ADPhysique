@@ -84,7 +84,7 @@ export default function TodayRedesignBody({
 const styles = StyleSheet.create({
   top: { marginTop: pv.space.tabTitleToContent - pv.space.eyebrowRowInset },
   lineTop: { marginTop: pv.space.xs },
-  group: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, overflow: 'hidden' },
+  group: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, overflow: 'hidden' },
   groupRule: { height: StyleSheet.hairlineWidth, backgroundColor: pv.color.lineInPanel, marginHorizontal: pv.space.lg },
   afterLine: { marginTop: pv.space.lg },
   gap: { marginTop: pv.space.lg },

@@ -28,7 +28,7 @@ import { getDay } from 'date-fns/getDay';
 import { addMonths } from 'date-fns/addMonths';
 import { subMonths } from 'date-fns/subMonths';
 import { isSameDay } from 'date-fns/isSameDay';
-import { circle, redesignTokens } from '../styles/theme';
+import { circle, redesignTokens, panelSlice } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
@@ -893,9 +893,9 @@ export default function WorkoutHistoryScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  panelSlice: { paddingHorizontal: redesignTokens.space.lg, overflow: 'hidden' },
-  panelSliceFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
-  panelSliceLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
+  panelSlice: { ...panelSlice.side, paddingHorizontal: redesignTokens.space.lg, overflow: 'hidden' },
+  panelSliceFirst: { ...panelSlice.first, borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  panelSliceLast: { ...panelSlice.last, borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   safe: { flex: 1 },
   fixed: { gap: S.sm, paddingBottom: S.sm },
   countRow: {

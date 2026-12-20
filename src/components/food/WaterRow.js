@@ -94,7 +94,7 @@ export default function WaterRow({
 
 const styles = StyleSheet.create({
   waterRow: {
-    borderRadius: pv.round.panel,
+    borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge,
     paddingHorizontal: pv.space.lg,
     paddingVertical: pv.space.md,
     gap: pv.space.sm,

@@ -342,7 +342,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, paddingHorizontal: pv.space.lg, paddingTop: pv.space.lg, paddingBottom: pv.space.md },
+  panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, paddingHorizontal: pv.space.lg, paddingTop: pv.space.lg, paddingBottom: pv.space.md },
   dayType: { marginBottom: 6 },
   fullTop: { flexDirection: 'row', alignItems: 'center', gap: pv.space.panel, paddingBottom: pv.space.md },
   fullCopy: { flex: 1, minWidth: 0 },

@@ -61,11 +61,13 @@ describe('the story date line is one date format on one unit', () => {
   });
 });
 
-describe('the card is top-aligned, not centred in a half-empty card', () => {
+// RE-PINNED 2026-12-20 (design round 8, V8-002): the frame is the glyph, title and date as ONE group centred in a frame of about
+// 55% of the page, so there is no large empty area above the title (it was pinned to the foot of a 72% frame).
+describe('the card centres its group, with no 100% minimum height', () => {
   const card = SRC.slice(SRC.indexOf('  card: {'), SRC.indexOf('  iconWrap: {'));
-  test('styles.card does not centre its content or force a 100% minimum height', () => {
+  test('styles.card centres its group and does not force a 100% minimum height', () => {
     expect(card).toContain('card: {');
-    expect(card).not.toMatch(/justifyContent:\s*'center'/);
+    expect(card).toMatch(/justifyContent:\s*'center'/);
     expect(card).not.toMatch(/minHeight:\s*'100%'/);
   });
 });

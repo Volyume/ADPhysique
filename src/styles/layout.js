@@ -19,6 +19,11 @@ export const touchTarget = Object.freeze({
 // number rather than re-declaring it).
 export const BAND = 10;
 
+// Round 8 (V8-003, 2026-12-20): the space from the last panel of a form to its primary button is 24 (spacing.xl) on every form screen,
+// whether the button follows the panel in the page (Create your own) or is pinned under the scroll (New recipe, Adjust training plan,
+// Edit session). A pinned footer has its own top padding, so the scroll's end padding is this minus that.
+export const FORM_ACTION_GAP = 24;
+
 export const workoutLoggerSize = Object.freeze({
   headerSide: 88,
   headerButtonMin: touchTarget.minimum,

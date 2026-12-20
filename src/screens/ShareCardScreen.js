@@ -3407,10 +3407,11 @@ const styles = StyleSheet.create({
   },
   // EP-17/UI-05: the compact error card shown in place of an endlessly
   // spinning preview when the card can't be rendered.
-  previewErrorBox: { gap: spacing.sm, padding: spacing.xl },
+  previewErrorBox: { gap: spacing.sm, padding: spacing.xl, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, },
   // The one grey panel, borderless (F-347); its rows are divided by the hairline.
   togglesCard: {
     backgroundColor: colors.surface, borderRadius: radius.lg, overflow: 'hidden',
+    borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
   },
   // Design round 6 (V6-001, 2026-12-20): a group of chips is a heading over ONE filled panel, as the toggle lists below are.
   chipPanel: { padding: spacing.lg, gap: spacing.md },

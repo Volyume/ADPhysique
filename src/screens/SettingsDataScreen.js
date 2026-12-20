@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import Switch from '../components/Switch';
 import { useFocusEffect } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
@@ -18,11 +18,11 @@ import { countDeviceOnlyVideos, clearHistoryVideoNote } from '../lib/deviceOnlyM
 import { getStatus as getSyncStatus, syncAll, deleteUserPref, setUserPref } from '../lib/sync';
 import { getQueueStats, retryFailedOps } from '../lib/syncQueue';
 import { formatLastSynced } from '../lib/syncStatusLabel';
-import { withAlpha, alpha, colors, radius, spacing } from '../styles/theme';
+import { withAlpha, alpha } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
-import Chip from '../components/Chip';
-import HintCaption from '../components/HintCaption';
+import ChipRow from '../components/ChipRow';
+import PanelFootnote from '../components/PanelFootnote';
 import SettingsChoice from '../components/SettingsChoice';
 import ImportHistorySheet from '../components/food/ImportHistorySheet';
 import {
@@ -52,9 +52,6 @@ export default function SettingsDataScreen({ navigation }) {
   // thumb colours and the shared chrome follow a theme change.
   const t = useTheme();
   const live = useSettingsStyles();
-  const liveText = {
-    segment: { backgroundColor: t.colors.surface2 },
-  };
 
   // Cloud sync status line (A2-006). Quiet, read from the runner snapshot;
   // syncingNow tracks the manual "tap to sync" so the row shows progress.
@@ -535,9 +532,10 @@ export default function SettingsDataScreen({ navigation }) {
           onPress={importing ? null : handleImportFood}
           showArrow={!importing}
         />
+        {/* Design round 6 (V6-013): the Import row is two lines; the unzip step it carried is the panel's footnote.
+            Round 8 (V7-009): inside the panel, the last muted line under a hairline. */}
+        <PanelFootnote text="Unzip MyFitnessPal files first. Cronometer's servings export is a plain CSV." />
       </View>
-      {/* Design round 6 (V6-013): the Import row is two lines; the unzip step it carried is the panel's footnote. */}
-      <HintCaption footnote style={localStyles.footnote} text="Unzip MyFitnessPal files first. Cronometer's servings export is a plain CSV." />
       <SectionHeader title="Backup" />
       <View style={[styles.section, live.section]}>
         <SettingRow
@@ -558,14 +556,12 @@ export default function SettingsDataScreen({ navigation }) {
           sub="Automatic safety copies from before each app update"
           onPress={() => navigation.navigate('Snapshots')}
         />
+        {/* Design round 4 (2026-12-20, Z-021): the note about backups is a footnote of the Backup panel, not a five-line row among its settings.
+            Round 8 (V7-009): the panel's last line under a hairline. */}
+        <PanelFootnote
+          text="Export your workout sets, back up your data with your photos and videos to a folder you choose, or restore an earlier copy any time. Photo image files stay on this device unless you share or export them yourself."
+        />
       </View>
-      {/* Design round 4 (2026-12-20, Z-021): the note about backups is a footnote under the Backup panel, not a five-line last row inside it. */}
-      {/* Design round 6 (V6-013): a HintCaption directly under its panel, the 8 gap, not a loose paragraph between sections. */}
-      <HintCaption
-        footnote
-        style={localStyles.footnote}
-        text="Export your workout sets, back up your data with your photos and videos to a folder you choose, or restore an earlier copy any time. Photo image files stay on this device unless you share or export them yourself."
-      />
       <SectionHeader title="Export" />
       <View style={[styles.section, live.section]}>
         <SettingRow
@@ -596,28 +592,18 @@ export default function SettingsDataScreen({ navigation }) {
           showArrow={false}
           accessibilityLabel={`${CLIP_STRINGS.settingsVideosLabel}, ${videos ? storageLine(videos.count, videos.bytes) : 'working it out'}`}
         />
-        {/* The keep choices, in SettingsDisplayScreen's segment pattern: the
-            words above, then one segment of chips. */}
+        {/* Round 8 (V8-005, 2026-12-20): the keep choices are the kit ChipRow (outlined chips, the house selected edge), two to a line
+            like every other chip group, not a filled segment of its own. */}
         <SettingsChoice label={CLIP_STRINGS.settingsKeepLabel} sub={settingsKeepSub(keepDays ?? DEFAULT_KEEP_DAYS)}>
-          <View
-            style={[localStyles.segment, liveText.segment]}
-            accessibilityRole="radiogroup"
+          <ChipRow
+            columns={2}
             accessibilityLabel={CLIP_STRINGS.settingsKeepLabel}
-          >
-            {KEEP_OPTIONS.map((days) => (
-              <Chip
-                key={days}
-                label={keepLabel(days)}
-                selected={keepDays === days}
-                onPress={() => chooseKeepDays(days)}
-                accessibilityRole="radio"
-                accessibilityLabel={keepLabel(days)}
-                style={localStyles.segChip}
-                labelStyle={localStyles.segLabel}
-                testID={`settings-keep-${days}`}
-              />
-            ))}
-          </View>
+            options={KEEP_OPTIONS.map((days) => ({
+              value: days, label: keepLabel(days), accessibilityLabel: keepLabel(days), testID: `settings-keep-${days}`,
+            }))}
+            value={keepDays}
+            onChange={chooseKeepDays}
+          />
         </SettingsChoice>
       </View>
 
@@ -660,30 +646,3 @@ export default function SettingsDataScreen({ navigation }) {
     </SettingsPage>
   );
 }
-
-// D229 addendum 15: the keep choices use SettingsDisplayScreen's segment
-// pattern (a title and a sub above one segment of chips). Frozen styles here,
-// live colour and type mirrors built in the component from the live theme.
-const localStyles = StyleSheet.create({
-  // Round 7 (V7-009, 2026-12-20): the page's own 8 gap is the whole space between a panel and its footnote, and the footnote's foot is
-  // 8 above the next heading's own 16 lead-in: 8 under the panel, 24 to the next section (it was 16 and 32, with padding on top of the gap).
-  footnote: { paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
-  // Design audit 2026-12-19 (round 2): four chips in one row were 78 wide, so the chosen one's tick broke "7 days"
-  // and "Until deleted" onto two lines; they sit two to a line, equal widths, at the chip row's 8 gap.
-  segment: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md,
-    padding: spacing.xxs,
-    gap: spacing.sm,
-  },
-  segChip: {
-    flexBasis: '40%',
-    flexGrow: 1,
-    alignSelf: 'stretch',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-  },
-  segLabel: { textAlign: 'center' },
-});

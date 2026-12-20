@@ -990,7 +990,7 @@ const styles = StyleSheet.create({
   group: { gap: S.headingGap },
   // One filled panel per group: radius and inset from the kit, rows split by
   // an in-panel hairline.
-  panel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: S.lg, overflow: 'hidden' },
+  panel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: S.lg, overflow: 'hidden' },
   rowRuled: { borderTopWidth: StyleSheet.hairlineWidth },
   groupHeader: {
     flexDirection: 'row',

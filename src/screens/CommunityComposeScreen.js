@@ -482,5 +482,5 @@ export default function CommunityComposeScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   counter: { textAlign: 'right' },
-  preview: { overflow: 'hidden', borderRadius: redesignTokens.round.panel },
+  preview: { overflow: 'hidden', borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, },
 });

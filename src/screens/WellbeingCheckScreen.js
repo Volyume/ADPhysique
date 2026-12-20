@@ -279,10 +279,11 @@ function buildLiveStyles(t) {
     intro: { ...t.type.bodySm, color: t.colors.textSecondary },
     // #100: a question is the filled grey panel every other screen uses (no outline, 12 radius).
     item: t.redesign
-      ? { backgroundColor: t.colors.surface, borderWidth: 0, borderRadius: redesignTokens.round.panel }
+      ? { backgroundColor: t.colors.surface, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, borderRadius: redesignTokens.round.panel }
       : { backgroundColor: t.colors.surface, borderColor: t.colors.border },
     question: { ...t.type.bodySm, color: t.colors.textPrimary },
-    btn: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
+    // Round 8: in light a control on a panel is a white fill with the 3:1 outline (dark keeps its raised step).
+    btn: { borderColor: t.colors.border, backgroundColor: t.resolvedTheme === 'light' ? t.colors.background : t.colors.surface2 },
     btnSelected: { borderColor: t.colors.primary, backgroundColor: t.colors.primaryBg },
     btnText: { ...t.type.label, color: t.colors.textPrimary },
     btnTextSelected: { color: t.colors.primary },

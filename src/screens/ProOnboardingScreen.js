@@ -4036,7 +4036,7 @@ const styles = StyleSheet.create({
   // D147: a grey panel with no edge; its size is fixed from the first frame
   // (see the render note).
   seqPanel: {
-    borderRadius: redesignTokens.round.panel,
+    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
     padding: spacing.lg,
   },
   seqHeading: { marginBottom: spacing.xs },
@@ -4090,7 +4090,7 @@ const styles = StyleSheet.create({
   ruleLine: {},
   secondaryAction: { marginTop: spacing.md },
   questionGroup: {
-    borderRadius: redesignTokens.round.panel,
+    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
     padding: spacing.lg,
     marginBottom: spacing.xl,
   },
@@ -4145,7 +4145,7 @@ const styles = StyleSheet.create({
 
   // Notifications
   notifSection: {
-    borderRadius: redesignTokens.round.panel,
+    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
     padding: spacing.lg, marginBottom: spacing.md,
   },
   notifHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
@@ -4154,7 +4154,7 @@ const styles = StyleSheet.create({
   notifSub: {},
 
   coachCard: {
-    borderRadius: redesignTokens.round.panel,
+    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
     padding: spacing.lg, marginBottom: spacing.xl,
   },
   coachCardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },

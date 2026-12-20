@@ -28,7 +28,7 @@ export function Panel({ children, style, tint = false, ...rest }) {
   const t = useTheme();
   return (
     <View
-      style={[{ backgroundColor: tint ? pv.color.amberTint : t.colors.surface, borderRadius: pv.round.panel, padding: pv.space.lg }, style]}
+      style={[{ backgroundColor: tint ? pv.color.amberTint : t.colors.surface, borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg }, style]}
       {...rest}
     >
       {children}
@@ -155,7 +155,7 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
         ]}
       >
         {/* Inside a filled panel (a previous session opened in place) the cell is a step up, so it still reads. */}
-        <Panel style={[{ paddingVertical: pv.space.sm, paddingHorizontal: pv.space.sm }, inPanel && { backgroundColor: t.colors.surface2 }]}>
+        <Panel style={[{ paddingVertical: pv.space.sm, paddingHorizontal: pv.space.sm }, inPanel && t.resolvedTheme !== 'light' && { backgroundColor: t.colors.surface2 }]}>
           <Type role="detailSmall" tone="muted">{`Set ${number}`}</Type>
           {/* The weight and its unit from the one producer, at the one figure size ("75 kg", as the approved PDF): the
               unit is no longer set small beside the number (LOC-1083, X3). DisplayFigure wraps the unit under the

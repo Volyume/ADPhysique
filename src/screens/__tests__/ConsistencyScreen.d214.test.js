@@ -472,7 +472,7 @@ describe('Load: one card, the person\'s units, like for like (item 6, CS-1, CS-6
     expect(all).toContain('4-week average: 16,406 kg a week');
     // Census K5: one unit line under the bars.
     expect(all).toContain('Each bar is one week, in kg');
-    expect(all).toContain('so far');
+    // RE-PINNED 2026-12-20 (design round 8, V8-008): the bar labels are two lines each; "so far" is said by the headline above.
   });
 
   test('a pounds user never reads "kg" in the load card', () => {

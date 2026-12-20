@@ -189,7 +189,7 @@ export function NavGroup({ children, style }) {
     return (
       <NavGroupContext.Provider value>
         {/* Round 2 light audit (U-003): the same 1 px hairline as Card in light only (the edge takes 1 px of the inset). */}
-        <View style={[styles.designGroup, { backgroundColor: t.colors.surface }, t.resolvedTheme === 'light' ? { borderWidth: 1, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: redesignTokens.space.lg - 1 } : null, style]}>{children}</View>
+        <View style={[styles.designGroup, { backgroundColor: t.colors.surface }, t.resolvedTheme === 'light' ? { borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: redesignTokens.space.lg - 1 } : null, style]}>{children}</View>
       </NavGroupContext.Provider>
     );
   }

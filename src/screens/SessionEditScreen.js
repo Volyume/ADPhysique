@@ -25,7 +25,7 @@ import { CommonActions } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
 import { format } from 'date-fns/format';
 import { redesignTokens } from '../styles/theme';
-import { touchTarget } from '../styles/layout';
+import { touchTarget, FORM_ACTION_GAP } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import ScreenHeader from '../components/ScreenHeader';
 import { PageSideContext, usePageSide } from '../components/Page';
@@ -395,7 +395,8 @@ export default function SessionEditScreen({ navigation, route }) {
           );
         })}
 
-        <Button title="Add an exercise" variant="secondary" onPress={() => setPickerOpen(true)} />
+        {/* Round 8 (V8-004): 24 under the last panel (the stack's 16 plus this), as between sections. */}
+        <Button title="Add an exercise" variant="secondary" style={styles.addExercise} onPress={() => setPickerOpen(true)} />
 
         <View style={styles.formGroup}>
           <SectionHeader title="Session note" />
@@ -453,10 +454,12 @@ export default function SessionEditScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   exerciseActions: { gap: S.xs, marginTop: S.sm },
-  groupPanel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: S.lg, paddingVertical: S.md, gap: S.sm },
+  groupPanel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: S.lg, paddingVertical: S.md, gap: S.sm },
   safe: { flex: 1 },
-  content: { paddingTop: S.md, paddingBottom: S.xl },
+  // Round 8 (V8-003): the Session note panel to the pinned Save is the form action gap: this end padding plus the footer's own top (8).
+  content: { paddingTop: S.md, paddingBottom: FORM_ACTION_GAP - S.sm },
   stack: { gap: S.lg },
+  addExercise: { marginTop: FORM_ACTION_GAP - S.lg },
   formGroup: { gap: S.sm },
   formPanel: { gap: S.md },
   row: {

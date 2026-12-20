@@ -77,13 +77,13 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
     expect(plain(spoken)).not.toMatch(/\bkg\b/i);
   });
 
-  test('four labelled bars: three full weeks and this week "so far"', () => {
+  // RE-PINNED 2026-12-20 (design round 8, V8-008): every bar label is two lines ("3 weeks" / "ago", "Last" / "week", "This" / "week"), so
+  // the four share one line count; "so far" is said by the headline and the spoken label, no longer a caption under one bar.
+  test('four labelled bars: three full weeks and this week, each label two lines', () => {
     const all = texts(create(<LoadCard bars={bars} unit="kg" comparison={comparison} average={average} />));
-    for (const label of ['3 weeks ago', '2 weeks ago', 'Last week', 'This week', 'so far']) {
-      expect(all).toContain(label);
-    }
-    // Exactly one "so far" caption, under the one open week.
-    expect(all.filter((t) => t === 'so far')).toHaveLength(1);
+    for (const label of ['3 weeks', '2 weeks', 'Last', 'This']) expect(all).toContain(label);
+    expect(all.filter((t) => t === 'ago')).toHaveLength(2);
+    expect(all.filter((t) => t === 'week')).toHaveLength(2);
     for (const value of ['12,100', '14,300', '16,000', '9,598']) expect(all).toContain(value);
   });
 
@@ -120,7 +120,7 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
     expect(lbs.join(' | ')).not.toMatch(/\bkg\b/);
     // After the last bar's caption and before the comparison sentence and the average.
     const at = (needle) => kg.findIndex((t) => t === needle);
-    expect(at('Each bar is one week, in kg')).toBeGreaterThan(at('so far'));
+    expect(at('Each bar is one week, in kg')).toBeGreaterThan(kg.lastIndexOf('week'));
     expect(at('Each bar is one week, in kg')).toBeLessThan(at('In line with recent weeks at this point'));
     expect(at('Each bar is one week, in kg')).toBeLessThan(at('4-week average: 16,406 kg a week'));
   });

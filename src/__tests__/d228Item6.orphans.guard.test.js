@@ -48,25 +48,26 @@ function stackBody(name) {
 describe('CoachReview: the weekly volume review row on the Recovery screen', () => {
   test('the Recovery screen carries the row, titled and described as ruled, opening CoachReview', () => {
     const code = stripComments(RECOVERY);
-    expect(code).toContain("import { NavRow, NavGroup } from '../components/NavRow';");
+    // RE-POINTED 2026-12-20 (design round 8, V8-009): the row is the first row of the "More about your recovery" panel (`moreFirstRow`).
+    expect(code).toContain("import { NavRow } from '../components/NavRow';");
     expect(code).toContain('label="Weekly volume review"');
     expect(code).toContain('sub="Sets per muscle this week"');
     expect(code).toContain("navigation.navigate('CoachReview')");
     // Handed down through the cards' slot, not a cross-tab jump: Back must land on Recovery.
-    expect(code).toMatch(/afterByMuscle=\{/);
+    expect(code).toMatch(/moreFirstRow=\{/);
     expect(code).not.toContain('navigateCrossTab');
   });
 
-  test('ReadinessCards draws the slot directly after the Recovery by muscle block and before the recovery speed card', () => {
+  test('ReadinessCards draws the row as the first row of the More about your recovery panel, after the Recovery by muscle block', () => {
     const code = stripComments(CARDS);
     const list = code.indexOf('<MuscleRecoveryList');
-    const slot = code.indexOf("{sections === 'recovery' ? afterByMuscle : null}");
-    // Re-pointed 2026-12-20 (design round 4, X-013): the recovery speed is a row of the "More about your recovery" panel,
-    // drawn after the slot.
+    // RE-POINTED 2026-12-20 (design round 8, V8-009): the door is `moreFirstRow`, the first child of the More panel's Card.
+    const slot = code.indexOf('{moreFirstRow}');
     const speed = code.indexOf("{sections === 'recovery' && (slots ? <SkeletonCard height={190} /> : moreBlock)}");
     expect(list).toBeGreaterThan(-1);
-    expect(slot).toBeGreaterThan(list);
-    expect(speed).toBeGreaterThan(slot);
+    expect(slot).toBeGreaterThan(-1);
+    expect(code.indexOf('<SectionHeader title="More about your recovery" />')).toBeLessThan(slot);
+    expect(speed).toBeGreaterThan(-1);
     // The cards stay navigation-agnostic: the slot is a node, never a navigate call.
     expect(code).not.toMatch(/navigation\.navigate|useNavigation|navigateCrossTab/);
   });

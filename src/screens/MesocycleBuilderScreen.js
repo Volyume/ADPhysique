@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   pastHead: { marginBottom: spacing.sm },
   sliceRest: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   sliceOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  currentPanel: { borderRadius: redesignTokens.round.panel, padding: spacing.lg, gap: spacing.sm },
+  currentPanel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, padding: spacing.lg, gap: spacing.sm },
   block: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   weekLine: { marginTop: spacing.xs },
   dash: { gap: redesignTokens.space.sectionGap, marginBottom: spacing.lg },

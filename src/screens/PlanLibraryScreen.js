@@ -13,7 +13,7 @@ import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, spacing, type, circle, redesignTokens } from '../styles/theme';
+import { colors, spacing, type, circle, redesignTokens, panelSlice } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { getLibraryPlans, getPlanWorkoutCounts, getLibraryPlanExerciseRows, getActivePlan, getAllPlansForUser } from '../lib/database';
@@ -688,11 +688,12 @@ export default function PlanLibraryScreen({ navigation, route }) {
                         days != null ? (narrowRow ? `${days} days` : `${days} days a week`) : null,
                         sessionMinutes != null ? `${sessionMinutes} min` : null,
                         plan.difficulty != null ? (DIFFICULTY_LABELS[plan.difficulty] ?? 'Intermediate') : null,
-                        kind && !kindRepeats ? kind : null,
+                        // The kind is one unbreakable phrase, so a wrap never leaves "For" at the line's end and "women" alone under it.
+                        kind && !kindRepeats ? kind.replace(/ /g, '\u00a0') : null,
                       ].filter(Boolean);
-                      const budget = narrowRow ? 34 : 50;
-                      while (parts.length > 1 && parts.join(' · ').length > budget) parts.pop();
-                      return parts.length ? <Type role="detail" tone="muted" numberOfLines={largeText ? undefined : 1}>{parts.join(' · ')}</Type> : null;
+                      // Round 8 (V8-006, 2026-12-20): the line keeps every part, the plan's kind included, and wraps to a second line when it must,
+                      // rather than cutting the kind with an ellipsis (412) or dropping it (360).
+                      return parts.length ? <Type role="detail" tone="muted" numberOfLines={largeText ? undefined : 2}>{parts.join(' · ')}</Type> : null;
                     })()}
                   </View>
                   <Icon name="chevron" role="inline" color={t.colors.textMuted} />
@@ -862,9 +863,9 @@ const styles = StyleSheet.create({
   // Plan card. Card owns background/radius/border; overflow clips the
   // footer's top border to the rounded corner.
   // Design audit 2026-12-19 (#49, #50): the rows draw the one filled panel the comment above promises (r12, 16 inset).
-  planRow: { paddingHorizontal: redesignTokens.space.lg },
-  planRowFirst: { borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
-  planRowLast: { borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
+  planRow: { ...panelSlice.side, paddingHorizontal: redesignTokens.space.lg },
+  planRowFirst: { ...panelSlice.first, borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+  planRowLast: { ...panelSlice.last, borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   planCardMain: { paddingVertical: spacing.md },
   planRowBody: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   planRowText: { flex: 1, minWidth: 0, gap: spacing.xxs },

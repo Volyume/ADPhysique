@@ -80,7 +80,7 @@ export function AttentionLine({ children, actionLabel, onAction }) {
 
 const styles = StyleSheet.create({
   page: { gap: S.md },
-  panel: { borderRadius: redesignTokens.round.panel, padding: S.md, gap: S.sm },
+  panel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, padding: S.md, gap: S.sm },
   notice: { paddingVertical: S.sm },
   attention: {
     minHeight: 52,

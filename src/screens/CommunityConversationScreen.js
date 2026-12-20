@@ -667,6 +667,6 @@ const styles = StyleSheet.create({
   noticeLine: { flex: 1 },
   closedLine: {
     padding: spacing.lg,
-    borderRadius: redesignTokens.round.panel,
+    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
   },
 });
