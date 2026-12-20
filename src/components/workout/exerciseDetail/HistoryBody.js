@@ -50,7 +50,8 @@ function SetGrid({ session, units, focused, large, keyPrefix, inPanel = false, k
   return (
     <View style={{ gap: pv.space.sm }}>
       {rowsOf(session.sets.map((set, index) => ({ set, index })), perRow).map((row, r) => (
-        <View key={`${keyPrefix}-${r}`} style={{ flexDirection: 'row', gap: pv.space.sm }}>
+        <View key={`${keyPrefix}-${r}`}>
+        <View style={{ flexDirection: 'row', gap: pv.space.sm }}>
           {row.map(({ set, index }) => (
             <SetCell
               key={`${keyPrefix}-${index}`}
@@ -59,12 +60,19 @@ function SetGrid({ session, units, focused, large, keyPrefix, inPanel = false, k
               units={units}
               highlighted={focused?.setIndex === index}
               caption={focused?.setIndex === index ? focused.caption : null}
+              showCaption={false}
               testID={`${keyPrefix}-set-${index}`}
               inPanel={inPanel}
               kind={kind}
             />
           ))}
           {row.length < perRow ? Array.from({ length: perRow - row.length }).map((_, k) => <View key={`pad-${k}`} style={{ flex: 1 }} />) : null}
+        </View>
+        {/* Design round 6 (V6-015, 2026-12-20): why a set is outlined is said on a line of its own under its row, the row's whole width,
+            not wrapped into the one narrow cell it names. */}
+        {row.some(({ index }) => focused?.setIndex === index && focused.caption) ? (
+          <Type role="detailSmall" style={{ marginTop: pv.space.xs }}>{focused.caption}</Type>
+        ) : null}
         </View>
       ))}
     </View>

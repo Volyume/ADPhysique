@@ -138,15 +138,16 @@ function MainAction(props) {
 
 /** One scale or choice question: the question, an optional reason, then the choices. */
 function Question({ label, hint, required = false, children }) {
+  // Design round 6 (V6-001, 2026-12-20): every question group is one filled panel, as the Wellbeing check draws its own.
   return (
-    <View style={styles.question}>
+    <Card padding="lg" style={styles.question}>
       <Type role="label">{label}</Type>
       {/* Design round 4 (2026-12-20, X-035): "Required" is a muted detail under the label, so a question label always has the
           whole line (it wrapped beside the word at 360). Kit pass 2: a question that holds the main button says so. */}
       {required ? <Type role="detail" tone="muted">Required</Type> : null}
       {hint ? <Type role="sub" tone="muted" style={styles.hint}>{hint}</Type> : null}
       <View style={styles.questionBody}>{children}</View>
-    </View>
+    </Card>
   );
 }
 
@@ -1401,7 +1402,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             hint="Your weight averaged over 7 days, which evens out daily ups and downs. More reliable than a single reading."
           >
             {weighInsThisWeek > 0 ? (
-              <Card padding="lg">
+              <Card padding="lg" elevated>
                 {/* C5-P22-02: distinct mornings, never raw rows - the label
                     promises days and the engine credits one weigh-in per
                     local day. */}
@@ -1494,7 +1495,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
               )
             ) : null}
             {unconfirmedPlannedDays.length > 0 ? (
-              <Card padding="lg" style={styles.note}>
+              <Card padding="lg" elevated style={styles.note}>
                 <Type role="sub">
                   You had a meal plan on {unconfirmedPlannedDays.length} {unconfirmedPlannedDays.length === 1 ? 'day' : 'days'} this
                   week but did not confirm eating {unconfirmedPlannedDays.length === 1 ? 'it' : 'them'}, so {unconfirmedPlannedDays.length === 1 ? 'it is not' : 'they are not'} counted
@@ -1522,7 +1523,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
           </Question>
         ) : (
           <Question label="Calorie target">
-            <Card padding="lg" onPress={() => navigation.navigate('NutritionTargets')} accessibilityLabel="Set up nutrition targets">
+            <Card padding="lg" elevated onPress={() => navigation.navigate('NutritionTargets')} accessibilityLabel="Set up nutrition targets">
               <Type role="sub">
                 Nutrition targets not set. Tap to set them up and turn on calorie coaching.
               </Type>
@@ -2029,7 +2030,7 @@ const styles = StyleSheet.create({
   headingAfterPanel: { marginTop: S.xl },
   stepSubtitle: { marginTop: S.xs },
 
-  question: { marginTop: S.xl },
+  question: { marginTop: S.lg },
   // Design audit 2026-12-19 (#31): "Required" sits in one place on every question, at the row's end; a long
   // question wraps in its own column instead of pushing the word onto a line of its own.
   requiredRow: { flexDirection: 'row', alignItems: 'baseline', columnGap: S.sm },

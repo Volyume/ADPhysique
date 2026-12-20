@@ -386,12 +386,12 @@ export default function CommunityComposeScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              {/* F11 (Opus adversarial review, founder order 2026-09-22
-                  item 5): a note's field label reads "Your note" -- it IS
-                  the whole post, not a caption on something else. Every
-                  other kind's label is unchanged. */}
-              <SectionHeader title={kind === 'note' ? 'Your note' : 'Caption'} />
+            {/* F11 (Opus adversarial review, founder order 2026-09-22
+                item 5): a note's field label reads "Your note" -- it IS
+                the whole post, not a caption on something else. Every
+                other kind's label is unchanged. Design round 6 (V6-001): the field sits in ONE filled panel under it. */}
+            <SectionHeader title={kind === 'note' ? 'Your note' : 'Caption'} />
+            <Band form>
               <BandBody>
                 <ComposerInput
                   well
@@ -418,8 +418,8 @@ export default function CommunityComposeScreen({ navigation, route }) {
                 already set at creation. */}
             {!noteMode ? (
               <>
-                <Band>
-                  <SectionHeader title="Who can see it" />
+                <SectionHeader title="Who can see it" />
+                <Band form>
                   <BandBody>
                     <ChipRow
                       options={visibilityOptions.map((opt) => ({ value: opt.value, label: opt.label }))}
@@ -438,8 +438,8 @@ export default function CommunityComposeScreen({ navigation, route }) {
                 <BandGap />
                 {myGroups.length ? (
                   <>
-                    <Band>
-                      <SectionHeader title="Or share with a group" />
+                    <SectionHeader title="Or share with a group" />
+                    <Band form>
                       <BandBody>
                         <View style={styles.chipRow} accessibilityLabel="Share with a group">
                           {myGroups.map((group) => (

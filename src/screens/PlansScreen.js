@@ -83,7 +83,21 @@ import { track } from '../lib/telemetry';
 import { logError, logInfo } from '../lib/errorLog';
 import * as haptics from '../lib/haptics';
 import useScreenReady from '../lib/telemetry/useScreenReady';
-import { DOT_JOIN } from '../lib/format';
+import { DOT_JOIN, NBSP } from '../lib/format';
+
+// Design round 6 (V6-003 / V5-016, 2026-12-20): a saved workout's auto-title ("Barbell Bench Press & Barbell Row (Bent Over)")
+// wrapped to leave "Over)" alone on its last line. The bracketed qualifier, and the last two words of a title without one,
+// are bound with no-break spaces so the wrap breaks BEFORE the bracket and never strands one word. The spoken name is unchanged.
+function balancedTitle(name) {
+  const text = String(name ?? '');
+  const open = text.lastIndexOf(' (');
+  if (open > 0 && text.endsWith(')')) {
+    return `${text.slice(0, open)} ${text.slice(open + 1).replace(/ /g, NBSP)}`;
+  }
+  const last = text.lastIndexOf(' ');
+  // A short name is one line and is left whole; only a long one can wrap and strand its last word.
+  return last > 0 && text.length > 28 ? `${text.slice(0, last)}${NBSP}${text.slice(last + 1)}` : text;
+}
 
 // C6 F8 (D97): per-user, matching every sibling dismissal key - a second
 // account on the same device must not inherit the first account's snooze.
@@ -1667,7 +1681,7 @@ export default function PlansScreen({ navigation, route }) {
                   renderRow={({ first, accessibilityActions, onAccessibilityAction }) => (
                     <NavRow
                       first={first}
-                      label={routine.name}
+                      label={balancedTitle(routine.name)}
                       labelLines={2}
                       sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} exercises` : undefined}
                       onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}

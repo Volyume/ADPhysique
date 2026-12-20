@@ -32,13 +32,13 @@ import { View, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Card from './Card';
 import Button from './Button';
+import ButtonPair from './ButtonPair';
 import Icon from './Icon';
 import Type from './Type';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import useAppStore from '../store/useAppStore';
 import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { todayLocalKey } from '../lib/dayKey';
 import { track } from '../lib/telemetry';
 import { logError } from '../lib/errorLog';
@@ -109,7 +109,6 @@ async function recordShown(milestoneId) {
  */
 export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto, onDecided }) {
   const t = useTheme();
-  const stack = useStackAtLargeText();
   const suppressed = usePhotoSuppression();
   const [visible, setVisible] = useState(false);
   // Guards a double-impression: once an impression is recorded for a milestone
@@ -198,27 +197,13 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto, onDecided
         onPress={handleAdd}
         accessibilityLabel="Add a photo"
       />
-      {/* Round 2 (M-004): at large text the two quiet choices stack, each the full width, so neither label wraps to three lines. */}
-      <View style={[styles.actions, stack && styles.actionsStacked]}>
-        <View style={styles.quiet}>
-          <Button
-            title="Not now"
-            variant="tertiary"
-            size="sm"
-            onPress={handleNotNow}
-            accessibilityLabel="Not now"
-          />
-        </View>
-        <View style={styles.quiet}>
-          <Button
-            title="Don't ask again"
-            variant="tertiary"
-            size="sm"
-            onPress={handleOptOut}
-            accessibilityLabel="Don't ask again"
-          />
-        </View>
-      </View>
+      {/* Design round 6 (V6-007, 2026-12-20): the two quiet choices are ONE ButtonPair of equal tertiary buttons under the outline
+          button (it stacks at large text by itself), not two bare text links side by side. */}
+      <ButtonPair
+        equal
+        primary={<Button title="Not now" variant="tertiary" onPress={handleNotNow} accessibilityLabel="Not now" style={styles.quiet} />}
+        secondary={<Button title="Don't ask again" variant="tertiary" onPress={handleOptOut} accessibilityLabel="Don't ask again" style={styles.quiet} />}
+      />
     </Card>
   );
 }
@@ -227,7 +212,6 @@ const styles = StyleSheet.create({
   card: { gap: spacing.md },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   headerText: { flex: 1, minWidth: 0, gap: spacing.xs },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.xs },
-  actionsStacked: { flexDirection: 'column', flexWrap: 'nowrap' },
-  quiet: { flexGrow: 1, flexBasis: 0, minWidth: 96 },
+  // The two equal quiet answers keep a narrow inset so "Don't ask again" stays one line in its half at 360.
+  quiet: { paddingHorizontal: spacing.xs },
 });

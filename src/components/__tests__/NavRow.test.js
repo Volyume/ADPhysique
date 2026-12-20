@@ -72,4 +72,18 @@ describe('NavRow (shared from YouScreen, D214 lane 5)', () => {
     expect(card.props.onPress).toBeUndefined();
     expect(haptics.selection).not.toHaveBeenCalled();
   });
+
+  // Round 7 (LQ6-004, 2026-12-20): a named row clamps its name to `labelLines` at normal text and wraps whole at large text.
+  test('labelLines clamps the name at normal text and not at large text', () => {
+    const RN = require('react-native');
+    const lines = (scale) => {
+      const spy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 412, height: 900, scale: 2, fontScale: scale });
+      const tree = render(<NavRow label="Barbell Bench Press & Barbell Row (Bent Over)" labelLines={2} onPress={() => {}} />);
+      const out = tree.root.findAll((n) => typeof n.props.children === 'string' && n.props.children.includes('Barbell Bench')).map((n) => n.props.numberOfLines);
+      spy.mockRestore();
+      return out;
+    };
+    expect(lines(1)).toContain(2);
+    expect(lines(2).filter((v) => v != null)).toEqual([]);
+  });
 });

@@ -37,7 +37,7 @@ import { MUSCLE_DISPLAY_NAMES } from '../lib/algorithms';
 import SectionHeader from '../components/SectionHeader';
 import { VOLUME_BAND_LABELS, volumeGroupHeading } from '../lib/volumeBandLabels';
 import {
-  GROUP_ORDER, judgeWeek, roleFor, rangeBarFor, quietToneColors, toneForGroup,
+  GROUP_ORDER, judgeWeek, roleFor, rangeBarFor, volumeFillColors, toneForGroup,
 } from '../lib/volumeJudgement';
 // D200-1 (docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md):
 // the 2/4-week windows read the AVERAGE working sets per week against the
@@ -502,7 +502,7 @@ export default function VolumeHeatmapScreen({ route }) {
   // One model per muscle: the rounded figure that is both shown and judged
   // (D214, VH-2: round once), its band word, the bar's numbers and the recency.
   const rowModels = useMemo(() => {
-    const tones = quietToneColors(t.colors);
+    const tones = volumeFillColors(t.colors);
     return muscles.map((muscle) => {
       const credit = view?.raw[muscle]?.workingSets || 0;
       const avg = view?.perWeek[muscle]?.workingSets || 0;
@@ -560,7 +560,7 @@ export default function VolumeHeatmapScreen({ route }) {
   // with no sets in the window carries none; in a recovery week every trained
   // muscle takes one neutral shade (no verdict colour, D214 section 7.4 item 3).
   const volumeByMuscle = useMemo(() => {
-    const tones = quietToneColors(t.colors);
+    const tones = volumeFillColors(t.colors);
     const map = {};
     for (const r of rowModels) {
       map[r.muscle] = {
@@ -692,7 +692,7 @@ export default function VolumeHeatmapScreen({ route }) {
     );
   }
 
-  const bandTones = quietToneColors(t.colors);
+  const bandTones = volumeFillColors(t.colors);
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>

@@ -205,8 +205,10 @@ describe('ProgressPhotoPrompt, one primary and tertiary actions through Button (
     expect(SRC).toMatch(/title="Add a photo"\s+variant="secondary"/);
     expect(SRC).toMatch(/title="Not now"\s+variant="tertiary"/);
     expect(SRC).toMatch(/title="Don't ask again"\s+variant="tertiary"/);
-    // 2026-12-19 re-pin: the two quiet answers are size="sm" so the three actions share one row at 360 (design round 2).
-    expect(SRC).toMatch(/title="Not now"\s+variant="tertiary"\s+size="sm"/);
+    // Re-pinned 2026-12-20 (design round 6, V6-007): the two quiet answers are ONE ButtonPair of equal standard-size tertiary
+    // buttons under the outline button (they were size="sm" text beside each other).
+    expect(SRC).toMatch(/<ButtonPair\s+equal/);
+    expect(SRC).not.toMatch(/size="sm"/);
   });
 
   test('the three actions render in the order primary, then the two quiet ones', async () => {

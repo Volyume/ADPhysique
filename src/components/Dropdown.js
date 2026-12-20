@@ -150,7 +150,8 @@ function buildLiveStyles(t) {
     dropdownTriggerFilled: { borderColor: withAlpha(t.colors.primary, alpha.strong) },
     dropdownTriggerOpen: { borderColor: t.colors.primary },
     dropdownValue: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
-    dropdownPlaceholder: { color: t.colors.textDisabled },
+    // Round 7 (LP6-002, LP-003, 2026-12-20): light only, the placeholder is the muted text token (4.5:1 on white and on the panel); dark is unchanged.
+    dropdownPlaceholder: { color: t.resolvedTheme === 'light' ? t.colors.textMuted : t.colors.textDisabled },
     dropdownList: { backgroundColor: t.colors.surface, borderColor: t.colors.primary },
     dropdownItemBorder: { borderBottomColor: t.colors.borderSubtle },
     dropdownItemActive: { backgroundColor: t.colors.primaryBg },

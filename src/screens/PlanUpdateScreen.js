@@ -9,6 +9,7 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Type from '../components/Type';
 import Card from '../components/Card';
 import SectionHeader from '../components/SectionHeader';
@@ -994,14 +995,25 @@ export default function PlanUpdateScreen({ navigation, route }) {
 // Design round 5 (V5-005): a picker row, label left, the current value and a chevron right, with the panel's hairline above it.
 function ValueRow({ label, value, onPress, accessibilityLabel, first = false }) {
   const t = useTheme();
+  // Round 7 (LQ6-003, 2026-12-20): at large text the label sits over its value (the kit's 1.3 rule), whole words, no clamp; the chevron stays on the row's end.
+  const stacked = useStackAtLargeText();
   return (
     <Press
       label={accessibilityLabel || `${label}. ${value}`}
       onPress={onPress}
       style={[styles.valueRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.borderSubtle }]}
     >
-      <Type role="label" style={styles.valueLabel}>{label}</Type>
-      <Type role="label" tone="muted" style={styles.valueText} numberOfLines={2}>{value}</Type>
+      {stacked ? (
+        <View style={styles.valueStack}>
+          <Type role="label">{label}</Type>
+          <Type role="label" tone="muted">{value}</Type>
+        </View>
+      ) : (
+        <>
+          <Type role="label" style={styles.valueLabel}>{label}</Type>
+          <Type role="label" tone="muted" style={styles.valueText} numberOfLines={2}>{value}</Type>
+        </>
+      )}
       <Icon name="chevron" role="inline" color={t.colors.textMuted} />
     </Press>
   );
@@ -1038,6 +1050,7 @@ const styles = StyleSheet.create({
   valueRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingVertical: S.sm },
   valueLabel: { flexShrink: 0 },
   valueText: { flex: 1, textAlign: 'right' },
+  valueStack: { flex: 1, minWidth: 0, gap: S.xs },
   kindLoading: { paddingVertical: S.xl, alignItems: 'center' },
   circuitNotice: { marginTop: S.xl },
 });

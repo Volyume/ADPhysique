@@ -127,7 +127,7 @@ export default function EmptyState({
           onPress={onDismiss}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <Icon name="close" role="inline" scale={glyph} color={t.colors.textMuted} />
+          <Icon name="close" role="inline" scale={glyph} tight={glyph > 1} color={t.colors.textMuted} />
         </Press>
       )}
 

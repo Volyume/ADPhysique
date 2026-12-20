@@ -40,6 +40,7 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import { spacing, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 const SWATCH_SIZE = 12;
 
@@ -49,12 +50,14 @@ function outlineStyle(outline, borderColour) {
   return null;
 }
 
-function Swatch({ fill, outline, borderColor, t }) {
+function Swatch({ fill, outline, borderColor, shape, t }) {
   return (
     <View
       testID="legend-swatch"
       style={[
         styles.swatch,
+        // Round 7 (LP6-003): `shape: 'bar'` is the short, rounded bullet the range bars draw for the person's own figure.
+        shape === 'bar' ? styles.swatchBar : null,
         fill ? { backgroundColor: fill } : null,
         borderColor ? { borderWidth: 1, borderColor, borderStyle: 'solid' } : outlineStyle(outline, t.colors.border),
       ]}
@@ -83,8 +86,14 @@ function spokenFor(item) {
 
 // `columns` (design round 4, 2026-12-20, Z-017): the entries sit in that many equal columns (a legend of five words wrapped to a
 // ragged second row); absent, they flow and wrap as before.
-export default function LegendRow({ items, trailing = null, style, columns = 0 }) {
+// Round 7 (LQ6-002, 2026-12-20): at large text (useStackAtLargeText) a grid of three or more columns takes two, each entry one
+// nowrap-free row of swatch and word (never split), so no word runs into its neighbour; at normal text it is as before.
+export default function LegendRow({ items, trailing = null, style, columns: columnsAsked = 0, spread = false }) {
   const t = useTheme();
+  const large = useStackAtLargeText();
+  // `spread` (round 7): the entries keep their own width (swatch over word) and share the row's slack, so six words stay on one line at 360 and 412;
+  // at large text a spread key is the same two-column grid.
+  const columns = large && (columnsAsked > 2 || spread) ? 2 : (spread ? 0 : columnsAsked);
   const entries = Array.isArray(items) ? items.filter((item) => item && item.label) : [];
   if (!entries.length) return null;
 
@@ -94,7 +103,7 @@ export default function LegendRow({ items, trailing = null, style, columns = 0 }
   return (
     <View style={[styles.row, style]}>
       <View
-        style={[styles.items, columns > 0 && styles.itemsGrid]}
+        style={[styles.items, columns > 0 && styles.itemsGrid, spread && !large && styles.itemsSpread]}
         accessible
         accessibilityRole="text"
         accessibilityLabel={spoken}
@@ -103,7 +112,7 @@ export default function LegendRow({ items, trailing = null, style, columns = 0 }
           const swatch = item.swatch || {};
           const isRamp = Array.isArray(swatch.ramp) && swatch.ramp.length > 0;
           return (
-            <View key={item.key ?? item.label} style={[styles.item, columns > 0 && { width: `${100 / columns}%` }, columns >= 5 && styles.itemStacked]} testID={`legend-item-${item.key ?? item.label}`}>
+            <View key={item.key ?? item.label} style={[styles.item, columns > 0 && { width: `${100 / columns}%` }, (columns >= 5 || (spread && !large)) && styles.itemStacked, large && columns > 0 && styles.itemLarge]} testID={`legend-item-${item.key ?? item.label}`}>
               {isRamp ? (
                 <>
                   <Text style={labelStyle}>{item.label}</Text>
@@ -112,8 +121,8 @@ export default function LegendRow({ items, trailing = null, style, columns = 0 }
                 </>
               ) : (
                 <>
-                  <Swatch fill={swatch.fill} outline={swatch.outline} t={t} />
-                  <Text style={labelStyle}>{item.label}</Text>
+                  <Swatch fill={swatch.fill} outline={swatch.outline} shape={swatch.shape} t={t} />
+                  <Text style={[labelStyle, large && columns > 0 && styles.labelLarge]}>{item.label}</Text>
                 </>
               )}
             </View>
@@ -140,6 +149,7 @@ const styles = StyleSheet.create({
     rowGap: spacing.xs2,
   },
   itemsGrid: { flex: 1, columnGap: 0 },
+  itemsSpread: { flex: 1, justifyContent: 'space-between', columnGap: spacing.xs },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -147,6 +157,9 @@ const styles = StyleSheet.create({
   },
   // Design round 5 (V5-014, 2026-12-20): five or more equal columns put the swatch over its word, so the whole key is one row at 360 too.
   itemStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.xxs },
+  // Large text: the swatch sits left of its word, centred on the first line, the word wraps inside its half and never under the swatch.
+  itemLarge: { flexDirection: 'row', alignItems: 'center', paddingRight: spacing.sm, paddingVertical: spacing.xxs },
+  labelLarge: { flexShrink: 1 },
   ramp: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -157,6 +170,7 @@ const styles = StyleSheet.create({
     height: SWATCH_SIZE,
     borderRadius: radius.xs,
   },
+  swatchBar: { height: spacing.xs, width: spacing.lg, borderRadius: radius.hair },
   trailing: {
     marginLeft: spacing.sm,
   },

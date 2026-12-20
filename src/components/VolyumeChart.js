@@ -42,7 +42,7 @@
 // folds "Personal record" into the scrub announcement for a marked point.
 
 import React, { useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, AccessibilityInfo } from 'react-native';
+import { View, StyleSheet, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import Svg, {
   Path, Line, Circle, Rect, Text as SvgText, Defs, LinearGradient, Stop,
@@ -212,7 +212,11 @@ export default function VolyumeChart({
   // have a row of their own below the plot and skip any label that would run
   // into its neighbour. Off, the gutter is `yAxisWidth` and the label row 16.
   const design = !!t.redesign;
-  const labelSize = design ? redesignTokens.text.axisLabel.fontSize : LEGACY_LABEL_SIZE;
+  // Round 7 (LQ6-005, LQ-008): axis and tick words follow the phone's text size up to 1.3 (chart chrome, not reading text), so they
+  // are not specks beside 2x words; at normal text the size is the role's own.
+  const { fontScale: phoneFontScale } = useWindowDimensions();
+  const axisScale = Math.min(Math.max(Number(phoneFontScale) || 1, 1), 1.3);
+  const labelSize = design ? Math.round(redesignTokens.text.axisLabel.fontSize * axisScale) : LEGACY_LABEL_SIZE;
   const gutterWidth = design && hasYLabels
     ? Math.max(
       yAxisWidth,
@@ -226,7 +230,7 @@ export default function VolyumeChart({
     )
     : yAxisWidth;
   const leftPad = hasYLabels ? gutterWidth : 0;
-  const bottomPad = hasXLabels ? (design ? 22 : 16) : 0;
+  const bottomPad = hasXLabels ? (design ? Math.round(22 * axisScale) : 16) : 0;
   const topPad = 4;
   const rightPad = 6;
 

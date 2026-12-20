@@ -367,8 +367,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
           <SkeletonFormBand bands={4} wells={2} />
         ) : (
           <>
-            <Band>
-              <SectionHeader title="Avatar" />
+            <SectionHeader title="Avatar" />
+            <Band form>
               <BandBody>
                 <View style={styles.presets}>
                   {AVATAR_PRESETS.map((p) => (
@@ -393,8 +393,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title="About you" />
+            <SectionHeader title="About you" />
+            <Band form>
               <BandBody>
                 <TextField
                   label="Username"
@@ -429,8 +429,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title="Goal" />
+            <SectionHeader title="Goal" />
+            <Band form>
               <BandBody>
                 <ChipRow
                   options={Object.entries(COMMUNITY_GOALS).map(([key, label]) => ({ value: key, label }))}
@@ -443,8 +443,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title="Where you train" />
+            <SectionHeader title="Where you train" />
+            <Band form>
               <BandBody>
                 <ChipRow
                   options={Object.entries(COMMUNITY_SETTINGS).map(([key, label]) => ({ value: key, label }))}
@@ -458,10 +458,10 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              {/* F-052: this heading is the one "Place" on the band; the picker's
-                  own field no longer repeats it as a label. */}
-              <SectionHeader title="Place" />
+            {/* F-052: this heading is the one "Place" on the band; the picker's
+                own field no longer repeats it as a label. */}
+            <SectionHeader title="Place" />
+            <Band form>
               <BandBody>
                 <PlacePicker
                   label={placeLabel}
@@ -476,8 +476,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title="Trains at" />
+            <SectionHeader title="Trains at" />
+            <Band form>
               {editingPrimaryGym || (!primaryGym && !legacyGymLabel) ? (
                 <BandBody>
                   <GymPicker
@@ -513,8 +513,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title="Other gyms" />
+            <SectionHeader title="Other gyms" />
+            <Band form>
               <BandBody style={styles.noteBody}>
                 <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
                   {`Up to ${MAX_OTHER_GYMS} more gyms you train at.`}
@@ -562,8 +562,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title="What you train for" />
+            <SectionHeader title="What you train for" />
+            <Band form>
               <BandBody>
                 <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>
                   Optional. Pick what fits, and people who train like you can find you.
@@ -598,8 +598,8 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title="Who can follow you" />
+            <SectionHeader title="Who can follow you" />
+            <Band form>
               <BandBody>
                 <ChipRow
                   options={[{ value: 'public', label: 'Anyone' }, { value: 'followers', label: 'People I approve' }]}
@@ -665,7 +665,9 @@ const AVATAR_PICK = 48;
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
+  // Inside its panel (inset 16) six 48 dp targets and their gaps are 308 wide, over the 296 a 360 phone leaves: the row takes 8 of the
+  // panel's inset each side, so the sixth avatar is not cut off (design round 6).
+  presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs, marginHorizontal: -spacing.sm },
   preset: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   noteBody: { paddingBottom: spacing.md, paddingTop: spacing.xs },
   removeGym: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },

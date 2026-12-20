@@ -2,9 +2,9 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Icon from './Icon';
 import Press from './Press';
-import { colors, radius, spacing, type } from '../styles/theme';
+import { colors, radius, spacing, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { selectedChoice } from '../styles/selected';
+import { selectedChoice, selectedRow } from '../styles/selected';
 import { fontFamily } from '../styles/fontFamily';
 
 // A full-width selectable card: an icon, a label, a one-line detail, and a
@@ -26,11 +26,16 @@ export default function OptionCard({ icon, label, detail, active, onPress, iconS
   // selected grammar (ink edge, SemiBold label, tick); the legacy tint stays
   // for the legacy look.
   const choice = t.redesign ? selectedChoice(t, !!active, { horizontal: spacing.lg, vertical: spacing.lg }) : null;
+  // Design round 6 (018, 2026-12-20): a row of a shared panel takes the standard chosen-row style (selectedRow), under the panel's own
+  // hairline, not a box of its own.
+  const rowStyle = inPanel && t.redesign ? selectedRow(t, !!active, { vertical: spacing.md, bleed: redesignTokens.space.sm }) : null;
   return (
+    <>
+    {inPanel && !first ? <View style={[styles.panelRule, { backgroundColor: redesignTokens.color.lineInPanel }]} /> : null}
     <Press
       label={label}
       style={inPanel
-        ? [styles.panelRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.borderSubtle }]
+        ? [styles.panelRow, rowStyle]
         : [styles.card, live.card, active && [styles.cardActive, live.cardActive], choice && choice.box]}
       onPress={onPress}
       accessibilityRole={accessibilityRole}
@@ -45,6 +50,7 @@ export default function OptionCard({ icon, label, detail, active, onPress, iconS
       </View>
       {active ? <Icon name="checkmark-circle" role="row" color={t.colors.primary} /> : null}
     </Press>
+    </>
   );
 }
 
@@ -56,6 +62,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg, marginBottom: spacing.sm,
   },
   panelRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingVertical: spacing.md },
+  panelRule: { height: StyleSheet.hairlineWidth },
   cardActive: { backgroundColor: colors.primaryBg, borderColor: colors.primary },
   iconWrap: {
     width: 40, height: 40, borderRadius: radius.md,

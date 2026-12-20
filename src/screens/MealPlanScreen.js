@@ -1451,11 +1451,12 @@ export default function MealPlanScreen({ navigation, route }) {
               >
                 <View style={styles.grow}>
                   <T role="label">Meal preferences</T>
-                  <T role="detail" tone="muted">{prefSummary}</T>
+                  <T role="detail" tone="muted" numberOfLines={1}>{prefSummary}</T>
                 </View>
                 <Icon name={prefsOpen ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
               </Press>
-              <T role="detail" tone="muted">Set these before you add the plan. Changes update the meals around the same targets.</T>
+              {/* Design round 6 (V6-014, 2026-12-20): a collapsed row is its title and one summary line; the explanation opens with it. */}
+              {prefsOpen ? <T role="detail" tone="muted">Set these before you add the plan. Changes update the meals around the same targets.</T> : null}
               {prefsOpen ? <View style={styles.panelBody}>{preferencesControls}</View> : null}
             </Card>
 

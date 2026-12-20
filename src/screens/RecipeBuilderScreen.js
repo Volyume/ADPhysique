@@ -58,6 +58,8 @@ import { useToast } from '../components/Toast';
 import EmptyState from '../components/EmptyState';
 import ModalHeader from '../components/ModalHeader';
 import { PageHeader } from '../components/Page';
+import SectionHeader from '../components/SectionHeader';
+import Card from '../components/Card';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import useAppStore from '../store/useAppStore';
@@ -504,7 +506,10 @@ export default function RecipeBuilderScreen({ navigation, route }) {
           </NavGroup>
         </View>
 
+        {/* Design round 6 (V6-001, 2026-12-20): the four labelled fields are one heading over ONE filled panel, as New food and Profile draw theirs. */}
         <View style={[styles.section, side]}>
+          <SectionHeader title="Recipe" style={styles.sectionHead} />
+          <Card style={styles.panel}>
           <TextField
             label="Name"
             value={name}
@@ -516,9 +521,6 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             autoFocus={!recipeId}
             accessibilityLabel="Name"
           />
-        </View>
-
-        <View style={[styles.section, side]}>
           <TextField
             label="Total servings"
             value={totalServings}
@@ -530,9 +532,6 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             maxLength={5}
             accessibilityLabel="Total servings"
           />
-        </View>
-
-        <View style={[styles.section, side]}>
           <TextField
             label="Cooked weight in grams"
             value={cookedWeight}
@@ -547,9 +546,6 @@ export default function RecipeBuilderScreen({ navigation, route }) {
           <Type role="detail" tone="muted" style={styles.hint}>
             Weigh the whole dish once it is cooked to log it in grams. Without it, the recipe is logged in servings.
           </Type>
-        </View>
-
-        <View style={[styles.section, side]}>
           <TextField
             label="Notes"
             value={notes}
@@ -562,6 +558,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             inputStyle={styles.notesInput}
             accessibilityLabel="Notes"
           />
+          </Card>
         </View>
 
         <View style={[styles.section, side]}>
@@ -651,6 +648,8 @@ const styles = StyleSheet.create({
   scrollBody: { paddingBottom: spacing.xxl },
 
   section: { paddingTop: redesignTokens.space.lg },
+  sectionHead: { marginBottom: redesignTokens.space.md },
+  panel: { gap: redesignTokens.space.md },
   hint: { marginTop: redesignTokens.space.xs },
   importField: { paddingTop: redesignTokens.space.md, paddingBottom: redesignTokens.space.sm },
   footer: { paddingTop: redesignTokens.space.md, paddingBottom: redesignTokens.space.md },

@@ -1094,11 +1094,13 @@ export default function ReadinessCards({
                     registerRow={(muscle, node) => { rowNodes.current[muscle] = node; }}
                     registerNames={(node) => { namesNode.current = node; }}
                     footnote={(
+                      // Design round 6 (V6-005, 2026-12-20): the (i) leads the footnote's first line; at the far end it floated
+                      // a gap away from a four-line paragraph.
                       <View style={styles.captionRow}>
+                        <InfoTooltip text={RECOVERY_PERCENT_NOTE} />
                         <Text style={[live.rbmCaption, styles.captionText]}>
                           {recoveryByMuscleCaption(muscleRecovery.personal)}
                         </Text>
-                        <InfoTooltip text={RECOVERY_PERCENT_NOTE} />
                       </View>
                     )}
                   />

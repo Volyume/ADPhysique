@@ -54,6 +54,7 @@ describe('the summary has one prompt slot', () => {
     // width at large text (useStackAtLargeText), so neither is cut off.
     expect(row).toMatch(/<ButtonPair\s+equal/);
     const photo = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'ProgressPhotoPrompt.js'), 'utf8');
-    expect(photo).toMatch(/actions: \{[^}]*flexWrap: 'wrap'/);
+    // Re-pinned 2026-12-20 (design round 6, V6-007): the photo card's two quiet answers are a ButtonPair too, which stacks at large text.
+    expect(photo).toMatch(/<ButtonPair\s+equal/);
   });
 });

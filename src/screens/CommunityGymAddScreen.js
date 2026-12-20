@@ -128,8 +128,9 @@ export default function CommunityGymAddScreen({ navigation, route }) {
               second person confirms it, or a moderator verifies it.
             </Type>
 
-            <Band>
-              <SectionHeader title="The gym" />
+            {/* Design round 6 (V6-001, 2026-12-20): each labelled field group is a heading over ONE filled panel. */}
+            <SectionHeader title="The gym" />
+            <Band form>
               <BandBody>
                 <TextField
                   label="Gym name"
@@ -173,8 +174,8 @@ export default function CommunityGymAddScreen({ navigation, route }) {
             </Band>
 
             {/* "Optional" is said once, by the section; the fields do not repeat it (F-439). */}
-            <Band>
-              <SectionHeader title="Optional" />
+            <SectionHeader title="Optional" />
+            <Band form>
               <BandBody>
                 <TextField
                   label="Website"

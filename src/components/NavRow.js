@@ -61,6 +61,7 @@ export function NavRow({
   // reads as an additive door. Additive and optional: absent, nothing changes.
   destructive = false,
   // Design round 5 (V5-016): a row named by the person (a saved workout) shows at most this many lines of its name, then an ellipsis.
+  // Round 7 (LQ6-004): at large text the name wraps whole, with no clamp.
   labelLines,
 }) {
   const t = useTheme();
@@ -89,7 +90,7 @@ export function NavRow({
       <>
         {leading || (icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null)}
         <View style={styles.navRowText}>
-          <Text numberOfLines={labelLines} maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={destructive ? [label_.style, { color: t.colors.error }] : label_.style}>{holdHyphens(label)}</Text>
+          <Text numberOfLines={stacked ? undefined : labelLines} maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={destructive ? [label_.style, { color: t.colors.error }] : label_.style}>{holdHyphens(label)}</Text>
           {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designDetail]}>{sub}</Text> : null}
         </View>
         {/* Design audit 2026-12-19 (#1): a row with its own action draws no chevron. Inside the body it sat left of

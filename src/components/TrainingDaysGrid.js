@@ -41,7 +41,7 @@
 
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from './Text';
-import { spacing, radius } from '../styles/theme';
+import { spacing, radius, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import LegendRow from './LegendRow';
 import { civilDayOrdinal, parseLocalDay } from '../lib/dayKey';
@@ -129,6 +129,8 @@ export default function TrainingDaysGrid({ trainedDayKeys, dayKeys, todayKey, st
   const { width } = useWindowDimensions();
   const { columns, monthLabels } = buildGrid(dayKeys);
   if (!columns.length) return null;
+  // Round 7 (LP6-001, 2026-12-20): light only, an empty day takes the panel's rule tone (rgb 192,195,198), not the 1.12:1 fill step, so it reads on the panel; dark is unchanged.
+  const emptyFill = t.resolvedTheme === 'light' ? redesignTokens.color.lineInPanel : t.colors.surface2;
 
   const trained = trainedDayKeys instanceof Set
     ? trainedDayKeys
@@ -188,7 +190,7 @@ export default function TrainingDaysGrid({ trainedDayKeys, dayKeys, todayKey, st
                   }
                   const isTrained = trained.has(day.key);
                   const isToday = day.key === todayKey;
-                  const fill = isTrained ? t.colors.textSecondary : t.colors.surface2;
+                  const fill = isTrained ? t.colors.textSecondary : emptyFill;
                   if (isToday) {
                     // The ring, a gap of card ground, then the fill inside.
                     return (
@@ -224,7 +226,7 @@ export default function TrainingDaysGrid({ trainedDayKeys, dayKeys, todayKey, st
         style={styles.legend}
         items={[
           { key: 'trained', label: 'Trained', swatch: { fill: t.colors.textSecondary } },
-          { key: 'none', label: 'No session', swatch: { fill: t.colors.surface2, outline: 'solid' } },
+          { key: 'none', label: 'No session', swatch: { fill: emptyFill, outline: 'solid' } },
         ]}
       />
     </View>

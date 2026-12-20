@@ -27,6 +27,7 @@ import {
 import { joinSep } from '../lib/displayFormat';
 import { colors, spacing, radius, type, iconSize, motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { useToast } from '../components/Toast';
 import useAppStore from '../store/useAppStore';
 import { logError } from '../lib/errorLog';
@@ -231,6 +232,8 @@ export default function ProgressPhotosScreen({ navigation }) {
   // pure viewing of the user's own photos and never touch the suppression,
   // compare/share, or weight rules.
   const [sortOrder, setSortOrder] = useState('newest');
+  // Round 7 (LQ6-001, 2026-12-20): at large text the sort takes the full row, like the pose chips above it, so a label never outgrows its chip.
+  const largeText = useStackAtLargeText();
   const [rangeFrom, setRangeFrom] = useState(null);
   const [rangeTo, setRangeTo] = useState(null);
   const [rangeOpen, setRangeOpen] = useState(false);
@@ -1602,7 +1605,7 @@ export default function ProgressPhotosScreen({ navigation }) {
               accessibilityLabel="Photo library sort order"
             />
           </View>
-          <View style={styles.sortHalf} />
+          {largeText ? null : <View style={styles.sortHalf} />}
         </View>
         {/* Design audit 2026-12-19 (#53): the date filter is a row in a panel (its current range under it), with
             Clear as the row's own compact action while a range is set. */}

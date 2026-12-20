@@ -106,7 +106,7 @@ export default function PromptCard({
           testID={dismissTestID}
           style={[styles.cross, title && line ? styles.crossTop : null, glyph > 1 && { width: Math.round(CROSS * glyph), minHeight: Math.round(CROSS * glyph) }]}
         >
-          <Icon name="close" role="inline" scale={glyph} color={muted} />
+          <Icon name="close" role="inline" scale={glyph} tight={glyph > 1} color={muted} />
         </Press>
       ) : null}
     </View>

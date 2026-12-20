@@ -196,6 +196,8 @@ export default function HomeScreen({ navigation, route }) {
   // flex/gap/padding/width/etc.) are omitted -- there is nothing to unfreeze.
   const t = useTheme();
   const glyphScale = useGlyphScale();
+  // Round 7 (Q-005, LQ6-007): the Ionicons cross inks about 70 percent of its box, so at large text the box is drawn 1.35 times the scaled 16 to leave 28 to 32 px of cross (16 at normal text, unchanged).
+  const dismissGlyph = glyphScale > 1 ? Math.round(16 * glyphScale * 1.35) : 16;
   const live = {
     safe: { backgroundColor: t.colors.background },
     continueCard: { backgroundColor: t.colors.success },
@@ -2932,11 +2934,11 @@ export default function HomeScreen({ navigation, route }) {
             </View>
             <TouchableOpacity
               onPress={dismissActivationNudge}
-              hitSlop={hitSlopFor(Math.round(16 * glyphScale))}
+              hitSlop={hitSlopFor(dismissGlyph)}
               accessibilityRole="button"
               accessibilityLabel="Dismiss"
             >
-              <Ionicons name="close" size={Math.round(16 * glyphScale)} color={t.colors.textMuted} />
+              <Ionicons name="close" size={dismissGlyph} color={t.colors.textMuted} />
             </TouchableOpacity>
           </TouchableOpacity>
         )}
@@ -3013,11 +3015,11 @@ export default function HomeScreen({ navigation, route }) {
             </View>
             <TouchableOpacity
               onPress={dismissPlateauBanner}
-              hitSlop={hitSlopFor(Math.round(16 * glyphScale))}
+              hitSlop={hitSlopFor(dismissGlyph)}
               accessibilityRole="button"
               accessibilityLabel="Dismiss plateau banner"
             >
-              <Ionicons name="close" size={Math.round(16 * glyphScale)} color={t.colors.textMuted} />
+              <Ionicons name="close" size={dismissGlyph} color={t.colors.textMuted} />
             </TouchableOpacity>
           </TouchableOpacity>
         )}

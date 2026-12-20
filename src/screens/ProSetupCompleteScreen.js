@@ -403,13 +403,6 @@ export default function ProSetupCompleteScreen({ navigation }) {
                   </Text>
                 )}
               </View>
-              {hasPlan && (
-                <Ionicons
-                  name={planOpen ? 'chevron-up' : 'chevron-down'}
-                  size={18}
-                  color={t.colors.textMuted}
-                />
-              )}
             </View>
             {hasPlan && planOpen && (
               <View style={[styles.splitList, live.splitList]}>
@@ -444,6 +437,15 @@ export default function ProSetupCompleteScreen({ navigation }) {
                 ) : null}
               </View>
             )}
+            {/* Design round 6 (V6-016, 2026-12-20): the disclosure is a last row of the card, drawn as step 3's "How your coaching works"
+                is, not a chevron alone at the top corner of one card. The whole card is still the one toggle. */}
+            {hasPlan ? (
+              <View style={[styles.eduLearnRow, live.eduLearnRow]}>
+                <Ionicons name="list-outline" size={14} color={t.colors.primary} />
+                <Text style={[styles.eduLearnText, live.eduLearnText]}>{planOpen ? 'Hide the workouts' : 'Show the workouts'}</Text>
+                <Ionicons name={planOpen ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.textMuted} />
+              </View>
+            ) : null}
           </RowWrapper>
             );
           })()}

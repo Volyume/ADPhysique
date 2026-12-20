@@ -213,15 +213,16 @@ beforeEach(() => {
 });
 
 describe('the order: options first, then the preview, then the actions', () => {
+  // Re-pinned 2026-12-20 (design round 6, V6-001): the group names are the kit SectionHeader, not SectionLabel.
   test('source: Background, Format, Theme, Look, Quote, What to include, THEN the preview, THEN Share and Save', () => {
     const at = (needle) => { const i = PAGE_SRC.indexOf(needle); expect({ needle, found: i >= 0 }).toEqual({ needle, found: true }); return i; };
     const order = [
-      at('<SectionLabel>Background</SectionLabel>'),
-      at('<SectionLabel>Format</SectionLabel>'),
-      at('<SectionLabel>Theme</SectionLabel>'),
-      at('<SectionLabel>Look</SectionLabel>'),
-      at('<SectionLabel>Quote or caption</SectionLabel>'),
-      at('<SectionLabel>What to include</SectionLabel>'),
+      at('<SectionHeader title=\"Background\" />'),
+      at('<SectionHeader title=\"Format\" />'),
+      at('<SectionHeader title=\"Theme\" />'),
+      at('<SectionHeader title=\"Look\" />'),
+      at('<SectionHeader title=\"Quote or caption\" />'),
+      at('<SectionHeader title=\"What to include\" />'),
       at('testID="share-preview-card"'),
       at('testID="share-play-control"'),
       at('onPress={handleShareToStories}'),

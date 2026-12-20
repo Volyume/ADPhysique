@@ -1614,7 +1614,10 @@ export default function BodyMetricsScreen() {
   }
 
   function renderDoors() {
+    // Design round 6 (V6-010, 2026-12-20): the closing panel has its heading, like every other panel on the screen.
     return (
+      <View style={styles.section}>
+      <SectionHeader title="Photos and units" />
       <NavGroup>
         {photosSuppressed === false ? (
           <NavRow
@@ -1633,6 +1636,7 @@ export default function BodyMetricsScreen() {
           onPress={() => navigateInStackOrCrossTab(navigation, 'ProfileTab', 'SettingsUnits')}
         />
       </NavGroup>
+      </View>
     );
   }
 

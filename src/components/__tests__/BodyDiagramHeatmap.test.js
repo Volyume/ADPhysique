@@ -58,7 +58,7 @@ import fs from 'fs';
 import path from 'path';
 import { create } from 'react-test-renderer';
 import { Text } from 'react-native';
-import { resolveTheme, alpha, withAlpha } from '../../styles/theme';
+import { resolveTheme, alpha, withAlpha, redesignTokens } from '../../styles/theme';
 import InfoTooltip from '../InfoTooltip';
 
 jest.mock('react-native-svg', () => {
@@ -437,24 +437,27 @@ describe('the volume palette and its legend', () => {
   // statuses ("Under the range" to "Too much", the last two in warning and error
   // colours); it names the four tones of the one judgement (volumeJudgement.js),
   // and none of them is a warning or an error token.
-  test('the legend names five entries, in order, through LegendRow, with the tooltip kept', () => {
+  test('the legend names six entries, in order, through LegendRow, with the tooltip kept', () => {
+    // Re-pinned 2026-12-20 (round 7, LQ6-002, LP6-003): Low is half-strength ink (so it differs from Steady) and a sixth entry, "You", names the ink bullet on each range bar.
     // Re-pinned 2026-12-20 (design round 4, X-012): the Volume heat map is on the app's palette (neutral inks and the one amber marker), not green, blue and purple.
     const t = resolveTheme({});
     const tree = create(<BodyDiagramHeatmap volumeByMuscle={VOLUME_BY_MUSCLE} onMuscleTap={() => {}} />);
     const group = host(tree, (n) => n.props.accessible === true && String(n.props.accessibilityLabel).startsWith('Key: '))[0];
     const legend = group.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
-    expect(legend).toEqual(['Low', 'Steady', 'Growing', 'Very high', 'No sets']);
+    expect(legend).toEqual(['Low', 'Steady', 'Growing', 'Very high', 'No sets', 'You']);
     const sw = swatches(tree);
     expect(sw.map((s) => s.backgroundColor)).toEqual([
-      t.colors.textMuted, t.colors.textSecondary, t.colors.marker, t.colors.textPrimary, undefined,
+      withAlpha(t.colors.textMuted, alpha.half), t.colors.textSecondary, t.colors.marker, t.colors.textPrimary, undefined,
+      redesignTokens.color.meterMarker ?? t.colors.textSecondary,
     ]);
+    expect(sw[0].backgroundColor).not.toBe(sw[1].backgroundColor);
     expect(sw.map((s) => s.backgroundColor)).not.toContain(t.colors.error);
     expect(sw.map((s) => s.backgroundColor)).not.toContain(t.colors.warning);
     // "No sets" is a hairline, not a gap.
     expect(sw[4]).toMatchObject({ borderWidth: 1, borderColor: t.colors.border, borderStyle: 'solid' });
     expect(tree.root.findAllByType(InfoTooltip).length).toBeGreaterThan(0);
     expect(host(tree, (n) => n.props.accessible === true && String(n.props.accessibilityLabel).startsWith('Key: '))[0].props.accessibilityLabel)
-      .toBe('Key: Low, Steady, Growing, Very high, No sets');
+      .toBe('Key: Low, Steady, Growing, Very high, No sets, You, your own weekly figure on each bar');
   });
 
   test('under the colour-blind-safe palette "Maintenance to growth" and "Growth range" are different colours', () => {
@@ -472,7 +475,7 @@ describe('the volume palette and its legend', () => {
     mockPrefs = { theme: 'light' };
     const light = resolveTheme(mockPrefs);
     const tree = create(<BodyDiagramHeatmap volumeByMuscle={{}} onMuscleTap={() => {}} />);
-    expect(swatches(tree)[0].backgroundColor).toBe(light.colors.textMuted);
+    expect(swatches(tree)[0].backgroundColor).toBe(withAlpha(light.colors.textMuted, alpha.half));
     const outline = paths(tree).filter((n) => !n.props.testID)[0];
     expect(outline.props.stroke).toBe(light.colors.border);
     const container = host(tree, (n) => n.props.style && flat(n.props.style).borderRadius && flat(n.props.style).padding)[0];

@@ -7,7 +7,7 @@ import InfoTooltip from './InfoTooltip';
 import LegendRow from './LegendRow';
 import { GLOSSARY } from '../lib/coachGlossary';
 import { LOOKBACK_DAYS } from '../lib/recovery/constants';
-import { TONE, quietToneColors } from '../lib/volumeJudgement';
+import { TONE, volumeFillColors } from '../lib/volumeJudgement';
 import { VOLUME_TONE_LABELS } from '../lib/volumeBandLabels';
 
 // The body figure (register D214, build lane 1 of the Progress elevation;
@@ -298,13 +298,15 @@ function recoveryPaint(c, entry) {
 // paints (volumeJudgement.toneColors: no warning or error token; the highest
 // band is an information colour), in the words of volumeBandLabels.js.
 function volumeLegendItems(c) {
-  const tone = quietToneColors(c);
+  const tone = volumeFillColors(c);
   return [
     { key: TONE.BELOW, label: VOLUME_TONE_LABELS[TONE.BELOW], swatch: { fill: tone[TONE.BELOW] } },
     { key: TONE.BUILDING, label: VOLUME_TONE_LABELS[TONE.BUILDING], swatch: { fill: tone[TONE.BUILDING] } },
     { key: TONE.GROWTH, label: VOLUME_TONE_LABELS[TONE.GROWTH], swatch: { fill: tone[TONE.GROWTH] } },
     { key: TONE.BEYOND, label: VOLUME_TONE_LABELS[TONE.BEYOND], swatch: { fill: tone[TONE.BEYOND] } },
     { key: 'none', label: 'No sets', swatch: { outline: 'solid' } },
+    // Round 7 (LP6-003): the ink bullet on each muscle's range bar below the figure is the person's own weekly figure.
+    { key: 'you', label: 'You', spokenLabel: 'You, your own weekly figure on each bar', swatch: { fill: redesignTokens.color.meterMarker ?? c.textSecondary, shape: 'bar' } },
   ];
 }
 
@@ -576,7 +578,7 @@ export default function BodyDiagramHeatmap({
         ) : (
           <LegendRow
             items={volumeLegendItems(t.colors)}
-            columns={5}
+            spread
             trailing={<InfoTooltip text={GLOSSARY.volumeHeatmapBands} size={14} />}
           />
         )}

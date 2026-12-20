@@ -132,7 +132,7 @@ export function TextBtn({ icon, label, onPress, testID, accessibilityLabel, grow
 }
 
 /** One set as a compact cell: "Set 2", the weight, "8 reps · RIR 2" (RIR only where the row has it). */
-export function SetCell({ set, number, units = 'kg', highlighted = false, caption = null, testID, inPanel = false, kind = 'weight_reps' }) {
+export function SetCell({ set, number, units = 'kg', highlighted = false, caption = null, showCaption = true, testID, inPanel = false, kind = 'weight_reps' }) {
   const t = useTheme();
   // Non-breaking spaces keep "12 reps" and "RIR 3" whole, so a narrow cell breaks between them, not inside one.
   // A timed or distance set is read as a time or a distance (sessionSetFormat), never as a weight and a rep count
@@ -166,7 +166,7 @@ export function SetCell({ set, number, units = 'kg', highlighted = false, captio
           )}
         </Panel>
       </View>
-      {caption ? <Type role="detailSmall" style={{ marginTop: pv.space.xs }}>{caption}</Type> : null}
+      {caption && showCaption ? <Type role="detailSmall" style={{ marginTop: pv.space.xs }}>{caption}</Type> : null}
     </View>
   );
 }

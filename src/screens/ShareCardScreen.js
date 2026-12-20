@@ -46,6 +46,7 @@ import Icon, { textIconScale } from '../components/Icon';
 import ChipRow from '../components/ChipRow';
 import { selectedChoice } from '../styles/selected';
 import SectionLabel from '../components/SectionLabel';
+import SectionHeader from '../components/SectionHeader';
 import BottomSheet from '../components/BottomSheet';
 import SharePhotoFramer from '../components/SharePhotoFramer';
 import TextField from '../components/TextField';
@@ -2403,7 +2404,8 @@ export default function ShareCardScreen({ navigation, route }) {
             native image picker is available in the build. */}
         {ImagePicker && !isSticker ? (
         <View style={styles.section}>
-          <SectionLabel>Background</SectionLabel>
+          <SectionHeader title="Background" />
+          <View style={[styles.togglesCard, live.togglesCard, styles.chipPanel]}>
           {/* Four chips take two lines of two (the chip row's columns), so no word is squeezed beside its icon. */}
           <View style={styles.segmentRow}>
             <SegmentBtn
@@ -2537,6 +2539,7 @@ export default function ShareCardScreen({ navigation, route }) {
               />
             </View>
           ) : null}
+          </View>
         </View>
         ) : null}
 
@@ -2586,7 +2589,8 @@ export default function ShareCardScreen({ navigation, route }) {
             every card type. Five fit across a phone with each icon over its
             word. */}
         <View style={styles.section}>
-          <SectionLabel>Format</SectionLabel>
+          <SectionHeader title="Format" />
+          <View style={[styles.togglesCard, live.togglesCard, styles.chipPanel]}>
           {/* One wrapping group of chips, the shared selected grammar (F-347):
               "Full screen" no longer wraps inside a five-way box. Every format
               and the default stay. */}
@@ -2616,6 +2620,7 @@ export default function ShareCardScreen({ navigation, route }) {
               Your video is not used on a sticker. Switch format to bring it back.
             </Type>
           ) : null}
+          </View>
         </View>
 
         {/* Theme (founder, 2026-09-27: "different share themes (light and
@@ -2623,7 +2628,8 @@ export default function ShareCardScreen({ navigation, route }) {
             Hidden for the sticker, which draws no card ground of its own. */}
         {!isSticker ? (
         <View style={styles.section}>
-          <SectionLabel>Theme</SectionLabel>
+          <SectionHeader title="Theme" />
+          <View style={[styles.togglesCard, live.togglesCard, styles.chipPanel]}>
           <View style={styles.segmentRow}>
             <SegmentBtn
               disabled={locked}
@@ -2640,6 +2646,7 @@ export default function ShareCardScreen({ navigation, route }) {
               icon={<Icon name="sunny-outline" role="inline" scale={textIconScale(fontScale)} color={shareTheme === 'light' ? t.colors.textPrimary : t.colors.textMuted} />}
             />
           </View>
+          </View>
         </View>
         ) : null}
 
@@ -2651,7 +2658,8 @@ export default function ShareCardScreen({ navigation, route }) {
             transparent sticker. */}
         {bgPhoto && !isSticker ? (
         <View style={styles.section}>
-          <SectionLabel>Look</SectionLabel>
+          <SectionHeader title="Look" />
+          <View style={[styles.togglesCard, live.togglesCard, styles.chipPanel]}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -2706,6 +2714,7 @@ export default function ShareCardScreen({ navigation, route }) {
               </View>
             </>
           ) : null}
+          </View>
         </View>
         ) : null}
 
@@ -2715,7 +2724,7 @@ export default function ShareCardScreen({ navigation, route }) {
             than a strip of pills. */}
         {isSession && liftOptions.length > 0 && !isSticker ? (
           <View style={styles.section}>
-            <SectionLabel>{chosenLifts.length > 1 ? 'Top lifts' : 'Top lift'}</SectionLabel>
+            <SectionHeader title={chosenLifts.length > 1 ? 'Top lifts' : 'Top lift'} />
             <View style={[styles.togglesCard, live.togglesCard]}>
               <Press
                 label={liftRowLabel}
@@ -2745,7 +2754,7 @@ export default function ShareCardScreen({ navigation, route }) {
             switched on. Nothing about the week, the block or a count. */}
         {isSession && highlightOptions.length > 0 && !isSticker ? (
           <View style={styles.section}>
-            <SectionLabel>{highlightOptions.length === 1 ? 'Highlight' : 'Highlights'}</SectionLabel>
+            <SectionHeader title={highlightOptions.length === 1 ? 'Highlight' : 'Highlights'} />
             <View style={[styles.togglesCard, live.togglesCard]}>
               {highlightOptions.map((o, i) => {
                 const on = highlightKeys.includes(o.key);
@@ -2769,7 +2778,7 @@ export default function ShareCardScreen({ navigation, route }) {
             title; the same row-and-list pattern as the top lift. */}
         {!isSticker ? (
           <View style={styles.section}>
-            <SectionLabel>Quote or caption</SectionLabel>
+            <SectionHeader title="Quote or caption" />
             <View style={[styles.togglesCard, live.togglesCard]}>
               <Press
                 label={quote ? `Quote or caption: ${quote.text}${quote.by ? `, ${quote.by}` : ''}. Change` : 'Quote or caption: none. Choose one'}
@@ -2802,7 +2811,7 @@ export default function ShareCardScreen({ navigation, route }) {
         <View style={styles.section}>
           {cardType === 'pr' && prs.length > 1 ? (
             <>
-              <SectionLabel>Which PR</SectionLabel>
+              <SectionHeader title="Which PR" />
               <View style={[styles.togglesCard, live.togglesCard]}>
                 <Press
                   label={`Personal record: ${selectedPrName}. Change`}
@@ -2825,7 +2834,7 @@ export default function ShareCardScreen({ navigation, route }) {
           ) : null}
           {includeRows.length ? (
             <>
-              <SectionLabel>What to include</SectionLabel>
+              <SectionHeader title="What to include" />
               <View style={[styles.togglesCard, live.togglesCard]}>
                 {includeRows.map((r, i) => (
                   <ToggleRow key={r.label} label={r.label} value={r.value} onChange={r.onChange} last={i === includeRows.length - 1} disabled={locked} />
@@ -3403,6 +3412,8 @@ const styles = StyleSheet.create({
   togglesCard: {
     backgroundColor: colors.surface, borderRadius: radius.lg, overflow: 'hidden',
   },
+  // Design round 6 (V6-001, 2026-12-20): a group of chips is a heading over ONE filled panel, as the toggle lists below are.
+  chipPanel: { padding: spacing.lg, gap: spacing.md },
   toggleRow: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,

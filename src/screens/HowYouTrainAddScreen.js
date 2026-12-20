@@ -25,7 +25,7 @@
  * rendered as "nothing to decide"; no diagnosis vocabulary anywhere.
  * Free tier (CAP-19): registered unguarded beside HowYouTrain.
  */
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, Children, cloneElement } from 'react';
 import { View, StyleSheet, ScrollView, AccessibilityInfo, findNodeHandle } from 'react-native';
 import Switch from '../components/Switch';
 import Text from '../components/Text';
@@ -89,6 +89,19 @@ const SIDE_HELP = 'If it is one side, Volyume can still include movements you ca
 const failSafeSentence = (n) => (n === 1
   ? 'One of your sessions would be left with nothing to do, so Volyume keeps it as it is rather than serve an empty session.'
   : `${n} of your sessions would be left with nothing to do, so Volyume keeps them as they are rather than serve empty sessions.`);
+
+// Design round 6 (018, 2026-12-20): a step's choices are hairline rows of ONE filled panel, the chosen row in the standard
+// chosen-row style, not a stack of outlined cards.
+function OptionList({ children }) {
+  const rows = Children.toArray(children).filter(Boolean);
+  if (!rows.length) return null;
+  return (
+    <Card padding="lg" style={listStyles.panel}>
+      {rows.map((row, i) => cloneElement(row, { inPanel: true, first: i === 0 }))}
+    </Card>
+  );
+}
+const listStyles = StyleSheet.create({ panel: { paddingVertical: spacing.xs } });
 
 export default function HowYouTrainAddScreen() {
   const t = useTheme();
@@ -597,15 +610,15 @@ export default function HowYouTrainAddScreen() {
           <Text style={[styles.help, { color: t.colors.textSecondary }]}>{helpFor(step, draft, plan)}</Text>
         ) : null}
 
-        {step === ADD_STEP.WHAT ? KIND_OPTIONS.map((k) => (
+        {step === ADD_STEP.WHAT ? <OptionList>{KIND_OPTIONS.map((k) => (
           <OptionCard key={k.kind} icon={k.icon} label={k.label} detail={k.detail} active={draft.kind === k.kind}
             onPress={() => { haptics.selection(); setDraft((d) => ({ ...d, kind: k.kind, axes: [], families: [], exercises: [], side: null, role: k.kind === ADD_KIND.ALLOW ? CONSTRAINT_ROLE.BASELINE : (d.role === CONSTRAINT_ROLE.BASELINE && d.kind === ADD_KIND.ALLOW ? null : d.role) })); }} />
-        )) : null}
+        ))}</OptionList> : null}
 
-        {step === ADD_STEP.WHICH && draft.kind === ADD_KIND.DEMAND ? DEMAND_AXES.map((a) => (
+        {step === ADD_STEP.WHICH && draft.kind === ADD_KIND.DEMAND ? <OptionList>{DEMAND_AXES.map((a) => (
           <OptionCard key={a.id} icon={AXIS_ICONS[a.id] ?? 'body-outline'} label={a.label} active={draft.axes.includes(a.id)}
             accessibilityRole="checkbox" onPress={() => { haptics.selection(); toggleIn('axes', a.id); }} />
-        )) : null}
+        ))}</OptionList> : null}
 
         {step === ADD_STEP.WHICH && draft.kind === ADD_KIND.FAMILY ? (
           <>
@@ -613,10 +626,10 @@ export default function HowYouTrainAddScreen() {
               <TextField value={familyQuery} onChangeText={setFamilyQuery} placeholder="e.g. squat" accessibilityLabel="Find a movement pattern" autoCorrect={false}
                 leading={<Ionicons name="search-outline" size={iconSize.md} color={t.colors.textMuted} />} />
             </View>
-            {familyShown.map((key) => (
+            <OptionList>{familyShown.map((key) => (
               <OptionCard key={key} icon="repeat-outline" label={familyLabel(key)} active={draft.families.includes(key)}
                 accessibilityRole="checkbox" onPress={() => { haptics.selection(); toggleIn('families', key); }} />
-            ))}
+            ))}</OptionList>
             {!familyShown.length ? <Text style={[styles.help, { color: t.colors.textMuted }]}>Nothing matches that. Try a different word.</Text> : null}
           </>
         ) : null}
@@ -627,6 +640,7 @@ export default function HowYouTrainAddScreen() {
               <TextField value={exerciseQuery} onChangeText={setExerciseQuery} placeholder="Search exercises" accessibilityLabel="Search exercises" autoCorrect={false}
                 leading={<Ionicons name="search-outline" size={iconSize.md} color={t.colors.textMuted} />} />
             </View>
+            <OptionList>
             {draft.exercises.map((ex) => (
               <OptionCard key={ex.id} icon="barbell-outline" label={ex.name} detail="Chosen" active accessibilityRole="checkbox"
                 onPress={() => { haptics.selection(); toggleExercise(ex); }} />
@@ -635,6 +649,7 @@ export default function HowYouTrainAddScreen() {
               <OptionCard key={ex.id} icon="barbell-outline" label={ex.name} active={false} accessibilityRole="checkbox"
                 onPress={() => { haptics.selection(); toggleExercise(ex); }} />
             ))}
+            </OptionList>
             {exerciseQuery.trim().length >= 2 && !exerciseMatches.length && !draft.exercises.length
               ? <Text style={[styles.help, { color: t.colors.textMuted }]}>Nothing matches that. Try a different word.</Text> : null}
           </>
@@ -660,34 +675,34 @@ export default function HowYouTrainAddScreen() {
 
         {step === ADD_STEP.SIDE ? (() => {
           const sq = sideQuestion(draft);
-          return [
+          return <OptionList>{[
             { v: LATERALITY.LEFT, label: sq.left, icon: 'arrow-back-outline' },
             { v: LATERALITY.RIGHT, label: sq.right, icon: 'arrow-forward-outline' },
             { v: 'both', label: sq.both, icon: 'swap-horizontal-outline' },
           ].map((o) => (
             <OptionCard key={o.v} icon={o.icon} label={o.label} active={draft.side === o.v}
               onPress={() => { haptics.selection(); setDraft((d) => ({ ...d, side: o.v })); }} />
-          ));
+          ))}</OptionList>;
         })() : null}
 
-        {step === ADD_STEP.WHEN ? ROLE_OPTIONS.map((r) => {
+        {step === ADD_STEP.WHEN ? <OptionList>{ROLE_OPTIONS.map((r) => {
           const suggested = draft.from?.kind === 'injury' ? CONSTRAINT_ROLE.EPISODE : draft.from?.kind === 'long_term' ? CONSTRAINT_ROLE.BASELINE : null;
           const detail = suggested === r.role ? `Suggested for ${draft.from.name}. ${r.detail}` : r.detail;
           return (
             <OptionCard key={r.role} icon={r.icon} label={r.label} detail={detail} active={draft.role === r.role}
               onPress={() => { haptics.selection(); setDraft((d) => ({ ...d, role: r.role })); }} />
           );
-        }) : null}
+        })}</OptionList> : null}
 
-        {step === ADD_STEP.SINCE ? START_CHOICES.map((c) => (
+        {step === ADD_STEP.SINCE ? <OptionList>{START_CHOICES.map((c) => (
           <OptionCard key={c.key} icon="calendar-outline" label={c.label} active={draft.startDays === c.days}
             onPress={() => { haptics.selection(); setDraft((d) => ({ ...d, startDays: c.days })); }} />
-        )) : null}
+        ))}</OptionList> : null}
 
-        {step === ADD_STEP.UNTIL ? END_CHOICES.map((c) => (
+        {step === ADD_STEP.UNTIL ? <OptionList>{END_CHOICES.map((c) => (
           <OptionCard key={c.key} icon={c.days == null ? 'infinite-outline' : 'time-outline'} label={c.label} detail={c.detail} active={draft.endDays === c.days}
             onPress={() => { haptics.selection(); setDraft((d) => ({ ...d, endDays: c.days })); }} />
-        )) : null}
+        ))}</OptionList> : null}
 
         {step === ADD_STEP.CHECK ? (
           <>

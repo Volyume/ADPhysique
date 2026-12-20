@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Platform, StyleSheet } from 'react-native';
 import Switch from '../components/Switch';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useShallow } from 'zustand/react/shallow';
@@ -129,7 +129,6 @@ export default function SettingsWorkoutScreen() {
   const live = useSettingsStyles();
   const stackedText = useStackAtLargeText();
   // Design round 5 (V5-003): the stepper ends on the row's right edge beside its words; at 360 it drops under them, still right-aligned.
-  const narrowScreen = useWindowDimensions().width < 400;
   // The stepper is drawn as a box (the panel's own outline colour), so its right edge is visibly the switches' right edge.
   const stepperBox = { borderWidth: StyleSheet.hairlineWidth, borderColor: t.colors.border };
   const navigation = useNavigation();
@@ -160,8 +159,7 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="barbell-outline"
           label="Bar weight"
-          stackControl={narrowScreen}
-          sub="The empty bar on your barbell lifts. Warm-ups and plates count it."
+          sub="The empty bar. Warm-ups and plates count it."
           showArrow={false}
           rightElement={
             barLb ? (
@@ -209,8 +207,7 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="time-outline"
           label="Default rest timer"
-          stackControl={narrowScreen}
-          sub="For exercises without a prescribed rest."
+          sub="When an exercise sets no rest."
           showArrow={false}
           rightElement={
             <NumericStepper

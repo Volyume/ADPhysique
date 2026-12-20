@@ -105,7 +105,8 @@ describe('one record signal, no rest caption, one short settings copy (defects 7
 
   test('the approved short Workout settings copy, none of the long sentences', () => {
     expect(SETTINGS).toContain('Your preferred workout duration. Plans and suggestions adapt to this.');
-    expect(SETTINGS).toContain('For exercises without a prescribed rest.');
+    // Re-pinned 2026-12-20 (design round 6, V6-009): shortened so the stepper stays on the row's line at 360 as at 412.
+    expect(SETTINGS).toContain('When an exercise sets no rest.');
     expect(SETTINGS).toContain('Starts after a set is logged.');
     expect(SETTINGS).toContain('Show the large countdown automatically.');
     expect(SETTINGS).toContain('Sound and vibration when rest ends.');

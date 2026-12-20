@@ -49,7 +49,8 @@ describe('no hard-coded colour or font size in the changed components', () => {
 
   test('the chart reads its label size from the design role, and the only legacy size is 9', () => {
     const src = code(read('components/VolyumeChart.js'));
-    expect(src).toMatch(/const labelSize = design \? redesignTokens\.text\.axisLabel\.fontSize : LEGACY_LABEL_SIZE;/);
+    // Re-pinned 2026-12-20 (round 7, LQ6-005): the role's size times the phone's text scale up to 1.3 (`axisScale`), still no digit of its own.
+    expect(src).toMatch(/const labelSize = design \? Math\.round\(redesignTokens\.text\.axisLabel\.fontSize \* axisScale\) : LEGACY_LABEL_SIZE;/);
     expect(src).toMatch(/const LEGACY_LABEL_SIZE = 9;/);
     // No other constant in the chart carries a size of its own.
     expect(src.match(/\b[A-Z_]*(SIZE|LABEL)[A-Z_]*\s*=\s*\d+/g)).toEqual(['LEGACY_LABEL_SIZE = 9']);

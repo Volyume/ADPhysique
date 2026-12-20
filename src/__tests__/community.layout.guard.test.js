@@ -118,7 +118,8 @@ describe('the Hub band sections (approved layout, LOC-871)', () => {
     const band = code(read('src/components/community/Band.js'));
     // The default Band stays flat. The only surface it can draw is the opt-in `panel` branch (the Settings panel,
     // owner order 19 Dec 2026): take that branch out and nothing is left that fills, rounds or borders a band.
-    const panelAt = band.indexOf('if (panel) {');
+    // Re-pinned 2026-12-20 (design round 6, V6-001): the `form` panel of a field group shares the branch, so it reads `asPanel`.
+    const panelAt = band.indexOf('if (asPanel) {');
     expect(panelAt).toBeGreaterThan(-1);
     const panelEnd = band.indexOf('\n  }\n', panelAt);
     expect(panelEnd).toBeGreaterThan(panelAt);

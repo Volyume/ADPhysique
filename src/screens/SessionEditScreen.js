@@ -34,6 +34,8 @@ import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
+import SectionHeader from '../components/SectionHeader';
+import Card from '../components/Card';
 import SectionLabel from '../components/SectionLabel';
 import PeekMenu from '../components/PeekMenu';
 import PhotoDatePicker from '../components/PhotoDatePicker';
@@ -292,6 +294,10 @@ export default function SessionEditScreen({ navigation, route }) {
   } else {
     body = (
       <View style={styles.stack}>
+        {/* Design round 6 (V6-001, 2026-12-20): the date and the length are one heading over ONE filled panel, and the note the same. */}
+        <View style={styles.formGroup}>
+        <SectionHeader title="Session" />
+        <Card style={styles.formPanel}>
         <Press label={`Date, ${format(startedAt, 'EEEE d MMMM yyyy')}. Change`} onPress={() => setDateOpen(true)} style={[styles.row, line]}>
           <Type role="label">Date</Type>
           <View style={styles.rowEnd}>
@@ -309,6 +315,8 @@ export default function SessionEditScreen({ navigation, route }) {
           placeholder="Minutes"
           accessibilityLabel="Workout length in minutes"
         />
+        </Card>
+        </View>
 
         {groups.map((g) => {
           const f = fieldsFor(g.exerciseType, units);
@@ -386,14 +394,18 @@ export default function SessionEditScreen({ navigation, route }) {
 
         <Button title="Add an exercise" variant="secondary" onPress={() => setPickerOpen(true)} />
 
-        <TextField
-          label="Session note"
-          value={notes}
-          onChangeText={setNotes}
-          multiline
-          placeholder="How it went"
-          accessibilityLabel="Session note"
-        />
+        <View style={styles.formGroup}>
+          <SectionHeader title="Session note" />
+          <Card style={styles.formPanel}>
+            <TextField
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+              placeholder="How it went"
+              accessibilityLabel="Session note"
+            />
+          </Card>
+        </View>
       </View>
     );
   }
@@ -442,6 +454,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { paddingTop: S.md, paddingBottom: S.xl },
   stack: { gap: S.lg },
+  formGroup: { gap: S.sm },
+  formPanel: { gap: S.md },
   row: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: touchTarget.minimum, borderBottomWidth: StyleSheet.hairlineWidth,

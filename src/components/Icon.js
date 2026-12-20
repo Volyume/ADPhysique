@@ -77,9 +77,12 @@ const PRIMITIVES = { path: Path, rect: Rect, circle: Circle };
 /**
  * `scale` multiplies the role size (default 1) for a glyph that sits beside text and must grow with it
  * (`textIconScale(fontScale)`); no caller that omits it changes.
- * @param {{ name: string, role?: 'inline'|'row'|'control'|'feature', color?: string, label?: string, scale?: number }} props
+ * `tight` (round 7, Q-005, LQ6-007): draw the glyph's ink across the whole box (a 14-unit window on the 24 grid) instead of the
+ * kit's padded 24 grid, so a dismiss cross at large text is 28 to 32 px of ink, not 16 inside a 32 box. Only the `close` cross
+ * has a tight window; any other name ignores it. A caller passes it only at large text, so normal text is exactly as before.
+ * @param {{ name: string, role?: 'inline'|'row'|'control'|'feature', color?: string, label?: string, scale?: number, tight?: boolean }} props
  */
-export default function Icon({ name, role = 'row', color, label, scale = 1 }) {
+export default function Icon({ name, role = 'row', color, label, scale = 1, tight = false }) {
   const t = useTheme();
   const size = Math.round((ICON_ROLES[role] || ICON_ROLES.row) * (scale > 0 ? scale : 1));
   const ink = color || t.colors.textPrimary;
@@ -91,7 +94,7 @@ export default function Icon({ name, role = 'row', color, label, scale = 1 }) {
     return <Ionicons name={name} size={size} color={ink} {...a11y} />;
   }
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" {...a11y}>
+    <Svg width={size} height={size} viewBox={tight && name === 'close' ? '5 5 14 14' : '0 0 24 24'} fill="none" stroke={ink} strokeWidth={tight && name === 'close' ? 1.0 : 1.7} strokeLinecap="round" strokeLinejoin="round" {...a11y}>
       {shapes.map(([tag, { fill, noStroke, ...rest }], i) => {
         const Shape = PRIMITIVES[tag];
         return <Shape key={`${name}-${i}`} {...rest} {...(fill ? { fill: ink } : {})} {...(noStroke ? { stroke: 'none' } : {})} />;

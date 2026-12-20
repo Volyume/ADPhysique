@@ -33,6 +33,7 @@ import {
   BAND, ROLE, volumeBand, formatSets, normaliseRole,
 } from './plan/bands';
 import { WEEKLY_BANDS } from './plan/science';
+import { withAlpha, alpha } from '../styles/theme';
 import { muscleDisplayName } from './algorithms';
 import { muscleVerb } from './recovery/nextWorkoutRecommendation';
 import { VOLUME_BAND_LABELS, VOLUME_TONE_LABELS } from './volumeBandLabels';
@@ -127,6 +128,16 @@ export function quietToneColors(c) {
     [TONE.GROWTH]: c.marker,
     [TONE.BEYOND]: c.textPrimary,
   };
+}
+
+/**
+ * Round 7 (LQ6-002, 2026-12-20): the heat map's FILL palette. In the redesign `textSecondary` and `textMuted` are one ink, so
+ * "Low" and "Steady" painted the same grey on the figure and in its key. Low takes the faintest ink (half strength, as the
+ * order-not-hue rule above intends); the other three tones are `quietToneColors` unchanged. Used by the figure, its key and the
+ * row dots (never for text: a half-strength ink is not a text colour).
+ */
+export function volumeFillColors(c) {
+  return { ...quietToneColors(c), [TONE.BELOW]: withAlpha(c.textMuted, alpha.half) };
 }
 
 const setsWord = (n) => (n === 1 ? 'set' : 'sets');

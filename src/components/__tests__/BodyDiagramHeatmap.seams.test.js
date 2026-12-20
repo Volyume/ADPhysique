@@ -18,7 +18,8 @@
  */
 import { create } from 'react-test-renderer';
 import { resolveTheme } from '../../styles/theme';
-import { quietToneColors as toneColors, TONE } from '../../lib/volumeJudgement';
+// Re-pinned 2026-12-20 (round 7, LQ6-002): the heat map's fill palette is `volumeFillColors` (Low at half-strength ink, so Low and Steady differ).
+import { volumeFillColors as toneColors, TONE } from '../../lib/volumeJudgement';
 import { VOLUME_TONE_LABELS } from '../../lib/volumeBandLabels';
 import { LOOKBACK_DAYS } from '../../lib/recovery/constants';
 

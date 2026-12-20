@@ -786,8 +786,26 @@ export default function AddCustomFoodScreen({ navigation, route }) {
         </View>
         <View style={[styles.row, largeText && styles.rowLarge]}>
           <NumField label="Salt (optional)" shown="Salt" value={salt} onChange={setSalt} suffix="g" error={errSalt} />
-          {largeText ? null : <View style={styles.numField} />}
         </View>
+        {/* Design round 6 (V6-002, 2026-12-20): Salt is full width (no orphan half cell) and the optional
+            vitamins row is the last row of this panel, not a loose row on the page. */}
+        <CollapsibleSection
+          title="Vitamins and minerals (optional)"
+          open={microsOpen}
+          onToggle={() => setMicrosOpen((v) => !v)}
+          inPanel
+        >
+          {MICRONUTRIENTS.map((n) => (
+            <NumField
+              key={n.key}
+              label={n.label}
+              value={microInputs[n.key] ?? ''}
+              onChange={(v) => setMicroValue(n.key, v)}
+              suffix={n.unit}
+              error={microErrors[n.key]}
+            />
+          ))}
+        </CollapsibleSection>
         </Card>
 
         <SectionHeader title="Portions" style={styles.sectionHead} />
@@ -853,29 +871,6 @@ export default function AddCustomFoodScreen({ navigation, route }) {
             </Card>
           </>
         )}
-
-        {/* MN-1 (audit §15 item 2): fully optional per-100g vitamin/mineral
-            entry. Collapsed by default so the common case (just the macros
-            above) stays exactly as short as it always was; nothing here is
-            required to save. */}
-        <View style={styles.microsWrap}>
-          <CollapsibleSection
-            title="Vitamins and minerals (optional)"
-            open={microsOpen}
-            onToggle={() => setMicrosOpen((v) => !v)}
-          >
-            {MICRONUTRIENTS.map((n) => (
-              <NumField
-                key={n.key}
-                label={n.label}
-                value={microInputs[n.key] ?? ''}
-                onChange={(v) => setMicroValue(n.key, v)}
-                suffix={n.unit}
-                error={microErrors[n.key]}
-              />
-            ))}
-          </CollapsibleSection>
-        </View>
 
         <Button
           title={isEditMode ? 'Save changes' : (savedFood ? 'Add to diary' : (isRecipePick ? 'Save and add to recipe' : 'Save and add to diary'))}
@@ -1105,7 +1100,6 @@ const styles = StyleSheet.create({
   sectionHead: { marginTop: spacing.xl, marginBottom: spacing.md },
   panel: { gap: spacing.md },
   sectionLabelSpacing: { marginTop: spacing.lg, marginBottom: spacing.sm },
-  microsWrap: { marginTop: spacing.lg },
   field: { marginBottom: 0 },
   numField: { flex: 1 },
   numFieldStacked: { flex: 0, alignSelf: 'stretch' },

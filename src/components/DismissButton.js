@@ -34,7 +34,7 @@ export default function DismissButton({ onPress, label = 'Dismiss', box = false,
       hitSlop={box ? undefined : hitSlopFor(Math.round(redesignTokens.iconRole.inline * glyph))}
       style={[box ? styles.box : styles.inline, style]}
     >
-      <Icon name="close" role={box ? 'control' : 'inline'} scale={glyph} color={t.colors.textMuted} />
+      <Icon name="close" role={box ? 'control' : 'inline'} scale={glyph} tight={glyph > 1} color={t.colors.textMuted} />
     </PressableCard>
   );
 }

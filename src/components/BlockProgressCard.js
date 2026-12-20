@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
+import Press from './Press';
 import Text from './Text';
 import { colors, fontScaleCaps, spacing, radius, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -39,6 +41,9 @@ import { plural } from '../lib/displayFormat';
  *                      "button", a hint that it opens the volume-by-muscle
  *                      heatmap) instead of a plain View.
  */
+// The fewest muscle rows shown while the rest are folded away.
+const MIN_ROWS = 6;
+
 export default function BlockProgressCard({ blockProgress, currentMesoWeek, planWeek = null, onPress }) {
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
@@ -46,6 +51,9 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   const t = useTheme();
   const live = buildLiveStyles(t);
   const stack = useStackAtLargeText();
+  // Design round 6 (V6-004 / V5-011, 2026-12-20): the muscles with sets done lead, the rest sit behind a last row, so a
+  // week with six muscles worked is six rows and not seventeen. At least MIN_ROWS show so an empty week is not blank.
+  const [showAll, setShowAll] = useState(false);
   if (!blockProgress || blockProgress.length === 0) return null;
 
   const finishedText = currentMesoWeek?.awaitingDecision ? 'Block finished' : null;
@@ -74,11 +82,17 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
     </View>
   );
 
+  const withSets = blockProgress.filter((p) => p.actual > 0);
+  const ordered = [...withSets, ...blockProgress.filter((p) => !(p.actual > 0))];
+  const shownCount = Math.max(withSets.length, MIN_ROWS);
+  const visibleRows = showAll || ordered.length <= shownCount ? ordered : ordered.slice(0, shownCount);
+  const hiddenCount = ordered.length - visibleRows.length;
+
   const cardContent = (
     <>
       {sessionsText ? <Text style={[styles.finished, live.finished]} testID="block-progress-sessions">{sessionsText}</Text> : null}
       {finishedText ? <Text style={[styles.finished, live.finished]}>{finishedText}</Text> : null}
-      {blockProgress.map(p => {
+      {visibleRows.map(p => {
         const pct = p.planned > 0 ? Math.min(1, p.actual / p.planned) : 0;
         return (
           <View
@@ -111,6 +125,16 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
           </View>
         );
       })}
+      {hiddenCount > 0 || showAll ? (
+        <Press
+          label={showAll ? 'Show fewer muscles' : 'Show all muscles'}
+          onPress={() => setShowAll((v) => !v)}
+          accessibilityState={{ expanded: showAll }}
+          style={styles.showAll}
+        >
+          <Text style={[styles.showAllText, live.showAllText]}>{showAll ? 'Show fewer muscles' : 'Show all muscles'}</Text>
+        </Press>
+      ) : null}
     </>
   );
 
@@ -174,11 +198,15 @@ const styles = StyleSheet.create({
     ...type.bodySm,
     color: colors.textMuted,
   },
+  // Design round 6 (V6-004): 13 type on a row at least 28 tall, so the rows read and are not a ruled table.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    minHeight: 28,
   },
+  showAll: { minHeight: 48, justifyContent: 'center', alignItems: 'flex-start' },
+  showAllText: { ...type.label, color: colors.textSecondary },
   rowStacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs },
   rowHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
   muscleStacked: { flex: 1, minWidth: 0 },
@@ -223,5 +251,6 @@ function buildLiveStyles(t) {
     barBg: { backgroundColor: t.colors.surface2 },
     barFill: { backgroundColor: t.colors.textSecondary },
     sets: { ...t.type.num('bodySm'), color: t.colors.textMuted },
+    showAllText: { ...t.type.label, color: t.colors.textSecondary },
   };
 }

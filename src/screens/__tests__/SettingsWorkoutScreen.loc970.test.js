@@ -131,8 +131,10 @@ describe('default rest timer: the stepper is at the right at normal text and und
 
   test('normal text: a row with the compact stepper beside its words', async () => {
     const tree = await mount({ fontScale: 1 });
-    // Re-pinned 19 Dec 2026 (design audit r13 V-107): the stepper sits UNDER its words at every size (no wrapped label at 360); it stays compact.
-    expect(flat(rowOf(tree).props.style).flexDirection).toBe('column');
+    // Re-pinned 19 Dec 2026 (design audit r13 V-107): the stepper sat UNDER its words at every size.
+    // Re-pinned again 2026-12-20 (design round 6, V6-009): the helper line is shorter, so the stepper stays on the label's row
+    // at 360 as at 412, one anatomy at both widths; it stays compact.
+    expect(flat(rowOf(tree).props.style).flexDirection).toBe('row');
     expect(stepper(tree).props.size).toBe('compact');
   });
 

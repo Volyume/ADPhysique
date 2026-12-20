@@ -331,7 +331,8 @@ describe('the volume path is unchanged when recoveryByMuscle is absent (regressi
   test('the volume legend and its tooltip are present, with no recovery wording', () => {
     const tree = render({ volumeByMuscle: VOLUME_BY_MUSCLE });
     // RE-PINNED under D219 lane A5 (design 5.3): the legend names the four tones of the one judgement.
-    expect(legendTexts(tree)).toEqual(['Low', 'Steady', 'Growing', 'Very high', 'No sets']);
+    // Re-pinned 2026-12-20 (round 7, LP6-003): a sixth entry, "You", names the ink bullet on each range bar.
+    expect(legendTexts(tree)).toEqual(['Low', 'Steady', 'Growing', 'Very high', 'No sets', 'You']);
     expect(tree.root.findAllByType(InfoTooltip).length).toBeGreaterThan(0);
     const all = host(tree, () => true).map((n) => [].concat(n.props.children).filter((c) => typeof c === 'string').join('')).join('|');
     ['More to recover', 'Recovered', 'No session in 14 days', 'No recent session'].forEach((w) => expect(all).not.toContain(w));

@@ -33,10 +33,21 @@ const CROSS_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
  * PromptCard, so it stays beside the words at every text size (it fell to a line of its own at 2.0x, under a
  * caption it no longer squeezes). The words wrap beside it; neither is cut.
  */
-export default function HintCaption({ text, onDismiss, style, crossless = false }) {
+export default function HintCaption({ text, onDismiss, style, crossless = false, footnote = false }) {
   const side = usePageSide();
   const t = useTheme();
   const glyph = useGlyphScale();
+  if (footnote) {
+    // Design round 6 (V6-013, 2026-12-20): a footnote under a panel is the same caption with nothing to put away: no cross,
+    // no "Got it" press, just the words in the reading `sub` role.
+    return (
+      <View style={[styles.row, { paddingHorizontal: side }, style]}>
+        <View style={styles.words}>
+          <Type role="sub" tone="muted">{text}</Type>
+        </View>
+      </View>
+    );
+  }
   if (crossless) {
     // Design round 2 (2026-12-19, V-052): a hint inside a data card carries no stray cross; tapping the words puts it away.
     return (
@@ -61,7 +72,7 @@ export default function HintCaption({ text, onDismiss, style, crossless = false 
           hitSlop={CROSS_SLOP}
           style={styles.cross}
         >
-          <Icon name="close" role="inline" scale={glyph} color={t.colors.textMuted} />
+          <Icon name="close" role="inline" scale={glyph} tight={glyph > 1} color={t.colors.textMuted} />
         </Press>
       </View>
     </View>

@@ -12,7 +12,7 @@
  * form section: its fields and hints, a `spacing.sm` rhythm. `BandLine` is the
  * section-empty state: one muted line with at most one text action beneath it.
  *
- * Props (Band): children, style, panel (the surface panel of rows). Props (BandBody): children, style.
+ * Props (Band): children, style, panel (the surface panel of rows), form (the panel of a field group). Props (BandBody): children, style.
  * Props (BandLine): text, action { label, onPress, accessibilityLabel? }.
  */
 import { View, StyleSheet } from 'react-native';
@@ -32,16 +32,19 @@ function useGutter() {
   return inPage ? 0 : t.screenPadding;
 }
 
-export default function Band({ children, style, panel = false }) {
+// `form` (design round 6, V6-001, 2026-12-20): the panel a labelled field group sits in. Same fill, radius and 16 inset as
+// `panel`, plus the 16 above and below, so the fields do not touch the edge. The group's heading sits ABOVE it.
+export default function Band({ children, style, panel = false, form = false }) {
+  const asPanel = panel || form;
   const gutter = useGutter();
   const t = useTheme();
-  if (panel) {
+  if (asPanel) {
     // The Settings panel: `surface` fill, the panel radius, rows clipped to it (owner order 19 Dec 2026). Design audit
     // 2026-12-19 (#2): the panel pays the kit's inner inset (16) itself, as NavGroup does, so every row inside it
     // (EntryRow, PersonRow, CohortRow, GroupRow) starts on the same edge and the hairlines stop at the inset.
     return (
       <PanelContext.Provider value>
-        <View style={[{ marginHorizontal: gutter, backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel }, styles.panel, style]}>{children}</View>
+        <View style={[{ marginHorizontal: gutter, backgroundColor: t.colors.surface, borderRadius: redesignTokens.round.panel }, styles.panel, form && styles.formPanel, style]}>{children}</View>
       </PanelContext.Provider>
     );
   }
@@ -81,6 +84,7 @@ export function BandLine({ text, action }) {
 
 const styles = StyleSheet.create({
   panel: { overflow: 'hidden', paddingHorizontal: redesignTokens.space.lg },
+  formPanel: { paddingVertical: redesignTokens.space.lg },
   gap: { height: spacing.lg },
   // Design audit 2026-12-19 (#79): no foot padding; the BandGap alone is the space to the next section (it read 60-80).
   body: { gap: spacing.sm },

@@ -28,7 +28,7 @@ import ComposerInput from './ComposerInput';
 import useTheme from '../../hooks/useTheme';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { PageSideContext } from '../Page';
-import { spacing } from '../../styles/theme';
+import { spacing, radius } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import { MESSAGE_MAX } from '../../lib/community';
 
@@ -85,10 +85,12 @@ export default function MessageComposer({
       </View>
       {/* sweep-allow disabled-no-reason: Send is dimmed while the field above it is empty, which is the reason, in view */}
       {/* Design audit 2026-12-19 (#82): Send is the field's height (48), not a 36 px compact beside a 50 px well. */}
-      {/* Design round 4 (2026-12-20, X-038): an empty field and its Send are both outlines (Send was a grey filled block beside
-          an outlined well); once there is something to send, Send is the one filled button. */}
+      {/* Design round 6 (V6-008 / X-038, 2026-12-20): the field and Send read as one control: Send is the kit primary button at the
+          field's height (48) and corner (the well's radius), with the kit's own disabled treatment while the field is empty,
+          where round 4 swapped it between an outline and a fill. */}
       <Button
-        variant={trimmed ? 'primary' : 'secondary'}
+        variant="primary"
+
         title="Send"
         fullWidth={false}
         style={[styles.send, large && styles.sendLarge]}
@@ -110,7 +112,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   field: { flex: 1, gap: spacing.xxs },
-  send: { minHeight: touchTarget.minimum },
+  send: { minHeight: touchTarget.minimum, borderRadius: radius.md },
   // Round 5 (LQ-003, Q-008): at large text Send stretches to the field's height, so the pair is one block, not a 65 dp
   // button beside a 97 dp well.
   sendLarge: { minHeight: 56, alignSelf: 'stretch' },

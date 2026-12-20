@@ -900,8 +900,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.lg,
   },
+  // Design round 6 (V6-012, 2026-12-20): the card is as tall as its content. Nothing is revealed late in it (the only motion on
+  // the screen is the pip), so a full-height card was static empty space under a title and a date.
   card: {
-    flex: 1,
     // F-244: the content starts at the top of the card. It used to be centred in
     // a minHeight 100% card, which left half the screen empty above and below.
     paddingHorizontal: spacing.xl,

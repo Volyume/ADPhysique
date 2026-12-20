@@ -18,6 +18,8 @@ import FieldLabel from '../components/FieldLabel';
 import Press from '../components/Press';
 import SegmentedControl from '../components/SegmentedControl';
 import TextField from '../components/TextField';
+import SectionHeader from '../components/SectionHeader';
+import Card from '../components/Card';
 import BottomSheet from '../components/BottomSheet';
 import InfoTooltip from '../components/InfoTooltip';
 import DragReorderList from '../components/DragReorderList';
@@ -1140,6 +1142,10 @@ export default function ManualBuilderScreen({ navigation, route }) {
             contentContainerStyle={[styles.page1Content, { paddingHorizontal: t.screenPadding }]}
             keyboardShouldPersistTaps="handled"
           >
+            {/* Design round 6 (V6-001, 2026-12-20): name, goal and days are one heading over ONE filled panel, as New food draws its fields. */}
+            <View style={styles.section}>
+            <SectionHeader title="Your plan" />
+            <Card style={styles.panel}>
             {/* Plan name */}
             <View style={styles.section}>
               <TextField
@@ -1180,6 +1186,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
                   This creates {daysPerWeek} empty days. You can add or remove days later.
                 </Type>
               ) : null}
+            </View>
+            </Card>
             </View>
 
             <Button variant="emphatic"
@@ -1661,6 +1669,7 @@ const styles = StyleSheet.create({
   },
   // The page spaces its fields with the column gap, so the shared Dropdown's own bottom margin is dropped here,
   // and a label sits the same distance over its control as TextField's and Dropdown's do.
+  panel: { gap: spacing.lg },
   fieldNoMargin: { marginBottom: 0 },
   fieldLabelGap: { gap: spacing.sm },
   label: {

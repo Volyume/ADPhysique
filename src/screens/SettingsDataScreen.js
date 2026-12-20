@@ -1,4 +1,3 @@
-import Type from '../components/Type';
 import { useState, useCallback } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet } from 'react-native';
@@ -23,6 +22,7 @@ import { withAlpha, alpha, colors, radius, spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import Chip from '../components/Chip';
+import HintCaption from '../components/HintCaption';
 import SettingsChoice from '../components/SettingsChoice';
 import ImportHistorySheet from '../components/food/ImportHistorySheet';
 import {
@@ -531,11 +531,13 @@ export default function SettingsDataScreen({ navigation }) {
           // Wave 4 review, item 10b: MyFitnessPal emails a zip, which the
           // picker cannot open, so the row says what to do first. Cronometer's
           // servings export is a plain CSV.
-          sub="From MyFitnessPal or Cronometer. Unzip MyFitnessPal files first."
+          sub="From MyFitnessPal or Cronometer"
           onPress={importing ? null : handleImportFood}
           showArrow={!importing}
         />
       </View>
+      {/* Design round 6 (V6-013): the Import row is two lines; the unzip step it carried is the panel's footnote. */}
+      <HintCaption footnote style={localStyles.footnote} text="Unzip MyFitnessPal files first. Cronometer's servings export is a plain CSV." />
       <SectionHeader title="Backup" />
       <View style={[styles.section, live.section]}>
         <SettingRow
@@ -558,9 +560,12 @@ export default function SettingsDataScreen({ navigation }) {
         />
       </View>
       {/* Design round 4 (2026-12-20, Z-021): the note about backups is a footnote under the Backup panel, not a five-line last row inside it. */}
-      <Type role="detail" tone="muted" style={localStyles.backupNote}>
-        Export your workout sets, back up your data with your photos and videos to a folder you choose, or restore an earlier copy any time. Photo image files stay on this device unless you share or export them yourself.
-      </Type>
+      {/* Design round 6 (V6-013): a HintCaption directly under its panel, the 8 gap, not a loose paragraph between sections. */}
+      <HintCaption
+        footnote
+        style={localStyles.footnote}
+        text="Export your workout sets, back up your data with your photos and videos to a folder you choose, or restore an earlier copy any time. Photo image files stay on this device unless you share or export them yourself."
+      />
       <SectionHeader title="Export" />
       <View style={[styles.section, live.section]}>
         <SettingRow
@@ -660,7 +665,7 @@ export default function SettingsDataScreen({ navigation }) {
 // pattern (a title and a sub above one segment of chips). Frozen styles here,
 // live colour and type mirrors built in the component from the live theme.
 const localStyles = StyleSheet.create({
-  backupNote: { paddingTop: spacing.sm },
+  footnote: { paddingTop: spacing.sm, paddingHorizontal: 0 },
   // Design audit 2026-12-19 (round 2): four chips in one row were 78 wide, so the chosen one's tick broke "7 days"
   // and "Until deleted" onto two lines; they sit two to a line, equal widths, at the chip row's 8 gap.
   segment: {

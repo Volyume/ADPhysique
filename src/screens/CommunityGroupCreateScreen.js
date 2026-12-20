@@ -89,8 +89,9 @@ export default function CommunityGroupCreateScreen({ navigation, route }) {
             copy under the title (F-436), as the approved frame draws it. */}
         {!editing ? <Type role="sub" tone="muted">{GROUP_PURPOSE_LINE}</Type> : null}
 
-        <Band>
-          <SectionHeader title="The group" />
+        {/* Design round 6 (V6-001, 2026-12-20): each labelled field group is a heading over ONE filled panel. */}
+        <SectionHeader title="The group" />
+        <Band form>
           <BandBody>
             <TextField
               label="Group name"
@@ -120,8 +121,8 @@ export default function CommunityGroupCreateScreen({ navigation, route }) {
           </BandBody>
         </Band>
 
-        <Band>
-          <SectionHeader title="Who can join" />
+        <SectionHeader title="Who can join" />
+        <Band form>
           <BandBody>
             <ChipRow
               options={GROUP_ACCESS_ORDER.map((key) => ({ value: key, label: GROUP_ACCESS[key] }))}

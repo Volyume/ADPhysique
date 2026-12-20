@@ -553,8 +553,8 @@ export default function CommunityJoinScreen({ navigation, route }) {
         <PrivacyReceipt inBand />
         <BandGap />
 
-        <Band>
-          <SectionHeader title="About you" />
+        <SectionHeader title="About you" />
+        <Band form>
           <BandBody>
             <TextField
               label="Username"
@@ -579,8 +579,8 @@ export default function CommunityJoinScreen({ navigation, route }) {
         </Band>
         <BandGap />
 
-        <Band>
-          <SectionHeader title="Avatar" />
+        <SectionHeader title="Avatar" />
+        <Band form>
           <BandBody>
             <View style={styles.presets}>
               {AVATAR_PRESETS.map((p) => (
@@ -606,10 +606,11 @@ export default function CommunityJoinScreen({ navigation, route }) {
         <BandGap />
 
         {gymStep === 'picking' ? (
-          <Band>
-            {/* One section heading like the rest (F-345): the finder no longer
-                draws a sentence title of its own. */}
-            <SectionHeader title="Where do you train?" />
+          <>
+          {/* One section heading like the rest (F-345): the finder no longer
+              draws a sentence title of its own. */}
+          <SectionHeader title="Where do you train?" />
+          <Band form>
             <BandBody>
               <Type role="sub" tone="muted">
                 Choose your main gym so you can find people who train there and see people who
@@ -631,9 +632,11 @@ export default function CommunityJoinScreen({ navigation, route }) {
               />
             </BandBody>
           </Band>
+          </>
         ) : gymStep === 'skipped' ? (
-          <Band>
-            <SectionHeader title="Where do you train?" />
+          <>
+          <SectionHeader title="Where do you train?" />
+          <Band form>
             <BandBody>
               <Type role="sub" tone="muted">
                 Not chosen yet. You can add this any time from Edit profile.
@@ -648,13 +651,14 @@ export default function CommunityJoinScreen({ navigation, route }) {
               />
             </BandBody>
           </Band>
+          </>
         ) : (
           <>
             {/* Founder brief (gym finder): "Your main gym", gym name, town
                 and outward code, small "Change gym" - the user never
                 wonders whether it saved. */}
-            <Band>
-              <SectionHeader title="Your main gym" />
+            <SectionHeader title="Your main gym" />
+            <Band form>
               <EntryRow
                 first
                 icon="business-outline"
@@ -680,8 +684,8 @@ export default function CommunityJoinScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title="Other gyms" />
+            <SectionHeader title="Other gyms" />
+            <Band form>
               <BandBody style={styles.noteBody}>
                 <Type role="sub" tone="muted">
                   {`Up to ${MAX_OTHER_GYMS} more gyms you train at.`}
@@ -731,8 +735,8 @@ export default function CommunityJoinScreen({ navigation, route }) {
         )}
         <BandGap />
 
-        <Band>
-          <SectionHeader title="What do you train for?" />
+        <SectionHeader title="What do you train for?" />
+        <Band form>
           <BandBody>
             <Type role="sub" tone="muted">
               Optional. Helps people like you find you.
@@ -755,8 +759,8 @@ export default function CommunityJoinScreen({ navigation, route }) {
         </Band>
         <BandGap />
 
-        <Band>
-          <SectionHeader title="Who can follow you" />
+        <SectionHeader title="Who can follow you" />
+        <Band form>
           <BandBody>
             {ageLoading ? (
               /* D228 addendum Q3-A: not the under-18 layout, not the adult
@@ -922,7 +926,9 @@ export default function CommunityJoinScreen({ navigation, route }) {
 const AVATAR_PICK = 48;
 
 const styles = StyleSheet.create({
-  presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
+  // Inside its panel (inset 16) six 48 dp targets and their gaps are 308 wide, over the 296 a 360 phone leaves: the row takes 8 of the
+  // panel's inset each side, so the sixth avatar is not cut off (design round 6).
+  presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs, marginHorizontal: -spacing.sm },
   preset: { minHeight: touchTarget.minimum, minWidth: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingTop: spacing.md, paddingBottom: spacing.md },
   noteBody: { paddingBottom: spacing.md, paddingTop: spacing.xs },

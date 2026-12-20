@@ -7,6 +7,8 @@ import Icon from '../components/Icon';
 import Press from '../components/Press';
 import { useToast } from '../components/Toast';
 import { SettingsPage } from '../components/SettingsPrimitives';
+import SectionHeader from '../components/SectionHeader';
+import Card from '../components/Card';
 import { updatePassword } from '../lib/supabase';
 import { authErrorMessage } from '../lib/authErrorCopy';
 import { logError } from '../lib/errorLog';
@@ -68,6 +70,10 @@ export default function SetNewPasswordScreen({ navigation }) {
         <Text style={{ ...t.type.bodySm, color: t.colors.textSecondary }}>
           Choose a password for your email sign-in. If you usually sign in with Apple or Google, this adds email as another way in.
         </Text>
+        {/* Design round 6 (V6-001, 2026-12-20): the two fields are one heading over ONE filled panel. */}
+        <View style={styles.group}>
+        <SectionHeader title="Password" />
+        <Card style={styles.panel}>
         <TextField
           label="New password"
           testID="newPassword"
@@ -110,6 +116,8 @@ export default function SetNewPasswordScreen({ navigation }) {
           returnKeyType="go"
           onSubmitEditing={() => { if (filled) save(); }}
         />
+        </Card>
+        </View>
         {error ? (
           <Text style={{ ...t.type.bodySm, color: t.colors.error }} accessibilityLiveRegion="polite">{error}</Text>
         ) : null}
@@ -129,6 +137,8 @@ export default function SetNewPasswordScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   block: { gap: spacing.lg, paddingTop: spacing.md },
+  group: { gap: spacing.sm },
+  panel: { gap: spacing.lg },
   eyeTarget: {
     minWidth: touchTarget.minimum, minHeight: touchTarget.minimum,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs,
