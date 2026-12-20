@@ -614,7 +614,7 @@ const styles = StyleSheet.create({
   // Design audit 2026-12-19 (#58): the filled panel every other card on Recovery and Volume is (r12, no outline),
   // not a bordered r16 box among them.
   container: {
-    borderRadius: redesignTokens.round.panel,
+    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
     padding: spacing.lg,
     gap: spacing.md,
   },

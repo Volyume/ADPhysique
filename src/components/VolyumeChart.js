@@ -49,7 +49,7 @@ import Svg, {
 } from 'react-native-svg';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
-import { colors as theme, withAlpha, alpha, fontSize, fontWeight, spacing, radius, type, fontFamily, redesignTokens } from '../styles/theme';
+import { colors as theme, withAlpha, alpha, fontSize, fontWeight, spacing, radius, type, fontFamily, redesignTokens, fontScaleCaps } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import {
   plotPoints, linePath, smoothPath, areaPath, ticks, paddedDomain, nearestPointIndex, scale,
@@ -212,10 +212,10 @@ export default function VolyumeChart({
   // have a row of their own below the plot and skip any label that would run
   // into its neighbour. Off, the gutter is `yAxisWidth` and the label row 16.
   const design = !!t.redesign;
-  // Round 7 (LQ6-005, LQ-008): axis and tick words follow the phone's text size up to 1.3 (chart chrome, not reading text), so they
+  // Round 7 (LQ6-005, LQ-008): axis and tick words follow the phone's text size up to 1.3, round 8 up to the control cap 1.5 (11 -> 16 px at 2.0x; the gutter is measured and a label that would touch its neighbour is skipped), so they
   // are not specks beside 2x words; at normal text the size is the role's own.
   const { fontScale: phoneFontScale } = useWindowDimensions();
-  const axisScale = Math.min(Math.max(Number(phoneFontScale) || 1, 1), 1.3);
+  const axisScale = Math.min(Math.max(Number(phoneFontScale) || 1, 1), fontScaleCaps.control);
   const labelSize = design ? Math.round(redesignTokens.text.axisLabel.fontSize * axisScale) : LEGACY_LABEL_SIZE;
   const gutterWidth = design && hasYLabels
     ? Math.max(

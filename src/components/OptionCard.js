@@ -4,6 +4,7 @@ import Icon from './Icon';
 import Press from './Press';
 import { colors, radius, spacing, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { selectedChoice, selectedRow } from '../styles/selected';
 import { fontFamily } from '../styles/fontFamily';
 
@@ -22,6 +23,9 @@ export default function OptionCard({ icon, label, detail, active, onPress, iconS
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   const live = buildLiveStyles(t);
+  // Round 8 (LQ6-008): at large text the description takes the row's full width under the icon, title and tick (beside them it
+  // was squeezed to a 220 px column of three or four lines); at normal text the row is as before.
+  const stacked = useStackAtLargeText() && !!detail;
   // LOC-861 (F-322): under the redesign the chosen card uses the one shared
   // selected grammar (ink edge, SemiBold label, tick); the legacy tint stays
   // for the legacy look.
@@ -41,14 +45,26 @@ export default function OptionCard({ icon, label, detail, active, onPress, iconS
       accessibilityRole={accessibilityRole}
       accessibilityState={accessibilityRole === 'checkbox' ? { checked: !!active } : { selected: !!active }}
     >
-      <View style={[styles.iconWrap, live.iconWrap]}>
-        <Icon name={icon} role={iconSize > 20 ? 'control' : 'row'} color={active ? t.colors.primary : t.colors.textSecondary} />
-      </View>
-      <View style={styles.body}>
-        <Text style={[styles.label, live.label, active && [styles.labelActive, live.labelActive], (choice || rowStyle) && active && { fontFamily: fontFamily.semibold, color: t.colors.textPrimary }]}>{label}</Text>
-        {detail ? <Text style={[styles.detail, live.detail]}>{detail}</Text> : null}
-      </View>
-      {active ? <Icon name="checkmark-circle" role="row" color={t.colors.primary} /> : null}
+      {(() => {
+        const head = (
+          <>
+            <View style={[styles.iconWrap, live.iconWrap]}>
+              <Icon name={icon} role={iconSize > 20 ? 'control' : 'row'} color={active ? t.colors.primary : t.colors.textSecondary} />
+            </View>
+            <View style={styles.body}>
+              <Text style={[styles.label, live.label, active && [styles.labelActive, live.labelActive], (choice || rowStyle) && active && { fontFamily: fontFamily.semibold, color: t.colors.textPrimary }]}>{label}</Text>
+              {detail && !stacked ? <Text style={[styles.detail, live.detail]}>{detail}</Text> : null}
+            </View>
+            {active ? <Icon name="checkmark-circle" role="row" color={t.colors.primary} /> : null}
+          </>
+        );
+        return stacked ? (
+          <View style={styles.stackedBody}>
+            <View style={styles.headRow}>{head}</View>
+            <Text style={[styles.detail, live.detail]}>{detail}</Text>
+          </View>
+        ) : head;
+      })()}
     </Press>
     </>
   );
@@ -71,6 +87,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   body: { flex: 1 },
+  // Large text: the head row (icon, title, tick) and the description under it, full width.
+  stackedBody: { flex: 1, gap: spacing.xs },
+  headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   label: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.xs },
   labelActive: { color: colors.primary },
   detail: { ...type.bodySm, color: colors.textSecondary },

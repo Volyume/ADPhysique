@@ -418,7 +418,8 @@ const designColorLight = Object.freeze({
   // `outline` (#7A8187, 3.6:1): they never read `panelEdge`.
   panelEdge: '#D6D9DC',
   panelEdgeWidth: 1,
-  switchOff: '#878D93',
+  // Round 8: the OFF track is a control, so it takes the control outline grey: #7A8187, 3.6:1 on the panel (was #878D93, 3.07:1).
+  switchOff: '#7A8187',
   amberGraphic: '#B06F00',
   scrim: 'rgba(25, 27, 30, 0.33)',
   onInk: '#FFFFFF',

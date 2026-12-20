@@ -42,7 +42,8 @@ for (const appearance of ['dark', 'light']) {
     test('the unchosen box is the outline with no fill', () => {
       const off = selectedChoice(t, false, { horizontal: 12, vertical: 8 }).box;
       expect(off.borderWidth).toBe(1);
-      expect(off.backgroundColor).toBe('transparent');
+      // RE-PINNED 2026-12-20 (round 8): in light the unchosen box is a control on white (the page paper); dark stays transparent.
+      expect(off.backgroundColor).toBe(appearance === 'dark' ? 'transparent' : c.background);
       for (const g of grounds) expect(contrast(off.borderColor, c[g])).toBeGreaterThanOrEqual(3);
     });
 

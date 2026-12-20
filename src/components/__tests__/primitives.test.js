@@ -204,7 +204,9 @@ describe('Card', () => {
 
   test('elevated sits the card on the raised surface tier', () => {
     const tree = create(<Card elevated><Text>x</Text></Card>).toJSON();
-    expect(JSON.stringify(tree)).toContain(colors.surfaceElevated);
+    // RE-PINNED 2026-12-20 (round 8, light panel ruling): in light under the redesign an elevated card is the one panel
+    // (the `surface` fill and the quiet edge), not a white box; the raised tier is still dark's surface step.
+    expect(JSON.stringify(tree)).toContain(colors.surface);
   });
 
   test('default card treatment is quiet and tighter than primary controls', () => {

@@ -41,6 +41,7 @@
 import { View, StyleSheet } from 'react-native';
 import { radius, withAlpha, alpha, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useGlyphScale from '../hooks/useGlyphScale';
 
 const TRACK_HEIGHT = 8;
 const SLIM_TRACK_HEIGHT = 6;
@@ -83,8 +84,13 @@ export default function RangeBar({
   style,
 }) {
   const t = useTheme();
-  const trackHeight = slim ? SLIM_TRACK_HEIGHT : TRACK_HEIGHT;
-  const boxHeight = slim ? SLIM_BOX_HEIGHT : BOX_HEIGHT;
+  // Round 8 (LQ8-003, 2026-12-20): the bar grows with the words beside it (1 at normal text, up to 2 at 2.0x), so at
+  // large text it is at least 12 dp thick (8 x 1.5 at 1.5x, 8 x 2 at 2.0x; slim 6 x 2 = 12), never a thread beside
+  // 32 px words. The end tick keeps its overhang of the track.
+  const grow = useGlyphScale();
+  const baseTrack = slim ? SLIM_TRACK_HEIGHT : TRACK_HEIGHT;
+  const trackHeight = Math.round(baseTrack * grow);
+  const boxHeight = trackHeight + (slim ? SLIM_BOX_HEIGHT - SLIM_TRACK_HEIGHT : BOX_HEIGHT - TRACK_HEIGHT);
   const usable = isNum(max) && max > 0;
 
   // Round 3 (Y-002): the light palette draws the track, range, band and bullet in its own meter greys (each readable on

@@ -138,7 +138,7 @@ function buildLiveStyles(t) {
     fieldLabel: { ...roleText(FIELD_LABEL_ROLE), color: t.colors.textMuted, marginBottom: spacing.sm },
     dropdownValue: { ...roleText(FIELD_VALUE_ROLE), color: t.colors.textPrimary },
     dropdownWrap: { marginBottom: redesignTokens.space.xl },
-    dropdownTrigger: { backgroundColor: t.colors.surface2, borderColor: t.colors.border, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, minHeight: 50 },
+    dropdownTrigger: { backgroundColor: t.resolvedTheme === 'light' ? t.colors.background : t.colors.surface2, borderColor: t.colors.border, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, minHeight: 50 },
     dropdownTriggerFilled: { borderColor: t.colors.border },
     dropdownTriggerOpen: { borderColor: withAlpha(t.colors.primary, alpha.strong) },
     dropdownList: { backgroundColor: t.colors.surface2, borderColor: withAlpha(t.colors.primary, alpha.strong), borderWidth: 1.5, borderTopWidth: 0 },

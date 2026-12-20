@@ -38,7 +38,8 @@ describe('Switch', () => {
     setAppearance('light');
     const on = inner(true);
     // RE-PINNED 19 Dec 2026 (light audit round 2, U-004): the OFF track is the 3:1 `switchOff` grey and the OFF knob is white.
-    expect(on.trackColor).toEqual({ false: '#878D93', true: '#F5A623' });
+    // RE-PINNED 2026-12-20 (round 8): the track is the control outline grey #7A8187 (3.6:1 on the panel).
+    expect(on.trackColor).toEqual({ false: '#7A8187', true: '#F5A623' });
     expect(on.thumbColor).toBe('#191B1E');
     const off = inner(false);
     expect(off.thumbColor).toBe('#FFFFFF');

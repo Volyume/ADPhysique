@@ -118,7 +118,7 @@ export default React.memo(EvidencePanel);
 const styles = StyleSheet.create({
   designPanel: {
     backgroundColor: redesignTokens.color.surface,
-    borderRadius: redesignTokens.round.panel,
+    borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 6,

@@ -47,7 +47,9 @@ export function selectedChoice(t, selected, pad = {}) {
       paddingHorizontal: Math.max(0, (pad.horizontal || 0) - edge),
       paddingVertical: Math.max(0, (pad.vertical || 0) - edge),
       borderColor: selected ? (dark ? c.marker : c.textPrimary) : c.border,
-      backgroundColor: selected ? (dark ? withAlpha(c.marker, alpha.ghost) : c.markerTint) : 'transparent',
+      // Round 8 (lead ruling, 2026-12-20): in light an unchosen box is a CONTROL on white (the page's own paper) with the 3:1
+      // outline, so on a grey panel it reads crisper than its container; dark keeps the transparent box as before.
+      backgroundColor: selected ? (dark ? withAlpha(c.marker, alpha.ghost) : c.markerTint) : (dark ? 'transparent' : c.background),
     },
     label: { color: c.textPrimary },
     tick: !!selected,

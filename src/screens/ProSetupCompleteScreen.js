@@ -707,8 +707,8 @@ const styles = StyleSheet.create({
   // it stays explicit here to keep the conversion visually identical).
   // backgroundColor/borderRadius/padding come from Card's defaults
   // (surface, radius.lg, spacing.lg) and match what this used to set.
+  // Round 8: no `borderWidth: 0` here any more: Card draws the one panel edge itself (a 0 here hid it in light).
   routineCardChrome: {
-    borderWidth: 0,
     marginBottom: spacing.md,
   },
   // Card 3 (the collapsible split card) stays a hand-rolled TouchableOpacity:

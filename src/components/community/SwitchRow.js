@@ -65,7 +65,8 @@ export default function SwitchRow({
   );
   // Round 8 (LP8-003): in a panel the rule is the row's TOP edge, pulled up by its own width and the panel's edge, so the
   // panel's overflow clips the first row's rule and no rule is left under the last row. Bare on a page it keeps the rule below.
-  const rule = inPanel
+  // Dark keeps its rule below every row (panelEdgeWidth is 0 there), so the dark panels are unchanged.
+  const rule = inPanel && redesignTokens.color.panelEdgeWidth > 0
     ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.borderSubtle, marginTop: -(StyleSheet.hairlineWidth + redesignTokens.color.panelEdgeWidth) }
     : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.borderSubtle };
   if (stacked) {
@@ -74,7 +75,7 @@ export default function SwitchRow({
     return (
       <View style={[styles.row, styles.rowStacked, rule, { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE }]}>
         <View style={styles.headRow}>
-          {iconNode}
+          {iconNode ? <View style={styles.headIcon}>{iconNode}</View> : null}
           <View style={styles.text}>{titleNode}</View>
           {switchNode}
         </View>
@@ -103,6 +104,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, alignSelf: 'stretch' },
+  // The glyph sits on the title's first line (the title's line is taller than the glyph at large text).
+  headIcon: { marginTop: spacing.xs },
   rowStacked: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
   control: { minHeight: touchTarget.minimum, justifyContent: 'center' },

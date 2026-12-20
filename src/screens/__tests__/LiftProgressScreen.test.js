@@ -444,7 +444,9 @@ describe('LiftProgressScreen — the row is name, one muted line, value and chan
 describe('LiftProgressScreen — design-system census (LOC-868, replaces the R2 style-name pins)', () => {
   test('no pill radius, container border or literal type size is left on this screen', () => {
     expect(LIFT_PROGRESS_SOURCE).not.toMatch(/radius\.full/);
-    expect(LIFT_PROGRESS_SOURCE).not.toMatch(/borderWidth:/);
+    // RE-PINNED 2026-12-20 (round 8, light panel ruling): the one quiet panel edge (`panelEdgeWidth`, 0 in dark) is allowed;
+    // any other border width is still a container border.
+    expect(LIFT_PROGRESS_SOURCE).not.toMatch(/borderWidth:(?! redesignTokens\.color\.panelEdgeWidth)/);
     expect(LIFT_PROGRESS_SOURCE).not.toMatch(/fontSize:|fontWeight:|fontFamily:/);
     expect(LIFT_PROGRESS_SOURCE).not.toMatch(/TouchableOpacity/);
     expect(LIFT_PROGRESS_SOURCE).not.toMatch(/prTag|levelBadge/);

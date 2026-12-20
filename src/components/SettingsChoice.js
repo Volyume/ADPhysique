@@ -32,6 +32,8 @@ export default function SettingsChoice({ label, sub, children, testID }) {
 }
 
 const styles = StyleSheet.create({
-  block: { paddingHorizontal: S.lg, paddingVertical: S.md, gap: S.xs, borderTopWidth: StyleSheet.hairlineWidth },
+  block: { paddingHorizontal: S.lg, paddingVertical: S.md, gap: S.xs, borderTopWidth: StyleSheet.hairlineWidth, 
+    // Round 8: as the Settings rows, in light the first block's rule is pulled out of the padding box so it does not double the panel's edge; dark keeps 0.
+    marginTop: redesignTokens.color.panelEdgeWidth ? -(StyleSheet.hairlineWidth + redesignTokens.color.panelEdgeWidth) : 0 },
   control: { marginTop: S.sm },
 });

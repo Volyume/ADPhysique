@@ -213,7 +213,8 @@ export default function TrainingDaysGrid({ trainedDayKeys, dayKeys, todayKey, st
                       key={day.key}
                       testID={`day-${day.key}`}
                       accessibilityLabel={cellLabel(day, isTrained, isToday)}
-                      style={[styles.cell, { width: cell, height: cell, backgroundColor: fill }]}
+                      // Round 8 (LP8-001): in light an empty cell takes a 1 px control outline (the legend's own "No session" swatch edge), so it reads at 3:1; dark is as before.
+                      style={[styles.cell, { width: cell, height: cell, backgroundColor: fill }, !isTrained && t.resolvedTheme === 'light' && { borderWidth: 1, borderColor: t.colors.border }]}
                     />
                   );
                 })}

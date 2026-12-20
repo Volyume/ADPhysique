@@ -125,7 +125,8 @@ describe('the Hub band sections (approved layout, LOC-871)', () => {
     expect(panelEnd).toBeGreaterThan(panelAt);
     const flat = band.slice(0, panelAt) + band.slice(panelEnd);
     expect(flat).not.toMatch(/borderWidth|borderRadius|backgroundColor|radius\./);
-    expect(band).not.toMatch(/borderWidth/);
+    // RE-PINNED 2026-12-20 (round 8, light panel ruling): the panel branch draws the one quiet panel edge (width 0 in dark).
+    expect(band.replace('borderWidth: redesignTokens.color.panelEdgeWidth', '')).not.toMatch(/borderWidth/);
     expect(band).toMatch(/panel = false/);
     expect(band).toMatch(/return inPage \? 0 : t\.screenPadding/);
     const hub = code(read('src/screens/CommunityHubScreen.js'));
