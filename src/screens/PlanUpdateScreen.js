@@ -748,7 +748,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
         {/* F-430: one sentence on what this screen does. The goal is not set here, and the
             row below says where it is, in the words the row uses. */}
         <Type role="sub" tone="muted" style={styles.intro}>
-          Adjust your training setup and rebuild the plan around it.
+          Change your setup. Your plan is rebuilt to match.
         </Type>
         {/* F-141 (owner decision 11 Dec 2026): the goal (phase) is changed in the same flow as the
             days, so "switch to 5 days and cut" is one screen. It is saved after the plan, by the

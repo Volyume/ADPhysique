@@ -18,9 +18,10 @@ const { WEAK_POINT_MUSCLES } = require('../../lib/coachingGoals');
 
 describe('F-430 the intro and the goal row agree', () => {
   test('one sentence says what the screen does; the goal pointer is a row with the same name', () => {
-    expect(SRC).toContain('Adjust your training setup and rebuild the plan around it.');
+    // Re-pinned 2026-12-20: the old sentence left one word alone on a second line at 412 dp.
+    expect(SRC).toContain('Change your setup. Your plan is rebuilt to match.');
     // The old intro opened with the sentence that sent the goal to another tab, then offered a button for it.
-    expect(SRC).not.toMatch(/Adjust your training setup and rebuild the plan around it\. Your goal/);
+    expect(SRC).not.toMatch(/Your plan is rebuilt to match\. Your goal/);
     // LOC-1206 (F-141, owner decision 11 Dec 2026, replacing the LOC-1117 Q12 pointer row): Goal is
     // a field on this screen, changed in the same flow as the days and saved by the Coach tab's own
     // producer, so there is no row that sends the person to the other tab for it.
