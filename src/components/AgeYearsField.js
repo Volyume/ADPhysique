@@ -33,8 +33,8 @@ export default function AgeYearsField({ value, onChangeText, onBlur }) {
 const styles = StyleSheet.create({
   numInputField: {
     borderRadius: radius.md,
-    alignSelf: 'flex-start',
-    minWidth: 120,
+    // Design round 5 (V5-009, 2026-12-20): full width, the same anatomy as the Name field.
+    alignSelf: 'stretch',
   },
   numInput: {
     ...type.body,

@@ -209,7 +209,8 @@ describe('FoodInsightsScreen — protein-consistency headline (ULTIMATE-NUT-04)'
 
   test('a day with nothing logged shows a dash, not a zero, and a one-day week shows no export-less zeros', async () => {
     const days = last7();
-    const tree = await render([rollup(days[6], true)]);
+    // RE-PINNED 2026-12-20 (design round 5, X-029): X-026: the Calories chart is drawn from two logged days, so this reads a two-day week.
+    const tree = await render([rollup(days[5], true), rollup(days[6], true)]);
     const text = flattenText(tree.toJSON());
     expect(text).toContain('\u2013'); // the dash
     const spoken = tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && /, nothing logged$/.test(n.props.accessibilityLabel));

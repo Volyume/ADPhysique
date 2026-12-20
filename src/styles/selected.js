@@ -54,3 +54,29 @@ export function selectedChoice(t, selected, pad = {}) {
     labelRole: selected ? 'labelStrong' : 'label',
   };
 }
+
+/**
+ * selectedRow: the same chosen look for an option that is a ROW of a panel (split from its neighbours by the panel's own
+ * hairline) and not a free-standing box (round 5, LP-002). The chosen row takes the accent edge and the tint of
+ * `selectedChoice`, drawn a little inside the panel so the edge does not touch the panel's own; the unchosen rows have the
+ * same edge in no colour, so choosing never moves a word. The row bleeds `bleed` past the panel's padding and pads back
+ * by the same amount (less the edge), so the text stays where the panel's padding put it.
+ * @param {{ colors: Record<string,string>, resolvedTheme?: string }} t useTheme()
+ * @param {boolean} selected
+ * @param {{ vertical?: number, bleed?: number }} [pad]
+ */
+export function selectedRow(t, selected, pad = {}) {
+  const c = t.colors;
+  const dark = t.resolvedTheme === 'dark';
+  const edge = dark ? 1 : 2;
+  const bleed = pad.bleed || 0;
+  return {
+    marginHorizontal: -bleed,
+    paddingHorizontal: Math.max(0, bleed - edge),
+    paddingVertical: Math.max(0, (pad.vertical || 0) - edge),
+    borderRadius: redesignTokens.round.button,
+    borderWidth: edge,
+    borderColor: selected ? (dark ? c.marker : c.textPrimary) : 'transparent',
+    backgroundColor: selected ? (dark ? withAlpha(c.marker, alpha.ghost) : c.markerTint) : 'transparent',
+  };
+}

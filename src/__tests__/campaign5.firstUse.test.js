@@ -2014,7 +2014,7 @@ describe('NOTIFICATIONS: the displayed reminder state is the real one (C5-P28-01
   test('a training reminder that cannot fire yet says so, and is re-laid after a launch wipe', () => {
     const settings = read('screens/NotificationSettingsScreen.js');
     expect(settings).toMatch(/trainingScheduleReady === false \?/);
-    expect(settings).toMatch(/couple of weeks of logged sessions/);
+    expect(settings).toMatch(/a couple of weeks of sessions/);
     const sched = read('lib/notifications/scheduler.js');
     const restore = sched.slice(sched.indexOf('export async function restoreNotifications'));
     expect(restore).toMatch(/scheduleTrainingReminders/);

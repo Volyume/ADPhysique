@@ -13,7 +13,7 @@ import useAppStore from '../store/useAppStore';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { useShallow } from 'zustand/react/shallow';
 import { redesignTokens } from '../styles/theme';
-import { selectedChoice } from '../styles/selected';
+import { selectedChoice, selectedRow } from '../styles/selected';
 import useTheme from '../hooks/useTheme';
 import Dropdown from '../components/Dropdown';
 import BackHeader from '../components/BackHeader';
@@ -398,12 +398,14 @@ function ApproachOption({ approach, detail, active, suggested, onPress, theme, f
   // SemiBold label and the tick, neither of them a colour.
   const choice = selectedChoice(theme, active, {});
   return (
+    <>
+    {first ? null : <View style={[styles.optionRule, { backgroundColor: redesignTokens.color.lineInPanel }]} />}
     <Press
       label={`${approach.label}, ${approach.range}${suggested ? ', suggested' : ''}`}
       accessibilityRole="radio"
       accessibilityState={{ checked: active }}
       onPress={onPress}
-      style={[styles.option, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel }]}
+      style={[styles.option, selectedRow(theme, active, { vertical: S.md, bleed: S.sm })]}
     >
       <View style={styles.optionBody}>
         <Type role={choice.labelRole}>{approach.label}</Type>
@@ -413,6 +415,7 @@ function ApproachOption({ approach, detail, active, suggested, onPress, theme, f
       </View>
       {choice.tick ? <Icon name="check" role="row" color={theme.colors.textPrimary} /> : null}
     </Press>
+    </>
   );
 }
 
@@ -430,7 +433,8 @@ const styles = StyleSheet.create({
   rowsPanel: { marginTop: 0 },
   sectionSub: { marginBottom: S.sm },
   options: { gap: 0 },
-  option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md, paddingVertical: S.md },
+  option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md },
+  optionRule: { height: StyleSheet.hairlineWidth },
   optionBody: { flex: 1, minWidth: 0, gap: S.xs },
   optionDetail: { marginTop: S.xs },
   noteCard: { marginTop: S.xl, gap: S.sm },

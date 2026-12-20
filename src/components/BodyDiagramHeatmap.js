@@ -576,7 +576,7 @@ export default function BodyDiagramHeatmap({
         ) : (
           <LegendRow
             items={volumeLegendItems(t.colors)}
-            columns={3}
+            columns={5}
             trailing={<InfoTooltip text={GLOSSARY.volumeHeatmapBands} size={14} />}
           />
         )}

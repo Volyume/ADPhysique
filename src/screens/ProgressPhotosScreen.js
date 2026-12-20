@@ -1549,6 +1549,8 @@ export default function ProgressPhotosScreen({ navigation }) {
   // The figures control is not drawn while they are off for calm mode or a flag; there is nothing to show then.
   function renderPhotoReadingControls() {
     if (loading || !captureAllowed) return null;
+    // Design round 5 (V5-006, 2026-12-20): with photos saved, "Add a new set" is the last row of this panel, not a third button under Compare and Share.
+    const addRow = photos.length > 0;
     // Design audit 2026-12-19 (#53): the two controls are rows in one panel, as every other door, not bare icon text.
     return (
       <NavGroup>
@@ -1568,6 +1570,14 @@ export default function ProgressPhotosScreen({ navigation }) {
           onPress={() => setDisclosureMode('read')}
           accessibilityLabel="About photo readings"
         />
+        {addRow ? (
+          <NavRow
+            icon="camera-outline"
+            label="Add a new set"
+            onPress={onAdd}
+            accessibilityLabel="Add a new set"
+          />
+        ) : null}
       </NavGroup>
     );
   }
@@ -1582,12 +1592,18 @@ export default function ProgressPhotosScreen({ navigation }) {
           onChange={setPoseFilter}
           accessibilityLabel="Photo library view"
         />
-        <SegmentedControl
-          options={SORTS.map((o) => ({ value: o.key, label: o.label, accessibilityLabel: o.a11y }))}
-          value={sortOrder}
-          onChange={setSortOrder}
-          accessibilityLabel="Photo library sort order"
-        />
+        {/* Design round 5 (V5-006, 2026-12-20): the sort is the same chip width as the pose chips above it, left-aligned (half the row, two chips). */}
+        <View style={styles.sortRow}>
+          <View style={styles.sortHalf}>
+            <SegmentedControl
+              options={SORTS.map((o) => ({ value: o.key, label: o.label, accessibilityLabel: o.a11y }))}
+              value={sortOrder}
+              onChange={setSortOrder}
+              accessibilityLabel="Photo library sort order"
+            />
+          </View>
+          <View style={styles.sortHalf} />
+        </View>
         {/* Design audit 2026-12-19 (#53): the date filter is a row in a panel (its current range under it), with
             Clear as the row's own compact action while a range is set. */}
         <NavGroup>
@@ -1640,11 +1656,7 @@ export default function ProgressPhotosScreen({ navigation }) {
               {/* sweep-allow competing-primary: this is the empty library's one primary; Compare, the Latest set's primary, is drawn only once a set exists, so never both */}
               <Button title="Add your first set" icon="camera-outline" onPress={onAdd} accessibilityLabel="Add your first set of photos" />
             </>
-          ) : (
-            // Design round 2 (2026-12-19, R1): a standalone action is the kit's secondary button, not a bare text action.
-            // sweep-allow competing-primary: the secondary sits beside Compare, the Latest set's primary; it is never filled.
-            <Button title="Add a new set" icon="camera-outline" variant="secondary" onPress={onAdd} accessibilityLabel="Add a new set" />
-          )}
+          ) : null}
           {renderPrivacyLine()}
           {renderPhotoReadingControls()}
         </View>
@@ -2090,6 +2102,8 @@ export default function ProgressPhotosScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  sortRow: { flexDirection: 'row', gap: spacing.sm },
+  sortHalf: { flex: 1 },
   safe: { flex: 1, backgroundColor: colors.background },
   scanReviewSafe: { flex: 1, backgroundColor: colors.background },
   scanReviewHeader: {

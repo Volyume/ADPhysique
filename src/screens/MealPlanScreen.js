@@ -1272,7 +1272,7 @@ export default function MealPlanScreen({ navigation, route }) {
     );
   }
 
-  const header = <BackHeader title={!plan ? 'Meal builder' : isDayPlan ? 'Review day meals' : 'Review week meals'} onBack={() => navigation.goBack()} />;
+  const header = <BackHeader title="Meal builder" onBack={() => navigation.goBack()} />;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
@@ -1494,15 +1494,15 @@ export default function MealPlanScreen({ navigation, route }) {
                     </View>
                     <T role="section" style={styles.mealName} numberOfLines={2} ellipsizeMode="tail">{slot.name}</T>
                   </Press>
-                  {/* Design round 3 (2026-12-20, X-021): Swap and Keep are two quiet tertiary controls in the meal's own head, under its
-                      name (icon and word, the kit small size), not a pair of full outline buttons under every meal. */}
+                  {/* Design round 3 (2026-12-20, X-021): Swap and Keep are two equal-width compact outline Buttons (the kit small size) on one row at the card's inset; design round 5 (2026-12-20)
+                      made them read as controls, not floating text. */}
                   <View style={styles.mealActions}>
                     <Button
                       title="Swap"
                       icon="swap-horizontal"
                       onPress={() => handleSwapMeal(slot.slot)}
                       disabled={busy}
-                      variant="tertiary"
+                      variant="secondary"
                       size="sm"
                       style={styles.mealAction}
                       accessibilityLabel={`Swap ${slot.name} for something else`}
@@ -1515,7 +1515,7 @@ export default function MealPlanScreen({ navigation, route }) {
                         icon={pinnedMealIds.includes(slot.mealId) ? 'bookmark' : 'bookmark-outline'}
                         onPress={() => handleTogglePin(slot.mealId, slot.name)}
                         disabled={busy}
-                        variant="tertiary"
+                        variant="secondary"
                         size="sm"
                         style={styles.mealAction}
                         accessibilityLabel={pinnedMealIds.includes(slot.mealId)
@@ -2023,7 +2023,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   stack: { gap: S.md },
   grow: { flex: 1, flexShrink: 1, minWidth: 0 },
-  ruled: { borderTopWidth: RULE, borderTopColor: redesignTokens.color.line },
+  ruled: { borderTopWidth: RULE, borderTopColor: redesignTokens.color.rule },
   ruledInPanel: { borderTopWidth: RULE, borderTopColor: redesignTokens.color.lineInPanel },
   panel: { gap: S.xs },
   panelBody: { gap: S.md, paddingTop: S.sm },
@@ -2068,6 +2068,6 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm },
   sheetDone: { paddingTop: S.md },
   grocerySection: { paddingTop: S.sm },
-  groceryRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: S.xs, minHeight: 48, borderTopWidth: RULE, borderTopColor: redesignTokens.color.line },
+  groceryRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: S.xs, minHeight: 48, borderTopWidth: RULE, borderTopColor: redesignTokens.color.rule },
   ticked: { textDecorationLine: 'line-through' },
 });

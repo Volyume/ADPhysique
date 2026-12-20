@@ -547,7 +547,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center',
     paddingVertical: S.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: redesignTokens.color.line,
+    borderTopColor: redesignTokens.color.rule,
     minHeight: 64,
   },
   rowText: { flex: 1, minWidth: 0, gap: S.xs },

@@ -9,12 +9,9 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import Dropdown from '../components/Dropdown';
-import SegmentedControl from '../components/SegmentedControl';
 import Type from '../components/Type';
 import Card from '../components/Card';
 import SectionHeader from '../components/SectionHeader';
-import FieldRow from '../components/FieldRow';
 import { usePageSide, PageHeader } from '../components/Page';
 import { weakPointDisplayLabel } from '../lib/weakPointLabels';
 import BackHeader from '../components/BackHeader';
@@ -24,6 +21,10 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import { COACHING_SETUP_COPY } from '../lib/coachingSetup';
 import Chip from '../components/Chip';
+import ChipRow from '../components/ChipRow';
+import ChoiceSheet from '../components/ChoiceSheet';
+import Press from '../components/Press';
+import Icon from '../components/Icon';
 import ArchetypePicker from '../components/ArchetypePicker';
 import { trackNow, trackFeatureSeen } from '../lib/telemetry/growth';
 import { TRAINING_PHASES } from '../lib/coachingGoals';
@@ -128,6 +129,8 @@ export default function PlanUpdateScreen({ navigation, route }) {
   // The cards now live in the picker sheet, so they are "shown" when it opens.
   // Owner ruling (LOC-1117 Q13, Q14): training style and focus muscles are one field each that opens a picker.
   const [stylePickerOpen, setStylePickerOpen] = useState(false);
+  // Design round 5 (V5-005): which of the three plain pickers (goal, category, experience) is open.
+  const [choiceOpen, setChoiceOpen] = useState(null);
   useEffect(() => {
     if (stylePickerOpen) trackFeatureSeen('archetype_cards');
   }, [stylePickerOpen]);
@@ -751,92 +754,75 @@ export default function PlanUpdateScreen({ navigation, route }) {
         {/* Design round 4 (2026-12-20, X-017): the form is three sections, each a heading over ONE panel (goal and style, the
             week, equipment), instead of a long run of loose boxes: the same pickers and chips, with their labels, grouped. */}
         <View style={styles.section}>
-        <SectionHeader title="Goal and style" />
-        <Card style={styles.group}>
-        <View>
+        <SectionHeader title="Goal" />
+        {/* Design round 5 (V5-005, 2026-12-20): every choice is a value row, label left and the current value with a chevron
+            right, opening its picker. One panel, hairlines between rows. */}
+        <Card style={styles.valuePanel} padding="none">
           {coachingSetUp ? (
-            <Dropdown
+            <ValueRow
+              first
               label="Goal"
-              value={selectedPhase}
-              options={TRAINING_PHASES.map((ph) => ({ value: ph.value, label: ph.label, sub: ph.detail }))}
-              onChange={setSelectedPhase}
-              placeholder="Choose your goal"
-              style={styles.flush}
+              value={TRAINING_PHASES.find((ph) => ph.value === selectedPhase)?.label ?? 'Choose your goal'}
+              onPress={() => setChoiceOpen('goal')}
+              accessibilityLabel="Goal. Opens the goal choices."
             />
           ) : (
-            <Type role="detail" tone="muted" testID="plan-update-goal-closed">{COACHING_SETUP_COPY.closedNote}</Type>
+            <View style={styles.valueNote}>
+              <Type role="detail" tone="muted" testID="plan-update-goal-closed">{COACHING_SETUP_COPY.closedNote}</Type>
+            </View>
           )}
-        </View>
-        {phaseChanged ? (
-          <Type role="detail" tone="muted" style={styles.sectionSub}>
-            {goalOnly
-              ? 'Your plan stays as it is. Saving updates your goal and recalculates your calorie and protein targets. Protein target and show date are set on the Coach tab.'
-              : 'Changing your goal also updates your calorie and protein targets when you confirm. Protein target and show date are set on the Coach tab.'}
-          </Type>
-        ) : null}
-
-        {/* ── Physique category (optional) ── */}
-        <Dropdown
-          label="Competing in a category?"
-          value={selectedGoal}
-          options={PHYSIQUE_GOALS.map(g => ({ value: g.value, label: g.label, sub: g.subtitle }))}
-          onChange={setSelectedGoal}
-          placeholder="Not competing, General"
-          style={styles.flush}
-        />
-
-        {/* ── Training style (founder ruling 2026-10-19): not competing only ── */}
-        {archetypeApplies(selectedGoal) ? (
-          <View
-            testID="plan-update-style-section"
-            onLayout={(e) => { styleYRef.current = e.nativeEvent.layout.y; scrollToStyleOnce(); }}
-          >
-            {/* Owner ruling (LOC-1117 Q13): one field; the six styles and their body maps open in a sheet. */}
-            <View>
-              <FieldRow
+          <ValueRow
+            first={!coachingSetUp}
+            label="Competing category"
+            value={PHYSIQUE_GOALS.find((g) => g.value === selectedGoal)?.label ?? 'Not competing'}
+            onPress={() => setChoiceOpen('category')}
+            accessibilityLabel="Competing category. Opens the categories."
+          />
+          {/* Training style (founder ruling 2026-10-19): not competing only. */}
+          {archetypeApplies(selectedGoal) ? (
+            <View
+              testID="plan-update-style-section"
+              onLayout={(e) => { styleYRef.current = e.nativeEvent.layout.y; scrollToStyleOnce(); }}
+            >
+              <ValueRow
                 label="Training style"
                 value={ARCHETYPE_OPTIONS.find((o) => o.value === trainingArchetype)?.label ?? 'Not chosen'}
                 onPress={() => setStylePickerOpen(true)}
                 accessibilityLabel="Training style. Opens the six styles."
               />
             </View>
-          </View>
-        ) : null}
-
-        {/* ── Weak points (only for goals that support them) ── */}
-        {weakPointsApplicable && (
-          <>
-            {/* Owner ruling (LOC-1117 Q14): one "Focus muscles" field that opens the picker (up to 3). */}
-            <View>
-              <FieldRow
-                label="Focus muscles"
-                value={planWeakPoints.length ? planWeakPoints.map(weakPointDisplayLabel).join(', ') : 'None chosen'}
-                onPress={() => setFocusPickerOpen(true)}
-                accessibilityLabel="Focus muscles. Opens the muscle picker, up to 3."
-              />
-            </View>
-          </>
-        )}
-
-        {/* ── Training experience ── */}
-        <Dropdown
-          label="Experience"
-          value={experience}
-          options={EXPERIENCE_OPTIONS}
-          onChange={setExperience}
-          placeholder="Choose your experience"
-          style={styles.flush}
-        />
+          ) : null}
+          {weakPointsApplicable ? (
+            <ValueRow
+              label="Focus muscles"
+              value={planWeakPoints.length ? planWeakPoints.map(weakPointDisplayLabel).join(', ') : 'None chosen'}
+              onPress={() => setFocusPickerOpen(true)}
+              accessibilityLabel="Focus muscles. Opens the muscle picker, up to 3."
+            />
+          ) : null}
+          <ValueRow
+            label="Experience"
+            value={EXPERIENCE_OPTIONS.find((o) => o.value === experience)?.label ?? 'Choose your experience'}
+            onPress={() => setChoiceOpen('experience')}
+            accessibilityLabel="Experience. Opens the experience levels."
+          />
         </Card>
+        {phaseChanged ? (
+          <Type role="detail" tone="muted">
+            {goalOnly
+              ? 'Your plan stays as it is. Saving updates your goal and recalculates your calorie and protein targets. Protein target and show date are set on the Coach tab.'
+              : 'Changing your goal also updates your calorie and protein targets when you confirm. Protein target and show date are set on the Coach tab.'}
+          </Type>
+        ) : null}
         </View>
 
         {/* ── Training schedule ── */}
         <View style={styles.section}>
-        <SectionHeader title="Your week" />
+        <SectionHeader title="Schedule" />
         <Card style={styles.group}>
         <View>
         <FieldLabel style={styles.fieldLabel}>Training days per week</FieldLabel>
-        <SegmentedControl
+        <ChipRow
           options={DAYS_OPTIONS.map(d => ({ label: String(d), value: d }))}
           value={daysPerWeek}
           onChange={setDaysPerWeek}
@@ -846,7 +832,7 @@ export default function PlanUpdateScreen({ navigation, route }) {
         <View>
         <FieldLabel style={styles.fieldLabel}>Session length</FieldLabel>
         {/* F-430: the same "45 min" wording as Workout settings; wraps instead of cutting a word. */}
-        <SegmentedControl
+        <ChipRow
           options={SESSION_LENGTH_OPTIONS.map(o => ({ ...o, accessibilityLabel: `Session length ${o.value} minutes` }))}
           value={sessionLengthMinutes}
           onChange={setSessionLengthMinutes}
@@ -899,16 +885,8 @@ export default function PlanUpdateScreen({ navigation, route }) {
           <Type role="detail" tone="muted" style={styles.circuitNotice}>{CIRCUIT_FLATTEN_NOTICE}</Type>
         ) : null}
 
-        <View style={styles.cta}>
-          <Button
-            title={primaryLabel}
-            onPress={goalOnly ? handleGoalOnlySave : handleRebuildPress}
-            loading={goalOnly ? saving : previewing}
-            disabled={previewing || saving || !equipment}
-            disabledReason={equipment ? 'Your plan is being prepared' : 'Tick the equipment you have to continue'}
-            accessibilityLabel={primaryLabel}
-          />
-          {libraryKit && !goalOnly ? (
+        {libraryKit && !goalOnly ? (
+          <View style={styles.cta}>
             <Button
               title={`Add the ${libraryKitWord(libraryKit)} plan instead`}
               variant="secondary"
@@ -917,11 +895,49 @@ export default function PlanUpdateScreen({ navigation, route }) {
               disabled={previewing || saving}
               accessibilityLabel={`Add the ${libraryKitWord(libraryKit)} plan instead`}
             />
-          ) : null}
-        </View>
+          </View>
+        ) : null}
         </>
         ) : null}
       </ScrollView>
+
+      {kindChecked && !styleLock ? (
+        <View style={[styles.footer, { paddingHorizontal: side }]}>
+          <Button
+            title={primaryLabel}
+            onPress={goalOnly ? handleGoalOnlySave : handleRebuildPress}
+            loading={goalOnly ? saving : previewing}
+            disabled={previewing || saving || !equipment}
+            disabledReason={equipment ? 'Your plan is being prepared' : 'Tick the equipment you have to continue'}
+            accessibilityLabel={primaryLabel}
+          />
+        </View>
+      ) : null}
+
+      <ChoiceSheet
+        visible={choiceOpen === 'goal'}
+        onClose={() => setChoiceOpen(null)}
+        title="Goal"
+        options={TRAINING_PHASES.map((ph) => ({ key: ph.value, label: ph.label, sub: ph.detail }))}
+        selectedKey={selectedPhase}
+        onSelect={(k) => { setSelectedPhase(k); setChoiceOpen(null); }}
+      />
+      <ChoiceSheet
+        visible={choiceOpen === 'category'}
+        onClose={() => setChoiceOpen(null)}
+        title="Competing category"
+        options={PHYSIQUE_GOALS.map((g) => ({ key: g.value, label: g.label, sub: g.subtitle, group: g.group }))}
+        selectedKey={selectedGoal}
+        onSelect={(k) => { setSelectedGoal(k); setChoiceOpen(null); }}
+      />
+      <ChoiceSheet
+        visible={choiceOpen === 'experience'}
+        onClose={() => setChoiceOpen(null)}
+        title="Experience"
+        options={EXPERIENCE_OPTIONS.map((o) => ({ key: o.value, label: o.label, sub: o.sub }))}
+        selectedKey={experience}
+        onSelect={(k) => { setExperience(k); setChoiceOpen(null); }}
+      />
 
       <BottomSheet visible={stylePickerOpen} onClose={() => setStylePickerOpen(false)} accessibilityLabel="Training style" scroll>
         <ArchetypePicker
@@ -975,6 +991,22 @@ export default function PlanUpdateScreen({ navigation, route }) {
   );
 }
 
+// Design round 5 (V5-005): a picker row, label left, the current value and a chevron right, with the panel's hairline above it.
+function ValueRow({ label, value, onPress, accessibilityLabel, first = false }) {
+  const t = useTheme();
+  return (
+    <Press
+      label={accessibilityLabel || `${label}. ${value}`}
+      onPress={onPress}
+      style={[styles.valueRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.borderSubtle }]}
+    >
+      <Type role="label" style={styles.valueLabel}>{label}</Type>
+      <Type role="label" tone="muted" style={styles.valueText} numberOfLines={2}>{value}</Type>
+      <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+    </Press>
+  );
+}
+
 const S = redesignTokens.space;
 
 const styles = StyleSheet.create({
@@ -1000,6 +1032,12 @@ const styles = StyleSheet.create({
     marginBottom: S.md,
   },
   cta: { marginTop: S.xl },
+  footer: { paddingTop: S.md, paddingBottom: S.md },
+  valuePanel: { overflow: 'hidden' },
+  valueNote: { padding: S.lg },
+  valueRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingVertical: S.sm },
+  valueLabel: { flexShrink: 0 },
+  valueText: { flex: 1, textAlign: 'right' },
   kindLoading: { paddingVertical: S.xl, alignItems: 'center' },
   circuitNotice: { marginTop: S.xl },
 });

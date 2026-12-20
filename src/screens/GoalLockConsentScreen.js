@@ -3,7 +3,7 @@ import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { circle, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { selectedChoice } from '../styles/selected';
+import { selectedChoice, selectedRow } from '../styles/selected';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { setGoalLockAdvanced, getGoalLockAdvanced, recordEngineTelemetry } from '../lib/database';
@@ -172,18 +172,21 @@ function RadioChoice({ t, selected, onPress, label, first = false }) {
   // outlined cards inside the panel, a panel in a panel). The chosen row still has the filled dot and SemiBold words.
   const choice = selectedChoice(t, selected, {});
   return (
+    <>
+    {first ? null : <View style={[styles.choiceRule, { backgroundColor: redesignTokens.color.lineInPanel }]} />}
     <Press
       label={label}
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      style={[styles.choice, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel }]}
+      style={[styles.choice, selectedRow(t, selected, { vertical: redesignTokens.space.md, bleed: redesignTokens.space.sm })]}
     >
       <View style={[styles.radio, { borderColor: selected ? t.colors.textPrimary : t.colors.border }]}>
         {selected ? <View style={[styles.radioDot, { backgroundColor: t.colors.textPrimary }]} /> : null}
       </View>
       <Type role={choice.labelRole} style={styles.choiceText}>{label}</Type>
     </Press>
+    </>
   );
 }
 
@@ -195,7 +198,8 @@ const styles = StyleSheet.create({
   para: {},
   fieldLabel: { marginBottom: redesignTokens.space.sm },
   options: { gap: 0 },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md, paddingVertical: redesignTokens.space.md },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
+  choiceRule: { height: StyleSheet.hairlineWidth },
   choiceText: { flex: 1 },
   // sweep-allow container-border: the radio ring is a control the size of its dot, not a container
   radio: {

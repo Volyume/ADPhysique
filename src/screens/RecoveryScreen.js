@@ -85,7 +85,7 @@ export default function RecoveryScreen({ navigation }) {
               <NavRow
                 icon="bar-chart-outline"
                 label="Weekly volume review"
-                sub="Sets per muscle this week against your plan"
+                sub="Sets per muscle this week"
                 onPress={() => navigation.navigate('CoachReview')}
               />
             </NavGroup>

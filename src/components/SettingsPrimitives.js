@@ -65,7 +65,7 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
           </View>
         </View>
         {/* A control (switch, stepper) never shrinks, so it can not sit over the words: the text column takes the rest. */}
-        <View style={[styles.settingRight, !!rightElement && !value && styles.designRightFixed, stacked && styles.designRightStacked]}>
+        <View style={[styles.settingRight, !!rightElement && !value && styles.designRightFixed, stacked && styles.designRightStacked, stacked && !!rightElement && !value && styles.designRightStackedEnd]}>
           {value ? <Text maxFontSizeMultiplier={value_.maxFontSizeMultiplier} style={[value_.style, styles.designValue]}>{value}</Text> : null}
           {isValidElement(rightElement) && rightElement.props.accessibilityLabel == null
             ? cloneElement(rightElement, { accessibilityLabel: label })
@@ -287,6 +287,8 @@ export const settingsStyles = StyleSheet.create({
   designHead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
   designHeadStacked: { flex: 0, alignSelf: 'stretch' },
   designRightStacked: { alignSelf: 'flex-start', maxWidth: '100%', flexWrap: 'wrap' },
+  // Design round 5 (V5-003, 2026-12-20): a control that drops under its words still ends on the row's right edge, where the switches end.
+  designRightStackedEnd: { alignSelf: 'flex-end' },
   designRightFixed: { flexShrink: 0 },
   designText: { flex: 1, minWidth: 0 },
   designSub: { marginTop: 2 },

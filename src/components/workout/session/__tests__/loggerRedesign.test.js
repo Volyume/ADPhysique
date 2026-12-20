@@ -245,8 +245,10 @@ describe('set row: the Last figure by text size (item 42)', () => {
     expect(line.findAll((n) => n.props && n.props.testID === 'weight')).not.toHaveLength(0);
     expect(line.findAll((n) => n.props && n.props.testID === 'reps')).not.toHaveLength(0);
     expect(line.findAll((n) => n.props && n.props.testID === 'check')).not.toHaveLength(0);
-    // The figure may wrap onto a second line rather than be cut.
-    expect(lastFigure(tree).props.numberOfLines).toBe(2);
+    // The figure may wrap onto as many lines as it needs rather than be cut.
+    // RE-PINNED 2026-12-20 (round 5, Q-006): at large text `Type` lifts the line cap on a detail role (it was 2), so no
+    // figure is ever ended with an ellipsis; the rule that it is not cut is the same.
+    expect(lastFigure(tree).props.numberOfLines).toBeUndefined();
     expect(plain(wordsOf(cell))).toContain(`137.5 ${TIMES} 15`);
   });
 

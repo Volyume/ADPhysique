@@ -317,7 +317,20 @@ export default function SessionEditScreen({ navigation, route }) {
           return (
             <View key={g.exerciseId} style={styles.group}>
               {/* Design pass round 2 (2026-12-19): each exercise is a section, named in the app's one heading face. */}
-              <SectionLabel variant="title" heading>{g.name}</SectionLabel>
+              {/* Design round 5 (V5-004, 2026-12-20): removing the exercise is an item in its overflow menu, not red text in the panel. */}
+              <View style={styles.groupHead}>
+                <View style={styles.groupTitle}><SectionLabel variant="title" heading>{g.name}</SectionLabel></View>
+                <Press
+                  label={`More actions for ${g.name}`}
+                  onPress={() => menuRef.current?.open({
+                    title: g.name,
+                    items: [{ icon: 'trash-outline', label: 'Remove exercise', destructive: true, onPress: () => removeExercise(g) }],
+                  })}
+                  style={styles.iconTarget}
+                >
+                  <Icon name="more" role="control" color={t.colors.textSecondary} />
+                </Press>
+              </View>
               {/* Design round 2 (2026-12-19, W-008): the exercise's sets and actions are one panel under their heading. */}
               <View style={[styles.groupPanel, { backgroundColor: t.colors.surface }]}>
               {g.rows.map((s) => {
@@ -363,13 +376,8 @@ export default function SessionEditScreen({ navigation, route }) {
                   </View>
                 );
               })}
-              {/* R3: adding is the kit's secondary button at the full width; removing is a separate, last, error-ink row. */}
               <View style={styles.exerciseActions}>
                 <Button title="Add a set" variant="secondary" icon="add" onPress={() => addSet(g)} accessibilityLabel={`Add a set to ${g.name}`} />
-                <Press label={`Remove ${g.name} from this session`} onPress={() => removeExercise(g)} style={styles.removeRow}>
-                  <Icon name="trash-outline" role="inline" color={t.colors.error} />
-                  <Type role="label" style={{ color: t.colors.error }}>Remove exercise</Type>
-                </Press>
               </View>
               </View>
             </View>
@@ -431,7 +439,6 @@ export default function SessionEditScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   exerciseActions: { gap: S.xs, marginTop: S.sm },
   groupPanel: { borderRadius: redesignTokens.round.panel, paddingHorizontal: S.lg, paddingVertical: S.md, gap: S.sm },
-  removeRow: { minHeight: touchTarget.minimum, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.sm },
   safe: { flex: 1 },
   content: { paddingTop: S.md, paddingBottom: S.xl },
   stack: { gap: S.lg },
@@ -441,6 +448,8 @@ const styles = StyleSheet.create({
   },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   group: { gap: S.sm },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
+  groupTitle: { flex: 1, minWidth: 0 },
   setRow: { gap: S.sm, paddingBottom: S.md, borderBottomWidth: StyleSheet.hairlineWidth },
   setHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   typeTarget: { minHeight: touchTarget.minimum, justifyContent: 'center', flexShrink: 1 },

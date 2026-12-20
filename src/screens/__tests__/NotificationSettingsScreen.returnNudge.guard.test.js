@@ -14,7 +14,7 @@ test('the switch reads and writes returnNudgeEnabled through setCategoryEnabled'
   expect(src).toMatch(/scheduleReturnNudge\(userId \?\? null, \{ force: true \}\)/);
   expect(src).toMatch(/cancelReturnNudge\(\)/);
   expect(src).toMatch(/accessibilityLabel="Welcome-back note toggle"/);
-  expect(src).toMatch(/One calm note if three weeks pass without you opening Volyume/);
+  expect(src).toMatch(/One calm note after three weeks away/);
 });
 
 test('the note is re-laid on every foreground (App.js) and at launch (restoreNotifications)', () => {

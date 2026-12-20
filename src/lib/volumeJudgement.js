@@ -109,12 +109,9 @@ export function toneForGroup(group) {
  * colour. The ONE place the figure, its legend, the badges and the strip read.
  */
 export function toneColors(c) {
-  return {
-    [TONE.BELOW]: c.textMuted,
-    [TONE.BUILDING]: c.volumeMinimum,
-    [TONE.GROWTH]: c.success,
-    [TONE.BEYOND]: c.volumeBeyond,
-  };
+  // Design round 5 (X-012, 2026-12-20): one palette for every place a band is coloured (the figure, the Progress strip,
+  // the workout summary): the quiet neutral inks and the one amber accent, never green or the olive and violet notes.
+  return quietToneColors(c);
 }
 
 /**

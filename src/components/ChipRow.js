@@ -58,20 +58,21 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
   // as a prop for callers but no longer widens a chip.
   const fillLastEff = false;
   let perLine = Math.max(1, large ? Math.min(asked, largeMax) : asked);
-  if (large && columns && perLine > 1) {
-    // Explicit columns at large text: two at most, one when a label would not fit on one line in a 2-column chip.
-    perLine = 2;
+  if (large && columns && perLine > 1) perLine = 2; // Explicit columns at large text: two at most.
+  if (large && perLine > 1) {
+    // Round 5 (LQ-009): chips in one row share one line count. When any label would not sit on one line in a chip of this
+    // row, the row takes fewer columns (two, then one), so no chip wraps to two lines beside a one-line neighbour.
     const avail = rowWidth || Math.max(0, windowWidth - 4 * redesignTokens.space.lg);
-    const chipInner = (avail - GAP) / 2 - 2 * GAP - 4 - (multi ? 24 : 0);
-    const size = (t.type?.label?.fontSize || 13) * Math.min(Number(fontScale) || 1, 2);
+    const size = Math.max(t.type?.label?.fontSize || 13, redesignTokens.text.label.fontSize) * Math.min(Number(fontScale) || 1, 2);
     const needs = (label) => String(label).length * size * 0.6;
-    if (options.some((o) => needs(o.label) > chipInner)) perLine = 1;
+    const inner = (p) => (avail - GAP * (p - 1)) / p - 2 * GAP - 4 - (multi ? 24 : 0);
+    while (perLine > 1 && options.some((o) => needs(o.label) > inner(perLine))) perLine = perLine > 2 ? Math.ceil(perLine / 2) : 1;
   }
   const lines = [];
   for (let i = 0; i < options.length; i += perLine) lines.push(options.slice(i, i + perLine));
   const isOn = (v) => (multi ? Array.isArray(value) && value.includes(v) : value === v);
   return (
-    <View style={[styles.wrap, style]} accessibilityRole={multi ? undefined : 'radiogroup'} accessibilityLabel={accessibilityLabel} testID={testID} onLayout={large && columns ? (e) => setRowWidth(e.nativeEvent.layout.width) : undefined}>
+    <View style={[styles.wrap, style]} accessibilityRole={multi ? undefined : 'radiogroup'} accessibilityLabel={accessibilityLabel} testID={testID} onLayout={large ? (e) => setRowWidth(e.nativeEvent.layout.width) : undefined}>
       {lines.map((line, li) => (
         <View key={li} style={styles.line}>
           {line.map((opt) => (

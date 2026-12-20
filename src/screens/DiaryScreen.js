@@ -2321,13 +2321,16 @@ export default function DiaryScreen({ navigation, route }) {
             title="Want a nudge to log?"
             line="A gentle reminder at your usual meal times can make logging easier. You choose the times, and you can turn it off any time."
             actionLabel="Set up reminders"
+            // Design round 5 (X-024, 2026-12-20): the action is the kit's compact outlined button under the copy, not a bare link.
+            actionKind="button"
+            actionAccessibilityLabel="Set up meal reminders"
             accessibilityLabel="Set up meal reminders"
             // NotificationSettings lives in ProfileStack, so this diary
             // (DiaryStack) must cross-tab, same idiom as the OFF-consent
             // card's "Sharing settings" just below. Navigate first, then
             // dismiss, so the tap is never lost. F-282: it opens at the Meal
             // reminders section, not the top of the screen.
-            onPress={() => {
+            onAction={() => {
               navigateCrossTab(navigation, 'ProfileTab', 'NotificationSettings', { section: 'meals' });
               dismissMealReminderOffer();
             }}

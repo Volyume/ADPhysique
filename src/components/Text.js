@@ -13,7 +13,7 @@ import { Text as RNText, PixelRatio, StyleSheet } from 'react-native';
 import { fontScaleCaps, letterSpacing } from '../styles/theme';
 import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import { REDESIGN_ENABLED } from '../lib/redesign';
-import { shapeInline, holdCheckIn } from '../lib/displayFormat';
+import { shapeInline, holdCheckIn, stackMetaParts } from '../lib/displayFormat';
 
 // LOC-742 Step 2 (review items 60 and 61): while the redesign is on, copy
 // drawn through this primitive keeps a figure with its unit (a no-break space)
@@ -23,15 +23,16 @@ import { shapeInline, holdCheckIn } from '../lib/displayFormat';
 // element in it is shaped piece by piece. Off, children pass through untouched.
 const NEUTRAL_TRACKING = { letterSpacing: letterSpacing.body };
 const isPlain = (c) => typeof c === 'string' || typeof c === 'number';
-function shapeChildren(children) {
-  if (!Array.isArray(children)) return shapeInline(children);
-  return children.every(isPlain) ? shapeInline(children.join('')) : children.map(shapeInline);
+function shapeChildren(children, large) {
+  if (!Array.isArray(children)) return shapeInline(children, large);
+  return children.every(isPlain) ? shapeInline(children.join(''), large) : children.map((c) => shapeInline(c, large));
 }
 
 // `verbatim` (round 4): legal and consent wording is drawn exactly as written, with none of the display shaping below.
 const Text = forwardRef(function Text({ maxFontSizeMultiplier, verbatim = false, ...props }, ref) {
   // Off: `props` pass through exactly as before (children included).
-  let drawn = REDESIGN_ENABLED && !verbatim && props.children != null ? { ...props, children: shapeChildren(props.children) } : props;
+  const large = stackAtFontScale(PixelRatio.getFontScale());
+  let drawn = REDESIGN_ENABLED && !verbatim && props.children != null ? { ...props, children: shapeChildren(props.children, large) } : props;
   // Round 4 (Q-001): "check-in" is drawn with a non-breaking hyphen; a screen reader still gets the plain-hyphen words.
   if (drawn !== props && drawn.accessibilityLabel == null && isPlain(props.children) && holdCheckIn(String(props.children)) !== String(props.children)) {
     drawn = { ...drawn, accessibilityLabel: String(props.children) };
@@ -39,7 +40,12 @@ const Text = forwardRef(function Text({ maxFontSizeMultiplier, verbatim = false,
   // Round 2 (M-014): the kit's negative tracking is drawn for 1x text. From the large-text switch up it is dropped, so
   // words do not run together at 200% ("Sets done so far this plan week"). Normal text is untouched.
   let style = drawn.style;
-  if (style != null && stackAtFontScale(PixelRatio.getFontScale())) {
+  // Round 5 (LQ-006): above the large-text switch a middle-dot meta line is one fact to a line, never a dangling dot.
+  // A line cap (numberOfLines) keeps the one-line form: it would otherwise hide every fact after the first.
+  if (large && !verbatim && drawn.numberOfLines == null && typeof drawn.children === 'string' && drawn.children.includes(' · ')) {
+    drawn = { ...drawn, children: stackMetaParts(drawn.children) };
+  }
+  if (style != null && large) {
     const flat = StyleSheet.flatten(style);
     if (flat && flat.letterSpacing < 0) style = [style, NEUTRAL_TRACKING];
   }

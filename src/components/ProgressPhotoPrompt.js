@@ -186,10 +186,8 @@ export default function ProgressPhotoPrompt({ milestoneId, onAddPhoto, onDecided
         <Icon name="camera" role="row" color={t.colors.textMuted} />
         <View style={styles.headerText}>
           <Type role="labelStrong">Mark the moment</Type>
-          <Type role="sub" tone="muted" paragraph>
-            If you would like, add a photo. Your own pace, always private to this phone.
-          </Type>
-          <Type role="sub" tone="muted" paragraph>The scale can&apos;t tell muscle from water. Photos can.</Type>
+          {/* Design round 5 (X-004, 2026-12-20): two lines, not five; the invitation is the card itself, so it is not said twice. */}
+          <Type role="sub" tone="muted" paragraph>The scale can&apos;t tell muscle from water. Photos can. Private to this phone.</Type>
         </View>
       </View>
       {/* Owner order 19 Dec 2026: one secondary action, then the two quiet choices as tertiary buttons at the

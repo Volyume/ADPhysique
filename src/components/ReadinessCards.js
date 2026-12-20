@@ -1093,13 +1093,15 @@ export default function ReadinessCards({
                     weekFigures={weekByMuscle}
                     registerRow={(muscle, node) => { rowNodes.current[muscle] = node; }}
                     registerNames={(node) => { namesNode.current = node; }}
+                    footnote={(
+                      <View style={styles.captionRow}>
+                        <Text style={[live.rbmCaption, styles.captionText]}>
+                          {recoveryByMuscleCaption(muscleRecovery.personal)}
+                        </Text>
+                        <InfoTooltip text={RECOVERY_PERCENT_NOTE} />
+                      </View>
+                    )}
                   />
-                  <View style={styles.captionRow}>
-                    <Text style={[live.rbmCaption, styles.captionText]}>
-                      {recoveryByMuscleCaption(muscleRecovery.personal)}
-                    </Text>
-                    <InfoTooltip text={RECOVERY_PERCENT_NOTE} />
-                  </View>
                 </>
               )}
             </View>

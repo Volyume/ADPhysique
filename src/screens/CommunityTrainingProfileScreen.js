@@ -103,6 +103,8 @@ export function bandRows(bands, me) {
       label: 'Share what I did',
       value: '',
       empty: "Turns each finished workout into a post for the audience you choose, automatically, with nothing to post yourself. Turn it off any time and remove what you've already shared.",
+      // Design round 5 (V5-008): the Join step shows this short line under the switch and the full sentence behind its info.
+      short: 'Posts each finished workout for the audience you choose.',
     },
   ];
 }

@@ -1255,6 +1255,15 @@ export default function ProOnboardingScreen({ navigation, route }) {
     }
   }
 
+  // Design round 5 (V5-007, 2026-12-20): the coaching run offers "Finish later" like the full run. First run is already complete
+  // here and coaching is already marked not set up, so leaving writes nothing: the draft is flushed and the person goes back to
+  // the screen they came from.
+  async function finishCoachingLater() {
+    Keyboard.dismiss();
+    try { await flushDraft(); } catch (e) { logError('ProOnboardingScreen.finishCoachingLater', e); }
+    if (navigation?.canGoBack?.()) navigation.goBack();
+  }
+
   // C5-P1-04 / C5-P30-01 (D96): the whole six-step wizard is ONE registered
   // screen, so React Navigation had nothing to pop and Android's Back button
   // closed the app from any step. The on-screen chevron (steps 3-6) and the
@@ -3117,7 +3126,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             ) : null}
 
             <StepContinue title="Continue" onPress={advanceFrom4} />
-            {coachingMode ? null : <FinishLater onPress={finishLater} />}
+            <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -3305,7 +3314,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 </View>
               </>
             )}
-            {coachingMode ? null : <FinishLater onPress={finishLater} />}
+            <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
           </ScrollView>
         </KeyboardAvoidingView>
         <GymDetailSheet
@@ -3374,7 +3383,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
           <Text style={[styles.fieldHint, live.fieldHint]}>
             You can add this any time under Injuries and limitations, in the Coach tab or Settings.
           </Text>
-          {coachingMode ? null : <FinishLater onPress={finishLater} />}
+          <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
         </ScrollView>
       </SafeAreaView>
     );
@@ -3533,7 +3542,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             ) : null}
 
             <StepContinue title="Continue" onPress={advanceFrom7} />
-            {coachingMode ? null : <FinishLater onPress={finishLater} />}
+            <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -3966,7 +3975,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             onPress={!busy && !fitBusy ? advanceFrom8 : undefined}
             loading={busy || fitBusy}
           />
-          {coachingMode ? null : <FinishLater onPress={finishLater} />}
+          <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
         </ScrollView>
         {coachingMode ? (
           <PlanPreviewSheet

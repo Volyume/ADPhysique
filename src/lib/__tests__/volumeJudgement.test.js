@@ -147,13 +147,15 @@ describe('the words: nothing blames, nothing instructs, nothing warns below the 
 
   test('the tone colours use no warning or error token (a note is a neutral information token)', () => {
     const c = {
-      textMuted: 'MUTED', volumeMinimum: 'MIN', success: 'GOOD', volumeBeyond: 'NOTE', warning: 'WARN', error: 'ERR',
+      textMuted: 'MUTED', textSecondary: 'SEC', textPrimary: 'PRI', marker: 'MARK', volumeMinimum: 'MIN', success: 'GOOD', volumeBeyond: 'NOTE', warning: 'WARN', error: 'ERR',
     };
     const colours = toneColors(c);
     expect(Object.values(colours)).not.toContain('WARN');
     expect(Object.values(colours)).not.toContain('ERR');
     expect(colours[TONE.BELOW]).toBe('MUTED');
-    expect(colours[TONE.BEYOND]).toBe('NOTE');
+    // RE-PINNED 2026-12-20 (design round 5, X-012): the band colours are the quiet neutral inks plus the one amber marker, never a violet note.
+    expect(colours[TONE.BEYOND]).not.toBe('NOTE');
+    expect(colours[TONE.BEYOND]).not.toBe('GOOD');
   });
 });
 

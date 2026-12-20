@@ -409,7 +409,8 @@ const designColorLight = Object.freeze({
   // switch, 3.07:1 on the #F4F5F5 panel (the pale track was 1.2:1) with a white knob (3.35:1 on it). `amberGraphic`: the
   // amber for a ring, bar or fill on a light surface, 3.76:1 on the panel and 4.1:1 on white (bright amber is 1.9:1).
   // Round 4 (P-001, 2026-12-20): #A0A6AC, 2.4:1 on white (was #CFD1D3, 1.5:1) and 2.2:1 on the panel, so the edge reads.
-  panelEdge: '#A0A6AC',
+  // Round 5 (LP-001, 2026-12-20): #8C9298 is 3.2:1 on white and 2.9:1 on the panel (the card edge is a UI boundary, WCAG 1.4.11).
+  panelEdge: '#8C9298',
   switchOff: '#878D93',
   amberGraphic: '#B06F00',
   scrim: 'rgba(25, 27, 30, 0.33)',
@@ -534,7 +535,8 @@ const redesignColors = Object.freeze({
   textMuted: designColorLight.muted,
   textDisabled: designColorLight.outline,
   tabBar: designColorLight.paper,
-  tabBarBorder: designColorLight.line,
+  // Round 5 (LP-001): the tab bar's top rule is the page rule (1.77:1 on white), not the 1.1:1 hairline fill tone.
+  tabBarBorder: designColorLight.rule,
   inputBg: designColorLight.surface,
   chartLine: designColorLight.ink,
   chartFill: 'rgba(25, 27, 30, 0.08)',

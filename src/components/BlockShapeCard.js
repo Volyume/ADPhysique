@@ -1,4 +1,4 @@
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import { colors, fontScaleCaps, fontSize, fontWeight, spacing, type, circle, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -33,6 +33,11 @@ const PHASE_WORD = (i, n) => {
 };
 
 export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = false, finished = false, compact = false }) {
+  // Round 5 (LQ-008): the week dots grow with the text up to 1.3 (14 dp becomes 18, the current 16 becomes 21).
+  const { fontScale } = useWindowDimensions();
+  const grow = Math.min(Math.max(Number(fontScale) || 1, 1), 1.3);
+  const dotPx = Math.round(14 * grow);
+  const currentPx = Math.round(16 * grow);
   // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
@@ -84,6 +89,9 @@ export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = fal
                   isPast && [styles.dotPast, live.dotPast],
                   !isPast && !isCurrent && !isRecovery && [styles.dotFuture, live.dotFuture],
                   isCurrent && [styles.dotCurrent, live.dotCurrent],
+                  grow > 1 && (isCurrent
+                    ? { width: currentPx, height: currentPx, borderRadius: circle(currentPx) }
+                    : { width: dotPx, height: dotPx, borderRadius: circle(dotPx) }),
                 ]}
               />
               {!compact && (

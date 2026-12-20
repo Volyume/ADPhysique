@@ -42,6 +42,7 @@ import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import { logError } from '../lib/errorLog';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import * as haptics from '../lib/haptics';
 import { DOT_JOIN, unitLabel } from '../lib/format';
 import { gymUnitFor, lbToKg } from '../lib/gymLoad';
@@ -103,6 +104,8 @@ export default function BuildWorkoutScreen({ navigation, route }) {
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js). Memoised
   // to keep the exercise-row map below cheap to re-render.
   const t = useTheme();
+  // Round 5 (LQ-010): at large text the two stacked buttons keep one line each, so the second takes its short label (its spoken name is unchanged).
+  const largeText = useStackAtLargeText();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   // The numeric entry boxes read in the role face for figures (the bold weight they carried is the role's own).
   const inputFace = useMemo(() => designRole('valueSmall', t.colors.textPrimary).style, [t]);
@@ -410,7 +413,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
               {!saveFirst ? (
                 <Button
                   testID="volyume-btn-start-empty"
-                  title="Start blank workout"
+                  title={largeText ? 'Start blank' : 'Start blank workout'}
                   icon="play"
                   variant="secondary"
                   loading={starting}

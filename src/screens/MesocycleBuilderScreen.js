@@ -166,7 +166,7 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
         return {
           value: Math.round(calculateTonnage(wkSets, maps.exerciseTypeById, maps.loadSemanticsById)),
           label: `W${wk + 1}`,
-          frontColor: wk + 1 === active.deloadWeek ? colors.warning
+          frontColor: wk + 1 === active.deloadWeek ? colors.border
             : wk + 1 === currentWeek ? colors.primary
             : colors.primaryDim,
         };
@@ -363,7 +363,8 @@ function ActiveMesoDashboard({ stats, currentWeek }) {
   const barInk = (i) => {
     // Light (audit T-010): one grey scale, no olive. Done weeks are the muted grey, this week the ink, the recovery week the
     // lighter outline grey; dark keeps its warning tone.
-    if (i + 1 === active.deloadWeek) return t.resolvedTheme === 'light' ? t.colors.border : t.colors.warning;
+    // Design round 5 (V5-013, 2026-12-20): the recovery week is the lighter outline grey in every theme (palette: neutral and amber only, no olive).
+    if (i + 1 === active.deloadWeek) return t.colors.border;
     return i + 1 === currentWeek ? t.colors.primary : t.colors.primaryDim;
   };
   const hasTonnage = tonnageBars.some(b => b.value > 0);

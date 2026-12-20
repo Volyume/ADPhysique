@@ -363,8 +363,14 @@ export default function TodayRedesign({ v }) {
   const panel = weighIn || foodRow ? <TodayPanel testID="today-panel">{weighIn}{foodRow}</TodayPanel> : null;
 
   // The one offer under the main card (resolveOfferSlot's choice), each a plain row.
+  // Design round 5 (2026-12-20, Today nudges): never two dismissible nudges at once. While the Today line holds a dismissible
+  // occupant (the plan update, a coach decision, the check-in) the offer and the plateau note wait; neither is marked seen or
+  // dismissed by waiting, so each shows the moment the line clears. (The old one-block pairing put both on screen together.)
+  const lineIsDismissible = !!todayLineItem?.onDismiss;
   let offer = null;
-  if (shownOfferKey === 'howYouTrain') {
+  if (lineIsDismissible) {
+    offer = null;
+  } else if (shownOfferKey === 'howYouTrain') {
     offer = (
       <HomeHowYouTrainOfferCard
         onSetUp={() => { haptics.selection(); dismissHytOffer(); navigation.navigate('HowYouTrainAdd'); }}
@@ -475,7 +481,7 @@ export default function TodayRedesign({ v }) {
       }}
     />
   ) : null;
-  const plateau = showPlateauBanner ? (
+  const plateau = showPlateauBanner && !lineIsDismissible ? (
     <View testID="home-plateau-note">
       <TodayRow
         first

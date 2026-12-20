@@ -54,7 +54,7 @@
  *             assistive tech.
  */
 
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from '../Text';
 import { spacing, colors, circle } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
@@ -83,7 +83,13 @@ export default function DayDots({ days, todayKey, tone = 'accent', size = 'dot',
   const t = useTheme();
   const ink = tone === 'ink';
   const cell = size === 'cell';
-  const dotStyle = cell ? styles.cellDot : styles.dot;
+  // Round 5 (LQ-008): a plan-week cell grows with the text up to 1.3 (12 dp becomes 16 dp), so the seven cells are not specks
+  // beside 2x words; the initials below already follow the text. The community row dot (6 dp) is a decoration and stays.
+  const { fontScale } = useWindowDimensions();
+  const grow = cell ? Math.min(Math.max(Number(fontScale) || 1, 1), 1.3) : 1;
+  const cellPx = Math.round(12 * grow);
+  const cellSized = grow > 1 ? { width: cellPx, height: cellPx, borderRadius: circle(cellPx) } : null;
+  const dotStyle = cell ? (cellSized ? { ...styles.cellDot, ...cellSized } : styles.cellDot) : styles.dot;
   const trainedFill = ink ? t.colors.textSecondary : t.colors.primary;
   const ringColour = ink ? t.colors.textPrimary : t.colors.primary;
   const trained = new Set(Array.isArray(days) ? days : []);

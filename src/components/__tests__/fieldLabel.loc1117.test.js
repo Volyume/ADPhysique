@@ -43,13 +43,14 @@ describe('one field-label role', () => {
     expect(planUpdate).not.toMatch(/NavRow/);
     // LOC-1206 (F-141): Goal is a Dropdown field now (the phase is changed here); F-151: no Recovery field.
     for (const name of ['Training style', 'Focus muscles']) {
-      expect(planUpdate).toMatch(new RegExp(`<FieldRow[^>]*label="${name}"`));
+      // RE-PINNED 2026-12-20 (design round 5, V5-005): value rows (ValueRow) replace FieldRow.
+      expect(planUpdate).toMatch(new RegExp(`<ValueRow[^>]*\\s+label="${name}"`));
     }
   });
 
   test('Adjust training plan labels every field with the one role (no SectionLabel titles)', () => {
     expect(planUpdate).not.toMatch(/SectionLabel/);
-    for (const name of ['Goal', 'Experience', 'Competing in a category?']) {
+    for (const name of ['Goal', 'Experience', 'Competing category']) {
       expect(planUpdate).toContain(`label="${name}"`);
     }
     // Re-pinned 2026-12-20 (design round 4, X-017): Equipment is a section of its own, headed by a SectionHeader.

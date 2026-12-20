@@ -10,7 +10,7 @@
  * tap and open the portion editor on a hold); absent, the chip is unchanged.
  */
 
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Text from './Text';
 import PressableCard from './PressableCard';
 import Icon from './Icon';
@@ -18,6 +18,7 @@ import { selectedChoice } from '../styles/selected';
 import { fontFamily } from '../styles/fontFamily';
 import { spacing, fontScaleCaps, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 
 export default function Chip({
   label,
@@ -72,6 +73,14 @@ export default function Chip({
   // (`styles/selected.js`). The legacy look below stays as it was.
   const tickOn = showTick ?? (accessibilityRole !== 'radio' && accessibilityRole !== 'tab');
   const labelCap = maxFontSizeMultiplier ?? fontScaleCaps.reading;
+  // Round 5 (Q-007): the legacy `label` role this chip reads is 13, against the 15 of the body copy beside it, so at 2.0x
+  // a chip label was 26 beside 30 body text. From the large-text switch up the label takes the kit's own `label` size (15).
+  // Normal text is unchanged.
+  const { fontScale } = useWindowDimensions();
+  const roleLabel = redesignTokens.text.label;
+  const largeLabel = t.redesign && stackAtFontScale(fontScale) && roleLabel.fontSize > t.type.label.fontSize
+    ? { fontSize: roleLabel.fontSize, lineHeight: roleLabel.lineHeight }
+    : null;
   const choice = t.redesign ? selectedChoice(t, selected, { horizontal: spacing.md, vertical: spacing.sm }) : null;
 
   return (
@@ -103,6 +112,7 @@ export default function Chip({
         style={[
           styles.label,
           { ...t.type.label, color: t.colors.textSecondary },
+          largeLabel,
           labelStyle,
           choice && { color: t.colors.textPrimary, fontFamily: selected ? fontFamily.semibold : t.type.label.fontFamily },
           !choice && selected && { color: t.colors.primary },

@@ -88,6 +88,14 @@ export function holdHyphens(text) {
   return typeof text === 'string' ? text.replace(/([\p{L}\p{N}])-(?=[\p{L}\p{N}])/gu, '$1\u2011') : text;
 }
 
+/**
+ * Round 5 (LQ-006): a middle-dot meta line ("26 sessions · last 16 Sep") that wraps at large text leaves the dot at the end
+ * of one line or the start of the next. At large text each fact is its own line and the dot is not drawn. Display only
+ * (Text applies it above the large-text switch); normal text keeps the one-line form.
+ * @param {any} text
+ */
+export const stackMetaParts = (text) => (typeof text === 'string' && text.includes(SEP) ? text.split(SEP).join('\n') : text);
+
 /** The parts of one line joined with the one separator; empty parts are dropped. */
 export function joinSep(...parts) {
   return parts.flat().filter((p) => p !== null && p !== undefined && p !== false && p !== '').join(SEP);
@@ -182,6 +190,18 @@ const FIGURE_UNIT = /(\d) (kg|lbs?|kcal|g|cm|mins?|reps?|sets?|%)(?![A-Za-z0-9])
 export const joinFigureUnit = (text) => (typeof text === 'string' ? text.replace(FIGURE_UNIT, `$1${NBSP}$2`) : text);
 
 /**
+ * Round 5 (LQ-002, LQ-007): the other pair that must not part at large text. A day and its month are one date
+ * ("13 / Sep"), so the space between them is a no-break space (short and long month names, and a year after them stays a
+ * normal break point). A figure and its unit ("3.0 litres") are held by the rule above, so "0.0 of 3.0 litres" breaks only
+ * before "3.0 litres" and never strands the unit. Display only, like the rest of shapeInline.
+ */
+const FIGURE_UNIT_MORE = /(\d) (litres?|ml|km)(?![A-Za-z0-9])/g;
+const DAY_MONTH = /\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)\b/g;
+export const joinMoreUnits = (text) => (typeof text === 'string' ? text.replace(FIGURE_UNIT_MORE, `$1${NBSP}$2`) : text);
+export const keepDateTogether = (text) => (typeof text === 'string' ? text.replace(DAY_MONTH, `$1${NBSP}$2`) : text);
+
+
+/**
  * A rep range is one unit (LOC-1100, R68). A line may break after an en dash, so "3 × 6–10 reps" split as "3 × 6–" over
  * "10 reps" at large text. A word joiner (U+2060, zero width) after the dash forbids that break, and the spaces round
  * the multiplication sign and before "reps" become no-break spaces, so the prescription wraps whole or not at all.
@@ -217,8 +237,21 @@ export const holdCheckIn = (text) => (typeof text === 'string' ? text.replace(CH
 const TIMES_FIGURE = /(\d|%|kg|lbs?|lb|g) × (?=\d)/g;
 export const keepTimesTogether = (text) => (typeof text === 'string' ? text.replace(TIMES_FIGURE, `$1${NBSP}×${NBSP}`) : text);
 
-/** Every rule for inline text, in the one order every caller uses. */
-export const shapeInline = (text) => holdCheckIn(keepTimesTogether(breakAtDots(joinFigureUnit(text))));
+// Round 5 (Q-002): the set writer (lib/format.js `TIMES`) draws its × between U+2009 thin spaces, a BREAKING space, so the
+// banner's "85 kg × / 2" still stranded the reps at large text. Each thin space is wrapped in word joiners (U+2060, zero
+// width), which keeps its width and forbids a break at either side. Applied at large text only, where a set wraps.
+const TIMES_THIN = /(\d|%|kg|lbs?|lb|g)\u2009×\u2009(?=\d)/g;
+export const keepThinTimesTogether = (text) => (typeof text === 'string'
+  ? text.replace(TIMES_THIN, `$1${WORD_JOINER}\u2009${WORD_JOINER}×${WORD_JOINER}\u2009${WORD_JOINER}`)
+  : text);
+
+/** Every rule for inline text, in the one order every caller uses. `large`: the phone's text is at or above the large-text switch. */
+export const shapeInline = (text, large = false) => {
+  const base = holdCheckIn(keepTimesTogether(breakAtDots(joinFigureUnit(text))));
+  // Round 5: the pairs that only part when a line is narrow against the text size are held from the large-text switch up,
+  // so normal text is drawn exactly as before.
+  return large ? keepDateTogether(keepThinTimesTogether(joinMoreUnits(base))) : base;
+};
 
 const UNIT_PIECE = /^(\S*\d) ((?:kg|lbs?|kcal|g|cm|mins?|reps?|sets?|%)(?![A-Za-z0-9])\S*)(?: (.+))?$/;
 /**

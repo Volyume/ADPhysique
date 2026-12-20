@@ -111,6 +111,8 @@ const styles = StyleSheet.create({
   },
   field: { flex: 1, gap: spacing.xxs },
   send: { minHeight: touchTarget.minimum },
-  sendLarge: { minHeight: 56, alignSelf: 'flex-end' },
+  // Round 5 (LQ-003, Q-008): at large text Send stretches to the field's height, so the pair is one block, not a 65 dp
+  // button beside a 97 dp well.
+  sendLarge: { minHeight: 56, alignSelf: 'stretch' },
   count: { textAlign: 'right' },
 });

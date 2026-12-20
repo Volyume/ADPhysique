@@ -154,9 +154,11 @@ describe('SetRow grid', () => {
     expect(pv.space.sm).toBe(8);
   });
 
-  test('the hairline above a resting row is the line colour', () => {
+  test('the hairline above a resting row is the page rule colour', () => {
     const tree = render({ check: 'pending', wells: { weight: 70, reps: 8, state: 'pending' }, testIDs: { row: 'r' } });
-    expect(flat(one(byId(tree, 'r')).props.style).borderTopColor).toBe(pv.color.line);
+    // RE-PINNED 2026-12-20 (round 5, LP-001): the row hairline is `rule` (1.77:1 on white in light), not `line` (1.1:1); dark's
+    // `rule` is its `line`, so dark is unchanged.
+    expect(flat(one(byId(tree, 'r')).props.style).borderTopColor).toBe(pv.color.rule);
   });
 
   test('the wells share the rest of the width, 8 dp apart, with two equal boxes', () => {

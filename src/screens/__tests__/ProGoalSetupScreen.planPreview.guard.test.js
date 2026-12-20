@@ -76,7 +76,7 @@ describe('the two screens link to each other with the owner\'s words', () => {
     // RE-PINNED (LOC-1206, F-141, owner decision 11 Dec 2026): Goal is a field on this screen, saved by the same
     // producer as the Coach form; the Coach tab still owns the protein target and the show date, and the
     // "Update now" link below still opens it.
-    expect(train).toMatch(/<Dropdown\s+label="Goal"/);
+    expect(train).toMatch(/<ValueRow[\s\S]{0,80}label="Goal"/); // RE-PINNED 2026-12-20 (design round 5, V5-005): value row
     expect(train).toContain('Protein target and show date are set on the Coach tab.');
     expect(train).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'ProGoalSetup'\)/);
   });

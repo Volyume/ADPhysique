@@ -21,14 +21,14 @@ import AuthSheet from '../AuthSheet';
 
 const emailButton = (tree) => tree.root.findAllByType(Button).find((b) => /email/i.test(b.props.accessibilityLabel || '') && !/open your mail/i.test(b.props.accessibilityLabel));
 
-// RE-POINTED 2026-12-20 (design round 4, X-043): Google is the outline button, so the closed email entry is the quiet text
-// (tertiary) one; the three sign-up doors are three different weights, not two identical outlines.
-test('closed create-account entry button is tertiary, not emphatic', () => {
+// RE-PINNED 2026-12-20 (design round 5, V5-002): Google and the closed email entry are the same outline button with a leading icon;
+// Apple keeps its own guideline style. Either way the closed entry is never the emphatic one.
+test('closed create-account entry button is outline, not emphatic', () => {
   let tree;
   act(() => { tree = create(<AuthSheet visible initialMode="signup" onClose={() => {}} navigation={{}} />); });
   const b = emailButton(tree);
   expect(b.props.title).toBe('Continue with email');
-  expect(b.props.variant).toBe('tertiary');
+  expect(b.props.variant).toBe('outline');
 });
 
 test('once the fields are open the button is the one main action', () => {

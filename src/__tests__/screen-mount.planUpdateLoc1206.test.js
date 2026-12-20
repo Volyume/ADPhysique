@@ -105,19 +105,20 @@ describe('PlanUpdateScreen: kettlebell-only and band-only ticks rebuild from wha
   });
 });
 
+// RE-PINNED 2026-12-20 (design round 5, V5-005): Goal is a value row opening a ChoiceSheet (title Goal, onSelect), not a Dropdown (onChange).
 describe('PlanUpdateScreen and the coaching set-up gate (F-141)', () => {
   test('a quick-start person sees the closed note, not a Goal picker', async () => {
     const { tree } = await mountWith({ ...PROFILE, coachingDeferred: true });
     try {
       expect(textOf(tree)).toMatch(/Coaching isn't set up yet\. You can set it up from the Coach tab\./);
-      expect(tree.root.findAll((n) => n.props?.label === 'Goal' && typeof n.props.onChange === 'function')).toHaveLength(0);
+      expect(tree.root.findAll((n) => n.props?.label === 'Goal' && typeof n.props.onPress === 'function')).toHaveLength(0);
     } finally { unmountTree(tree); }
   });
 
   test('a set-up person sees the Goal picker', async () => {
     const { tree } = await mountWith(PROFILE);
     try {
-      expect(tree.root.findAll((n) => n.props?.label === 'Goal' && typeof n.props.onChange === 'function').length).toBeGreaterThan(0);
+      expect(tree.root.findAll((n) => n.props?.title === 'Goal' && typeof n.props.onSelect === 'function').length).toBeGreaterThan(0);
     } finally { unmountTree(tree); }
   });
 });
@@ -135,8 +136,8 @@ describe('PlanUpdateScreen goal-only change (F-141)', () => {
     const dry = jest.spyOn(planAutoGen, 'generatePlanDryRun');
     const { tree } = await mountWith(PROFILE);
     try {
-      const goal = tree.root.findAll((n) => n.props?.label === 'Goal' && typeof n.props.onChange === 'function')[0];
-      await TestRenderer.act(async () => { goal.props.onChange('cut'); });
+      const goal = tree.root.findAll((n) => n.props?.title === 'Goal' && typeof n.props.onSelect === 'function')[0];
+      await TestRenderer.act(async () => { goal.props.onSelect('cut'); });
       const text = textOf(tree);
       expect(text).toMatch(/Update my goal/);
       expect(text).not.toMatch(/Review my plan changes/);
@@ -152,9 +153,9 @@ describe('PlanUpdateScreen goal-only change (F-141)', () => {
   test('days and goal together keep the rebuild button', async () => {
     const { tree } = await mountWith(PROFILE);
     try {
-      const goal = tree.root.findAll((n) => n.props?.label === 'Goal' && typeof n.props.onChange === 'function')[0];
+      const goal = tree.root.findAll((n) => n.props?.title === 'Goal' && typeof n.props.onSelect === 'function')[0];
       const days = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Training days per week' && typeof n.props.onChange === 'function')[0];
-      await TestRenderer.act(async () => { goal.props.onChange('cut'); days.props.onChange(5); });
+      await TestRenderer.act(async () => { goal.props.onSelect('cut'); days.props.onChange(5); });
       const text = textOf(tree);
       expect(text).toMatch(/Review my plan changes/);
       expect(text).not.toMatch(/Update my goal/);

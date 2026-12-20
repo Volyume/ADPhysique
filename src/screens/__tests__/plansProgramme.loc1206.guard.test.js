@@ -86,7 +86,7 @@ describe('F-061: equipment is a checklist', () => {
 describe('F-141: days and phase in one flow', () => {
   const s = src('screens', 'PlanUpdateScreen.js');
   test('Goal is a field on Adjust training plan, not a pointer to the Coach tab', () => {
-    expect(s).toMatch(/<Dropdown\s+label="Goal"/);
+    expect(s).toMatch(/<ValueRow[\s\S]{0,80}label="Goal"/); // RE-PINNED 2026-12-20 (design round 5, V5-005): value row
     expect(s).not.toMatch(/Opens goal and phase on the Coach tab/);
   });
   test('a changed phase is saved by the shared producer on both ways of confirming', () => {

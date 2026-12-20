@@ -549,10 +549,9 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
             </>
           ) : null}
           {/* F-026: Apple and Google lead, so while the fields are closed this entry
-              button is the quietest of the three (design round 4, X-043: Google is the outline, email the text one, so the three
-              doors are not two identical outlines). Once the fields are open it is the
+              button is the quietest of the three (design round 5, V5-002, 2026-12-20: Google and email are the same outline button with a leading icon; Apple keeps its own style). Once the fields are open it is the
               sheet's one main button (F-449) and submits them, so the sheet never shows two. */}
-          <Button variant={fieldsOpen ? 'emphatic' : 'tertiary'}
+          <Button variant={fieldsOpen ? 'emphatic' : 'outline'}
             labelScaleCap={ACCOUNT_LABEL_CAP}
             icon={fieldsOpen ? undefined : 'mail-outline'}
             title={fieldsOpen ? (emailMode === 'signup' ? 'Create account' : 'Sign in') : 'Continue with email'}

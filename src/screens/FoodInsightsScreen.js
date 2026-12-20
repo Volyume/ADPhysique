@@ -558,6 +558,9 @@ export default function FoodInsightsScreen({ navigation }) {
         </Block>
         ) : null}
 
+        {/* Design round 5 (X-026, 2026-12-20): with one logged day in the window the bars are six dashes and one bar, and the This week figure above
+            already says it, so the panel waits until there are two logged days. */}
+        {early && chartBars.filter((b) => b.logged).length < 2 ? null : (
         <Block heading={<BlockHeading>Calories</BlockHeading>}>
           {/* LOC-742 Step 7 (item 58): the day labels, the tracks and the
               figures each have a cell of their own whose width follows the
@@ -595,6 +598,7 @@ export default function FoodInsightsScreen({ navigation }) {
             </Press>
           )}
         </Block>
+        )}
 
         {/* Protein-consistency headline (ULTIMATE-NUT-04): the single most
             behaviour-relevant figure. Derived from the protein-hit count

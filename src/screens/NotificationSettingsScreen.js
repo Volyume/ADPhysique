@@ -711,8 +711,9 @@ export default function NotificationSettingsScreen({ route }) {
         )}
         {/* C5-P28-03 (D96): the 19:30 backstop rides this same reminder and was named on no screen the user could reach. Disclosure
             only (the `also` text, behind the same "Show more"); what is scheduled, and its ED gates, are unchanged. */}
-        <SectionNote also="If the morning gets away from you, a quiet backstop at 7.30 pm offers one more chance that day. It goes quiet as soon as the weight is logged, and it turns off with this reminder.">
-          Body weight shifts naturally each day with fluid, food, and hormones. Logging every other day at minimum gives your coach enough readings to see the trend. Three or more readings per week opens up the weekly check-in.
+        {/* Design round 5 (X-034, Z-019, 2026-12-20): the note is short enough to show whole, backstop included, so this panel has no "Show more". */}
+        <SectionNote>
+          Weight shifts day to day. Three or more readings a week opens the weekly check-in. A quiet 7.30 pm backstop goes quiet once you log.
         </SectionNote>
       </View>
       {/* Check-in (moved here from Coaching reminders, F-039). */}
@@ -760,7 +761,7 @@ export default function NotificationSettingsScreen({ route }) {
         <SettingRow
           icon="hand-left-outline"
           label="Follow up if a check-in slips by"
-          sub="If a check-in day passes without one, you'll get a gentle nudge that evening and a look at your weekly trend two days later. Never more than that, and never a guilt trip."
+          sub="A gentle nudge that evening, and one more two days later."
           showArrow={false}
           rightElement={(
             <ReminderSwitch
@@ -770,8 +771,13 @@ export default function NotificationSettingsScreen({ route }) {
             />
           )}
         />
-        <SectionNote also={coaching.checkinEnabled && coaching.lastCheckinMs > 0 ? `Your next check-in will be ${formatNextFire(coaching.nextFire)}${coaching.bumped ? ', so your coach has a full week of fresh information to work from' : ''}.` : undefined}>
-          You can change the day any time. The next reminder will be at least 7 days after your last check-in so the trend has enough data to be useful.
+        {coaching.checkinEnabled && coaching.lastCheckinMs > 0 ? (
+          <Type role="detail" tone="muted" style={local.sectionNote}>
+            {`Your next check-in will be ${formatNextFire(coaching.nextFire)}${coaching.bumped ? ', so your coach has a full week of fresh information to work from' : ''}.`}
+          </Type>
+        ) : null}
+        <SectionNote>
+          You can change the day any time. The next reminder comes at least 7 days after your last check-in.
         </SectionNote>
       </View>
       {/* Training, with the two gentle nudges about starting and coming back. */}
@@ -790,7 +796,7 @@ export default function NotificationSettingsScreen({ route }) {
         <SettingRow
           icon="barbell-outline"
           label="Remind me to train"
-          sub={`Pick the time. Volyume learns the days you usually train from your recent workouts, and reminds you then.${trainingScheduleReady === false ? ' It needs a couple of weeks of logged sessions before it can tell which days those are, so these start once it can.' : ''}`}
+          sub={trainingScheduleReady === false ? 'Pick the time. Starts once you have a couple of weeks of sessions.' : 'Pick the time. It follows the days you usually train.'}
           showArrow={false}
           rightElement={(
             <ReminderSwitch
@@ -812,7 +818,7 @@ export default function NotificationSettingsScreen({ route }) {
         <SettingRow
           icon="rocket-outline"
           label="Getting-started nudges"
-          sub="A gentle reminder in your first couple of weeks if you have not logged a session yet. It stops on its own once you are into a routine."
+          sub="A gentle reminder in your first weeks if you have not trained yet."
           showArrow={false}
           rightElement={(
             <ReminderSwitch
@@ -828,7 +834,7 @@ export default function NotificationSettingsScreen({ route }) {
         <SettingRow
           icon="leaf-outline"
           label="Welcome-back note"
-          sub="One calm note if three weeks pass without you opening Volyume, so you know your plan is still here. Never more than one."
+          sub="One calm note after three weeks away. Never more than one."
           showArrow={false}
           rightElement={(
             <ReminderSwitch
@@ -873,8 +879,8 @@ export default function NotificationSettingsScreen({ route }) {
         {/* F3: planned-meal confirm reminder (moved here from Coaching reminders). Optional, default on. */}
         <SettingRow
           icon="restaurant-outline"
-          label="Remind me to confirm planned meals"
-          sub="If you have planned meals you've not marked as eaten, you'll get one gentle nudge in the evening so you can confirm them and keep your coach accurate."
+          label="Confirm planned meals"
+          sub="One evening nudge if planned meals are not marked as eaten."
           showArrow={false}
           rightElement={(
             <ReminderSwitch
@@ -941,7 +947,7 @@ export default function NotificationSettingsScreen({ route }) {
         <SettingRow
           icon="moon-outline"
           label="Community quiet hours"
-          sub="A Community push that would land inside this window waits until it ends and shows in-app instead."
+          sub="Community pushes in this window wait until it ends."
           showArrow={false}
           rightElement={(
             <ReminderSwitch
@@ -977,7 +983,7 @@ export default function NotificationSettingsScreen({ route }) {
         <SettingRow
           icon="moon-outline"
           label="Quiet hours"
-          sub={`A reminder that would land inside this window waits until it ends. Applies to every reminder Volyume schedules.${permissionStatus === 'denied' ? ' Notifications are disabled in your device settings, so nothing will fire until they are enabled.' : ''}`}
+          sub={`Reminders in this window wait until it ends.${permissionStatus === 'denied' ? ' Notifications are disabled in your device settings, so nothing will fire until they are enabled.' : ''}`}
           showArrow={false}
           rightElement={(
             <ReminderSwitch

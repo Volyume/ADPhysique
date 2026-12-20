@@ -11,7 +11,7 @@ import { spacing } from '../styles/theme';
 
 /**
  * @param {{ visible: boolean, onClose: () => void, title: string,
- *   options: Array<{ key: string, label: string, group?: string }>, selectedKey?: string|null,
+ *   options: Array<{ key: string, label: string, sub?: string, group?: string }>, selectedKey?: string|null,
  *   onSelect: (key: string) => void }} props
  */
 export default function ChoiceSheet({ visible, onClose, title, options, selectedKey = null, onSelect }) {
@@ -35,7 +35,12 @@ export default function ChoiceSheet({ visible, onClose, title, options, selected
               onPress={() => onSelect(o.key)}
               style={[styles.row, i > 0 && !groupHead ? { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth } : null]}
             >
-              <Type role="label" style={styles.text}>{o.label}</Type>
+              {o.sub ? (
+                <View style={styles.text}>
+                  <Type role="label">{o.label}</Type>
+                  <Type role="detail" tone="muted">{o.sub}</Type>
+                </View>
+              ) : <Type role="label" style={styles.text}>{o.label}</Type>}
               {selected ? <Icon name="checkmark" role="inline" color={t.colors.textPrimary} /> : null}
             </Press>
           </View>
@@ -48,6 +53,6 @@ export default function ChoiceSheet({ visible, onClose, title, options, selected
 const styles = StyleSheet.create({
   title: { marginBottom: spacing.sm },
   group: { marginTop: spacing.md, marginBottom: spacing.xxs },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingVertical: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingVertical: spacing.sm, gap: spacing.sm },
   text: { flex: 1 },
 });

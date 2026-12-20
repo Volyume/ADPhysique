@@ -416,7 +416,8 @@ describe('MealPlanScreen review-before-add flow', () => {
     // parts (Card, PrimaryButton, SecondaryButton, TextAction). Every pinned sentence,
     // the order of the sections and the one main action are unchanged.
     expect(source).not.toContain('styles.emptyTitle');
-    expect(source).toContain("title={!plan ? 'Meal builder' : isDayPlan ? 'Review day meals' : 'Review week meals'}");
+    // RE-PINNED 2026-12-20 (design round 5, Z-007): the screen has one name in every state, "Meal builder", as its door in the diary says.
+    expect(source).toContain('<BackHeader title="Meal builder"');
     expect(source).toContain('Build meals from your targets, review them, then add the ones you want to your diary.');
     expect(source).toContain('label="Build today"');
     expect(source).toContain('label="Build week"');
@@ -462,7 +463,8 @@ describe('MealPlanScreen review-before-add flow', () => {
     expect(source).toContain("isDayPlan ? 'Create week' : 'Create day'");
     // F-276: Swap and Keep are the shared outlined button; the footer keeps ONE main button.
     // RE-PINNED 2026-12-20 (third-round X-021): Swap and Keep are quiet tertiary small buttons in the meal header.
-    expect(source).toMatch(/title="Swap"[\s\S]{0,240}variant="tertiary"/);
+    // RE-PINNED 2026-12-20 (design round 5, meal plan review): Swap and Keep are two equal-width small secondary outline buttons.
+    expect(source).toMatch(/title="Swap"[\s\S]{0,240}variant="secondary"/);
     expect((source.match(/<PrimaryButton label="Add this (day|week)"/g) || []).length).toBe(2);
   });
 

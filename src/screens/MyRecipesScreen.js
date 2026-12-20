@@ -584,7 +584,7 @@ const styles = StyleSheet.create({
   row: {
     paddingVertical: S.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: redesignTokens.color.line,
+    borderTopColor: redesignTokens.color.rule,
     gap: S.sm,
   },
   rowMain: {

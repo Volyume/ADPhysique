@@ -18,9 +18,8 @@ const SRC = fs.readFileSync(
 
 describe('NotificationSettingsScreen training-reminder copy is honest (D17)', () => {
   test('the helper text describes the habit-derived schedule', () => {
-    expect(SRC).toMatch(
-      /Volyume learns the days you usually train from your recent workouts, and reminds you then\./,
-    );
+    // RE-PINNED 2026-12-20 (design round 5, X-029): the helper is one short line; it still says the days follow what you usually train, not a plan.
+    expect(SRC).toMatch(/Pick the time\. It follows the days you usually train\./);
   });
 
   test('the old false plan-derived claim is gone', () => {
@@ -29,7 +28,7 @@ describe('NotificationSettingsScreen training-reminder copy is honest (D17)', ()
 
   test('no em dash in the corrected copy', () => {
     const match = SRC.match(
-      /Pick the time\. Volyume learns[^<]*?reminds you then\./,
+      /Pick the time\. (?:It follows|Starts once)[^'`<]*?\./,
     );
     expect(match).not.toBeNull();
     expect(match[0]).not.toMatch(/—/);

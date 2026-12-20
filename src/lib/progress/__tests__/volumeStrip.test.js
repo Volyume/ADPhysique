@@ -235,10 +235,13 @@ describe('the four tones and the bar', () => {
       expect(tone[k]).toBe(tones[k]);
     });
     expect(tone.below).toBe(colors.textMuted);
-    expect(tone.building).toBe(colors.volumeMinimum);
-    expect(tone.growth).toBe(colors.success);
-    expect(tone.beyond).toBe(colors.volumeBeyond);
-    expect(new Set([tone.below, tone.building, tone.growth, tone.beyond]).size).toBe(4);
+    // RE-PINNED 2026-12-20 (design round 5, X-012): one quiet palette everywhere a band is coloured: neutral inks and the one amber marker.
+    expect(tone.building).toBe(colors.textSecondary);
+    expect(tone.growth).toBe(colors.marker);
+    expect(tone.beyond).toBe(colors.textPrimary);
+    // The quiet palette may share an ink between two bands (the band is also said in words); the accent stays unique.
+    expect(new Set([tone.below, tone.building, tone.growth, tone.beyond]).size).toBeGreaterThanOrEqual(3);
+    expect([tone.below, tone.building, tone.beyond]).not.toContain(tone.growth);
     expect(Object.values(tone)).not.toContain(colors.error);
     expect(Object.values(tone)).not.toContain(colors.warning);
   });

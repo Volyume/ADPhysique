@@ -54,10 +54,10 @@ describe('RecoveryScreen offers the weekly volume review (D228 item 6)', () => {
     const rows = tree.root.findAllByType('PressableCard');
     expect(rows).toHaveLength(1);
     expect(rows[0].props.accessibilityLabel)
-      .toBe('Weekly volume review. Sets per muscle this week against your plan');
+      .toBe('Weekly volume review. Sets per muscle this week');
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Weekly volume review');
-    expect(text).toContain('Sets per muscle this week against your plan');
+    expect(text).toContain('Sets per muscle this week');
 
     act(() => { rows[0].props.onPress(); });
     expect(navigation.navigate).toHaveBeenCalledTimes(1);

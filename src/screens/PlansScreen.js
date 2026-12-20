@@ -1668,6 +1668,7 @@ export default function PlansScreen({ navigation, route }) {
                     <NavRow
                       first={first}
                       label={routine.name}
+                      labelLines={2}
                       sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} exercises` : undefined}
                       onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
                       onLongPress={() => handleTemplateOptions(routine)}

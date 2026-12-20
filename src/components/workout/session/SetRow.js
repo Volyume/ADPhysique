@@ -572,7 +572,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
     justifyContent: 'center',
     borderTopWidth: 1,
-    borderTopColor: pv.color.line,
+    borderTopColor: pv.color.rule,
     paddingHorizontal: ROW_INSET,
   },
   // A pending row inside a swipe wrapper: the page colour, so the actions behind it stay hidden until it slides.

@@ -21,6 +21,7 @@ import Text from '../Text';
 import useTheme from '../../hooks/useTheme';
 import { spacing, withAlpha, alpha } from '../../styles/theme';
 import Icon from '../Icon';
+import InfoTooltip from '../InfoTooltip';
 import { useInPage, useInPanel } from './pageContext';
 import { touchTarget } from '../../styles/layout';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
@@ -29,7 +30,7 @@ const ROW_ONE_LINE = 56;
 const ROW_TWO_LINES = 64;
 
 export default function SwitchRow({
-  icon, title, subtitle, value, onValueChange, disabled = false, accessibilityLabel,
+  icon, title, subtitle, value, onValueChange, disabled = false, accessibilityLabel, info,
 }) {
   const t = useTheme();
   // The same inset as an EntryRow: the page edge in a page; in a panel the panel pays the inset (Band).
@@ -50,7 +51,13 @@ export default function SwitchRow({
         <Icon name={icon} role="row" color={t.colors.textMuted} />
       ) : null}
       <View style={styles.text}>
-        <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>
+        {/* Design round 5 (V5-008): `info` keeps the long explanation one tap away, beside the title, so the line under it stays short. */}
+        {info ? (
+          <View style={styles.titleRow}>
+            <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>
+            <InfoTooltip text={info} />
+          </View>
+        ) : <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>}
         {subtitle ? (
           <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>{subtitle}</Text>
         ) : null}
@@ -71,6 +78,7 @@ export default function SwitchRow({
 }
 
 const styles = StyleSheet.create({
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

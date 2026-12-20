@@ -92,7 +92,7 @@
  */
 
 import { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import {
   spacing, radius, withAlpha, alpha, redesignTokens,
 } from '../styles/theme';
@@ -111,6 +111,7 @@ import {
   muscleDetailRows, detailFacts, spacingValue, intentFor,
 } from '../lib/recovery/muscleDetail';
 import SectionLabel from './SectionLabel';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Card from './Card';
 import { roleFor } from '../lib/volumeJudgement';
 
@@ -498,6 +499,10 @@ function recencyShort(entry, nowMs, lastTrainedAt) {
 function MuscleRecoveryRow({
   entry, nowMs, lastTrainedAt, expanded, onToggle, t, live, learnedSpeed, splits, registerRow, extra, first = false,
 }) {
+  // Round 5 (M-016): at large text the ready-by clause and the trained-ago fact take a line each, so "Ready by tomorrow"
+  // is not squeezed to three narrow lines beside "1 day ago".
+  const stackMeta = useStackAtLargeText();
+  const { fontScale: fontScaleNow } = useWindowDimensions();
   const name = muscleDisplayName(entry.muscle);
   const percent = Number.isFinite(entry.recoveredPercent)
     ? Math.max(0, Math.min(100, Math.round(entry.recoveredPercent)))
@@ -542,7 +547,7 @@ function MuscleRecoveryRow({
           </View>
           <Icon name={expanded ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
         </View>
-        <View style={[styles.track, live.track]}>
+        <View style={[styles.track, live.track, stackMeta && { height: Math.round(spacing.xs2 * Math.min(Math.max(Number(fontScaleNow) || 1, 1), 2)) }]}>
           <View
             style={[
               styles.fill,
@@ -557,9 +562,9 @@ function MuscleRecoveryRow({
         </View>
         {/* Design round 4 (2026-12-20, X-013): the ready-by clause on the left and the trained-ago fact on the right
             ("1 day ago"), each on one line, so neither wraps at 360. */}
-        <View style={styles.metaRow}>
+        <View style={[styles.metaRow, stackMeta && styles.metaRowStacked]}>
           <Type role="detail" tone="muted" style={styles.metaReady}>{capitalise(muscleReadyClause(entry, nowMs))}</Type>
-          <Type role="detail" tone="muted" style={styles.metaAgo}>{recencyShort(entry, nowMs, lastTrainedAt)}</Type>
+          <Type role="detail" tone="muted" style={[styles.metaAgo, stackMeta && styles.metaAgoStacked]}>{recencyShort(entry, nowMs, lastTrainedAt)}</Type>
         </View>
         {intent ? <Type role="detail" tone="muted">{intent}</Type> : null}
       </Press>
@@ -598,7 +603,7 @@ function GroupHeader({ label, count }) {
 
 export default function MuscleRecoveryList({
   rows, nowMs, freshness = null, selectedMuscle = null, onSelect, learnedSpeed = false,
-  sessionSplits = null, registerRow = null, registerNames = null, roles = null, weekFigures = null,
+  sessionSplits = null, registerRow = null, registerNames = null, roles = null, weekFigures = null, footnote = null,
 }) {
   const t = useTheme();
   const live = buildLiveStyles(t);
@@ -672,11 +677,16 @@ export default function MuscleRecoveryList({
           </View>
         );
       })}
-      {namesLine ? (
-        <Card>
-          <View collapsable={false} ref={(node) => { if (registerNames) registerNames(node); }}>
-            <Type role="sub" tone="muted">{namesLine}</Type>
-          </View>
+      {/* Design round 5 (V5-015, 2026-12-20): the no-session line and the estimate note are ONE quiet footnote panel, the
+          note's info glyph inline at its end, instead of two loose blocks under the list. */}
+      {namesLine || footnote ? (
+        <Card style={styles.footnotePanel}>
+          {namesLine ? (
+            <View collapsable={false} ref={(node) => { if (registerNames) registerNames(node); }}>
+              <Type role="sub" tone="muted">{namesLine}</Type>
+            </View>
+          ) : null}
+          {footnote}
         </Card>
       ) : null}
     </View>
@@ -688,6 +698,7 @@ export default function MuscleRecoveryList({
 const S = redesignTokens.space;
 
 const styles = StyleSheet.create({
+  footnotePanel: { gap: S.md },
   list: { gap: S.sectionGap },
   group: { gap: S.headingGap },
   // The panel's own vertical inset is a step less, so a row's padding makes up the 16 above its text.
@@ -698,6 +709,8 @@ const styles = StyleSheet.create({
   rowBody: { gap: S.xs },
   metaRow: { flexDirection: 'row', alignItems: 'baseline', columnGap: S.sm },
   metaAgo: { marginLeft: 'auto', flexShrink: 0 },
+  metaRowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  metaAgoStacked: { marginLeft: 0 },
   metaReady: { flexShrink: 1 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   rowTopText: { flex: 1, minWidth: 0 },

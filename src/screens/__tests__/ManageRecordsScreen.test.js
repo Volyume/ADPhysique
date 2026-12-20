@@ -123,11 +123,12 @@ describe('one exercise', () => {
   test('Undo clears this exercise\'s marker and is disabled when there is none', async () => {
     stored = normaliseRecordsResets({ all: null, byExercise: { ex1: T, ex2: T } });
     const tree = await mount({ exerciseId: 'ex1' });
-    expect(press(tree, 'volyume-manage-undo').props.disabled).toBeFalsy();
+    expect(press(tree, 'volyume-manage-undo')).toBeDefined();
     await act(async () => { press(tree, 'volyume-manage-undo').props.onPress(); });
     await flush();
     expect(stored.byExercise).toEqual({ ex2: T });
-    expect(press(tree, 'volyume-manage-undo').props.disabled).toBeTruthy();
+    // RE-PINNED 2026-12-20 (design round 5, V5-019): nothing to act on means no button is drawn; the reason shows instead.
+    expect(press(tree, 'volyume-manage-undo')).toBeUndefined();
   });
 
   test('View earlier records writes nothing and returns to this exercise\'s Records tab in "before the reset" view', async () => {
@@ -144,15 +145,17 @@ describe('one exercise', () => {
 
   test('with no reset there is nothing earlier to view, so the button is disabled', async () => {
     const tree = await mount({ exerciseId: 'ex1' });
-    expect(press(tree, 'volyume-manage-view-before').props.disabled).toBeTruthy();
+    // RE-PINNED 2026-12-20 (design round 5, V5-019): nothing to act on means no button is drawn; the reason shows instead.
+    expect(press(tree, 'volyume-manage-view-before')).toBeUndefined();
   });
 
   test('under the all-exercises marker alone: the baseline says so, own Undo is disabled and the reason is shown', async () => {
     stored = normaliseRecordsResets({ all: T, byExercise: {} });
     const tree = await mount({ exerciseId: 'ex1' });
-    expect(press(tree, 'volyume-manage-undo').props.disabled).toBeTruthy();
+    // RE-PINNED 2026-12-20 (design round 5, V5-019): nothing to act on means no button is drawn; the reason shows instead.
+    expect(press(tree, 'volyume-manage-undo')).toBeUndefined();
     expect(textOf(tree.toJSON())).toMatch(/comes from the reset for every exercise/);
-    expect(press(tree, 'volyume-manage-view-before').props.disabled).toBeFalsy();
+    expect(press(tree, 'volyume-manage-view-before')).toBeDefined();
   });
 
   test('the effective floor is the later of the two markers', async () => {

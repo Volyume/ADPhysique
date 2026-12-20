@@ -710,7 +710,8 @@ function StandingSection({
         >
           <View style={styles.rowMain}>
             <Type role="label">Strength level</Type>
-            {summary ? <Type role="sub" tone="muted" numberOfLines={2}>{summary}</Type> : null}
+            {/* Design round 5 (X-029, V5-012): the full summary, never clamped, so no ellipsis at 360 (three lines at most). */}
+            {summary ? <Type role="sub" tone="muted">{summary}</Type> : null}
           </View>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
         </Press>

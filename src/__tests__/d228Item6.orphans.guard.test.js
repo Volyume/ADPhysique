@@ -50,7 +50,7 @@ describe('CoachReview: the weekly volume review row on the Recovery screen', () 
     const code = stripComments(RECOVERY);
     expect(code).toContain("import { NavRow, NavGroup } from '../components/NavRow';");
     expect(code).toContain('label="Weekly volume review"');
-    expect(code).toContain('sub="Sets per muscle this week against your plan"');
+    expect(code).toContain('sub="Sets per muscle this week"');
     expect(code).toContain("navigation.navigate('CoachReview')");
     // Handed down through the cards' slot, not a cross-tab jump: Back must land on Recovery.
     expect(code).toMatch(/afterByMuscle=\{/);

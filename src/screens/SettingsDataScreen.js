@@ -531,7 +531,7 @@ export default function SettingsDataScreen({ navigation }) {
           // Wave 4 review, item 10b: MyFitnessPal emails a zip, which the
           // picker cannot open, so the row says what to do first. Cronometer's
           // servings export is a plain CSV.
-          sub="From MyFitnessPal or Cronometer. Unzip a MyFitnessPal file first."
+          sub="From MyFitnessPal or Cronometer. Unzip MyFitnessPal files first."
           onPress={importing ? null : handleImportFood}
           showArrow={!importing}
         />

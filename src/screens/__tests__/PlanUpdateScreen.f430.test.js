@@ -24,7 +24,9 @@ describe('F-430 the intro and the goal row agree', () => {
     // LOC-1206 (F-141, owner decision 11 Dec 2026, replacing the LOC-1117 Q12 pointer row): Goal is
     // a field on this screen, changed in the same flow as the days and saved by the Coach tab's own
     // producer, so there is no row that sends the person to the other tab for it.
-    expect(SRC).toMatch(/<Dropdown\s+label="Goal"/);
+    // RE-PINNED 2026-12-20 (design round 5, V5-005): Goal is a value row (label left, value and chevron right) opening a ChoiceSheet.
+    expect(SRC).toMatch(/<ValueRow[\s\S]{0,80}label="Goal"/);
+    expect(SRC).toMatch(/<ChoiceSheet[\s\S]{0,160}title="Goal"/);
     expect(SRC).not.toMatch(/<FieldRow\s+label="Goal"/);
     expect(SRC).not.toMatch(/title="Update goal and phase"/);
     expect(SRC).toMatch(/saveGoalPhase\(/);
@@ -40,7 +42,8 @@ describe('F-430 labels are sentence case, "optional" is a hint line', () => {
     expect(SRC).not.toMatch(/\(optional/i);
     expect(SRC).not.toMatch(/uppercase|textTransform|toUpperCase/);
     // LOC-1117 Q15: Competing is one labelled field like the others, no heading of its own.
-    expect(SRC).toMatch(/<Dropdown\s+label="Competing in a category\?"/);
+    // RE-PINNED 2026-12-20 (design round 5, V5-005): Competing is a value row of the Goal panel.
+    expect(SRC).toMatch(/<ValueRow[\s\S]{0,80}label="Competing category"/);
     // LOC-1117 Q15, Q16 (owner ruling): no paragraph under a heading; the picker for focus muscles holds up to 3.
     expect(SRC).not.toContain('Optional. Only matters if you are training for a physique competition.');
     expect(SRC).toContain('label="Focus muscles"');
@@ -71,7 +74,8 @@ describe('F-430 weak-point chips', () => {
 describe('F-430 session length matches Workout settings', () => {
   test('"45 min" wording, in the one segmented control', () => {
     expect(SRC).toMatch(/\{ label: '45 min', value: 45 \}/);
-    expect(SRC).toMatch(/<SegmentedControl[\s\S]{0,200}SESSION_LENGTH_OPTIONS/);
+    // RE-PINNED 2026-12-20 (design round 5, V5-005): the session length is a ChipRow (equal-width chips) under the Schedule header.
+    expect(SRC).toMatch(/<ChipRow[\s\S]{0,200}SESSION_LENGTH_OPTIONS/);
   });
 });
 

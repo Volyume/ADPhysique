@@ -98,9 +98,8 @@ describe('ProgressPhotoPrompt, renders on a competence milestone', () => {
     expect(isRendered(tree)).toBe(true);
     const copy = flattenText(tree.toJSON());
     expect(copy).toContain('Mark the moment');
-    expect(copy).toContain(
-      "If you would like, add a photo. Your own pace, always private to this phone.",
-    );
+    // RE-PINNED 2026-12-20 (design round 5, X-004): the card says it in two lines; the privacy line is kept, the invitation is the card.
+    expect(copy).toContain("Photos can. Private to this phone.");
     expect(copy).toContain('Add a photo');
     expect(copy).toContain('Not now');
     expect(copy).toContain("Don't ask again");

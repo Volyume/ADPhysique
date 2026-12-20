@@ -91,8 +91,10 @@ describe('F-143 choices wrap and the voice is one voice', () => {
 
   test('plain second person and "your coach", not "we\'ll" or the product name', () => {
     expect(SRC).not.toMatch(/we'll|we will|\bVolyume (?:enough|will|sends)/i);
-    expect(SRC).toContain("you'll get one gentle nudge in the evening");
-    expect(SRC).toContain('gives your coach enough readings');
+    // RE-PINNED 2026-12-20 (design round 5, X-029/V5 copy): the long notes were cut to one line each, still second
+    // person and still about the weekly check-in.
+    expect(SRC).toContain('One evening nudge if planned meals are not marked as eaten.');
+    expect(SRC).toContain('Three or more readings a week opens the weekly check-in.');
   });
 });
 

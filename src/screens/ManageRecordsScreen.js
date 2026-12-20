@@ -57,9 +57,15 @@ function Action({ title, text, button, onPress, disabled, testID, first = false,
     <View style={{ paddingTop: first ? 0 : pv.space.lg, paddingBottom: last ? 0 : pv.space.lg }}>
       <Type role="labelStrong">{title}</Type>
       <Type role="sub" tone="muted" style={{ marginTop: 2 }}>{text}</Type>
-      <View style={{ marginTop: pv.space.sm }}>
-        <Button variant={variant} size="md" title={button} fullWidth onPress={onPress} disabled={disabled} disabledReason={disabled ? disabledReason : undefined} testID={testID} />
-      </View>
+      {/* Design round 5 (V5-019, 2026-12-20): an action with nothing to act on is not drawn as a disabled outline button (it read at
+          a fraction of its contrast); the panel says why in one muted line and the button appears when there is something to do. */}
+      {disabled ? (
+        disabledReason ? <Type role="detail" tone="muted" style={{ marginTop: pv.space.sm }} testID={testID ? `${testID}-reason` : undefined}>{disabledReason}</Type> : null
+      ) : (
+        <View style={{ marginTop: pv.space.sm }}>
+          <Button variant={variant} size="md" title={button} fullWidth onPress={onPress} testID={testID} />
+        </View>
+      )}
     </View>
   );
 }

@@ -103,7 +103,7 @@ export default function LegendRow({ items, trailing = null, style, columns = 0 }
           const swatch = item.swatch || {};
           const isRamp = Array.isArray(swatch.ramp) && swatch.ramp.length > 0;
           return (
-            <View key={item.key ?? item.label} style={[styles.item, columns > 0 && { width: `${100 / columns}%` }]} testID={`legend-item-${item.key ?? item.label}`}>
+            <View key={item.key ?? item.label} style={[styles.item, columns > 0 && { width: `${100 / columns}%` }, columns >= 5 && styles.itemStacked]} testID={`legend-item-${item.key ?? item.label}`}>
               {isRamp ? (
                 <>
                   <Text style={labelStyle}>{item.label}</Text>
@@ -145,6 +145,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs2,
   },
+  // Design round 5 (V5-014, 2026-12-20): five or more equal columns put the swatch over its word, so the whole key is one row at 360 too.
+  itemStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.xxs },
   ramp: {
     flexDirection: 'row',
     alignItems: 'center',

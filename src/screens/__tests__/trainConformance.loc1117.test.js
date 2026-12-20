@@ -107,7 +107,9 @@ describe('Q10: Injuries and limitations', () => {
 describe('Q12 to Q16: Adjust training plan', () => {
   test('Goal, Training style and Focus muscles are fields that open their pickers', () => {
     // LOC-1206 (F-141): Goal is a field that opens its picker here and is saved by the shared phase producer.
-    expect(UPDATE).toMatch(/<Dropdown\s+label="Goal"[\s\S]{0,400}onChange=\{setSelectedPhase\}/);
+    // RE-PINNED 2026-12-20 (design round 5, V5-005): Goal is a ValueRow opening a ChoiceSheet that sets the phase.
+    expect(UPDATE).toMatch(/<ValueRow[\s\S]{0,80}label="Goal"/);
+    expect(UPDATE).toMatch(/title="Goal"[\s\S]{0,400}setSelectedPhase\(k\)/);
     expect(UPDATE).toContain('label="Training style"');
     expect(UPDATE).toContain('label="Focus muscles"');
     expect(UPDATE).toContain('<ArchetypePicker');

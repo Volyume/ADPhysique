@@ -836,7 +836,8 @@ export default function CommunityJoinScreen({ navigation, route }) {
                 <Fragment key={row.key}>
                   <SwitchRow
                     title={row.label}
-                    subtitle={row.value || row.empty || NOT_ENOUGH_LINE}
+                    subtitle={row.short || row.value || row.empty || NOT_ENOUGH_LINE}
+                    info={row.short ? row.empty : undefined}
                     value={!!effectiveShare[row.key]}
                     onValueChange={(next) => toggleBand(row.key, next)}
                     disabled={tpLoading}

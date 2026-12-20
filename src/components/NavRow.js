@@ -60,6 +60,8 @@ export function NavRow({
   // Design round 2 (2026-12-19, R3): a row that removes or resets something draws its words in the error ink, so it never
   // reads as an additive door. Additive and optional: absent, nothing changes.
   destructive = false,
+  // Design round 5 (V5-016): a row named by the person (a saved workout) shows at most this many lines of its name, then an ellipsis.
+  labelLines,
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
@@ -87,7 +89,7 @@ export function NavRow({
       <>
         {leading || (icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null)}
         <View style={styles.navRowText}>
-          <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={destructive ? [label_.style, { color: t.colors.error }] : label_.style}>{holdHyphens(label)}</Text>
+          <Text numberOfLines={labelLines} maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={destructive ? [label_.style, { color: t.colors.error }] : label_.style}>{holdHyphens(label)}</Text>
           {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={[detail_.style, styles.designDetail]}>{sub}</Text> : null}
         </View>
         {/* Design audit 2026-12-19 (#1): a row with its own action draws no chevron. Inside the body it sat left of

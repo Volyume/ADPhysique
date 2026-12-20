@@ -66,8 +66,10 @@ export default function Stepper({
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  // Round 4 (Q-005): the plus and minus grow with the text (cap 1.5); the 48 dp button is the hit area and stays.
+  // Round 4 (Q-005): the plus and minus grow with the text (cap 2.0, round 5); the 48 dp button is the hit area and stays,
+  // and from the large-text step it grows by 16 dp per whole text step so the glyph is not a speck in a big box.
   const glyph = useGlyphScale();
+  const boxPx = glyph > 1 ? { width: touchTarget.minimum + Math.round((glyph - 1) * 16), height: touchTarget.minimum + Math.round((glyph - 1) * 16) } : null;
   const live = buildLiveStyles(t, outlined);
   const clamp = (n) => Math.max(min, Math.min(max, n));
   const dec = () => onChange?.(clamp(value - step));
@@ -131,7 +133,7 @@ export default function Stepper({
         accessibilityRole="button"
         accessibilityLabel={decreaseLabel || `Decrease ${label}`}
         accessibilityState={{ disabled: atMin }}
-        style={[styles.btn, live.btn, isCompact && styles.btnCompact, atMin && styles.btnDisabled]}
+        style={[styles.btn, live.btn, isCompact && styles.btnCompact, boxPx, atMin && styles.btnDisabled]}
       >
         <Ionicons
           name="remove"
@@ -159,7 +161,7 @@ export default function Stepper({
         accessibilityRole="button"
         accessibilityLabel={increaseLabel || `Increase ${label}`}
         accessibilityState={{ disabled: atMax }}
-        style={[styles.btn, live.btn, isCompact && styles.btnCompact, atMax && styles.btnDisabled]}
+        style={[styles.btn, live.btn, isCompact && styles.btnCompact, boxPx, atMax && styles.btnDisabled]}
       >
         <Ionicons
           name="add"

@@ -41,7 +41,8 @@ const LIGHT_BEFORE_DARK_EXISTED = {
   'textMuted': '#5C6269',
   'textDisabled': '#7A8187',
   'tabBar': '#FFFFFF',
-  'tabBarBorder': '#E7E8E9',
+  // RE-PINNED 2026-12-20 (round 5, LP-001): the light tab bar rule is the page rule #C0C3C6 (1.77:1 on white), was #E7E8E9 (1.1:1).
+  'tabBarBorder': '#C0C3C6',
   'inputBg': '#F4F5F5',
   'gold': '#8A6D00',
   'appleBtnBg': '#000000',

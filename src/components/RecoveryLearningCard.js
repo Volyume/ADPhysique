@@ -303,7 +303,7 @@ function SpeedScale({ copy, personal, live }) {
             textStyle={live.youLabel}
             width={moved ? LABEL_WIDTH : LABEL_WIDTH_WIDE}
           />
-          <View style={[styles.track, live.track, large && { height: Math.round(spacing.xs * Math.min(fontScale, 1.5)) }]}>
+          <View style={[styles.track, live.track, large && { height: Math.round(spacing.xs * Math.min(fontScale, 2)) }]}>
             {moved ? <View style={[styles.span, live.span, { left: pct(from), width: pct(to - from) }]} /> : null}
           </View>
           <View style={[styles.tick, live.tick, { left: pct(start), top: boxH / 2 - TICK_ABOVE }]} />
@@ -321,6 +321,9 @@ function SpeedScale({ copy, personal, live }) {
 export default function RecoveryLearningCard({ personal = null, bare = false }) {
   const t = useTheme();
   const live = buildLiveStyles(t);
+  // Round 5 (N-006): the progress bar grows with the text (6 dp at normal text, 12 at 2.0x), so it is not a hairline beside 2x words.
+  const { fontScale: barScale } = useWindowDimensions();
+  const barH = Math.round(spacing.xs2 * Math.min(Math.max(Number(barScale) || 1, 1), 2));
   const [open, setOpen] = useState(false);
   const copy = recoveryLearningCopy(personal);
   if (!copy) return null;
@@ -334,7 +337,7 @@ export default function RecoveryLearningCard({ personal = null, bare = false }) 
       <SpeedScale copy={copy} personal={personal} live={live} />
       {copy.progress ? (
         <View style={styles.progress}>
-          <View style={[styles.progressTrack, live.track]}>
+          <View style={[styles.progressTrack, live.track, barH > spacing.xs2 && { height: barH }]}>
             <View style={[styles.progressFill, live.progressFill, { width: progressPct }]} />
           </View>
           <Text style={live.meta}>

@@ -54,7 +54,8 @@ import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import Button from '../components/Button';
 import SegmentedControl from '../components/SegmentedControl';
 import ModalHeader from '../components/ModalHeader';
-import SectionLabel from '../components/SectionLabel';
+import Card from '../components/Card';
+import SectionHeader from '../components/SectionHeader';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
 import { insertCustomFood, updateCustomFood, getCustomFoodById, logFoodEntries, deleteFoodEntries } from '../lib/food/db';
@@ -733,6 +734,9 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           </View>
         ) : null}
 
+        {/* Design round 5 (V5-010, 2026-12-20): four sections, each a heading over ONE panel; every pair of figures is the same 2-up grid. */}
+        <SectionHeader title="Food" style={styles.sectionHead} />
+        <Card style={styles.panel}>
         <Field label="Name" value={name} onChange={setName} placeholder="Chicken breast, raw" autoFocus />
         <Field label="Brand (optional)" value={brand} onChange={setBrand} placeholder="Tesco" />
 
@@ -752,12 +756,16 @@ export default function AddCustomFoodScreen({ navigation, route }) {
             <NumField label="Serving (g)" value={servingG} onChange={setServingG} suffix="g" error={servingError} />
           </>
         ) : null}
+        </Card>
+
+        <SectionHeader title="Nutrition" style={styles.sectionHead} />
+        <Card style={styles.panel}>
         {(_unsure('kcal100g', kcal) || _unsure('protein100g', protein)
           || _unsure('carbs100g', carbs) || _unsure('fat100g', fat)
           || _unsure('fibre100g', fibre)) ? (
           <Type role="sub" tone="muted" style={styles.note}>The figures marked with a dot were hard to read. Check them before you save.</Type>
         ) : null}
-        <View style={[styles.row, styles.rowFirst, largeText && styles.rowLarge]}>
+        <View style={[styles.row, largeText && styles.rowLarge]}>
           <NumField label="Calories" value={kcal} onChange={setKcal} suffix="kcal" unsure={_unsure('kcal100g', kcal)} error={errKcal} />
           <NumField label="Protein" value={protein} onChange={setProtein} suffix="g" unsure={_unsure('protein100g', protein)} error={errProtein} />
         </View>
@@ -775,10 +783,15 @@ export default function AddCustomFoodScreen({ navigation, route }) {
         <View style={[styles.row, largeText && styles.rowLarge]}>
           <NumField label="Fibre (optional)" shown="Fibre" value={fibre} onChange={setFibre} suffix="g" unsure={_unsure('fibre100g', fibre)} error={errFibre} />
           <NumField label="Sugars (optional)" shown="Sugars" value={sugars} onChange={setSugars} suffix="g" error={errSugars} />
-          <NumField label="Salt (optional)" shown="Salt" value={salt} onChange={setSalt} suffix="g" error={errSalt} />
         </View>
+        <View style={[styles.row, largeText && styles.rowLarge]}>
+          <NumField label="Salt (optional)" shown="Salt" value={salt} onChange={setSalt} suffix="g" error={errSalt} />
+          {largeText ? null : <View style={styles.numField} />}
+        </View>
+        </Card>
 
-        <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>Portions</SectionLabel>
+        <SectionHeader title="Portions" style={styles.sectionHead} />
+        <Card style={styles.panel}>
         {/* L05-ACF1 (2026-07-09 design audit): name the Serving (g) amount as
             a household unit ("slice", "cup", "tin"), stored as
             custom_foods.serving_label alongside the gram figure. Optional;
@@ -814,12 +827,14 @@ export default function AddCustomFoodScreen({ navigation, route }) {
             style={styles.addPortion}
           />
         ) : null}
+        </Card>
         {/* D138: editing a food's own details logs nothing, so the "Eaten"
             amount (today's log quantity, not part of the food itself) has no
             place here. */}
         {isEditMode ? null : (
           <>
-            <SectionLabel variant="title" heading style={styles.sectionLabelSpacing}>{isRecipePick ? 'Quantity in the recipe' : 'Quantity eaten'}</SectionLabel>
+            <SectionHeader title={isRecipePick ? 'Quantity in the recipe' : 'Quantity eaten'} style={styles.sectionHead} />
+            <Card style={styles.panel}>
             <NumField label={isRecipePick ? 'In the recipe (g)' : 'Eaten (g)'} value={quantityG} onChange={setQuantityG} suffix="g" error={errEaten} />
             {/* L05-ACF3 (2026-07-09 design audit): the two gram fields need
                 an explanation of which drives what. */}
@@ -835,6 +850,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
                 {`${quantityG} g${portionPreview.unitPrefix} comes to ${portionPreview.kcal} kcal, ${portionPreview.protein} g protein, ${portionPreview.carbs} g carbs and ${portionPreview.fat} g fat.`}
               </Type>
             ) : null}
+            </Card>
           </>
         )}
 
@@ -1078,7 +1094,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { paddingTop: spacing.sm, paddingBottom: spacing.xxxl },
   contextLabel: { marginBottom: spacing.sm },
-  note: { marginBottom: spacing.sm },
+  note: { marginBottom: 0 },
   // The "was this saved before" line: a borderless grey panel with the quiet action in it.
   dupeBanner: {
     gap: spacing.sm,
@@ -1086,13 +1102,15 @@ const styles = StyleSheet.create({
     padding: spacing.md, marginBottom: spacing.lg,
   },
 
+  sectionHead: { marginTop: spacing.xl, marginBottom: spacing.md },
+  panel: { gap: spacing.md },
   sectionLabelSpacing: { marginTop: spacing.lg, marginBottom: spacing.sm },
   microsWrap: { marginTop: spacing.lg },
-  field: { marginBottom: spacing.md },
+  field: { marginBottom: 0 },
   numField: { flex: 1 },
   numFieldStacked: { flex: 0, alignSelf: 'stretch' },
   row: { flexDirection: 'row', gap: spacing.md },
-  rowLarge: { flexDirection: 'column', gap: 0 },
+  rowLarge: { flexDirection: 'column', gap: spacing.md },
   // T-014: air between the basis chips and the first field's label.
   // Design audit r8 V-059: the basis chips are a choice that frames the figures, so they sit a section's 24 above them.
   rowFirst: { marginTop: spacing.xl },
@@ -1102,12 +1120,12 @@ const styles = StyleSheet.create({
 
   // D230 R20: an extra portion's card, its weight Stepper (the typed field is
   // the Stepper's centre) and its 48 dp remove control.
-  portionCard: { marginBottom: spacing.md },
+  portionCard: { marginBottom: 0 },
   portionStepper: { alignSelf: 'stretch' },
   portionGramsField: { flexGrow: 1 },
   portionGramsInput: { textAlign: 'center' },
   // Design round 4 (Z-006): a standalone action is a full-width outline button, not one hugging its words.
-  addPortion: { marginBottom: spacing.md },
+  addPortion: { marginBottom: 0 },
   removePortion: { marginTop: spacing.sm, minHeight: 48 },
 
   save: { marginTop: spacing.xl },
