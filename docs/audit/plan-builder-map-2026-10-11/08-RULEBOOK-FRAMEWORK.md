@@ -18,6 +18,7 @@ Status: framework only, 2026-10-11. No values below are decided except those mar
 | F3 | No exercise or set is removed to fit the clock. Rest is shortened first, then the real session length is shown. | Founder, 2026-10-10 |
 | F4 | Men's physique trains legs in one session a week at every day count. | Founder, 2026-10-10 |
 | F5 | Users have no fixed training days. The next session in the rotation may be the next calendar day. | Founder, D219 (2026-10-04) |
+| F5a | Amended 2026-12-20: a plan of 2 or 3 days assumes at least one rest day between sessions, so its sessions are not neighbours for recovery (`REST_DAY_ASSUMED`). See DECISIONS-2026-07-09.md, "D222 addendum (2026-12-20)". | Founder delegation, lead ruling 2026-12-20 |
 | F6 | A plan with poor structure that risks injury is unacceptable. Recovery is never traded for volume. | Founder, 2026-10-11 |
 
 ## Part 3. The decisions the research must answer (TO SET)

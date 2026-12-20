@@ -18,7 +18,7 @@ const {
 } = require('../livePrescription');
 const { layoffTier, LAYOFF_LOAD_FLOOR } = require('../livePrescription');
 const {
-  resolveSessionEasingTweak, applyReadinessToSets, getLayoffSetTweak, getReEntryEaseTweak, getReadinessTweak,
+  resolveSessionEasingTweak, applyReadinessToSets, getReEntryEaseTweak, getReadinessTweak,
 } = require('../sessionAdjustments');
 
 const NOW = 1_700_000_000_000;
@@ -73,23 +73,6 @@ describe('T5 gap table: load factor and sets', () => {
     }
   });
 
-  test.each([
-    [10, 4, 4], [14, 4, 4], [15, 4, 4], [28, 4, 4], [29, 4, 3], [56, 4, 3], [57, 4, 3], [200, 4, 3],
-    [29, 3, 2], [29, 2, 2], [57, 1, 1], [200, 5, 4],
-  ])('gap %i days, plan of %i sets -> %i sets', (days, planned, expected) => {
-    const tweak = resolveSessionEasingTweak({ layoffDays: days });
-    expect(applyReadinessToSets(planned, tweak)).toBe(expected);
-  });
-
-  test('the explanation says what was done, in one plain sentence', () => {
-    const t = getLayoffSetTweak(42);
-    expect(t.whySets).toBe('You have been away for about six weeks, so today starts lighter with one set fewer. Weights come back up as the sets feel right.');
-    expect(t.whySets).not.toMatch(/—|programme/i);
-    expect(getLayoffSetTweak(20)).toBeNull();
-    expect(getLayoffSetTweak(null)).toBeNull();
-    expect(getLayoffSetTweak(400).whySets).toMatch(/a year/);
-  });
-
   test('the load explanation quotes the graded percentage', () => {
     const { explainRecommendation } = require('../livePrescription');
     const at = NOW - 35 * DAY;
@@ -120,26 +103,18 @@ describe('T5 invariants', () => {
           }
         }
       }
-      for (let planned = 1; planned <= 8; planned += 1) {
-        const sets = applyReadinessToSets(planned, resolveSessionEasingTweak({ layoffDays: days }));
-        expect(sets).toBeLessThanOrEqual(planned); // before T5 a layoff never touched sets: planned
-        if (layoffTier(days).setDelta < 0) expect(sets).toBeGreaterThanOrEqual(Math.min(planned, 2));
-        else expect(sets).toBe(planned);
-      }
     }
   });
 
   test('the "I have not trained" answer keeps its own tweak and nothing stacks', () => {
-    for (const days of [20, 35, 90]) {
-      const tweak = resolveSessionEasingTweak({ reEntryEaseActive: true, layoffDays: days });
-      expect(tweak).toEqual(getReEntryEaseTweak());
-      for (let planned = 1; planned <= 6; planned += 1) {
-        // exactly the pre-T5 result: one step, floor of one set, not two steps
-        expect(applyReadinessToSets(planned, tweak)).toBe(Math.min(planned, Math.max(1, planned - 1)));
-      }
+    const tweak = resolveSessionEasingTweak({ reEntryEaseActive: true });
+    expect(tweak).toEqual(getReEntryEaseTweak());
+    for (let planned = 1; planned <= 6; planned += 1) {
+      // exactly the pre-T5 result: one step, floor of one set, not two steps
+      expect(applyReadinessToSets(planned, tweak)).toBe(Math.min(planned, Math.max(1, planned - 1)));
     }
     // an intent-sheet "below par" answer also leads, one step only
-    const below = resolveSessionEasingTweak({ intent: 'below_par', layoffDays: 90 });
+    const below = resolveSessionEasingTweak({ intent: 'below_par' });
     expect(below).toEqual(getReadinessTweak('below_par', undefined));
   });
 

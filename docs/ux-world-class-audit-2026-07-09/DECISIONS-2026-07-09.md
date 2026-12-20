@@ -12305,6 +12305,20 @@ Asked first (the target lives beside the ED-safety floors, Section 2; the status
 
 **Founder, verbatim:** "Approve plan builder, sign off on it" (after reviewing the sign-off page, https://claude.ai/artifact/YEyEaGFCJP65EFCcXPxt6b; source `docs/audit/plan-builder-map-2026-10-11/26-SIGNOFF-PAGE.html`). This is phase 9's approval (11-BUILD-PLAN.md). RULED: `STRUCTURE_ENGINE` is set to true in the same change that lands the last of phase 7 (with its blockers R78a and R83) and phase 8 on main over a green gate; no further founder question is needed for that flip. The founder runs the build.
 
+### D222 addendum (2026-12-20): a rest day between sessions at 2 and 3 days, and full-body weeks for the general goal
+
+**Founder, verbatim (delegating the call):** "You make the decisions in line with all others", and "That's for all decisions". LEAD-RULED under that delegation (D33): option A.
+
+**RULED.** F5 (no fixed training days; the next session may be the next calendar day) is amended for plans of 2 or 3 days only: such a plan assumes at least one rest day between sessions, so its sessions are not neighbours for recovery. This replaces 09 B7's "2d: Upper | Lower, 3d: Push | Pull | Legs" for the general goal: 2 days are Full body A and B, 3 days are Full body A, B and C. F5 stands unchanged at 4 to 6 days.
+
+- One named rule, `REST_DAY_ASSUMED` with `restDayAssumed(days)` in `src/lib/structure/rulebook.js` (maxDays 3, 48 hours between sessions), read by checker C2 (no neighbour recovery test at 2 and 3 days) and by the builder's neighbour rule (sense S2 counts 48 hours per gap; the next-day light dose is not set for a muscle trained in every session). C2 is not weakened at 4 days or more; C9, C12, C15 and C16 still apply at every day count; the fast-muscle exception is unchanged.
+- Effort: a 2 or 3 day full-body week sets no next-day light dose, so no exercise is held at `nextDayExceptionMinRir` at build time. No logger behaviour changes.
+- 3 days: full body three times was chosen over Upper, Lower and Full body by measurement (intermediate and advanced, 45 to 75 minutes: 10 of 12 primary and secondary muscles trained in two sessions against 8 of 12, same 72 weekly sets; beginners equal at 7 of 12).
+- Only the general goal without an archetype moves. The other categories and archetypes keep their 2 and 3 day weeks, because full body measured fewer weekly sets for some of their muscles; bodybuilding and classic physique at 2 and 3 days are still refused for intermediate and advanced; men's physique keeps legs once a week (F4).
+- Plans already saved are not rebuilt; one saved on the old Upper and Lower or Push, Pull and Legs week is read against that week (`templateFor`).
+- The plan copy says "Leave at least one rest day between sessions." once, at 2 and 3 days.
+- Limits measured and recorded: a session holds at most 8 exercises and 24 sets, so at 2 days only 3 of 12 muscles can be trained in two sessions, and weekly sets move between muscles rather than grow (2 days: rear delts 4 to 3, hamstrings 6 to 4; 3 days: lats 6 to 5, upper back 7 to 6, rear delts 6 to 5; every weekly minimum is still met). Beginner sessions at 2 and 3 days grow to about 68 minutes, so a beginner choosing 45 or 60 minutes is asked about a longer session.
+
 ## D228 (2026-10-15, founder decision): the end-user coherence and safety-surface survey, nine decisions answered "Go as recommended"
 
 **Founder order:** an extremely thorough review of end-user friction and safety coherence across eight areas, with evidence-backed proposals and every fork as a multiple choice. Survey folder: `docs/audit/coherence-survey-2026-10-15/` (00 the report, 01 the answer sheet, 02 the seven lane reports with the lead's verification notes). The founder, after the recommendations and their user-visible effects were explained in chat: **"Go as recommended"**.

@@ -164,7 +164,7 @@ function line(id, text, key) {
 
 // structure/rulebook REST_DAY_ASSUMED.maxDays and structure/messages
 // REST_DAY_TEXT, held here because this module imports only the plan's own
-// pure modules (pinned in explain.test.js); restDayLine.test.js pins them equal.
+// pure modules (pinned in explain.test.js); structure/__tests__/restDay.test.js pins them equal.
 export const STRUCTURE_REST_DAY_MAX_DAYS = 3;
 export const STRUCTURE_REST_DAY_TEXT = 'Leave at least one rest day between sessions.';
 

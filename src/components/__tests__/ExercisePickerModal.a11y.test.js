@@ -17,7 +17,8 @@ describe('ExercisePickerModal accessibility labels', () => {
     // aside, so a screen-reader user hears the status a sighted user sees.
     // CC27 (section 9.2.6): and the capability caption, when one applies,
     // for exactly the same reason.
-    expect(source).toContain("accessibilityLabel={`${isSwapAction ? 'Swap in' : 'Add'} ${item.name}${setAside ? ', set aside' : ''}${capCaption ? `, ${capCaption}` : ''}`}");
+    // Re-pinned 2026-12-20: usability round one (P-1: a multi-pick row is named by the exercise alone and states "selected").
+    expect(source).toContain("accessibilityLabel={`${multi ? '' : `${isSwapAction ? 'Swap in' : 'Add'} `}${item.name}${setAside ? ', set aside' : ''}${capCaption ? `, ${capCaption}` : ''}`}");
     expect(source).toContain('accessibilityLabel={`Allow ${item.name} again`}');
     expect(source).toContain("name={isSwapAction ? 'swap-horizontal' : 'add-circle-outline'}");
   });

@@ -172,6 +172,7 @@ import {
   applyReadinessToSets, getSessionWeeklyAllocation,
   resolveSessionEasingTweak,
 } from '../lib/sessionAdjustments';
+import { shouldOfferResume } from '../lib/staleWorkoutCheck';
 import { clearPendingReEntryEase } from '../lib/reEntryEaseState';
 import { shareSessionName } from '../lib/sessionShareData';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
@@ -369,7 +370,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     updateSetInCurrentExercise, removeSetFromCurrentExercise, session,
     startRestTimer: startRestTimerStore, defaultRestSeconds, autoStartRestTimer, openRestViewAfterLog, workoutPrefsLoaded, loadWorkoutPrefs,
     endWorkout, workoutStartTime,
-    lastActivityAt, updateLastActivity, sessionAdjustments, revertSessionAdjustment, dismissReadinessTweak,
+    updateLastActivity, sessionAdjustments, revertSessionAdjustment, dismissReadinessTweak,
     barWeight, gymUnits,
   } = store;
   // LOC-1090 (F-174): the unit gym weights are TYPED and SHOWN in (kg unless the person chose Pounds under Settings > Units; never the body unit).
@@ -2486,6 +2487,25 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     setPickerMode('add');
   }
 
+  // Lane P-1: several exercises picked in one visit join the session in ONE
+  // store update, in the order ticked (no flicker), and the logger lands on the
+  // first of them. A single add has no undo toast, so none is added here.
+  function handlePickerSelectMany(list) {
+    if (!Array.isArray(list) || list.length === 0) return;
+    const newIndex = workoutExercises.length;
+    const entries = list.map((ex) => {
+      const optional = planOptional.find((o) => o.exerciseId === ex?.id);
+      const routineExercise = optional
+        ? { id: uid(), recommendedSets: optional.sets, recommendedRepsMin: 8, recommendedRepsMax: 12, restSeconds: 120 }
+        : null;
+      return { exercise: ex, routineExercise, sets: [], _userAdded: true };
+    });
+    useAppStore.getState().setWorkoutExercises((cur) => [...cur, ...entries]);
+    setCurrentExerciseIndex(newIndex);
+    setShowExercisePicker(false);
+    setPickerMode('add');
+  }
+
   function closeExercisePicker() {
     setShowExercisePicker(false);
     setPickerMode('add');
@@ -2698,12 +2718,48 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     return () => { active = false; };
   }, []);
 
-  // Stale workout check (>4h since last activity)
+  // Stale workout check (>4h since last activity). Lane P-2: runs on mount, when the
+  // logger regains focus and when the app returns to the foreground, through ONE
+  // pure rule (staleWorkoutCheck.js). It asks once per pause (staleOfferedForRef),
+  // never during a live rest timer or an unlogged set row on the focus and
+  // foreground triggers, and answering Resume stamps lastActivityAt so the next
+  // ask needs another four hours of inactivity.
+  const staleOfferedForRef = useRef(null);
+  const loggerFocusedRef = useRef(false);
+  const staleCheckRef = useRef(null);
+  staleCheckRef.current = (source) => {
+    const st = useAppStore.getState();
+    const offer = shouldOfferResume({
+      lastActivityAt: st.lastActivityAt,
+      now: Date.now(),
+      offeredFor: staleOfferedForRef.current,
+      sheetOpen: showStaleModal,
+      restActive: !!st.restTimerActive,
+      hasUnloggedEntry: source === 'mount' ? false : hasInProgressSetEntry(),
+      guarded: source !== 'mount',
+    });
+    if (!offer) return;
+    staleOfferedForRef.current = st.lastActivityAt;
+    setShowStaleModal(true);
+  };
   useEffect(() => {
-    if (lastActivityAt && Date.now() - lastActivityAt > 4 * 60 * 60 * 1000) {
-      setShowStaleModal(true);
-    }
+    staleCheckRef.current?.('mount');
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loggerFocusedRef.current = true;
+      if (useAppStore.getState().activeWorkout?.id) staleCheckRef.current?.('focus');
+      return () => { loggerFocusedRef.current = false; };
+    }, [])
+  );
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && loggerFocusedRef.current && useAppStore.getState().activeWorkout?.id) {
+        staleCheckRef.current?.('foreground');
+      }
+    });
+    return () => { try { sub?.remove(); } catch (_) {} };
   }, []);
 
   // Load "next time" coaching notes when the workout begins
@@ -7173,6 +7229,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           visible={showExercisePicker}
           onClose={closeExercisePicker}
           onSelect={handlePickerSelect}
+          onSelectMany={pickerMode === 'swap' ? undefined : handlePickerSelectMany}
           actionLabel={pickerMode === 'swap' ? 'Swap in' : 'Add to workout'}
           planOptional={pickerMode === 'swap' ? undefined : planOptionalIds}
         />
@@ -7860,6 +7917,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
           visible={showExercisePicker}
           onClose={closeExercisePicker}
           onSelect={handlePickerSelect}
+          onSelectMany={pickerMode === 'swap' ? undefined : handlePickerSelectMany}
           actionLabel={pickerMode === 'swap' ? 'Swap in' : 'Add to workout'}
           planOptional={pickerMode === 'swap' ? undefined : planOptionalIds}
         />

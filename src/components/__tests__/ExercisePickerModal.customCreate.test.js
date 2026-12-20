@@ -174,3 +174,136 @@ describe('D218 (F-23, P38): the exercise just created is the one handed back, fo
     expect(onSelect.mock.calls[0][0]).toBe(CUSTOM_BENCH);
   });
 });
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Lane P-1 (usability round one, 2026-12-20): add several exercises in one
+// visit. In ADD mode, with an onSelectMany handler, a tap ticks a row and a
+// pinned button adds everything ticked, in the order ticked, in ONE callback.
+// Swap mode and callers without onSelectMany stay one-tap pick-and-close.
+// Same runtime mount as above (FlashList is a passthrough host in Jest, so
+// rows are produced by calling the list's own renderItem). Kept in this file so
+// the react-test-renderer file count ratchet does not grow.
+// ─────────────────────────────────────────────────────────────────────────────
+const EXS = [
+  { id: 'a', name: 'Alpha Squat', primaryMuscle: 'quads', exerciseType: 'weight_reps' },
+  { id: 'b', name: 'Bravo Press', primaryMuscle: 'chest', exerciseType: 'weight_reps' },
+  { id: 'c', name: 'Charlie Row', primaryMuscle: 'back', exerciseType: 'weight_reps' },
+  { id: 'd', name: 'Delta Curl', primaryMuscle: 'biceps', exerciseType: 'weight_reps' },
+];
+
+let tree = null;
+async function mount(props) {
+  await act(async () => { tree = create(<ExercisePickerModal visible onClose={props.onClose} {...props} />); });
+  await flush();
+  await act(async () => { tree.root.findAllByType(Modal)[0].props.onShow(); });
+  await flush();
+}
+const host = (pred) => tree.root.findAll((n) => typeof n.type === 'string' && pred(n.props));
+const list = () => host(() => true).find((n) => n.type === 'FlatList');
+/** The pressable row for an exercise, built from the list's own renderItem. */
+function rowFor(name) {
+  const item = list().props.data.find((d) => d.name === name);
+  let r;
+  act(() => { r = create(list().props.renderItem({ item })); });
+  const press = r.root.findAll((n) => typeof n.type === 'string' && typeof n.props.onPress === 'function')[0];
+  const flat = JSON.stringify(r.toJSON());
+  return { press, state: press.props.accessibilityState, label: press.props.accessibilityLabel, flat };
+}
+const tap = async (name) => { const { press } = rowFor(name); await act(async () => { press.props.onPress(); }); };
+const addButton = () => host((p) => p.testID === 'picker-add-many')[0];
+
+describe('P-1 multi-pick', () => {
+beforeEach(() => { jest.clearAllMocks(); getAllExercises.mockResolvedValue(EXS); });
+afterEach(() => {
+  if (tree) { try { act(() => { tree.unmount(); }); } catch (_) { /* gone */ } tree = null; }
+});
+
+describe('P-1 add mode picks several exercises in one visit', () => {
+  test('three ticks add in the order ticked with ONE callback, then close', async () => {
+    const onSelect = jest.fn(); const onSelectMany = jest.fn(); const onClose = jest.fn();
+    await mount({ onClose, onSelect, onSelectMany, saveLabel: 'Add to workout' });
+
+    expect(addButton().props.accessibilityLabel).toBe('Add exercise');
+    expect(addButton().props.accessibilityState).toMatchObject({ disabled: true });
+
+    await tap('Charlie Row');
+    expect(addButton().props.accessibilityLabel).toBe('Add 1 exercise');
+    await tap('Alpha Squat');
+    await tap('Delta Curl');
+    expect(addButton().props.accessibilityLabel).toBe('Add 3 exercises');
+    expect(onClose).not.toHaveBeenCalled(); // ticking never closes
+    expect(onSelect).not.toHaveBeenCalled();
+
+    await act(async () => { addButton().props.onPress(); });
+    expect(onSelectMany).toHaveBeenCalledTimes(1);
+    expect(onSelectMany.mock.calls[0][0].map((e) => e.id)).toEqual(['c', 'a', 'd']);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('a row reports "selected" once ticked, a second tap un-ticks, and the row stays in place', async () => {
+    await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany: jest.fn(), saveLabel: 'Add to workout' });
+    const before = list().props.data.map((d) => d.id);
+    expect(rowFor('Bravo Press').state).toMatchObject({ selected: false });
+    await tap('Bravo Press');
+    expect(rowFor('Bravo Press').state).toMatchObject({ selected: true });
+    expect(list().props.data.map((d) => d.id)).toEqual(before);
+    await tap('Bravo Press');
+    expect(rowFor('Bravo Press').state).toMatchObject({ selected: false });
+    expect(addButton().props.accessibilityLabel).toBe('Add exercise');
+  });
+
+  test('ticks survive a search change, including an exercise the search filters out', async () => {
+    const onSelectMany = jest.fn();
+    await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany, saveLabel: 'Add to workout' });
+    await tap('Alpha Squat');
+    await tap('Bravo Press');
+    const search = host((p) => typeof p.onChangeText === 'function' && p.placeholder === 'Search exercises')[0];
+    await act(async () => { search.props.onChangeText('curl'); });
+    await flush();
+    expect(list().props.data.map((d) => d.name)).toEqual(['Delta Curl']);
+    expect(addButton().props.accessibilityLabel).toBe('Add 2 exercises'); // the count still shows the filtered-out ticks
+    await tap('Delta Curl');
+    await act(async () => { addButton().props.onPress(); });
+    expect(onSelectMany.mock.calls[0][0].map((e) => e.id)).toEqual(['a', 'b', 'd']);
+  });
+
+  test('closing with ticks asks nothing and discards them for the next visit', async () => {
+    const onSelectMany = jest.fn(); const onClose = jest.fn();
+    await mount({ onClose, onSelect: jest.fn(), onSelectMany, saveLabel: 'Add to workout' });
+    await tap('Alpha Squat');
+    await act(async () => { tree.update(<ExercisePickerModal visible={false} onClose={onClose} onSelect={jest.fn()} onSelectMany={onSelectMany} saveLabel="Add to workout" />); });
+    await act(async () => { tree.update(<ExercisePickerModal visible onClose={onClose} onSelect={jest.fn()} onSelectMany={onSelectMany} saveLabel="Add to workout" />); });
+    await flush();
+    await act(async () => { tree.root.findAllByType(Modal)[0].props.onShow(); });
+    await flush();
+    expect(onSelectMany).not.toHaveBeenCalled();
+    expect(addButton().props.accessibilityLabel).toBe('Add exercise');
+    expect(addButton().props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+describe('P-1 single-pick callers are unchanged', () => {
+  test('swap mode: one tap picks and closes, no bottom button, no tick state', async () => {
+    const onSelect = jest.fn(); const onSelectMany = jest.fn(); const onClose = jest.fn();
+    await mount({ onClose, onSelect, onSelectMany, actionLabel: 'Swap in' });
+    expect(addButton()).toBeUndefined();
+    expect(rowFor('Bravo Press').state).toBeUndefined();
+    await tap('Bravo Press');
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect.mock.calls[0][0].id).toBe('b');
+    expect(onSelectMany).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('add mode without onSelectMany: still one tap picks and closes', async () => {
+    const onSelect = jest.fn(); const onClose = jest.fn();
+    await mount({ onClose, onSelect, saveLabel: 'Add to workout' });
+    expect(addButton()).toBeUndefined();
+    await tap('Alpha Squat');
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+});

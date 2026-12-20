@@ -1196,8 +1196,9 @@ function isLayoff(senior) {
 // 0.90 it replaces. 15-28 days: load x0.90 (as before). 29-56 days: load x0.85
 // and one set fewer per exercise (never below two) for the first session back.
 // Over 56 days: load x0.80 and the same one set fewer. ONE table: the resolver
-// below reads the load factor, and sessionAdjustments (getLayoffSetTweak) reads
-// the set step, so the two can never disagree. (reEntryCheck.js stays a pure
+// below reads the load factor. The set step is not applied anywhere yet: the
+// logger only knows days per exercise, so a per-session set trim would tell
+// people who train every week that they have been away. (reEntryCheck.js stays a pure
 // question-asker: its law forbids computing a load or a set count.)
 export const LAYOFF_LOAD_FLOOR = 0.8; // the combined load trim never goes below this
 export const LAYOFF_MIN_SETS = 2;

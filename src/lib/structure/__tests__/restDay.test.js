@@ -18,17 +18,18 @@
  *     direct sets of the muscle): the 2 and 3 day general weeks give more
  *     muscles two weekly exposures than the split did (0 of 12);
  *   - a plan saved on the old Upper/Lower week is still read against it, so
- *     a swap on it is not blocked;
+ *     every swap on it gets the verdict it had before;
  *   - the plan copy says "Leave at least one rest day between sessions."
  *     once at 2 and 3 days and never at 4 or more, from both copy sources.
  */
 const { buildStructurePlan } = require('../engine');
 const {
-  REST_DAY_ASSUMED, restDayAssumed, templateFor, TEMPLATES, TIERS, PATTERNS, FAST_MUSCLES, LIGHT_DOSE,
+  REST_DAY_ASSUMED, restDayAssumed, templateFor, TEMPLATES, TIERS, PATTERNS, LIGHT_DOSE,
 } = require('../rulebook');
 const { checkPlan } = require('../checker');
 const { senseCheck } = require('../sense');
 const { faultsOf, swapAllowed } = require('../stored');
+const { structureExerciseFromRow } = require('../patterns');
 const { planMessages, REST_DAY_TEXT } = require('../messages');
 const { STRUCTURE_REST_DAY_TEXT, STRUCTURE_REST_DAY_MAX_DAYS } = require('../../plan/explain');
 const { LIBRARY } = require('../../__tests__/campaign16.helpers');
@@ -100,7 +101,7 @@ describe('general 2 and 3 days: full body', () => {
     // exposures at most; the split gave 0. 3 days: the split gave 0.
     for (const experience of ['intermediate', 'advanced']) {
       for (const lengthMinutes of [45, 60, 75]) {
-        const twice = (days) => PS.filter((m) => exposures(build({ days, experience, lengthMinutes }).plan, m) >= 2).length;
+        const twice = (days) => { const p = build({ days, experience, lengthMinutes }).plan; return PS.filter((m) => exposures(p, m) >= 2).length; };
         expect([experience, lengthMinutes, twice(2), twice(3)]).toEqual([experience, lengthMinutes, 3, 10]);
       }
     }
@@ -116,23 +117,26 @@ describe('general 2 and 3 days: full body', () => {
     }
   });
 
-  test('a split week of 3 days still keeps its next-day light dose inside the cap', () => {
-    for (const goal of ['mens_physique', 'bikini', 'wellness']) {
-      const r = build({ goal, days: 3 });
-      if (!r.ok) continue;
-      const lists = r.plan.sessions.map((s) => s.exercises.map((ex) => ex.muscle));
-      r.plan.sessions.forEach((s, i) => {
-        const next = lists[(i + 1) % lists.length];
-        for (const m of FAST_MUSCLES) {
-          const here = s.exercises.filter((ex) => ex.muscle === m);
-          if (!here.length || !next.includes(m) || lists.every((l) => l.includes(m))) continue;
-          const sets = here.reduce((t, ex) => t + ex.peak, 0);
-          const other = r.plan.sessions[(i + 1) % lists.length].exercises.filter((ex) => ex.muscle === m).reduce((t, ex) => t + ex.peak, 0);
-          // One of the two neighbouring sessions holds the light dose.
-          expect([goal, s.key, m, Math.min(sets, other) <= LIGHT_DOSE.maxDirectSets]).toEqual([goal, s.key, m, true]);
+  test('a split week of 3 days keeps its next-day light dose inside the cap now that C2 does not enforce it', () => {
+    let seen = 0;
+    for (const goal of ['mens_physique', 'bikini', 'wellness', 'figure', 'womens_physique']) {
+      for (const equipment of KITS) {
+        const r = build({ goal, days: 3, equipment });
+        if (!r.ok) continue;
+        for (const s of r.plan.sessions) {
+          const byMuscle = {};
+          for (const ex of s.exercises.filter((x) => x.nextDayException)) {
+            byMuscle[ex.muscle] = (byMuscle[ex.muscle] || 0) + ex.peak;
+            expect([goal, equipment, ex.name, PATTERNS[ex.pattern].kind]).toEqual([goal, equipment, ex.name, 'isolation']);
+          }
+          for (const [m, sets] of Object.entries(byMuscle)) {
+            seen += 1;
+            expect([goal, equipment, s.key, m, sets <= LIGHT_DOSE.maxDirectSets]).toEqual([goal, equipment, s.key, m, true]);
+          }
         }
-      });
+      }
     }
+    expect(seen).toBeGreaterThan(0);
   });
 });
 
@@ -152,18 +156,22 @@ describe('plans saved on the old split week', () => {
     expect(senseCheck(plan).failures.filter((f) => ['S5', 'S6', 'S7'].includes(f.code))).toEqual([]);
   });
 
-  test('a swap for an exercise of the same movement is not blocked', () => {
+  test('every swap gets the same verdict as on the week it was built on (C1 is a fault before and after, so it adds none)', () => {
     const plan = saved();
+    const asBuilt = { ...plan, archetype: 'minimalist' };
     const before = faultsOf(plan);
+    const beforeBuilt = faultsOf(asBuilt);
     const used = new Set(plan.sessions.flatMap((s) => s.exercises.map((ex) => ex.id)));
-    let tried = 0;
+    let ok = 0;
     plan.sessions.forEach((s, si) => s.exercises.forEach((ex, ei) => {
-      const row = LIBRARY.find((x) => !used.has(x.id) && x.pattern === ex.pattern && PATTERNS[x.pattern]);
-      if (!row || tried >= 3) return;
-      tried += 1;
-      expect([ex.name, row.name, swapAllowed(plan, { sessionIndex: si, exerciseIndex: ei }, row, before)]).toEqual([ex.name, row.name, true]);
+      for (const row of LIBRARY.filter((x) => !used.has(x.id) && structureExerciseFromRow(x)?.pattern === ex.pattern).slice(0, 3)) {
+        const ref = { sessionIndex: si, exerciseIndex: ei };
+        const verdict = swapAllowed(plan, ref, row, before);
+        expect([ex.name, row.name, verdict]).toEqual([ex.name, row.name, swapAllowed(asBuilt, ref, row, beforeBuilt)]);
+        if (verdict) ok += 1;
+      }
     }));
-    expect(tried).toBeGreaterThan(0);
+    expect(ok).toBeGreaterThan(20);
   });
 });
 

@@ -501,15 +501,20 @@ export default function ManualBuilderScreen({ navigation, route }) {
     setShowPicker(true);
   }
 
+  // Lane P-1: the picker hands back every ticked exercise at once; they join the day in one update, in the order ticked.
   function handleExerciseSelected(exercise) {
-    if (pickerDayIndex === null) return;
+    handleExercisesSelected([exercise]);
+  }
+
+  function handleExercisesSelected(list) {
+    if (pickerDayIndex === null || !list?.length) return;
     setDayList(prev => prev.map((d, i) => {
       if (i !== pickerDayIndex) return d;
       return {
         ...d,
         exercises: [
           ...d.exercises,
-          {
+          ...list.map((exercise) => ({
             localId:      `${Date.now()}-${Math.random()}`,
             id:           exercise.id,
             name:         exercise.name,
@@ -525,7 +530,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
             // 90s), the same fixed table BuildWorkoutScreen falls back to.
             // Editable via the stepper the moment it's added.
             restSeconds:  suggestRestSeconds({ exercise }),
-          },
+          })),
         ],
       };
     }));
@@ -1214,6 +1219,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
         visible={showPicker}
         onClose={() => setShowPicker(false)}
         onSelect={handleExerciseSelected}
+        onSelectMany={handleExercisesSelected}
         saveLabel="Add to Plan"
         // EL-20: the day currently being built, so an empty-query browse
         // can surface "In your plan" ahead of Staples/All exercises.

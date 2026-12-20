@@ -208,6 +208,15 @@ export default function SessionEditScreen({ navigation, route }) {
     }]);
   }
 
+  // Lane P-1: several exercises from one picker visit, appended in the order ticked in one update.
+  function addExercises(list) {
+    const rows = (list || []).filter((ex) => ex?.id).map((exercise) => ({
+      id: null, key: uid(), exerciseId: exercise.id, exerciseName: exercise.name ?? null,
+      exerciseType: exerciseTypeOf(exercise), setType: 'straight', weight: '', actualReps: '',
+    }));
+    if (rows.length) setSets((prev) => [...prev, ...rows]);
+  }
+
   function openTypeMenu(s, position, exName) {
     menuRef.current?.open({
       title: `${exName}, set ${position}`,
@@ -446,6 +455,7 @@ export default function SessionEditScreen({ navigation, route }) {
         visible={pickerOpen}
         onClose={() => setPickerOpen(false)}
         onSelect={addExercise}
+        onSelectMany={addExercises}
         saveLabel="Add to workout"
       />
     </SafeAreaView>

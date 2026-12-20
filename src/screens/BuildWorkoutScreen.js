@@ -114,7 +114,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
     setShowPicker(true);
   }
 
-  function addExercise(exercise) {
+  function addExercises(list) {
     // B9 deterministic rest suggestion: when the user's global default rest
     // is still the shipped 90s, pre-fill with the fixed-table suggestion for
     // this exercise (compound 180s, isolation 90s) and label it "suggested".
@@ -126,8 +126,10 @@ export default function BuildWorkoutScreen({ navigation, route }) {
     // onSelect handler (no double-buzz on the same tap).
     const hasCustomDefault =
       Number.isFinite(defaultRestSeconds) && defaultRestSeconds !== DEFAULT_REST;
-    setExercises(prev => [...prev, {
-      key: `${exercise.id}-${Date.now()}`,
+    // Lane P-1: every ticked exercise joins in one update, in the order ticked.
+    const stamp = Date.now();
+    setExercises(prev => [...prev, ...list.map((exercise, i) => ({
+      key: `${exercise.id}-${stamp}-${i}`,
       exercise,
       sets: DEFAULT_SETS,
       repsMin: exercise.defaultRepMin || 8,
@@ -135,8 +137,12 @@ export default function BuildWorkoutScreen({ navigation, route }) {
       restSeconds: hasCustomDefault ? defaultRestSeconds : suggestRestSeconds({ exercise }),
       restSuggested: !hasCustomDefault,
       startingWeight: 0,
-    }]);
+    }))]);
     setShowPicker(false);
+  }
+
+  function addExercise(exercise) {
+    addExercises([exercise]);
   }
 
   function removeExercise(key) {
@@ -724,6 +730,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
         visible={showPicker}
         onClose={() => setShowPicker(false)}
         onSelect={addExercise}
+        onSelectMany={addExercises}
         saveLabel="Add to workout"
       />
     </SafeAreaView>

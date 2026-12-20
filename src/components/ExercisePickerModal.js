@@ -43,7 +43,9 @@ import { buildRecentAndFrequentIds, buildEmptyQuerySections, flattenSectionsForL
 import { prependPlanOptionalSection } from '../lib/exercisePickerSections';
 import useAppStore from '../store/useAppStore';
 import * as haptics from '../lib/haptics';
+import Button from './Button';
 import Chip from './Chip';
+import Icon from './Icon';
 import SearchBar from './SearchBar';
 import SectionLabel from './SectionLabel';
 import TextField from './TextField';
@@ -198,7 +200,7 @@ function describeCapabilityConflict(capabilityState, exercise, reason) {
 // promote "In your plan" ahead of "Staples" for an empty query; a caller
 // that omits it simply gets no such section, everything else unchanged.
 export default function ExercisePickerModal({
-  visible, onClose, onSelect, saveLabel, actionLabel, planOptional, planExercises,
+  visible, onClose, onSelect, onSelectMany, saveLabel, actionLabel, planOptional, planExercises,
 }) {
   const toast = useToast();
   const userId = useAppStore(s => s.user?.id);
@@ -210,6 +212,7 @@ export default function ExercisePickerModal({
   const live = {
     pickerSafe: { backgroundColor: t.colors.background },
     pickerHeader: { borderBottomColor: t.colors.borderSubtle },
+    pickerAddBar: { borderTopColor: t.colors.borderSubtle },
     pickerClose: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
     pickerExName: { ...t.type.label, color: t.colors.textPrimary },
     pickerMuscle: { ...t.type.caption, color: t.colors.textMuted },
@@ -234,6 +237,27 @@ export default function ExercisePickerModal({
   const buttonLabel = saveLabel || actionLabel || 'Add exercise';
   const isSwapAction = buttonLabel.toLowerCase().includes('swap');
   const showBrowseFilters = !isSwapAction;
+  // Lane P-1 (usability round one, 2026-12-20): add mode with an onSelectMany
+  // handler is a multi-pick. A tap ticks a row (it stays in place) and a pinned
+  // button adds everything ticked, in the order ticked, in ONE callback. Swap
+  // mode and every caller without onSelectMany keep the one-tap pick-and-close.
+  const multi = !!onSelectMany && !isSwapAction;
+  const [picked, setPicked] = useState([]);
+  const isPicked = (id) => picked.some(p => p.id === id);
+  function togglePick(item) {
+    setPicked(prev => (prev.some(p => p.id === item.id)
+      ? prev.filter(p => p.id !== item.id)
+      : [...prev, item]));
+  }
+  function commitPicked() {
+    if (!picked.length) return;
+    haptics.commit();
+    onSelectMany(picked);
+    onClose();
+  }
+  const pickedCount = picked.length;
+  const addManyTitle = pickedCount === 0 ? 'Add exercise'
+    : `Add ${pickedCount} ${pickedCount === 1 ? 'exercise' : 'exercises'}`;
   const [query, setQuery] = useState('');
   const [muscleFilter, setMuscleFilter] = useState('');
   const [equipmentFilter, setEquipmentFilter] = useState('');
@@ -309,6 +333,8 @@ export default function ExercisePickerModal({
   const [modalShown, setModalShown] = useState(false);
 
   useEffect(() => {
+    // Ticks never outlive one visit: closing discards them (cheap to redo).
+    setPicked([]);
     if (!visible) {
       // Reset point: this effect already re-arms every other per-open bit
       // of state (query/filters/showCreate) the moment the modal closes, so
@@ -484,8 +510,10 @@ export default function ExercisePickerModal({
   }
 
   function handleSelect(item, capReason) {
-    if (!capReason) { onSelect(item); onClose(); return; }
-    const commit = () => { onSelect(item); onClose(); };
+    // Multi-pick: choosing ticks the row (the capability flows below still ask
+    // first); a single pick adds and closes as before.
+    const commit = () => { if (multi) togglePick(item); else { onSelect(item); onClose(); } };
+    if (!capReason) { commit(); return; }
     if (capReason === CAPABILITY_BLOCK.CLINICIAN) {
       // No inline override for a clinician-reported rule (CAP-7).
       appAlert(
@@ -608,7 +636,8 @@ export default function ExercisePickerModal({
           loadSemantics: (createExerciseType === 'weight_reps' || createExerciseType === 'weighted_bodyweight')
             ? createLoadSemantics : 'total',
         };
-      onSelect(newEx);
+      if (multi) onSelectMany([...picked.filter(p => p.id !== newEx.id), newEx]);
+      else onSelect(newEx);
       onClose();
     } catch (_e) {
       toast.show("Could not save the exercise. Please try again.", { variant: 'error' });
@@ -637,6 +666,7 @@ export default function ExercisePickerModal({
       ? capabilityBlockReason(intentState.capability, existingMatch) : null;
     haptics.selection();
     handleSelect(existingMatch, capReason);
+    if (multi && !capReason) setShowCreate(false);
   }
 
   function openCreate() {
@@ -893,8 +923,10 @@ export default function ExercisePickerModal({
                       icon="time-outline"
                       label={ex.name}
                       numberOfLines={1}
-                      accessibilityLabel={`Add ${ex.name}`}
-                      onPress={() => { haptics.selection(); onSelect(ex); onClose(); }}
+                      accessibilityLabel={multi ? ex.name : `Add ${ex.name}`}
+                      accessibilityRole={multi ? 'checkbox' : undefined}
+                      selected={multi && isPicked(ex.id)}
+                      onPress={() => { haptics.selection(); if (multi) togglePick(ex); else { onSelect(ex); onClose(); } }}
                       style={styles.recentChip}
                     />
                   ))}
@@ -1058,11 +1090,17 @@ export default function ExercisePickerModal({
                 const capReason = intentState?.capability
                   ? capabilityBlockReason(intentState.capability, item) : null;
                 const capCaption = capReason ? describeCapabilityConflict(intentState.capability, item, capReason) : null;
+                const ticked = multi && isPicked(item.id);
                 return (
                   <TouchableOpacity accessibilityRole="button"
-                    accessibilityLabel={`${isSwapAction ? 'Swap in' : 'Add'} ${item.name}${setAside ? ', set aside' : ''}${capCaption ? `, ${capCaption}` : ''}`}
+                    accessibilityLabel={`${multi ? '' : `${isSwapAction ? 'Swap in' : 'Add'} `}${item.name}${setAside ? ', set aside' : ''}${capCaption ? `, ${capCaption}` : ''}`}
+                    accessibilityState={multi ? { selected: ticked } : undefined}
                     style={styles.pickerRow}
-                    onPress={() => { haptics.selection(); handleSelect(item, capReason); }}
+                    onPress={() => {
+                      haptics.selection();
+                      // Un-ticking never re-asks the capability question.
+                      if (multi && ticked) togglePick(item); else handleSelect(item, capReason);
+                    }}
                   >
                     <View style={styles.pickerRowContent}>
                       <Text style={[styles.pickerExName, live.pickerExName]}>{item.name}</Text>
@@ -1098,9 +1136,15 @@ export default function ExercisePickerModal({
                       >
                         <Text style={[styles.pickerAllowAgain, live.pickerAllowAgain]}>Allow again</Text>
                       </TouchableOpacity>
-                    ) : (
+                    ) : !multi ? (
                       <Ionicons name={isSwapAction ? 'swap-horizontal' : 'add-circle-outline'} size={20} color={t.colors.textSecondary} />
-                    )}
+                    ) : null}
+                    {multi ? (
+                      // The tick sits at the row's right edge in its own 48 dp box; the whole row press is the target.
+                      <View style={styles.pickerTickBox}>
+                        {ticked ? <Icon name="check" role="control" color={t.colors.primary} /> : <Icon name="circle" role="control" color={t.colors.textSecondary} />}
+                      </View>
+                    ) : null}
                   </TouchableOpacity>
                 );
               }}
@@ -1136,6 +1180,18 @@ export default function ExercisePickerModal({
               }
             />
             </View>
+            ) : null}
+            {multi && modalShown ? (
+              <View style={[styles.pickerAddBar, live.pickerAddBar]}>
+                <Button
+                  title={addManyTitle}
+                  disabled={pickedCount === 0}
+                  disabledReason="Tick the exercises you want"
+                  onPress={commitPicked}
+                  accessibilityLabel={addManyTitle}
+                  testID="picker-add-many"
+                />
+              </View>
             ) : null}
           </>
         )}
@@ -1187,6 +1243,8 @@ const styles = StyleSheet.create({
   pickerSectionLabel: { paddingTop: spacing.md, paddingBottom: spacing.xs },
   pickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, paddingVertical: spacing.sm },
   pickerRowContent: { flex: 1, gap: spacing.xxs },
+  pickerTickBox: { width: spacing.xxxl, minHeight: spacing.xxxl, alignItems: 'center', justifyContent: 'center' },
+  pickerAddBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
   pickerExName: { ...type.label, color: colors.textPrimary },
   pickerMuscle: { ...type.caption, color: colors.textMuted, textTransform: 'capitalize' },
   // C9: a set-aside row states its own status and offers the way back.
