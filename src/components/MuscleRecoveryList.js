@@ -562,10 +562,15 @@ function MuscleRecoveryRow({
         </View>
         {/* Design round 4 (2026-12-20, X-013): the ready-by clause on the left and the trained-ago fact on the right
             ("1 day ago"), each on one line, so neither wraps at 360. */}
-        <View style={[styles.metaRow, stackMeta && styles.metaRowStacked]}>
-          <Type role="detail" tone="muted" style={styles.metaReady}>{capitalise(muscleReadyClause(entry, nowMs))}</Type>
-          <Type role="detail" tone="muted" style={[styles.metaAgo, stackMeta && styles.metaAgoStacked]}>{recencyShort(entry, nowMs, lastTrainedAt)}</Type>
-        </View>
+        {stackMeta ? (
+          // Round 7 (LQ6-008): at large text the two facts are one wrapped line, not "Ready by tomorrow / morning / 1 day ago".
+          <Type role="detail" tone="muted">{`${capitalise(muscleReadyClause(entry, nowMs))} \u00b7 ${recencyShort(entry, nowMs, lastTrainedAt)}`}</Type>
+        ) : (
+          <View style={styles.metaRow}>
+            <Type role="detail" tone="muted" style={styles.metaReady}>{capitalise(muscleReadyClause(entry, nowMs))}</Type>
+            <Type role="detail" tone="muted" style={styles.metaAgo}>{recencyShort(entry, nowMs, lastTrainedAt)}</Type>
+          </View>
+        )}
         {intent ? <Type role="detail" tone="muted">{intent}</Type> : null}
       </Press>
       {expanded ? (
@@ -709,8 +714,6 @@ const styles = StyleSheet.create({
   rowBody: { gap: S.xs },
   metaRow: { flexDirection: 'row', alignItems: 'baseline', columnGap: S.sm },
   metaAgo: { marginLeft: 'auto', flexShrink: 0 },
-  metaRowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
-  metaAgoStacked: { marginLeft: 0 },
   metaReady: { flexShrink: 1 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   rowTopText: { flex: 1, minWidth: 0 },

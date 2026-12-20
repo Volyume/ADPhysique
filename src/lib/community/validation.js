@@ -127,6 +127,12 @@ export const COMMUNITY_GOALS = Object.freeze({
   returning: 'Returning to training',
 });
 
+/** Chip-sized wording for the goal grid (round 7, 2026-12-20, V7-002): display only, so every chip holds one line at 360. */
+export const COMMUNITY_GOAL_CHIP_LABELS = Object.freeze({
+  ...COMMUNITY_GOALS,
+  returning: 'Back to training',
+});
+
 /**
  * The discipline taxonomy (communities revamp 2026-09-10, `docs/
  * communities-revamp-2026-09-10/20-BLUEPRINT.md` section 12, Q1/Q1b;

@@ -90,6 +90,7 @@ import {
   spacing, type, colors, circle, withAlpha, alpha, fontScaleCaps,
 } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { daysLabel } from '../../lib/community';
 
 const AVATAR = 32;
@@ -104,6 +105,8 @@ export default function PersonRow({
   title, subtitle, chevron = false, avatarSize = AVATAR,
 }) {
   const t = useTheme();
+  // LQ7-001 sweep (2026-12-20): at large text the rank, the name and its "You" keep 12 apart.
+  const large = useStackAtLargeText();
   // Inside the kit page the page token pays the side once and the reader's own row is a plain row: no
   // negative-margin bleed and no tint (a tinted box is neither the borderless panel nor a hairline row).
   const inPage = useInPage();
@@ -154,7 +157,7 @@ export default function PersonRow({
           accessibilityRole={trailing ? (onPress || onPressWithLayout ? 'button' : 'text') : undefined}
           accessibilityLabel={trailing ? a11yParts.join('. ') : undefined}
         >
-        <View style={styles.leading}>
+        <View style={[styles.leading, large && styles.wideGap]}>
           {ranked ? (
             <View style={styles.rankSlot}>
               <Text style={[styles.rank, t.type.numSm, { color: t.colors.textMuted }]} numberOfLines={1}>
@@ -173,7 +176,7 @@ export default function PersonRow({
           </View>
         </View>
         <View style={styles.body}>
-          <View style={styles.nameLine}>
+          <View style={[styles.nameLine, large && styles.wideColumn]}>
             <View style={styles.nameFill}>
               {t.redesign ? (
                 // LOC-742 Step 9: names go through ClampedName (two lines, more at
@@ -231,6 +234,8 @@ const styles = StyleSheet.create({
   // exactly at the text column's left edge in either shape.
   group: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   leading: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  wideGap: { gap: spacing.md },
+  wideColumn: { columnGap: spacing.md },
   rankSlot: { width: RANK_COL, alignItems: 'flex-end' },
   // The reader's own row is a tinted band, not a floating grey box: the
   // tint bleeds to both screen edges through a negative margin, and the

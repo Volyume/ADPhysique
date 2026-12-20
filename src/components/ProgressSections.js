@@ -12,6 +12,8 @@ import { LOAD_IN_LINE_MIN, LOAD_ABOVE_MIN } from '../lib/trainingLoad';
 import { localDayKey, localDayKeysEndingAt } from '../lib/dayKey';
 import TrainingDaysGrid from './TrainingDaysGrid';
 import { plural } from '../lib/displayFormat';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import useGlyphScale from '../hooks/useGlyphScale';
 
 // Shared section cards for the Consistency surface: the twelve-week grid with
 // its caption, the block card and the load card, plus the one sessions line.
@@ -162,6 +164,7 @@ export function BlockCard({
 }) {
   const t = useTheme();
   const live = buildLiveStyles(t);
+  const barGrow = useGlyphScale();
 
   if (!meso) {
     return (
@@ -234,7 +237,7 @@ export function BlockCard({
           accessibilityValue={{ min: 0, max: total, now: finished ? total : reached, text: weekText }}
         >
           <Text style={[styles.blockBarLabel, live.blockBarLabel]}>{weekText}</Text>
-          <View style={[styles.blockBarTrack, live.blockBarTrack]}>
+          <View style={[styles.blockBarTrack, live.blockBarTrack, barGrow > 1 && { height: Math.round(BLOCK_BAR_HEIGHT * (1 + (barGrow - 1) * 2)) }]}>
             <View style={[styles.blockBarFill, live.blockBarFill, { width: `${Math.round(fill * 100)}%` }]} />
           </View>
         </View>
@@ -290,6 +293,8 @@ function loadBarLabel(label) {
 export function LoadCard({ bars, unit = 'kg', comparison = null, average = null }) {
   const t = useTheme();
   const live = buildLiveStyles(t);
+  // LQ7-001 (2026-12-20): at large text four columns of figures run together, so the weeks become rows.
+  const rows = useStackAtLargeText();
   const list = Array.isArray(bars) ? bars : [];
   if (!list.some((b) => b?.value > 0)) return null;
 
@@ -322,6 +327,25 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
         />
       </View>
 
+      {rows ? (
+        <View style={styles.loadRows} accessible accessibilityRole="image" accessibilityLabel={spoken}>
+          {list.map((b, i) => {
+            const isNow = i === list.length - 1;
+            const share = b.value > 0 ? Math.max(0.04, Math.min(1, b.value / top)) : 0.04;
+            return (
+              <View key={b.label ?? i} style={styles.loadRow}>
+                <View style={styles.loadRowText}>
+                  <Text style={[styles.loadBarLabel, styles.loadRowLabel, live.loadBarLabel]}>{loadBarLabel(b.label) + (isNow ? ' so far' : '')}</Text>
+                  <Text style={[styles.loadBarValue, live.loadBarValue]}>{formatNumber(isPoundUnit(unit) ? Math.round(loadIn(b.value, unit)) : b.value)}</Text>
+                </View>
+                <View style={[styles.loadRowTrack, live.loadRowTrack]}>
+                  <View style={[styles.loadRowBar, live.loadBar, { width: `${Math.round(share * 100)}%` }]} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : (
       <View style={styles.loadBars} accessible accessibilityRole="image" accessibilityLabel={spoken}>
         {list.map((b, i) => {
           const isNow = i === list.length - 1;
@@ -339,6 +363,7 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
           );
         })}
       </View>
+      )}
 
       {/* Census K5: the bars print bare figures ("12,430"), so one line under them
           names what they are and the person's unit. LOC-867 (F-408): "lifted" is said once, by the section heading
@@ -396,6 +421,13 @@ const styles = StyleSheet.create({
   loadCard:         { gap: spacing.md },
   loadHeadline:     { ...type.num('title'), color: colors.textPrimary, flex: 1 },
   loadBars:         { flexDirection: 'row', gap: spacing.sm },
+  // Large text: one row per week, the label and the figure on a line (12 apart at least), the bar under them.
+  loadRows:         { gap: spacing.md },
+  loadRow:          { gap: spacing.xs },
+  loadRowText:      { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: spacing.md },
+  loadRowLabel:     { textAlign: 'left', flexShrink: 1 },
+  loadRowTrack:     { height: spacing.md, borderRadius: radius.xs, backgroundColor: colors.surface2, overflow: 'hidden' },
+  loadRowBar:       { height: '100%', borderRadius: radius.xs, backgroundColor: colors.textSecondary },
   loadBarCol:       { flex: 1, alignItems: 'center', gap: spacing.xxs },
   loadBarPlot:      { height: LOAD_BAR_AREA, justifyContent: 'flex-end', alignSelf: 'stretch', alignItems: 'center' },
   loadBar:          { width: '60%', borderRadius: radius.xs, backgroundColor: colors.textSecondary },
@@ -423,11 +455,12 @@ function buildLiveStyles(t) {
     mesoWeek: { ...t.type.bodySm, color: t.colors.textSecondary },
     blockNote: { ...t.type.bodySm, color: t.colors.textSecondary },
     blockBarLabel: { ...t.type.bodySm, color: t.colors.textSecondary },
-    blockBarTrack: { backgroundColor: t.colors.surface2 },
+    blockBarTrack: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2 },
     blockBarFill: { backgroundColor: t.colors.textSecondary },
     blockEffort: { ...t.type.bodySm, color: t.colors.textPrimary },
     loadHeadline: { ...t.type.num('title'), color: t.colors.textPrimary },
     loadBar: { backgroundColor: t.colors.textSecondary },
+    loadRowTrack: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2 },
     loadBarValue: { ...t.type.num('bodySm'), color: t.colors.textSecondary },
     loadBarLabel: { ...t.type.bodySm, color: t.colors.textMuted },
     loadUnitLine: { ...t.type.bodySm, color: t.colors.textMuted },

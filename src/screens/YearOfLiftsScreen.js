@@ -476,6 +476,8 @@ export function buildBlockCards(data, units) {
   return cards;
 }
 
+const STORY_FRAME_SHARE = 0.62;
+
 /**
  * Single card. Layout varies by type (stat = big number, list = top-5,
  * intro/outro = headline + subline only).
@@ -488,6 +490,8 @@ function StoryCard({ card, width }) {
   // buildLiveStyles(t) as the parent screen.
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
+  // Round 7 (V6-012): a story frame is a tall frame, not a strip: it is at least this share of the page high, its words at the foot.
+  const frameFloor = Math.round(useWindowDimensions().height * STORY_FRAME_SHARE);
   const valueLen = String(card.value ?? '').length || 1;
   const valueSize = Math.max(48, Math.min(96, Math.floor((width - 2 * t.screenPadding - 2 * spacing.xl) / (valueLen * 0.74))));
   const valueFit = valueSize < 96 ? { fontSize: valueSize, lineHeight: valueSize + 4 } : null;
@@ -495,7 +499,7 @@ function StoryCard({ card, width }) {
     <View style={[styles.cardWrap, live.cardWrap, { width }]}>
       <Card
         tone={card.tone || 'primary'}
-        style={styles.card}
+        style={[styles.card, { minHeight: frameFloor }]}
       >
         <View style={[styles.iconWrap, live.iconWrap]}>
           <Icon name={card.icon} role="feature" color={t.colors.textPrimary} />
@@ -900,13 +904,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.lg,
   },
-  // Design round 6 (V6-012, 2026-12-20): the card is as tall as its content. Nothing is revealed late in it (the only motion on
-  // the screen is the pip), so a full-height card was static empty space under a title and a date.
+  // Round 7 (V6-012, 2026-12-20): a story frame fills the page under the pips and is COMPOSED, not left half empty: the glyph sits at the
+  // top and the words (title, figure, date) are anchored to the foot of the frame, the way a story slide reads. A long list card
+  // simply fills it.
   card: {
-    // F-244: the content starts at the top of the card. It used to be centred in
-    // a minHeight 100% card, which left half the screen empty above and below.
+    flexGrow: 1,
+    justifyContent: 'flex-end',
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xxl + spacing.md,
+    paddingTop: spacing.xl,
     paddingBottom: spacing.xxl,
     gap: spacing.lg,
   },
@@ -916,6 +921,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderSubtle,
     alignItems: 'center', justifyContent: 'center',
     alignSelf: 'flex-start',
+    // The glyph keeps the top of the frame; the words below it are pushed to the foot (the card justifies to the end).
+    marginBottom: 'auto',
   },
 
   // Stat layout

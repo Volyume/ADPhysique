@@ -93,10 +93,11 @@ function buildVariants(c) {
 // glyph sits inside the charcoal fill only, where it clears 8.5:1. A
 // destructive button keeps the status red: the design defines no other alarm
 // colour (open point, see the step report).
-function buildRedesignVariants(c, quietDisabled = false) {
+function buildRedesignVariants(c, quietDisabled = false, light = false) {
   const fill = c.primaryFill; // charcoal in the redesign palette
   const filled = quietDisabled
-    ? { bg: c.surface3, fg: c.textSecondary, border: 'transparent', iconFg: c.textSecondary }
+    // Round 7 (LP7-003, 2026-12-20): in LIGHT the quiet fill (1.2:1 on a panel) takes the 1 px panel edge (3.3:1); dark is unchanged.
+    ? { bg: c.surface3, fg: c.textSecondary, border: light ? redesignTokens.color.panelEdge : 'transparent', iconFg: c.textSecondary }
     : { bg: fill, fg: c.onPrimary, border: 'transparent', iconFg: c.markerOnPrimary ?? c.marker };
   const outlined = { bg: c.background, fg: c.textPrimary, border: c.border, iconFg: c.textPrimary };
   return {
@@ -196,7 +197,7 @@ export default function Button({
   // Owner order 19 Dec 2026: a disabled FILLED button (primary, emphatic) is not the cream fill at half opacity (muddy),
   // it is the quiet track surface with the muted ink: same radius and height as enabled, label 4.5:1 or better.
   const quietDisabled = redesign && disabled && !loading && (state === undefined || state === 'idle');
-  const VARIANTS = redesign ? buildRedesignVariants(t.colors, quietDisabled) : buildVariants(t.colors);
+  const VARIANTS = redesign ? buildRedesignVariants(t.colors, quietDisabled, t.resolvedTheme === 'light') : buildVariants(t.colors);
   const SIZES = buildSizes(t.fontSize);
   const v = VARIANTS[variant] || VARIANTS.primary;
   const sizeBase = SIZES[size] || SIZES.md;

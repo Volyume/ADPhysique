@@ -22,7 +22,9 @@ export function scalePickerOption(opt) {
   if (typeof opt.value === 'number') {
     return { value: opt.value, label: opt.short || opt.label, accessibilityLabel: `${opt.label}, ${opt.value} of 5` };
   }
-  return { value: opt.value, label: opt.label, accessibilityLabel: opt.label };
+  // Round 7 (2026-12-20, V7-001): a word option may carry a `short` display word too ("On target" for "Hit your target"),
+  // so three answers share one line at 360. The spoken name and the stored value keep the full phrase.
+  return { value: opt.value, label: opt.short || opt.label, accessibilityLabel: opt.label };
 }
 
 /** A whole option set, mapped. A set is either all numeric (a 1 to 5 scale) or all words. */

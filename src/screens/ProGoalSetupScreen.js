@@ -274,8 +274,10 @@ export default function ProGoalSetupScreen({ navigation }) {
             <Type role="detail" tone="muted" style={styles.sectionSub}>
               Optional. Adds a quiet weeks-out line and a prep checklist to your weekly coaching. You can clear it any time.
             </Type>
+            {/* Round 7 (2026-12-20): a labelled field sits in a filled form panel under its heading, never bare on the page. */}
+            <Card padding="lg">
             <TextField
-              surface="surface"
+              well
               value={showDateInput}
               onChangeText={setShowDateInput}
               placeholder="YYYY-MM-DD"
@@ -286,6 +288,7 @@ export default function ProGoalSetupScreen({ navigation }) {
               maxLength={10}
               accessibilityLabel="Show date, optional, format year month day"
             />
+            </Card>
           </>
         )}
 
@@ -297,12 +300,14 @@ export default function ProGoalSetupScreen({ navigation }) {
           Drives your calorie and protein targets.
         </Type>
 
-        <Dropdown
-          value={selectedPhase}
-          options={TRAINING_PHASES.map(p => ({ value: p.value, label: p.label, sub: p.detail }))}
-          onChange={setSelectedPhase}
-          placeholder="Choose your focus"
-        />
+        <Card padding="lg">
+          <Dropdown
+            value={selectedPhase}
+            options={TRAINING_PHASES.map(p => ({ value: p.value, label: p.label, sub: p.detail }))}
+            onChange={setSelectedPhase}
+            placeholder="Choose your focus"
+          />
+        </Card>
 
         {/* Proposal 10 (Option B): the training setup lives on the Train tab's
             "Adjust training". F-140: here it is a read-out and one hairline row, not a second

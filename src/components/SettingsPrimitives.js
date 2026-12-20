@@ -283,7 +283,7 @@ export const settingsStyles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     marginTop: -StyleSheet.hairlineWidth,
   },
-  designRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 8 },
+  designRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 8, paddingBottom: redesignTokens.space.md },
   designHead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
   designHeadStacked: { flex: 0, alignSelf: 'stretch' },
   designRightStacked: { alignSelf: 'flex-start', maxWidth: '100%', flexWrap: 'wrap' },

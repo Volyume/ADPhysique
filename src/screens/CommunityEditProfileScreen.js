@@ -46,7 +46,7 @@ import BackHeader from '../components/BackHeader';
 import { PageHeader, usePageSide } from '../components/Page';
 import Button from '../components/Button';
 import ChipRow from '../components/ChipRow';
-import { COMMUNITY_DISCIPLINE_CHIP_LABELS } from '../lib/community/validation';
+import { COMMUNITY_DISCIPLINE_CHIP_LABELS, COMMUNITY_GOAL_CHIP_LABELS } from '../lib/community/validation';
 import Type from '../components/Type';
 import TextField from '../components/TextField';
 import ProfileAvatarMark from '../components/ProfileAvatarMark';
@@ -433,7 +433,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             <Band form>
               <BandBody>
                 <ChipRow
-                  options={Object.entries(COMMUNITY_GOALS).map(([key, label]) => ({ value: key, label }))}
+                  options={Object.entries(COMMUNITY_GOALS).map(([key, label]) => ({ value: key, label: COMMUNITY_GOAL_CHIP_LABELS[key] ?? label, accessibilityLabel: label }))}
                   value={goal}
                   onChange={(key) => setGoal(goal === key ? null : key)}
                   columns={2}
@@ -586,11 +586,12 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
+            <SectionHeader title="Training profile" />
             <Band panel>
               <EntryRow
                 first
                 icon="body-outline"
-                title="Training profile"
+                title="Bands and sharing"
                 subtitle="The bands worked out from your training, and what you share of them."
                 accessibilityLabel="Training profile"
                 onPress={() => navigation.navigate('CommunityTrainingProfile')}

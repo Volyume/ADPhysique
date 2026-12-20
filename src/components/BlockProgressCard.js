@@ -5,6 +5,7 @@ import Text from './Text';
 import { colors, fontScaleCaps, spacing, radius, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import useGlyphScale from '../hooks/useGlyphScale';
 import InfoTooltip from './InfoTooltip';
 import PressableCard from './PressableCard';
 import SectionHeader from './SectionHeader';
@@ -49,6 +50,9 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
   // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
+  // LQ7-006 (2026-12-20): the volume bars grow with the text (6 dp at normal text, 12 at 2.0x).
+  const barGrow = useGlyphScale();
+  const barH = barGrow > 1 ? { height: Math.round(spacing.xs2 * barGrow) } : null;
   const live = buildLiveStyles(t);
   const stack = useStackAtLargeText();
   // Design round 6 (V6-004 / V5-011, 2026-12-20): the muscles with sets done lead, the rest sit behind a last row, so a
@@ -109,14 +113,14 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
                   <Text style={[styles.muscleStacked, live.muscle]}>{p.label}</Text>
                   <Text style={[styles.sets, live.sets, styles.setsStacked]}>{`${p.actual} of ${p.planned}`}</Text>
                 </View>
-                <View style={[styles.barBg, live.barBg, styles.barStacked]}>
+                <View style={[styles.barBg, live.barBg, styles.barStacked, barH]}>
                   <View style={[styles.barFill, live.barFill, { width: `${Math.round(pct * 100)}%` }]} />
                 </View>
               </>
             ) : (
               <>
                 <Text style={[styles.muscle, live.muscle]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>{p.label}</Text>
-                <View style={[styles.barBg, live.barBg]}>
+                <View style={[styles.barBg, live.barBg, barH]}>
                   <View style={[styles.barFill, live.barFill, { width: `${Math.round(pct * 100)}%` }]} />
                 </View>
                 <Text style={[styles.sets, live.sets]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{`${p.actual} of ${p.planned}`}</Text>
@@ -248,7 +252,8 @@ function buildLiveStyles(t) {
     title: { ...t.type.label, color: t.colors.textPrimary },
     finished: { ...t.type.bodySm, color: t.colors.textMuted },
     muscle: { ...t.type.label, color: t.colors.textSecondary },
-    barBg: { backgroundColor: t.colors.surface2 },
+    // Round 7 (LP6-001): light draws the empty track in the meter grey (1.62:1 on the panel), the pale fill was 1.12:1; dark is unchanged.
+    barBg: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2 },
     barFill: { backgroundColor: t.colors.textSecondary },
     sets: { ...t.type.num('bodySm'), color: t.colors.textMuted },
     showAllText: { ...t.type.label, color: t.colors.textSecondary },

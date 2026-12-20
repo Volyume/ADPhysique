@@ -124,7 +124,8 @@ const SORENESS_OPTIONS = scalePickerOptions([
 // LOC-872 (F-079): the calorie answer's words come from checkinVocabulary, the
 // one place they are written, so the check-in, the quick summary and the
 // coaching result's week rows say the same thing.
-const EAT_OPTIONS = scalePickerOptions(CALORIE_CHIP_OPTIONS);
+// Round 7 (2026-12-20, V7-001): the chip PRINTS "On target" so the three answers share one line at 412 and 360; the spoken label and the stored 'yes' are unchanged.
+const EAT_OPTIONS = scalePickerOptions(CALORIE_CHIP_OPTIONS.map((o) => (o.value === 'yes' ? { ...o, short: 'On target' } : o)));
 
 // Device-local, per person: the scan offer's "Not now" is remembered for the
 // check-in week it was said in, and the daily weight reminder ask is made once.

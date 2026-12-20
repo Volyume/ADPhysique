@@ -1,5 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { Svg, Rect, Text as SvgText } from 'react-native-svg';
 import useTheme from '../hooks/useTheme';
 
@@ -51,6 +51,9 @@ export default function SvgBarSparkline({
   accessibilityLabel,
 }) {
   const t = useTheme();
+  // Round 7 (LQ6-005): the under-bar words follow the phone's text size up to 1.3 (chart chrome, as VolyumeChart's axes).
+  const { fontScale: phoneFontScale } = useWindowDimensions();
+  const axisScale = Math.min(Math.max(Number(phoneFontScale) || 1, 1), 1.3);
   if (!data || data.length === 0) return null;
 
   const resolvedDefaultColor = defaultColor ?? t.colors.primary;
@@ -64,7 +67,8 @@ export default function SvgBarSparkline({
   const max = Math.max(maxValue ?? Math.max(...data.map(d => d.value || 0)), 1);
   const count = data.length;
   const totalBarSpace = count * barWidth + (count - 1) * barGap;
-  const labelRow = showLabels ? 14 : 0;
+  const labelFont = Math.round(9 * axisScale * 10) / 10;
+  const labelRow = showLabels ? Math.round(14 * axisScale) : 0;
 
   const startX = alignRight
     ? Math.max(0, width - totalBarSpace)
@@ -94,8 +98,8 @@ export default function SvgBarSparkline({
             {showLabels && point.label ? (
               <SvgText
                 x={x + barWidth / 2}
-                y={height + 11}
-                fontSize={9}
+                y={height + Math.round(11 * axisScale)}
+                fontSize={labelFont}
                 fill={resolvedLabelColor}
                 textAnchor="middle"
               >

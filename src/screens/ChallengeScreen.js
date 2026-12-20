@@ -35,6 +35,7 @@ import SkeletonPostRow from '../components/community/SkeletonPostRow';
 import { useToast } from '../components/Toast';
 import { appAlert } from '../components/AppAlert';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import useAppStore from '../store/useAppStore';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
@@ -55,6 +56,7 @@ const COACHING_CARD_BODY = 'Coaching adds up to 20 more points to your score. Wi
 
 export default function ChallengeScreen({ navigation, route }) {
   const t = useTheme();
+  const large = useStackAtLargeText();
   const side = usePageSide();
   const toast = useToast();
   const challengeId = route?.params?.id ?? null;
@@ -222,7 +224,7 @@ export default function ChallengeScreen({ navigation, route }) {
           <Text style={[t.type.bodySm, secondary]}>{daysLeftLine(c)}</Text>
           {/* The Hub and the Community row say "Your score: N of 100" (scoreLine); this says the same words. */}
           <Text style={[t.type.label, secondary]}>{closed ? 'Final score' : 'Your score'}</Text>
-          <View style={styles.scoreRow}>
+          <View style={[styles.scoreRow, large && { gap: spacing.md }]}>
             <Text style={[t.type.numHero, { color: t.colors.textPrimary }]} maxFontSizeMultiplier={fontScaleCaps.numeral}>{total}</Text>
             <Text style={[t.type.label, secondary]}>of 100</Text>
           </View>

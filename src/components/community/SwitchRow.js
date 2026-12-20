@@ -39,6 +39,21 @@ export default function SwitchRow({
   const gutter = inPage || inPanel ? 0 : spacing.lg;
   // Large text (L-026): the switch drops under its text, left aligned, so the text keeps the row's full width.
   const stacked = useStackAtLargeText();
+  const iconNode = icon ? <Icon name={icon} role="row" color={t.colors.textMuted} /> : null;
+  const textBlock = (
+    <View style={styles.text}>
+      {/* Design round 5 (V5-008): `info` keeps the long explanation one tap away, beside the title, so the line under it stays short. */}
+      {info ? (
+        <View style={styles.titleRow}>
+          <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>
+          <InfoTooltip text={info} />
+        </View>
+      ) : <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>}
+      {subtitle ? (
+        <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>{subtitle}</Text>
+      ) : null}
+    </View>
+  );
   return (
     <View
       style={[
@@ -47,21 +62,12 @@ export default function SwitchRow({
         { paddingHorizontal: gutter, minHeight: subtitle ? ROW_TWO_LINES : ROW_ONE_LINE, borderBottomColor: t.colors.borderSubtle },
       ]}
     >
-      {icon ? (
-        <Icon name={icon} role="row" color={t.colors.textMuted} />
-      ) : null}
-      <View style={styles.text}>
-        {/* Design round 5 (V5-008): `info` keeps the long explanation one tap away, beside the title, so the line under it stays short. */}
-        {info ? (
-          <View style={styles.titleRow}>
-            <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>
-            <InfoTooltip text={info} />
-          </View>
-        ) : <Text style={[t.type.body, { color: t.colors.textPrimary }]}>{title}</Text>}
-        {subtitle ? (
-          <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>{subtitle}</Text>
-        ) : null}
-      </View>
+      {stacked && icon ? (
+        // LQ7-005 (2026-12-20): stacked, the icon stays on the title's first line, not on a line of its own.
+        <View style={styles.headRow}>{iconNode}{textBlock}</View>
+      ) : (
+        <>{iconNode}{textBlock}</>
+      )}
       <View style={[styles.control, stacked && styles.controlStacked]}>
         <Switch
           value={!!value}
@@ -86,6 +92,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, alignSelf: 'stretch' },
   rowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   text: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
   controlStacked: { alignSelf: 'flex-start' },

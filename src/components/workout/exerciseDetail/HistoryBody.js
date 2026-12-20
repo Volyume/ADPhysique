@@ -70,8 +70,12 @@ function SetGrid({ session, units, focused, large, keyPrefix, inPanel = false, k
         </View>
         {/* Design round 6 (V6-015, 2026-12-20): why a set is outlined is said on a line of its own under its row, the row's whole width,
             not wrapped into the one narrow cell it names. */}
+        {/* Round 7 (2026-12-20, V7-008): the caption names the set it describes ("Set 3: Best set"), so it never reads as
+            belonging to a neighbour; a caption that already starts with its set ("Set 2 of that session...") is left as it is. */}
         {row.some(({ index }) => focused?.setIndex === index && focused.caption) ? (
-          <Type role="detailSmall" style={{ marginTop: pv.space.xs }}>{focused.caption}</Type>
+          <Type role="detailSmall" style={{ marginTop: pv.space.xs }}>
+            {/^Set \d/.test(focused.caption) ? focused.caption : `Set ${focused.setIndex + 1}: ${focused.caption}`}
+          </Type>
         ) : null}
         </View>
       ))}

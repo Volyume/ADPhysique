@@ -14,6 +14,10 @@
  */
 import { StyleSheet, View } from 'react-native';
 import Type from './Type';
+import Press from './Press';
+import Icon from './Icon';
+import useTheme from '../hooks/useTheme';
+import { touchTarget } from '../styles/layout';
 import Numeral from './Numeral';
 import { redesignTokens } from '../styles/theme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
@@ -64,7 +68,31 @@ export default function LabelValueRow({ label, value, muted = false, plain = fal
   );
 }
 
+/**
+ * ValueLinkRow (round 7, LQ7-002, 2026-12-20): the one tappable label, value and chevron row (a date the person changes).
+ * At normal text the label and value share a line with at least 12 between them (the value wraps under the label rather
+ * than touching it); at large text the value sits under the label and the chevron stays on the right.
+ * @param {{ label: string, value: string, onPress: Function, accessibilityLabel: string, style?: any, testID?: string }} props
+ */
+export function ValueLinkRow({ label, value, onPress, accessibilityLabel, style, testID }) {
+  const t = useTheme();
+  const large = useStackAtLargeText();
+  return (
+    <Press label={accessibilityLabel} onPress={onPress} testID={testID} style={[styles.linkRow, style]}>
+      <View style={[styles.linkText, !large && styles.linkTextInline]}>
+        <Type role="label">{label}</Type>
+        <Type role="label" tone="muted" style={!large && styles.linkValueInline}>{value}</Type>
+      </View>
+      <Icon name="chevron" role="inline" color={t.colors.textSecondary} />
+    </Press>
+  );
+}
+
 const styles = StyleSheet.create({
+  linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: redesignTokens.space.sm, minHeight: touchTarget.minimum, borderBottomWidth: StyleSheet.hairlineWidth },
+  linkText: { flex: 1, minWidth: 0, rowGap: redesignTokens.space.xxs },
+  linkTextInline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: redesignTokens.space.md },
+  linkValueInline: { textAlign: 'right' },
   // flexWrap: the value goes under the label only when the two do not fit one line. `marginLeft: 'auto'` keeps the
   // value at the right edge whether it shares the label's line or sits alone on the next.
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: redesignTokens.space.md, rowGap: redesignTokens.space.xs, paddingVertical: redesignTokens.space.sm },

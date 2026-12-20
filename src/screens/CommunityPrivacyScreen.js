@@ -359,8 +359,9 @@ export default function CommunityPrivacyScreen({ navigation }) {
           />
         ) : (
           <>
-            <Band>
-              <SectionHeader title="Who can follow you" />
+            {/* Round 7 (2026-12-20, V7-003): each chip group with its helper sits in a filled form panel under its heading. */}
+            <SectionHeader title="Who can follow you" />
+            <Band form>
               <BandBody>
                 {/* Design pass round 3 (2026-12-19): each pick-one control here is the kit chip row (equal chips). */}
                 <ChipRow
@@ -381,8 +382,8 @@ export default function CommunityPrivacyScreen({ navigation }) {
             </Band>
             <BandGap />
 
-            <Band>
-              <SectionHeader title={CONNECT_FROM_HEADING} />
+            <SectionHeader title={CONNECT_FROM_HEADING} />
+            <Band form>
               <BandBody>
                 <ChipRow
                   accessibilityLabel={CONNECT_FROM_HEADING}

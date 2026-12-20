@@ -711,26 +711,23 @@ describe('MealPlanScreen — dietary needs chip on the primary surface (campaign
     expect(tree.root.findAllByType(DietaryPreferencesEditor).length).toBe(1);
   });
 
-  test('the one-time hint shows on first sight and is never shown again once dismissed (seen-flag idiom)', async () => {
-    // First mount: no stored flag yet (mockGetItem's default resolves null),
-    // so the hint renders.
+  test('the one-time hint shows on first sight as the row sub text and is never shown again once the row is opened (seen-flag idiom)', async () => {
+    // RE-PINNED 2026-12-20 (round 7, V7-005): the tip is the Dietary needs row's one-line sub text, no cross; opening the
+    // row marks it seen.
     mockGetItem.mockImplementation(() => Promise.resolve(null));
     const firstTree = await mountLoadedWithProfile({});
-    expect(JSON.stringify(firstTree.toJSON())).toContain('Tap to set your diet, your allergens, and foods you do not want suggested.');
+    expect(JSON.stringify(firstTree.toJSON())).toContain('Diet, allergens and foods to skip');
     expect(mockGetItem).toHaveBeenCalledWith('@volyume_seen_mealplan_dietary_chip');
+    expect(buttons(firstTree).find((b) => b.props.accessibilityLabel === 'Got it, dismiss this hint')).toBeFalsy();
 
-    // Dismissing persists the flag, same '@volyume_seen_*' once-ever idiom
-    // as DIARY_MARKEATEN_HINT_KEY / UNILATERAL_WALKTHROUGH_SEEN_KEY.
-    const dismissBtn = buttons(firstTree).find((b) => b.props.accessibilityLabel === 'Got it, dismiss this hint');
-    expect(dismissBtn).toBeTruthy();
-    await act(async () => { dismissBtn.props.onPress(); });
+    const chipBtn = buttons(firstTree).find((b) => String(b.props.accessibilityLabel || '').startsWith('Dietary needs,'));
+    expect(chipBtn).toBeTruthy();
+    await act(async () => { chipBtn.props.onPress(); });
     expect(mockSetItem).toHaveBeenCalledWith('@volyume_seen_mealplan_dietary_chip', 'true');
 
-    // Simulate the flag now being persisted ('true'), same as a real second
-    // app open would read: the hint must not render again.
     mockGetItem.mockImplementation(() => Promise.resolve('true'));
     const secondTree = await mountLoadedWithProfile({});
-    expect(JSON.stringify(secondTree.toJSON())).not.toContain('Tap to set your diet, your allergens, and foods you do not want suggested.');
+    expect(JSON.stringify(secondTree.toJSON())).not.toContain('Diet, allergens and foods to skip');
   });
 
   test('guard: source uses the @volyume_seen_* once-ever convention and theme tokens only for the new chip/hint styles', () => {
@@ -754,8 +751,8 @@ describe('MealPlanScreen — dietary needs chip on the primary surface (campaign
     expect(dietaryChipRowBlock).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     expect(dietaryChipRowBlock).not.toMatch(/rgba?\(/);
     // No em dash anywhere in the new hint copy.
-    expect(source).toContain('Tap to set your diet, your allergens, and foods you do not want suggested.');
-    expect(source).not.toMatch(/Tap to set your diet[^"']*—/);
+    expect(source).toContain('Diet, allergens and foods to skip');
+    expect(source).not.toMatch(/Diet, allergens and foods to skip[^"']*—/);
   });
 });
 

@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import useGlyphScale from '../hooks/useGlyphScale';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
@@ -923,6 +924,9 @@ function weeklyAverage(trendData, muscle) {
 
 function MuscleTrendRow({ muscle, first, trendData, barMax, role: _role, weeks }) {
   const t = useTheme();
+  // LQ7-006: the bar grows with the text (8 dp at normal text, 14 at 1.75 and up).
+  const barGrow = useGlyphScale();
+  const barPx = barGrow > 1 ? Math.round(S.sm * barGrow) : S.sm;
   const avg = weeklyAverage(trendData, muscle);
   const setsWord = avg === 1 ? 'set' : 'sets';
   const figureLabel = `about ${avg} ${setsWord} a week`;
@@ -939,8 +943,8 @@ function MuscleTrendRow({ muscle, first, trendData, barMax, role: _role, weeks }
         </Type>
         <Type role="detail" tone="muted">{figureLabel}</Type>
       </View>
-      <View style={[trendStyles.track, { backgroundColor: t.colors.surface3 }]}>
-        <View style={[trendStyles.fill, { width: `${Math.round(fill * 100)}%`, backgroundColor: t.colors.textSecondary }]} />
+      <View style={[trendStyles.track, { backgroundColor: t.colors.surface3, height: barPx }]}>
+        <View style={[trendStyles.fill, { height: barPx, width: `${Math.round(fill * 100)}%`, backgroundColor: t.colors.textSecondary }]} />
       </View>
     </View>
   );
@@ -958,7 +962,7 @@ const trendStyles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    columnGap: S.sm,
+    columnGap: S.md,
   },
   muscleName: { flexShrink: 1 },
   track: { height: S.sm, borderRadius: S.xs, overflow: 'hidden' },

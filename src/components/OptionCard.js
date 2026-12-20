@@ -45,7 +45,7 @@ export default function OptionCard({ icon, label, detail, active, onPress, iconS
         <Icon name={icon} role={iconSize > 20 ? 'control' : 'row'} color={active ? t.colors.primary : t.colors.textSecondary} />
       </View>
       <View style={styles.body}>
-        <Text style={[styles.label, live.label, active && [styles.labelActive, live.labelActive], choice && active && { fontFamily: fontFamily.semibold }]}>{label}</Text>
+        <Text style={[styles.label, live.label, active && [styles.labelActive, live.labelActive], (choice || rowStyle) && active && { fontFamily: fontFamily.semibold, color: t.colors.textPrimary }]}>{label}</Text>
         {detail ? <Text style={[styles.detail, live.detail]}>{detail}</Text> : null}
       </View>
       {active ? <Icon name="checkmark-circle" role="row" color={t.colors.primary} /> : null}

@@ -125,7 +125,7 @@ export default function RecordsBody({
 }) {
   const large = useLargeText();
   // Fixed column widths do not grow with the text: at the largest size they widen so a heading never runs into the next and a date never breaks.
-  const repsW = large ? 68 : 56;
+  const repsW = large ? 72 : 56;
   const dateW = large ? 104 : 72;
   const scopeKey = scope === 'threeMonths' ? 'threeMonths' : 'lifetime';
   const records = model.records[scopeKey];

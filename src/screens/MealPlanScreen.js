@@ -25,7 +25,6 @@ import Chip from '../components/Chip';
 import SegmentedControl from '../components/SegmentedControl';
 import SectionHeader from '../components/SectionHeader';
 import InfoTooltip from '../components/InfoTooltip';
-import HintCaption from '../components/HintCaption';
 import { NavRow, NavGroup } from '../components/NavRow';
 import DietaryPreferencesEditor from '../components/food/DietaryPreferencesEditor';
 import EmptyState from '../components/EmptyState';
@@ -198,6 +197,8 @@ function dietaryChipInfo(userProfile) {
 // UNILATERAL_WALKTHROUGH_SEEN_KEY: shown once, the first time the meal
 // builder's primary surface renders the new chip, then never again once
 // dismissed or once the chip is tapped (discovery proven either way).
+// Round 7 (2026-12-20, V7-005): the one-time pointer, one line, printed as the Dietary needs row's sub text until the row is first opened.
+const DIETARY_CHIP_HINT_SUB = 'Diet, allergens and foods to skip';
 const DIETARY_CHIP_HINT_KEY = '@volyume_seen_mealplan_dietary_chip';
 
 // One labelled segmented row of preference options (a small radio group).
@@ -1420,25 +1421,19 @@ export default function MealPlanScreen({ navigation, route }) {
                 the same profile fields as dietSummary above). Informational
                 only, never a judgement on the exclusions themselves. */}
             {/* Design audit 2026-12-19 (#40): the door is a row in a panel (the label, what is set, a chevron), not a big
-                outlined button, and its one-time tip is the shared hint with the cross, not a bare "Got it". */}
+                outlined button, and its one-time tip is the row's sub text. */}
             <View>
               <NavGroup>
                 <NavRow
                   first
                   haptic={false}
                   label="Dietary needs"
-                  sub={dietaryChip.active ? dietaryChip.label : undefined}
+                  sub={dietaryChip.active ? dietaryChip.label : (showDietaryChipHint ? DIETARY_CHIP_HINT_SUB : undefined)}
                   onPress={handleOpenDietaryChip}
                   accessibilityLabel={`Dietary needs, ${dietaryChip.label}`}
                 />
-                {/* Design round 4 (2026-12-20, Z-007): the one-time tip is inside the panel, not floating under it with its cross outside. */}
-                {showDietaryChipHint ? (
-                  <HintCaption
-                    text="Tap to set your diet, your allergens, and foods you do not want suggested."
-                    onDismiss={dismissDietaryChipHint}
-                    style={styles.hint}
-                  />
-                ) : null}
+                {/* Round 7 (2026-12-20, V7-005): the one-time tip is the row's own one-line sub text (no cross inside the
+                    panel); opening the row marks it seen, as the cross used to. */}
               </NavGroup>
             </View>
 
@@ -2042,7 +2037,6 @@ const styles = StyleSheet.create({
   weightLabel: { flexBasis: '100%' },
   // The two per-ingredient chips and the day-wide chips share one width, so Raw and Cooked sit even.
   weightChip: { minWidth: 96, justifyContent: 'center' },
-  hint: { paddingHorizontal: 0, paddingTop: S.sm, paddingBottom: S.md },
   prefsToggle: { flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 48 },
   prefRow: { gap: S.xs },
   prefOpts: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },

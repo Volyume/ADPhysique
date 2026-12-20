@@ -112,7 +112,7 @@ function RestFooter({ onReturn }) {
     >
       <View style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: pv.space.md }} accessible accessibilityLabel={left > 0 ? `Rest remaining ${clock}` : 'No rest timer running'}>
         <Icon name="time-outline" role="row" />
-        <View style={{ flexShrink: 1, minWidth: 0, flexDirection: large ? 'row' : 'column', alignItems: large ? 'baseline' : 'flex-start', columnGap: pv.space.sm, flexWrap: 'wrap' }}>
+        <View style={{ flexShrink: 1, minWidth: 0, flexDirection: large ? 'row' : 'column', alignItems: large ? 'baseline' : 'flex-start', columnGap: pv.space.md, flexWrap: 'wrap' }}>
           <Type role="detailSmall" tone="muted">{left > 0 ? 'Rest remaining' : 'Rest timer'}</Type>
           <Type role="value" testID="volyume-detail-rest">{left > 0 ? clock : 'Not running'}</Type>
         </View>

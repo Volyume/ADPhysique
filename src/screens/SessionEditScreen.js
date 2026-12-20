@@ -31,6 +31,7 @@ import ScreenHeader from '../components/ScreenHeader';
 import { PageSideContext, usePageSide } from '../components/Page';
 import Press from '../components/Press';
 import Type from '../components/Type';
+import { ValueLinkRow } from '../components/LabelValueRow';
 import Icon from '../components/Icon';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
@@ -50,6 +51,7 @@ import {
   draftFromRows, validateSessionDraft, removeExerciseFromDraft, applySessionCorrection, logPastWorkout, SESSION_SET_TYPES,
 } from '../lib/sessionCorrection';
 import { logError } from '../lib/errorLog';
+import useGlyphScale from '../hooks/useGlyphScale';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 
 const S = redesignTokens.space;
@@ -103,6 +105,7 @@ export default function SessionEditScreen({ navigation, route }) {
   // The stored kilograms each opened row showed, so a box nobody touched saves back as exactly what it held.
   const openedKgRef = useRef(new Map());
   const t = useTheme();
+  const glyph = useGlyphScale();
   const side = usePageSide();
   const toast = useToast();
   const menuRef = useRef(null);
@@ -298,13 +301,13 @@ export default function SessionEditScreen({ navigation, route }) {
         <View style={styles.formGroup}>
         <SectionHeader title="Session" />
         <Card style={styles.formPanel}>
-        <Press label={`Date, ${format(startedAt, 'EEEE d MMMM yyyy')}. Change`} onPress={() => setDateOpen(true)} style={[styles.row, line]}>
-          <Type role="label">Date</Type>
-          <View style={styles.rowEnd}>
-            <Type role="label" tone="muted">{format(startedAt, 'EEE d MMM yyyy')}</Type>
-            <Icon name="chevron" role="inline" color={t.colors.textSecondary} />
-          </View>
-        </Press>
+        <ValueLinkRow
+          label="Date"
+          value={format(startedAt, 'EEE d MMM yyyy')}
+          accessibilityLabel={`Date, ${format(startedAt, 'EEEE d MMMM yyyy')}. Change`}
+          onPress={() => setDateOpen(true)}
+          style={line}
+        />
 
         {/* Owner order 19 Dec 2026: the one field, label above, the same width and height as every set field. */}
         <TextField
@@ -354,7 +357,7 @@ export default function SessionEditScreen({ navigation, route }) {
                         {s.setType !== 'straight' ? <Type role="detail" tone="muted">{TYPE_LABELS[s.setType]}</Type> : null}
                       </Press>
                       <Press label={`Remove ${label} of ${g.name}`} onPress={() => removeSet(s)} style={styles.iconTarget}>
-                        <Icon name="close" role="control" color={t.colors.textSecondary} />
+                        <Icon name="close" role={glyph > 1 ? 'inline' : 'control'} scale={glyph} tight={glyph > 1} color={t.colors.textSecondary} />
                       </Press>
                     </View>
                     <View style={styles.fields}>
@@ -467,7 +470,7 @@ const styles = StyleSheet.create({
   setRow: { gap: S.sm, paddingBottom: S.md, borderBottomWidth: StyleSheet.hairlineWidth },
   setHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   typeTarget: { minHeight: touchTarget.minimum, justifyContent: 'center', flexShrink: 1 },
-  iconTarget: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
+  iconTarget: { minWidth: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
   fields: { flexDirection: 'row', gap: S.md },
   field: { flex: 1 },
   footer: { paddingTop: S.sm, paddingBottom: S.md },

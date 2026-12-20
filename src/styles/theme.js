@@ -385,7 +385,8 @@ const designColorLight = Object.freeze({
   // panel and 1.5:1 on white: still quiet decoration, but visible (dark's divider is 1.2:1 on its panel and sits on a dark ground).
   // Round 3 light audit (Y-001): darkened again to #C0C3C6, 1.62:1 on the panel and 1.77:1 on white (a low-vision reader
   // now sees the row structure); the ring track below keeps the old tone, so rings are unchanged.
-  lineInPanel: '#C0C3C6',
+  // Round 7 (LP7-002, 2026-12-20): #B0B4B8, 1.9:1 on the panel and 2.1:1 on white (was #C0C3C6, 1.62:1).
+  lineInPanel: '#B0B4B8',
   surface: '#F4F5F5',
   paper: '#FFFFFF',
   amber: '#F5A623',
@@ -410,7 +411,8 @@ const designColorLight = Object.freeze({
   // amber for a ring, bar or fill on a light surface, 3.76:1 on the panel and 4.1:1 on white (bright amber is 1.9:1).
   // Round 4 (P-001, 2026-12-20): #A0A6AC, 2.4:1 on white (was #CFD1D3, 1.5:1) and 2.2:1 on the panel, so the edge reads.
   // Round 5 (LP-001, 2026-12-20): #8C9298 is 3.2:1 on white and 2.9:1 on the panel (the card edge is a UI boundary, WCAG 1.4.11).
-  panelEdge: '#8C9298',
+  // Round 7 (LP7-001, 2026-12-20): #7D8389, 3.5:1 on the panel and 3.8:1 on white (was #8C9298, 2.9:1 on the panel).
+  panelEdge: '#7D8389',
   switchOff: '#878D93',
   amberGraphic: '#B06F00',
   scrim: 'rgba(25, 27, 30, 0.33)',

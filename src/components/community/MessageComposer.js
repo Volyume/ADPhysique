@@ -112,7 +112,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   field: { flex: 1, gap: spacing.xxs },
-  send: { minHeight: touchTarget.minimum, borderRadius: radius.md },
+  // Round 7 (V7-007, 2026-12-20): the well draws its 1 px edge round its 48 dp input, so the field is 50; Send is 50 too (same height and radius).
+  send: { minHeight: touchTarget.minimum + 2 * spacing.hair, borderRadius: radius.md },
   // Round 5 (LQ-003, Q-008): at large text Send stretches to the field's height, so the pair is one block, not a 65 dp
   // button beside a 97 dp well.
   sendLarge: { minHeight: 56, alignSelf: 'stretch' },

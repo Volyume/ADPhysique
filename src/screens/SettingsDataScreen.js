@@ -665,7 +665,9 @@ export default function SettingsDataScreen({ navigation }) {
 // pattern (a title and a sub above one segment of chips). Frozen styles here,
 // live colour and type mirrors built in the component from the live theme.
 const localStyles = StyleSheet.create({
-  footnote: { paddingTop: spacing.sm, paddingHorizontal: 0 },
+  // Round 7 (V7-009, 2026-12-20): the page's own 8 gap is the whole space between a panel and its footnote, and the footnote's foot is
+  // 8 above the next heading's own 16 lead-in: 8 under the panel, 24 to the next section (it was 16 and 32, with padding on top of the gap).
+  footnote: { paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
   // Design audit 2026-12-19 (round 2): four chips in one row were 78 wide, so the chosen one's tick broke "7 days"
   // and "Until deleted" onto two lines; they sit two to a line, equal widths, at the chip row's 8 gap.
   segment: {

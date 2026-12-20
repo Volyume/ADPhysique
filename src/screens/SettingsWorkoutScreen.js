@@ -130,7 +130,8 @@ export default function SettingsWorkoutScreen() {
   const stackedText = useStackAtLargeText();
   // Design round 5 (V5-003): the stepper ends on the row's right edge beside its words; at 360 it drops under them, still right-aligned.
   // The stepper is drawn as a box (the panel's own outline colour), so its right edge is visibly the switches' right edge.
-  const stepperBox = { borderWidth: StyleSheet.hairlineWidth, borderColor: t.colors.border };
+  // LQ7-003 (2026-12-20): at large text the stepper is the outlined md control, so the box would be a second outline round it.
+  const stepperBox = stackedText ? null : { borderWidth: StyleSheet.hairlineWidth, borderColor: t.colors.border };
   const navigation = useNavigation();
 
   return (
