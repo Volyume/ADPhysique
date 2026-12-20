@@ -48,6 +48,8 @@ import {
 // (audit 03b §3.3b), so this screen no longer calls the vocabulary itself.
 import Button, { TextAction } from '../components/Button';
 import CoachingSetupCard from '../components/CoachingSetupCard';
+import CoachingPausedCard from '../components/CoachingPausedCard';
+import useCoachingPause, { useResumeCoaching } from '../hooks/useCoachingPause';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import ScreenHeader from '../components/ScreenHeader';
@@ -343,6 +345,9 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // start): no weekly check-in until coaching is set up. The card replaces it,
   // returned after the last hook (see "Setup gate" below).
   const coachingSetUp = useCoachingSetUp();
+  // Lane F6 (N-027): while coaching is paused this page says so and offers one way on, in place of the form.
+  const coachingPause = useCoachingPause();
+  const resumeCoaching = useResumeCoaching();
   const t = useTheme();
   const toast = useToast();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
@@ -1880,6 +1885,26 @@ export default function WeeklyCheckInScreen({ navigation }) {
     return (
       <CheckInPage header={<ScreenHeader variant="stack" title="Weekly check-in" onBack={() => navigation.goBack()} />}>
         <CoachingSetupCard surface="checkin" onPress={() => navigation.navigate('CoachingSetup')} />
+      </CheckInPage>
+    );
+  }
+
+  // --- Paused (lane F6, N-027) ----------------------------------------------
+  // Opened by a deep link or an old reminder while coaching is paused: the same line and button as the Coach tab,
+  // not the form. The pause stands down by itself for an open flag or a fast weight fall (coachingPause.js), in
+  // which case `paused` is false here and the form below opens as it always did. Until that read settles the
+  // page waits, so the form never shows for a person who has paused and never hides for one who has not.
+  if (coachingPause.flagged && !coachingPause.ready) {
+    return (
+      <CheckInPage header={<ScreenHeader variant="stack" title="Weekly check-in" onBack={() => navigation.goBack()} />}>
+        <SkeletonPage />
+      </CheckInPage>
+    );
+  }
+  if (coachingPause.paused) {
+    return (
+      <CheckInPage header={<ScreenHeader variant="stack" title="Weekly check-in" onBack={() => navigation.goBack()} />}>
+        <CoachingPausedCard pausedAt={coachingPause.pausedAt} onResume={resumeCoaching} testID="checkin-paused" />
       </CheckInPage>
     );
   }

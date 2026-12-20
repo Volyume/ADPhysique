@@ -376,6 +376,12 @@ function buildPlan(ctx) {
       { suffix: 'not-set-up', prepareKey: 'coachingNotSet', note: 'a quick-start person: coaching is not set up (F-262)' }];
   }
 
+  // Lane F6 (N-027): "Pause coaching". The screens that change while coaching is paused (`prepareKey: 'coachingPaused'`).
+  for (const name of ['YouScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'SettingsCoachingScreen', 'HomeScreen', 'PlansScreen']) {
+    VARIANTS[name] = [...(VARIANTS[name] || []),
+      { suffix: 'paused', prepareKey: 'coachingPaused', note: 'coaching paused: the Pause coaching switch is on (N-027)' }];
+  }
+
   const hooks = ctx.hooks || {};
   const plan = withGroup.map((s, i) => {
     const name = s.component;

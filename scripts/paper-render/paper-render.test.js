@@ -463,6 +463,13 @@ async function prepareCoachingNotSet() {
   ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, coachingDeferred: true } });
 }
 
+// Lane F6 (N-027): coaching paused. `coachingPausedAt` is the field coachingPause.js reads; the pause is in effect only
+// when the person has no open flag and no rapid-loss trend (both read from the seeded database). The next screen's
+// setState replaces the profile whole, so nothing leaks onward.
+async function prepareCoachingPaused() {
+  ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, coachingPausedAt: '2026-12-14T09:00:00.000Z' } });
+}
+
 // LOC-1207 (F-260): the person has set milk as an allergen, so the food detail sheet draws its allergen line.
 // The next screen's setState replaces the profile whole, so nothing leaks onward.
 // F5 (N-032): milk and tree nuts set, for a scanned bar whose pack data lists milk and may contain nuts.
@@ -609,7 +616,7 @@ async function clearNoCoachHistory() {
 async function prepareNoReviewsFewWeights(seed) { await prepareNoCoachHistory(seed); await prepareEarlyFewWeights(seed); }
 async function prepareNoReviewsFirstWeek(seed) { await prepareNoCoachHistory(seed); await prepareEarlyFirstWeek(seed); }
 async function clearNoReviewsEarly(seed) { await clearNoCoachHistory(); await clearEarlyCheckin(seed); }
-const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, allergenMilk: prepareAllergenMilk, allergenMilkNuts: prepareAllergenMilkNuts, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans, earlyOffDay: prepareEarlyOffDay, earlyDayLate: prepareEarlyDayLate, earlyFirstWeek: prepareEarlyFirstWeek, earlyFewWeights: prepareEarlyFewWeights, noCoachHistory: prepareNoCoachHistory, noReviewsFewWeights: prepareNoReviewsFewWeights, noReviewsFirstWeek: prepareNoReviewsFirstWeek, noReviewsPlain: prepareNoCoachHistory };
+const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, coachingPaused: prepareCoachingPaused, allergenMilk: prepareAllergenMilk, allergenMilkNuts: prepareAllergenMilkNuts, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans, earlyOffDay: prepareEarlyOffDay, earlyDayLate: prepareEarlyDayLate, earlyFirstWeek: prepareEarlyFirstWeek, earlyFewWeights: prepareEarlyFewWeights, noCoachHistory: prepareNoCoachHistory, noReviewsFewWeights: prepareNoReviewsFewWeights, noReviewsFirstWeek: prepareNoReviewsFirstWeek, noReviewsPlain: prepareNoCoachHistory };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the
@@ -1621,7 +1628,7 @@ test('seed the persona and paper-render every registered screen in dark theme', 
       // instead of it: run the screen's own prepare first.
       const own = VARIANT_PREPARE[v.prepareKey] || VARIANT_JOURNEY[v.prepareKey];
       const vseed = v.dayZero ? await dayZeroSeedFor(seed) : seed;
-      const prepare = own && v.prepareKey === 'coachingNotSet' && config.prepare
+      const prepare = own && (v.prepareKey === 'coachingNotSet' || v.prepareKey === 'coachingPaused') && config.prepare
         ? async (seed2) => { await config.prepare(seed2); await own(seed2); }
         : (own || config.prepare);
       // eslint-disable-next-line no-await-in-loop

@@ -87,19 +87,12 @@ describe('the Community count on Today', () => {
   });
 });
 
-// F3-6 (N-028): the settings door beside the people icon.
-describe('the settings door on Today', () => {
-  test('a Settings button next to Community opens the Settings screen, with a 44 dp target', () => {
-    const navigate = jest.fn();
-    let r; act(() => { r = create(<TodayHeaderDoors navigation={{ navigate }} />); });
-    const gear = hosts(r, (n) => n.props.testID === 'settings-entry')[0];
-    expect(gear.props.accessibilityRole).toBe('button');
-    expect(gear.props.accessibilityLabel).toBe('Settings');
+// The settings door (F3-6) was removed the day it was added: the founder's approved screens allow no settings gear
+// on a tab root, and F-337 holds Settings to one door on Coach.
+describe('no settings door on Today', () => {
+  test('the Today header draws the Community door only', () => {
+    let r; act(() => { r = create(<TodayHeaderDoors navigation={{ navigate: jest.fn() }} />); });
+    expect(hosts(r, (n) => n.props.testID === 'settings-entry')).toHaveLength(0);
     expect(hosts(r, (n) => n.props.testID === 'community-entry')).toHaveLength(1);
-    const flat = [].concat(gear.props.style).flat().filter(Boolean).reduce((a, x) => ({ ...a, ...x }), {});
-    expect(flat.minWidth).toBeGreaterThanOrEqual(44);
-    expect(flat.minHeight).toBeGreaterThanOrEqual(44);
-    act(() => gear.props.onPress());
-    expect(navigate).toHaveBeenCalledWith('Settings');
   });
 });

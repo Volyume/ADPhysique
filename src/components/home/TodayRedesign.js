@@ -92,6 +92,7 @@ export default function TodayRedesign({ v }) {
     startBlankSession,
     user,
     coachingSetUp,
+    coachingPaused = false,
     todayWeight,
     bwu,
     recentWeights,
@@ -468,7 +469,9 @@ export default function TodayRedesign({ v }) {
   // Only a COMPLETED decision is a review (PM-06 / D96, the founder's baseline-week
   // rule): the same predicate the Today line, the Coach tab and the review screen
   // read, so a baseline week or a held output with no check-in is never advertised.
-  const latestReview = weeklyShown && latestCoachDecisionComplete && latestCoachOutput?.weekStart
+  // Lane F6 (N-027): a paused coach has no review to open and no check-in to count down to; its row would open a page
+  // that only says coaching is paused, so neither row is drawn.
+  const latestReview = weeklyShown && !coachingPaused && latestCoachDecisionComplete && latestCoachOutput?.weekStart
     ? {
       date: formatDate(new Date(latestCoachOutput.weekStart)),
       onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart }); },
@@ -477,7 +480,7 @@ export default function TodayRedesign({ v }) {
   // "Next check-in": the one set of check-in words (coachLedger.js), the countdown alone. The weigh-in
   // count is stated once on Today, under "Your week" (R27, R231); the check-in's own minimum is said on
   // the readiness surface this row opens.
-  const nextCheckIn = weeklyShown && evidencePanelItem?.countdown
+  const nextCheckIn = weeklyShown && !coachingPaused && evidencePanelItem?.countdown
     ? { countdown: evidencePanelItem.countdown, onPress: openFirstReviewSurface, open: evidencePanelItem.countdown === CHECKIN_OPEN_LINE }
     : null;
   // The coach's brief is not drawn on Today (LOC-855 Q1); it is read in full from the "Latest review" row when that row is drawn, and is otherwise left off Today (CEO ruling, LOC-1154).

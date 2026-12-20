@@ -38,6 +38,7 @@ import SessionIntentSheet from '../components/SessionIntentSheet';
 import useSessionStart from '../hooks/useSessionStart';
 import useRepeatSession from '../hooks/useRepeatSession';
 import useTrainWeek from '../hooks/useTrainWeek';
+import useCoachingPause from '../hooks/useCoachingPause';
 import useInjuryLines from '../hooks/useInjuryLines';
 import { sessionSummaryParams } from '../lib/sessionReport';
 import PeekMenu from '../components/PeekMenu';
@@ -154,6 +155,7 @@ function capabilityBlockedNote(n) {
 }
 
 export default function PlansScreen({ navigation, route }) {
+  const coachingPaused = useCoachingPause().paused;
   const toast = useToast();
   // Selector-scoped subscription: only re-render when these specific
   // fields change. Without useShallow, the previous `useAppStore()` call
@@ -1392,13 +1394,15 @@ export default function PlansScreen({ navigation, route }) {
   // (the no-plan count, the strip) wait for the retry like the rest.
   const planUnknown = loadError && !activePlan;
 
+  // Lane F6 (N-027): no block advice while coaching is paused (the plan itself, and choosing a new plan by hand, are untouched).
   const showBlockCard = blockAdvice && activePlan &&
     blockAdvice.action !== 'continue' &&
-    !blockSnoozed;
+    !blockSnoozed && !coachingPaused;
 
   // FB-04 (D96): exactly the week the advisor's dead 'continue' body is a
   // real warning -- the last accumulation week, with the recovery week next.
   const showPeakWeekNote = blockAdvice?.action === 'continue'
+    && !coachingPaused
     && blockAdvice.blockStatus
     && (blockAdvice.blockStatus.recoveryWeek - blockAdvice.blockStatus.currentWeek) === 1;
 

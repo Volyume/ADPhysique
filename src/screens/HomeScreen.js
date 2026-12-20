@@ -152,6 +152,7 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
 import useCoachingSetUp, { openCoachingSetup } from '../hooks/useCoachingSetUp';
+import useCoachingPause from '../hooks/useCoachingPause';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 // Campaign 22 Phase 2 Stage 1 copy contract item 5: the check-in nudge's
 // optional scan subline is retired from Home (it moves to the check-in
@@ -182,6 +183,10 @@ export default function HomeScreen({ navigation, route }) {
   // person has given no baseline, so Home never asks for a daily weigh-in
   // or counts down to a check-in they cannot do; the setup card stands in.
   const coachingSetUp = useCoachingSetUp();
+  // Lane F6 (N-027): while coaching is paused Today offers no check-in, decision banner, plan-change or block
+  // advice, and shows no check-in countdown. Logging, targets, the plan and the diary figures are untouched. The
+  // pause stands down for an open flag or a fast weight fall (coachingPause.js), so a safety nudge is never muted.
+  const coachingPaused = useCoachingPause().paused;
   // R9 (D70): insets and reduceMotion left with the raw intent Modal -
   // the shared BottomSheet owns both now.
   // FOUNDER DECISION (fully free, no tier split): `tier` is no longer read
@@ -445,7 +450,9 @@ export default function HomeScreen({ navigation, route }) {
   const [communityFollowingNone, setCommunityFollowingNone] = useState(false);
   const [communityInviteProfile, setCommunityInviteProfile] = useState(null);
   const [hytNothingSetUp, setHytNothingSetUp] = useState(false);
-  const [showCoachingNudge, setShowCoachingNudge] = useState(false);
+  const [showCoachingNudgeStored, setShowCoachingNudge] = useState(false);
+  // Lane F6 (N-027): a paused coach offers no check-in nudge.
+  const showCoachingNudge = showCoachingNudgeStored && !coachingPaused;
   const [totalSessions, setTotalSessions] = useState(0);
   // R2-1: single-flight guard across every start surface (the start button
   // here; Repeat starts from Train since D231). Synchronous ref, so a
@@ -2311,19 +2318,19 @@ export default function HomeScreen({ navigation, route }) {
       // not say "Block finished" again. It still speaks when the block is
       // finished but the person has picked another session from the options
       // sheet, so the main card is the training hero and says nothing of it.
-      eligible: !!currentMesoWeek?.awaitingDecision && !mainCardShowsBlockComplete,
+      eligible: !!currentMesoWeek?.awaitingDecision && !mainCardShowsBlockComplete && !coachingPaused,
       onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'Plans'); },
     },
     // D231: the old "Your plan can be updated" card. Same condition (the
     // structure engine needs a choice and the person has not set it aside),
     // same tap (the Plan update flow), same dismissal ("Not now").
     planChoice: {
-      eligible: planChoiceProgrammeId != null,
+      eligible: planChoiceProgrammeId != null && !coachingPaused,
       onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'PlansTab', 'PlanUpdate'); },
       onDismiss: dismissPlanChoice,
     },
     coachDecision: {
-      eligible: showCoachBanner,
+      eligible: showCoachBanner && !coachingPaused, // Lane F6 (N-027): a paused coach announces no decision
       caloriesKcal: latestCoachOutput?.adjustments?.calories?.applied
         ? latestCoachOutput.adjustments.calories.newKcal
         : null,
@@ -2459,6 +2466,7 @@ export default function HomeScreen({ navigation, route }) {
         startBlankSession,
         user,
         coachingSetUp,
+        coachingPaused,
         todayWeight,
         bwu,
         recentWeights,
@@ -2995,7 +3003,7 @@ export default function HomeScreen({ navigation, route }) {
             D231: the quiet one-line "Coaching isn't set up yet" row is NOT an
             offer (the full card is, above), so it stays here where the card
             sat, and takes the pane's place while coaching is not set up. ── */}
-        {user?.id && coachingSetUp && evidencePanelItem && (
+        {user?.id && coachingSetUp && evidencePanelItem && !coachingPaused && (
           <EvidencePanel
             panel={evidencePanelItem}
             onPress={openFirstReviewSurface}

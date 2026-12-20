@@ -20,6 +20,9 @@ import ScalePicker from '../components/ScalePicker';
 import Type from '../components/Type';
 import CollapsibleSection from '../components/CollapsibleSection';
 import { ICON_MEANING } from '../lib/iconMeaning';
+import { useToast } from '../components/Toast';
+import useCoachingPause from '../hooks/useCoachingPause';
+import { PAUSE_COPY, isCutPhase, pauseRowAvailable, pausedProfile, resumedProfile } from '../lib/coachingPause';
 import { COACH_TONE_OPTIONS, COACH_AUTONOMY_OPTIONS, CALM_INTRO, calmFactLines, optionSub, autonomyChoiceKey } from '../lib/coachingSettingsCopy';
 
 // Coaching: the levers that shape what the coach asks for and adjusts.
@@ -34,6 +37,8 @@ export default function SettingsCoachingScreen() {
     })),
   );
 
+  const toast = useToast();
+  const pause = useCoachingPause();
   const [calmEnabled, setCalmEnabled] = useState(false);
   const [calmFactsOpen, setCalmFactsOpen] = useState(false);
   const [cycleEnabled, setCycleEnabled] = useState(false);
@@ -95,6 +100,23 @@ export default function SettingsCoachingScreen() {
     // Writes nothing; best effort, the next launch re-lays the same way.
     // eslint-disable-next-line global-require
     try { require('../lib/notifications/scheduler').relayCalmGatedReminders().catch(() => {}); } catch (_) {}
+  }
+
+  // Lane F6 (N-027): "Pause coaching". Reversible, so turning it on asks nothing: it shows a toast with Undo. The
+  // switch writes the one profile field (coachingPausedAt) and nothing else, then takes the coaching pushes down
+  // (on) or lays them again (off). It is a gate around when the coach runs; no safety behaviour reads it.
+  async function setPaused(on, { quiet = false } = {}) {
+    haptics.selection();
+    if (!user?.id) return;
+    const current = useAppStore.getState().userProfile || userProfile || {};
+    await saveLocalProfile(user.id, on ? pausedProfile(current, Date.now()) : resumedProfile(current));
+    // eslint-disable-next-line global-require
+    try { require('../lib/notifications/scheduler').relayCoachingPauseReminders().catch(() => {}); } catch (_) {}
+    if (quiet) return;
+    toast.show(on ? PAUSE_COPY.toastOn : PAUSE_COPY.toastOff, {
+      variant: on ? 'undo' : 'success',
+      action: on ? { label: PAUSE_COPY.undo, onPress: () => { setPaused(false, { quiet: true }); } } : undefined,
+    });
   }
 
   async function toggleCycleTracking(value) {
@@ -300,6 +322,21 @@ export default function SettingsCoachingScreen() {
                 onValueChange={toggleCycleTracking}
                 trackColor={{ false: t.colors.surface3, true: withAlpha(t.colors.primary, alpha.half) }}
                 thumbColor={cycleEnabled ? t.colors.primary : t.colors.textMuted}
+              />
+            }
+          />
+        )}
+        {pauseRowAvailable(userProfile) && (
+          <SettingRow
+            icon="pause"
+            label={PAUSE_COPY.rowLabel}
+            sub={pause.flagged && pause.standsDownFor ? `${PAUSE_COPY.rowSub} ${PAUSE_COPY.rowStandsDown}` : (isCutPhase(userProfile?.goalPhase) ? PAUSE_COPY.rowSubCut : PAUSE_COPY.rowSub)}
+            showArrow={false}
+            rightElement={
+              <Switch
+                value={pause.flagged}
+                onValueChange={(v) => { setPaused(v); }}
+                accessibilityLabel={PAUSE_COPY.rowLabel}
               />
             }
           />

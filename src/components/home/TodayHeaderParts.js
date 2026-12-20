@@ -57,23 +57,15 @@ function DoorPress({ label, onPress, testID, children }) {
   );
 }
 
-/**
- * F3-6 (N-028, 2026-12-20): the settings door on Today, beside the people icon. It opens the same Settings
- * screen the Coach tab's "Settings" row opens (navigation.navigate('Settings'), the root stack's screen).
- */
-export function TodaySettingsEntry({ navigation }) {
-  return (
-    <DoorPress label="Settings" onPress={() => { haptics.selection(); navigation.navigate('Settings'); }} testID="settings-entry">
-      <Icon name="settings" role="control" color={pv.color.ink} />
-    </DoorPress>
-  );
-}
+// The settings door added to this header on 2026-12-20 (usability round two, N-028) was taken out again the same
+// day: the founder's approved-screens note says "No header buttons or settings gear on any tab root", and the
+// one-door guard (F-337, designSystemSweep) holds Settings to the Coach screen's row. A founder direction is not
+// re-ruled by the lead; the finding goes to the founder as a question instead.
 
-/** The two doors at the top right of Today, side by side. */
+/** The door at the top right of Today (Community). Kept as its own part so the header has one slot to fill. */
 export function TodayHeaderDoors({ navigation }) {
   return (
     <View style={styles.doors}>
-      <TodaySettingsEntry navigation={navigation} />
       <TodayCommunityEntry navigation={navigation} />
     </View>
   );

@@ -3,6 +3,7 @@ import {
   getAllExercises, createRoutine, addExerciseToRoutine,
   createProgramme, getLibraryPlans, renameLegacyAuthoredPlans, removeAuthoredLibraryPlans, getRoutinesForPlan, getRoutineExercisesWithDetails,
   getProgrammePlanFacts, setProgrammePlanFacts,
+  updateRoutineExercise, updateRoutineExerciseOrder, removeExerciseFromRoutine,
 } from './database';
 import { logError, logWarn, logInfo } from './errorLog';
 // Sentry VOLYUME-28 (2026-09-06): the exercise seed chain is awaited before
@@ -45,6 +46,35 @@ const SEED_KEY = '@volyume_routines_seeded_v20';
 // pass finds nothing missing. Read on every launch so the repair reruns
 // without waiting for the next SEED_KEY bump.
 const INCOMPLETE_KEY = '@volyume_routines_seed_incomplete';
+// Lane E4-5 (2026-12-20): the library plans whose template was trimmed to the
+// engine's per-session cap. Existing installs hold the old shape in their
+// is_library rows, so a one-time refresh brings those LIBRARY rows (never a
+// user copy) into line with the template. Set only when every listed plan was
+// refreshed or is absent from this device.
+const LIBRARY_TRIM_REFRESH_KEY = '@volyume_library_trim_refresh_e4_v1';
+export const LIBRARY_TRIM_REFRESH_PLANS = Object.freeze([
+  'Aesthetic Upper Rotation',
+  'Push Pull Legs 6×/Week',
+  '4-Day Muscle Building Bro Split',
+  'Chest & Shoulder Specialisation',
+  'Back Width & Thickness',
+  'Leg Development Priority',
+  'Glute & Hamstring Focus',
+  'V-Taper Aesthetic',
+  '3-Day Power + Muscle',
+  'Arms & Upper Body Aesthetic',
+  "Men's Physique",
+  'Bikini',
+  'Wellness',
+  'Classic Physique',
+  'Figure',
+  "Women's Physique",
+  "Women's Bodybuilding",
+  "Men's Bodybuilding",
+  'Mens Physique Width Enhancement',
+  'Seated Upper Strength II',
+  'Steady-Base Strength',
+]);
 
 /**
  * Template exercise def -> the addExerciseToRoutine call the seed makes.
@@ -120,6 +150,82 @@ export async function repairLibraryPlans(plans, existing, byName) {
     }
   }
   return { added, stillMissing };
+}
+
+/**
+ * Lane E4-5: bring the device's LIBRARY rows of each listed plan into line
+ * with the template, once. Sets updated in place, exercises the template no
+ * longer has soft-deleted (tombstoned, as removeExerciseFromRoutine does, so
+ * the removal syncs and sticks), a template exercise the routine lacks added,
+ * order as the template. Touches only is_library = 1 programmes and routines,
+ * never a programme in PROTECTED_PROGRAMME_IDS, never a plan not in `names`,
+ * never a user copy (copyPlanFromLibrary made those as new rows). A failure on
+ * one plan is logged and leaves that plan for the next launch.
+ *
+ * @param {Array<object>} plans     LIBRARY_PLANS-shaped templates
+ * @param {Array<object>} existing  library programme rows (getLibraryPlans)
+ * @param {Record<string, object>} byName  exercise rows keyed by canonical name
+ * @param {readonly string[]} names  the plans to refresh
+ * @returns {Promise<{ refreshed: number, absent: number, failed: number }>}
+ */
+export async function refreshLibraryPlansToTemplate(plans, existing, byName, names = LIBRARY_TRIM_REFRESH_PLANS) {
+  let refreshed = 0;
+  let absent = 0;
+  let failed = 0;
+  for (const name of names) {
+    const plan = (plans ?? []).find((p) => p?.name === name);
+    const rows = (existing ?? []).filter((r) => r?.name === name && Number(r.isLibrary ?? 1) === 1
+      && !PROTECTED_PROGRAMME_IDS.includes(r.id));
+    if (!plan || rows.length === 0) { absent += 1; continue; }
+    try {
+      for (const row of rows) {
+        const routines = await getRoutinesForPlan(row.id);
+        for (let w = 0; w < plan.workouts.length; w++) {
+          const workoutDef = plan.workouts[w];
+          const routine = (routines[w] && routines[w].name === workoutDef.name)
+            ? routines[w]
+            : routines.find((r) => r.name === workoutDef.name);
+          if (!routine || Number(routine.isLibrary ?? 1) !== 1) continue;
+          const current = await getRoutineExercisesWithDetails(routine.id);
+          const wanted = new Map();
+          workoutDef.exercises.forEach((def, i) => {
+            const ex = byName[def.name];
+            if (!ex) throw new Error(`exercise not found: ${def.name}`);
+            wanted.set(ex.id, { def, ex, i });
+          });
+          const seen = new Set();
+          for (const { routineExercise: re } of current) {
+            const hit = wanted.get(re.exerciseId);
+            if (!hit || seen.has(re.exerciseId)) { await removeExerciseFromRoutine(re.id); continue; }
+            seen.add(re.exerciseId);
+            if (Number(re.recommendedSets) !== hit.def.sets) await updateRoutineExercise(re.id, { recommendedSets: hit.def.sets });
+            if (Number(re.orderInRoutine) !== hit.i) await updateRoutineExerciseOrder(re.id, hit.i);
+          }
+          for (const [exId, { def, ex, i }] of wanted) {
+            if (!seen.has(exId)) await addTemplateExercise(routine.id, ex, def, i);
+          }
+        }
+      }
+      refreshed += 1;
+    } catch (e) {
+      failed += 1;
+      logWarn('seedRoutines.libraryTrimRefresh', `${name}: ${e?.message ?? 'refresh failed'}`);
+    }
+  }
+  return { refreshed, absent, failed };
+}
+
+/** Marker-gated wrapper: runs the refresh once per device, never throws. */
+export async function runLibraryTrimRefresh(existingLibrary, byName, plans = LIBRARY_PLANS, names = LIBRARY_TRIM_REFRESH_PLANS) {
+  try {
+    const done = await AsyncStorage.getItem(LIBRARY_TRIM_REFRESH_KEY);
+    if (done === '1') return;
+    const res = await refreshLibraryPlansToTemplate(plans, existingLibrary, byName, names);
+    if (res.failed === 0) await AsyncStorage.setItem(LIBRARY_TRIM_REFRESH_KEY, '1');
+    else logWarn('seedRoutines.libraryTrimRefreshIncomplete', `${res.failed} plan(s) will retry on a later launch`);
+  } catch (e) {
+    logWarn('seedRoutines.libraryTrimRefresh', e?.message ?? 'refresh failed');
+  }
 }
 
 // REQUIRED_EXERCISES removed (EL-15, exercise-library-expansion-2026-09-05):
@@ -796,7 +902,6 @@ export const LIBRARY_PLANS = [
         exercises: [
           { name: 'Barbell Bench Press',       sets: 4, repsMin: 8,  repsMax: 12, rest: 90,  notes: 'Volume focus.' },
           { name: 'Incline Dumbbell Press',    sets: 4, repsMin: 10, repsMax: 15, rest: 90,  notes: 'Upper chest.' },
-          { name: 'Pec Deck (Machine Fly)',    sets: 2, repsMin: 12, repsMax: 20, rest: 60,  notes: 'Pump isolation.' },
           { name: 'Cable Overhead Tricep Extension', sets: 4, repsMin: 12, repsMax: 20, rest: 60, notes: 'Long-head stretch. Key for arm size.' },
           { name: 'EZ Bar Skull Crusher',      sets: 3, repsMin: 10, repsMax: 15, rest: 60,  notes: 'Overhead tricep.' },
           { name: 'Tricep Pushdown (Rope)',             sets: 3, repsMin: 15, repsMax: 20, rest: 60,  notes: 'Tricep pump finisher.' },
@@ -2533,6 +2638,16 @@ async function seedRoutinesOnce(userId) {
       if (existingLibrary.length > 0) {
         // Healthy, unless an earlier run left template exercises unresolved:
         // then repair once the exercise chain has finished.
+        // E4-5: the one-time library refresh, before any repair, so a repair
+        // pass never sees an old-shape library routine.
+        stage = 'libraryTrimRefresh';
+        if ((await AsyncStorage.getItem(LIBRARY_TRIM_REFRESH_KEY).catch(() => null)) !== '1') {
+          await exercisesReady();
+          const allForRefresh = await getAllExercises();
+          const refreshLookup = {};
+          for (const ex of allForRefresh) refreshLookup[ex.name] = ex;
+          await runLibraryTrimRefresh(existingLibrary, refreshLookup);
+        }
         const incomplete = await AsyncStorage.getItem(INCOMPLETE_KEY).catch(() => null);
         if (incomplete === '1') {
           stage = 'repair';
@@ -2635,6 +2750,10 @@ async function seedRoutinesOnce(userId) {
 
     // Plans that already existed may have been created by an earlier run
     // that raced the corpus top-up: fill their gaps now.
+    stage = 'libraryTrimRefresh';
+    stageDetail = null;
+    await runLibraryTrimRefresh(existingLibrary, byName);
+
     stage = 'repair';
     stageDetail = null;
     const repaired = await repairLibraryPlans(LIBRARY_PLANS, existingLibrary, byName);

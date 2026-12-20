@@ -140,6 +140,8 @@ import { GLOSSARY } from '../lib/coachGlossary';
 import Button from '../components/Button';
 import { pendingApplyKeys, offeredChangeKeys, combinedApplyRow, decisionChangeState, trainingOffersApply, caloriesOfferApply, dietBreakOffersApply } from '../lib/coachOutput/applyAll';
 import CoachingSetupCard from '../components/CoachingSetupCard';
+import CoachingPausedCard from '../components/CoachingPausedCard';
+import useCoachingPause, { useResumeCoaching } from '../hooks/useCoachingPause';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import SectionLabel from '../components/SectionLabel';
 import { appAlert } from '../components/AppAlert';
@@ -997,6 +999,12 @@ export default function CoachOutputScreen({ navigation, route }) {
   // start): until coaching is set up this screen shows the setup card only,
   // and the weekly coach run below never starts.
   const coachingSetUp = useCoachingSetUp();
+  // Lane F6 (N-027): while coaching is paused no weekly run starts here (no new decision, no Apply). `pauseReady`
+  // is false while the pause's own safety read is pending, and the run waits for it, so it never starts on an
+  // unchecked pause. The pause stands down for an open flag or a fast weight fall (coachingPause.js).
+  const coachingPause = useCoachingPause();
+  const resumeCoaching = useResumeCoaching();
+  const pauseKey = `${coachingPause.flagged}:${coachingPause.ready}:${coachingPause.paused}`;
   // Default to the current local week when no week is passed. The weekly
   // "your plan is ready" notification routes here with no params; without this
   // weekStart was undefined, which made getWeeklySessionStats build a NaN
@@ -2694,6 +2702,13 @@ export default function CoachOutputScreen({ navigation, route }) {
       setLoading(false);
       return;
     }
+    // Lane F6: a pause that has not been checked yet holds the run (the screen keeps its loading state); a pause in
+    // effect never runs it. Both leave every saved decision exactly as it was.
+    if (coachingPause.flagged && !coachingPause.ready) return;
+    if (coachingPause.paused) {
+      setLoading(false);
+      return;
+    }
     // Re-run when user.id flips from null → real (post-auth bootstrap)
     // so the screen doesn't get stuck in "no data" if the auth race lost.
     if (!user?.id) {
@@ -2711,7 +2726,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // PM-01(a): redirectWeekStart is in the dependency list so the one-shot
   // redirect to the reviewed week re-runs the load against it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, reloadKey, redirectWeekStart, coachingSetUp]);
+  }, [user?.id, reloadKey, pauseKey, redirectWeekStart, coachingSetUp]);
 
   // D219 lane A3 (design 4.10): the check-in card for a plan the new planner
   // built. Read only, and any failure leaves today's card: the preview must
@@ -2827,6 +2842,17 @@ export default function CoachOutputScreen({ navigation, route }) {
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
         <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
           <CoachingSetupCard surface="coach_output" onPress={() => navigation.navigate('CoachingSetup')} />
+        </Page>
+      </SafeAreaView>
+    );
+  }
+
+  // ── Paused (lane F6, N-027) ────────────────────────────────────────────────
+  if (coachingPause.paused) {
+    return (
+      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+        <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
+          <CoachingPausedCard pausedAt={coachingPause.pausedAt} onResume={resumeCoaching} testID="coach-output-paused" />
         </Page>
       </SafeAreaView>
     );

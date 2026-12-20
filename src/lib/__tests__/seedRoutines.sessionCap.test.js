@@ -83,8 +83,7 @@ describe('library plans: per-session direct-set cap', () => {
   });
 
   // Invariant: a plan whose name promises a priority keeps it. The priority
-  // muscle stays the highest-volume muscle of the week (a tie with another
-  // priority muscle of the same plan is allowed).
+  // muscle (or muscles) stay strictly the highest-volume of the week.
   const PRIORITY = [
     ['Chest & Shoulder Specialisation', ['chest']],
     ['Back Width & Thickness', ['back']],
@@ -93,11 +92,12 @@ describe('library plans: per-session direct-set cap', () => {
     ['V-Taper Aesthetic', ['back']],
     ['Arms & Upper Body Aesthetic', ['biceps', 'triceps']],
   ];
-  test.each(PRIORITY)('%s keeps its priority muscle on top of the week', (planName, priority) => {
+  test.each(PRIORITY)('%s keeps its priority muscle strictly on top of the week', (planName, priority) => {
     const plan = LIBRARY_PLANS.find((p) => p.name === planName);
     const wk = {};
     plan.workouts.forEach((w) => Object.entries(sessionLoads(w)).forEach(([m, v]) => { wk[m] = (wk[m] || 0) + v; }));
-    const top = Math.max(...Object.values(wk));
-    expect(Math.max(...priority.map((m) => wk[m] || 0))).toBe(top);
+    const top = Math.max(...priority.map((m) => wk[m] || 0));
+    const others = Math.max(0, ...Object.entries(wk).filter(([m]) => !priority.includes(m)).map(([, v]) => v));
+    expect(top).toBeGreaterThan(others);
   });
 });

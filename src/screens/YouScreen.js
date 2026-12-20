@@ -39,6 +39,8 @@ import Card from '../components/Card';
 import { COACHING_SETUP_COPY } from '../lib/coachingSetup';
 import { trackNow } from '../lib/telemetry/growth';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
+import useCoachingPause, { useResumeCoaching } from '../hooks/useCoachingPause';
+import CoachingPausedCard from '../components/CoachingPausedCard';
 import { NavRow, NavGroup } from '../components/NavRow';
 import SectionHeader from '../components/SectionHeader';
 import { SkeletonRow } from '../components/Skeleton';
@@ -179,6 +181,9 @@ export default function YouScreen({ navigation }) {
   // start): the setup card sits at the top until coaching is set up; the rest
   // of the tab stays available (non-blocking).
   const coachingSetUp = useCoachingSetUp();
+  // Lane F6 (N-027): the status card says "Coaching is paused" with its one button while the pause is in effect.
+  const coachingPause = useCoachingPause();
+  const resumeCoaching = useResumeCoaching();
   // `tier` left this selector with the retired Partners row (blueprint
   // section 1, entry point 2): it was read only to pass through to the
   // partner hook, and nothing on this screen consults tier now (fully-free
@@ -438,7 +443,7 @@ export default function YouScreen({ navigation }) {
             same panel as the lists below. Kit pass 2: the check-in is offered only once coaching is set up; its page
             for a person who has not set up is a plain gate with no button (src/lib/coachingSetup.js, F-262), and the
             one set-up offer is the card above. */}
-        {coachingSetUp ? (
+        {coachingSetUp && !coachingPause.paused ? (
           <NavGroup style={styles.hero}>
             <View style={styles.status} testID="coach-status">
               <Type role="eyebrow" tone="muted">{homeCopy.eyebrow}</Type>
@@ -471,6 +476,15 @@ export default function YouScreen({ navigation }) {
                 accessibilityLabel={thisWeekDecision ? "Open this week's coaching decision" : (panelDetail ? `Weekly check-in. ${panelDetail}` : 'Weekly check-in')}
               />
             )}
+            {weekRows(false)}
+          </NavGroup>
+        ) : coachingSetUp ? (
+          // Lane F6 (N-027): coaching is paused. One status card, one primary button; the rows below it stay.
+          <NavGroup style={styles.hero}>
+            <View style={styles.status} testID="coach-status">
+              <CoachingPausedCard bare pausedAt={coachingPause.pausedAt} onResume={resumeCoaching} testID="coach-paused" />
+              <View style={styles.statusGap} />
+            </View>
             {weekRows(false)}
           </NavGroup>
         ) : null}

@@ -281,6 +281,25 @@ async function weighInRemindersWithheld() {
   }
 }
 
+// Lane F6 (N-027, 2026-12-20): "Pause coaching". While the pause is in effect the weekly check-in reminder, the
+// missed-check-in follow-ups, the Monday "coaching ready" push and the block-ready push are not laid, and what was
+// laid is taken down. Only coaching nudges are held: the weigh-in and food prompts keep their own gates, and
+// every safety withhold is untouched. The pause STANDS DOWN (coachingPause.js) for an open flag, a rapid-loss
+// trend or an unreadable state, so none of those is ever silenced by it. Cheap when nobody paused (no reads);
+// any failure answers false, so a reminder is never withheld on a state that could not be read.
+async function coachingPauseHolds() {
+  try {
+    // eslint-disable-next-line global-require
+    const state = require('../../store/useAppStore').default.getState();
+    if (!state?.userProfile?.coachingPausedAt) return false;
+    // eslint-disable-next-line global-require
+    const { isCoachingPausedNow } = require('../coachingPauseState');
+    return await isCoachingPausedNow(state.userProfile, state.user?.id);
+  } catch (_) {
+    return false;
+  }
+}
+
 // s1 / F-001 (owner answer, 11 Dec 2026): calm mode silences the meal-log,
 // planned-meal and weekly check-in reminders as well as the weigh-in pair
 // (gated above through weightRemindersAllowedNow). One shared read so the
@@ -570,6 +589,44 @@ export async function relayCalmGatedReminders() {
   } catch (_) { /* best-effort: the next launch re-lay covers this */ }
 }
 
+/**
+ * Lane F6: the pause switch's single re-lay. Paused (in effect): the four coaching pushes are taken down at once,
+ * since laid one-shots fire in the background where no handler runs. Resumed (or standing down): they are laid
+ * again from the person's own saved settings, exactly as the launch re-lay would. Writes nothing; idempotent;
+ * best effort and never throws.
+ */
+export async function relayCoachingPauseReminders() {
+  if (Platform.OS === 'web') return;
+  try {
+    if (await coachingPauseHolds()) {
+      await cancelCheckinNotification().catch(() => {});
+      await cancelMissedCheckinFollowups().catch(() => {});
+      await cancelWeeklyCoachReady().catch(() => {});
+      await cancelBlockReadyToReview().catch(() => {});
+      return;
+    }
+    // eslint-disable-next-line global-require
+    const state = require('../../store/useAppStore').default.getState();
+    const userId = state?.user?.id ?? null;
+    if (!coachingRemindersAllowed(state)) return;
+    const raw = await AsyncStorage.getItem(NOTIF_PREFS_KEY);
+    const prefs = raw ? JSON.parse(raw) : null;
+    if (!prefs) return;
+    if (prefs.checkinEnabled && !(await calmModeWithholds())) {
+      await scheduleNextCheckinReminder(userId, prefs.checkinDay ?? 0, prefs.checkinHour ?? 12, prefs.checkinMinute ?? 0);
+    }
+    await scheduleMissedCheckinFollowups(userId);
+    const ws = Number(prefs?.coachReady?.weekStart);
+    const crHour = prefs?.coachReady?.hour ?? 9;
+    const crMinute = prefs?.coachReady?.minute ?? 0;
+    if (prefs?.coachReady?.enabled !== false && Number.isFinite(ws)
+      && Date.now() < ws + 7 * 86400000 + crHour * 3600000 + crMinute * 60000) {
+      await scheduleWeeklyCoachReady(crHour, crMinute, { weekStart: ws });
+    }
+    await scheduleBlockReadyForActiveBlock(userId);
+  } catch (_) { /* best-effort: the next launch re-lay covers this */ }
+}
+
 // ─── Meal-log reminders (gap #4) ───────────────────────────────────────────────
 // Opt-in, convenience-only daily nudges to log a meal. STRICTLY no guilt: no
 // "you haven't logged", no "you're behind", no streak. The body just offers a
@@ -789,6 +846,7 @@ export async function scheduleCheckinReminder(weekday = 0, hour = 12, minute = 0
   try {
     await Notifications.cancelScheduledNotificationAsync(NOTIF_ID_CHECKIN).catch(() => {});
     if (await calmModeWithholds()) return; // F-001: calm silences the check-in reminder
+    if (await coachingPauseHolds()) return; // F6: a paused coach sends no check-in reminder
 
     const baseAfter = options.skipThisWeek
       ? new Date(Date.now() + 24 * 60 * 60 * 1000)
@@ -1257,6 +1315,11 @@ export async function scheduleMissedCheckinFollowups(userId) {
       await cancelMissedCheckinFollowups();
       return;
     }
+    // F6: a paused coach does not chase a check-in (and what was laid is retired).
+    if (await coachingPauseHolds()) {
+      await cancelMissedCheckinFollowups();
+      return;
+    }
 
     // Category toggle (default on) + the user's check-in schedule, from the
     // same prefs blob the check-in reminder uses.
@@ -1722,6 +1785,7 @@ export async function scheduleWeeklyCoachReady(hour = 9, minute = 0, { weekStart
   if (Platform.OS === 'web') return;
   try {
     await Notifications.cancelScheduledNotificationAsync(NOTIF_ID_COACH_READY).catch(() => {});
+    if (await coachingPauseHolds()) return; // F6: a paused coach has no review to announce
     const quiet = await getQuietHours();
     const { hour: h, minute: m } = shiftHourMinuteOutOfQuietHours(hour, minute, quiet);
     // Next Monday at h:m (getNextWeekdayDate uses JS getDay, Monday = 1).
@@ -1806,6 +1870,7 @@ export async function scheduleBlockReadyToReview(proposal = null, when = null) {
   if (Platform.OS === 'web') return;
   try {
     await Notifications.cancelScheduledNotificationAsync(NOTIF_ID_BLOCK_READY).catch(() => {});
+    if (await coachingPauseHolds()) return; // F6: no block advice while coaching is paused
     // Campaign 14: the user's own opt-out for this category decides.
     // eslint-disable-next-line global-require
     const { isCategoryEnabled } = require('./categoryPrefs');

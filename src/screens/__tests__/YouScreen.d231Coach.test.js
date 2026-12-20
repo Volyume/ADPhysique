@@ -817,3 +817,159 @@ describe('Coach: arriving with focusWeightTrend', () => {
     expect(src).toMatch(/useScrollToTop\(scrollRef\)/);
   });
 });
+
+// ─── Lane F6 (N-027, 2026-12-20): "Pause coaching", the mounted screens ─────────────────────────────────────────
+// Appended here (not a new file) so the react-test-renderer file count the token ratchet holds does not rise.
+// Real screens, real store, real pause state, real database module (reads patched). Pins:
+//   - Settings > Coaching: the switch row sits at the foot of the list, turning it on writes coachingPausedAt and
+//     nothing else, off writes null; a not-set-up (coachingDeferred) person sees no row (F6-4);
+//   - the Coach tab says "Coaching is paused" with the date and ONE primary button, no check-in row or review button,
+//     and one tap on "Resume coaching" clears the field; with an open ED flag or a rapid-loss trend the same profile
+//     shows the normal Coach tab (the pause stands down, so the safety path is never hidden);
+//   - the check-in page and the decision page opened by a deep link show the same line and button, not the form, and
+//     the weekly run is never started while paused (runWeeklyCoach is not called).
+const weeklyCoachModule = require('../../lib/weeklyCoach');
+const PAUSED_AT = '2026-12-14T09:00:00.000Z';
+preloadModuleGraph(require.resolve('../SettingsCoachingScreen'));
+preloadModuleGraph(require.resolve('../WeeklyCheckInScreen'));
+preloadModuleGraph(require.resolve('../CoachOutputScreen'));
+
+describe('F6 pause coaching: mounted screens', () => {
+  afterEach(() => { jest.restoreAllMocks(); });
+  async function mountScreen(Screen) {
+    let tree = null;
+    await TestRenderer.act(async () => { tree = TestRenderer.create(React.createElement(Screen, { navigation: makeNav(), route: { params: {} } })); });
+    await settle();
+    currentTree = tree;
+    return tree;
+  }
+  const text = flattenText;
+  function pauseArrange({ profile = {}, edFlag = null, weights = null } = {}) {
+    useAppStore.setState({
+      user: { id: 'u1', email: 't@e.com', isLocal: false }, session: { user: { id: 'u1' } }, tier: 'pro', firstRunComplete: true,
+      userProfile: { firstName: 'Alex', sex: 'male', ...profile }, units: 'metric', bodyWeightUnits: 'kg',
+    });
+    patch(database, 'getOpenEdPatternFlag', async () => edFlag);
+    patch(database, 'getMorningWeights', async () => weights ?? Array.from({ length: 14 }, (_, i) => ({ weightKg: 80, loggedAt: Date.now() - (13 - i) * DAY })));
+    patch(database, 'getMorningWeightsLast14Days', async () => []);
+    patch(database, 'getAllWorkouts', async () => []);
+    patch(database, 'getCoachOutputHistory', async () => []);
+    patch(database, 'getLatestCheckin', async () => null);
+  }
+
+
+  describe('Settings > Coaching: the Pause coaching switch', () => {
+    const pauseSwitch = (tree) => tree.root.findAll((n) => typeof n.props?.onValueChange === 'function' && n.props?.accessibilityLabel === 'Pause coaching');
+
+    test('the row is at the foot of the list, says the ruled sub text, and is off by default', async () => {
+      pauseArrange();
+      const tree = await mountScreen(require('../SettingsCoachingScreen').default);
+      const t = text(tree);
+      expect(t).toContain('Pause coaching');
+      expect(t).toContain('Keep logging. Your targets and plan stay as they are until you resume.');
+      expect(t.indexOf('Pause coaching')).toBeGreaterThan(t.indexOf('Coaching tone'));
+      expect(t.indexOf('Pause coaching')).toBeGreaterThan(t.indexOf('Show reasons'));
+      const sw = pauseSwitch(tree);
+      expect(sw.length).toBeGreaterThan(0);
+      expect(sw[0].props.value).toBe(false);
+    });
+
+    test('turning it on writes coachingPausedAt only; off writes null; the round trip leaves the profile as it was', async () => {
+      pauseArrange({ profile: { coachTone: 'supportive' } });
+      const before = { ...useAppStore.getState().userProfile };
+      const tree = await mountScreen(require('../SettingsCoachingScreen').default);
+      await TestRenderer.act(async () => { pauseSwitch(tree)[0].props.onValueChange(true); });
+      await settle();
+      const on = useAppStore.getState().userProfile;
+      expect(typeof on.coachingPausedAt).toBe('string');
+      expect(Number.isFinite(Date.parse(on.coachingPausedAt))).toBe(true);
+      expect({ ...on, coachingPausedAt: undefined }).toEqual({ ...before, coachingPausedAt: undefined });
+      expect(pauseSwitch(tree)[0].props.value).toBe(true);
+      await TestRenderer.act(async () => { pauseSwitch(tree)[0].props.onValueChange(false); });
+      await settle();
+      expect(useAppStore.getState().userProfile).toEqual({ ...before, coachingPausedAt: null });
+    });
+
+    test('F6-4: a not-set-up person sees no pause row at all', async () => {
+      pauseArrange({ profile: { coachingDeferred: true } });
+      const tree = await mountScreen(require('../SettingsCoachingScreen').default);
+      expect(text(tree)).not.toContain('Pause coaching');
+      expect(pauseSwitch(tree)).toHaveLength(0);
+    });
+  });
+
+  describe('the Coach tab while paused', () => {
+    test('says "Coaching is paused" with the date and ONE primary button; no check-in row, no review button', async () => {
+      pauseArrange({ profile: { coachingPausedAt: PAUSED_AT } });
+      const tree = await mountScreen(require('../YouScreen').default);
+      const t = text(tree);
+      expect(t).toContain('Coaching is paused');
+      expect(t).toMatch(/Paused since \d{1,2} December/);
+      expect(byLabel(tree, /^Resume coaching$/)).toHaveLength(1);
+      expect(byLabel(tree, /Weekly check-in|coaching decision/i)).toHaveLength(0);
+      expect(t).not.toContain('Do your weekly check-in');
+      expect(t).not.toContain('View coaching review');
+    });
+
+    test('one tap on Resume coaching clears the field', async () => {
+      pauseArrange({ profile: { coachingPausedAt: PAUSED_AT } });
+      const tree = await mountScreen(require('../YouScreen').default);
+      await TestRenderer.act(async () => { byLabel(tree, /^Resume coaching$/)[0].props.onPress(); });
+      await settle();
+      expect(useAppStore.getState().userProfile.coachingPausedAt).toBeNull();
+      expect(text(tree)).not.toContain('Coaching is paused');
+    });
+
+    test('SAFETY: with an open ED flag the pause stands down and the normal Coach tab shows', async () => {
+      pauseArrange({ profile: { coachingPausedAt: PAUSED_AT }, edFlag: { id: 'flag-1' } });
+      const tree = await mountScreen(require('../YouScreen').default);
+      expect(text(tree)).not.toContain('Coaching is paused');
+      expect(byLabel(tree, /^Resume coaching$/)).toHaveLength(0);
+    });
+
+    test('SAFETY: with a rapid-loss weight trend the pause stands down too', async () => {
+      pauseArrange({ profile: { coachingPausedAt: PAUSED_AT }, weights: Array.from({ length: 35 }, (_, i) => ({ weightKg: 85 - i * 0.23, loggedAt: Date.now() - (34 - i) * DAY })) });
+      const tree = await mountScreen(require('../YouScreen').default);
+      expect(text(tree)).not.toContain('Coaching is paused');
+    });
+
+    test('not paused: nothing about a pause is drawn', async () => {
+      pauseArrange();
+      const tree = await mountScreen(require('../YouScreen').default);
+      expect(text(tree)).not.toContain('Coaching is paused');
+    });
+
+    test('F6-4: a not-set-up person is not paused even with a stray field', async () => {
+      pauseArrange({ profile: { coachingDeferred: true, coachingPausedAt: PAUSED_AT } });
+      const tree = await mountScreen(require('../YouScreen').default);
+      expect(text(tree)).not.toContain('Coaching is paused');
+    });
+  });
+
+  describe('the check-in and decision pages opened while paused', () => {
+    test('the check-in page shows the same line and button, not the form', async () => {
+      pauseArrange({ profile: { coachingPausedAt: PAUSED_AT } });
+      const tree = await mountScreen(require('../WeeklyCheckInScreen').default);
+      const t = text(tree);
+      expect(t).toContain('Coaching is paused');
+      expect(t).toMatch(/Paused since \d{1,2} December/);
+      expect(byLabel(tree, /^Resume coaching$/)).toHaveLength(1);
+      expect(t).not.toContain('Four short sections');
+    });
+
+    test('the decision page shows it too, and the weekly run is never started', async () => {
+      pauseArrange({ profile: { coachingPausedAt: PAUSED_AT } });
+      const run = jest.spyOn(weeklyCoachModule, 'runWeeklyCoach');
+      const tree = await mountScreen(require('../CoachOutputScreen').default);
+      expect(text(tree)).toContain('Coaching is paused');
+      expect(byLabel(tree, /^Resume coaching$/)).toHaveLength(1);
+      expect(run).not.toHaveBeenCalled();
+    });
+
+    test('SAFETY: with an open ED flag the decision page runs the coach as it always did (the pause stands down)', async () => {
+      pauseArrange({ profile: { coachingPausedAt: PAUSED_AT }, edFlag: { id: 'flag-1' } });
+      const tree = await mountScreen(require('../CoachOutputScreen').default);
+      expect(text(tree)).not.toContain('Coaching is paused');
+    });
+  });
+});

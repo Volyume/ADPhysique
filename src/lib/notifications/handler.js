@@ -39,6 +39,13 @@ export function configureNotificationHandler() {
             && (await _alreadyLoggedWeightToday() || await _weightRemindersWithheld())) {
           return { shouldShowAlert: false, shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
         }
+        // Lane F6 (N-027): a coaching push laid before the pause (or on another device) stays silent while the
+        // pause is in effect. Only these four coaching types; every safety withhold is untouched.
+        if ((dataType === 'weekly_checkin' || dataType === 'checkin_missed'
+            || dataType === 'weekly_coach_ready' || dataType === 'block_ready_to_review')
+            && await _coachingPaused()) {
+          return { shouldShowAlert: false, shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
+        }
         if (dataType === 'weekly_checkin' && await _alreadyCheckedInThisWeek()) {
           return { shouldShowAlert: false, shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false };
         }
@@ -154,6 +161,19 @@ async function _checkedInRecently() {
     if (!ci || ci.energyScore == null) return false;
     const madeAt = ci.createdAt ?? ci.weekStart ?? 0;
     return madeAt >= Date.now() - 72 * 60 * 60 * 1000;
+  } catch (_) { return false; }
+}
+
+// Lane F6: is "Pause coaching" in effect? Cheap with no pause set; any failure answers false (never silence a push
+// on a state that could not be read).
+async function _coachingPaused() {
+  try {
+    // eslint-disable-next-line global-require
+    const state = require('../../store/useAppStore').default.getState();
+    if (!state?.userProfile?.coachingPausedAt) return false;
+    // eslint-disable-next-line global-require
+    const { isCoachingPausedNow } = require('../coachingPauseState');
+    return await isCoachingPausedNow(state.userProfile, state.user?.id);
   } catch (_) { return false; }
 }
 
