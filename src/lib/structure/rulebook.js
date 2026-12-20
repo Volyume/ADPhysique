@@ -781,32 +781,34 @@ export function templateFor(plan) {
   return split && holds(split) ? split : current;
 }
 
-// E1B-2 BEGINNER START
-// Lead review of 2026-12-20 (register D222 addendum 2026-12-20; R25): a
-// beginner's 2 and 3 day general week is full body in short sessions, each
-// muscle listed in fewer sessions so no session needs more than R25's five
-// exercises: at 3 days a squat, a press and a pull or hinge each session and
-// one rotating small muscle slot, chest, back, quads and the back of the legs
-// each in two sessions; at 2 days chest and back in one session, quads and
-// back in the other.
-const BEGINNER_FULL = Object.freeze({
-  2: Object.freeze([
-    S('full_a', 'Full body A', ['chest', 'lats', 'hamstrings', 'side_delts', 'triceps', 'calves']),
-    S('full_b', 'Full body B', ['quads', 'upper_back', 'glute_max', 'rear_delts', 'biceps', 'abs', 'glute_med']),
-  ]),
-  3: Object.freeze([
-    S('full_a', 'Full body A', ['quads', 'chest', 'lats', 'side_delts', 'abs']),
-    S('full_b', 'Full body B', ['hamstrings', 'chest', 'upper_back', 'triceps', 'calves']),
-    S('full_c', 'Full body C', ['quads', 'glute_max', 'rear_delts', 'biceps', 'glute_med']),
-  ]),
+// Lead review of 2026-12-20, E1B-2 (register D222 addendum 2026-12-20; R25:
+// an 8-exercise, 24-set session is not a beginner session). A beginner's
+// 3-day general week is full body in short sessions: each muscle is listed
+// in as few sessions as it needs, so no session takes more than R25's five
+// exercises (six where a kit has no lat pulldown): a squat each session but
+// the second, a press in the first two, a pull in all three, a hinge or
+// thrust in the last two, and one or two small muscles. Chest, back, quads
+// and the back of the legs are each trained in two sessions. Chosen by
+// measurement over seven candidates in six kits at 45, 60 and 75 minutes:
+// no session longer than the split's longest, no new ask for a longer
+// session, weekly sets 49 to 52 against the split's 51 to 52.
+// A beginner's 2-day week keeps the Upper and Lower split: thirteen muscles
+// each need an exercise of their own (P0), so a 2-day week has a session of
+// seven exercises whichever way they are shared, and the split's sessions
+// are the shorter.
+const BEGINNER_FULL_3 = Object.freeze([
+  S('full_a', 'Full body A', ['quads', 'chest', 'lats', 'side_delts', 'abs']),
+  S('full_b', 'Full body B', ['hamstrings', 'chest', 'upper_back', 'triceps', 'calves']),
+  S('full_c', 'Full body C', ['quads', 'glute_max', 'upper_back', 'rear_delts', 'biceps', 'glute_med']),
+]);
+const BEGINNER_TEMPLATES = Object.freeze({
+  2: SPLIT_WITH_CORE[2],
+  3: withCore({ 3: BEGINNER_FULL_3 }, {
+    full_a: [['quads'], ['chest'], ['lats']],
+    full_b: [['hamstrings'], ['chest'], ['upper_back']],
+    full_c: [['quads'], ['glute_max']],
+  })[3],
 });
-const BEGINNER_CORE = Object.freeze({
-  2: { full_a: [['chest'], ['lats'], ['hamstrings']], full_b: [['quads'], ['upper_back'], ['glute_max']] },
-  3: { full_a: [['quads'], ['chest'], ['lats']], full_b: [['hamstrings'], ['chest'], ['upper_back']], full_c: [['quads'], ['glute_max']] },
-});
-// E1B-2 BEGINNER END
-const BEGINNER_TEMPLATES = Object.freeze(Object.fromEntries(Object.entries(BEGINNER_FULL)
-  .map(([d, list]) => [d, withCore({ [d]: list }, BEGINNER_CORE[d])[d]])));
 
 /**
  * The week a rulebook key builds at a day count for an experience level: the
@@ -889,6 +891,7 @@ export const EVIDENCE = Object.freeze({
   CHECKIN: 'D: 09 s8.',
   PRIORITY: 'D: 09 B8, with founder Q1 = C (register D222).',
   TEMPLATES: 'D for structure, A for frequency (Pelland 2026): 09 B7; R11 to R13 and R21 (register D222); full body at 2 and 3 days for general, founder ruling 2026-12-20 (REST_DAY_ASSUMED), the split weeks kept where full body measured worse.',
+  templateOf: 'D: lead review 2026-12-20, E1B-2 (register D222 addendum 2026-12-20; R25): a beginner\'s 3-day general week is short full-body sessions, the 2-day week the Upper and Lower split.',
   templateFor: 'D: lead ruling (register D222 addendum 2026-12-20): a saved plan is never rewritten (R90), so a plan saved on a 2 or 3 day split week is read against that week.',
   SIBLING_MUSCLES: 'D: lead ruling R22 (register D222); where a muscle may take a session it is not listed in to reach its minimum.',
   rulebookCategory: 'D: lead ruling R15 (register D222); A: founder ruling 2026-10-19, an archetype shapes the general rulebook only.',

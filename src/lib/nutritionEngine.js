@@ -155,6 +155,8 @@ export const KCAL_PER_KG_FAT = 7700;       // rough energy equivalent of 1 kg bo
 
 // MATADOR trial (2017, Int J Obesity): intermittent energy restriction with 2-week breaks
 // every 8–12 weeks preserves metabolic rate better than continuous restriction.
+// What we tell the user is "one to two weeks at maintenance calories" everywhere
+// (the suggestion is protective, so it is never shortened below one week).
 export const DIET_BREAK_THRESHOLD_WEEKS = 8;
 
 // FFM (fat-free mass) energy floor. The IOC RED-S consensus
@@ -1234,6 +1236,7 @@ export function calculateNutritionTargets(inputs) {
 // >= DIET_BREAK_THRESHOLD_WEEKS weeks.
 // Based on MATADOR trial finding: intermittent energy restriction with 2-week
 // breaks every 8–12 weeks preserves metabolic rate better than continuous restriction.
+// The message says "one to two weeks at maintenance calories", as the coach copy does.
 //
 // deficitStartDate, Date (or date-parseable value) when the deficit began
 // currentDate     , defaults to now; override in tests
@@ -1253,7 +1256,7 @@ export function shouldSuggestDietBreak(deficitStartDate, currentDate = new Date(
       weeksInDeficit,
       message:
         `You have been in a calorie deficit for ${weeksInDeficit} weeks. ` +
-        `A 2-week diet break at maintenance calories may help maintain your metabolic rate ` +
+        `A diet break of one to two weeks at maintenance calories may help maintain your metabolic rate ` +
         `and training performance before continuing. (Based on MATADOR trial findings.)`,
     };
   }

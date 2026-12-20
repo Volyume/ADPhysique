@@ -14,6 +14,10 @@
  *   - the build is deterministic;
  *   - no next-day light dose in a full-body week, and the light dose of a
  *     split week stays inside its cap now that C2 no longer enforces it;
+ *   - beginners (lead review E1B-2, R25): at 2 days the Upper and Lower
+ *     split, at 3 days short full-body sessions (at most 6 exercises, 5 with
+ *     a full gym), chest, back, quads and the back of the legs in two
+ *     sessions, no more sets than the split's week plus 1;
  *   - measured exposure floors (an exposure is a session with 2 or more
  *     direct sets of the muscle): the 2 and 3 day general weeks give more
  *     muscles two weekly exposures than the split did (0 of 12);
@@ -24,7 +28,7 @@
  */
 const { buildStructurePlan } = require('../engine');
 const {
-  REST_DAY_ASSUMED, restDayAssumed, templateFor, TEMPLATES, TIERS, PATTERNS, LIGHT_DOSE,
+  REST_DAY_ASSUMED, restDayAssumed, templateFor, templateOf, TEMPLATES, TIERS, PATTERNS, LIGHT_DOSE,
 } = require('../rulebook');
 const { checkPlan } = require('../checker');
 const { senseCheck } = require('../sense');
@@ -74,7 +78,7 @@ describe('the named rule', () => {
 });
 
 describe('general 2 and 3 days: full body', () => {
-  test('Full body A/B and A/B/C, passing every check and the sense layer in every kit, experience and length', () => {
+  test('Full body A/B and A/B/C (for a beginner, 2 days keep the split), passing every check and the sense layer in every kit, experience and length', () => {
     const bad = [];
     for (const days of [2, 3]) {
       expect(TEMPLATES.general[days].map((s) => s.name)).toEqual(['Full body A', 'Full body B', 'Full body C'].slice(0, days));
@@ -142,6 +146,50 @@ describe('general 2 and 3 days: full body', () => {
       }
     }
     expect(seen).toBeGreaterThan(0);
+  });
+});
+
+describe('beginners at 2 and 3 days (lead review E1B-2, R25)', () => {
+  const sm = (s) => s.exercises.reduce((o, ex) => ({ ...o, [ex.muscle]: (o[ex.muscle] || 0) + ex.peak }), {});
+  const GROUPS = {
+    chest: (o) => o.chest || 0,
+    back: (o) => (o.lats || 0) + (o.upper_back || 0),
+    quads: (o) => o.quads || 0,
+    posterior: (o) => (o.hamstrings || 0) + (o.glute_max || 0),
+  };
+  const total = (plan) => plan.sessions.reduce((t, s) => t + s.exercises.reduce((u, ex) => u + ex.peak, 0), 0);
+
+  test('2 days keep the Upper and Lower split; 3 days are short full-body sessions', () => {
+    expect(build({ days: 2, experience: 'beginner' }).plan.sessions.map((s) => s.key)).toEqual(['upper', 'lower']);
+    expect(templateOf('general', 2, 'beginner').map((s) => s.key)).toEqual(['upper', 'lower']);
+    expect(templateOf('general', 3, 'beginner').map((s) => s.name)).toEqual(['Full body A', 'Full body B', 'Full body C']);
+    expect(templateOf('general', 3, 'intermediate')).toBe(TEMPLATES.general[3]);
+  });
+
+  test('3 days, every kit and length: at most 6 exercises a session (5 with a full gym), at most 52 sets, chest, back, quads and the back of the legs in two sessions, every check clean', () => {
+    const bad = [];
+    for (const equipment of KITS) {
+      for (const lengthMinutes of [45, 60, 75]) {
+        const r = build({ days: 3, experience: 'beginner', equipment, lengthMinutes });
+        const at = `${equipment} ${lengthMinutes}`;
+        if (!r.ok) { bad.push(`${at}: refused`); continue; }
+        const cap = equipment === 'full_gym' ? 5 : 6;
+        if (r.plan.sessions.some((s) => s.exercises.length > cap)) bad.push(`${at}: ${r.plan.sessions.map((s) => s.exercises.length).join('/')} exercises`);
+        if (total(r.plan) > 52) bad.push(`${at}: ${total(r.plan)} sets`);
+        for (const [g, f] of Object.entries(GROUPS)) if (r.plan.sessions.filter((s) => f(sm(s)) >= 2).length < 2) bad.push(`${at}: ${g} once`);
+        const below = Object.entries(r.report.weekly).filter(([m, v]) => v.sets < v.min && !r.report.untrainable.includes(m)).map(([m]) => m);
+        if (below.length) bad.push(`${at}: below minimum ${below}`);
+        if (!checkPlan(r.plan).ok || !senseCheck(r.plan).ok) bad.push(`${at}: checks`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test('3 days at 60 and 75 minutes with a full gym fit without asking for a longer session, the longest about 56 minutes', () => {
+    for (const lengthMinutes of [60, 75]) {
+      const r = build({ days: 3, experience: 'beginner', lengthMinutes });
+      expect([lengthMinutes, r.report.needsLengthChoice, Math.round(Math.max(...r.report.minutes)) <= 56]).toEqual([lengthMinutes, false, true]);
+    }
   });
 });
 

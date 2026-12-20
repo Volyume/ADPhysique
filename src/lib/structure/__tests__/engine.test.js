@@ -189,12 +189,8 @@ describe('the audits of the rendered plans (R24 to R31)', () => {
     expect(own('triceps')).toBeGreaterThanOrEqual(3);
   });
 
-  // Re-pinned 2026-12-20: elite coaching standards round one (E1B). General
-  // 3 days is now full body, whose weekly minimum alone needs eight
-  // exercises in a session (the minimum may pass R25's five); the five-cap
-  // above the minimum is pinned on a three-day split that still has one.
   test('R25: a beginner session stays inside 5 exercises above the minimum', () => {
-    const r = build({ goal: 'mens_physique', days: 3, lengthMinutes: 45, experience: 'beginner' });
+    const r = build({ goal: 'general', days: 3, lengthMinutes: 45, experience: 'beginner' });
     expect(r.ok).toBe(true);
     for (const s of r.plan.sessions) expect([s.key, s.exercises.length <= 5]).toEqual([s.key, true]);
   });
@@ -946,7 +942,11 @@ describe('the round 8 coach and user audits', () => {
           expect([goal, days, m, gain >= 0]).toEqual([goal, days, m, true]);
           if (gain > 0) { changed += 1; continue; }
           const res = r.report.focusResults.find((f) => f.muscle === m);
-          expect([goal, days, m, ['exercise_cap', 'set_cap', 'muscle_cap', 'exercise_full'].includes((res.limits || [])[0]) || res.reason === 'at_max'])
+          // Re-pinned 2026-12-20: elite coaching standards round one (E1B-2).
+          // A beginner's 3-day full-body week trains chest and back with one
+          // exercise each in two sessions, so a chest pick is held by the
+          // push and pull balance, which the report names (balance_push).
+          expect([goal, days, m, ['exercise_cap', 'set_cap', 'muscle_cap', 'exercise_full', 'balance_push'].includes((res.limits || [])[0]) || res.reason === 'at_max'])
             .toEqual([goal, days, m, true]);
         }
       }

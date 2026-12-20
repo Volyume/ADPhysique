@@ -2066,20 +2066,20 @@ export function runWeeklyCoach(inputs) {
         // (it is protective) but the claim may only state the provable fact
         // - when the cut was SET - never what the user has been eating.
         dietBreakNote = phaseClaimGap
-          ? `This cut has been set for ${dietBreakResult.weeksInDeficit} weeks. A full week at maintenance will help your body reset before continuing.`
+          ? `This cut has been set for ${dietBreakResult.weeksInDeficit} weeks. One to two weeks at maintenance calories will help your body reset before continuing.`
           : dietBreakResult.weeksInDeficit >= 12
-            ? `You have been eating below maintenance for ${dietBreakResult.weeksInDeficit} weeks. A full week at maintenance will help your body reset before continuing.`
-            : 'Eight or more consecutive weeks eating below maintenance is a long time. One week at your full calorie need helps your body reset and makes the next stretch more effective.';
+            ? `You have been eating below maintenance for ${dietBreakResult.weeksInDeficit} weeks. One to two weeks at maintenance calories will help your body reset before continuing.`
+            : 'Eight or more consecutive weeks eating below maintenance is a long time. One to two weeks at maintenance calories helps your body reset and makes the next stretch more effective.';
       }
     } else if (weeksInPhase >= 8) {
       // Fallback when goalStartDate is not stored (older profiles).
       dietBreakSuggested = true;
       dietBreakWeeksInDeficit = weeksInPhase;
       dietBreakNote = phaseClaimGap
-        ? `This cut has been set for ${weeksInPhase} weeks. A full week at maintenance will let your body reset before continuing.`
+        ? `This cut has been set for ${weeksInPhase} weeks. One to two weeks at maintenance calories will let your body reset before continuing.`
         : weeksInPhase >= 12
-          ? `You have been eating below maintenance for ${weeksInPhase} weeks. A full week at maintenance will let your body reset before continuing.`
-          : 'Eight or more consecutive weeks below maintenance is a long stretch. A week at your full calorie need lets your body reset and makes the next stretch more effective.';
+          ? `You have been eating below maintenance for ${weeksInPhase} weeks. One to two weeks at maintenance calories will let your body reset before continuing.`
+          : 'Eight or more consecutive weeks below maintenance is a long stretch. One to two weeks at maintenance calories lets your body reset and makes the next stretch more effective.';
     }
   }
 
