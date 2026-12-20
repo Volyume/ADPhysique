@@ -139,14 +139,17 @@ export function macroSplit({ protein, carbs, fat }) {
 /**
  * @param {{
  *   rollup: any, targets?: any, planned?: any, dayTypeLabel?: string|null,
- *   onOpenBreakdown?: () => void, onTargetPress?: () => void, footer?: any,
+ *   onOpenBreakdown?: () => void, onTargetPress?: () => void, footer?: any, lastRow?: any,
  * }} props `targets` null or absent draws the totals form: with no target
  *   there is nothing to be remaining of, so the figures are what was eaten.
  */
 /** The one line the withheld panel draws (F-257): no figure, no reason, no "Hidden". */
 export const WITHHELD_SUMMARY_LINE = 'The day\'s numbers are set aside for now. Your food is listed below, ready when you want it.';
 
-export default function NutritionSummary({ rollup, targets, planned, dayTypeLabel, onOpenBreakdown, onTargetPress, footer = null, withheld = false }) {
+// Usability round one (F2-5, N-011, 2026-12-20): `lastRow` is the card's last row, the one door from "what is left"
+// to "what to eat" (a NavRow the caller builds). It is drawn only in the two target forms (compact, full): never in the
+// withheld panel (figures withheld: it returns above) and never in the totals-only panel (no targets, so nothing is left).
+export default function NutritionSummary({ rollup, targets, planned, dayTypeLabel, onOpenBreakdown, onTargetPress, footer = null, lastRow = null, withheld = false }) {
   const [open, setOpen] = useState(false);
   const stacked = useStackAtLargeText();
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
@@ -296,6 +299,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
           ) : null}
         </View>
         {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {lastRow ? <View style={styles.lastRow}>{lastRow}</View> : null}
       </View>
     );
   }
@@ -337,12 +341,15 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         )}
       </Pressable>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {lastRow ? <View style={styles.lastRow}>{lastRow}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   panel: { backgroundColor: pv.color.surface, borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, paddingHorizontal: pv.space.lg, paddingTop: pv.space.lg, paddingBottom: pv.space.md },
+  // The card's last row sits under its own hairline and runs to the panel's bottom edge, as every panel's rows do.
+  lastRow: { borderTopWidth: 1, borderTopColor: pv.color.lineInPanel, marginTop: pv.space.md, marginBottom: -pv.space.md },
   dayType: { marginBottom: 6 },
   fullTop: { flexDirection: 'row', alignItems: 'center', gap: pv.space.panel, paddingBottom: pv.space.md },
   fullCopy: { flex: 1, minWidth: 0 },

@@ -28,7 +28,8 @@
  */
 
 import { getRecentCheckins } from './database';
-import { blockCompletionState, BLOCK_COMPLETION } from './mesocycle';
+import { blockCompletionState, BLOCK_COMPLETION, parseBlockStartMs } from './mesocycle';
+import { calculate1RM, isE1rmEligibleRow } from './algorithms';
 import { blockWeekFacts } from './blockWeek';
 import { planHeadingName } from './planDisplay';
 import { structureSignature } from './programmeEpoch';
@@ -98,11 +99,76 @@ function zScore(value, baseline) {
 // Signal detection
 // ---------------------------------------------------------------------------
 
+// T4 (elite coaching standards round one, 2026-12-20): early-deload advice also
+// listens to performance and joints. These two signals are HIGH, count toward the
+// existing early-deload thresholds (2 high signals, or 1 at age 40 and over) and
+// stay ADVISORY. They feed ONLY the early-deload / heads-up reading: the
+// next-block recommendation below keeps counting the signals it always counted.
+export const PERFORMANCE_DROP_PCT = 0.05;
+export const PERFORMANCE_DROP_MIN_LIFTS = 2;
+const EARLY_DELOAD_ONLY_SIGNAL_TYPES = new Set(['performance_drop', 'joint_pain_persistent']);
+const CONSECUTIVE_CHECKIN_MAX_GAP_MS = 8 * 86400000; // a week, with room for the clocks changing
+
+/**
+ * Which main lifts fell by 5% or more between their last two sessions of the
+ * CURRENT block. Pure: the caller passes the block's logged sets (the same way
+ * check-ins arrive), nothing is read here.
+ *
+ * - best-set estimated max per session, from rows `isE1rmEligibleRow` accepts
+ *   (warm-ups, myo-reps, rest-pause and ballistic rows never count);
+ * - "two consecutive sessions of that lift": the latest session against the one
+ *   before it; both must sit inside the block (sets before `blockStartMs` are
+ *   ignored), so a lift trained once this block has no reading;
+ * - a main lift is a compound exercise (`mainLiftIds`).
+ *
+ * @param {Array}  rows         workout_sets rows (exerciseId, workoutId, weight, actualReps, setType, createdAt)
+ * @param {number} blockStartMs start of the current block
+ * @param {Set|Array} mainLiftIds exercise ids that count as main lifts
+ * @returns {Array<{exerciseId, previous, latest, dropPct}>} lifts that dropped, ordered by id
+ */
+export function detectPerformanceDrops(rows, blockStartMs, mainLiftIds) {
+  if (!Array.isArray(rows) || !Number.isFinite(blockStartMs)) return [];
+  const main = mainLiftIds instanceof Set ? mainLiftIds : new Set(mainLiftIds || []);
+  if (!main.size) return [];
+  const byLift = new Map();
+  for (const r of rows) {
+    const exerciseId = r?.exerciseId ?? r?.exercise_id;
+    if (exerciseId == null || !main.has(exerciseId)) continue;
+    if (!isE1rmEligibleRow(r)) continue;
+    const at = Number(r?.createdAt ?? r?.created_at);
+    if (!Number.isFinite(at) || at < blockStartMs) continue;
+    const weight = Number(r?.weight);
+    const reps = Number(r?.actualReps ?? r?.actual_reps ?? r?.reps);
+    if (!(weight > 0) || !(reps >= 1)) continue;
+    const e1rm = calculate1RM(weight, reps);
+    if (!(e1rm > 0)) continue;
+    const sessionKey = r?.workoutId ?? r?.workout_id ?? `t${Math.floor(at / 86400000)}`;
+    const sessions = byLift.get(exerciseId) || new Map();
+    const cur = sessions.get(sessionKey) || { best: 0, at: 0 };
+    sessions.set(sessionKey, { best: Math.max(cur.best, e1rm), at: Math.max(cur.at, at) });
+    byLift.set(exerciseId, sessions);
+  }
+  const dropped = [];
+  for (const [exerciseId, sessions] of byLift) {
+    const ordered = [...sessions.values()].sort((a, b) => b.at - a.at);
+    if (ordered.length < 2) continue;
+    const latest = ordered[0].best;
+    const previous = ordered[1].best;
+    const dropPct = (previous - latest) / previous;
+    if (dropPct >= PERFORMANCE_DROP_PCT - 1e-9) dropped.push({ exerciseId, previous, latest, dropPct });
+  }
+  return dropped.sort((a, b) => String(a.exerciseId).localeCompare(String(b.exerciseId)));
+}
+
 /**
  * Returns an array of detected signals from check-in history.
  * Each signal: { type, severity: 'info'|'medium'|'high', label, data }
+ *
+ * `extra.performanceDrops` is the output of detectPerformanceDrops, passed in by
+ * the caller (getBlockAdvice reads the block's sets, like it reads the
+ * check-ins). Absent means no performance reading, never a signal.
  */
-function detectSignals(checkins) {
+function detectSignals(checkins, extra = {}) {
   const signals = [];
   if (!checkins.length) return signals;
 
@@ -167,6 +233,30 @@ function detectSignals(checkins) {
   }).length;
   if (recentPoorCount >= 2) {
     signals.push({ type: 'sustained_fatigue', severity: 'high', label: 'Recovery has been low for 2 weeks in a row' });
+  }
+
+  // ── T4: performance drop on two or more main lifts ────────────────────────
+  const drops = Array.isArray(extra?.performanceDrops) ? extra.performanceDrops : [];
+  if (drops.length >= PERFORMANCE_DROP_MIN_LIFTS) {
+    signals.push({
+      type: 'performance_drop',
+      severity: 'high',
+      label: 'Your estimated max is down on two of your main lifts since your last session of each',
+      data: drops.length,
+    });
+  }
+
+  // ── T4: joint pain flagged in two check-ins in a row ───────────────────────
+  const prevCheckin = checkins[1];
+  if (latest.jointPain && prevCheckin?.jointPain) {
+    const gap = Number(latest.weekStart) - Number(prevCheckin.weekStart);
+    if (Number.isFinite(gap) && gap > 0 && gap <= CONSECUTIVE_CHECKIN_MAX_GAP_MS) {
+      signals.push({
+        type: 'joint_pain_persistent',
+        severity: 'high',
+        label: 'You flagged joint pain in two check-ins in a row',
+      });
+    }
   }
 
   return signals;
@@ -261,7 +351,8 @@ export function buildNextBlockOptions({ recommendation = null, isPro = false } =
  * @returns {{ recommendation, coached, headline, body, secondaryLabel }}
  */
 function buildNextBlockRecommendation(checkins, userProfile, signals, phase = 'recovery', isPro = false) {
-  const highSignals = signals.filter(s => s.severity === 'high');
+  // T4: the two early-deload-only signals never move the next-block recommendation.
+  const highSignals = signals.filter(s => s.severity === 'high' && !EARLY_DELOAD_ONLY_SIGNAL_TYPES.has(s.type));
   const finished = phase === 'finished';
 
   // ── Free: no adaptive coaching, and no branch that check-in rows can move ─
@@ -816,7 +907,23 @@ export async function getBlockAdvice(userId, activeBlock, userProfile, { isPro =
   // rows are untouched (nothing is deleted; the Coach history surfaces
   // keep their own rules); returning to Pro restores live signals from
   // the same data immediately.
-  const signals = (isPro && latestIsCurrent) ? detectSignals(checkins) : [];
+  // T4: the block's logged sets arrive here the same way the check-ins do (one
+  // read in this async caller); detectSignals itself stays pure. A failed read
+  // is NO performance reading, never a fabricated one.
+  let performanceDrops = [];
+  if (isPro && latestIsCurrent && activeBlock) {
+    try {
+      // eslint-disable-next-line global-require
+      const db = require('./database');
+      const startMs = parseBlockStartMs(activeBlock.startDate ?? activeBlock.createdAt);
+      if (Number.isFinite(startMs) && typeof db.getWorkoutSetsSince === 'function' && typeof db.getAllExercises === 'function') {
+        const [sets, exercises] = await Promise.all([db.getWorkoutSetsSince(userId, startMs), db.getAllExercises()]);
+        const mainLiftIds = new Set((exercises || []).filter((e) => (e?.exerciseCategory ?? e?.exercise_category) === 'compound').map((e) => e.id));
+        performanceDrops = detectPerformanceDrops(sets || [], startMs, mainLiftIds);
+      }
+    } catch (_) { performanceDrops = []; }
+  }
+  const signals = (isPro && latestIsCurrent) ? detectSignals(checkins, { performanceDrops }) : [];
   const highSignals   = signals.filter(s => s.severity === 'high');
   const mediumSignals = signals.filter(s => s.severity === 'medium');
 
@@ -1010,11 +1117,15 @@ function buildEarlyDeloadBody(signals, latestCheckin, blockStatus) {
   const sorenessSig = signals.find(s => s.type === 'soreness');
   const sleepSig   = signals.find(s => s.type === 'sleep');
   const zSig       = signals.find(s => s.type === 'readiness_drop');
+  const dropSig    = signals.find(s => s.type === 'performance_drop');
+  const jointSig   = signals.find(s => s.type === 'joint_pain_persistent');
 
   if (energySig?.severity === 'high') parts.push('energy is very low');
   if (sorenessSig?.severity === 'high') parts.push('soreness is carrying over into sessions');
   if (sleepSig) parts.push(`sleep is below ${sleepSig.data?.toFixed(1) ?? '6'}h`);
   if (zSig?.severity === 'high') parts.push('your overall readiness is well below your usual level');
+  if (dropSig) parts.push('your estimated max is down on two of your main lifts');
+  if (jointSig) parts.push('joint pain has been flagged two weeks in a row');
 
   const signalText = parts.length > 0
     ? `Your check-in shows ${parts.join(' and ')}. `

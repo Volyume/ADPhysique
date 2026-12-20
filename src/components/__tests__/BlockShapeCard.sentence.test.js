@@ -39,7 +39,8 @@ describe('the week sentence is one line in the plan\'s own form', () => {
 
   test('the countdown names its unit, and says "next" when the recovery week is the next one', () => {
     expect(lineOf({ weekIndex: 3, plannedWeeks: 6 }).line).toBe('Week 3 of 6 · Build · Recovery week in 3 weeks');
-    expect(lineOf({ weekIndex: 4, plannedWeeks: 6 }).line).toBe('Week 4 of 6 · Build · Recovery week in 2 weeks');
+    // Re-pinned 2026-12-20: elite coaching standards round one (T7): week 4 is one rep in reserve like week 5, so it reads Push.
+    expect(lineOf({ weekIndex: 4, plannedWeeks: 6 }).line).toBe('Week 4 of 6 · Push · Recovery week in 2 weeks');
     expect(lineOf({ weekIndex: 5, plannedWeeks: 6 }).line).toBe('Week 5 of 6 · Push · Recovery week next');
     expect(lineOf({ weekIndex: 1, plannedWeeks: 6 }).line).toBe('Week 1 of 6 · Ease in · Recovery week in 5 weeks');
   });

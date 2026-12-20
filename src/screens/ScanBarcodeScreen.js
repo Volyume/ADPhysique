@@ -62,6 +62,7 @@ import {
   Camera, useCameraDevice, useCodeScanner,
 } from 'react-native-vision-camera';
 import NetInfo from '@react-native-community/netinfo';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { planReady as hapticScanSuccess, selection as hapticSelection } from '../lib/haptics';
 import { radius, redesignTokens, fontScaleCaps } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
@@ -103,6 +104,9 @@ export function isValidManualBarcode(value) {
 // feature removal against a founder-facing marketing claim -- flagged in
 // the item 16 report instead of changed here.
 const CODE_TYPES = ['ean-13', 'ean-8', 'upc-a', 'upc-e', 'code-128'];
+
+// F2-4: set once the first scan on this device has been made (the full disclosure then folds to one line + Details).
+export const DISCLOSURE_SEEN_KEY = '@volyume_scan_disclosure_seen';
 
 export default function ScanBarcodeScreen({ navigation, route }) {
   const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
@@ -193,6 +197,23 @@ export default function ScanBarcodeScreen({ navigation, route }) {
     }
   }, [permission, requestPermission]);
 
+  // Usability round one (F2-4, N-008, 2026-12-20): the full lookup disclosure (F-258) is on the camera until the first
+  // scan on this device has happened; after that the camera carries one line and a "Details" control that opens the full
+  // text in a sheet (the same sentence, word for word). `disclosureSeen` is null until the stored flag has been read; a
+  // failed read counts as not seen, so the full text is the fallback. The manual-entry sheet keeps the full text always.
+  const [disclosureSeen, setDisclosureSeen] = useState(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(DISCLOSURE_SEEN_KEY)
+      .then((v) => { if (active) setDisclosureSeen(v === 'true'); })
+      .catch((e) => { logError('ScanBarcode.disclosureSeen', e); if (active) setDisclosureSeen(false); });
+    return () => { active = false; };
+  }, []);
+  const markDisclosureSeen = useCallback(() => {
+    AsyncStorage.setItem(DISCLOSURE_SEEN_KEY, 'true').catch((e) => { logError('ScanBarcode.disclosureSeenWrite', e); });
+  }, []);
+
   // Shared lookup + routing path for a resolved barcode value, whichever
   // way it arrived (camera detection or the L05-SB2 manual-entry sheet).
   // Both callers must go through resolveBarcode exactly once, so a typed
@@ -201,6 +222,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
   const lookupAndRoute = useCallback(async (value, codeType) => {
     scanLock.current = true;
     setResolving(true);
+    markDisclosureSeen(); // the first scan has now shown the full disclosure
     audit('food.barcode.scan', { codeType: codeType ?? 'manual' });
     logInfo('ScanBarcode.detect', `data=${value} type=${codeType ?? 'manual'}`);
     // Single success note (planReady's signature, reused so the vocabulary's
@@ -249,7 +271,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
       scanLock.current = false;
       setResolving(false);
     }
-  }, [navigation, userId, mealSlot, entryDate, toast, emitScan]);
+  }, [navigation, userId, mealSlot, entryDate, toast, emitScan, markDisclosureSeen]);
 
   const onCodeScanned = useCallback((codes) => {
     if (scanLock.current) return;
@@ -385,9 +407,25 @@ export default function ScanBarcodeScreen({ navigation, route }) {
           </View>
           <View style={styles.camBottom} pointerEvents="box-none">
             {/* LOC-1024 (F-258): said where the number leaves the phone, the same sentence as the search screen. */}
-            <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]} pointerEvents="none">
-              <Type role="detail" tone="onCamera" testID="scan-lookup-disclosure" maxFontSizeMultiplier={fontScaleCaps.chrome}>{LOOKUP_DISCLOSURE}</Type>
-            </View>
+            {disclosureSeen === false ? (
+              <View style={[styles.scrimPill, { backgroundColor: t.colors.scrim }]} pointerEvents="none">
+                <Type role="detail" tone="onCamera" testID="scan-lookup-disclosure" maxFontSizeMultiplier={fontScaleCaps.chrome}>{LOOKUP_DISCLOSURE}</Type>
+              </View>
+            ) : null}
+            {disclosureSeen === true ? (
+              <View style={[styles.scrimPill, styles.disclosureLine, { backgroundColor: t.colors.scrim }]} pointerEvents="box-none">
+                <Type role="detail" tone="onCamera" testID="scan-lookup-line" maxFontSizeMultiplier={fontScaleCaps.chrome}>Looks up open food databases.</Type>
+                <Button
+                  title="Details"
+                  variant="tertiary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => { hapticSelection(); setDetailsOpen(true); }}
+                  accessibilityLabel="Details: where a barcode lookup goes"
+                  testID="scan-lookup-details"
+                />
+              </View>
+            ) : null}
             {/* The links stay laid out while a code is looked up (hidden and inert), so the column below the reticle keeps
                 its height and the frame holds one position in every state. */}
             <View
@@ -416,6 +454,16 @@ export default function ScanBarcodeScreen({ navigation, route }) {
           </View>
         ) : null}
       </View>
+
+      <BottomSheet
+        visible={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        accessibilityLabel="Where a barcode lookup goes"
+      >
+        <Type role="sheetTitle" accessibilityRole="header">Where a lookup goes</Type>
+        <Type role="detail" tone="muted" testID="scan-lookup-disclosure-full">{LOOKUP_DISCLOSURE}</Type>
+        <Button title="Done" variant="secondary" onPress={() => setDetailsOpen(false)} accessibilityLabel="Close details" />
+      </BottomSheet>
 
       <BottomSheet
         visible={manualOpen}
@@ -470,6 +518,8 @@ const styles = StyleSheet.create({
     borderRadius: redesignTokens.round.secondary, backgroundColor: 'transparent',
   },
   // Text over a live picture keeps a scrim behind it so it can always be read.
+  // F2-4: the one-line form of the disclosure, its text and its Details control side by side (they wrap under at large text).
+  disclosureLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: redesignTokens.space.sm },
   scrimPill: {
     alignItems: 'center',
     paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.xs, borderRadius: radius.sm,

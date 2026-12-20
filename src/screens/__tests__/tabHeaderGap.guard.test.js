@@ -56,8 +56,10 @@ describe('every tab root leaves the same gap under ScreenHeader', () => {
     // allowed between the header and the pager is the compact setup row, pinned to its exact shape.
     const comment = String.raw`\s*\{\/\*(?:(?!\*\/\})[\s\S])*\*\/\}\s*\n`;
     const setupRow = String.raw`\s*\{!coachingSetUp \? \(\s*\n\s*<View style=\{styles\.setupRowWrap\}>\s*\n\s*<CoachingSetupCard [^\n]*\/>\s*\n\s*<\/View>\s*\n\s*\) : null\}\s*\n`;
+    // Re-pinned 2026-12-20: usability round one (F2-8): the one dietary question may sit between the header and the pager.
+    const dietaryRow = String.raw`\s*\{dietaryPromptVisible \? \(\s*\n\s*<PromptCard[\s\S]*?\/>\s*\n\s*\) : null\}\s*\n`;
     const afterHeader = new RegExp(
-      String.raw`<ScreenHeader\s+title="Nutrition"\s*\/>\s*\n(?:${comment})*(?:${setupRow}(?:${comment})*)?\s*<View style=\{styles\.dayPagerCard\}>`,
+      String.raw`<ScreenHeader\s+title="Nutrition"\s*\/>\s*\n(?:${comment})*(?:${setupRow}(?:${comment})*)?(?:${dietaryRow}(?:${comment})*)?\s*<View style=\{styles\.dayPagerCard\}>`,
     );
     expect(src).toMatch(afterHeader);
     // RE-POINTED (LOC-1074, N7): the day pager is one row at every text size, so the first block after the header is

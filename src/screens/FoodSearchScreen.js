@@ -22,12 +22,15 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import useReturnToTab from '../hooks/useReturnToTab';
 import {
   View, StyleSheet, Keyboard,
-  ActivityIndicator, ScrollView,
+  ActivityIndicator, ScrollView, useWindowDimensions,
 } from 'react-native';
 import Type from '../components/Type';
-import Icon from '../components/Icon';
+import Icon, { textIconScale } from '../components/Icon';
 import Press from '../components/Press';
 import { NavRow, NavGroup } from '../components/NavRow';
+import Chip from '../components/Chip';
+import ChoiceSheet from '../components/ChoiceSheet';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import DismissButton from '../components/DismissButton';
 import { usePageSide } from '../components/Page';
 import { FlashList } from '@shopify/flash-list';
@@ -54,6 +57,8 @@ import { getNutritionTargets } from '../lib/database';
 import { getCuratedCandidates, CURATED_MEALS, mealItems } from '../lib/food/curatedMeals';
 import { withCuratedServing } from '../lib/food/curatedFoods';
 import { rankSuggestions, mealsLeftToday } from '../lib/food/mealSuggest';
+// F1-4 (usability round one): the same remaining-today read and withhold the Diary and Today use.
+import { readRemainingToday } from '../lib/food/remainingToday';
 // Campaign 17B job 8: one "don't suggest" instruction, obeyed everywhere the
 // app chooses food for the user.
 import { withDoNotSuggest } from '../lib/food/mealPlanService';
@@ -93,12 +98,16 @@ import SwipeActionsRow, { swipeAccessibilityProps } from '../components/SwipeAct
 import SearchBar from '../components/SearchBar';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { mealSlotLabel, foldedMealSlot, buildMealSlots, inferMealSlotForHour, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
+import { mealSlotChoices } from '../components/food/useMealSlotChoices';
 import { scaleMacros, resolveServingG } from '../lib/food/macros';
 import { scaleMacrosAsWeighed } from '../lib/food/cookYield';
 import { buildFoodEntryPayload, buildSlotRecentPayload } from '../lib/food/loggingPayloads';
 import { parseFoodLine, isFoodLine, portionFor, matchFoodLineParts } from '../lib/food/foodLine';
 import useScreenReady from '../lib/telemetry/useScreenReady';
 import { plural } from '../lib/displayFormat';
+
+// F1-2: the quiet heading over the other meals' recents.
+const OTHER_MEALS_HEADING = 'From other meals';
 
 const EMPTY_COPY = {
   recents: 'Your recent foods will appear here after you log them.',
@@ -115,6 +124,10 @@ const EMPTY_ICON = {
 // D230 R7: "Around this time" looks back over the last 60 days (other days
 // only), so a habit counts while it is still a habit.
 const AROUND_LOOKBACK_DAYS = 60;
+// F1-1: at least this many recents at the opened meal and the list leads, with the search box left unfocused.
+const REPEATS_FIRST_MIN = 3;
+// F1-2: the Recent tab's whole list, this meal's rows and the other meals' together.
+const RECENT_LIST_CAP = 30;
 
 // LOC-865 (F-258): the lookup sentence lives in lib/food/lookupDisclosure.js so the barcode scanner says the same
 // thing (LOC-1024); re-exported here for the callers that import it from the screen.
@@ -132,6 +145,9 @@ export default function FoodSearchScreen({ navigation, route }) {
   // below. plateKcal and every macros.kcal stay kcal for the maths/log writes.
   const toast = useToast();
   const t = useTheme();
+  // F1-3: the three doors stack one to a line from the kit's earlier switch (1.15), because "Saved meals" wraps inside a third of the row from about 1.2x.
+  const { fontScale } = useWindowDimensions();
+  const doorsStacked = useStackAtLargeText('pointScale');
   // The page's side padding, from the token (24, or 16 at 360 wide and under).
   const side = usePageSide();
   // This screen is a root-stack modal outside the tab navigator (RootNavigator.js),
@@ -155,18 +171,28 @@ export default function FoodSearchScreen({ navigation, route }) {
   }, []);
   // Memoised so the default does not drift across an hour boundary while the
   // screen is open (it feeds several effect dependencies below).
-  const mealSlot = useMemo(() => {
+  const defaultMealSlot = useMemo(() => {
     if (routeMealSlot) return routeMealSlot;
     const keys = buildMealSlots([], prefMeals, false).map((m) => m.key);
     return entryDate === todayLocalKey() ? inferMealSlotForHour(new Date().getHours(), keys) : keys[0];
   }, [routeMealSlot, prefMeals, entryDate]);
+  // F1-2 (usability round one, N-002): the meal this add logs to is shown in the header and is one tap to change
+  // (the meal chooser below). A choice made there wins over the route's or the clock's pick; every list reloads for it
+  // because they all read `mealSlot`. It is stored only in this screen: nothing is written until a food is logged.
+  const [slotOverride, setSlotOverride] = useState(null);
+  const [showMealChooser, setShowMealChooser] = useState(false);
+  const mealSlot = slotOverride ?? defaultMealSlot;
 
   // LOC-882 D4 (R241): the name of a meal is the one the diary draws. The diary shows a Breakfast, Lunch or Dinner
   // entry under the numbered card it folds into (foldedMealSlot), so a route that names the old key still reads
   // "Meal 2", not "Lunch", here. The stored slot key is unchanged.
   const slotName = useCallback((key) => mealSlotLabel(foldedMealSlot(key, prefMeals)), [prefMeals]);
 
-  const [query, setQuery] = useState('');
+  // F1-1 (usability round one): a caller that wants the keyboard says so with `focusSearch: true`, or by handing in a
+  // typed `initialQuery`. Either keeps the search box focused on open whatever the lists hold.
+  const routeQuery = typeof route?.params?.initialQuery === 'string' ? route.params.initialQuery : '';
+  const searchIntent = route?.params?.focusSearch === true || routeQuery.trim().length > 0;
+  const [query, setQuery] = useState(routeQuery);
   // Round 2 (M-008): the tab strip scrolls where the tabs do not fit (360, or large text); a fade on the right edge says
   // there is more, and goes once the strip is scrolled to its end.
   const [tabsMore, setTabsMore] = useState(false);
@@ -197,6 +223,18 @@ export default function FoodSearchScreen({ navigation, route }) {
   // repeat path showing its list untouched. Starts false so a first render
   // never steals focus before loadBrowse has actually reported back.
   const [recentsLoaded, setRecentsLoaded] = useState(false);
+  // F1-1 (usability round one, N-001; RE-RULES LOC-865 "focused on open, always"): REPEATS FIRST. When the opened
+  // meal's Recent list holds 3 or more foods the screen opens with that list in view and the search box NOT focused
+  // (a tap on the box brings the keyboard); with fewer than 3 it opens focused, as before. An explicit search intent
+  // (`focusSearch`, `initialQuery`), a recipe pick (no meal, no recents to repeat) and a screen opened on a tab other
+  // than Recent (`initialTab`, e.g. 'suggested') decide on their own: intent and pick stay focused, a chosen tab stays
+  // unfocused. The choice is made ONCE, when the first load reports back; a later reload never moves the keyboard.
+  const browseTabAsked = !!route?.params?.initialTab && route.params.initialTab !== 'recents';
+  const [autoFocusSearch, setAutoFocusSearch] = useState(searchIntent || isRecipePick);
+  const focusDecidedRef = useRef(searchIntent || isRecipePick || browseTabAsked);
+  const recentCountRef = useRef(0);
+  // Recents from the person's OTHER meals (F1-2): shown under "From other meals" below this meal's own.
+  const [otherRecents, setOtherRecents] = useState([]);
   // Bumped by the empty Recent tab's "Search for a food": a new key remounts the search box, which focuses on mount.
   const [searchFocusKey, setSearchFocusKey] = useState(0);
   useScreenReady('FoodSearch', recentsLoaded);
@@ -260,6 +298,46 @@ export default function FoodSearchScreen({ navigation, route }) {
     }
   }, [userId, entryDate, mealSlot]);
 
+  // F1-2 (usability round one, N-002): the Recent tab lists THIS meal's recents first and then, under a quiet heading,
+  // foods the person logged at their other meals that are not already shown (most logged first). The whole list is
+  // capped at 30 rows. Local reads only (the same per-meal table, one read per other meal, one batched resolve); a
+  // failure leaves the group out and never the list.
+  const loadOtherRecents = useCallback(async (ownRefs) => {
+    if (!userId || isRecipePick) { setOtherRecents([]); return; }
+    try {
+      const keys = new Set([
+        ...buildMealSlots([], prefMeals, true).map((m) => m.key),
+        'breakfast', 'lunch', 'dinner', 'snack',
+      ]);
+      keys.delete(mealSlot);
+      const lists = await Promise.all([...keys].map((k) => getSlotRecents(userId, k, 10).catch(() => [])));
+      const best = new Map();
+      for (const rows of lists) {
+        for (const r of rows || []) {
+          if (!r?.food_ref || ownRefs.has(r.food_ref)) continue;
+          const prev = best.get(r.food_ref);
+          if (!prev || (Number(r.log_count) || 0) > (Number(prev.log_count) || 0)) best.set(r.food_ref, r);
+        }
+      }
+      const room = Math.max(0, RECENT_LIST_CAP - ownRefs.size);
+      const ranked = [...best.values()]
+        .sort((a, b) => (Number(b.log_count) || 0) - (Number(a.log_count) || 0))
+        .slice(0, room);
+      const refMap = ranked.length
+        ? await resolveSlotRecentRefs(userId, ranked.map((r) => r.food_ref))
+        : new Map();
+      const out = [];
+      for (const r of ranked) {
+        const food = refMap.get(r.food_ref);
+        if (food) out.push({ ...food, last_quantity_g: r.last_quantity_g });
+      }
+      setOtherRecents(out);
+    } catch (e) {
+      logError('FoodSearchScreen.loadOtherRecents', e, { mealSlot });
+      setOtherRecents([]);
+    }
+  }, [userId, mealSlot, prefMeals, isRecipePick]);
+
   // Browse lists (Recents / Favourites / Custom) + the preference ref
   // sets that drive each row's star/exclude icon. Reloaded on focus so
   // a log or a long-press toggle since last visit shows fresh.
@@ -294,6 +372,8 @@ export default function FoodSearchScreen({ navigation, route }) {
         if (food) recentResolved.push({ ...food, last_quantity_g: r.last_quantity_g });
       }
       setRecents(recentResolved);
+      recentCountRef.current = recentResolved.length;
+      const otherLoad = loadOtherRecents(new Set(recentRows.map((r) => r.food_ref)));
       // D230 R7: excludes this slot's own recents (the raw list, so a food
       // that failed to resolve above is still never offered twice). Runs
       // beside the loads below and is awaited before this reports back, so
@@ -331,6 +411,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         source: 'custom',
       })));
       await aroundLoad;
+      await otherLoad;
     } catch (e) {
       // Tolerated: the tabs show their empty states and search still works.
       logError('FoodSearchScreen.loadBrowse', e, { mealSlot });
@@ -339,8 +420,14 @@ export default function FoodSearchScreen({ navigation, route }) {
       // reported back (success or failure), never on the pre-load empty
       // state, so a genuine "no recents" case autofocuses exactly once.
       setRecentsLoaded(true);
+      // F1-1: decided once, from this meal's own Recent list. Fewer than 3 repeats: nothing to tap, so the keyboard is
+      // the useful first move (the box remounts focused, because autoFocus only acts on mount). 3 or more: leave it.
+      if (!focusDecidedRef.current) {
+        focusDecidedRef.current = true;
+        if (recentCountRef.current < REPEATS_FIRST_MIN) setAutoFocusSearch(true);
+      }
     }
-  }, [userId, mealSlot, loadAroundThisTime]);
+  }, [userId, mealSlot, loadAroundThisTime, loadOtherRecents]);
 
   // Frequents is server-computed; pull a fresh snapshot if the local
   // cache is stale, then resolve the refs for display. Lazy: only runs
@@ -437,11 +524,20 @@ export default function FoodSearchScreen({ navigation, route }) {
     setSuggestLoading(true);
     try {
       const diet = userProfile?.dietPreference ?? 'omnivore';
-      const [targetsRow, rollup, loggedSlots, mealsPerRaw] = await Promise.all([
+      const [targetsRow, rollup, loggedSlots, mealsPerRaw, left] = await Promise.all([
         getNutritionTargets(userId),
         getRollupForDay(userId, entryDate),
         getLoggedMealSlotsForDay(userId, entryDate),
         AsyncStorage.getItem('@volyume_meals_per_day'),
+        // F1-4: what is left today, with the Diary's own withhold (calm mode, an open ED flag, a positive screening
+        // score, a failed read). Null (a failed read) is treated as withheld below: the figures fail closed.
+        readRemainingToday({
+          userId,
+          dayKey: entryDate,
+          sex: userProfile?.sex ?? null,
+          calorieBank: userProfile?.calorieBank ?? null,
+          scoffScore: userProfile?.scoffScore,
+        }).catch(() => null),
       ]);
       if (!targetsRow) {
         setSuggestions([]);
@@ -484,7 +580,13 @@ export default function FoodSearchScreen({ navigation, route }) {
         targets, consumed, savedMeals: candidates, foods: suggestFoodCandidates, slot: mealSlot, mealsLeft, limit: 12,
       });
       setSuggestions(ranked);
-      setSuggestMeta({ hasTargets: true, remaining, perMeal });
+      // F1-4 / ED-safety: every figure that states what is LEFT (the header line and the per-meal share) is drawn only
+      // when the Diary's own rule lets the day's figures show. `figuresWithheld` is true unless that read said otherwise.
+      const figuresWithheld = !left || left.withheld === true;
+      setSuggestMeta({
+        hasTargets: true, remaining, perMeal, figuresWithheld,
+        remainingKcal: figuresWithheld ? null : left.remainingKcal,
+      });
     } catch (e) {
       logError('FoodSearchScreen.loadSuggested', e, { mealSlot });
       setSuggestions([]);
@@ -673,7 +775,7 @@ export default function FoodSearchScreen({ navigation, route }) {
   // toast with its Undo, the same failure copy. `items` carry
   // { food, quantityG, kcal, proteinG, carbsG, fatG, fibreG }; `onWritten`
   // clears whatever the rows came from, after a successful write only.
-  async function writeItems(items, onWritten, { rethrow = false } = {}) {
+  async function writeItems(items, onWritten, { rethrow = false, scanNext = null } = {}) {
     if (!items.length) return false;
     // CALC-3: in-flight guard so a double-tap can't log the whole plate twice
     // (each write mints fresh ids, so duplicates can't be deduped).
@@ -715,6 +817,7 @@ export default function FoodSearchScreen({ navigation, route }) {
       toast.show(message, {
         variant: 'undo',
         action: { label: 'Undo', onPress: () => undoPlate(writtenIds) },
+        ...(scanNext ? { secondaryAction: scanNext } : null),
       });
       onWritten?.();
       navigation.goBack();
@@ -946,9 +1049,21 @@ export default function FoodSearchScreen({ navigation, route }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scannedFood, preselectedFood]);
 
+  // F1-5 (usability round one, N-006): a food that came from the barcode scanner is confirmed with a second toast
+  // action, "Scan next", which reopens the scanner for the SAME meal and day the food was just added to. The Undo stays
+  // the toast's main action. Without a scanned food there is no such action and nothing changes.
+  function scanNextAction(slot, day) {
+    return {
+      label: 'Scan next',
+      a11y: 'Scan the next barcode',
+      onPress: () => navigation.navigate('ScanBarcode', { mealSlot: slot, entryDate: day }),
+    };
+  }
+
   async function confirmLog({ quantityG, mealSlot: chosenSlot, entryDate: chosenDate, weightState, note }) {
     if (!picker?.food) return;
     const food = picker.food;
+    const scanNext = picker.fromScan ? scanNextAction(chosenSlot, chosenDate) : null;
     if (route?.params?.pickMode !== 'recipe' && !(await confirmAllergen(food))) return;
     // Recipe builder reuse: hand the picked food back instead of logging.
     if (route?.params?.pickMode === 'recipe') {
@@ -974,7 +1089,7 @@ export default function FoodSearchScreen({ navigation, route }) {
       await writeItems([...pending, {
         food, quantityG, ...scaleMacrosAsWeighed(food, quantityG, weightState),
         entryDate: chosenDate, mealSlot: chosenSlot, weightState, note, // D230 R20
-      }], clearPending, { rethrow: true });
+      }], clearPending, { rethrow: true, scanNext });
       return;
     }
     const entryId = await logFoodEntry(userId, buildFoodEntryPayload({
@@ -999,6 +1114,7 @@ export default function FoodSearchScreen({ navigation, route }) {
     toast.show(`${food.name ?? 'Food'} added to ${slotName(chosenSlot)}.`, {
       variant: 'undo',
       action: { label: 'Undo', onPress: async () => { await deleteFoodEntry(entryId, userId); } },
+      ...(scanNext ? { secondaryAction: scanNext } : null),
     });
     navigation.goBack();
   }
@@ -1207,6 +1323,15 @@ export default function FoodSearchScreen({ navigation, route }) {
     results: rankedResults,
   }), [activeTab, query, recents, favouriteRows, frequentRows, customRows, rankedResults]);
 
+  // The "From other meals" rows: only on the Recent tab with no typed search, and never a food this meal's own recents or
+  // "Around this time" already show.
+  const otherRows = useMemo(() => {
+    if (activeTab !== 'recents' || query.trim().length >= 2 || isRecipePick) return [];
+    const shownRefs = new Set(recents.map((r) => r.food_ref));
+    if (entryDate === todayLocalKey()) for (const r of aroundRows) shownRefs.add(r.food_ref);
+    return otherRecents.filter((r) => r?.food_ref && !shownRefs.has(r.food_ref));
+  }, [activeTab, query, isRecipePick, recents, aroundRows, otherRecents, entryDate]);
+
   const listData = useMemo(() => {
     const out = [];
     if (activeTab === 'custom') {
@@ -1214,10 +1339,8 @@ export default function FoodSearchScreen({ navigation, route }) {
       if (!isRecipePick) {
         out.push({ type: 'cta', key: 'cta-scan-barcode', label: 'Scan barcode', icon: 'barcode-outline', action: 'scan' });
       }
-      if (route?.params?.pickMode !== 'recipe') {
-        out.push({ type: 'cta', key: 'cta-my-recipes', label: 'Recipes', icon: 'restaurant-outline', action: 'recipes' });
-        out.push({ type: 'cta', key: 'cta-my-meals', label: 'Saved meals', icon: 'fast-food-outline', action: 'meals' });
-      }
+      // F1-3 (usability round one, N-003): "Saved meals" and "Recipes" are no longer rows in here; they are two of the
+      // three doors under the search field (one door each, never a second).
     }
     // F-260: only a typed search on the foods tabs is filtered; the person's own Custom tab and the
     // browse lists are theirs and are never hidden (a row there still carries its warning line).
@@ -1227,8 +1350,14 @@ export default function FoodSearchScreen({ navigation, route }) {
       : { shown: tabRows, hidden: [] };
     for (const f of (showAllergenMatches ? tabRows : shown)) out.push({ type: 'row', key: `${activeTab}-${f.food_ref}`, food: f });
     if (hidden.length > 0) out.push({ type: 'allergenNote', key: 'allergen-note', count: hidden.length });
+    // F1-2: under this meal's recents, a quiet group of foods from the other meals not already shown above
+    // (not repeated from this meal's list, nor from "Around this time"). Browse only: a typed search lists results.
+    if (otherRows.length > 0) {
+      out.push({ type: 'heading', key: 'recents-other-heading', label: OTHER_MEALS_HEADING });
+      for (const f of otherRows) out.push({ type: 'row', key: `recents-other-${f.food_ref}`, food: f });
+    }
     return out;
-  }, [activeTab, tabRows, route?.params?.pickMode, isRecipePick, query, allergenTags, showAllergenMatches]);
+  }, [activeTab, tabRows, isRecipePick, query, allergenTags, showAllergenMatches, otherRows]);
 
   // LOC-865 (F-270): Quick add calories has its own door on the add screen's top area (below the
   // search box, always visible, and by name); its sheet is unchanged.
@@ -1236,6 +1365,18 @@ export default function FoodSearchScreen({ navigation, route }) {
     haptics.selection();
     quickSavedRef.current = false;
     setShowQuickAdd(true);
+  }
+
+  // F1-3: the three doors under the search field.
+  const DOORS = [
+    { key: 'quick', label: 'Quick add', spoken: 'Quick add calories' },
+    { key: 'meals', label: 'Saved meals', spoken: 'Saved meals' },
+    { key: 'recipes', label: 'Recipes', spoken: 'Recipes' },
+  ];
+  function openDoor(key) {
+    if (key === 'quick') { openQuickAdd(); return; }
+    haptics.selection();
+    navigation.navigate(key === 'meals' ? 'MyMeals' : 'MyRecipes', { mealSlot, entryDate });
   }
 
   function renderItem({ item }) {
@@ -1255,14 +1396,15 @@ export default function FoodSearchScreen({ navigation, route }) {
               label={cta.label}
               onPress={() => {
                 if (cta.action === 'custom') return newCustomFood();
-                if (cta.action === 'scan') return navigation.navigate('ScanBarcode', { mealSlot, entryDate });
-                if (cta.action === 'meals') return navigation.navigate('MyMeals', { mealSlot, entryDate });
-                return navigation.navigate('MyRecipes', { mealSlot, entryDate });
+                return navigation.navigate('ScanBarcode', { mealSlot, entryDate });
               }}
             />
           ))}
         </NavGroup>
       );
+    }
+    if (item.type === 'heading') {
+      return <SectionLabel heading style={styles.sectionLabel}>{item.label}</SectionLabel>;
     }
     if (item.type === 'allergenNote') {
       return (
@@ -1408,6 +1550,25 @@ export default function FoodSearchScreen({ navigation, route }) {
     return <EmptyState icon={EMPTY_ICON[activeTab]} text={copy} />;
   }
 
+  // F1-4 (usability round one, N-011): one plain line over the "Fits today" list saying what is left, "Fits what is
+  // left today: 43 g protein, 1,025 kcal". Only a figure that is still to eat is named. ED-safety: it is null (nothing
+  // drawn, nothing spoken) whenever the day's figures are withheld or could not be read; that is decided in
+  // loadSuggested from readRemainingToday, the rule the Diary and Today use.
+  const leftLine = (() => {
+    if (!suggestMeta || !suggestMeta.hasTargets || suggestMeta.figuresWithheld) return null;
+    const parts = [];
+    const spoken = [];
+    const protein = Math.round(Number(suggestMeta.remaining?.protein) || 0);
+    if (protein > 0) { parts.push(`${formatNumber(protein)} g protein`); spoken.push(`${formatNumber(protein)} grams of protein`); }
+    const kcal = Number(suggestMeta.remainingKcal);
+    if (Number.isFinite(kcal) && kcal > 0) {
+      parts.push(`${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`);
+      spoken.push(spokenEnergy(kcal, energyUnit));
+    }
+    if (!parts.length) return null;
+    return { text: `Fits what is left today: ${parts.join(', ')}`, spoken: `Fits what is left today: ${spoken.join(', ')}` };
+  })();
+
   function renderSuggested() {
     if (suggestLoading) {
       // Content-shaped skeleton rather than a bare spinner (premium loading).
@@ -1456,8 +1617,20 @@ export default function FoodSearchScreen({ navigation, route }) {
         // additions themselves are shown, the meal's own sheet
         // (CuratedMealSheet, ADDITIONS_INTRO from mealAdditions.js, the one
         // source), so this list carries no second copy of it.
-        ListHeaderComponent={suggestMeta?.perMeal ? (
+        ListHeaderComponent={(leftLine || (suggestMeta?.perMeal && !suggestMeta.figuresWithheld)) ? (
           <View>
+            {leftLine ? (
+              <Type
+                role="detail"
+                tone="muted"
+                style={styles.suggestHint}
+                accessibilityLabel={leftLine.spoken}
+                testID="fits-today-left-line"
+              >
+                {leftLine.text}
+              </Type>
+            ) : null}
+            {suggestMeta?.perMeal && !suggestMeta.figuresWithheld ? (
             <Type
               role="detail"
               tone="muted"
@@ -1466,6 +1639,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             >
               Sized for this meal: around {Math.round(suggestMeta.perMeal.protein)} g protein, {formatEnergy(suggestMeta.perMeal.kcal, energyUnit)} {energyUnitLabel(energyUnit)}.
             </Type>
+            ) : null}
           </View>
         ) : undefined}
         renderItem={({ item }) => {
@@ -1523,7 +1697,26 @@ export default function FoodSearchScreen({ navigation, route }) {
           own name (mealSlotLabel, so a renamed meal shows its name). */}
       {/* In pick mode (a recipe's or a saved meal's "Add a food") nothing is
           logged from here: the header says so (fresh-eyes review 2026-10-16). */}
-      <ModalHeader title={isRecipePick ? 'Choose a food' : `Add to ${slotName(mealSlot)}`} onClose={() => navigation.goBack()} titleAlign="left" />
+      <ModalHeader title={isRecipePick ? 'Choose a food' : 'Add food'} onClose={() => navigation.goBack()} titleAlign="left" />
+
+      {/* F1-2 (usability round one, N-002): the meal this add logs to, by the person's own name for it, as the header's
+          one control. A tap opens the meal chooser; picking a meal reloads every list for it. Not in recipe pick mode,
+          where nothing is logged from here. */}
+      {!isRecipePick ? (
+        <View style={[styles.mealRow, { paddingHorizontal: side }]}>
+          <Press
+            label={`Adding to ${slotName(mealSlot)}. Change meal`}
+            accessibilityRole="button"
+            accessibilityHint="Opens the list of meals."
+            onPress={() => { haptics.selection(); setShowMealChooser(true); }}
+            style={styles.mealControl}
+            testID="food-search-meal-control"
+          >
+            <Type role="label" tone="ink">{slotName(mealSlot)}</Type>
+            <Icon name="chevron-down" role="inline" scale={textIconScale(fontScale)} color={t.colors.textPrimary} />
+          </Press>
+        </View>
+      ) : null}
 
       {/* LOC-1198 (R143, the approved nutrition-search-default frame): the five tabs are one left-aligned
           row that wraps when the text size needs it, never a sideways scroll that hides a tab off screen. */}
@@ -1580,29 +1773,41 @@ export default function FoodSearchScreen({ navigation, route }) {
           2+ char query is a database search from any tab (selectTabRows), so
           typing here shows results and clearing returns to the suggestions. */}
       <SearchBar
-        key={`search-${searchFocusKey}`}
+        key={`search-${searchFocusKey}-${autoFocusSearch ? 'f' : 'n'}`}
         value={query}
         onChangeText={setQuery}
         placeholder="Search foods or brands"
         accessibilityLabel="Search foods or brands"
         loading={searching}
-        // LOC-865 (F-269): focused on open, always. The keyboard is put away again when a
-        // food is chosen (openPicker), so a person who wants a recent food taps it, and a
-        // person who wants to type has the box ready without a first tap.
-        autoFocus
+        // F1-1 (usability round one, N-001; re-rules LOC-865 "focused on open, always"): REPEATS FIRST. With 3 or more
+        // recents at the opened meal the list leads and the box is left for a tap; with fewer, an explicit search
+        // intent, or a recipe pick, it is focused on open. See autoFocusSearch above. The keyboard is still put away
+        // when a food is chosen (openPicker).
+        autoFocus={autoFocusSearch}
         outlined
         style={[styles.searchBar, { marginHorizontal: side }]}
       />
 
       {/* LOC-865 (F-270): Quick add calories, a door by its own name where it is seen on every
           tab, instead of a row under "More". Not in recipe pick mode, which returns one food. */}
+      {/* F1-3 (usability round one, N-003): ONE row of three equal quiet doors under the search field, "Quick add",
+          "Saved meals", "Recipes" (each a 48 dp chip, so a 44 dp target at least). They stack in a column at large text.
+          Saved meals and Recipes were rows inside "My foods"; they live here only. Not in recipe pick mode, which
+          returns one food. */}
       {!isRecipePick ? (
-        <View style={[styles.door, { paddingHorizontal: side }]}>
-          {/* Design round 4 (2026-12-20, Z-005): a row of one panel under the search field, not a second outline button
-              stacked over the empty state's own action. */}
-          <NavGroup>
-            <NavRow first icon="flash-outline" label="Quick add calories" onPress={openQuickAdd} accessibilityLabel="Quick add calories" />
-          </NavGroup>
+        <View style={[styles.door, { paddingHorizontal: side }, doorsStacked ? styles.doorsStacked : styles.doors]}>
+          {DOORS.map((d) => (
+            <View key={d.key} style={doorsStacked ? null : styles.doorCell}>
+              <Chip
+                label={d.label}
+                accessibilityRole="button"
+                accessibilityLabel={d.spoken}
+                onPress={() => openDoor(d.key)}
+                style={styles.doorChip}
+                testID={`food-search-door-${d.key}`}
+              />
+            </View>
+          ))}
         </View>
       ) : null}
 
@@ -1734,6 +1939,20 @@ export default function FoodSearchScreen({ navigation, route }) {
         </View>
       </BottomSheet>
 
+      {/* F1-2: the meal chooser (the kit's ChoiceSheet over the person's own meals, as the add sheets list them). */}
+      <ChoiceSheet
+        visible={showMealChooser}
+        onClose={() => setShowMealChooser(false)}
+        title="Add to which meal?"
+        options={mealSlotChoices({ current: foldedMealSlot(mealSlot, prefMeals), mealsPerDay: prefMeals })}
+        selectedKey={foldedMealSlot(mealSlot, prefMeals)}
+        onSelect={(key) => {
+          haptics.selection();
+          setShowMealChooser(false);
+          if (key !== foldedMealSlot(mealSlot, prefMeals)) setSlotOverride(key);
+        }}
+      />
+
       <FoodDetailSheet
         visible={!!picker}
         mode="add"
@@ -1823,7 +2042,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     // Design round 3 (2026-12-20, X-019): 16 dp between the tabs (it was 24), so the five share one row at 412 and, at 360, the strip
     // scrolls with "My foods" part visible (never cut exactly at a tab boundary). All five stay reachable.
-    columnGap: spacing.lg,
+    columnGap: spacing.md,
+    // Usability round one (2026-12-20, N-003): "Most eaten" and "Fits today" are longer than "Often" and "Suggested", so the
+    // five no longer share one row at 412 and the strip scrolls there too. The gap is 12 (was 16) so that at 360 "My foods" shows
+    // about a third of itself at the edge, never cut exactly at a tab boundary (X-019); all five stay reachable by scrolling.
   },
   // Every tab is at least the 48 dp touch target by its own height, the label centred and
   // the rule on the bottom edge.
@@ -1845,8 +2067,19 @@ const styles = StyleSheet.create({
   dateLine: { paddingTop: spacing.sm },
 
   searchBar: { marginTop: spacing.md, marginBottom: spacing.xs },
-  // The Quick add door: a quiet action under the search box, left-aligned with it.
-  door: { alignItems: 'stretch', marginBottom: spacing.sm },
+  // F1-2: the meal control's row under the header, left-aligned with the page.
+  mealRow: { alignItems: 'flex-start' },
+  mealControl: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
+    minHeight: touchTarget.minimum, paddingRight: spacing.sm,
+  },
+  // F1-3: the three doors under the search box: three equal cells in one row, one column at large text.
+  door: { marginBottom: spacing.sm },
+  doors: { flexDirection: 'row', gap: spacing.sm },
+  doorsStacked: { flexDirection: 'column', gap: spacing.sm },
+  doorCell: { flex: 1, minWidth: 0 },
+  // A third of the row at 360 is 104 dp: with the chip's own padding "Saved meals" wrapped from 1.1x, so the padding is 4 each side.
+  doorChip: { alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: spacing.xs },
 
   // D230 R13: the typed line's offer, a full 48 dp row under the box.
   lineOffer: {

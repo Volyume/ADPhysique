@@ -352,3 +352,47 @@ describe('ScanBarcodeScreen item 16 / D26 (MLKit scanner pass)', () => {
     expect(hapticSelection).not.toHaveBeenCalled();
   });
 });
+
+// Usability round one (F2-4, N-008, 2026-12-20): the full lookup disclosure (F-258) is on the camera for the first scan
+// on this device; afterwards one line and a "Details" control, the full text always one tap away.
+describe('ScanBarcodeScreen lookup disclosure (F2-4)', () => {
+  const AsyncStorageReal = require('@react-native-async-storage/async-storage').default;
+  const { LOOKUP_DISCLOSURE } = require('../../lib/food/lookupDisclosure');
+  const { DISCLOSURE_SEEN_KEY } = require('../ScanBarcodeScreen');
+  const textOf = (tree) => JSON.stringify(tree.toJSON());
+
+  beforeEach(async () => { await AsyncStorageReal.clear(); });
+
+  test('the first time on this device the camera carries the full text, word for word, and no Details control', async () => {
+    const tree = await mount(makeNav());
+    expect(textOf(tree)).toContain(LOOKUP_DISCLOSURE);
+    expect(textOf(tree)).not.toContain('Looks up open food databases.');
+    expect(tree.root.findAll((n) => n.props?.testID === 'scan-lookup-details')).toHaveLength(0);
+  });
+
+  test('a scan marks it seen; the next visit shows one line and Details, which opens the full text', async () => {
+    resolveBarcode.mockResolvedValue(null);
+    await mount(makeNav());
+    await scan();
+    expect(await AsyncStorageReal.getItem(DISCLOSURE_SEEN_KEY)).toBe('true');
+
+    const tree = await mount(makeNav());
+    const before = textOf(tree);
+    expect(before).toContain('Looks up open food databases.');
+    expect(before).not.toContain(LOOKUP_DISCLOSURE);
+    const details = tree.root.findAll((n) => n.props?.testID === 'scan-lookup-details' && typeof n.props?.onPress === 'function');
+    expect(details.length).toBeGreaterThan(0);
+    expect(details[0].props.accessibilityLabel).toBe('Details: where a barcode lookup goes');
+    await act(async () => { details[0].props.onPress(); });
+    expect(textOf(tree)).toContain(LOOKUP_DISCLOSURE);
+    expect(tree.root.findAll((n) => n.props?.testID === 'scan-lookup-disclosure-full').length).toBeGreaterThan(0);
+  });
+
+  test('the manual-entry sheet keeps the full text on every visit', async () => {
+    await AsyncStorageReal.setItem(DISCLOSURE_SEEN_KEY, 'true');
+    const tree = await mount(makeNav());
+    const open = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Enter barcode number' && typeof n.props?.onPress === 'function');
+    await act(async () => { open[0].props.onPress(); });
+    expect(textOf(tree)).toContain(LOOKUP_DISCLOSURE);
+  });
+});

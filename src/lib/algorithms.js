@@ -2000,10 +2000,21 @@ export function detectProgressionConsistency(exerciseSessions = [], { loadSemant
   return { status: gains >= Math.ceil(comparisons / 2) ? 'progressing' : 'holding', gains, comparisons };
 }
 
+// T2 (elite coaching standards round one, 2026-12-20): a recovery week is HALF
+// THE SETS at the SAME load, not a double cut. The reps used to be halved as
+// well, which on a peak set taken one rep from failure lands near six reps in
+// reserve while the app says four. Now the reps come down by three (about four
+// in reserve from a set taken one from failure), never below 60% of the base
+// reps, never above the base reps and never below one.
+export function deloadRepsFor(baseReps) {
+  const base = Math.max(1, Math.round(Number(baseReps) || 0));
+  return Math.min(base, Math.max(1, Math.max(base - 3, Math.ceil(base * 0.6))));
+}
+
 // RP-classic deload prescription
 // prevSets: last session's working sets for this exercise (to anchor week-1 loads)
-// isFirstHalf: true = first 2 sessions of deload week (week-1 load, 50% reps)
-//              false = last 2 sessions (50% of week-1 load, 50% reps)
+// isFirstHalf: true = first 2 sessions of deload week (week-1 load, reps by deloadRepsFor)
+//              false = last 2 sessions (50% of week-1 load, reps by deloadRepsFor)
 // Returns array of { weight, reps, setType, rir, isDeload } per working set
 export function generateDeloadPrescription(prevSets, isFirstHalf = true) {
   if (!prevSets || prevSets.length === 0) return [];
@@ -2019,7 +2030,7 @@ export function generateDeloadPrescription(prevSets, isFirstHalf = true) {
     const baseWeight = Math.max(0, set.weight || 0);
     const baseReps = set.actualReps || set.actual_reps || set.reps || 8;
     const deloadWeight = isFirstHalf ? baseWeight : Math.round(baseWeight * 0.5 * 4) / 4;
-    const deloadReps = Math.max(1, Math.round(baseReps * 0.5));
+    const deloadReps = deloadRepsFor(baseReps);
 
     return {
       weight: deloadWeight,

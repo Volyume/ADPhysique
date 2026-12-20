@@ -656,8 +656,9 @@ describe('D230 R17: a single write updates in place and reconciles once in the b
     // Diary audit 2026-10-16 (item 10), the old meal name each one maps to
     // (Lunch, Dinner, Snacks), never a second pass.
     const newReads = mockGetSlotRecents.mock.calls.slice(slotReadsBefore).map(([, slot]) => slot);
-    expect(newReads.filter((k) => /^meal_\d+$/.test(k)).sort()).toEqual(['meal_2', 'meal_3', 'meal_4']);
-    expect(newReads.length).toBeLessThanOrEqual(6);
+    // Re-pinned 2026-12-20: usability round one (F2-2): a started meal reads its usual chips too (Meal 1 now holds the logged food).
+    expect(newReads.filter((k) => /^meal_\d+$/.test(k)).sort()).toEqual(['meal_1', 'meal_2', 'meal_3', 'meal_4']);
+    expect(newReads.length).toBeLessThanOrEqual(8); // Re-pinned 2026-12-20 (F2-2): four meals plus the four old names they map to, one pass
 
     // The reconcile lands later and replaces the in-place rows with the stored ones.
     await act(async () => { releaseLoad([entry({ id: 'entry-new', entry_date: TODAY, meal_slot: 'meal_1' })]); });

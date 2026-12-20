@@ -845,8 +845,11 @@ function calcConfidence(bodyFatSource) {
   return 'medium'; // no body fat provided
 }
 
+// N2: the BMI at which an unknown body-fat figure switches protein to a lean-mass basis.
+const PROTEIN_LEAN_BASIS_BMI = 30;
+
 // Returns { proteinG, basis, proteinRateUsed } where basis is 'lbm' or 'bodyweight'.
-function calcProtein(goal, weightKg, lbm, bodyFatSource, proteinApproach = 'optimised', customGPerKg = null) {
+function calcProtein(goal, weightKg, lbm, bodyFatSource, proteinApproach = 'optimised', customGPerKg = null, bmiContext = null) {
   // The 'custom' entry only carries metadata (label, floor); its lbm/bw
   // tables are null because the rate comes from the user. If 'custom' is
   // selected without a value, fall back to 'optimised' so the bw/lbm
@@ -886,6 +889,25 @@ function calcProtein(goal, weightKg, lbm, bodyFatSource, proteinApproach = 'opti
     proteinRateUsed = approach.bw[goal] ?? approach.bw.maintain;
     proteinG = proteinRateUsed * weightKg;
     basis = 'bodyweight';
+    // N2 (elite coaching standards round one, 2026-12-20): with no body-fat figure
+    // the bodyweight rate is applied to TOTAL weight, which for a heavier person
+    // is far more than the lean-mass rate the tables are built on (110 kg on a
+    // cut came out near 4 g per kg of lean mass). At a BMI of 30 or more (height
+    // needed; unknown height changes nothing) the grams come from the approach's
+    // own LEAN rate times an estimated lean mass (weight x the same sex fraction
+    // the energy floor uses), and never more than the bodyweight result. Total
+    // calories are untouched: only the protein share falls, and the existing
+    // macro split puts the freed energy into carbohydrate.
+    const h = bmiContext && Number(bmiContext.heightCm);
+    if (Number.isFinite(h) && h > 0 && weightKg / ((h / 100) ** 2) >= PROTEIN_LEAN_BASIS_BMI) {
+      const fraction = FFM_FALLBACK_FRACTION[bmiContext.sex] ?? FFM_FALLBACK_FRACTION.male;
+      const leanRate = approach.lbm[goal] ?? approach.lbm.maintain;
+      const leanBasedG = leanRate * (weightKg * fraction);
+      if (leanBasedG < proteinG) {
+        proteinG = leanBasedG;
+        proteinRateUsed = Math.max(leanBasedG, floorG) / weightKg; // effective g per kg of bodyweight
+      }
+    }
   }
 
   return { proteinG: Math.max(proteinG, floorG), basis, proteinRateUsed };
@@ -922,6 +944,20 @@ const SURPLUS_EXP_MULT = {
   advanced:    { lean_gain: 0.65, build: 0.80 },
   competitive: { lean_gain: 0.50, build: 0.65 },
 };
+
+// N1 (elite coaching standards round one, 2026-12-20): the weekly coach judges a
+// gaining week against a goal rate, and that rate must follow the SAME
+// experience factor the surplus does, from this one table (no second copy).
+// `goalPhase` is the coach's phase vocabulary or the engine's: mild_bulk /
+// lean_gain read the lean_gain column, mod_bulk / bulk / build the build column.
+// Any other phase (cut, recomp, maintenance) and any unknown experience read
+// 1, so nothing changes for them. Pure.
+export function surplusExperienceFactor(experienceLevel, goalPhase) {
+  const column = { mild_bulk: 'lean_gain', lean_gain: 'lean_gain', mod_bulk: 'build', bulk: 'build', build: 'build' }[goalPhase];
+  if (!column) return 1;
+  const row = SURPLUS_EXP_MULT[experienceLevel] ?? SURPLUS_EXP_MULT.intermediate;
+  return row[column] ?? 1;
+}
 
 // Weekly body weight gain targets by experience level (kg/week).
 // Beginners can gain more tissue per week; advanced lifters hit the ceiling faster.
@@ -1072,7 +1108,10 @@ export function calculateNutritionTargets(inputs) {
 
   // --- Macros ---
   const { proteinG: proteinRaw, basis: proteinBasis, proteinRateUsed } =
-    calcProtein(goal, safeWeight, lbm, bodyFatSource, proteinApproach, customProteinGPerKg);
+    calcProtein(goal, safeWeight, lbm, bodyFatSource, proteinApproach, customProteinGPerKg, {
+      heightCm: Number.isFinite(heightCm) && heightCm > 0 ? safeHeight : null,
+      sex,
+    });
   const proteinG = Math.round(proteinRaw);
   const proteinKcal = proteinG * KCAL_PER_G_PROTEIN;
 

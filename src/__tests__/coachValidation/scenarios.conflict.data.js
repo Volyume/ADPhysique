@@ -139,8 +139,10 @@ export const SCENARIOS = [
     family: 'conflict',
     why: 'recovery grade 4 forces the reduce/deload branch even with elite performance evidence that would otherwise push (ORACLE T-WEEKLY-03, "the founder red line: deload thresholds unchanged")',
     rules: ['T-WEEKLY-03'],
+    // Re-pinned 2026-12-20: elite coaching standards round one (T3): soreness >= 4 on its own is now grade 3 (hold);
+    // grade 4 needs a second poor signal, here low energy (<= 2), so the red-line case (grade 4 beats elite performance) still stands.
     facts: moderatePushWeek({
-      checkin: { sorenessScore: 4, energyScore: 3, trainingPerformance: 'exceeded' },
+      checkin: { sorenessScore: 4, energyScore: 2, trainingPerformance: 'exceeded' },
     }),
     run: 'weeklyCoach',
     must: [

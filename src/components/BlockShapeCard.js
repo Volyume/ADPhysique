@@ -3,17 +3,18 @@ import Text from './Text';
 import { colors, fontScaleCaps, fontSize, fontWeight, spacing, type, circle, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { plural } from '../lib/displayFormat';
+import { PROGRESSION } from '../lib/structure/rulebook';
 
 /**
  * BlockShapeCard (COMP-010), the shape of the training block as a row of
  * week dots with a jargon-free effort arc: Ease in -> Build -> Build ->
- * Push -> Recover. Makes periodisation visible and turns the recovery week
+ * Push -> Push -> Recover (six-week block, read off the reps-in-reserve ladder). Makes periodisation visible and turns the recovery week
  * into a destination ("recovery week in N"), not a dip.
  *
- * Pure render. The effort phase per week is derived structurally (first week
+ * Pure render. The effort phase per week follows the plan's ladder for the
+ * six-week block (see PHASE_WORD) and is derived structurally (first week
  * eases in, last is recovery, the one before it is the peak/push, the rest
- * build), so it matches both the 5-week and 6-week schedules without an
- * engine dependency. No RIR, no numbers on the dots; effort is the one word.
+ * build) for the older five-week schedule. No RIR, no numbers on the dots; effort is the one word.
  *
  * Copy is house voice (no em dashes); the five effort words are
  * founder-approved in principle (Push chosen over Peak per the blueprint).
@@ -25,7 +26,16 @@ import { plural } from '../lib/displayFormat';
  * outline so it differs by shape, not by an amber tint; the current week's
  * word is `textPrimary`. Where you are in the block is a fact.
  */
-const PHASE_WORD = (i, n) => {
+// T7 (elite coaching standards round one, 2026-12-20): the word comes from the
+// plan's own reps-in-reserve ladder (structure/rulebook PROGRESSION.rirLadder,
+// [3, 2, 2, 1, 1, 4]), never from the week index, so the card and the plan can
+// not disagree again: 3 in reserve = Ease in, 2 = Build, 1 = Push, 4 = Recover.
+// A block of any other length (the five-week schedule) keeps the structural
+// reading, which has no ladder to follow.
+const WORD_FOR_RIR = { 3: 'Ease in', 2: 'Build', 1: 'Push', 4: 'Recover' };
+export const PHASE_WORD = (i, n) => {
+  const ladder = PROGRESSION.rirLadder;
+  if (n === ladder.length && WORD_FOR_RIR[ladder[i]]) return WORD_FOR_RIR[ladder[i]];
   if (i === 0) return 'Ease in';
   if (i === n - 1) return 'Recover';
   if (i === n - 2) return 'Push';

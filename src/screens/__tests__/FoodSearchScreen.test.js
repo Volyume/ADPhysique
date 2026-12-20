@@ -191,7 +191,11 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
     // RE-POINTED (LOC-865, F-270): Quick add calories left the "More" tab for its own door under
     // the search box (see the door test below); the other doors stay under More.
     expect(SCREEN_SOURCE).not.toMatch(/key: 'cta-quick-add'/);
-    expect(SCREEN_SOURCE).toMatch(/navigation\.navigate\('MyMeals', \{ mealSlot, entryDate \}\)/);
+    // Re-pinned 2026-12-20: usability round one (N-003): Saved meals and Recipes left the "My foods" tab for the three
+    // doors under the search field (one door each, behaviour pinned in FoodSearchScreen.levelUp.test.js).
+    expect(SCREEN_SOURCE).toMatch(/navigation\.navigate\(key === 'meals' \? 'MyMeals' : 'MyRecipes', \{ mealSlot, entryDate \}\)/);
+    expect(SCREEN_SOURCE).not.toMatch(/key: 'cta-my-meals'/);
+    expect(SCREEN_SOURCE).not.toMatch(/key: 'cta-my-recipes'/);
     expect(SCREEN_SOURCE).not.toMatch(/accessibilityLabel="Add a saved meal"/);
     expect(SCREEN_SOURCE).not.toMatch(/styles\.headerActions/);
   });
@@ -207,8 +211,10 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
     // names the meal, as before.
     // Fresh-eyes review 2026-10-16: in pick mode nothing is logged from here,
     // so the header reads "Choose a food" there and names the meal otherwise.
-    expect(SCREEN_SOURCE).toMatch(/<ModalHeader title=\{isRecipePick \? 'Choose a food' : `Add to \$\{slotName\(mealSlot\)\}`\} onClose=\{/);
-    expect(SCREEN_SOURCE).not.toMatch(/<ModalHeader title="Add food"/);
+    // Re-pinned 2026-12-20: usability round one (N-002): the meal is no longer words in the title; it is the header's
+    // tappable control ("Meal 2" with a chevron) that opens the meal chooser, so the title reads "Add food".
+    expect(SCREEN_SOURCE).toMatch(/<ModalHeader title=\{isRecipePick \? 'Choose a food' : 'Add food'\} onClose=\{/);
+    expect(SCREEN_SOURCE).toMatch(/testID="food-search-meal-control"/);
     expect(SCREEN_SOURCE).not.toMatch(/headerSubtitle/);
     expect(SCREEN_SOURCE).not.toMatch(/>to \{slotName\(mealSlot\)\}/);
     // RE-POINTED (LOC-865): the plate's buttons are the shared Button with no local button or
@@ -241,7 +247,8 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
     expect(SCREEN_SOURCE).toMatch(/actionAccessibilityLabel="Set nutrition targets"/);
   });
 
-  test('the custom tab labels saved meal surfaces plainly', () => {
+  // Re-pinned 2026-12-20: usability round one (N-003): the plain names now label the doors under the search field.
+  test('the doors label saved meal surfaces plainly', () => {
     expect(SCREEN_SOURCE).toMatch(/label: 'Recipes'/);
     expect(SCREEN_SOURCE).toMatch(/label: 'Saved meals'/);
     expect(SCREEN_SOURCE).not.toMatch(/label: 'My recipes'/);
@@ -264,9 +271,12 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
   // LOC-865 (F-270): Quick add calories is a visible door by name, under the search box, on every
   // tab, in place of a row hidden under "More". Its sheet (QuickAddSheet) is the same one.
   test('Quick add calories is a door by name under the search box, not a row under More', () => {
-    // Re-pinned 2026-12-20 (design round 4, Z-005): the door is a NavRow (label=), a row of one panel under the search field.
-    expect(SCREEN_SOURCE).toMatch(/label="Quick add calories"[\s\S]{0,200}onPress=\{openQuickAdd\}/);
-    const door = SCREEN_SOURCE.indexOf('label="Quick add calories"');
+    // Re-pinned 2026-12-20 (design round 4, Z-005): the door is a row under the search field.
+    // Re-pinned 2026-12-20: usability round one (N-003): it is the first of three equal doors ("Quick add", spoken
+    // "Quick add calories"); openDoor('quick') opens the same QuickAddSheet through openQuickAdd.
+    expect(SCREEN_SOURCE).toMatch(/\{ key: 'quick', label: 'Quick add', spoken: 'Quick add calories' \}/);
+    expect(SCREEN_SOURCE).toMatch(/if \(key === 'quick'\) \{ openQuickAdd\(\); return; \}/);
+    const door = SCREEN_SOURCE.indexOf('food-search-door-');
     expect(SCREEN_SOURCE.indexOf('<SearchBar')).toBeLessThan(door);
     expect(SCREEN_SOURCE).toMatch(/<QuickAddSheet/);
   });

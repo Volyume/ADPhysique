@@ -173,7 +173,8 @@ describe('N3: paired buttons stack at large text', () => {
     // RE-POINTED (Nutrition panel pass): "Log food" is the one full-width primary; Scan, Saved meals and Copy
     // yesterday are ONE row of equal secondary cells that stack, full width, at large text (the same switch).
     expect(diary).toContain("import useStackAtLargeText from '../hooks/useStackAtLargeText'");
-    expect(diary).toMatch(/title="Log food"[\s\S]*?title="Scan"[\s\S]*?title="Saved meals"[\s\S]*?title="Copy yesterday"/);
+    // Re-pinned 2026-12-20: usability round one (F2-1): the third cell's title is 'Copy yesterday' or 'Add the rest of yesterday'.
+    expect(diary).toMatch(/title="Log food"[\s\S]*?title="Scan"[\s\S]*?title="Saved meals"[\s\S]*?'Copy yesterday'/);
     expect(diary).toMatch(/actionCellStacked: \{ flexBasis: '100%' \}/);
     expect(diary).not.toMatch(/actionRow: \{[^}]*flexWrap/);
     expect(diary).not.toMatch(/actionGrow|actionScan/);

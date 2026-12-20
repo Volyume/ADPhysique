@@ -2133,6 +2133,8 @@ export default function CoachOutputScreen({ navigation, route }) {
       // answer) come in as arguments; everything else is the same read for both.
       const runEngine = ({ clockMs, intake, engineCheckin, weeksInPhase, photoCorroborationBasis }) => runWeeklyCoach({
         checkin: engineCheckin,
+        // Elite coaching round one (N1): the gaining goal rate follows the lifter's experience, as the surplus already does.
+        experienceLevel: userProfile?.experienceLevel ?? userProfile?.experience ?? null,
         physicalConstraint,
         priorInterventions,
         priorDeclines,

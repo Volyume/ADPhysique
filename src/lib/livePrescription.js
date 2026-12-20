@@ -303,6 +303,47 @@ function applyDownwardLoadTrim(weight, loadFactor) {
 
 // ── Session-level pure readers ─────────────────────────────────────────────
 
+// T6 (elite coaching standards round one, 2026-12-20): the effort rating must
+// not punish the effort the plan asks for. In a block week whose target is one
+// rep in reserve or closer an honest "Hard" (4) IS the prescribed
+// effort, so it reads as "met" (performance grade 2), "Brutal" (5) reads as
+// "struggled" (3), and for the double-progression advance a "Hard" (4) counts
+// as a supportive rating (3). Every other week (two or more reps in reserve, a
+// recovery week, or a week whose target is unknown) is byte-identical to before.
+// This reads the WEEK's target only; no per-set effort is ever captured (D14/D19). Only the DERIVED
+// grade changes; the stored 1-5 session rating is never rewritten.
+export const EFFORT_AT_PRESCRIBED_RIR_MAX = 1;
+
+function isHardEffortWeek(weekRir, isDeload = false) {
+  if (isDeload) return false;
+  if (weekRir == null || weekRir === '') return false;
+  const r = Number(weekRir);
+  return Number.isFinite(r) && r <= EFFORT_AT_PRESCRIBED_RIR_MAX;
+}
+
+// Session rating (1 very easy .. 5 brutal) -> the adaptive engine's performance
+// grade (1 exceeded, 2 met, 3 struggled, 4 failed). Unrated -> null.
+const PERFORMANCE_FROM_RATING = [0, 1, 1, 2, 3, 4];
+export function sessionPerformanceGrade(sessionDifficulty, weekRir = null, isDeload = false) {
+  const base = PERFORMANCE_FROM_RATING[sessionDifficulty] ?? null;
+  if (base == null) return null;
+  if (isHardEffortWeek(weekRir, isDeload)) {
+    if (sessionDifficulty === 4) return 2;
+    if (sessionDifficulty === 5) return 3;
+  }
+  return base;
+}
+
+// The rating the load-progression rule reads: "Hard" in a one-rep-in-reserve
+// week counts as the supportive 3 (so a topped range can advance); everything
+// else, including "Brutal" (5), is the stored rating unchanged.
+function effectiveDifficulty(difficulty, weekRir) {
+  const sd = difficulty == null ? NaN : Number(difficulty);
+  if (sd === 4 && isHardEffortWeek(weekRir)) return 3;
+  return sd;
+}
+
+
 // The top (heaviest) working/capability load in a session, the best reps
 // demonstrated AT that load, and the set rows that sit at that load.
 // Capability evidence = straight + AMRAP rows (§15); AMRAP reps are
@@ -323,7 +364,7 @@ function unratedRepFallbackSupports(usable, top, ceilingFor) {
   if (!priorTop || priorTop.W !== top.W || !priorTop.atW.length) return false;
   const ceiling = ceilingFor(prior);
   if (!priorTop.atW.every((x) => x.reps >= ceiling)) return false;
-  const pd = prior.difficulty == null ? NaN : Number(prior.difficulty);
+  const pd = effectiveDifficulty(prior.difficulty, prior.weekRir);
   return !(Number.isFinite(pd) && pd >= 4);
 }
 
@@ -439,7 +480,7 @@ function authoredOpeningLoad(comparableHistory, band, opts) {
     ? AUTHORED_REPS_FIRST_CEILING : band.max;
   const everySetTopped = top.atW.length > 0 && top.atW.every((x) => x.reps >= repsCeiling);
   if (everySetTopped && top.W > 0) {
-    const sd = recent.difficulty == null ? NaN : Number(recent.difficulty);
+    const sd = effectiveDifficulty(recent.difficulty, recent.weekRir);
     if (Number.isFinite(sd) && sd >= 1 && sd <= 3) {
       return { weight: roundQuarter(top.W + inc), provenance: PROVENANCE.LOAD_ADVANCE_RANGE_TOPPED, sourceAt };
     }
@@ -512,7 +553,7 @@ export function nextSessionOpeningLoad(comparableHistory, band, opts = {}) {
   // corroborates, and W > 0 (FR-C4-4: never a load instruction on an
   // unloaded/bodyweight top set).
   if (clsTop === 'topped' && !anyMissedAtW && top.W > 0) {
-    const sd = recent.difficulty == null ? NaN : Number(recent.difficulty);
+    const sd = effectiveDifficulty(recent.difficulty, recent.weekRir);
     const effortSupports = Number.isFinite(sd) && sd >= 1 && sd <= 3;
     const effortVeryHard = Number.isFinite(sd) && sd >= 4;
     if (effortSupports) {
@@ -845,7 +886,10 @@ export function assembleEvidencePacket(input) {
         // comparable learning evidence. Neutral provenance field only -
         // this module remains capability-blind.
         const capabilityConstrained = !!meta.capabilityConstrained;
-        return { at: at || 0, difficulty: diff, isDeload, capabilityConstrained, band: band ?? todayBand, working };
+        // T6: the reps-in-reserve target of the session's block week (stored on its week row), when the caller knows it.
+        const weekRirRaw = meta.weekRir ?? meta.week_rir;
+        const weekRir = Number.isFinite(Number(weekRirRaw)) && weekRirRaw != null && weekRirRaw !== '' ? Number(weekRirRaw) : null;
+        return { at: at || 0, difficulty: diff, weekRir, isDeload, capabilityConstrained, band: band ?? todayBand, working };
       })
       .filter((s) => !s.isDeload); // §8.5: deload sessions never enter history at all
 
@@ -961,7 +1005,7 @@ export async function buildEvidencePacket({
   authored = null,
 } = {}) {
   // eslint-disable-next-line global-require
-  const { getLastNWorkoutSets, getWorkoutById, stampCapabilityConstrainedSessions } = require('./database');
+  const { getLastNWorkoutSets, getWorkoutById, getMesocycleWeekById, stampCapabilityConstrainedSessions } = require('./database');
   let sessionsRaw = [];
   try {
     sessionsRaw = await getLastNWorkoutSets(exerciseId, currentWorkoutId, 3);
@@ -979,9 +1023,23 @@ export async function buildEvidencePacket({
         workout = null;
       }
     }
+    // T6: the reps-in-reserve target of that session's block week, read from the week row
+    // the workout already points at (no new storage). Unknown stays null.
+    let weekRir = null;
+    const weekRowId = workout?.mesocycleWeekId ?? workout?.mesocycle_week_id ?? null;
+    if (weekRowId) {
+      try {
+        const wkRow = await getMesocycleWeekById(weekRowId);
+        const r = wkRow?.rir_target ?? wkRow?.rirTarget;
+        weekRir = r == null || !Number.isFinite(Number(r)) ? null : Number(r);
+      } catch (_e) {
+        weekRir = null;
+      }
+    }
     rawHistory.push({
       at: workout?.startedAt ?? workout?.started_at ?? null,
       difficulty: workout?.sessionDifficulty ?? workout?.session_difficulty ?? null,
+      weekRir,
       isDeload: false,
       sets,
     });
@@ -1051,6 +1109,7 @@ function normalizePacket(packet) {
   const history = (Array.isArray(p.history) ? p.history : []).map((s) => ({
     at: Number.isFinite(s?.at) ? s.at : 0,
     difficulty: Number.isFinite(s?.difficulty) ? s.difficulty : null,
+    weekRir: Number.isFinite(s?.weekRir) ? s.weekRir : null,
     comparable: !!s?.comparable,
     band: (s?.band && Number.isFinite(s.band.min) && Number.isFinite(s.band.max))
       ? s.band : { min: repsMin, max: repsMax },
@@ -1130,6 +1189,25 @@ function resolveConfidence({ comparableHistory, today, provenance }) {
 export const LAYOFF_DAYS = 14;
 function isLayoff(senior) {
   return Number.isFinite(senior?.layoffDays) && senior.layoffDays > LAYOFF_DAYS;
+}
+
+// T5 (elite coaching standards round one, 2026-12-20; lead ruling): a return is
+// graded by the length of the break and is never more aggressive than the flat
+// 0.90 it replaces. 15-28 days: load x0.90 (as before). 29-56 days: load x0.85
+// and one set fewer per exercise (never below two) for the first session back.
+// Over 56 days: load x0.80 and the same one set fewer. ONE table: the resolver
+// below reads the load factor, and sessionAdjustments (getLayoffSetTweak) reads
+// the set step, so the two can never disagree. (reEntryCheck.js stays a pure
+// question-asker: its law forbids computing a load or a set count.)
+export const LAYOFF_LOAD_FLOOR = 0.8; // the combined load trim never goes below this
+export const LAYOFF_MIN_SETS = 2;
+export function layoffTier(days) {
+  if (days === null || days === undefined || days === '') return { tier: 0, loadFactor: 1, setDelta: 0 };
+  const d = Number(days);
+  if (!Number.isFinite(d) || d <= LAYOFF_DAYS) return { tier: 0, loadFactor: 1, setDelta: 0 };
+  if (d <= 28) return { tier: 1, loadFactor: 0.9, setDelta: 0 };
+  if (d <= 56) return { tier: 2, loadFactor: 0.85, setDelta: -1 };
+  return { tier: 3, loadFactor: LAYOFF_LOAD_FLOOR, setDelta: -1 };
 }
 
 // §9.3 step 4: the working load for TODAY, in precedence order (user
@@ -1212,7 +1290,7 @@ function determineWorkingLoad({ packet, comparableHistory, band, pos }) {
         repsOverride: (layoff && !senior.blockFinished) ? null : band.min,
         layoffReps: layoff && !senior.blockFinished,
         sessionDriven: false,
-        seniorMultiplier: layoff ? 0.9 : null, // §10.5: layoff's flat 0.9 reduction; block-finished has none
+        seniorMultiplier: layoff ? layoffTier(senior.layoffDays).loadFactor : null, // T5: graded 0.90 / 0.85 / 0.80 (was a flat 0.9, §10.5); block-finished has none
       };
     }
   }
@@ -1445,7 +1523,7 @@ export function explainRecommendation(packet, position = 1) {
         why.push(`This is a deload week, so this set comes from your deload plan: ${wt(W)} for ${reps(rx.repsTarget)}.`);
       } else if (isLayoff(p.senior)) {
         title = `Ease to ${wt(W)}`;
-        why.push(`It has been ${p.senior.layoffDays} days since you last did this exercise. The weight is capped at what you used last time${baseW ? ` (${wt(baseW)})` : ''} and reduced by about 10% to ${wt(W)}. Your reps ask for what you did last time, no more.`);
+        why.push(`It has been ${p.senior.layoffDays} days since you last did this exercise. The weight is capped at what you used last time${baseW ? ` (${wt(baseW)})` : ''} and reduced by about ${Math.round((1 - layoffTier(p.senior.layoffDays).loadFactor) * 100)}% to ${wt(W)}. Your reps ask for what you did last time, no more.`);
       } else {
         title = `Hold at ${wt(W)}`;
         why.push(`Your training block has finished, so the weight is held at no more than last time${baseW ? ` (${wt(baseW)})` : ''} and your reps restart from ${band.repsMin}.`);
@@ -1628,11 +1706,26 @@ export function resolveSetPrescription(packet, position) {
   // they compose rather than picking one — unlike readiness/re-entry
   // easing, which share one magnitude and are never stacked upstream.
   const tweak = p.senior.readinessTweak;
+  const loadBeforeSeniorTrims = L;
   if (L != null && tweak && tweak.reduces && Number.isFinite(tweak.loadFactor) && tweak.loadFactor < 1) {
     L = applyDownwardLoadTrim(L, tweak.loadFactor);
   }
   if (L != null && Number.isFinite(working.seniorMultiplier) && working.seniorMultiplier < 1) {
     L = applyDownwardLoadTrim(L, working.seniorMultiplier);
+    // T5: the graded return and an easing answer compose, but never below 0.80
+    // of the load they started from (and never above the old stacked result).
+    if (loadBeforeSeniorTrims != null) {
+      const floorL = applyDownwardLoadTrim(loadBeforeSeniorTrims, LAYOFF_LOAD_FLOOR);
+      if (L < floorL) {
+        // Never above what the flat 0.90 prescribed before T5 (small loads sit on the 0.25 grid).
+        let flat = loadBeforeSeniorTrims;
+        if (tweak && tweak.reduces && Number.isFinite(tweak.loadFactor) && tweak.loadFactor < 1) {
+          flat = applyDownwardLoadTrim(flat, tweak.loadFactor);
+        }
+        flat = applyDownwardLoadTrim(flat, 0.9);
+        L = Math.min(floorL, flat);
+      }
+    }
   }
 
   // Bodyweight / reps-only law (CALC-5 / FR-C4-4, migrated here): weight

@@ -266,7 +266,8 @@ describe('every error is "<What happened>. <What to do>." in plain British Engli
     // MealPlan's swap sheet keeps "We will use ... from now on", "We will use it
     // instead of ..." and "what we suggest in future": outside this lane's
     // brief and listed in its report for the lead. Nothing else may say "we".
-    const SWAP_SHEET = /^(?:We will use\b|(?:Just this meal\. )?Nothing changes about what we suggest in future\.)/;
+    // Re-pinned 2026-12-20: usability round one (F2-3): the barcode miss sheet's ruled opening line, a plain statement of fact.
+    const SWAP_SHEET = /^(?:We will use\b|(?:Just this meal\. )?Nothing changes about what we suggest in future\.|We could not find that barcode\.$)/;
     const weLines = allWords.filter((s) => /\bwe\b/i.test(s) && !SWAP_SHEET.test(s));
     expect(weLines).toEqual([]);
   });

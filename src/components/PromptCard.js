@@ -34,11 +34,13 @@ const CROSS = pv.iconRole.inline;
  * @param {{ title?: string, line?: string, icon?: string, actionLabel?: string, actionKind?: 'link'|'button',
  *   onPress?: () => void, onAction?: () => void, accessibilityLabel?: string, actionAccessibilityLabel?: string,
  *   onDismiss?: () => void, dismissLabel?: string, wrap?: boolean, testID?: string, dismissTestID?: string, actionTestID?: string,
+ *   secondaryLabel?: string, onSecondary?: () => void, secondaryAccessibilityLabel?: string, secondaryTestID?: string,
  *   style?: any }} props
  */
 export default function PromptCard({
   title, line, icon, actionLabel, actionKind = 'link', onPress, onAction, accessibilityLabel, actionAccessibilityLabel,
   onDismiss, dismissLabel, wrap = true, testID, dismissTestID, actionTestID, style,
+  secondaryLabel, onSecondary, secondaryAccessibilityLabel, secondaryTestID,
 }) {
   const t = useTheme();
   const glyph = useGlyphScale();
@@ -84,15 +86,30 @@ export default function PromptCard({
       {icon ? <Icon name={icon} role="row" color={muted} /> : null}
       {copy}
       {actionLabel ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          fullWidth={false}
-          title={actionLabel}
-          onPress={onAction}
-          accessibilityLabel={actionAccessibilityLabel || actionLabel}
-          testID={actionTestID}
-        />
+        <View style={[styles.actions, stacked && styles.actionsStacked]}>
+          <Button
+            variant="secondary"
+            size="sm"
+            fullWidth={false}
+            title={actionLabel}
+            onPress={onAction}
+            accessibilityLabel={actionAccessibilityLabel || actionLabel}
+            testID={actionTestID}
+          />
+          {/* Usability round one (F2-8, 2026-12-20): an optional quiet second answer beside the action (a tertiary
+              text button), for a question with a plain "no" ("None"). Absent for every other prompt. */}
+          {secondaryLabel && onSecondary ? (
+            <Button
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              title={secondaryLabel}
+              onPress={onSecondary}
+              accessibilityLabel={secondaryAccessibilityLabel || secondaryLabel}
+              testID={secondaryTestID}
+            />
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -138,6 +155,9 @@ const styles = StyleSheet.create({
   copy: { flexShrink: 1, flexGrow: 1, flexBasis: 160, minWidth: 0 },
   copyStacked: { flexBasis: '100%' },
   detail: { marginTop: pv.space.xxs },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.md, rowGap: pv.space.xs },
+  // At large text a second action drops under the first, so neither is squeezed past the panel edge.
+  actionsStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   link: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: pv.space.xs },
   // The cross is drawn at the inline glyph's size on the panel's inner edge (the chevron column of every row);
   // its touch area is grown to 44 dp by the slop, so it never pushes the copy in.

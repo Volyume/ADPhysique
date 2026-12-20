@@ -121,13 +121,40 @@ describe('one-tap usual', () => {
     expect(onLogUsual).not.toHaveBeenCalled();
   });
 
-  test('a slot with food logged offers no usual chips at all', () => {
+  // Re-pinned 2026-12-20: usability round one (F2-2, N-005). Was "a slot with food logged offers no usual chips at
+  // all"; a started meal now keeps up to 2, and never one for a food already in the meal.
+  test('a started meal keeps up to 2 usual chips, never for a food already in that meal', () => {
     const entry = {
       id: 'e1', meal_slot: 'meal_1', food_ref: 'global:oats', quantity_g: 60,
       kcal: 227, protein_g: 8, carbs_g: 36, fat_g: 5, _name: 'Porridge oats',
     };
-    const tree = render({ entries: [entry], usuals: [oats], onLogUsual: () => {} });
+    const eggs = { ...oats, food_ref: 'global:eggs', name: 'Eggs', last_quantity_g: 120, serving_g: null, serving_label: null };
+    const milk = { ...oats, food_ref: 'global:milk', name: 'Milk', last_quantity_g: 200 };
+    const bread = { ...oats, food_ref: 'global:bread', name: 'Bread', last_quantity_g: 80 };
+    const onLogUsual = jest.fn();
+    const tree = render({ entries: [entry], usuals: [oats, eggs, milk, bread], onLogUsual });
     expect(chipsByLabel(tree, 'Log Porridge oats, 60 grams')).toHaveLength(0);
+    const shown = tree.root.findAll(
+      (n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Log ')
+        && typeof n.props.onPress === 'function' && n.type !== undefined && typeof n.type !== 'string',
+    );
+    const labels = [...new Set(shown.map((n) => n.props.accessibilityLabel))];
+    expect(labels).toHaveLength(2);
+    expect(labels[0]).toContain('Eggs');
+    expect(labels[1]).toContain('Milk');
+    const chip = chipsByLabel(tree, labels[0])[0];
+    chip.props.onPress();
+    expect(onLogUsual).toHaveBeenCalledWith(eggs);
+  });
+
+  test('an empty meal still shows up to 3', () => {
+    const mk = (n) => ({ ...oats, food_ref: `global:${n}`, name: n, last_quantity_g: 100 });
+    const tree = render({ usuals: [mk('a'), mk('b'), mk('c'), mk('d')], onLogUsual: () => {} });
+    const labels = [...new Set(tree.root.findAll(
+      (n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Log ')
+        && typeof n.props.onPress === 'function',
+    ).map((n) => n.props.accessibilityLabel))];
+    expect(labels).toHaveLength(3);
   });
 
   test('selection mode and read-only views never offer the write', () => {

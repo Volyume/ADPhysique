@@ -37,6 +37,7 @@ import {
   allocateExerciseVolume,
 } from './algorithms';
 import { computeWeeklySessionAllocation } from './coachApply';
+import { layoffTier, LAYOFF_MIN_SETS } from './livePrescription';
 import { deriveParamKey } from './poolGenerator';
 import { logWarn } from './errorLog';
 import { prescribeWeek } from './plan/prescribe';
@@ -832,7 +833,10 @@ export function getReadinessTweak(intent, { sleepQuality = null, energyScore = n
 export function applyReadinessToSets(plannedSets, tweak) {
   if (!Number.isFinite(plannedSets)) return plannedSets;
   if (!tweak || !(tweak.setDelta < 0)) return plannedSets;
-  return Math.min(plannedSets, Math.max(1, plannedSets + tweak.setDelta));
+  // T5: the graded return carries its own floor of two sets (`minSets`); every
+  // other tweak keeps the floor of one. Never above the plan either way.
+  const floor = Number.isFinite(tweak.minSets) ? tweak.minSets : 1;
+  return Math.min(plannedSets, Math.max(floor, plannedSets + tweak.setDelta));
 }
 
 /**
@@ -911,9 +915,45 @@ export function getReEntryEaseTweak() {
  * question every user is asked, and must never be withheld merely because it
  * happens to reuse this machinery.
  */
-export function resolveSessionEasingTweak({ intent, chips, reEntryEaseActive } = {}) {
+export function resolveSessionEasingTweak({ intent, chips, reEntryEaseActive, layoffDays = null } = {}) {
   const intentTweak = getReadinessTweak(intent, chips);
   if (intentTweak?.reduces) return intentTweak;
   if (reEntryEaseActive) return getReEntryEaseTweak();
+  // T5: a break of more than four weeks earns one set fewer per exercise on the
+  // way back, but only when no other easing step already applies, so two easing
+  // steps never stack (the load side lives in the resolver, not here).
+  const layoffTweak = getLayoffSetTweak(layoffDays);
+  if (layoffTweak) return layoffTweak;
   return intentTweak;
+}
+
+// T5 (elite coaching standards round one, 2026-12-20; lead ruling). The set half
+// of the graded return, from livePrescription's own table: 29 or more days since the
+// exercise was last logged is one set fewer on each lift for the first session
+// back, never below two sets. Load is NOT touched here (loadFactor 1): the
+// resolver already trims the load by the same table, and trimming it in both
+// places would double it. Returns null for a shorter break.
+export function getLayoffSetTweak(layoffDays) {
+  const tier = layoffTier(layoffDays);
+  if (!(tier.setDelta < 0)) return null;
+  const d = Number(layoffDays);
+  return {
+    intent: 'layoff',
+    reduces: true,
+    setDelta: tier.setDelta,
+    minSets: LAYOFF_MIN_SETS,
+    loadFactor: 1,
+    whySets: `You have been away for about ${weeksAwayPhrase(d)}, so today starts lighter with one set fewer. Weights come back up as the sets feel right.`,
+    whyLoad: null,
+    acknowledgement: null,
+    because: 'layoff_return',
+  };
+}
+
+const WEEK_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+function weeksAwayPhrase(days) {
+  const weeks = Math.max(1, Math.round(days / 7));
+  if (weeks >= 52) return 'a year';
+  const word = weeks < WEEK_WORDS.length ? WEEK_WORDS[weeks] : String(weeks);
+  return `${word} ${weeks === 1 ? 'week' : 'weeks'}`;
 }

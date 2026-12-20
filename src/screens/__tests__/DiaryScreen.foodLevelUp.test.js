@@ -375,8 +375,9 @@ describe('D230 R1: the workspace is the same on every day', () => {
     const [, copied] = mockLogFoodEntries.mock.calls[0];
     expect(copied).toHaveLength(2);
     copied.forEach((payload) => expect(payload.entryDate).toBe(TODAY));
+    // Re-pinned 2026-12-20: usability round one (F2-1): the toast counts foods.
     const [message, options] = mockToastShow.mock.calls.at(-1);
-    expect(message).toBe('Copied 2 entries.');
+    expect(message).toBe('Copied 2 foods.');
     expect(options.variant).toBe('undo');
     await act(async () => { await options.action.onPress(); });
     expect(mockDeleteFoodEntries).toHaveBeenCalledWith('u1', ['copied-1', 'copied-2']);
@@ -390,7 +391,7 @@ describe('D230 R1: the workspace is the same on every day', () => {
 
   // Lead ruling (D33): the whole-day copy leaves out a source row that can
   // never be logged and says so; it never blocks the day on one rogue row.
-  test('copying yesterday with one unloggable row: "Copied 1 entry. 1 could not be copied." and Undo removes only the written row', async () => {
+  test('copying yesterday with one unloggable row: "Copied 1 food. 1 could not be copied." and Undo removes only the written row', async () => {
     dayWith({ today: [], yesterday: [
       entry({ id: 'y1', entry_date: YESTERDAY }),
       entry({ id: 'y2', entry_date: YESTERDAY, meal_slot: 'meal_2', food_ref: 'global:legacy', quantity_g: 6000 }),
@@ -402,13 +403,13 @@ describe('D230 R1: the workspace is the same on every day', () => {
     expect(written).toHaveLength(1);
     expect(written[0].foodRef).toBe('global:oats');
     const [message, options] = mockToastShow.mock.calls.at(-1);
-    expect(message).toBe('Copied 1 entry. 1 could not be copied.');
+    expect(message).toBe('Copied 1 food. 1 could not be copied.');
     expect(options.variant).toBe('undo');
     await act(async () => { await options.action.onPress(); });
     expect(mockDeleteFoodEntries).toHaveBeenLastCalledWith('u1', ['copied-1']);
   });
 
-  test('copying yesterday with several copied and two unloggable: "Copied 3 entries. 2 could not be copied."', async () => {
+  test('copying yesterday with several copied and two unloggable: "Copied 3 foods. 2 could not be copied."', async () => {
     dayWith({ today: [], yesterday: [
       entry({ id: 'y1', entry_date: YESTERDAY }),
       entry({ id: 'y2', entry_date: YESTERDAY, quantity_g: 6000 }),
@@ -419,7 +420,7 @@ describe('D230 R1: the workspace is the same on every day', () => {
     mockLogFoodEntries.mockResolvedValueOnce(['c1', 'c2', 'c3']);
     const tree = await mountDiary();
     await copyYesterdayViaPicker(tree, [{ entry_date: YESTERDAY, count: 5, kcal: 1100 }]);
-    expect(mockToastShow.mock.calls.at(-1)[0]).toBe('Copied 3 entries. 2 could not be copied.');
+    expect(mockToastShow.mock.calls.at(-1)[0]).toBe('Copied 3 foods. 2 could not be copied.');
   });
 
   test('copying yesterday when every row is unloggable: "That day could not be copied." as an error, no Undo, no "try again", nothing written', async () => {

@@ -18,6 +18,7 @@ import {
   computeAdaptiveTDEEAdjustment,
   computeStepTrendModifier,
   computeEWMA as nutritionComputeEWMA,
+  surplusExperienceFactor,
 } from './nutritionEngine';
 import { localDayKey } from './dayKey';
 // LOC-872 (F-165): the weight labels below are written in the one number
@@ -310,14 +311,33 @@ export function corroborateConfidenceLevel(baseLevel, photoCorroboration, { supp
  *   1 = No soreness, healed early (energy ≥4, soreness ≤1)
  *   2 = Healed just in time (energy ≥3, soreness ≤2)
  *   3 = Still slightly sore (energy ≤3 or soreness ≥3)
- *   4 = Soreness limits performance (soreness ≥4)
+ *   4 = Soreness limits performance (soreness ≥4 WITH a second poor signal)
+ *
+ * T3 (elite coaching standards round one, 2026-12-20; lead ruling): one sore
+ * week does not cost sets. Soreness ≥4 on its own (energy fine, stress fine,
+ * performance grade 1-2, no earlier poor-recovery week) is grade 3: hold the
+ * volume. Soreness ≥4 TOGETHER with performance grade ≥3, an earlier
+ * poor-recovery week, energy ≤2 or high stress stays grade 4 (volume -2 and the
+ * deload flag), exactly as before. Average sleep under 6.5 h can only worsen a
+ * grade 1-2 read to 3 (hold), never to 4 and never on its own, the same way
+ * stress works; missing sleep changes nothing. `ctx` carries the second-signal
+ * facts; a caller that passes none keeps the old soreness-≥4 = grade 4 read.
  */
-function getRecoveryScore(energyScore, sorenessScore, stressScore = null) {
+const SLEEP_HOLD_BELOW_HOURS = 6.5;
+function getRecoveryScore(energyScore, sorenessScore, stressScore = null, ctx = null) {
   const e = energyScore ?? 3;
   const s = sorenessScore ?? 3;
+  const st0 = stressScore ?? null;
   let score;
-  if (s >= 4) score = 4;
-  else if (e <= 2 || s >= 3) score = 3;
+  if (s >= 4) {
+    const knowsContext = ctx != null && Number.isFinite(ctx.performanceScore);
+    const secondPoorSignal = !knowsContext
+      || e <= 2
+      || (st0 != null && st0 >= 4)
+      || ctx.performanceScore >= 3
+      || (Number.isFinite(ctx.consecutivePoorRecoveryWeeks) && ctx.consecutivePoorRecoveryWeeks >= 1);
+    score = secondPoorSignal ? 4 : 3;
+  } else if (e <= 2 || s >= 3) score = 3;
   else if (e >= 4 && s <= 1) score = 1;
   else score = 2;
   // PIPE-001 / ALGO-006: high life stress impairs recovery. Stress runs 1 (low)
@@ -325,8 +345,12 @@ function getRecoveryScore(energyScore, sorenessScore, stressScore = null) {
   // read towards a hold, never improve it, so the matrix won't push more volume
   // onto someone who is frazzled outside the gym. Below 4 (high) it's left to
   // energy and soreness as before, so existing behaviour is unchanged.
-  const st = stressScore ?? null;
+  const st = st0;
   if (st != null && st >= 4 && score < 3) score = 3;
+  // T3: short sleep works exactly like stress: it can lift a 1-2 read to a hold
+  // (3), never to 4, and an unknown sleep figure changes nothing.
+  const sleep = ctx != null && ctx.sleepHours != null ? Number(ctx.sleepHours) : null;
+  if (sleep != null && Number.isFinite(sleep) && sleep > 0 && sleep < SLEEP_HOLD_BELOW_HOURS && score < 3) score = 3;
   return score;
 }
 
@@ -388,7 +412,9 @@ function contextAdjustedRecovery(recoveryScore, {
 } = {}) {
   const isPeakWeek = Number.isFinite(blockWeekIndex) && Number.isFinite(blockAccumWeeks)
     && blockAccumWeeks >= 3 && blockWeekIndex === blockAccumWeeks;
-  const sorenessDriven = sorenessScore != null && sorenessScore >= 3
+  // T3: a soreness-4 week that was softened from grade 4 to 3 is NEVER eased
+  // further into a push (that would add sets the old rule would have cut).
+  const sorenessDriven = sorenessScore != null && sorenessScore >= 3 && sorenessScore < 4
     && (energyScore == null || energyScore >= 3)
     && (stressScore == null || stressScore < 4);
   if (recoveryScore === 3 && isPeakWeek && sorenessDriven
@@ -462,9 +488,19 @@ function normalisePhaseKey(goalPhase) {
   return PHASE_ALIASES[goalPhase] ?? goalPhase;
 }
 
-function phaseConfig(goalPhase) {
+export function phaseConfig(goalPhase, experienceLevel = null) {
   const key = normalisePhaseKey(goalPhase);
-  return PHASE_CONFIG[key] ?? PHASE_CONFIG.maint;
+  const base = PHASE_CONFIG[key] ?? PHASE_CONFIG.maint;
+  // N1 (elite coaching standards round one, 2026-12-20): a GAINING phase's goal
+  // rate follows the lifter's experience by the same factor the surplus uses
+  // (nutritionEngine.surplusExperienceFactor), so an advanced lifter on a
+  // deliberately small surplus is judged against a rate that surplus can
+  // deliver. Cutting, recomp and maintenance are never scaled; an unknown
+  // experience reads as intermediate (x1), byte-identical to before.
+  if (!base.isBulk) return base;
+  const factor = surplusExperienceFactor(experienceLevel, key);
+  if (factor === 1) return base;
+  return { ...base, goalRatePct: base.goalRatePct * factor };
 }
 
 function stepsBand(goalPhase, bodyweightKg = null) {
@@ -660,6 +696,11 @@ export function runWeeklyCoach(inputs) {
     // the output). null = the phase's own band, byte-identical to every
     // existing caller. Gain phases only: a cut is never widened.
     gainCeilingPct = null,
+    // N1: the lifter's experience ('beginner' | 'intermediate' | 'advanced' |
+    // 'competitive'), caller-supplied like gainCeilingPct. null / unknown =
+    // intermediate (x1): every existing caller is byte-identical. Scales the
+    // GAINING goal rate only.
+    experienceLevel = null,
     morningWeights = [],
     sessionsCompleted: _sessionsCompletedRaw = 0,
     sessionsPlanned: _sessionsPlannedRaw = 3,
@@ -954,7 +995,7 @@ export function runWeeklyCoach(inputs) {
     };
   }
 
-  const phase = phaseConfig(goalPhase);
+  const phase = phaseConfig(goalPhase, experienceLevel);
   const energyScore    = checkin?.energyScore    ?? null;
   const sorenessScore  = checkin?.sorenessScore  ?? null;
   // PIPE-001: stress (1 low … 5 very high) feeds recovery scoring below.
@@ -1237,8 +1278,10 @@ export function runWeeklyCoach(inputs) {
   const excellentRec = energyScore != null && energyScore >= 4 && sorenessScore != null && sorenessScore <= 2;
 
   const trainingPerformance = checkin?.trainingPerformance ?? null;
-  const recoveryScore   = getRecoveryScore(energyScore, sorenessScore, stressScore);
   const performanceScore = getPerformanceScore(sessionAdherence, prsThisWeek, trainingPerformance, sessionsCompleted, blockE1rmSlopePct);
+  // T3: the second-signal facts the recovery grade needs (see getRecoveryScore).
+  const recoveryCtx = { performanceScore, consecutivePoorRecoveryWeeks, sleepHours };
+  const recoveryScore   = getRecoveryScore(energyScore, sorenessScore, stressScore, recoveryCtx);
   // Stage 4: the deload branch inside the matrix always reads the RAW
   // recovery grade; only hold/push read the week-context adjustment,
   // which is cause-gated (soreness-driven only) and persistence-gated.
@@ -1263,7 +1306,7 @@ export function runWeeklyCoach(inputs) {
   const stressDowngradeMaterial = (() => {
     const st = Number(stressScore);
     if (!Number.isFinite(st) || st < 4) return false;
-    const withoutStress = getRecoveryScore(energyScore, sorenessScore, null);
+    const withoutStress = getRecoveryScore(energyScore, sorenessScore, null, recoveryCtx);
     if (withoutStress === recoveryScore) return false;
     const withoutPush = contextAdjustedRecovery(withoutStress, {
       blockWeekIndex, blockAccumWeeks, consecutivePoorRecoveryWeeks,

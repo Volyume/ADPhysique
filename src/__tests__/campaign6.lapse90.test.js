@@ -165,7 +165,10 @@ describe('LAPSE E2E: the documented protections hold at the session level', () =
   test('the 14-day gates from D97-4/5/8/10 are all present (absence is never evidence)', () => {
     expect(read('lib/algorithms.js')).toMatch(/feedbackRecent &&/);
     expect(read('lib/offTargetChain.js')).toMatch(/isAdjacent/); // LOC-1205: moved out of the screen
-    expect(read('lib/blockAdvisor.js')).toMatch(/\(isPro && latestIsCurrent\) \? detectSignals\(checkins\) : \[\]/);
+    // Re-pinned 2026-12-20: elite coaching standards round one (T4): detectSignals also takes the block's performance drops; the same recency + entitlement gate stands.
+    expect(read('lib/blockAdvisor.js')).toMatch(/\(isPro && latestIsCurrent\) \? detectSignals\(checkins, \{ performanceDrops \}\) : \[\]/);
+    // And the performance read itself is gated by the same two conditions.
+    expect(read('lib/blockAdvisor.js')).toMatch(/if \(isPro && latestIsCurrent && activeBlock\) \{/);
     // LOC-876 s5: the walk's one-week bound moved into pendingApplyKeys,
     // which the walk reads; same bound, older outputs yield no key.
     expect(read('lib/coachOutput/applyAll.js')).toMatch(/liveWeekStartMs - outWeek > WEEK_MS\) return \[\];/);

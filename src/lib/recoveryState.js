@@ -229,8 +229,8 @@ export function trainRecoveryDetail(resolved, differences = []) {
  * Read off the two prescriptions rather than assumed, because the founder's
  * rule is explicit: do not claim "everything is 50% lighter" unless that is
  * genuinely what the engine applied. Today's recovery prescription
- * (`generateDeloadPrescription`, first half) keeps the load and halves the
- * reps at RIR 4 - so "reduced loading" would be false on it, and saying so
+ * (`generateDeloadPrescription`, first half) keeps the load and takes about
+ * three reps off each set (never below 60% of the usual reps) at RIR 4 - so "reduced loading" would be false on it, and saying so
  * would be the kind of plausible-sounding copy nobody checked.
  *
  * Returns plain phrases for `trainRecoveryDetail`, or [] when nothing

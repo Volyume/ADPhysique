@@ -49,7 +49,8 @@ describe('reported stress that changes the decision is acknowledged', () => {
     const src = read('lib/weeklyCoach.js');
     const block = src.slice(src.indexOf('const stressDowngradeMaterial'), src.indexOf('let volumeSignal'));
     // It recomputes the recovery read WITHOUT stress and re-runs the matrix.
-    expect(block).toMatch(/getRecoveryScore\(energyScore, sorenessScore, null\)/);
+    // Re-pinned 2026-12-20: elite coaching standards round one (T3): the counterfactual passes the same recovery context.
+    expect(block).toMatch(/getRecoveryScore\(energyScore, sorenessScore, null, recoveryCtx\)/);
     expect(block).toMatch(/autoregulationMatrix\(withoutStress, performanceScore, withoutPush\)/);
     expect(block).toMatch(/alt\.trainingSignal !== matrix\.trainingSignal \|\| alt\.volumeDelta !== matrix\.volumeDelta/);
     // Same grade either way => not material, regardless of the threshold.
@@ -79,7 +80,9 @@ describe('reported stress that changes the decision is acknowledged', () => {
     const src = read('lib/weeklyCoach.js');
     expect(src).toMatch(/if \(st != null && st >= 4 && score < 3\) score = 3;/);
     // Energy and soreness mapping unchanged.
-    expect(src).toMatch(/if \(s >= 4\) score = 4;/);
+    // Re-pinned 2026-12-20: elite coaching standards round one (T3): soreness >= 4 is grade 4 only with a second poor signal.
+    expect(src).toMatch(/if \(s >= 4\) \{/);
+    expect(src).toMatch(/score = secondPoorSignal \? 4 : 3;/);
     expect(src).toMatch(/else if \(e <= 2 \|\| s >= 3\) score = 3;/);
   });
 });

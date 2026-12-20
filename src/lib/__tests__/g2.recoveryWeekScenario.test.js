@@ -85,7 +85,8 @@ describe('recovery week: last session\'s weights, fewer sets than a normal week'
     expect(targets.length).toBeGreaterThan(0);
     for (const t of targets) {
       expect(t.weight).toBe(72.5);
-      expect(t.reps).toBe(4);
+      // Re-pinned 2026-12-20: elite coaching standards round one (T2): 8 reps -> 5 (was halved to 4).
+      expect(t.reps).toBe(5);
       expect(t.rir).toBe(4);
     }
   });

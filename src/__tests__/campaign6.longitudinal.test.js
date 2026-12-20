@@ -264,7 +264,9 @@ describe('PHASE 6: the existing session-level re-entry mechanism (what protects 
     const engine = read('lib/livePrescription.js');
     expect(engine).toMatch(/export const LAYOFF_DAYS = 14;/);
     expect(engine).toMatch(/Number\.isFinite\(senior\?\.layoffDays\) && senior\.layoffDays > LAYOFF_DAYS/);
-    expect(engine).toMatch(/seniorMultiplier: layoff \? 0\.9 : null/);
+    // Re-pinned 2026-12-20: elite coaching standards round one (T5): the flat 0.9 is now graded (0.90 / 0.85 / 0.80 by gap).
+    expect(engine).toMatch(/seniorMultiplier: layoff \? layoffTier\(senior\.layoffDays\)\.loadFactor : null/);
+    expect(engine).toMatch(/if \(d <= 28\) return \{ tier: 1, loadFactor: 0\.9, setDelta: 0 \};/);
   });
 
   test('under a layoff multiplier the resolver reduces the load and never claims an increase', () => {

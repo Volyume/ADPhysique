@@ -173,7 +173,8 @@ export const SCENARIOS = [
     family: 'training',
     why: 'soreness>=4 forces recovery grade 4, which forces the deload branch regardless of performance ("the founder red line: deload thresholds unchanged") -- the deload-forcing grade, distinct from CFL-01 (a moderate, non-elite performance reading here isolates the OR clause firing on grade alone) (ORACLE T-WEEKLY-03)',
     rules: ['T-WEEKLY-03'],
-    facts: baseWeek({ checkin: { sorenessScore: 4, energyScore: 3, stressScore: 3, trainingPerformance: 'hit' } }),
+    // Re-pinned 2026-12-20: elite coaching standards round one (T3): grade 4 now needs a second poor signal with soreness >= 4 (here energy 2).
+    facts: baseWeek({ checkin: { sorenessScore: 4, energyScore: 2, stressScore: 3, trainingPerformance: 'hit' } }),
     run: 'weeklyCoach',
     must: [
       { kind: 'equals', path: 'adjustments.training.signal', equals: 'reduce' },
@@ -1315,8 +1316,9 @@ export const SCENARIOS = [
     family: 'training',
     why: 'HOSTILE-REVIEW CORRECTION to ORACLE T-WEEKLY-03: a first deload-flag week (grade 4 via soreness>=4) with consecutivePoorRecoveryWeeks=0 fires the raw -2/reduce deload branch, but matrixDeload itself stays FALSE (the AND-gate\'s second term unmet) -- recoveryFlag reads the plain \'concerned\' (not \'deload_suggested\') and trainingNote takes the plain reduce copy, never the fatigue copy (ORACLE T-WEEKLY-03 BOUNDARIES correction, weeklyCoach.js:1220)',
     rules: ['T-WEEKLY-03'],
+    // Re-pinned 2026-12-20: elite coaching standards round one (T3): second poor signal is low energy, so grade 4 still applies with no prior poor week.
     facts: baseWeek({
-      checkin: { sorenessScore: 4, energyScore: 3, stressScore: 3, trainingPerformance: 'hit' },
+      checkin: { sorenessScore: 4, energyScore: 2, stressScore: 3, trainingPerformance: 'hit' },
       top: { consecutivePoorRecoveryWeeks: 0 },
     }),
     run: 'weeklyCoach',

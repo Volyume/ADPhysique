@@ -125,13 +125,14 @@ import Type from '../components/Type';
 import Press from '../components/Press';
 import SectionHeader, { SectionLink } from '../components/SectionHeader';
 import Icon, { textIconScale } from '../components/Icon';
-import { NavGroup } from '../components/NavRow';
+import { NavGroup, NavRow } from '../components/NavRow';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import FeatureRow from '../components/food/FeatureRow';
 import WaterRow from '../components/food/WaterRow';
 import DiaryMoveSheet from '../components/food/DiaryMoveSheet';
 import SaveAsMealSheet from '../components/food/SaveAsMealSheet';
 import DayToolsSheet from '../components/food/DayToolsSheet';
+import PeekMenu from '../components/PeekMenu';
 import PlannedMealsLine from '../components/food/PlannedMealsLine';
 import CopyFromDaySheet from '../components/food/CopyFromDaySheet';
 import MealsSheet from '../components/food/MealsSheet';
@@ -157,6 +158,9 @@ import { plural } from '../lib/displayFormat';
 
 // D138 item 6: the diary resolves its food refs in ONE batched read (the
 // day's entries, and the usual chips per slot) via resolveFoodRefs.
+// F2-8: the per-user marker that the dietary question was answered ('none') or put away ('later').
+const DIETARY_ASKED_KEY_FOR = (userId) => `@volyume_dietary_asked_${userId}`;
+
 async function resolveRefsBatched(userId, refs) {
   const unique = [...new Set((refs ?? []).filter(Boolean))];
   if (!unique.length) return new Map();
@@ -893,6 +897,27 @@ export default function DiaryScreen({ navigation, route }) {
     })();
     return () => { active = false; };
   }, [loaded, userId, targets, edFlagOpen, selectedDate]);
+  // Usability round one (F2-8, N-031, 2026-12-20): ask about allergies and diet once, at the top of the Nutrition tab,
+  // until it is answered ("Set dietary needs" or "None") or put away (the cross). Never when dietary needs are already
+  // set. It is a safety question about food names, not a figure, so it is not hidden by calm mode or an ED flag (it states
+  // no calorie or macro number). `dietaryAsked` is null until the per-user marker has been read, so the card never flashes.
+  const [dietaryAsked, setDietaryAsked] = useState(null);
+  useEffect(() => {
+    let active = true;
+    if (!userId) { setDietaryAsked(null); return undefined; }
+    AsyncStorage.getItem(DIETARY_ASKED_KEY_FOR(userId))
+      .then((v) => { if (active) setDietaryAsked(!!v); })
+      .catch((e) => { logError('DiaryScreen.dietaryAsked', e, { userId }); if (active) setDietaryAsked(true); }); // a failed read shows no card (it returns next launch)
+    return () => { active = false; };
+  }, [userId]);
+  const dietaryNeedsSet = (dietPreference && dietPreference !== 'omnivore')
+    || (Array.isArray(mealPlanExcludeTags) && mealPlanExcludeTags.length > 0)
+    || (Array.isArray(mealPlanExcludeFoods) && mealPlanExcludeFoods.length > 0);
+  const dietaryPromptVisible = loaded && !!userId && dietaryAsked === false && !dietaryNeedsSet;
+  const markDietaryAsked = useCallback((how) => {
+    setDietaryAsked(true);
+    AsyncStorage.setItem(DIETARY_ASKED_KEY_FOR(userId), how).catch(() => {}); // the marker is a convenience; the card returns at worst
+  }, [userId]);
   const dismissMealReminderOffer = useCallback(() => {
     setMealReminderOfferVisible(false);
     AsyncStorage.setItem(MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR(userId), 'true').catch(() => {}); // the dismissal marker is a convenience; the offer returns at worst
@@ -997,6 +1022,16 @@ export default function DiaryScreen({ navigation, route }) {
     if (selectedDate === isoDate(new Date())) return inferMealSlotForHour(new Date().getHours(), keys);
     return keys[0] ?? null;
   }, [mealSlots, selectedDate]);
+  // Usability round one (F2-5, N-011): the meal "Find foods that fit what is left" opens for: the current meal if it
+  // has nothing eaten yet, else the next meal after it with nothing eaten, else the first with nothing eaten, else the
+  // current one. A meal holding only planned food counts as not yet eaten.
+  const fitMealSlot = useMemo(() => {
+    const keys = mealSlots.map((m) => m.key);
+    const eatenIn = (k) => (entriesBySlot[k] ?? []).some((e) => !e.is_planned);
+    const from = Math.max(0, keys.indexOf(likelyMealSlot));
+    const order = [...keys.slice(from), ...keys.slice(0, from)];
+    return order.find((k) => !eatenIn(k)) ?? likelyMealSlot ?? keys[0] ?? null;
+  }, [mealSlots, entriesBySlot, likelyMealSlot]);
   const visibleSlots = mealSlots;
   // D230 R17: which meals are empty, as a stable string. The two per-meal
   // query effects below key on it, not on the ladder: a write that fills a
@@ -1020,8 +1055,9 @@ export default function DiaryScreen({ navigation, route }) {
     if (!userId) { setSlotUsuals({}); return; }
     let active = true;
     (async () => {
-      // Usuals only ever show on an EMPTY meal, so only those are read.
-      const emptyKeys = emptySlotKeysFromKey(emptyKey);
+      // Usability round one (F2-2, N-005): a started meal keeps up to 2 usual chips too, so every shown meal is read
+      // (MealSection drops a food already in the meal and caps a started meal at 2; an empty one keeps 3).
+      const emptyKeys = shownSlotKeys.split(',').filter(Boolean);
       // Item 10 (food Diary audit 2026-10-16): an empty numbered meal also
       // reads the recents kept under the old meal name that maps to it
       // (Breakfast for Meal 1, and so on), unless that old meal has its own
@@ -1031,7 +1067,7 @@ export default function DiaryScreen({ navigation, route }) {
         (legacy) => !shownKeys.has(legacy) && currentSlotForLegacy(legacy, mealsPerDay) === key,
       )];
       const rowsPerSlot = await Promise.all(emptyKeys.map(async (key) => {
-        const lists = await Promise.all(sourcesFor(key).map((src) => getSlotRecents(userId, src, 3).catch(() => [])));
+        const lists = await Promise.all(sourcesFor(key).map((src) => getSlotRecents(userId, src, 5).catch(() => [])));
         if (lists.length === 1) return lists[0] ?? [];
         const byRef = new Map();
         lists.flat().forEach((row) => {
@@ -1041,7 +1077,7 @@ export default function DiaryScreen({ navigation, route }) {
         });
         return [...byRef.values()]
           .sort((a, b) => (Number(b.log_count) || 0) - (Number(a.log_count) || 0))
-          .slice(0, 3);
+          .slice(0, 5);
       }));
       // D138 item 6: one batched resolve for every slot's recents together,
       // instead of a resolve per row per slot (up to 3 x slots round trips).
@@ -1382,6 +1418,7 @@ export default function DiaryScreen({ navigation, route }) {
   // Multi-select (GAP row 26) + per-meal breakdown sheet (GAP row 27).
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const mealMenuRef = useRef(null);
   const [movePickerVisible, setMovePickerVisible] = useState(false);
   const [saveMealItems, setSaveMealItems] = useState(null); // captured items | null
   const [saveMealName, setSaveMealName] = useState('');
@@ -1407,12 +1444,17 @@ export default function DiaryScreen({ navigation, route }) {
   // Leaving the day, or deselecting the last row, drops selection mode
   // so the toolbar never lingers empty.
   useEffect(() => {
+    setSelectionArmed(false);
     setSelectionMode(false);
     setSelectedIds(new Set());
   }, [selectedDate]);
+  // F2-6: "Select foods" (Day tools, a meal's menu) enters selection mode with nothing picked yet; `selectionArmed`
+  // keeps it open until the first food is tapped. A hold on a row still enters with that row picked, as before.
+  const [selectionArmed, setSelectionArmed] = useState(false);
   useEffect(() => {
+    if (selectionArmed) { if (selectedIds.size > 0) setSelectionArmed(false); return; }
     if (selectionMode && selectedIds.size === 0) setSelectionMode(false);
-  }, [selectionMode, selectedIds]);
+  }, [selectionMode, selectedIds, selectionArmed]);
 
   // Wave A C7: entering selection mode only ever happens via the long-press
   // this hint is teaching, so it's the discovery signal, watched here rather
@@ -1426,6 +1468,11 @@ export default function DiaryScreen({ navigation, route }) {
     setSelectionMode(true);
     setSelectedIds(new Set([entry.id]));
   }, []);
+  const enterSelectionEmpty = useCallback(() => {
+    setSelectionArmed(true);
+    setSelectionMode(true);
+    setSelectedIds(new Set());
+  }, []);
 
   const toggleSelect = useCallback((entry) => {
     setSelectedIds((prev) => {
@@ -1437,6 +1484,7 @@ export default function DiaryScreen({ navigation, route }) {
   }, []);
 
   const exitSelection = useCallback(() => {
+    setSelectionArmed(false);
     setSelectionMode(false);
     setSelectedIds(new Set());
   }, []);
@@ -1576,10 +1624,7 @@ export default function DiaryScreen({ navigation, route }) {
   // "Save as meal": snapshot the selected entries into a reusable saved
   // meal. Capture the items now (before the name prompt) so exiting
   // selection mid-prompt can't lose them.
-  const openSaveMeal = useCallback(() => {
-    const sel = selectedEntries();
-    if (sel.length === 0) return;
-    const items = sel.map((e) => ({
+  const mealItemsOf = (sel) => sel.map((e) => ({
       foodRef: e.food_ref,
       name: friendlyFoodName(e),
       quantityG: e.quantity_g,
@@ -1589,9 +1634,20 @@ export default function DiaryScreen({ navigation, route }) {
       fatG: e.fat_g,
       fibreG: e.fibre_g ?? null,
     }));
-    setSaveMealItems(items);
+  const openSaveMeal = useCallback(() => {
+    const sel = selectedEntries();
+    if (sel.length === 0) return;
+    setSaveMealItems(mealItemsOf(sel));
     setSaveMealName('');
   }, [selectedEntries]);
+  // F2-6 (N-010): "Save as a meal" from a meal's own menu: that meal's foods, through the same sheet and writer.
+  const openSaveMealForSlot = useCallback((slotKey) => {
+    const sel = (entriesBySlot[slotKey] ?? []).filter((e) => !e.is_planned);
+    if (sel.length < 2) return;
+    setSaveMealItems(mealItemsOf(sel));
+    setSaveMealName('');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entriesBySlot]);
 
   const submitSaveMeal = useCallback(async () => {
     const name = saveMealName.trim();
@@ -1815,8 +1871,20 @@ export default function DiaryScreen({ navigation, route }) {
         return;
       }
       try {
-        if (!(await confirmItemsBeforeLogging(userId, srcEntries, mealPlanExcludeTags))) return;
-        const { ids, skipped } = await copyEntriesToDate(userId, srcEntries, selectedDate);
+        // Usability round one (F2-1, N-004, 2026-12-20): the whole-day copy never doubles a food. A food already
+        // eaten in the same meal on the day in view (the per-meal chip's food_ref rule) is left out and counted.
+        const here = (await getFoodEntriesForDay(userId, selectedDate).catch(() => null)) ?? viewEntries;
+        const haveHere = new Set((here ?? []).filter((e) => !e.is_planned)
+          .map((e) => `${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`));
+        const isDuplicate = (e) => !e.is_planned && haveHere.has(`${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`);
+        const fresh = srcEntries.filter((e) => !isDuplicate(e));
+        const already = srcEntries.filter((e) => !e.is_planned).length - fresh.filter((e) => !e.is_planned).length;
+        if (fresh.filter((e) => !e.is_planned).length === 0 && already > 0) {
+          toast.show('Everything from that day is already logged.', { variant: 'info' });
+          return;
+        }
+        if (!(await confirmItemsBeforeLogging(userId, fresh, mealPlanExcludeTags))) return;
+        const { ids, skipped } = await copyEntriesToDate(userId, fresh, selectedDate);
         await load();
         if (ids.length === 0) {
           if (skipped > 0) {
@@ -1832,8 +1900,9 @@ export default function DiaryScreen({ navigation, route }) {
         // D88: one word for one thing. These rows are "entries" when deleted and
         // added, so they are entries here too.
         trackEntriesMoved('copy', ids.length);
-        const left = skipped > 0 ? ` ${skipped} could not be copied.` : '';
-        toast.show(`Copied ${ids.length} ${plural(ids.length, 'entry', 'entries')}.${left}`, {
+        const left = (skipped > 0 ? ` ${skipped} could not be copied.` : '')
+          + (already > 0 ? ` ${already} ${already === 1 ? 'was' : 'were'} already logged.` : '');
+        toast.show(`Copied ${ids.length} ${plural(ids.length, 'food', 'foods')}.${left}`, {
           variant: 'undo',
           action: {
             label: 'Undo',
@@ -1850,7 +1919,7 @@ export default function DiaryScreen({ navigation, route }) {
     } finally {
       copyingRef.current = false;
     }
-  }, [userId, selectedDate, load, toast, mealPlanExcludeTags]);
+  }, [userId, selectedDate, load, toast, mealPlanExcludeTags, viewEntries, mealsPerDay]);
 
   // "Copy a previous day" picker (food audit F-3): open a list of recent days
   // with food logged, before the day in view, newest first (so the day before
@@ -1877,9 +1946,14 @@ export default function DiaryScreen({ navigation, route }) {
   // The chips under "Log food" (owner standard 2026-12-19). Copy yesterday keeps the rule the old
   // empty-day button had (yesterday has eaten food, not a future day, not while selecting) and now also
   // shows on today when it already has entries; on any other day it shows only while the day is empty.
+  // F2-1: on a started day the door stays only while yesterday holds a food (by meal and food_ref) the day lacks.
+  const haveToday = new Set(viewEntries.filter((e) => !e.is_planned).map((e) => `${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`));
+  const yesterdayHasMissing = (yesterdayEntries ?? []).some((e) => !e.is_planned
+    && !haveToday.has(`${foldedMealSlot(e.meal_slot, mealsPerDay)}|${e.food_ref}`));
   const showCopyYesterday = !selectionMode && !isFutureDay
-    && Object.keys(yesterdaySlotEntries).length > 0
+    && Object.keys(yesterdaySlotEntries).length > 0 && yesterdayHasMissing
     && (isViewingToday || entries.length === 0);
+  const dayHasEaten = viewEntries.some((e) => !e.is_planned);
   const showDayChips = loaded && !selectionMode;
   const stackActions = useStackAtLargeText();
   const dateHeading = isViewingToday ? 'Today' : friendlyDate(selectedDate);
@@ -1946,6 +2020,31 @@ export default function DiaryScreen({ navigation, route }) {
             a row near the foot of the page with "Nutrition targets", as in the
             approved Diary frame; same destination (FoodInsights) and spoken label. */}
         <ScreenHeader title="Nutrition" />
+
+        {/* F2-8 (N-031): the one allergy and diet question, above everything else on the tab (it takes the slot first, and
+            nothing else here is a prompt at the top, so only one shows). */}
+        {dietaryPromptVisible ? (
+          <PromptCard
+            style={styles.dietaryCard}
+            title="Any allergies or foods you avoid?"
+            line="Set them once and Volyume flags matching foods in search, scans and meal plans."
+            actionLabel="Set dietary needs"
+            actionKind="button"
+            actionAccessibilityLabel="Set dietary needs"
+            accessibilityLabel="Any allergies or foods you avoid? Set them once and Volyume flags matching foods in search, scans and meal plans."
+            // Not marked as asked here: the card hides itself once a need is saved, and returns if they leave with none.
+            onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'SettingsDietary')}
+            secondaryLabel="None"
+            secondaryAccessibilityLabel="None, I have no allergies or foods to avoid"
+            onSecondary={() => markDietaryAsked('none')}
+            onDismiss={() => markDietaryAsked('later')}
+            dismissLabel="Not now"
+            testID="diary-dietary-prompt"
+            actionTestID="diary-dietary-set"
+            secondaryTestID="diary-dietary-none"
+            dismissTestID="diary-dietary-dismiss"
+          />
+        ) : null}
 
         {/* Founder decision 2026-10-20 ("Open the diary"): a person who has not
             set coaching up logs food and sees the day's totals; Meal plans and
@@ -2017,6 +2116,16 @@ export default function DiaryScreen({ navigation, route }) {
               dayTypeLabel={coachingSetUp ? dayTypeChip : null}
               onOpenBreakdown={viewEntries.length ? () => setBreakdownVisible(true) : undefined}
               footer={summaryFooter}
+              // F2-5: the card's last row, only when targets are set and the figures are shown (the panel itself
+              // also draws nothing here in its withheld and totals-only forms).
+              lastRow={coachingSetUp && effectiveTargets && !figuresWithheld ? (
+                <NavRow
+                  inPanel
+                  label="Find foods that fit what is left"
+                  accessibilityLabel="Find foods that fit what is left of today"
+                  onPress={() => navigation.navigate('FoodSearch', { mealSlot: fitMealSlot, entryDate: selectedDate, initialTab: 'suggested' })}
+                />
+              ) : null}
               withheld={figuresWithheld}
             />
           ) : null}
@@ -2096,12 +2205,15 @@ export default function DiaryScreen({ navigation, route }) {
               {showCopyYesterday ? (
                 <View style={stackActions ? styles.actionCellStacked : styles.actionCell}>
                   <Button
-                    title="Copy yesterday"
+                    // F2-1: on a day that already has food the same door adds only what is not there yet.
+                    title={dayHasEaten ? 'Add the rest of yesterday' : 'Copy yesterday'}
                     icon="copy-outline"
                     variant="secondary"
                     size="sm"
                     onPress={() => copyFromDate(shiftDate(selectedDate, -1))}
-                    accessibilityLabel="Copy everything you ate yesterday into this day"
+                    accessibilityLabel={dayHasEaten
+                      ? "Add the foods you ate yesterday that are not in this day yet"
+                      : "Copy everything you ate yesterday into this day"}
                     testID="diary-copy-yesterday"
                   />
                 </View>
@@ -2177,7 +2289,7 @@ export default function DiaryScreen({ navigation, route }) {
                     slot={slot}
                     first={i === 0 && !(plannedCount > 0 && !selectionMode)}
                     entries={entriesBySlot[slot.key] ?? []}
-                    usuals={(entriesBySlot[slot.key]?.length) ? null : (slotUsuals[slot.key] ?? null)}
+                    usuals={slotUsuals[slot.key] ?? null}
                     onLogUsual={(food) => onLogUsual(food, slot.key)}
                     onEditUsual={(food) => onEditUsual(food, slot.key)}
                     /* D138 item 2: only on an empty meal, and only when
@@ -2197,6 +2309,14 @@ export default function DiaryScreen({ navigation, route }) {
                     selectedIds={selectedIds}
                     onLongPressEntry={enterSelection}
                     onToggleSelect={toggleSelect}
+                    // F2-6 (N-010, N-014): the meal's "..." menu, drawn by MealSection only for a meal of 2 or more eaten foods.
+                    onOpenMenu={() => mealMenuRef.current?.open({
+                      title: slot.label,
+                      items: [
+                        { icon: 'bookmark-outline', label: 'Save as a meal', onPress: () => openSaveMealForSlot(slot.key) },
+                        { icon: 'checkmark-circle-outline', label: 'Select foods', onPress: () => enterSelectionEmpty() },
+                      ],
+                    })}
                     // readOnly is a MealSection prop outside this screen's
                     // lane; Volyume is fully free, so it is always false.
                     readOnly={false}
@@ -2315,7 +2435,8 @@ export default function DiaryScreen({ navigation, route }) {
             both offers sit on the house Card. */}
         {/* Design audit 2026-12-19 (#15): both offers are the one dismissible prompt card (PromptCard): the panel's
             16 inset (they were 12, with their buttons 12 in), the action word, and "Not now" as the card's cross. */}
-        {mealReminderOfferVisible ? (
+        {/* F2-8: one prompt at a time; the dietary question (safety) takes the slot first. */}
+        {dietaryPromptVisible ? null : mealReminderOfferVisible ? (
           <PromptCard
             style={styles.offCard}
             title="Want a nudge to log?"
@@ -2420,7 +2541,7 @@ export default function DiaryScreen({ navigation, route }) {
             <Press onPress={() => { haptics.selection(); exitSelection(); }} style={styles.selCancel} label="Cancel selection">
               <Icon name="close" role="control" />
             </Press>
-            <Type role="labelStrong">{selectedIds.size} selected</Type>
+            <Type role="labelStrong">{selectedIds.size === 0 ? 'Tap foods to select them' : `${selectedIds.size} selected`}</Type>
           </View>
           <View style={styles.selActions}>
             <Press onPress={() => { haptics.selection(); setMovePickerVisible(true); }} style={styles.selAction} label="Move to another meal">
@@ -2474,7 +2595,9 @@ export default function DiaryScreen({ navigation, route }) {
         onClose={() => setDiaryToolsOpen(false)}
         onCopyFromDay={() => { setDiaryToolsOpen(false); openCopyPicker(); }}
         onMeals={() => { setDiaryToolsOpen(false); setMealsSheetOpen(true); }}
+        onSelectFoods={viewEntries.length > 0 ? () => { setDiaryToolsOpen(false); enterSelectionEmpty(); } : undefined}
       />
+      <PeekMenu ref={mealMenuRef} />
 
       <MealsSheet
         visible={mealsSheetOpen}
@@ -2590,6 +2713,7 @@ const styles = StyleSheet.create({
   section: { marginTop: redesignTokens.space.sectionGap, gap: redesignTokens.space.headingGap },
   plannedLineRow: { paddingVertical: redesignTokens.space.sm },
   // The prompt card owns the surface, radius and inset (design audit 2026-12-19, #15); this is its place on the page.
+  dietaryCard: { marginBottom: redesignTokens.space.lg },
   offCard: {
     marginTop: redesignTokens.space.sectionGap,
     marginBottom: redesignTokens.space.lg,

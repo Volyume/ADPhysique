@@ -29,7 +29,7 @@ import { NavRow, NavGroup } from '../components/NavRow';
 import DietaryPreferencesEditor from '../components/food/DietaryPreferencesEditor';
 import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
-import Page, { Divider } from '../components/Page';
+import Page, { Divider, usePageSide } from '../components/Page';
 import Press from '../components/Press';
 import { AttentionLine, SkeletonPage } from '../components/States';
 import { SettingRow } from '../components/SettingsPrimitives';
@@ -81,6 +81,8 @@ import { buildGroceryList, formatGroceryListForShare, GROCERY_REPEAT_DAYS } from
 import { getMealAdditions, filterAdditionsForProfile, ADDITIONS_INTRO } from '../lib/food/mealAdditions';
 import { formatNumber, formatEnergy, energyUnitLabel } from '../lib/format';
 import { logError } from '../lib/errorLog';
+import useSafetyState from '../hooks/useSafetyState';
+import { withholdsFiguresWiderChain } from '../lib/safetyState';
 import FeatureSeen from '../components/FeatureSeen';
 import { trackNow } from '../lib/telemetry/growth';
 import { plural } from '../lib/displayFormat';
@@ -357,6 +359,10 @@ export default function MealPlanScreen({ navigation, route }) {
   const addMealPlanExcludedFood = useAppStore((s) => s.addMealPlanExcludedFood);
   const setMealPlanPrefs = useAppStore((s) => s.setMealPlanPrefs);
   const toast = useToast();
+  // F2-7 (usability round one): the pinned footer names the day total only when the figures are shown. The same
+  // wider chain the Diary uses (calm, a positive SCOFF score, an open flag, a failed or unknown read) withholds it.
+  const figuresWithheld = withholdsFiguresWiderChain(useSafetyState());
+  const pageSide = usePageSide();
   // Live theme (src/hooks/useTheme.js): the safe-area background and the icon tints.
   const t = useTheme();
   // D2 #15: cap the swap / grocery lists so a long list does not clip on small
@@ -1397,6 +1403,8 @@ export default function MealPlanScreen({ navigation, route }) {
                     else if (v === 'cooked' && !dayAllCooked) handleSetDayWeightState('cooked');
                   }}
                 />
+                {/* F2-7 (N-015): one plain line on what the switch changes. */}
+                <T role="sub" tone="muted">Raw weighs food before cooking. Cooked weighs it on the plate.</T>
               </View>
             ) : null}
 
@@ -1645,11 +1653,7 @@ export default function MealPlanScreen({ navigation, route }) {
                   ? `Adds the meals that are still empty on ${todayWord}. Food you have logged stays, and planned meals already there are replaced.`
                   : 'Adds the week from the date shown, into meals that are still empty. Food you have logged stays, and you can choose to replace planned meals.'}
               </T>
-              {isDayPlan ? (
-                <PrimaryButton label="Add this day" onPress={handleLogDay} loading={busy} />
-              ) : (
-                <PrimaryButton label="Add this week" onPress={handleLogWeek} loading={busy} />
-              )}
+              {/* F2-7 (N-015): the one primary (Add this day / Add this week) is the pinned footer below the page. */}
               {/* Design round 2 (2026-12-19, W-015/R1): the four quiet doors are the rows of this panel, not bold words in a line. */}
               <View style={styles.quietActions}>
                 <NavRow first inPanel label="Refresh meals" onPress={busy ? undefined : handleRegenerate} accessibilityLabel="Refresh meals" />
@@ -1668,6 +1672,26 @@ export default function MealPlanScreen({ navigation, route }) {
           </View>
         </Page>
       )}
+
+      {/* F2-7 (N-015, 2026-12-20): the one primary is pinned under the page, the app's pinned-primary pattern
+          (RecipeBuilderScreen): always in reach however long the review is. The day's label carries its total when
+          the figures are not withheld. */}
+      {!loading && !loadError && plan ? (
+        <View style={[styles.footer, { paddingHorizontal: pageSide, backgroundColor: t.colors.background }]}>
+          <Button
+            variant="primary"
+            title={isDayPlan
+              ? (!figuresWithheld && day ? `Add this day \u00b7 ${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}` : 'Add this day')
+              : 'Add this week'}
+            onPress={isDayPlan ? handleLogDay : handleLogWeek}
+            loading={busy}
+            accessibilityLabel={isDayPlan
+              ? (!figuresWithheld && day ? `Add this day, ${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}` : 'Add this day')
+              : 'Add this week'}
+            testID="meal-plan-add"
+          />
+        </View>
+      ) : null}
 
       {/* Meal-swap sheet: the closest replacement first and marked, then
           the generous style-diverse pool, all in a scrollable list. Tapping a
@@ -2034,6 +2058,8 @@ const styles = StyleSheet.create({
   weightRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
   // Round 2 (M-002): the day's "Show weights" label sits above its chips, so the chips keep the whole row at large text.
   weightRowDay: { flexDirection: 'column', alignItems: 'stretch' },
+  // F2-7: the pinned primary under the page.
+  footer: { paddingTop: S.md, paddingBottom: S.md },
   weightLabel: { flexBasis: '100%' },
   // The two per-ingredient chips and the day-wide chips share one width, so Raw and Cooked sit even.
   weightChip: { minWidth: 96, justifyContent: 'center' },

@@ -113,7 +113,29 @@ describe('ScanLabelScreen capture failure (R18)', () => {
     NetInfo.fetch.mockRejectedValueOnce(new Error('netinfo down'));
     const tree = await mount({ prefillBarcode: '5000000000017' });
     expect(logError).toHaveBeenCalledWith('ScanLabel.netInfo', expect.any(Error));
-    expect(JSON.stringify(tree.toJSON())).toContain('Not in the food library yet');
+    expect(JSON.stringify(tree.toJSON())).toContain('We could not find that barcode.'); // Re-pinned 2026-12-20: usability round one (F2-3)
+  });
+});
+
+describe('a barcode that is not found is not a dead end (F2-3, N-007)', () => {
+  const buttons = (tree) => tree.root.findAll((n) => typeof n.props?.title === 'string' && typeof n.props?.onPress === 'function');
+  // The sheet's own buttons: those from "Scan the label" on (the camera's links behind the scrim come first).
+  const titles = (tree) => {
+    const all = buttons(tree).map((n) => n.props.title);
+    return all.slice(all.indexOf('Scan the label'));
+  };
+
+  test('says it plainly first, then offers Scan the label, Search by name, Type it in, in that order', async () => {
+    const tree = await mount({ prefillBarcode: '5000000000017', mealSlot: 'lunch', entryDate: '2026-10-16' });
+    expect(JSON.stringify(tree.toJSON())).toContain('We could not find that barcode.');
+    expect(titles(tree)).toEqual(['Scan the label', 'Search by name', 'Type it in']);
+  });
+
+  test('"Search by name" opens food search focused, for the same meal and date', async () => {
+    const tree = await mount({ prefillBarcode: '5000000000017', mealSlot: 'lunch', entryDate: '2026-10-16' });
+    const btn = buttons(tree).find((n) => n.props.title === 'Search by name');
+    await act(async () => { btn.props.onPress(); });
+    expect(nav.replace).toHaveBeenCalledWith('FoodSearch', { mealSlot: 'lunch', entryDate: '2026-10-16', focusSearch: true });
   });
 });
 

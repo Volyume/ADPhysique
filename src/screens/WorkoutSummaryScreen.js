@@ -52,6 +52,7 @@ import { selection as hapticSelection, prAchieved as hapticMilestone } from '../
 import { MilestoneBurst } from '../components/PRCelebration';
 import ProgressPhotoPrompt from '../components/ProgressPhotoPrompt';
 import { resolveSummaryPromptSlot } from '../lib/summaryPromptSlot';
+import { sessionPerformanceGrade } from '../lib/livePrescription';
 import { calculateWeeklyVolume, calculateExcludedWeeklyVolume, VOLUME_LANDMARKS, runAdaptiveEngine, muscleDisplayName } from '../lib/algorithms';
 import { getEffectiveLandmarks, getPlanRoles } from '../lib/effectiveLandmarks';
 import { getVolumeInsight, getVolumeWhy } from '../lib/volumeInsightCopy';
@@ -927,6 +928,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     // Map feedback to adaptive engine scales per muscle, then run adaptive engine
     // soreness24hBefore: 1=fresh→2, 2=mild→3, 3=sore→4 (now sourced pre-workout)
     // sessionDifficulty: 1=veryEasy→1(exceeded), 2=easy→1, 3=moderate→2(met), 4=hard→3(struggled), 5=brutal→4(failed)
+    // (in a 1-rep-in-reserve week: hard→2(met), brutal→3(struggled); see sessionPerformanceGrade)
     // overallPump: 1=none→1, 2=mild→2, 3=good→4
     // jointDiscomfort: 0=none→0, 1=slight→1, 2=moderate→2, 3=significant→3
     // Campaign 1 review blocker 1: unanswered maps to NULL, never to a
@@ -934,8 +936,12 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     const soreness = preWorkoutReadiness.soreness24hBefore == null
       ? null
       : ([0, 2, 3, 4][preWorkoutReadiness.soreness24hBefore - 1] ?? null);
+    // T6 (elite coaching standards round one): in a block week that asks for one
+    // rep in reserve or closer, an honest "Hard" is the prescribed effort, so the
+    // derived grade comes from sessionPerformanceGrade (Hard = met, Brutal =
+    // struggled there; unchanged in every other week). The stored rating is not touched.
     const performance = realFieldsRef.current.has('sessionDifficulty')
-      ? ([0, 1, 1, 2, 3, 4][feedback.sessionDifficulty] ?? null)
+      ? sessionPerformanceGrade(feedback.sessionDifficulty, mesoWeek?.rirTarget ?? null, !!mesoWeek?.isDeload)
       : null;
     const pump = realFieldsRef.current.has('overallPump')
       ? ([1, 1, 2, 4][feedback.overallPump - 1] ?? null)
@@ -965,7 +971,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     const decisions = runAdaptiveEngine(muscleFeedback);
     setAdaptiveDecisions(decisions);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feedback, weeklyVolume, preWorkoutReadiness, feedbackTouched]);
+  }, [feedback, weeklyVolume, preWorkoutReadiness, feedbackTouched, mesoWeek]);
 
   useEffect(() => {
     if (!workoutId || readOnly) return;

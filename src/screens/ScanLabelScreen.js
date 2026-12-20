@@ -292,6 +292,13 @@ export default function ScanLabelScreen({ navigation, route }) {
     setStep('front');
   };
 
+  // Usability round one (F2-3, N-007, 2026-12-20): a barcode that is not found is not a dead end. "Search by name"
+  // opens food search with the keyboard up for the same meal and date. FoodSearch has no barcode-linking parameter,
+  // so the barcode is not carried (only "Scan the label" and "Type it in" save it); this only searches.
+  const gotoSearchByName = () => {
+    navigation.replace('FoodSearch', { mealSlot, entryDate, focusSearch: true });
+  };
+
   const gotoManual = () => {
     navigation.replace('AddCustomFood', {
       mealSlot, entryDate, prefillBarcode, prefillName: productName || undefined,
@@ -443,7 +450,13 @@ export default function ScanLabelScreen({ navigation, route }) {
               </View>
             </>
           ) : (
-            <CameraActions actions={[{ key: 'type', title: 'Type it in', onPress: gotoManual }]} />
+            <CameraActions
+              actions={[
+                // F2-3: with no label reading on this phone the arrival sheet is not shown, so a miss offers the search here.
+                prefillBarcode ? { key: 'search', title: 'Search by name', accessibilityLabel: 'Search for this food by name', onPress: gotoSearchByName } : null,
+                { key: 'type', title: 'Type it in', onPress: gotoManual },
+              ]}
+            />
           )}
         </View>
       </View>
@@ -454,15 +467,16 @@ export default function ScanLabelScreen({ navigation, route }) {
           <View style={[styles.choiceScrim, { backgroundColor: t.colors.scrim }]} />
           <View style={[styles.choiceCard, { backgroundColor: t.colors.background }]}>
             <Type role="sheetTitle" accessibilityRole="header">
-              {offline ? 'The full food library could not be checked' : 'Not in the food library yet'}
+              {offline ? 'The full food library could not be checked' : 'We could not find that barcode.'}
             </Type>
             <Type role="sub" tone="muted">
               {offline
                 ? "You're offline, so only the on-device list was checked. Label scanning still works offline. Whatever you save is kept on this phone."
-                : "Fix it once and it's yours. Scan the label, about 30 seconds, or type it in. The barcode is saved either way, so next time it scans instantly."}
+                : 'Scan the label, about 30 seconds, and the barcode is saved so next time it scans instantly. Or search for it by name.'}
             </Type>
             {/* sweep-allow competing-primary: the arrival sheet's one main action; the permission button is on a different branch of this screen and is never shown with it */}
             <Button title="Scan the label" onPress={() => setArrivalChoice(false)} />
+            <Button title="Search by name" variant="tertiary" size="sm" fullWidth={false} onPress={gotoSearchByName} style={styles.choiceLink} accessibilityLabel="Search for this food by name" />
             <Button title="Type it in" variant="tertiary" size="sm" fullWidth={false} onPress={gotoManual} style={styles.choiceLink} />
           </View>
         </View>

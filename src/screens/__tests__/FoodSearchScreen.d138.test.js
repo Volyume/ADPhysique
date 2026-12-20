@@ -204,7 +204,9 @@ describe('F-269: the search box is focused on open whatever recents hold; choosi
     expect(input.props.autoFocus).toBe(true);
   });
 
-  test('a populated recents list also opens with the search box focused', async () => {
+  // Re-pinned 2026-12-20: usability round one (N-001) re-rules LOC-865 "focused on open, always": with FEWER than 3
+  // recents at the opened meal there is little to tap, so the box still opens focused (3 or more: see ux3f1 suite).
+  test('a short recents list (fewer than 3) still opens with the search box focused', async () => {
     mockGetSlotRecents.mockResolvedValue([{ food_ref: 'off:a', last_quantity_g: 100 }]);
     mockResolveSlotRecentRefs.mockImplementation((userId, refs) => Promise.resolve(new Map(refs.map((r) => [
       r, { food_ref: r, name: 'Chicken', kcal_100g: 100 },

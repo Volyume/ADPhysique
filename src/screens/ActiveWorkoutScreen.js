@@ -3248,7 +3248,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
               : await getWeek1SetsForExercise(currentWeek.mesocycleId, exercise.id);
             if (cancelled) return;
             if (week1Sets.length > 0) {
-              // First-half prescription: the weight used last time, 50% reps
+              // First-half prescription: the weight used last time, reps down by about three (T2, deloadRepsFor), fewer sets from the plan
               const deloadTargets = generateDeloadPrescription(week1Sets, true);
               if (deloadTargets.length > 0) {
                 localDeloadTargets = deloadTargets.map(t => ({ weight: t.weight, reps: t.reps }));

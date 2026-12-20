@@ -60,14 +60,15 @@ describe('item 22: "Higher-calorie day" has its own icon', () => {
 
 describe('item 23: the reminder offer is gated by the lib and drawn last', () => {
   test('it renders only on mealReminderOfferVisible, which is set from the lib gate with both reads failing closed', () => {
-    expect(DIARY).toMatch(/\{mealReminderOfferVisible \? \(/);
+    // Re-pinned 2026-12-20: usability round one (F2-8): the dietary question takes the slot first.
+    expect(DIARY).toMatch(/\{dietaryPromptVisible \? null : mealReminderOfferVisible \? \(/);
     expect(DIARY).toMatch(/setMealReminderOfferVisible\(resolveMealReminderOfferEligible\(\{/);
     expect(DIARY).toMatch(/calmMode: wellbeingRaw === 'read_failed' \|\| isCalm\(wellbeing\)/);
     expect(DIARY).toMatch(/edFlagOpen: !!edFlagOpen/);
   });
 
   test('the offer sits after the tools and nothing follows it inside the scroll', () => {
-    const offer = DIARY.indexOf('{mealReminderOfferVisible ? (');
+    const offer = DIARY.indexOf('{dietaryPromptVisible ? null : mealReminderOfferVisible ? (');
     expect(offer).toBeGreaterThan(DIARY.indexOf('title="Higher-calorie day"'));
     const afterOffer = DIARY.slice(offer);
     const scrollEnd = afterOffer.indexOf('</ScrollView>');
@@ -85,7 +86,9 @@ describe('items 24 and 25: one offline design, one meal naming, one modal', () =
   });
 
   test('the header names the meal through slotName (mealSlotLabel over foldedMealSlot) and never a fixed "Meal 2"', () => {
-    expect(SEARCH).toMatch(/`Add to \$\{slotName\(mealSlot\)\}`/);
+    // Re-pinned 2026-12-20: usability round one (N-002): the name is the header control's label, not words in the title.
+    expect(SEARCH).toMatch(/<Type role="label" tone="ink">\{slotName\(mealSlot\)\}<\/Type>/);
+    expect(SEARCH).toMatch(/`Adding to \$\{slotName\(mealSlot\)\}\. Change meal`/);
     expect(SEARCH).toMatch(/const slotName = useCallback\(\(key\) => mealSlotLabel\(foldedMealSlot\(key, prefMeals\)\)/);
     expect(SEARCH).not.toMatch(/Add to Meal \d/);
     expect(SEARCH).not.toMatch(/Add to Lunch/);

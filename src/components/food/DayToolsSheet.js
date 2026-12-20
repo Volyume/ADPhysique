@@ -10,7 +10,7 @@
  * targets are not here any more, because each has a home on the screen
  * already (the header's Trends door; the calorie card's target) and a screen
  * has one door to a place. The caller owns every action; this sheet only
- * lays the doors out.
+ * lays the doors out. F2-6 (usability round one, 2026-12-20): a third row, "Select foods", when the day has foods.
  */
 import { StyleSheet } from 'react-native';
 import BottomSheet from '../BottomSheet';
@@ -19,7 +19,7 @@ import { NavRow, NavGroup } from '../NavRow';
 import { spacing } from '../../styles/theme';
 
 export default function DayToolsSheet({
-  visible, onClose, onCopyFromDay, onMeals,
+  visible, onClose, onCopyFromDay, onMeals, onSelectFoods,
 }) {
   return (
     <BottomSheet
@@ -42,6 +42,16 @@ export default function DayToolsSheet({
           sub="How many meals your diary shows, and their names."
           onPress={onMeals}
         />
+        {/* Usability round one (F2-6, N-014, 2026-12-20): the way into the selection mode a hold on a food row opens
+            (move, copy to today, save as a meal, delete). The hold stays. Absent when the day has nothing to select. */}
+        {typeof onSelectFoods === 'function' ? (
+          <NavRow
+            icon="checkmark-circle-outline"
+            label="Select foods"
+            sub="Move, copy, save as a meal or delete several at once."
+            onPress={onSelectFoods}
+          />
+        ) : null}
       </NavGroup>
     </BottomSheet>
   );

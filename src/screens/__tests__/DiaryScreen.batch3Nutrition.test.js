@@ -259,6 +259,9 @@ const OPEN_TARGETS = { screen: 'NutritionTargets', initial: false };
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
+  // Usability round one (F2-8): the one-time dietary question sits at the top of the tab until answered; every suite
+  // below tests the page without it, and its own describe clears this marker.
+  await AsyncStorage.setItem('@volyume_dietary_asked_u1', 'later');
   setMealLabelOverrides({});
   mockGetFoodEntriesForDay.mockImplementation(() => Promise.resolve([]));
   mockGetNutritionTargets.mockResolvedValue(targets);
@@ -570,8 +573,12 @@ describe('Copy yesterday (F-279)', () => {
   });
 
   test('it is offered on today even once today has entries, but not on another day that has entries, nor when yesterday has none', async () => {
-    dayWith({ [TODAY]: [entry({ id: 't1' })], [YDAY]: [yEntry('y1', 'meal_1', 'global:oats')] });
-    expect(byLabel(await mountDiary(), 'Copy everything you ate yesterday into this day')).toHaveLength(1);
+    // Re-pinned 2026-12-20: usability round one (F2-1): on a started day the door is "Add the rest of yesterday" and
+    // stays only while yesterday holds a food (by meal) that today lacks.
+    dayWith({ [TODAY]: [entry({ id: 't1' })], [YDAY]: [yEntry('y1', 'meal_1', 'global:rice')] });
+    const started = await mountDiary();
+    expect(byLabel(started, 'Add the foods you ate yesterday that are not in this day yet')).toHaveLength(1);
+    expect(textOf(started)).toContain('Add the rest of yesterday');
     dayWith({ [TODAY]: [], [YDAY]: [] });
     expect(byLabel(await mountDiary(), 'Copy everything you ate yesterday into this day')).toHaveLength(0);
   });
@@ -605,6 +612,38 @@ describe('Copy yesterday (F-279)', () => {
     await act(async () => { again.props.onPress(); });
     await flush();
     expect(logFoodEntries).toHaveBeenCalledTimes(2);
+  });
+
+  test('F2-1: on a started day, "Add the rest of yesterday" writes only the foods not already in the same meal and says what it skipped', async () => {
+    dayWith({
+      [TODAY]: [entry({ id: 't1', meal_slot: 'meal_1', food_ref: 'global:oats' })],
+      [YDAY]: [
+        yEntry('y1', 'meal_1', 'global:oats'), yEntry('y2', 'meal_1', 'global:rice'),
+        yEntry('y3', 'meal_2', 'global:oats'),
+      ],
+    });
+    const tree = await mountDiary();
+    const door = byLabel(tree, 'Add the foods you ate yesterday that are not in this day yet');
+    expect(door).toHaveLength(1);
+    await act(async () => { door[0].props.onPress(); });
+    await flush();
+    expect(logFoodEntries).toHaveBeenCalledTimes(1);
+    const written = logFoodEntries.mock.calls[0][1];
+    // oats in Meal 1 is skipped; rice in Meal 1 and oats in Meal 2 (a different meal) are written.
+    expect(written.map((w) => `${w.mealSlot}|${w.foodRef}`).sort()).toEqual(['meal_1|global:rice', 'meal_2|global:oats']);
+    const [message, options] = mockToastShow.mock.calls.at(-1);
+    expect(message).toBe('Copied 2 foods. 1 was already logged.');
+    expect(options.variant).toBe('undo');
+  });
+
+  test('F2-1: when every food of yesterday is already there, the door is gone, and the toast of a direct copy writes nothing', async () => {
+    dayWith({
+      [TODAY]: [entry({ id: 't1', meal_slot: 'meal_1', food_ref: 'global:oats' })],
+      [YDAY]: [yEntry('y1', 'meal_1', 'global:oats')],
+    });
+    const tree = await mountDiary();
+    expect(byLabel(tree, 'Add the foods you ate yesterday that are not in this day yet')).toHaveLength(0);
+    expect(logFoodEntries).not.toHaveBeenCalled();
   });
 
   test('the per-meal chip stays while yesterday\'s meal has a food today\'s does not, and copies only those foods', async () => {
@@ -756,12 +795,12 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
     expect(SRC).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'CoachOutput', \{ weekStart: latestCoachOutput\.weekStart \}\)/);
   });
 
-  test('one offer: the reminder offer first, else the barcode offer, in one conditional after the tools', () => {
+  test('one offer: the reminder offer first, else the barcode offer, in one conditional after the tools (Re-pinned 2026-12-20: usability round one, the dietary question takes the slot first)', () => {
     expect(SRC).toMatch(
       // RE-POINTED (design audit 2026-12-19, #15): each offer is the one prompt card.
-      /\{mealReminderOfferVisible \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : showOffCard && selectedDate === isoDate\(new Date\(\)\) \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : null\}/,
+      /\{dietaryPromptVisible \? null : mealReminderOfferVisible \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : showOffCard && selectedDate === isoDate\(new Date\(\)\) \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : null\}/,
     );
-    expect(SRC.indexOf('title="Higher-calorie day"')).toBeLessThan(SRC.indexOf('{mealReminderOfferVisible ? ('));
+    expect(SRC.indexOf('title="Higher-calorie day"')).toBeLessThan(SRC.indexOf('mealReminderOfferVisible ? (\n          <PromptCard'));
     // The reminder offer's gate is the lib's, with both safety reads failing closed (untouched).
     expect(SRC).toMatch(/calmMode: wellbeingRaw === 'read_failed' \|\| isCalm\(wellbeing\)/);
     expect(SRC).toMatch(/edFlagOpen: !!edFlagOpen/);
@@ -780,6 +819,152 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
 
 // LOC-945: written to fail on the suite as it was, where nothing was unmounted. By the time this test runs, the
 // ones above have each mounted at least one Diary; none of them may still be mounted.
+// Usability round one (F2-8, N-031, 2026-12-20): the dietary question, once, at the top of the Nutrition tab.
+describe('the dietary question at the top of the Nutrition tab (F2-8)', () => {
+  const find = (tree, id) => tree.root.findAll((n) => n.props?.testID === id && typeof n.props?.onPress === 'function');
+
+  beforeEach(async () => { await AsyncStorage.removeItem('@volyume_dietary_asked_u1'); });
+
+  test('shows first, with the ruled words, when nothing is set; "Set dietary needs" opens Dietary needs', async () => {
+    const tree = await mountDiary();
+    const text = textOf(tree);
+    expect(text).toContain('Any allergies or foods you avoid?');
+    expect(text).toContain('Set them once and Volyume flags matching foods in search, scans and meal plans.');
+    // It sits above the day pager (the first thing on the tab after the title).
+    expect(text.indexOf('Any allergies or foods you avoid?')).toBeLessThan(text.indexOf('Today'));
+    const set = find(tree, 'diary-dietary-set');
+    expect(set.length).toBeGreaterThan(0);
+    await act(async () => { set[0].props.onPress(); });
+    expect(mockParentNavigate).toHaveBeenCalledWith('ProfileTab', expect.objectContaining({ screen: 'SettingsDietary' }));
+    // Leaving for the screen does not count as an answer: nothing was saved, so it is still asked.
+    expect(await AsyncStorage.getItem('@volyume_dietary_asked_u1')).toBeNull();
+  });
+
+  test('"None" records the answer and the card never shows again, on a fresh mount too', async () => {
+    const tree = await mountDiary();
+    await act(async () => { find(tree, 'diary-dietary-none')[0].props.onPress(); });
+    expect(textOf(tree)).not.toContain('Any allergies or foods you avoid?');
+    expect(await AsyncStorage.getItem('@volyume_dietary_asked_u1')).toBe('none');
+    const again = await mountDiary();
+    expect(textOf(again)).not.toContain('Any allergies or foods you avoid?');
+  });
+
+  test('the cross puts it away for good', async () => {
+    const tree = await mountDiary();
+    await act(async () => { find(tree, 'diary-dietary-dismiss')[0].props.onPress(); });
+    expect(textOf(tree)).not.toContain('Any allergies or foods you avoid?');
+    expect(await AsyncStorage.getItem('@volyume_dietary_asked_u1')).toBe('later');
+  });
+
+  test.each([
+    ['a diet', { dietPreference: 'vegan' }],
+    ['an allergen', { mealPlanExcludeTags: ['milk'] }],
+    ['a food to leave out', { mealPlanExcludeFoods: ['curated:tofu'] }],
+  ])('it never shows when dietary needs are already set (%s)', async (_n, patch) => {
+    useAppStore.setState({ userProfile: { ...useAppStore.getState().userProfile, ...patch } });
+    const tree = await mountDiary();
+    expect(textOf(tree)).not.toContain('Any allergies or foods you avoid?');
+  });
+
+  test('only one prompt shows: with the reminder offer due, the dietary card takes the top and the offer waits until it is answered', async () => {
+    await AsyncStorage.removeItem(MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR('u1'));
+    const tree = await mountDiary();
+    const text = textOf(tree);
+    expect(text).toContain('Any allergies or foods you avoid?');
+    expect(text).not.toContain('Want a nudge to log?');
+  });
+
+  test('it states no calorie or macro figure, so a withheld-figures day shows it unchanged (ED flag open)', async () => {
+    mockGetOpenEdPatternFlag.mockResolvedValue(true);
+    const tree = await mountDiary();
+    const text = textOf(tree);
+    expect(text).toContain('Any allergies or foods you avoid?');
+    expect(text).not.toMatch(/kcal/);
+  });
+});
+
+// Usability round one (F2-5, N-011, 2026-12-20): the one door from "what is left" to "what to eat".
+describe('the summary card\'s last row: Find foods that fit what is left (F2-5)', () => {
+  const ROW = 'Find foods that fit what is left of today';
+
+  test('with targets set it is one row, and it opens food search on the Fits today tab for the next meal with nothing eaten', async () => {
+    dayWith({ [TODAY]: [
+      entry({ id: 'a', meal_slot: 'meal_1' }), entry({ id: 'b', meal_slot: 'meal_2' }), entry({ id: 'd', meal_slot: 'meal_4' }),
+      planned('p3', 'meal_3'), // planned is not eaten: meal 3 still counts as the next
+    ] });
+    const tree = await mountDiary();
+    const row = byLabel(tree, ROW);
+    expect(row).toHaveLength(1);
+    expect(textOf(tree)).toContain('Find foods that fit what is left');
+    await act(async () => { row[0].props.onPress(); });
+    expect(mockNavigate).toHaveBeenCalledWith('FoodSearch', { mealSlot: 'meal_3', entryDate: TODAY, initialTab: 'suggested' });
+  });
+
+  test('it is hidden when coaching targets are not set', async () => {
+    mockGetNutritionTargets.mockResolvedValue(null);
+    expect(byLabel(await mountDiary(), ROW)).toHaveLength(0);
+  });
+
+  test('it is hidden whenever the figures are withheld (an open ED flag)', async () => {
+    mockGetOpenEdPatternFlag.mockResolvedValue(true);
+    const tree = await mountDiary();
+    expect(textOf(tree)).not.toContain('Find foods that fit what is left');
+    expect(byLabel(tree, ROW)).toHaveLength(0);
+  });
+});
+
+// Usability round one (F2-6, N-010, N-014, 2026-12-20): saving a meal and selecting several foods are visible.
+describe('Select foods and Save as a meal are reachable without a hold (F2-6)', () => {
+  const two = [entry({ id: 'a', meal_slot: 'meal_1' }), entry({ id: 'b', meal_slot: 'meal_1', food_ref: 'global:rice' })];
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const pressByLabel = async (tree, label) => {
+    const hit = tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props?.onPress === 'function')[0];
+    await act(async () => { hit.props.onPress(); });
+    return hit;
+  };
+
+  test('Day tools gains "Select foods" when the day has foods; it enters selection mode and stays open until a food is picked', async () => {
+    dayWith({ [TODAY]: two });
+    const tree = await mountDiary();
+    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
+    expect(textOf(tree)).toContain('Select foods');
+    await pressByLabel(tree, 'Select foods. Move, copy, save as a meal or delete several at once.');
+    await flush();
+    expect(textOf(tree)).toContain('Tap foods to select them');
+    expect(byLabel(tree, 'Cancel selection').length).toBeGreaterThan(0);
+  });
+
+  test('an empty day has no "Select foods" row (nothing to select)', async () => {
+    const tree = await mountDiary();
+    await act(async () => { dayToolsPress(tree)[0].props.onLongPress(); });
+    expect(textOf(tree)).not.toContain('Select foods');
+  });
+
+  test('a meal with 2 or more foods has a "..." menu with exactly "Save as a meal" and "Select foods"; a meal with one food has none', async () => {
+    dayWith({ [TODAY]: [...two, entry({ id: 'c', meal_slot: 'meal_2', food_ref: 'global:eggs' })] });
+    const tree = await mountDiary();
+    const menus = tree.root.findAll((n) => typeof n.props?.testID === 'string' && n.props.testID.startsWith('meal-menu-') && typeof n.props?.onPress === 'function');
+    expect([...new Set(menus.map((n) => n.props.testID))]).toEqual(['meal-menu-meal_1']);
+    await pressByLabel(tree, 'More actions for Meal 1');
+    await flush();
+    const text = textOf(tree);
+    expect(text).toContain('Save as a meal');
+    expect(text).toContain('Select foods');
+  });
+
+  test('"Save as a meal" from the meal menu opens the save sheet for that meal\'s foods', async () => {
+    dayWith({ [TODAY]: two });
+    const tree = await mountDiary();
+    await pressByLabel(tree, 'More actions for Meal 1');
+    await flush();
+    const item = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Save as a meal' && typeof n.props?.onPress === 'function')[0];
+    await act(async () => { item.props.onPress(); await sleep(450); });
+    await flush();
+    const sheet = tree.root.findAll((n) => n.props?.count === 2 && n.props?.visible === true && typeof n.props?.onSave === 'function');
+    expect(sheet.length).toBeGreaterThan(0);
+  });
+});
+
 describe('the mounted Diaries are not carried from test to test', () => {
   test('no Diary from an earlier test is still mounted', () => {
     expect(mountedDiaries.size).toBe(0);

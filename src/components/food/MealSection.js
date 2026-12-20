@@ -5,6 +5,8 @@ import { redesignTokens } from '../../styles/theme';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import Chip from '../Chip';
 import Button from '../Button';
+import Press from '../Press';
+import Icon from '../Icon';
 import { formatEnergy, formatNumber, energyUnitLabel, spokenEnergy } from '../../lib/format';
 import { getMealAdditionsForEntries, filterAdditionsForProfile, ADDITIONS_INTRO } from '../../lib/food/mealAdditions';
 import { foldedRowLabel } from '../../lib/food/mealSlots';
@@ -128,6 +130,9 @@ export default function MealSection({
   yesterdayCopy = null, onCopyYesterday,
   mealSuggestion = null, onLogMealSuggestion,
   selectionMode = false, selectedIds, onLongPressEntry, onToggleSelect,
+  // Usability round one (F2-6): opens this meal's menu ("Save as a meal", "Select foods"). Drawn only for a meal with
+  // 2 or more eaten foods, and never in selection mode.
+  onOpenMenu,
   readOnly = false,
   // Food audit item 1 ("mark planned meal eaten", one tap): confirms just
   // THIS slot's planned rows via mealPlanService's real intake write path
@@ -163,7 +168,13 @@ export default function MealSection({
   // need the prompt) and never in selection mode (the card is a target then).
   // E10 read-only lapse views: never in read-only either, logging a usual is
   // a write.
-  const showUsuals = !hasEntries && !selectionMode && !readOnly && Array.isArray(usuals) && usuals.length > 0;
+  // Usability round one (F2-2, N-005, 2026-12-20): a STARTED meal keeps up to 2 usual chips (the second item of a
+  // usual breakfast is still one tap), and never one for a food already in that meal today (planned or eaten); an
+  // empty meal keeps up to 3 as before.
+  const inMeal = new Set(entries.map((e) => e.food_ref));
+  const usualsShown = !Array.isArray(usuals) ? []
+    : hasEntries ? usuals.filter((f) => !inMeal.has(f.food_ref)).slice(0, 2) : usuals.slice(0, 3);
+  const showUsuals = !selectionMode && !readOnly && usualsShown.length > 0;
   // D138: the copy-yesterday chip lives in the same row and under the same
   // conditions (empty slot, writable, not a selection target), so the row can
   // appear for it alone on a slot with no recents yet.
@@ -251,6 +262,17 @@ export default function MealSection({
             is TAP #1 of the pinned three-tap log
             (DiaryScreen.foodLogTapCount.guard.test.js). */}
         {showActionHub ? (
+          <View style={styles.headerActions}>
+            {typeof onOpenMenu === 'function' && eatenEntries.length >= 2 ? (
+              <Press
+                onPress={() => { haptics.selection(); onOpenMenu(); }}
+                visual={24}
+                label={`More actions for ${slot.label}`}
+                testID={`meal-menu-${slot.key}`}
+              >
+                <Icon name="ellipsis-horizontal" role="control" color={pv.color.muted} />
+              </Press>
+            ) : null}
           <Button
             variant="tertiary"
             size="sm"
@@ -261,6 +283,7 @@ export default function MealSection({
             accessibilityLabel={`Add food to ${slot.label}`}
             style={styles.addFood}
           />
+          </View>
         ) : null}
       </View>
       {showMealSuggestion ? (
@@ -294,7 +317,7 @@ export default function MealSection({
               labelStyle={styles.usualChipText}
             />
           ) : null}
-          {showUsuals ? usuals.map((food) => (
+          {showUsuals ? usualsShown.map((food) => (
             // D138: one tap LOGS the remembered portion (the label states it);
             // a hold opens the search/detail path to change the portion first.
             <Chip
@@ -377,6 +400,7 @@ const styles = StyleSheet.create({
   detail: { fontVariant: ['tabular-nums'] },
   // Design audit 2026-12-19 (#18): "+ Add" ends on the visible edge of the food rows' chevrons (the chevron glyph's
   // stroke stops 9/24 of its box short of the box's right side), not 6 px past it.
+  headerActions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, columnGap: pv.space.md },
   addFood: { flexShrink: 0, minHeight: pv.hit.min, marginRight: Math.round((pv.iconRole.inline * 9) / 24) },
   // One-tap "usuals" chips: a quiet wrap of the foods most logged into this
   // slot, between the header and the foods. Each is the house Chip at the

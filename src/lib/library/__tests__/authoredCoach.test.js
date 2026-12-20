@@ -261,7 +261,8 @@ describe('E1: double progression through the real resolver', () => {
       authored: g,
     }), 1);
     expect(back.provenance).toBe(PROVENANCE.SENIOR_RECOVERY_HOLD);
-    expect(back.weight).toBe(54);
+    // Re-pinned 2026-12-20: elite coaching standards round one (T5): 30 days away is the 29-56 day tier, load x0.85 (was the flat x0.90 = 54).
+    expect(back.weight).toBe(51);
   });
 
   test('a lateral with a big stack step builds reps to 20 before the load goes up', () => {

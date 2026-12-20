@@ -47,6 +47,9 @@ jest.mock('../../lib/food/db', () => ({
   getRollupsForRange: jest.fn(async () => []),
   clearPlannedDay: jest.fn(),
 }));
+// F2-7: the pinned footer names the day total only when the safety chain shows figures.
+let mockSafety = { known: true, suppressed: false, scoffPositive: false };
+jest.mock('../../hooks/useSafetyState', () => ({ __esModule: true, default: () => mockSafety }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
 jest.mock('../../lib/haptics', () => ({ selection: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -97,6 +100,7 @@ const checked = (tree, label) => byLabel(tree, label).some((n) => n.props.access
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSafety = { known: true, suppressed: false, scoffPositive: false };
   useAppStore.mockImplementation((selector) => selector(store));
 });
 
@@ -163,20 +167,52 @@ describe('F-276: one macro format and one main action', () => {
     expect(t).toContain('240 P · 360 C · 78 F');
   });
 
-  test('the foot has one main button and keeps every other action reachable as text', async () => {
+  // Re-pinned 2026-12-20: usability round one (F2-7): the one main button is the pinned footer (under the page), not a
+  // button in the Ready-to-add panel; every other action stays a row of that panel.
+  test('the one main button is pinned under the page and every other action stays reachable as a row', async () => {
     const tree = await mount(planOf([slot(1, 'macro_fit', [rice('raw')])]));
     const labels = tree.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function')
       .map((n) => n.props.accessibilityLabel);
-    for (const want of ['Add this day', 'Refresh meals', 'Shopping list', 'Create a week instead', 'Swap Plate 1 for something else', 'Keep Plate 1 in your plan']) {
+    for (const want of ['Add this day, 2,400 kcal', 'Refresh meals', 'Shopping list', 'Create a week instead', 'Swap Plate 1 for something else', 'Keep Plate 1 in your plan']) {
       expect(labels).toContain(want);
     }
-    // The one filled button: only "Add this day" is the primary variant.
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'MealPlanScreen.js'), 'utf8');
-    const foot = src.slice(src.indexOf('F-276: ONE main action'), src.indexOf('Meal-swap sheet'));
-    expect((foot.match(/<PrimaryButton\b/g) || []).length).toBe(2); // the day and the week form of the same slot
+    const foot = src.slice(src.indexOf('F-276: ONE main action'), src.indexOf('F2-7 (N-015, 2026-12-20): the one primary is pinned'));
+    expect((foot.match(/<PrimaryButton\b/g) || []).length).toBe(0); // no copy left in the scroll
     expect(foot).not.toMatch(/<SecondaryButton\b/);
-    // 2026-12-19 re-pin (design round 2, R1): the foot's other actions are NavRow rows of the Ready-to-add panel, not text actions.
     expect((foot.match(/<TextAction\b/g) || []).length).toBe(0);
     expect((foot.match(/<NavRow\b/g) || []).length).toBe(4);
+    // The pinned footer sits after the page, with the one primary Button.
+    const pinned = src.slice(src.indexOf('F2-7 (N-015, 2026-12-20): the one primary is pinned'), src.indexOf('Meal-swap sheet'));
+    expect((pinned.match(/<Button\b/g) || []).length).toBe(1);
+    expect(pinned).toMatch(/variant="primary"/);
+  });
+});
+
+// Usability round one (F2-7, N-015, 2026-12-20).
+describe('F2-7: the pinned "Add this day" and the weights line', () => {
+  const primary = (tree) => tree.root.findAll((n) => n.props.testID === 'meal-plan-add' && typeof n.props.onPress === 'function')[0];
+
+  test('the footer reads "Add this day · 2,400 kcal" and nothing else in the page carries that label', async () => {
+    const tree = await mount(planOf([slot(1, 'macro_fit', [rice('raw')])]));
+    expect(primary(tree).props.title).toBe('Add this day \u00b7 2,400 kcal');
+    // Exactly one control carries the label: the pinned one, no second copy in the scroll.
+    expect(new Set(tree.root.findAll((n) => typeof n.props.title === 'string' && n.props.title.startsWith('Add this day')).map((n) => n.props.title)).size).toBe(1);
+  });
+
+  test.each([
+    ['calm or an open flag (suppressed)', { known: true, suppressed: true, scoffPositive: false }],
+    ['a positive screening score', { known: true, suppressed: false, scoffPositive: true }],
+    ['a read that has not resolved', { known: false, suppressed: true, scoffPositive: false }],
+  ])('figures withheld (%s): the footer says "Add this day" with no number', async (_n, safety) => {
+    mockSafety = safety;
+    const tree = await mount(planOf([slot(1, 'macro_fit', [rice('raw')])]));
+    expect(primary(tree).props.title).toBe('Add this day');
+    expect(primary(tree).props.accessibilityLabel).toBe('Add this day');
+  });
+
+  test('the Show weights switch carries one plain line saying what it changes', async () => {
+    const t = text(await mount(planOf([slot(1, 'macro_fit', [rice('raw')])])));
+    expect(t).toContain('Raw weighs food before cooking. Cooked weighs it on the plate.');
   });
 });

@@ -36,7 +36,9 @@ describe('F-258: the lookup disclosure', () => {
 
   test('the barcode scanner says it too: on the viewfinder and in the manual-entry sheet', () => {
     expect(SCANNER).toMatch(/import \{ LOOKUP_DISCLOSURE \} from '\.\.\/lib\/food\/lookupDisclosure'/);
-    expect((SCANNER.match(/\{LOOKUP_DISCLOSURE\}/g) || []).length).toBe(2);
+    // Re-pinned 2026-12-20: usability round one (F2-4): three places now, the camera on the first scan, the Details sheet
+    // afterwards, and the manual-entry sheet; the sentence itself is unchanged.
+    expect((SCANNER.match(/\{LOOKUP_DISCLOSURE\}/g) || []).length).toBe(3);
     expect(SCANNER).toMatch(/testID="scan-lookup-disclosure"/);
   });
 

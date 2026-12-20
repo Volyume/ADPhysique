@@ -154,7 +154,11 @@ describe('DiaryScreen empty-day add flow', () => {
     expect(SRC).toMatch(/onAdd=\{\(\) => addFood\(slot\.key\)\}/);
     // RE-POINTED (LOC-865 piece 8): the door's glyph is the kit's `nutrition` (the approved Diary's own).
     expect(SRC).toMatch(/<FeatureRow\s+icon="nutrition"\s+title="Meal builder"[\s\S]{0,240}navigation\.navigate\('MealPlan', \{ entryDate: selectedDate \}\)/);
-    expect(SRC).not.toMatch(/initialTab: 'suggested'/);
+    // Re-pinned 2026-12-20: usability round one (F2-5): the one place the Diary opens the Fits today tab is the summary
+    // card's "Find foods that fit what is left" row; the empty day's add (addFood) still opens plain search.
+    expect(SRC.match(/initialTab: 'suggested'/g)).toHaveLength(1);
+    expect(SRC).toMatch(/title="Find foods that fit what is left"|label="Find foods that fit what is left"/);
+    expect(SRC.slice(SRC.indexOf('function addFood(slot)'), SRC.indexOf('function addFood(slot)') + 400)).not.toMatch(/initialTab/);
     expect(SRC).not.toMatch(/likelyMealLabel/);
     expect(SRC).toMatch(/navigation\.navigate\('ScanBarcode', \{ entryDate: selectedDate, mealSlot: likelyMealSlot \}\)/);
   });

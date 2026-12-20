@@ -465,7 +465,9 @@ describe('MealPlanScreen review-before-add flow', () => {
     // RE-PINNED 2026-12-20 (third-round X-021): Swap and Keep are quiet tertiary small buttons in the meal header.
     // RE-PINNED 2026-12-20 (design round 5, meal plan review): Swap and Keep are two equal-width small secondary outline buttons.
     expect(source).toMatch(/title="Swap"[\s\S]{0,240}variant="secondary"/);
-    expect((source.match(/<PrimaryButton label="Add this (day|week)"/g) || []).length).toBe(2);
+    // Re-pinned 2026-12-20: usability round one (F2-7): the day and week primaries are one pinned footer Button.
+    expect((source.match(/<PrimaryButton label="Add this (day|week)"/g) || []).length).toBe(0);
+    expect(source).toMatch(/onPress=\{isDayPlan \? handleLogDay : handleLogWeek\}/);
   });
 
   test('nutrition-target redirect carries a return intent back to Meal Plan', () => {
