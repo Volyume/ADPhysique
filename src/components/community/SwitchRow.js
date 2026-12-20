@@ -64,7 +64,7 @@ export default function SwitchRow({
     </View>
   );
   // Round 8 (LP8-003): in a panel the rule is the row's TOP edge, pulled up by its own width and the panel's edge, so the
-  // panel's overflow clips the first row's rule and no rule is left under the last row. Bare on a page it keeps the rule below.
+  // panel's overflow cuts off the first row's rule and no rule is left under the last row. Bare on a page it keeps the rule below.
   // Dark keeps its rule below every row (panelEdgeWidth is 0 there), so the dark panels are unchanged.
   const rule = inPanel && redesignTokens.color.panelEdgeWidth > 0
     ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.borderSubtle, marginTop: -(StyleSheet.hairlineWidth + redesignTokens.color.panelEdgeWidth) }

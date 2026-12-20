@@ -36,8 +36,12 @@ describe('the layout never moves during generation', () => {
     // RE-WRITTEN (LOC-870, design-system sweep container-border): the card used to
     // be a surface with a 1 px hairline; containers are now the borderless panel
     // (surface fill from the live theme, the panel radius, no edge at all).
-    expect(SRC).toMatch(/seqPanel: \{\s*borderRadius: redesignTokens\.round\.panel,\s*padding: spacing\.lg,\s*\}/);
-    expect(SRC).not.toMatch(/seqPanel: \{[\s\S]{0,200}borderWidth/);
+    // Re-pinned 2026-12-20 (design audit round eight, light panel recipe): the
+    // panel may carry ONLY the theme's own panel edge (0 px in dark, so dark is
+    // still borderless; a quiet 1 px edge in light). Any other border is still
+    // refused.
+    expect(SRC).toMatch(/seqPanel: \{\s*borderRadius: redesignTokens\.round\.panel, borderWidth: redesignTokens\.color\.panelEdgeWidth, borderColor: redesignTokens\.color\.panelEdge,\s*padding: spacing\.lg,\s*\}/);
+    expect(SRC).not.toMatch(/seqPanel: \{[\s\S]{0,200}borderWidth: (?!redesignTokens\.color\.panelEdgeWidth)/);
   });
   test('reduce motion runs the same card with instant transitions', () => {
     // Every full onboarding runs the card; coaching mode builds no plan, so
