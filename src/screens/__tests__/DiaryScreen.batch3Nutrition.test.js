@@ -979,7 +979,8 @@ describe('the mounted Diaries are not carried from test to test', () => {
  *
  * Pins, each written to fail against the old screen:
  *  - F4-1e: with no coaching, no own row, the figures not withheld and the Article 9 consent given, the kit prompt
- *    "Set my own targets" is drawn and the Plan list carries "Nutrition targets: Your own numbers".
+ *    "Set my own targets" is drawn. The Plan list row "Nutrition targets: Your own numbers" appears only once
+ *    numbers exist, so the screen never shows two doors to the same sheet (owner rule: no duplicated doors).
  *  - SAFETY: no consent, or a withhold (calm mode), draws no door and no sheet; a save with consent missing writes nothing.
  *  - F4-1c: an own row lights the summary's "remaining" and keeps every engine-driven thing closed (the
  *    higher-calorie day door, the day-type chip, the "Targets updated" footer).
@@ -996,7 +997,7 @@ const NOT_SET_UP = { firstName: 'Test', coachingDeferred: true, units: 'metric',
 const setUpStore = (over = {}) => useAppStore.setState({ userProfile: NOT_SET_UP, healthConsent: true, ...over });
 
 describe('F4-1e the own-targets door', () => {
-  test('not set up, no row, consent given: the prompt and the "Your own numbers" row are drawn, the closed doors are not', async () => {
+  test('not set up, no row, consent given: the prompt is the one door (no "Your own numbers" row yet), the closed doors are not drawn', async () => {
     setUpStore();
     mockGetNutritionTargets.mockResolvedValue(null);
     dayWith({ [TODAY]: [entry()] });
@@ -1004,7 +1005,7 @@ describe('F4-1e the own-targets door', () => {
     const text = textOf(tree);
     expect(text).toContain('Set a calorie and protein target to log against.');
     expect(byLabel(tree, 'Set my own targets').length).toBeGreaterThan(0);
-    expect(text).toContain('Your own numbers');
+    expect(text).not.toContain('Your own numbers');
     expect(text).not.toContain('Meal builder');
     expect(text).not.toContain('Higher-calorie day');
   });

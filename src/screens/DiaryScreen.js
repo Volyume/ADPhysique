@@ -2490,11 +2490,12 @@ export default function DiaryScreen({ navigation, route }) {
               title="Trends"
               accessibilityLabel="Open nutrition trends and export"
               onPress={() => { lightTap(); navigation.navigate('FoodInsights'); }}
-              divider={coachingSetUp || ownDoor}
+              divider={coachingSetUp || (ownDoor && hasOwnTargets)}
             />
             {coachingSetUp ? <FeatureRow icon="list" title="Nutrition targets" onPress={openNutritionTargets} /> : null}
-            {/* F4-1e: for a person with no coaching the same row opens their own numbers (edit or remove). */}
-            {ownDoor ? (
+            {/* F4-1e: for a person with no coaching the same row opens their own numbers (edit or remove). Drawn
+                only once numbers exist: before that the prompt above the Log food button is the one door. */}
+            {ownDoor && hasOwnTargets ? (
               <FeatureRow
                 icon="list"
                 title="Nutrition targets"

@@ -68,12 +68,9 @@ describe('library plans: per-session direct-set cap', () => {
     expect(over).toEqual([]);
   });
 
-  test('no session exceeds the engine exercise or working-set limits (the three plans that took moved exercises)', () => {
-    // Not all plans pass: Women's Bodybuilding Day 4 and Men's Bodybuilding Days 3, 4 and 5 are
-    // still over 24 working sets (reported to the lead, not changed in this lane).
+  test('no session exceeds the engine exercise or working-set limits (all plans)', () => {
     const over = [];
-    const three = ['Chest & Shoulder Specialisation', 'Leg Development Priority', 'Arms & Upper Body Aesthetic'];
-    for (const p of LIBRARY_PLANS.filter((q) => three.includes(q.name))) for (const w of p.workouts) {
+    for (const p of LIBRARY_PLANS) for (const w of p.workouts) {
       const sets = w.exercises.reduce((t, x) => t + x.sets, 0);
       if (w.exercises.length > SESSION_LIMITS.exercisesHard || sets > SESSION_LIMITS.workingSetsHard) over.push(`${p.name} / ${w.name}: ${w.exercises.length} ex, ${sets} sets`);
     }
