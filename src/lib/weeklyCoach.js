@@ -488,9 +488,23 @@ function normalisePhaseKey(goalPhase) {
   return PHASE_ALIASES[goalPhase] ?? goalPhase;
 }
 
-export function phaseConfig(goalPhase, experienceLevel = null) {
+// E3 P3 (elite coaching standards round two, 2026-12-20): a person whose chosen
+// nutrition goal is "Lose weight (fast)" (aggressive_cut, -22 %) was judged
+// against the steady cut's -0.375 %/week, so a healthy 0.6 %/week loss read as
+// "dropping faster than the rate you chose" and the coach ADDED calories. The
+// fast cut is judged against -0.6 %/week, strictly inside the 0.8 %/week
+// max-safe-loss caution (nutritionEngine MAX_SAFE_LOSS_RATE), which is not
+// touched. The steady cut's own rate stays a second on-target rate
+// (`alsoOnTargetRatePct`): the slow side keeps today's tolerance, so the new rule
+// can only STOP an upward correction, never start a deeper cut sooner than before.
+const FAST_CUT_GOAL_RATE_PCT = -0.6;
+
+export function phaseConfig(goalPhase, experienceLevel = null, nutritionGoal = null) {
   const key = normalisePhaseKey(goalPhase);
   const base = PHASE_CONFIG[key] ?? PHASE_CONFIG.maint;
+  if (key === 'mild_cut' && nutritionGoal === 'aggressive_cut') {
+    return { ...base, goalRatePct: FAST_CUT_GOAL_RATE_PCT, alsoOnTargetRatePct: base.goalRatePct };
+  }
   // N1 (elite coaching standards round one, 2026-12-20): a GAINING phase's goal
   // rate follows the lifter's experience by the same factor the surplus uses
   // (nutritionEngine.surplusExperienceFactor), so an advanced lifter on a
@@ -701,6 +715,10 @@ export function runWeeklyCoach(inputs) {
     // intermediate (x1): every existing caller is byte-identical. Scales the
     // GAINING goal rate only.
     experienceLevel = null,
+    // E3 P3: the person's chosen NUTRITION goal key (nutrition_targets.goal),
+    // caller-supplied, a pure input. Only 'aggressive_cut' on a cut phase
+    // changes anything; null / unknown / missing is byte-identical to before.
+    nutritionGoal = null,
     morningWeights = [],
     sessionsCompleted: _sessionsCompletedRaw = 0,
     sessionsPlanned: _sessionsPlannedRaw = 3,
@@ -995,7 +1013,8 @@ export function runWeeklyCoach(inputs) {
     };
   }
 
-  const phase = phaseConfig(goalPhase, experienceLevel);
+  // E3 P3: calm mode and an open ED flag keep today's judgement exactly (the fast-cut rate is not applied).
+  const phase = phaseConfig(goalPhase, experienceLevel, (calmMode || edPatternOpen) ? null : nutritionGoal);
   const energyScore    = checkin?.energyScore    ?? null;
   const sorenessScore  = checkin?.sorenessScore  ?? null;
   // PIPE-001: stress (1 low … 5 very high) feeds recovery scoring below.
@@ -1183,7 +1202,10 @@ export function runWeeklyCoach(inputs) {
   // coach can still raise). Gain phases only: cuts are untouched.
   const gainSettling = phase.isBulk && weeksInPhase < GAIN_SETTLE_WEEKS
     && decisionRatePct != null && decisionRatePct > phase.goalRatePct;
-  const inBand = decisionRatePct != null && Math.abs(decisionRatePct - phase.goalRatePct) <= onTargetBand;
+  // E3 P3: the fast cut also keeps the steady cut's on-target band (see phaseConfig).
+  const inAlsoBand = decisionRatePct != null && Number.isFinite(phase.alsoOnTargetRatePct)
+    && Math.abs(decisionRatePct - phase.alsoOnTargetRatePct) <= Math.max(0.2 * Math.abs(phase.alsoOnTargetRatePct) + 0.05, 0.15);
+  const inBand = decisionRatePct != null && (Math.abs(decisionRatePct - phase.goalRatePct) <= onTargetBand || inAlsoBand);
   const onTarget = (decisionRatePct != null)
     ? (inBand || withinGainCeiling || gainSettling)
     : null;
@@ -2096,6 +2118,16 @@ export function runWeeklyCoach(inputs) {
         edPatternResult = result;
       }
     }
+  }
+
+  // E3 P3, lead review 2026-12-20: the fast-cut rate never applies in a week the
+  // detector fires. Today a person losing faster than the steady rate in such a
+  // week is given calories back; the fast-cut judgement would have held instead.
+  // So the week is judged again exactly as before the rule existed (the key
+  // dropped), which is the same pure function on the same inputs: deterministic,
+  // one extra pass at most, and identical to the pre-rule output byte for byte.
+  if (edPatternResult?.fired && nutritionGoal != null) {
+    return runWeeklyCoach({ ...inputs, nutritionGoal: null, nowMs: inputs.nowMs });
   }
 
   // ── HELD DECISIONS ────────────────────────────────────────────────────────

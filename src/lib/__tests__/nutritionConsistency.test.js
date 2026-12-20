@@ -94,7 +94,8 @@ describe('onboarding vs Update Your Plan parity', () => {
   test('locks the Katch-McArdle output numbers for the fixture', () => {
     const t = calculateNutritionTargets(onboardingInputs);
     expect(t.formulaUsed).toBe('katch_mcardle');
-    expect(macros(t)).toEqual({ kcal: 3980, protein: 253, carbs: 549, fat: 86 });
+    // Re-pinned 2026-12-20: elite coaching standards round two (E3 P2 bulk surplus 17 % -> 14 %; P1 gaining protein): was 3980 / 253 / 549 / 86
+    expect(macros(t)).toEqual({ kcal: 3878, protein: 228, carbs: 548, fat: 86 });
   });
 
   test('experience scales the surplus: beginner > intermediate > competitive on a bulk', () => {
@@ -103,7 +104,8 @@ describe('onboarding vs Update Your Plan parity', () => {
     const beginner = kcalFor('beginner');
     const intermediate = kcalFor('intermediate');
     const competitive = kcalFor('competitive');
-    expect(intermediate).toBe(3980);          // unchanged baseline
+    // Re-pinned 2026-12-20: elite coaching standards round two (E3 P2): was 3980
+    expect(intermediate).toBe(3878);          // baseline
     expect(beginner).toBeGreaterThan(intermediate);
     expect(competitive).toBeLessThan(intermediate);
   });

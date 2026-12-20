@@ -31,7 +31,7 @@ const ACTIVITY_MULTIPLIERS = {
 
 const PHASE_ADJUSTMENTS = {
   lean_gain: 0.10,
-  build: 0.17,
+  build: 0.14,
   maintain: 0.0,
   recomp: -0.05,
   mild_cut: -0.13,
@@ -82,30 +82,41 @@ export function nutritionPhaseLabel(key) {
 // in the same band, so the displayed range is honest for both. (Previously
 // range showed the higher lean-mass-only numbers, which over-stated the target
 // for the common bodyweight path, e.g. "2.5-3.0" shown but 2.2 delivered.)
+//
+// E3 P1 (elite coaching standards round two, 2026-12-20): in GAINING and
+// MAINTENANCE the rates come down to the evidence range (Morton 2018: no added
+// benefit above ~1.6 g/kg bodyweight, a buffer to 2.0-2.2; the lean-mass rates
+// sit the same distance above). Only lean_gain, build and maintain moved;
+// recomp, mild_cut and aggressive_cut are exactly as before. The protein floor
+// follows the same split: `floor` is the gaining/maintenance floor, and
+// `legacyFloor` is the old figure that cutting and recomp keep.
 export const PROTEIN_APPROACHES = {
   standard: {
     label: 'Standard',
-    range: '2.0–2.7 g/kg',
+    range: '',
     description: 'A solid target for consistent gym training. Enough to support muscle growth and recovery without being excessive.',
-    lbm: { lean_gain: 2.5, build: 2.5, maintain: 2.3, recomp: 2.6, mild_cut: 2.8, aggressive_cut: 3.0 },
-    bw:  { lean_gain: 2.2, build: 2.2, maintain: 2.0, recomp: 2.2, mild_cut: 2.5, aggressive_cut: 2.7 },
-    floor: 2.0,
+    lbm: { lean_gain: 2.3, build: 2.3, maintain: 2.3, recomp: 2.6, mild_cut: 2.8, aggressive_cut: 3.0 },
+    bw:  { lean_gain: 2.0, build: 2.0, maintain: 2.0, recomp: 2.2, mild_cut: 2.5, aggressive_cut: 2.7 },
+    floor: 1.8,
+    legacyFloor: 2.0,
   },
   optimised: {
     label: 'Optimised',
-    range: '2.2–3.0 g/kg',
+    range: '',
     description: 'The real target if you are serious about building muscle. Comfortably above the minimum, with headroom to spare.',
-    lbm: { lean_gain: 2.8, build: 2.8, maintain: 2.6, recomp: 2.9, mild_cut: 3.1, aggressive_cut: 3.2 },
-    bw:  { lean_gain: 2.5, build: 2.5, maintain: 2.2, recomp: 2.6, mild_cut: 2.8, aggressive_cut: 3.0 },
-    floor: 2.2,
+    lbm: { lean_gain: 2.5, build: 2.5, maintain: 2.4, recomp: 2.9, mild_cut: 3.1, aggressive_cut: 3.2 },
+    bw:  { lean_gain: 2.2, build: 2.2, maintain: 2.1, recomp: 2.6, mild_cut: 2.8, aggressive_cut: 3.0 },
+    floor: 2.0,
+    legacyFloor: 2.2,
   },
   advanced: {
     label: 'Advanced',
-    range: '2.5–3.2 g/kg',
+    range: '',
     description: 'Upper-end protocol for competitive athletes and hard cuts. Pushes protein as high as practical to protect every gram of muscle.',
-    lbm: { lean_gain: 3.0, build: 3.0, maintain: 2.8, recomp: 3.1, mild_cut: 3.2, aggressive_cut: 3.3 },
-    bw:  { lean_gain: 2.8, build: 2.8, maintain: 2.5, recomp: 2.8, mild_cut: 3.0, aggressive_cut: 3.2 },
-    floor: 2.5,
+    lbm: { lean_gain: 2.7, build: 2.7, maintain: 2.5, recomp: 3.1, mild_cut: 3.2, aggressive_cut: 3.3 },
+    bw:  { lean_gain: 2.4, build: 2.4, maintain: 2.2, recomp: 2.8, mild_cut: 3.0, aggressive_cut: 3.2 },
+    floor: 2.2,
+    legacyFloor: 2.5,
   },
   custom: {
     label: 'Custom',
@@ -116,6 +127,24 @@ export const PROTEIN_APPROACHES = {
     floor: 1.2,
   },
 };
+
+// E3 P1: the range string is COMPUTED from the bodyweight table, so the label
+// shown beside each approach can never drift from the numbers delivered.
+export function proteinRangeLabel(approachKey) {
+  const bw = PROTEIN_APPROACHES[approachKey]?.bw;
+  if (!bw) return PROTEIN_APPROACHES[approachKey]?.range ?? '';
+  const v = Object.values(bw);
+  return `${Math.min(...v).toFixed(1)}–${Math.max(...v).toFixed(1)} g/kg`;
+}
+for (const k of ['standard', 'optimised', 'advanced']) PROTEIN_APPROACHES[k].range = proteinRangeLabel(k);
+
+// The protein floor (g/kg bodyweight) for a goal. A PROTEIN floor only: it
+// bounds grams of protein inside calcProtein and is never read by the calorie
+// floor, the FFM floor or any gate. Cutting and recomp keep the old figure.
+const LOWERED_FLOOR_GOALS = new Set(['lean_gain', 'build', 'maintain']);
+function proteinFloorFor(approach, goal) {
+  return (approach.legacyFloor != null && !LOWERED_FLOOR_GOALS.has(goal)) ? approach.legacyFloor : approach.floor;
+}
 
 const KCAL_PER_G_PROTEIN = 4;
 const KCAL_PER_G_CARB = 4;
@@ -148,8 +177,12 @@ const FFM_FALLBACK_FRACTION = {
   female: 0.72, // ~28% BF (conservative for typical female trainee)
 };
 
-// Morton et al. (2018) meta-analysis upper CI, no benefit beyond 2.2 g/kg BW when
-// body fat % is unknown (lean mass-based calculation already handles the known-BF% case).
+// The ceiling getPlanNutritionContext puts on the protein it hands the plan when
+// body weight is known but body fat % is not (the lean-mass calculation already
+// bounds the known-BF% case). Morton et al. (2018) found no further muscle
+// benefit above ~1.6 g/kg BW (upper CI ~2.2), which is why 2.2 is a safe
+// ceiling for planning. It is NOT a limit on the targets shown to the user:
+// cutting rates above it (to 3.2 g/kg) are deliberate, to protect lean mass.
 export const PROTEIN_MAX_GKGBW = 2.2;
 
 // Hard ceiling for a coach/user-entered custom protein rate. Generous enough
@@ -861,7 +894,7 @@ function calcProtein(goal, weightKg, lbm, bodyFatSource, proteinApproach = 'opti
       ? 'optimised'
       : proteinApproach;
   const approach = PROTEIN_APPROACHES[effectiveApproach] ?? PROTEIN_APPROACHES.optimised;
-  const floorG = approach.floor * weightKg;
+  const floorG = proteinFloorFor(approach, goal) * weightKg;
 
   // Custom override, apply rate directly to bodyweight (coaches typically specify g/kg BW).
   if (proteinApproach === 'custom' && customGPerKg != null && customGPerKg > 0) {
@@ -944,6 +977,17 @@ const SURPLUS_EXP_MULT = {
   advanced:    { lean_gain: 0.65, build: 0.80 },
   competitive: { lean_gain: 0.50, build: 0.65 },
 };
+
+// E3 P2: the surplus a gaining goal really applies, as a whole percent, from the
+// SAME constants calculateNutritionTargets reads (PHASE_ADJUSTMENTS x the
+// experience factor), so any screen that states it cannot drift. Non-gaining
+// goals and unknown keys return null. Pure.
+export function surplusPercentFor(goal, experienceLevel) {
+  const base = PHASE_ADJUSTMENTS[goal];
+  if (!(base > 0)) return null;
+  const row = SURPLUS_EXP_MULT[experienceLevel] ?? SURPLUS_EXP_MULT.intermediate;
+  return Math.round(base * (row[goal] ?? 1) * 100);
+}
 
 // N1 (elite coaching standards round one, 2026-12-20): the weekly coach judges a
 // gaining week against a goal rate, and that rate must follow the SAME

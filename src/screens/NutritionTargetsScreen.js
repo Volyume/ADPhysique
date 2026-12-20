@@ -32,7 +32,7 @@ import SectionHeader from '../components/SectionHeader';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
-import { calculateNutritionTargets, PROTEIN_APPROACHES } from '../lib/nutritionEngine';
+import { calculateNutritionTargets, PROTEIN_APPROACHES, surplusPercentFor } from '../lib/nutritionEngine';
 import { resolveEffectiveMaintenanceForUser } from '../lib/effectiveMaintenanceService';
 import { readMaintenanceInputs } from '../lib/maintenanceInputs';
 import { saveNutritionTargets, getNutritionTargets, logBodyMetric, getUserBodyProfile, getLatestBodyWeight, getLatestBodyComposition } from '../lib/database';
@@ -124,7 +124,7 @@ const EXPLAINERS = {
       ] },
       { heading: 'Choosing a level', lines: [
         'There is no single right answer. The level you can consistently hit every day will produce better results than an aggressive target you miss half the time.',
-        'The approaches below are the specific targets Volyume uses; they sit towards the higher end of these ranges, where muscle retention is strongest.',
+        'The approaches below are the specific targets Volyume uses; they sit within these ranges, higher in a deficit where muscle retention is at risk.',
       ] },
     ],
   },
@@ -169,13 +169,22 @@ function normaliseBodyFatSource(source) {
 }
 
 const GOALS = [
-  { key: 'lean_gain',        label: 'Build muscle (slow)',   detail: '~+10% surplus' },
-  { key: 'build',            label: 'Build muscle (fast)',   detail: '~+17% surplus' },
+  // E3 P2: the two surplus details are derived from the engine's own constants and the
+  // person's experience (see goalOptionsFor below), so the percentage stated is the one applied.
+  { key: 'lean_gain',        label: 'Build muscle (slow)',   detail: '' },
+  { key: 'build',            label: 'Build muscle (fast)',   detail: '' },
   { key: 'maintain',         label: 'Maintain weight',       detail: '0%' },
   { key: 'recomp',           label: 'Hold muscle, lose fat',  detail: '−5%' },
   { key: 'mild_cut',         label: 'Lose weight (steady)',  detail: '−13%' },
   { key: 'aggressive_cut',   label: 'Lose weight (fast)',    detail: '−22%' },
 ];
+
+function goalOptionsFor(experienceLevel) {
+  return GOALS.map(g => {
+    const pct = surplusPercentFor(g.key, experienceLevel);
+    return pct == null ? g : { ...g, detail: `about +${pct}% surplus` };
+  });
+}
 
 const PHASE_DESCRIPTIONS = {
   lean_gain:       'A modest calorie surplus to gain muscle slowly while keeping fat gain low.',
@@ -343,6 +352,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   // UNIT_DEFECT class waves A/D fixed elsewhere; this screen's Wave F
   // NO_CHANGE verdict missed them).
   const { user, userProfile, energyUnit, bodyWeightUnits } = useAppStore(useShallow(s => ({ user: s.user, userProfile: s.userProfile, energyUnit: s.accessibility?.energyUnit ?? 'kcal', bodyWeightUnits: s.bodyWeightUnits })));
+  const goalOptions = useMemo(() => goalOptionsFor(userProfile?.experience ?? 'intermediate'), [userProfile?.experience]);
   // Whether the athlete has ever accepted a calorie intervention. This is
   // still target provenance; Campaign 19 maintenance provenance is loaded
   // separately from the canonical memo below.
@@ -1045,7 +1055,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
               <Type role="label">Your goal</Type>
               <View style={styles.goalGrid}>
-                {GOALS.filter(g => !(calm && g.key === 'aggressive_cut')).map(g => (
+                {goalOptions.filter(g => !(calm && g.key === 'aggressive_cut')).map(g => (
                   <ChoiceCard
                     key={g.key}
                     label={g.label}
@@ -1257,7 +1267,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           <SectionHeader title="Goal & phase" style={styles.sectionHeading} />
 
           <View style={styles.goalGrid}>
-            {GOALS.filter(g => !(calm && g.key === 'aggressive_cut')).map(g => (
+            {goalOptions.filter(g => !(calm && g.key === 'aggressive_cut')).map(g => (
               <ChoiceCard
                 key={g.key}
                 label={g.label}

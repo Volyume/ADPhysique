@@ -463,16 +463,18 @@ const BACK = ['lats', 'upper_back'];
 const CORE = {
   upper: [['chest'], BACK], lower: [['quads'], ['hamstrings', 'glute_max']], push: [['chest']], pull: [BACK],
   legs: [['quads'], ['hamstrings']],
-  // A full-body session presses, pulls, and trains the front and back of the
-  // legs. Founder ruling 2026-12-20 (point 4: A, B and C differ where the
-  // kit allows): the first session pulls vertically and hinges or curls, the
-  // second rows and thrusts, so a 2-day week holds every muscle's exercise
-  // inside 8 exercises a session; the third rows and curls (chosen by
-  // measurement: no muscle of a beginner's week below the Push, Pull, Legs
-  // week, and two weekly exposures for 9 of the 12 trained muscles).
-  full_a: [['chest', 'lats', 'upper_back'], ['quads', 'hamstrings', 'glute_max']],
-  full_b: [['chest', 'lats', 'upper_back'], ['quads', 'hamstrings', 'glute_max']],
-  full_c: [['chest', 'lats', 'upper_back'], ['quads', 'hamstrings', 'glute_max']],
+  // Full-body sessions (founder ruling 2026-12-20; point 4: A, B and C differ
+  // where the kit allows). The first presses, pulls vertically, squats and
+  // hinges or curls; the second presses, rows, squats and thrusts, so a 2-day
+  // week holds every muscle's exercise inside 8 exercises a session; the
+  // third pulls and trains the back of the legs, so a 3-day week builds in
+  // every kit (C16 keeps an exercise out of neighbouring sessions, and a
+  // machines-and-cables or barbell kit has no third distinct press or
+  // squat). Chosen by measurement over four candidates (register D222
+  // addendum 2026-12-20).
+  full_a: [['chest'], ['lats'], ['quads'], ['hamstrings']],
+  full_b: [['chest'], ['upper_back'], ['quads'], ['glute_max']],
+  full_c: [BACK, ['hamstrings', 'glute_max']],
 };
 const UPPER = ['chest', 'lats', 'upper_back', 'side_delts', 'rear_delts', 'biceps', 'triceps'];
 const LOWER = ['quads', 'hamstrings', 'glute_max', 'glute_med', 'calves', 'abs'];
@@ -630,8 +632,9 @@ const WELLNESS_TEMPLATES = Object.freeze({
 });
 
 const FIGURE_TEMPLATES = Object.freeze({
-  // R12: 09 gives no 2-day figure week; Upper | Lower as for general.
-  2: GENERAL_TEMPLATES[2],
+  // R12: 09 gives no 2-day figure week; Upper | Lower, the general split
+  // week (kept: full body measured worse for figure, ruling 2026-12-20).
+  2: SPLIT_WEEKS[2],
   // R35: side delts, figure's signature muscle, also take a light dose in
   // Legs, the session before Push, as men's physique does (R11). Women's
   // physique keeps the general week (below): measured, its leg session
@@ -736,8 +739,7 @@ const DENSITY_TEMPLATES = Object.freeze({
 // The general weeks and the split weeks, the latter where full body measured
 // worse for the category (founder ruling 2026-12-20, point 3).
 const GENERAL_WITH_SPLITS = Object.freeze({ ...GENERAL_TEMPLATES, ...SPLIT_WEEKS });
-// Powerbuilder: full body at 2 days, the split week at 3 (measured).
-const POWERBUILDER_TEMPLATES = Object.freeze({ ...GENERAL_TEMPLATES, 3: SPLIT_WEEKS[3], 5: BODYBUILDING_TEMPLATES[5] });
+const POWERBUILDER_TEMPLATES = Object.freeze({ ...GENERAL_WITH_SPLITS, 5: BODYBUILDING_TEMPLATES[5] });
 const ARCHETYPE_SPLITS = Object.freeze({
   upper: withCore(UPPER_BIASED_TEMPLATES, SESSION_CORE.mens_physique),
   // The 2-day rotation reuses men's physique's Legs & Abs, so its core comes too.

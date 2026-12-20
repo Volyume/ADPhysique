@@ -2148,6 +2148,8 @@ export default function CoachOutputScreen({ navigation, route }) {
         priorInterventions,
         // Elite coaching round one (N1): the gaining goal rate follows the lifter's experience, as the surplus already does.
         experienceLevel: userProfile?.experienceLevel ?? userProfile?.experience ?? null,
+        // Elite coaching round two (E3 P3): the chosen nutrition goal, so "Lose weight (fast)" is judged against its own rate.
+        nutritionGoal: nutrition?.goal ?? null,
         priorDeclines,
         manualVolumeMuscles,
         gainCeilingPct,

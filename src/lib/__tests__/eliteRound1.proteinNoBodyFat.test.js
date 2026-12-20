@@ -100,8 +100,12 @@ describe('N2 boundaries and invariants', () => {
   test('approach tables, labels and floors are untouched', () => {
     expect(PROTEIN_APPROACHES.optimised.bw.mild_cut).toBe(2.8);
     expect(PROTEIN_APPROACHES.optimised.lbm.mild_cut).toBe(3.1);
-    expect(PROTEIN_APPROACHES.optimised.range).toBe('2.2–3.0 g/kg');
-    expect(PROTEIN_APPROACHES.optimised.floor).toBe(2.2);
+    // Re-pinned 2026-12-20: elite coaching standards round two (E3 P1): the range is now computed from the
+    // table (2.1 is the new maintenance rate) and the gaining / maintenance protein floor is 2.0; the
+    // cutting / recomp floor keeps the old 2.2 as legacyFloor.
+    expect(PROTEIN_APPROACHES.optimised.range).toBe('2.1–3.0 g/kg');
+    expect(PROTEIN_APPROACHES.optimised.floor).toBe(2.0);
+    expect(PROTEIN_APPROACHES.optimised.legacyFloor).toBe(2.2);
   });
 
   test('deterministic', () => {
