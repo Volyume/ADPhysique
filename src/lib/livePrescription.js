@@ -1201,7 +1201,6 @@ function isLayoff(senior) {
 // people who train every week that they have been away. (reEntryCheck.js stays a pure
 // question-asker: its law forbids computing a load or a set count.)
 export const LAYOFF_LOAD_FLOOR = 0.8; // the combined load trim never goes below this
-export const LAYOFF_MIN_SETS = 2;
 export function layoffTier(days) {
   if (days === null || days === undefined || days === '') return { tier: 0, loadFactor: 1, setDelta: 0 };
   const d = Number(days);

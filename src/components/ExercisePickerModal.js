@@ -1142,7 +1142,10 @@ export default function ExercisePickerModal({
                     {multi ? (
                       // The tick sits at the row's right edge in its own 48 dp box; the whole row press is the target.
                       <View style={styles.pickerTickBox}>
-                        {ticked ? <Icon name="check" role="control" color={t.colors.primary} /> : <Icon name="circle" role="control" color={t.colors.textSecondary} />}
+                        {/* Q-1 (2026-12-20): one control in two states. Same circle, same size and place; ticked FILLS it with the accent and holds the tick in the on-accent ink. */}
+                        <View style={[styles.pickerTickCircle, { borderColor: ticked ? t.colors.primary : t.colors.textSecondary }, ticked && { backgroundColor: t.colors.primary }]}>
+                          {ticked ? <Icon name="check" role="inline" color={t.colors.onPrimary} /> : null}
+                        </View>
                       </View>
                     ) : null}
                   </TouchableOpacity>
@@ -1243,6 +1246,7 @@ const styles = StyleSheet.create({
   pickerSectionLabel: { paddingTop: spacing.md, paddingBottom: spacing.xs },
   pickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, paddingVertical: spacing.sm },
   pickerRowContent: { flex: 1, gap: spacing.xxs },
+  pickerTickCircle: { width: spacing.xl, height: spacing.xl, borderRadius: spacing.xl / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   pickerTickBox: { width: spacing.xxxl, minHeight: spacing.xxxl, alignItems: 'center', justifyContent: 'center' },
   pickerAddBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
   pickerExName: { ...type.label, color: colors.textPrimary },

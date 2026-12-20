@@ -291,6 +291,9 @@ function buildPlan(ctx) {
     ],
     SessionEditScreen: [
       { suffix: 'log', params: { mode: 'log' }, note: 'Log a past workout (F-172): the same screen, empty, on a day the person picks' },
+      // Q-4 (usability round one, 2026-12-20): the exercise picker in add mode, nothing ticked and three ticked.
+      { suffix: 'pick0', params: { mode: 'log' }, interactKey: 'pick0', note: 'the exercise picker opened to add exercises, nothing ticked: empty circles, the pinned button disabled' },
+      { suffix: 'pick3', params: { mode: 'log' }, interactKey: 'pick3', note: 'the exercise picker with three ticked: filled circles with a tick, the pinned button reads Add 3 exercises' },
     ],
     YearOfLiftsScreen: [
       { suffix: 'month', route: 'RecapStory', params: ctx.monthRecapParams, note: 'the monthly recap (RecapStory route)' },

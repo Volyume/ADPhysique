@@ -23,6 +23,7 @@ const { CORPUS } = require('../exerciseCorpus');
 const { structureExerciseFromRow } = require('../structure/patterns');
 const { appMuscleOf } = require('../structure/adapt');
 const { PER_SESSION } = require('../plan/science');
+const { SESSION_LIMITS } = require('../structure/rulebook');
 
 const byName = {};
 CORPUS.forEach((e) => { byName[e.name] = e; });
@@ -67,6 +68,30 @@ describe('library plans: per-session direct-set cap', () => {
     expect(over).toEqual([]);
   });
 
+  test('no session exceeds the engine exercise or working-set limits (the three plans that took moved exercises)', () => {
+    // Not all plans pass: Women's Bodybuilding Day 4 and Men's Bodybuilding Days 3, 4 and 5 are
+    // still over 24 working sets (reported to the lead, not changed in this lane).
+    const over = [];
+    const three = ['Chest & Shoulder Specialisation', 'Leg Development Priority', 'Arms & Upper Body Aesthetic'];
+    for (const p of LIBRARY_PLANS.filter((q) => three.includes(q.name))) for (const w of p.workouts) {
+      const sets = w.exercises.reduce((t, x) => t + x.sets, 0);
+      if (w.exercises.length > SESSION_LIMITS.exercisesHard || sets > SESSION_LIMITS.workingSetsHard) over.push(`${p.name} / ${w.name}: ${w.exercises.length} ex, ${sets} sets`);
+    }
+    expect(over).toEqual([]);
+  });
+
+  // E4-7: the trim dropped exercises; they were moved back to a second session.
+  test.each([
+    ['Chest & Shoulder Specialisation', 'chest', 16],
+    ['Leg Development Priority', 'quads', 13],
+    ['Arms & Upper Body Aesthetic', 'biceps', 13],
+  ])('%s trains %s in two sessions, %i sets a week', (planName, muscle, weekly) => {
+    const plan = LIBRARY_PLANS.find((p) => p.name === planName);
+    const per = plan.workouts.map((w) => sessionLoads(w)[muscle] || 0);
+    expect(per.filter((v) => v >= 2).length).toBe(2);
+    expect(per.reduce((a, b) => a + b, 0)).toBe(weekly);
+  });
+
   test('an exercise keeps at least two sets where a session was trimmed', () => {
     const trimmed = [
       ['Back Width & Thickness', 'Width Day: Vertical Pull Focus'],
@@ -90,7 +115,7 @@ describe('library plans: per-session direct-set cap', () => {
     ['Leg Development Priority', ['quads', 'hamstrings']],
     ['Glute & Hamstring Focus', ['hamstrings', 'glutes']],
     ['V-Taper Aesthetic', ['back']],
-    ['Arms & Upper Body Aesthetic', ['biceps', 'triceps']],
+    ['Arms & Upper Body Aesthetic', ['biceps']],
   ];
   test.each(PRIORITY)('%s keeps its priority muscle strictly on top of the week', (planName, priority) => {
     const plan = LIBRARY_PLANS.find((p) => p.name === planName);

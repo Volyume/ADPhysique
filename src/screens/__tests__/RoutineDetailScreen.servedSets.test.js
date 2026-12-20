@@ -28,7 +28,8 @@ jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }
 jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
-jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
+const mockToastShow = jest.fn();
+jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: mockToastShow }) }));
 jest.mock('../../components/BackHeader', () => () => null);
 jest.mock('../../components/Button', () => {
   const { Text } = require('react-native');
@@ -43,7 +44,7 @@ jest.mock('../../components/TextField', () => () => null);
 jest.mock('../../components/SectionLabel', () => () => null);
 jest.mock('../../components/SegmentedControl', () => () => null);
 jest.mock('../../components/ModalHeader', () => () => null);
-jest.mock('../../components/ExercisePickerModal', () => () => null);
+jest.mock('../../components/ExercisePickerModal', () => { const mock = (props) => { mock.byLabel[props.saveLabel] = props; return null; }; mock.byLabel = {}; return mock; });
 jest.mock('../../components/BottomSheet', () => () => null);
 jest.mock('../../components/InfoTooltip', () => () => null);
 jest.mock('../../components/DragReorderList', () => ({
@@ -51,7 +52,7 @@ jest.mock('../../components/DragReorderList', () => ({
   default: () => null,
   useDragAutoScrollBridge: () => ({ scrollRef: { current: null }, scrollOffset: { value: 0 }, onScroll: jest.fn(), onContentSizeChange: jest.fn() }),
 }));
-jest.mock('../../lib/haptics', () => ({}));
+jest.mock('../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn(), logInfo: jest.fn() }));
 jest.mock('../../lib/observability', () => ({ audit: jest.fn() }));
 jest.mock('../../lib/planAutoGen', () => ({ buildPlanInputs: jest.fn(() => null) }));
@@ -92,6 +93,7 @@ import * as database from '../../lib/database';
 import { buildPlan } from '../../lib/plan/planner';
 import { DIVISION_MATRIX } from '../../lib/planEngine';
 import { getSessionWeeklyAllocation } from '../../lib/sessionAdjustments';
+import ExercisePickerModal from '../../components/ExercisePickerModal';
 import RoutineDetailScreen from '../RoutineDetailScreen';
 
 const CHOICES = require('../../lib/plan/__tests__/fixtures/choices');
@@ -255,5 +257,78 @@ describe('the routine screen shows this week\'s sets for a plan the new planner 
     database.getCurrentMesocycleWeek.mockRejectedValue(new Error('no week'));
     const { text, rows } = await renderRows(ROUTINE_ID);
     for (const row of rows) expect(text[row.routineExercise.id]).toContain(`${row.routineExercise.recommendedSets} sets`);
+  });
+});
+
+// Q-2 (usability round one, 2026-12-20): "Add exercise" on a saved routine takes the picker's multi-pick.
+// Drives the picker's onSelectMany on the REAL screen: three ticked make three writes in tick order and one reload;
+// a failing write is counted, the others stay, and ONE toast says how many were added.
+const EX = (id) => ({ id, name: id, defaultRepMin: 8, defaultRepMax: 12 });
+const EXISTING = [{ routineExercise: { id: 're0', exerciseId: 'old', recommendedSets: 3, recommendedRepsMin: 6, recommendedRepsMax: 12, groupKind: null, supersetGroupId: null }, exercise: { id: 'old', name: 'Old', primaryMuscle: 'chest', equipmentCategory: 'barbell', compoundIsolation: 'compound' } }];
+
+function setUpAdd() {
+  jest.clearAllMocks();
+  useAppStore.mockImplementation((selector) => (typeof selector === 'function' ? selector(store) : store));
+  database.getRoutineById.mockResolvedValue({ id: 'r1', name: 'Push', splitType: 'ppl', programmeId: null });
+  database.getRoutineExercisesWithDetails.mockResolvedValue(EXISTING);
+  database.getAllExercises.mockResolvedValue([]);
+  database.getActivePlan.mockResolvedValue(null);
+  database.getProgrammeById.mockResolvedValue(null);
+  database.getActiveBlock.mockResolvedValue(null);
+  database.addExerciseToRoutine.mockResolvedValue({ id: 'new' });
+}
+
+async function settleAdd() {
+  await act(async () => {
+    for (let i = 0; i < 40; i++) await Promise.resolve();
+    await new Promise((r) => setImmediate(r));
+  });
+}
+
+async function mount() {
+  await act(async () => {
+    create(<RoutineDetailScreen navigation={{ navigate: jest.fn(), goBack: jest.fn(), addListener: jest.fn(() => () => {}) }} route={{ params: { routineId: 'r1' } }} />);
+  });
+  await settleAdd();
+  // The add picker is the one handed onSelectMany.
+  expect(ExercisePickerModal.byLabel['Add to plan'].onSelectMany).toBeInstanceOf(Function);
+}
+
+describe('Add exercise on a saved routine is a multi-pick', () => {
+  test('three ticked make three writes in tick order at consecutive positions, then one reload', async () => {
+    setUpAdd();
+    await mount();
+    const loadsBefore = database.getRoutineExercisesWithDetails.mock.calls.length;
+    const order = [];
+    database.addExerciseToRoutine.mockImplementation(async (routineId, exId, at) => {
+      await new Promise((r) => setImmediate(r)); // a slow write must not let the next one overtake it
+      order.push([exId, at]);
+      return { id: `row-${exId}` };
+    });
+    await act(async () => { await ExercisePickerModal.byLabel['Add to plan'].onSelectMany([EX('c'), EX('a'), EX('b')]); });
+    expect(order).toEqual([['c', 1], ['a', 2], ['b', 3]]);
+    expect(database.addExerciseToRoutine).toHaveBeenCalledTimes(3);
+    expect(database.getRoutineExercisesWithDetails.mock.calls.length - loadsBefore).toBe(1);
+    expect(mockToastShow).not.toHaveBeenCalled();
+  });
+
+  test('one failing write: the others stay, one toast says how many were added', async () => {
+    setUpAdd();
+    await mount();
+    database.addExerciseToRoutine.mockImplementation(async (routineId, exId) => {
+      if (exId === 'b') throw new Error('disk');
+      return { id: `row-${exId}` };
+    });
+    await act(async () => { await ExercisePickerModal.byLabel['Add to plan'].onSelectMany([EX('a'), EX('b'), EX('c')]); });
+    expect(database.addExerciseToRoutine).toHaveBeenCalledTimes(3);
+    expect(mockToastShow).toHaveBeenCalledTimes(1);
+    expect(mockToastShow.mock.calls[0][0]).toBe('Added 2 of 3 exercises. The rest could not be added, so try them again.');
+  });
+
+  test('single pick still goes through onSelect', async () => {
+    setUpAdd();
+    await mount();
+    await act(async () => { await ExercisePickerModal.byLabel['Add to plan'].onSelect(EX('z')); });
+    expect(database.addExerciseToRoutine).toHaveBeenCalledWith('r1', 'z', 1, 8, 12);
   });
 });

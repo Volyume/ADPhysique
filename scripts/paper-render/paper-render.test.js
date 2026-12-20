@@ -923,7 +923,43 @@ async function oneExerciseWorkout(tree) {
   });
   await settle();
 }
-const VARIANT_INTERACT = { somethingLeft, openExercisesSheet, openMoreSheet, nextRowSheet, pendingRowSheet, logOneMoreSet, queueWarmupsIsolation, warmupsAddAnother, warmupAmongRows, oneExerciseWorkout, queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showUndoToast, saveSummaryTemplate };
+// Q-4 (usability round one, 2026-12-20): the exercise picker in add mode, drawn on the Log a past workout screen the way the
+// logger lane drew it. "Add an exercise" is the screen's own button; the rows are ticked through each row's own press, so the
+// pinned "Add N exercises" button and the ticked circles are the real screen's. Fails loudly when a control is missing.
+async function openPickerAdd(tree, ticks) {
+  const open = tree.root.findAll((n) => n.props && n.props.title === 'Add an exercise' && typeof n.props.onPress === 'function');
+  if (!open.length) throw new Error('openPickerAdd: no "Add an exercise" button on the screen');
+  await ENV.TestRenderer.act(async () => { await open[0].props.onPress(); });
+  await settle();
+  // The picker gates its list and pinned button on the Modal's onShow (native window presented); the harness has no native
+  // window, so it fires the screen's own onShow, as the device does once the window is up.
+  const shows = tree.root.findAll((n) => n.props && n.props.visible === true && typeof n.props.onShow === 'function');
+  if (!shows.length) throw new Error('openPickerAdd: the picker modal did not open');
+  await ENV.TestRenderer.act(async () => { shows[0].props.onShow(); });
+  await settle();
+  // The empty query shows only the Recent chips; a search brings the list rows, whose circles are what this state shows.
+  const search = tree.root.findAll((n) => n.props && n.props.placeholder === 'Search exercises' && typeof n.props.onChangeText === 'function');
+  if (!search.length) throw new Error('openPickerAdd: no search field in the picker');
+  await ENV.TestRenderer.act(async () => { search[0].props.onChangeText('barbell'); });
+  await settle();
+  const rowsAll = () => tree.root.findAll((n) => n.props && n.props.accessibilityState && 'selected' in n.props.accessibilityState && typeof n.props.onPress === 'function' && n.props.accessibilityRole === 'button');
+  // The same row is both a wrapper and its host node: one row per spoken label.
+  const rows = () => rowsAll().filter((n, i, all) => all.findIndex((m) => m.props.accessibilityLabel === n.props.accessibilityLabel) === i);
+  if (!rows().length) throw new Error('openPickerAdd: the search drew no list rows');
+  if (ticks > 0 && rows().length < ticks) throw new Error(`openPickerAdd: only ${rows().length} tickable rows are showing, wanted ${ticks}`);
+  for (let i = 0; i < ticks; i += 1) {
+    const unticked = rows().filter((n) => !n.props.accessibilityState.selected);
+    // eslint-disable-next-line no-await-in-loop
+    await ENV.TestRenderer.act(async () => { await unticked[0].props.onPress(); });
+    // eslint-disable-next-line no-await-in-loop
+    await settle();
+  }
+  const ticked = rows().filter((n) => n.props.accessibilityState.selected).length;
+  if (ticked !== ticks) throw new Error(`openPickerAdd: ${ticked} rows are ticked, wanted ${ticks}`);
+}
+const pick0 = (tree) => openPickerAdd(tree, 0);
+const pick3 = (tree) => openPickerAdd(tree, 3);
+const VARIANT_INTERACT = { somethingLeft, openExercisesSheet, openMoreSheet, nextRowSheet, pendingRowSheet, logOneMoreSet, queueWarmupsIsolation, warmupsAddAnother, warmupAmongRows, oneExerciseWorkout, queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showUndoToast, saveSummaryTemplate, pick0, pick3 };
 
 // Usability round one (lane F4, 2026-12-20): the states of a person who has NO coaching set up, drawn on the brand-new
 // (day-zero) account so the plan, the food and the weigh-ins are exactly what the state says. `dayZero: true` on a

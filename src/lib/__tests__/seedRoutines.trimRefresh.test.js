@@ -147,3 +147,24 @@ test('no listed template repeats an exercise inside one workout (the refresh mat
     }
   }
 });
+
+test('a moved exercise is added to the receiver library routine once, and repair after the refresh adds nothing', async () => {
+  const { repairLibraryPlans } = require('../seedRoutines');
+  const prog = await createProgramme('library', 'Move Plan', 'x', 1, 'test', null, 0);
+  const a = await createRoutine('library', 'Day A', null, null, 1, null, prog.id, true);
+  const b = await createRoutine('library', 'Day B', null, null, 1, null, prog.id, true);
+  await addExerciseToRoutine(a.id, 'ex1', 0, 8, 12, 'n', 5, null, 60, null, true);
+  await addExerciseToRoutine(a.id, 'ex4', 1, 8, 12, 'n', 4, null, 60, null, true); // old shape: still in Day A
+  await addExerciseToRoutine(b.id, 'ex2', 0, 8, 12, 'n', 3, null, 60, null, true);
+  const tpl = { name: 'Move Plan', description: 'x', tags: 'test', difficulty: 0, workouts: [
+    { name: 'Day A', exercises: [def('Ex One', 5)] },
+    { name: 'Day B', exercises: [def('Ex Two', 3), def('Ex Four', 3)] },
+  ] };
+  const existing = [{ id: prog.id, name: 'Move Plan', isLibrary: 1 }];
+  expect(await refreshLibraryPlansToTemplate([tpl], existing, byName, ['Move Plan'])).toEqual({ refreshed: 1, absent: 0, failed: 0 });
+  expect(await shape(a.id)).toEqual([['ex1', 5, 0]]);
+  expect(await shape(b.id)).toEqual([['ex2', 3, 0], ['ex4', 3, 1]]);
+  expect(await repairLibraryPlans([tpl], existing, byName)).toEqual({ added: 0, stillMissing: 0 });
+  await refreshLibraryPlansToTemplate([tpl], existing, byName, ['Move Plan']);
+  expect(await shape(b.id)).toEqual([['ex2', 3, 0], ['ex4', 3, 1]]);
+});

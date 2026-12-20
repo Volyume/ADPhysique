@@ -58,6 +58,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
+import useCoachingPause from '../hooks/useCoachingPause';
 import useAppStore from '../store/useAppStore';
 import ActiveSessionMiniBar from './ActiveSessionMiniBar';
 import { colors, radius, spacing, motion, type, fontScaleCaps, redesignTokens, circle } from '../styles/theme';
@@ -135,7 +136,10 @@ export default function VolyumeTabBar({ state, descriptors, navigation }) {
   const reduceMotion = useAppStore((s) => !!s.accessibility?.reduceMotion);
   // T2: unseen weekly coach review, mirrored into the store by HomeScreen and
   // cleared by CoachOutputScreen (see the header comment above).
-  const hasUnseenCoachChange = useAppStore((s) => !!s.hasUnseenCoachChange);
+  // Q-5 (usability round one, 2026-12-20): the dot's only source is the weekly coaching review, which is quiet during
+  // a pause. It reads the same answer every other surface reads (useCoachingPause), so a stand-down relights it.
+  const coachingPaused = useCoachingPause().paused;
+  const hasUnseenCoachChange = useAppStore((s) => !!s.hasUnseenCoachChange) && !coachingPaused;
   const hasLiveWorkout = useAppStore((s) => !!s.activeWorkout);
   // D221 (spec 2.1/2.5): the Community tab carries the same dot when
   // `community.unseen` is true. A dot only, never a count.

@@ -884,14 +884,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           <>
             <SectionHeader title={isRecipePick ? 'In the recipe' : 'You ate'} style={styles.sectionHead} />
             <Card style={styles.panel}>
-            <NumField
-              label="Amount"
-              a11y={`${isRecipePick ? 'In the recipe' : 'You ate'}, ${eatenUnit === 'serving' ? 'servings' : 'grams'}`}
-              value={eatenText}
-              onChange={typeEaten}
-              suffix={eatenUnit === 'serving' ? 'servings' : 'g'}
-              error={errEaten}
-            />
+            {/* Q-6 (2026-12-20): choose the unit, then type the number. */}
             {servingKnown ? (
               <SegmentedControl
                 options={[{ label: 'Servings', value: 'serving' }, { label: 'Grams', value: 'g' }]}
@@ -900,6 +893,14 @@ export default function AddCustomFoodScreen({ navigation, route }) {
                 accessibilityLabel="Amount in"
               />
             ) : null}
+            <NumField
+              label="Amount"
+              a11y={`${isRecipePick ? 'In the recipe' : 'You ate'}, ${eatenUnit === 'serving' ? 'servings' : 'grams'}`}
+              value={eatenText}
+              onChange={typeEaten}
+              suffix={eatenUnit === 'serving' ? 'servings' : 'g'}
+              error={errEaten}
+            />
             {/* LOC-865 (F-275): the preview is a quiet line in the same type as the note above it, and it waits
                 until some energy has been entered, so a blank form no longer shows a line of zeros. */}
             {portionPreview && portionPreview.kcal > 0 ? (

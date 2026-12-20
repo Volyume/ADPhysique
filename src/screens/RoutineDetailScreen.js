@@ -613,7 +613,10 @@ export default function RoutineDetailScreen({ navigation, route }) {
     });
   }
 
-  async function addExercise(exercise) {
+  // Writes ONE exercise at position `at` through the existing path (structure gate, then the row write).
+  // Returns true when the row was written, false when the person declined the structure change.
+  // Throws on a write failure so the caller decides how to say it.
+  async function writeExercise(exercise, at) {
     // D222 phase 7 (R77): on a plan the structure engine built, the new
     // exercise takes the ladder for its sets (3, the row's default) and an
     // addition that goes beyond the plan's checks is made only once the
@@ -623,12 +626,12 @@ export default function RoutineDetailScreen({ navigation, route }) {
     const gate = await confirmStructureChange(programmeId, {
       kind: 'addExercise', routineId, exercise: asStructure, sets: 3,
     });
-    if (!gate.proceed) return;
+    if (!gate.proceed) return false;
     haptics.selection();
     const created = await addExerciseToRoutine(
       routineId,
       exercise.id,
-      exercises.length,
+      at,
       exercise.defaultRepMin || 6,
       exercise.defaultRepMax || 12,
     );
@@ -636,8 +639,43 @@ export default function RoutineDetailScreen({ navigation, route }) {
       await saveStructureAdd(programmeId, { routineId, exercise: asStructure, sets: 3, routineExerciseId: created.id })
         .catch((e) => logError('RoutineDetailScreen.structureAdd', e, { routineId }));
     }
+    return true;
+  }
+
+  async function addExercise(exercise) {
+    const wrote = await writeExercise(exercise, exercises.length);
+    if (!wrote) return;
     setShowAddExercise(false);
     await loadRoutine();
+  }
+
+  // Q-2 (usability round one, 2026-12-20): the picker's multi-pick. The ticked exercises are written one after
+  // another, awaited in sequence, so order_in_routine follows tick order; one reload at the end. A failed write is
+  // counted, the ones already written stay, and ONE toast says how many were added.
+  async function addExercises(picked) {
+    const list = Array.isArray(picked) ? picked : [];
+    let at = exercises.length;
+    let added = 0;
+    let failed = 0;
+    for (const exercise of list) {
+      try {
+        const wrote = await writeExercise(exercise, at);
+        if (wrote) { at += 1; added += 1; }
+      } catch (e) {
+        failed += 1;
+        logError('RoutineDetailScreen.addExercises', e, { routineId });
+      }
+    }
+    setShowAddExercise(false);
+    await loadRoutine();
+    if (failed > 0) {
+      toast.show(
+        added > 0
+          ? `Added ${added} of ${list.length} exercises. The rest could not be added, so try them again.`
+          : 'Those exercises could not be added. Please try again.',
+        { variant: 'warning' },
+      );
+    }
   }
 
   // Typed in the gym unit (pounds for a pound reader), stored in kilograms (F-174).
@@ -1927,6 +1965,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
         visible={showAddExercise}
         onClose={() => setShowAddExercise(false)}
         onSelect={addExercise}
+        onSelectMany={addExercises}
         saveLabel="Add to plan"
         // EL-20: this routine's own exercises, so an empty-query browse
         // can surface "In your plan" ahead of Staples/All exercises.

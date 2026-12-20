@@ -1323,6 +1323,23 @@ describe('AddCustomFoodScreen label language (F3-11)', () => {
     expect(seg(tree, 'Amount in').props.value).toBe('serving');
   });
 
+  test('Q-6: in "You ate" the Servings / Grams choice comes first and the amount field sits under it', async () => {
+    const tree = await mountNew();
+    act(() => { seg(tree, 'The label gives values per').props.onChange('serving'); });
+    // Document order of the two controls in the rendered tree.
+    const order = [];
+    const walk = (n) => {
+      if (n == null || typeof n === 'string') return;
+      const label = n.props?.accessibilityLabel;
+      if (label === 'Amount in' && typeof n.props.onChange === 'function') order.push('choice');
+      if (label === 'You ate, servings' && typeof n.props.onChangeText === 'function') order.push('field');
+      (n.children || []).forEach(walk);
+    };
+    walk(tree.root);
+    expect(order.indexOf('choice')).toBeGreaterThanOrEqual(0);
+    expect(order.lastIndexOf('choice')).toBeLessThan(order.indexOf('field'));
+  });
+
   test('same inputs, same food and same entry: 2 servings of a 40 g serving is 80 g, the same rows as typing 80 g', async () => {
     // Per serving: 200 kcal, 10 g protein for a 40 g serving.
     const perServing = async () => {

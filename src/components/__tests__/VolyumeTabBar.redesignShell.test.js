@@ -20,7 +20,7 @@
  *   - the active-session mini-bar still docks above the bar, and the whole band
  *     still hides while ActiveWorkout is focused.
  */
-import { create } from 'react-test-renderer';
+import { create, act } from 'react-test-renderer';
 
 jest.mock('../../lib/redesign', () => ({ REDESIGN_ENABLED: true }));
 jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
@@ -31,7 +31,10 @@ jest.mock('@react-navigation/native', () => ({
   getFocusedRouteNameFromRoute: (route) => route?.state?.routes?.[route.state.index]?.name,
 }));
 
+jest.mock('../../lib/coachingPauseState', () => ({ readCoachingPauseSafety: jest.fn() }));
+
 import useAppStore from '../../store/useAppStore';
+import { readCoachingPauseSafety } from '../../lib/coachingPauseState';
 import VolyumeTabBar from '../VolyumeTabBar';
 import { fontScaleCaps, redesignTokens } from '../../styles/theme';
 import { getShellTabs } from '../../navigation/shellTabs';
@@ -129,6 +132,37 @@ describe('VolyumeTabBar, redesign shell', () => {
     setStore({ hasUnseenCoachChange: true, community: { unseen: true } });
     tabs = tabNodes(render(0));
     expect(tabs.map(labelOf)).toEqual(['Today', 'Train', 'Nutrition', 'Progress', 'Coach, new coaching update']);
+  });
+
+  // Q-5 (usability round one, 2026-12-20): the Coach dot's only source is the weekly coaching review, so it is quiet
+  // while a pause is in effect and relights when the pause stands down (the same answer every other surface reads).
+  describe('Coach dot while coaching is paused', () => {
+    const PAUSED = { coachingPausedAt: '2026-12-10T09:00:00.000Z', goalPhase: 'maintenance' };
+    const coachLabel = (tree) => labelOf(tabNodes(tree)[4]);
+    const renderSettled = async () => {
+      let tree;
+      await act(async () => { tree = render(0); });
+      return tree;
+    };
+
+    test('paused and safe: the dot is quiet even with an unseen review', async () => {
+      readCoachingPauseSafety.mockResolvedValue({ edFlag: null, weeklyTrendPct: 0 });
+      setStore({ hasUnseenCoachChange: true, userProfile: PAUSED, user: { id: 'u1' } });
+      expect(coachLabel(await renderSettled())).toBe('Coach');
+    });
+
+    test('a pause that stands down (open flag) relights the dot', async () => {
+      readCoachingPauseSafety.mockResolvedValue({ edFlag: { id: 'f1' }, weeklyTrendPct: 0 });
+      setStore({ hasUnseenCoachChange: true, userProfile: PAUSED, user: { id: 'u1' } });
+      expect(coachLabel(await renderSettled())).toBe('Coach, new coaching update');
+    });
+
+    test('not paused: the dot is lit by an unseen review, and quiet with none', async () => {
+      setStore({ hasUnseenCoachChange: true, userProfile: { coachingPausedAt: null } });
+      expect(coachLabel(await renderSettled())).toBe('Coach, new coaching update');
+      setStore({ hasUnseenCoachChange: false, userProfile: { coachingPausedAt: null } });
+      expect(coachLabel(await renderSettled())).toBe('Coach');
+    });
   });
 
   test('mid-session the mini-bar still docks above the bar, and the band hides on ActiveWorkout', () => {
