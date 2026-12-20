@@ -476,7 +476,7 @@ export function buildBlockCards(data, units) {
   return cards;
 }
 
-const STORY_FRAME_SHARE = 0.62;
+const STORY_FRAME_SHARE = 0.72;
 
 /**
  * Single card. Layout varies by type (stat = big number, list = top-5,

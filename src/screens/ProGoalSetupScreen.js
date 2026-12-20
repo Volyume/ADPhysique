@@ -306,6 +306,7 @@ export default function ProGoalSetupScreen({ navigation }) {
             options={TRAINING_PHASES.map(p => ({ value: p.value, label: p.label, sub: p.detail }))}
             onChange={setSelectedPhase}
             placeholder="Choose your focus"
+            style={styles.inPanelField}
           />
         </Card>
 
@@ -434,9 +435,11 @@ const styles = StyleSheet.create({
   sectionLabelSpaced: { marginTop: S.xl, marginBottom: S.xs },
   // Design audit 2026-12-19 (#105): one rhythm down the form, 24 between sections, 8 from a section's line to its
   // control. The Dropdown keeps its own 24 under it, so the section after it adds nothing more (it read 48).
-  afterDropdown: { marginTop: 0 },
+  afterDropdown: { marginTop: S.lg },
   rowsPanel: { marginTop: 0 },
   sectionSub: { marginBottom: S.sm },
+  // A field inside its form panel: the panel's 16 inset is the only space round it (the dropdown's own foot margin is dropped).
+  inPanelField: { marginBottom: 0 },
   options: { gap: 0 },
   option: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.md },
   optionRule: { height: StyleSheet.hairlineWidth },

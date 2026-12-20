@@ -22,6 +22,12 @@ const { scalePickerOption, scalePickerOptions, isNumericScale } = require('../ch
 const SCREEN = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'WeeklyCheckInScreen.js'), 'utf8');
 
 describe('scalePickerOption', () => {
+  // Added 2026-12-20 (round 7, V7-001): a word option may print a shorter word; the spoken name keeps the full phrase.
+  test('a word option with a short prints it and still speaks the full phrase, value untouched', () => {
+    const o = scalePickerOption({ value: 'yes', label: 'Hit your target', short: 'On target' });
+    expect(o).toEqual({ value: 'yes', label: 'On target', accessibilityLabel: 'Hit your target' });
+  });
+
   test('numeric scale options keep the word alone and speak "of 5"', () => {
     expect(scalePickerOption({ value: 2, label: 'Below normal' })).toEqual({
       value: 2,
@@ -72,7 +78,7 @@ describe('the check-in screen', () => {
     const sets = SCREEN.match(/scalePickerOptions\(\[[\s\S]*?\]\);/g) || [];
     // LOC-872 (F-079): the calorie answer's set is built from the vocabulary module
     // (words pinned in checkinVocabulary.guard.test.js), so it is not an inline literal.
-    const fromVocabulary = SCREEN.match(/scalePickerOptions\(CALORIE_CHIP_OPTIONS\)/g) || [];
+    const fromVocabulary = SCREEN.match(/scalePickerOptions\(CALORIE_CHIP_OPTIONS/g) || [];
     expect(sets.length + fromVocabulary.length).toBeGreaterThanOrEqual(4);
     for (const set of sets) {
       const values = [...set.matchAll(/value: ('[a-z]+'|\d+)/g)].map((m) => m[1]);
