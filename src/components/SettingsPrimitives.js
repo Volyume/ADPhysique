@@ -51,6 +51,30 @@ export function SettingRow({ icon, label, sub, value, onPress, destructive, righ
     const value_ = designRole('detail', t.colors.textMuted);
     // `stackControl` (additive, design audit r13 V-107): a row whose words run to several lines puts its control under them at every text size.
     const stacked = (stackAtLargeText || stackControl) && !!(value || rightElement);
+    // Usability round one, R2-9 (2026-12-20): at large text a switch row keeps the switch on the title's line (the title wraps
+    // beside it) and the description goes under both, so the switch is never 150 dp from its own title. Normal text and the
+    // rows that ask for `stackControl` are unchanged.
+    const switchBeside = stackAtLargeText && !stackControl && !!rightElement && !value;
+    if (switchBeside) {
+      return (
+        <Wrapper
+          style={[styles.designRow, styles.designRowSwitch, { borderTopColor: redesignTokens.color.lineInPanel }]}
+          onPress={onPress}
+          accessibilityRole={onPress ? 'button' : 'none'}
+          accessibilityLabel={accessibilityLabel ?? label}
+        >
+          <View style={styles.designSwitchHead}>
+            <Text maxFontSizeMultiplier={label_.maxFontSizeMultiplier} style={[label_.style, styles.designText]}>{holdHyphens(label)}</Text>
+            <View style={styles.designRightFixed}>
+              {isValidElement(rightElement) && rightElement.props.accessibilityLabel == null
+                ? cloneElement(rightElement, { accessibilityLabel: label })
+                : rightElement}
+            </View>
+          </View>
+          {sub ? <Text maxFontSizeMultiplier={detail_.maxFontSizeMultiplier} style={detail_.style}>{sub}</Text> : null}
+        </Wrapper>
+      );
+    }
     return (
       <Wrapper
         style={[styles.designRow, stacked && styles.designRowStacked, { borderTopColor: redesignTokens.color.lineInPanel }]}
@@ -286,6 +310,8 @@ export const settingsStyles = StyleSheet.create({
     marginTop: -(StyleSheet.hairlineWidth + redesignTokens.color.panelEdgeWidth),
   },
   designRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 8, paddingBottom: redesignTokens.space.md },
+  designRowSwitch: { flexDirection: 'column', alignItems: 'stretch', gap: 4, paddingBottom: redesignTokens.space.md },
+  designSwitchHead: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
   designHead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
   designHeadStacked: { flex: 0, alignSelf: 'stretch' },
   designRightStacked: { alignSelf: 'flex-start', maxWidth: '100%', flexWrap: 'wrap' },

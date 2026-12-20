@@ -15,6 +15,9 @@ jest.mock('expo-haptics', () => ({
 }));
 
 import CoachingSetupCard from '../CoachingSetupCard';
+import CoachingPausedCard from '../CoachingPausedCard';
+import EmptyState from '../EmptyState';
+import { PAUSE_COPY } from '../../lib/coachingPause';
 import { COACHING_SETUP_COPY } from '../../lib/coachingSetup';
 
 function texts(tree) {
@@ -72,5 +75,43 @@ describe('CoachingSetupCard', () => {
       act(() => { tree = create(<CoachingSetupCard surface={surface} onPress={() => {}} />); });
       expect(tree.toJSON()).toBeNull();
     }
+  });
+});
+
+// Usability round one, R2-1 (2026-12-20): one look for "not set up" and "paused". A sub-screen's paused page is the same kit
+// EmptyState the not-set-up page is (small bold heading, plain line, one primary button, no card); the Coach tab's root draws
+// it as the hero card its own not-set-up state uses. The copy is src/lib/coachingPause.js's.
+describe('R2-1: the paused page and the not-set-up page are one component', () => {
+  it('a sub-screen draws the kit EmptyState with the primary Resume button and the pause copy', () => {
+    const onResume = jest.fn();
+    let tree;
+    act(() => { tree = create(<CoachingPausedCard pausedAt="2026-12-14T09:00:00.000Z" onResume={onResume} />); });
+    const empties = tree.root.findAllByType(EmptyState);
+    expect(empties).toHaveLength(1);
+    expect(empties[0].props.title).toBe(PAUSE_COPY.title);
+    expect(empties[0].props.primary).toBe(true);
+    expect(empties[0].props.actionLabel).toBe(PAUSE_COPY.resume);
+    act(() => empties[0].props.onAction());
+    expect(onResume).toHaveBeenCalledTimes(1);
+  });
+
+  it('the not-set-up gate draws the same EmptyState, primary, so both pages share one heading role and button', () => {
+    let tree;
+    act(() => { tree = create(<CoachingSetupCard surface="checkin" onPress={() => {}} />); });
+    const empties = tree.root.findAllByType(EmptyState);
+    expect(empties).toHaveLength(1);
+    expect(empties[0].props.primary).toBe(true);
+  });
+
+  it('the Coach tab root (hero) is a card with the same heading and one primary button, and no EmptyState', () => {
+    const onResume = jest.fn();
+    let tree;
+    act(() => { tree = create(<CoachingPausedCard hero testID="coach-paused" pausedAt="2026-12-14T09:00:00.000Z" onResume={onResume} />); });
+    expect(tree.root.findAllByType(EmptyState)).toHaveLength(0);
+    expect(JSON.stringify(tree.toJSON())).toContain('Coaching is paused');
+    const resume = tree.root.findAll((n) => n.props.testID === 'coach-paused-resume' && typeof n.props.onPress === 'function');
+    expect(resume.length).toBeGreaterThan(0);
+    act(() => resume[resume.length - 1].props.onPress());
+    expect(onResume).toHaveBeenCalledTimes(1);
   });
 });

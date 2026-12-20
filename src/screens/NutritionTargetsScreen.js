@@ -1381,9 +1381,15 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                     {/* LOC-742 Step 7: the hero figure is a wrapping row of
                         whole pieces ("2,650" and "kcal"), never shrunk or cut. */}
                     <DisplayFigure role="stat" testID="hero-kcal">{`${formatEnergy(tk, energyUnit)} ${energyUnitLabel(energyUnit)}`}</DisplayFigure>
-                    <Type role="detail" tone="muted">
-                      Estimated range: {formatEnergy(kMin, energyUnit)} to {formatEnergy(kMax, energyUnit)} {energyUnitLabel(energyUnit)}
-                    </Type>
+                    {/* Usability round one (R1-8, presentation only): with the slider drawn, its "Lowest" and "Highest"
+                        ends are the only range shown, so the estimate line is not drawn beside them (two near-identical
+                        pairs read as a contradiction). With no slider (calm mode, an open flag, cannot choose) the line
+                        stays exactly as it was. Bounds, floors and saved values are untouched. */}
+                    {!chooseActive ? (
+                      <Type role="detail" tone="muted" testID="hero-estimated-range">
+                        Estimated range: {formatEnergy(kMin, energyUnit)} to {formatEnergy(kMax, energyUnit)} {energyUnitLabel(energyUnit)}
+                      </Type>
+                    ) : null}
                     {/* D226: the slider, inside the estimated range. Hidden
                         under calm mode or an open ED flag (chooseActive).
                         F-281: its two ends are the lowest and highest target

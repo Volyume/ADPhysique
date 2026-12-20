@@ -343,9 +343,8 @@ export default function ScanBarcodeScreen({ navigation, route }) {
             title={permission === 'denied' ? 'Open Settings' : 'Allow camera'}
             onPress={permission === 'denied' ? () => Linking.openSettings() : requestPermission}
             accessibilityLabel={permission === 'denied' ? 'Open Settings' : 'Allow camera'}
-            fullWidth={false}
           />
-          <Button title="Type it in instead" variant="secondary" fullWidth={false} onPress={gotoManual} accessibilityLabel="Type it in instead" />
+          <Button title="Type it in instead" variant="secondary" onPress={gotoManual} accessibilityLabel="Type it in instead" />
         </View>
       </SafeAreaView>
     );
@@ -358,7 +357,7 @@ export default function ScanBarcodeScreen({ navigation, route }) {
         <View style={[styles.permissionWrap, { paddingHorizontal: side }]}>
           <Icon name="alert-circle-outline" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.permissionTitle}>No camera available</Type>
-          <Button title="Type it in instead" variant="secondary" fullWidth={false} onPress={gotoManual} accessibilityLabel="Type it in instead" />
+          <Button title="Type it in instead" variant="secondary" onPress={gotoManual} accessibilityLabel="Type it in instead" />
         </View>
       </SafeAreaView>
     );

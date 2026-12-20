@@ -18,6 +18,9 @@
  * matching MealPlanScreen.test.js's helper.
  */
 import { create, act } from 'react-test-renderer';
+import { StyleSheet } from 'react-native';
+
+let mockLargeText = false;
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }) => children,
@@ -58,6 +61,8 @@ jest.mock('../../components/Button', () => (props) => require('react').createEle
 // fix with ScanBarcodeScreen.js's identical torch control), matching
 // ScanBarcodeScreen.test.js's own mock of this module.
 jest.mock('../../lib/haptics', () => ({ selection: jest.fn() }));
+// R1-10: the large-text switch the stacked doors read, driven from the test (false everywhere else).
+jest.mock('../../hooks/useStackAtLargeText', () => ({ __esModule: true, default: () => mockLargeText, stackAtFontScale: () => mockLargeText }));
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { selection as hapticSelection } from '../../lib/haptics';
@@ -180,5 +185,52 @@ describe('ScanLabelScreen skip-name persistence (C8)', () => {
     expect(byLabel(tree, 'Add a name')).toBeFalsy();
     // The flag is set-only: going back never writes/clears it.
     expect(AsyncStorage.setItem).not.toHaveBeenCalled();
+  });
+});
+
+// Usability round one (R1-10): the "miss" state with no label reader says it ONCE (the banner names why; no second
+// "Label reading is not available" bubble), and at large text the two doors stack one to a row at the full width.
+describe('barcode miss with no label reader (R1-10)', () => {
+  const { isOcrConfigured } = require('../../lib/food/ocr');
+  const MISS = { prefillBarcode: '5000000000017' };
+  async function mountMiss(params) {
+    let tree;
+    await act(async () => { tree = create(<ScanLabelScreen navigation={nav} route={{ params }} />); });
+    await flush();
+    return tree;
+  }
+  const json = (tree) => JSON.stringify(tree.toJSON());
+  const rowsOf = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.columnGap != null);
+  beforeEach(() => { isOcrConfigured.mockReturnValue(false); mockLargeText = false; });
+  afterEach(() => { isOcrConfigured.mockReturnValue(true); mockLargeText = false; });
+
+  test('a miss says it once: the banner names why, with no second bubble', async () => {
+    const text = json(await mountMiss(MISS));
+    expect(text).toContain('not in our food library');
+    expect((text.match(/Label reading is not available/g) || []).length).toBe(1);
+  });
+
+  test('without a barcode the plain no-reader message is still drawn, once', async () => {
+    const text = json(await mountMiss({}));
+    expect((text.match(/Label reading is not available/g) || []).length).toBe(1);
+    expect(text).not.toContain('not in our food library');
+  });
+
+  test('normal text: both doors share one row', async () => {
+    const tree = await mountMiss(MISS);
+    expect(byLabel(tree, 'Search for this food by name')).toBeTruthy();
+    expect(byLabel(tree, 'Type it in')).toBeTruthy();
+    expect(rowsOf(tree)).toHaveLength(1);
+  });
+
+  test('large text: each door sits in its own full-width row, stacked', async () => {
+    mockLargeText = true;
+    const tree = await mountMiss(MISS);
+    expect(byLabel(tree, 'Search for this food by name')).toBeTruthy();
+    expect(byLabel(tree, 'Type it in')).toBeTruthy();
+    const rows = rowsOf(tree);
+    expect(rows).toHaveLength(2);
+    rows.forEach((r) => expect(StyleSheet.flatten(r.props.style).alignSelf).toBe('stretch'));
+    expect(tree.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.rowGap != null)).toHaveLength(1);
   });
 });

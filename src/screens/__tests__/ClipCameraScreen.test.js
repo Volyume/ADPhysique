@@ -1569,3 +1569,44 @@ describe('a share screen that is gone (E9)', () => {
     expect(navigation.goBack).not.toHaveBeenCalled();
   });
 });
+
+// Usability round one, R2-6 (2026-12-20): the two setting pills are equal. At normal text they fill equal halves either side of
+// the shutter with equal outer margins; at large text they take a row of their own above the shutter, equal width, 16 dp margins.
+describe('R2-6: the Countdown and Length pills are equal', () => {
+  const RN = require('react-native');
+  const withFontScale = (fontScale) => jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 2, fontScale });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  test('normal text: no row of their own; each pill stretches in its half with equal outer margins', async () => {
+    withFontScale(1);
+    const tree = await mount();
+    expect(hostById(tree, 'clip-camera-pills-row')).toBeUndefined();
+    const left = hostById(tree, 'clip-camera-leadin');
+    const right = hostById(tree, 'clip-camera-length');
+    let l = left.parent; while (l && styleOf(l).paddingLeft == null) l = l.parent;
+    let r = right.parent; while (r && styleOf(r).paddingRight == null) r = r.parent;
+    expect(styleOf(l)).toMatchObject({ alignItems: 'stretch', paddingLeft: 8, paddingRight: 4 });
+    expect(styleOf(r)).toMatchObject({ alignItems: 'stretch', paddingRight: 8, paddingLeft: 4 });
+  });
+
+  test('large text: both pills share one row above the shutter, equal flex, 16 dp outer margins', async () => {
+    withFontScale(2);
+    const tree = await mount();
+    const row = hostById(tree, 'clip-camera-pills-row');
+    expect(row).toBeDefined();
+    expect(styleOf(row)).toMatchObject({ flexDirection: 'row', paddingHorizontal: 16 });
+    const inRow = (id) => row.findAll((n) => typeof n.type === 'string' && n.props.testID === id)[0];
+    expect(inRow('clip-camera-leadin')).toBeDefined();
+    expect(inRow('clip-camera-length')).toBeDefined();
+    expect(styleOf(inRow('clip-camera-leadin')).flex).toBe(1);
+    expect(styleOf(inRow('clip-camera-length')).flex).toBe(1);
+  });
+
+  test('while recording the pills are not drawn at either size', async () => {
+    withFontScale(2);
+    const tree = await mount();
+    await startTapRecording(tree);
+    expect(hostById(tree, 'clip-camera-leadin')).toBeUndefined();
+    expect(hostById(tree, 'clip-camera-length')).toBeUndefined();
+  });
+});

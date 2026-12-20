@@ -774,6 +774,15 @@ function renderNode(node, ctx, forceInlineText) {
     // down it (opts.phone.scrollToText): its content is wrapped once more
     // so the page script can shift just the content, never the view.
     if (SCROLL_TYPES.has(type)) {
+      // Usability round one (R1-9a): a HORIZONTAL scroller is a clipped strip as on a phone, never a box as wide as its
+      // content. Without this the strip's chips set the width of every box above it and the page rendered wider than the
+      // viewport (FoodSearchScreen 415 at 412, SessionEditScreen picker 1184), so the PNG showed chips running off to
+      // the right. The strip clips to its parent (min-width 0 for a flex item, max-width 100% for one that does not shrink)
+      // and its content stays one row at its natural width, as a native horizontal ScrollView lays it out.
+      if (node.props.horizontal) {
+        const strip = { ...css, 'overflow-x': 'hidden', 'overflow-y': 'hidden', 'min-width': '0', 'max-width': '100%' };
+        return `<div data-pr-scroll="1" data-pr-hscroll="1" style="${cssToString(strip)}"><div data-pr-scroll-content="1" style="display:flex;flex-direction:row;width:max-content;min-width:100%">${inner}</div></div>`;
+      }
       return `<div data-pr-scroll="1" style="${cssToString(css)}"><div data-pr-scroll-content="1">${inner}</div></div>`;
     }
     return `<div style="${cssToString(css)}">${inner}</div>`;

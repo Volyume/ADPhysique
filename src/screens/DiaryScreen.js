@@ -2093,8 +2093,9 @@ export default function DiaryScreen({ navigation, route }) {
             accessibilityLabel="Any allergies or foods you avoid? Set them once and Volyume flags matching foods in search, scans and meal plans."
             // Not marked as asked here: the card hides itself once a need is saved, and returns if they leave with none.
             onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'SettingsDietary')}
-            secondaryLabel="None"
-            secondaryAccessibilityLabel="None, I have no allergies or foods to avoid"
+            // Usability round one (R1-4): "None" read as the current value of "Set dietary needs"; it is an answer to the question.
+            secondaryLabel="No, none"
+            secondaryAccessibilityLabel="No allergies or foods to avoid"
             onSecondary={() => markDietaryAsked('none')}
             onDismiss={() => markDietaryAsked('later')}
             dismissLabel="Not now"

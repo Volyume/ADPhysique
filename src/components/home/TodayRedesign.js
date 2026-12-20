@@ -21,7 +21,8 @@
  * the whole screen.
  */
 import { useState } from 'react';
-import { View } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { redesignTokens } from '../../styles/theme';
 import EmptyState from '../EmptyState';
 import { SkeletonCard } from '../Skeleton';
 import TodayStrip from '../TodayStrip';
@@ -36,6 +37,8 @@ import RoutineVersionNotice from '../RoutineVersionNotice';
 import useAppStore from '../../store/useAppStore';
 import { TodayRow, TodayTextAction, TodayPanel } from './TodayDesign';
 import { NavRow, NavGroup } from '../NavRow';
+import SectionHeader from '../SectionHeader';
+import { PAUSE_COPY } from '../../lib/coachingPause';
 import { TodayWeekStats, TodayCoaching, TodayLastWorkout } from './TodayWeek';
 import * as haptics from '../../lib/haptics';
 import { sessionDisplayName } from '../../lib/blockProgression';
@@ -490,7 +493,25 @@ export default function TodayRedesign({ v }) {
       onDismiss: dismissBrief,
     }
     : null;
-  const coaching = !initialLoading && !emptyToday ? <TodayCoaching latestReview={latestReview} nextCheckIn={nextCheckIn} block={activePlan ? blockLink : null} brief={activePlan ? brief : null} /> : null;
+  // Usability round one, R2-2 (2026-12-20): while coaching is paused the Coaching section is ONE row that says so and opens
+  // the Coach tab, where the Resume button is. No block status, review or check-in row stands beside it.
+  const PAUSED_TODAY_SUB = 'Your plan and targets stay as they are.';
+  const pausedCoaching = (
+    <View testID="today-coaching">
+      <SectionHeader title="Coaching" />
+      <NavGroup style={pausedStyles.underHead}>
+        <NavRow
+          first
+          label={PAUSE_COPY.title}
+          sub={PAUSED_TODAY_SUB}
+          onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'You'); }}
+          accessibilityLabel={`${PAUSE_COPY.title}. ${PAUSED_TODAY_SUB} Open Coach`}
+          testID="today-coaching-paused"
+        />
+      </NavGroup>
+    </View>
+  );
+  const coaching = !initialLoading && !emptyToday ? (coachingPaused && weeklyShown ? pausedCoaching : <TodayCoaching latestReview={latestReview} nextCheckIn={nextCheckIn} block={activePlan ? blockLink : null} brief={activePlan ? brief : null} />) : null;
   // The last workout (the approved frame's last row): its own read-only summary.
   const last = !initialLoading && !emptyToday ? lastWorkoutRow(lastSession, Date.now(), { tonnage: lastSessionParams?.tonnage, setCount: lastSessionParams?.setCount, units }) : null;
   const openLast = async () => {
@@ -583,3 +604,7 @@ export default function TodayRedesign({ v }) {
     </>
   );
 }
+
+const pausedStyles = StyleSheet.create({
+  underHead: { marginTop: redesignTokens.space.headingGap },
+});

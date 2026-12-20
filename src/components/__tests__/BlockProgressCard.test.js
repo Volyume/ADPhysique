@@ -21,6 +21,13 @@
  *   - the fill is ink (`textSecondary`) at every level: the yellow at 70 to 99%
  *     and the amber at 100% contradicted the heatmap one tap away (CS-10).
  */
+// Usability round one (R1-7): the card draws "Show all muscles" through NavRow, which reads the haptics module; its native half
+// is not loadable here, so it is stubbed like the other suites do.
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
@@ -179,5 +186,27 @@ describe('BlockProgressCard onPress (pressable when supplied, plain otherwise)',
     // internal Close button is unrelated and still renders regardless).
     const hinted = tree.root.findAll((n) => n.props.accessibilityHint === 'Opens weekly volume by muscle');
     expect(hinted.length).toBe(0);
+  });
+});
+
+describe('"Show all muscles" is a chevron NavRow (usability round one, R1-7, X-013 as on Recovery)', () => {
+  const MANY = Array.from({ length: 10 }, (_, i) => ({ muscle: `m${i}`, label: `Muscle ${i}`, actual: i === 0 ? 2 : 0, planned: 6 }));
+  const rowOf = (tree, label) => tree.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === label && n.props.accessibilityState)[0];
+
+  test('it opens and closes the list, the spoken state says expanded or collapsed, and the old bare link is gone', () => {
+    const tree = render({ blockProgress: MANY });
+    const closed = rowOf(tree, 'Show all muscles');
+    expect(closed).toBeTruthy();
+    expect(closed.props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
+    expect(texts(tree)).not.toContain('Muscle 9');
+    act(() => { closed.props.onPress(); });
+    expect(texts(tree)).toContain('Muscle 9');
+    const open = rowOf(tree, 'Show fewer muscles');
+    expect(open.props.accessibilityState).toEqual(expect.objectContaining({ expanded: true }));
+    act(() => { open.props.onPress(); });
+    expect(texts(tree)).not.toContain('Muscle 9');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'BlockProgressCard.js'), 'utf8');
+    expect(src).toMatch(/<NavRow[\s\S]{0,200}Show all muscles/);
+    expect(src).not.toMatch(/showAllText/);
   });
 });

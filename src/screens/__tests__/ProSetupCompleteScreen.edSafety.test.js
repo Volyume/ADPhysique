@@ -11,7 +11,12 @@ jest.mock('react-native-reanimated', () => {
   const chain = (kind) => ({ __kind: kind, duration: () => chain(kind), delay: () => chain(kind) });
   return {
     __esModule: true,
-    default: { View },
+    // Re-pinned 2026-12-20: usability round one (the screen's rows are now the kit NavRow, which draws through PressableCard).
+    default: { View, createAnimatedComponent: (C) => C },
+    useSharedValue: (v) => ({ value: v }),
+    useAnimatedStyle: () => ({}),
+    withSpring: (v) => v,
+    interpolate: () => 0,
     FadeInDown: { duration: () => chain('FadeInDown') },
     FadeInUp: { duration: () => chain('FadeInUp') },
   };
@@ -177,7 +182,10 @@ describe('ProSetupCompleteScreen ED-safety copy', () => {
   });
 
   test('setup-complete actions avoid route breadcrumbs and link styling', () => {
-    expect(SOURCE).toContain('accessibilityRole="button"');
+    // Re-pinned 2026-12-20: usability round one (R2-5). The in-card actions are the kit NavRow now, which is a button row
+    // (PressableCard's default role) with a 44 dp+ minimum height, so the screen no longer spells the role itself.
+    expect(SOURCE).toContain("import { NavRow } from '../components/NavRow'");
+    expect(fs.readFileSync(require('path').join(__dirname, '../../components/PressableCard.js'), 'utf8')).toMatch(/accessibilityRole = 'button'/);
     expect(SOURCE).not.toContain('accessibilityRole="link"');
     expect(SOURCE).not.toContain('Diary &gt; Plan my week');
     expect(SOURCE).not.toContain('Open Plans to build or pick a routine');

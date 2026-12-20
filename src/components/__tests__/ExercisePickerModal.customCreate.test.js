@@ -307,3 +307,50 @@ describe('P-1 single-pick callers are unchanged', () => {
   });
 });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Usability round one (R1-1, R1-2): the picker has a header (title at the left, ONE close at the right), the search field
+// runs full width below it with only its own clear control, and the row tick sits on the list's right gutter.
+// ─────────────────────────────────────────────────────────────────────────────
+describe('R1-1 picker header and R1-2 tick gutter', () => {
+  beforeEach(() => { jest.clearAllMocks(); getAllExercises.mockResolvedValue(EXS); });
+  afterEach(() => {
+    if (tree) { try { act(() => { tree.unmount(); }); } catch (_) { /* gone */ } tree = null; }
+  });
+  const headings = () => host((p) => p.accessibilityRole === 'header').map((n) => [].concat(n.props.children).join(''));
+  const closes = () => host((p) => typeof p.accessibilityLabel === 'string' && /^Close/.test(p.accessibilityLabel) && typeof p.onPress === 'function');
+
+  test.each([
+    ['multi-pick', { onSelectMany: jest.fn(), saveLabel: 'Add to workout' }, 'Add exercises'],
+    ['single add', { saveLabel: 'Add to workout' }, 'Add exercise'],
+    ['swap', { actionLabel: 'Swap in' }, 'Swap exercise'],
+  ])('%s: the header reads "%s" and there is exactly one close control', async (_n, props, title) => {
+    const onClose = jest.fn();
+    await mount({ onClose, onSelect: jest.fn(), ...props });
+    expect(headings()).toContain(title);
+    expect(closes()).toHaveLength(1);
+    await act(async () => { closes()[0].props.onPress(); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('typing shows the field\'s own clear control, and the header still has the one close (no second X beside the field)', async () => {
+    await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany: jest.fn(), saveLabel: 'Add to workout' });
+    const field = host((p) => p.placeholder === 'Search exercises')[0];
+    await act(async () => { field.props.onChangeText('alp'); });
+    expect(host((p) => p.accessibilityLabel === 'Clear search' && typeof p.onPress === 'function')).toHaveLength(1);
+    expect(closes()).toHaveLength(1);
+  });
+
+  test('the tick circle is pushed to the right gutter of its row, with its 48 dp box kept', async () => {
+    await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany: jest.fn(), saveLabel: 'Add to workout' });
+    const item = list().props.data.find((d) => d.name === 'Alpha Squat');
+    let r;
+    act(() => { r = create(list().props.renderItem({ item })); });
+    const { StyleSheet } = require('react-native');
+    const boxes = r.root.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.width === 48 && StyleSheet.flatten(n.props.style)?.alignItems);
+    expect(boxes).toHaveLength(1);
+    const flat = StyleSheet.flatten(boxes[0].props.style);
+    expect(flat.alignItems).toBe('flex-end');
+    expect(flat.minHeight).toBeGreaterThanOrEqual(48);
+  });
+});

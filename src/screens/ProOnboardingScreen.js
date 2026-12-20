@@ -13,7 +13,7 @@ import { spacing, radius, motion, circle, redesignTokens } from '../styles/theme
 import { designRole } from '../styles/designRole';
 import { selectedChoice } from '../styles/selected';
 import useTheme from '../hooks/useTheme';
-import { fontFamily } from '../styles/fontFamily';
+import { touchTarget } from '../styles/layout';
 import useSafetyState from '../hooks/useSafetyState';
 import { weightReminderPromptAllowed, mayPromptWeightReminders } from '../lib/safetyState';
 import { VolyumeIcon } from '../components/BrandMark';
@@ -492,13 +492,13 @@ function FieldLabel({ label, note }) {
 // "Finish later", from step 4 on (F-030). A quiet text action under the step's
 // main button: the person leaves setup with coaching marked as not set up.
 function FinishLater({ onPress }) {
-  const t = useTheme();
   return (
     <View style={styles.finishLater}>
       <Button
         variant="tertiary"
-        // Design round 3 (2026-12-20, X-046): quieter than the button above it, muted and regular weight (it was white, the primary's weight).
-        textStyle={{ color: t.colors.textMuted, fontFamily: fontFamily.regular }}
+        // Usability round one, R2-4 (2026-12-20): the kit tertiary in its standard tone (it was muted grey and read as a stray line
+        // of text), at least 44 dp tall, centred under the primary.
+        style={styles.finishLaterButton}
         title="Finish later"
         onPress={onPress}
         accessibilityLabel="Finish later"
@@ -4195,7 +4195,8 @@ const styles = StyleSheet.create({
 
   // The one main action and the quiet one under it.
   cta: { marginBottom: spacing.md },
-  finishLater: { marginBottom: spacing.md },
+  finishLater: { marginBottom: spacing.md, alignItems: 'center' },
+  finishLaterButton: { minHeight: touchTarget.minimum },
   oauthBusy: { alignItems: 'center', paddingVertical: spacing.lg },
 });
 

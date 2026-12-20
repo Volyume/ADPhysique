@@ -22,6 +22,9 @@ import SearchBar from '../SearchBar';
 import ScalePicker from '../ScalePicker';
 import TextBesideAction from '../TextBesideAction';
 import { NavRow } from '../NavRow';
+import { SettingRow } from '../SettingsPrimitives';
+import { Switch as RNSwitch } from 'react-native';
+import { scalePickerOptions } from '../../lib/checkInChipText';
 
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('../../hooks/useTheme', () => ({
@@ -141,5 +144,52 @@ describe('SearchBar placeholder at large text (LOC-882)', () => {
     const tree = mountAt(2.0, <SearchBar value="oats" onChangeText={() => {}} placeholder="Search foods or brands" />);
     const input = tree.root.find((n) => typeof n.type === 'string' && n.props.placeholder === 'Search foods or brands');
     expect(input.props.multiline).toBe(false);
+  });
+});
+
+// Usability round one, R2-3 (2026-12-20): on a 360 phone the five cells of a 1 to 5 scale all print their word on ONE line
+// ("Very high" used to split into Very / high and take three lines beside neighbours of two).
+describe('R2-3: the point scale at 360 dp and normal text', () => {
+  const SORENESS = scalePickerOptions([
+    { value: 1, label: 'None' }, { value: 2, label: 'Mild' }, { value: 3, label: 'Moderate', short: 'Medium' },
+    { value: 4, label: 'High' }, { value: 5, label: 'Very high' },
+  ]);
+  const words = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text' && typeof n.props.children === 'string').map((n) => n.props.children);
+  test('"Very high" prints whole, on one line, never split at its space', () => {
+    const w = words(mountAt(1, <ScalePicker options={SORENESS} value={null} onChange={() => {}} showValues allowClear />));
+    expect(w).toContain('Very high');
+    expect(w).not.toContain('Very');
+    expect(w.some((t) => String(t).includes('\n'))).toBe(false);
+  });
+  test('every cell draws the same structure: one word line and one figure (equal heights)', () => {
+    const tree = mountAt(1, <ScalePicker options={SORENESS} value={null} onChange={() => {}} showValues allowClear />);
+    const cells = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'radio' && typeof n.props.onPress === 'function');
+    expect(cells).toHaveLength(5);
+    expect(new Set(cells.map((c) => c.findAll((n) => typeof n.type === 'string' && n.type === 'Text').length)).size).toBe(1);
+  });
+});
+
+// Usability round one, R2-9 (2026-12-20): at large text a switch row keeps the switch on the title's line (the title wraps beside
+// it) and the description goes under both. At normal text the row is what it was.
+describe('R2-9: the kit switch row', () => {
+  const SUB = 'A long description that runs to several lines at the largest text size so the switch used to drop below it.';
+  const row = () => <SettingRow label="Questions before a session" sub={SUB} showArrow={false} rightElement={<RNSwitch value onValueChange={() => {}} />} />;
+  const hostParent = (node) => { let n = node.parent; while (n && typeof n.type !== 'string') n = n.parent; return n; };
+  const textNode = (tree, str) => tree.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text' && n.props.children === str)[0];
+
+  test('2.0x: the switch shares a row with the title; the description is outside that row, under both', () => {
+    const tree = mountAt(2, row());
+    const title = textNode(tree, 'Questions before a session');
+    const sub = textNode(tree, SUB);
+    let head = hostParent(title);
+    while (head && flat(head.props.style).flexDirection !== 'row') head = hostParent(head);
+    expect(head.findAllByType(RNSwitch)).toHaveLength(1);
+    expect(head.findAll((n) => n === sub)).toHaveLength(0);
+    expect(flat(hostParent(sub).props.style).flexDirection).toBe('column');
+  });
+
+  test('1.0x: the text column holds title and description, the switch sits beside it (unchanged)', () => {
+    const tree = mountAt(1, row());
+    expect(hostParent(textNode(tree, SUB)) === hostParent(textNode(tree, 'Questions before a session'))).toBe(true);
   });
 });

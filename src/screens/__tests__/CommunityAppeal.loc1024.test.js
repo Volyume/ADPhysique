@@ -134,3 +134,40 @@ describe('the route is reachable and adds no backend', () => {
     expect(code).not.toMatch(/\bcalories\b|\bkcal\b/i);
   });
 });
+
+// Usability round one, R2-7 (2026-12-20): the address is the row's own second line (never broken inside by a title's wrap),
+// the spoken name keeps the whole sentence, and "Write your appeal" sits one section gap under its paragraph.
+describe('R2-7: the appeal screen layout', () => {
+  beforeEach(() => { jest.spyOn(Linking, 'openURL').mockResolvedValue(true); });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('the address is the subtitle of a "Write to us" row, and the spoken label names the address', async () => {
+    myStatus.mockResolvedValue({ status: null, reason_class: null, since: null });
+    const { tree } = await mount();
+    const row = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Write to support@volyume.app' && typeof n.props.onPress === 'function')[0];
+    expect(row).toBeDefined();
+    const text = textOf(tree.toJSON());
+    expect(text).toContain('Write to us');
+    // A word joiner after each dot stops Text from giving the address a break point (displayFormat.breakAtDots).
+    expect(text.replace(/\u2060/g, '')).toContain('support@volyume.app');
+    expect(text).not.toContain('\u200b');
+    expect(text).toContain('support@volyume.\u2060app');
+    expect(text).not.toContain('Write to support@volyume.app');
+    await act(async () => { row.props.onPress(); });
+    expect(Linking.openURL).toHaveBeenCalledWith('mailto:support@volyume.app');
+  });
+
+  test('"Write your appeal" has a 8 dp lead of its own on top of the body gap, so it sits a section gap under the paragraph', async () => {
+    myStatus.mockResolvedValue({ status: null, reason_class: null, since: null });
+    const { tree } = await mount();
+    const btn = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === COMMUNITY_APPEAL_TEXT.action)[0];
+    let n = btn.parent;
+    let lead = null;
+    while (n && lead == null) {
+      const st = Object.assign({}, ...[].concat(n.props?.style).flat(Infinity).filter(Boolean));
+      if (st.marginTop != null) lead = st.marginTop;
+      n = n.parent;
+    }
+    expect(lead).toBe(8);
+  });
+});

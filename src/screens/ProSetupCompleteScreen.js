@@ -13,6 +13,7 @@ import useTheme from '../hooks/useTheme';
 import { VolyumeIcon } from '../components/BrandMark';
 import Button from '../components/Button';
 import Card from '../components/Card';
+import { NavRow } from '../components/NavRow';
 import SectionLabel from '../components/SectionLabel';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -448,10 +449,15 @@ export default function ProSetupCompleteScreen({ navigation }) {
             {/* Design round 6 (V6-016, 2026-12-20): the disclosure is a last row of the card, drawn as step 3's "How your coaching works"
                 is, not a chevron alone at the top corner of one card. The whole card is still the one toggle. */}
             {hasPlan ? (
-              <View style={[styles.eduLearnRow, live.eduLearnRow]}>
-                <Ionicons name="list-outline" size={14} color={t.colors.primary} />
-                <Text style={[styles.eduLearnText, live.eduLearnText]}>{planOpen ? 'Hide the workouts' : 'Show the workouts'}</Text>
-                <Ionicons name={planOpen ? 'chevron-up' : 'chevron-down'} size={iconSize.sm} color={t.colors.textMuted} />
+              // Usability round one, R2-5 (2026-12-20): the kit row (disclosure), the card body's own type size, 44 dp or more.
+              <View style={styles.cardRow}>
+                <NavRow
+                  label={planOpen ? 'Hide the workouts' : 'Show the workouts'}
+                  expanded={planOpen}
+                  onPress={() => setPlanOpen(v => !v)}
+                  accessibilityLabel={planOpen ? 'Hide the workouts' : 'Show the workouts'}
+                  testID="setup-show-workouts"
+                />
               </View>
             ) : null}
           </RowWrapper>
@@ -494,19 +500,12 @@ export default function ProSetupCompleteScreen({ navigation }) {
                   users seeing macro targets for the first time have never
                   tracked, so the escape hatch comes ahead of the possibly
                   confusing content, not after it. */}
-              <TouchableOpacity
-                style={[styles.eduLearnRow, live.eduLearnRow, styles.eduLearnRowTop, live.eduLearnRowTop]}
+              <NavRow
+                first
+                label="New to calories and macros? 5-minute guide"
                 onPress={() => navigation.navigate('NutritionEducation')}
-                activeOpacity={0.7}
-                accessibilityRole="button"
                 accessibilityLabel="New to calories and macros? Open the five-minute guide"
-              >
-                <Ionicons name="book-outline" size={14} color={t.colors.primary} />
-                <Text style={[styles.eduLearnText, live.eduLearnText]}>
-                  New to calories and macros? 5-minute guide
-                </Text>
-                <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-              </TouchableOpacity>
+              />
               {/* The kcal ring is the Nutrition tab's signature, so the reveal
                   shows the same shape the first time these numbers appear.
                   Target framing, not progress: the ring is drawn full, since
@@ -569,20 +568,14 @@ export default function ProSetupCompleteScreen({ navigation }) {
                   </Text>
                 </View>
               ) : (
-                <TouchableOpacity
-                  style={[styles.eduLearnRow, live.eduLearnRow]}
-                  onPress={handleBuildMeals}
-                  disabled={buildingMeals}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
-                  accessibilityLabel="Create my first week of meals to these targets"
-                >
-                  <Ionicons name="restaurant-outline" size={14} color={t.colors.primary} />
-                  <Text style={[styles.eduLearnText, live.eduLearnText]}>
-                    {buildingMeals ? 'Creating your week' : 'Create my first week of meals'}
-                  </Text>
-                  {!buildingMeals ? <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} /> : null}
-                </TouchableOpacity>
+                <View style={styles.cardRow}>
+                  <NavRow
+                    label={buildingMeals ? 'Creating your week' : 'Create my first week of meals'}
+                    chevron={!buildingMeals}
+                    onPress={buildingMeals ? undefined : handleBuildMeals}
+                    accessibilityLabel="Create my first week of meals to these targets"
+                  />
+                </View>
               )}
             </Card>
             </Animated.View>
@@ -605,18 +598,14 @@ export default function ProSetupCompleteScreen({ navigation }) {
                 </Text>
               </View>
             </View>
-            <TouchableOpacity
-              style={[styles.eduLearnRow, live.eduLearnRow]}
-              onPress={handleLogFirstMeal}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Log your first meal. Opens the Nutrition tab."
-              testID="setup-log-first-meal"
-            >
-              <Ionicons name="restaurant-outline" size={14} color={t.colors.primary} />
-              <Text style={[styles.eduLearnText, live.eduLearnText]}>Open Nutrition</Text>
-              <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-            </TouchableOpacity>
+            <View style={styles.cardRow}>
+              <NavRow
+                label="Open Nutrition"
+                onPress={handleLogFirstMeal}
+                accessibilityLabel="Log your first meal. Opens the Nutrition tab."
+                testID="setup-log-first-meal"
+              />
+            </View>
           </Card>
           </Animated.View>
 
@@ -659,17 +648,13 @@ export default function ProSetupCompleteScreen({ navigation }) {
             {/* Wave A B3: this link means how the coaching works is
                 explained BEFORE it ever acts. LOC-872 (F-446): named in plain
                 words, not by the product term. */}
-            <TouchableOpacity
-              style={[styles.eduLearnRow, live.eduLearnRow]}
-              onPress={() => navigation.navigate('Methodology', { source: 'setup_complete' })}
-              activeOpacity={0.7}
-              accessibilityRole="button"
+            <View style={styles.cardRow}>
+              <NavRow
+                label="How your coaching works"
+                onPress={() => navigation.navigate('Methodology', { source: 'setup_complete' })}
                 accessibilityLabel="How your coaching works"
-            >
-              <Ionicons name="bulb-outline" size={14} color={t.colors.primary} />
-              <Text style={[styles.eduLearnText, live.eduLearnText]}>How your coaching works</Text>
-              <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
-            </TouchableOpacity>
+              />
+            </View>
           </Card>
           </Animated.View>
         </View>
@@ -819,7 +804,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   // Variant for a primer offered ABOVE content (B5): no divider, tighter.
-  eduLearnRowTop: { borderTopWidth: 0, paddingTop: 0, paddingHorizontal: spacing.sm, marginTop: spacing.xs, marginBottom: spacing.xs, backgroundColor: colors.surface2 },
+  // R2-5: a kit row in a card sits one step under the body above it, and its own row padding stands in for the card's foot.
+  cardRow: { marginTop: spacing.sm, marginBottom: -spacing.xs },
   eduLearnText: { color: colors.textPrimary, ...type.label, flex: 1 },
   targetsNote: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.sm },
 
@@ -886,7 +872,6 @@ function buildLiveStyles(t) {
     goalChip: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, 0.188) },
     goalChipText: { fontSize: t.fontSize.xs, color: t.colors.primary },
     eduLearnRow: { borderTopColor: t.colors.borderSubtle },
-    eduLearnRowTop: { backgroundColor: t.colors.surface2 },
     eduLearnText: { color: t.colors.textPrimary, ...t.type.label },
     targetsNote: { ...t.type.captionTight, color: t.colors.textMuted },
     splitList: { borderTopColor: t.colors.border },

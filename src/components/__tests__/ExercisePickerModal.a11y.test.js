@@ -6,7 +6,10 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'ExercisePickerModal.j
 describe('ExercisePickerModal accessibility labels', () => {
   test('labels icon-only header controls and create/save actions', () => {
     expect(source).toContain('accessibilityLabel="Back to exercise search"');
-    expect(source.match(/accessibilityLabel="Close exercise picker"/g) || []).toHaveLength(2);
+    // Re-pinned 2026-12-20: usability round one (R1-1): the search screen's close is now the ModalHeader's one close; the
+    // create form's own header still carries its labelled close.
+    expect(source.match(/accessibilityLabel="Close exercise picker"/g) || []).toHaveLength(1);
+    expect(source).toContain('<ModalHeader title={pickerTitle}');
     expect(source).toContain('accessibilityLabel={buttonLabel}');
     expect(source).toContain("name={isSwapAction ? 'swap-horizontal' : 'add-circle'}");
     expect(source).toContain('accessibilityLabel={query.trim().length > 0');

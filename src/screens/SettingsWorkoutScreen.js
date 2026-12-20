@@ -43,9 +43,13 @@ function SessionLengthChoices({ value, onChange }) {
       }))}
       value={value}
       onChange={onChange}
+      // R2-10 (usability round one, 2026-12-20): five chips share 360 dp, so a label such as "60 min" touched its border; a
+      // thinner side padding gives the label the room (same chip height across the row).
+      chipStyle={sessionChipStyle}
     />
   );
 }
+const sessionChipStyle = { paddingHorizontal: R.space.xs };
 
 // CP-6 (2026-07-09 UX audit): this block used to render inline on the
 // Settings root, breaking that screen's own "tap for a sub-page" contract.

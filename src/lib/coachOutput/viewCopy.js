@@ -181,7 +181,7 @@ export function buildTimingLine({ checkinDayName = null, pending = false } = {})
 
 /** The Weekly check-in's own scale words, 1 to 5 (WeeklyCheckInScreen). */
 export const ENERGY_LABELS = Object.freeze({ 1: 'Low', 2: 'Below normal', 3: 'Normal', 4: 'Good', 5: 'High' });
-export const SORENESS_LABELS = Object.freeze({ 1: 'None', 2: 'Mild', 3: 'Moderate', 4: 'High', 5: 'Very high' });
+export const SORENESS_LABELS = Object.freeze({ 1: 'None', 2: 'Mild', 3: 'Moderate', 4: 'High', 5: 'Severe' });
 
 const finite = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const capitalise = (s) => (typeof s === 'string' && s.length ? s.charAt(0).toUpperCase() + s.slice(1) : s);

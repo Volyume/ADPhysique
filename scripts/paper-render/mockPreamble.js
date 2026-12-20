@@ -573,14 +573,17 @@ try {
 // sees it: a granted permission and a back camera, with the preview itself a
 // 'Camera' host node that treeToHtml.js draws as a black surface (a live video
 // feed has no still to render). paper-render.test.js sets
-// global.__PAPER_RENDER_CAMERA_PERMISSION__ to 'not-determined' for the
-// permission-prompt variant.
+// global.__PAPER_RENDER_CAMERA_PERMISSION__ to 'denied' for the not-granted
+// variant (the real "Camera access needed" state).
 jest.mock('react-native-vision-camera', () => {
   const React = require('react');
   const Camera = React.forwardRef((props, ref) => React.createElement('Camera', { ...props, ref }, props.children));
   Camera.displayName = 'Camera';
   Camera.getCameraPermissionStatus = () => global.__PAPER_RENDER_CAMERA_PERMISSION__ || 'granted';
-  Camera.requestCameraPermission = () => Promise.resolve('granted');
+  // Usability round one (R1-9b): a permission that was refused stays refused when asked again (the real module is a no-op once
+  // it is permanently denied), so the barcode scanner, which asks at once for ANY non-granted status, still draws its
+  // "Camera access needed" state instead of being granted on mount and drawn exactly as the base frame.
+  Camera.requestCameraPermission = () => Promise.resolve(global.__PAPER_RENDER_CAMERA_PERMISSION__ === 'denied' ? 'denied' : 'granted');
   return {
     Camera,
     useCameraDevice: () => ({ id: 'paper-render-back', position: 'back', hasTorch: true }),

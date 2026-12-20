@@ -28,7 +28,7 @@ import Type from './Type';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { selectedChoice } from '../styles/selected';
-import { spacing, redesignTokens } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import { usePageSide } from './Page';
 
@@ -97,11 +97,6 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
   // A point scale (numbers under the words) is one row of compact cells, or one point to a line at large text.
   const pointScale = showValues;
   const compact = pointScale && !stackedAtLargeText;
-  // Design round 4 (2026-12-20, X-035): when five cells share a narrow row (a 360 phone), a two-word label such as "Very high"
-  // breaks at its space and prints on two centred lines instead of squeezing against the cell edge; the cells stay equal
-  // (one row stretches them to one height) and the figures sit on one line because the word has the room above them.
-  const cellRoom = width > 0 ? width : windowWidth - 2 * redesignTokens.space.pageSide(windowWidth);
-  const narrowCells = compact && cellRoom / Math.max(1, options.length) < 70;
   const rows = pointScale ? pointScaleRows(options.length, stackedAtLargeText) : scaleRows(options.length, room, minBox);
   let at = 0;
   return (
@@ -121,7 +116,10 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
               const chosen = opt.value === value;
               const s = selectedChoice(t, chosen, { horizontal: compact ? GAP_COMPACT : spacing.sm, vertical: 0 });
               const word = opt.label != null ? String(opt.label) : String(opt.value);
-              const printed = narrowCells && word.length > 8 ? word.replace(' ', '\n') : word;
+              // Usability round one, R2-3 (2026-12-20): a label never splits onto two lines; "Very high" took three lines (Very, high, 5)
+              // beside neighbours that took two, so the row was uneven. The check-in's fifth point is now the one word "Severe", which fits
+              // with the row's normal side padding; a longer label wraps at its own space rather than being cut.
+              const printed = word;
               return (
                 <PressableCard
                   key={String(opt.value)}
@@ -135,7 +133,7 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
                     <>
                       <View style={styles.wordArea}>
                         {printed.split('\n').map((line, li) => (
-                          <Type key={li} role="detailSmall" numberOfLines={2} style={styles.word}>{line}</Type>
+                          <Type key={li} role="detailSmall" style={styles.word}>{line}</Type>
                         ))}
                       </View>
                       {/* One tick rule (design pass 2026-12-19): a single-choice box shows no tick; the edge, the wash and the semibold word mark it. */}

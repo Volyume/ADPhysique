@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import Press from './Press';
 import Text from './Text';
 import { colors, fontScaleCaps, spacing, radius, type, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -8,6 +7,7 @@ import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import useGlyphScale from '../hooks/useGlyphScale';
 import InfoTooltip from './InfoTooltip';
 import PressableCard from './PressableCard';
+import { NavRow } from './NavRow';
 import SectionHeader from './SectionHeader';
 import { plural } from '../lib/displayFormat';
 
@@ -130,14 +130,15 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
         );
       })}
       {hiddenCount > 0 || showAll ? (
-        <Press
+        // Usability round one (R1-7, X-013 on Recovery): the disclosure is the panel's last row, a NavRow with the chevron,
+        // not a bare text link.
+        <NavRow
+          inPanel
           label={showAll ? 'Show fewer muscles' : 'Show all muscles'}
           onPress={() => setShowAll((v) => !v)}
-          accessibilityState={{ expanded: showAll }}
-          style={styles.showAll}
-        >
-          <Text style={[styles.showAllText, live.showAllText]}>{showAll ? 'Show fewer muscles' : 'Show all muscles'}</Text>
-        </Press>
+          expanded={showAll}
+          accessibilityLabel={showAll ? 'Show fewer muscles' : 'Show all muscles'}
+        />
       ) : null}
     </>
   );
@@ -209,8 +210,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     minHeight: 28,
   },
-  showAll: { minHeight: 48, justifyContent: 'center', alignItems: 'flex-start' },
-  showAllText: { ...type.label, color: colors.textSecondary },
   rowStacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs },
   rowHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
   muscleStacked: { flex: 1, minWidth: 0 },
@@ -256,6 +255,5 @@ function buildLiveStyles(t) {
     barBg: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2 },
     barFill: { backgroundColor: t.colors.textSecondary },
     sets: { ...t.type.num('bodySm'), color: t.colors.textMuted },
-    showAllText: { ...t.type.label, color: t.colors.textSecondary },
   };
 }

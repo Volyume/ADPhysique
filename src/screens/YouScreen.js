@@ -480,13 +480,13 @@ export default function YouScreen({ navigation }) {
           </NavGroup>
         ) : coachingSetUp ? (
           // Lane F6 (N-027): coaching is paused. One status card, one primary button; the rows below it stay.
-          <NavGroup style={styles.hero}>
-            <View style={styles.status} testID="coach-status">
-              <CoachingPausedCard bare pausedAt={coachingPause.pausedAt} onResume={resumeCoaching} testID="coach-paused" />
-              <View style={styles.statusGap} />
-            </View>
-            {weekRows(false)}
-          </NavGroup>
+          // R2-1: drawn exactly as the not-set-up hero above is (same card, roles and gaps).
+          <>
+            <CoachingPausedCard hero pausedAt={coachingPause.pausedAt} onResume={resumeCoaching} testID="coach-paused" />
+            <NavGroup style={styles.pausedRows}>
+              {weekRows(true)}
+            </NavGroup>
+          </>
         ) : null}
         {/* Design audit r8 V-091: "Your week" and "Coaching history" cannot apply before coaching is set up, so they are
             not drawn; the safety rows and the Community and settings rows below stay. */}
@@ -569,6 +569,7 @@ const S = redesignTokens.space;
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   hero: { marginTop: S.xs },
+  pausedRows: { marginTop: S.lg },
   status: { paddingTop: S.lg },
   statusTitle: { marginTop: S.xs, marginBottom: S.xs },
   decisionLine: { marginTop: S.sm },

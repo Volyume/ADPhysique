@@ -16,7 +16,12 @@ jest.mock('react-native-reanimated', () => {
   const chain = (kind) => ({ __kind: kind, duration: () => chain(kind), delay: () => chain(kind) });
   return {
     __esModule: true,
-    default: { View },
+    // Re-pinned 2026-12-20: usability round one (the screen's rows are now the kit NavRow, which draws through PressableCard).
+    default: { View, createAnimatedComponent: (C) => C },
+    useSharedValue: (v) => ({ value: v }),
+    useAnimatedStyle: () => ({}),
+    withSpring: (v) => v,
+    interpolate: () => 0,
     FadeInDown: { duration: () => chain('FadeInDown') },
     FadeInUp: { duration: () => chain('FadeInUp') },
   };
@@ -44,7 +49,8 @@ jest.mock('../../lib/database', () => ({
 jest.mock('../../lib/trialActivation', () => ({ firstReviewUnlockDate: jest.fn(() => new Date('2026-07-12T08:00:00Z')) }));
 jest.mock('../../lib/coachLedger', () => ({ formatUnlockDate: jest.fn(() => 'Sunday 12 July') }));
 jest.mock('../../lib/food/mealPlanService', () => ({ planNextWeek: jest.fn() }));
-jest.mock('../../lib/haptics', () => ({ planReady: jest.fn() }));
+// Re-pinned 2026-12-20: usability round one (the in-card rows are the kit NavRow, which ticks a selection haptic).
+jest.mock('../../lib/haptics', () => ({ planReady: jest.fn(), selection: jest.fn() }));
 jest.mock('../../lib/notifications/permissions', () => ({ getNotificationPermissionStatus: jest.fn(async () => 'granted') }));
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -126,13 +132,29 @@ describe('F-446: ProSetupComplete', () => {
     let tree;
     await act(async () => { tree = create(<ProSetupCompleteScreen navigation={{ navigate: jest.fn() }} />); });
     await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
-    const row = tree.root.findAll((n) => n.props?.testID === 'setup-log-first-meal' && typeof n.props?.onPress === 'function')[0];
+    // Re-pinned 2026-12-20: usability round one (R2-5): the row is the kit NavRow, so the host pressable is the innermost match.
+    const rows = tree.root.findAll((n) => n.props?.testID === 'setup-log-first-meal' && typeof n.props?.onPress === 'function');
+    const row = rows[rows.length - 1];
     expect(row.props.accessibilityRole).toBe('button');
     expect(row.props.accessibilityLabel).toBe('Log your first meal. Opens the Nutrition tab.');
     await act(async () => { await row.props.onPress(); });
     expect(calls).toEqual([['landing', 'DiaryTab'], ['complete']]);
     const text = flattenText(tree.toJSON());
     expect(text.split('Start training')).toHaveLength(2);
+  });
+
+  // Usability round one, R2-5 (2026-12-20): the in-card action rows are the kit NavRow. Step 1 ("Log your weight") deliberately has NO
+  // action: weighing is a morning action and setup can finish at any time of day.
+  test('R2-5: "Open Nutrition" and "How your coaching works" are kit NavRows; the weight step has no action row', async () => {
+    withTargets(false);
+    let tree;
+    await act(async () => { tree = create(<ProSetupCompleteScreen navigation={{ navigate: jest.fn() }} />); });
+    await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    const { NavRow } = require('../../components/NavRow');
+    const labels = tree.root.findAllByType(NavRow).map((n) => n.props.label);
+    expect(labels).toEqual(expect.arrayContaining(['Open Nutrition', 'How your coaching works']));
+    expect(labels.some((l) => /weigh|weight/i.test(String(l)))).toBe(false);
+    expect(labels).toHaveLength(2);
   });
 
   test('one name for the gentler mode, full sentences, no Precision Coaching in the body', async () => {

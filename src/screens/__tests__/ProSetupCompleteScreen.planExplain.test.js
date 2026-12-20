@@ -25,7 +25,12 @@ jest.mock('react-native-reanimated', () => {
   const chain = (kind) => ({ __kind: kind, duration: () => chain(kind), delay: () => chain(kind) });
   return {
     __esModule: true,
-    default: { View },
+    // Re-pinned 2026-12-20: usability round one (the screen's rows are now the kit NavRow, which draws through PressableCard).
+    default: { View, createAnimatedComponent: (C) => C },
+    useSharedValue: (v) => ({ value: v }),
+    useAnimatedStyle: () => ({}),
+    withSpring: (v) => v,
+    interpolate: () => 0,
     FadeInDown: { duration: () => chain('FadeInDown') },
     FadeInUp: { duration: () => chain('FadeInUp') },
   };
@@ -161,6 +166,23 @@ describe('the plan reveal explains a plan with facts', () => {
     const { text } = await renderScreen({ open: false });
     expect(text).not.toContain('4 sessions a week');
     expect(text).not.toContain('Why this plan, for you');
+  });
+
+  // Usability round one, R2-5 (2026-12-20): "Show the workouts" is the kit NavRow disclosure (row type size, 44 dp or more), not a
+  // small hand-drawn line; pressing it opens the list and the row reads "Hide the workouts" and reports expanded.
+  test('R2-5: "Show the workouts" is a kit NavRow that opens the list and then reads "Hide the workouts"', async () => {
+    const { tree } = await renderScreen({ open: false });
+    const { NavRow } = require('../../components/NavRow');
+    const rows = tree.root.findAllByType(NavRow).filter((n) => n.props.testID === 'setup-show-workouts');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].props.label).toBe('Show the workouts');
+    expect(rows[0].props.expanded).toBe(false);
+    await act(async () => { rows[0].props.onPress(); });
+    await flush();
+    const after = tree.root.findAllByType(NavRow).filter((n) => n.props.testID === 'setup-show-workouts')[0];
+    expect(after.props.label).toBe('Hide the workouts');
+    expect(after.props.expanded).toBe(true);
+    expect(flattenText(tree.toJSON())).toContain('Why this plan, for you');
   });
 
   test('each line has a Source control, and the one-line source is on tap', async () => {

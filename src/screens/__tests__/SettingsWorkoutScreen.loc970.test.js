@@ -90,6 +90,16 @@ describe('session length: the kit chip row', () => {
     );
   });
 
+  // Usability round one, R2-10 (2026-12-20): at 360 five chips share the row, so a label such as "60 min" touched its border. The
+  // chips take a 4 dp side padding (the ChipRow's own is 8), so the label has the room; every chip keeps the one height.
+  test('R2-10: the chips carry the thinner side padding and share one minimum height', async () => {
+    const tree = await mount({ width: 360 });
+    const rs = radios(group(tree));
+    const styleOf = (n) => Object.assign({}, ...[].concat(n.props.style).flat(Infinity).filter(Boolean));
+    expect(rs.map((r) => styleOf(r).paddingHorizontal)).toEqual([4, 4, 4, 4, 4]);
+    expect(new Set(rs.map((r) => styleOf(r).minHeight)).size).toBe(1);
+  });
+
   test('each chip names its unit', async () => {
     const tree = await mount();
     const labels = radios(group(tree)).map((r) => textIn(r).join('').replace(/\u00a0/g, ' '));

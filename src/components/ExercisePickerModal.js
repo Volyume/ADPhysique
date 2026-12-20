@@ -46,6 +46,7 @@ import * as haptics from '../lib/haptics';
 import Button from './Button';
 import Chip from './Chip';
 import Icon from './Icon';
+import ModalHeader from './ModalHeader';
 import SearchBar from './SearchBar';
 import SectionLabel from './SectionLabel';
 import TextField from './TextField';
@@ -255,6 +256,8 @@ export default function ExercisePickerModal({
     onSelectMany(picked);
     onClose();
   }
+  // R1-1: the header names the mode: multi-pick adds several, a single add one, a swap replaces one.
+  const pickerTitle = isSwapAction ? 'Swap exercise' : multi ? 'Add exercises' : 'Add exercise';
   const pickedCount = picked.length;
   const addManyTitle = pickedCount === 0 ? 'Add exercise'
     : `Add ${pickedCount} ${pickedCount === 1 ? 'exercise' : 'exercises'}`;
@@ -890,22 +893,17 @@ export default function ExercisePickerModal({
           </KeyboardGestureArea>
         ) : (
           <>
-            <View style={[styles.pickerHeader, live.pickerHeader]}>
+            {/* Usability round one (R1-1): the picker has a header like every other full-height sheet (ModalHeader: the title at
+                the left, the ONE close at the right), and the search field runs full width below it with only its own clear
+                control (it used to sit beside a second boxed X). */}
+            <ModalHeader title={pickerTitle} onClose={() => { haptics.selection(); onClose?.(); }} />
+            <View style={[styles.pickerSearchRow, live.pickerHeader]}>
               <SearchBar
-                style={styles.pickerSearchBar}
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search exercises"
                 autoFocus
               />
-              <TouchableOpacity accessibilityRole="button"
-                accessibilityLabel="Close exercise picker"
-                onPress={() => { haptics.selection(); onClose?.(); }}
-                style={[styles.pickerClose, live.pickerClose]}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              >
-                <Ionicons name="close" size={24} color={t.colors.textSecondary} />
-              </TouchableOpacity>
             </View>
 
             {recentExercises.length > 0 ? (
@@ -1225,10 +1223,11 @@ const styles = StyleSheet.create({
   pickerListWrap: { flex: 1 },
   pickerHeader: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xl, paddingVertical: spacing.sm,
     borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
   },
-  pickerSearchBar: { flex: 1 },
+  // R1-1: the search field's row under the header, on the picker's own 16 gutter (the list, the create row and the pinned button).
+  pickerSearchRow: { paddingHorizontal: spacing.xl, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
   pickerClose: {
     width: 40,
     height: 40,
@@ -1239,7 +1238,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderSubtle,
   },
-  pickerList: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl },
+  pickerList: { paddingHorizontal: spacing.xl, paddingTop: spacing.xs, paddingBottom: spacing.xxl },
   // EL-20: the empty-query section headers (Recent / In your plan /
   // Staples / All exercises), inside the same padded list as the rows -
   // FlashList's contentContainerStyle padding already indents these.
@@ -1247,8 +1246,9 @@ const styles = StyleSheet.create({
   pickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, paddingVertical: spacing.sm },
   pickerRowContent: { flex: 1, gap: spacing.xxs },
   pickerTickCircle: { width: spacing.xl, height: spacing.xl, borderRadius: spacing.xl / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  pickerTickBox: { width: spacing.xxxl, minHeight: spacing.xxxl, alignItems: 'center', justifyContent: 'center' },
-  pickerAddBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
+  // R1-2: the circle sits on the list's right gutter (the search field's and the pinned button's edge); the box keeps its 48 dp height.
+  pickerTickBox: { width: spacing.xxxl, minHeight: spacing.xxxl, alignItems: 'flex-end', justifyContent: 'center' },
+  pickerAddBar: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
   pickerExName: { ...type.label, color: colors.textPrimary },
   pickerMuscle: { ...type.caption, color: colors.textMuted, textTransform: 'capitalize' },
   // C9: a set-aside row states its own status and offers the way back.
@@ -1258,11 +1258,11 @@ const styles = StyleSheet.create({
   // Round 15 (R15-2, J2): a caption plus 8dp of slop was ~39dp effective
   // on the only control that reveals what the user's rules removed - the
   // same shape D126 ruling 5 closed one style-line above. Real 48 now.
-  showExcludedRow: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, minHeight: spacing.xxxl, justifyContent: 'center' },
+  showExcludedRow: { paddingHorizontal: spacing.xl, paddingBottom: spacing.sm, minHeight: spacing.xxxl, justifyContent: 'center' },
   showExcludedText: { ...type.caption, color: colors.textMuted },
   constraintsUnavailableRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    paddingHorizontal: spacing.lg, paddingBottom: spacing.sm,
+    paddingHorizontal: spacing.xl, paddingBottom: spacing.sm,
   },
   constraintsUnavailableText: { ...type.caption, color: colors.textMuted, flex: 1 },
   // EL-18: the "looks like this already exists" nudge under the new-
@@ -1304,7 +1304,7 @@ const styles = StyleSheet.create({
   filterScroll: { flexGrow: 0, flexShrink: 0 },
   filterRow: {
     flexDirection: 'row', gap: spacing.xs, flexGrow: 0,
-    paddingHorizontal: spacing.lg, paddingTop: spacing.sm,
+    paddingHorizontal: spacing.xl, paddingTop: spacing.sm,
   },
   filterChip: { paddingVertical: spacing.xs, paddingHorizontal: spacing.sm },
   filterChipText: { ...type.label, color: colors.textSecondary },

@@ -16,11 +16,13 @@
  * ("1. Calories. Your energy budget" is "Calories: your energy budget", and the
  * sections are numbered by their order) and no ">" inside a sentence.
  */
-import { View, StyleSheet, ScrollView } from 'react-native';
+import { useState } from 'react';
+import { View, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Type from '../components/Type';
 import SectionLabel from '../components/SectionLabel';
-import DisclosedText from '../components/DisclosedText';
+import { cutAtWord } from '../components/DisclosedText';
+import { NavRow } from '../components/NavRow';
 import Card from '../components/Card';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
@@ -60,6 +62,57 @@ const SECTIONS = [
     "Volyume's starting numbers are estimates. The 2 to 4 week trend is what counts. That's exactly what your coach watches for you."] },
 ];
 
+// Usability round one (R1-6): the first note shows three lines at most (design round 3, X-025); the rest of the section,
+// every word of it, is behind the panel's last row, a chevron NavRow (the pattern Recovery's "Show all muscles" and the
+// FAQ use), 48 dp tall, whose spoken state is expanded or collapsed. It replaces the bare "Show more" text link.
+const PREVIEW_LINES = 3;
+const CHARS_PER_LINE = 34;
+function Section({ s, borderColor, tipFill }) {
+  const [open, setOpen] = useState(false);
+  const { fontScale } = useWindowDimensions();
+  const first = s.p[0];
+  const limit = Math.floor(PREVIEW_LINES * CHARS_PER_LINE / Math.max(1, Number(fontScale) || 1));
+  return (
+    <View>
+      <Type role="body" paragraph style={styles.para} numberOfLines={open ? undefined : PREVIEW_LINES} ellipsizeMode="tail" accessibilityLabel={first}>
+        {open ? first : cutAtWord(first, limit)}
+      </Type>
+      {open ? (
+        <View>
+          {s.p.slice(1).map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
+          {(s.rows || []).map(([name, tag, body]) => (
+            <View key={name} style={[styles.row, { borderTopColor: borderColor }]}>
+              <View style={styles.rowHead}>
+                <Type role="labelStrong">{name}</Type>
+                <Type role="detail" tone="muted" style={styles.rowTag}>{tag}</Type>
+              </View>
+              <Type role="body" paragraph>{body}</Type>
+            </View>
+          ))}
+          {(s.tips || []).map(([letter, lead, rest]) => (
+            <View key={letter} style={styles.tip}>
+              <View style={[styles.tipMark, { backgroundColor: tipFill }]} accessibilityElementsHidden importantForAccessibility="no">
+                <Type role="detailSmall" tone="onInk">{letter}</Type>
+              </View>
+              <Type role="body" paragraph style={styles.tipBody}><Type role="labelStrong">{lead}</Type>{` ${rest}`}</Type>
+            </View>
+          ))}
+          {(s.after || []).map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
+        </View>
+      ) : null}
+      <View style={styles.disclose}>
+        <NavRow
+          inPanel
+          label={open ? 'Show less' : 'Show more'}
+          onPress={() => setOpen((o) => !o)}
+          expanded={open}
+          accessibilityLabel={open ? `Show less of ${s.h}` : `Show more of ${s.h}`}
+        />
+      </View>
+    </View>
+  );
+}
+
 export default function NutritionEducationScreen() {
   const t = useTheme();
   return (
@@ -78,36 +131,7 @@ export default function NutritionEducationScreen() {
             {/* Owner order 19 Dec 2026: the section label above a filled panel, as the Settings screens do. */}
             <SectionLabel variant="title" heading accessibilityLabel={`${i + 1} of ${SECTIONS.length}. ${s.h}`} style={styles.label}>{s.h}</SectionLabel>
             <Card style={styles.panel}>
-            {/* Design round 3 (2026-12-20, X-025): the first note shows three lines at most; the rest of the section (every word
-                of it, unchanged) is behind "More". */}
-            <DisclosedText
-              text={s.p[0]}
-              lines={3}
-              style={styles.para}
-              more={(
-                <View>
-                  {s.p.slice(1).map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
-                  {(s.rows || []).map(([name, tag, body]) => (
-                    <View key={name} style={[styles.row, { borderTopColor: t.colors.borderSubtle }]}>
-                      <View style={styles.rowHead}>
-                        <Type role="labelStrong">{name}</Type>
-                        <Type role="detail" tone="muted" style={styles.rowTag}>{tag}</Type>
-                      </View>
-                      <Type role="body" paragraph>{body}</Type>
-                    </View>
-                  ))}
-                  {(s.tips || []).map(([letter, lead, rest]) => (
-                    <View key={letter} style={styles.tip}>
-                      <View style={[styles.tipMark, { backgroundColor: t.colors.primaryFill }]} accessibilityElementsHidden importantForAccessibility="no">
-                        <Type role="detailSmall" tone="onInk">{letter}</Type>
-                      </View>
-                      <Type role="body" paragraph style={styles.tipBody}><Type role="labelStrong">{lead}</Type>{` ${rest}`}</Type>
-                    </View>
-                  ))}
-                  {(s.after || []).map((x) => <Type key={x} role="body" paragraph style={styles.para}>{x}</Type>)}
-                </View>
-              )}
-            />
+            <Section s={s} borderColor={t.colors.borderSubtle} tipFill={t.colors.primaryFill} />
             </Card>
           </View>
         ))}
@@ -129,4 +153,5 @@ const styles = StyleSheet.create({
   tip: { flexDirection: 'row', alignItems: 'flex-start', columnGap: pv.space.md, marginTop: pv.space.md },
   tipMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tipBody: { flex: 1, minWidth: 0 },
+  disclose: { marginTop: pv.space.sm },
 });

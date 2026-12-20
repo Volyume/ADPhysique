@@ -414,8 +414,10 @@ async function prepareHubSegment(seed) {
   await AsyncStorage.removeItem('community.hub.segment');
 }
 // The camera screens read the permission through the vision-camera mock
-// (mockPreamble.js); this is the prompt a person sees before granting it.
-async function prepareCameraPermission() { global.__PAPER_RENDER_CAMERA_PERMISSION__ = 'not-determined'; }
+// (mockPreamble.js). Usability round one (R1-9b): this is the REAL not-granted state, 'denied' ("Camera access needed", "Open Settings",
+// "Type it in"). It was 'not-determined', which the screens answer by asking at once, and the mock then granted, so the frame was
+// pixel-identical to the base frame.
+async function prepareCameraPermission() { global.__PAPER_RENDER_CAMERA_PERMISSION__ = 'denied'; }
 async function clearCameraPermission() { global.__PAPER_RENDER_CAMERA_PERMISSION__ = undefined; }
 // LOC-970: the logger publishes the open exercise's facts for the full-screen detail (workoutDetailBridge.js);
 // the harness mounts the detail alone, so it publishes the same shape the logger does (bench, the third set open,

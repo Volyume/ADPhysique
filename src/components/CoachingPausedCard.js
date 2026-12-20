@@ -7,30 +7,48 @@ import { View, StyleSheet } from 'react-native';
 import Card from './Card';
 import Type from './Type';
 import Button from './Button';
+import EmptyState from './EmptyState';
 import { redesignTokens } from '../styles/theme';
 import { PAUSE_COPY, pausedLine } from '../lib/coachingPause';
 
-export default function CoachingPausedCard({ pausedAt, onResume, testID = 'coaching-paused', bare = false }) {
-  const body = (
-    <View style={styles.stack}>
-      <Type role="subject" accessibilityRole="header">{PAUSE_COPY.title}</Type>
-      <Type role="sub" tone="muted" testID={`${testID}-line`}>{pausedLine(pausedAt)}</Type>
-      <View style={styles.action}>
+/**
+ * Usability round one, R2-1 (2026-12-20): one look for "not set up" and "paused".
+ * - Sub-screens (check-in, decision): the SAME kit EmptyState as CoachingSetupCard's not-set-up page (small bold
+ *   heading, plain line, one primary button, no card).
+ * - The Coach tab root (`hero`): the SAME card, type roles and gaps as that tab's own not-set-up hero (YouScreen).
+ */
+export default function CoachingPausedCard({ pausedAt, onResume, testID = 'coaching-paused', hero = false }) {
+  if (hero) {
+    return (
+      <Card testID={testID} style={styles.hero}>
+        <Type role="subject" accessibilityRole="header">{PAUSE_COPY.title}</Type>
+        <Type role="sub" tone="muted" style={styles.heroText} testID={`${testID}-line`}>{pausedLine(pausedAt)}</Type>
         <Button
           title={PAUSE_COPY.resume}
           accessibilityLabel={PAUSE_COPY.resumeLabel}
           onPress={onResume}
           testID={`${testID}-resume`}
         />
-      </View>
+      </Card>
+    );
+  }
+  return (
+    <View testID={testID}>
+      <EmptyState
+        icon="pause-outline"
+        title={PAUSE_COPY.title}
+        text={pausedLine(pausedAt)}
+        actionLabel={PAUSE_COPY.resume}
+        actionAccessibilityLabel={PAUSE_COPY.resumeLabel}
+        onAction={onResume}
+        primary
+      />
     </View>
   );
-  if (bare) return <View testID={testID}>{body}</View>;
-  return <Card padding="lg" testID={testID}>{body}</Card>;
 }
 
 const S = redesignTokens.space;
 const styles = StyleSheet.create({
-  stack: { gap: S.xs },
-  action: { marginTop: S.md },
+  hero: { marginTop: S.xs, gap: S.sm },
+  heroText: { marginBottom: S.sm },
 });

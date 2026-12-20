@@ -107,7 +107,7 @@ export default function OwnTargetsSheet({ visible, onClose, row = null, floorKca
         />
         {row ? (
           <Button
-            variant="tertiary"
+            variant="destructiveOutline"
             title="Remove targets"
             onPress={remove}
             disabled={busy}

@@ -92,7 +92,7 @@ beforeEach(() => {
 describe('energy slider visibility', () => {
   test('shown when neither calm mode nor an ED flag is on', async () => {
     const tree = await mount();
-    console.log(["Daily Energy Target","Training status","Estimated range"].map(k=>k+":"+text(tree).includes(k)).join(" ")); const s = sliders(tree);
+    const s = sliders(tree);
     expect(s).toHaveLength(1);
     expect(s[0].props.max).toBeLessThanOrEqual(Math.round(4077 * 1.1));
     expect(s[0].props.min).toBeLessThan(s[0].props.max);
@@ -115,5 +115,29 @@ describe('energy slider visibility', () => {
   test('hidden when the wellbeing read fails', async () => {
     AsyncStorage.getItem.mockImplementation((k) => (/wellbeing/i.test(k) ? Promise.reject(new Error('x')) : Promise.resolve(null)));
     expect(sliders(await mount())).toHaveLength(0);
+  });
+});
+
+// Usability round one (R1-8, presentation only): the hero's "Estimated range" line and the slider's own Lowest / Highest ends were
+// two near-identical pairs. With the slider drawn the estimate line is not; with no slider the line is exactly as it was.
+describe('hero "Estimated range" line against the slider', () => {
+  test('slider drawn: the line is not drawn, the slider ends are the only range', async () => {
+    const tree = await mount();
+    expect(sliders(tree)).toHaveLength(1);
+    expect(text(tree)).not.toContain('Estimated range');
+    expect(text(tree)).toContain('Lowest');
+    expect(text(tree)).toContain('Highest');
+  });
+  test('calm mode (no slider): the line is kept', async () => {
+    AsyncStorage.getItem.mockImplementation((k) => Promise.resolve(k === '@volyume_wellbeing_mode' || /wellbeing/i.test(k) ? 'calm' : null));
+    const tree = await mount();
+    expect(sliders(tree)).toHaveLength(0);
+    expect(text(tree)).toContain('Estimated range');
+  });
+  test('open ED flag (no slider): the line is kept', async () => {
+    getOpenEdPatternFlag.mockImplementation(async () => ({ id: 'f1' }));
+    const tree = await mount();
+    expect(sliders(tree)).toHaveLength(0);
+    expect(text(tree)).toContain('Estimated range');
   });
 });

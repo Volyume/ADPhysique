@@ -852,6 +852,13 @@ describe('the dietary question at the top of the Nutrition tab (F2-8)', () => {
     expect(textOf(again)).not.toContain('Any allergies or foods you avoid?');
   });
 
+  test('the second answer reads "No, none" with a spoken label that says what is none (R1-4), not a bare "None"', async () => {
+    const tree = await mountDiary();
+    const none = find(tree, 'diary-dietary-none')[0];
+    expect(none.props.title).toBe('No, none');
+    expect(none.props.accessibilityLabel).toBe('No allergies or foods to avoid');
+  });
+
   test('the cross puts it away for good', async () => {
     const tree = await mountDiary();
     await act(async () => { find(tree, 'diary-dietary-dismiss')[0].props.onPress(); });

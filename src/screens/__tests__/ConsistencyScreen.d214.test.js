@@ -33,6 +33,12 @@ import { Text } from 'react-native';
 let mockProgressState;
 let mockStore;
 
+// Usability round one (R1-7): BlockProgressCard draws "Show all muscles" through NavRow, which reads the haptics module; its native half is not loadable here.
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));

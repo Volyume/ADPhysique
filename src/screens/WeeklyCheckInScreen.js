@@ -114,14 +114,16 @@ const STRESS_OPTIONS = scalePickerOptions([
   { value: 2, label: 'Mild' },
   { value: 3, label: 'Moderate', short: 'Medium' },
   { value: 4, label: 'High' },
-  { value: 5, label: 'Very high' },
+  // Design audit nine: one short word, so the fifth chip fits its box at 360 with the same padding as the rest.
+  { value: 5, label: 'Severe' },
 ]);
 const SORENESS_OPTIONS = scalePickerOptions([
   { value: 1, label: 'None' },
   { value: 2, label: 'Mild' },
   { value: 3, label: 'Moderate', short: 'Medium' },
   { value: 4, label: 'High' },
-  { value: 5, label: 'Very high' },
+  // Design audit nine: one short word, so the fifth chip fits its box at 360 with the same padding as the rest.
+  { value: 5, label: 'Severe' },
 ]);
 // LOC-872 (F-079): the calorie answer's words come from checkinVocabulary, the
 // one place they are written, so the check-in, the quick summary and the

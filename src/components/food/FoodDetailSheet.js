@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Type from '../Type';
-import Icon from '../Icon';
-import { spacing } from '../../styles/theme';
+import Icon, { textIconScale } from '../Icon';
+import { spacing, radius, withAlpha, alpha } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { toEnergy, energyUnitLabel } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
@@ -162,6 +162,9 @@ export default function FoodDetailSheet({
   onSave, onDelete, onSelectEntries, onClose, saveTitle = null, fixedMacros = null, mealSlots = null, figuresWithheld = false,
 }) {
   const t = useTheme();
+  const { fontScale } = useWindowDimensions();
+  // R1-3: the caution ink (one read of the theme token) for the allergen callout's tint, edge and glyph.
+  const caution = t.colors.warning;
   const toast = useToast();
   const userId = useAppStore((s) => s.user?.id ?? null);
   // Energy DISPLAY unit (kcal | kj). Display-only: macros.kcal stays kcal (the
@@ -561,11 +564,19 @@ export default function FoodDetailSheet({
               <Type role="detail" tone="muted" accessibilityLabel={`Source: ${sourceLabel}`}>{sourceText}</Type>
             ) : null}
             {allergenLines.length > 0 ? (
-              <View style={styles.allergenLine} testID="food-sheet-allergen">
-                <Icon name="warning-outline" role="inline" />
+              // Usability round one (R1-3): one caution callout, not plain copy. The theme's own caution tokens (a `warning` tint fill,
+              // `warning` edge and glyph), the glyph top-aligned with the first line, every line in the one column (one left
+              // edge), the first line in the stronger weight. The glyph stays, so the warning is never colour alone.
+              <View
+                style={[styles.allergenLine, { backgroundColor: withAlpha(caution, alpha.tint), borderColor: withAlpha(caution, alpha.mid) }]}
+                testID="food-sheet-allergen"
+              >
+                <View style={styles.allergenIcon}>
+                  <Icon name="warning-outline" role="inline" scale={textIconScale(fontScale)} color={caution} />
+                </View>
                 {/* Design audit r8 V-058: a warning is copy to be read, so it wears the reading `sub` role, not the small `detail` tier. */}
                 <View style={styles.allergenText}>
-                  {allergenLines.map((line) => <Type key={line} role="sub">{line}</Type>)}
+                  {allergenLines.map((line, i) => <Type key={line} role={i === 0 ? 'labelStrong' : 'sub'}>{line}</Type>)}
                 </View>
               </View>
             ) : null}
@@ -789,8 +800,9 @@ const styles = StyleSheet.create({
   // Each block keeps its own parts close; the sheet's own gap separates blocks.
   block: { gap: spacing.sm },
   brand: { flexShrink: 1 },
-  allergenLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs, marginTop: spacing.xxs },
-  allergenText: { flexShrink: 1 },
+  allergenLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.xs, padding: spacing.md, borderWidth: 1, borderRadius: radius.md },
+  allergenIcon: { paddingTop: spacing.xxs },
+  allergenText: { flex: 1, flexShrink: 1, gap: spacing.xxs },
   // Unit selector (household serving vs grams) and the weigh-basis row that shares its shape.
   unitRow: { flexDirection: 'row', gap: spacing.xs },
   // D230 R20: with custom portions the chips can outnumber the row at a large

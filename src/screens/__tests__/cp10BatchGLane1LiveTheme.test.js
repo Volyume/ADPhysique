@@ -347,3 +347,42 @@ describe('CP-10 batch G lane 1: remaining screens carry the live-theme wiring', 
     expect(source).not.toMatch(/StyleSheet\.create/);
   });
 });
+
+// Usability round one (R1-6): the five "Show more" bare text links on Nutrition basics are one chevron NavRow each, the
+// pattern Recovery's "Show all muscles" uses. Closed shows the first note only and the row's spoken state is collapsed; a
+// tap opens the rest of that section (every word kept) and the state reads expanded.
+describe('NutritionEducationScreen disclosure rows (R1-6)', () => {
+  const { Text: RNText } = require('react-native');
+  const rows = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.onPress === 'function'
+    && typeof n.props.accessibilityLabel === 'string' && /^Show (more|less) of /.test(n.props.accessibilityLabel) && n.props.accessibilityState);
+  const allText = (tree) => tree.root.findAllByType(RNText).map((n) => [].concat(n.props.children).join('')).join('\n');
+
+  test('every section has one chevron row, collapsed at first, and no bare "Show more" link remains', async () => {
+    const Screen = require('../NutritionEducationScreen').default;
+    const tree = await mount(Screen);
+    const r = rows(tree);
+    expect(r).toHaveLength(6);
+    r.forEach((n) => expect(n.props.accessibilityState).toEqual(expect.objectContaining({ expanded: false })));
+    const src = fs.readFileSync(path.join(__dirname, '..', 'NutritionEducationScreen.js'), 'utf8');
+    expect(src).not.toMatch(/<DisclosedText/);
+    expect(src).toMatch(/<NavRow/);
+    await act(async () => { tree.unmount(); });
+  });
+
+  test('a tap opens that section only, keeps every word, and the state reads expanded then collapsed again', async () => {
+    const Screen = require('../NutritionEducationScreen').default;
+    const tree = await mount(Screen);
+    expect(allText(tree)).not.toContain('Hormones, vitamins, joint health.');
+    const second = rows(tree)[1];
+    expect(second.props.accessibilityLabel).toMatch(/The three macros/);
+    await act(async () => { second.props.onPress(); });
+    expect(allText(tree)).toContain("Hormones, vitamins, joint health. Keep above a minimum. Don't go ultra-low.");
+    const opened = rows(tree)[1];
+    expect(opened.props.accessibilityLabel).toMatch(/^Show less of The three macros/);
+    expect(opened.props.accessibilityState).toEqual(expect.objectContaining({ expanded: true }));
+    expect(rows(tree)[0].props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
+    await act(async () => { opened.props.onPress(); });
+    expect(allText(tree)).not.toContain('Hormones, vitamins, joint health.');
+    await act(async () => { tree.unmount(); });
+  });
+});

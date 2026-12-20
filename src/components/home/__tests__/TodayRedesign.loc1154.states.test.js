@@ -25,6 +25,7 @@ jest.mock('../../AppAlert', () => ({ appAlert: jest.fn() }));
 jest.mock('../../../lib/telemetry/growth', () => ({ trackNow: jest.fn(), trackOncePerDay: jest.fn(), trackFeatureSeen: jest.fn() }));
 jest.mock('../../../hooks/useCommunityMe', () => ({ __esModule: true, default: () => ({ me: {}, loading: false, error: null, refresh: jest.fn() }) }));
 jest.mock('../../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn(), openLiveWorkout: jest.fn() }));
+const { navigateCrossTab } = require('../../../navigation/navigateCrossTab');
 jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: () => () => {} } }));
 jest.mock('../../../hooks/useTheme', () => ({
   __esModule: true,
@@ -72,5 +73,37 @@ describe('Q1 states: the brief is reached only from a drawn "Latest review" row 
     expect(text(r)).not.toContain('ZZ-BRIEF-BODY-ZZ');
     for (const row of reviewRow(r)) act(() => row.props.onPress());
     expect(text(r)).not.toContain('ZZ-BRIEF-BODY-ZZ');
+  });
+});
+
+// Usability round one, R2-2 (2026-12-20): while coaching is paused, Today's Coaching section is ONE row, "Coaching is paused", that
+// opens the Coach tab (where Resume is). No block status, review or check-in row stands beside it. Not paused: unchanged.
+describe('R2-2: Today while coaching is paused', () => {
+  test('paused: the Coaching section is one row, "Coaching is paused", with the plan-and-targets line', () => {
+    const r = render(base({ coachingPaused: true, evidencePanelItem: { countdown: 'In 3 days' } }));
+    expect(r.root.findAll((n) => n.props.testID === 'today-coaching').length).toBeGreaterThan(0);
+    const t = text(r);
+    expect(t).toContain('Coaching is paused');
+    expect(t).toContain('Your plan and targets stay as they are.');
+    expect(r.root.findAll((n) => n.props.testID === 'today-coaching-paused' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
+    // No other coaching rows: no block status, no review, no check-in.
+    expect(r.root.findAll((n) => n.props.testID === 'today-coaching-block')).toHaveLength(0);
+    expect(r.root.findAll((n) => n.props.testID === 'today-latest-review')).toHaveLength(0);
+    expect(r.root.findAll((n) => n.props.testID === 'today-next-checkin')).toHaveLength(0);
+  });
+
+  test('paused: the row opens the Coach tab', () => {
+    navigateCrossTab.mockClear();
+    const r = render(base({ coachingPaused: true, evidencePanelItem: { countdown: 'In 3 days' } }));
+    const rows = r.root.findAll((n) => n.props.testID === 'today-coaching-paused' && typeof n.props.onPress === 'function');
+    act(() => rows[rows.length - 1].props.onPress());
+    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'ProfileTab', 'You');
+  });
+
+  test('not paused: the section is unchanged (latest review and next check-in rows, no paused row)', () => {
+    const r = render(base({ coachingPaused: false, evidencePanelItem: { countdown: 'In 3 days' } }));
+    expect(text(r)).not.toContain('Coaching is paused');
+    expect(r.root.findAll((n) => n.props.testID === 'today-latest-review').length).toBeGreaterThan(0);
+    expect(r.root.findAll((n) => n.props.testID === 'today-next-checkin').length).toBeGreaterThan(0);
   });
 });

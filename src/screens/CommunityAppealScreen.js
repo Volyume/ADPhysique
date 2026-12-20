@@ -15,7 +15,10 @@
  * section of the Community rules.
  */
 import { useEffect, useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, View, StyleSheet } from 'react-native';
+import { spacing } from '../styles/theme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import { WORD_JOINER } from '../lib/displayFormat';
 import EntryRow from '../components/community/EntryRow';
 import Type from '../components/Type';
 import { useToast } from '../components/Toast';
@@ -66,11 +69,16 @@ export function appealUrl(address, status) {
   return `mailto:${address}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(appealBody(status))}`;
 }
 
+// R2-7: Text breaks a web address after each dot at large text (displayFormat.breakAtDots); a word joiner (zero width, no break either
+// side) after each dot keeps this one address whole. The spoken label and the mailto: link use the plain address.
+const unbroken = (a) => a.replace(/\./g, `.${WORD_JOINER}`);
+
 export default function CommunityAppealScreen({ navigation }) {
   const t = COMMUNITY_APPEAL_TEXT;
   const address = COMMUNITY_RULES_TEXT.contact.address;
   const [status, setStatus] = useState(null);
   const toast = useToast();
+  const stackAtLargeText = useStackAtLargeText();
 
   // CLAUDE.md section 3: a failure the person can see gets a calm toast. With no mail app the button would otherwise do
   // nothing and say nothing; the address printed under it is the way out, so the toast points to it.
@@ -113,12 +121,15 @@ export default function CommunityAppealScreen({ navigation }) {
         <SectionHeader title={t.include.heading} />
         <BandBody>
           <Type role="sub" tone="muted">{t.include.body}</Type>
-          <Button
-            title={t.action}
-            onPress={openAppeal}
-            accessibilityLabel={t.action}
-            accessibilityHint={t.actionHint}
-          />
+          {/* R2-7 (usability round one): the button sits one section gap (16) under the paragraph, not the 8 of a body's own rhythm. */}
+          <View style={styles.action}>
+            <Button
+              title={t.action}
+              onPress={openAppeal}
+              accessibilityLabel={t.action}
+              accessibilityHint={t.actionHint}
+            />
+          </View>
         </BandBody>
       </Band>
       <BandGap />
@@ -127,8 +138,11 @@ export default function CommunityAppealScreen({ navigation }) {
       <Band panel>
         <EntryRow
           first
-          icon="mail-outline"
-          title={`Write to ${address}`}
+          // R2-7: at large text the glyph gives its width to the address, so the address stays whole on its own line.
+          icon={stackAtLargeText ? undefined : 'mail-outline'}
+          // R2-7: the address is the row's own second line, so it is never broken inside by the title's wrap.
+          title="Write to us"
+          subtitle={unbroken(address)}
           onPress={() => Linking.openURL(`mailto:${address}`).catch(() => toast.show(t.mailFailed(address), { variant: 'error' }))}
           accessibilityLabel={`Write to ${address}`}
         />
@@ -148,3 +162,6 @@ export default function CommunityAppealScreen({ navigation }) {
   );
 }
 
+const styles = StyleSheet.create({
+  action: { marginTop: spacing.sm },
+});

@@ -33,6 +33,7 @@ jest.mock('../../../lib/errorLog', () => ({ logInfo: jest.fn(), logError: jest.f
 jest.mock('../../../lib/haptics', () => ({ selection: jest.fn(), impact: jest.fn(), success: jest.fn(), warning: jest.fn(), error: jest.fn() }));
 
 import AuthSheet from '../AuthSheet';
+import BottomSheet from '../../BottomSheet';
 import { signInWithApple, signInWithGoogle, signUpWithEmail } from '../../../lib/supabase';
 
 const field = (tree, label) => tree.root.findAllByType(TextInput).find((n) => n.props.accessibilityLabel === label);
@@ -150,4 +151,15 @@ test('closing and reopening starts clean in the mode the caller asked for', asyn
   act(() => { tree.update(<AuthSheet visible={false} onClose={() => {}} initialMode="signin" />); });
   act(() => { tree.update(<AuthSheet visible onClose={() => {}} initialMode="signin" />); });
   expect(allText(tree)).toContain('Welcome back');
+});
+
+// Usability round one, R2-8 (2026-12-20): the sign-up sheet scrolls, so at the largest text every control, down to "Already have an
+// account? Sign in" and the privacy link, is reachable. Its BottomSheet opens with `scroll` (an internal scroll area capped at 92% of
+// the window, components/BottomSheet.js).
+test('every BottomSheet the sign-up sheet opens is a scrolling one, and the "Sign in" switch is inside it', () => {
+  const tree = mount({ initialMode: 'signup' });
+  const sheets = tree.root.findAllByType(BottomSheet);
+  expect(sheets.length).toBeGreaterThan(0);
+  for (const sh of sheets) expect(sh.props.scroll).toBe(true);
+  expect(allText(tree)).toContain('Already have an account? Sign in');
 });

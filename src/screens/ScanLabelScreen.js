@@ -48,8 +48,10 @@ import { spacing, radius, circle, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { selection as hapticSelection } from '../lib/haptics';
 import Button from '../components/Button';
+import ButtonPair from '../components/ButtonPair';
 import CameraActions from '../components/food/CameraActions';
 import ModalHeader from '../components/ModalHeader';
 import NetInfo from '@react-native-community/netinfo';
@@ -103,6 +105,8 @@ export default function ScanLabelScreen({ navigation, route }) {
   // narrow device, same aspect ratio throughout. Guide overlay sizing only,
   // no scanning/camera-logic change.
   const { width: windowWidth } = useWindowDimensions();
+  // Usability round one (R1-10): at large text the two doors under a miss stack, one to a line at the full width.
+  const stackDoors = useStackAtLargeText();
   const frameW = Math.min(FRAME_DESIGN_W, windowWidth - 2 * redesignTokens.space.xl);
   const frameH = frameW / FRAME_ASPECT;
 
@@ -328,9 +332,8 @@ export default function ScanLabelScreen({ navigation, route }) {
           <Button
             title={permission === 'denied' ? 'Open Settings' : 'Allow camera'}
             onPress={permission === 'denied' ? () => Linking.openSettings() : requestPermission}
-            fullWidth={false}
           />
-          <Button title="Type it in instead" variant="secondary" fullWidth={false} onPress={gotoManual} />
+          <Button title="Type it in instead" variant="secondary" onPress={gotoManual} />
         </View>
       </SafeAreaView>
     );
@@ -343,7 +346,7 @@ export default function ScanLabelScreen({ navigation, route }) {
         <View style={[styles.fallbackWrap, { paddingHorizontal: side }]}>
           <Icon name="alert-circle-outline" role="feature" color={t.colors.textMuted} />
           <Type role="section" style={styles.fallbackTitle}>No camera available</Type>
-          <Button title="Type it in instead" variant="secondary" fullWidth={false} onPress={gotoManual} />
+          <Button title="Type it in instead" variant="secondary" onPress={gotoManual} />
         </View>
       </SafeAreaView>
     );
@@ -380,7 +383,9 @@ export default function ScanLabelScreen({ navigation, route }) {
             </Type>
             <Type role="detail" tone="muted">
               {!ocrAvailable
-                ? 'Enter the nutrition facts. The barcode is saved with them, so next time it scans straight away.'
+                // Usability round one (R1-10): this is the miss's ONE message. It names why the camera is not reading
+                // the label, so the camera area draws no second "Label reading is not available" bubble beside it.
+                ? 'Label reading is not available on this phone. Type in the numbers from the pack; the barcode is saved with them, so next time it scans straight away.'
                 : onFront
                   ? 'Scan the front for the name, then the nutrition panel.'
                   : 'Frame the nutrition panel and tap the shutter.'}
@@ -408,11 +413,11 @@ export default function ScanLabelScreen({ navigation, route }) {
               <Type role="body" tone="onCamera">{hintText}</Type>
             </View>
           </View>
-        ) : (
+        ) : prefillBarcode ? null : (
           // LOC-865 (F-288): without the label reader there was only a bare "Type it in". Say why,
-          // and what to do, in two plain lines.
+          // and what to do, in two plain lines. (After a barcode miss the banner above already says it: one message.)
           <View style={styles.overlay} pointerEvents="none">
-            <View style={[styles.hint, scrimPill]}>
+            <View style={[styles.hint, styles.hintAligned, scrimPill]}>
               <Type role="body" tone="onCamera" style={styles.centred}>
                 Label reading is not available on this phone. Type in the numbers from the pack instead.
               </Type>
@@ -450,13 +455,18 @@ export default function ScanLabelScreen({ navigation, route }) {
               </View>
             </>
           ) : (
-            <CameraActions
-              actions={[
+            (() => {
+              const doors = [
                 // F2-3: with no label reading on this phone the arrival sheet is not shown, so a miss offers the search here.
                 prefillBarcode ? { key: 'search', title: 'Search by name', accessibilityLabel: 'Search for this food by name', onPress: gotoSearchByName } : null,
                 { key: 'type', title: 'Type it in', onPress: gotoManual },
-              ]}
-            />
+              ].filter(Boolean);
+              // R1-10: side by side at normal text; at large text one CameraActions per door, so each takes the full row
+              // (the shared row's cells are equal width, and "Search by name" wrapped to two lines beside a one-line door).
+              return stackDoors
+                ? <View style={styles.doorsStacked}>{doors.map((d) => <CameraActions key={d.key} actions={[d]} />)}</View>
+                : <CameraActions actions={doors} />;
+            })()
           )}
         </View>
       </View>
@@ -476,8 +486,12 @@ export default function ScanLabelScreen({ navigation, route }) {
             </Type>
             {/* sweep-allow competing-primary: the arrival sheet's one main action; the permission button is on a different branch of this screen and is never shown with it */}
             <Button title="Scan the label" onPress={() => setArrivalChoice(false)} />
-            <Button title="Search by name" variant="tertiary" size="sm" fullWidth={false} onPress={gotoSearchByName} style={styles.choiceLink} accessibilityLabel="Search for this food by name" />
-            <Button title="Type it in" variant="tertiary" size="sm" fullWidth={false} onPress={gotoManual} style={styles.choiceLink} />
+            {/* Design audit nine: the two other ways in are a pair of outlined buttons, as on the miss state, not bare text links. */}
+            <ButtonPair
+              equal
+              primary={<Button title="Search by name" variant="secondary" onPress={gotoSearchByName} accessibilityLabel="Search for this food by name" />}
+              secondary={<Button title="Type it in" variant="secondary" onPress={gotoManual} />}
+            />
           </View>
         </View>
       ) : null}
@@ -495,7 +509,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: redesignTokens.round.sheet, borderTopRightRadius: redesignTokens.round.sheet,
     padding: redesignTokens.space.xl, paddingBottom: spacing.xxl, gap: redesignTokens.space.md,
   },
-  choiceLink: { alignSelf: 'center' },
   // The camera sits in a rounded panel on the page edge, as the approved frame draws it.
   cameraWrap: {
     flex: 1, borderRadius: redesignTokens.round.panel, overflow: 'hidden',
@@ -509,10 +522,13 @@ const styles = StyleSheet.create({
   },
   hint: { marginTop: redesignTokens.space.lg, marginHorizontal: redesignTokens.space.md, paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.sm, borderRadius: radius.sm },
   centred: { textAlign: 'center' },
+  // R1-10: the no-reader message box takes the same side margin as the miss banner above it, so the two share an edge.
+  hintAligned: { marginHorizontal: redesignTokens.space.lg },
+  doorsStacked: { alignSelf: 'stretch', rowGap: redesignTokens.space.sm },
   // The barcode-miss line, a grey panel on the picture's top edge (the approved banner).
   missBanner: {
     // In the flow, under the torch's 48 dp row, so the glyph and the camera text below never sit on it.
-    marginTop: touchTarget.minimum, marginHorizontal: redesignTokens.space.lg,
+    marginTop: touchTarget.minimum, marginHorizontal: redesignTokens.space.lg, marginBottom: redesignTokens.space.sm,
     borderRadius: redesignTokens.round.panel,
     paddingHorizontal: redesignTokens.space.md, paddingVertical: redesignTokens.space.md, gap: redesignTokens.space.xs,
   },

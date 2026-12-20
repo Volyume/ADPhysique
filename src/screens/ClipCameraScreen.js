@@ -97,6 +97,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as FileSystem from 'expo-file-system/legacy';
 import useAppStore from '../store/useAppStore';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
 import ClipsSheet from '../components/clips/ClipsSheet';
@@ -164,13 +165,13 @@ const STOP_ASK_EVERY_MS = 300;
 // 2026-10-19: grey text straight on the picture was unreadable). At least
 // 48 dp tall; at large text the caption and value wrap inside the pill.
 function ValueControl({
-  caption, value, onPress, disabled, accessibilityLabel, testID, captionStyle, valueStyle,
+  caption, value, onPress, disabled, accessibilityLabel, testID, captionStyle, valueStyle, style,
 }) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={[styles.valueControl, disabled && styles.dimmed]}
+      style={[styles.valueControl, style, disabled && styles.dimmed]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint="Tap to change"
@@ -893,6 +894,34 @@ export default function ClipCameraScreen({ navigation, route }) {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const isRecording = phase === 'recording';
   const idle = phase === 'ready';
+  // R2-6: at large text the two setting pills take a row of their own above the shutter (hooks/useStackAtLargeText).
+  const stackPills = useStackAtLargeText();
+  const leadInPill = (
+    <ValueControl
+      caption={CLIP_STRINGS.countdownCaption}
+      value={leadInLabel(leadIn)}
+      onPress={handleLeadIn}
+      disabled={!idle}
+      accessibilityLabel={leadInA11yLabel(leadIn)}
+      testID="clip-camera-leadin"
+      captionStyle={live.caption}
+      valueStyle={live.value}
+      style={stackPills ? styles.pillFill : null}
+    />
+  );
+  const lengthPill = (
+    <ValueControl
+      caption={CLIP_STRINGS.lengthCaption}
+      value={lengthLabel(lengthSec)}
+      onPress={handleLength}
+      disabled={!idle}
+      accessibilityLabel={lengthA11yLabel(lengthSec)}
+      testID="clip-camera-length"
+      captionStyle={live.caption}
+      valueStyle={live.value}
+      style={stackPills ? styles.pillFill : null}
+    />
+  );
   facingRef.current = facing;
   // Addendum 13 (E): the View control shows only with a wide lens to offer
   // (iOS, back camera); the chosen lens is named explicitly, since the plain
@@ -1126,21 +1155,21 @@ export default function ClipCameraScreen({ navigation, route }) {
             </Text>
           ) : null}
         </View>
-        <View style={styles.controlsRow}>
-          <View style={[styles.slot, styles.slotStart]}>
-            {!isRecording ? (
-            <ValueControl
-              caption={CLIP_STRINGS.countdownCaption}
-              value={leadInLabel(leadIn)}
-              onPress={handleLeadIn}
-              disabled={!idle}
-              accessibilityLabel={leadInA11yLabel(leadIn)}
-              testID="clip-camera-leadin"
-              captionStyle={live.caption}
-              valueStyle={live.value}
-            />
-            ) : null}
+        {/* Usability round one, R2-6 (2026-12-20): the two setting pills are one width with equal outer margins. At normal
+            text they flank the shutter in equal halves; at large text they take a row of their own above it, so a pill
+            is never squeezed against the screen edge by the other. */}
+        {stackPills && !isRecording ? (
+          <View style={styles.pillsRow} testID="clip-camera-pills-row">
+            {leadInPill}
+            {lengthPill}
           </View>
+        ) : null}
+        <View style={styles.controlsRow}>
+          {stackPills ? null : (
+            <View style={[styles.slot, styles.slotStart]}>
+              {!isRecording ? leadInPill : null}
+            </View>
+          )}
           <Pressable
             onPress={handleRecordTap}
             onLongPress={handleHoldStart}
@@ -1155,20 +1184,11 @@ export default function ClipCameraScreen({ navigation, route }) {
           >
             <View style={isRecording ? [styles.stopSquare, { backgroundColor: innerColour }] : [styles.recordDot, { backgroundColor: innerColour }]} />
           </Pressable>
-          <View style={[styles.slot, styles.slotEnd]}>
-            {!isRecording ? (
-            <ValueControl
-              caption={CLIP_STRINGS.lengthCaption}
-              value={lengthLabel(lengthSec)}
-              onPress={handleLength}
-              disabled={!idle}
-              accessibilityLabel={lengthA11yLabel(lengthSec)}
-              testID="clip-camera-length"
-              captionStyle={live.caption}
-              valueStyle={live.value}
-            />
-            ) : null}
-          </View>
+          {stackPills ? null : (
+            <View style={[styles.slot, styles.slotEnd]}>
+              {!isRecording ? lengthPill : null}
+            </View>
+          )}
         </View>
       </View>
 
@@ -1279,9 +1299,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Equal halves either side of the shutter; each pill fills its half up to an equal 8 dp outer margin and a 4 dp gap to the shutter (16 dp would wrap "Countdown 3 s" at 360).
   slot: { flex: 1 },
-  slotStart: { alignItems: 'flex-end', paddingRight: spacing.xs },
-  slotEnd: { alignItems: 'flex-start', paddingLeft: spacing.xs },
+  slotStart: { alignItems: 'stretch', paddingLeft: spacing.sm, paddingRight: spacing.xs },
+  slotEnd: { alignItems: 'stretch', paddingRight: spacing.sm, paddingLeft: spacing.xs },
+  // Large text: the two pills in a row of their own, equal width, 16 dp outer margins.
+  pillsRow: { alignSelf: 'stretch', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  pillFill: { flex: 1, paddingHorizontal: spacing.sm },
   recordRing: {
     width: RECORD_SIZE,
     height: RECORD_SIZE,
@@ -1300,8 +1324,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     columnGap: spacing.xs,
     // Design round 3 (2026-12-20, X-050): a tighter side padding and a pill that never shrinks below its content, so "Countdown 3 s" is one line at 360.
-    paddingHorizontal: spacing.sm,
-    flexShrink: 0,
+    paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs,
     borderRadius: radius.full,
     borderWidth: 1,

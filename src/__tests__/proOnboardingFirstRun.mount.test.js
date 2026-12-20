@@ -253,6 +253,26 @@ describe('F-030 "Finish later" from step 4 on', () => {
     } finally { unmountTree(tree); }
   });
 
+  // Usability round one, R2-4 (2026-12-20): "Finish later" is the kit tertiary Button in its standard tone (it was muted grey and
+  // read as a stray line of text), at least 44 dp tall, and the one control under the primary.
+  test('is the kit tertiary button in its standard tone, 44 dp or taller, with its spoken label', async () => {
+    seed({ draft: { step: 4, answers: ANSWERS_ALL } });
+    const { tree } = await mountWizard();
+    try {
+      const host = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'onboarding-finish-later')[0];
+      expect(host).toBeTruthy();
+      expect(host.props.accessibilityRole).toBe('button');
+      expect(host.props.accessibilityLabel).toBe('Finish later');
+      const style = Object.assign({}, ...[].concat(host.props.style).flat(Infinity).filter(Boolean));
+      expect(style.minHeight).toBeGreaterThanOrEqual(44);
+      const { Text } = require('react-native');
+      const label = host.findAll((n) => n.type === Text && n.props.children === 'Finish later')[0];
+      const ink = Object.assign({}, ...[].concat(label.props.style).flat(Infinity).filter(Boolean));
+      const { colors } = require('../styles/theme');
+      expect(ink.color).not.toBe(colors.textMuted);
+    } finally { unmountTree(tree); }
+  });
+
   test('a failed save keeps the person on the step and does not complete first run', async () => {
     seed({ draft: { step: 4, answers: ANSWERS_ALL } });
     const completeFirstRun = jest.fn(async () => {});

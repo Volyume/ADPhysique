@@ -16,6 +16,7 @@
  *          diaryAudit.2026-10-16.test.js (items 6).
  */
 import { create, act } from 'react-test-renderer';
+import { StyleSheet } from 'react-native';
 
 let mockState;
 const mockToastShow = jest.fn();
@@ -32,6 +33,7 @@ jest.mock('../../../lib/food/waterfall', () => ({ refetchStaleFood: jest.fn(() =
 
 import FoodDetailSheet from '../FoodDetailSheet';
 import { isoDate } from '../../../lib/food/diaryDates';
+import { resolveTheme, withAlpha, alpha } from '../../../styles/theme';
 
 const PLAIN = {
   name: 'Porridge oats', source: 'curated', food_ref: 'curated:oats',
@@ -108,5 +110,54 @@ describe('F-273: one delete model, the sheet asks no question', () => {
     const fn = src.slice(src.indexOf('async function deleteFromEditSheet'), src.indexOf('function lightTap'));
     expect(fn).toMatch(/variant: 'undo'/);
     expect(fn).toMatch(/restoreFoodEntry/);
+  });
+});
+
+// Usability round one (R1-3): the allergen lines on the food detail sheet are ONE caution callout. The strings and which lines show are unchanged.
+const MILK = { name: 'Semi-skimmed milk', source: 'off', food_ref: 'off:milk', kcal_100g: 46, protein_100g: 3.4, carbs_100g: 4.8, fat_100g: 1.7 };
+const PACK = { ...MILK, name: 'Milk chocolate bar', food_ref: 'off:5012345678900', barcode_ean: '5012345678900', pack_allergens: ['milk'], pack_traces: ['nuts'] };
+
+function renderAllergen(food, tags = ['milk']) {
+  mockState = { user: { id: 'u1' }, userProfile: { mealPlanExcludeTags: tags }, accessibility: { reduceMotion: true, energyUnit: 'kcal' } };
+  let tree;
+  act(() => {
+    tree = create(<FoodDetailSheet visible mode="add" food={food} initialMealSlot="meal_1" initialEntryDate={isoDate(new Date())} onSave={jest.fn(async () => {})} onClose={jest.fn()} />);
+  });
+  return tree;
+}
+const callout = (tree) => tree.root.findAll((n) => n.props?.testID === 'food-sheet-allergen' && typeof n.type === 'string')[0];
+
+describe('allergen callout', () => {
+  test('a name match draws a callout filled and edged from the theme caution tokens, with the glyph kept', () => {
+    const tree = renderAllergen(MILK);
+    const box = callout(tree);
+    expect(box).toBeTruthy();
+    const flat = StyleSheet.flatten(box.props.style);
+    const c = resolveTheme({}).colors;
+    expect(typeof flat.backgroundColor).toBe('string');
+    expect(flat.borderColor).toBe(withAlpha(c.warning, alpha.mid));
+    expect(flat.borderWidth).toBe(1);
+    expect(flat.alignItems).toBe('flex-start');
+    expect(flat.backgroundColor).toBe(withAlpha(c.warning, alpha.tint));
+    // the glyph is still there
+    expect(box.findAll((n) => n.props?.name === 'warning-outline').length).toBeGreaterThan(0);
+  });
+
+  test('pack lines: all lines share one column; only the first is the stronger weight; the strings are unchanged', () => {
+    const tree = renderAllergen(PACK);
+    const box = callout(tree);
+    const lines = box.findAll((n) => n.props?.role && (n.props.role === 'labelStrong' || n.props.role === 'sub') && typeof n.type !== 'string');
+    const words = lines.map((n) => [].concat(n.props.children).join(''));
+    expect(words[0]).toBe('Name suggests milk, which you set as an allergen');
+    expect(words).toContain('Pack data lists: milk.');
+    expect(lines.map((n) => n.props.role)).toEqual(['labelStrong', ...words.slice(1).map(() => 'sub')]);
+    // one column: the three lines are the children of one container, none carries its own indent
+    const parents = new Set(lines.map((n) => n.parent));
+    expect(parents.size).toBe(1);
+    lines.forEach((n) => expect(StyleSheet.flatten(n.props.style) || {}).not.toHaveProperty('marginLeft'));
+  });
+
+  test('no allergen set: no callout', () => {
+    expect(callout(renderAllergen(MILK, []))).toBeUndefined();
   });
 });

@@ -63,6 +63,8 @@ export function NavRow({
   // Design round 5 (V5-016): a row named by the person (a saved workout) shows at most this many lines of its name, then an ellipsis.
   // Round 7 (LQ6-004): at large text the name wraps whole, with no clamp.
   labelLines,
+  // R2-5 (usability round one): an optional test handle on the pressable row, additive.
+  testID,
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
@@ -141,6 +143,7 @@ export function NavRow({
     return (
       <PressableCard
         style={rowStyle}
+        testID={testID}
         onPress={handlePress}
         onLongPress={onLongPress}
         accessibilityLabel={accessibilityLabel || (sub ? `${label}. ${sub}` : label)}
