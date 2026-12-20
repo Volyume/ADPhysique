@@ -50,6 +50,14 @@ export default function PlacePicker({
   const [error, setError] = useState(null);
   const seqRef = useRef(0);
 
+  // A saved place can arrive one render after this mounts (the edit screen fills its fields from the profile in an
+  // effect). Without this the field stayed open and empty over a place that was saved. Only when nothing has been
+  // typed: a label that changes while the person is typing never closes the field under them.
+  useEffect(() => {
+    if (label && query === '') setEditing(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on a label change only, by design
+  }, [label]);
+
   useEffect(() => {
     if (!editing) return undefined;
     const text = query.trim();

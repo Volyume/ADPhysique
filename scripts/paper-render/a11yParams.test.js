@@ -30,7 +30,7 @@ const { treeToHtml } = require('./treeToHtml');
 describe('readA11yParams', () => {
   test('no variable set: the default render, unchanged', () => {
     expect(readA11yParams({})).toEqual({
-      prefs: { theme: 'dark', higherContrast: false, colorBlindSafe: false, largerText: false },
+      prefs: { theme: 'dark', appearance: 'dark', higherContrast: false, colorBlindSafe: false, largerText: false },
       fontScale: 1,
       width: 412,
       isDefault: true,
@@ -102,12 +102,15 @@ describe('the palette goes through the app\'s own applyAccessibility()', () => {
       expect(cvd.error.toUpperCase()).toBe('#CC79A7');
     });
   });
-  test('flag on: every variable resolves the one palette, so a variant render differs only in text size and width', () => {
+  test('flag on: the contrast and colour-blind variables resolve the one palette, so those variant renders differ only in text size and width', () => {
     jest.isolateModules(() => {
       const theme = require('../../src/styles/theme');
       const on = (prefs) => theme.resolveTheme({ ...prefs, redesign: true }).colors;
       const base = on(readA11yParams({}).prefs);
-      for (const name of Object.keys(VARIANTS)) expect(on(readA11yParams(VARIANTS[name]).prefs)).toEqual(base);
+      // The redesign's saved `appearance` (dark or light) does choose its palette now; the contrast and
+      // colour-blind switches still do not.
+      for (const name of Object.keys(VARIANTS).filter((n) => n !== 'light')) expect(on(readA11yParams(VARIANTS[name]).prefs)).toEqual(base);
+      expect(on(readA11yParams(VARIANTS.light).prefs)).not.toEqual(base);
     });
   });
 });

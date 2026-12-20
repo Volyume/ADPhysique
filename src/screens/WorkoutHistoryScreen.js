@@ -906,7 +906,7 @@ const styles = StyleSheet.create({
   },
   countActions: { flexDirection: 'row', alignItems: 'center' },
   navTarget: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: S.sm },
+  scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: S.sm, rowGap: S.xs },
   scopeText: { flexShrink: 1 },
 
   sectionHead: { paddingTop: S.lg, paddingBottom: S.xs },

@@ -85,6 +85,23 @@ describe('a saved place', () => {
     act(() => { tree.unmount(); });
   });
 
+  // The edit screen fills its fields from the profile one render after mount, so the label arrives late.
+  test('a saved place that arrives after mount is shown, not an empty open field', () => {
+    const tree = render({ label: null });
+    act(() => { tree.update(<PlacePicker label="Motherwell" />); });
+    expect(texts(tree)).toContain('In Motherwell');
+    expect(byLabel(tree, 'Change place')).toBeDefined();
+    act(() => { tree.unmount(); });
+  });
+
+  test('a label that changes while the person is typing does not close the field under them', async () => {
+    const tree = render({ label: null });
+    await type(tree, 'Mo');
+    act(() => { tree.update(<PlacePicker label="Motherwell" />); });
+    expect(tree.root.findByProps({ accessibilityLabel: 'Place' })).toBeDefined();
+    act(() => { tree.unmount(); });
+  });
+
   test('with no label at all, starts straight in editing mode', () => {
     const tree = render({ label: null });
     expect(tree.root.findByProps({ accessibilityLabel: 'Place' })).toBeDefined();

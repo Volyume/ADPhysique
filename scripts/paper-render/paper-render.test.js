@@ -1041,6 +1041,249 @@ Object.assign(VARIANT_CLEANUP, { ownTargetsFood: clearOwnTargetsFood, weighInOff
 Object.assign(VARIANT_INTERACT, { logWeightThenOffer, openOwnTargetsSheet });
 Object.assign(INTERACT_CLEANUP, {});
 
+// Lane V (2026-12-20): states that show the converted controls (chevron doors, compact outlined buttons, disclosures).
+// "Do another session" on Today shows once every required session of the week is resolved: each routine of the plan is
+// recorded as skipped through the app's own recordSessionResolution for every week the calendar has reached, then the
+// rows are deleted again.
+async function prepareWeekDone(seed) {
+  const database = require('../../src/lib/database');
+  const plan = await database.getActivePlan(seed.userId);
+  const blocks = (await database.getAllMesocyclesForUser(seed.userId)).filter((m) => m.isActive === 1 || m.isActive === true);
+  if (!plan || !blocks.length) throw new Error('paper-render weekDone: the persona has no active plan and block');
+  const routines = await database.getRoutinesForPlan(plan.id);
+  const weeks = await database.getMesocycleWeeks(blocks[0].id);
+  const calendar = await database.getCurrentMesocycleWeek(seed.userId);
+  const reached = weeks.filter((w) => (w.week_index ?? w.weekIndex) <= (calendar ? calendar.weekIndex : 1));
+  global.__PAPER_RENDER_WEEK_DONE__ = [];
+  for (const w of reached) {
+    for (const r of routines) {
+      // eslint-disable-next-line no-await-in-loop
+      const id = await database.recordSessionResolution(seed.userId, { mesocycleWeekId: w.id ?? w.week_id, routineId: r.id, mesocycleId: blocks[0].id, resolution: 'skipped_by_user' });
+      if (id) global.__PAPER_RENDER_WEEK_DONE__.push(id);
+    }
+  }
+}
+async function clearWeekDone(seed) {
+  const ids = global.__PAPER_RENDER_WEEK_DONE__ || [];
+  global.__PAPER_RENDER_WEEK_DONE__ = null;
+  const d = await require('../../src/lib/database').db();
+  for (const id of ids) {
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync('DELETE FROM session_resolutions WHERE id = ?', [id]);
+  }
+}
+Object.assign(VARIANT_PREPARE, { weekDone: prepareWeekDone });
+Object.assign(VARIANT_CLEANUP, { weekDone: clearWeekDone });
+
+const AS = () => require('@react-native-async-storage/async-storage').default;
+const findOne = (tree, pred, why) => {
+  const n = tree.root.findAll((x) => x.props && pred(x.props))[0];
+  if (!n) throw new Error(`paper-render: ${why}`);
+  return n;
+};
+// Workout history: sixty-five completed sessions (fifty are loaded), so a search says it read the latest fifty of 65.
+async function prepareManyWorkouts(seed) {
+  const d = await require('../../src/lib/database').db();
+  for (let i = 0; i < 60; i += 1) {
+    const at = NOW_MS - (20 + i) * NOW_DAYS;
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync('INSERT INTO workouts (id, user_id, started_at, ended_at, duration_minutes, is_completed, created_at, updated_at) VALUES (?, ?, ?, ?, 50, 1, ?, ?)', [`paper-render-old-${i}`, seed.userId, at, at + 3000000, at, at]);
+  }
+}
+async function clearManyWorkouts(seed) {
+  const d = await require('../../src/lib/database').db();
+  await d.runAsync("DELETE FROM workouts WHERE user_id = ? AND id LIKE 'paper-render-old-%'", [seed.userId]);
+}
+async function historySearch(tree) {
+  const box = findOne(tree, (p) => p.placeholder === 'Search workouts' && typeof p.onChangeText === 'function', 'no history search field');
+  await ENV.TestRenderer.act(async () => { box.props.onChangeText('bench'); });
+  await settle();
+}
+async function historyDayPicked(tree) {
+  await pressLabelled(tree, 'Switch to calendar view');
+  const day = findOne(tree, (p) => typeof p.onPress === 'function' && typeof p.accessibilityLabel === 'string' && /^(2|3|4|5) [A-Z][a-z]+$/.test(p.accessibilityLabel), 'no untrained calendar day');
+  await ENV.TestRenderer.act(async () => { day.props.onPress(); });
+  await settle();
+  if (!JSON.stringify(tree.toJSON()).includes('Show all this month')) throw new Error('paper-render: the picked day drew no "Show all this month"');
+}
+// Logger: a temporary-change marker on the exercise on screen (the "Temporary change" notice with its Swap door) and a
+// long coach note saved through the app's own writer (the note's More toggle).
+async function prepareCoachNote(seed) {
+  const { saveNextTimeNote } = require('../../src/lib/database');
+  const saved = await saveNextTimeNote(seed.userId, { routineId: null, note: 'Last time the bar speed slowed on the final two reps of every set, so keep two reps in reserve on the first working set today. Brace before you unrack, pause on the chest for a full second, and drive your feet into the floor. If the first set moves well, add a little load on the second, and only then chase the top of the rep range on the last one. Stop the set when the bar slows, not when it stops.', expiresAfterUses: 3 });
+  global.__PAPER_RENDER_NOTE__ = saved.id;
+}
+async function clearCoachNote() {
+  const id = global.__PAPER_RENDER_NOTE__;
+  global.__PAPER_RENDER_NOTE__ = null;
+  if (!id) return;
+  const d = await require('../../src/lib/database').db();
+  await d.runAsync('DELETE FROM workout_notes WHERE id = ?', [id]);
+}
+async function tempChangeNotice(tree) {
+  await ENV.TestRenderer.act(async () => {
+    ENV.useAppStore.setState((st) => ({
+      workoutExercises: st.workoutExercises.map((we, i) => (i === st.currentExerciseIndex ? { ...we, _capabilityTemp: { fromName: 'Back Squat' } } : we)),
+    }));
+  });
+  await settle();
+  await pressLabelled(tree, 'Temporary change, tap to expand');
+  await pressLabelled(tree, 'Coach note, tap to expand');
+  if (!JSON.stringify(tree.toJSON()).includes('Temporarily in for')) throw new Error('paper-render: no temporary-change notice drew');
+}
+// Per side: the bench is set to log per side (the person's own stored choice), the Log set tap is side one.
+async function preparePerSide(seed) {
+  const { setUnilateralExercise } = require('../../src/lib/unilateral');
+  await setUnilateralExercise(seed.exercises.bench.id, true);
+  global.__PAPER_RENDER_UNI__ = seed.exercises.bench.id;
+}
+async function clearPerSide() {
+  const id = global.__PAPER_RENDER_UNI__;
+  global.__PAPER_RENDER_UNI__ = null;
+  if (id) await require('../../src/lib/unilateral').setUnilateralExercise(id, false);
+}
+async function startPerSideSet(tree) {
+  await press1(tree, 'volyume-btn-complete-set', 'startPerSideSet');
+  if (!JSON.stringify(tree.toJSON()).includes('Side one logged')) throw new Error('paper-render: no "Side one logged" notice drew');
+}
+// Superset heads-up: the one-time lesson is put back to unseen before the mount and to what it was after.
+const SUPERSET_SEEN = '@volyume_seen_superset_walkthrough';
+async function prepareSupersetFresh() {
+  global.__PAPER_RENDER_SS_SEEN__ = await AS().getItem(SUPERSET_SEEN);
+  await AS().removeItem(SUPERSET_SEEN);
+}
+async function clearSupersetFresh() {
+  const was = global.__PAPER_RENDER_SS_SEEN__;
+  if (was == null) await AS().removeItem(SUPERSET_SEEN); else await AS().setItem(SUPERSET_SEEN, was);
+}
+async function supersetSheet(tree) {
+  await ENV.TestRenderer.act(async () => {
+    ENV.useAppStore.setState((st) => {
+      const at = st.currentExerciseIndex;
+      return { workoutExercises: st.workoutExercises.map((we, i) => (i === at || i === at + 1 ? { ...we, supersetGroupId: 'ss-lane-v' } : we)) };
+    });
+  });
+  await settle();
+  if (!JSON.stringify(tree.toJSON()).includes('Got it, start')) throw new Error('paper-render: the superset heads-up did not open');
+}
+// Food insights with no calorie target: the target row is set aside and put back.
+async function prepareNoTarget(seed) {
+  const d = await require('../../src/lib/database').db();
+  await d.runAsync("UPDATE nutrition_targets SET user_id = ? WHERE user_id = ?", [`${seed.userId}-paper-render-hidden`, seed.userId]);
+  // Five more logged days, through the app's own writer, so the trend and the calorie bars draw.
+  const food = require('../../src/lib/food/db');
+  const dayKey = require('../../src/lib/dayKey');
+  const { CURATED_FOODS } = require('../../src/lib/food/curatedFoods');
+  global.__PAPER_RENDER_FOOD_DAYS__ = [];
+  for (let back = 1; back <= 5; back += 1) {
+    const key = dayKey.localDayKey(NOW_MS - back * NOW_DAYS);
+    global.__PAPER_RENDER_FOOD_DAYS__.push(key);
+    for (const [slot, ref, grams] of [['breakfast', 'oats', 60 + back * 5], ['lunch', 'chicken_breast', 150 + back * 10]]) {
+      const f = CURATED_FOODS[ref];
+      const k = grams / 100;
+      // eslint-disable-next-line no-await-in-loop
+      await food.logFoodEntry(seed.userId, { entryDate: key, mealSlot: slot, foodRef: `curated:${ref}`, quantityG: grams, kcal: Math.round(f.kcal * k), proteinG: Math.round(f.protein * k * 10) / 10, carbsG: Math.round(f.carbs * k * 10) / 10, fatG: Math.round(f.fat * k * 10) / 10, fibreG: null });
+    }
+  }
+}
+async function clearNoTarget(seed) {
+  const d = await require('../../src/lib/database').db();
+  await d.runAsync("UPDATE nutrition_targets SET user_id = ? WHERE user_id = ?", [seed.userId, `${seed.userId}-paper-render-hidden`]);
+  for (const key of global.__PAPER_RENDER_FOOD_DAYS__ || []) {
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync('DELETE FROM food_entries WHERE user_id = ? AND entry_date = ?', [seed.userId, key]);
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync('DELETE FROM daily_intake_rollups WHERE user_id = ? AND entry_date = ?', [seed.userId, key]);
+  }
+  global.__PAPER_RENDER_FOOD_DAYS__ = null;
+}
+// Exercise picker: the bench set aside through the app's own writer, then the picker's own "Show ... set aside" tap.
+async function prepareSetAside(seed) {
+  const { setExerciseIntent, EXERCISE_INTENT } = require('../../src/lib/database');
+  await setExerciseIntent(seed.userId, seed.exercises.bench.id, EXERCISE_INTENT.EXCLUDED);
+}
+async function clearSetAside(seed) {
+  const d = await require('../../src/lib/database').db();
+  await d.runAsync('DELETE FROM exercise_intent WHERE user_id = ?', [seed.userId]);
+}
+async function pickAside(tree) {
+  await openPickerAdd(tree, 0);
+  await pressLabelled(tree, 'Show exercises you have set aside');
+  if (!JSON.stringify(tree.toJSON()).includes('Allow again')) throw new Error('paper-render: no "Allow again" row drew');
+}
+async function prepareAvoidTwo(seed) {
+  const { setMovementPatternAvoid } = require('../../src/lib/exercise/movementConstraints');
+  const { FAMILY } = require('../../src/lib/exercise/movementFamily');
+  await setMovementPatternAvoid(seed.userId, FAMILY.SPINAL_ERECTOR, 14);
+  await setMovementPatternAvoid(seed.userId, FAMILY.TRICEPS_OVERHEAD, 'indefinite');
+}
+// Milk set as an allergen, and three saved foods the search can find: two say milk in the name, one does not.
+async function prepareAllergenMilkFoods(seed) {
+  await prepareAllergenMilk();
+  const food = require('../../src/lib/food/db');
+  global.__PAPER_RENDER_MILK_FOODS__ = [];
+  for (const [name, kcal] of [['Semi-skimmed milk', 46], ['Milk chocolate bar', 535], ['Milky oat drink', 45]]) {
+    // eslint-disable-next-line no-await-in-loop
+    global.__PAPER_RENDER_MILK_FOODS__.push(await food.insertCustomFood(seed.userId, { name, servingG: 100, servingLabel: 'serving', kcal100g: kcal, protein100g: 3, carbs100g: 5, fat100g: 2 }));
+  }
+}
+async function clearAllergenMilkFoods() {
+  const d = await require('../../src/lib/database').db();
+  for (const id of global.__PAPER_RENDER_MILK_FOODS__ || []) {
+    // eslint-disable-next-line no-await-in-loop
+    await d.runAsync('DELETE FROM custom_foods WHERE id = ?', [id]);
+  }
+  global.__PAPER_RENDER_MILK_FOODS__ = null;
+}
+async function searchMilk(tree) {
+  const box = findOne(tree, (p) => p.placeholder === 'Search foods or brands' && typeof p.onChangeText === 'function', 'no food search field');
+  await ENV.TestRenderer.act(async () => { box.props.onChangeText('milk'); });
+  // The search waits out its typing pause on the run's fake clock.
+  for (let i = 0; i < 4; i += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await ENV.TestRenderer.act(async () => { jest.advanceTimersByTime(600); });
+    // eslint-disable-next-line no-await-in-loop
+    await settle();
+  }
+  if (!JSON.stringify(tree.toJSON()).includes('Show them')) throw new Error('paper-render: no "Show them" drew for the hidden allergen matches: ' + JSON.stringify(tree.toJSON()).match(/"children":\["([^"]{3,40})"\]/g).slice(0, 40).join(' | '));
+}
+async function chooseGym(tree) {
+  const picker = findOne(tree, (p) => typeof p.onSelect === 'function' && p.navigation !== undefined && p.visible === undefined, 'no gym picker');
+  const venue = { id: 'paper-render-gym', display_name: 'PureGym Motherwell', name: 'PureGym Motherwell', town: 'Motherwell', outward: 'ML1' };
+  await ENV.TestRenderer.act(async () => { picker.props.onSelect(venue); });
+  await settle();
+  const confirm = findOne(tree, (p) => typeof p.onConfirm === 'function' && p.visible === true, 'the gym confirm sheet did not open');
+  await ENV.TestRenderer.act(async () => { confirm.props.onConfirm(venue); });
+  await settle();
+  if (!JSON.stringify(tree.toJSON()).includes('Change gym')) throw new Error('paper-render: no "Change gym" drew');
+}
+async function openDateRange(tree) {
+  await pressLabelled(tree, 'Filter by date');
+  if (!JSON.stringify(tree.toJSON()).includes('Done')) throw new Error('paper-render: the date range sheet did not open');
+}
+async function openPeopleFilters(tree) {
+  await pressLabelled(tree, 'Filters');
+  if (!JSON.stringify(tree.toJSON()).includes('Show results')) throw new Error('paper-render: the people filters sheet did not open');
+}
+// The sign-up sheet after a sign-up the provider answers with a user and no session yet (email confirmation on): the
+// sheet's own "Check your email" page. The one provider answer is queued on the mocked client for this tap only.
+async function signupConfirmation(tree) {
+  const { createClient } = require('@supabase/supabase-js');
+  const client = createClient.mock.results[createClient.mock.results.length - 1].value;
+  client.auth.signUp.mockResolvedValueOnce({ data: { user: { id: 'paper-render-new', identities: [{ id: 'i' }] }, session: null }, error: null });
+  await pressLabelled(tree, 'Continue with email');
+  const email = findOne(tree, (p) => p.accessibilityLabel === 'Email address' && typeof p.onChangeText === 'function', 'no email field');
+  const pass = findOne(tree, (p) => p.accessibilityLabel === 'Password' && typeof p.onChangeText === 'function', 'no password field');
+  await ENV.TestRenderer.act(async () => { email.props.onChangeText('alex@example.com'); pass.props.onChangeText('a-long-password-1'); });
+  await settle();
+  await pressLabelled(tree, 'Create account with email');
+  if (!JSON.stringify(tree.toJSON()).includes('Open mail')) throw new Error('paper-render: no confirmation page drew');
+}
+Object.assign(VARIANT_INTERACT, { openDateRange, openPeopleFilters, signupConfirmation });
+Object.assign(VARIANT_PREPARE, { manyWorkouts: prepareManyWorkouts, coachNote: prepareCoachNote, perSide: preparePerSide, supersetFresh: prepareSupersetFresh, noTarget: prepareNoTarget, setAside: prepareSetAside, avoidTwo: prepareAvoidTwo, allergenMilkFoods: prepareAllergenMilkFoods });
+Object.assign(VARIANT_CLEANUP, { manyWorkouts: clearManyWorkouts, coachNote: clearCoachNote, perSide: clearPerSide, supersetFresh: clearSupersetFresh, noTarget: clearNoTarget, setAside: clearSetAside, avoidTwo: clearSetAside, allergenMilkFoods: clearAllergenMilkFoods });
+Object.assign(VARIANT_INTERACT, { historySearch, historyDayPicked, tempChangeNotice, startPerSideSet, supersetSheet, pickAside, searchMilk, chooseGym });
+
 // LOC-1162: a phone-height picture (a first view, or the view scrolled to the end) instead of one full-length
 // page. PAPER_RENDER_PHONE_HEIGHT (the phone's height in CSS px, 640 to 1000) turns it on for a variant that sets
 // `viewport`; PAPER_RENDER_SCROLL=end starts the screen's scroll view at its foot. A pinned footer stays where it

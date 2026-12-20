@@ -39,6 +39,7 @@ import PressableCard from '../PressableCard';
 import useTheme from '../../hooks/useTheme';
 import { spacing } from '../../styles/theme';
 import { holdHyphens } from '../../lib/displayFormat';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { useInPage, useInPanel } from './pageContext';
 
 const ROW_MIN = 52;
@@ -60,6 +61,8 @@ export default function EntryRow({
   // Inside a panel the panel pays the inset (Band), so the row adds none.
   const gutter = gutterProp != null ? gutterProp : (inPage || inPanel ? 0 : spacing.lg);
   const actions = trailingActions ?? hasInteractiveTrailing(trailing);
+  // At large text a button at the row's end drops under the words instead of squeezing or overlapping them (lane V).
+  const stackTrailing = useStackAtLargeText() && actions;
   const label = accessibilityLabel || [title, subtitle].filter(Boolean).join('. ');
   const pressable = !disabled && !!(onPress || onPressWithLayout);
   const tone = disabled ? 'muted' : 'ink';
@@ -79,7 +82,7 @@ export default function EntryRow({
         !first && { borderTopColor: t.colors.borderSubtle, borderTopWidth: StyleSheet.hairlineWidth },
       ]}
     >
-      <View style={styles.inner}>
+      <View style={[styles.inner, stackTrailing && styles.innerStacked]}>
         <View
           style={styles.group}
           accessible={actions ? true : undefined}
@@ -92,7 +95,7 @@ export default function EntryRow({
             {subtitle ? <Type role="detail" tone="muted" style={styles.sub}>{subtitle}</Type> : null}
           </View>
         </View>
-        {trailing === undefined ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : trailing}
+        {trailing === undefined ? <Icon name="chevron" role="inline" color={t.colors.textMuted} /> : (stackTrailing ? <View style={styles.trailingStacked}>{trailing}</View> : trailing)}
       </View>
     </PressableCard>
   );
@@ -101,6 +104,8 @@ export default function EntryRow({
 const styles = StyleSheet.create({
   row: { justifyContent: 'center' },
   inner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+  innerStacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm },
+  trailingStacked: { alignSelf: 'flex-start' },
   sub: { marginTop: spacing.xxs },
   group: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   text: { flex: 1 },

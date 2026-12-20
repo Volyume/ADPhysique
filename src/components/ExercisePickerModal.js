@@ -17,6 +17,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, fontWeight, spacing, radius, type, fontFamily, iconSize } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { MUSCLE_DISPLAY_NAMES, muscleDisplayName } from '../lib/algorithms';
 import { getAllExercises, insertExercise, getRecentlyUsedExerciseIds, getExerciseUsageStats, getActiveBlock, clearExerciseIntent } from '../lib/database';
 import { loadExerciseIntentState, isEligible, intentFor, isFamilyBlocked, movementFamilyOf, isEligibleExercise } from '../lib/exercise/intent';
@@ -210,6 +211,7 @@ export default function ExercisePickerModal({
   // as batch 1. `styles` stays frozen; `live` carries the colour/fontSize/
   // type-bearing keys only.
   const t = useTheme();
+  const stackRows = useStackAtLargeText();
   const live = {
     pickerSafe: { backgroundColor: t.colors.background },
     pickerHeader: { borderBottomColor: t.colors.borderSubtle },
@@ -1092,6 +1094,25 @@ export default function ExercisePickerModal({
                   ? capabilityBlockReason(intentState.capability, item) : null;
                 const capCaption = capReason ? describeCapabilityConflict(intentState.capability, item, capReason) : null;
                 const ticked = multi && isPicked(item.id);
+                // Re-pinned 2026-12-20: no bare text controls (lane T): an in-place action is the compact outlined button. At large
+                // text it sits under the row's words (lane V), so the name and its reason keep the row's width.
+                const allowAgain = setAside ? (
+                  <Button
+                    title="Allow again"
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    accessibilityLabel={`Allow ${item.name} again`}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={async () => {
+                      try {
+                        await clearExerciseIntent(userId, item.id);
+                        const block = await getActiveBlock(userId).catch(() => null);
+                        setIntentState(await loadExerciseIntentState(userId, { activeMesocycleId: block?.id ?? null }));
+                      } catch (_) { /* best effort */ }
+                    }}
+                  />
+                ) : null;
                 return (
                   <TouchableOpacity accessibilityRole="button"
                     accessibilityLabel={`${multi ? '' : `${isSwapAction ? 'Swap in' : 'Add'} `}${item.name}${setAside ? ', set aside' : ''}${capCaption ? `, ${capCaption}` : ''}`}
@@ -1116,24 +1137,10 @@ export default function ExercisePickerModal({
                       ) : item.primaryMuscle ? (
                         <Text style={[styles.pickerMuscle, live.pickerMuscle]}>{muscleDisplayName(String(item.primaryMuscle).toLowerCase())}</Text>
                       ) : null}
+                      {setAside && stackRows ? <View style={styles.pickerAllowAgain}>{allowAgain}</View> : null}
                     </View>
                     {setAside ? (
-                      // Re-pinned 2026-12-20: no bare text controls (lane T): an in-place action is the compact outlined button.
-                      <Button
-                        title="Allow again"
-                        variant="secondary"
-                        size="sm"
-                        fullWidth={false}
-                        accessibilityLabel={`Allow ${item.name} again`}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        onPress={async () => {
-                          try {
-                            await clearExerciseIntent(userId, item.id);
-                            const block = await getActiveBlock(userId).catch(() => null);
-                            setIntentState(await loadExerciseIntentState(userId, { activeMesocycleId: block?.id ?? null }));
-                          } catch (_) { /* best effort */ }
-                        }}
-                      />
+                      stackRows ? null : allowAgain
                     ) : !multi ? (
                       <Ionicons name={isSwapAction ? 'swap-horizontal' : 'add-circle-outline'} size={20} color={t.colors.textSecondary} />
                     ) : null}
@@ -1245,6 +1252,7 @@ const styles = StyleSheet.create({
   pickerSectionLabel: { paddingTop: spacing.md, paddingBottom: spacing.xs },
   pickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, paddingVertical: spacing.sm },
   pickerRowContent: { flex: 1, gap: spacing.xxs },
+  pickerAllowAgain: { alignItems: 'flex-start', paddingTop: spacing.xs },
   pickerTickCircle: { width: spacing.xl, height: spacing.xl, borderRadius: spacing.xl / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   // R1-2: the circle sits on the list's right gutter (the search field's and the pinned button's edge); the box keeps its 48 dp height.
   pickerTickBox: { width: spacing.xxxl, minHeight: spacing.xxxl, alignItems: 'flex-end', justifyContent: 'center' },

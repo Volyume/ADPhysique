@@ -88,7 +88,8 @@ describe('the sign-up sheet', () => {
   });
 
   test('Open mail and Send again are shared tertiary buttons; resend waits 30 seconds between sends', () => {
-    expect(sheet).toMatch(/variant="tertiary" icon="mail-outline" title="Open mail"/);
+    // Re-pinned 2026-12-20 (design audit nine): the two are an equal pair of outlined kit buttons, not a text action beside a small one.
+    expect(sheet).toMatch(/variant="secondary" icon="mail-outline" title="Open mail"/);
     expect(sheet).toMatch(/title=\{resending \? 'Sending\.\.\.' : 'Send again'\}/);
     expect(sheet).toMatch(/setResendWaitUntil\(Date\.now\(\) \+ 30000\)/);
   });

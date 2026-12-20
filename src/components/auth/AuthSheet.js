@@ -10,6 +10,7 @@ import BottomSheet from '../BottomSheet';
 import OAuthButtons, { ACCOUNT_LABEL_CAP } from './OAuthButtons';
 import TextField from '../TextField';
 import Button from '../Button';
+import ButtonPair from '../ButtonPair';
 import PrivacyPolicyBody from '../PrivacyPolicyBody';
 import { signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, resendSignupEmail, resetPassword } from '../../lib/supabase';
 import openMailApp from '../../lib/openMailApp';
@@ -483,18 +484,21 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
           </View>
         ) : null}
         {notice?.confirm ? (
-          <View style={styles.noticeActions}>
-            <Button variant="tertiary" icon="mail-outline" title="Open mail" onPress={handleOpenMail} accessibilityLabel="Open your mail app" />
-            <Button
-              variant="secondary"
-              size="sm"
-              fullWidth={false}
-              title={resending ? 'Sending...' : 'Send again'}
-              onPress={handleResendConfirmation}
-              disabled={resending || !email.trim()}
-              accessibilityLabel="Send the confirmation email again"
-            />
-          </View>
+          // Design audit nine: the two actions are one pair of outlined buttons, equal halves, stacked at large text
+          // (a text action beside a small outlined one sat at different heights).
+          <ButtonPair
+            equal
+            primary={<Button variant="secondary" icon="mail-outline" title="Open mail" onPress={handleOpenMail} accessibilityLabel="Open your mail app" />}
+            secondary={(
+              <Button
+                variant="secondary"
+                title={resending ? 'Sending...' : 'Send again'}
+                onPress={handleResendConfirmation}
+                disabled={resending || !email.trim()}
+                accessibilityLabel="Send the confirmation email again"
+              />
+            )}
+          />
         ) : null}
 
         {/* Email + password (founder 2026-07-21, for App Review demo accounts and
@@ -614,7 +618,6 @@ const styles = StyleSheet.create({
     borderColor: colors.borderSubtle, backgroundColor: colors.surface2,
   },
   noticeText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
-  noticeActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
   emailForm: { gap: spacing.md },
   // Audit #102: one 12 gap through Apple, Google and email (the sheet's own gap);
   // it was 8, then 28 where the block's trailing margin stacked on it.

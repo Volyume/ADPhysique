@@ -252,6 +252,10 @@ function buildPlan(ctx) {
     // Log set button (`interactKey`), the earning row shows "Personal best" and the app's own toast says
     // "New personal best: ..." (`realToast`: the real ToastProvider for this mount, see mockPreamble.js).
     ActiveWorkoutScreen: [
+      // Lane V (2026-12-20): the converted logger controls.
+      { suffix: 'notices', viewport: true, prepareKey: 'coachNote', interactKey: 'tempChangeNotice', storeOverride: { currentExerciseIndex: 0 }, note: 'a temporary-change notice with its Swap door and a long coach note with More' },
+      { suffix: 'per-side', viewport: true, prepareKey: 'perSide', interactKey: 'startPerSideSet', storeOverride: { currentExerciseIndex: 0 }, note: 'a per-side set in progress: "Side one logged" with the outlined Cancel set' },
+      { suffix: 'superset-sheet', viewport: true, prepareKey: 'supersetFresh', interactKey: 'supersetSheet', storeOverride: { currentExerciseIndex: 0 }, note: 'the superset heads-up sheet: Got it, start; Unlink outlined; Swap exercise door' },
       // LOC-1100: first use of an exercise in the session: nothing logged, no rest running, every row still to do.
       { suffix: 'first', viewport: true, storeOverride: { currentExerciseIndex: 2 }, note: 'the logger on an exercise with nothing logged yet and no rest running' },
       // LOC-1100 (PDF p02): the rest card with the countdown running, Previous and Next exercise docked under it.
@@ -290,6 +294,8 @@ function buildPlan(ctx) {
       { suffix: 'toast', params: { ...ctx.summaryParams, routineId: null }, interactKey: 'saveSummaryTemplate', realToast: true, note: 'the summary of a session with no routine, with the app own toast showing (LOC-1086): it sits above the Done footer, over nothing' },
     ],
     SessionEditScreen: [
+      // Lane V (2026-12-20): one exercise set aside: the toggle with its chevron and "Allow again" outlined in its row.
+      { suffix: 'pick-aside', params: { mode: 'log' }, prepareKey: 'setAside', interactKey: 'pickAside', note: 'the exercise picker with one exercise set aside: "Show what you have set aside" opened, "Allow again" outlined in the row' },
       { suffix: 'log', params: { mode: 'log' }, note: 'Log a past workout (F-172): the same screen, empty, on a day the person picks' },
       // Q-4 (usability round one, 2026-12-20): the exercise picker in add mode, nothing ticked and three ticked.
       { suffix: 'pick0', params: { mode: 'log' }, interactKey: 'pick0', note: 'the exercise picker opened to add exercises, nothing ticked: empty circles, the pinned button disabled' },
@@ -301,6 +307,8 @@ function buildPlan(ctx) {
         note: 'the block recap (RecapStory route)' },
     ],
     FoodSearchScreen: [
+      // Lane V (2026-12-20): milk set as an allergen and a typed search: the matching foods are hidden behind "Show them".
+      { suffix: 'allergen-hidden', prepareKey: 'allergenMilkFoods', params: { mealSlot: 'lunch' }, interactKey: 'searchMilk', note: 'a typed search with allergen-matching foods hidden: "Show them" with its chevron' },
       // LOC-1119 (R143): the amount sheet, opened the way a scan opens it (a routed food).
       { suffix: 'amount', params: { mealSlot: 'lunch', scannedFood: { food_ref: 'off:egg', name: 'Egg', source: 'off', serving_g: 50, serving_label: 'egg', kcal_100g: 140, protein_100g: 12, carbs_100g: 1, fat_100g: 10 } }, note: 'the amount sheet for one food (portion editing and meal)' },
       // LOC-1207 (F-260): milk set as an allergen; a scanned milk food opens the sheet with the allergen line.
@@ -310,6 +318,7 @@ function buildPlan(ctx) {
     ],
     // LOC-1217: two saved, scored check-ins (the persona has none), so the score, band, drift and reveal rows show.
     ProgressPhotosScreen: [
+      { suffix: 'date-range', prepareKey: 'progressScans', interactKey: 'openDateRange', note: 'the date range sheet: Clear, Cancel, Done' },
       { suffix: 'with-scans', prepareKey: 'progressScans', note: 'two saved check-ins with readings: no score, band, drift or reveal is drawn' },
     ],
     ScanBarcodeScreen: [
@@ -329,13 +338,35 @@ function buildPlan(ctx) {
       { suffix: 'planless', dayZero: true, profile: {}, note: 'no plan, coaching not set up: the hero with "Choose plan" and "Start a blank workout"' },
       { suffix: 'track', dayZero: true, profile: { startChoice: 'track' }, note: 'chose "Just track food and weight": no plan hero, nothing logged, "Add a training plan"' },
       { suffix: 'track-own', dayZero: true, profile: { startChoice: 'track' }, prepareKey: 'ownTargetsFood', note: 'track-only with their own targets, two meals and a weigh-in logged: "Your week" with Weigh-ins and Days logged' },
+      // Lane V (2026-12-20): every required session of the week resolved: the "Do another session" door.
+      { suffix: 'week-done', prepareKey: 'weekDone', note: 'the week complete: "Do another session" as a chevron door under the card text' },
       { suffix: 'weighin-offer', dayZero: true, profile: { startChoice: 'track' }, prepareKey: 'weighInOffer', interactKey: 'logWeightThenOffer', note: 'a weight just saved with no morning reminder: the offer to turn one on' },
+    ],
+    AddCustomFoodScreen: [
+      { suffix: 'valid', params: { mealSlot: 'lunch', prefillName: 'Overnight oats', prefillMacros: { kcal100g: 150, protein100g: 6, carbs100g: 22, fat100g: 4 } }, note: 'a valid form: "Save and add to diary" over the full-width outlined "Save the food"' },
+    ],
+    WorkoutHistoryScreen: [
+      { suffix: 'day', interactKey: 'historyDayPicked', note: 'calendar view with a day picked: "Show all this month"' },
+      { suffix: 'search', prepareKey: 'manyWorkouts', interactKey: 'historySearch', note: 'a search over the latest 50 of 65 sessions: "Search all sessions"' },
+    ],
+    FoodInsightsScreen: [
+      { suffix: 'no-target', prepareKey: 'noTarget', note: 'no calorie target: the plain sentence, then the "Nutrition targets" door' },
+    ],
+    AvoidedMovementsScreen: [
+      { suffix: 'two', prepareKey: 'avoidTwo', note: 'two avoided movements: "Remove" outlined at the row end' },
+    ],
+    CommunityPeopleListScreen: [
+      { suffix: 'filters', interactKey: 'openPeopleFilters', note: 'the people filters sheet footer: Clear all, Show results' },
+    ],
+    CommunityJoinScreen: [
+      { suffix: 'gym', interactKey: 'chooseGym', note: 'a main gym chosen: "Change gym" outlined at the row end' },
     ],
     DiaryScreen: [
       { suffix: 'own-targets', dayZero: true, profile: {}, prepareKey: 'ownTargetsFood', note: 'coaching not set up, own targets saved, some food logged: the summary against their own numbers' },
       { suffix: 'own-targets-sheet', dayZero: true, profile: {}, prepareKey: 'ownTargetsFood', interactKey: 'openOwnTargetsSheet', note: 'the "Your targets" sheet opened from the Nutrition targets row' },
     ],
     WelcomeScreen: [
+      { suffix: 'signup-confirm', params: { sheet: 'signup' }, interactKey: 'signupConfirmation', note: 'the sign-up sheet on its confirmation page: "Open mail" and "Send again"' },
       { suffix: 'signup', params: { sheet: 'signup' }, note: 'the sign-up sheet' },
     ],
     ProOnboardingScreen: [

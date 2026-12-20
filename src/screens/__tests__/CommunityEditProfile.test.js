@@ -370,6 +370,9 @@ describe('the handle field', () => {
 describe('the Place picker (replaces the old Area text box)', () => {
   test('picking a new place and saving calls setPlace, not upsertProfile, with it', async () => {
     const { tree } = await mount(CommunityEditProfileScreen);
+    // Re-pinned 2026-12-20 (design audit nine): the saved place now shows as "In Leeds" with Change, as it always should have
+    // (the field used to stay open and empty over a saved place); the person taps Change to edit it.
+    await act(async () => { byLabel(tree, 'Change place').props.onPress(); });
 
     await act(async () => { field(tree, 'Place').props.onChangeText('Motherwell'); });
     await flush();
@@ -402,6 +405,9 @@ describe('the Place picker (replaces the old Area text box)', () => {
     });
     const { tree } = await mount(CommunityEditProfileScreen);
     await flush();
+    // Re-pinned 2026-12-20 (design audit nine): the saved place now shows as "In Leeds" with Change, as it always should have
+    // (the field used to stay open and empty over a saved place); the person taps Change to edit it.
+    await act(async () => { byLabel(tree, 'Change place').props.onPress(); });
     expect(byLabel(tree, "Use my gym's town")).toBeDefined();
   });
 });
@@ -653,6 +659,9 @@ describe('F-052 edit profile headings, outlined add-gym and the Save reason', ()
       .findAll((n) => typeof n.type === 'string' && n.props?.accessibilityRole === 'header')
       .map((n) => n.props.children);
     expect(headers.filter((h) => h === 'Place')).toHaveLength(1);
+    // Re-pinned 2026-12-20 (design audit nine): the saved place now shows as "In Leeds" with Change, as it always should have
+    // (the field used to stay open and empty over a saved place); the person taps Change to edit it.
+    await act(async () => { byLabel(tree, 'Change place').props.onPress(); });
     const placeField = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Place' && n.props?.onChangeText)[0];
     expect(placeField).toBeTruthy();
     expect(placeField.props.label).toBeUndefined();

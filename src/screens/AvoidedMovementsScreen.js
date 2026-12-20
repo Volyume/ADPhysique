@@ -22,6 +22,7 @@ import Press from '../components/Press';
 import { spacing, radius, hitSlop } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
+import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import QuietEmpty from '../components/QuietEmpty';
@@ -55,6 +56,8 @@ function untilText(row) {
 
 export default function AvoidedMovementsScreen({ navigation }) {
   const t = useTheme();
+  // At large text the Remove button drops under the movement's words instead of squeezing them (lane V).
+  const stackRows = useStackAtLargeText();
   const settings = useSettingsStyles();
   const user = useAppStore(s => s.user);
   const toast = useToast();
@@ -175,6 +178,7 @@ export default function AvoidedMovementsScreen({ navigation }) {
                 label={row.label.charAt(0).toUpperCase() + row.label.slice(1)}
                 sub={untilText(row)}
                 showArrow={false}
+                stackControl={stackRows}
                 accessibilityLabel={`${row.label}, ${untilText(row)}`}
                 rightElement={(
                   <Button
