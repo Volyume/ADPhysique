@@ -12794,3 +12794,45 @@ Nothing in this entry changes a calorie floor, the FFM floor, the rapid-loss gat
 ## Owner order 2026-12-18: Graphite dark is the default, light is selectable (supersedes D1)
 
 The owner ruling D1 ("light only", recorded above under D232) is superseded by an owner order of 18 Dec 2026: the redesign ships two palettes of the same design, **Graphite dark as the default** and the existing light palette selectable in Settings > Display > Appearance. The choice is its own saved key (`accessibility.appearance`, `dark` or `light`, absent reads as dark); the old `theme` key is never read under the redesign. Higher contrast and the colour-blind switch stay retired. The older paragraph above is left as written, as a record of that day.
+
+## D237 (2026-12-20): usability rounds and elite coaching standards, decided by the lead under the owner's delegation
+
+**Source.** Owner goal of 20 Dec 2026 ("keep going until this is the most user friendly app it possibly can be ... the best most easily usable fitness app in the world"), with "ensure it actually follows proper bodybuilding coaching standards" and "Elite". The lead put four decisions to the owner; the owner answered "You make the decisions in line with all others" and "That's for all decisions". Decision authority is delegated; the Section 2 limits are not: the calorie floors (1,500 / 1,200), the FFM floor (30 kcal/kg), the 1.5 %/week rapid-loss gate, the 0.8 %/week caution, every disordered-eating check and suppression, calm mode, the Article 9 consent gate, billing and identity stay exactly as they are. A recorded founder verdict (the founder's own words) is not re-ruled by the lead; a lead ruling may be.
+
+**Founder verdicts upheld against agent changes in these rounds.** D220 addendum 24: the reps box has no step keys (an agent added them; reverted). The 5 second idle keyboard close stays (it now waits while the focused row holds a changed, unlogged value).
+
+**Logger and Today (usability round one).**
+1. Rest strip carries its own -15 s, +15 s and Skip; the "Adjust" step is gone.
+2. The OS notification question is no longer asked cold on entering a workout. A kit prompt offers it in place ("Get an alert when your rest ends, even with the phone locked."), kept away for 14 days after "Not now". With the OS permission denied, Settings says so and opens the phone's settings.
+3. A plan with a closed swap list says why and offers "Add a different exercise for today".
+4. The readiness sheet says "Tap how you feel to start." with "Start without answering".
+5. Today names the open workout and when it started; starting another while one is open offers "Return to workout" first. The stored last-activity time survives a restore, so the four-hour "Resume workout?" question can appear.
+6. Workout summary: Difficulty is an equal five-cell row with end words, placed after "Your sets"; the photo prompt sits below the week's volume. One vocabulary for volume bands (the summary-only rewording was removed).
+7. Not changed, by ruling: Finish stays top right; one-tap logging of the prefilled row; no undo for Finish (Edit session covers it).
+
+**Food (usability round two).**
+8. Food search opens with the list visible and the keyboard down when there are three or more recents; the header names the meal and changes it in one tap; Recent adds "From other meals"; tabs are Recent, Fits today, Favourites, Most eaten, My foods; Quick add, Saved meals and Recipes are three doors; after a scan the toast offers "Scan next".
+9. The Diary asks once "Any allergies or foods you avoid?" ("Set dietary needs" / "None"); copy yesterday does not duplicate and offers "Add the rest of yesterday"; a started meal shows two usual foods and a "..." menu; the summary card's last row is "Find foods that fit what is left".
+10. Scanner: one-line disclosure with "Details" after the first scan; an unknown barcode says so and offers "Search by name". Meal builder: a pinned "Add this day" with the day's energy.
+11. Left as is: meals per day minimum (the setting feeds per-meal figures).
+
+**Coaching standards (round one).** Audit of 28 standards: elite 8, acceptable 14, below standard 4, missing 2 by design (cardio and step targets, contest prep), wrong 0. Changes:
+12. Recovery-week reps: max(base - 3, 60 % of base rounded up), never above base (8 reps becomes 5).
+13. Session difficulty is graded against the week's intended effort: in the weeks planned at one rep in reserve or closer, "Hard" is on plan and no longer blocks a load increase.
+14. The block card names each week from the effort ladder: Ease in, Build, Build, Push, Push, Recover.
+15. Weekly recovery: soreness of 4 or more alone holds volume; sleep under 6.5 hours can only make the grade worse. (Three oracle pins labelled as a founder red line traced to lead ruling D91 addendum 8, and were re-pinned.)
+16. Block adviser raises two advisory signals: a sustained performance drop, and joint pain that persists.
+17. Return after a layoff: load is stepped down 10 % after 15 to 28 days, 15 % after 29 to 56, 20 % after 57 or more. No set reduction is applied at the logger (the day count there is per exercise).
+18. Gaining rate scales with training experience. Protein with unknown body fat and BMI of 30 or more is set from estimated lean mass, calories unchanged.
+19. A test holds the two rule tables (science.js and rulebook.js) equal.
+
+**Rulings made under the delegation, building or queued.**
+20. Two and three day plans become full-body with each muscle trained twice a week; plans of three days or fewer assume at least one rest day between sessions (one named rule read by builder and checker; the plan says "Leave at least one rest day between sessions."). Four to six day plans are untouched. Amends D222 and 09 B7 for two and three days only.
+21. Protein for gaining and maintenance comes down to the evidence range (cut and recomposition unchanged); the bulk surplus goes from 17 % to 14 %. Calories for existing goals other than bulk do not change.
+22. "Lose weight (fast)" is judged by the coach against 0.6 % of bodyweight a week, only if the reported defect reproduces, with every floor, gate and caution senior and identical.
+23. A person without coaching can set their own calorie and protein targets (floors enforced, withheld under the safety chain, behind health consent), gets a "Just track food and weight" start card, and "Start a blank workout" on a plan-less Today (re-rules lead ruling LOC-975 / D11). Closed doors are not advertised to them.
+24. Pack allergen data from Open Food Facts adds to name-matched warnings; it never removes one and never states a food is safe.
+25. Also queued: several exercises in one picker visit; the "Resume workout?" check on focus; library plans measured against the engine's weekly caps; "Pause coaching" (safety checks stay on); consistent diet-break wording.
+26. Left as is: maintenance-estimate window; focus is additive (R46); no per-set RIR capture (D14, D19); no step targets.
+
+Nothing in this entry changes a calorie floor, the FFM floor, the rapid-loss gate, the 0.8 % caution, Beat UK signposting, calm mode, any withhold, consent, billing or identity.
