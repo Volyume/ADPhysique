@@ -229,3 +229,27 @@ describe('BandBody', () => {
     expect(body).toBeTruthy();
   });
 });
+
+// Lane V (2026-12-20): a button at the end of an EntryRow ("Change gym") sits beside the words at normal text and drops
+// under them at large text, so it never squeezes or overlaps them.
+describe('EntryRow trailing button at large text', () => {
+  const { Text: RNText } = require('react-native');
+  const RN = require('react-native');
+  let spy;
+  afterEach(() => { spy?.mockRestore(); });
+  function mountAt(fontScale) {
+    spy = jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 2, fontScale });
+    return render(<EntryRow first title="PureGym Motherwell" trailing={<RNText testID="trail">Change gym</RNText>} trailingActions />);
+  }
+  test('normal text: the words and the button share a row', () => {
+    const tree = mountAt(1);
+    const trail = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'trail')[0];
+    expect(flat(trail.parent.parent.props.style).flexDirection).toBe('row');
+  });
+  test('2.0x text: the button is stacked under the words', () => {
+    const tree = mountAt(2);
+    const col = tree.root.findAll((n) => typeof n.type === 'string'
+      && flat(n.props.style).flexDirection === 'column' && flat(n.props.style).alignItems === 'stretch');
+    expect(col.length).toBeGreaterThan(0);
+  });
+});
