@@ -12876,3 +12876,20 @@ Nothing in this addendum changes a calorie floor, the FFM floor, the rapid-loss 
 4. **Today carries no Settings door.** The header door added in lane F3 was removed: the founder's approved-screens note ("No header buttons or settings gear on any tab root") stands until the founder re-rules. Settings is reached from the Coach tab and from settings search.
 
 Nothing here changes a calorie floor, the FFM floor, the rapid-loss gate, the 0.8 % caution, Beat UK signposting, calm mode, any withhold, consent, billing or identity.
+
+### D237 addendum 3 (2026-12-20, design audit nine, lead rulings under D33)
+
+Audit nine read 175 frames in four variants (412 and 360 dark, light, largest text). Findings and rulings:
+
+1. **Not defects (render tool).** The exercise picker and food search "running off screen" were horizontally scrolling strips the render tool drew unclipped; the camera-permission frames were not showing the refused state. Both fixed in the tool, no app change. The refused state itself then showed left-aligned buttons under centred text: both scan screens now stack two full-width buttons.
+2. **Picker.** A titled header ("Add exercises", "Add exercise", "Swap exercise") with one close; the search field keeps only its clear control; the picker moves to the app's 24 gutter.
+3. **Allergen lines are a caution callout** (tinted fill, border, icon, first line stronger). Strings and the matching logic are unchanged.
+4. **"No, none"** replaces "None" on the dietary prompt, which read as the current value.
+5. **Estimated range line** on Nutrition targets is not drawn while the slider shows its own "Lowest" and "Highest" ends; it stays when the slider is hidden (calm mode, an open flag). Bounds, floors and saved values untouched.
+6. **Paused and not-set-up share one layout** per surface (plain empty state on sub-screens, the hero card on the Coach tab). Today shows one row, "Coaching is paused", in place of the coaching rows while paused.
+7. **Fifth point of the soreness and stress scales is "Severe"**, one word, so every chip fits at 360 with normal padding; the coaching decision shows the same word. The stored value (5) and everything that reads it are unchanged.
+8. **Setup complete, step 1 has no action.** Weighing is a morning action and setup can finish at any hour; a door there would invite an evening weigh-in.
+9. **Light theme cards stand as they are.** Lead viewed Today, Nutrition and Coach in light: the card border reads clearly; the measured 1.1 to 1 fill difference is the platform's own grouped-surface convention.
+10. **No bare text controls except a quiet decline (lane T).** Grammar, taken from the one NavRow already documents: a door keeps its words and gains the forward chevron; an in-place action is the compact outlined button (full width when it is the second choice under a full-width primary); a disclosure gains its down or up chevron. Left as text: a quiet decline beside a real button, header actions, inline legal links, toast actions, the sign-in conventions, anything that already carries an icon or chevron, and the ED lockout read-more (safety surface, untouched).
+
+Nothing here changes a calorie floor, the FFM floor, the rapid-loss gate, the 0.8 % caution, Beat UK signposting, calm mode, any withhold, consent, billing or identity.
