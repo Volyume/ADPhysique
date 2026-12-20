@@ -44,7 +44,7 @@ import {
   SESSION_LIMITS, REP_RANGES, REST_TRIM_ORDER, TIME_MODEL,
   PROGRESSION, TEMPLATES, DAY_COUNTS, OPT_IN_MUSCLES, SIBLING_MUSCLES, CREDIT_FRACTION, rulebookCategory,
   restSecondsFor, restClassFor, orderKindFor, PER_SESSION, LIGHT_DOSE, REP_RANGE_UNLOADED_COMPOUND,
-  regionOf, LEGS_ONCE, ARCHETYPES, archetypeOfCategory, STRENGTH_REP_RANGE, STRENGTH_PATTERNS,
+  regionOf, LEGS_ONCE, ARCHETYPES, archetypeOfCategory, STRENGTH_REP_RANGE, STRENGTH_PATTERNS, restDayAssumed,
 } from './rulebook';
 import { structureChoices, variantOf } from './patterns';
 import { checkPlan, weeklyMax, weeklyMin } from './checker';
@@ -121,20 +121,21 @@ const GYM_KITS = new Set(['full_gym', 'machines_cables']);
 const FLOATERS = Object.freeze(['abs', 'calves']);
 // R31 (user audit): a session's name says what it holds. The words in a
 // template name that already cover a muscle; anything else it holds is
-// added to the name ("Push & Abs").
+// added to the name ("Push & Abs"). "Full body" covers every muscle (founder
+// ruling 2026-12-20, REST_DAY_ASSUMED: the 2 and 3 day general weeks).
 const COVERED_BY = Object.freeze({
-  chest: /chest|push|upper/i, front_delts: /delts|shoulders|push|upper|chest/i,
-  lats: /back|pull|upper|lats/i, upper_back: /back|pull|upper/i,
-  side_delts: /delts|shoulders|push|upper/i, rear_delts: /delts|shoulders|pull|back|upper/i,
-  biceps: /biceps|arms|pull|back|upper/i, triceps: /triceps|arms|push|chest|upper/i,
-  forearms: /forearms|arms|upper/i, traps: /traps|back|shoulders|upper/i,
-  quads: /quads|legs|lower/i, hamstrings: /hamstrings|hams|legs|lower/i,
+  chest: /chest|push|upper|full body/i, front_delts: /delts|shoulders|push|upper|chest|full body/i,
+  lats: /back|pull|upper|lats|full body/i, upper_back: /back|pull|upper|full body/i,
+  side_delts: /delts|shoulders|push|upper|full body/i, rear_delts: /delts|shoulders|pull|back|upper|full body/i,
+  biceps: /biceps|arms|pull|back|upper|full body/i, triceps: /triceps|arms|push|chest|upper|full body/i,
+  forearms: /forearms|arms|upper|full body/i, traps: /traps|back|shoulders|upper|full body/i,
+  quads: /quads|legs|lower|full body/i, hamstrings: /hamstrings|hams|legs|lower|full body/i,
   // Round 7 coach audit (C7-9: "Glutes, Hamstrings & Abs" held an
   // abduction machine while another session named "Side Glutes"): "Glutes"
   // names the glute max; the side glutes are named for themselves.
-  glute_max: /glute|legs|lower/i, glute_med: /side glutes|legs|lower/i, adductors: /adductors|inner thighs|legs|lower/i,
+  glute_max: /glute|legs|lower|full body/i, glute_med: /side glutes|legs|lower|full body/i, adductors: /adductors|inner thighs|legs|lower|full body/i,
   // R38: abs and calves are named unless the name says so ("Legs & Abs").
-  calves: /calves|legs|lower/i, abs: /abs|core/i,
+  calves: /calves|legs|lower|full body/i, abs: /abs|core|full body/i,
 });
 const LABEL = Object.freeze({
   chest: 'Chest', front_delts: 'Front Delts', lats: 'Lats', upper_back: 'Back', side_delts: 'Side Delts',
@@ -404,7 +405,14 @@ function buildWith(args, strategy) {
   // R42: only when the next session can hold the muscle at all: a kit with a
   // single exercise for it can never put it in two neighbouring sessions
   // (C16), so the dose would be held back for nothing.
-  const mustBeLight = lists.map((muscles, i) => new Set(muscles.filter((m) => FAST_MUSCLES.includes(m) && lists[(i + 1) % n].includes(m) && n > 1 && (offer.names[m] || 0) >= 2)));
+  // Founder ruling 2026-12-20 (REST_DAY_ASSUMED, point 3): at 2 or 3 days a
+  // rest day is assumed between sessions, so a muscle trained in every
+  // session of the rotation (the full-body weeks) takes no next-day light
+  // dose: each exposure keeps the ladder as built. A rotation that already
+  // held a light dose at these day counts keeps it (an unchanged week).
+  const restDay = restDayAssumed(days);
+  const everySession = (m) => lists.every((l) => l.includes(m));
+  const mustBeLight = lists.map((muscles, i) => new Set(muscles.filter((m) => !(restDay && everySession(m)) && FAST_MUSCLES.includes(m) && lists[(i + 1) % n].includes(m) && n > 1 && (offer.names[m] || 0) >= 2)));
   const visitsOf = (m) => lists.map((l, i) => (l.includes(m) ? i : -1)).filter((i) => i >= 0);
 
   // 09 s7: a fifth set per exercise for a muscle with one pattern in the
@@ -497,6 +505,11 @@ function buildWith(args, strategy) {
     let setCap = growth && beginner && !(focusStage && focus.includes(m)) ? Math.min(maxSetsFor(m), SESSION_LIMITS.beginnerGrowthSetsPerExercise) : maxSetsFor(m);
     // A light dose is at most 4 direct sets (09 s4; R42).
     if (light) setCap = Math.min(setCap, LIGHT_DOSE.maxDirectSets);
+    // At 2 or 3 days C2 no longer judges neighbouring sessions (REST_DAY_ASSUMED),
+    // so a light dose a rotation keeps is held to its 4 direct sets in the
+    // session here, as C2 holds it at 4 or more days.
+    const lightRoom = light && restDay ? LIGHT_DOSE.maxDirectSets - directIn(si, m) : Infinity;
+    if (lightRoom <= 0) return [];
     const exerciseCap = growth && beginner ? SESSION_LIMITS.beginnerGrowthExercises : maxExercises;
     for (const ex of own) {
       // R53: the fifth set only once the muscle's other exercises here hold
@@ -504,7 +517,7 @@ function buildWith(args, strategy) {
       const fifth = ex.peak >= SESSION_LIMITS.setsPerExerciseMax && own.some((o) => o !== ex && o.peak < SESSION_LIMITS.setsPerExerciseMax);
       if (ex.peak < setCap && !fifth) out.push({ type: 'inc', m, si, ex, pattern: ex.pattern, sets: 1, fifthSet: ex.peak >= SESSION_LIMITS.setsPerExerciseMax });
     }
-    if (s.exercises.length >= exerciseCap || own.length >= exercisesPerMuscle(m)) return out;
+    if (s.exercises.length >= exerciseCap || own.length >= exercisesPerMuscle(m) || lightRoom < SESSION_LIMITS.setsPerExerciseMin) return out;
     // A strict order opens its next pattern only once the muscle's
     // exercises here are full (R20: a flat press only when more chest sets
     // are needed than the incline press and the fly carry).

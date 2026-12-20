@@ -100,9 +100,10 @@ describe('A3: plan reveal names the actual first-review date (OB-4)', () => {
     expect(REVEAL).toMatch(/formatUnlockDate/);
   });
   test('the named date leads the check-in card copy, generic line as fallback', () => {
-    expect(REVEAL).toMatch(/You can check in any time, and your first review is ready from \$\{firstReviewLabel\}. It takes about two minutes/);
+    // Re-pinned 2026-12-20: usability round one (F3-9), the paragraph is two lines.
+    expect(REVEAL).toMatch(/Your first review is ready from \$\{firstReviewLabel\}\. Your coach explains any change before you apply it\./);
     expect(REVEAL).not.toMatch(/first coaching decision lands/);
-    expect(REVEAL).toMatch(/At the end of your training week, review how it went/);
+    expect(REVEAL).toMatch(/At the end of your training week, your coach reviews it and explains any change before you apply it/);
   });
 });
 

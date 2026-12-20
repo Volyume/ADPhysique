@@ -474,7 +474,7 @@ describe('Coach home: the row lines are one short line each', () => {
     for (const line of [
       'Training, eating and weigh-ins in one place.',
       'Calories, protein, carbs and fat.',
-      'The limit for cutting goals.',
+      'Holds your calories if a cut gets too fast.',
       'Update your answers.',
     ]) expect({ line, present: text.includes(line) }).toEqual({ line, present: true });
     for (const long of ["Your training, eating, weigh-ins and your coach's decision, in one place.", 'and why they are set where they are', 'Set the conservative limit', 'Update the questions behind']) {

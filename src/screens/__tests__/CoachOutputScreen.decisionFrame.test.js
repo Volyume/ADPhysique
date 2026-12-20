@@ -485,3 +485,17 @@ describe('F-135: source pins for what a mount cannot reach', () => {
     expect(blocks).not.toMatch(/warning|success|textTransform|uppercase|borderWidth|borderColor|backgroundColor/);
   });
 });
+
+// F3-4 (N-023), usability round: the way back is said under the Apply / Keep choice, and only where it is true.
+describe('F3-4: Apply says how to change your mind', () => {
+  test('the sentence sits under the calorie choice only while that choice is on offer, and nothing else claims an undo', () => {
+    expect(SOURCE).toMatch(/\{rowProps\.onApply && !rowProps\.applied && !rowProps\.holdNote \? \(\s*<Type[^>]*testID="apply-reversal-note"[^>]*>\s*You can adjust your calories at any time in Nutrition targets\.\s*<\/Type>/);
+    expect(SOURCE).not.toMatch(/\bUndo\b/);
+    expect(SOURCE).not.toMatch(/You can undo/i);
+  });
+  test('a screen with no calorie change on offer draws no reversal sentence', async () => {
+    await arrange();
+    const { tree } = await mount();
+    expect(flat(tree)).not.toContain('You can adjust your calories at any time in Nutrition targets.');
+  });
+});

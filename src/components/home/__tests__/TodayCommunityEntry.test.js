@@ -30,7 +30,7 @@ jest.mock('../../../hooks/useTheme', () => ({
 const useAppStore = require('../../../store/useAppStore').default;
 const { publishCommunityUnseenFromMe, setCommunityUnseen } = require('../../../lib/community/unseen');
 const { hasUnseen } = require('../../../lib/community/profile');
-const { TodayCommunityEntry } = require('../TodayHeaderParts');
+const { TodayCommunityEntry, TodayHeaderDoors } = require('../TodayHeaderParts');
 
 const hosts = (r, pred) => r.root.findAll((n) => typeof n.type === 'string' && pred(n));
 const label = (r) => hosts(r, (n) => n.props.testID === 'community-entry')[0].props.accessibilityLabel;
@@ -84,5 +84,22 @@ describe('the Community count on Today', () => {
       expect(unseen).toBe(hasUnseen(me));
       expect(count > 0).toBe(unseen);
     }
+  });
+});
+
+// F3-6 (N-028): the settings door beside the people icon.
+describe('the settings door on Today', () => {
+  test('a Settings button next to Community opens the Settings screen, with a 44 dp target', () => {
+    const navigate = jest.fn();
+    let r; act(() => { r = create(<TodayHeaderDoors navigation={{ navigate }} />); });
+    const gear = hosts(r, (n) => n.props.testID === 'settings-entry')[0];
+    expect(gear.props.accessibilityRole).toBe('button');
+    expect(gear.props.accessibilityLabel).toBe('Settings');
+    expect(hosts(r, (n) => n.props.testID === 'community-entry')).toHaveLength(1);
+    const flat = [].concat(gear.props.style).flat().filter(Boolean).reduce((a, x) => ({ ...a, ...x }), {});
+    expect(flat.minWidth).toBeGreaterThanOrEqual(44);
+    expect(flat.minHeight).toBeGreaterThanOrEqual(44);
+    act(() => gear.props.onPress());
+    expect(navigate).toHaveBeenCalledWith('Settings');
   });
 });

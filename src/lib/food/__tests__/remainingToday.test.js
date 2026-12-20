@@ -43,9 +43,10 @@ beforeEach(() => {
   mockCalm.mockResolvedValue(null);
 });
 
+// Re-pinned 2026-12-20: usability round one (F3-12). The result also carries remainingProteinG (null under every withhold).
 describe('remaining calories on Today', () => {
   test('the stored target less today\'s rollup', async () => {
-    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).toEqual({ withheld: false, eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200, target: STORED });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).toEqual({ withheld: false, eatenKcal: 1200, targetKcal: 2400, remainingKcal: 1200, remainingProteinG: 180, target: STORED });
   });
 
   test('past the target the figure is negative (the row words it as over)', async () => {
@@ -55,12 +56,12 @@ describe('remaining calories on Today', () => {
 
   test('nothing logged is zero eaten, not a missing figure', async () => {
     mockRollup.mockResolvedValue(undefined);
-    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ withheld: false, eatenKcal: 0, targetKcal: 2400, remainingKcal: 2400, target: STORED });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ withheld: false, eatenKcal: 0, targetKcal: 2400, remainingKcal: 2400, remainingProteinG: 180, target: STORED });
   });
 
   test('no stored target: eaten only, no remaining figure', async () => {
     mockTargets.mockResolvedValue(null);
-    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ withheld: false, eatenKcal: 1200, targetKcal: null, remainingKcal: null, target: null });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY })).toEqual({ withheld: false, eatenKcal: 1200, targetKcal: null, remainingKcal: null, remainingProteinG: null, target: null });
   });
 
   test('a failed rollup read is no figure, never zero eaten', async () => {
@@ -82,13 +83,13 @@ describe('remaining calories on Today', () => {
   // R23 (LOC-1201): Today follows the Diary's gate (DiaryScreen bankingAvailable).
   test('normal state: the bank moves Today\'s figure, as in the Diary', async () => {
     expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
-      .toEqual({ withheld: false, eatenKcal: 1200, targetKcal: 2700, remainingKcal: 1500, target: STORED });
+      .toEqual({ withheld: false, eatenKcal: 1200, targetKcal: 2700, remainingKcal: 1500, remainingProteinG: 180, target: STORED });
   });
 
   test('calm mode on: Today withholds the figure, as the Diary does (s2)', async () => {
     mockCalm.mockResolvedValue('calm');
     expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
-      .toEqual({ withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, target: STORED });
+      .toEqual({ withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, remainingProteinG: null, target: STORED });
   });
 
   test('a failed calm-mode read reads as calm (fail closed)', async () => {
@@ -100,11 +101,11 @@ describe('remaining calories on Today', () => {
   test('open ED flag: Today withholds the figure, as the Diary does (s2)', async () => {
     mockFlag.mockResolvedValue({ id: 'f' });
     expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK }))
-      .toEqual({ withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, target: STORED });
+      .toEqual({ withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, remainingProteinG: null, target: STORED });
   });
 
   test('a positive screening score (2 or more) withholds the figure (s2 wider chain)', async () => {
-    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK, scoffScore: 2 })).toEqual({ withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, target: STORED });
+    expect(await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', calorieBank: BANK, scoffScore: 2 })).toEqual({ withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, remainingProteinG: null, target: STORED });
     expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male', scoffScore: 1 })).withheld).toBe(false);
   });
 
@@ -164,5 +165,18 @@ describe('the one chain (source guard)', () => {
     const mine = read('lib/food/remainingToday.js');
     expect(mine).not.toMatch(/Math\.max\([^)]*floor/i);
     expect(mine).not.toMatch(/\b(insert|update|set[A-Z]\w*|save\w*)\(/);
+  });
+});
+
+describe('F3-12: protein still to eat, on the same rollup and the same withhold', () => {
+  test('target less the day\'s protein, and it never shows under a withhold', async () => {
+    mockRollup.mockResolvedValue({ kcal_total: 1200, protein_g: 137 });
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).remainingProteinG).toBe(43);
+    mockFlag.mockResolvedValue({ id: 'f' });
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY, sex: 'male' })).remainingProteinG).toBeNull();
+  });
+  test('no protein target is no figure', async () => {
+    mockTargets.mockResolvedValue({ targetKcal: 2400 });
+    expect((await readRemainingToday({ userId: 'u', dayKey: DAY })).remainingProteinG).toBeNull();
   });
 });

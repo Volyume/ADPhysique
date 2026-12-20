@@ -16,7 +16,7 @@
 import {
   TEMPLATES, TIERS, VOLUME, FOCUS, PER_SESSION, FAST_MUSCLES, LARGE_MUSCLES, EXPERIENCE_MINIMUM,
   SESSION_LIMITS, restSecondsFor, orderKindFor, JOINT_RULES, TIME_MODEL, PROGRESSION,
-  OHP_PATTERNS, KNEE_COMPOUND_PATTERNS, ELBOW_ISOLATION_PATTERNS,
+  OHP_PATTERNS, KNEE_COMPOUND_PATTERNS, ELBOW_ISOLATION_PATTERNS, restDayAssumed,
   SKULL_OVERHEAD_PATTERNS, REAR_DELT_HEALTH_PATTERNS, orderRanks, regionOf, PATTERNS, ruleKeyOf,
 } from './rulebook';
 import {
@@ -89,9 +89,13 @@ export function checkPlan(plan, opts = {}) {
     const loads = sessions.map((s) => sessionLoad(s, w));
 
     // C2: no muscle trained in two neighbouring sessions, unless it is a
-    // next-day muscle whose earlier dose is light that week (R1).
+    // next-day muscle whose earlier dose is light that week (R1). At 2 or 3
+    // days a rest day is assumed between sessions (REST_DAY_ASSUMED, founder
+    // ruling 2026-12-20), so no two sessions neighbour for this rule; at 4 or
+    // more days it is unchanged.
+    const restDay = restDayAssumed(plan.days);
     for (const [a, b] of pairs) {
-      const muscles = new Set([...Object.keys(loads[a]), ...Object.keys(loads[b])]);
+      const muscles = restDay ? new Set() : new Set([...Object.keys(loads[a]), ...Object.keys(loads[b])]);
       for (const m of muscles) {
         if (!isTrained(loads[a], m) || !isTrained(loads[b], m)) continue;
         if (FAST_MUSCLES.includes(m) && isLightDose(sessions[a], m, w)) continue;

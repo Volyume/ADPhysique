@@ -156,7 +156,9 @@ describe('every log path goes through the guard (source guard)', () => {
     expect(fn(d, 'const onLogMealSuggestion = useCallback')).toMatch(/confirmItemsBeforeLogging/);
     expect(fn(d, 'const copyYesterdaySlot = useCallback')).toMatch(/confirmItemsBeforeLogging/);
     expect(fn(d, 'const doCopySelectedToToday = useCallback')).toMatch(/confirmItemsBeforeLogging/);
-    expect(d).toMatch(/confirmItemsBeforeLogging\(userId, srcEntries, mealPlanExcludeTags\)\)\) return;\s*\n\s*const \{ ids, skipped \} = await copyEntriesToDate\(userId, srcEntries/);
+    // Re-pinned 2026-12-20: usability round two (F2-1). The whole-day copy now leaves out foods already logged, so the
+    // rows checked and the rows copied are the same de-duplicated list (`fresh`); the check still comes first.
+    expect(d).toMatch(/confirmItemsBeforeLogging\(userId, fresh, mealPlanExcludeTags\)\)\) return;\s*\n\s*const \{ ids, skipped \} = await copyEntriesToDate\(userId, fresh/);
   });
 
   test('My meals and My recipes ask before the write', () => {

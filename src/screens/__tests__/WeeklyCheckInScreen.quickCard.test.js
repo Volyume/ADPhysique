@@ -121,8 +121,15 @@ function weekRollups(n) {
   return Array.from({ length: n }, (_, i) => ({ entry_date: localDayKey(start + i * 86400000), kcal_total: 2000, entries_count: 1 }));
 }
 
+// F3-3: the draft slice of the store, as the real one keeps it (memory only, keyed by the week's start).
+const fakeDrafts = {
+  checkInDrafts: {},
+  setCheckInDraft: (k, v) => { fakeDrafts.checkInDrafts = { ...fakeDrafts.checkInDrafts, [String(k)]: v }; },
+  clearCheckInDraft: (k) => { const n = { ...fakeDrafts.checkInDrafts }; delete n[String(k)]; fakeDrafts.checkInDrafts = n; },
+};
 let _tree = null;
 async function mount({ sessions = { completed: 3, planned: 3 }, diaryDays = null } = {}) {
+  useAppStore.getState = () => fakeDrafts;
   useAppStore.mockImplementation((sel) => sel({
     user: { id: 'u-test' },
     userProfile: { sex: 'male' },
@@ -143,6 +150,7 @@ async function mount({ sessions = { completed: 3, planned: 3 }, diaryDays = null
 
 let hardwareBack = [];
 beforeEach(async () => {
+  fakeDrafts.checkInDrafts = {};
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
   await AsyncStorage.clear();
   hardwareBack = [];
@@ -511,5 +519,58 @@ describe('F-082: a derived training verdict is not saved as the person\'s answer
     expect(database.saveWeeklyCheckin).toHaveBeenCalled();
     const saved = JSON.stringify(database.saveWeeklyCheckin.mock.calls[0]);
     expect(saved).toMatch(/"trainingPerformance":null/);
+  });
+});
+
+// F3-3 (N-021), usability round: an interrupted check-in keeps its answers for the app session.
+describe('F3-3: the weekly check-in keeps a draft in memory', () => {
+  test('answers entered, screen left, screen opened again: the answers are back and the button is live; submit clears the draft', async () => {
+    const tree = await mount();
+    await press(tree, 'Normal, 3 of 5');
+    await press(tree, 'None, 1 of 5');
+    const key = String(localWeekStartMs(Date.now()));
+    expect(fakeDrafts.checkInDrafts[key]).toMatchObject({ energyScore: 3, sorenessScore: 1 });
+    await act(async () => { tree.unmount(); });
+    _tree = null;
+    const again = await mount();
+    const solid = buttons(again).find((b) => b.props.title === 'See my first review');
+    expect(solid.props.disabled).toBeFalsy();
+    await act(async () => { solid.props.onPress(); });
+    await flush();
+    expect(database.saveWeeklyCheckin).toHaveBeenCalled();
+    expect(fakeDrafts.checkInDrafts[key]).toBeUndefined();
+  });
+
+  test('nothing entered writes no draft, and nothing goes to AsyncStorage', async () => {
+    const setItem = jest.spyOn(AsyncStorage, 'setItem');
+    const tree = await mount();
+    expect(fakeDrafts.checkInDrafts).toEqual({});
+    await press(tree, 'Normal, 3 of 5');
+    const written = setItem.mock.calls.map((c) => String(c[0]));
+    expect(written.some((k) => /draft|checkin_answers/i.test(k))).toBe(false);
+  });
+
+  test('the leave dialog says what is true, and the draft is never persisted (source)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'WeeklyCheckInScreen.js'), 'utf8');
+    expect(src).toContain("message: 'Your answers are kept for when you come back.'");
+    expect(src).not.toContain('will not be saved');
+    expect(src).not.toMatch(/AsyncStorage\.setItem\([^)]*[Dd]raft/);
+  });
+
+  test('the store slice clears on sign-out (source) and is not persisted', () => {
+    const store = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'store', 'useAppStore.js'), 'utf8');
+    expect(store).toMatch(/subscribe\(\(state, prev\) => \{[^}]*\n[^}]*checkInDrafts/);
+    expect(store).not.toMatch(/setItem\([^)]*checkInDrafts/);
+  });
+});
+
+// F3-2 (N-020), usability round: "trend" is explained where the quick card first shows one, once.
+describe('F3-2: the trend sentence', () => {
+  test('shown once on the quick card when a trend figure is drawn, and gated by the weight withhold', async () => {
+    const tree = await mount();
+    const text = textOf(tree);
+    expect(count(text, 'Trend is your weight with the daily ups and downs smoothed out.')).toBe(1);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'WeeklyCheckInScreen.js'), 'utf8');
+    expect(src).toMatch(/\{trendKg && !withholdWeight && weighInsThisWeek > 0 \? \(\s*<Type[^>]*testID="trend-explained"/);
   });
 });

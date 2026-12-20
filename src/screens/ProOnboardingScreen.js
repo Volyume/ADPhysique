@@ -5,6 +5,7 @@ import { View, StyleSheet, ScrollView, ActivityIndicator, Platform, KeyboardAvoi
 import Text from '../components/Text';
 import Type from '../components/Type';
 import Press from '../components/Press';
+import CollapsibleSection from '../components/CollapsibleSection';
 import Icon from '../components/Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -924,6 +925,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // anyone's targets away from the engine's recommendation.
   const [proteinOverride, setProteinOverride] = useState(null);
   const [proteinOpen, setProteinOpen] = useState(false);
+  // F3-8 (N-036): the optional refinements on the training-focus step sit in one closed section.
+  const [fineTuneOpen, setFineTuneOpen] = useState(false);
   const suggestedApproach = ADVANCED_PROTEIN_GOALS.includes(trainingGoal) ? 'advanced' : 'optimised';
   const proteinApproach = proteinOverride ?? suggestedApproach;
   // s8 / F-372 (owner answer 11 Dec 2026): no provisional calorie figure on
@@ -3394,6 +3397,14 @@ export default function ProOnboardingScreen({ navigation, route }) {
   if (step === 7) {
     const goalOptions = PHYSIQUE_GOALS.map(g => ({ value: g.value, label: g.label, sub: g.subtitle }));
     const errors7 = attempted7 ? validateStep7() : {};
+    // F3-8: the defaults the closed section stands for, in plain words (no figures).
+    const fineTuneDefaults = [
+      trainingGoal && trainingGoal !== 'general' ? `Competing in ${GOAL_LABELS[trainingGoal] ?? 'a category'}` : 'Not competing',
+      GOALS_WITH_WEAK_POINTS.includes(trainingGoal)
+        ? (planWeakPoints.length > 0 ? `${planWeakPoints.length} muscle${planWeakPoints.length === 1 ? '' : 's'} to bring up` : 'no muscles to bring up')
+        : null,
+      `${String(PROTEIN_APPROACHES[proteinApproach]?.label ?? 'standard').toLowerCase()} protein`,
+    ].filter(Boolean).join(', ');
 
     // A3 (audit 04 §4): preview and final save share the canonical resolver.
     // The preview is read-only and never creates a revalidation marker.
@@ -3432,21 +3443,6 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 />
               </View>
 
-              {/* Secondary, optional, only matters for competitive lifters
-                  chasing a specific physique category. Defaults to 'general'
-                  (balanced volume) for everyone else. */}
-              <View style={styles.dropdownSection}>
-                <Dropdown
-                  label="Competing in a category? (optional)"
-                  hint="Only if you are chasing a competitive physique. It biases the plan towards the muscles that category is judged on."
-                  tip={GLOSSARY.division}
-                  value={trainingGoal}
-                  options={goalOptions}
-                  onChange={changeGoal}
-                  placeholder="Not competing, General"
-                />
-              </View>
-
               {/* Founder ruling 2026-10-19: a not-competing person picks a
                   training style (required, nothing pre-selected). Each card's
                   muscle map is filled from the rulebook's own tiers. Hidden
@@ -3464,6 +3460,32 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   />
                 </View>
               ) : null}
+
+              {/* F3-8 (N-036, 2026-12-20): everything optional is one closed section. The required
+                  questions (the focus above and, for a person not competing, the training style) stay
+                  outside it, exactly as before. Opening it shows today's controls, in their order, with
+                  their defaults and handlers untouched. */}
+              <View style={styles.sectionLast}>
+                <CollapsibleSection
+                  first
+                  title="Fine-tune (optional)"
+                  open={fineTuneOpen}
+                  onToggle={() => { haptics.selection(); setFineTuneOpen((v) => !v); }}
+                >
+              {/* Secondary, optional, only matters for competitive lifters
+                  chasing a specific physique category. Defaults to 'general'
+                  (balanced volume) for everyone else. */}
+              <View style={styles.dropdownSection}>
+                <Dropdown
+                  label="Competing in a category? (optional)"
+                  hint="Only if you are chasing a competitive physique. It biases the plan towards the muscles that category is judged on."
+                  tip={GLOSSARY.division}
+                  value={trainingGoal}
+                  options={goalOptions}
+                  onChange={changeGoal}
+                  placeholder="Not competing, General"
+                />
+              </View>
 
               {/* Weak points, division-scoped. The options shown are the ones
                   this division is judged on (or commonly brings up). Picking none
@@ -3532,6 +3554,11 @@ export default function ProOnboardingScreen({ navigation, route }) {
                   })}
                 </View>
               )}
+              </View>
+                </CollapsibleSection>
+                {!fineTuneOpen ? (
+                  <Type role="detail" tone="muted" testID="fine-tune-defaults">{fineTuneDefaults}</Type>
+                ) : null}
               </View>
             </QuestionGroup>
 

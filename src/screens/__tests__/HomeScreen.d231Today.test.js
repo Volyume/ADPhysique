@@ -1129,9 +1129,10 @@ describe('D231: what left Today', () => {
     const headers = tree.root.findAllByType(ScreenHeader);
     expect(headers).toHaveLength(1);
     expect(headers[0].props.title).toBe('Today');
-    // The mounted redesign body draws the people icon as TodayCommunityEntry.
-    const { TodayCommunityEntry } = require('../../components/home/TodayHeaderParts');
-    expect(headers[0].props.right.type).toBe(TodayCommunityEntry);
+    // Re-pinned 2026-12-20: usability round one (F3-6). The header's right side is now the two doors, settings and
+    // the people icon (TodayCommunityEntry), so there is still exactly one Community control.
+    const { TodayHeaderDoors } = require('../../components/home/TodayHeaderParts');
+    expect(headers[0].props.right.type).toBe(TodayHeaderDoors);
     expect(findByLabel(tree, /^Community(,|$)/)).toHaveLength(1);
   });
 

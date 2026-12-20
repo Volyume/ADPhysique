@@ -347,3 +347,16 @@ describe('F-081: the Calories line survives the coach\'s mapped answer', () => {
     expect(rows.find((r) => r.key === 'calories')).toBeUndefined();
   });
 });
+
+// F3-10 (N-040), usability round: "Coaching trend" says what it is, in the row, and never under the withhold.
+describe('the Coaching trend row carries its plain-word line', () => {
+  test('the sub line is on the rate row only', () => {
+    const rows = byKey(buildWeekRows(FOUNDER_WEEK));
+    expect(rows.rate.sub).toBe('Your smoothed weekly weight change.');
+    for (const key of Object.keys(rows).filter((x) => x !== 'rate')) expect(rows[key].sub).toBeUndefined();
+  });
+  test('under the weight withhold there is no rate row and so no line', () => {
+    const rows = buildWeekRows({ ...FOUNDER_WEEK, withholdWeight: true });
+    expect(rows.some((r) => r.key === 'rate' || r.sub)).toBe(false);
+  });
+});

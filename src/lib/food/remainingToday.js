@@ -66,7 +66,7 @@ export function effectiveTargetsForDay(targets, { calorieBank = null, edFlagOpen
 
 /**
  * @param {{ userId: string, dayKey: string, sex?: string|null, calorieBank?: object|null, scoffScore?: number }} args
- * @returns {Promise<{ withheld: boolean, eatenKcal: number, targetKcal: number|null, remainingKcal: number|null,
+ * @returns {Promise<{ withheld: boolean, eatenKcal: number, targetKcal: number|null, remainingKcal: number|null, remainingProteinG: number|null,
  *   target: { phase: string|null, targetKcal: number|null, floored: boolean }|null }|null>}
  *   null when today's rollup could not be read. `target` is the stored target the figure starts
  *   from (its goal, its own kcal before any bank, whether a floor held it), for the on-demand
@@ -110,8 +110,13 @@ export async function readRemainingToday({ userId, dayKey, sex = null, calorieBa
       targetKcal: Number.isFinite(storedKcal) && storedKcal > 0 ? Math.round(storedKcal) : null,
       floored: targetWasFloored(targets),
     } : null;
-    if (withheld) return { withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, target };
-    return { withheld: false, eatenKcal, targetKcal, remainingKcal: targetKcal == null ? null : targetKcal - eatenKcal, target };
+    if (withheld) return { withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, remainingProteinG: null, target };
+    // F3-12 (N-012): the protein still to eat today, from the same stored target and the same rollup row. Null with
+    // no protein target. Under the withhold above it is null with every other figure.
+    const storedProtein = Number(targets?.proteinG);
+    const eatenProteinG = Math.round(Number(rollup?.protein_g) || 0);
+    const remainingProteinG = Number.isFinite(storedProtein) && storedProtein > 0 ? Math.round(storedProtein) - eatenProteinG : null;
+    return { withheld: false, eatenKcal, targetKcal, remainingKcal: targetKcal == null ? null : targetKcal - eatenKcal, remainingProteinG, target };
   } catch (e) {
     logWarn('remainingToday.read', e?.message);
     return null;

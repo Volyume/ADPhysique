@@ -30,17 +30,52 @@ export function TodayCommunityEntry({ navigation }) {
   useCommunityMe(); // loads the cached `me` and publishes the dot and the count
   const count = useCommunityUnseenCount(); // the SAME published state the dot reads
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={count > 0 ? `Community, ${count} new` : 'Community'}
-      hitSlop={pv.hit.slop(44)}
+    <DoorPress
+      label={count > 0 ? `Community, ${count} new` : 'Community'}
       onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'CommunityTab', 'Community'); }}
-      style={styles.entry}
       testID="community-entry"
     >
       <Icon name="community" role="control" color={pv.color.ink} />
       {count > 0 ? <View style={styles.entryBadge}><CountBadge count={count} /></View> : null}
+    </DoorPress>
+  );
+}
+
+/** One icon door in the header: a 44 dp target, a role and a spoken label. */
+function DoorPress({ label, onPress, testID, children }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={pv.hit.slop(44)}
+      onPress={onPress}
+      style={styles.entry}
+      testID={testID}
+    >
+      {children}
     </Pressable>
+  );
+}
+
+/**
+ * F3-6 (N-028, 2026-12-20): the settings door on Today, beside the people icon. It opens the same Settings
+ * screen the Coach tab's "Settings" row opens (navigation.navigate('Settings'), the root stack's screen).
+ */
+export function TodaySettingsEntry({ navigation }) {
+  return (
+    <DoorPress label="Settings" onPress={() => { haptics.selection(); navigation.navigate('Settings'); }} testID="settings-entry">
+      <Icon name="settings" role="control" color={pv.color.ink} />
+    </DoorPress>
+  );
+}
+
+/** The two doors at the top right of Today, side by side. */
+export function TodayHeaderDoors({ navigation }) {
+  return (
+    <View style={styles.doors}>
+      <TodaySettingsEntry navigation={navigation} />
+      <TodayCommunityEntry navigation={navigation} />
+    </View>
   );
 }
 
@@ -57,6 +92,7 @@ export function TodayOfflineNotice() {
 
 const styles = StyleSheet.create({
   entry: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  doors: { flexDirection: 'row', alignItems: 'center' },
   entryBadge: { position: 'absolute', top: 2, right: -2 },
   notice: { paddingVertical: pv.space.sm },
 });

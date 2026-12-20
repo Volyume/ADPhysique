@@ -9,7 +9,7 @@ import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import * as haptics from '../lib/haptics';
 import { REDESIGN_ENABLED } from '../lib/redesign';
-import { searchSettings } from '../lib/settingsSearchIndex';
+import { searchSettings, openSettingsEntry } from '../lib/settingsSearchIndex';
 import { designRole } from '../styles/designRole';
 import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
@@ -66,7 +66,7 @@ export default function SettingsScreen({ navigation }) {
                 icon={entry.icon}
                 label={entry.label}
                 sub={entry.where}
-                onPress={() => { haptics.selection(); navigation.navigate(entry.route, entry.params); }}
+                onPress={() => { haptics.selection(); openSettingsEntry(navigation, entry); }}
               />
             ))}
           </View>

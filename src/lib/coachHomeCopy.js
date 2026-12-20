@@ -36,7 +36,9 @@ export const PROFILE_ROW_SUB = 'Account, settings and privacy';
  */
 export const YOUR_WEEK_ROW_SUB = 'Training, eating and weigh-ins in one place.';
 export const TARGETS_ROW_SUB = 'Calories, protein, carbs and fat.';
-export const GOAL_LOCK_ROW_SUB = 'The limit for cutting goals.';
+// Re-worded 2026-12-20: usability round one (F3-10, N-040), what it does for the person, from the screen it opens
+// ("your coach holds the calorie target so the cut doesn't get sharper").
+export const GOAL_LOCK_ROW_SUB = 'Holds your calories if a cut gets too fast.';
 export const WELLBEING_ROW_SUB = 'Update your answers.';
 export const REVIEW_BUTTON_LABEL = 'View coaching review';
 /**

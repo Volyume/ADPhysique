@@ -525,17 +525,60 @@ export default function WeeklyCheckInScreen({ navigation }) {
     restrictionWeek, legsFlat, trainingPerformance, trainingPerfChosen, cycle,
   ]);
   const answersBaselineRef = useRef(null);
+  // F3-3 (N-021, 2026-12-20): the answers survive a leave or a background in the same app session. They are held in
+  // the Zustand store (memory only, keyed by this week's start), restored silently when the check-in opens, and
+  // cleared on submit and on sign-out. Nothing is written to AsyncStorage or the database: these are health answers.
+  const draftWeekKey = weekStart.getTime();
+  const restorePendingRef = useRef(false);
   useEffect(() => {
-    if (!loading && gateState === 'open' && answersBaselineRef.current === null) answersBaselineRef.current = answersSignature;
+    if (!loading && gateState === 'open' && answersBaselineRef.current === null) {
+      answersBaselineRef.current = answersSignature;
+      const draft = useAppStore.getState?.()?.checkInDrafts?.[String(draftWeekKey)];
+      if (draft && typeof draft === 'object') {
+        restorePendingRef.current = true;
+        setEnergyScore(draft.energyScore ?? null);
+        setStressScore(draft.stressScore ?? null);
+        setSleepHours(draft.sleepHours ?? '');
+        setCalsAdherence(draft.calsAdherence ?? null);
+        setSorenessScore(draft.sorenessScore ?? null);
+        setSoreMuscles(Array.isArray(draft.soreMuscles) ? draft.soreMuscles : []);
+        setJointPain(draft.jointPain ?? null);
+        setNotes(draft.notes ?? '');
+        setRestrictionWeek(draft.restrictionWeek ?? null);
+        setLegsFlat(draft.legsFlat ?? null);
+        setTrainingPerformance(draft.trainingPerformance ?? null);
+        setTrainingPerfChosen(!!draft.trainingPerfChosen);
+        setCycle(draft.cycle ?? null);
+        if (Number.isInteger(draft.step)) setStep(draft.step);
+        if (draft.forceFullWizard) setForceFullWizard(true);
+      }
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, gateState]);
   const checkInDirty = !submitSuccess && !busy && gateState === 'open'
     && answersBaselineRef.current !== null && answersSignature !== answersBaselineRef.current;
+  useEffect(() => {
+    if (submitSuccess || busy || gateState !== 'open' || answersBaselineRef.current === null) return;
+    const store = useAppStore.getState?.();
+    if (!store?.setCheckInDraft) return;
+    if (answersSignature === answersBaselineRef.current) {
+      // The restore has not landed yet (or the person put every answer back): never clear a draft before it applies.
+      if (restorePendingRef.current) return;
+      if (store.checkInDrafts?.[String(draftWeekKey)]) store.clearCheckInDraft(draftWeekKey);
+      return;
+    }
+    restorePendingRef.current = false;
+    store.setCheckInDraft(draftWeekKey, {
+      energyScore, stressScore, sleepHours, calsAdherence, sorenessScore, soreMuscles, jointPain, notes,
+      restrictionWeek, legsFlat, trainingPerformance, trainingPerfChosen, cycle, step, forceFullWizard,
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answersSignature, step, forceFullWizard, submitSuccess, busy, gateState]);
   useUnsavedChangesGuard(navigation, checkInDirty, {
     title: 'Leave this check-in?',
-    message: 'The answers you have entered will not be saved.',
+    message: 'Your answers are kept for when you come back.',
     keepLabel: 'Keep editing',
-    discardLabel: 'Discard',
+    discardLabel: 'Leave',
   });
 
   const showCycle = shouldShowCycleQuestion(bioSex, cycleEnabled);
@@ -1269,6 +1312,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
       // once, on the form, before the submit (WeightReminderAsk), so the save goes
       // straight on to the coaching decision.
       submitContinuationRef.current = () => navigation.navigate('CoachOutput', { weekStart: weekStart.getTime() });
+      useAppStore.getState?.()?.clearCheckInDraft?.(weekStart.getTime()); // F3-3: saved, so the draft is done
       setSubmitSuccess(true);
     } catch (e) {
       // Certification finding: the raw exception message used to be the
@@ -1759,6 +1803,13 @@ export default function WeeklyCheckInScreen({ navigation }) {
               diaryDays: autoDerived.calsMeta?.daysLogged,
             })}
           </Type>
+          {/* F3-2 (N-020, 2026-12-20): the word "trend" is said once, here where the quick card first shows a trend
+              figure. Not drawn when the figure is withheld (withholdWeight) or there is none. */}
+          {trendKg && !withholdWeight && weighInsThisWeek > 0 ? (
+            <Type role="detailSmall" tone="muted" style={styles.provenance} testID="trend-explained">
+              Trend is your weight with the daily ups and downs smoothed out.
+            </Type>
+          ) : null}
         </Card>
 
         <Question required label="Energy and motivation this week">

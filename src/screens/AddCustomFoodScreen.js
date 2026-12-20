@@ -189,7 +189,11 @@ export default function AddCustomFoodScreen({ navigation, route }) {
   const carryItems = Array.isArray(route?.params?.carryItems) ? route.params.carryItems : [];
   // Set once the food row is saved: a retry of the add then never saves it twice.
   const [savedFood, setSavedFood] = useState(null);
-  const [quantityG, setQuantityG] = useState('100');
+  // F3-11 (N-009, 2026-12-20): "You ate" is one amount and one unit, in label language. The figure that reaches
+  // the diary is still grams (quantityG below), so the save, the log and the maths read exactly what they read before.
+  const [eatenText, setEatenText] = useState('100');
+  const [eatenUnit, setEatenUnit] = useState('g'); // 'g' | 'serving'
+  const [eatenTouched, setEatenTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   // Which button is busy, so only the pressed one shows its spinner.
   const [savingOnly, setSavingOnly] = useState(false);
@@ -307,6 +311,13 @@ export default function AddCustomFoodScreen({ navigation, route }) {
   // save refuses says why under the field rather than only greying the button.
   const servingGrams = parseDecimalInput(servingG);
   const servingError = servingState(servingG);
+  const servingKnown = Number.isFinite(servingGrams) && servingGrams > 0;
+  // The amount eaten, in grams: typed grams as they are, or servings times the serving size. A serving count with
+  // no serving size to count by is blank (and says so), never a guess.
+  const eatenAmount = parseDecimalInput(eatenText);
+  const quantityG = eatenUnit === 'serving'
+    ? (!servingKnown ? '' : (Number.isFinite(eatenAmount) ? String(Math.round(eatenAmount * servingGrams * 100) / 100) : eatenText))
+    : eatenText;
   // Food audit 2026-10-16, item 9: every typed figure is read with
   // parseDecimalInput ("9,5" is 9.5) and one that cannot be read says so under
   // its own field, never a silent drop or a grey button with no reason.
@@ -319,7 +330,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
   // converted figure (what is saved) and says why, instead of saving null while the raw figure looked fine.
   const errSugars = figureError(sugars, 100) ?? servingOver100Error(sugars, sugars100, basis);
   const errSalt = figureError(salt, 100) ?? servingOver100Error(salt, salt100, basis);
-  const errEaten = figureError(quantityG);
+  const errEaten = (eatenUnit === 'serving' && !servingKnown) ? 'Add the serving size first.' : figureError(eatenText);
   const microErrors = {};
   for (const n of MICRONUTRIENTS) {
     const e = figureError(microInputs[n.key]);
@@ -487,6 +498,30 @@ export default function AddCustomFoodScreen({ navigation, route }) {
 
   // `log: true` is "Save and add to diary"; `log: false` is "Save the food"
   // (D230 4.11): the same food row, the same confirms, no diary entry.
+  // F3-11: when the label is per serving the serving size is known, so the amount defaults to one serving; back to
+  // per 100 g it defaults to 100 g again. Only while the person has not typed an amount of their own.
+  function chooseBasis(next) {
+    setBasis(next);
+    if (!eatenTouched) {
+      setEatenUnit(next === 'serving' ? 'serving' : 'g');
+      setEatenText(next === 'serving' ? '1' : '100');
+    }
+  }
+  function typeEaten(text) {
+    setEatenTouched(true);
+    setEatenText(text);
+  }
+  function chooseEatenUnit(next) {
+    if (next === eatenUnit) return;
+    setEatenTouched(true);
+    const amount = parseDecimalInput(eatenText);
+    const round2 = (n) => String(Math.round(n * 100) / 100);
+    if (Number.isFinite(amount) && servingKnown) {
+      setEatenText(next === 'serving' ? round2(amount / servingGrams) : round2(amount * servingGrams));
+    }
+    setEatenUnit(next);
+  }
+
   async function saveFood({ log }) {
     if (!canSave || saving) return;
     if (isEditMode) return onSaveEdit();
@@ -740,21 +775,17 @@ export default function AddCustomFoodScreen({ navigation, route }) {
         <Field label="Name" value={name} onChange={setName} placeholder="Chicken breast, raw" autoFocus />
         <Field label="Brand (optional)" value={brand} onChange={setBrand} placeholder="Tesco" />
 
-        {/* LOC-1024 (F-274): type the figures the way the label prints them. */}
+        {/* LOC-1024 (F-274), F3-11: type the figures the way the label prints them. One question, one
+            choice; a per-serving label then asks for the serving size once. */}
+        <Type role="label" style={styles.basisQuestion}>The label gives values per</Type>
         <SegmentedControl
-          options={[{ label: 'Per 100 g', value: 'per100' }, { label: 'Per serving', value: 'serving' }]}
+          options={[{ label: '100 g', value: 'per100' }, { label: 'Serving', value: 'serving' }]}
           value={basis}
-          onChange={setBasis}
-          accessibilityLabel="The label prints its figures"
+          onChange={chooseBasis}
+          accessibilityLabel="The label gives values per"
         />
-        {/* Design audit 2026-12-19 (#45): no heading repeating the chosen tab ("Per 100 g" under "Per 100 g"). */}
         {basis === 'serving' ? (
-          <>
-            <Type role="sub" tone="muted" style={styles.note}>
-              Type the figures as the label prints them for one serving, and the serving's weight. Volyume works out the figures per 100 g from them, which is how every food is stored.
-            </Type>
-            <NumField label="Serving (g)" value={servingG} onChange={setServingG} suffix="g" error={servingError} />
-          </>
+          <NumField label="Serving size (g)" value={servingG} onChange={setServingG} suffix="g" error={servingError} />
         ) : null}
         </Card>
 
@@ -822,7 +853,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
           placeholder="e.g. slice, cup, tin"
         />
         {basis === 'serving' ? null : (
-          <NumField label="Serving (g)" value={servingG} onChange={setServingG} suffix="g" error={servingError} />
+          <NumField label="Serving size (g)" value={servingG} onChange={setServingG} suffix="g" error={servingError} />
         )}
         {extraPortions.map((p, index) => (
           <PortionRow
@@ -851,16 +882,24 @@ export default function AddCustomFoodScreen({ navigation, route }) {
             place here. */}
         {isEditMode ? null : (
           <>
-            <SectionHeader title={isRecipePick ? 'Quantity in the recipe' : 'Quantity eaten'} style={styles.sectionHead} />
+            <SectionHeader title={isRecipePick ? 'In the recipe' : 'You ate'} style={styles.sectionHead} />
             <Card style={styles.panel}>
-            <NumField label={isRecipePick ? 'In the recipe (g)' : 'Eaten (g)'} value={quantityG} onChange={setQuantityG} suffix="g" error={errEaten} />
-            {/* L05-ACF3 (2026-07-09 design audit): the two gram fields need
-                an explanation of which drives what. */}
-            <Type role="sub" tone="muted" style={styles.note}>
-              {isRecipePick
-                ? "The first portion is the amount you usually have, saved for next time. The amount in the recipe is how much goes into this recipe."
-                : "The first portion is the amount you usually have, saved for next time. Eaten is how much you are adding to your diary now."}
-            </Type>
+            <NumField
+              label="Amount"
+              a11y={`${isRecipePick ? 'In the recipe' : 'You ate'}, ${eatenUnit === 'serving' ? 'servings' : 'grams'}`}
+              value={eatenText}
+              onChange={typeEaten}
+              suffix={eatenUnit === 'serving' ? 'servings' : 'g'}
+              error={errEaten}
+            />
+            {servingKnown ? (
+              <SegmentedControl
+                options={[{ label: 'Servings', value: 'serving' }, { label: 'Grams', value: 'g' }]}
+                value={eatenUnit}
+                onChange={chooseEatenUnit}
+                accessibilityLabel="Amount in"
+              />
+            ) : null}
             {/* LOC-865 (F-275): the preview is a quiet line in the same type as the note above it, and it waits
                 until some energy has been entered, so a blank form no longer shows a line of zeros. */}
             {portionPreview && portionPreview.kcal > 0 ? (
@@ -1049,7 +1088,7 @@ function Field({ label, value, onChange, placeholder, autoFocus }) {
 }
 
 // `shown` (design round 4, 2026-12-20, Z-006): the word drawn over the box when it is shorter than the spoken name.
-function NumField({ label, shown, value, onChange, suffix, unsure, error }) {
+function NumField({ label, shown, value, onChange, suffix, unsure, error, a11y }) {
   const stackedField = useStackAtLargeText();
   // CP-10 batch D (2026-07-10): same rationale as Field above, own useTheme()
   // call rather than prop-drilling.
@@ -1072,7 +1111,7 @@ function NumField({ label, shown, value, onChange, suffix, unsure, error }) {
       value={value}
       onChangeText={onChange}
       keyboardType="decimal-pad"
-      accessibilityLabel={suffix === 'g' ? `${label}, grams` : label}
+      accessibilityLabel={a11y ?? (suffix === 'g' ? `${label}, grams` : label)}
       accessibilityHint={unsure ? 'Hard to read. Check this value.' : undefined}
       well
       error={error}
@@ -1107,6 +1146,7 @@ const styles = StyleSheet.create({
   rowLarge: { flexDirection: 'column', gap: spacing.md },
   // T-014: air between the basis chips and the first field's label.
   // Design audit r8 V-059: the basis chips are a choice that frames the figures, so they sit a section's 24 above them.
+  basisQuestion: { marginBottom: spacing.xs },
   rowFirst: { marginTop: spacing.xl },
   // A figure the label scan could not read: the heavier edge is the second cue, the dot beside the
   // label is the first (a mark that is not only a colour, D230 R15).

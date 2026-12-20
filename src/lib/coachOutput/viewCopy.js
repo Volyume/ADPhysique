@@ -214,8 +214,8 @@ export function buildWeekRows({
   suppressed = false,
 } = {}) {
   const rows = [];
-  const push = (key, icon, label, value, mark = null, tooltip = null, wrap = false) => {
-    rows.push({ key, icon, label, value, mark: suppressed ? null : mark, tooltip, ...(wrap ? { wrap: true } : {}) });
+  const push = (key, icon, label, value, mark = null, tooltip = null, wrap = false, sub = null) => {
+    rows.push({ key, icon, label, value, mark: suppressed ? null : mark, tooltip, ...(wrap ? { wrap: true } : {}), ...(sub ? { sub } : {}) });
   };
 
   // Training.
@@ -247,7 +247,8 @@ export function buildWeekRows({
     if (rate?.value) {
       const scale = weight?.value && weight.value !== 'No weights logged'
         ? ` Your scale reading over the same seven days: ${weight.value}.` : '';
-      push('rate', 'analytics-outline', rate.label ?? 'Coaching trend', capitalise(rate.value), null, `${rate.tooltip ?? ''}${scale}`.trim() || null);
+      // F3-10 (N-040): a plain-word gloss under the name, drawn only with the figure (never under the withhold above).
+      push('rate', 'analytics-outline', rate.label ?? 'Coaching trend', capitalise(rate.value), null, `${rate.tooltip ?? ''}${scale}`.trim() || null, false, 'Your smoothed weekly weight change.');
     } else if (weight?.value) {
       push('weight', weight.icon ?? 'minus', weight.label ?? '7-day trend', weight.value, null, weight.tooltip ?? null);
     }

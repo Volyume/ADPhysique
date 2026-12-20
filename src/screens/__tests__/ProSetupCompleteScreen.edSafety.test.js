@@ -59,8 +59,9 @@ import { WELLBEING_KEY } from '../../lib/wellbeing';
 import ProSetupCompleteScreen from '../ProSetupCompleteScreen';
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'ProSetupCompleteScreen.js'), 'utf8');
-const FALLBACK_COPY = 'At the end of your training week, review how it went.';
-const DATED_COPY = 'Keep logging your morning weight. You can check in any time, and your first review is ready from Sunday 12 July';
+// Re-pinned 2026-12-20: usability round one (F3-9), the check-in paragraph is two lines: when, and what it does.
+const FALLBACK_COPY = 'At the end of your training week, your coach reviews it and explains any change before you apply it.';
+const DATED_COPY = 'Your first review is ready from Sunday 12 July.';
 
 const store = {
   user: { id: 'u1' },

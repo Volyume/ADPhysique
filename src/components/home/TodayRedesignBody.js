@@ -17,7 +17,7 @@ import ScreenHeader from '../ScreenHeader';
 import { SkeletonCard } from '../Skeleton';
 import TodayLine from './TodayLine';
 import { TodayAttentionRow } from './TodayDesign';
-import { TodayCommunityEntry, TodayOfflineNotice } from './TodayHeaderParts';
+import { TodayHeaderDoors, TodayOfflineNotice } from './TodayHeaderParts';
 import { formatDate } from '../../lib/displayFormat';
 import { redesignTokens } from '../../styles/theme';
 
@@ -44,7 +44,7 @@ export default function TodayRedesignBody({
       <ScreenHeader
         title="Today"
         date={formatDate(now || new Date())}
-        right={<TodayCommunityEntry navigation={navigation} />}
+        right={<TodayHeaderDoors navigation={navigation} />}
       />
       <TodayOfflineNotice />
       {loadError && !loading ? (

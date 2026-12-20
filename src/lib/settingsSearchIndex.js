@@ -26,10 +26,12 @@
  *   where: string,
  *   icon: string,
  *   params?: object,
+ *   tab?: string,
  * }} SettingsSearchEntry
  */
 
 import { ICON_MEANING } from './iconMeaning';
+import { navigateCrossTab } from '../navigation/navigateCrossTab';
 
 /** @type {SettingsSearchEntry[]} */
 export const SETTINGS_SEARCH_INDEX = [
@@ -46,6 +48,11 @@ export const SETTINGS_SEARCH_INDEX = [
   { id: 'rest-alerts', label: 'Rest finished alert', words: 'rest alerts vibrate vibration exact sound', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },
 
   // Nutrition
+  { id: 'nutrition-targets', label: 'Nutrition targets', words: 'calorie target calories kcal protein target macros macro carbs fat goal', route: 'NutritionTargets', where: 'Settings', icon: 'leaf-outline' },
+  // F3-6 (N-029): these two settings live on the Diary, not on a Settings page, and the Diary is a tab of its
+  // own, so `tab` sends the person there (the result's "where" line says which control to use).
+  { id: 'meals-per-day', label: 'Meals per day and meal names', words: 'meals breakfast lunch dinner snacks rename meal slots', route: 'Diary', tab: 'DiaryTab', where: 'Food diary, Day tools, Meals', icon: 'restaurant-outline' },
+  { id: 'water-target', label: 'Water target', words: 'water drink drinks glass hydration daily target', route: 'Diary', tab: 'DiaryTab', where: 'Food diary, tap the water target', icon: 'water-outline' },
   { id: 'dietary-needs', label: 'Dietary needs', words: 'food diet restrictions', route: 'SettingsDietary', where: 'Settings', icon: 'leaf-outline' },
   { id: 'allergies', label: 'Allergies', words: 'allergens allergy gluten nuts milk eggs shellfish avoid', route: 'SettingsDietary', where: 'Dietary needs', icon: 'leaf-outline' },
   { id: 'diet', label: 'Diet', words: 'vegan vegetarian pescatarian omnivore meat', route: 'SettingsDietary', where: 'Dietary needs', icon: 'leaf-outline' },
@@ -63,6 +70,7 @@ export const SETTINGS_SEARCH_INDEX = [
 
   // Display and units
   { id: 'display', label: 'Display', words: 'screen appearance accessibility', route: 'SettingsDisplay', where: 'Settings', icon: 'contrast-outline' },
+  { id: 'appearance', label: 'Dark or light mode', words: 'dark mode light mode theme appearance colours colors night', route: 'SettingsDisplay', where: 'Display', icon: 'contrast-outline' },
   { id: 'text-size', label: 'Text size', words: 'larger text font bigger accessibility', route: 'SettingsDisplay', where: 'Display', icon: 'text-outline' },
   { id: 'reduce-motion', label: 'Reduce motion', words: 'animation animations movement', route: 'SettingsDisplay', where: 'Display', icon: 'pause-circle-outline' },
   { id: 'haptics', label: 'Haptics', words: 'vibration vibrate buzz', route: 'SettingsDisplay', where: 'Display', icon: 'phone-portrait-outline' },
@@ -158,4 +166,15 @@ export function searchSettings(query) {
   }
   scored.sort((a, b) => (b.score - a.score) || (a.order - b.order));
   return scored.map((s) => s.entry);
+}
+
+/**
+ * Opens an entry's page. A Settings page opens in this stack; an entry with a `tab` (the Diary's own settings,
+ * F3-6) goes through the tab navigator, the one sanctioned cross-tab jump.
+ * @param {object} navigation
+ * @param {SettingsSearchEntry} entry
+ */
+export function openSettingsEntry(navigation, entry) {
+  if (entry.tab) navigateCrossTab(navigation, entry.tab);
+  else navigation.navigate(entry.route, entry.params);
 }

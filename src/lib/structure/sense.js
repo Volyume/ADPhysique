@@ -15,7 +15,8 @@
  * Pure, no I/O, deterministic.
  */
 import {
-  TIERS, OPT_IN_MUSCLES, LARGE_MUSCLES, TEMPLATES, RECOVERY_HOURS, PER_SESSION, LIGHT_DOSE, PATTERNS, LEGS_ONCE, ruleKeyOf,
+  TIERS, OPT_IN_MUSCLES, LARGE_MUSCLES, templateFor, RECOVERY_HOURS, PER_SESSION, LIGHT_DOSE, PATTERNS, LEGS_ONCE, ruleKeyOf,
+  REST_DAY_ASSUMED, restDayAssumed,
 } from './rulebook';
 import { sessionLoad, weeklyLoad, isTrained, isLightDose, setsIn, rirIn, patternOf, PEAK_WEEK } from './measure';
 import { variantOf } from './patterns';
@@ -25,6 +26,9 @@ const PUSH_MUSCLES = new Set(['chest', 'front_delts']);
 const LOWER = new Set(['quads', 'hamstrings', 'glute_max']);
 const PULL_MUSCLES = new Set(['lats', 'upper_back']);
 const HOURS_PER_SESSION_GAP = 24; // F5: the next session may be the next day.
+// Founder ruling 2026-12-20 (REST_DAY_ASSUMED): at 2 or 3 days a rest day is
+// assumed between sessions, so each gap in the rotation is 48 hours.
+const gapHours = (days) => (restDayAssumed(days) ? REST_DAY_ASSUMED.hoursBetweenSessions : HOURS_PER_SESSION_GAP);
 
 const tierOf = (category, m) => (TIERS[m] ? TIERS[m][category] : 'I');
 const directSetsByMuscle = (plan, week) => {
@@ -93,7 +97,9 @@ export function senseCheck(plan) {
   }
 
   // S2: recovery with every session on consecutive days, through two
-  // rotations, for every muscle trained, in every week of the block.
+  // rotations, for every muscle trained, in every week of the block (a rest
+  // day between sessions at 2 or 3 days, REST_DAY_ASSUMED).
+  const gap1 = gapHours(plan.days);
   const weeks = Math.max(...plan.sessions.flatMap((s) => s.exercises.map((ex) => (ex.weeks || []).length)), 1);
   for (let w = 1; w <= weeks; w += 1) {
     const loads = plan.sessions.map((s) => sessionLoad(s, w));
@@ -105,13 +111,13 @@ export function senseCheck(plan) {
         for (let gap = 1; gap < n; gap += 1) {
           const j = (i + gap) % n;
           if (!isTrained(loads[j], m)) continue;
-          if (gap * HOURS_PER_SESSION_GAP < need) {
-            fail('S2', `${m}: a ${dose} dose in ${plan.sessions[i].key} needs ${need} h, the next session training it is ${gap * HOURS_PER_SESSION_GAP} h later`, { week: w, muscle: m, sessions: [plan.sessions[i].key, plan.sessions[j].key] });
+          if (gap * gap1 < need) {
+            fail('S2', `${m}: a ${dose} dose in ${plan.sessions[i].key} needs ${need} h, the next session training it is ${gap * gap1} h later`, { week: w, muscle: m, sessions: [plan.sessions[i].key, plan.sessions[j].key] });
           }
           break;
         }
         // In a single-session week the same session comes back after a day.
-        if (n === 1 && HOURS_PER_SESSION_GAP < need) fail('S2', `${m}: one session a week repeated daily`, { week: w, muscle: m });
+        if (n === 1 && gap1 < need) fail('S2', `${m}: one session a week repeated daily`, { week: w, muscle: m });
       }
     }
   }
@@ -173,7 +179,8 @@ export function senseCheck(plan) {
   if (q > 0 && !untrainable.has('hamstrings') && h * 2 < q) fail('S4', `${h} hamstring sets against ${q} quad sets`);
 
   // S5 to S7: each session.
-  const template = (TEMPLATES[ruleKeyOf(plan)] || {})[plan.days] || [];
+  // A plan saved on a 2 or 3 day split week is read against it (templateFor).
+  const template = templateFor(plan);
   const overflow = plan.overflow || [];
   const minSets = plan.experience === 'beginner' ? 6 : 8;
   for (const s of plan.sessions) {

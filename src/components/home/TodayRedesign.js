@@ -334,7 +334,16 @@ export default function TodayRedesign({ v }) {
     nutritionDetail = 'Open your food diary';
   } else if (remainingToday?.remainingKcal != null) {
     const left = remainingToday.remainingKcal;
-    nutritionDetail = `${formatEnergy(Math.abs(left), energy)} ${energyUnitLabel(energy)} ${left < 0 ? 'over' : 'remaining'}`;
+    const kcalText = `${formatEnergy(Math.abs(left), energy)} ${energyUnitLabel(energy)}`;
+    // F3-12 (N-012): protein steers a lifter's day, so the line names it too while there is protein still to eat.
+    // The withhold above is unchanged: under it this branch never runs, so no figure and no protein figure show.
+    const proteinLeft = remainingToday.remainingProteinG;
+    if (left >= 0 && Number.isFinite(proteinLeft) && proteinLeft > 0) {
+      // No-break spaces hold each figure to its unit, so on a narrow phone the line breaks once, after "and".
+      nutritionDetail = `${kcalText.replace(/ /g, '\u00A0')} and ${Math.round(proteinLeft)}\u00A0g\u00A0protein\u00A0left`;
+    } else {
+      nutritionDetail = `${kcalText} ${left < 0 ? 'over' : 'remaining'}`;
+    }
   } else if (remainingToday?.eatenKcal > 0) {
     nutritionDetail = `${formatEnergy(remainingToday.eatenKcal, energy)} ${energyUnitLabel(energy)} logged`;
   } else {

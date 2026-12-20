@@ -1197,7 +1197,13 @@ export default function HomeScreen({ navigation, route }) {
   // COMP-027 Part B: TodayStrip owns the draft input + parsing and hands a kg
   // value here. HomeScreen stays the weight-data owner (it reloads on focus and
   // feeds the coach) and does the optimistic write.
-  async function handleLogWeight(weightKg) {
+  async function handleLogWeight(weightKg, opts = {}) {
+    // F3-1 (2026-12-20): the weigh-in sheet's "Yesterday" writes the same row for the previous local day
+    // (midday, so the day bucket is unambiguous) and leaves today's own reading alone.
+    const forYesterday = opts?.dayOffset === -1;
+    const loggedAt = forYesterday
+      ? (() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1, 12).getTime(); })()
+      : Date.now();
     // D214 addendum 4: the form's own floor (BODY_WEIGHT_MIN_KG), not just "above zero".
     if (!weightKg || isNaN(weightKg) || weightKg < BODY_WEIGHT_MIN_KG || weightKg > BODY_WEIGHT_MAX_KG) {
       // Said, never swallowed: the same words TodayStrip uses for its range.
@@ -1207,10 +1213,10 @@ export default function HomeScreen({ navigation, route }) {
     // Optimistic: show the logged weight immediately. SQLite write happens in
     // the background. On failure, revert.
     const previousTodayWeight = todayWeight;
-    setTodayWeight(weightKg);
+    if (!forYesterday) setTodayWeight(weightKg);
     setSavingWeight(true);
     try {
-      await logMorningWeight(user.id, { weightKg, loggedAt: Date.now() });
+      await logMorningWeight(user.id, { weightKg, loggedAt });
       // Every figure that depends on the weight re-reads now (the strip's
       // recent weights, "ever weighed in", this week's weigh-in count), and the
       // fresh request id drops any slower load still in flight from before.

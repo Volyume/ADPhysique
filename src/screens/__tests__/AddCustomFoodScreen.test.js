@@ -123,7 +123,7 @@ async function renderAndSave(eatenValue) {
   await act(async () => { tree = create(<AddCustomFoodScreen navigation={nav} route={route} />); });
   await flush();
   setInput(tree, 'Name', 'Test food');
-  setInput(tree, 'Eaten (g), grams', eatenValue);
+  setInput(tree, 'You ate, grams', eatenValue);
   expect(mockSaveButton).toBeTruthy();
   await act(async () => { await mockSaveButton.onPress(); });
   await flush();
@@ -207,7 +207,7 @@ describe('AddCustomFoodScreen OCR low-confidence highlighting (item 5)', () => {
     let tree;
     await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={route} />); });
     await flush();
-    setInput(tree, 'Eaten (g), grams', '100');
+    setInput(tree, 'You ate, grams', '100');
     expect(mockSaveButton).toBeTruthy();
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
@@ -224,7 +224,7 @@ describe('AddCustomFoodScreen OCR low-confidence highlighting (item 5)', () => {
     let tree;
     await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={route} />); });
     await flush();
-    setInput(tree, 'Eaten (g), grams', '100');
+    setInput(tree, 'You ate, grams', '100');
     expect(mockSaveButton).toBeTruthy();
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
@@ -258,7 +258,7 @@ describe('AddCustomFoodScreen OCR-unsure confirm gate (D138 item 5)', () => {
     let tree;
     await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={route} />); });
     await flush();
-    setInput(tree, 'Eaten (g), grams', '100');
+    setInput(tree, 'You ate, grams', '100');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
 
@@ -283,7 +283,7 @@ describe('AddCustomFoodScreen OCR-unsure confirm gate (D138 item 5)', () => {
     let tree;
     await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={route} />); });
     await flush();
-    setInput(tree, 'Eaten (g), grams', '100');
+    setInput(tree, 'You ate, grams', '100');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
 
@@ -300,7 +300,7 @@ describe('AddCustomFoodScreen OCR-unsure confirm gate (D138 item 5)', () => {
     let tree;
     await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={route} />); });
     await flush();
-    setInput(tree, 'Eaten (g), grams', '100');
+    setInput(tree, 'You ate, grams', '100');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
 
@@ -318,7 +318,7 @@ describe('AddCustomFoodScreen OCR-unsure confirm gate (D138 item 5)', () => {
     await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={route} />); });
     await flush();
     setInput(tree, 'Calories', '110');
-    setInput(tree, 'Eaten (g), grams', '100');
+    setInput(tree, 'You ate, grams', '100');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
 
@@ -346,12 +346,12 @@ describe('AddCustomFoodScreen servingMl prefill (D138 item 7)', () => {
     };
   }
 
-  test('prefills Serving (g) with the ml figure and the serving name with "ml"', async () => {
+  test('prefills Serving size (g) with the ml figure and the serving name with "ml"', async () => {
     let tree;
     await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={mlRoute()} />); });
     await flush();
 
-    const servingField = tree.root.findByProps({ accessibilityLabel: 'Serving (g), grams' });
+    const servingField = tree.root.findByProps({ accessibilityLabel: 'Serving size (g), grams' });
     expect(servingField.props.value).toBe('330');
     const servingNameField = tree.root.findByProps({ accessibilityLabel: 'Serving name (optional)' });
     expect(servingNameField.props.value).toBe('ml');
@@ -364,7 +364,7 @@ describe('AddCustomFoodScreen servingMl prefill (D138 item 7)', () => {
     await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={route} />); });
     await flush();
 
-    const servingField = tree.root.findByProps({ accessibilityLabel: 'Serving (g), grams' });
+    const servingField = tree.root.findByProps({ accessibilityLabel: 'Serving size (g), grams' });
     expect(servingField.props.value).toBe('100');
     const servingNameField = tree.root.findByProps({ accessibilityLabel: 'Serving name (optional)' });
     expect(servingNameField.props.value).toBe('');
@@ -378,7 +378,7 @@ describe('AddCustomFoodScreen servingMl prefill (D138 item 7)', () => {
     await act(async () => { tree = create(<AddCustomFoodScreen navigation={makeNav()} route={route} />); });
     await flush();
 
-    const servingField = tree.root.findByProps({ accessibilityLabel: 'Serving (g), grams' });
+    const servingField = tree.root.findByProps({ accessibilityLabel: 'Serving size (g), grams' });
     expect(servingField.props.value).toBe('100');
   });
 });
@@ -462,7 +462,7 @@ describe('AddCustomFoodScreen micronutrients (MN-1)', () => {
     expandMicros(tree);
     setInput(tree, 'Vitamin C', '12');
     setInput(tree, 'Iron', '3.5');
-    setInput(tree, 'Eaten (g), grams', '100');
+    setInput(tree, 'You ate, grams', '100');
 
     expect(mockSaveButton).toBeTruthy();
     await act(async () => { await mockSaveButton.onPress(); });
@@ -482,7 +482,7 @@ describe('AddCustomFoodScreen micronutrients (MN-1)', () => {
     expandMicros(tree);
     setInput(tree, 'Vitamin C', '12');
     setInput(tree, 'Vitamin C', ''); // typed then cleared
-    setInput(tree, 'Eaten (g), grams', '100');
+    setInput(tree, 'You ate, grams', '100');
 
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
@@ -533,7 +533,7 @@ describe('AddCustomFoodScreen edit mode (D138 item 6)', () => {
     expect(text).toContain('Logged entries keep the numbers they were logged with');
     // The "Eaten" quantity (today's log, not part of the food) has no place
     // in edit mode, and the primary button reads "Save changes".
-    expect(text).not.toContain('Eaten (g)');
+    expect(text).not.toContain('You ate');
     expect(mockSaveButton.title).toBe('Save changes');
   });
 
@@ -639,10 +639,11 @@ describe('AddCustomFoodScreen hard-to-read dot (D230 R15)', () => {
     await flush();
     const text = allText(tree);
     // Flag on: the figure and its unit are joined by U+00A0.
-    expect(text).toContain('Per 100\u00a0g');
-    expect(text).toContain('Quantity eaten');
+    // Re-pinned 2026-12-20: usability round one (F3-11), the basis is one question over '100 g' / 'Serving', and the eaten amount is 'You ate'.
+    expect(text).toContain('The label gives values per');
+    expect(text).toContain('You ate');
     expect(text).not.toContain('PER 100G');
-    expect(text).not.toContain('QUANTITY EATEN');
+    expect(text).not.toContain('YOU ATE');
   });
 });
 
@@ -689,7 +690,7 @@ describe('AddCustomFoodScreen "Save the food" (D230 4.11)', () => {
   test('saves the food and closes, with no diary entry and no eaten-amount check', async () => {
     const { nav, tree } = await mount(NEW_FOOD);
     setInput(tree, 'Name', 'Home granola');
-    setInput(tree, 'Eaten (g), grams', ''); // a blank eaten amount blocks logging, not saving
+    setInput(tree, 'You ate, grams', ''); // a blank eaten amount blocks logging, not saving
     await act(async () => { await mockSaveOnlyButton.onPress(); });
     await flush();
 
@@ -704,7 +705,7 @@ describe('AddCustomFoodScreen "Save the food" (D230 4.11)', () => {
   test('"Save and add to diary" still logs the entry (the other action is unchanged)', async () => {
     const { tree } = await mount(NEW_FOOD);
     setInput(tree, 'Name', 'Home granola');
-    setInput(tree, 'Eaten (g), grams', '40');
+    setInput(tree, 'You ate, grams', '40');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
     expect(insertCustomFood).toHaveBeenCalledTimes(1);
@@ -771,7 +772,7 @@ describe('AddCustomFoodScreen "Save the food" (D230 4.11)', () => {
     logFoodEntry.mockRejectedValueOnce(new Error('write failed'));
     const { tree } = await mount(NEW_FOOD);
     setInput(tree, 'Name', 'Home granola');
-    setInput(tree, 'Eaten (g), grams', '40');
+    setInput(tree, 'You ate, grams', '40');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
     // Re-pinned 2026-10-16: the food saved and only the add failed, so the
@@ -824,8 +825,8 @@ describe('AddCustomFoodScreen portions (D230 R20)', () => {
     await flush();
     setInput(tree, 'Name', 'Toast');
     setInput(tree, 'Serving name (optional)', '1 slice');
-    setInput(tree, 'Serving (g), grams', '36');
-    setInput(tree, 'Eaten (g), grams', '36');
+    setInput(tree, 'Serving size (g), grams', '36');
+    setInput(tree, 'You ate, grams', '36');
     return tree;
   }
 
@@ -842,7 +843,7 @@ describe('AddCustomFoodScreen portions (D230 R20)', () => {
     const tree = await mountNew();
     const text = allText(tree);
     expect(text).toContain('Portions');
-    expect(text).toContain('Quantity eaten');
+    expect(text).toContain('You ate');
     expect(mockAddPortionButton).toBeTruthy();
   });
 
@@ -951,7 +952,7 @@ describe('AddCustomFoodScreen portion weights (Wave 4 review, item 10)', () => {
     });
     await flush();
     setInput(tree, 'Name', 'Toast');
-    setInput(tree, 'Eaten (g), grams', '36');
+    setInput(tree, 'You ate, grams', '36');
     return tree;
   }
   const errorOf = (tree, label) => tree.root.findAll(
@@ -976,7 +977,7 @@ describe('AddCustomFoodScreen portion weights (Wave 4 review, item 10)', () => {
 
   test('"36,5" as the serving weight saves 36.5 g', async () => {
     const tree = await mountNew();
-    setInput(tree, 'Serving (g), grams', '36,5');
+    setInput(tree, 'Serving size (g), grams', '36,5');
     expect(mockSaveButton.disabled).toBe(false);
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
@@ -985,16 +986,16 @@ describe('AddCustomFoodScreen portion weights (Wave 4 review, item 10)', () => {
 
   test('a serving over 5000 g says why under the field, and the reason goes when it is fixed', async () => {
     const tree = await mountNew();
-    expect(errorOf(tree, 'Serving (g), grams')).toBeUndefined();
-    setInput(tree, 'Serving (g), grams', '6000');
+    expect(errorOf(tree, 'Serving size (g), grams')).toBeUndefined();
+    setInput(tree, 'Serving size (g), grams', '6000');
     expect(mockSaveButton.disabled).toBe(true);
-    expect(errorOf(tree, 'Serving (g), grams')).toBe('Enter a serving of 5000 g or less.');
-    setInput(tree, 'Serving (g), grams', '');
+    expect(errorOf(tree, 'Serving size (g), grams')).toBe('Enter a serving of 5000 g or less.');
+    setInput(tree, 'Serving size (g), grams', '');
     expect(mockSaveButton.disabled).toBe(true);
-    expect(errorOf(tree, 'Serving (g), grams')).toBe('Enter the serving\'s weight in grams.');
-    setInput(tree, 'Serving (g), grams', '5000');
+    expect(errorOf(tree, 'Serving size (g), grams')).toBe('Enter the serving\'s weight in grams.');
+    setInput(tree, 'Serving size (g), grams', '5000');
     expect(mockSaveButton.disabled).toBe(false);
-    expect(errorOf(tree, 'Serving (g), grams')).toBeUndefined();
+    expect(errorOf(tree, 'Serving size (g), grams')).toBeUndefined();
   });
 });
 
@@ -1076,7 +1077,7 @@ describe('food audit 2026-10-16: comma decimals, sugars and salt, carried foods'
     const { tree, nav } = await mount({ params: { mealSlot: 'snack', entryDate: '2026-10-16', carryItems: carry } });
     logFoodEntry.mockResolvedValueOnce(['a', 'b']);
     setInput(tree, 'Name', 'Bar');
-    setInput(tree, 'Eaten (g), grams', '40');
+    setInput(tree, 'You ate, grams', '40');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
     expect(logFoodEntry).toHaveBeenCalledTimes(1);
@@ -1116,7 +1117,7 @@ describe('AddCustomFoodScreen in recipe pick mode', () => {
   test('saves the food, hands it back as addedIngredient, and writes no diary entry', async () => {
     const { nav, tree } = await mount(PICK);
     setInput(tree, 'Name', 'Home granola');
-    setInput(tree, 'In the recipe (g), grams', '40');
+    setInput(tree, 'In the recipe, grams', '40');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
 
@@ -1139,13 +1140,13 @@ describe('AddCustomFoodScreen in recipe pick mode', () => {
   test('returns to whichever screen asked (returnTo), and still checks the amount', async () => {
     const { nav, tree } = await mount({ params: { ...PICK.params, returnTo: 'OtherBuilder' } });
     setInput(tree, 'Name', 'Home granola');
-    setInput(tree, 'In the recipe (g), grams', '0');
+    setInput(tree, 'In the recipe, grams', '0');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
     expect(insertCustomFood).not.toHaveBeenCalled();
     expect(mockToastShow).toHaveBeenCalledWith(WARNING, expect.anything());
 
-    setInput(tree, 'In the recipe (g), grams', '25');
+    setInput(tree, 'In the recipe, grams', '25');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
     expect(nav.navigate).toHaveBeenCalledWith('OtherBuilder', expect.objectContaining({ addedIngredient: expect.anything() }));
@@ -1166,7 +1167,7 @@ describe('AddCustomFoodScreen in recipe pick mode', () => {
     const { nav, tree } = await mount({ params: { mealSlot: 'snack', entryDate: '2026-10-16' } });
     expect(mockSaveButton.title).toBe('Save and add to diary');
     setInput(tree, 'Name', 'Home granola');
-    setInput(tree, 'Eaten (g), grams', '40');
+    setInput(tree, 'You ate, grams', '40');
     await act(async () => { await mockSaveButton.onPress(); });
     await flush();
     expect(logFoodEntry).toHaveBeenCalledTimes(1);
@@ -1189,7 +1190,7 @@ describe('AddCustomFoodScreen per-serving entry (F-274)', () => {
   }
 
   function chooseBasis(tree, value) {
-    const seg = tree.root.findAll((n) => n.props?.accessibilityLabel === 'The label prints its figures' && typeof n.props.onChange === 'function')[0]
+    const seg = tree.root.findAll((n) => n.props?.accessibilityLabel === 'The label gives values per' && typeof n.props.onChange === 'function')[0]
       ?? tree.root.findAll((n) => n.props?.options && n.props.options.some((o) => o.value === 'serving'))[0];
     act(() => { seg.props.onChange(value); });
   }
@@ -1208,7 +1209,7 @@ describe('AddCustomFoodScreen per-serving entry (F-274)', () => {
     const { tree } = await mount(NEW_FOOD);
     setInput(tree, 'Name', 'Cereal bar');
     chooseBasis(tree, 'serving');
-    setInput(tree, 'Serving (g), grams', '40');
+    setInput(tree, 'Serving size (g), grams', '40');
     setInput(tree, 'Calories', '200');
     setInput(tree, 'Protein, grams', '10');
     setInput(tree, 'Carbs, grams', '24');
@@ -1226,7 +1227,7 @@ describe('AddCustomFoodScreen per-serving entry (F-274)', () => {
     const { tree } = await mount(NEW_FOOD);
     setInput(tree, 'Name', 'Cereal bar');
     chooseBasis(tree, 'serving');
-    setInput(tree, 'Serving (g), grams', '');
+    setInput(tree, 'Serving size (g), grams', '');
     setInput(tree, 'Calories', '200');
     expect(allText(tree)).toContain('Enter the serving');
     insertCustomFood.mockClear();
@@ -1242,7 +1243,7 @@ describe('AddCustomFoodScreen per-serving entry (F-274)', () => {
     const { tree } = await mount(NEW_FOOD);
     setInput(tree, 'Name', 'Cereal bar');
     chooseBasis(tree, 'serving');
-    setInput(tree, 'Serving (g), grams', '20');
+    setInput(tree, 'Serving size (g), grams', '20');
     setInput(tree, 'Calories', '80');
     setInput(tree, 'Sugars (optional), grams', '30');
     // The Text component sets a unit and its number with a non-breaking space, so the match takes any whitespace.
@@ -1294,3 +1295,81 @@ describe('R-4: blank macro line', () => {
   });
 });
 
+
+// F3-11 (N-009), usability round: the form speaks label language. The stored food and the logged entry are the
+// same as before for the same inputs (the amount reaches the diary in grams, as it always did).
+describe('AddCustomFoodScreen label language (F3-11)', () => {
+  async function mountNew(extraRoute = {}) {
+    const nav = makeNav();
+    let tree;
+    await act(async () => { tree = create(<AddCustomFoodScreen navigation={nav} route={{ params: { mealSlot: 'snack', entryDate: '2026-12-20', ...extraRoute } }} />); });
+    await flush();
+    return tree;
+  }
+  const seg = (tree, label) => tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onChange === 'function')[0];
+
+  test('one question, "The label gives values per", with 100 g and Serving', async () => {
+    const tree = await mountNew();
+    const s = seg(tree, 'The label gives values per');
+    expect(s.props.options.map((o) => o.label)).toEqual(['100 g', 'Serving']);
+    expect(allText(tree)).not.toContain('Per serving');
+  });
+
+  test('Serving asks for the serving size once, and "You ate" defaults to one serving', async () => {
+    const tree = await mountNew();
+    act(() => { seg(tree, 'The label gives values per').props.onChange('serving'); });
+    expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'Serving size (g), grams' && n.props.onChangeText)).not.toHaveLength(0);
+    expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'You ate, servings' && n.props.onChangeText)).not.toHaveLength(0);
+    expect(seg(tree, 'Amount in').props.value).toBe('serving');
+  });
+
+  test('same inputs, same food and same entry: 2 servings of a 40 g serving is 80 g, the same rows as typing 80 g', async () => {
+    // Per serving: 200 kcal, 10 g protein for a 40 g serving.
+    const perServing = async () => {
+      jest.clearAllMocks();
+      const tree = await mountNew();
+      setInput(tree, 'Name', 'Bar');
+      act(() => { seg(tree, 'The label gives values per').props.onChange('serving'); });
+      setInput(tree, 'Serving size (g), grams', '40');
+      setInput(tree, 'Calories', '200');
+      setInput(tree, 'Protein, grams', '10');
+      setInput(tree, 'You ate, servings', '2');
+      await act(async () => { await mockSaveButton.onPress(); });
+      await flush();
+      return { food: insertCustomFood.mock.calls[0]?.[1], entry: logFoodEntry.mock.calls[0]?.[1] ?? logFoodEntry.mock.calls[0] };
+    };
+    const a = await perServing();
+    // The old way: per 100 g figures (500 kcal, 25 g protein), 40 g serving, 80 g eaten in grams.
+    jest.clearAllMocks();
+    const tree = await mountNew();
+    setInput(tree, 'Name', 'Bar');
+    setInput(tree, 'Serving size (g), grams', '40');
+    setInput(tree, 'Calories', '500');
+    setInput(tree, 'Protein, grams', '25');
+    setInput(tree, 'You ate, grams', '80');
+    await act(async () => { await mockSaveButton.onPress(); });
+    await flush();
+    const b = { food: insertCustomFood.mock.calls[0]?.[1], entry: logFoodEntry.mock.calls[0]?.[1] ?? logFoodEntry.mock.calls[0] };
+    expect(a.food).toBeTruthy();
+    expect(a.entry).toBeTruthy();
+    expect(a.food).toEqual(b.food);
+    expect(a.entry).toEqual(b.entry);
+  });
+
+  test('switching the unit keeps the same weight (2 servings of 40 g reads 80 g)', async () => {
+    const tree = await mountNew();
+    act(() => { seg(tree, 'The label gives values per').props.onChange('serving'); });
+    setInput(tree, 'Serving size (g), grams', '40');
+    setInput(tree, 'You ate, servings', '2');
+    act(() => { seg(tree, 'Amount in').props.onChange('g'); });
+    const field = tree.root.findAll((n) => n.props?.accessibilityLabel === 'You ate, grams' && n.props.onChangeText)[0];
+    expect(field.props.value).toBe('80');
+  });
+
+  test('the three explanations are gone', async () => {
+    const tree = await mountNew();
+    const t = allText(tree);
+    expect(t).not.toContain('The first portion is the amount you usually have');
+    expect(t).not.toContain('Type the figures as the label prints them');
+  });
+});

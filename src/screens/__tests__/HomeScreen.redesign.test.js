@@ -892,7 +892,8 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
       useAppStore.setState(PRO_USER);
       trainingFixture({ getNutritionTargets: async () => TARGETS, getRollupForDay: async () => ({ kcal_total: 1250 }), getOpenEdPatternFlag: async () => flag });
       const { tree } = await mountHome({});
-      expect({ flag, row: rowText(foodRow(tree)) }).toEqual({ flag, row: flag ? 'Nutrition|Open your food diary|Log food' : 'Nutrition|1,150 kcal remaining|Log food' });
+      // Re-pinned 2026-12-20: usability round two (F3-12). The line names the protein still to eat as well.
+      expect({ flag, row: rowText(foodRow(tree)) }).toEqual({ flag, row: flag ? 'Nutrition|Open your food diary|Log food' : 'Nutrition|1,150 kcal and 180 g protein left|Log food' });
       TestRenderer.act(() => { tree.unmount(); });
       currentTree = null;
       restoreFixture();

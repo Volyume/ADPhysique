@@ -28,6 +28,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Button from './Button';
 import BottomSheet from './BottomSheet';
 import TextField from './TextField';
+import Stepper from './Stepper';
+import SegmentedControl from './SegmentedControl';
 import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
@@ -92,6 +94,9 @@ export default function TodayStrip({
   const [weightInputSt, setWeightInputSt] = useState('');
   const [weightInputStLbs, setWeightInputStLbs] = useState('');
   const [editing, setEditing] = useState(false);
+  // F3-1 (N-019, 2026-12-20): 0 = today, -1 = yesterday. The sheet's one quiet date control; a save on
+  // "Yesterday" goes through the same weigh-in write with that day's time, and nothing else changes.
+  const [dayOffset, setDayOffset] = useState(0);
   const poundsRef = useRef(null);
   // F-094: a stone and pounds weigh-in is one flow. Two digits of stone (the
   // reading is never over 99) move the cursor to the pounds field, so the
@@ -148,7 +153,9 @@ export default function TodayStrip({
       return;
     }
     const commit = () => {
-      onLogWeight?.(kg);
+      if (dayOffset === -1) onLogWeight?.(kg, { dayOffset: -1 });
+      else onLogWeight?.(kg);
+      setDayOffset(0);
       setWeightInput('');
       setWeightInputSt('');
       setWeightInputStLbs('');
@@ -169,15 +176,30 @@ export default function TodayStrip({
       return;
     }
     commit();
-  }, [bwu, weightInput, weightInputSt, weightInputStLbs, onLogWeight, lastWeighInKg, withholdFigures]);
+  }, [bwu, weightInput, weightInputSt, weightInputStLbs, onLogWeight, lastWeighInKg, withholdFigures, dayOffset]);
 
   const startEdit = useCallback(() => setEditing(true), []);
   const cancelEdit = useCallback(() => {
+    setDayOffset(0);
     setWeightInput('');
     setWeightInputSt('');
     setWeightInputStLbs('');
     setEditing(false);
   }, []);
+
+  // F3-1: moving to the other day drops today's own reading from the box (it is not that day's weight).
+  const onDayChange = (next) => {
+    setDayOffset(next);
+    if (todayWeight != null) { setWeightInput(''); setWeightInputSt(''); setWeightInputStLbs(''); }
+  };
+  // F3-1: -0.1 / +0.1 in the person's unit. Never under the withhold (there is no figure to step from),
+  // and a no-op while the box is empty. Stones keep their two fields and the auto-advance.
+  const stepDraft = (next) => {
+    if (!hasDraft) return;
+    setWeightInput(String(Math.round(next * 10) / 10));
+  };
+  const draftNumber = Number(String(weightInput).replace(',', '.'));
+  const showStepper = bwu !== 'st' && !withholdFigures;
 
   function renderWeightInputRow() {
     return (
@@ -196,6 +218,8 @@ export default function TodayStrip({
               placeholderTextColor={t.colors.textMuted}
               keyboardType="number-pad"
               maxLength={2}
+              autoFocus
+              selectTextOnFocus
             />
             <TextField
               accessibilityLabel="Morning weight remaining pounds"
@@ -213,18 +237,38 @@ export default function TodayStrip({
           </View>
         ) : (
           <View style={styles.kgField}>
-            <TextField
-              accessibilityLabel={`Morning weight in ${unitLabel(bwu)}`}
-              containerStyle={styles.weightFieldContainer}
-              fieldStyle={styles.weightField}
-              inputStyle={styles.weightInput}
-              value={weightInput}
-              onChangeText={setWeightInput}
-              placeholder={unitLabel(bwu)}
-              placeholderTextColor={t.colors.textMuted}
-              keyboardType="decimal-pad"
-              trailing={<DesignText role="detail" muted style={styles.unitInside}>{unitLabel(bwu)}</DesignText>}
-            />
+            {(() => {
+              const field = (
+                <TextField
+                  accessibilityLabel={`Morning weight in ${unitLabel(bwu)}`}
+                  containerStyle={styles.weightFieldContainer}
+                  fieldStyle={styles.weightField}
+                  inputStyle={styles.weightInput}
+                  value={weightInput}
+                  onChangeText={setWeightInput}
+                  placeholder={unitLabel(bwu)}
+                  placeholderTextColor={t.colors.textMuted}
+                  keyboardType="decimal-pad"
+                  autoFocus
+                  selectTextOnFocus
+                  trailing={<DesignText role="detail" muted style={styles.unitInside}>{unitLabel(bwu)}</DesignText>}
+                />
+              );
+              return showStepper ? (
+                <Stepper
+                  value={Number.isFinite(draftNumber) ? draftNumber : 0}
+                  onChange={stepDraft}
+                  min={1}
+                  max={999}
+                  step={0.1}
+                  label="weight"
+                  decreaseLabel={`Decrease weight by 0.1 ${unitLabel(bwu)}`}
+                  increaseLabel={`Increase weight by 0.1 ${unitLabel(bwu)}`}
+                  centre={field}
+                  style={styles.stepperRow}
+                />
+              ) : field;
+            })()}
           </View>
         )}
       </View>
@@ -308,7 +352,13 @@ export default function TodayStrip({
     <BottomSheet visible={editing} onClose={cancelEdit} keyboardAvoiding accessibilityLabel="Morning weight">
       <View style={styles.designEdit} testID="today-weight-sheet">
         <DesignText role="sheetTitle" accessibilityRole="header">Morning weight</DesignText>
-        <DesignText role="sub" muted>Log today's weight.</DesignText>
+        <DesignText role="sub" muted>{dayOffset === -1 ? "Log yesterday's weight." : "Log today's weight."}</DesignText>
+        <SegmentedControl
+          options={[{ label: 'Today', value: 0 }, { label: 'Yesterday', value: -1 }]}
+          value={dayOffset}
+          onChange={onDayChange}
+          accessibilityLabel="Day of this weigh-in"
+        />
         {/* Design audit r8 V-005: the entry has a visible field label. */}
         <DesignText role="label">Weight</DesignText>
         {renderWeightInputRow()}
@@ -474,6 +524,7 @@ const styles = StyleSheet.create({
   // bordered TextField box, and baseline resolves to the input's text baseline
   // (below the box's optical centre), leaving the unit floating low. Matches
   // the sibling stFields row and HeightFeetInchesField's box+unit pairing.
+  stepperRow: { flex: 1 },
   kgField: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flex: 1 },
   weightFieldContainer: {
     flex: 1,

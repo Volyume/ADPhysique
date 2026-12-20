@@ -411,3 +411,76 @@ describe('TodayStrip prefill of the last weight under the safety state (D228 ite
     expect(SOURCE).toMatch(/const own = withholdFigures \? null : todayWeight;\s+setDraftFromKg\(own \|\| \(prefillLastWeight \? lastWeightKg : null\)\);/);
   });
 });
+
+// F3-1 (N-018, N-019), usability round: the morning weigh-in in one motion.
+describe('F3-1 weigh-in sheet: number pad up, replace on type, step, and a day', () => {
+  const open = async (props) => {
+    const tree = await render({ todayWeight: null, lastWeightKg: 82.4, lastWeighInKg: 82.4, ...props });
+    act(() => findByLabel(tree, 'Log morning weight').props.onPress());
+    return tree;
+  };
+
+  test('the box is focused on open, selects its prefill, and uses the decimal pad', async () => {
+    const tree = await open({});
+    const box = kgBox(tree);
+    expect(box.props.autoFocus).toBe(true);
+    expect(box.props.selectTextOnFocus).toBe(true);
+    expect(box.props.keyboardType).toBe('decimal-pad');
+    expect(box.props.value).toBe('82.4');
+  });
+
+  test('the stone box is the one focused for stones and pounds', async () => {
+    const tree = await open({ bwu: 'st' });
+    const stone = tree.root.findAll((n) => n.props.accessibilityLabel === 'Morning weight in stones' && typeof n.props.onChangeText === 'function')[0];
+    expect(stone.props.autoFocus).toBe(true);
+    expect(stone.props.selectTextOnFocus).toBe(true);
+    expect(findByLabel(tree, 'Increase weight by 0.1 st')).toBeFalsy();
+    expect(tree.root.findAll((n) => String(n.props.accessibilityLabel || '').startsWith('Increase weight')).length).toBe(0);
+  });
+
+  test('the reminder path (openWeightSignal) lands in the same focused, prefilled state', async () => {
+    const tree = await render({ todayWeight: null, lastWeightKg: 82.4, openWeightSignal: 12345 });
+    expect(kgBox(tree).props.autoFocus).toBe(true);
+    expect(kgBox(tree).props.value).toBe('82.4');
+  });
+
+  test('the stepper steps 0.1 down and up and saves the stepped figure', async () => {
+    const onLogWeight = jest.fn();
+    const tree = await open({ onLogWeight });
+    act(() => findByLabel(tree, 'Increase weight by 0.1 kg').props.onPress());
+    expect(kgBox(tree).props.value).toBe('82.5');
+    act(() => findByLabel(tree, 'Decrease weight by 0.1 kg').props.onPress());
+    act(() => findByLabel(tree, 'Decrease weight by 0.1 kg').props.onPress());
+    expect(kgBox(tree).props.value).toBe('82.3');
+    act(() => findByLabel(tree, 'Save weight').props.onPress());
+    expect(onLogWeight).toHaveBeenCalledWith(82.3);
+  });
+
+  test('under the withhold: no prefill, no stepper', async () => {
+    const tree = await open({ withholdFigures: true, prefillLastWeight: false });
+    expect(kgBox(tree).props.value).toBe('');
+    expect(tree.root.findAll((n) => String(n.props.accessibilityLabel || '').startsWith('Increase weight')).length).toBe(0);
+  });
+
+  test('Today is the default day and writes as before; Yesterday passes the day offset', async () => {
+    const onLogWeight = jest.fn();
+    const tree = await open({ onLogWeight });
+    act(() => findByLabel(tree, 'Save weight').props.onPress());
+    expect(onLogWeight).toHaveBeenLastCalledWith(82.4);
+    act(() => findByLabel(tree, 'Log morning weight').props.onPress());
+    const chips = tree.root.findAll((n) => n.props.accessibilityLabel === 'Day of this weigh-in');
+    expect(chips.length).toBeGreaterThan(0);
+    const seg = tree.root.findAll((n) => n.props.options && n.props.accessibilityLabel === 'Day of this weigh-in')[0];
+    act(() => seg.props.onChange(-1));
+    expect(json(tree)).toContain("Log yesterday's weight.");
+    act(() => findByLabel(tree, 'Save weight').props.onPress());
+    expect(onLogWeight).toHaveBeenLastCalledWith(82.4, { dayOffset: -1 });
+  });
+
+  test('Home writes a Yesterday weigh-in at the previous local day and leaves today alone (source)', () => {
+    const home = fs.readFileSync(path.join(__dirname, '..', '..', 'screens', 'HomeScreen.js'), 'utf8');
+    expect(home).toMatch(/opts\?\.dayOffset === -1/);
+    expect(home).toMatch(/if \(!forYesterday\) setTodayWeight\(weightKg\)/);
+    expect(home).toMatch(/logMorningWeight\(user\.id, \{ weightKg, loggedAt \}\)/);
+  });
+});

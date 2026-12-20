@@ -138,7 +138,9 @@ export function bareWordPresses(src) {
 }
 
 // The icon-only controls the kit permits: close X, back chevron, previous and next chevrons, clear search.
-const J4_ALLOWED = /\b(close|dismiss|cancel|no thanks|back|previous|next|clear (search|the search)|clear search)\b/i;
+// Lead ruling 2026-12-20 (register D237): the three-dot overflow that opens a kit PeekMenu joins the list, found by its
+// spoken name "More actions". It is the one glyph for "more" where a word would crowd a row's own action.
+const J4_ALLOWED = /\b(close|dismiss|cancel|no thanks|back|previous|next|clear (search|the search)|clear search|more actions)\b/i;
 
 function nameOf(open) {
   const m = /(?:accessibilityLabel|label)=(?:"([^"]*)"|\{`([^`]*)`\}|\{'([^']*)'\})/.exec(open);

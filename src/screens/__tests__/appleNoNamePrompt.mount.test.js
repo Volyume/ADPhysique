@@ -494,3 +494,83 @@ describe('ProOnboardingScreen (Pro onboarding)', () => {
     expect(emailInputs(tree)).toHaveLength(0);
   });
 });
+
+// F3-8 (N-036, usability round, 2026-12-20): "Set your training focus" asks one thing first. The optional
+// refinements sit in one closed "Fine-tune (optional)" section. LAYOUT ONLY: the draft the step saves (the
+// wizard's own record of every answer on it) is deep-equal to what it was, untouched and with each control
+// changed inside the section. The wizard is resumed on step 7 from a seeded draft, as a process death would.
+describe('F3-8: the training-focus step keeps its optional controls in one closed section', () => {
+  const AsyncStorage = require('@react-native-async-storage/async-storage');
+  const { draftKey } = require('../../lib/proOnboardingDraft');
+  const { ARCHETYPE_OPTIONS } = require('../../lib/trainingArchetypes');
+  const Screen = () => require('../ProOnboardingScreen').default;
+  const UID = 'u-google';
+  const seed = (over = {}) => ({
+    sex: 'male', age: '30', experience: 'intermediate', daysPerWeek: 4, sessionLengthMinutes: 60,
+    trainingGoal: 'general', trainingPhase: 'lean_gain', trainingArchetype: ARCHETYPE_OPTIONS[0].value,
+    planWeakPoints: [], proteinOverride: null, ...over,
+  });
+  const wait = (ms) => TestRenderer.act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+  const press = async (tree, label) => {
+    const hit = tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+    expect(hit).toBeTruthy();
+    await TestRenderer.act(async () => { hit.props.onPress(); });
+  };
+  const open = async (answers) => {
+    const store = (AsyncStorage.default || AsyncStorage);
+    await store.clear();
+    await store.setItem(draftKey(UID), JSON.stringify({ v: 1, step: 7, answers, savedAt: Date.now() }));
+    const tree = await mount(Screen(), { user: googleUser(), proOnboardingAccountCreated: true });
+    await wait(50);
+    return tree;
+  };
+  const saved = async () => {
+    await wait(750); // the draft's own debounce
+    const store = (AsyncStorage.default || AsyncStorage);
+    return JSON.parse(await store.getItem(draftKey(UID))).answers;
+  };
+
+  test('closed: the required focus and training style are on top, the optional controls and their defaults are folded', async () => {
+    const tree = await open(seed());
+    const all = texts(tree).join(' ');
+    expect(all).toContain('Set your training focus');
+    expect(all).toContain('What are you focused on right now?');
+    expect(all).toContain('Your training style');
+    expect(labels(tree)).toContain('Fine-tune (optional)');
+    expect(all).toMatch(/Not competing, no muscles to bring up, (standard|optimised|advanced) protein/);
+    expect(labels(tree)).not.toContain('Muscles to bring up');
+    expect(labels(tree).some((l) => /^Protein target, /.test(l))).toBe(false);
+    expect(all).not.toContain('Competing in a category?');
+  });
+
+  test('untouched: the saved answers are exactly the seeded ones plus the wizard defaults, and opening the section changes nothing', async () => {
+    const tree = await open(seed());
+    const before = await saved();
+    expect(before).toMatchObject(seed());
+    await press(tree, 'Fine-tune (optional)');
+    expect(texts(tree).join(' ')).toContain('Competing in a category?');
+    expect(labels(tree).some((l) => /^Protein target, /.test(l))).toBe(true);
+    expect(await saved()).toEqual(before);
+  });
+
+  test('protein changed inside the section: the saved answers differ from the untouched ones in that one key only', async () => {
+    const tree = await open(seed());
+    const before = await saved();
+    await press(tree, 'Fine-tune (optional)');
+    const head = tree.root.findAll((n) => /^Protein target, /.test(n.props?.accessibilityLabel || '') && typeof n.props.onPress === 'function')[0];
+    await TestRenderer.act(async () => { head.props.onPress(); });
+    const adv = tree.root.findAll((n) => /^Advanced, /.test(n.props?.accessibilityLabel || '') && typeof n.props.onPress === 'function')[0];
+    await TestRenderer.act(async () => { adv.props.onPress(); });
+    expect(await saved()).toEqual({ ...before, proteinOverride: 'advanced' });
+  });
+
+  test('a muscle to bring up, chosen inside the section, changes that one answer only; the style question is gone for a category', async () => {
+    const tree = await open(seed({ trainingGoal: 'bikini', trainingArchetype: null }));
+    const before = await saved();
+    expect(texts(tree).join(' ')).not.toContain('Your training style');
+    expect(texts(tree).join(' ')).toContain('Competing in Bikini');
+    await press(tree, 'Fine-tune (optional)');
+    await press(tree, 'Glutes');
+    expect(await saved()).toEqual({ ...before, planWeakPoints: ['Glutes'] });
+  });
+});

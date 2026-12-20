@@ -160,7 +160,7 @@ describe('reviewDateLabel and the status block', () => {
     // LOC-1118 (R173, R232): one short line each, the long frame sentences are not restored.
     expect(YOUR_WEEK_ROW_SUB).toBe('Training, eating and weigh-ins in one place.');
     expect(TARGETS_ROW_SUB).toBe('Calories, protein, carbs and fat.');
-    expect(GOAL_LOCK_ROW_SUB).toBe('The limit for cutting goals.');
+    expect(GOAL_LOCK_ROW_SUB).toBe('Holds your calories if a cut gets too fast.');
     expect(WELLBEING_ROW_SUB).toBe('Update your answers.');
     for (const t of [YOUR_WEEK_ROW_SUB, TARGETS_ROW_SUB, GOAL_LOCK_ROW_SUB, WELLBEING_ROW_SUB]) expect(t.length).toBeLessThanOrEqual(50);
     expect(COACHING_HISTORY_TITLE).toBe('Coaching history');

@@ -198,7 +198,7 @@ const ERROR_SENTENCES = {
 
 const OTHER_SENTENCES = {
   'src/components/food/SourceChip.js': ['Food Facts', 'CoFID', 'USDA', 'From a label', 'Yours', 'Volyume', 'Recipe'],
-  'src/screens/AddCustomFoodScreen.js': ['Per 100 g', 'Quantity eaten', 'Serving', 'Save the food', 'Hard to read. Check this value.', 'hard to read', 'Food saved. You can add it to your diary any time.'],
+  'src/screens/AddCustomFoodScreen.js': ['The label gives values per', 'You ate', 'Serving', 'Save the food', 'Hard to read. Check this value.', 'hard to read', 'Food saved. You can add it to your diary any time.'],
   'src/screens/ScanLabelScreen.js': ['Scan the label', 'The full food library could not be checked'],
   'src/screens/ScanBarcodeScreen.js': ['Scan barcode'],
   // RE-POINTED (D230 lane 3B, R12): "Add this meal" was the old confirmation

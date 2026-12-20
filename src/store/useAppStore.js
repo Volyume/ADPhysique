@@ -1558,6 +1558,22 @@ const useAppStore = create((set, get) => ({
   // nothing fired.
   sessionAdjustments: [],
 
+  // F3-3 (N-021, 2026-12-20): the weekly check-in's answers while it is part-way, keyed by the week's start (epoch
+  // ms as a string). MEMORY ONLY: this slice is never written to AsyncStorage or any other store (the answers are
+  // health data; the encrypted database stays the only persistent copy). Restored silently when the screen opens
+  // again in the same app session; cleared on submit and on sign-out.
+  checkInDrafts: {},
+  setCheckInDraft: (weekStartMs, answers) => {
+    set((s) => ({ checkInDrafts: { ...s.checkInDrafts, [String(weekStartMs)]: answers } }));
+  },
+  clearCheckInDraft: (weekStartMs) => {
+    set((s) => {
+      const next = { ...s.checkInDrafts };
+      delete next[String(weekStartMs)];
+      return { checkInDrafts: next };
+    });
+  },
+
   // COMP-015: set by HomeScreen after computeAndLogSessionAdjustments resolves.
   // Persisted into the active-workout snapshot so a crash restore does not
   // recompute (and re-log) the adjustments.
@@ -2729,6 +2745,14 @@ useAppStore.subscribe((state, prev) => {
 useAppStore.subscribe((state) => {
   const want = state.userProfile ? gymUnitFor(state.userProfile.gymUnits) : gymUnitFor(state.gymUnits);
   if (state.gymUnits !== want || state.units !== want) useAppStore.setState({ gymUnits: want, units: want });
+});
+
+// F3-3: a half-answered weekly check-in never outlives the account. Like the
+// consent reset above, this is a subscription, not a line in the pinned
+// sign-out wipe: when the signed-in account changes, the drafts go.
+useAppStore.subscribe((state, prev) => {
+  if ((prev?.user?.id ?? null) === (state?.user?.id ?? null)) return;
+  if (state.checkInDrafts && Object.keys(state.checkInDrafts).length) useAppStore.setState({ checkInDrafts: {} });
 });
 
 export default useAppStore;

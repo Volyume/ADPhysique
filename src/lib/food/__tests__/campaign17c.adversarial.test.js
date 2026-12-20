@@ -222,7 +222,8 @@ describe('WORK 2: repeat logging and serving confirmation contracts', () => {
     // copyEntriesToDate, handed the day in view (it used to build the payload
     // inline with `entryDate: selectedDate`; that string now survives only in
     // the usual chip's write, so it no longer pins the copy).
-    expect(diary).toMatch(/copyEntriesToDate\(userId, srcEntries, selectedDate\)/);
+    // Re-pinned 2026-12-20: usability round two (F2-1). The copy writes the de-duplicated rows of the requested day.
+    expect(diary).toMatch(/copyEntriesToDate\(userId, fresh, selectedDate\)/);
   });
 
   test('repeated barcode identity is canonicalised before serving memory sees it', () => {

@@ -23,6 +23,7 @@ import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
 
+jest.mock('../../navigation/navigateCrossTab', () => ({ navigateCrossTab: jest.fn() }));
 jest.mock('../../components/SettingsPrimitives', () => {
   const React = require('react');
   const { View, Text, Pressable } = require('react-native');
@@ -176,9 +177,54 @@ describe('searchSettings, the index behind the field', () => {
     const nav = expandSharedScreens(read('navigation/RootNavigator.js'));
     const start = nav.indexOf('function ProfileStack(');
     const stack = nav.slice(start, nav.indexOf('\nfunction ', start + 1));
-    for (const e of SETTINGS_SEARCH_INDEX) {
+    for (const e of SETTINGS_SEARCH_INDEX.filter((x) => !x.tab)) {
       expect(stack).toMatch(new RegExp(`<Stack\\.Screen name="${e.route}"`));
     }
+  });
+
+  // F3-6 (N-029, 2026-12-20): the everyday words find their page, and each result goes somewhere real.
+  test.each([
+    ['calorie target', 'NutritionTargets'],
+    ['protein target', 'NutritionTargets'],
+    ['macros', 'NutritionTargets'],
+    ['meals per day', 'Diary'],
+    ['meal names', 'Diary'],
+    ['dark mode', 'SettingsDisplay'],
+    ['light mode', 'SettingsDisplay'],
+    ['theme', 'SettingsDisplay'],
+    ['appearance', 'SettingsDisplay'],
+    ['water target', 'Diary'],
+    ['text size', 'SettingsDisplay'],
+  ])('F3-6: "%s" finds %s', (query, route) => {
+    expect(first(query)).toBe(route);
+  });
+
+  test('F3-6: pressing a result opens its page (Settings pages through the stack, the Diary through its tab)', () => {
+    const { navigateCrossTab } = require('../../navigation/navigateCrossTab');
+    for (const [query, label, route] of [
+      ['calorie target', 'Nutrition targets', 'NutritionTargets'],
+      ['dark mode', 'Dark or light mode', 'SettingsDisplay'],
+    ]) {
+      const { tree, navigation } = mount();
+      type(tree, query);
+      const row = tree.root.find((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function');
+      act(() => { row.props.onPress(); });
+      expect(navigation.navigate.mock.calls[0][0]).toBe(route);
+    }
+    for (const [query, label] of [['meals per day', 'Meals per day and meal names'], ['water target', 'Water target']]) {
+      const { tree, navigation } = mount();
+      type(tree, query);
+      const row = tree.root.find((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function');
+      act(() => { row.props.onPress(); });
+      expect(navigateCrossTab).toHaveBeenLastCalledWith(navigation, 'DiaryTab');
+    }
+  });
+
+  test('F3-6: the Diary really holds the two controls the entries point to, and the Diary is a tab', () => {
+    const diary = read('screens/DiaryScreen.js');
+    expect(diary).toMatch(/onMeals=\{\(\) => \{ setDiaryToolsOpen\(false\); setMealsSheetOpen\(true\)/);
+    expect(diary).toMatch(/onEditTarget=\{changeWaterTarget\}/);
+    expect(read('navigation/shellTabs.js')).toMatch(/name: 'DiaryTab'/);
   });
 });
 

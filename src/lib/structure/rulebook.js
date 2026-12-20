@@ -226,6 +226,20 @@ export const RECOVERY_HOURS = Object.freeze({
 });
 // The app warns when a session starts this soon after the previous one.
 export const MIN_HOURS_BETWEEN_SESSIONS_WARNING = 20;
+// Founder ruling 2026-12-20 (delegated to the lead in the founder's words
+// "You make the decisions in line with all others"; lead ruling = option A,
+// register D222 addendum 2026-12-20): for plans of 2 or 3 training days a
+// week the builder assumes at least one rest day between sessions, so the
+// sessions of the rotation are 48 hours or more apart and none of them
+// neighbours another for the recovery rule (C2): a muscle may be trained in
+// consecutive sessions, and the plan says "Leave at least one rest day
+// between sessions." This amends F5 for 2 to 3 day plans only. F6 still
+// holds: the rest day is assumed and told to the person, and plans of 4 or
+// more days are unchanged. The joint rules on neighbouring sessions (C9,
+// C12, C15) and exercise variety (C16) still apply at every day count.
+export const REST_DAY_ASSUMED = Object.freeze({ maxDays: 3, hoursBetweenSessions: 48 });
+/** True when a plan of this many days assumes a rest day between sessions (REST_DAY_ASSUMED). */
+export const restDayAssumed = (days) => Number.isInteger(days) && days <= REST_DAY_ASSUMED.maxDays;
 
 // ── Session limits (09 s5; R3, R4) ────────────────────────────────────────
 export const SESSION_LIMITS = Object.freeze({
@@ -449,19 +463,47 @@ const BACK = ['lats', 'upper_back'];
 const CORE = {
   upper: [['chest'], BACK], lower: [['quads'], ['hamstrings', 'glute_max']], push: [['chest']], pull: [BACK],
   legs: [['quads'], ['hamstrings']],
+  // A full-body session presses, pulls, and trains the front and back of the
+  // legs. Founder ruling 2026-12-20 (point 4: A, B and C differ where the
+  // kit allows): the first session pulls vertically and hinges or curls, the
+  // second rows and thrusts, so a 2-day week holds every muscle's exercise
+  // inside 8 exercises a session; the third rows and curls (chosen by
+  // measurement: no muscle of a beginner's week below the Push, Pull, Legs
+  // week, and two weekly exposures for 9 of the 12 trained muscles).
+  full_a: [['chest'], ['lats'], ['quads'], ['hamstrings']],
+  full_b: [['chest'], ['upper_back'], ['quads'], ['glute_max']],
+  full_c: [['chest'], ['upper_back'], ['quads'], ['hamstrings']],
 };
 const UPPER = ['chest', 'lats', 'upper_back', 'side_delts', 'rear_delts', 'biceps', 'triceps'];
 const LOWER = ['quads', 'hamstrings', 'glute_max', 'glute_med', 'calves', 'abs'];
 const PUSH = ['chest', 'side_delts', 'triceps'];
 const PULL = ['lats', 'upper_back', 'rear_delts', 'biceps'];
 
-const GENERAL_TEMPLATES = Object.freeze({
+// 09 B7's 2 and 3 day general weeks ("2d: Upper | Lower, 3d: Push | Pull |
+// Legs"), the general weeks before the founder ruling of 2026-12-20. The
+// categories and archetypes that reused them keep them where the full-body
+// week measured worse for them (a muscle with fewer weekly sets, ruling point
+// 3; register D222 addendum 2026-12-20); plans already saved on them are
+// never rewritten (09 s11; an engine plan is current, R90), so templateFor
+// still reads them; figure's 3-day week takes its Push and Pull (R35).
+const PUSH_ABS_SESSION = S('push', 'Push', [...PUSH, 'abs']);
+const PULL_SESSION = S('pull', 'Pull', PULL);
+const SPLIT_WEEKS = Object.freeze({
   2: Object.freeze([S('upper', 'Upper', UPPER), S('lower', 'Lower', LOWER)]),
   3: Object.freeze([
-    S('push', 'Push', [...PUSH, 'abs']),
-    S('pull', 'Pull', PULL),
+    PUSH_ABS_SESSION,
+    PULL_SESSION,
     S('legs', 'Legs', ['quads', 'hamstrings', 'glute_max', 'glute_med', 'calves']),
   ]),
+});
+// Founder ruling 2026-12-20 (REST_DAY_ASSUMED; register D222 addendum
+// 2026-12-20): at 2 and 3 days the general week is full body, every muscle
+// trained in every session, so each muscle is trained twice a week or more
+// inside the per-session cap. This replaces 09 B7's 2 and 3 day general weeks.
+const FULL = ['chest', 'lats', 'upper_back', 'side_delts', 'rear_delts', 'biceps', 'triceps', 'quads', 'hamstrings', 'glute_max', 'glute_med', 'calves', 'abs'];
+const GENERAL_TEMPLATES = Object.freeze({
+  2: Object.freeze([S('full_a', 'Full body A', FULL), S('full_b', 'Full body B', FULL)]),
+  3: Object.freeze([S('full_a', 'Full body A', FULL), S('full_b', 'Full body B', FULL), S('full_c', 'Full body C', FULL)]),
   4: Object.freeze([
     S('upper_a', 'Upper A', UPPER), S('lower_a', 'Lower A', LOWER),
     S('upper_b', 'Upper B', UPPER), S('lower_b', 'Lower B', LOWER),
@@ -595,7 +637,7 @@ const FIGURE_TEMPLATES = Object.freeze({
   // physique keeps the general week (below): measured, its leg session
   // cannot then hold the hamstrings' and calves' minimums.
   3: Object.freeze([
-    GENERAL_TEMPLATES[3][0], GENERAL_TEMPLATES[3][1],
+    PUSH_ABS_SESSION, PULL_SESSION,
     S('legs_side', 'Legs & Side Delts', ['quads', 'hamstrings', 'glute_max', 'glute_med', 'calves', 'side_delts']),
   ]),
   4: Object.freeze([
@@ -623,6 +665,8 @@ const FIGURE_TEMPLATES = Object.freeze({
 // neighbours only the two leg sessions.
 const BODYBUILDING_TEMPLATES = Object.freeze({
   ...GENERAL_TEMPLATES,
+  // 2 and 3 days keep the split weeks (measured, ruling 2026-12-20).
+  ...SPLIT_WEEKS,
   5: Object.freeze([
     GENERAL_TEMPLATES[5][0], GENERAL_TEMPLATES[5][1], GENERAL_TEMPLATES[5][2], GENERAL_TEMPLATES[5][3],
     S('upper', 'Upper', UPPER),
@@ -638,6 +682,7 @@ const SESSION_CORE = {
     push: CORE.push, push_a: CORE.push, push_b: CORE.push, pull: CORE.pull, pull_a: CORE.pull, pull_b: CORE.pull,
     legs: CORE.legs, legs_a: CORE.legs, legs_b: CORE.legs,
     shoulders_arms: [['side_delts'], ['biceps'], ['triceps']],
+    full_a: CORE.full_a, full_b: CORE.full_b, full_c: CORE.full_c,
   },
   mens_physique: {
     upper: CORE.upper, legs_abs: [['quads'], ['hamstrings'], ['abs']],
@@ -688,7 +733,11 @@ const DENSITY_TEMPLATES = Object.freeze({
     S('push_b', 'Push B', [...PUSH, 'abs']), S('pull_b', 'Pull B', PULL),
   ]),
 });
-const POWERBUILDER_TEMPLATES = Object.freeze({ ...GENERAL_TEMPLATES, 5: BODYBUILDING_TEMPLATES[5] });
+// The general weeks and the split weeks, the latter where full body measured
+// worse for the category (founder ruling 2026-12-20, point 3).
+const GENERAL_WITH_SPLITS = Object.freeze({ ...GENERAL_TEMPLATES, ...SPLIT_WEEKS });
+// Powerbuilder: full body at 2 days, the split week at 3 (measured).
+const POWERBUILDER_TEMPLATES = Object.freeze({ ...GENERAL_TEMPLATES, 3: SPLIT_WEEKS[3], 5: BODYBUILDING_TEMPLATES[5] });
 const ARCHETYPE_SPLITS = Object.freeze({
   upper: withCore(UPPER_BIASED_TEMPLATES, SESSION_CORE.mens_physique),
   // The 2-day rotation reuses men's physique's Legs & Abs, so its core comes too.
@@ -700,17 +749,35 @@ const ARCHETYPE_SPLITS = Object.freeze({
 export const TEMPLATES = Object.freeze({
   general: withCore(GENERAL_TEMPLATES, SESSION_CORE.general),
   bodybuilding: withCore(BODYBUILDING_TEMPLATES, SESSION_CORE.general),
-  classic_physique: withCore(GENERAL_TEMPLATES, SESSION_CORE.general),
+  classic_physique: withCore(GENERAL_WITH_SPLITS, SESSION_CORE.general),
   mens_physique: withCore(MENS_PHYSIQUE_TEMPLATES, SESSION_CORE.mens_physique),
   bikini: withCore(BIKINI_TEMPLATES, SESSION_CORE.bikini),
   wellness: withCore(WELLNESS_TEMPLATES, SESSION_CORE.wellness),
   figure: withCore(FIGURE_TEMPLATES, SESSION_CORE.figure),
-  womens_physique: withCore(Object.freeze({ ...FIGURE_TEMPLATES, 3: GENERAL_TEMPLATES[3] }), SESSION_CORE.figure),
+  womens_physique: withCore(Object.freeze({ ...FIGURE_TEMPLATES, 3: SPLIT_WEEKS[3] }), SESSION_CORE.figure),
   ...Object.fromEntries(ARCHETYPE_KEYS.filter((a) => a !== 'balanced').map((a) => [
     archetypeCategory(a),
-    ARCHETYPE_SPLITS[ARCHETYPES[a].split] || withCore(GENERAL_TEMPLATES, SESSION_CORE.general),
+    ARCHETYPE_SPLITS[ARCHETYPES[a].split] || withCore(GENERAL_WITH_SPLITS, SESSION_CORE.general),
   ])),
 });
+
+// The split weeks with their cores, for templateFor.
+const SPLIT_WITH_CORE = withCore(SPLIT_WEEKS, SESSION_CORE.general);
+/**
+ * The template a plan's week was built on: its rulebook key's week, or, for a
+ * plan saved on a 2 or 3 day split week before the founder ruling of
+ * 2026-12-20 (an engine plan is never rewritten, R90), that split week when
+ * the plan's sessions are its sessions. What a saved session is named for
+ * (S6, S7) and where a check-in may open an exercise read it.
+ */
+export function templateFor(plan) {
+  const current = (TEMPLATES[ruleKeyOf(plan)] || {})[plan?.days] || [];
+  const keys = (plan?.sessions || []).map((s) => s.key);
+  const holds = (t) => t.length === keys.length && t.every((x) => keys.includes(x.key));
+  if (holds(current)) return current;
+  const split = SPLIT_WITH_CORE[plan?.days];
+  return split && holds(split) ? split : current;
+}
 
 // R22: when a muscle cannot reach its category minimum in the sessions its
 // template lists it in (one session, or a kit with one exercise for it), it
@@ -758,6 +825,8 @@ export const EVIDENCE = Object.freeze({
   LIGHT_DOSE: 'D: 09 s4 dose classes; held at RIR 2 or more all block, R1 (register D222).',
   RECOVERY_HOURS: 'B: Moran-Navarro 2017 (failure slows recovery 24-48 h); C: Miller 2005 (tendon collagen to 72 h); D: per-muscle hours, 09 B5.',
   MIN_HOURS_BETWEEN_SESSIONS_WARNING: 'D: 09 s4.',
+  REST_DAY_ASSUMED: 'A: founder ruling 2026-12-20, delegated ("You make the decisions in line with all others"), lead ruling option A (register D222 addendum 2026-12-20): at 2 to 3 days a week a rest day is assumed between sessions (48 h or more), amending F5 for those plans only; B: Moran-Navarro 2017 (recovery within 48 h short of failure); A for twice-weekly frequency (Pelland 2026).',
+  restDayAssumed: 'A: founder ruling 2026-12-20 (REST_DAY_ASSUMED); D: lead ruling option A (register D222 addendum 2026-12-20).',
   SESSION_LIMITS: 'D: 09 s5; 24 working sets, R4; beginner limits R23 (register D222).',
   REST_SECONDS: 'B for the isolation floor (Singer 2024), D for the rest: 09 s5 table, R6 (register D222).',
   HEAVY_REST_MACHINE_PATTERNS: 'D: coaching consensus for loaded lower-body compounds; lead ruling R29 (register D222).',
@@ -780,7 +849,8 @@ export const EVIDENCE = Object.freeze({
   PROGRESSION: 'C: Rogerson 2024 (deload every 5.6 weeks, volume cut, frequency kept); B: compounds short of failure (Robinson 2024, Refalo 2024); D: the ladder; R1 (register D222).',
   CHECKIN: 'D: 09 s8.',
   PRIORITY: 'D: 09 B8, with founder Q1 = C (register D222).',
-  TEMPLATES: 'D for structure, A for frequency (Pelland 2026): 09 B7; R11 to R13 and R21 (register D222).',
+  TEMPLATES: 'D for structure, A for frequency (Pelland 2026): 09 B7; R11 to R13 and R21 (register D222); full body at 2 and 3 days for general, founder ruling 2026-12-20 (REST_DAY_ASSUMED), the split weeks kept where full body measured worse.',
+  templateFor: 'D: lead ruling (register D222 addendum 2026-12-20): a saved plan is never rewritten (R90), so a plan saved on a 2 or 3 day split week is read against that week.',
   SIBLING_MUSCLES: 'D: lead ruling R22 (register D222); where a muscle may take a session it is not listed in to reach its minimum.',
   rulebookCategory: 'D: lead ruling R15 (register D222); A: founder ruling 2026-10-19, an archetype shapes the general rulebook only.',
   ARCHETYPES: 'A: founder ruling 2026-10-19 (answers 1a, 2b, 3b, 4b): the five training styles and their re-tiered muscles, as approved; D: tiers per 09 B3.',

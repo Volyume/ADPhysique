@@ -236,3 +236,10 @@ describe('the (i) stays beside its title and its row at 2.0x text (render pass 2
     expect(`${cards}${screen}`).not.toMatch(/(titleRow|adjustmentLabelRow): \{[^}]*flexWrap/);
   });
 });
+
+describe('F3-10: a row can carry a plain-word line under its name', () => {
+  test('the sub line is drawn under the row, once', () => {
+    const tree = render(<WeekRow label="Coaching trend" value="+0.12 kg a week" sub="Your smoothed weekly weight change." first />);
+    expect(texts(tree).filter((t) => t === 'Your smoothed weekly weight change.')).toHaveLength(1);
+  });
+});

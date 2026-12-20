@@ -406,7 +406,18 @@ function NextWeekCard({
     <DecisionPanel
       title="Nutrition"
       footer={footer}
-      actions={rowProps ? <AdjustmentActions {...rowProps} /> : null}
+      actions={rowProps ? (
+        <>
+          <AdjustmentActions {...rowProps} />
+          {/* F3-4 (N-023, 2026-12-20): the way back, said where the choice is made. True today: Nutrition targets
+              recalculates the calorie target from the goal whenever the person opens "Adjust". No undo is offered. */}
+          {rowProps.onApply && !rowProps.applied && !rowProps.holdNote ? (
+            <Type role="detail" tone="muted" style={styles.reverseNote} testID="apply-reversal-note">
+              You can adjust your calories at any time in Nutrition targets.
+            </Type>
+          ) : null}
+        </>
+      ) : null}
     >
       {eyebrow}
       {rowProps ? (
@@ -2133,10 +2144,10 @@ export default function CoachOutputScreen({ navigation, route }) {
       // answer) come in as arguments; everything else is the same read for both.
       const runEngine = ({ clockMs, intake, engineCheckin, weeksInPhase, photoCorroborationBasis }) => runWeeklyCoach({
         checkin: engineCheckin,
-        // Elite coaching round one (N1): the gaining goal rate follows the lifter's experience, as the surplus already does.
-        experienceLevel: userProfile?.experienceLevel ?? userProfile?.experience ?? null,
         physicalConstraint,
         priorInterventions,
+        // Elite coaching round one (N1): the gaining goal rate follows the lifter's experience, as the surplus already does.
+        experienceLevel: userProfile?.experienceLevel ?? userProfile?.experience ?? null,
         priorDeclines,
         manualVolumeMuscles,
         gainCeilingPct,
@@ -3624,6 +3635,7 @@ const styles = StyleSheet.create({
   adjustmentLabelRow: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
   adjustmentLabel: { flexShrink: 1 },
   applySlot: { alignSelf: 'stretch', gap: S.sm },
+  reverseNote: { marginTop: S.sm },
   applySlotRow: { flexDirection: 'row' },
   equalWidth: { flex: 1, minWidth: 0 },
   keepAsIs: { alignSelf: 'center' },

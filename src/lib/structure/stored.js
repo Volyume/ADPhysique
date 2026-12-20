@@ -22,7 +22,7 @@
  *
  * Pure, no I/O, deterministic.
  */
-import { PROGRESSION, TEMPLATES, TIERS, PATTERNS, MUSCLES, ruleKeyOf, ARCHETYPES } from './rulebook';
+import { PROGRESSION, templateFor, TIERS, PATTERNS, MUSCLES, ruleKeyOf, ARCHETYPES } from './rulebook';
 import { checkPlan } from './checker';
 import { senseCheck } from './sense';
 import { weeklyLoad, sessionMinutes } from './measure';
@@ -512,7 +512,8 @@ export function raiseOrder(plan, held = new Set()) {
 // The sessions whose template lists a muscle (a check-in opens an exercise
 // only where the plan's week trains that muscle).
 function sessionsListing(plan, m) {
-  const template = (TEMPLATES[ruleKeyOf(plan)] || {})[plan.days] || [];
+  // A plan saved on a 2 or 3 day split week is read against it (templateFor).
+  const template = templateFor(plan);
   return plan.sessions.map((s, i) => ({ s, i })).filter(({ s }) => {
     const t = template.find((x) => x.key === s.key);
     return t && t.muscles.includes(m);

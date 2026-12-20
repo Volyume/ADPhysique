@@ -111,7 +111,7 @@ const MARK_WORD = Object.freeze({ good: 'on plan', attention: 'worth a look' });
  * a food row). `icon`, `wrap`, `tooltip` and `reserve` are accepted and ignored: the rows carry no
  * glyph at all, and a value is never cut, so a long sentence needs no flag to run to the lines it needs.
  */
-export function WeekRow({ label, value, mark = null, first = false }) {
+export function WeekRow({ label, value, mark = null, first = false, sub = null }) {
   return (
     <View
       style={[styles.weekRow, !first && { borderTopColor: redesignTokens.color.lineInPanel, borderTopWidth: StyleSheet.hairlineWidth }]}
@@ -119,6 +119,7 @@ export function WeekRow({ label, value, mark = null, first = false }) {
     >
       <View style={styles.weekMain}>
         <LabelValueRow label={label} value={value} plain note={mark ? MARK_WORD[mark] : null} />
+        {sub ? <Type role="detail" tone="muted" style={styles.weekSub}>{sub}</Type> : null}
       </View>
     </View>
   );
@@ -183,6 +184,7 @@ const styles = StyleSheet.create({
   weekCard: { paddingVertical: S.xs },
   weekRow: { flexDirection: 'row', alignItems: 'flex-start' },
   weekMain: { flex: 1, minWidth: 0 },
+  weekSub: { paddingBottom: S.sm },
   textRow: { flexDirection: 'row', alignItems: 'flex-start', columnGap: S.md, paddingHorizontal: S.lg, paddingVertical: S.md },
   textRowBody: { flex: 1, minWidth: 0, gap: S.xs },
   rapidLoss: { gap: S.sm },

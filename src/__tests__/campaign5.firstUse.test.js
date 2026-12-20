@@ -2289,7 +2289,9 @@ describe('REVIEW C: the experienced-user findings stay fixed (RC-1..RC-9, D96)',
   test('RC-2: the coach register reads the experience key the profile actually has', () => {
     const src = read('screens/CoachOutputScreen.js');
     const matches = src.match(/experienceLevel: userProfile\?\.experienceLevel \?\? userProfile\?\.experience \?\? null,/g) || [];
-    expect(matches.length).toBe(2);
+    // Re-pinned 2026-12-20: elite coaching standards round one (N1). The weekly coach run now reads the same key
+    // for the gaining goal rate, so there are three reads, all of the key the profile actually has.
+    expect(matches.length).toBe(3);
   });
 
   test('RC-3: the superset walkthrough is once ever, on the sibling persisted-key pattern', () => {
