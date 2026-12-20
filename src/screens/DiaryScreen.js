@@ -69,7 +69,7 @@ import AnimatedEntrance from '../components/AnimatedEntrance';
 import PromptCard from '../components/PromptCard';
 import OwnTargetsSheet from '../components/food/OwnTargetsSheet';
 import {
-  targetsForSurface, ownTargetsDoorAvailable, isOwnTargetsRow, ownTargetsToRow, clearedOwnTargetsRow,
+  targetsForSurface, isOwnMarked, ownTargetsDoorAvailable, isOwnTargetsRow, ownTargetsToRow, clearedOwnTargetsRow,
 } from '../lib/ownTargets';
 import {
   getFoodEntriesForDay, getRecentLoggedDays, deleteFoodEntry, restoreFoodEntry, updateFoodEntry, getRollupForDay,
@@ -321,7 +321,9 @@ export default function DiaryScreen({ navigation, route }) {
   const [rollup, setRollup] = useState(null);
   const [waterMl, setWaterMl] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const [targets, setTargets] = useState(null);
+  const [storedTargets, setTargets] = useState(null);
+  // F4-1 (R7): an own-marked row under a set-up profile is no targets here, never coached ones.
+  const targets = useMemo(() => (coachingSetUp && isOwnMarked(storedTargets) ? null : storedTargets), [coachingSetUp, storedTargets]);
   // Open ED-pattern flag disables calorie banking (CB-1 safety carve-out).
   const [edFlagOpen, setEdFlagOpen] = useState(false);
   // s2 / F-256 (owner answer 11 Dec 2026): calm mode also closes banking, as

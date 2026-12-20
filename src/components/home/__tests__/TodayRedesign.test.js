@@ -404,6 +404,8 @@ describe('source guards', () => {
     expect(hero.match(/<Button\b/g)).toHaveLength(3);
     expect(hero.match(/<Button\s+variant="secondary"/g)).toHaveLength(1);
     expect(hero.match(/<Button\s+variant="tertiary"/g)).toHaveLength(1);
+    // R3 (lead review): the blank workout is the kit's outlined secondary Button, not bare text.
+    expect(read('components/home/TodayRedesign.js')).toMatch(/label: 'Start a blank workout',\s+variant: 'secondary'/);
     expect(read('components/home/TodayRedesign.js')).not.toMatch(/<Button\b/);
     const design = read('components/home/TodayDesign.js');
     expect(design.match(/<Button\b/g)).toHaveLength(1);

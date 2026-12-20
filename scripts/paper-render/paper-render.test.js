@@ -914,6 +914,84 @@ async function oneExerciseWorkout(tree) {
 }
 const VARIANT_INTERACT = { somethingLeft, openExercisesSheet, openMoreSheet, nextRowSheet, pendingRowSheet, logOneMoreSet, queueWarmupsIsolation, warmupsAddAnother, warmupAmongRows, oneExerciseWorkout, queueWarmups, warmupsAfterWorking, warmupsLastLogged, warmupsSkipped, warmupsSuperset, logPersonalBest, typeAndLogPersonalBest, typeAndLogCompanionSet, scanResolving, showUndoToast, saveSummaryTemplate };
 
+// Usability round one (lane F4, 2026-12-20): the states of a person who has NO coaching set up, drawn on the brand-new
+// (day-zero) account so the plan, the food and the weigh-ins are exactly what the state says. `dayZero: true` on a
+// variant (screenPlan.js) runs it on that account (one is seeded the first time and kept); `profile` is what the
+// quick start stored on the profile. Each state that writes puts the account back in its cleanup.
+const DAY_ZERO = { seed: null, row: null, info: null };
+async function dayZeroSeedFor(seed) {
+  if (!DAY_ZERO.seed) {
+    const info = await seedDayZeroPersona();
+    DAY_ZERO.info = info;
+    DAY_ZERO.seed = { ...seed, userId: info.userId };
+    DAY_ZERO.row = await require('../../src/lib/database').getNutritionTargets(info.userId);
+  }
+  return DAY_ZERO.seed;
+}
+function dayZeroProfile(extra) {
+  const info = DAY_ZERO.info;
+  return { userProfile: { firstName: info.firstName, sex: info.sex, goal: 'lean_gain', trainingFocus: 'hypertrophy', units: 'kg', coachAutonomy: 'collaborative', coachTone: 'automatic', coachingDeferred: true, ...extra } };
+}
+// Own targets (2,200 kcal, 150 g protein) saved through the app's own writer, two meals and a weigh-in logged yesterday.
+async function prepareOwnTargetsFood(seed) {
+  const database = require('../../src/lib/database');
+  const food = require('../../src/lib/food/db');
+  const { ownTargetsToRow } = require('../../src/lib/ownTargets');
+  const { CURATED_FOODS } = require('../../src/lib/food/curatedFoods');
+  const dayKey = require('../../src/lib/dayKey');
+  await database.saveNutritionTargets(seed.userId, ownTargetsToRow({ kcal: 2200, proteinG: 150, gdprConsented: true }));
+  const todayKey = dayKey.localDayKey(NOW_MS);
+  for (const [slot, key, grams] of [['breakfast', 'oats', 70], ['lunch', 'chicken_breast', 160]]) {
+    const f = CURATED_FOODS[key];
+    const k = grams / 100;
+    // eslint-disable-next-line no-await-in-loop
+    await food.logFoodEntry(seed.userId, { entryDate: todayKey, mealSlot: slot, foodRef: `curated:${key}`, quantityG: grams, kcal: Math.round(f.kcal * k), proteinG: Math.round(f.protein * k * 10) / 10, carbsG: Math.round(f.carbs * k * 10) / 10, fatG: Math.round(f.fat * k * 10) / 10, fibreG: null });
+  }
+  await database.logMorningWeight(seed.userId, { weightKg: 71.4, loggedAt: NOW_MS - 24 * 3600000 });
+}
+async function clearOwnTargetsFood(seed) {
+  const database = require('../../src/lib/database');
+  const d = await database.db();
+  await d.runAsync('DELETE FROM food_entries WHERE user_id = ?', [seed.userId]);
+  await d.runAsync('DELETE FROM daily_intake_rollups WHERE user_id = ?', [seed.userId]);
+  await d.runAsync('DELETE FROM morning_weights WHERE user_id = ?', [seed.userId]);
+  if (DAY_ZERO.row) await database.saveNutritionTargets(seed.userId, { ...DAY_ZERO.row, gdprConsented: true });
+}
+// The morning weigh-in reminder offer needs no notification preference yet (the persona's seeded blob says the morning
+// reminder is configured), so it is set aside and put back.
+async function prepareWeighInOffer() {
+  const AS = require('@react-native-async-storage/async-storage').default;
+  DAY_ZERO.prefs = await AS.getItem('@volyume_notification_prefs');
+  await AS.removeItem('@volyume_notification_prefs');
+}
+async function clearWeighInOffer(seed) {
+  const AS = require('@react-native-async-storage/async-storage').default;
+  if (DAY_ZERO.prefs != null) await AS.setItem('@volyume_notification_prefs', DAY_ZERO.prefs);
+  const d = await require('../../src/lib/database').db();
+  await d.runAsync('DELETE FROM morning_weights WHERE user_id = ?', [seed.userId]);
+}
+async function pressLabelled(tree, label) {
+  const n = tree.root.findAll((x) => x.props && x.props.accessibilityLabel === label && typeof x.props.onPress === 'function')[0];
+  if (!n) throw new Error(`paper-render: no control labelled "${label}" to press`);
+  await ENV.TestRenderer.act(async () => { n.props.onPress(); });
+  await settle();
+}
+// "Log weight" opens the Morning weight sheet, a weight is typed and saved: the offer card then draws under the row.
+async function logWeightThenOffer(tree) {
+  await pressLabelled(tree, 'Log morning weight');
+  const box = tree.root.findAll((n) => n.props && n.props.placeholder === 'kg' && typeof n.props.onChangeText === 'function')[0];
+  if (!box) throw new Error('paper-render: the Morning weight sheet has no kg field');
+  await ENV.TestRenderer.act(async () => { box.props.onChangeText('82.4'); });
+  await pressLabelled(tree, 'Save weight');
+  await settle();
+  if (!tree.root.findAll((n) => n.props && n.props.testID === 'today-weighin-reminder-offer').length) throw new Error('paper-render: the weigh-in reminder offer did not draw');
+}
+async function openOwnTargetsSheet(tree) { await pressLabelled(tree, 'Nutrition targets, your own numbers'); }
+Object.assign(VARIANT_PREPARE, { ownTargetsFood: prepareOwnTargetsFood, weighInOffer: prepareWeighInOffer });
+Object.assign(VARIANT_CLEANUP, { ownTargetsFood: clearOwnTargetsFood, weighInOffer: clearWeighInOffer });
+Object.assign(VARIANT_INTERACT, { logWeightThenOffer, openOwnTargetsSheet });
+Object.assign(INTERACT_CLEANUP, {});
+
 // LOC-1162: a phone-height picture (a first view, or the view scrolled to the end) instead of one full-length
 // page. PAPER_RENDER_PHONE_HEIGHT (the phone's height in CSS px, 640 to 1000) turns it on for a variant that sets
 // `viewport`; PAPER_RENDER_SCROLL=end starts the screen's scroll view at its foot. A pinned footer stays where it
@@ -1538,16 +1616,18 @@ test('seed the persona and paper-render every registered screen in dark theme', 
       // The not-set-up state is a profile change on top of the screen's own set-up (its decision fixture, say), not
       // instead of it: run the screen's own prepare first.
       const own = VARIANT_PREPARE[v.prepareKey] || VARIANT_JOURNEY[v.prepareKey];
+      const vseed = v.dayZero ? await dayZeroSeedFor(seed) : seed;
       const prepare = own && v.prepareKey === 'coachingNotSet' && config.prepare
         ? async (seed2) => { await config.prepare(seed2); await own(seed2); }
         : (own || config.prepare);
       // eslint-disable-next-line no-await-in-loop
       REPORT.screens.push(await processScreen(
         { ...config, route: v.route || config.route, cleanup: VARIANT_CLEANUP[v.prepareKey] || INTERACT_CLEANUP[v.interactKey] || config.cleanup },
-        seed, A11Y.prefs.theme,
+        vseed, A11Y.prefs.theme,
         {
+          skipCommunityMe: !!v.dayZero,
           suffix: `-${v.suffix}`, params: v.params === 'journey' ? journeyParams : v.params, prepare, behind: v.behind, viewport: !!v.viewport, tabBar: v.tabBar, note: v.note,
-          interact: VARIANT_INTERACT[v.interactKey], realToast: !!v.realToast, alertHost: !!v.alertHost, storeOverride: v.storeOverride,
+          interact: VARIANT_INTERACT[v.interactKey], realToast: !!v.realToast, alertHost: !!v.alertHost, storeOverride: v.dayZero ? dayZeroProfile(v.profile) : v.storeOverride,
         },
       ));
     }

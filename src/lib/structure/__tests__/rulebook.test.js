@@ -124,6 +124,11 @@ describe('templates', () => {
     const clashes = [];
     for (const c of CATEGORIES) {
       for (const d of DAY_COUNTS) {
+        // Re-pinned 2026-12-20: elite coaching standards round one (E1B).
+        // Founder ruling 2026-12-20 (D222 addendum): a week of 3 days or
+        // fewer assumes a rest day between sessions, so its sessions are
+        // not neighbours for recovery (RB.restDayAssumed).
+        if (RB.restDayAssumed(d)) continue;
         const t = TEMPLATES[c][d];
         for (let i = 0; i < t.length; i += 1) {
           const next = t[(i + 1) % t.length];

@@ -14,7 +14,7 @@
  *
  * Presentation only: every handler and its spoken name come from the caller.
  */
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Press from './Press';
 import Text from './Text';
 import Icon from './Icon';
@@ -24,23 +24,24 @@ import { SectionLinkFace } from './SectionHeader';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import useGlyphScale from '../hooks/useGlyphScale';
-import { designRole } from '../styles/designRole';
+import { designRole, designRoleSize } from '../styles/designRole';
 import { redesignTokens } from '../styles/theme';
 
 const pv = redesignTokens;
 const CROSS = pv.iconRole.inline;
+const FLUSH_CROSS = 44;
 
 /**
  * @param {{ title?: string, line?: string, icon?: string, actionLabel?: string, actionKind?: 'link'|'button',
  *   onPress?: () => void, onAction?: () => void, accessibilityLabel?: string, actionAccessibilityLabel?: string,
  *   onDismiss?: () => void, dismissLabel?: string, wrap?: boolean, testID?: string, dismissTestID?: string, actionTestID?: string,
  *   secondaryLabel?: string, onSecondary?: () => void, secondaryAccessibilityLabel?: string, secondaryTestID?: string,
- *   style?: any }} props
+ *   flush?: boolean, insetLeft?: number, style?: any }} props
  */
 export default function PromptCard({
   title, line, icon, actionLabel, actionKind = 'link', onPress, onAction, accessibilityLabel, actionAccessibilityLabel,
   onDismiss, dismissLabel, wrap = true, testID, dismissTestID, actionTestID, style,
-  secondaryLabel, onSecondary, secondaryAccessibilityLabel, secondaryTestID,
+  secondaryLabel, onSecondary, secondaryAccessibilityLabel, secondaryTestID, flush = false, insetLeft = 0,
 }) {
   const t = useTheme();
   const glyph = useGlyphScale();
@@ -113,18 +114,30 @@ export default function PromptCard({
       ) : null}
     </View>
   );
+  // `flush`: the card sits INSIDE another panel's own padding (Today's weigh-in panel), so it draws no panel of its
+  // own. Its copy starts `insetLeft` in (the row's title edge above it), and its cross is a whole 44 dp target ending
+  // on the panel's inner right edge (the edge of the row's trailing button), the glyph's ink on that edge (a quarter of the box is empty at normal size; the large-text glyph is tight), centred on
+  // the copy's first line rather than on the card.
+  const { fontScale } = useWindowDimensions();
+  const lineSize = designRoleSize(title ? 'detail' : 'sub');
+  const firstLine = flush ? lineSize.lineHeight * Math.min(Math.max(fontScale || 1, 1), lineSize.cap || 1) : null;
+  const flushCrossTop = firstLine != null ? Math.max(0, Math.round(pv.space.md + firstLine / 2 - FLUSH_CROSS / 2)) : 0;
   return (
-    <View style={[styles.panel, { backgroundColor: t.colors.surface }, style]}>
+    <View style={[styles.panel, flush ? [styles.flushPanel, { paddingLeft: insetLeft }] : { backgroundColor: t.colors.surface }, style]}>
       {actionKind === 'button' ? buttonBody : linkBody}
       {onDismiss ? (
         <Press
           onPress={onDismiss}
-          hitSlop={pv.hit.slop(Math.round(CROSS * glyph))}
+          hitSlop={flush ? undefined : pv.hit.slop(Math.round(CROSS * glyph))}
           label={dismissLabel || `Dismiss: ${spoken}`}
           testID={dismissTestID}
-          style={[styles.cross, title && line ? styles.crossTop : null, glyph > 1 && { width: Math.round(CROSS * glyph), minHeight: Math.round(CROSS * glyph) }]}
+          style={flush
+            ? [styles.crossFlush, { marginTop: flushCrossTop }]
+            : [styles.cross, title && line ? styles.crossTop : null, glyph > 1 && { width: Math.round(CROSS * glyph), minHeight: Math.round(CROSS * glyph) }]}
         >
-          <Icon name="close" role="inline" scale={glyph} tight={glyph > 1} color={muted} />
+          <View style={flush && glyph <= 1 ? { marginRight: -CROSS / 4 } : null}>
+            <Icon name="close" role="inline" scale={glyph} tight={glyph > 1} color={muted} />
+          </View>
         </Press>
       ) : null}
     </View>
@@ -165,4 +178,7 @@ const styles = StyleSheet.create({
   // Design round 3 (2026-12-20, X-024): on a titled prompt with a line of copy the cross sits at the top right, beside the title, not mid-right of the whole card.
   // Design round 4 (Z-015): a title alone is one line, so the cross is centred on it like every other row's.
   crossTop: { alignSelf: 'flex-start', marginTop: pv.space.md },
+  // Flush (inside another panel): no card of its own, the cross at the top right.
+  flushPanel: { alignItems: 'flex-start', paddingHorizontal: 0, borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' },
+  crossFlush: { width: FLUSH_CROSS, minHeight: FLUSH_CROSS, alignItems: 'flex-end', justifyContent: 'center' },
 });

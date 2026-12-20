@@ -50,13 +50,21 @@ export function isOwnTargetsRow(row) {
 
 /**
  * The targets a surface may use. A set-up person gets the stored row as it
- * always did; a person who has not set coaching up gets it only when it is
- * their own row. Anything else is no targets.
+ * always did, except that an own row is no targets for them; a person who has
+ * not set coaching up gets it only when it is their own row. Anything else is
+ * no targets.
  */
 export function targetsForSurface(row, { coachingSetUp }) {
   if (!row) return null;
-  if (coachingSetUp) return row;
+  // A set-up person never reads an own row as coached targets (a failed setup save can leave one under a set-up
+  // profile): it is no targets, so their "Set nutrition targets" way out shows.
+  if (coachingSetUp) return isOwnMarked(row) ? null : row;
   return isOwnTargetsRow(row) ? row : null;
+}
+
+/** Whether a stored row carries the own-targets marker (whatever else it holds). */
+export function isOwnMarked(row) {
+  return !!row && row.bmrMethod === OWN_TARGETS_METHOD;
 }
 
 /**

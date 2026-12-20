@@ -281,7 +281,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         <View style={styles.fullRule}>
           {macros.map((m) => (
             <View key={m.key}>
-              <MacroBar label={m.label} figures={loggedAnything ? m.full : joinSep(m.max > 0 ? `0 of ${formatGrams(formatCount(m.max))}` : formatGrams(formatCount(0)), plannedG[m.key] > 0 ? `+${formatGrams(formatCount(plannedG[m.key]))} planned` : null)} value={m.value} max={m.max} />
+              <MacroBar label={m.label} figures={loggedAnything ? m.full : joinSep(m.max > 0 ? `0 of ${formatGrams(formatCount(m.max))}` : formatGrams(formatCount(0)), plannedG[m.key] > 0 ? `+${formatGrams(formatCount(plannedG[m.key]))} planned` : null)} value={m.value} max={m.max} barless={!(m.max > 0)} />
               {m.key === 'protein' && proteinPerKg != null ? (
                 <Label muted style={styles.tight} testID="summary-protein-per-kg">{`${proteinPerKg} g/kg bodyweight today`}</Label>
               ) : null}
@@ -331,7 +331,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         {plannedLine ? <Label muted style={styles.plannedCompact}>{plannedLine}</Label> : null}
         {stacked ? (
           <View testID="summary-macros-stacked">
-            {macros.map((m) => <MacroBar key={m.key} label={m.label} figures={m.remaining} value={m.value} max={m.max} />)}
+            {macros.map((m) => <MacroBar key={m.key} label={m.label} figures={m.remaining} value={m.value} max={m.max} barless={!(m.max > 0)} />)}
           </View>
         ) : (
           <View style={styles.cells} testID="summary-macros-cells">
@@ -339,7 +339,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
               <View key={m.key} style={styles.cell} accessible accessibilityLabel={`${m.label}, ${m.remaining}`}>
                 <Label muted>{m.label}</Label>
                 <Label role="valueSmall" style={styles.cellValue}>{m.remaining}</Label>
-                <View style={styles.track}><View style={[styles.fill, { width: `${(m.max > 0 ? clamp01(m.value / m.max) : 0) * 100}%` }]} /></View>
+                {m.max > 0 ? <View style={styles.track}><View style={[styles.fill, { width: `${clamp01(m.value / m.max) * 100}%` }]} /></View> : null}
               </View>
             ))}
           </View>

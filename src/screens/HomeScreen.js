@@ -131,7 +131,7 @@ import { summariseCircuitGroups, formatCircuitPreviewLine } from '../lib/circuit
 import EvidencePanel from '../components/home/EvidencePanel';
 import { resolveEvidencePanel } from '../lib/home/evidencePanel';
 import { formatBodyWeight } from '../lib/units';
-import { getRecentIntakeSummary } from '../lib/food/db';
+import { getRecentIntakeSummary, getRollupsForRange } from '../lib/food/db';
 // D139: the no-plan "Start with a plan" action previews before it commits.
 // prepareStartWithPlan owns the capability pre-flight (CC27 section 9.6 red-team
 // finding 1: every generation surface runs it first, never a silent fail-open)
@@ -751,7 +751,7 @@ export default function HomeScreen({ navigation, route }) {
   async function loadFirstReviewFacts(reqId = ++loadReqRef.current) {
     try {
       if (!user?.id) { setFirstReviewFacts(null); return; }
-      const [workouts, weights, edFlag, prefsRaw, wellbeing, checkinRows, intakeSummary] = await Promise.all([
+      const [workouts, weights, edFlag, prefsRaw, wellbeing, checkinRows, intakeSummary, weekRollups] = await Promise.all([
         getAllWorkouts(user.id).catch(() => []),
         getMorningWeightsLast14Days(user.id).catch(() => []),
         // ED-safety, fail CLOSED: a transient flag read maps to the truthy
@@ -766,6 +766,9 @@ export default function HomeScreen({ navigation, route }) {
         // day count only, from the same trailing-7-day summary the engine
         // reads. Best-effort; zero simply omits the row.
         getRecentIntakeSummary(user.id).catch(() => null),
+        // Track-only Today's "Days logged": the Monday-start week's days with any food (the same rollup rows the
+        // trailing-7-day summary above reads; a count of days, never a figure).
+        getRollupsForRange(user.id, localDayKey(localWeekStartMs()), todayLocalKey()).catch(() => []),
       ]);
       let checkinDay = 0;
       try {
@@ -831,6 +834,7 @@ export default function HomeScreen({ navigation, route }) {
         everCheckedIn,
         sessionsSinceCheckin,
         foodDays7: Number(intakeSummary?.daysLogged) || 0,
+        foodDaysWeek: (weekRollups || []).filter((r) => Number(r.entries_count) > 0).length,
       });
     } catch (e) {
       noteLoadFailure('weeklyFacts', e);

@@ -320,6 +320,15 @@ function buildPlan(ctx) {
     HomeScreen: [
       // LOC-1154 (Q3): "Log weight" opens the Morning weight sheet; the route's own openWeightLog signal does what the tap does.
       { suffix: 'weight-sheet', params: { openWeightLog: 1 }, note: 'the Morning weight sheet, opened from "Log weight" or "Edit"' },
+      // Usability round one, lane F4 (2026-12-20): a person with no coaching set up, on the brand-new account.
+      { suffix: 'planless', dayZero: true, profile: {}, note: 'no plan, coaching not set up: the hero with "Choose plan" and "Start a blank workout"' },
+      { suffix: 'track', dayZero: true, profile: { startChoice: 'track' }, note: 'chose "Just track food and weight": no plan hero, nothing logged, "Add a training plan"' },
+      { suffix: 'track-own', dayZero: true, profile: { startChoice: 'track' }, prepareKey: 'ownTargetsFood', note: 'track-only with their own targets, two meals and a weigh-in logged: "Your week" with Weigh-ins and Days logged' },
+      { suffix: 'weighin-offer', dayZero: true, profile: { startChoice: 'track' }, prepareKey: 'weighInOffer', interactKey: 'logWeightThenOffer', note: 'a weight just saved with no morning reminder: the offer to turn one on' },
+    ],
+    DiaryScreen: [
+      { suffix: 'own-targets', dayZero: true, profile: {}, prepareKey: 'ownTargetsFood', note: 'coaching not set up, own targets saved, some food logged: the summary against their own numbers' },
+      { suffix: 'own-targets-sheet', dayZero: true, profile: {}, prepareKey: 'ownTargetsFood', interactKey: 'openOwnTargetsSheet', note: 'the "Your targets" sheet opened from the Nutrition targets row' },
     ],
     WelcomeScreen: [
       { suffix: 'signup', params: { sheet: 'signup' }, note: 'the sign-up sheet' },

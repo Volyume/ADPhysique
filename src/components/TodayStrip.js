@@ -125,9 +125,13 @@ export default function TodayStrip({
       logError('TodayStrip.turnOnReminder', e);
     }
   };
+  // The offer sits in the weigh-in panel under the row, so its copy starts on the row title's edge: the row's icon and
+  // the gap after it (the row's icon keeps its size at large text).
+  const reminderInset = redesignTokens.iconRole.row + redesignTokens.space.md;
   const reminderCard = reminderOffer ? (
     <PromptCard
-      style={styles.reminderCard}
+      flush
+      insetLeft={reminderInset}
       line="Get a reminder to weigh in each morning?"
       actionLabel="Turn on reminder"
       actionKind="button"
@@ -491,7 +495,6 @@ export default function TodayStrip({
 }
 
 const styles = StyleSheet.create({
-  reminderCard: { marginHorizontal: redesignTokens.space.md, marginBottom: redesignTokens.space.md },
   designEdit: { paddingVertical: spacing.sm, gap: spacing.sm },
   card: {
     backgroundColor: colors.surface,

@@ -607,8 +607,24 @@ describe('explainPlan: the structure line of a structure-engine plan', () => {
       facts: { ...FOUR_DAY.v2, family: 'structure:mens_physique:3' }, sessions, sessionLengthMinutes: 60,
     });
     const t = res.lines.find((l) => l.id === 'structure').text;
-    expect(t).toBe('3 sessions a week, the way your goal is usually trained: Push, Pull and Legs.');
+    // Re-pinned 2026-12-20: elite coaching standards round one (E1B). A week
+    // of 3 days or fewer assumes a rest day between sessions (D222 addendum
+    // 2026-12-20), and the plan says so once, as its last sentence.
+    expect(t).toBe('3 sessions a week, the way your goal is usually trained: Push, Pull and Legs. Leave at least one rest day between sessions.');
     expect(t).not.toMatch(/best fits|recovery/);
     expect(t).not.toMatch(/—/);
+  });
+
+  test('the rest-day sentence appears once at 2 and 3 days and never at 4 or more (D222 addendum 2026-12-20)', () => {
+    const line = (n) => {
+      const sessions = Array.from({ length: n }, (_, i) => ({ id: `s${i}`, name: `Full body ${'ABCDEF'[i]}`, muscles: ['chest'] }));
+      return explainPlan({ facts: { ...FOUR_DAY.v2, family: `structure:general:${n}`, structure: { version: 3, days: n } }, sessions, sessionLengthMinutes: 60 })
+        .lines.find((l) => l.id === 'structure').text;
+    };
+    for (const n of [2, 3]) {
+      expect(line(n).split('Leave at least one rest day between sessions.').length).toBe(2);
+      expect(line(n).endsWith('Leave at least one rest day between sessions.')).toBe(true);
+    }
+    for (const n of [4, 5, 6]) expect(line(n)).not.toMatch(/rest day/);
   });
 });

@@ -94,7 +94,11 @@ const KNOWN_REFUSALS = new Set([
   'mens_physique 2d dumbbells_only', 'mens_physique 2d home_gym',
   'wellness 2d full_gym', 'wellness 2d machines_cables',
   'wellness 2d dumbbells_only', 'wellness 2d barbell_plates', 'wellness 2d home_gym', 'wellness 2d bodyweight',
-  'wellness 3d full_gym', 'wellness 3d dumbbells_only', 'wellness 3d barbell_plates', 'wellness 3d home_gym', 'wellness 3d bodyweight',
+  // Re-pinned 2026-12-20: elite coaching standards round one (E1B). With a
+  // rest day assumed between sessions at 3 days or fewer (D222 addendum
+  // 2026-12-20), wellness 3d builds with dumbbells, a home gym and
+  // bodyweight; every plan returned still passes every check above.
+  'wellness 3d full_gym', 'wellness 3d barbell_plates',
   'figure 2d full_gym', 'figure 2d machines_cables',
   'womens_physique 2d full_gym', 'womens_physique 2d machines_cables',
 ]);

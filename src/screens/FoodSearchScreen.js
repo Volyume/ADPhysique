@@ -539,6 +539,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           sex: userProfile?.sex ?? null,
           calorieBank: userProfile?.calorieBank ?? null,
           scoffScore: userProfile?.scoffScore,
+          coachingSetUp: isCoachingSetUp(userProfile),
         }).catch(() => null),
       ]);
       // F4-1c: a person who has not set coaching up has targets only when the row is their own typed one.

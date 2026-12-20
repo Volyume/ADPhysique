@@ -273,7 +273,7 @@ export default function TodayRedesign({ v }) {
     // The approved empty frame (B01, TodayScreens.js:131-132): the title, the one sentence and ONE
     // full-width primary, "Choose plan", which opens the library. CEO ruling (LOC-975, D11) said "Start a
     // blank workout" is not drawn here; RE-RULED by the lead on 2026-12-20 (usability round one, lane F4-4,
-    // under D33): the hero gains ONE tertiary kit Button under the primary, "Start a blank workout", the
+    // under D33): the hero gains ONE secondary (outlined) kit Button under the primary, "Start a blank workout", the
     // same empty session Train's blank-workout entry starts (HomeScreen.startBlankSession, one start path).
     // "Build a plan for me", "Your week", "Coaching" and the last workout stay undrawn (`emptyToday`, read
     // where each is built). The weight and nutrition panel IS drawn (F-127, CEO ruling on LOC-1025, 12 Dec:
@@ -299,7 +299,7 @@ export default function TodayRedesign({ v }) {
           }}
           actions={[{
             label: 'Start a blank workout',
-            variant: 'tertiary',
+            variant: 'secondary',
             onPress: () => { haptics.selection(); startBlankSession(); },
             accessibilityLabel: 'Start a blank workout',
             testID: 'today-start-blank',
@@ -442,13 +442,26 @@ export default function TodayRedesign({ v }) {
   const DAY_MS = 86400000;
   const todayMidnight = new Date(); todayMidnight.setHours(0, 0, 0, 0);
   const daysIntoWeek = Math.min(7, Math.max(1, Math.round((todayMidnight.getTime() - localWeekStartMs()) / DAY_MS) + 1));
-  const week = !initialLoading && !emptyToday && (weeklyShown || weekCount.hasPlan || calendarWeekCount != null) ? (
+  // F4-4 (R4): a person who chose to track only has no plan to count, so "Your week" is the two things they do log:
+  // weigh-ins and days with food, each out of the seven days of the Monday-start week. Counts only, and withheld
+  // exactly as the coached weigh-ins ring is (calm mode, an open flag, a failed read, a positive screening score, or
+  // no facts yet all read edFlagOpen !== false), the whole section going with it.
+  const trackWeekAllowed = !!user?.id && trackOnly && emptyToday && firstReviewFacts != null && firstReviewFacts.edFlagOpen === false;
+  const trackWeek = !initialLoading && trackWeekAllowed ? (
+    <TodayWeekStats
+      sessions={null}
+      weighIns={{ done: Math.min(7, firstReviewFacts.weighIns7d ?? 0), of: 7 }}
+      foodDays={{ done: Math.min(7, firstReviewFacts.foodDaysWeek ?? 0), of: 7 }}
+      onViewProgress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'Progress'); }}
+    />
+  ) : null;
+  const week = trackWeek || (!initialLoading && !emptyToday && (weeklyShown || weekCount.hasPlan || calendarWeekCount != null) ? (
     <TodayWeekStats
       sessions={weekCount.hasPlan || calendarWeekCount != null ? weekCount : null}
       weighIns={weighInsAllowed ? { done: firstReviewFacts.weighIns7d ?? 0, of: Math.max(daysIntoWeek, firstReviewFacts.weighIns7d ?? 0) } : null}
       onViewProgress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'Progress'); }}
     />
-  ) : null;
+  ) : null);
   // Coaching rows (CEO ruling D2): "Latest review" is its title and a date and
   // nothing else in every state (no figure, no coach text); "Next check-in" is
   // the pane's own countdown, a date-only line the neutral variant also keeps.

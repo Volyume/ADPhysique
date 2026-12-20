@@ -191,6 +191,17 @@ import Page from '../components/Page';
 import { NavRow, NavGroup } from '../components/NavRow';
 import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
 import useSafetyState from '../hooks/useSafetyState';
+import { isOwnMarked } from '../lib/ownTargets';
+
+// Usability round two (F4, lead review 2026-12-20): this screen is only open to a person who has set coaching up.
+// A row carrying the own-targets marker is that person's own typed figures from before setup (it can only survive
+// here if setup's own save failed), so the coach treats it as no stored targets, exactly as before own targets
+// existed: nothing is sized from it and nothing is applied over it.
+async function readCoachTargets(userId) {
+  const row = await getNutritionTargets(userId);
+  return isOwnMarked(row) ? null : row;
+}
+
 
 // D15 (founder ruling 2026-07-09, plan-G section 2.2/4, Q3 "both" placement):
 // the adherence-why line's one-time seen-flag, same '@volyume_seen_*'
@@ -1252,7 +1263,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     applyingRef.current = true;
     setApplyingKey('calories');
     try {
-      const current = await getNutritionTargets(user.id);
+      const current = await readCoachTargets(user.id);
       const change = output.adjustments?.calories?.change ?? 0;
       // Sex feeds the ED calorie floor (1500 male / 1200 female) in the Apply
       // path, mirroring nutritionEngine. Read the body profile (source of sex);
@@ -1655,7 +1666,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     applyingRef.current = true;
     setApplyingKey('dietBreak');
     try {
-      const current = await getNutritionTargets(user.id);
+      const current = await readCoachTargets(user.id);
       const bodyProfile = await getUserBodyProfile(user.id).catch(() => null);
       const sex = bodyProfile?.sex ?? userProfile?.sex ?? null;
       // D214 addendum 4 (BM-14): the resolver's inputs through the one
@@ -1812,7 +1823,7 @@ export default function CoachOutputScreen({ navigation, route }) {
       const sessionStats = await getWeeklySessionStats(user.id, weekStart);
       setSessionsFinished(sessionStats.finished ?? sessionStats.completed ?? null);
       const prs = await getWeeklyPRCount(user.id, weekStart);
-      const nutrition = await getNutritionTargets(user.id);
+      const nutrition = await readCoachTargets(user.id);
 
       // Food intake (trailing 7 days) + body composition feed the calorie
       // safety floor and the adaptive-TDEE sizing. Without these the RED-S

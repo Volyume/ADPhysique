@@ -161,6 +161,8 @@ describe('where the row is read', () => {
     expect(targetsForSurface(coached, { coachingSetUp: false })).toBeNull();
     expect(targetsForSurface(own, { coachingSetUp: false })).toBe(own);
     expect(targetsForSurface(null, { coachingSetUp: false })).toBeNull();
+    // R7: an own-marked row under a set-up profile is never read as coached targets.
+    expect(targetsForSurface(own, { coachingSetUp: true })).toBeNull();
   });
   it('the door needs: no coaching, no withhold, consent strictly true, a loaded day', () => {
     const ok = { coachingSetUp: false, figuresWithheld: false, healthConsent: true, loaded: true };

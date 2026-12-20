@@ -64,9 +64,9 @@ export function Ring({ value, max, size = 40, startTick }) {
  * caller formats ("166 g left" or "0 / 228 g"). The label and the figures
  * share a row while they fit; when they do not (large text), the figures drop
  * whole below the label and wrap in their own line, so they are never held on
- * one line past the page.
+ * one line past the page. `barless` draws the figures with no track under them (a macro with no target to aim at).
  */
-export function MacroBar({ label, figures, value, max, accessibilityLabel }) {
+export function MacroBar({ label, figures, value, max, accessibilityLabel, barless = false }) {
   const frac = max > 0 ? clamp01(value / max) : 0;
   // Large text (L-017, L-027): every macro row stacks the same way, the label over its figures, left-aligned,
   // so one row never wraps to an orphan "kcal" while its neighbours stay on a line.
@@ -78,7 +78,7 @@ export function MacroBar({ label, figures, value, max, accessibilityLabel }) {
         <Label style={styles.macroLabel}>{label}</Label>
         <Label muted style={[styles.macroFigures, stacked && styles.macroFiguresStacked]}>{figures}</Label>
       </View>
-      <View style={[styles.track, light && lightTrack()]}><View style={[styles.fill, { width: `${frac * 100}%` }]} /></View>
+      {barless ? null : <View style={[styles.track, light && lightTrack()]}><View style={[styles.fill, { width: `${frac * 100}%` }]} /></View>}
     </View>
   );
 }

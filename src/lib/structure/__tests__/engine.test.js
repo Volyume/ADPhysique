@@ -189,8 +189,12 @@ describe('the audits of the rendered plans (R24 to R31)', () => {
     expect(own('triceps')).toBeGreaterThanOrEqual(3);
   });
 
+  // Re-pinned 2026-12-20: elite coaching standards round one (E1B). General
+  // 3 days is now full body, whose weekly minimum alone needs eight
+  // exercises in a session (the minimum may pass R25's five); the five-cap
+  // above the minimum is pinned on a three-day split that still has one.
   test('R25: a beginner session stays inside 5 exercises above the minimum', () => {
-    const r = build({ goal: 'general', days: 3, lengthMinutes: 45, experience: 'beginner' });
+    const r = build({ goal: 'mens_physique', days: 3, lengthMinutes: 45, experience: 'beginner' });
     expect(r.ok).toBe(true);
     for (const s of r.plan.sessions) expect([s.key, s.exercises.length <= 5]).toEqual([s.key, true]);
   });
@@ -231,8 +235,10 @@ describe('the audits of the rendered plans (R24 to R31)', () => {
         if (!r.ok) continue;
         for (const s of r.plan.sessions) {
           const held = new Set(s.exercises.map((ex) => ex.muscle));
-          if (held.has('abs')) expect([goal, days, s.name, /Abs|Core/.test(s.name)]).toEqual([goal, days, s.name, true]);
-          if (held.has('calves')) expect([goal, days, s.name, /Calves|Legs|Lower/.test(s.name)]).toEqual([goal, days, s.name, true]);
+          // Re-pinned 2026-12-20: elite coaching standards round one (E1B):
+          // "Full body" names every muscle, abs and calves included.
+          if (held.has('abs')) expect([goal, days, s.name, /Abs|Core|Full body/.test(s.name)]).toEqual([goal, days, s.name, true]);
+          if (held.has('calves')) expect([goal, days, s.name, /Calves|Legs|Lower|Full body/.test(s.name)]).toEqual([goal, days, s.name, true]);
         }
       }
     }
@@ -438,8 +444,14 @@ describe('the round 4 coach and user audits (R47 to R53)', () => {
   });
 
   test("a beginner's leg day opens with a machine or dumbbell compound; bodyweight compounds take reps by effort", () => {
+    // Re-pinned 2026-12-20: elite coaching standards round one (E1B).
+    // General 3 days is full body with no leg day: every full-body session
+    // holds a leg lift, so none may open with a heavy compound; the split's
+    // leg day is still pinned on men's physique.
     const r = plain('general', 3, { experience: 'beginner', lengthMinutes: 45 });
-    const legs = r.plan.sessions.find((s) => /leg/i.test(s.key));
+    for (const s of r.plan.sessions) expect([s.key, s.exercises[0].kind]).not.toEqual([s.key, 'heavy_compound']);
+    const split = plain('mens_physique', 3, { experience: 'beginner', lengthMinutes: 45 });
+    const legs = split.plan.sessions.find((s) => /leg/i.test(s.key));
     expect(legs.exercises[0].kind).not.toBe('heavy_compound');
     const bw = plain('figure', 3, { equipment: 'bodyweight' });
     const pushUp = all(bw).find((ex) => ex.name === 'Push-Up');

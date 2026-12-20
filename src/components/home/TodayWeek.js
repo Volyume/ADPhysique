@@ -24,13 +24,15 @@ import { DesignText, TodayRow, TodayTextAction, TodayPanel } from './TodayDesign
 const pv = redesignTokens;
 
 /**
- * @param {{ sessions: {value:string,label:string,ring:?Array}|null, weighIns: {done:number,of:number}|null, onViewProgress: Function }} props
+ * @param {{ sessions: {value:string,label:string,ring:?Array}|null, weighIns: {done:number,of:number}|null, foodDays?: {done:number,of:number}|null, onViewProgress: Function }} props
  */
-export function TodayWeekStats({ sessions, weighIns, onViewProgress }) {
+export function TodayWeekStats({ sessions, weighIns, foodDays = null, onViewProgress }) {
   const items = [
     // weeklyWorkoutCount's own figure (value, label, ring), the same one Progress draws.
     sessions ? { key: 'sessions', value: sessions.value, label: sessions.label, ring: sessions.ring } : null,
     weighIns ? { key: 'weighIns', value: `${weighIns.done} of ${weighIns.of}`, label: 'Weigh-ins', ring: [weighIns.done, weighIns.of] } : null,
+    // Track-only Today (F4-4, R4): days with any food logged this week, the same "N of M" and ring as the weigh-ins.
+    foodDays ? { key: 'foodDays', value: `${foodDays.done} of ${foodDays.of}`, label: 'Days logged', ring: [foodDays.done, foodDays.of] } : null,
   ].filter(Boolean);
   if (items.length === 0) return null;
   // The one Stats part Progress draws too (progress/PageParts.js): same ring, same rule, same spacing.
