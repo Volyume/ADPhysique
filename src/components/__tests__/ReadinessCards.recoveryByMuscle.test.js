@@ -206,6 +206,16 @@ async function flush() {
     for (let i = 0; i < 20; i++) await Promise.resolve();
   });
 }
+// Design round 4 (2026-12-20, X-013): the speed card, ratings, body map and fatigue trend are collapsed rows of the
+// "More about your recovery" panel, and the next-in-plan muscle rows sit behind a collapsed "Muscle by muscle" row.
+// A test that reads their content opens the row by its title first (same approach as RecoveryScreen.f432.test.js).
+async function openRow(tree, title) {
+  const row = tree.root.findAll((n) => n.props?.accessibilityLabel === title
+    && n.props?.accessibilityState?.expanded === false && typeof n.props?.onPress === 'function')[0];
+  if (!row) throw new Error(`no collapsed row titled "${title}"`);
+  await act(async () => { row.props.onPress(); });
+  await flush();
+}
 async function render(props = {}, options = undefined) {
   let tree;
   await act(async () => {
@@ -460,6 +470,7 @@ describe('the personal recovery learning (register D210)', () => {
       },
     });
     const tree = await render({ sections: 'recovery' });
+    await openRow(tree, 'Your recovery speed');
     expect(texts(tree)).toEqual(expect.arrayContaining(['Your recovery speed', 'Still learning']));
   });
 
@@ -472,6 +483,7 @@ describe('the personal recovery learning (register D210)', () => {
   test('once the learned speed is in use, the caption and each breakdown name it', async () => {
     loadMuscleRecovery.mockResolvedValue({ ...RECOVERY_RESULT, personal: ADJUSTED });
     const tree = await render({ sections: 'recovery' });
+    await openRow(tree, 'Your recovery speed');
     expect(texts(tree)).toContain(
       'Estimated from how long ago each muscle was last trained and how many sets it had, adjusted for your recovery speed (learned from your workouts) and your ratings. Not a measurement.',
     );
@@ -635,6 +647,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     loadPlannedSetsByRoutine.mockResolvedValue({ 'r-legs': UPPER_A_SETS });
     recommendNextWorkout.mockReturnValue(NEXT());
     const tree = await render();
+    await openRow(tree, 'Muscle by muscle');
     const all = texts(tree);
     expect(all).toContain('Next in your plan: Upper A');
     expect(all).toContain('Chest, quads, biceps and triceps.');
@@ -702,6 +715,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     // else!"): the usual times are two label and value rows, the muscle's own and back's.
     const clockNode = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && /^Usually takes, /.test(n.props.accessibilityLabel || ''));
     const tree = await render();
+    await openRow(tree, 'Muscle by muscle');
     expect(clockNode(tree)).toHaveLength(0);
     const line = tree.root.findAll((n) => typeof n.type === 'string' && /^Biceps, estimated recovered now/.test(n.props.accessibilityLabel || ''))[0];
     expect(line.props.accessibilityRole).toBe('button');
@@ -735,6 +749,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
       ...Array.from({ length: 14 }, (_, i) => setRow('row', i)),
     ]);
     const tree = await render();
+    await openRow(tree, 'Muscle by muscle');
     // The card's own line for the muscle says why it matters.
     expect(texts(tree)).toContain('Focus: you picked biceps to bring up.');
     // The row's own muted line carries the reason with this week's sets (the recovered group opens on a figure tap).
