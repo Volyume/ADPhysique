@@ -12867,3 +12867,12 @@ Nothing in this entry changes a calorie floor, the FFM floor, the rapid-loss gat
 12. **Left as is.** Meals per day minimum; the Recomposition panel title on Body metrics; the sliders glyph is the kit's settings glyph.
 
 Nothing in this addendum changes a calorie floor, the FFM floor, the rapid-loss gate, the 0.8 % caution, Beat UK signposting, calm mode, any withhold, consent, billing or identity.
+
+### D237 addendum 2 (2026-12-20, lead rulings under D33)
+
+1. **Library sessions inside the engine's session limits.** Every library plan session now sits within 8 exercises and 24 working sets, the same limits the plan builder obeys. Four bodybuilding sessions came down by single sets off isolations (no exercise dropped, none below two sets, no compound touched, no muscle taken below its weekly minimum that was above it). The guard test covers all library plans with no exception list. In Arms and Upper Body, Hammer Curl moves ahead of the core work so arm work is not done after abs.
+2. **Workout summary coach link stands down under a pause.** Same signal as the tab bar dot: unseen change and not paused.
+3. **One door to own targets.** On Nutrition, a person without coaching and without numbers sees the "Set my own targets" prompt only; the "Nutrition targets, your own numbers" row appears once numbers exist (edit or remove). Rule applied: no two doors to one action on a screen.
+4. **Today carries no Settings door.** The header door added in lane F3 was removed: the founder's approved-screens note ("No header buttons or settings gear on any tab root") stands until the founder re-rules. Settings is reached from the Coach tab and from settings search.
+
+Nothing here changes a calorie floor, the FFM floor, the rapid-loss gate, the 0.8 % caution, Beat UK signposting, calm mode, any withhold, consent, billing or identity.
