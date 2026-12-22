@@ -288,9 +288,12 @@ export async function disconnectTracker(userId, { removeRows = false } = {}) {
  */
 export async function stopReading(userId) {
   await inTurn(userId, async () => {
-    await standDown(userId);
     try {
-      if ((await shared.ownership(userId)).who === 'mine') await shared.unclaim(userId);
+      await standDown(userId);
+      // Only give up the syncing-phone record on fresh knowledge, so a phone
+      // that has since taken over is never switched off from here.
+      const fresh = shared.isLocalAccount() || (await require('../../sync').pullTrackerPrefs(userId));
+      if (fresh && (await shared.ownership(userId)).who === 'mine') await shared.unclaim(userId);
     } catch (_) {
       // Best effort: reading has already stopped.
     }
