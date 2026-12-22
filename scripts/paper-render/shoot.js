@@ -42,7 +42,8 @@ const REPORT_JSON = path.join(WORK_DIR, 'report-data.json');
 
 // The width the Jest stage rendered at: read from report-data.json in main() (stageWidth.js), never from the environment alone.
 let CSS_WIDTH = DEFAULT_WIDTH;
-const DEVICE_SCALE = 2;
+// PAPER_RENDER_DEVICE_SCALE=1: PNGs at one device pixel per CSS px (default 2).
+const DEVICE_SCALE = Number(process.env.PAPER_RENDER_DEVICE_SCALE) || 2;
 const MAX_CSS_HEIGHT = 30000; // sanity cap; report.md flags anything that hits it
 const MIN_CSS_HEIGHT = 200;
 const CONCURRENCY = Number(process.env.PAPER_RENDER_CONCURRENCY) || 4;

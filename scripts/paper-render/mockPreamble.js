@@ -155,7 +155,14 @@ jest.mock('@supabase/supabase-js', () => ({
       then: (res) => Promise.resolve({ data: [], error: null }).then(res),
     })),
     channel: jest.fn(() => ({ on: jest.fn().mockReturnThis(), subscribe: jest.fn() })),
-    rpc: jest.fn(() => Promise.resolve({ data: null, error: null })),
+    // PAPER_RENDER_COMMUNITY=filled: Community RPCs answer from communityFixtures.js; unset (or an unknown
+    // name) answers null, as before.
+    rpc: jest.fn((name, args) => {
+      const data = process.env.PAPER_RENDER_COMMUNITY === 'filled'
+        ? require('./communityFixtures').answerCommunityRpc(name, args)
+        : undefined;
+      return Promise.resolve({ data: data === undefined ? null : data, error: null });
+    }),
     functions: { invoke: jest.fn(() => Promise.resolve({ data: null, error: null })) },
   })),
 }));
@@ -636,12 +643,14 @@ jest.mock('@shopify/flash-list', () => {
     } else {
       body = null;
     }
+    // Filled Community only: an inverted list (the two chats) draws bottom up, as on a device.
+    const flip = !!props.inverted && process.env.PAPER_RENDER_COMMUNITY === 'filled' && Array.isArray(body);
     return React.createElement(
       'View',
       { style: contentContainerStyle },
-      header,
-      body,
-      footer,
+      flip ? footer : header,
+      flip ? body.slice().reverse() : body,
+      flip ? header : footer,
     );
   }
   FlashListMock.displayName = 'FlashList';

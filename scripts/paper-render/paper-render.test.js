@@ -403,7 +403,15 @@ async function clearDebugLog() {
 async function restoreCommunityMe(seed) {
   const AsyncStorage = require('@react-native-async-storage/async-storage').default;
   const communityProfile = require('../../src/lib/community/profile');
-  await AsyncStorage.setItem(communityProfile.meCacheKey(seed.userId), JSON.stringify(seed.communityMe));
+  // Filled Community: the cached "me" is the fixture's, since the hooks paint the cache and keep it.
+  let me = seed.communityMe;
+  if (process.env.PAPER_RENDER_COMMUNITY === 'filled') {
+    global.__PAPER_RENDER_VIEWER_ID__ = seed.userId;
+    me = require('./communityFixtures').answerCommunityRpc('community_get_me');
+    // The device's own sharing switches follow the server's (the app does this on a refresh).
+    await require('../../src/lib/community/trainingConsistency').mirrorSharingFromServer(seed.userId, me, { fetchStartedAtMs: Date.now() + 1 });
+  }
+  await AsyncStorage.setItem(communityProfile.meCacheKey(seed.userId), JSON.stringify(me));
 }
 // A hub segment is remembered per device (CommunityHubScreen HUB_SEGMENT_KEY)
 // and a route param then wins over it; clear the memory so each variant is
@@ -458,7 +466,7 @@ async function clearLoggedSets(seed) {
   }
 }
 const INTERACT_CLEANUP = { logOneMoreSet: clearLoggedSets, warmupAmongRows: clearLoggedSets, logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, typeAndLogCompanionSet: clearLoggedSets, showUndoToast: clearLoggedSets, somethingLeft: clearLoggedSets };
-const VARIANT_CLEANUP = { journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks, progressScans: clearProgressScans, earlyOffDay: clearEarlyCheckin, earlyDayLate: clearEarlyCheckin, earlyFirstWeek: clearEarlyCheckin, earlyFewWeights: clearEarlyCheckin, noCoachHistory: clearNoCoachHistory, noReviewsFewWeights: clearNoReviewsEarly, noReviewsFirstWeek: clearNoReviewsEarly, noReviewsPlain: clearNoCoachHistory };
+const VARIANT_CLEANUP = { bankedDay: (seed) => clearDayMealPlan(seed), journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks, progressScans: clearProgressScans, earlyOffDay: clearEarlyCheckin, earlyDayLate: clearEarlyCheckin, earlyFirstWeek: clearEarlyCheckin, earlyFewWeights: clearEarlyCheckin, noCoachHistory: clearNoCoachHistory, noReviewsFewWeights: clearNoReviewsEarly, noReviewsFirstWeek: clearNoReviewsEarly, noReviewsPlain: clearNoCoachHistory };
 // LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
 // isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
 async function prepareCoachingNotSet() {
@@ -477,6 +485,21 @@ async function prepareCoachingPaused() {
 // F5 (N-032): milk and tree nuts set, for a scanned bar whose pack data lists milk and may contain nuts.
 async function prepareAllergenMilkNuts() {
   ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, mealPlanExcludeTags: ['milk', 'nuts'] } });
+}
+// "Plan a bigger day": today carries a planned higher-calorie day (300 more today, 50 fewer on each of the next six
+// days, so the week's total holds), with the day plan the meal builder then draws at that size. The next screen's
+// setState replaces the profile whole, so the bank does not leak onward; the plan is removed by the cleanup.
+async function prepareBankedDay(seed) {
+  await prepareDayMealPlan(seed);
+  const { todayLocalKey, localDayKey, parseLocalDay } = require('../../src/lib/dayKey');
+  const today = todayLocalKey();
+  const perDayDeltaKcal = { [today]: 300 };
+  for (let i = 1; i <= 6; i += 1) {
+    const d = parseLocalDay(today);
+    d.setDate(d.getDate() + i);
+    perDayDeltaKcal[localDayKey(d.getTime())] = -50;
+  }
+  ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, calorieBank: { bigDayKey: today, appliedAt: Date.now(), perDayDeltaKcal } } });
 }
 async function prepareAllergenMilk() {
   ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, mealPlanExcludeTags: ['milk'] } });
@@ -618,7 +641,7 @@ async function clearNoCoachHistory() {
 async function prepareNoReviewsFewWeights(seed) { await prepareNoCoachHistory(seed); await prepareEarlyFewWeights(seed); }
 async function prepareNoReviewsFirstWeek(seed) { await prepareNoCoachHistory(seed); await prepareEarlyFirstWeek(seed); }
 async function clearNoReviewsEarly(seed) { await clearNoCoachHistory(); await clearEarlyCheckin(seed); }
-const VARIANT_PREPARE = { hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, coachingPaused: prepareCoachingPaused, allergenMilk: prepareAllergenMilk, allergenMilkNuts: prepareAllergenMilkNuts, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans, earlyOffDay: prepareEarlyOffDay, earlyDayLate: prepareEarlyDayLate, earlyFirstWeek: prepareEarlyFirstWeek, earlyFewWeights: prepareEarlyFewWeights, noCoachHistory: prepareNoCoachHistory, noReviewsFewWeights: prepareNoReviewsFewWeights, noReviewsFirstWeek: prepareNoReviewsFirstWeek, noReviewsPlain: prepareNoCoachHistory };
+const VARIANT_PREPARE = { bankedDay: prepareBankedDay, hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, coachingPaused: prepareCoachingPaused, allergenMilk: prepareAllergenMilk, allergenMilkNuts: prepareAllergenMilkNuts, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans, earlyOffDay: prepareEarlyOffDay, earlyDayLate: prepareEarlyDayLate, earlyFirstWeek: prepareEarlyFirstWeek, earlyFewWeights: prepareEarlyFewWeights, noCoachHistory: prepareNoCoachHistory, noReviewsFewWeights: prepareNoReviewsFewWeights, noReviewsFirstWeek: prepareNoReviewsFirstWeek, noReviewsPlain: prepareNoCoachHistory };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the
@@ -1279,7 +1302,15 @@ async function signupConfirmation(tree) {
   await pressLabelled(tree, 'Create account with email');
   if (!JSON.stringify(tree.toJSON()).includes('Open mail')) throw new Error('paper-render: no confirmation page drew');
 }
-Object.assign(VARIANT_INTERACT, { openDateRange, openPeopleFilters, signupConfirmation });
+// Filled Community (PAPER_RENDER_COMMUNITY=filled): the search debounce is a real timer, and the moderation
+// segments are chips on the screen.
+async function waitForSearch() {
+  await ENV.TestRenderer.act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+  await settle();
+}
+async function moderationActioned(tree) { await pressLabelled(tree, 'Actioned (audit log)'); await settle(); }
+async function moderationGyms(tree) { await pressLabelled(tree, 'Gyms'); await settle(); }
+Object.assign(VARIANT_INTERACT, { openDateRange, openPeopleFilters, signupConfirmation, waitForSearch, moderationActioned, moderationGyms });
 Object.assign(VARIANT_PREPARE, { manyWorkouts: prepareManyWorkouts, coachNote: prepareCoachNote, perSide: preparePerSide, supersetFresh: prepareSupersetFresh, noTarget: prepareNoTarget, setAside: prepareSetAside, avoidTwo: prepareAvoidTwo, allergenMilkFoods: prepareAllergenMilkFoods });
 Object.assign(VARIANT_CLEANUP, { manyWorkouts: clearManyWorkouts, coachNote: clearCoachNote, perSide: clearPerSide, supersetFresh: clearSupersetFresh, noTarget: clearNoTarget, setAside: clearSetAside, avoidTwo: clearSetAside, allergenMilkFoods: clearAllergenMilkFoods });
 Object.assign(VARIANT_INTERACT, { historySearch, historyDayPicked, tempChangeNotice, startPerSideSet, supersetSheet, pickAside, searchMilk, chooseGym });
@@ -1397,6 +1428,7 @@ async function processScreen(config, seed, theme, variant = {}) {
   };
   let tree = null;
   try {
+    global.__PAPER_RENDER_COMMUNITY_SCREEN__ = config.name; // communityFixtures.js: who sees a moderator account
     const storeOverride = { ...(config.storeOverride || {}), ...(variant.storeOverride || {}) };
     ENV.useAppStore.setState(personaStoreState(seed, storeOverride));
     if (theme === 'light') ENV.useAppStore.setState({ accessibility: { ...ENV.useAppStore.getState().accessibility, theme: 'light', appearance: 'light' } });

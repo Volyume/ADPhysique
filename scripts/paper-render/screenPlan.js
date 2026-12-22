@@ -307,6 +307,8 @@ function buildPlan(ctx) {
         note: 'the block recap (RecapStory route)' },
     ],
     FoodSearchScreen: [
+      // "Plan a bigger day": the Suggested tab on a date that carries a planned higher-calorie day sizes from that day's target.
+      { suffix: 'banked-suggested', prepareKey: 'bankedDay', params: { mealSlot: 'lunch', entryDate: ids.todayKey, initialTab: 'suggested' }, note: 'meal ideas on a planned higher-calorie day' },
       // Lane V (2026-12-20): milk set as an allergen and a typed search: the matching foods are hidden behind "Show them".
       { suffix: 'allergen-hidden', prepareKey: 'allergenMilkFoods', params: { mealSlot: 'lunch' }, interactKey: 'searchMilk', note: 'a typed search with allergen-matching foods hidden: "Show them" with its chevron' },
       // LOC-1119 (R143): the amount sheet, opened the way a scan opens it (a routed food).
@@ -410,10 +412,27 @@ function buildPlan(ctx) {
       { suffix: 'not-set-up', prepareKey: 'coachingNotSet', note: 'a quick-start person: coaching is not set up (F-262)' }];
   }
 
+  // "Plan a bigger day": the meal builder on a date that carries a planned higher-calorie day draws the day at that size.
+  VARIANTS.MealPlanScreen = [...(VARIANTS.MealPlanScreen || []),
+    { suffix: 'banked', prepareKey: 'bankedDay', note: 'the day plan on a planned higher-calorie day' }];
+
   // Lane F6 (N-027): "Pause coaching". The screens that change while coaching is paused (`prepareKey: 'coachingPaused'`).
   for (const name of ['YouScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'SettingsCoachingScreen', 'HomeScreen', 'PlansScreen']) {
     VARIANTS[name] = [...(VARIANTS[name] || []),
       { suffix: 'paused', prepareKey: 'coachingPaused', note: 'coaching paused: the Pause coaching switch is on (N-027)' }];
+  }
+
+  // PAPER_RENDER_COMMUNITY=filled only (communityFixtures.js): the states that need the filled data set.
+  if (process.env.PAPER_RENDER_COMMUNITY === 'filled') {
+    VARIANTS.CommunityProfileScreen = [...(VARIANTS.CommunityProfileScreen || []),
+      { suffix: 'own', params: { handle: 'alex_lifts' }, note: "the viewer's own profile" }];
+    // `q` and `mode` are the screen's own route params; the search runs after its debounce.
+    VARIANTS.CommunitySearchScreen = [...(VARIANTS.CommunitySearchScreen || []),
+      { suffix: 'people-results', params: { q: 'pri' }, interactKey: 'waitForSearch', note: 'a people search seeded by the q route param' },
+      { suffix: 'group-results', params: { q: 'lift', mode: 'groups' }, interactKey: 'waitForSearch', note: 'a group search seeded by the q and mode route params' }];
+    VARIANTS.CommunityModerationScreen = [...(VARIANTS.CommunityModerationScreen || []),
+      { suffix: 'actioned', interactKey: 'moderationActioned', note: 'the actioned (audit log) reports' },
+      { suffix: 'gyms', interactKey: 'moderationGyms', note: 'the gym submissions' }];
   }
 
   const hooks = ctx.hooks || {};
