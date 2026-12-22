@@ -317,6 +317,18 @@ export default function NutritionTargetsScreen({ navigation, route }) {
       // re-enter if something else pops the screen afterwards; the ref keeps
       // that from looping.
       if (returningRef.current) return;
+      if (!returnToScreen) {
+        // Only a tab to go back to: let this screen close, then switch tab,
+        // so it is not left sitting on top of this tab's stack.
+        const type = e?.data?.action?.type;
+        if (type !== 'GO_BACK' && type !== 'POP') return;
+        returningRef.current = true;
+        const parent = navigation.getParent?.();
+        setTimeout(() => {
+          try { parent?.navigate?.(returnToTab); } catch (_e) { /* best effort: stay where Back landed */ }
+        }, 0);
+        return;
+      }
       e.preventDefault();
       returningRef.current = true;
       navigateCrossTab(navigation, returnToTab, returnToScreen);

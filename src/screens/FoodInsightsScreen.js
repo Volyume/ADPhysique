@@ -692,7 +692,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
                 fullWidth={false}
                 trailingIcon="chevron-forward"
                 title="Open diary"
-                onPress={() => navigation.goBack()}
+                onPress={() => navigation.navigate('Diary')}
                 accessibilityLabel="Open diary"
               />
             </View>
