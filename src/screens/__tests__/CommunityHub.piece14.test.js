@@ -322,20 +322,25 @@ describe('F-344: one switch, hairline link rows, the approved Groups tab', () =>
 });
 
 describe('F-353 (Hub part): one filled button per state, the empty-feed action outlined', () => {
-  test('a member\'s empty feed: no filled button, and the action is the outlined secondary', async () => {
+  test('a member\'s tapped empty scope: no filled button, and the action is the outlined secondary', async () => {
     asMember();
     const view = await render();
+    // Quiet when empty: the feed they did not ask for has no button at all.
+    expect(view.find(Button, (b) => b.props.title === 'Find people')).toHaveLength(0);
+    const sheet = view.tree.root.findAll((n) => n.props?.title === 'What you see' && Array.isArray(n.props.rows))[0];
+    await act(async () => { sheet.props.rows.find((r) => r.label === 'My groups').onPress(); });
+    await act(async () => { sheet.props.rows.find((r) => r.label === 'Following').onPress(); });
+    await flush();
+    view.refresh?.();
     expect(primaries(view)).toHaveLength(0);
     const find = view.find(Button, (b) => b.props.title === 'Find people');
     expect(find).toHaveLength(1);
     expect(find[0].props.variant).toBe('secondary');
   });
 
-  test('the empty Everyone feed for a reader: Write a post is the secondary; Join Community the only primary', async () => {
+  test('the empty Everyone feed for a reader draws no empty state; Join Community is the only primary', async () => {
     const view = await render();
-    const write = view.find(Button, (b) => b.props.title === 'Write a post');
-    expect(write).toHaveLength(1);
-    expect(write[0].props.variant).toBe('secondary');
+    expect(view.find(Button, (b) => b.props.title === 'Write a post')).toHaveLength(0);
     expect(primaries(view).map((b) => b.props.title)).toEqual(['Join Community']);
   });
 

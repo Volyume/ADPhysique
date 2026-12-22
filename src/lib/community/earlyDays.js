@@ -45,12 +45,6 @@ export function inviteLabel({ gymLabel = null, ownGymPage = false } = {}) {
   return gym ? 'Invite a gym mate' : 'Invite a training partner';
 }
 
-/** The Hub PEOPLE zero-state line (spec 1.1). */
-export function firstHereLine(gymLabel) {
-  const gym = typeof gymLabel === 'string' ? gymLabel.trim() : '';
-  return gym ? `You are the first here from ${gym}.` : 'You are one of the first here.';
-}
-
 /**
  * Does the reader belong to this cohort (spec 1.6)? `community_dimension`
  * counts everyone but the caller, so the page needs to know whether to
@@ -93,21 +87,20 @@ export function isOwnCohort({
 
 /**
  * The cohort page's label line (spec 1.3). `others` is the server count,
- * which excludes the caller; `own` says whether the caller belongs.
+ * which excludes the caller; `own` says whether the caller belongs. Quiet
+ * when empty (founder ruling 22 Dec 2026): with no one else there is no line,
+ * and a zero is never written.
  *
  * @param {{own: boolean, others: number, rosterMode: boolean, trainedToday: number}} args
- * @returns {string}
+ * @returns {string|null}
  */
 export function cohortCountLine({ own, others, rosterMode = false, trainedToday = 0 } = {}) {
   const n = Math.max(0, Number(others) || 0);
   const k = Math.max(0, Number(trainedToday) || 0);
-  if (!own) {
-    const base = `${n} ${plural(n, 'member')}`;
-    return rosterMode ? `${base} · ${k} trained today` : base;
-  }
-  if (n === 0) return 'Just you so far';
-  const base = `You and ${n} ${plural(n, 'other')}`;
-  return rosterMode ? `${base} · ${k} trained today` : base;
+  if (n === 0 && (own || k === 0)) return null;
+  const who = own ? `You and ${n} ${plural(n, 'other')}` : (n > 0 ? `${n} ${plural(n, 'member')}` : null);
+  const today = rosterMode && k > 0 ? `${k} trained today` : null;
+  return [who, today].filter(Boolean).join(' · ') || null;
 }
 
 /**

@@ -385,10 +385,29 @@ describe('the empty Groups state (item 32)', () => {
   });
 });
 
+// Founder ruling 22 Dec 2026: the two inbox rows come to the top of every
+// segment while something is unread, and stay on You otherwise.
+describe('unread messages or activity bring the inbox rows to every segment', () => {
+  test.each(['feed', 'people', 'groups', 'you'])('%s shows each row exactly once', async (segment) => {
+    withMarks({ unseen: 1 });
+    const view = await render({ segment });
+    expect(labelsOf(view)).toContain('Messages, 1 unread');
+    const HubInboxRows = require('../../components/community/HubInboxRows').default;
+    expect(view.all.flatMap((tr) => tr.root.findAllByType(HubInboxRows))).toHaveLength(1);
+  });
+});
+
 describe('the empty Feed action is a control (item 33)', () => {
   test('Find people is an outlined button the old screen draws as bare text', async () => {
     withMarks();
     const view = await render();
+    // The action belongs to a scope the member tapped (quiet when empty).
+    for (const label of ['My groups', 'Following']) {
+      const sheet = view.tree.root.findAll((n) => n.props?.title === 'What you see' && Array.isArray(n.props.rows))[0];
+      await act(async () => { sheet.props.rows.find((r) => r.label === label).onPress(); });
+      await flush();
+    }
+    view.refresh();
     const action = view.all.flatMap((tr) => tr.root.findAll((n) => typeof n.type === 'string' && n.props?.accessibilityLabel === 'Find people' && typeof n.props.onPress === 'function'))[0];
     expect(action).toBeTruthy();
     const flat = mergeStyle(action.props.style);

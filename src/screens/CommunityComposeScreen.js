@@ -123,7 +123,7 @@ export function composeAudienceLine(visibility, groupCount = 0) {
  */
 export function composeAudienceExplanation(visibility, groupCount = 0, followerCount = null) {
   if (visibility === 'followers' && followerCount === 0) {
-    return 'Only people who follow you can see this, and nobody follows you yet, so only you will see it until someone does.';
+    return 'Only people who follow you can see this. Until someone follows you, it is visible to you alone.';
   }
   return composeAudienceLine(visibility, groupCount);
 }

@@ -172,8 +172,9 @@ describe('the count line is honest about what it knows', () => {
     expect(doorLine(door('area'), 12)).toBe('Lifters in Leeds · 12');
   });
 
-  test('a count of zero is stated, not hidden', () => {
-    expect(doorLine(door('gym'), 0)).toBe('Trains at PureGym Leeds · 0 others');
+  test('a count of zero is never written', () => {
+    expect(doorLine(door('gym'), 0)).toBe(FIND_MODES.gym.subtitle);
+    expect(doorLine(door('area'), 0)).toBe(FIND_MODES.area.subtitle);
   });
 
   test('a count not read yet shows the plain subtitle, never a zero', () => {
@@ -187,10 +188,10 @@ describe('the count line is honest about what it knows', () => {
 });
 
 describe('the zero states never pretend', () => {
-  test('the gym zero state is the blueprint sentence', () => {
+  test('the gym zero state is about the reader and what they can do', () => {
     const gym = doorsFor(ME_FULL).find((d) => d.mode === 'gym');
     expect(doorZeroState(gym)).toBe(
-      'No one else lists PureGym Leeds yet. You are the first here; anyone who adds it will see you.',
+      'People who list PureGym Leeds show here. Share your profile link to invite someone.',
     );
   });
 

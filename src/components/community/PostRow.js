@@ -223,8 +223,8 @@ export default function PostRow({
   ].filter(Boolean).join('. ');
   const a11yLabel = [
     readOut,
-    `Respect ${respects}`,
-    plural(comments, 'comment', 'comments'),
+    respects > 0 ? `Respect ${respects}` : null,
+    comments > 0 ? plural(comments, 'comment', 'comments') : null,
   ].filter(Boolean).join('. ');
   // The post is read out as a labelled group; the avatar, heart and comment
   // glyph are separate controls that carry their own labels (round 3R, SF2).
@@ -320,7 +320,7 @@ export default function PostRow({
             <Reanimated.View style={heartStyle}>
               <Ionicons name={mine ? 'heart' : 'heart-outline'} size={iconSize.md} color={mine ? t.colors.primary : t.colors.textMuted} />
             </Reanimated.View>
-            <Text style={[t.type.num('label'), { color: t.colors.textMuted }]}>{respects}</Text>
+            {respects > 0 ? <Text style={[t.type.num('label'), { color: t.colors.textMuted }]}>{respects}</Text> : null}
             {detail ? <Text style={[t.type.label, { color: t.colors.textMuted }]}>Respect</Text> : null}
           </Pressable>
           <Pressable
@@ -328,10 +328,10 @@ export default function PostRow({
             disabled={!onPress}
             style={styles.reaction}
             accessibilityRole="button"
-            accessibilityLabel={`Comments, ${comments}`}
+            accessibilityLabel={comments > 0 ? `Comments, ${comments}` : 'Comments'}
           >
             <Ionicons name="chatbubble-outline" size={iconSize.md} color={t.colors.textMuted} />
-            <Text style={[t.type.num('label'), { color: t.colors.textMuted }]}>{comments}</Text>
+            {comments > 0 ? <Text style={[t.type.num('label'), { color: t.colors.textMuted }]}>{comments}</Text> : null}
           </Pressable>
         </View>
       </View>

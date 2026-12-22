@@ -11,7 +11,7 @@
  */
 
 const {
-  inviteMessage, inviteLabel, firstHereLine, isOwnCohort, cohortCountLine,
+  inviteMessage, inviteLabel, isOwnCohort, cohortCountLine,
   hostRowVisible, hostCaption, COMMUNITY_HOST_HANDLE, COMMUNITY_HOST_USER_ID,
 } = require('../earlyDays');
 
@@ -27,17 +27,12 @@ describe('inviteMessage', () => {
   });
 });
 
-describe('inviteLabel and firstHereLine', () => {
+describe('inviteLabel', () => {
   test('the three invite labels', () => {
     expect(inviteLabel({ gymLabel: 'Volt Gym' })).toBe('Invite a gym mate');
     expect(inviteLabel({ gymLabel: null })).toBe('Invite a training partner');
     expect(inviteLabel({ gymLabel: 'Volt Gym', ownGymPage: true })).toBe('Invite someone from Volt Gym');
     expect(inviteLabel({ gymLabel: '', ownGymPage: true })).toBe('Invite a training partner');
-  });
-
-  test('the first-here line, with and without a gym', () => {
-    expect(firstHereLine('Volt Gym')).toBe('You are the first here from Volt Gym.');
-    expect(firstHereLine(null)).toBe('You are one of the first here.');
   });
 });
 
@@ -82,19 +77,20 @@ describe('cohortCountLine', () => {
   test('not the reader\'s cohort: unchanged wording', () => {
     expect(cohortCountLine({ own: false, others: 1 })).toBe('1 member');
     expect(cohortCountLine({ own: false, others: 23, rosterMode: true, trainedToday: 4 })).toBe('23 members · 4 trained today');
-    expect(cohortCountLine({ own: false, others: 0 })).toBe('0 members');
+    expect(cohortCountLine({ own: false, others: 0 })).toBeNull();
+    expect(cohortCountLine({ own: false, others: 3, rosterMode: true })).toBe('3 members');
   });
 
-  test('the reader\'s cohort: honest about them', () => {
-    expect(cohortCountLine({ own: true, others: 0 })).toBe('Just you so far');
-    expect(cohortCountLine({ own: true, others: 0, rosterMode: true, trainedToday: 1 })).toBe('Just you so far');
+  test('the reader\'s cohort: a line only when someone else is in it', () => {
+    expect(cohortCountLine({ own: true, others: 0 })).toBeNull();
+    expect(cohortCountLine({ own: true, others: 0, rosterMode: true, trainedToday: 1 })).toBeNull();
     expect(cohortCountLine({ own: true, others: 1 })).toBe('You and 1 other');
     expect(cohortCountLine({ own: true, others: 3, rosterMode: true, trainedToday: 2 })).toBe('You and 3 others · 2 trained today');
   });
 
-  test('a missing or negative count reads as zero', () => {
-    expect(cohortCountLine({ own: true, others: undefined })).toBe('Just you so far');
-    expect(cohortCountLine({ own: false, others: -2 })).toBe('0 members');
+  test('a missing or negative count writes no zero', () => {
+    expect(cohortCountLine({ own: true, others: undefined })).toBeNull();
+    expect(cohortCountLine({ own: false, others: -2 })).toBeNull();
   });
 });
 

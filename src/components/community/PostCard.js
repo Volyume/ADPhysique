@@ -210,7 +210,7 @@ export default function PostCard({
             color={t.colors.textMuted}
           />
           <Text style={[styles.actionText, { color: t.colors.textMuted }]}>
-            {`Respect ${number(post?.reaction_count)}`}
+            {number(post?.reaction_count) > 0 ? `Respect ${number(post?.reaction_count)}` : 'Respect'}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -222,9 +222,11 @@ export default function PostCard({
           accessibilityLabel="Open the comments"
         >
           <Ionicons name="chatbubble-outline" size={iconSize.sm} color={t.colors.textMuted} />
-          <Text style={[styles.actionText, { color: t.colors.textMuted }]}>
-            {String(number(post?.comment_count))}
-          </Text>
+          {number(post?.comment_count) > 0 ? (
+            <Text style={[styles.actionText, { color: t.colors.textMuted }]}>
+              {String(number(post?.comment_count))}
+            </Text>
+          ) : null}
         </TouchableOpacity>
         {onMessageAuthor ? (
           <TouchableOpacity

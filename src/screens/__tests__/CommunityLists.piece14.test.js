@@ -281,28 +281,22 @@ describe('F-350: the Dimension page', () => {
     expect(texts(renderPart(listOf(busy.tree).props.ListHeaderComponent).toJSON())).toContain('3 members');
   });
 
-  test('"People" is the heading directly above its own empty block, in the kind\'s own words', async () => {
+  test('an empty page draws no "People" heading and one calm line, in the kind\'s own words', async () => {
     const { tree } = await mountScreen(CommunityDimensionScreen, GYM);
     const list = listOf(tree);
-    expect(headingsOf(renderPart(list.props.ListHeaderComponent))).toEqual(['People']);
+    expect(headingsOf(renderPart(list.props.ListHeaderComponent))).toEqual([]);
     const empty = texts(renderPart(list.props.ListEmptyComponent).toJSON());
-    expect(empty).toContain('Nobody here yet');
-    expect(empty).toContain('When other people choose this gym, they appear here.');
-    expect(empty).not.toContain('choose this,');
+    expect(empty).not.toContain('Nobody');
+    expect(empty).toContain('People who choose this gym show here.');
     for (const [kind, noun] of [['discipline', 'discipline'], ['area', 'area'], ['style', 'style'], ['age_band', 'age group']]) {
-      expect(dimensionEmptyLine(kind)).toBe(`When other people choose this ${noun}, they appear here.`);
+      expect(dimensionEmptyLine(kind)).toBe(`People who choose this ${noun} show here.`);
     }
   });
 
-  test('"This month and consistency" is the row after the empty section', async () => {
-    const { tree, navigation } = await mountScreen(CommunityDimensionScreen, GYM);
+  test('no board row under an empty page: there is no board to read', async () => {
+    const { tree } = await mountScreen(CommunityDimensionScreen, GYM);
     const empty = renderPart(listOf(tree).props.ListEmptyComponent);
-    const row = empty.root.findAll((n) => n.props?.accessibilityLabel === 'This month and consistency' && n.props?.onPress)[0];
-    expect(row).toBeTruthy();
-    act(() => { row.props.onPress(); });
-    expect(navigation.navigate).toHaveBeenCalledWith('CommunityBoard', {
-      scope: 'gym', scopeKey: 'venue-1', window: 'month', label: 'Ironworks Gym, Leeds',
-    });
+    expect(empty.root.findAll((n) => n.props?.accessibilityLabel === 'This month and consistency')).toHaveLength(0);
   });
 });
 
@@ -382,15 +376,15 @@ describe('F-350: the gym page leaves no empty section, and the empty action span
     expect(gymSummaryHasContent({ count: 0 }, 'Just you so far')).toBe(true);
   });
 
-  test('a gym page whose summary is empty draws no summary section and no gap above People', async () => {
+  test('a gym page whose summary is empty draws no summary section, gap or heading', async () => {
     gymSummary.mockResolvedValue({ label: 'Ironworks Gym, Leeds', count: 0 });
     const { tree } = await mountScreen(CommunityDimensionScreen, { kind: 'gym', key: 'ironworks-leeds', label: 'Ironworks Gym, Leeds' });
     const list = listOf(tree);
     const header = texts(renderPart(list.props.ListHeaderComponent).toJSON());
-    expect(header).toContain('People');
+    expect(header).not.toContain('People');
     expect(header).not.toContain('Ironworks Gym, Leeds'); // the title is printed once, in the header
     const parts = renderPart(list.props.ListHeaderComponent);
-    // the header is only the People heading: no Band holding an empty summary, no BandGap before it
+    // the header holds nothing: no Band holding an empty summary, no BandGap before it
     expect(parts.root.findAll((n) => n.props?.style && [].concat(n.props.style).flat().some((s) => s && s.height === 16))).toHaveLength(0);
   });
 

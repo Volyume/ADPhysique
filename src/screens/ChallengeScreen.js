@@ -266,14 +266,15 @@ export default function ChallengeScreen({ navigation, route }) {
           </>
         ) : null}
 
-        {shownBoard ? (
+        {/* Quiet when empty: no board until someone is on it. */}
+        {shownBoard && (topRows.length || youOffBoard) ? (
           <>
             <BandGap />
             <Band>
               <SectionHeader title={boardTitle(topRows.length)} />
               {/* Design audit 2026-12-19 (#2, #50): the board is one filled panel, as Your points above. */}
               <Band panel>
-              {topRows.length ? topRows.map((r, i) => (
+              {topRows.map((r, i) => (
                 <PersonRow
                   // eslint-disable-next-line react/no-array-index-key
                   key={`${i}-${r.name}`}
@@ -285,9 +286,7 @@ export default function ChallengeScreen({ navigation, route }) {
                   metricRole="score"
                   rank={i + 1}
                 />
-              )) : (
-                <BandLine text="Nobody is on the board yet." />
-              )}
+              ))}
               {youOffBoard ? (
                 <PersonRow
                   inBand
@@ -297,7 +296,8 @@ export default function ChallengeScreen({ navigation, route }) {
                 />
               ) : null}
               {/* The counts line is the panel's last row, not a caption floating under it. */}
-              <BandLine text={countsLine(shownBoard.counts, challenge)} />
+              {Number(shownBoard.counts?.main) > 0 || Number(shownBoard.counts?.second) > 0
+                ? <BandLine text={countsLine(shownBoard.counts, challenge)} /> : null}
               </Band>
             </Band>
           </>

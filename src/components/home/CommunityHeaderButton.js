@@ -3,7 +3,8 @@
  * decision D232). Rendered only while the redesign flag is on: Community is off
  * the tab bar then, and this is its door on Today (Coach has the other, a row).
  *
- * It opens Community's ROOT through navigateCrossTab, so the visit is counted
+ * It opens Community through openCommunityDoor (the unread thing when lit,
+ * otherwise the ROOT) and so through navigateCrossTab, so the visit is counted
  * by the existing screen_viewed event (screen "Community", from_screen "Home"),
  * which is how the owner's D3 measure reads opens from Today against opens from
  * Coach (from_screen "You") with no new event and no schema change.
@@ -23,7 +24,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import useAppStore from '../../store/useAppStore';
 import useTheme from '../../hooks/useTheme';
 import * as haptics from '../../lib/haptics';
-import { navigateCrossTab } from '../../navigation/navigateCrossTab';
+import { openCommunityDoor } from '../../lib/community/communityDoor';
 import { radius, spacing, iconSize, redesignTokens } from '../../styles/theme';
 
 export default function CommunityHeaderButton({ navigation }) {
@@ -36,7 +37,7 @@ export default function CommunityHeaderButton({ navigation }) {
     <Pressable
       onPress={() => {
         haptics.selection();
-        navigateCrossTab(navigation, 'CommunityTab', 'Community');
+        openCommunityDoor(navigation, unseen);
       }}
       // The approved CommunityEntry: a bare 24 icon, no fill, in a target of at
       // least the design's minimum hit area (48 on Android, 44 on iOS) made by

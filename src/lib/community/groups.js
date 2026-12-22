@@ -98,7 +98,8 @@ export function togetherLine(group) {
   const planned = group?.togetherPlannedWeek;
   const sharing = group?.sharingMembers;
   if (sessions == null || planned == null || sharing == null) return null;
-  if (sharing === 0) return 'Together: nothing shared yet';
+  // Nothing shared, or nothing trained, is no line (founder ruling 22 Dec 2026).
+  if (!(sharing > 0) || !(sessions > 0)) return null;
   const memberCount = Number.isFinite(Number(group?.memberCount)) ? Number(group.memberCount) : sharing;
   const sessionsPart = planned > 0
     ? `${sessions} of ${planned} planned session${planned === 1 ? '' : 's'} this week`

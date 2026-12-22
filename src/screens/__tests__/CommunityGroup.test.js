@@ -186,11 +186,12 @@ test('a member loads the group week board and the feed; a non-member loads neith
 // 9 rule 9); the offline/error branch above keeps its full EmptyState
 // with its retry.
 describe('the empty feed line', () => {
-  test('a member with an empty feed sees the quiet line, no EmptyState icon', async () => {
+  test('a member with an empty feed and chat sees no empty copy, only their own way in', async () => {
     getGroup.mockResolvedValue({ ...OPEN_GROUP, myRole: 'member', myState: 'member' });
     loadGroupFeed.mockResolvedValue({ rows: [], cursor: null });
     const { tree } = await mount();
-    expect(texts(tree.toJSON())).toContain("Nothing here yet from this group's members.");
+    expect(texts(tree.toJSON())).not.toMatch(/Nothing here yet|No messages yet/);
+    expect(texts(tree.toJSON())).toContain('Say hello to the group');
     expect(tree.root.findAll((n) => n.props?.name === 'images-outline')).toHaveLength(0);
   });
 
@@ -289,12 +290,12 @@ describe('the Together line', () => {
     expect(flattenText(tree.toJSON())).not.toContain('Together:');
   });
 
-  test('"nothing shared yet" when nobody in the group shares', async () => {
+  test('no Together line when nobody in the group shares', async () => {
     getGroup.mockResolvedValue({
       ...OPEN_GROUP, togetherSessionsWeek: 0, togetherPlannedWeek: 0, sharingMembers: 0,
     });
     const { tree } = await mount();
-    expect(flattenText(tree.toJSON())).toContain('Together: nothing shared yet');
+    expect(flattenText(tree.toJSON())).not.toContain('Together:');
   });
 
   test('the full line with a real planned figure', async () => {

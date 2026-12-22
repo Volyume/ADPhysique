@@ -78,12 +78,12 @@ describe('item 8 offer position', () => {
 
 describe('item 31 owner change: an empty automatic Gym feed falls back to Everyone', () => {
   const hub = read('screens/CommunityHubScreen.js');
-  test('fallback only for the automatic default, with the one line; chip taps clear it', () => {
+  test('fallback only for the automatic default, saying nothing about the gym being quiet', () => {
     expect(hub).toContain("opts.autoDefault && sc === 'gym'");
     expect(hub).toContain("loadHub('everyone'");
-    expect(hub).toContain('Nobody at your gym has posted yet. Showing everyone.');
+    expect(hub).not.toContain('Nobody at your gym');
     expect(hub).toContain('autoDefault: true');
-    expect(hub).toMatch(/scopeChosenRef\.current = true;\s*setGymFallbackNote\(false\);/);
+    expect(hub).not.toContain('gymFallbackNote');
   });
   test('community_get_me carries following_count and gym_id on the self card (migrate_180 card, migrate_191 me)', () => {
     const card = fs.readFileSync(path.resolve(__dirname, '../../../supabase/migrate_180_community_consistency_server_gate.sql'), 'utf8');

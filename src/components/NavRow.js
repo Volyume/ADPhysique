@@ -53,6 +53,8 @@ export function NavRow({
   leading, action, onAction, actionKind = 'button', chevron = true, first = false, inPanel: inPanelProp = false, expanded,
   // LOC-866: a spoken name that says more than "label. sub" (a decision row names the week it opens).
   accessibilityLabel,
+  // The unread mark (components/Indicators), drawn just before the chevron.
+  mark,
   // Design round 3 (2026-12-20, X-015): an optional long-press (a row's menu), so the row needs no trailing text link.
   onLongPress,
   // A row's swipe actions as accessibility actions (src/components/SwipeActionsRow.js); absent, nothing changes.
@@ -98,6 +100,7 @@ export function NavRow({
         {/* Design audit 2026-12-19 (#1): a row with its own action draws no chevron. Inside the body it sat left of
             the action, 92 px off every other row's chevron column; the action is the row's end mark. */}
         {/* Usability round two (X10-004): a row that opens in place (`expanded` given) draws the disclosure form, down when closed and up when open. */}
+        {mark}
         {chevron && !action ? <Icon name={expanded == null ? 'chevron' : (expanded ? 'chevron-up' : 'chevron-down')} role="inline" color={t.colors.textMuted} /> : null}
       </>
     );
@@ -171,6 +174,7 @@ export function NavRow({
         </View>
         {sub ? <Text style={[styles.navRowSub, live.navRowSub]}>{sub}</Text> : null}
       </View>
+      {mark}
       <Icon name="chevron" role="inline" color={t.colors.textMuted} />
     </PressableCard>
   );

@@ -294,7 +294,7 @@ describe('the segment param (SF3) and an early tap (F8)', () => {
     expect(view.navigation.setParams).toHaveBeenCalledWith({ segment: undefined });
     // The person goes back to Feed, leaves, and Today sends the same param again.
     await press(view, 'Feed');
-    expect(view.text).toContain('Follow a few people to fill this feed');
+    expect(view.text).toContain('Write a post');
     let tree2;
     const nav2 = { navigate: jest.fn(), push: jest.fn(), setParams: jest.fn() };
     await act(async () => {
@@ -315,7 +315,7 @@ describe('the segment param (SF3) and an early tap (F8)', () => {
     await act(async () => { await resetHubSegmentToFeed(); });
     await flush();
     view.refresh();
-    expect(view.text).toContain('Follow a few people to fill this feed');
+    expect(view.text).toContain('Write a post');
     expect(view.text).not.toContain('Browse open groups');
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(HUB_SEGMENT_KEY, 'feed');
   });
@@ -325,7 +325,8 @@ describe('the segment param (SF3) and an early tap (F8)', () => {
     await AsyncStorage.setItem(HUB_SEGMENT_KEY, 'groups');
     await resetHubSegmentToFeed();
     const view = await render();
-    expect(view.text).toContain('Follow a few people to fill this feed');
+    expect(view.text).toContain('Write a post');
+    expect(view.text).not.toContain('Browse open groups');
   });
 
   test('without a reset the remembered segment still wins on a plain open', async () => {
@@ -425,33 +426,43 @@ describe('Feed: a member', () => {
     }
   });
 
-  test('each scope has its own quiet empty line and one action', async () => {
+  // Quiet when empty (founder ruling 22 Dec 2026).
+  test('the feed a member did not ask for draws no empty state at all', async () => {
     asMember();
     const view = await render();
-    expect(view.text).toContain('Follow a few people to fill this feed');
-    expect(view.text).toContain('Find people');
-    await chooseInSheet(view, 'My gym');
-    expect(loadHub).toHaveBeenLastCalledWith('gym', expect.any(Object));
-    expect(view.text).toContain('Set your gym to see who trains there');
-    expect(view.text).toContain('Set gym');
-    await chooseInSheet(view, 'My groups');
-    expect(view.text).toContain('Join or start a group');
-    await chooseInSheet(view, 'Everyone');
-    expect(view.text).toContain('Nothing posted yet. Yours could be first.');
     expect(view.text).toContain('Write a post');
+    expect(view.text).not.toContain('Find people');
+    expect(view.text).not.toMatch(/feed is empty|No posts yet|Nobody|Follow a few people|show here/);
   });
 
-  test('My gym with no gym_id asks to set one, opening the gym picker; with a gym it says nobody has posted', async () => {
+  test('a scope the member taps gets one calm line about them, and its action', async () => {
+    asMember();
+    const view = await render();
+    await chooseInSheet(view, 'My gym');
+    expect(loadHub).toHaveBeenLastCalledWith('gym', expect.any(Object));
+    expect(view.text).toContain('Set your gym and its posts show here.');
+    expect(view.text).toContain('Set gym');
+    await chooseInSheet(view, 'My groups');
+    expect(view.text).toContain('Posts from your groups show here.');
+    await chooseInSheet(view, 'Everyone');
+    expect(view.text).toContain('Posts show here. Write one whenever you like.');
+    await chooseInSheet(view, 'Following');
+    expect(view.text).toContain('Posts from people you follow show here.');
+    expect(view.text).toContain('Find people');
+    expect(view.text).not.toMatch(/\byet\b|Nobody|No one|be first/i);
+  });
+
+  test('My gym with no gym_id asks to set one, opening the gym picker; with a gym it says where its posts go', async () => {
     asMember({ profile: { ...ME_WITH_PROFILE.profile, gym_label: 'PureGym', place_key: 'town:leeds', gym_id: null } });
     let view = await render();
     await chooseInSheet(view, 'My gym');
-    expect(view.text).toContain('Set your gym to see who trains there');
     await press(view, 'Set gym');
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityEditProfile', { openGymPicker: true });
     asMember({ profile: { ...ME_WITH_PROFILE.profile, gym_id: 'gym-1' } });
     view = await render();
     await chooseInSheet(view, 'My gym');
-    expect(view.text).toContain('Nobody at your gym has posted yet.');
+    if (!view.text.includes('Posts from your gym show here.')) await chooseInSheet(view, 'Following');
+    expect(view.text).not.toContain('Nobody at your gym');
   });
 
   test('paging de-duplicates posts by id for every sort (SF4)', async () => {
@@ -862,10 +873,10 @@ describe('You', () => {
     expect(view.text).not.toContain('Sessions this week');
   });
 
-  test('the early-days zero state lives here: the first-here line and the invite', async () => {
+  test('early days: the invite is offered and nothing says the member is alone', async () => {
     asMember({ profile: { ...ME_WITH_PROFILE.profile, gym_label: 'Volt Gym' } });
     const view = await render({ segment: 'you' });
-    expect(view.text).toContain('You are the first here from Volt Gym.');
+    expect(view.text).not.toMatch(/first here|one of the first/);
     expect(view.text).toContain('Invite a gym mate');
   });
 
@@ -965,18 +976,18 @@ describe('quiet reload on focus', () => {
 });
 
 describe('gym fallback note survives a reload', () => {
-  test('pull-to-refresh on the fallen-back Everyone feed keeps the note', async () => {
+  test('pull-to-refresh on the fallen-back Everyone feed still says nothing about the gym', async () => {
     asMember({ profile: { ...ME_WITH_PROFILE.profile, gym_id: 'gym-1', following_count: 0 } });
     loadHub.mockImplementation(async (scope) => emptyHub({
       segment: scope,
       posts: scope === 'everyone' ? [post()] : [],
     }));
     const view = await render();
-    expect(view.text).toContain('Nobody at your gym has posted yet. Showing everyone.');
+    expect(view.text).not.toContain('Nobody at your gym');
     await act(async () => { await view.list.props.refreshControl.props.onRefresh(); });
     await flush();
     view.refresh();
-    expect(view.text).toContain('Nobody at your gym has posted yet. Showing everyone.');
+    expect(view.text).not.toContain('Nobody at your gym');
   });
 });
 

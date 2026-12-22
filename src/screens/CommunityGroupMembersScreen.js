@@ -243,7 +243,7 @@ export default function CommunityGroupMembersScreen({ route }) {
       actionAccessibilityLabel="Try loading members again"
     />
   ) : (
-    <EmptyState icon="people-outline" title="No members yet" text="Members appear here once they join." />
+    <EmptyState icon="people-outline" text="Members show here." />
   );
 
   return (

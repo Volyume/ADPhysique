@@ -175,13 +175,13 @@ describe('PostRow detail', () => {
     expect(flattenText(detail.toJSON())).not.toMatch(/\bmore\b/);
   });
 
-  test('the word Respect sits beside the count only on the detail row; the comment count is always shown', () => {
+  test('the word Respect sits beside the count only on the detail row; a zero comment count is never written', () => {
     const feed = render(<PostRow item={item()} onPress={() => {}} onRespect={async () => {}} />);
     const detail = render(<PostRow detail item={item()} onRespect={async () => {}} />);
     expect(flattenText(detail.toJSON())).toMatch(/3\s+Respect/);
     expect(flattenText(feed.toJSON())).not.toMatch(/3\s+Respect/);
-    expect(flattenText(detail.toJSON())).toMatch(/0/);
-    expect(detail.root.findAll((n) => n.props?.accessibilityLabel === 'Comments, 0').length).toBeGreaterThan(0);
+    expect(detail.root.findAll((n) => n.props?.accessibilityLabel === 'Comments, 0')).toHaveLength(0);
+    expect(detail.root.findAll((n) => n.props?.accessibilityLabel === 'Comments').length).toBeGreaterThan(0);
   });
 });
 

@@ -303,14 +303,6 @@ export default function CommunityPostScreen({ navigation, route }) {
             action={{ label: 'Try again', onPress: retryComments }}
           />
         ) : null}
-        {!commentsError && comments.length === 0 ? (
-          <BandLine
-            text="No comments yet."
-            action={joined
-              ? { label: 'Be the first to reply.', onPress: () => composerRef.current?.focus?.() }
-              : undefined}
-          />
-        ) : null}
       </Band>
     </View>
   );

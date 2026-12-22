@@ -269,12 +269,14 @@ describe('a section with nothing in it is one quiet line, not a poster', () => {
     // F11 (Opus adversarial review, founder order 2026-09-22 item 5):
     // re-anchored copy naming the action beneath it.
     // D221 2.3: the per-scope empty lines replace it.
-    expect(hub).toContain('Follow a few people to fill this feed');
+    // Quiet when empty (founder ruling 22 Dec 2026): a line only for a scope the member tapped.
+    expect(hub).toContain('Posts from people you follow show here.');
+    expect(hub).toContain('if (!scopeChosenRef.current) return null;');
     expect(hub).not.toContain('title="Nothing here yet"');
     // The error and offline states keep the shared box: they carry a retry.
     expect(hub).toContain('Could not load Community');
     const profile = read('src/screens/CommunityProfileScreen.js');
     expect(profile).not.toContain('title="No training stories yet"');
-    expect(profile).toContain('Their sessions and personal bests show up here.');
+    expect(profile).not.toContain('Their sessions and personal bests show up here.');
   });
 });

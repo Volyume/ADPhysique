@@ -85,7 +85,7 @@ import {
   loadHub, hasProfile, hasUnseen, hasUnreadMessages, reactToPost,
   loadHubSummary, metricLabel, loadConsistency, consistencyGateState,
   myStatus, isModeratedStatus, REPORT_REASONS,
-  getProfile, follow, COMMUNITY_HOST_HANDLE, inviteMessage, inviteLabel, firstHereLine,
+  getProfile, follow, COMMUNITY_HOST_HANDLE, inviteMessage, inviteLabel, 
   hostRowVisible, hostCaption, readHostDismissed, writeHostDismissed, GROUP_PURPOSE_LINE,
   listMyGroups, acceptGroupInvite, declineGroupInvite,
   readShareSettings, sessionShareGateState, sessionsSharingSentence,
@@ -186,7 +186,6 @@ export default function CommunityHubScreen({ navigation, route }) {
   const [sort, setSortState] = useState('newest');
   const scopeRef = useRef('following');
   const sortRef = useRef('newest');
-  const [gymFallbackNote, setGymFallbackNote] = useState(false);
   const [scopeUnavailable, setScopeUnavailable] = useState(false);
   const [sortUnavailable, setSortUnavailable] = useState(false);
   const [hub, setHub] = useState(null);
@@ -409,22 +408,18 @@ export default function CommunityHubScreen({ navigation, route }) {
     });
     if (id !== requestRef.current) return;
     // Item 31 (owner answer): an AUTOMATIC gym default that comes back empty
-    // falls back to Everyone, with one line saying so. A chip the person
-    // tapped is never second-guessed, and an error is not an empty gym.
-    let usedGymFallback = false;
+    // falls back to Everyone, without saying the gym is quiet (founder ruling
+    // 22 Dec 2026). A chip the person tapped is never second-guessed, and an
+    // error is not an empty gym.
     if (opts.autoDefault && sc === 'gym' && !out?.error && !out?.fallback
         && (out?.posts ?? []).length === 0) {
       const every = await loadHub('everyone', { limit: PAGE, joined, sort: so });
       if (id !== requestRef.current) return;
       if (!every?.error && !every?.fallback) {
         out = every;
-        usedGymFallback = true;
         setScope('everyone');
       }
     }
-    // Only the automatic-default path decides the note. A pull-to-refresh or
-    // focus reload of the fallen-back Everyone feed leaves it as it is.
-    if (opts.autoDefault) setGymFallbackNote(usedGymFallback);
     if (out?.fallback === 'scope') { setScopeUnavailable(true); setScope('following'); }
     if (out?.fallback === 'sort') { setSortUnavailable(true); setSort('newest'); }
     setHub(out);
@@ -661,7 +656,6 @@ export default function CommunityHubScreen({ navigation, route }) {
   const selectScope = useCallback((key) => {
     if (key === scopeRef.current) return;
     scopeChosenRef.current = true;
-    setGymFallbackNote(false);
     setScope(key);
     setHub(null);
     load({ scope: key });
@@ -717,10 +711,9 @@ export default function CommunityHubScreen({ navigation, route }) {
   const disciplineCohorts = cohorts.filter((c) => c.kind === 'discipline');
   const areaCohorts = cohorts.filter((c) => c.kind === 'area');
   const groups = summary?.groups ?? [];
-  // The zero state is a statement of fact, so it needs a summary that
-  // ANSWERED and carries no cohort at all, style included (review blocker
-  // 2): a failed or rate-limited read shows nothing rather than telling a
-  // member of a full gym that they are the first here.
+  // The early-days invite needs a summary that ANSWERED and carries no cohort
+  // at all, style included (review blocker 2): a failed or rate-limited read
+  // shows nothing.
   const summaryEmpty = !!summary && Array.isArray(summary.cohorts) && summary.cohorts.length === 0;
   const visibleInvites = invites;
 
@@ -792,7 +785,7 @@ export default function CommunityHubScreen({ navigation, route }) {
       <BackHeader title="Community" onBack={goBack} />
       <View style={[styles.segmentBar, { paddingHorizontal: side }]}>
         <HubSegments
-          options={SEGMENTS.map((s) => ({ label: s.label, value: s.key, dot: (s.key === 'groups' && marks.groups) || (s.key === 'you' && joined && (marks.messages > 0 || !!marks.notifications)) }))}
+          options={SEGMENTS.map((s) => ({ label: s.label, value: s.key, dot: (s.key === 'groups' && marks.groups) }))}
           value={segment}
           onChange={chooseSegment}
           accessibilityLabel="Community sections"
@@ -801,10 +794,12 @@ export default function CommunityHubScreen({ navigation, route }) {
     </AnimatedEntrance>
   );
 
-  // The two inbox rows, for a member, as the approved screen has them: under
-  // the segment content. A reader without a profile has no inbox, but the old
+  // The two inbox rows, for a member. While something is unread they sit at the
+  // top of every segment; otherwise they keep their one home on You (founder
+  // ruling 22 Dec 2026). A reader without a profile has no inbox, but the old
   // header glyph that opened Search is gone, so they get one labelled Search
   // row in its place (a member reaches Search from the field on Find people).
+  const unreadInbox = joined && (marks.messages > 0 || marks.notifications);
   const inboxRows = joined ? (
     <HubInboxRows
       marks={marks}
@@ -950,16 +945,19 @@ export default function CommunityHubScreen({ navigation, route }) {
   const sortLabel = SORT_LABELS[sort] ?? SORT_LABELS.newest;
   const scopeLabel = (SCOPES.find((x) => x.key === scope) ?? SCOPES[0]).label;
 
+  const unreadRows = unreadInbox ? (
+    <>
+      {inboxRows}
+      <BandGap />
+    </>
+  ) : null;
+
   const feedHeader = (
     <View>
       {notices}
+      {unreadRows}
       {hero}
       {challengeBand}
-      {gymFallbackNote && scope === 'everyone' ? (
-        <Type role="detail" tone="muted" style={styles.note}>
-          Nobody at your gym has posted yet. Showing everyone.
-        </Type>
-      ) : null}
       {offline ? (
         <Type role="detail" tone="muted" style={styles.note}>
           Showing what you last saw. You are offline.
@@ -1000,11 +998,14 @@ export default function CommunityHubScreen({ navigation, route }) {
     </View>
   );
 
+  // Quiet when empty (founder ruling 22 Dec 2026): a feed the person did not
+  // ask for draws nothing when it has no posts. A scope they tapped gets one
+  // calm line about them and what they can do, never about how many are here.
   const scopeEmpty = (() => {
+    if (!scopeChosenRef.current) return null;
     if (scope === 'following') {
       return {
-        title: 'Your feed is empty',
-        line: 'Follow a few people to fill this feed',
+        line: 'Posts from people you follow show here.',
         label: 'Find people',
         onPress: () => navigation.navigate('CommunityFindPeople'),
       };
@@ -1013,25 +1014,21 @@ export default function CommunityHubScreen({ navigation, route }) {
       // The server matches on gym_id (migrate_190), which the self card
       // carries as me.profile.gym_id; gym_label and place_key are not it.
       return me?.profile?.gym_id
-        ? { title: 'Your gym feed is empty', line: 'Nobody at your gym has posted yet.', label: null, onPress: null }
+        ? { line: 'Posts from your gym show here.' }
         : {
-          title: 'No gym set',
-          line: 'Set your gym to see who trains there',
+          line: 'Set your gym and its posts show here.',
           label: 'Set gym',
           onPress: () => navigation.navigate('CommunityEditProfile', { openGymPicker: true }),
         };
     }
     if (scope === 'groups') {
-      return groups.length
-        ? { title: 'No group posts yet', line: 'Nothing from your groups yet.', label: null, onPress: null }
-        : { title: 'No groups yet', line: 'Join or start a group', label: 'Groups', onPress: () => chooseSegment('groups') };
+      return {
+        line: 'Posts from your groups show here.',
+        label: 'Groups',
+        onPress: () => chooseSegment('groups'),
+      };
     }
-    return {
-      title: 'No posts yet',
-      line: 'Nothing posted yet. Yours could be first.',
-      label: 'Write a post',
-      onPress: () => (joined ? setComposeOpen(true) : navigation.navigate('CommunityJoin')),
-    };
+    return { line: 'Posts show here. Write one whenever you like.' };
   })();
 
   const feedEmpty = (loading || meLoading) ? (
@@ -1057,16 +1054,16 @@ export default function CommunityHubScreen({ navigation, route }) {
     </View>
   ) : (
     <View>
-      <View style={styles.scopeEmpty}>
-        {/* Design audit r13 W-035: the empty feed is the kit's one empty state (title, one line, one action), not a floating sentence over an outlined button. */}
-        <EmptyState
-          title={scopeEmpty.title}
-          text={scopeEmpty.line}
-          secondaryLabel={scopeEmpty.label || undefined}
-          onSecondary={scopeEmpty.onPress || undefined}
-          secondaryAccessibilityLabel={scopeEmpty.label || undefined}
-        />
-      </View>
+      {scopeEmpty ? (
+        <View style={styles.scopeEmpty}>
+          <EmptyState
+            text={scopeEmpty.line}
+            secondaryLabel={scopeEmpty.label}
+            onSecondary={scopeEmpty.onPress}
+            secondaryAccessibilityLabel={scopeEmpty.label}
+          />
+        </View>
+      ) : null}
       {joined ? null : inboxRows}
     </View>
   );
@@ -1341,24 +1338,29 @@ export default function CommunityHubScreen({ navigation, route }) {
       ) : null}
       {summaryEmpty ? (
         // Early days (spec 1.1): the summary omits every cohort with nobody
-        // else in it, so an empty answer means the reader is the first here.
-        // One honest line and one action.
+        // else in it. The person's own invite stays; nothing says they are
+        // alone (founder ruling 22 Dec 2026).
         <>
-          <BandLine
-            text={firstHereLine(me?.profile?.gym_label)}
-            action={{
-              label: inviteLabel({ gymLabel: me?.profile?.gym_label }),
-              onPress: inviteFriend,
-              accessibilityLabel: 'Invite someone to Volyume',
-            }}
-          />
+          <Band panel>
+            <EntryRow
+              first
+              icon="person-add-outline"
+              title={inviteLabel({ gymLabel: me?.profile?.gym_label })}
+              onPress={inviteFriend}
+              accessibilityLabel="Invite someone to Volyume"
+            />
+          </Band>
           <BandGap />
         </>
       ) : null}
       {/* Design audit 2026-12-19 (#3): Messages and Notifications have ONE home, here on You, in place of a copy at
           the foot of every segment. */}
-      {inboxRows}
-      <BandGap />
+      {unreadInbox ? null : (
+        <>
+          {inboxRows}
+          <BandGap />
+        </>
+      )}
       <Band panel>
         <EntryRow
           first
@@ -1398,6 +1400,7 @@ export default function CommunityHubScreen({ navigation, route }) {
       )}
     >
       {notices}
+      {unreadRows}
       {!joined ? hero : null}
       {content}
       {joined ? null : inboxRows}

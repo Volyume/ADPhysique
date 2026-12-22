@@ -147,7 +147,8 @@ export function doorsFor(me) {
 export function doorLine(door, count = null, scope = null) {
   if (!door?.available) return door?.requirement ?? '';
   const n = Number.isFinite(Number(count)) && count !== null ? Number(count) : null;
-  if (n === null) return door.subtitle;
+  // A zero is never written (founder ruling 22 Dec 2026): the plain subtitle.
+  if (n === null || n <= 0) return door.subtitle;
   switch (door.mode) {
     case 'gym':
       return `Trains at ${door.key} · ${n} ${plural(n, 'other')}`;
@@ -164,24 +165,22 @@ export function doorLine(door, count = null, scope = null) {
 }
 
 /**
- * The zero state for a door. Never pretends (SD-28): it says what is true
- * and offers the one thing that changes it.
+ * The line on a list the person opened that has no one in it: about them and
+ * what they can do next, never about how many are here (founder ruling 22 Dec
+ * 2026).
  *
  * @param {object} door
  * @returns {string}
  */
 export function doorZeroState(door) {
   if (!door?.available) return door?.requirement ?? '';
-  if (door.mode === 'gym' && door.key) {
-    return `No one else lists ${door.key} yet. You are the first here; anyone who adds it will see you.`;
-  }
-  if (door.mode === 'area' && door.key) {
-    return `No one else lists ${door.key} yet. You are the first here; anyone who adds it will see you.`;
+  if ((door.mode === 'gym' || door.mode === 'area') && door.key) {
+    return `People who list ${door.key} show here. Share your profile link to invite someone.`;
   }
   if (door.mode === 'partners') {
-    return 'No one else is open to training together yet. Anyone who switches it on will see you.';
+    return 'People open to training together show here. Share your profile link to invite someone.';
   }
-  return 'No one to show yet. Share your profile link and anyone who joins will find you here.';
+  return 'Share your profile link to invite someone you train with.';
 }
 
 /**
@@ -430,6 +429,6 @@ export function removeFilterChip(filters, key) {
  */
 export function peopleCountLine(count, truncated = false) {
   const n = Number(count);
-  if (count === null || count === undefined || !Number.isFinite(n)) return '';
+  if (count === null || count === undefined || !Number.isFinite(n) || n <= 0) return '';
   return `${n}${truncated ? '+' : ''} people`;
 }

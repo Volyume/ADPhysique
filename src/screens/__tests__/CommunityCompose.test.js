@@ -305,7 +305,7 @@ describe('L12 (D221): one default audience rule, said out loud', () => {
     const text = JSON.stringify(tree.toJSON());
     // LOC-871 F-346: the two stacked lines are one sentence now, so the
     // information is the same but it no longer starts a line of its own.
-    expect(text).toContain('nobody follows you yet');
+    expect(text).toContain('Until someone follows you, it is visible to you alone');
   });
 
   test('group chips sit in their own labelled row, below the audience radios', () => {

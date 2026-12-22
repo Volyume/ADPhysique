@@ -11,7 +11,7 @@ import useCommunityMe from '../../hooks/useCommunityMe';
 import useIsOffline from '../../hooks/useIsOffline';
 import * as haptics from '../../lib/haptics';
 import { useCommunityUnseenCount } from '../../lib/community/unseen';
-import { navigateCrossTab } from '../../navigation/navigateCrossTab';
+import { openCommunityDoor } from '../../lib/community/communityDoor';
 import { redesignTokens } from '../../styles/theme';
 import { DesignText } from './TodayDesign';
 
@@ -32,7 +32,7 @@ export function TodayCommunityEntry({ navigation }) {
   return (
     <DoorPress
       label={count > 0 ? `Community, ${count} new` : 'Community'}
-      onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'CommunityTab', 'Community'); }}
+      onPress={() => { haptics.selection(); openCommunityDoor(navigation, count > 0); }}
       testID="community-entry"
     >
       <Icon name="community" role="control" color={pv.color.ink} />

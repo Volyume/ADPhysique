@@ -163,7 +163,7 @@ const KIND_NOUN = Object.freeze({
 
 /** "When other people choose this gym, they appear here." in the page's own noun. */
 export function dimensionEmptyLine(kind) {
-  return `When other people choose this ${KIND_NOUN[kind] ?? 'page'}, they appear here.`;
+  return `People who choose this ${KIND_NOUN[kind] ?? 'page'} show here.`;
 }
 
 /**
@@ -670,7 +670,10 @@ export default function CommunityDimensionScreen({ navigation, route }) {
         </Band>
       ) : null}
       {hasSummaryBlock ? <BandGap /> : null}
-      <Band><SectionHeader title={rosterMode ? 'Trained this week' : 'People'} /></Band>
+      {/* Quiet when empty: no heading over a list with no one in it. */}
+      {(rosterMode ? displayRows.length : people.length) || loading ? (
+        <Band><SectionHeader title={rosterMode ? 'Trained this week' : 'People'} /></Band>
+      ) : null}
     </View>
   );
 
@@ -697,14 +700,12 @@ export default function CommunityDimensionScreen({ navigation, route }) {
     <View>
       <EmptyState
         icon="people-outline"
-        title="Nobody here yet"
         text={dimensionEmptyLine(kind)}
         stretch
         actionLabel="Find people"
         onAction={() => navigation.navigate('CommunityFindPeople')}
         actionAccessibilityLabel="Find people to follow"
       />
-      {showBoard ? <Band style={styles.boardRow}>{boardRow}</Band> : null}
     </View>
   );
 
@@ -718,13 +719,9 @@ export default function CommunityDimensionScreen({ navigation, route }) {
             return (
               <View>
                 <Band>
-                  {rosterThin ? (
-                    <Type role="sub" tone="muted" style={styles.coldStart}>
-                      No one else here is sharing yet.
-                    </Type>
-                  ) : null}
-                  {/* Early days (spec 1.4): the one action beside the honest
-                      line, only on a cohort the reader belongs to. */}
+                  {/* Early days (spec 1.4): the person's own invite, only on
+                      a cohort they belong to, with no line saying they are
+                      alone (founder ruling 22 Dec 2026). */}
                   {rosterThin && ownCohort ? (
                     <View style={styles.bandAction}>
                       <Button
@@ -782,7 +779,7 @@ export default function CommunityDimensionScreen({ navigation, route }) {
               {rosterMode ? (
                 <PersonRow
                   person={{ ...item.row.card, isYou: item.row.isYou }}
-                  metric={metricLabel('week', item.row.metric)}
+                  metric={Number(item.row.metric) > 0 ? metricLabel('week', item.row.metric) : undefined}
                   days={item.row.trainedDays}
                   trainedToday={item.row.trainedToday}
                   rank={board.thresholdMet ? item.row.rank : null}

@@ -341,7 +341,8 @@ describe('the seven physique-division pages: the Beat row and the calm-mode rest
     const { tree } = await mount({ kind: 'discipline', key: 'bodybuilding', label: 'Bodybuilding' });
     const text = texts(renderHeader(tree).toJSON());
     expect(text).toContain('Support with eating and body image: Beat');
-    expect(text).toContain('Trained this week');
+    // Quiet when empty: no heading over a roster with no one in it.
+    expect(text).not.toContain('Trained this week');
     expect(loadDimension).toHaveBeenCalledWith('discipline', 'bodybuilding', expect.any(Object));
     expect(loadBoard).toHaveBeenCalled();
     expect(loadDimensionRecent).toHaveBeenCalled();
@@ -382,14 +383,12 @@ describe('early days: the honest count line and the one action', () => {
     return { text: parts.join(' '), find };
   }
 
-  test('the reader\'s own gym with nobody else: "Just you so far", the honest line, and the invite', async () => {
+  test('the reader\'s own gym with nobody else: no line about being alone, only the invite', async () => {
     ownGym();
     loadDimension.mockResolvedValue({ label: 'PureGym Leeds', people: [], programmes: [], count: 0 });
     const { tree } = await mount({ kind: 'gym', key: 'gym:v1', label: 'PureGym Leeds' });
     const { text } = readList(tree);
-    expect(text).toContain('Just you so far');
-    expect(text).not.toContain('0 members');
-    expect(text).toContain('No one else here is sharing yet.');
+    expect(text).not.toMatch(/Just you|No one else|0 members/);
     expect(text).toContain('Invite someone from PureGym Leeds');
   });
 
@@ -419,7 +418,7 @@ describe('early days: the honest count line and the one action', () => {
     loadDimension.mockResolvedValue({ label: 'Powerlifting', people: [], programmes: [], count: 0 });
     const { tree } = await mount({ kind: 'discipline', key: 'powerlifting', label: 'Powerlifting' });
     const { text } = readList(tree);
-    expect(text).toContain('Just you so far');
+    expect(text).not.toContain('Just you');
     expect(text).toContain('Invite a training partner');
   });
 

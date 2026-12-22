@@ -27,7 +27,9 @@ const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 describe('the two doors open the Community ROOT through the cross-tab helper', () => {
   test("Today's people icon: navigateCrossTab(..., 'CommunityTab', 'Community'), and HomeScreen renders it only with the flag on", () => {
     const button = read('components/home/CommunityHeaderButton.js');
-    expect(button).toContain("navigateCrossTab(navigation, 'CommunityTab', 'Community')");
+    // The door goes through openCommunityDoor, whose unlit path is the root.
+    expect(button).toContain('openCommunityDoor(navigation, unseen)');
+    expect(read('lib/community/communityDoor.js')).toContain("navigateCrossTab(navigation, 'CommunityTab', 'Community')");
     const home = read('screens/HomeScreen.js');
     expect(home).toContain('right={REDESIGN_ENABLED ? <CommunityHeaderButton navigation={navigation} /> : undefined}');
   });

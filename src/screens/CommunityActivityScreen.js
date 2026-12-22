@@ -292,7 +292,6 @@ export default function CommunityActivityScreen({ navigation }) {
   ) : (
     <EmptyState
       icon="notifications-outline"
-      title="Quiet for now"
       text="Follows, reactions and comments on your posts appear here."
       actionLabel="Find people"
       onAction={() => navigation.navigate('CommunityFindPeople')}

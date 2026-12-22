@@ -49,8 +49,7 @@ export {
 // ─── Early days (26-EARLY-DAYS-SPEC.md, CR-16 / D162) ─────────────────
 
 export {
-  COMMUNITY_HOST_HANDLE, COMMUNITY_HOST_USER_ID, inviteMessage, inviteLabel, firstHereLine,
-  isOwnCohort, cohortCountLine, hostRowVisible, hostCaption,
+  COMMUNITY_HOST_HANDLE, COMMUNITY_HOST_USER_ID, inviteMessage, inviteLabel, isOwnCohort, cohortCountLine, hostRowVisible, hostCaption,
 } from './earlyDays';
 export { readHostDismissed, writeHostDismissed, hostDismissalKey } from './hostDismissal';
 

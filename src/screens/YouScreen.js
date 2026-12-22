@@ -42,6 +42,8 @@ import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import useCoachingPause, { useResumeCoaching } from '../hooks/useCoachingPause';
 import CoachingPausedCard from '../components/CoachingPausedCard';
 import { NavRow, NavGroup } from '../components/NavRow';
+import { Dot } from '../components/Indicators';
+import { openCommunityDoor } from '../lib/community/communityDoor';
 import SectionHeader from '../components/SectionHeader';
 import { SkeletonRow } from '../components/Skeleton';
 import useAppStore from '../store/useAppStore';
@@ -188,6 +190,7 @@ export default function YouScreen({ navigation }) {
   // section 1, entry point 2): it was read only to pass through to the
   // partner hook, and nothing on this screen consults tier now (fully-free
   // product, D137).
+  const communityUnseen = useAppStore((s) => !!s.community?.unseen);
   const { user, userProfile, energyUnit } = useAppStore(useShallow(s => ({
     user: s.user,
     userProfile: s.userProfile,
@@ -551,7 +554,9 @@ export default function YouScreen({ navigation }) {
           <NavRow
             first
             label="Community"
-            onPress={() => navigateCrossTab(navigation, COMMUNITY_TARGET.tab, COMMUNITY_TARGET.screen)}
+            onPress={() => (communityUnseen ? openCommunityDoor(navigation, true) : navigateCrossTab(navigation, COMMUNITY_TARGET.tab, COMMUNITY_TARGET.screen))}
+            mark={communityUnseen ? <Dot /> : null}
+            accessibilityLabel={communityUnseen ? 'Community, something new' : undefined}
           />
           <NavRow
             label={PROFILE_ROW_LABEL}

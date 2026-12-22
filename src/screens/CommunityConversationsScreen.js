@@ -133,8 +133,7 @@ export default function CommunityConversationsScreen({ navigation }) {
   ) : (
     <EmptyState
       icon="chatbubbles-outline"
-      title="No messages yet"
-      text="Messages are between people you are connected with. Connect with someone from Find people first."
+      text="Connect with someone from Find people to message them."
       actionLabel="Find people"
       onAction={() => navigation.navigate('CommunityFindPeople')}
       actionAccessibilityLabel="Find people to connect with"

@@ -5,8 +5,8 @@
  *    muting does not;
  *  - item 8: a comments read that FAILS shows a calm error line with Try
  *    again, never "No comments yet"; Try again re-reads;
- *  - item h: an empty thread says "Be the first to reply." and tapping it
- *    focuses the composer;
+ *  - quiet when empty (founder ruling 22 Dec 2026): an empty thread draws no
+ *    "No comments yet" and no "Be the first";
  *  - item a: pull-to-refresh reloads the post and its comments.
  */
 
@@ -166,23 +166,17 @@ describe('comments that could not be read', () => {
     await flush();
     act(() => { header.unmount(); });
     header = part(tree, 'ListHeaderComponent');
-    expect(texts(header)).toContain('No comments yet.');
+    expect(texts(header)).not.toContain('No comments yet');
     expect(texts(header)).not.toContain('could not be loaded');
     act(() => { header.unmount(); tree.unmount(); });
   });
 });
 
 describe('an empty thread', () => {
-  test('offers "Be the first to reply." and tapping it focuses the composer', async () => {
+  test('says nothing about having no comments and does not ask to be first', async () => {
     const { tree } = await mount();
     const header = part(tree, 'ListHeaderComponent');
-    expect(texts(header)).toContain('Be the first to reply.');
-    const composer = tree.root.findAll((n) => n.props && 'inputRef' in n.props && n.props.onSubmit)[0];
-    const focus = jest.fn();
-    composer.props.inputRef.current = { focus };
-    const cta = header.root.findAll((n) => n.props?.title === 'Be the first to reply.' && n.props?.onPress)[0];
-    act(() => { cta.props.onPress(); });
-    expect(focus).toHaveBeenCalledTimes(1);
+    expect(texts(header)).not.toMatch(/No comments yet|Be the first/);
     act(() => { header.unmount(); tree.unmount(); });
   });
 });

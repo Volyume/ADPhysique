@@ -335,6 +335,8 @@ export default function CommunityProfileScreen({ navigation, route }) {
 
   const identity = profileIdentity(card);
 
+  const listData = !card || !viewable ? [] : posts;
+
   const hero = card ? (
     <View>
     <Band>
@@ -440,31 +442,35 @@ export default function CommunityProfileScreen({ navigation, route }) {
 
     <View style={styles.hero}>
       <View style={styles.counts}>
-        <Pressable
-          // Spec C (40-GAP-CLOSURE.md §1 "Follow management"): the owner's
-          // own count opens the full Followers screen (self-only,
-          // remove-capable); a viewer on someone else's profile keeps the
-          // existing transient sheet.
-          onPress={() => (isMe ? navigation.navigate('CommunityFollowers') : openFollows('followers'))}
-          disabled={!isMe && !viewable}
-          accessibilityRole="button"
-          accessibilityLabel={`${card.follower_count ?? 0} followers`}
-        >
-          <Text style={[styles.count, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
-            {`${card.follower_count ?? 0} followers`}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => openFollows('following')}
-          disabled={!viewable}
-          accessibilityRole="button"
-          accessibilityLabel={`${card.following_count ?? 0} following`}
-        >
-          <Text style={[styles.count, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
-            {`${card.following_count ?? 0} following`}
-          </Text>
-        </Pressable>
-        {connectionCount !== null && Number.isFinite(connectionCount) ? (
+        {Number(card.follower_count) > 0 ? (
+          <Pressable
+            // Spec C (40-GAP-CLOSURE.md §1 "Follow management"): the owner's
+            // own count opens the full Followers screen (self-only,
+            // remove-capable); a viewer on someone else's profile keeps the
+            // existing transient sheet.
+            onPress={() => (isMe ? navigation.navigate('CommunityFollowers') : openFollows('followers'))}
+            disabled={!isMe && !viewable}
+            accessibilityRole="button"
+            accessibilityLabel={`${card.follower_count} followers`}
+          >
+            <Text style={[styles.count, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
+              {`${card.follower_count} followers`}
+            </Text>
+          </Pressable>
+        ) : null}
+        {Number(card.following_count) > 0 ? (
+          <Pressable
+            onPress={() => openFollows('following')}
+            disabled={!viewable}
+            accessibilityRole="button"
+            accessibilityLabel={`${card.following_count} following`}
+          >
+            <Text style={[styles.count, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
+              {`${card.following_count} following`}
+            </Text>
+          </Pressable>
+        ) : null}
+        {Number.isFinite(connectionCount) && connectionCount > 0 ? (
           isMe ? (
             <Pressable
               onPress={() => navigation.navigate('CommunityConnections')}
@@ -544,12 +550,15 @@ export default function CommunityProfileScreen({ navigation, route }) {
 
     </View>
     </Band>
-    <BandGap />
-    <Band><SectionHeader title="Activity" /></Band>
+    {/* Quiet when empty: another person with nothing posted has no Activity section. */}
+    {isMe || !viewable || listData.length ? (
+      <>
+        <BandGap />
+        <Band><SectionHeader title="Activity" /></Band>
+      </>
+    ) : null}
     </View>
   ) : null;
-
-  const listData = !card || !viewable ? [] : posts;
 
   async function unblock(targetId) {
     try {
@@ -639,9 +648,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
         }}
       />
     </Band>
-  ) : (
-    <Band><BandLine text="Their sessions and personal bests show up here." /></Band>
-  );
+  ) : null;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
@@ -735,10 +742,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
             <EmptyState
               compact
               icon="people-outline"
-              title="Nobody yet"
-              text={followsKind === 'following'
-                ? 'Nobody followed yet. Search for someone you train with.'
-                : 'No followers yet. Search for someone you train with.'}
+              text="Search for someone you train with."
               actionLabel="Find people"
               onAction={() => {
                 setFollowsKind(null);

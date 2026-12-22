@@ -154,8 +154,7 @@ export default function CommunityFollowersScreen({ navigation }) {
   ) : (
     <EmptyState
       icon="people-outline"
-      title="No followers yet"
-      text="When someone follows you, they will show up here."
+      text="People who follow you show here."
       // Design audit r13 W-037: an empty list says where to go next.
       actionLabel="Find people"
       onAction={() => navigation.navigate('CommunityFindPeople')}

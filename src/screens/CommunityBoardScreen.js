@@ -67,7 +67,7 @@ function BoardRow({ row, window, onOpenPerson }) {
     <Band>
       <PersonRow
         person={{ ...row.card, isYou: row.isYou }}
-        metric={metricLabel(window, row.metric)}
+        metric={Number(row.metric) > 0 ? metricLabel(window, row.metric) : undefined}
         days={row.trainedDays}
         trainedToday={row.trainedToday}
         rank={row.rank}
@@ -113,7 +113,6 @@ export default function CommunityBoardScreen({ navigation, route }) {
   });
   const [rows, setRows] = useState([]);
   const [you, setYou] = useState(null);
-  const [count, setCount] = useState(0);
   const [thresholdMet, setThresholdMet] = useState(true);
   const [cursor, setCursor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -136,7 +135,6 @@ export default function CommunityBoardScreen({ navigation, route }) {
       const page = await loadBoard({ scope, scopeKey, window, limit: PAGE });
       setRows(page.rows);
       setYou(page.you);
-      setCount(page.count);
       setThresholdMet(page.thresholdMet);
       setCursor(page.cursor);
       setError(null);
@@ -253,9 +251,8 @@ export default function CommunityBoardScreen({ navigation, route }) {
   ) : (
     <EmptyState
       icon="podium-outline"
-      title={count > 0 ? `${count} ${count === 1 ? 'person is' : 'people are'} sharing so far` : 'Nobody here yet'}
       text={sharing
-        ? 'When more people share their consistency, this board fills in.'
+        ? 'Your weeks show here beside the people you follow.'
         : 'Share your consistency to appear here.'}
       stretch
       actionLabel={sharing ? undefined : 'Share my consistency'}

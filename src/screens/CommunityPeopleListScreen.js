@@ -243,7 +243,7 @@ export default function CommunityPeopleListScreen({ navigation, route }) {
   ) : filters ? (
     <EmptyState
       icon="funnel-outline"
-      title="Nobody matches these filters"
+      title="Change your filters"
       text="Try removing one, or widen the distance."
       actionLabel="Clear filters"
       onAction={() => setFilters(null)}

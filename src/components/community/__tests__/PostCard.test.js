@@ -169,7 +169,8 @@ describe('every story kind renders a body', () => {
     const tree = render({ id: 'px', kind: 'nonsense', payload: {}, reaction_count: 0, comment_count: 0 });
     const text = texts(tree);
     expect(text).toContain('Rowan M');
-    expect(text).toContain('Respect 0');
+    expect(text).toContain('Respect');
+    expect(text).not.toContain('Respect 0');
     act(() => { tree.unmount(); });
   });
 });

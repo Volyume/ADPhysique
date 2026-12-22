@@ -355,10 +355,13 @@ describe('togetherLine', () => {
     expect(togetherLine({})).toBeNull();
   });
 
-  test('"nothing shared yet" when nobody in the group shares, regardless of the other numbers', () => {
+  test('nothing shared, or nothing trained, writes no line', () => {
     expect(togetherLine({
       togetherSessionsWeek: 0, togetherPlannedWeek: 0, sharingMembers: 0, memberCount: 8,
-    })).toBe('Together: nothing shared yet');
+    })).toBeNull();
+    expect(togetherLine({
+      togetherSessionsWeek: 0, togetherPlannedWeek: 16, sharingMembers: 6, memberCount: 8,
+    })).toBeNull();
   });
 
   test('the planned figure when at least one sharer has a plan', () => {

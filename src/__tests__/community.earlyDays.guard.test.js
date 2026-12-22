@@ -116,8 +116,8 @@ describe('the honest lines come from the shared helpers', () => {
     }
   });
 
-  test('the Hub renders the first-here line, the invite and the HOST row through the helpers', () => {
-    expect(HUB).toContain('firstHereLine(me?.profile?.gym_label)');
+  test('the Hub renders the invite and the HOST row through the helpers', () => {
+    expect(HUB).not.toContain('firstHereLine');
     expect(HUB).toContain('inviteLabel({ gymLabel: me?.profile?.gym_label })');
     expect(HUB).toContain('inviteMessage({ handle: me?.profile?.handle, gymLabel: me?.profile?.gym_label })');
     expect(HUB).toContain('hostRowVisible({ card, viewable: out?.viewable, uid })');
@@ -138,7 +138,7 @@ describe('the honest lines come from the shared helpers', () => {
     expect(DIM).toContain('ownCohort && summary ? cohortCountLine({ own: true, others: summary.count }) : null');
     expect(DIM).toContain('countLine={summaryCountLine}');
     expect(DIM).toContain('{rosterThin && ownCohort ? (');
-    expect(DIM).toContain('No one else here is sharing yet.');
+    expect(DIM).not.toContain('No one else here is sharing yet.');
     expect(DIM).not.toMatch(/\$\{memberCount\} \$\{memberCount === 1 \? 'member' : 'members'\}/);
   });
 });

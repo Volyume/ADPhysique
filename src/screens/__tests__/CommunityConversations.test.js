@@ -187,8 +187,8 @@ describe('an empty list', () => {
     const empty = renderPart(list(tree).props.ListEmptyComponent);
     const line = texts(empty);
 
-    expect(line).toContain('No messages yet');
-    expect(line).toContain('Messages are between people you are connected with. Connect with someone from Find people first.');
+    expect(line).toContain('Connect with someone from Find people to message them.');
+    expect(line).not.toContain('No messages yet');
 
     const action = empty.root.findAll(
       (n) => n.props?.accessibilityLabel === 'Find people to connect with'

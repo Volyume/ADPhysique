@@ -112,7 +112,6 @@ export default function TodayRedesign({ v }) {
     openFirstReviewSurface,
     communityRowVisible,
     communityFriendsCount,
-    communityFollowingNone,
     communityInviteProfile,
     showPlateauBanner,
     plateauBanner,
@@ -545,15 +544,10 @@ export default function TodayRedesign({ v }) {
   ) : null;
   const lastWorkout = last ? <TodayLastWorkout name={last.name} when={last.when} facts={last.facts} onPress={openLast} /> : addPlanRow;
   // Nothing to say (follows people, none has trained yet): no row at all, so no empty slot.
-  const communityHasContent = (Number(communityFriendsCount) || 0) > 0 || !!communityFollowingNone;
+  const communityHasContent = (Number(communityFriendsCount) || 0) > 0;
   const community = !initialLoading && communityRowVisible && communityHasContent ? (
     <HomeCommunityTodayRow
       count={communityFriendsCount}
-      followingNone={communityFollowingNone}
-      onFindPeople={() => {
-        haptics.selection();
-        navigateCrossTab(navigation, 'CommunityTab', 'Community', { segment: 'people' });
-      }}
       gymLabel={communityInviteProfile?.gymLabel}
       onOpen={() => { haptics.selection(); navigateCrossTab(navigation, 'CommunityTab'); }}
       onInvite={() => {

@@ -335,8 +335,8 @@ describe('own-profile ACTIVITY zero state gains "Say hello" (founder order 2026-
     const { tree } = await mount();
     const { text, tree: emptyTree } = renderEmpty(tree);
 
-    expect(text).toContain('Their sessions and personal bests show up here.');
-    expect(emptyTree.root.findAll((n) => typeof n.props?.onPress === 'function')).toHaveLength(0);
+    expect(text).toBe('');
+    expect(emptyTree).toBeNull();
   });
 });
 
@@ -385,5 +385,20 @@ describe('D221 visual law: CommunityProfileScreen', () => {
   test('has at most two header glyphs, with no circular container', () => {
     expect((stripped.match(/<HeaderGlyph\b/g) || []).length).toBeLessThanOrEqual(2);
     expect(stripped).not.toMatch(/headerBtn/);
+  });
+});
+
+// Quiet when empty (founder ruling 22 Dec 2026): a zero count is not written.
+describe('a count of zero is never written on a profile', () => {
+  test('no "0 followers", "0 following" or "0 connections"', async () => {
+    getProfile.mockResolvedValue({
+      card: { ...OTHER_CARD, follower_count: 0, following_count: 0, connection_count: 0 }, viewable: true, posts: [],
+    });
+    const { tree } = await mount();
+    const header = tree.root.findAll((n) => n.props?.ListHeaderComponent)[0].props.ListHeaderComponent;
+    let part;
+    act(() => { part = create(header); });
+    expect(JSON.stringify(part.toJSON())).not.toMatch(/0 followers|0 following|0 connections|"Activity"/);
+    act(() => { part.unmount(); tree.unmount(); });
   });
 });

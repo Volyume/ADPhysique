@@ -232,11 +232,15 @@ test('the board title counts the rows it shows: Top 4 over four names, Top 10 ov
   expect(ten.text()).toContain('Top 10');
 });
 
-test('no rows: the title is Leaderboard and the zero-row line stays', async () => {
-  const none = await mount({ board: { ...BOARD, top: [], me: { score: 0, in_top: false } } });
-  expect(none.text()).toContain('Nobody is on the board yet.');
-  expect(none.text()).toContain('Leaderboard');
-  expect(none.text()).not.toContain('Top');
+test('no rows: no board, no zero counts and no "nobody" line', async () => {
+  const none = await mount({
+    board: {
+      ...BOARD, top: [], me: { score: 0, in_top: true }, counts: { main: 0, second: 0 },
+    },
+  });
+  expect(none.text()).not.toContain('Nobody');
+  expect(none.text()).not.toContain('Leaderboard');
+  expect(none.text()).not.toContain('members have reached');
 });
 
 // Owner order 19 Dec 2026: the whole screen sits on the one page gutter (the scroller pays `usePageSide()`), so the

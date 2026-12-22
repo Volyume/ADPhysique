@@ -165,7 +165,6 @@ export default function CommunityConnectionsScreen({ navigation }) {
   ) : (
     <EmptyState
       icon="link-outline"
-      title="No connections yet"
       text="Connect with someone to plan a session together."
       // Design audit r13 W-037: an empty list says where to go next.
       actionLabel="Find people"

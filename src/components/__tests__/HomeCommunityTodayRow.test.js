@@ -99,40 +99,12 @@ describe('HomeCommunityTodayRow', () => {
   });
 });
 
-// L10 (D221): following nobody reads "Find people to follow", with the
-// action Find people; the Invite zero line stays for someone who follows
-// people who just have not trained yet.
+// Quiet when empty (founder ruling 22 Dec 2026): following nobody is not a
+// reason to draw a row either.
 describe('following nobody', () => {
-  test('shows "Find people to follow" and a Find people action that calls onFindPeople, not onOpen or onInvite', () => {
-    const onOpen = jest.fn();
-    const onInvite = jest.fn();
-    const onFindPeople = jest.fn();
-    const tree = render({ count: 0, followingNone: true, onOpen, onInvite, onFindPeople });
-
-    expect(flattenText(tree.toJSON())).toContain('Find people to follow');
-    expect(flattenText(tree.toJSON())).not.toContain('Nobody you follow has trained');
-    expect(hasText(tree, 'Invite')).toBe(false);
-    expect(inviteActions(tree).length).toBe(0);
-
-    // Find people is the whole row (chevron, no separate button), labelled with the line.
-    expect(tree.root.findAll((n) => n.type === Icon && n.props.name === 'chevron').length).toBe(1);
-    const action = rowsOf(tree).find((n) => n.props.accessibilityLabel === 'Find people to follow');
-    expect(action).toBeTruthy();
-    act(() => { action.props.onPress({ stopPropagation() {} }); });
-    expect(onFindPeople).toHaveBeenCalledTimes(1);
-    expect(onOpen).not.toHaveBeenCalled();
-    expect(onInvite).not.toHaveBeenCalled();
-  });
-
-  test('following people who have not trained draws nothing in that place', () => {
-    const tree = render({ count: 0, followingNone: false, onOpen: jest.fn(), onInvite: jest.fn(), onFindPeople: jest.fn() });
+  test('draws nothing: no "Find people to follow" row', () => {
+    const tree = render({ count: 0, followingNone: true, onOpen: jest.fn(), onFindPeople: jest.fn() });
     expect(tree.toJSON()).toBeNull();
-    expect(inviteActions(tree).length).toBe(0);
-  });
-
-  test('HomeScreen opens the Community tab People segment', () => {
-    const src = require('fs').readFileSync(require('path').join(__dirname, '../../screens/HomeScreen.js'), 'utf8');
-    expect(src).toContain("navigateCrossTab(navigation, 'CommunityTab', 'Community', { segment: 'people' })");
-    expect(src).toMatch(/following_count != null && Number\(me\.profile\.following_count\) === 0/);
+    expect(rowsOf(tree).length).toBe(0);
   });
 });

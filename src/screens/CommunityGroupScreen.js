@@ -81,10 +81,11 @@ const REFUSALS = {
  * local rather than exported from `lib/`, same precedent as the Hub's
  * own copy of this helper. */
 function groupLine(group, redesign = false) {
-  // Review item 34 (redesign): "0 members · open" says nothing worth showing,
-  // so a group with no members to count says only how it is joined.
-  if (redesign) return groupAccessLine(group);
+  // Review item 34, and quiet when empty (founder ruling 22 Dec 2026): a group
+  // with no members to count says only how it is joined.
   const n = Number(group?.memberCount ?? 0);
+  if (redesign) return groupAccessLine(group);
+  if (n <= 0) return groupAccessLine(group);
   const access = group?.access === 'invite' ? 'invite only' : 'open';
   return `${n} ${plural(n, 'member')} · ${access}`;
 }
@@ -467,10 +468,6 @@ export default function CommunityGroupScreen({ navigation, route }) {
       onAction={load}
       actionAccessibilityLabel="Try loading this group again"
     />
-  ) : isMember ? (
-    // A section with nothing in it is one quiet line (V10). The offline and
-    // failed branch above keeps the full EmptyState: it carries a retry.
-    <Band><BandLine text="Nothing here yet from this group's members." /></Band>
   ) : null;
 
   const together = togetherLine(group);
@@ -590,7 +587,12 @@ export default function CommunityGroupScreen({ navigation, route }) {
           // F10: a failed read is not an empty chat.
           <BandLine text="Could not load the chat. Try again." />
         ) : (
-          <BandLine text="No messages yet. Say hello to the group." />
+          <EntryRow
+            first
+            icon="create-outline"
+            title="Say hello to the group"
+            onPress={() => navigation.navigate('CommunityGroupChat', { id: groupId, name: group?.name })}
+          />
         )}
         {chat.unread > 0 ? (
           <Text style={[styles.chatLine, t.type.caption, { color: t.colors.textMuted }]}>
@@ -618,7 +620,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
                     person={{
                       user_id: m.userId, handle: m.handle, display_name: m.displayName, avatar_preset: m.avatarPreset, isYou: m.me,
                     }}
-                    metric={`${m.sessions} ${plural(m.sessions, 'session')}`}
+                    metric={m.sessions > 0 ? `${m.sessions} ${plural(m.sessions, 'session')}` : undefined}
                     onPress={() => openProfile({ handle: m.handle })}
                   />
                 ))}
@@ -651,7 +653,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
             key={row.card.user_id}
             inBand
             person={{ ...row.card, isYou: row.isYou }}
-            metric={metricLabel('week', row.metric)}
+            metric={Number(row.metric) > 0 ? metricLabel('week', row.metric) : undefined}
             days={row.trainedDays}
             trainedToday={row.trainedToday}
             rank={board?.thresholdMet ? row.rank : null}

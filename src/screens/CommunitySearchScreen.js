@@ -55,7 +55,8 @@ const PAGE = 20;
 /** "Open · 8 members": the group row's one line, unchanged wording. */
 export function groupLine(group) {
   const n = Number(group?.memberCount) || 0;
-  return `${GROUP_ACCESS[group?.access] ?? 'Open'} · ${n} ${plural(n, 'member')}`;
+  const access = GROUP_ACCESS[group?.access] ?? 'Open';
+  return n > 0 ? `${access} · ${n} ${plural(n, 'member')}` : access;
 }
 
 export default function CommunitySearchScreen({ navigation, route }) {
@@ -167,13 +168,13 @@ export default function CommunitySearchScreen({ navigation, route }) {
   ) : mode === 'groups' ? (
     <EmptyState
       icon="people-circle-outline"
-      title="No open groups by that name yet"
+      title="No match"
       text="Try the start of the group's name."
     />
   ) : (
     <EmptyState
       icon="people-outline"
-      title="No one by that name yet"
+      title="No match"
       text="Try the start of their username, or their display name."
     />
   );

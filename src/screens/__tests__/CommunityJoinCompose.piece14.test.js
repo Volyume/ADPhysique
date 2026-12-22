@@ -366,7 +366,7 @@ describe('F-346 / F-353: Compose', () => {
   test('ONE explanation line under the audience chips, with the zero-followers fact merged in', async () => {
     const { tree } = await mountCompose({ kind: 'session', workoutId: 'w1' });
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('Only people who follow you can see this, and nobody follows you yet, so only you will see it until someone does.');
+    expect(text).toContain('Only people who follow you can see this. Until someone follows you, it is visible to you alone.');
     // The two old stacked lines are gone.
     expect(text).not.toContain('Nobody follows you yet, so only you will see this until someone does.');
     expect((text.match(/Only people who follow you can see this/g) || [])).toHaveLength(1);
