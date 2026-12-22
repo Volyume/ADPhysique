@@ -2047,7 +2047,7 @@ export default function DiaryScreen({ navigation, route }) {
   // same cross-tab door Day tools used and the no-targets state still uses.
   const openNutritionTargets = useCallback(() => {
     haptics.selection();
-    navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets');
+    navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'DiaryTab' });
   }, [navigation]);
 
   const todayIso = isoDate(new Date());
@@ -2253,7 +2253,7 @@ export default function DiaryScreen({ navigation, route }) {
                 icon="restaurant-outline"
                 text="Set your targets first and Volyume can suggest meals that fit them."
                 actionLabel="Set nutrition targets"
-                onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets')}
+                onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'DiaryTab' })}
                 actionAccessibilityLabel="Set nutrition targets"
               />
             </View>
@@ -2624,7 +2624,7 @@ export default function DiaryScreen({ navigation, route }) {
             line="Volyume can read it for you, so there is nothing to enter twice."
             actionLabel="Set it up"
             accessibilityLabel="Set up tracker sync"
-            onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'TrackerSync')}
+            onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'TrackerSync', { returnToTab: 'DiaryTab' })}
             onDismiss={dismissTrackerOffer}
             dismissLabel="Not now"
             testID="diary-tracker-prompt"
@@ -2646,7 +2646,7 @@ export default function DiaryScreen({ navigation, route }) {
       <SyncedMealSheet
         entry={syncedEntry}
         onClose={() => setSyncedEntry(null)}
-        onOpenSync={() => { setSyncedEntry(null); navigateCrossTab(navigation, 'ProfileTab', 'TrackerSync'); }}
+        onOpenSync={() => { setSyncedEntry(null); navigateCrossTab(navigation, 'ProfileTab', 'TrackerSync', { returnToTab: 'DiaryTab' }); }}
         onRemove={() => { const entry = syncedEntry; setSyncedEntry(null); requestDelete(entry); }}
       />
 

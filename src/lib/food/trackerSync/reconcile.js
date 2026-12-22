@@ -16,7 +16,8 @@ import {
   restoreFoodEntry, isLoggableFoodEntry,
 } from '../db';
 import { mealPlace, slotFor } from '../importHistory';
-import { localDayKey, parseLocalDay, isLocalDayKey } from '../../dayKey';
+import { localDayKey, parseLocalDay } from '../../dayKey';
+import { isLocalDayKey } from '../../numericBoundary';
 import { logWarn, logError } from '../../errorLog';
 import { healthConsentCacheKey } from '../../consent/healthConsentRead';
 import { isSignOutWiping } from '../../sync/signOutGuard';

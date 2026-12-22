@@ -382,14 +382,14 @@ export default function MyRecipesScreen({ navigation, route }) {
 
   // Adding an idea is the Suggested tab's own add: the allergen question, the
   // meal's foods written in one go, then back to where the person was.
-  async function logIdea() {
+  async function logIdea(factor = 1) {
     const meal = idea;
     if (!userId || !meal || ideaBusyRef.current) return;
     ideaBusyRef.current = true;
     setIdeaLogging(true);
     try {
       if (!(await confirmCuratedMeal(userId, meal, { mealSlot, allergenTags }))) return;
-      const ids = await logCuratedMealEntries(userId, meal.id, { mealSlot, entryDate });
+      const ids = await logCuratedMealEntries(userId, meal.id, { mealSlot, entryDate, factor });
       if (!ids.length) throw new Error('meal has nothing to log');
       setIdea(null);
       toast.show(`${meal.name} added to ${mealSlotLabel(mealSlot)}.`, {

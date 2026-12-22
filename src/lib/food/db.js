@@ -11,6 +11,7 @@
  */
 import { db, runInTransaction } from '../database';
 import { CURATED_MEALS, mealItems } from './curatedMeals';
+import { scaleCuratedItems } from './mealSuggest';
 import { resolveFoodRef, resolveFoodRefs } from './sources/localCache';
 import { microSqlColumns, microSqlPlaceholders, microSqlUpsertExcluded, microValuesFromRow, microValuesFromInput } from './micronutrients';
 import { isValidEntryGrams } from './servingEntry';
@@ -2722,14 +2723,14 @@ export async function applyCuratedMealToDiary(userId, mealId, options) {
 }
 
 /** The same write, handing back the new rows' ids so the caller can offer Undo. */
-export async function logCuratedMealEntries(userId, mealId, { mealSlot, entryDate } = {}) {
+export async function logCuratedMealEntries(userId, mealId, { mealSlot, entryDate, factor = 1 } = {}) {
   if (!mealSlot || !entryDate) {
     throw new Error('applyCuratedMealToDiary: mealSlot and entryDate are required');
   }
   const meal = CURATED_MEALS.find(m => m.id === mealId);
   if (!meal) return [];
   const entries = [];
-  for (const it of mealItems(meal)) {
+  for (const it of scaleCuratedItems(mealItems(meal), factor)) {
     const q = Number(it?.quantityG);
     if (!it?.foodRef || !Number.isFinite(q) || q <= 0) continue;
     entries.push({

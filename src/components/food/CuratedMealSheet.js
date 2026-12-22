@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -7,6 +8,8 @@ import BottomSheet from '../BottomSheet';
 import SectionLabel from '../SectionLabel';
 import Button from '../Button';
 import MethodSteps from './MethodSteps';
+import Stepper from '../Stepper';
+import Type from '../Type';
 import { getMealMethod } from '../../lib/food/mealMethods';
 import { energyUnitLabel, joinDot, formatEnergy } from '../../lib/format';
 import { CURATED_MEALS, mealItems } from '../../lib/food/curatedMeals';
@@ -39,7 +42,7 @@ import { formatGrams } from '../../lib/displayFormat';
  *   logging    true while the meal is being written (disables the button)
  *   energyUnit 'kcal' | 'kj' display unit
  *   mealLabel  the meal it adds to, by the person's own name for it
- *   onLog      () => void   add the meal to the diary
+ *   onLog      (factor) => void   add the meal to the diary at the portions chosen here (0.5 to 2)
  *   onSave     () => void   optional: keep it as one of the person's recipes
  *   saving     true while that recipe is being written
  *   onClose    () => void
@@ -55,7 +58,10 @@ export default function CuratedMealSheet({
   // set if the meal isn't explicitly authored.
   const def = meal ? CURATED_MEALS.find((x) => x.id === meal.id) : null;
   const own = meal?.kind === 'recipe' || meal?.kind === 'saved';
-  const factor = meal?.factor ?? 1;
+  const offered = meal?.factor ?? 1;
+  // Portions start at the size the list offered and belong to this log only.
+  const [factor, setFactor] = useState(offered);
+  useEffect(() => { setFactor(offered); }, [meal?.id, offered]);
   const libraryItems = def ? mealItems(def) : [];
   let items = factor !== 1 && def ? scaleCuratedItems(libraryItems, factor) : libraryItems;
   if (own) items = meal.itemsAt?.(factor) ?? [];
@@ -65,7 +71,14 @@ export default function CuratedMealSheet({
   // store here (not a prop) so no caller of this sheet can forget to filter.
   const userProfile = useAppStore((s) => s.userProfile);
   const additions = own ? [] : filterAdditionsForProfile(getMealAdditions(def || meal), userProfile);
-  const macros = meal?.macros || null;
+  let macros = meal?.macros || null;
+  if (macros && factor !== offered) {
+    if (own) macros = meal.macrosAt?.(factor) ?? macros;
+    else {
+      const sum = (key) => items.reduce((total, it) => total + (Number(it[key]) || 0), 0);
+      macros = { kcal: sum('kcal'), protein: sum('proteinG'), carbs: sum('carbsG'), fat: sum('fatG') };
+    }
+  }
   // The person's own recipe carries its steps; a library meal's method is looked up.
   let method = null;
   if (own) method = meal.steps?.length ? { steps: meal.steps } : null;
@@ -75,7 +88,7 @@ export default function CuratedMealSheet({
     <View style={styles.footer}>
       <Button
         title={`Add to ${mealLabel}`}
-        onPress={onLog}
+        onPress={() => onLog?.(factor)}
         loading={logging}
         accessibilityLabel={`Add ${meal.name} to ${mealLabel}`}
       />
@@ -117,6 +130,24 @@ export default function CuratedMealSheet({
                   </Text>
                 </View>
               ))}
+            </View>
+          ) : null}
+
+          {items.length ? (
+            <View style={styles.portions}>
+              <SectionLabel>Portions</SectionLabel>
+              <Stepper
+                value={factor}
+                onChange={setFactor}
+                min={0.5}
+                max={2}
+                step={0.25}
+                label="Portions"
+                valueLabel={`${factor} ${factor === 1 ? 'portion' : 'portions'}`}
+                decreaseLabel="Fewer portions"
+                increaseLabel="More portions"
+              />
+              {own ? null : <Type role="detail" tone="muted">{`Makes ${factor} ${factor === 1 ? 'portion' : 'portions'}`}</Type>}
             </View>
           ) : null}
 
@@ -162,6 +193,7 @@ const styles = StyleSheet.create({
   },
   itemName: { flexGrow: 1, flexShrink: 1, flexBasis: '55%', fontSize: fontSize.md, color: colors.textPrimary },
   itemMeta: { fontSize: fontSize.sm, color: colors.textMuted },
+  portions: { gap: spacing.sm, alignItems: 'flex-start', paddingTop: spacing.sm },
   addHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   intro: { fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: fontSize.sm + 5, marginBottom: spacing.xs },
   addRow: {

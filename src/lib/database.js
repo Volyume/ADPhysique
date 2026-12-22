@@ -6073,6 +6073,11 @@ export async function setActivePlan(userId, planId) {
     // LB-8: a plan was activated (onboarding success / re-engagement). Only
     // on a real activation, not the planId=null deactivate-all path.
     _trackEvent(userId, 'plan_activated', null);
+    // D246: the new plan's demonstration loops (Wi-Fi only, never throws).
+    try {
+      // eslint-disable-next-line global-require
+      require('./exerciseLoops').prefetchActivePlanLoops(userId).catch(() => {});
+    } catch (_) { /* the Guide still downloads on open */ }
   }
   _scheduleSync();
 }

@@ -72,6 +72,7 @@ import {
 import {
   updateMealPlan, getFoodEntriesForDay, recordFoodSwap,
   getFoodEntriesForRange, getRollupsForRange,
+  listRecipes,
 } from '../lib/food/db';
 // Campaign 17A job 3: what a food swap MEANS, in the user's own words.
 import { FOOD_SWAP_SCOPE, isFoodSwapScope } from '../lib/food/foodSwapScope';
@@ -82,6 +83,9 @@ import { getMealAdditions, filterAdditionsForProfile, ADDITIONS_INTRO } from '..
 import MethodSteps from '../components/food/MethodSteps';
 import { CURATED_MEALS } from '../lib/food/curatedMeals';
 import { getMealMethod } from '../lib/food/mealMethods';
+import { splitRecipeNotes } from '../lib/food/recipeMethod';
+import { normalisePreferences, foodAllowed } from '../lib/food/planPreferences';
+import useReturnToTab from '../hooks/useReturnToTab';
 import { formatNumber, formatEnergy, energyUnitLabel } from '../lib/format';
 import { logError } from '../lib/errorLog';
 import useSafetyState from '../hooks/useSafetyState';
@@ -351,14 +355,26 @@ function planItemWeight(it, foodKey) {
   };
 }
 
-// The method of the curated meal in a plan slot. A swapped food renames the
-// plate but keeps its meal id, so the method shows only while every food its
-// steps name is still in the slot.
-function slotMethod(slot) {
-  const meal = slot?.mealId ? CURATED_MEALS.find((m) => m.id === slot.mealId) : null;
-  if (!meal) return null;
+// The method for the meal in a plan slot: a library meal's, or the person's own
+// recipe's steps (a plan holds those as `recipe:<id>`). A food swap keeps the
+// meal id, so the library steps still name the original foods: they are shown
+// with a line saying so, and not at all when a food swapped out is one the
+// person's preferences no longer allow.
+function slotMethod(slot, recipeSteps, prefs) {
+  const id = String(slot?.mealId ?? '');
+  if (id.startsWith('recipe:')) {
+    const steps = recipeSteps.get(id);
+    return steps?.length ? { steps } : null;
+  }
+  const meal = id ? CURATED_MEALS.find((m) => m.id === id) : null;
+  const method = meal ? getMealMethod(meal.id) : null;
+  if (!method) return null;
   const refs = new Set((slot.items || []).map((it) => it.foodRef));
-  return meal.components.every((c) => refs.has(`curated:${c.food}`)) ? getMealMethod(meal.id) : null;
+  const dropped = meal.components.filter((c) => !refs.has(`curated:${c.food}`));
+  if (!dropped.length) return method;
+  const allowed = normalisePreferences(prefs);
+  if (!dropped.every((c) => foodAllowed(c.food, allowed))) return null;
+  return { ...method, note: 'A food here was swapped. These steps are for the original meal.' };
 }
 
 export default function MealPlanScreen({ navigation, route }) {
@@ -441,6 +457,25 @@ export default function MealPlanScreen({ navigation, route }) {
   }, [user?.id]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Coach opens this across tabs and passes `returnToTab`, so Back goes to Coach.
+  useReturnToTab(navigation, route);
+
+  // The person's own recipes' steps, for the slots that hold one.
+  const [recipeSteps, setRecipeSteps] = useState(() => new Map());
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const rows = await listRecipes(user.id);
+        if (active) setRecipeSteps(new Map((rows ?? []).map((r) => [`recipe:${r.id}`, splitRecipeNotes(r.notes).steps])));
+      } catch (e) {
+        logError('MealPlanScreen.recipeSteps', e);
+      }
+    })();
+    return () => { active = false; };
+  }, [user?.id, record]);
 
   useEffect(() => {
     let active = true;
@@ -1641,7 +1676,7 @@ export default function MealPlanScreen({ navigation, route }) {
                         );
                       })()}
                       {(() => {
-                        const method = slotMethod(slot);
+                        const method = slotMethod(slot, recipeSteps, plan?.prefs);
                         if (!method) return null;
                         const methodKey = `${dayIndex}:${slot.slot}:${slot.mealId}`;
                         const shown = !!methodOpen[methodKey];
@@ -1654,6 +1689,7 @@ export default function MealPlanScreen({ navigation, route }) {
                               onPress={() => setMethodOpen((prev) => ({ ...prev, [methodKey]: !prev[methodKey] }))}
                               accessibilityLabel={`Method for ${slot.name}`}
                             />
+                            {shown && method.note ? <T role="detail" tone="muted">{method.note}</T> : null}
                             {shown ? <MethodSteps steps={method.steps} minutes={method.minutes} batch={method.batch} /> : null}
                           </View>
                         );

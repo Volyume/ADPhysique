@@ -1391,6 +1391,8 @@ export const redesignTokens = Object.freeze({
   }),
   // `track` rounds a 5 high bar, `badge` a count badge (the kit's own two off-scale radii).
   round: Object.freeze({ secondary: 8, button: 10, panel: 12, sheet: 18, pill: 999, track: 3, badge: 9 }),
+  // D246: the background painted into the demonstration loop files, so the video edge never shows.
+  loopBackdrop: Object.freeze({ dark: '#252522', light: '#F4F4F4' }),
   hit: designHit,
   cap: fontScaleCaps,
 });

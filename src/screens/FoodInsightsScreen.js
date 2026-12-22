@@ -58,6 +58,7 @@ import { BarRows, barCellWidth } from '../components/Indicators';
 import { usePageSide, PageSideContext } from '../components/Page';
 import { formatCount, formatGrams, joinSep, DASH, plural } from '../lib/displayFormat';
 import { useToast } from '../components/Toast';
+import useReturnToTab from '../hooks/useReturnToTab';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
   getRollupsForRange, getFoodEntriesForRange,
@@ -127,7 +128,9 @@ function axisTop(...series) {
   return m > 0 ? Math.ceil(m * 1.15) : 1;
 }
 
-export default function FoodInsightsScreen({ navigation }) {
+export default function FoodInsightsScreen({ navigation, route }) {
+  // Progress opens this across tabs and passes `returnToTab`, so Back goes there.
+  useReturnToTab(navigation, route);
   const { user } = useAppStore(useShallow((s) => ({ user: s.user })));
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   const energyWord = energyUnit === 'kj' ? 'kilojoules' : 'calories';

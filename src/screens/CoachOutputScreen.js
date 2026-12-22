@@ -3,6 +3,7 @@ import {
   View, StyleSheet, Linking, AccessibilityInfo,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { currentTabName } from '../hooks/useReturnToTab';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { runWeeklyCoach, mapCalsAdherence } from '../lib/weeklyCoach';
@@ -992,6 +993,12 @@ export function scanAssessmentAccessibilityLabel(packet) {
 }
 
 // ─── Main screen ──────────────────────────────────────────────────────────────
+
+// The meal builder lives in the Diary's stack; `returnToTab` brings Back to the tab it was opened from.
+function openMealPlan(navigation) {
+  const from = currentTabName(navigation);
+  navigation.navigate('DiaryTab', { screen: 'MealPlan', initial: false, ...(from ? { params: { returnToTab: from } } : null) });
+}
 
 export default function CoachOutputScreen({ navigation, route }) {
   const toast = useToast();
@@ -3328,7 +3335,7 @@ export default function CoachOutputScreen({ navigation, route }) {
         return;
       }
       // Land on the week plan to swap, get the shopping list, and add the week.
-      navigation.navigate('DiaryTab', { screen: 'MealPlan', initial: false });
+      openMealPlan(navigation);
     } catch (_) {
       setPlanningWeek(false);
     }
@@ -3477,7 +3484,7 @@ export default function CoachOutputScreen({ navigation, route }) {
                 size="sm"
                 icon="nutrition"
                 fullWidth={false}
-                onPress={() => navigation.navigate('DiaryTab', { screen: 'MealPlan', initial: false })}
+                onPress={() => openMealPlan(navigation)}
                 accessibilityLabel={planEditNote.deepLink.label}
               />
             ) : null}

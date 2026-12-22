@@ -12943,3 +12943,9 @@ Seitan and noodles is tagged vegetarian, not vegan (the noodles carry an egg all
 
 ### D245 (2026-12-22, founder answers): the three remaining Food differences stay as they are
 Asked whether to close each remaining difference against the rivals, the founder chose: **"Keep 27"** nutrients (Cronometer shows 95; the earlier micronutrient restraint stands), **"Keep one target"** (no training-day and rest-day split; D230's one daily truth stands), and **"No pictures"** on meals (no generated, bundled or personal photos). These are accepted differences, not open gaps. Database size was already exempt under D230 ("in every way but the data source").
+
+## D246 (2026-12-22, founder ruling): exercise demonstrations are silent loops
+Demonstrations are silent 6-second loops in the Guide, with the existing Setup / Execution / Watch text underneath as the guidance. No narration and no full videos for now.
+Files: `<slug>-dark.mp4` and `<slug>-light.mp4` (slug: the exercise name in lower case, "&" as "and", other runs of non-letters and non-digits as "-"), 720 x 720, 6 s, silent, target 300 KB, public Supabase storage bucket `exercise-loops`. The bucket is NOT yet created: founder action.
+The Supabase organisation is on the Free plan (1 GB storage, 5 GB + 5 GB cached egress per month, no overage billing; exceeding it restricts the project), so loops are capped at 300 KB and only the active theme is downloaded.
+The app caches each loop on the phone, remembers a missing one for 7 days and prefetches the active plan's loops on unmetered Wi-Fi at most once a day.

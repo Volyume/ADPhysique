@@ -13,6 +13,7 @@ import { useCallback, useRef, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import useAppStore from '../store/useAppStore';
+import useReturnToTab from '../hooks/useReturnToTab';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles as styles, useSettingsStyles } from '../components/SettingsPrimitives';
 import BottomSheet from '../components/BottomSheet';
 import Button from '../components/Button';
@@ -52,7 +53,9 @@ const WAITING_HELP = Platform.OS === 'ios'
 
 const TRACKER_OPTIONS = Object.entries(TRACKER_LABEL).map(([value, label]) => ({ value, label }));
 
-export default function TrackerSyncScreen({ navigation }) {
+export default function TrackerSyncScreen({ navigation, route }) {
+  // The Diary's two doors pass `returnToTab`, so Back goes to the Diary rather than Coach.
+  useReturnToTab(navigation, route);
   const userId = useAppStore((s) => s.user?.id);
   const toast = useToast();
   const live = useSettingsStyles();
@@ -361,6 +364,7 @@ export default function TrackerSyncScreen({ navigation }) {
             <Type role="labelStrong" accessibilityRole="header">Syncing was set up on another phone or an earlier install.</Type>
             <Button
               title="Sync from this phone instead"
+              variant="secondary"
               loading={busy === 'connect'}
               onPress={() => connect({ takeOver: true })}
               style={local.gapAbove}

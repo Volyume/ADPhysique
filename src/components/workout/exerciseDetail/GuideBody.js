@@ -14,6 +14,7 @@ import { View } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
+import ExerciseLoop from '../../exercise/ExerciseLoop';
 import { instructionsFor } from '../../../lib/exerciseInstructions';
 import { formTipFor } from '../../../lib/formTips';
 import { splitInstructionSteps } from '../../exercise/detailFormat';
@@ -137,6 +138,9 @@ export default function GuideBody({
       {prescriptionReason ? (
         <Explainer title={prescriptionReason.title} reason={prescriptionReason.reason} signal={prescriptionReason.signal} />
       ) : null}
+
+      {/* D246: the silent demonstration loop, above the words that guide it. Draws nothing when there is none. */}
+      <ExerciseLoop exercise={exercise} style={{ marginBottom: pv.space.md }} />
 
       {/* D151: structured instructions from the corpus (Setup / Execution / Watch); a routine's own note renders above them. */}
       {/* Design pass round 2 (2026-12-19): the instructions are one panel (16 in), as Exercise detail's "How to do

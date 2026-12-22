@@ -610,7 +610,7 @@ export default function FoodSearchScreen({ navigation, route }) {
     } catch (e) {
       logError('FoodSearchScreen.loadSuggested', e, { mealSlot });
       setSuggestions([]);
-      setSuggestMeta(null);
+      setSuggestMeta({ failed: true });
     } finally {
       setSuggestLoading(false);
     }
@@ -641,6 +641,10 @@ export default function FoodSearchScreen({ navigation, route }) {
   }, [userId, userProfile, entryDate]));
   useEffect(() => { if (activeTab === 'frequents') loadFrequents(); }, [activeTab, loadFrequents]);
   useEffect(() => { if (activeTab === 'suggested') loadSuggested(); }, [activeTab, loadSuggested]);
+  // Coming back from Nutrition targets: read again while the list is still waiting for them.
+  const needsTargetsRef = useRef(false);
+  needsTargetsRef.current = activeTab === 'suggested' && suggestMeta?.hasTargets === false;
+  useFocusEffect(useCallback(() => { if (needsTargetsRef.current) loadSuggested(); }, [loadSuggested]));
   // Close the plate review once the last item is removed.
   useEffect(() => { if (showPlate && plate.length === 0) setShowPlate(false); }, [showPlate, plate.length]);
 
@@ -1708,6 +1712,20 @@ export default function FoodSearchScreen({ navigation, route }) {
         </View>
       );
     }
+    if (suggestMeta?.failed) {
+      return (
+        <View style={{ paddingHorizontal: side }}>
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="Suggestions did not load"
+            text="Please try again in a moment."
+            actionLabel="Try again"
+            onAction={loadSuggested}
+            actionAccessibilityLabel="Try loading suggestions again"
+          />
+        </View>
+      );
+    }
     if (suggestMeta && !suggestMeta.hasTargets) {
       return (
         <View style={{ paddingHorizontal: side }}>
@@ -1715,18 +1733,22 @@ export default function FoodSearchScreen({ navigation, route }) {
             icon="restaurant-outline"
             text="Set your targets first and Volyume can suggest meals that fit them."
             actionLabel="Set nutrition targets"
-            onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets')}
+            onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'DiaryTab' })}
             actionAccessibilityLabel="Set nutrition targets"
           />
         </View>
       );
     }
     if (!suggestions.length) {
+      // The meal builder is closed until coaching is set up, so neither the sentence nor the button is drawn then.
+      const builder = isCoachingSetUp(userProfile);
       return (
         <View style={{ paddingHorizontal: side }}>
           <EmptyState
             icon="restaurant-outline"
-            text="No suggestions ready for this meal. Try search, or create meals from your targets."
+            text={builder ? 'No suggestions ready for this meal. Try search, or create meals from your targets.' : 'No suggestions ready for this meal. Try search.'}
+            actionLabel={builder ? 'Open meal builder' : undefined}
+            onAction={builder ? () => navigation.navigate('MealPlan', { entryDate }) : undefined}
           />
         </View>
       );
@@ -2161,7 +2183,12 @@ export default function FoodSearchScreen({ navigation, route }) {
         mealLabel={slotName(mealSlot)}
         saving={savingMeal}
         onSave={mealSheet && !OWN_KIND_LABEL[mealSheet.kind] ? () => saveMealIdea(mealSheet) : undefined}
-        onLog={() => mealSheet && (OWN_KIND_LABEL[mealSheet.kind] ? logOwnMeal(mealSheet) : logCuratedMeal(mealSheet))}
+        onLog={(factor) => {
+          if (!mealSheet) return;
+          // The size chosen in the sheet's Portions control.
+          const sized = { ...mealSheet, factor: factor ?? mealSheet.factor };
+          if (OWN_KIND_LABEL[sized.kind]) logOwnMeal(sized); else logCuratedMeal(sized);
+        }}
         onClose={() => setMealSheet(null)}
       />
     </SafeAreaView>

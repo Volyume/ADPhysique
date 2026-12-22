@@ -796,6 +796,13 @@ export default function App() {
             require('./src/lib/energyChoiceEnforce').enforceEnergyChoice(localUserId).catch(() => {});
           } catch (_) { /* never block sync */ }
         }
+        // D246: the active plan's demonstration loops, on Wi-Fi, once a day.
+        if (localUserId && AppState.currentState === 'active') {
+          try {
+            // eslint-disable-next-line global-require
+            require('./src/lib/exerciseLoops').prefetchActivePlanLoops(localUserId).catch(() => {});
+          } catch (_) { /* never block sync */ }
+        }
         if (supabaseUserId) {
           // Route the catch-up push through syncAll() instead of calling
           // bulkUploadLocalData directly. SYNC_ARCHITECTURE_LOCKED.md

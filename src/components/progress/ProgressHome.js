@@ -51,6 +51,8 @@ import useAppStore from '../../store/useAppStore';
 import useWeightTrend from '../../hooks/useWeightTrend';
 import useVisualPillar from '../../hooks/useVisualPillar';
 import { redesignTokens } from '../../styles/theme';
+import { navigateCrossTab } from '../../navigation/navigateCrossTab';
+import { currentTabName } from '../../hooks/useReturnToTab';
 import { loadMuscleRecovery } from '../../lib/recovery/load';
 import { buildRecoveryPillarCopy } from '../../lib/recovery/recoveryPillar';
 import { buildVisualPillarCopy, trainingPillarCopy } from '../../lib/progress/pillars';
@@ -202,6 +204,9 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
     navigation.navigate('YearOfLifts');
   };
 
+  // Nutrition's history lives in the Diary's stack; `returnToTab` brings Back to this tab.
+  const openNutritionTrends = () => navigateCrossTab(navigation, 'DiaryTab', 'FoodInsights', { returnToTab: currentTabName(navigation) });
+
   if (loading) {
     return <View style={styles.page}><SkeletonCard height={420} /></View>;
   }
@@ -318,6 +323,7 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
           <NavRow first label="Consistency" onPress={go('Consistency')} />
           <NavRow label="Recaps" sub={doors.recap.sub} onPress={openRecap} />
           <NavRow label="Year of lifts" sub={doors.year.sub} onPress={openYear} />
+          <NavRow label="Nutrition trends" onPress={openNutritionTrends} />
         </NavGroup>
       </View>
     </View>
