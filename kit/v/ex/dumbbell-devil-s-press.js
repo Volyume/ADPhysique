@@ -17,7 +17,7 @@ const TOP={...UP,a:178,e:.985,hx:2.3,ka:180,ce:15},K=track([[0,{...HG,...FL_,ce:
  [3.75,{...UP,a:152,e:.40,hx:2.9,ka:176,ce:2}],[3.98,{sy:13.2,sz:.1,l1:7.7,a:40,e:.70,hx:2.2,ka:60,ce:0}],[4.18,{sy:11,sz:1.4,l1:6.9,a:14,e:.97,hx:1.75,ka:10,w:0,nk:-10,hd:-6}],[4.42,{...HG,w:1,a:4,hx:DX,ka:0}],[4.7,{...HG,...FL_,ce:0}]]);
 // rushed: the feet are still landing and the back rounds while the weights are already pulled up
 const B_=track([[0,{...HG,...FL_,ce:0}],[1.5,PL],[1.56,PL],[1.72,{sy:6.1,sz:1.8,fz:-6.6,fl:.9,fh:46,fx:1.7,l1:7.3,sp:14}],[1.95,{sy:6.2,sz:1.4,fz:-3.7,fl:.0,fh:44,fx:1.6,l1:6.6,sp:44,nk:4,hd:4,w:1}],[2.0,{w:.0,a:0}],[2.35,{sy:10.0,sz:.9,fz:-3.2,fh:34,fx:1.7,l1:6.5,sp:46,nk:6,hd:6,a:30,e:.97,hx:1.35,ka:20,w:0}],[2.45,{sy:10.0,sz:.9,fz:-3.2,fh:34,fx:1.7,l1:6.5,sp:46,a:32,e:.97,hx:1.35,ka:22,w:0}],[4.7,{...HG,...FL_}]]);
-const ST_=flat({sy:13.72,sz:.0,fz:-.75,fh:0,fl:0,fx:2.55,l1:7.93,sp:4,nk:14,hd:8,w:0,a:4,e:.97,hx:2.9,ka:0,ce:-1,c:.3});let keep=null;
+const ST_=flat({sy:13.5,sz:.0,fz:-.75,fh:0,fl:0,fx:2.55,l1:7.7,sp:4,nk:14,hd:8,w:0,a:4,e:.97,hx:2.9,ka:0,ce:-1,c:.3});let keep=null;
 go({primary:'front_delts',secondary:['chest','quads','triceps','abs'],cam:[31,7,14],cam2:[-29,8,17],setup:{cam:[29,7,19]},follow:0,phase:twice,times:[0,.3,.5,1.02,1.8,2.3,2.76,3.1,3.75],
  fault:{red:['lower_back','upper_back'],cam:[34,6,8],phase:faultSeq([[.12,1.55,1.6],[1.55,2.35,.9,0,1],[2.35,2.45,1.2,1,1],[2.44,2.40,.9,1,0],[2.40,3.2,1.1],[3.2,4.45,1.4]])},update(t,m={set:1,bad:0}){const q=1-m.set;let p=K(t);if(m.bad>0)p=mix(p,B_(t),m.bad);if(q>0)p=mix(p,ST_,q);p.c??=1;
   const f=s=>{const o=toe(V(p.fx*s,.71,p.fz),s,p.fh,8*s*(1-clamp(p.fh/40)));o.A.y+=p.fl;return o},a=f(1).A;const h=pikeHip(a,V(0,p.sy,p.sz),p.l1);let P=h.H,pt=h.pitch;

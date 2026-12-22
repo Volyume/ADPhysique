@@ -10,7 +10,7 @@ const lev=new THREE.Group();scene.add(lev);lev.position.copy(P);
 for(const s of [1,-1]){const x=(W+.1)*s;rod(V(x,0,0),V(x,0,PL+.4),.24,steel,lev);rod(V(x,0,0),V(x+.7*s,0,0),.22,steel,lev);rod(V(x,0,PL),V(x+1.95*s,0,PL),.2,chrome,lev);
  for(let i=0;i<2;i++){const px=x+(.65+i*.46)*s;cyl(1.55,.4,plate,V(px,0,PL),lev);cyl(1.32,.44,dark,V(px,0,PL),lev);cyl(.55,.47,plate,V(px,0,PL),lev)}cyl(.34,.2,steel,V(x+1.45*s,0,PL),lev)}
 const roll=new THREE.Group();scene.add(roll);cyl(.15,W*2+.2,chrome,V(0,0,0),roll);cyl(.5,3.9,vinyl(),V(0,0,0),roll);const slot=[1,-1].map(()=>link(.2,steel));
-start({primary:'glutes',secondary:['hamstrings'],cam:[25,9,24],cam2:[-20,9,27],setup:{cam:[25,9,24]},fault:{red:['quads','ankles'],cam:[33,8,9]},rects:[[W+.75,3.4,.6,14.4],[-W-.75,3.4,.6,14.4],[0,8.8,4.6,3.4]],update(r,m){const b=m.bad,q=1-m.set;
+start({primary:'glutes',secondary:['hamstrings'],cam:[29,12,16],cam2:[-28,12,17],setup:{cam:[29,12,16]},fault:{red:['quads','ankles'],cam:[33,8,9]},rects:[[W+.75,3.4,.6,14.4],[-W-.75,3.4,.6,14.4],[0,8.8,4.6,3.4]],update(r,m){const b=m.bad,q=1-m.set;
  const T=thrustPose(r,{fy:.32}),G=crease(T.H,T.p,T.A(1),T.pole(1),1.40);
  pose({pelvis:T.H,pitch:T.p+22*q,spine:14*q,neck:lerp(4,20,r)+4*q,head:lerp(2,14,r)+4*q,arm:(S,s)=>({G:V(2.3*s,G.y,G.z),k:V(-s,0,0),pole:V(s,-.1,-.2)}),leg:(H,s)=>{const o=plant(q,s,{A:T.A(s),pole:T.pole(s)},-1.5,.6);if(b>0){const R0=rot(V(0,1,0),6*s),a=30*b,Pp=o.A.clone().add(V(0,-.71,1.1).applyQuaternion(R0)),f=R0.clone().multiply(rot(X,a));return {A:Pp.add(V(0,.71,-1.1).applyQuaternion(f)),pole:o.pole,foot:f}}return o}});
  roll.position.copy(G);const d=G.clone().sub(P),a=Math.atan2(d.y,d.z)/D;lev.quaternion.copy(rot(X,-a));const l=Math.hypot(d.y,d.z);

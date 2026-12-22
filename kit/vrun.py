@@ -49,9 +49,9 @@ def finish(slug,o):
         for x in parts: cuts.append(cuts[-1]+len(x))
         N=cuts[-1]+len(tail);keys=cuts+[N-1];out=f'v2/{slug}-{n}.mp4'
         qp0=20
-        for attempt in range(6):
+        for attempt,(qp0,ps) in enumerate(((20,''),(20,':no-fast-pskip=1:no-dct-decimate=1'),(17,':no-fast-pskip=1:no-dct-decimate=1'),(14,':no-fast-pskip=1:no-dct-decimate=1'),(23,''),(26,''))):
          for qp in range(qp0,42):
-             p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','yuv420p','-s','720x720','-framerate','30','-color_range','tv','-colorspace','bt709','-i','-','-an','-c:v','libx264','-preset','slow','-qp',str(qp),'-x264-params','keyint=900:min-keyint=1:scenecut=0:ipratio=1.0:aq-mode=0:mbtree=0:chroma-qp-offset=-6:psy=0','-force_key_frames','expr:'+'+'.join(f'eq(n,{k})' for k in keys),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-movflags','+faststart',out],stdin=subprocess.PIPE)
+             p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','yuv420p','-s','720x720','-framerate','30','-color_range','tv','-colorspace','bt709','-i','-','-an','-c:v','libx264','-preset','slow','-qp',str(qp),'-x264-params','keyint=900:min-keyint=1:scenecut=0:ipratio=1.0:aq-mode=0:mbtree=0:chroma-qp-offset=-6:psy=0'+ps,'-force_key_frames','expr:'+'+'.join(f'eq(n,{k})' for k in keys),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-movflags','+faststart',out],stdin=subprocess.PIPE)
              for x in parts: p.stdin.write(x.tobytes())
              for k in tail: p.stdin.write(s[k].tobytes())
              p.stdin.close();assert p.wait()==0
@@ -64,7 +64,7 @@ def finish(slug,o):
              first=bb if first is None else first;lastf=bb;cnt+=1
          pp.wait()
          if edge==0: break
-         qp0=qp+1
+         pass
         st=subprocess.run(['ffprobe','-v','error','-show_entries','stream=codec_type,width,height,r_frame_rate','-of','csv=p=0',out],capture_output=True,text=True).stdout.split()
         dur_=cnt/30;c={'size':os.path.getsize(out)<=1_500_000,'streams':st==['video,720,720,30/1'],'len':17.99<=dur_<=30.001,'loop':(first==lastf and cnt==N),'edge':int(edge)==0};info[n]=(os.path.getsize(out)//1000,qp,round(dur_,2));ok&=all(c.values())
         if not all(c.values()): print(slug,n,'FAIL',{k:x for k,x in c.items() if not x},'edge',int(edge),info[n])

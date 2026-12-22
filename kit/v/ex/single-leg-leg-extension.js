@@ -1,8 +1,8 @@
 import {chair,tower,handles,roller,win,armMix,onThigh,seatedKnee,knee,rx,LS} from './_d_leg_machines.js';
 import {redSide,start,pose,V,D,lerp,rot,X,Y,group,rod,bx,cyl,steel,dark,chrome,toe} from './_wC.js';
-const top=4.92,c=chair({top,zf:2.2,back:-14}),K=V(0,top+.95,3.5),tw=tower({z:-4.9,h:10.4,travel:2.9,n:12}),arm=handles(2.3,5.45,.1,4.1);bx(.7,.45,2,steel,0,.24,-4.0);
+const top=4.92,c=chair({top,zf:2.2,back:-14}),K=V(0,top+.95,3.5),tw=tower({z:-4.9,h:10.4,travel:2.9,n:12}),arm=handles(2.3,5.95,.1,4.3);bx(.7,.45,2,steel,0,.24,-4.0);
 const g=group(K);roller(1.75,.5,g,V(1.35,-LS*.82,.82));rod(V(2.75,0,0),V(2.75,-LS*.82,.55),.22,steel,g);rod(V(2.75,-LS*.82,.45),V(2.75,-LS*.82,.9),.18,steel,g);rod(V(2.2,-LS*.82,.82),V(2.75,-LS*.82,.82),.15,chrome,g);cyl(1.0,.22,dark,g,V(3.0,0,0));cyl(.32,.9,chrome,g,V(2.9,0,0));
 bx(.4,.6,4.6,steel,3.35,K.y-.05,1.5);bx(.4,K.y,.6,steel,3.35,K.y/2,1.2);rod(V(3.35,K.y-.05,-.6),V(.3,top-.8,-.6),.2,steel);bx(3,.45,.7,steel,1.9,.24,1.2);const HR={};
 redSide(-1);start({primary:'quads',secondary:[],cam:[27,12,25],cam2:[-17,13,31],setup:{cam:[27,12,25]},fault:{red:['ankles','hips'],cam:[-22,8,28]},rects:[...c.rects,...tw.rects],update(r,m){const b=m.bad,q=1-m.set,hu=win(q,.35,.95),ph=lerp(-10,85,r);g.rotation.x=-ph*D;tw.set(r);
- pose({pelvis:c.H.clone().add(V(.25*b,1.0*b,.3*b+.35*q)),pitch:-14+26*q+5*b,roll:11*b,side:-10*b,spine:14*q,neck:8+6*q,head:4+6*q,clav:{e:-2},arm:(S,s)=>armMix(hu,onThigh(6.87,2.3)(S,s),arm(S,s),V(.9*s,.3,0)),
+ pose({pelvis:c.H.clone().add(V(.25*b,1.0*b-.2*b,.3*b+.35*q)),pitch:-14+26*q+5*b,roll:9*b,side:-10*b,spine:14*q,neck:8+6*q,head:4+6*q,clav:{e:-2-5*b},arm:(S,s)=>armMix(hu,onThigh(6.87,2.3)(S,s),arm(S,s),V(.9*s,.3,0)),
   leg:(H,s)=>{if(!q&&!b)HR[s]=H.clone();if(s<0)return {...toe(V(-1.35,.71,3.15),-1,42*b,6*s),pole:V(-.1,1,1)};const k=seatedKnee(HR[s],s,1.3,.1),Q1=rx(-ph+10*(1-win(q,.1,.6)));return {A:k.clone().add(V(0,-LS,0).applyQuaternion(Q1)),pole:knee(V(0,1,0),V(0,0,1).applyQuaternion(Q1)),foot:Q1.clone().multiply(rot(Y,5)).multiply(rx(lerp(6,4,r)))}}})}});

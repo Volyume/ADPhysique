@@ -54,7 +54,7 @@ export function chop({load='cable',y=16.6,st='stand',dn=1,w=1.9,az=[-46,58],el=[
 export const outHold=t=>t<=0||t>=4.6?0:t<1.3?ss(0,1.3,t):t<3.2?1-.025*Math.sin(Math.PI*(t-1.3)/.95)**2:1-ss(3.2,4.6,t);
 const P14=t=>{t=t*1.4-.1;return t<=0||t>=4.5?0:t<1.3?ss(0,1.3,t):t<3.0?1:1-ss(3.0,4.5,t)};
 export function pressOut({load='cable',st='stand',dn=1,w=1.75,z=[2.05,5.75],hold=0,rock=0,...e}){const S0=LEGS[st],leg=S0.legs(st==='half'?dn:w),yy=S0.H[1]+4.2,ld=sideLoad(load,yy,1.6,load==='band'?-7.6:-6.9);
- start({primary:'abs',secondary:[],cam:[15,5,34],cam2:[31,9,17],setup:{cam:[15,5,34]},...e,fault:{red:['hips','shoulders'],cam:[10,14,32],...e.fault},rects:[...ld.rects,...shadowOf[st]],...(hold?{phase:outHold}:{reps:1.4,phase:P14}),update(r,m){const b=m.bad,q=1-m.set,bt=rock?b*.45:b,
+ start({primary:'abs',secondary:[],cam:[15,5,34],cam2:[31,9,17],setup:{cam:[15,5,34]},...e,fault:{red:['shoulders'],cam:[10,14,32],...e.fault},rects:[...ld.rects,...shadowOf[st]],...(hold?{phase:outHold}:{reps:1.4,phase:P14}),update(r,m){const b=m.bad,q=1-m.set,bt=rock?b*.45:b,
   yw=-20*bt-12*q*(st==='stand'?1:.5),tw=-17*bt-22*q,R=rot(Y,yw+tw),x=rock?-1.25*b:0,v=u=>b||q?u.applyQuaternion(R):u,G=v(V(0,yy-.1*b*(rock?1:0),lerp(z[0],z[1],r)+1.4*q*(z[0]<3?1:0))).add(V(x*1.15,0,0)),k=Y.clone();
   pose({pelvis:V(x,S0.H[1]-(rock?.18*b:0),S0.H[2]),yaw:yw,twist:tw,side:rock?-9*b:0,pitch:3,neck:-1,clav:{e:-2,p:lerp(2,8,r)},leg:(H,s)=>leg(H,s,.35),arm:(S,s)=>({G:G.clone().addScaledVector(k,.47*s),k,f:v(V(-s*lerp(.8,.38,r),0,lerp(.75,1,r))),pole:v(V(s*lerp(1,.5,r),-1,-.3))})});
   ld.set(G,k,r)}})}

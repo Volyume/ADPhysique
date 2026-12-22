@@ -4,4 +4,4 @@ start({primary:'back',secondary:['glutes'],cam:[28,13,-19],cam2:[-29,9,17],setup
  pose({pelvis:V(0,1.02,0),pitch:lerp(90,86,r)+2*b,spine:sp,neck:lerp(-16,-2,r)-33*b,head:lerp(-13,-2,r)-26*b,clav:{e:lerp(14,18,r)-10*q,p:0},
   arm:(S,s)=>{const e=(lerp(-6.5,18,r)-9*b)*D,g=V(S.x+.35*s,S.y+5.85*Math.sin(e),S.z+5.85*Math.cos(e));if(r<.02)g.y=Math.max(.32,g.y);if(q){const h=V(3.3*s,.32,S.z-.6);g.lerp(h,q);g.y+=.5*Math.sin(Math.PI*q);g.x+=.9*s*Math.sin(Math.PI*q)}
    const f=V(0,Math.sin(e)*(1-q),Math.cos(e)).normalize();return {G:g,f,k:V(-s,0,0),curl:.08,pole:V(s,.35+.6*q,-.2-.3*q)}},
-  leg:(h,s)=>({A:V(1.0*s,h.y+(-.12-.35*(1-r)+7.93*Math.sin(tl)),h.z-7.93*Math.cos(tl)),pole:V(0,-1,0),foot:rot(V(1,0,0),160)})})}});
+  leg:(h,s)=>({A:V(1.0*s,h.y+(-.12-.22*(1-r)+7.93*Math.sin(tl)),h.z-7.93*Math.cos(tl)),pole:V(0,-1,0),foot:rot(V(1,0,0),160)})})}});

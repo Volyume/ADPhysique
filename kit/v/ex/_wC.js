@@ -9,7 +9,7 @@ export const strapM=new THREE.MeshStandardMaterial({color:'#57534b',roughness:.9
 export function sq(r,m,o){const {sh=[1,34],th=[4,96],p=[2,18],x=1.85,x0=1.15,yaw=17,kp=.38,z=0,y0=0,wedge=0,dsh=0,dth=0,dp=0,cave=0,heel=0,spine=0,dip=0,neck=null,head=null,clav={},arm,barZ=null,backB=backBar,dy=0,dz=0,dx=0,nk=0,slo=0}=o;
  const st=stance(m,x,x0,dip),q=1-m.set,sl=slo?slouch(q*slo):{pitch:0,spine:0,neck:0,head:0,p:0},w=wedge*D,ay=wedge?.71*Math.cos(w)+1.85*Math.sin(w):.71,H=hip(lerp(...sh,r)+dsh,lerp(...th,r)+dth);
  H.x=st.dx+dx;H.y+=st.dy+dy+y0+ay-.71;H.z+=z+dz;const pt=(barZ?barPitch(H.z,lerp(...barZ,r),backB):lerp(...p,r))+dp+st.pitch*(barZ?.6:1)+sl.pitch;
- pose({pelvis:H,pitch:pt,spine:spine+sl.spine,neck:(neck??-pt*.42)+nk+sl.neck,head:(head??-pt*.2)+sl.head,clav:{e:0,...clav,p:(clav.p||0)+sl.p},arm,
+ pose({pelvis:H,pitch:pt,spine:spine+sl.spine,neck:(neck??-pt*.42)+nk+sl.neck,head:(head??-pt*.2)+sl.head,clav:clav.L?clav:{e:0,...clav,p:(clav.p||0)+sl.p},arm,
   leg:(h,s)=>{const f=st.foot(s),a=heel*(typeof heel==='number'?1:0);const F=wedge?{A:V(f.x,f.y+ay-.71,0),foot:rot(Y,yaw*s*.8).multiply(rot(X,wedge*(1-0)))}:toe(V(f.x,f.y,0),s,a,yaw*s);F.A.y+=y0;F.A.z+=z;return {...F,pole:V((kp-cave)*s,.1,1)}}});return {H,p:pt}}
 export const barPitch=(Hz,z,b=backBar)=>{const R=Math.hypot(b.y-.46,b.z-.26);return Math.asin(clamp((z-Hz)/R,-1,1))/D+Math.atan2(.26-b.z,b.y-.46)/D};
 // bar held across the back at any height
@@ -37,11 +37,11 @@ export function lungeW(r,mode,{pitch=[3,8],arm,neck=0,m=M0,flt='',load=false,slo
  if(hl){H.z+=1.0*hl*ss(.3,1,r);H.y+=.12*hl}if(H1)H1(H,r);
  let st=null;if(q&&mode!=='split'){const k=ss(.25,.8,u),w=Math.sin(Math.PI*k),z0=mode==='fwd'?zr:zf;H.y-=(load?.5:.12)*(1-ss(0,.4,u))+.08*w;H.x=-.35*w;H.z-=.45*(1-k);st=()=>{const g=toe(V(x,.71,z0-1.5*(1-k)),1,20*w,4);g.A.y+=.35*w;return g}}
  const pt=lerp(...pitch,r)+sl.pitch+4*(sh?ss(.3,1,r):0)+5*hl+24*le+(load?6*(1-ss(0,.4,u)):0)+dp;
- pose({pelvis:H,pitch:pt,spine:sl.spine+spine+16*le,neck:neck+sl.neck-6*le,head:sl.head,clav:{e:0,...clav,p:(clav.p||0)+sl.p},arm,leg:(h_,s)=>({...(s>0?(st?st():L_()):R_()),pole:V((s>0?.06-.52*cv:-.03),s>0?.15:-.5,1)})});if(mode!=='split')footShadows();else liveFeet();return H}
+ pose({pelvis:H,pitch:pt,spine:sl.spine+spine+16*le,neck:neck+sl.neck-6*le,head:sl.head,clav:clav.L?clav:{e:0,...clav,p:(clav.p||0)+sl.p},arm,leg:(h_,s)=>({...(s>0?(st?st():L_()):R_()),pole:V((s>0?.06-.52*cv:-.03),s>0?.15:-.5,1)})});if(mode!=='split')footShadows();else liveFeet();return H}
 // ---------- one leg squat on the left leg, right leg held out in front. returns hip
 export const PX=.42;
 export function pistol(r,m,{sh=[1,36],th=[3,99],p=[2,31],ext=[24,84],arm,cave=0,dp=0,dH=null,spine=0,neck=0,clav={},side:sd=0,twist=0,rects=[]}={}){const u=m.set,q=1-u,k=ss(.35,1,u),sl=slouch(q),H=hip(lerp(...sh,r),lerp(...th,r));H.x=-.38*k;H.y-=.02;if(dH)H.add(dH);const lx=lerp(1.0,PX,1);
- pose({pelvis:H,pitch:lerp(...p,r)+dp+sl.pitch,spine:spine+sl.spine,side:sd,twist,neck:-lerp(...p,r)*.4+neck+sl.neck,head:-lerp(...p,r)*.2+sl.head,clav:{e:0,...clav,p:(clav.p||0)+sl.p},arm,leg:(h,s)=>{if(s>0)return {...toe(V(PX,.71,0),1,0,5),pole:V(.1-.5*cave,.1,1)};
+ pose({pelvis:H,pitch:lerp(...p,r)+dp+sl.pitch,spine:spine+sl.spine,side:sd,twist,neck:-lerp(...p,r)*.4+neck+sl.neck,head:-lerp(...p,r)*.2+sl.head,clav:clav.L?clav:{e:0,...clav,p:(clav.p||0)+sl.p},arm,leg:(h,s)=>{if(s>0)return {...toe(V(PX,.71,0),1,0,5),pole:V(.1-.5*cave,.1,1)};
   const F=fk(h,-1,lerp(...ext,r),lerp(8,4,r),1,-4);if(k<1){const A0=V(-1.15,.71,0),A=A0.lerp(F.A,k);A.y+=.35*Math.sin(Math.PI*k);return {A,pole:V(-.05,0,1).lerp(F.pole,k),foot:rot(Y,-6).slerp(F.foot,k)}}return F}});liveFeet(rects);return H}
 // ---------- suspension strap from a beam above
 export function station(z,y=17.2,x=-4.4){const zz=z;bx(.6,y+.6,.6,steel,x,(y+.6)/2,zz);bx(Math.abs(x)+1.6,.6,.6,steel,x/2+.4,y+.7,zz);bx(.7,.45,5.4,steel,x,.24,zz);bx(2.4,.45,.7,steel,x,.24,zz);rod(V(x,y-1.7,zz),V(x+1.8,y+.6,zz),.2,steel);add(new THREE.TorusGeometry(.28,.07,12,30),chrome,V(0,y+.15,zz));return {an:V(0,y-.1,zz),rects:[[x,zz,.8,5.4],[x,zz,2.4,.7]]}}
