@@ -51,15 +51,33 @@ export const preLeg=(H,s)=>({A:V(2.15*s,.71,3.0),pole:V(.3*s,1,.7)});
 // ---- seated with the forearms on the thighs
 export const WR={seat:4.47};
 export function sit(P){pose({pelvis:V(0,5.2,0),pitch:42,spine:20,neck:-10,head:-6,clav:{e:-6,p:6},leg:(H,s)=>({A:V(1.75*s,.71,3.45),pole:V(.12*s,1,.6)}),...P})}
-export const fore=(S,s,r,o={})=>{const ey=6.14,ex=s*(o.ex??2.0),E=V(ex,ey,S.z-Math.sqrt(DIM.LUP**2-(S.y-ey)**2-(S.x-ex)**2)),fa=V(-.03*s,-.02,1).normalize(),u=E.clone().sub(S);const w=lerp(o.lo??-48,o.hi??48,r),q=fk(S,s,{u,fa,g:o.g??0,w,curl:lerp(.62,1,ss(0,.55,r)),gr:lerp(1.22,DIM.GR,ss(0,.55,r))});
+export const fore=(S,s,r,o={})=>{const ey=6.14+(o.dy||0),ex=s*(o.ex??2.0),E=V(ex,ey,S.z-Math.sqrt(DIM.LUP**2-(S.y-ey)**2-(S.x-ex)**2)),fa=o.tilt?V(-.03*s,-.02+Math.sin(o.tilt*D),Math.cos(o.tilt*D)).normalize():V(-.03*s,-.02,1).normalize(),u=E.clone().sub(S);const w=lerp(o.lo??-48,o.hi??48,r),q=fk(S,s,{u,fa,g:o.g??0,w,curl:lerp(.62,1,ss(0,.55,r)),gr:lerp(1.22,DIM.GR,ss(0,.55,r))});
  q.G.sub(S).addScaledVector(u.clone().normalize(),-DIM.LUP).add(E);q.pole=u.clone().multiplyScalar(1).addScaledVector(fa,-DIM.LF);return q};
 // free hand resting on top of its own thigh. H: hip, K: knee
 export const onThigh=(S,s,t=.62,o={})=>({G:V(s*(o.x??1.5),(o.y??5.2)+.95,3.5*t),f:V(-.25*s,-.12,1),k:V(-s,-.05,-.25),pole:V(s*1,-.2,-.6),curl:.18,gp:.12});
 // ---- hinged kickback, left arm working, right hand braced on the right thigh
-export function kick(r,o={}){const T=()=>{const l=out.legR;if(!l)return {G:V(-1.5,6.9,1),f:V(0,-1,.3)};const d=l.K.clone().sub(l.H).normalize(),n=V(0,-d.z,d.y).multiplyScalar(-1);return {G:l.H.clone().lerp(l.K,.80).addScaledVector(n,.92),f:d}};const P={pelvis:V(0,8.05,-1.5),pitch:66,neck:-16,head:-10,thumb:{R:0},clav:{L:{e:2,p:-6},R:{e:0,p:4}},
+export function kick(r,o={}){const q=o.q||0,du=o.du||0,df=o.df||0,T=()=>{const l=out.legR;if(!l)return {G:V(-1.5,6.9,1),f:V(0,-1,.3)};const d=l.K.clone().sub(l.H).normalize(),n=V(0,-d.z,d.y).multiplyScalar(-1);return {G:l.H.clone().lerp(l.K,.80-.48*q).addScaledVector(n,.92),f:d}};const P={pelvis:V(0,8.05+.4*q,-1.5+1.0*q),pitch:66-40*q,neck:-16+16*q,head:-10+10*q,thumb:{R:0},clav:{L:{e:2,p:-6},R:{e:0,p:4}},
  leg:(H,s)=>s>0?{A:V(1.3,.71,o.zb??-1.4),pole:V(.12,0,1)}:{A:V(-1.25,.71,o.zf??1.0),pole:V(-.12,0,1)},
- arm:(S,s)=>s>0?fk(S,s,{u:dir(s,-91,.08),fa:dir(s,lerp(4,-81,r),.15),g:90}):({...T(),k:V(1,0,0),pole:V(-1,.2,-.5),curl:.22,gp:.1})};pose(P);pose(P)}
+ arm:(S,s)=>s>0?fk(S,s,{u:dir(s,-91+72*q+du,.08+(o.dx||0)),fa:dir(s,lerp(4,-81,r)+44*q+df,.15+(o.dx||0)),g:90}):({...T(),k:V(1,0,0),pole:V(-1,.2,-.5),curl:.22,gp:.1})};pose(P);pose(P)}
 export const wbench=()=>{const b=bench({y:WR.seat,z0:1.1,z1:-3.2,w:3.0});return b};
 // free hand lying palm-down on its thigh just above the knee
 export const freeThigh=(S,s)=>{const l=out[s>0?'legL':'legR'];if(!l)return onThigh(S,s);const d=l.K.clone().sub(l.H).normalize(),n=V(0,d.z,-d.y);return {G:l.H.clone().lerp(l.K,.78).addScaledVector(n,.92),f:d,k:V(-s,0,0),pole:V(s,-.1,-.6),curl:.22,gp:.1}};
 export const sit2=P=>{sit(P);sit(P)};
+// ---- video helpers (setup and mistakes). P: pose parts {pelvis,pitch,spine,neck,head,clav}. All leave P untouched for q=0 / b=0
+// setup: bent over at the hips (picking the weight up), or slouched
+export function vHinge(P,q,p=38){if(!q)return P;const a=30*q*p/38*D,b=6*q*D,o={...P};o.pelvis=P.pelvis.clone().add(V(0,-DIM.LT*(1-Math.cos(a))-DIM.LS*(1-Math.cos(b)),DIM.LS*Math.sin(b)-DIM.LT*Math.sin(a)));o.pitch=(P.pitch||0)+p*q;o.spine=(P.spine||0)+10*q;o.neck=(P.neck||0)-4*q;return o}
+export function vSlouch(P,q,k=1){if(!q)return P;q*=k;const c=P.clav||{};return {...P,pelvis:P.pelvis.clone().add(V(0,-.06*q,.1*q)),spine:(P.spine||0)+24*q,neck:(P.neck||0)+13*q,head:(P.head||0)+8*q,clav:{e:(c.e||0)-3*q,p:(c.p||0)+9*q}}}
+// body swing for the faulty rep: dips forward, then throws the hips forward and leans back. returns [P, back 0..1]
+export function vSwing(P,r,m,k=1){if(!m.f)return [P,0];const w=r<.5?Math.sin(Math.PI*r/.5):0,b=ss(.3,.95,r),o={...P};o.pelvis=P.pelvis.clone().add(V(0,-.08*w-.02*b,(-.75*w+1.0*b)*k));o.pitch=(P.pitch||0)+(15*w-19*b)*k;o.neck=(P.neck||0)+8*b*k;return [o,b]}
+// push the elbow outwards while the hand stays where it is
+export const vWing=(a,s,b,k=5)=>{if(b)a.pole=a.pole.clone().add(V(s*k*b,0,0));return a};
+export const mixA=(a,o,t)=>t?{...a,G:a.G.clone().lerp(o.G||a.G,t),f:o.f?(a.f||o.f).clone().lerp(o.f,t).normalize():a.f,k:o.k?a.k.clone().lerp(o.k,t).normalize():a.k,pole:o.pole?a.pole.clone().normalize().lerp(o.pole.clone().normalize(),t):a.pole}:a;
+// colour the mistake on one side only (single-arm work). s=1 the figure's left. call before start()
+export function redSide(s=1){scene.traverse(o=>{const m=o.material;if(!o.isMesh||o.frustumCulled||!m.isMeshPhysicalMaterial||m.userData.rs)return;m.userData.rs=1;const f=m.onBeforeCompile,g=`step(0.,${s>0?'':'-'}vR.x)*`;
+ m.onBeforeCompile=(h,r)=>{f(h,r);h.fragmentShader=h.fragmentShader.replace('uBad[i]*mB',g+'uBad[i]*mB').replace('uRed*sd,-uW[i]*mM','uRed*sd,-uW[i]*'+g+'mM')}})}
+// mistake that already shows in the start position: goes wrong at r=0, a faulty rep, corrected back at r=0, then a clean rep. pk: how far the faulty rep goes
+export const vAtStart=(pk=1)=>u=>u<.13?[0,ss(0,.13,u)]:u<.29?[pk*ss(.13,.29,u),1]:u<.34?[pk,1]:u<.50?[pk*(1-ss(.34,.50,u)),1]:u<.53?[0,1]:u<.63?[0,1-ss(.53,.63,u),0]:u<.79?[ss(.63,.79,u),0,0]:u<.82?[1,0,0]:[u>.985?0:1-ss(.82,.98,u),0,0];
+// wrist curls: body for the setup (sitting taller, forearms still above the thighs) and forearm options for the mistake
+export const vSit=(q,b=0)=>q||b?{pitch:42-18*q-7*b,spine:20-8*q,neck:-10+8*q}:{};
+// preacher: shoulders and arms off the pad. t 0..1
+export const vOff=(t,b=0)=>t?{pelvis:PRE.pel.clone().add(V(0,.6*b,0)),pitch:PRE.pitch-11*t,clav:{e:PRE.clav.e+9*t,p:PRE.clav.p-4*t}}:{};

@@ -1,0 +1,37 @@
+{
+ "seated-leg-curl": {
+  "field": "Setup",
+  "old": "Sit with the pad resting on top of your shins near your ankles, back flat against the seat.",
+  "new": "Sit with the pad behind your lower legs, just above your heels, back flat against the seat."
+ },
+ "band-tricep-kickback": {
+  "field": "Setup",
+  "old": "Hinge forward with a flat back, upper arm close to your body and elbow bent, band anchored behind you.",
+  "new": "Hinge forward with a flat back, upper arm close to your body and elbow bent, band anchored low in front of you."
+ },
+ "terminal-knee-extension": {
+  "field": "Setup",
+  "old": "Anchor a band behind one knee and stand facing away with a slight bend in that knee.",
+  "new": "Loop an anchored band behind one knee and stand facing the anchor with a slight bend in that knee."
+ },
+ "band-leg-curl": {
+  "field": "Setup",
+  "old": "Anchor the band low behind you and loop it around one ankle, standing tall.",
+  "new": "Anchor the band low in front of you and loop it around one ankle, standing tall."
+ },
+ "turkish-get-up": {
+  "field": "Setup",
+  "old": "Lie on your back holding a kettlebell pressed straight up over one shoulder, opposite knee bent.",
+  "new": "Lie on your back holding a kettlebell pressed straight up over one shoulder, same-side knee bent."
+ },
+ "turkish-get-up-half": {
+  "field": "Setup",
+  "old": "Lie on your back holding a bell overhead in one hand, opposite knee bent, foot flat.",
+  "new": "Lie on your back holding a bell overhead in one hand, same-side knee bent, foot flat."
+ },
+ "get-up-to-elbow": {
+  "field": "Setup",
+  "old": "Lie on your back holding a bell overhead in one hand, opposite knee bent and foot flat.",
+  "new": "Lie on your back holding a bell overhead in one hand, same-side knee bent and foot flat."
+ }
+}

@@ -20,15 +20,19 @@ export function flyArm(S,s,pt,th,b,tilt=.1){const dir=(a)=>bd(pt,s*Math.sin(a*D)
 export function toes(T,phi,s){const foot=rot(V(0,1,0),s*3).multiply(rot(Xa,phi)),v=V(0,-.6,1.55).applyQuaternion(rot(Xa,phi));return {A:T.clone().sub(v),foot}}
 // straight-body plank. sh: wanted shoulder-joint height, toe: toe point. Solves the body line from ankle to shoulder
 const SH=5.4;
-export function plank({toe,sh,phi=74,sx=.95,neck=-14,head=-8,clav,arm,hipUp=0}){
+export function plank({toe,sh,phi=74,sx=.95,neck=-14,head=-8,clav,arm,hipUp=0,sag=0,kneel=0,rleg=null}){
  const a=toes(toe,phi,1).A,L=DIM.LT+DIM.LS-.05;let b=(sh-a.y)/(L+SH),pt=0,P;
  for(let i=0;i<6;i++){const an=Math.asin(b);pt=90-an/D;P=V(0,a.y+Math.sin(an)*L,a.z+Math.cos(an)*L);
   pose({pelvis:P,pitch:pt,neck,head,clav,arm,leg:(H,s)=>{const t=toes(V(toe.x+s*sx,toe.y,toe.z),phi,s);return {A:t.A,foot:t.foot,pole:V(.05*s,-1,.0)}}});
   b+=(sh-out.L.S.y)/(L+SH)}
+ if(sag>0||kneel>0||rleg){const A=toes(toe,phi,1).A,S0=out.L.S.clone(),leg=(H,s)=>{if(s<0&&rleg)return rleg(H,s);const t=toes(V(toe.x+s*sx,toe.y,toe.z),phi,s);return {A:t.A,foot:t.foot,pole:V(.05*s,-1,.0)}};let sp=0;
+  if(kneel>0){P=P.clone().lerp(V(0,2.62,toe.z+7.35),kneel);pt=lerp(pt,65,kneel);neck+=14*kneel}
+  if(sag>0){const a0=Math.atan2(P.y-A.y,P.z-A.z),an=Math.max(a0-19*D*sag,Math.min(a0,Math.asin((1.3-A.y)/L)));P=V(0,A.y+Math.sin(an)*L,A.z+Math.cos(an)*L);sp=-34*sag;neck-=8*sag}
+  for(let i=0;i<8;i++){pose({pelvis:P,pitch:pt,spine:sp,neck,head,clav,arm,leg});if(!(sag>0))break;pt-=(S0.y-out.L.S.y)/SH/D*.9}}
  return {P,pt}}
 // flat palm on a floor at height y0; turn: fingers turned in (deg)
 export const palm=(x,z,s,turn=0,y0=0)=>{const a=turn*D,f=V(-s*Math.sin(a),0,Math.cos(a));return {G:V(x*s,y0-.14,z).addScaledVector(f,.0),f,k:V(-s*Math.cos(a),0,-Math.sin(a)),curl:-.17}};
-export const bandMat=new THREE.MeshPhysicalMaterial({specularIntensity:.3,color:'#6f757c',roughness:.9});
+export const bandMat=new THREE.MeshPhysicalMaterial({specularIntensity:.3,color:'#6b675f',roughness:.9});
 // flat elastic band between moving points; w wide, t thick
 export function bandLink(w=.42,t=.09){const o=add(new THREE.BoxGeometry(w,1,t),bandMat);o.set=(a,b,face=V(0,0,1))=>{const y=b.clone().sub(a),L=y.length();y.normalize();const z=face.clone().addScaledVector(y,-face.dot(y)).normalize(),x=y.clone().cross(z);o.position.copy(a).lerp(b,.5);o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));o.scale.set(1.15-.02*L,L,1)};return o}
 // loop of band wrapped round a closed fist

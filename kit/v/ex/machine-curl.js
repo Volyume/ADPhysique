@@ -5,8 +5,9 @@ const A=62,pel=V(0,5.35,0),pb=preacher({w:5.2}),X=3.35,EZ=3.5,tw=tower({x:-7.0,z
 for(const s of [1,-1])add(box(.7,.45,3.4),steel,V(3.8*s,.25,4.1));add(box(8.3,.45,.7),steel,V(0,.25,5.5));add(box(.7,.45,1.4),steel,V(0,.26,5.0));add(box(3.6,.45,.8),steel,V(-5.4,.25,EZ));
 add(box(2.7,3.6,.6,.24),vin(),V(0,6.5,-1.33)).rotation.x=-.08;add(box(.6,3.6,.5),steel,V(0,5.1,-1.8));add(box(.6,.5,1.7),steel,V(0,3.72,-1.2));
 function vin(){return new THREE.MeshPhysicalMaterial({specularIntensity:.35,color:'#423f3a',roughness:.95,metalness:0,envMapIntensity:.7})}
-start({primary:'biceps',secondary:[],cam:[19,12,25],rects:[...pb.rects,[0,5.5,8.3,.7],[3.8,4.1,.7,3.4],[-3.8,4.1,.7,3.4],...tw.rects],update(r){
- pose({pelvis:pel,pitch:6,neck:4,head:4,clav:{e:2,p:14},leg:preLeg,arm:(S,s)=>fk(S,s,{u:dir(s,A,0),fa:dir(s,A+lerp(12,118,r),0),gx:2.15})});
- pb.fit(out.L);const E=out.L.E,G=out.L.G.clone().add(out.R.G).multiplyScalar(.5),at=(x,p)=>V(x,p.y,p.z);
+start({primary:'biceps',secondary:[],cam:[19,12,25],cam2:[-2,17,31],setup:{cam:[19,12,25]},fault:{red:['elbows','shoulders'],cam:[34,10,5]},rects:[...pb.rects,[0,5.5,8.3,.7],[3.8,4.1,.7,3.4],[-3.8,4.1,.7,3.4],...tw.rects],update(r0,m){const b=m.bad,q=1-m.set,r=r0*(1-.38*b),
+ go=(q)=>pose({pelvis:pel,pitch:6-7*q,neck:4,head:4,clav:{e:2+8*q,p:14-4*q},leg:preLeg,arm:(S,s)=>fk(S,s,{u:dir(s,A+28*q,0),fa:dir(s,A+lerp(12,118,r)+34*q,0),gx:2.15,curl:1-.8*Math.min(1,3*q)})});
+ go(0);pb.fit(out.L);const E=out.L.E,G=out.L.G.clone().add(out.R.G).multiplyScalar(.5),at=(x,p)=>V(x,p.y,p.z);if(q)go(q);
+ if(b){const o={L:{...out.L},R:{...out.R}},up=out.L.E.clone().sub(out.L.W);pose({pelvis:pel.clone().add(V(0,.7*b,-.1*b)),pitch:6-6*b,neck:4,head:4,clav:{e:2+13*b,p:14-6*b},leg:preLeg,arm:(S,s)=>{const c=o[s>0?'L':'R'],E2=c.E.clone().add(V(0,1.5*b,-.5*b)),f=c.G.clone().sub(E2).setX(0).normalize();return {G:c.G,f:c.f.clone().lerp(f,b).normalize(),k:c.k,pole:E2.sub(S.clone().lerp(c.W,.5))}}})}
  [1,-1].forEach((s,i)=>{L[i].set(at(s*X,E),at(s*X,G));kn[i].position.copy(at(s*X,G));pv[i].position.set(s*X,E.y,E.z);posts[i].set(V(s*(X+.45),.3,E.z),V(s*(X+.45),E.y+.3,E.z));gr[i].set(at(s*1.42,G),at(s*2.85,G));st[i].set(at(s*2.8,G),at(s*X,G))});
  ax.set(at(-X,E),at(-4.75,E));cam.position.set(-4.75,E.y,E.z);cb.set(V(-4.75,.5,E.z-1.0),V(-4.75,E.y,E.z-1.0));tw.set(r)}});

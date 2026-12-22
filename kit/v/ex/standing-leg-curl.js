@@ -1,4 +1,4 @@
-import {start,pose,V,D,lerp,rot,rod,bx,pad,cyl,group,fk,steel,vinyl,dark,chrome,DIM,scene,X,Y,out} from './_i_legs.js';
+import {ss,start,pose,V,D,lerp,rot,rod,bx,pad,cyl,group,fk,steel,vinyl,dark,chrome,DIM,scene,X,Y,out} from './_i_legs.js';
 import {tower} from '../kit.js';
 const ST=.95,H=V(0,ST+.71+7.88,-.1),K=V(.99,H.y-DIM.LT,-.1),tw=tower({z:6.6,h:14,travel:3.0,n:13}),PX=2.35,CZ=3.3;
 bx(2.0,ST-.15,4.0,steel,-1.35,(ST-.15)/2,.4);bx(2.1,.16,4.1,dark,-1.35,ST-.08,.4);
@@ -7,5 +7,5 @@ pad(3.9,1.7,.8,0,K.y+1.75,1.2);bx(1.4,1.1,1.6,steel,0,K.y+1.75,2.3);
 bx(PX+.75,.7,.7,steel,(PX+.75)/2,K.y,CZ);bx(.5,.7,CZ+.6,steel,PX+.55,K.y,CZ/2);
 const HY=12.0;bx(.7,.7,.9,steel,0,HY,CZ-.3);rod(V(-1.75,HY,CZ-.75),V(1.75,HY,CZ-.75),.16,dark);
 const g=group(V(0,K.y,K.z));cyl(.95,.26,dark,g,V(PX,0,0));cyl(.3,.8,chrome,g,V(PX+.1,0,0));rod(V(PX-.05,0,0),V(PX-.05,-DIM.LS*.86,-.7),.2,steel,g);const rl=group(V(0,-DIM.LS*.86,-.98),g);cyl(.42,1.9,vinyl(),rl,V(.98,0,0));cyl(.14,2.6,chrome,rl,V(1.25,0,0));rod(V(PX-.05,0,.32),V(PX-.05,0,0),.16,steel,rl);
-start({primary:'hamstrings',secondary:[],cam:[28,6,-20],rects:[...tw.rects,[-1.35,.4,2.1,4.1],[0,3.6,.8,6.6],[.4,CZ,4.6,.8]],update(r){const kn=lerp(7,112,r),th=lerp(2,0,r);g.rotation.x=(kn-th)*D;tw.set(r);
- pose({pelvis:H,pitch:3,neck:0,clav:{e:-2},arm:(S,s)=>({G:V(1.3*s,HY,CZ-.75),k:V(-s,0,0),pole:V(.7*s,-1,-.3)}),leg:(h,s)=>s>0?fk(h,1,th,kn,0,lerp(4,-4,r)):{A:V(-1.05,ST+.71,-.05),pole:V(-.08,0,1),foot:rot(Y,-6)}})}});
+start({primary:'hamstrings',secondary:[],cam:[28,6,-20],cam2:[33,6,8],setup:{cam:[33,6,8]},fault:{red:['hips','lower_back'],cam:[33,6,-8]},rects:[...tw.rects,[-1.35,.4,2.1,4.1],[0,3.6,.8,6.6],[.4,CZ,4.6,.8]],update(r,m){const b=m.bad,q=1-m.set,kn0=lerp(7,112,r),th0=lerp(2,0,r),th=th0+15*b,kn=kn0+15*b,hu=ss(.2,.95,m.set);g.rotation.x=(kn0-th0)*D;tw.set(r);
+ pose({pelvis:H.clone().add(V(0,-.13*b,-.90*b)),pitch:3+21*b+4*q,spine:16*q,neck:-10*b+10*q,head:5*q,clav:{e:-2},arm:(S,s)=>({G:V(lerp(2.75,1.3,hu)*s,lerp(S.y-5.6,HY,hu),lerp(.5,CZ-.75,hu)+1.0*Math.sin(Math.PI*hu)),k:V(-s*hu,0,1-hu).normalize(),pole:V(.7*s,-1*hu,-.3-.7*(1-hu)),curl:hu<1?lerp(.3,1,ss(.85,1,hu)):1}),leg:(h,s)=>s>0?fk(h,1,th,kn,0,lerp(4,-4,r)):{A:V(-1.05,ST+.71,-.05),pole:V(-.08,0,1),foot:rot(Y,-6)}})}});

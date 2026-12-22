@@ -1,4 +1,4 @@
-const TH={dark:{bg:'#262623',amber:'#F5A623',red:'#E5484D',exp:.86,rim:1,env:.32,sh:.42},light:{bg:'#F4F5F5',amber:'#B06F00',red:'#E5484D',exp:.80,rim:.25,env:.42,sh:.30}};
+const TH={dark:{bg:'#262623',amber:'#F5A623',red:'#F44336',exp:.86,rim:1,env:.32,sh:.42},light:{bg:'#F4F5F5',amber:'#B06F00',red:'#C62828',exp:.80,rim:.25,env:.42,sh:.30}};
 import * as THREE from 'three';
 import { RoomEnvironment } from './node_modules/three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -25,7 +25,7 @@ function contact(rects){const c=fc.getContext('2d');c.clearRect(0,0,1024,1024);c
 // ---------- body ----------
 const rig=await (await fetch('rig.json')).json(), B=rig.bones, bi=Object.fromEntries(B.map((b,i)=>[b.name,i]));
 B.forEach(b=>{b.h=V(...b.head);b.t=V(...b.tail);b.R=Q();b.p=V(0,0,0)});
-const uni={bad:{value:new Array(9).fill(0)},side:{value:window.SIDE||0},w:{value:new Array(17).fill(0)},act:{value:0},trap:{value:0},amb:{value:new THREE.Vector3()},red:{value:new THREE.Vector3()}};
+const uni={keep:{value:new Array(17).fill(0)},bad:{value:new Array(9).fill(0)},side:{value:window.SIDE||0},w:{value:new Array(17).fill(0)},act:{value:0},trap:{value:0},amb:{value:new THREE.Vector3()},red:{value:new THREE.Vector3()}};
 async function skin(k,mat){
   const rest=await bin(k+'.pos',Float32Array),idx=await bin(k+'.idx',Uint32Array),jb=await bin(k+'.bi',Float32Array),jw=await bin(k+'.bw',Float32Array);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(rest.length),3));g.setAttribute('rest',new THREE.BufferAttribute(rest,3));
@@ -77,9 +77,9 @@ float vest(vec3 p){float x=abs(p.x),y=p.y;float xm=y<4.75?2.45:mix(1.98,1.46,smo
  return smoothstep(1.9,1.94,y)*smoothstep(xm+.025,xm-.025,x)*smoothstep(ny+.03,ny-.03,y);}
 float shoe(vec3 p){return smoothstep(-7.28,-7.32,p.y);}
 `;
-bodyMat.onBeforeCompile=s=>{Object.assign(s.uniforms,{uW:uni.w,uBad:uni.bad,uRed:uni.red,uSide:uni.side,uAmb:uni.amb});
+bodyMat.onBeforeCompile=s=>{Object.assign(s.uniforms,{uW:uni.w,uBad:uni.bad,uK:uni.keep,uRed:uni.red,uSide:uni.side,uAmb:uni.amb});
  s.vertexShader='attribute vec3 rest;varying vec3 vR;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvR=rest;');
- s.fragmentShader='varying vec3 vR;uniform float uW[17];uniform float uSide;uniform vec3 uRed;uniform float uBad[9];uniform vec3 uAmb;\n'+MASK+s.fragmentShader
+ s.fragmentShader='varying vec3 vR;uniform float uW[17];uniform float uSide;uniform vec3 uRed;uniform float uBad[9];uniform float uK[17];uniform vec3 uAmb;\n'+MASK+s.fragmentShader
  .replace('#include <color_fragment>',`#include <color_fragment>
   float mH=shorts(vR),mF=shoe(vR);
   float mV=vest(vR)*(1.-mH);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.072,.066),mV);
@@ -89,7 +89,7 @@ bodyMat.onBeforeCompile=s=>{Object.assign(s.uniforms,{uW:uni.w,uBad:uni.bad,uRed
  .replace('#include <dithering_fragment>',`#include <dithering_fragment>
   {float nv=clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);float base=max(dot(diffuseColor.rgb,vec3(.3333)),.004);
    float lit=dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(.3333))/base;float sd=mix(.84,1.,smoothstep(.05,.5,lit))*mix(.92,1.,smoothstep(.1,.6,nv));
-   float sF=1.-step(.5,abs(uSide))*smoothstep(.02,-.02,uSide*vR.x);float mA=0.;for(int i=0;i<17;i++){if(uW[i]>.001)mA=max(mA,uW[i]*mM(i,vR)*((i==13||(abs(uSide)>1.5&&!(i==5||i==6||i==7||i==8||i==9||i==12)))?1.:sF));}gl_FragColor.rgb=mix(gl_FragColor.rgb,uAmb*sd,mA);float mR=0.;for(int i=0;i<9;i++){if(uBad[i]>.001)mR=max(mR,uBad[i]*mB(i,vR));}gl_FragColor.rgb=mix(gl_FragColor.rgb,uRed*sd,mR);for(int i=0;i<17;i++){if(uW[i]<-.001)gl_FragColor.rgb=mix(gl_FragColor.rgb,uRed*sd,-uW[i]*mM(i,vR));}}`);};
+   float sF=1.-step(.5,abs(uSide))*smoothstep(.02,-.02,uSide*vR.x);float mA=0.;for(int i=0;i<17;i++){float kw=max(uW[i],uK[i]);if(kw>.001)mA=max(mA,kw*mM(i,vR)*((i==13||(abs(uSide)>1.5&&!(i==5||i==6||i==7||i==8||i==9||i==12)))?1.:sF));}gl_FragColor.rgb=mix(gl_FragColor.rgb,uAmb*sd,mA);float mR=0.;for(int i=0;i<9;i++){if(uBad[i]>.001)mR=max(mR,uBad[i]*mB(i,vR));}gl_FragColor.rgb=mix(gl_FragColor.rgb,uRed*sd,mR);for(int i=0;i<17;i++){if(uW[i]<-.001)gl_FragColor.rgb=mix(gl_FragColor.rgb,uRed*sd,-uW[i]*mM(i,vR));}}`);};
 const eyeMat=new THREE.MeshStandardMaterial({color:'#8d867b',roughness:.5});eyeMat.onBeforeCompile=s=>{s.vertexShader='attribute vec3 rest;varying vec3 vR;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvR=rest;');s.fragmentShader='varying vec3 vR;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat ir=length(vec2(abs(vR.x)-EX,vR.y-EY));diffuseColor.rgb=mix(vec3(.06,.056,.05),diffuseColor.rgb,smoothstep(.055,.07,ir));'.replace('EX',window.EYE[0]).replace('EY',window.EYE[1]))};
 const body=await skin('body',bodyMat), eyes=await skin('eyes',eyeMat);
 // weld map for smooth normals is not needed: the mesh is indexed. Clothing thickness is a small offset along rest normals.

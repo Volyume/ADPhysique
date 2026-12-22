@@ -28,7 +28,7 @@ export function wristCuffs(T){const h=['L','R'].map(()=>{const g=new THREE.Group
   const P=T(s),d=P.clone().sub(c);d.addScaledVector(u,-d.dot(u)).normalize();const e=c.clone().addScaledVector(d,.55);q.r.position.copy(e);q.r.quaternion.setFromUnitVectors(X1,d);q.c.set(e.addScaledVector(d,.13),P)})}
 // arm swept on the arc A -> B (directions for the left arm from the shoulder), palm facing the way it moves
 export function sweep(A,B,L){A=A.clone().normalize();B=B.clone().normalize();const w=A.angleTo(B),dr=t=>A.clone().multiplyScalar(Math.sin((1-t)*w)/Math.sin(w)).addScaledVector(B,Math.sin(t*w)/Math.sin(w));
- return (S,s,r,drop=-.25)=>{const d=dr(r),m=dr(r+.01).sub(dr(r-.01)).normalize();d.x*=s;m.x*=s;return {G:S.clone().addScaledVector(d,L),k:m.clone().cross(d).multiplyScalar(s),pole:m.clone().negate().add(V(0,drop,0))}}}
+ return (S,s,r,drop=-.25,kL=1)=>{const d=dr(r),m=dr(r+.01).sub(dr(r-.01)).normalize();d.x*=s;m.x*=s;return {G:S.clone().addScaledVector(d,L*kL),k:m.clone().cross(d).multiplyScalar(s),pole:m.clone().negate().add(V(0,drop,0))}}}
 // upright bench (nearly vertical back) for seated presses
 export function uprightBench(Y=4.5,rec=6){add(box(2.8,.55,3.3,.24),vinyl(),V(0,Y-.275,.35));const a=-rec*D,u=V(0,Math.cos(a),Math.sin(a)),n=V(0,-Math.sin(a),Math.cos(a)),B0=V(0,Y+.15,-.9).addScaledVector(n,-.28),bk=add(box(2.6,6.7,.55,.24),vinyl(),B0.clone().addScaledVector(u,3.35));bk.rotation.x=a;
  add(box(.6,Y-.9,.6),steel,V(0,(Y-.9)/2+.3,1.2));add(box(.7,.5,4.6),steel,V(0,Y-.8,-.8));add(box(.6,Y-.9,.6),steel,V(0,(Y-.9)/2+.3,-2.7));rod(V(0,Y-.8,-2.8),B0.clone().addScaledVector(u,4.2).addScaledVector(n,-.35),.22,steel);

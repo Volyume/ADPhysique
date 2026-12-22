@@ -31,3 +31,7 @@ export function bandPost({y=18.6,z=2.5,zp=6.5}={}){add(box(.75,y+.9,.75),steel,V
  rod(V(0,y+.6,zp-2),V(0,y-1.6,zp-.2),.17,steel);const r=add(new THREE.TorusGeometry(.3,.08,12,32),chrome,V(0,y+.2,z));r.rotation.y=Math.PI/2;return {P:V(0,y,z),rects:[[0,zp,5,.9],[0,zp,.8,4.6]]}}
 // band end held in a fist: strand from the anchor plus the piece through the hand
 export function bandHand(r=.12){const a=link(r,BM),b=link(r*1.15,BM);return {set(o,P,up=.55){const e=o.G.clone().addScaledVector(o.k,up),t=o.G.clone().addScaledVector(o.k,-.5);a.set(P,e);b.set(e,t)}}}
+
+// ---- video helpers ----
+// hinge between the row position, standing tall (q) and standing up during the pull (b)
+export const hinge=(a,sh,p,b,q,{f=[14,4,26],t=[3,1,2]}={})=>{const M=[a,sh,p].map((v,i)=>lerp(lerp(v,f[i],b),t[i],q));return {H:hipAt(M[0],M[1]),p:M[2]}};

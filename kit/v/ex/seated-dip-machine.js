@@ -1,4 +1,5 @@
 import {start,pose,V,D,lerp,rot,tower,pulley,box,add,rod,steel,chrome,dark,vinyl,THREE,scene} from './_g_press.js';
+import * as VA from './_va.js';
 // seat with a back pad, two levers beside the hips on a shaft behind the seat, stack at the back
 const seat=4.5,TZ=-8.2,PY=7.05,PZ=-5.2,GX=2.95,HX=4.25,H0=[8.42,.0],ANG=39,a=-2*D,tw=tower({z:TZ,h:12.5,w:3.6,travel:3.6});
 add(box(2.9,.6,3.1,.26),vinyl(),V(0,seat-.3,.35));const u=V(0,Math.cos(a),Math.sin(a)),n=V(0,-Math.sin(a),Math.cos(a)),B0=V(0,seat+.1,-.85).addScaledVector(n,-.3),bk=add(box(2.6,6.6,.6,.26),vinyl(),B0.clone().addScaledVector(u,3.3));bk.rotation.x=a;
@@ -7,6 +8,6 @@ for(const s of [1,-1]){add(box(.55,PY+.5,.8),steel,V(2.5*s,(PY+.5)/2,PZ));add(bo
 const L=new THREE.Group();L.position.set(0,PY,PZ);scene.add(L);rod(V(-HX-.3,0,0),V(HX+.3,0,0),.26,steel,L);const r0=V(0,H0[0]-PY,H0[1]-PZ),d=r0.clone().normalize(),back=r0.clone().addScaledVector(d,-1.1),fr=r0.clone().addScaledVector(d,.85);
 for(const s of [1,-1]){const x=v=>V(HX*s,v.y,v.z),g=v=>V(GX*s,v.y,v.z);rod(V(HX*s,0,0),x(back),.24,steel,L);add(new THREE.SphereGeometry(.24,20,14),steel,x(back),L);rod(x(back),g(back),.18,steel,L);add(new THREE.SphereGeometry(.18,18,12),steel,g(back),L);rod(g(back),g(fr),.13,chrome,L);rod(g(r0.clone().addScaledVector(d,-.7)),g(fr),.19,dark,L);add(new THREE.CylinderGeometry(.5,.5,.5,32),dark,V((HX-.35)*s,0,0),L).rotation.z=Math.PI/2}
 const cw=add(new THREE.CylinderGeometry(.85,.85,.3,40),dark,null,L);cw.rotation.z=Math.PI/2;pulley(V(0,13.0,TZ+.55),V(1,0,0),.4);add(box(.4,.8,.9),steel,V(0,12.7,TZ+.2));rod(V(0,PY,PZ-.84),V(0,13.0,TZ+.95),.05,dark);
-start({primary:'triceps',secondary:['chest'],first:'lift',cam:[34,8,-6],rects:[...tw.rects,[0,1.9,3.8,.8],[0,-3,.9,10.3],[2.5,PZ,.7,3],[-2.5,PZ,.7,3]],update(r){
- const q=rot(V(1,0,0),ANG*r),G=r0.clone().applyQuaternion(q).add(V(0,PY,PZ)),k=d.clone().applyQuaternion(q);L.rotation.x=ANG*D*r;
- pose({pelvis:V(0,5.38,.2),pitch:lerp(5,2,r),neck:-2,clav:{e:lerp(5,-5,r),p:lerp(-4,0,r)},arm:(S,s)=>({G:V(GX*s,G.y,G.z),f:V(s*lerp(.2,.35,r),-.88,lerp(.55,.08,r)),k,gr:.72,pole:V(s*.3,.1,-1)}),leg:(H,s)=>({A:V(2.0*s,.71,3.5),pole:V(.3*s,1,.8)})});tw.set(r)}});
+start({primary:'triceps',secondary:['chest'],first:'lift',cam:[34,8,-6],cam2:[32,8,18],setup:{cam:[32,8,18]},fault:{red:['elbows'],cam:[24,9,-25]},follow:0,rects:[...tw.rects,[0,1.9,3.8,.8],[0,-3,.9,10.3],[2.5,PZ,.7,3],[-2.5,PZ,.7,3]],update(r,M){const x=M.bad,j=1-M.set;
+ r*=1-.5*x;const q=rot(V(1,0,0),ANG*r),G=r0.clone().applyQuaternion(q).add(V(0,PY,PZ)),k=d.clone().applyQuaternion(q);L.rotation.x=ANG*D*r;
+ const L1=VA.sit(j,V(0,5.38,.2),lerp(5,2,r),-2);pose({pelvis:L1.pelvis,pitch:L1.pitch,spine:L1.spine,neck:L1.neck,clav:{e:lerp(5,-5,r),p:lerp(-4,0,r)},arm:(S,s)=>VA.grab({G:V(GX*s,G.y,G.z),f:V(s*lerp(.2,.35,r),-.88,lerp(.55,.08,r)),k,gr:.72,pole:V(s*(.3+1.3*x),.1+.3*x,-1+.95*x)},s,j,V(1.7,6.15,2.7),V(.9,.5,.2),{k:V(-1,0,.2)}),leg:(H,s)=>({A:V(2.0*s,.71,3.5),pole:V(.3*s,1,.8)})});tw.set(r)}});

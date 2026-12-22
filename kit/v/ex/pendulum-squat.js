@@ -1,4 +1,4 @@
-import {start,pose,V,D,lerp,rot,box,add,rod,steel,chrome,dark,plate,vinyl,THREE,scene,group,bx,cyl,X,Y} from './_i_legs.js';
+import {start,pose,V,D,lerp,rot,box,add,rod,steel,chrome,dark,plate,vinyl,THREE,scene,group,bx,cyl,X,Y,toe,stepK} from './_i_legs.js';
 // the carriage hangs on a long arm that turns about a shaft low behind the machine
 const FT=18,qf=rot(X,-FT),A=V(0,2.0,1.25),P=V(0,3.7,-8.9),R=8.0,A0=38.5,A1=10,L0=-33,m=V(0,Math.cos(FT*D),-Math.sin(FT*D)),t=V(0,Math.sin(FT*D),Math.cos(FT*D));
 const hipAt=a=>P.clone().add(V(0,R*Math.sin(a*D),R*Math.cos(a*D)));
@@ -14,7 +14,7 @@ add(box(.7,8.0,.35),steel,V(0,3.6,-1.85),sl);for(const y of [.4,5.2])add(box(3.5
 for(const s of [1,-1]){add(box(1.15,.62,2.5,.24),vinyl(),V(1.5*s,6.24,0),sl);rod(V(1.5*s,6.42,-1.9),V(1.5*s,6.42,.9),.17,steel,sl);rod(V(0,6.42,-1.9),V(2.95*s,6.42,-1.9),.19,steel,sl);rod(V(2.95*s,6.42,-1.9),V(2.95*s,5.75,-.2),.17,steel,sl);rod(V(2.95*s,5.75,-.2),V(2.95*s,5.75,.7),.17,steel,sl);rod(V(2.95*s,5.75,.6),V(2.95*s,5.75,1.9),.19,dark,sl);
  const o=loc(V(0,0,0)).setX(1.45*s);rod(o,V(1.45*s,5.2,-2.0),.26,steel,sl);rod(o,V(1.45*s,.4,-2.0),.26,steel,sl);
  const w=o.clone().lerp(V(1.45*s,.4,-2.0),.62);rod(w,w.clone().setX(4.3*s),.2,chrome,sl);for(let i=0;i<2;i++){cyl(1.7,.4,plate,sl,w.clone().setX((2.75+i*.46)*s));cyl(1.43,.44,dark,sl,w.clone().setX((2.75+i*.46)*s))}}
-start({primary:'quads',secondary:['glutes'],first:'lower',cam:[27,7,19],rects:[[2.2,-3,.6,14.6],[-2.2,-3,.6,14.6],[0,2.3,5.2,4]],update(r){
+start({primary:'quads',secondary:['glutes'],first:'lower',cam:[27,7,19],cam2:[-27,7,19],setup:{cam:[27,7,19]},fault:{red:['ankles','knees'],cam:[33,6,9]},rects:[[2.2,-3,.6,14.6],[-2.2,-3,.6,14.6],[0,2.3,5.2,4]],update(r,M){const b=M.bad,QQ=1-M.set,q1=1-Math.min(1,M.set*2);
  const a=lerp(A0,A1,r),d=A0-a,H=hipAt(a),pt=L0+d,q=rot(X,pt);sw.rotation.x=d*D;const g=(x,y,z)=>V(x,y,z).applyQuaternion(q).add(H);
- pose({pelvis:H,pitch:pt,neck:lerp(10,-1,r),head:3,clav:{e:-2,p:0},arm:(S,s)=>({G:g(2.95*s,5.75,1.25),k:V(0,0,-1).applyQuaternion(q),f:V(-.15*s,1,.25).applyQuaternion(q),pole:V(.5*s,-1,-.2).applyQuaternion(q)}),
-  leg:(h,s)=>({A:A.clone().setX(1.75*s),pole:V(.34*s,.3,1),foot:rot(Y,12*s).premultiply(qf)})})}});
+ pose({pelvis:H,pitch:pt+9*q1,spine:9*q1,neck:lerp(10,-1,r)+8*QQ,head:3+4*QQ,clav:{e:-2,p:0},arm:(S,s)=>({G:g(2.95*s,5.75,1.25),k:V(0,0,-1).applyQuaternion(q),f:V(-.15*s,1,.25).applyQuaternion(q),pole:V(.5*s,-1,-.2).applyQuaternion(q)}),
+  leg:(h,s)=>{const k=stepK(M.set,s,[[.35,.65],[.65,.95]],.5),A1=A.clone().setX(s*lerp(1.05,1.75,k.k)).add(V(0,k.y,.2*k.y)),o=toe(V(0,.71,0),s,34*b,12*s);return {A:b?A1.add(o.A.add(V(0,-.71,0)).applyQuaternion(qf)):A1,pole:V(.34*s,.3,1),foot:o.foot.premultiply(qf)}}})}});

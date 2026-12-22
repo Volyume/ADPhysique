@@ -1,4 +1,6 @@
 import {start,pose,V,Q,D,lerp,ss,clamp,rot,barbell,dumbbell,along,bench,tower,pulley,link,box,add,rod,steel,chrome,dark,plate,vinyl,out,DIM,THREE,scene,B,bi,mir} from '../kit.js';
+import {win,armMix,legMix,onBall,toes,onThigh,bounceP} from './_d_leg_machines.js';
+export {win,armMix,legMix,onBall,toes,onThigh};
 export * from '../kit.js';
 export const X=V(1,0,0);
 // body-local offset (up y, front z, from the hip centre) turned by a pitch in degrees
@@ -26,19 +28,26 @@ export const headF=(neck,head)=>{const c=B[bi.spine01],n=B[bi.neck01],h=B[bi.hea
  return {p:(x,y,z)=>V(x,y,z).sub(h.h).applyQuaternion(R2).add(p2),d:(x,y,z)=>V(x,y,z).applyQuaternion(R2)}};
 // hands resting lightly behind the head, elbows wide
 export const behindHead=(neck,head)=>(S,s)=>{const h=headF(neck,head),f=h.d(-s*.62,.62,-.35).normalize(),pm=h.d(-s*.55,-.05,.83);pm.addScaledVector(f,-pm.dot(f)).normalize();return {G:h.p(s*.66,8.2,-.30),f,k:thumb(f,pm,s),pole:h.d(s,0,.12),curl:.2}};
+export const handsFwd=(y,z,x=1.5)=>(S,s)=>({G:V(x*s,y,z),f:V(-.1*s,-.2,1),k:V(-s,0,.1),pole:V(s,-.5,-.4),curl:.25});
 export const cyl=(r,l,m,parent=scene,p=null)=>{const o=add(new THREE.CylinderGeometry(r,r,l,40),m,p,parent);o.rotation.z=Math.PI/2;return o};
 export const bodyShadow=[[0,-2.6,3.4,6.2],[0,-6.7,1.5,2.2]];
 
 // ---- floor glute bridge. load: null | 'bar' | 'db'; single: one leg held out straight
-export function bridge({load=null,single=false,cam}){
+// feet planted one after the other during the setup, from further out (dz)
+export const plant=(q,s,T,dz=2.3,lift=.7,a=[.05,.42],b=[.35,.72])=>legMix(s>0?win(q,...a):win(q,...b),s,{A:T.A.clone().add(V(0,0,dz)),pole:T.pole,foot:T.foot},T,lift);
+// pushing through the toes: heels lifted by deg
+export const onToes=(b,s,T,deg=30)=>{toes(-deg*b*.96);if(!b)return T;return {...T,...onBall(T.A,s,deg*b)}};
+// n quick swings with the mistake, then one slow clean rep
+export const swingP=(n=2,amp=1)=>u=>{if(u>=.52)return [bounceP()(u)[0],0,0];const t=u/.52;return [amp*Math.sin(Math.PI*n*t)**2,ss(0,.1,t)*(1-ss(.88,1,t)),1]};
+export function bridge({load=null,single=false,cam,cam2=[31,9,-13],scam,red}){
  const az=3.35,ax=1.35,top=single?24:26,sh0=-5.4,ld=load==='bar'?barbell({plates:[[2.25,.42]],half:9.6,grip:6.4}):load==='db'?dumbbell({r:.78,w:.75,h:2.0}):null;
  if(load==='bar')cyl(.36,3.8,vinyl(),ld);
  const rects=[...bodyShadow];
- start({primary:'glutes',secondary:load==='x'?[]:['hamstrings'],cam,rects,update(r){
+ start({primary:'glutes',secondary:load==='x'?[]:['hamstrings'],cam,cam2,setup:{cam:scam||cam},fault:{red:red||(single?['hips','lower_back']:['ankles','calves'])},rects,update(r,m){const b=m.bad,q=1-m.set,tl=single?17*b:0;
   const p=-90-lerp(0,top,r),H=V(0,layY(p),0);H.z=sh0-tk(5.4,-1,p).z+tk(5.4,-1,-90).z+5.4;const A=V(ax,.71,az),pole=V(.12,1,.25);
   const N=headRest(H,p),G=ld&&crease(H,p,A,pole,load==='bar'?1.27:1.6,load==='bar'?.35:.75);
-  pose({pelvis:H,pitch:p,...N,arm:(S,s)=>load==='bar'?{G:V(2.75*s,G.y,G.z),k:V(-s,0,0),pole:V(s,-.35,0)}:load==='db'?handsOnDb(G,p,s):flatHand(S,s),
-   leg:(h,s)=>single&&s<0?fk(h,-1,90+lerp(38,26,r),5,2,20):{A:V(ax*s,.71,az),pole:V(.12*s,1,.25)}});
+  pose({pelvis:H,pitch:p,roll:tl,twist:tl,spine:14*q,neck:N.neck+(load?16:22)*q,head:N.head+14*q,arm:(S,s)=>load==='bar'?{G:V(2.75*s,G.y,G.z),k:V(-s,0,0),pole:V(s,-.35,0)}:load==='db'?handsOnDb(G,p,s):flatHand(S,s),
+   leg:(h,s)=>{const T={A:V(ax*s,.71,az),pole:V(.12*s,1,.25)};if(single&&s<0)return legMix(win(q,.45,1),s,T,fk(h,-1,90+lerp(38,26,r)-13*b,5+8*b,2-6*b,20),.5);return onToes(single?0:b,s,plant(q,s,T,2.4),32)}});
   if(ld)ld.position.copy(G);if(load==='db')ld.quaternion.copy(rot(X,p+90));}});
 }
 export const handsOnDb=(G,p,s)=>({G:V(.52*s,G.y,G.z),k:V(-s,0,0),pole:V(s,-.35,-.2),curl:1}); // overhand on the handle
@@ -48,6 +57,8 @@ export const TOP=3.95;
 export function thrustPose(r,{fy=0,az=8.1,h0=1.55,ct=4.35}={}){
  const solve=p=>{const H=V(0,TOP,0).sub(tk(ct,-1.02,p));return H};let lo=-92,hi=-20;for(let i=0;i<30;i++){const m=(lo+hi)/2;if(solve(m).y>h0)lo=m;else hi=m}
  const p=lerp(lo,-91.5,r),H=solve(p);return {p,H,A:s=>V(1.45*s,.71+fy,az),pole:s=>V(.14*s,1,.25)}}
+// lower back arched at the top: pelvis tipped forward, ribs flared, upper back still on the pad
+export const thrustArch=(T,b,ct=4.35)=>{if(!b)return {...T,sp:0};const p=T.p+16*b,sp=-46*b,c=chain(p,sp)(ct+.46,-1.02+.26);return {...T,p,sp,H:V(0,TOP,0).sub(c)}};
 export function crossBench(){const g=new THREE.Group();scene.add(g);add(box(9.6,.6,2.8,.24),vinyl(),V(0,TOP-.3,-1.4),g);add(box(8.4,.45,.7),steel,V(0,TOP-.85,-1.4),g);for(const s of [1,-1]){add(box(.6,TOP-1.1,.6),steel,V(3.5*s,(TOP-1.1)/2+.3,-1.4),g);add(box(.7,.42,3.4),steel,V(3.5*s,.24,-1.4),g)}return [[3.5,-1.4,.7,3.4],[-3.5,-1.4,.7,3.4]]}
 // foot following the shin: K knee, A ankle, pole knee direction, pf pointed toe
 export const footAlong=(K,A,pole,pf=0)=>{const y=K.clone().sub(A).normalize(),z=pole.clone().addScaledVector(y,-pole.dot(y)).normalize(),x=y.clone().cross(z);return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z)).multiply(rot(X,pf))};

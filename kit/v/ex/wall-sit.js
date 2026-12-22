@@ -1,4 +1,4 @@
-import {start,pose,V,lerp,rot,add,box,THREE,DIM,hang,relaxed,Y} from './_i_legs.js';
+import {ss,toe,stepK,liveFeet,start,pose,V,lerp,rot,add,box,THREE,DIM,hang,relaxed,Y} from './_i_legs.js';
 const mat=new THREE.MeshStandardMaterial({color:'#6d6a62',roughness:.95}),zw=-1.12,w=add(box(7.6,14.4,.5,.06),mat,V(0,7.2,zw-.25));w.castShadow=false;
-start({primary:'quads',secondary:[],cam:[29,5,19],rects:[[0,zw-.2,7.6,.6]],update(r){
- pose({pelvis:V(0,5.2+.02*r,0),pitch:0,neck:lerp(1,0,r),head:2,clav:{e:lerp(-2,.5,r)},arm:(S,s)=>relaxed(S,s,13),leg:(h,s)=>({A:V(1.35*s,.71,3.52),pole:V(.1*s,1,1),foot:rot(Y,6*s)})})}});
+start({primary:'quads',secondary:[],cam:[29,5,19],cam2:[-29,5,19],setup:{cam:[32,5,13]},fault:{red:['knees'],cam:[34,5,3]},rects:[[0,zw-.2,7.6,.6]],update(r,m){const b=m.bad,u=m.set,q=1-u,sl=ss(.48,1,u);
+ pose({pelvis:V(0,lerp(lerp(8.25,7.7,ss(0,.5,u)),5.2+.02*r,sl),0),pitch:0,neck:lerp(1,0,r),head:2,clav:{e:lerp(-2,.5,r)},arm:(S,s)=>relaxed(S,s,13),leg:(h,s)=>{const i=stepK(u,s,[[.03,.27],[.27,.51]],.4),j=stepK(b,s,[[0,.5],[.5,1]],.3);if(!q&&!b)return {A:V(1.35*s,.71,3.52),pole:V(.1*s,1,1),foot:rot(Y,6*s)};return {...toe(V(1.35*s,.71+i.y+j.y,lerp(lerp(1.3,3.52,i.k),1.05,j.k)),s,20*j.k,6*s),pole:V(.1*s,1,1)}}});liveFeet([[0,zw-.2,7.6,.6]])}});

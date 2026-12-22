@@ -1,6 +1,8 @@
+import {redArm} from './_vf.js';redArm(1);
 import * as F from './_k_ballistic.js';
-const {FL,frontF,snUp,snDown,press,lower,carry,SIDE,BUP,cleanUp,cleanDown,Lw,Bw,sortK,backL,preB,kb,ST,SET,HIKE,HANG,DIP,RACK,OVER,PULL,TURN,FREE,CAMB}=F;
+const {FL,frontF,snUp,snDown,press,lower,carry,SIDE,BUP,cleanUp,cleanDown,Lw,Bw,sortK,backL,preB,kb,ST,SET,HIKE,HANG,DIP,RACK,OVER,PULL,TURN,FREE,CAMB,faultSeq,standS,rackS,cleanWide,DIP:DIP_}=F;
 const h={...HANG,dn:.4,L:{a:0,e:.985,x:.5,k:[-1,0,0],p:[.7,-.1,-1],c:1,phi:0,fl:0,ce:0},R:FREE(-2)};
 const top={a:78,e:.42,x:1.75,k:[-1,0,-.1],p:[1,.22,-.35],ce:8};
 const rep=t=>[[t,h],[t+.12,h],[t+.42,{sh:3,th:10,pt:14,dn:.5,L:{a:12,e:.95,x:1.15,p:[.9,.1,-.8]}}],[t+.62,{...ST,dn:.85,L:{a:33,e:.6,x:1.65,p:[1,.4,-.5],ce:5}}],[t+.85,{...ST,dn:1,R:FREE(5),L:top}],[t+1.0,{...ST,dn:1,L:top}],[t+1.3,{sh:2,th:5,pt:4,dn:.85,L:{a:33,e:.68,x:1.6,p:[1,.3,-.6],ce:3}}],[t+1.55,{sh:4,th:18,pt:22,dn:.5,L:{a:12,e:.95,x:1.1,p:[.9,.1,-.8]}}],[t+1.95,h]];
-kb({primary:'back',secondary:['side_delts','traps'],cam:CAMB,vt:[0,.6,.95],K:sortK(rep(.05),rep(2.4),[[4.7,h]])});
+const sw={k:[-1,0,-.1],p:[.8,0,-1],ce:0},wide=t=>[[t,h],[t+.12,h],[t+.42,{sh:3,th:8,pt:10,dn:0,L:{...sw,a:40,e:.985,x:.9}}],[t+.62,{...ST,pt:-3,dn:0,L:{...sw,a:70,e:.985,x:1.0}}],[t+.85,{...ST,pt:-5,dn:0,R:FREE(5),L:{...sw,a:88,e:.985,x:1.1}}],[t+1.0,{...ST,pt:-5,dn:0,L:{...sw,a:88,e:.985,x:1.1}}],[t+1.3,{sh:2,th:8,pt:8,dn:0,L:{...sw,a:52,e:.985,x:.9}}],[t+1.55,{sh:4,th:22,pt:28,dn:.2,L:{...sw,a:16,e:.985,x:.6}}],[t+1.95,h]];
+kb({primary:'back',secondary:['side_delts','traps'],cam:CAMB,vt:[0,.6,.95],cam2:[-29,8,18],setup:{cam:[29,7,17]},fault:{red:['shoulders','lower_back'],cam:[33,6,3],phase:faultSeq([[0,.3,.5,0,1],[.3,1.05,1.5,1,1],[1.05,1.9,1.0,1,0],[1.9,4.7,2.7]])},S:{...ST,dn:.9,L:{a:20,x:.7},R:FREE(6)},K:sortK(rep(.05),rep(2.4),[[4.7,h]]),KB:sortK(wide(.05),rep(2.4),[[4.7,h]])});

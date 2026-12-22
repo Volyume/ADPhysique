@@ -45,7 +45,7 @@ function bounds(){let a=[9,9,-9,-9];const v=V();scene.traverse(o=>{if(!o.isMesh|
 const PARTS=['lower_back','knees','elbows','wrists','shoulders','neck','upper_back','hips','ankles'];
 let MODE={set:1,bad:0};
 export function apply(r,pull=true){const w=uni.w.value.fill(0),k=.92+.08*Math.min(1,Math.abs(r));if(!(E.noMuscle)){w[MUS.indexOf(E.primary)]=k;for(const m of E.secondary||[])if(m)w[MUS.indexOf(m)]=.4}
- const m=MODE;uni.bad.value.fill(0);if(m.bad>0&&E.fault){for(const f of E.fault.red||[]){const j=PARTS.indexOf(f),q=Math.min(1,m.bad*1.15);if(j>=0)uni.bad.value[j]=q;else w[MUS.indexOf(f)]=-q}if(E.fault.dim!==0)for(let i=0;i<17;i++)if(w[i]>0)w[i]*=1-(E.fault.dim??.45)*m.bad}
+ const m=MODE;uni.bad.value.fill(0);uni.keep.value.fill(0);if(m.bad>0&&E.fault){for(const f of E.fault.red||[]){const j=PARTS.indexOf(f),q=Math.min(1,m.bad*1.15);if(j>=0)uni.bad.value[j]=q;else{const k=MUS.indexOf(f);uni.keep.value[k]=Math.max(0,w[k])*(1-(E.fault.dim??.45)*m.bad);w[k]=-q}}if(E.fault.dim!==0)for(let i=0;i<17;i++)if(w[i]>0)w[i]*=1-(E.fault.dim??.45)*m.bad}
  E.update(r,m);applySkin(body);applySkin(eyes);placeShoes();scene.updateMatrixWorld(true)}
 let last=null;
 export function start(ex){E=ex;DIR=ex.cam||DIR;apply(0);contact([...(ex.rects||[]),...[1,-1].flatMap(s=>{const b=B[bi[s>0?'foot.L':'foot.R']];return b.p.y<1.2?[[b.p.x,b.p.z+.7,1.05,2.6]]:[]})]);
@@ -55,15 +55,35 @@ export function start(ex){E=ex;DIR=ex.cam||DIR;apply(0);contact([...(ex.rects||[
  window.report=()=>{const m=[];for(let i=0;i<=20;i++){apply(i/20);m.push(+out.miss.toFixed(3))}last=null;return {fit:measure().map(v=>+v.toFixed(3)),dist:+CAM.d.toFixed(1),reachMiss:Math.max(...m)}};
  window.shot=i=>{const r=i>=TEMPO.REST?0:E.phase?E.phase(i/30):phase(i/30,E.first||'lift');if(r!==last){apply(r);place();last=r}ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;return ['dark','light'].map(n=>{paint(n);return cv.toDataURL('image/png')})};
  window.still=(r,dir,n='dark',zoom=1,tgt)=>{apply(r);place(dir||DIR,tgt?V(...tgt):CAM.t,CAM.d/zoom);paint(n);last=null;return cv.toDataURL('image/jpeg',.92)};
- // ---- video: segments s (setup), a (first rep, second angle), m (mistake)
- window.vinit=(o)=>{const C0={t:CAM.t.clone(),d:CAM.d},cams={loop:{dir:ex.cam||DIR,...C0}};
-  const fit=(dir,states)=>{CAM={t:C0.t.clone(),d:C0.d};DIR=dir;for(let i=0;i<6;i++){let a=[9,9,-9,-9];for(const [r,m] of states){MODE=m;apply(r);place();const b=bounds();a=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]}const k=Math.tan(13*D)*CAM.d,R=V(1,0,0).applyQuaternion(cam.quaternion),U=V(0,1,0).applyQuaternion(cam.quaternion);CAM.t.addScaledVector(R,(a[0]+a[2])/2*k).addScaledVector(U,(a[1]+a[3])/2*k);CAM.d*=lerp(1,Math.max((a[2]-a[0])/2,(a[3]-a[1])/2)/.872,.95)}return {dir,t:CAM.t.clone(),d:CAM.d}};
-  const N={set:1,bad:0},rs=(ex.samples||[0,.33,.66,1]).map(r=>[r,N]),st=[0,.33,.66,1].map(u=>[0,{set:u,bad:0}]),bd=(ex.fault&&ex.fault.samples||[0,.33,.66,1]).map(r=>[r,{set:1,bad:ss(.12,.72,r),f:1}]);
-  cams.a=fit(ex.cam2,rs);cams.s=fit(ex.setup.cam||ex.cam2,st);cams.m=fit(ex.fault.cam||ex.cam,[...bd,...rs]);window.VC=cams;MODE={set:1,bad:0};last=null;
-  window.vstate=(seg,t)=>{if(seg==='s')return {r:0,m:{set:clamp((t-.3)/(o.setup-1.0)),bad:0}};if(seg==='l'&&t>=4.7)return {r:0,m:{set:1,bad:0}};if(seg==='a'||seg==='l')return {r:ex.phase?ex.phase(t):phase(t,ex.first||'lift'),m:{set:1,bad:0}};
-   // the mistake: ramps in as the rep starts and clears as it ends; stretched to fit the voice
-   const T0=TEMPO.PRE+TEMPO.UP+TEMPO.HOLD+TEMPO.DN,ts=ex.fault.phase?t/o.mistake*ex.fault.len:null;if(ts!=null){const q=ex.fault.phase(ts);return {r:q[0],m:{set:1,bad:q[1],f:1}}}
-   const hold=Math.max(0,o.mistake-T0-.35),peak=(ex.first==='lower'?TEMPO.DN:TEMPO.UP)+TEMPO.PRE+.1,tt=t<peak?t:t<peak+hold?peak:t-hold,r=phase(tt,ex.first||'lift');return {r,m:{set:1,bad:ss(.12,.72,r),f:1}}};
-  window.vshot=(seg,i,themes=['dark','light'])=>{const q=vstate(seg,i/30),c=cams[seg==='l'?'loop':seg],k=seg+JSON.stringify(q);if(k!==last){MODE=q.m;apply(q.r);place(c.dir,c.t,c.d);last=k}ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;return themes.map(n=>{paint(n);return cv.toDataURL('image/png')})};
-  window.vkey=(seg,i)=>JSON.stringify(vstate(seg,i/30));window.vmiss=()=>{let a=0;const o2={};for(const [n,L] of [['s',rs&&st],['m',bd]]){let q=0;for(const [r,m] of L){MODE=m;apply(r);q=Math.max(q,out.miss)}o2[n]=+q.toFixed(3)}MODE={set:1,bad:0};last=null;return o2}};
+ // ---- video: segments s (setup), a (first rep, second angle), l (second rep, main angle), m (mistake and correction)
+ // o = {s,a,l,m,mot} segment lengths in seconds (mot: length of the setup movement)
+ window.vinit=(o)=>{const C0={t:CAM.t.clone(),d:CAM.d},N={set:1,bad:0,f:0},cams={};
+  const box1=(states,c)=>{let a=[9,9,-9,-9];for(const [r,m] of states){MODE=m;apply(r);place(c.dir,c.t,c.d);const b=bounds();a=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]}return a};
+  const fit=(dir,states,from)=>{const c={dir,t:(from||C0).t.clone(),d:(from||C0).d};for(let i=0;i<6;i++){const a=box1(states,c),k=Math.tan(13*D)*c.d,R=V(1,0,0).applyQuaternion(cam.quaternion),U=V(0,1,0).applyQuaternion(cam.quaternion);c.t.addScaledVector(R,(a[0]+a[2])/2*k).addScaledVector(U,(a[1]+a[3])/2*k);c.d*=lerp(1,Math.max((a[2]-a[0])/2,(a[3]-a[1])/2)/.86,.95)}return c};
+  // shot: fixed camera for the whole movement; where the pose gets much smaller (hinges, squats) the camera follows part of the way
+  const shot=(dir,states)=>{const c=fit(dir,states),of=[],ps=states.map(q=>{const a=box1([q],c);of.push(Math.hypot(a[0]+a[2],a[1]+a[3])/2);return Math.max(a[2]-a[0],a[3]-a[1])}),mn=Math.min(...ps),mx=Math.max(...ps);c.follow=E.follow??(mn/mx<.80||Math.max(...of)>.2?.9:0);if(c.follow>=.7)c.follow=.9;
+   if(c.follow){const ks=L=>{const o=[];for(const q of L.slice().sort((a,b)=>a[2]-b[2])){if(o.length&&q[2]-o[o.length-1].x<1e-6)continue;const f=fit(dir,[q],c);o.push({x:q[2],t:f.t,d:f.d})}return o};c.keys=ks(states.filter(q=>!q[1].f));c.keysB=ks(states.filter(q=>q[1].f))}return c};
+  const S=ex.samples||[0,.25,.5,.75,1],rs=S.map(r=>[r,N,r]),st=[0,.33,.66,1].map(u=>[0,{set:u,bad:0,f:0},u]),bd=[0,.25,.5,.75,1].map(r=>[r,{set:1,bad:ss(.12,.72,r),f:1},r]);
+  cams.s=shot(ex.setup.cam||ex.cam2,st);cams.a=shot(ex.cam2,rs);cams.l=shot(ex.cam||DIR,rs);cams.m=shot(ex.fault.cam||ex.cam||DIR,ex.phase?[...rs,...bd.map(q=>[q[0],q[1],q[2]])]:[...bd,...rs.map(q=>[q[0],q[1],q[2]])]);
+  // camera that follows: smooth curve through the fitted positions, blended between the clean and the faulty rep
+  const cr=(a,b,c_,d,u)=>.5*(2*b+(c_-a)*u+(2*a-5*b+4*c_-d)*u*u+(3*b-a-3*c_+d)*u*u*u);
+  const on=(K,x)=>{let i=0;while(i<K.length-2&&x>K[i+1].x)i++;const g=n=>K[Math.max(0,Math.min(K.length-1,n))],a=g(i-1),b=g(i),n=g(i+1),z=g(i+2),u=n.x>b.x?clamp((x-b.x)/(n.x-b.x)):0;return {t:V(cr(a.t.x,b.t.x,n.t.x,z.t.x,u),cr(a.t.y,b.t.y,n.t.y,z.t.y,u),cr(a.t.z,b.t.z,n.t.z,z.t.z,u)),d:cr(a.d,b.d,n.d,z.d,u)}};
+  const at=(c,x,m)=>{if(!c.follow)return c;let p;if(!c.keysB.length)p=on(c.keys,x);else if(!c.keys.length)p=on(c.keysB,x);else{const A=on(c.keys,x),B=on(c.keysB,x),w=clamp((m.bad||0)/Math.max(.05,ss(.12,.72,x)));p={t:A.t.lerp(B.t,w),d:lerp(A.d,B.d,w)}}
+   return {dir:c.dir,t:c.t.clone().lerp(p.t,c.follow),d:lerp(c.d,p.d,c.follow)}};
+  MODE=N;last=null;const per=4.7/(ex.reps||1),k=ex.phase&&(ex.reps||1)>1?Math.max(2,Math.round((o.a+o.l)/per)):0,ka=Math.ceil(k/2);
+  window.vstate=(seg,t)=>{
+   if(seg==='s')return {r:0,m:{set:ss(0,1,(t-.3)/o.mot),bad:0,f:0},x:ss(0,1,(t-.3)/o.mot)};
+   if(seg==='a'||seg==='l'){const L=o[seg];let r;if(!ex.phase)r=t>=L-.034?0:phase(t*4.85/L,ex.first||'lift');
+     else if(k){const n=seg==='a'?ka:k-ka;r=t>=L-.034?0:ex.phase(Math.min(4.7,(t/L*n*per)%4.7))}
+     else{const T=(seg==='a'?t:o.a+t)/(o.a+o.l);r=T>=.995?0:ex.phase(T*4.72)}return {r,m:N,x:r}}
+   const F=ex.fault,L=o.m,u=t/L;if(F.phase){const q=F.phase(u);return {r:q[0],m:{set:1,bad:q[1],f:q[2]??1},x:q[0]}}
+   if(F.mode==='redo'){if(u<.52){const r=u<.22?ss(0,.22,u):u<.35?1:1-ss(.35,.51,u);return {r,m:{set:1,bad:ss(.12,.72,r),f:1},x:r}}const r=u<.71?ss(.53,.71,u):u<.75?1:1-ss(.75,.98,u);return {r,m:N,x:r}}
+   // default: go into the fault, hold it, correct it in place, finish the rep properly
+   if(u<.30){const r=ss(0,.30,u);return {r,m:{set:1,bad:ss(.12,.72,r),f:1},x:r}}if(u<.48)return {r:1,m:{set:1,bad:1,f:1},x:1};if(u<.64)return {r:1,m:{set:1,bad:1-ss(.48,.64,u),f:1},x:1};
+   const r=1-ss(.69,.98,u);return {r,m:{set:1,bad:0,f:1},x:r}};
+  window.vshot=(seg,i,themes=['dark','light'])=>{const q=vstate(seg,i/30),c=at(cams[seg],q.x,q.m),key=seg+JSON.stringify([q.r,q.m]);if(key!==last){MODE=q.m;apply(q.r);place(c.dir,c.t,c.d);last=key}ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;return themes.map(n=>{paint(n);return cv.toDataURL('image/png')})};
+  window.vfr=(seg,i)=>{const q=vstate(seg,i/30),c=at(cams[seg],q.x,q.m);MODE=q.m;apply(q.r);place(c.dir,c.t,c.d);last=null;return bounds()};
+  window.vkey=(seg,i)=>{const q=vstate(seg,i/30);return JSON.stringify([q.r,q.m])};
+  window.vmiss=()=>{const o2={};for(const [n,L] of [['setup',st],['fault',bd]]){let q=0;for(const [r,m] of L){MODE=m;apply(r);q=Math.max(q,out.miss)}o2[n]=+q.toFixed(3)}MODE=N;last=null;o2.follow=Object.fromEntries(Object.entries(cams).map(([a,c])=>[a,c.follow]));return o2}};
+ window.DBG={ren,scene,cam,apply,paint,key};
  window.views=E.views||[0,.5,1];window.ready=1}

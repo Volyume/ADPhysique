@@ -27,8 +27,26 @@ export const proneLegs=(y,x=1.0)=>(H,s)=>({A:V(x*s,y,-7.8),pole:V(0,-1,0),foot:r
 export function pullstation({y=21.6,x=5.9,bar=.15}={}){rod(V(-x,y,0),V(x,y,0),bar,chrome);
  for(const s of [1,-1]){rod(V(x*s,.4,-1.1),V(x*s,y-1.6,-1.1),.3,steel);tube([V(x*s,y-1.6,-1.1),V(x*s,y-.7,0),V(x*s,y+.3,0)],.3,steel);add(box(.7,.45,7.6),steel,V(x*s,.24,-.9));rod(V(x*s,.45,-4.2),V(x*s,5,-1.1),.17,steel)}rod(V(-x,.7,-4.2),V(x,.7,-4.2),.22,steel);
  return [[x,-.9,.7,7.6],[-x,-.9,.7,7.6]]}
-// hanging pull. grip half width gx, under = underhand
-export function pullup(r,{y=21.6,gx=3.0,under=false}={}){const q=ss(0,.6,r),pt=lerp(-2,-13,q);
- pose({pelvis:V(0,lerp(y-11.75,y-6.15,r),lerp(.05,-.5,q)),pitch:pt,neck:lerp(-6,2,r),head:lerp(-8,-4,r),clav:{e:lerp(17,-3,r),p:lerp(0,-6,r)},
-  arm:(S,s)=>({G:V(gx*s,y,0),k:V(under?s:-s,0,0),pole:under?V(.35*s,-1,lerp(.8,.1,r)):V(.95*s,-.8,lerp(.45,-.15,r))}),
-  leg:(H,s)=>({A:H.clone().add(V(.12*s,-6.9,-2.3)),pole:V(.12*s,0,1),foot:rot(V(1,0,0),38)})})}
+// hanging pull. grip half width gx, under = underhand. m = video state (setup hop to the bar), fault 'kick' or 'rush'
+export function pullup(r,{y=21.6,gx=3.0,under=false,m=null,fault='kick'}={}){const q=ss(0,.6,r),b=m?m.bad:0,g=m?1-m.set:0,kick=fault==='kick'?b:0,rush=fault==='rush'?b:0,pt=lerp(-2,-13,q)-15*kick-5*rush;
+ const H=V(0,lerp(y-11.75,y-6.15,r)-1.3*g,lerp(.05,-.5,q)+1.25*kick+.45*rush);
+ pose({pelvis:H,pitch:pt,neck:lerp(-6,2,r)+6*kick,head:lerp(-8,-4,r),clav:{e:lerp(17,-3,r)+4*rush,p:lerp(0,-6,r)},
+  arm:(S,s)=>({G:V(gx*s,y-1.5*g,.5*g),k:V(under?s:-s,0,0),curl:1-.8*Math.min(1,g*4),pole:under?V(.35*s,-1,lerp(.8,.1,r)):V(.95*s,-.8,lerp(.45,-.15,r))}),
+  leg:(H,s)=>{const A=H.clone().add(V(.12*s,-6.9,-2.3));let a=38;if(kick||rush){A.lerp(H.clone().add(V(.25*s,-5.0,4.0)),kick+.5*rush);a-=30*kick}if(g){A.lerp(V(1.15*s,.71,.05),g);a*=1-g}return {A,pole:V(.12*s,0,1),foot:rot(V(1,0,0),a)}}});return {H,pt}}
+// ---- video helpers ----
+// hand on its way to the grip: q 1 = resting place `to`, q 0 = the grip o. via = control point of the path
+export const reach=(o,q,{G,via,k,kv,pole,curl=.15,f})=>{if(!(q>0))return o;const u=1-q,bz=(a,v,c)=>v?a.clone().multiplyScalar(u*u).addScaledVector(v,2*u*q).addScaledVector(c,q*q):a.clone().lerp(c,q);
+ const n={...o,G:bz(o.G,via,G),k:bz(o.k.clone().normalize(),kv,(k||o.k).clone().normalize()),pole:bz(o.pole,null,pole||o.pole),curl:lerp(o.curl??1,curl,Math.min(1,q*5))};if(o.f)n.f=bz(o.f,null,f||o.f);return n};
+// hands resting on the thighs when seated, H = hip height
+export const lap=(s,H=5.6,z=1.9,x=1.75)=>({G:V(x*s,H+1.15,z),k:V(-s,0,0),pole:V(s,-.55,-.45)});
+export const cleanRep=u=>u<.71?ss(.53,.71,u):u<.75?1:1-ss(.75,.98,u);
+// mistake comes first and starts the pull, then a clean rep
+export const early=u=>u<.53?[u<.28?ss(.09,.28,u):u<.40?1:1-ss(.40,.52,u),ss(0,.14,u)*(1-ss(.42,.52,u)),1]:[cleanRep(u),0,1];
+// mistake at the start position, corrected there, then a clean rep
+export const hold0=u=>u<.56?[0,ss(0,.2,u)*(1-ss(.42,.55,u)),1]:[u<.73?ss(.57,.73,u):u<.77?1:1-ss(.77,.98,u),0,1];
+// two jerky half reps, then a clean one
+export const jerk=(top=.55)=>u=>{for(const t of [0,.25]){const v=(u-t)/.25;if(v>=0&&v<1){const w=v<.32?ss(0,.32,v):v<.62?1:1-ss(.62,1,v);return [top*w,ss(0,.22,v)*(1-ss(.65,1,v)),1]}}return [u<.53?0:cleanRep(u),0,1]};
+// normal pull, dropped lowering, then a controlled rep
+export const rush=u=>u<.53?[u<.2?ss(0,.2,u):u<.27?1:1-Math.min(1,(u-.27)/.075)**2,ss(.27,.33,u)*(1-ss(.43,.52,u)),1]:[cleanRep(u),0,1];
+// keep a travelling hand within arm's length of the shoulder S
+export const within=(o,S,q)=>{if(!(q>0))return o;const L=lerp(6.15,5.85,Math.min(1,q*5)),d=o.G.clone().sub(S),n=d.length();if(n>L)o.G=S.clone().addScaledVector(d,L/n);return o};

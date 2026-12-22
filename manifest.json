@@ -96,7 +96,7 @@
    "light": "v2/barbell-bench-press-light.mp4",
    "audio": "v2/barbell-bench-press.m4a",
    "cues": "v2/barbell-bench-press.json",
-   "seconds": 26.6,
+   "seconds": 19.57,
    "review": null
   },
   "barbell-lunge": {
@@ -330,7 +330,7 @@
    "light": "v2/dumbbell-lateral-raise-light.mp4",
    "audio": "v2/dumbbell-lateral-raise.m4a",
    "cues": "v2/dumbbell-lateral-raise.json",
-   "seconds": 27.03,
+   "seconds": 19.8,
    "review": null
   },
   "dumbbell-rear-delt-fly": {
@@ -379,12 +379,12 @@
    "review": null
   },
   "face-pull": {
-   "kind": "loop",
-   "dark": "v1/face-pull-dark.mp4",
-   "light": "v1/face-pull-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/face-pull-dark.mp4",
+   "light": "v2/face-pull-light.mp4",
+   "audio": "v2/face-pull.m4a",
+   "cues": "v2/face-pull.json",
+   "seconds": 20.1,
    "review": null
   },
   "goblet-squat": {
@@ -474,7 +474,7 @@
    "light": "v2/lat-pulldown-wide-grip-light.mp4",
    "audio": "v2/lat-pulldown-wide-grip.m4a",
    "cues": "v2/lat-pulldown-wide-grip.json",
-   "seconds": 28.37,
+   "seconds": 21.83,
    "review": null
   },
   "leaning-lateral-raise": {
@@ -501,7 +501,7 @@
    "light": "v2/leg-press-light.mp4",
    "audio": "v2/leg-press.m4a",
    "cues": "v2/leg-press.json",
-   "seconds": 28.6,
+   "seconds": 21.23,
    "review": null
   },
   "leg-press-calf-raise": {
@@ -645,7 +645,7 @@
    "light": "v2/romanian-deadlift-barbell-light.mp4",
    "audio": "v2/romanian-deadlift-barbell.m4a",
    "cues": "v2/romanian-deadlift-barbell.json",
-   "seconds": 28.83,
+   "seconds": 22.27,
    "review": null
   },
   "romanian-deadlift-dumbbell": {
@@ -667,12 +667,12 @@
    "review": null
   },
   "seated-cable-row": {
-   "kind": "loop",
-   "dark": "v1/seated-cable-row-dark.mp4",
-   "light": "v1/seated-cable-row-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/seated-cable-row-dark.mp4",
+   "light": "v2/seated-cable-row-light.mp4",
+   "audio": "v2/seated-cable-row.m4a",
+   "cues": "v2/seated-cable-row.json",
+   "seconds": 21.2,
    "review": null
   },
   "seated-calf-raise": {
