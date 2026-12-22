@@ -284,20 +284,34 @@ describe('setPostNote (community_post_set_note)', () => {
 });
 
 describe('loadDimensionRecent (community_dimension_recent)', () => {
-  test('sends the kind, key, cursor and limit, and answers the same shape community_feed does', async () => {
-    server({ community_dimension_recent: POST_PAGE });
+  // The live function (migrate_170) answers `{ rows, cursor }`.
+  const LIVE = {
+    rows: [{ post: { id: 'p1' }, author: { user_id: 'u2' }, my_reaction: true }],
+    cursor: '2026-09-06T10:00:00.000000+00|p1',
+  };
+
+  test('sends the kind, key, cursor and limit, and reads the live rows as posts', async () => {
+    server({ community_dimension_recent: LIVE });
 
     const page = await loadDimensionRecent('discipline', 'bodybuilding', { cursor: 'c0', limit: 10 });
 
     expect(callCommunity).toHaveBeenCalledWith('community_dimension_recent', {
       _kind: 'discipline', _key: 'bodybuilding', _cursor: 'c0', _limit: 10,
     });
-    expect(page.posts).toEqual(POST_PAGE.posts);
-    expect(page.cursor).toBe(POST_PAGE.cursor);
+    expect(page.posts).toEqual(LIVE.rows);
+    expect(page.cursor).toBe(LIVE.cursor);
+  });
+
+  test('a `posts` wrapper is still accepted, and a row with no post is dropped', async () => {
+    server({ community_dimension_recent: { posts: [{ post: { id: 'p2' } }, null, {}], cursor: null } });
+
+    const page = await loadDimensionRecent('gym', 'g');
+
+    expect(page.posts).toEqual([{ post: { id: 'p2' }, author: null, my_reaction: false }]);
   });
 
   test('cursor and limit default the same way every other paged reader here does', async () => {
-    server({ community_dimension_recent: { posts: [], cursor: null } });
+    server({ community_dimension_recent: { rows: [], cursor: null } });
 
     await loadDimensionRecent('age_band', '25_34');
 

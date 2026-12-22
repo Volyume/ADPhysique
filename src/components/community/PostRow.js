@@ -11,6 +11,9 @@
  * (3 lines, then "more"), and the reaction bar (heart and comment glyph, each
  * a 48 dp target, flush with the text column).
  *
+ * A session post also shows one top-lift line and the exercise names (CR-05:
+ * names and one best set, never a per-exercise table).
+ *
  * Respect is optimistic: the heart and its count move on the tap, and revert
  * with a calm toast when the call fails (`respectFailureLine`). The 120 ms
  * scale is skipped under Reduce Motion. Rendering reads one named payload
@@ -70,6 +73,22 @@ function count(value) {
 
 function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
 
+const FEED_EXERCISES = 3;
+const MAX_EXERCISES = 8;
+
+// Read defensively: an old or malformed payload draws nothing, never throws.
+function exerciseName(value) { return typeof value === 'string' ? value.trim() : ''; }
+
+/** The feed shows three names, the post's own page every carried one. */
+function exerciseLine(p, detail) {
+  const names = (Array.isArray(p.exercises) ? p.exercises : [])
+    .map(exerciseName).filter(Boolean).slice(0, MAX_EXERCISES);
+  if (!names.length) return '';
+  const shown = detail ? names : names.slice(0, FEED_EXERCISES);
+  const more = Math.max(count(p.exerciseCount), names.length) - shown.length;
+  return `${shown.join(MIDDOT)}${more > 0 ? ` and ${more} more` : ''}`;
+}
+
 /**
  * The achievement line, the stats line and (for a note) the remaining note
  * text for one post. Pure.
@@ -79,7 +98,10 @@ function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
  * a session its plan name, as `extra`; these are the same allow-listed fields
  * the old card read. Never bodyweight, calories or a measurement.
  *
- * @returns {{achievement: string, stats: string, extra: string, record: boolean, noteRest: string}}
+ * A session also answers `topLift` and `exercises`.
+ *
+ * @returns {{achievement: string, stats: string, extra: string, record: boolean, noteRest: string,
+ *   topLift?: string, exercises?: string}}
  */
 export function postRowLines(post, { detail = false, viewerUnits = null } = {}) {
   const p = post?.payload ?? {};
@@ -111,9 +133,16 @@ export function postRowLines(post, { detail = false, viewerUnits = null } = {}) 
         volume > 0 ? (viewerUnits ? loadTotal(w(volume), units) : formatWithUnit(formatNumber(Math.round(volume)), units)) : null,
         prCount > 0 ? plural(prCount, 'PR', 'PRs') : null,
       ].filter(Boolean).join(MIDDOT);
+      const top = p.topSet ?? {};
+      const topName = exerciseName(top.exerciseName);
+      const topLift = topName && count(top.reps) > 0 && count(top.weight) > 0
+        ? `Top lift: ${topName} ${kgByReps(w(count(top.weight)), count(top.reps), { units, noLoad: null })}`
+        : '';
       return {
         achievement: p.sessionName || 'Session',
         stats,
+        topLift,
+        exercises: exerciseLine(p, detail),
         extra: detail && p.planName ? `Plan: ${p.planName}` : '',
         record: prCount > 0,
         noteRest: caption,
@@ -182,7 +211,7 @@ export default function PostRow({
   const author = item?.author ?? null;
   const name = author ? (author.display_name || author.handle || 'A lifter') : 'A lifter';
   const {
-    achievement, stats, extra, record, noteRest,
+    achievement, stats, topLift, exercises, extra, record, noteRest,
   } = postRowLines(post, { detail, viewerUnits });
   const mine = local ? local.mine : serverMine;
   const respects = local ? local.count : serverCount;
@@ -217,6 +246,8 @@ export default function PostRow({
   const readOut = [
     `${name}, ${achievement || 'post'}`,
     stats || null,
+    topLift || null,
+    exercises || null,
     extra || null,
     showNote ? noteRest : null,
     timeLabel || null,
@@ -294,6 +325,14 @@ export default function PostRow({
         ) : null}
         {stats ? (
           <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]}>{stats}</Text>
+        ) : null}
+        {topLift ? (
+          <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]}>{topLift}</Text>
+        ) : null}
+        {exercises ? (
+          <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]} numberOfLines={detail ? undefined : 2}>
+            {exercises}
+          </Text>
         ) : null}
         {extra ? (
           <Text style={[styles.stats, t.type.num('label'), { color: t.colors.textSecondary }]}>{extra}</Text>

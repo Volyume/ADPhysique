@@ -277,15 +277,21 @@ export async function loadHubSummary() {
  * (`{post, author, my_reaction}` rows), so callers reuse the same
  * `normalisePostRow` shape every screen that renders a feed already uses.
  *
+ * The live function (migrate_170) wraps its rows as `rows`, not `posts`.
+ *
  * @returns {Promise<{posts: Array, cursor: (string|null)}>}
  */
 export async function loadDimensionRecent(kind, key, { cursor = null, limit = DEFAULT_PAGE_SIZE } = {}) {
-  return listPage(
-    await callCommunity('community_dimension_recent', {
-      _kind: kind, _key: key, _cursor: cursor, _limit: limit,
-    }),
-    'posts',
-  );
+  const data = await callCommunity('community_dimension_recent', {
+    _kind: kind, _key: key, _cursor: cursor, _limit: limit,
+  });
+  const page = listPage({ ...data, posts: data?.rows ?? data?.posts }, 'posts');
+  return {
+    ...page,
+    posts: page.posts.filter((row) => !!row?.post).map((row) => ({
+      post: row.post, author: row.author ?? row.post.author ?? null, my_reaction: !!row.my_reaction,
+    })),
+  };
 }
 
 /**

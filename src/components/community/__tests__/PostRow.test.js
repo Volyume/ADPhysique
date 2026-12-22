@@ -201,3 +201,55 @@ describe('targets and source guards', () => {
     for (const key of read) expect({ key, ok: allowed.has(key) }).toEqual({ key, ok: true });
   });
 });
+
+describe('a session post shows its top lift and its exercises (CR-05)', () => {
+  const names = ['Bench press', 'Row', 'Overhead press', 'Curl', 'Dip'];
+  const payload = {
+    ...SESSION, exercises: names, exerciseCount: 9, topSet: { weight: 100, reps: 5, exerciseName: 'Bench press' }, planName: 'Block A',
+  };
+  const lines = (p, opts) => postRowLines({ kind: 'session', payload: p }, opts);
+
+  test('feed: the top lift, three names and the rest counted', () => {
+    const out = lines(payload);
+    expect(out.topLift).toMatch(/^Top lift: Bench press 100\s?kg/);
+    expect(out.exercises).toBe('Bench press · Row · Overhead press and 6 more');
+  });
+
+  test('detail: every carried name, and more only when the count exceeds them', () => {
+    expect(lines(payload, { detail: true }).exercises).toBe(`${names.join(' · ')} and 4 more`);
+    expect(lines({ ...payload, exerciseCount: 5 }, { detail: true }).exercises).toBe(names.join(' · '));
+  });
+
+  test('the viewer\'s units apply to the top lift', () => {
+    expect(lines(payload, { viewerUnits: 'lbs' }).topLift).toMatch(/lb/);
+  });
+
+  test('no line without a name, positive reps and a positive weight', () => {
+    for (const topSet of [null, { weight: 0, reps: 5, exerciseName: 'A' }, { weight: 10, reps: 0, exerciseName: 'A' },
+      { weight: 10, reps: 5, exerciseName: '  ' }, { weight: 10, reps: 5 }]) {
+      expect(lines({ ...payload, topSet }).topLift).toBe('');
+    }
+  });
+
+  test('old or malformed payloads: non-strings dropped, trimmed, at most 8, nothing thrown', () => {
+    expect(lines(SESSION).exercises).toBe('');
+    expect(lines(SESSION).topLift).toBe('');
+    expect(lines({ exercises: 'Squat', exerciseCount: 'x', topSet: 'y' }).exercises).toBe('');
+    expect(lines({ exercises: [null, 4, ' Squat ', '', {}] }).exercises).toBe('Squat');
+    expect(lines({ exercises: Array.from({ length: 12 }, (_, i) => `E${i}`) }, { detail: true }).exercises.split(' · ')).toHaveLength(8);
+  });
+
+  test('drawn and read aloud in order: stats, top lift, exercises, plan', () => {
+    const tree = render({ item: item({}, { payload }), detail: true });
+    const text = norm(flattenText(tree.toJSON()));
+    const at = ['52 min', 'Top lift:', 'Bench press · Row', 'Plan: Block A'].map((x) => text.indexOf(x));
+    expect(at.every((v) => v >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const spoken = tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.includes('Upper A'))
+      .map((n) => n.props.accessibilityLabel);
+    expect(spoken.every((l) => l.includes('Top lift:') && l.includes('Bench press · Row'))).toBe(true);
+    const feed = render({ item: item({}, { payload }) });
+    const list = feed.root.findAll((n) => n.props?.numberOfLines === 2 && /Overhead press and 6 more/.test(flattenText(n.children?.join?.('') ?? '')));
+    expect(list.length).toBeGreaterThan(0);
+  });
+});
