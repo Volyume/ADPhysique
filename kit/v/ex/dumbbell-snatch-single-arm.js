@@ -1,0 +1,12 @@
+import {body,track,mix,flat,go,twice,faultSeq,ST,FREE,OVER,armOf,redArm,dumbbell,along,out,V,D,lerp,ss,clamp,softShadow} from './_wG2.js';
+import {setupMix} from './_k_ballistic.js';
+redArm(1);
+const db=dumbbell({r:.7,w:.85,h:1.35}),sh=softShadow(),H0=.72,X0=.05,Z0=1.35;
+// feet outside the dumbbell; straight pull, elbow high, punch under, stand tall
+const FL={sh:24,th:99,pt:60,heel:0,L:{a:-10,e:.985,x:.05,k:[-1,0,0],p:[.6,0,-1],c:1,fl:1,w:[X0,H0,Z0],ce:0},R:FREE(4)},A={k:[-1,0,-.08],fl:0};
+const K=[[0,FL],[.18,FL],[.32,{L:{fl:.6}}],[.55,{sh:13,th:56,pt:50,heel:0,L:{a:0,e:.985,x:.35,...A,p:[.7,0,-1]},R:FREE(0)}],[.78,{sh:12,th:24,pt:20,L:{a:14,e:.96,x:.95,...A,p:[.85,.1,-1],ce:0}}],[.95,{sh:0,th:-1,pt:-4,heel:16,L:{a:42,e:.70,x:1.65,...A,p:[.95,.35,-.7],ce:8},R:FREE(12)}],[1.12,{sh:3,th:6,pt:0,heel:10,L:{a:108,e:.46,x:1.95,k:[-.95,.1,-.3],p:[1,-.05,-.3],ce:7}}],[1.30,{sh:13,th:22,pt:3,heel:0,L:{a:156,e:.84,x:2.15,k:[-.9,0,-.45],p:[1,-.3,.2],ce:9},R:FREE(14,3.0)}],[1.42,{sh:14,th:24,pt:3,L:{...OVER}}],[1.75,{...ST,pt:0,L:{...OVER}}],[2.3,{...ST,pt:0,L:{...OVER}}],
+ [2.6,{...ST,pt:0,L:{a:142,e:.62,x:2.2,k:[-.9,0,-.4],p:[1,-.6,.1],ce:4}}],[2.85,{sh:2,th:5,pt:3,L:{a:96,e:.48,x:1.95,k:[-.95,.1,-.3],p:[1,-.2,-.3],ce:2}}],[3.1,{sh:4,th:10,pt:8,L:{a:38,e:.82,x:1.6,...A,p:[.8,.1,-.9],ce:0},R:FREE(6)}],[3.4,{sh:9,th:36,pt:38,L:{a:8,e:.985,x:.8,...A,p:[.6,0,-1],fl:0},R:FREE(0)}],[3.85,{L:{fl:.7}}],[4.1,FL],[4.7,FL]];
+const W={k:[-1,0,-.05],p:[.8,0,-1],fl:0,ce:0},KB=[[0,FL],[.18,FL],[.34,{L:{fl:0}}],[.6,{sh:12,th:46,pt:46,L:{a:26,e:.985,x:.4,...W}}],[.85,{sh:8,th:20,pt:16,L:{a:58,e:.985,x:.9,...W}}],[1.05,{...ST,pt:-6,sp:-8,heel:0,L:{a:86,e:.985,x:1.2,...W}}],[1.12,{...ST,pt:-6,sp:-8,L:{a:86,e:.985,x:1.2,...W}}],[1.5,{...ST,sp:0,L:{a:150,e:.98,x:1.9,...W}}],[1.75,{...ST,pt:0,L:{...OVER}}],[4.7,FL]];
+const tr=track(K),tb=track(KB),fs=flat({...ST,L:{...FREE(6),bz:1.0},R:FREE(6)});
+go({phase:twice,follow:0,primary:'back',secondary:['glutes','hamstrings','front_delts'],cam:[30,9,-19],cam2:[-27,8,20],setup:{cam:[29,7,17]},vt:[0,.95,1.75],times:[0,.55,.95,1.3,1.8,2.8,3.4],fault:{red:['shoulders','lower_back'],cam:[33,6,4],phase:faultSeq([[0,1.06,1.2,0,1],[1.06,1.12,1.4,1,1],[1.12,1.75,.8,1,0],[2.3,4.0,1.0],[.05,1.8,1.4],[2.3,4.6,1.6]])},update(t,m={set:1,bad:0}){const q=1-m.set;let p=tr(t);if(m.bad>0)p=mix(p,tb(t),m.bad);if(q>0)p=setupMix(p,fs,q);body(p,{x:1.95,yaw:18});
+ const o=out.L;if(q>0||t<=.18||t>=4.1){db.position.set(X0,H0,Z0);db.quaternion.identity()}else along(db,o.G,o.k);sh(db.position.x,db.position.z,3,1.3,db.position.y-H0)}});

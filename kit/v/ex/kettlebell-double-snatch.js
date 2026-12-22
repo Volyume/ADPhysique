@@ -1,0 +1,8 @@
+import {redArm} from './_vf.js';redArm(-1);
+import {kb,snUp,snDown,Bw,sortK,ST,HIKE,OVER,FREE,CAMB,faultSeq} from './_k_ballistic.js';
+// both bells: hike, hips, punch through. Wide stance so that they pass between the knees
+const H0={sh:3,th:7,pt:8,dn:.6,LR:{a:12,e:.985,x:1.75,k:[-.85,0,-.5],p:[.6,-.1,-1],c:1,phi:0,fl:0,ce:0}},bk=t=>[t,{...HIKE,dn:0,LR:{a:-38,e:.985,x:.92,k:[-.9,0,-.4],p:[.6,-.1,-1],c:1,phi:0,ce:0}}],pre=t=>[t-.16,{sh:7,th:34,pt:44,LR:{a:-4,e:.985,x:1.0}}];
+const K=sortK([[0,H0],[.12,H0],pre(.62),bk(.62)],snUp(.62,Bw,.95,.92),snDown(2.1,Bw,.95),[pre(3.05).map((v,i)=>i?{LR:{a:-6,x:1.0}}:v),bk(3.05),[3.55,{sh:4,th:12,pt:14,dn:.3,LR:{a:20,e:.985,x:1.6,k:[-.85,0,-.5]}}],[4.0,H0],[4.7,H0]]);
+// right arm lags: bent and low while the left one is locked out
+const lag={a:122,e:.56,x:2.2,k:[-.75,0,-.65],p:[.9,-.9,-.1],phi:108,ce:2},KB=[...K.filter(k=>k[0]<1.1),[1.3,{L:{a:155,e:.82,x:2.15,k:[-.9,0,-.5],p:[1,-.3,.2],phi:100,ce:8},R:{a:84,e:.44,x:1.95,k:[-.95,.1,-.3],p:[1,-.3,-.3],phi:40,ce:3}}],[1.57,{sh:4,th:7,pt:1,dn:1,side:0,L:OVER,R:lag}],[1.8,{...ST,dn:1,roll:3,side:7,L:OVER,R:lag}],[2.0,{...ST,dn:1,roll:3,side:7,L:OVER,R:lag}],...K.filter(k=>k[0]>2.4)];
+kb({sides:'LR',x:2.65,yaw:20,r:.82,primary:'back',secondary:['glutes','hamstrings'],cam:CAMB,cam2:[-29,8,18],setup:{cam:[29,7,17]},vt:[0,.62,1.7],times:[0,.62,.95,1.3,1.75,2.4,3.05],K,KB:KB.map(([t,o])=>[t,{roll:0,side:0,...o}]),S:{...ST,pt:-2,sp:16,nk:8,hd:4,dn:1,LR:{a:4,e:.985,x:2.75,k:[-.35,0,1],p:[.3,0,-1],c:1,phi:0,fl:0,ce:-2}},fault:{red:['shoulders','elbows'],cam:[9,6,34],phase:faultSeq([[0,.9,.7],[.9,1.75,1.0,0,1],[1.75,1.98,1.4,1,1],[1.98,2.02,.7,1,0],[2.02,3.05,.9],[.62,1.7,.9],[2.05,4.6,1.7]])}});

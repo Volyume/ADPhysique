@@ -1,0 +1,8 @@
+import {sandbagLift,FA,V,faultSeq} from './_wG3.js';
+const P={sp:0,sw:0,hw:0,heel:0,fl:0,p:[.3,0,-1],ce:-2,cp:5};
+const F={...P,hy:4.75,hz:-2.35,pt:58,by:1.06,bz:1.75,fl:1},RK={...P,hy:8.52,hz:-.05,pt:-4,by:12.75,bz:1.92,hw:1,ce:2,p:[.3,-1,-.2]};
+const K=[[0,F],[.18,F],[.58,{hy:7.1,hz:-2.2,pt:55,by:0,bz:1.6,fl:0}],[.84,{hy:8.15,hz:-.75,pt:18,by:0,bz:1.72,heel:0,p:[.6,.1,-1]}],[1.0,{hy:8.62,hz:.1,pt:-6,heel:15,by:8.7,bz:1.95,p:[1,.3,-.5],ce:9,hw:0}],[1.16,{hy:8.25,hz:-.25,pt:0,heel:6,by:11.3,bz:2.55,hw:.5,ce:6}],[1.32,{hy:7.45,hz:-1.05,pt:9,heel:0,by:11.75,bz:2.35,hw:1,p:[.3,-1,-.2],ce:2}],[1.5,{hy:7.0,hz:-1.4,pt:12,by:11.15,bz:2.12,hw:1}],[2.0,RK],[2.55,RK],[2.85,{hy:7.7,hz:-.85,pt:8,by:10.9,bz:2.35,hw:.55,p:[.8,-.2,-.5]}],[3.05,{hy:7.8,hz:-1.2,pt:22,by:7.9,bz:2.1,hw:0,p:[.6,.1,-1]}],[3.45,{hy:6.9,hz:-2.2,pt:54,by:0,bz:1.72,ce:-2}],[4.0,F],[4.7,F]];
+// caught on straight legs: the knees stay locked and the lower back takes the hit
+const KB=[...K.filter(k=>k[0]<1.1),[1.16,{hy:8.55,hz:.1,pt:-6,heel:4,by:11.6,bz:2.4,hw:.5,ce:6}],[1.32,{hy:8.6,hz:.25,pt:-12,sp:-10,heel:0,by:12.6,bz:2.0,hw:1,p:[.3,-1,-.2],ce:2}],[1.5,{hy:8.55,hz:.55,pt:-17,sp:-13,by:12.2,bz:1.72,hw:1}],[2.0,RK],[4.7,F]];
+sandbagLift({K,KB,S:{...P,hy:8.52,hz:-.05,pt:1,by:1.06,bz:1.75,fl:0,LR:FA},primary:'back',secondary:['hamstrings','glutes','biceps'],cam:[31,8,-17],cam2:[27,7,22],setup:{cam:[29,8,17]},vt:[0,1.0,2.2],times:[0,.58,.84,1.0,1.2,1.5,2.2,3.0],fault:{red:['knees','lower_back'],cam:[34,6,5],phase:faultSeq([[0,1.05,1.2],[1.05,1.5,.7,0,1],[1.5,1.52,1.3,1,1],[1.52,2.1,.8,1,0],[2.5,4.0,1.1],[.1,2.2,1.9],[2.5,4.65,1.7]])},
+ end:(s,C)=>({G:V(1.55*s,C.y-1.22,C.z+.5),k:V(s,0,.15),f:V(-.35*s,.12,.95),pole:V(.35*s,-1,-.15),curl:.3})});

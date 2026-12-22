@@ -1,0 +1,11 @@
+import {start,pose,V,D,lerp,ss,rot,Y1,medBall,ballShadow,ballArm,keys} from './_wH.js';
+const T=2.35,ball=medBall(1.15),R=ball.R,sd=ballShadow(),k=(t,...a)=>keys(t,a),G=98;
+// r = share of one throw: reach back, snap down from the hips, ball into the floor, caught off the bounce, back overhead
+const t0=.62,t1=.72,t2=1.04;
+const cy=t=>k(t,[0,18.3],[.30,18.1],[.48,15.6],[t0,9.4],[.8,7.2],[t2,6.0],[1.25,7.2],[1.55,12.0],[1.95,18.1],[T,18.3]),cz=t=>k(t,[0,.7],[.30,-.35],[.48,3.9],[t0,6.7],[.8,6.6],[t2,6.1],[1.25,5.0],[1.55,3.2],[1.95,1.0],[T,.7]);
+const by=t=>k(t,[0,18.3],[.30,17.2],[.48,15.6],[t0,11.2],[.8,10.2],[t2,9.6],[1.25,10.2],[1.55,12.6],[1.95,18.1],[T,18.3]),bz=t=>k(t,[0,.7],[.30,-.9],[.48,2.6],[t0,4.6],[.8,4.6],[t2,4.3],[1.25,3.7],[1.55,3.0],[1.95,1.0],[T,.7]);
+const pt=t=>k(t,[0,0],[.30,-7],[.48,16],[t0,38],[.85,46],[t2,45],[1.3,32],[1.75,4],[T,0]),sp=t=>k(t,[0,0],[.30,-10],[.48,8],[t0,24],[t2,20],[1.4,8],[1.9,0],[T,0]),dn=t=>k(t,[0,.1],[.3,.12],[t0,.75],[t2,1.15],[1.4,.6],[1.9,.12],[T,.1]),bk=t=>k(t,[0,0],[.3,.35],[t0,-.7],[t2,-1.1],[1.4,-.6],[1.9,0],[T,0]);
+const fly=(a,b,d,u)=>{const v=(b.y-a.y+G/2*d*d)/d;return V(0,a.y+v*u-G/2*u*u,lerp(a.z,b.z,u/d))};
+start({primary:'chest',secondary:['front_delts','triceps'],reps:2,phase:t=>t>=4.69?0:(t%T)/T,samples:[0,.13,.21,.264,.31,.44,.6,.8],views:[0,.21,.31],cam:[28,5,17],cam2:[-27,7,17],setup:{cam:[28,5,17]},follow:0,fault:{red:['shoulders','elbows'],cam:[31,5,10],phase:u=>u<.5?[u/.5*.999,ss(0,.05,u)*(1-ss(.42,.49,u)),1]:[Math.min(1,(u-.5)/.49),0,0]},rects:[],update(r,M){const t=(r>=1?0:r)*T,x=M.bad,j=1-M.set,q=.08,at=t=>V(0,lerp(cy(t),by(t),x),lerp(cz(t),bz(t),x)),C=at(t);if(j>0)C.lerp(V(0,11.9,3.0),ss(0,1,j)).add(V(0,0,2.6*Math.sin(Math.PI*ss(0,1,j))));
+ pose({thumb:{L:0,R:0},pelvis:V(0,8.35-lerp(dn(t),.05,x),lerp(bk(t),.05,x)),pitch:lerp(pt(t),.10*pt(t),x),spine:lerp(sp(t),.1*sp(t),x)+3*j,neck:lerp(-.35*pt(t)-3,-2,x),head:lerp(-.15*pt(t),0,x),clav:{e:lerp(2,15,ss(12,17.5,C.y)),p:6},arm:ballArm(C,R,.55,-.6,.1),leg:(H,s)=>({A:V(1.5*s,.71,s>0?.95:-.95),pole:V(.18*s,0,1),foot:rot(Y1,s>0?4:-12)})});
+ let B=C;if(t>t0&&t<t2){const a=at(t0),b=at(t2),w=V(0,R,lerp(8.0,5.0,x));B=t<t1?a.clone().lerp(w,(t-t0)/(t1-t0)):fly(w,b,t2-t1,t-t1)}ball.position.copy(B);ball.rotation.x=t>t0&&t<t2?(t-t0)*7:t>=t2?(t2-t0)*7*(1-ss(t2,1.9,t)):0;sd(ball)}});

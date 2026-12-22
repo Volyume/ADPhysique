@@ -1,0 +1,6 @@
+import {floorPull,barbell,TALL,sortK,faultSeq} from './_wG2.js';
+const bar=barbell({plates:[[2.25,.42],[2.25,.3]],half:10,grip:6.6});
+const F={sh:18,th:92,pt:59,by:0,bz:1.05,fl:1,heel:0,p:[.4,0,-1],ce:-3,cp:4};
+const rep=t=>[[t,F],[t+.12,F],[t+.62,{sh:4,th:52,pt:56,bz:1.0,fl:0}],[t+.88,{sh:13,th:27,pt:22,bz:1.12,ce:-3,heel:0}],[t+1.06,{sh:0,th:-1,pt:-6,heel:22,bz:1.24,by:0,ce:21,p:[.6,.1,-1]}],[t+1.26,{sh:0,th:-1,pt:-5,heel:23,bz:1.26,by:0,ce:22,p:[.6,.1,-1]}],[t+1.5,{sh:3,th:6,pt:3,heel:0,bz:1.25,by:0,ce:0,p:[.4,0,-1]}],[t+1.72,{sh:7,th:26,pt:28,bz:1.2}],[t+1.95,{sh:4,th:54,pt:56,bz:1.0}],[t+2.24,F]];
+const K=sortK(rep(.02),rep(2.42),[[4.7,F]]),W=[[0,F],[.14,F],[.62,{sh:4,th:46,pt:52,bz:2.0,fl:0,sp:6}],[.88,{sh:10,th:26,pt:28,bz:3.3,ce:-1}],[1.06,{sh:6,th:12,pt:17,heel:14,bz:3.9,ce:5,sp:10}],[1.3,{sh:6,th:12,pt:17,heel:14,bz:3.9,ce:5,sp:10}],[1.72,{sh:7,th:30,pt:34,bz:2.4,heel:0,ce:-3,sp:4}],[2.26,{...F,sp:0}],[4.7,{...F,sp:0}]];
+floorPull({bar,gx:4.7,x:1.25,yaw:12,primary:'back',secondary:['traps','hamstrings','glutes'],cam:[28,8,-22],cam2:[-27,7,21],setup:{cam:[30,8,15]},vt:[0,.88,1.16],times:[0,.4,.8,1.06,1.26,1.72,2.0],fault:{red:['lower_back','shoulders'],cam:[34,7,-5],phase:faultSeq([[0,1.06,1.2,0,1],[1.06,1.28,1.4,1,1],[1.28,2.26,1.2,1,0],[2.42,4.7,2.5]])},K,KB:W,S:TALL});

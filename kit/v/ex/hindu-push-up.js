@@ -1,7 +1,7 @@
 import {start,pose,V,D,lerp,ss,palm,toes,DIM,out} from './_wB.js';
 const Z=5.75,X=2.6,T=-5.8,L=DIM.LT+DIM.LS-.06;
 // keys: r, leg angle at the ankle from vertical, shoulder height, spine bend, neck, head, heel lift
-const K=[[0,35,null,0,4,2,38],[.3,45,3.2,0,-4,-6,46],[.52,60,1.95,-6,-20,-14,62],[.74,78,2.75,-34,-24,-16,78],[1,87,5.2,-62,-14,-12,84]];
+const K=[[0,35,null,0,4,2,38],[.3,45,3.2,0,-4,-6,46],[.52,60,1.95,-6,-20,-14,62],[.74,78,2.75,-34,-24,-16,78],[1,87,4.95,-62,-14,-12,84]];
 const at=(i,r)=>{let k=0;while(k<K.length-2&&r>K[k+1][0])k++;const g=n=>K[Math.max(0,Math.min(K.length-1,n))][i],a=g(k-1),b=g(k),c=g(k+1),d=g(k+2),u=Math.min(1,Math.max(0,(r-K[k][0])/(K[k+1][0]-K[k][0])));return .5*(2*b+(c-a)*u+(2*a-5*b+4*c-d)*u*u+(3*b-a-3*c+d)*u*u*u)};
 let S0=null;
 start({primary:'chest',secondary:['front_delts','triceps'],first:'lift',cam:[35,5,13],cam2:[-24,10,25],setup:{cam:[-24,10,25]},fault:{red:['hips','lower_back'],cam:[36,5,10]},samples:[0,.3,.52,.74,1],follow:0,rects:[[X,Z,1.1,2],[-X,Z,1.1,2],[1.1,T-.3,.9,1.2],[-1.1,T-.3,.9,1.2]],update(r,M){const x=M.bad,j=1-M.set;

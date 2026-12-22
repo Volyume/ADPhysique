@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 124,
+ "count": 131,
  "exercises": {
   "abduction-machine": {
    "kind": "video",
@@ -19,12 +19,12 @@
    "review": null
   },
   "band-chest-press-single-arm": {
-   "kind": "loop",
-   "dark": "v1/band-chest-press-single-arm-dark.mp4",
-   "light": "v1/band-chest-press-single-arm-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/band-chest-press-single-arm-dark.mp4",
+   "light": "v2/band-chest-press-single-arm-light.mp4",
+   "audio": "v2/band-chest-press-single-arm.m4a",
+   "cues": "v2/band-chest-press-single-arm.json",
+   "seconds": 20.17,
    "review": null
   },
   "band-hammer-curl": {
@@ -64,30 +64,30 @@
    "review": null
   },
   "band-romanian-deadlift-bilateral": {
-   "kind": "loop",
-   "dark": "v1/band-romanian-deadlift-bilateral-dark.mp4",
-   "light": "v1/band-romanian-deadlift-bilateral-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/band-romanian-deadlift-bilateral-dark.mp4",
+   "light": "v2/band-romanian-deadlift-bilateral-light.mp4",
+   "audio": "v2/band-romanian-deadlift-bilateral.m4a",
+   "cues": "v2/band-romanian-deadlift-bilateral.json",
+   "seconds": 21.87,
    "review": null
   },
   "band-row-single-arm": {
-   "kind": "loop",
-   "dark": "v1/band-row-single-arm-dark.mp4",
-   "light": "v1/band-row-single-arm-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/band-row-single-arm-dark.mp4",
+   "light": "v2/band-row-single-arm-light.mp4",
+   "audio": "v2/band-row-single-arm.m4a",
+   "cues": "v2/band-row-single-arm.json",
+   "seconds": 19.87,
    "review": "'Stand side on' shown as the torso part-turned in a staggered stance."
   },
   "band-shoulder-press-seated": {
-   "kind": "loop",
-   "dark": "v1/band-shoulder-press-seated-dark.mp4",
-   "light": "v1/band-shoulder-press-seated-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/band-shoulder-press-seated-dark.mp4",
+   "light": "v2/band-shoulder-press-seated-light.mp4",
+   "audio": "v2/band-shoulder-press-seated.m4a",
+   "cues": "v2/band-shoulder-press-seated.json",
+   "seconds": 19.07,
    "review": null
   },
   "band-standing-curl-single-arm": {
@@ -142,6 +142,15 @@
    "audio": "v2/barbell-curl.m4a",
    "cues": "v2/barbell-curl.json",
    "seconds": 19.6,
+   "review": null
+  },
+  "barbell-glute-bridge": {
+   "kind": "video",
+   "dark": "v2/barbell-glute-bridge-dark.mp4",
+   "light": "v2/barbell-glute-bridge-light.mp4",
+   "audio": "v2/barbell-glute-bridge.m4a",
+   "cues": "v2/barbell-glute-bridge.json",
+   "seconds": 21.43,
    "review": null
   },
   "barbell-hip-thrust": {
@@ -325,12 +334,12 @@
    "review": null
   },
   "chest-supported-row-barbell": {
-   "kind": "loop",
-   "dark": "v1/chest-supported-row-barbell-dark.mp4",
-   "light": "v1/chest-supported-row-barbell-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/chest-supported-row-barbell-dark.mp4",
+   "light": "v2/chest-supported-row-barbell-light.mp4",
+   "audio": "v2/chest-supported-row-barbell.m4a",
+   "cues": "v2/chest-supported-row-barbell.json",
+   "seconds": 19.7,
    "review": null
   },
   "chest-supported-row-dumbbell": {
@@ -387,6 +396,15 @@
    "seconds": 21.5,
    "review": null
   },
+  "crunch": {
+   "kind": "video",
+   "dark": "v2/crunch-dark.mp4",
+   "light": "v2/crunch-light.mp4",
+   "audio": "v2/crunch.m4a",
+   "cues": "v2/crunch.json",
+   "seconds": 22.23,
+   "review": null
+  },
   "decline-crunch": {
    "kind": "video",
    "dark": "v2/decline-crunch-dark.mp4",
@@ -397,12 +415,12 @@
    "review": null
   },
   "decline-push-up": {
-   "kind": "loop",
-   "dark": "v1/decline-push-up-dark.mp4",
-   "light": "v1/decline-push-up-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/decline-push-up-dark.mp4",
+   "light": "v2/decline-push-up-light.mp4",
+   "audio": "v2/decline-push-up.m4a",
+   "cues": "v2/decline-push-up.json",
+   "seconds": 19.4,
    "review": null
   },
   "diamond-push-up": {
@@ -415,12 +433,12 @@
    "review": null
   },
   "donkey-calf-raise": {
-   "kind": "loop",
-   "dark": "v1/donkey-calf-raise-dark.mp4",
-   "light": "v1/donkey-calf-raise-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/donkey-calf-raise-dark.mp4",
+   "light": "v2/donkey-calf-raise-light.mp4",
+   "audio": "v2/donkey-calf-raise.m4a",
+   "cues": "v2/donkey-calf-raise.json",
+   "seconds": 21.3,
    "review": null
   },
   "dumbbell-bench-press": {
@@ -747,6 +765,15 @@
    "seconds": 20.5,
    "review": null
   },
+  "leg-raise": {
+   "kind": "video",
+   "dark": "v2/leg-raise-dark.mp4",
+   "light": "v2/leg-raise-light.mp4",
+   "audio": "v2/leg-raise.m4a",
+   "cues": "v2/leg-raise.json",
+   "seconds": 23.17,
+   "review": null
+  },
   "lying-dumbbell-leg-curl": {
    "kind": "loop",
    "dark": "v1/lying-dumbbell-leg-curl-dark.mp4",
@@ -820,12 +847,12 @@
    "review": null
   },
   "machine-shrug": {
-   "kind": "loop",
-   "dark": "v1/machine-shrug-dark.mp4",
-   "light": "v1/machine-shrug-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/machine-shrug-dark.mp4",
+   "light": "v2/machine-shrug-light.mp4",
+   "audio": "v2/machine-shrug.m4a",
+   "cues": "v2/machine-shrug.json",
+   "seconds": 19.5,
    "review": "Generic standing plate-loaded machine. Confirm it is the style you mean."
   },
   "pec-deck-machine-fly": {
@@ -838,12 +865,12 @@
    "review": null
   },
   "pike-push-up": {
-   "kind": "loop",
-   "dark": "v1/pike-push-up-dark.mp4",
-   "light": "v1/pike-push-up-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/pike-push-up-dark.mp4",
+   "light": "v2/pike-push-up-light.mp4",
+   "audio": "v2/pike-push-up.m4a",
+   "cues": "v2/pike-push-up.json",
+   "seconds": 19.73,
    "review": null
   },
   "plate-lateral-raise": {
@@ -855,6 +882,15 @@
    "seconds": 5.2,
    "review": "Copy describes a two-handed raise in front, which works the front delts more than the side delts it is filed under. Check the copy or the muscle."
   },
+  "preacher-curl-barbell": {
+   "kind": "video",
+   "dark": "v2/preacher-curl-barbell-dark.mp4",
+   "light": "v2/preacher-curl-barbell-light.mp4",
+   "audio": "v2/preacher-curl-barbell.m4a",
+   "cues": "v2/preacher-curl-barbell.json",
+   "seconds": 21.8,
+   "review": null
+  },
   "preacher-curl-dumbbell": {
    "kind": "video",
    "dark": "v2/preacher-curl-dumbbell-dark.mp4",
@@ -862,6 +898,15 @@
    "audio": "v2/preacher-curl-dumbbell.m4a",
    "cues": "v2/preacher-curl-dumbbell.json",
    "seconds": 19.93,
+   "review": null
+  },
+  "preacher-curl-machine": {
+   "kind": "video",
+   "dark": "v2/preacher-curl-machine-dark.mp4",
+   "light": "v2/preacher-curl-machine-light.mp4",
+   "audio": "v2/preacher-curl-machine.m4a",
+   "cues": "v2/preacher-curl-machine.json",
+   "seconds": 20.43,
    "review": null
   },
   "prone-reverse-fly": {
@@ -889,6 +934,15 @@
    "audio": "v2/push-up.m4a",
    "cues": "v2/push-up.json",
    "seconds": 18.4,
+   "review": null
+  },
+  "reverse-crunch": {
+   "kind": "video",
+   "dark": "v2/reverse-crunch-dark.mp4",
+   "light": "v2/reverse-crunch-light.mp4",
+   "audio": "v2/reverse-crunch.m4a",
+   "cues": "v2/reverse-crunch.json",
+   "seconds": 21.57,
    "review": null
   },
   "reverse-pec-deck": {
@@ -988,6 +1042,15 @@
    "audio": "v2/seated-machine-calf-raise.m4a",
    "cues": "v2/seated-machine-calf-raise.json",
    "seconds": 21.0,
+   "review": null
+  },
+  "single-leg-glute-bridge": {
+   "kind": "video",
+   "dark": "v2/single-leg-glute-bridge-dark.mp4",
+   "light": "v2/single-leg-glute-bridge-light.mp4",
+   "audio": "v2/single-leg-glute-bridge.m4a",
+   "cues": "v2/single-leg-glute-bridge.json",
+   "seconds": 21.9,
    "review": null
   },
   "single-leg-romanian-deadlift-db": {

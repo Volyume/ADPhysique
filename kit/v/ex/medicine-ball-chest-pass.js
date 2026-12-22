@@ -1,0 +1,10 @@
+import {start,pose,V,D,lerp,ss,box,add,THREE,rot,Y1,medBall,ballShadow,ballArm,keys} from './_wH.js';
+const T=2.35,WZ=15.2,ball=medBall(1.15),R=ball.R,sd=ballShadow(),wall=add(box(9,18,.5,.06),new THREE.MeshStandardMaterial({color:'#6d6a62',roughness:.95}),V(0,9,WZ+.25));wall.castShadow=false;
+// r = share of one throw: dip, drive through the legs, ball leaves the hands, off the wall, caught and drawn back in
+const t0=.86,t1=1.02,t2=1.28,G=98,k=(t,...a)=>keys(t,a);
+const cz=t=>k(t,[0,2.95],[.52,2.6],[.62,2.75],[t0,6.45],[1.0,6.55],[t2,6.2],[1.45,5.0],[1.85,3.0],[T,2.95]),cy=t=>k(t,[0,12.2],[.55,11.75],[t0,13.05],[t2,12.9],[1.6,12.3],[T,12.2]);
+const dip=t=>k(t,[0,.25],[.52,1.25],[.62,1.15],[t0,-.02],[1.0,.0],[t2,.2],[1.62,.75],[T,.25]),lean=t=>k(t,[0,5],[.52,9],[t0,13],[1.02,10],[t2,5],[1.6,4],[T,5]),fw=t=>k(t,[0,-.1],[.52,-.55],[t0,.65],[1.05,.5],[t2,.1],[1.6,-.3],[T,-.1]);
+const fly=(a,b,d,u)=>{const v=(b.y-a.y+G/2*d*d)/d;return V(0,a.y+v*u-G/2*u*u,lerp(a.z,b.z,u/d))},W=V(0,13.3,WZ-R);
+start({primary:'chest',secondary:['triceps','front_delts'],reps:2,phase:t=>t>=4.69?0:(t%T)/T,samples:[0,.22,.37,.43,.5,.62,.8],views:[0,.22,.37],cam:[29,5,13],cam2:[-27,7,18],setup:{cam:[29,5,13]},follow:0,fault:{red:['quads','knees'],cam:[31,5,9],phase:u=>u<.5?[u/.5*.999,ss(0,.05,u)*(1-ss(.40,.49,u)),1]:[Math.min(1,(u-.5)/.49),0,0]},rects:[[0,WZ+.25,9,.5]],update(r,M){const t=(r>=1?0:r)*T,x=M.bad,j=1-M.set,C=V(0,cy(t)-1.3*j-.1*x,cz(t)-.55*x*ss(.5,t0,t)*(1-ss(1.4,1.9,t))-.1*j);
+ pose({thumb:{L:0,R:0},pelvis:V(0,8.42-lerp(dip(t),.02,x)-.25*j,lerp(fw(t),.05,x)-.3*j),pitch:lerp(lean(t),1,x)+2*j,spine:8*j,neck:-4+3*j,clav:{p:lerp(-3,9,ss(3,6.3,C.z))},arm:ballArm(C,R,.85,-.75),leg:(H,s)=>({A:V(1.7*s,.71,0),pole:V(.2*s,0,1),foot:rot(Y1,9*s)})});
+ let B=C;if(t>t0&&t<t2){const a=V(0,cy(t0)-.1*x,cz(t0)-.55*x),b=V(0,cy(t2)-.1*x,cz(t2)-.55*x),w=W.clone().add(V(0,-1.6*x,0));B=t<t1?fly(a,w,t1-t0,t-t0):fly(w,b,t2-t1,t-t1)}ball.position.copy(B);ball.rotation.x=t>t0&&t<t2?(t-t0)*-5:t>=t2?(t2-t0)*-5*(1-ss(t2,1.9,t)):0;sd(ball)}});

@@ -1,0 +1,10 @@
+import {body,track,mix,flat,go,twice,faultSeq,ST,FREE,out,V,D,lerp,clamp} from './_wG2.js';
+import {kbell,setupMix} from './_k_ballistic.js';
+const kbl=kbell({r:1.02,hw:.86}),h=kbl.h,G={k:[-1,0,0],c:1,phi:0};
+const F={sh:21,th:76,pt:41,heel:0,LR:{a:-4,e:.985,x:.43,...G,p:[.8,0,-1],fl:1,w:[.43,h,1.15],ce:-2}};
+const top={a:70,e:.36,x:.43,...G,p:[1,.62,-.15],ce:9,fl:0};
+const rep=t=>[[t,F],[t+.12,F],[t+.30,{LR:{fl:0}}],[t+.68,{sh:6,th:24,pt:16,heel:0,LR:{a:7,e:.985,x:.43,p:[.8,0,-1],ce:-2,fl:0}}],[t+.86,{sh:0,th:0,pt:-2,heel:5,LR:{a:20,e:.80,x:.43,p:[1,.3,-.6],ce:5}}],[t+1.05,{sh:0,th:0,pt:-1,heel:0,LR:top}],[t+1.22,{sh:0,th:0,pt:-1,LR:top}],[t+1.52,{sh:1,th:3,pt:3,LR:{a:21,e:.82,x:.43,p:[1,.2,-.7],ce:2}}],[t+1.72,{sh:6,th:22,pt:15,LR:{a:8,e:.985,x:.43,p:[.8,0,-1],ce:-2,fl:0}}],[t+2.0,{LR:{fl:.35}}],[t+2.22,F]];
+const K=[...rep(.02),...rep(2.42),[4.7,F]],W={...G,x:.43,p:[.8,0,-1],e:.985,fl:0,ce:0},KB=[[0,F],[.14,F],[.32,{LR:{fl:0}}],[.68,{sh:5,th:20,pt:14,LR:{...W,a:34}}],[.9,{sh:0,th:0,pt:-7,LR:{...W,a:62}}],[1.07,{sh:0,th:0,pt:-9,sp:-5,LR:{...W,a:76}}],[1.24,{sh:0,th:0,pt:-9,sp:-5,LR:{...W,a:76}}],[1.6,{sh:3,th:12,pt:8,sp:0,LR:{...W,a:36}}],[1.9,{LR:{fl:0}}],[2.24,F],[4.7,F]];
+const tr=track(K),tb=track(KB),fs=flat({...ST,LR:{...FREE(6),bz:.9}});let P0=null,Q0=null;
+go({phase:twice,follow:0,primary:'back',secondary:['side_delts','glutes'],cam:[25,8,-25],cam2:[-27,7,21],setup:{cam:[25,7,23]},vt:[0,.7,1.1],times:[0,.4,.75,1.1,1.6],fault:{red:['lower_back','shoulders'],cam:[34,6,3],phase:faultSeq([[0,1.07,1.3,0,1],[1.07,1.24,1.4,1,1],[1.24,2.24,1.1,1,0],[2.42,4.7,2.5]])},update(t,m={set:1,bad:0}){const q=1-m.set;let p=tr(t);if(m.bad>0)p=mix(p,tb(t),m.bad);if(q>0)p=setupMix(p,fs,q);body(p,{x:2.75,yaw:34});
+ const a=out.L,b=out.R,C=a.G.clone().lerp(b.G,.5);if(q>0&&P0){kbl.position.copy(P0);kbl.quaternion.copy(Q0);return}const swing=clamp(m.bad),d=V(0,-1,0).lerp(a.f.clone().add(b.f).setX(0).normalize(),.9*swing).normalize();kbl.place(C,V(1,0,0),d);if(t===0&&!q&&!m.bad){P0=kbl.position.clone();Q0=kbl.quaternion.clone()}}});
