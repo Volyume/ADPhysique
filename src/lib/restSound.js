@@ -94,6 +94,42 @@ function generateBeepBase64(freq, durationMs) {
   return out;
 }
 
+// ─── Audio mode ──────────────────────────────────────────────────────────────
+
+// Set while a demonstration's narration is on (D248), so a preload that lands
+// meanwhile keeps the music ducked.
+let narrationOn = false;
+
+function audioMode() {
+  return {
+    playsInSilentModeIOS: true,
+    staysActiveInBackground: Platform.OS === 'android',
+    shouldDuckAndroid: true,
+    // Never stop the user's music. iOS: mix with it (0 = MixWithOthers,
+    // the expo-av default, set explicitly so it cannot drift). Android
+    // has no true mixing in expo-av: 2 = DuckOthers lowers the music for
+    // the length of the pip and restores it (1 = DoNotMix would stop it).
+    // Narration ducks on both, so the words are heard over the music.
+    interruptionModeIOS: narrationOn
+      ? (ExpoAv?.InterruptionModeIOS?.DuckOthers ?? 2)
+      : (ExpoAv?.InterruptionModeIOS?.MixWithOthers ?? 0),
+    interruptionModeAndroid: ExpoAv?.InterruptionModeAndroid?.DuckOthers ?? 2,
+    playThroughEarpieceAndroid: false,
+    allowsRecordingIOS: false,
+  };
+}
+
+/**
+ * Duck other audio while narration plays (`true`), or go back to the mode the
+ * cues use (`false`). The one place the app's audio mode is set. Never throws.
+ */
+export async function setNarrationAudioMode(on) {
+  narrationOn = !!on;
+  try {
+    await Audio?.setAudioModeAsync(audioMode());
+  } catch (_) { /* the narration still plays under the mode already set */ }
+}
+
 // ─── Preload + play ──────────────────────────────────────────────────────────
 
 const BEEP_SPECS = {
@@ -134,19 +170,7 @@ async function preload() {
     // down. iOS keeps its existing foreground behaviour plus the native
     // end-of-rest alert.
     try {
-      await Audio.setAudioModeAsync({
-        playsInSilentModeIOS: true,
-        staysActiveInBackground: Platform.OS === 'android',
-        shouldDuckAndroid: true,
-        // Never stop the user's music. iOS: mix with it (0 = MixWithOthers,
-        // the expo-av default, set explicitly so it cannot drift). Android
-        // has no true mixing in expo-av: 2 = DuckOthers lowers the music for
-        // the length of the pip and restores it (1 = DoNotMix would stop it).
-        interruptionModeIOS: ExpoAv?.InterruptionModeIOS?.MixWithOthers ?? 0,
-        interruptionModeAndroid: ExpoAv?.InterruptionModeAndroid?.DuckOthers ?? 2,
-        playThroughEarpieceAndroid: false,
-        allowsRecordingIOS: false,
-      });
+      await Audio.setAudioModeAsync(audioMode());
     } catch (_) {
       // A rejected audio mode must not stop the beeps being prepared: the
       // sounds still play in the foreground under the platform default.

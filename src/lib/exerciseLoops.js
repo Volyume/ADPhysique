@@ -1,10 +1,13 @@
 /**
- * exerciseLoops: the silent demonstration loops shown in the Guide (register
- * D246). One file per exercise and theme, listed in `manifest.json` beside
- * them; the app asks for nothing the manifest does not list.
+ * exerciseLoops: the demonstrations shown in the Guide (register D246, D248).
+ * One video file per exercise and theme, listed in `manifest.json` beside
+ * them; the app asks for nothing the manifest does not list. An entry is a
+ * silent 'loop' (manifest version 1 entries have no `kind` and are loops) or a
+ * 'video' with a separate narration file and a cue file of step times. The
+ * narration is fetched only when the person turns sound on.
  *
  * Downloaded once and played from the phone's cache. Everything here degrades
- * to "no loop": no manifest, no entry, a flagged entry, no network or a custom
+ * to "no loop" (or "muted"): no manifest, no entry, a flagged entry, no network or a custom
  * exercise all answer null and nothing throws. Nothing about the person is
  * sent: the requests are plain public file reads.
  */
@@ -14,7 +17,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { CORPUS_BY_NAME } from './exerciseCorpus/index.js';
 
 // The founder publishes the loops on the `exercise-loops` branch. Any static
-// host serving the same layout (manifest.json and v1/) can be swapped in here.
+// host serving the same layout (manifest.json, v1/ and v2/) can be swapped in here.
 export const LOOPS_BASE_URL = 'https://raw.githubusercontent.com/Volyume/adphysique/exercise-loops';
 
 export const MANIFEST_TTL_MS = 12 * 60 * 60 * 1000;
@@ -52,9 +55,30 @@ const cacheDir = () => (FileSystem.cacheDirectory ? `${FileSystem.cacheDirectory
 
 const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 const validManifest = (value) => isObject(value) && Number.isFinite(value.version) && isObject(value.exercises);
-// Only a plain relative file under v1/: no scheme, query or parent step.
-const validPath = (path) => typeof path === 'string'
-  && /^v1\/[A-Za-z0-9_./-]+\.mp4$/.test(path) && !path.includes('..');
+// Only a plain relative file under v1/ or v2/, of the field's own type: no scheme, query or parent step.
+const validPath = (path, extension = 'mp4') => typeof path === 'string'
+  && new RegExp(`^v[12]/[A-Za-z0-9_./-]+\\.${extension}$`).test(path) && !path.includes('..');
+
+const STEPS = ['setup', 'execution', 'watch'];
+
+/** The cue file's step times in seconds, or null when it is not one. */
+function parseCues(value) {
+  if (!isObject(value)) return null;
+  const cues = {};
+  for (const step of STEPS) {
+    const span = value[step];
+    if (Array.isArray(span) && Number.isFinite(span[0]) && Number.isFinite(span[1]) && span[0] >= 0 && span[1] > span[0]) {
+      cues[step] = [span[0], span[1]];
+    }
+  }
+  return Object.keys(cues).length ? cues : null;
+}
+
+/** The step spoken at `seconds` into the video ('setup' | 'execution' | 'watch'), or null. A step owns its start, not its end. */
+export function stepAt(cues, seconds) {
+  if (!cues || !Number.isFinite(seconds)) return null;
+  return STEPS.find((step) => cues[step] && seconds >= cues[step][0] && seconds < cues[step][1]) || null;
+}
 
 let memo = null; // { fetchedAt, manifest }
 let manifestJob = null;
@@ -108,27 +132,44 @@ function loadManifest() {
   return manifestJob;
 }
 
-/** The theme's file path for a listed, unflagged loop; null otherwise. */
-function listedPath(manifest, slug, theme) {
+/** A listed, unflagged entry with a playable file for the theme; null otherwise. */
+function listedEntry(manifest, slug, theme) {
   const entry = manifest?.exercises[slug];
   if (!isObject(entry) || entry.review) return null;
-  const path = entry[themeKey(theme)];
-  return validPath(path) ? path : null;
+  const videoPath = entry[themeKey(theme)];
+  if (!validPath(videoPath)) return null;
+  const video = entry.kind === 'video';
+  return {
+    kind: video ? 'video' : 'loop',
+    videoPath,
+    audioPath: video && validPath(entry.audio, 'm4a') ? entry.audio : null,
+    cuesPath: video && validPath(entry.cues, 'json') ? entry.cues : null,
+    seconds: Number.isFinite(entry.seconds) && entry.seconds > 0 ? entry.seconds : null,
+  };
 }
 
-/** Where a listed loop comes from and is kept; null when there is none. */
-async function loopSource(exercise, theme) {
+/** Where one listed file comes from and is kept. */
+function fileSource(dir, manifest, prefix, path) {
+  // The version and path are in the name, so a change of either is a new file.
+  // A slug never holds "--", so the prefix matches this exercise and file only.
+  const name = `${prefix}${manifest.version}--${path.replace(/\//g, '_')}`;
+  return { url: `${LOOPS_BASE_URL}/${path}`, file: `${dir}${name}`, dir, prefix, name };
+}
+
+/** The listed entry with where its files are kept; null when there is none. */
+async function listing(exercise, theme) {
   const slug = exerciseSlug(exercise);
   const dir = cacheDir();
   if (!slug || !dir) return null;
   const manifest = await loadManifest();
-  const path = listedPath(manifest, slug, theme);
-  if (!path) return null;
-  // The version and path are in the name, so a change of either is a new file.
-  // A slug never holds "--", so the prefix matches this exercise and theme only.
-  const prefix = `${slug}--${themeKey(theme)}--`;
-  const name = `${prefix}${manifest.version}--${path.replace(/\//g, '_')}`;
-  return { url: `${LOOPS_BASE_URL}/${path}`, file: `${dir}${name}`, dir, prefix, name };
+  const entry = listedEntry(manifest, slug, theme);
+  if (!entry) return null;
+  return {
+    ...entry,
+    video: fileSource(dir, manifest, `${slug}--${themeKey(theme)}--`, entry.videoPath),
+    cues: entry.cuesPath ? fileSource(dir, manifest, `${slug}--cues--`, entry.cuesPath) : null,
+    audio: entry.audioPath ? fileSource(dir, manifest, `${slug}--audio--`, entry.audioPath) : null,
+  };
 }
 
 async function cachedFile(source) {
@@ -140,7 +181,36 @@ async function cachedFile(source) {
 /** The cached file's uri, or null. */
 export async function getCachedLoop(exercise, theme) {
   try {
-    return await cachedFile(await loopSource(exercise, theme));
+    return await cachedFile((await listing(exercise, theme))?.video);
+  } catch (_) {
+    return null;
+  }
+}
+
+/** The step times held in a cached cue file; a file that does not read as one is dropped. */
+async function readCues(source) {
+  const file = await cachedFile(source);
+  if (!file) return null;
+  try {
+    const cues = parseCues(JSON.parse(await FileSystem.readAsStringAsync(file)));
+    if (cues) return cues;
+  } catch (_) { /* dropped below */ }
+  await FileSystem.deleteAsync(file, { idempotent: true }).catch(() => {});
+  return null;
+}
+
+/**
+ * What is on the phone now for this exercise and theme:
+ * `{ kind, videoUri, audioPath, cuesPath, seconds, cues }`, or null when its
+ * video is not cached. `audioPath` is the listed path: nothing is fetched here.
+ */
+export async function getDemonstration(exercise, theme) {
+  try {
+    const found = await listing(exercise, theme);
+    const videoUri = await cachedFile(found?.video);
+    if (!videoUri) return null;
+    const { kind, audioPath, cuesPath, seconds } = found;
+    return { kind, videoUri, audioPath, cuesPath, seconds, cues: await readCues(found.cues) };
   } catch (_) {
     return null;
   }
@@ -149,9 +219,17 @@ export async function getCachedLoop(exercise, theme) {
 /** Drop a cached file that would not play, so the next open fetches it again. */
 export async function discardLoop(exercise, theme) {
   try {
-    const source = await loopSource(exercise, theme);
-    if (source) await FileSystem.deleteAsync(source.file, { idempotent: true });
+    const found = await listing(exercise, theme);
+    if (found) await FileSystem.deleteAsync(found.video.file, { idempotent: true });
   } catch (_) { /* the next open tries again */ }
+}
+
+/** The same for a narration file that would not load. */
+export async function discardNarration(exercise, theme) {
+  try {
+    const found = await listing(exercise, theme);
+    if (found?.audio) await FileSystem.deleteAsync(found.audio.file, { idempotent: true });
+  } catch (_) { /* the next press tries again */ }
 }
 
 /** Delete the files an earlier manifest left for this exercise and theme. */
@@ -190,7 +268,7 @@ async function isLoopListed(slug, theme) {
   let manifest = await storedManifest();
   if (manifest) loadManifest();
   else manifest = await loadManifest();
-  return !!listedPath(manifest, slug, theme);
+  return !!listedEntry(manifest, slug, theme);
 }
 
 /**
@@ -256,18 +334,38 @@ async function download(source) {
   return null;
 }
 
-/** The cached loop, downloading it first if need be. Resolves null when there is none. */
+/** The cached file, downloading it first if need be; one download per file at a time. */
+async function ensureFile(source) {
+  if (!source) return null;
+  const cached = await cachedFile(source);
+  if (cached) return cached;
+  if (!inFlight.has(source.file)) {
+    const job = download(source).finally(() => inFlight.delete(source.file));
+    inFlight.set(source.file, job);
+  }
+  return inFlight.get(source.file);
+}
+
+/**
+ * The cached video, downloading it first if need be, with a video's cue file
+ * beside it. Never the narration. Resolves null when there is none.
+ */
 export async function ensureLoop(exercise, theme) {
   try {
-    const source = await loopSource(exercise, theme);
-    if (!source) return null;
-    const cached = await cachedFile(source);
-    if (cached) return cached;
-    if (!inFlight.has(source.file)) {
-      const job = download(source).finally(() => inFlight.delete(source.file));
-      inFlight.set(source.file, job);
-    }
-    return await inFlight.get(source.file);
+    const found = await listing(exercise, theme);
+    if (!found) return null;
+    const uri = await ensureFile(found.video);
+    if (uri && found.cues) await ensureFile(found.cues).catch(() => null);
+    return uri;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** The narration's uri, fetched on this first ask: call it only when sound is turned on. Null when it cannot be had. */
+export async function ensureNarration(exercise, theme) {
+  try {
+    return await ensureFile((await listing(exercise, theme))?.audio);
   } catch (_) {
     return null;
   }
@@ -287,7 +385,7 @@ async function onUnmeteredNetwork() {
   }
 }
 
-/** Fetch loops one at a time on an unmetered network. False when the network or a missing manifest ruled it out. Never throws. */
+/** Fetch videos (and cue files, never narration) one at a time on an unmetered network. False when the network or a missing manifest ruled it out. Never throws. */
 export async function prefetchLoops(exercises, theme) {
   try {
     for (const exercise of exercises || []) {

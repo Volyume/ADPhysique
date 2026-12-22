@@ -10,10 +10,12 @@
  * Presentation only: every figure and handler comes from the logger through
  * workoutDetailBridge.
  */
+import { useState } from 'react';
 import { View } from 'react-native';
 import Type from '../../Type';
 import Icon from '../../Icon';
 import Press from '../../Press';
+import useTheme from '../../../hooks/useTheme';
 import ExerciseLoop from '../../exercise/ExerciseLoop';
 import { instructionsFor } from '../../../lib/exerciseInstructions';
 import { formTipFor } from '../../../lib/formTips';
@@ -22,9 +24,19 @@ import { redesignTokens as pv } from '../../../styles/theme';
 import { formatRange } from '../../../lib/displayFormat';
 import { Panel } from './parts';
 
-function Block({ label, text, first }) {
+// `current`: the narrated step (D248), marked by a thin amber leading rule drawn in the panel's padding, so nothing moves.
+function Block({ label, text, first, current = false }) {
+  const t = useTheme();
   return (
     <View style={{ marginTop: first ? 0 : pv.space.lg }}>
+      {current ? (
+        <View
+          testID="volyume-guide-current-step"
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          style={{ position: 'absolute', left: -pv.space.sm, top: 0, bottom: 0, width: 2, backgroundColor: t.colors.marker }}
+        />
+      ) : null}
       <Type role="labelStrong">{label}</Type>
       <Type role="body" tone="muted" style={{ marginTop: 2 }}>{text}</Type>
     </View>
@@ -92,6 +104,7 @@ export default function GuideBody({
   children = null,
 }) {
   const instructions = instructionsFor(exercise);
+  const [step, setStep] = useState(null);
   const routineNotes = routineExercise?.notes || null;
   const prescription = routineExercise?.recommendedSets
     ? `${adjustedSetCount || routineExercise.recommendedSets} sets · ${formatRange(routineExercise.recommendedRepsMin, routineExercise.recommendedRepsMax)} reps`
@@ -139,8 +152,8 @@ export default function GuideBody({
         <Explainer title={prescriptionReason.title} reason={prescriptionReason.reason} signal={prescriptionReason.signal} />
       ) : null}
 
-      {/* D246: the silent demonstration loop, above the words that guide it. Draws nothing when there is none. */}
-      <ExerciseLoop exercise={exercise} style={{ marginBottom: pv.space.md }} />
+      {/* D246/D248: the demonstration, above the words that guide it. Draws nothing when there is none. */}
+      <ExerciseLoop exercise={exercise} style={{ marginBottom: pv.space.md }} onStep={setStep} />
 
       {/* D151: structured instructions from the corpus (Setup / Execution / Watch); a routine's own note renders above them. */}
       {/* Design pass round 2 (2026-12-19): the instructions are one panel (16 in), as Exercise detail's "How to do
@@ -149,9 +162,9 @@ export default function GuideBody({
       {routineNotes ? <Block first label="Plan note" text={routineNotes} /> : null}
       {instructions ? (
         <>
-          <Block first={!routineNotes} label="Setup" text={instructions.setup} />
-          <Block label="Execution" text={instructions.execution} />
-          {instructions.watch ? <Block label="Watch" text={instructions.watch} /> : null}
+          <Block first={!routineNotes} label="Setup" text={instructions.setup} current={step === 'setup'} />
+          <Block label="Execution" text={instructions.execution} current={step === 'execution'} />
+          {instructions.watch ? <Block label="Watch" text={instructions.watch} current={step === 'watch'} /> : null}
         </>
       ) : (
         <HowTo first={!routineNotes} exercise={exercise} />

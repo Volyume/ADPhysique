@@ -2,6 +2,9 @@
  * LOC-1083 (LOC-855 round 2f): the pass 5 render minors X1, X2, X3 and M7 (M1 is pinned in Toast.slot.test.js).
  * Each case is written to fail on dd306f4b3.
  *
+ * D248 (last block): the demonstration's sound control. Muted on mount, the narration asked for only on a press,
+ * and the audio mode given back when sound ends.
+ *
  *   X1  the logger's subtitle reads "Back · Barbell · 3 × 6–10 reps", the muscle and equipment from the ONE producer
  *       the exercise detail's header also uses (lib/exerciseDisplay exerciseMetaLine), not a second formatter;
  *   X2  Guide's prescription is a plain line, not a panel with a check glyph;
@@ -14,6 +17,39 @@ import { create, act } from 'react-test-renderer';
 import { StyleSheet } from 'react-native';
 
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
+
+const mockMode = jest.fn(async () => {});
+const mockSound = {
+  setStatusAsync: jest.fn(async () => {}),
+  getStatusAsync: jest.fn(async () => ({ isLoaded: true, positionMillis: 0, durationMillis: 26000 })),
+  unloadAsync: jest.fn(async () => {}),
+};
+const mockCreate = jest.fn(async () => ({ sound: mockSound }));
+const mockVideoSeek = jest.fn(async () => {});
+
+jest.mock('expo-av', () => {
+  const React = require('react');
+  return {
+    Video: React.forwardRef((props, ref) => {
+      React.useImperativeHandle(ref, () => ({ setStatusAsync: mockVideoSeek }));
+      return React.createElement('Video', props);
+    }),
+    ResizeMode: { COVER: 'cover' },
+    Audio: { setAudioModeAsync: (m) => mockMode(m), Sound: { createAsync: (...a) => mockCreate(...a) } },
+    InterruptionModeIOS: { MixWithOthers: 0, DuckOthers: 2 },
+    InterruptionModeAndroid: { DuckOthers: 2 },
+  };
+});
+jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
+jest.mock('../../lib/exerciseLoops', () => ({
+  ...jest.requireActual('../../lib/exerciseLoops'),
+  getDemonstration: jest.fn(async () => ({
+    kind: 'video', videoUri: '/c/a.mp4', audioPath: 'v2/a.m4a', cuesPath: 'v2/a.json', seconds: 26.6,
+    cues: { setup: [0, 4.83], execution: [4.83, 15.03] },
+  })),
+  ensureNarration: jest.fn(async () => '/c/a.m4a'),
+}));
+
 jest.mock('../../hooks/useTheme', () => ({
   __esModule: true,
   default: () => require('../../styles/theme').resolveTheme({ redesign: true, theme: 'light' }),
@@ -23,6 +59,8 @@ import { exerciseMetaLine } from '../../lib/exerciseDisplay';
 import GuideBody from '../workout/exerciseDetail/GuideBody';
 import { SetCell } from '../workout/exerciseDetail/parts';
 import SearchBar from '../SearchBar';
+import ExerciseLoop from '../exercise/ExerciseLoop';
+import { ensureNarration } from '../../lib/exerciseLoops';
 
 const read = (rel) => fs.readFileSync(path.resolve(__dirname, '..', '..', rel), 'utf8');
 const textOf = (n) => (n == null ? '' : typeof n === 'string' ? n : Array.isArray(n) ? n.map(textOf).join('') : textOf(n.children));
@@ -102,5 +140,54 @@ describe('M7: the SearchBar field is one line, left-aligned', () => {
   test('the paper-render harness draws a single-line input as one clipped line (never a wrapping block)', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../../scripts/paper-render/treeToHtml.js'), 'utf8');
     expect(src).toMatch(/node\.props\.multiline \? \{\} : \{ 'white-space': 'nowrap'/);
+  });
+});
+
+const { CORPUS_BY_NAME } = require('../../lib/exerciseCorpus/index.js');
+
+const EXERCISE = { name: [...CORPUS_BY_NAME.keys()][0] };
+const flush = () => act(async () => { for (let i = 0; i < 20; i += 1) await Promise.resolve(); });
+const control = (tree, label) => tree.root.findAll((n) => n.props.accessibilityLabel === label && n.props.onPress)[0];
+
+describe('D248: narration on the demonstration above the Guide text', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  test('stays off and out of the audio session until pressed; unmounting restores the mode', async () => {
+    const onStep = jest.fn();
+    let tree;
+    await act(async () => { tree = create(<ExerciseLoop exercise={EXERCISE} onStep={onStep} />); });
+    await flush();
+    const player = tree.root.findByType('Video');
+    await act(async () => { player.props.onPlaybackStatusUpdate({ isLoaded: true, positionMillis: 5000 }); });
+    expect(onStep).toHaveBeenLastCalledWith('execution');
+    expect(player.props.isMuted).toBe(true);
+    expect(ensureNarration).not.toHaveBeenCalled();
+    expect(mockMode).not.toHaveBeenCalled();
+
+    await act(async () => { control(tree, 'Turn narration on').props.onPress(); });
+    await flush();
+    expect(ensureNarration).toHaveBeenCalledTimes(1);
+    expect(mockMode).toHaveBeenLastCalledWith(expect.objectContaining({ interruptionModeIOS: 2 }));
+    expect(mockVideoSeek).toHaveBeenCalledWith({ positionMillis: 0 });
+    expect(mockSound.setStatusAsync).toHaveBeenLastCalledWith({ positionMillis: 0, shouldPlay: true });
+    expect(control(tree, 'Turn narration off')).toBeTruthy();
+
+    await act(async () => { tree.unmount(); });
+    await flush();
+    expect(mockSound.unloadAsync).toHaveBeenCalled();
+    expect(mockMode).toHaveBeenLastCalledWith(expect.objectContaining({ interruptionModeIOS: 0 }));
+    expect(onStep).toHaveBeenLastCalledWith(null);
+  });
+
+  test('a narration that will not load leaves the card muted', async () => {
+    ensureNarration.mockResolvedValueOnce(null);
+    let tree;
+    await act(async () => { tree = create(<ExerciseLoop exercise={EXERCISE} />); });
+    await flush();
+    await act(async () => { control(tree, 'Turn narration on').props.onPress(); });
+    await flush();
+    expect(control(tree, 'Turn narration on')).toBeTruthy();
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockMode).not.toHaveBeenCalled();
   });
 });
