@@ -13,7 +13,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import EmptyState from '../components/community/QuietEmpty';
 import Icon from '../components/Icon';
@@ -26,6 +26,7 @@ import PersonRow from '../components/community/PersonRow';
 import Band from '../components/community/Band';
 import Button from '../components/Button';
 import MenuSheet from '../components/community/MenuSheet';
+import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
 import { spacing } from '../styles/theme';
@@ -49,23 +50,35 @@ const REFUSALS = {
 
 /** One member: the shared roster row (D221 V3) with the role as its second
  * line and the admin's one action at the trailing edge. */
-function MemberRow({ t, row, myRole, onOpenMenu, onApprove, busy }) {
+function MemberRow({ t, row, myRole, onOpenMenu, onApprove, onDecline, busy }) {
   const card = row.card;
   const name = card.display_name || card.handle || 'Athlete';
   const isRequest = row.state === 'requested';
   const caption = isRequest ? 'Requested to join' : (ROLE_LABEL[row.role] ?? 'Member');
   let trailing = null;
   if (isRequest) {
+    // The pair the Activity screen uses for a follow request.
     trailing = (
-      <Button
-        variant="primary"
-        size="sm"
-        fullWidth={false}
-        title="Approve"
-        loading={busy}
-        onPress={() => onApprove(card.user_id)}
-        accessibilityLabel={`Approve ${name}`}
-      />
+      <View style={styles.requestActions}>
+        <Button
+          variant="primary"
+          size="sm"
+          fullWidth={false}
+          title="Approve"
+          loading={busy}
+          onPress={() => onApprove(card.user_id)}
+          accessibilityLabel={`Approve ${name}`}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          fullWidth={false}
+          title="Decline"
+          disabled={busy}
+          onPress={() => onDecline(card.user_id)}
+          accessibilityLabel={`Decline ${name}`}
+        />
+      </View>
     );
   } else if (myRole === 'admin') {
     trailing = (
@@ -146,6 +159,37 @@ export default function CommunityGroupMembersScreen({ route }) {
     }
   }
 
+  // `community_group_remove` deletes a 'requested' row too, and only counts
+  // down for a member, so a decline needs no function of its own.
+  async function decline(userId) {
+    setBusyId(userId);
+    try {
+      await removeGroupMember(groupId, userId);
+      setRows((prev) => prev.filter((r) => r.card.user_id !== userId));
+      toast.show('Request declined.');
+    } catch (e) {
+      toast.show(REFUSALS[e?.code] ?? 'Could not decline that request just now.', { variant: 'error' });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const nameOf = (card) => card.display_name || card.handle || 'this person';
+
+  function confirmRemove(card) {
+    appAlert('Remove from group?', `${nameOf(card)} will no longer be in this group.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => remove(card.user_id) },
+    ]);
+  }
+
+  function confirmMakeAdmin(card) {
+    appAlert('Make them an admin?', `${nameOf(card)} will be able to approve requests, remove members and close the group.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Make admin', onPress: () => makeAdmin(card.user_id) },
+    ]);
+  }
+
   async function remove(userId) {
     try {
       await removeGroupMember(groupId, userId);
@@ -170,13 +214,13 @@ export default function CommunityGroupMembersScreen({ route }) {
     ...(menuRow.role !== 'admin' ? [{
       icon: 'ribbon-outline',
       label: 'Make admin',
-      onPress: () => { setMenuRow(null); makeAdmin(menuRow.card.user_id); },
+      onPress: () => { setMenuRow(null); confirmMakeAdmin(menuRow.card); },
     }] : []),
     {
       icon: 'person-remove-outline',
       label: 'Remove from group',
       tone: 'destructive',
-      onPress: () => { setMenuRow(null); remove(menuRow.card.user_id); },
+      onPress: () => { setMenuRow(null); confirmRemove(menuRow.card); },
     },
   ] : [];
 
@@ -214,6 +258,7 @@ export default function CommunityGroupMembersScreen({ route }) {
             myRole={myRole}
             onOpenMenu={setMenuRow}
             onApprove={approve}
+            onDecline={decline}
             busy={busyId === item.card.user_id}
           />
         )}
@@ -249,6 +294,7 @@ export default function CommunityGroupMembersScreen({ route }) {
 
 const styles = StyleSheet.create({
   footer: { paddingVertical: spacing.lg },
+  requestActions: { flexDirection: 'row', gap: spacing.sm },
   action: {
     width: touchTarget.minimum, height: touchTarget.minimum, alignItems: 'center', justifyContent: 'center',
     marginRight: -spacing.sm,

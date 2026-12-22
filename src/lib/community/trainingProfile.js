@@ -197,6 +197,9 @@ export function defaultFeedScope({ joined, followingCount, gymId }) {
   return gymId ? 'gym' : 'everyone';
 }
 
+/** What is true on a phone where automatic posting was never confirmed. */
+export const NO_AUTO_POST_SENTENCE = 'Finished workouts are not posted on their own. You post them yourself and choose who sees each one.';
+
 /**
  * L5 (D221 spec 2.6): one truthful sentence naming the real audience of
  * "Share what I did", used by the sharing row, the Privacy row and the
@@ -207,8 +210,11 @@ export function defaultFeedScope({ joined, followingCount, gymId }) {
  * @param {string} [audience] one of SESSIONS_AUDIENCE_VALUES
  * @returns {string}
  */
-export function sessionsSharingSentence(on, audience = DEFAULT_SESSIONS_AUDIENCE) {
+export function sessionsSharingSentence(on, audience = DEFAULT_SESSIONS_AUDIENCE, { automatic = true } = {}) {
   if (!on) return 'Off: only you see your sessions.';
+  // Founder order 2026-10-17 removed the first-post pop-up, so a phone that
+  // never confirmed posts nothing on its own (ambient.js). Say exactly that.
+  if (!automatic) return NO_AUTO_POST_SENTENCE;
   if (audience === 'followers') return 'Your sessions are shared with people who follow you.';
   if (audience === 'groups') return 'Your sessions are shared with your groups.';
   return 'Your sessions are shared with everyone on Community unless you change it.';

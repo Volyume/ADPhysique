@@ -42,7 +42,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, StyleSheet, RefreshControl, Pressable, Share,
+  ActivityIndicator,  View, StyleSheet, RefreshControl, Pressable, Share,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -82,7 +82,7 @@ import { colors, spacing, circle } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import ProgressStrip from '../components/community/ProgressStrip';
 import {
-  getProfile, listFollows, profileUrl, reactToPost, unblockUser, relationships, connectionState,
+  getProfile, listFollows, loadProfilePosts, profileUrl, reactToPost, unblockUser, relationships, connectionState,
   readShareSettings, loadConsistency,
 } from '../lib/community';
 
@@ -136,6 +136,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
   const [reportOpen, setReportOpen] = useState(false);
   const [followsKind, setFollowsKind] = useState(null);
   const [follows, setFollows] = useState([]);
+  const [followsCursor, setFollowsCursor] = useState(null);
   const [error, setError] = useState(null);
   const [blockedCard, setBlockedCard] = useState(null);
   const [connectOpen, setConnectOpen] = useState(false);
@@ -180,10 +181,16 @@ export default function CommunityProfileScreen({ navigation, route }) {
     return () => { alive = false; };
   }, [isMe, card?.user_id]);
 
+  const endOfPostsRef = useRef(false);
+  const pagingPostsRef = useRef(false);
+  const [pagingPosts, setPagingPosts] = useState(false);
+
   const load = useCallback(async (opts = {}) => {
     if (!opts.quiet) setLoading(true);
     try {
       const out = await getProfile({ handle, userId });
+      // A reload starts again from the newest page.
+      endOfPostsRef.current = false;
       setData(out);
       setError(null);
       setBlockedCard(null);
@@ -223,13 +230,47 @@ export default function CommunityProfileScreen({ navigation, route }) {
     if (!card?.user_id || !viewable) return;
     setFollowsKind(kind);
     setFollows([]);
+    setFollowsCursor(null);
     try {
       const page = await listFollows(card.user_id, kind, { limit: 30 });
       setFollows(page.people);
+      setFollowsCursor(page.people.length >= 30 ? page.cursor : null);
     } catch (_e) {
       setFollows([]);
     }
   }, [card, viewable]);
+
+  async function moreFollows() {
+    try {
+      const page = await listFollows(card.user_id, followsKind, { cursor: followsCursor, limit: 30 });
+      setFollows((prev) => [...prev, ...page.people]);
+      setFollowsCursor(page.people.length >= 30 ? page.cursor : null);
+    } catch (_e) {
+      toast.show('Could not load more just now.', { variant: 'error' });
+    }
+  }
+
+  // The first page holds 20; a full one may have older posts behind it.
+  async function morePosts() {
+    const rows = data?.posts ?? [];
+    if (pagingPostsRef.current || endOfPostsRef.current || rows.length < 20 || !card?.user_id) return;
+    const oldest = normalisePostRow(rows[rows.length - 1], card)?.post?.id;
+    if (!oldest) return;
+    pagingPostsRef.current = true;
+    setPagingPosts(true);
+    try {
+      const older = await loadProfilePosts(card.user_id, oldest);
+      if (older.length < 20) endOfPostsRef.current = true;
+      if (older.length) setData((prev) => (prev ? { ...prev, posts: [...(prev.posts ?? []), ...older] } : prev));
+    } catch (_e) {
+      // Offline, or a server without migrate_209: what is shown stays, and a
+      // pull to refresh allows another try.
+      endOfPostsRef.current = true;
+    } finally {
+      pagingPostsRef.current = false;
+      setPagingPosts(false);
+    }
+  }
 
   // The heart is `PostRow`'s (optimistic, reverts with a calm toast); this
   // keeps the page's own copy of the count in step once the call landed.
@@ -627,7 +668,10 @@ export default function CommunityProfileScreen({ navigation, route }) {
         ListEmptyComponent={empty}
         contentContainerStyle={[styles.list, { paddingHorizontal: side }]}
         onEndReachedThreshold={0.4}
-        onEndReached={() => { /* the profile read returns the latest 20; there is no deeper page */ }}
+        onEndReached={morePosts}
+        ListFooterComponent={pagingPosts ? (
+          <ActivityIndicator color={t.colors.primary} style={styles.footer} />
+        ) : null}
         refreshControl={(
           <RefreshControl
             refreshing={refreshing}
@@ -666,6 +710,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
       />
 
       <BottomSheet
+        scroll
         visible={!!followsKind}
         onClose={() => setFollowsKind(null)}
         accessibilityLabel={followsKind === 'following' ? 'Following' : 'Followers'}
@@ -702,6 +747,16 @@ export default function CommunityProfileScreen({ navigation, route }) {
               actionAccessibilityLabel="Find people to follow"
             />
           )}
+          {followsCursor && follows.length ? (
+            <Button
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              title="Show more"
+              onPress={moreFollows}
+              accessibilityLabel={followsKind === 'following' ? 'Show more people followed' : 'Show more followers'}
+            />
+          ) : null}
         </View>
       </BottomSheet>
     </SafeAreaView>
@@ -711,6 +766,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   list: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
+  footer: { paddingVertical: spacing.lg },
   // One app (founder verdict 2026-10-08): a post is a Card, spacing.md apart.
   postCard: { marginBottom: spacing.lg },
   // The Band around it is the one side gutter (`t.screenPadding`, the page token); no padding of its own here (LOC-975, D12).

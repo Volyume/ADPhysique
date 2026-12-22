@@ -63,7 +63,7 @@ export {
   ME_CACHE_PREFIX, meCacheKey, currentUserId, emptyMe, readCachedMe,
   clearCachedMe, loadMe, refreshMe, hasProfile, hasUnseen, hasUnreadMessages,
   upsertProfile, acceptRules,
-  checkHandle, suggestHandle, ensureBodyProfilePushed, rulesTextBehindServer, leaveCommunity, getProfile, follow, unfollow,
+  checkHandle, suggestHandle, ensureBodyProfilePushed, rulesTextBehindServer, leaveCommunity, getProfile, loadProfilePosts, follow, unfollow,
   respondToFollow, removeFollower, listFollows, listFollowers,
   setShowGym, setShowPlace, blockUser, unblockUser,
   muteUser, unmuteUser, relationships, setPlace,

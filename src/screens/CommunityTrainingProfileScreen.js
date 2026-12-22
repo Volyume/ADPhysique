@@ -48,6 +48,7 @@ import {
   SESSIONS_AUDIENCE_VALUES, SESSIONS_AUDIENCE_LABELS, sessionsSharingSentence,
   setPartner, listMyGroups,
 } from '../lib/community';
+import { readFirstPostConfirmed } from '../lib/community/firstPost';
 import { saveBandToggle } from '../lib/community/bandShare';
 import { saveShareSessions, SHARE_OFF_TITLE, SHARE_OFF_BODY } from '../lib/community/shareSessions';
 import { plural } from '../lib/displayFormat';
@@ -102,9 +103,11 @@ export function bandRows(bands, me) {
       key: 'share_sessions',
       label: 'Share what I did',
       value: '',
-      empty: "Turns each finished workout into a post for the audience you choose, automatically, with nothing to post yourself. Turn it off any time and remove what you've already shared.",
+      // The Join step reads these two, and a new member has confirmed nothing, so
+      // nothing posts on its own for them (D228; no pop-up since 2026-10-17).
+      empty: "Finished workouts are not posted on their own. You post a session yourself, from Write a post or the share screen, and choose who sees it.",
       // Design round 5 (V5-008): the Join step shows this short line under the switch and the full sentence behind its info.
-      short: 'Posts each finished workout for the audience you choose.',
+      short: 'Sessions are posted when you choose to post them.',
     },
   ];
 }
@@ -123,6 +126,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
 
   const [bands, setBands] = useState(null);
   const [share, setShare] = useState(TP_DEFAULT_SHARE);
+  const [autoPosts, setAutoPosts] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -143,10 +147,12 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
     if (!uid) return;
     setLoading(true);
     try {
-      const [derived, settings] = await Promise.all([
+      const [derived, settings, confirmed] = await Promise.all([
         loadTrainingProfile(uid),
         readShareSettings(uid),
+        readFirstPostConfirmed(uid),
       ]);
+      setAutoPosts(confirmed);
       setBands(derived);
       setShare(settings);
     } catch (_e) {
@@ -354,7 +360,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
                       <SwitchRow
                         title={row.label}
                         subtitle={isShareSessions
-                          ? sessionsSharingSentence(!!share.share_sessions, share.sessions_audience)
+                          ? sessionsSharingSentence(!!share.share_sessions, share.sessions_audience, { automatic: autoPosts })
                           : (row.value || row.empty || NOT_ENOUGH_LINE)}
                         value={!!share[row.key]}
                         onValueChange={(next) => (isShareSessions ? toggleShareSessions(next) : toggleBand(row.key, next))}

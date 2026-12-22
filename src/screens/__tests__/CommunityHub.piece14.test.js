@@ -214,6 +214,8 @@ describe('F-341: one join door, notices in one place', () => {
   });
 
   test('a member\'s three notices are attention lines in one block above the feed controls, with text actions', async () => {
+    // The receipt is about automatic posts, so this phone has confirmed them.
+    await AsyncStorage.setItem('@volyume_community_first_post_confirmed_u1', '1');
     asMember({ rules_version: 3, accepted_rules_version: 2 });
     myStatus.mockResolvedValue({ status: 'restricted', reason_class: null, since: null });
     const view = await render();

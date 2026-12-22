@@ -115,7 +115,7 @@ describe('L5: one truthful audience sentence', () => {
   });
   test('the three surfaces say it, and "Off by default." is gone from the row', () => {
     const tp = read('screens/CommunityTrainingProfileScreen.js');
-    expect(tp).toContain('sessionsSharingSentence(!!share.share_sessions, share.sessions_audience)');
+    expect(tp).toContain('sessionsSharingSentence(!!share.share_sessions, share.sessions_audience, { automatic: autoPosts })');
     expect(tp).not.toContain('Off by default.');
     const receipt = read('components/community/PrivacyReceipt.js');
     expect(receipt).toContain('shared with everyone on Community unless you change it');

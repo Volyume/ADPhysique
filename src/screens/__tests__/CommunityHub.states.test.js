@@ -755,7 +755,7 @@ describe('You', () => {
     const myProfile = findByLabel(view, 'My profile. @rowan_lifts. Trained mon, wed. 3 sessions');
     expect(myProfile).toBeTruthy();
     expect(view.text).toContain('Sessions this week');
-    for (const label of ['My profile', 'Followers and connections', 'Community privacy', 'Training profile', 'Community rules']) {
+    for (const label of ['My profile', 'Followers', 'Connections', 'Community privacy', 'Training profile', 'Community rules']) {
       expect(view.text).toContain(label);
     }
     await press(view, 'Community privacy');
@@ -797,7 +797,7 @@ describe('You', () => {
     const host = (label) => view.tree.root.findAll(
       (n) => typeof n.type === 'string' && n.props?.accessibilityLabel === label,
     )[0];
-    const followers = host('Followers and connections');
+    const followers = host('Followers');
     expect(followers).toBeTruthy();
     // Walk up to the band that holds all four account rows.
     let band = followers;
@@ -807,7 +807,7 @@ describe('You', () => {
     expect(mine).toHaveLength(0);
     // And it is the FIRST thing on You, above the account rows.
     expect(view.text.indexOf('My profile')).toBeGreaterThan(-1);
-    expect(view.text.indexOf('My profile')).toBeLessThan(view.text.indexOf('Followers and connections'));
+    expect(view.text.indexOf('My profile')).toBeLessThan(view.text.indexOf('Followers'));
   });
 
   test('calm mode or an open ED flag: no week line, no day dots and no ProgressStrip, My profile and the rest of You stay', async () => {

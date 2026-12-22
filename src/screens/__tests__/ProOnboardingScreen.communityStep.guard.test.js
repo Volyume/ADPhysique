@@ -296,11 +296,11 @@ describe('copy', () => {
     expect(STEP5).toContain('Only the gym you choose. Never your location.');
   });
 
-  // Founder order 2026-09-22: "Share what I did" is on by default, so the
-  // step states, in plain words and before its Join button, what that
-  // shares and where it is switched off.
-  test('the step says finished sessions are shared with the people who follow you, and where to switch it off', () => {
-    const line = STEP5.indexOf('Every session you finish is shared with the people who follow you in Community: exercises, sets, the total lifted and any PRs. Turn it off any time from your Training profile.');
+  // Founder order 2026-09-22: the step states, in plain words and before its
+  // Join button, what happens to finished sessions. Since 2026-10-17 (no
+  // pop-up) a new member's sessions are never posted on their own.
+  test('the step says finished sessions are not posted on their own', () => {
+    const line = STEP5.indexOf('Finished workouts are not posted on their own. When you post a session yourself, it can show exercises, sets, the total lifted and any PRs, and you choose who sees it.');
     expect(line).toBeGreaterThan(STEP5.indexOf('<PrivacyReceipt />'));
     expect(line).toBeLessThan(STEP5.indexOf('title="Join Community"'));
   });

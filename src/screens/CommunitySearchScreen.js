@@ -238,7 +238,7 @@ export default function CommunitySearchScreen({ navigation, route }) {
             refreshing={refreshing}
             onRefresh={async () => {
               setRefreshing(true);
-              try { await run(query); } finally { setRefreshing(false); }
+              try { await run(query, mode); } finally { setRefreshing(false); }
             }}
             tintColor={t.colors.textMuted}
             colors={[t.colors.primary]}

@@ -14,7 +14,9 @@ are paying. Every change affects them. Work accordingly.
 > "run against production" per batch (`supabase/README`); from 2026-12-22 the
 > founder's standing "you can run migrations as needed" also covers a
 > migration the work in hand needs; applied through
-> `migrate_208` (**208** applied 2026-12-22 13:46 UTC: food refs carry their
+> `migrate_209` (**209** applied 2026-12-22: a group's creator link may be
+> empty, so a group creator can delete their account or leave Community; a
+> creator-less group stays reportable; a profile's older posts page) (**208** applied 2026-12-22 13:46 UTC: food refs carry their
 > install-independent source, so recipes, diary names and favourites resolve
 > on a second phone; FOOD_REF_SOURCE_PUSH on) (**202, 205, 206 and 207** applied 2026-12-19 05:03 UTC under the
 > founder's "run against production" naming 202 205 206 207, apply-named-sql run
@@ -108,7 +110,7 @@ is absolute — all user data stays in Dublin (one founder exception,
 Resend, which sends from Ireland and keeps its records in the United States
 under the standard contract clauses; the privacy policy says so). Components NEVER query Supabase
 directly; everything flows through the sync layer. Cloud schema lives in
-`supabase/migrate_NNN_*.sql` (highest `migrate_208`, applied through 208, 049 HELD; migrations are canonical,
+`supabase/migrate_NNN_*.sql` (highest `migrate_209`, applied through 209, 049 HELD; migrations are canonical,
 `schema.sql`/`setup_complete.sql` are stale snapshots).
 
 **Sync layer.** Registry-driven engine in `src/lib/sync/` (`registry.js`,

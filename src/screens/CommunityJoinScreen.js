@@ -176,7 +176,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
   // Discipline picker (communities revamp 2026-09-10, blueprint section 3,
   // 9's Join step): optional, up to three, self-chosen, never a blocker
   // on creating the profile -- the same "optional, capped" pattern the
-  // training styles picker on Edit profile already uses.
+  // "What you train for" picker on Edit profile uses.
   const [disciplineKeys, setDisciplineKeys] = useState([]);
   function toggleDiscipline(key) {
     setDisciplineKeys((prev) => {

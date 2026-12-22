@@ -87,6 +87,7 @@ import {
 } from '../../lib/community';
 import useCommunityMe from '../../hooks/useCommunityMe';
 import { joinReceiptSeenKey } from '../../lib/community/joinReceipt';
+import { firstPostConfirmedKey } from '../../lib/community/firstPost';
 import CommunityHubScreen, { _resetHostCacheForTests } from '../CommunityHubScreen';
 
 const KEY = joinReceiptSeenKey('u1');
@@ -167,6 +168,8 @@ beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
   AsyncStorage.getItem.mockImplementation((k) => Promise.resolve(require('@react-native-async-storage/async-storage').__store.get(k) ?? null));
+  // The receipt is about automatic posts, so it needs a phone that confirmed them.
+  await AsyncStorage.setItem(firstPostConfirmedKey('u1'), '1');
   _resetHostCacheForTests();
   loadHub.mockResolvedValue({
     segment: 'following', posts: [], people: [], dimensions: [], cursor: null, fromCache: false, error: null,
@@ -177,6 +180,13 @@ beforeEach(async () => {
 });
 
 describe('the receipt shows once, with the real audience', () => {
+  test('a phone that never confirmed posts nothing, so nothing says it does, and it stays unseen', async () => {
+    await AsyncStorage.removeItem(firstPostConfirmedKey('u1'));
+    const view = await render();
+    expect(view.text).not.toContain(TITLE);
+    expect(await AsyncStorage.getItem(KEY)).toBeFalsy();
+  });
+
   test('everyone: the title, the real sentence, the change link and a dismiss', async () => {
     const view = await render();
     expect(view.text).toContain(TITLE);

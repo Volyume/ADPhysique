@@ -63,7 +63,7 @@ describe('item 31 Community defaults', () => {
     expect(DEFAULT_SESSIONS_AUDIENCE).toBe('everyone');
     expect(read('lib/community/onboardingJoin.js')).toContain('sessions_audience: JOIN_DEFAULT_SESSIONS_AUDIENCE');
     expect(read('screens/CommunityJoinScreen.js')).toContain('sessions_audience: JOIN_DEFAULT_SESSIONS_AUDIENCE');
-    expect(read('screens/ProOnboardingScreen.js')).toContain('shared with the people who follow you in Community');
+    expect(read('screens/ProOnboardingScreen.js')).toContain('Finished workouts are not posted on their own.');
   });
 });
 

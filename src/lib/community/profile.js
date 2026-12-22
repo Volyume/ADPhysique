@@ -396,6 +396,15 @@ export async function getProfile({ handle = null, userId = null } = {}) {
 }
 
 /**
+ * A profile's posts older than `beforeId`, 20 at a time (migrate_209
+ * `community_profile_posts`; `community_get_profile` carries the first 20).
+ */
+export async function loadProfilePosts(userId, beforeId) {
+  const data = await callCommunity('community_profile_posts', { _uid: userId, _before_id: beforeId });
+  return Array.isArray(data?.posts) ? data.posts : [];
+}
+
+/**
  * Follow, or ask to: a followers-only profile answers with a request
  * instead of an immediate follow (SD-05). `community_follow` reports
  * which one happened in its own `state` ('accepted'/'requested'), so the

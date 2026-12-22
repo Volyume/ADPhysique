@@ -49,6 +49,7 @@ import {
   getPost, reactToPost, deletePost, listComments, addComment, deleteComment,
   notifyCommunityEvent, hasProfile, connectionState,
 } from '../lib/community';
+import { storyUrl, shareCommunityMessage } from '../lib/community/links';
 import { restrictionLine } from '../lib/community/restriction';
 
 export const POST_OPEN_OFFLINE_LINE = 'Volyume could not open this post. Check your connection and try again.';
@@ -249,6 +250,13 @@ export default function CommunityPostScreen({ navigation, route }) {
     ]);
   }
 
+  // The web page (public/s) shows a post only when the post is for everyone
+  // and its author's profile is public and adult (community-public checks all
+  // three again), so the link is offered only then.
+  const postUrl = post?.visibility === 'public' && author?.visibility === 'public'
+    ? storyUrl(post.id)
+    : null;
+
   const openAuthor = author?.user_id
     ? () => navigateCommunity(navigation, 'CommunityProfile', { userId: author.user_id, handle: author.handle })
     : undefined;
@@ -268,6 +276,13 @@ export default function CommunityPostScreen({ navigation, route }) {
           onRespected={respected}
           onOpenPerson={openAuthor ? () => openAuthor() : undefined}
         />
+        {mine && postUrl ? (
+          <EntryRow
+            icon="share-outline"
+            title="Share this post"
+            onPress={() => shareCommunityMessage(postUrl)}
+          />
+        ) : null}
         {canMessage ? (
           <EntryRow
             icon="chatbubble-outline"
@@ -401,6 +416,7 @@ export default function CommunityPostScreen({ navigation, route }) {
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
         card={author}
+        postUrl={postUrl}
         onChanged={(relationship) => {
           setData((prev) => (prev?.author ? { ...prev, author: { ...prev.author, relationship } } : prev));
           // A blocked author's post is no longer visible to this person, so

@@ -96,6 +96,7 @@ import { countLine, inboxMarks } from '../lib/community/hubDisplay';
 // D228 item 1 (option C): the one-time receipt's seen-flag. A direct import,
 // beside the barrel, because the module is new in this lane.
 import { readJoinReceiptSeen, markJoinReceiptSeen } from '../lib/community/joinReceipt';
+import { readFirstPostConfirmed } from '../lib/community/firstPost';
 import { todayLocalKey } from '../lib/dayKey';
 import { composeAudienceLine, composeDefaultVisibility } from './CommunityComposeScreen';
 import useScreenReady from '../lib/telemetry/useScreenReady';
@@ -477,6 +478,9 @@ export default function CommunityHubScreen({ navigation, route }) {
       const { allowed } = await sessionShareGateState(uid, share.share_sessions);
       if (!allowed || share.read_failed) { settle(null); return; }
       if (await readJoinReceiptSeen(uid)) { settle(null); return; }
+      // The receipt says sessions post. On a phone that never confirmed, none
+      // do (no pop-up since 2026-10-17), so it is not shown and stays unseen.
+      if (!(await readFirstPostConfirmed(uid))) { settle(null); return; }
       settle({ sentence: sessionsSharingSentence(share.share_sessions, share.sessions_audience) });
     } catch (_e) {
       settle(null);
@@ -1358,8 +1362,12 @@ export default function CommunityHubScreen({ navigation, route }) {
       <Band panel>
         <EntryRow
           first
-          title="Followers and connections"
+          title="Followers"
           onPress={() => navigation.navigate('CommunityFollowers')}
+        />
+        <EntryRow
+          title="Connections"
+          onPress={() => navigation.navigate('CommunityConnections')}
         />
         <EntryRow
           title="Community privacy"

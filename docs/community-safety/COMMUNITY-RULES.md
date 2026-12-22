@@ -49,7 +49,7 @@ best when it stays about training. Here is what that means in practice.
 ## What stays private
 
 Community only ever shows what you choose to put there: a handle, a
-display name, a bio, up to three training styles, a goal, a training
+display name, a bio, up to three things you train for, a goal, a training
 setting, and (if you want) an area or gym label. Training-story posts show
 what you post and nothing more.
 
@@ -155,7 +155,7 @@ export const COMMUNITY_RULES_TEXT = {
     heading: 'What stays private',
     intro:
       'Community only ever shows what you choose to put there: a handle, ' +
-      'a display name, a bio, up to three training styles, a goal, a ' +
+      'a display name, a bio, up to three things you train for, a goal, a ' +
       'training setting, and (if you want) an area or gym label. ' +
       'Training-story posts show what you post and nothing more.',
     neverShown: [

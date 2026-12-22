@@ -49,10 +49,11 @@ import { spacing } from '../styles/theme';
 import {
   relationships, unblockUser, unmuteUser, upsertProfile, leaveCommunity,
   hasProfile, setConnectFrom, CONNECT_FROM_VALUES, setShowGym, setShowPlace,
-  readShareSettings, sessionsSharingSentence,
+  readShareSettings, sessionsSharingSentence, listMyGroups,
   SESSIONS_AUDIENCE_VALUES, SESSIONS_AUDIENCE_LABELS,
   readShowTrainingNow, saveShowTrainingNow, presenceFailureLine,
 } from '../lib/community';
+import { readFirstPostConfirmed } from '../lib/community/firstPost';
 import { saveBandToggle } from '../lib/community/bandShare';
 import { saveShareSessions, SHARE_OFF_TITLE, SHARE_OFF_BODY } from '../lib/community/shareSessions';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
@@ -108,6 +109,12 @@ export default function CommunityPrivacyScreen({ navigation }) {
   const isMinor = !!me?.is_minor;
   const [lists, setLists] = useState({ blocked: [], muted: [] });
   const [loading, setLoading] = useState(true);
+  // A safety list states "nobody" only once a read has said so.
+  const [listsState, setListsState] = useState('waiting');
+  const [hasGroups, setHasGroups] = useState(true);
+  // Has this phone ever been told to post sessions on its own? (D228; no
+  // pop-up since 2026-10-17, so most people have not, and the copy says so.)
+  const [autoPosts, setAutoPosts] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -129,9 +136,25 @@ export default function CommunityPrivacyScreen({ navigation }) {
   useEffect(() => {
     if (!uid) return undefined;
     let alive = true;
-    readShareSettings(uid).then((v) => { if (alive) setShare(v); }).catch(() => {});
+    Promise.all([readShareSettings(uid), readFirstPostConfirmed(uid)])
+      .then(([v, confirmed]) => { if (alive) { setShare(v); setAutoPosts(confirmed); } })
+      .catch(() => {});
     return () => { alive = false; };
   }, [uid]);
+
+  // "My groups" is no choice with no groups (the Training profile's own rule:
+  // only a successful read that finds none disables it).
+  useEffect(() => {
+    if (!joined) return undefined;
+    let alive = true;
+    (async () => {
+      try {
+        const mine = await listMyGroups();
+        if (alive) setHasGroups(mine.length > 0);
+      } catch (_e) { if (alive) setHasGroups(true); }
+    })();
+    return () => { alive = false; };
+  }, [joined]);
 
   // The server's `me` carries the switch (migrate_191 round 3R, S2); it wins
   // when present. The device mirror is only the fallback for an older server
@@ -214,8 +237,10 @@ export default function CommunityPrivacyScreen({ navigation }) {
     try {
       const out = await relationships();
       setLists({ blocked: out?.blocked ?? [], muted: out?.muted ?? [] });
+      setListsState('ok');
     } catch (_e) {
       setLists({ blocked: [], muted: [] });
+      setListsState('error');
     } finally {
       setLoading(false);
     }
@@ -424,7 +449,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
                 <SwitchRow
                   icon="share-social-outline"
                   title="Share what I did"
-                  subtitle={sessionsSharingSentence(!!share.share_sessions, share.sessions_audience)}
+                  subtitle={sessionsSharingSentence(!!share.share_sessions, share.sessions_audience, { automatic: autoPosts })}
                   value={!!share.share_sessions}
                   onValueChange={toggleShareSessions}
                 />
@@ -438,10 +463,17 @@ export default function CommunityPrivacyScreen({ navigation }) {
                   <BandBody>
                     <ChipRow
                       accessibilityLabel="Who sees what you did"
-                      options={SESSIONS_AUDIENCE_VALUES.map((value) => ({ value, label: SESSIONS_AUDIENCE_LABELS[value] }))}
+                      options={SESSIONS_AUDIENCE_VALUES.map((value) => ({
+                        value,
+                        label: SESSIONS_AUDIENCE_LABELS[value],
+                        disabled: value === 'groups' && !hasGroups,
+                      }))}
                       value={share.sessions_audience}
                       onChange={(value) => saveShareSessionsChange({ ...share, sessions_audience: value })}
                     />
+                    {hasGroups ? null : (
+                      <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>You are not in any groups yet.</Text>
+                    )}
                   </BandBody>
                 )
               ) : null}
@@ -477,8 +509,14 @@ export default function CommunityPrivacyScreen({ navigation }) {
                 (the empty line sat bare under the heading). */}
             <SectionHeader title="Blocked" />
             <Band panel>
-              {loading ? <SkeletonPersonRow /> : null}
-              {!loading && !lists.blocked.length ? (
+              {loading || listsState === 'waiting' ? <SkeletonPersonRow /> : null}
+              {!loading && listsState === 'error' ? (
+                <BandLine
+                  text="Your blocked list could not be loaded."
+                  action={{ label: 'Try again', onPress: load, accessibilityLabel: 'Try loading your blocked list again' }}
+                />
+              ) : null}
+              {!loading && listsState === 'ok' && !lists.blocked.length ? (
                 <BandLine text="You have not blocked anyone." />
               ) : null}
               {lists.blocked.map((row) => {
@@ -510,8 +548,14 @@ export default function CommunityPrivacyScreen({ navigation }) {
                 (the empty line sat bare under the heading). */}
             <SectionHeader title="Muted" />
             <Band panel>
-              {loading ? <SkeletonPersonRow /> : null}
-              {!loading && !lists.muted.length ? (
+              {loading || listsState === 'waiting' ? <SkeletonPersonRow /> : null}
+              {!loading && listsState === 'error' ? (
+                <BandLine
+                  text="Your muted list could not be loaded."
+                  action={{ label: 'Try again', onPress: load, accessibilityLabel: 'Try loading your muted list again' }}
+                />
+              ) : null}
+              {!loading && listsState === 'ok' && !lists.muted.length ? (
                 <BandLine text="You have not muted anyone." />
               ) : null}
               {lists.muted.map((row) => {

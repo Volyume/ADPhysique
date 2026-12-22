@@ -48,6 +48,11 @@ jest.mock('@shopify/flash-list', () => {
 const mockToastShow = jest.fn();
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: mockToastShow }) }));
 
+const mockAlert = jest.fn();
+jest.mock('../../components/AppAlert', () => ({ appAlert: (...args) => mockAlert(...args) }));
+/** Press the named button of the confirmation on screen. */
+const confirm = (text) => mockAlert.mock.calls.slice(-1)[0][2].find((b) => b.text === text).onPress();
+
 jest.mock('../../lib/community', () => ({
   listGroupMembers: jest.fn(),
   approveGroupRequest: jest.fn(),
@@ -152,6 +157,16 @@ describe('admin actions', () => {
     expect(mockToastShow).toHaveBeenCalledWith('Request approved.');
   });
 
+  test('Decline removes the request through community_group_remove', async () => {
+    listGroupMembers.mockResolvedValue({ members: [REQUEST_ROW], cursor: null });
+    const { tree } = await mount({ myRole: 'admin' });
+    await act(async () => { byLabel(tree, 'Decline Riley Newcomer').props.onPress(); });
+    await flush();
+    expect(removeGroupMember).toHaveBeenCalledWith('g1', 'u3');
+    expect(mockToastShow).toHaveBeenCalledWith('Request declined.');
+    expect(texts(tree.toJSON())).not.toContain('Riley Newcomer');
+  });
+
   test('"Remove from group" on the row menu calls removeGroupMember with the group and user id', async () => {
     listGroupMembers.mockResolvedValue({ members: [MEMBER_A], cursor: null });
     const { tree } = await mount({ myRole: 'admin' });
@@ -162,6 +177,10 @@ describe('admin actions', () => {
     )[0];
     expect(removeRow).toBeTruthy();
     await act(async () => { removeRow.props.onPress(); });
+    await flush();
+    expect(removeGroupMember).not.toHaveBeenCalled();
+    expect(mockAlert.mock.calls[0][0]).toBe('Remove from group?');
+    await act(async () => { confirm('Remove'); });
     await flush();
 
     expect(removeGroupMember).toHaveBeenCalledWith('g1', 'u1');
@@ -178,6 +197,9 @@ describe('admin actions', () => {
     )[0];
     expect(makeAdminRow).toBeTruthy();
     await act(async () => { makeAdminRow.props.onPress(); });
+    await flush();
+    expect(promoteGroupMember).not.toHaveBeenCalled();
+    await act(async () => { confirm('Make admin'); });
     await flush();
 
     expect(promoteGroupMember).toHaveBeenCalledWith('g1', 'u1');

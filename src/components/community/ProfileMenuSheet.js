@@ -27,6 +27,8 @@
  *   onChanged  (relationship) after a mute/unmute/block/unblock
  *   onReport   open the report sheet (the parent owns it, so the report
  *              sheet is not nested inside this one)
+ *   postUrl    on a post anyone can open on the web, its link: adds "Share
+ *              post" and names the profile row for what it shares
  */
 
 import { useState } from 'react';
@@ -51,7 +53,7 @@ const REFUSALS = {
 };
 
 export default function ProfileMenuSheet({
-  visible, onClose, card, onChanged, onReport,
+  visible, onClose, card, onChanged, onReport, postUrl = null,
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -87,15 +89,18 @@ export default function ProfileMenuSheet({
     );
   }
 
+  async function shareLink(url) {
+    try { await Share.share({ message: url }); }
+    catch (_) { /* the user dismissed the share sheet */ }
+    onClose?.();
+  }
+
   const rows = [
+    ...(postUrl ? [{ icon: 'share-outline', label: 'Share post', onPress: () => shareLink(postUrl) }] : []),
     {
       icon: 'link-outline',
-      label: 'Share link',
-      onPress: async () => {
-        try { await Share.share({ message: profileUrl(card?.handle) }); }
-        catch (_) { /* the user dismissed the share sheet */ }
-        onClose?.();
-      },
+      label: postUrl ? 'Share profile link' : 'Share link',
+      onPress: () => shareLink(profileUrl(card?.handle)),
     },
     rel.muted
       ? { icon: 'volume-high-outline', label: 'Unmute', onPress: () => run(unmuteUser, { muted: false }, 'Unmuted') }

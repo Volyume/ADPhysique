@@ -90,6 +90,7 @@ const TARGET_LABELS = {
   comment: 'Comment',
   message: 'Message',
   group: 'Group',
+  group_message: 'Group message',
 };
 
 /** "1 report" / "4 reports". */
