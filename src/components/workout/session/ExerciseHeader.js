@@ -47,6 +47,7 @@
  *                recent: { kind: 'today' | 'last', value, detail }. Either may be null
  *   onGuide, onHistory, onRecords  open the exercise detail on that tab
  *   onMore       the exercise's More sheet
+ *   guideExercise  the exercise row, to mark the Guide cell while it has a new demonstration (D246)
  *   skipped      a time-crunch skip: "Left out for time" under the name
  */
 import { StyleSheet, View } from 'react-native';
@@ -57,6 +58,7 @@ import ClampedName from '../../ClampedName';
 import useTheme from '../../../hooks/useTheme';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import { redesignTokens } from '../../../styles/theme';
+import { useNewLoopMarker } from '../../../lib/exerciseLoops';
 
 const pv = redesignTokens;
 
@@ -73,11 +75,11 @@ const TOOLS_PER_STACKED_ROW = 2;
 // A no-break space: an empty detail line that still takes one line of the detail role's height.
 const EMPTY_LINE = '\u00A0';
 
-function ToolCell({ cell, onPress }) {
+function ToolCell({ cell, onPress, marked, markColor }) {
   return (
     <Press
       testID={cell.testID}
-      label={cell.a11y}
+      label={marked ? `${cell.a11y}. New demonstration` : cell.a11y}
       accessibilityHint={cell.hint}
       onPress={onPress}
       disabled={!onPress}
@@ -85,6 +87,7 @@ function ToolCell({ cell, onPress }) {
     >
       <Icon name={cell.icon} role="row" />
       <Type role="detailSmall" numberOfLines={1} style={styles.toolLabel}>{cell.title}</Type>
+      {marked ? <View testID={`${cell.testID}-marker`} pointerEvents="none" style={[styles.toolMarker, { borderColor: markColor }]} /> : null}
     </Press>
   );
 }
@@ -110,9 +113,10 @@ function StripCell({ label, value, detail, testID, accessibilityLabel, stacked, 
 
 export default function ExerciseHeader({
   name, groupLabel = null, prescription = null, strip = null, skipped = false,
-  onGuide, onHistory, onRecords, onMore,
+  onGuide, onHistory, onRecords, onMore, guideExercise = null,
 }) {
   const t = useTheme();
+  const newLoop = useNewLoopMarker(guideExercise, t.resolvedTheme, false);
   // The strip and the toolbar both switch at the app's one large-text rule for a pair (1.3): four cells at 360 wide are
   // about 78 dp each, which holds "Records" in the small role until then; from there the toolbar is two rows of two,
   // each cell half the width, nothing clipped.
@@ -138,7 +142,9 @@ export default function ExerciseHeader({
       <View style={[styles.toolbar, { backgroundColor: t.colors.surface }]} testID="volyume-action-bar">
         {rows.map((row, i) => (
           <View key={row[0].key} style={[styles.toolRow, i > 0 ? styles.toolRowNext : null]}>
-            {row.map((cell) => <ToolCell key={cell.key} cell={cell} onPress={handlers[cell.prop]} />)}
+            {row.map((cell) => (
+              <ToolCell key={cell.key} cell={cell} onPress={handlers[cell.prop]} marked={newLoop && cell.key === 'guide'} markColor={t.colors.marker} />
+            ))}
           </View>
         ))}
       </View>
@@ -197,6 +203,8 @@ const styles = StyleSheet.create({
     borderRadius: pv.round.secondary,
   },
   toolLabel: { textAlign: 'center' },
+  // Drawn over the cell's own bounds, so nothing moves.
+  toolMarker: { ...StyleSheet.absoluteFillObject, borderWidth: 1, borderRadius: pv.round.secondary },
   // Owner review on the phone, 19 Dec 2026 ("Alignment of best and last session is wrong"): two EXACTLY equal halves,
   // the divider on the panel's centre line on every exercise, and each cell three lines (label, value, detail), so the
   // labels, the values and the details share three lines and the panel agrees with the equal toolbar above it.

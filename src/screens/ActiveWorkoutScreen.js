@@ -7351,6 +7351,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             onHistory={() => openExerciseDetail('history')}
             onRecords={() => openExerciseDetail('records')}
             onMore={handleOpenOverflow}
+            guideExercise={exercise}
           />
           {canAddWarmups || warmupQueued ? <FeatureSeen feature="warmup_chip" /> : null}
 

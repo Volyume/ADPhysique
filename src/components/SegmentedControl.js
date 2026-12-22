@@ -11,7 +11,8 @@ import ChipRow from './ChipRow';
 // builder for short choices (training days, session length) so the two flows
 // read as one product. Options are { label, value }; value is matched against
 // the current `value` prop. An option may carry its own `accessibilityLabel` ("3 training days per week",
-// "Show front photos"), so a bare figure or a short word is spoken with its meaning.
+// "Show front photos"), so a bare figure or a short word is spoken with its meaning. A tab option may carry
+// `marked: true` for a thin amber outline (D246: a new demonstration behind it).
 //
 // `equalWidth` (default true) splits the track into equal segments, which
 // reads cleanly for short, even labels. Set it false when one label is much
@@ -67,6 +68,7 @@ export default function SegmentedControl({ options, value, onChange, accessibili
               accessibilityState={{ checked: active }}
             >
               <Text maxFontSizeMultiplier={r.maxFontSizeMultiplier} style={[r.style, styles.designText]}>{opt.label}</Text>
+              {opt.marked ? <View testID="segment-marker" pointerEvents="none" style={[styles.designMarker, { borderColor: t.colors.marker }]} /> : null}
               {active ? <View testID="segment-underline" style={[styles.designUnderline, { backgroundColor: t.colors.marker }]} /> : null}
             </Press>
           );
@@ -124,6 +126,7 @@ const styles = StyleSheet.create({
   designSegment: { flex: 1, minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   designSegmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
   designText: { textAlign: 'center' },
+  designMarker: { ...StyleSheet.absoluteFillObject, borderWidth: 1 },
   designUnderline: { position: 'absolute', bottom: 0, height: 3, width: '60%', borderTopLeftRadius: 2, borderTopRightRadius: 2 },
   segmentActive: { backgroundColor: colors.primaryFill },
   segmentText: { ...type.label, color: colors.textMuted },

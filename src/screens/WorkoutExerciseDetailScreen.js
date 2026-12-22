@@ -50,6 +50,7 @@ import RecordsBody from '../components/workout/exerciseDetail/RecordsBody';
 import { useLargeText } from '../components/workout/exerciseDetail/parts';
 import { useWorkoutDetailContext } from '../lib/workoutDetailBridge';
 import { logError } from '../lib/errorLog';
+import { useNewLoopMarker } from '../lib/exerciseLoops';
 import { exerciseMetaLine } from '../lib/exerciseDisplay';
 import { gymUnitFor } from '../lib/gymLoad';
 import { formatSeconds } from '../lib/workoutHelpers';
@@ -214,6 +215,12 @@ export default function WorkoutExerciseDetailScreen() {
     })();
     return () => { cancelled = true; };
   }, [exerciseId, activeWorkout?.id, userId]));
+
+  // D246: the Guide tab is marked until it is first opened for an exercise that has a demonstration loop.
+  const newLoop = useNewLoopMarker(exercise, t.resolvedTheme, tab === 'guide');
+  const tabs = newLoop
+    ? TABS.map((o) => (o.value === 'guide' ? { ...o, marked: true, accessibilityLabel: 'Guide, New demonstration' } : o))
+    : TABS;
 
   const kind = ctx?.setTableKind && inWorkout ? ctx.setTableKind : exerciseKindOf(exercise);
   // LOC-1090 (F-174): loaded work is shown in the gym unit (kg unless the person chose Pounds under Settings > Units); a distance
@@ -438,7 +445,7 @@ export default function WorkoutExerciseDetailScreen() {
       {/* V-036: a failed load has nothing for the tabs to switch between, so they wait for the retry. */}
       {loadState === 'read_failed' || loadState === 'not_found' ? null : (
         <View style={{ paddingHorizontal: side }}>
-          <SegmentedControl options={TABS} value={tab} onChange={setTab} accessibilityLabel="Exercise detail" variant="tabs" />
+          <SegmentedControl options={tabs} value={tab} onChange={setTab} accessibilityLabel="Exercise detail" variant="tabs" />
         </View>
       )}
       <ScrollView

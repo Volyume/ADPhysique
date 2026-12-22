@@ -17,7 +17,7 @@ import useTheme from '../../hooks/useTheme';
 import useAppStore from '../../store/useAppStore';
 import { redesignTokens as pv } from '../../styles/theme';
 import {
-  loopUrl, getCachedLoop, ensureLoop, discardLoop, isKnownMiss, isOffline,
+  loopKey, getCachedLoop, ensureLoop, discardLoop, isOffline,
 } from '../../lib/exerciseLoops';
 import { logError } from '../../lib/errorLog';
 
@@ -83,30 +83,30 @@ function LoopCard({ exercise, theme, uri }) {
 
 export default function ExerciseLoop({ exercise, style }) {
   const theme = useTheme().resolvedTheme === 'light' ? 'light' : 'dark';
-  const url = Video ? loopUrl(exercise, theme) : null;
-  // { url, uri } once a file is on the phone. Null state means draw nothing.
+  const key = Video ? loopKey(exercise, theme) : null;
+  // { key, uri } once a file is on the phone. Null state means draw nothing.
   const [loop, setLoop] = useState(null);
 
   useEffect(() => {
-    if (!url) return undefined;
+    if (!key) return undefined;
     let cancelled = false;
-    const show = (next) => { if (!cancelled) setLoop(next); };
+    const show = (uri) => { if (!cancelled) setLoop({ key, uri }); };
     (async () => {
       const cached = await getCachedLoop(exercise, theme);
-      if (cached) { show({ url, uri: cached }); return; }
-      if (await isKnownMiss(exercise, theme) || await isOffline()) return;
+      if (cached) { show(cached); return; }
+      if (await isOffline()) return;
       const uri = await ensureLoop(exercise, theme);
-      if (uri) show({ url, uri });
+      if (uri) show(uri);
     })();
     return () => { cancelled = true; };
-  // The url names the exercise and the theme.
+  // The key names the exercise and the theme.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url]);
+  }, [key]);
 
-  if (!url || loop?.url !== url) return null;
+  if (!key || loop?.key !== key) return null;
   return (
     <View style={style}>
-      <LoopCard key={url} exercise={exercise} theme={theme} uri={loop.uri} />
+      <LoopCard key={loop.uri} exercise={exercise} theme={theme} uri={loop.uri} />
     </View>
   );
 }
