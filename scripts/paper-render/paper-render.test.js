@@ -1098,6 +1098,12 @@ async function clearWeekDone(seed) {
 Object.assign(VARIANT_PREPARE, { weekDone: prepareWeekDone });
 Object.assign(VARIANT_CLEANUP, { weekDone: clearWeekDone });
 
+// Calm mode on, for the Community pages that draw ranking, counters or presence: a calm viewer is shown none of them.
+async function prepareCalmViewer() { await require('../../src/lib/wellbeing').setWellbeingMode('calm'); }
+async function clearCalmViewer() { await require('../../src/lib/wellbeing').setWellbeingMode('normal'); }
+Object.assign(VARIANT_PREPARE, { calmViewer: prepareCalmViewer });
+Object.assign(VARIANT_CLEANUP, { calmViewer: clearCalmViewer });
+
 const AS = () => require('@react-native-async-storage/async-storage').default;
 const findOne = (tree, pred, why) => {
   const n = tree.root.findAll((x) => x.props && pred(x.props))[0];

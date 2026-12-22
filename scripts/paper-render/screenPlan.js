@@ -416,6 +416,12 @@ function buildPlan(ctx) {
   VARIANTS.MealPlanScreen = [...(VARIANTS.MealPlanScreen || []),
     { suffix: 'banked', prepareKey: 'bankedDay', note: 'the day plan on a planned higher-calorie day' }];
 
+  // Calm mode: the Community pages that would draw ranking, counters or presence, as a calm viewer sees them.
+  for (const name of ['CommunityBoardScreen', 'CommunityGroupScreen', 'CommunityDimensionScreen', 'CommunityProfileScreen', 'CommunityHubScreen']) {
+    VARIANTS[name] = [...(VARIANTS[name] || []),
+      { suffix: 'calm', prepareKey: 'calmViewer', note: 'calm mode on: no ranking, counters or presence' }];
+  }
+
   // Lane F6 (N-027): "Pause coaching". The screens that change while coaching is paused (`prepareKey: 'coachingPaused'`).
   for (const name of ['YouScreen', 'WeeklyCheckInScreen', 'CoachOutputScreen', 'SettingsCoachingScreen', 'HomeScreen', 'PlansScreen']) {
     VARIANTS[name] = [...(VARIANTS[name] || []),

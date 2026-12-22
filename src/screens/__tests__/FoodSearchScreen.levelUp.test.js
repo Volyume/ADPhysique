@@ -184,6 +184,7 @@ async function mount(params) {
   let tree;
   const nav = makeNav();
   await act(async () => { tree = create(<FoodSearchScreen navigation={nav} route={{ params }} />); });
+  mockMounted.push(tree);
   await flush();
   return { tree, nav };
 }
@@ -207,6 +208,15 @@ function findTabs(tree) {
 function flatStyle(style) {
   return Object.assign({}, ...[].concat(style).flat(Infinity).filter(Boolean));
 }
+
+// Every mounted screen is unmounted after its test. A screen left mounted re-renders late (a timer, a read that
+// resolves in the next test) and hands the shared sheet double its own stale props: the next test then saves through a
+// sheet with no food and finds no toast. Seen as an intermittent failure of the "Scan next" test.
+const mockMounted = [];
+afterEach(async () => {
+  const trees = mockMounted.splice(0);
+  await act(async () => { trees.forEach((tree) => tree.unmount()); });
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -578,6 +588,7 @@ async function mountF1(params) {
   let tree;
   const nav = makeNav();
   await act(async () => { tree = create(<FoodSearchScreen navigation={nav} route={{ params }} />); });
+  mockMounted.push(tree);
   await flush10();
   return { tree, nav };
 }
@@ -816,7 +827,10 @@ describe('F1-5 a scanned food gets "Scan next" on its confirmation toast', () =>
     const { nav } = await mountF1({ mealSlot: 'meal_2', entryDate: '2026-07-03', scannedFood: SCANNED });
     await untilSheetOpen();
     await act(async () => { await mockSheetProps.onSave({ quantityG: 100, mealSlot: 'meal_4', entryDate: '2026-07-02' }); });
-    const [, options] = mockToastShow.mock.calls.find(([m]) => /^Beans added/.test(m));
+    // The toast follows the save's own awaits: wait for it rather than assume it is there (seen missing under load).
+    const added = () => mockToastShow.mock.calls.find(([m]) => /^Beans added/.test(m));
+    for (let i = 0; i < 40 && !added(); i += 1) await flush10(); // eslint-disable-line no-await-in-loop
+    const [, options] = added();
     expect(options.action.label).toBe('Undo');
     expect(options.secondaryAction.label).toBe('Scan next');
     options.secondaryAction.onPress();
