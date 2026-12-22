@@ -19,6 +19,7 @@ import {
   logFoodEntries, updateFoodEntries, deleteFoodEntries, restoreFoodEntries, isLoggableFoodEntry,
 } from './db';
 import { parseLocalDay } from '../dayKey';
+import { isSyncRef } from './trackerSync/sources';
 
 export function entryToPatch(entry, overrides = {}) {
   return {
@@ -47,7 +48,7 @@ export async function restoreEntries(userId, entries) {
 
 export async function moveEntriesToSlot(userId, entries, mealSlot) {
   const updates = entries
-    .filter((e) => e.meal_slot !== mealSlot)
+    .filter((e) => e.meal_slot !== mealSlot && !e._synced)
     .map((e) => ({ id: e.id, patch: entryToPatch(e, { mealSlot }) }));
   if (updates.length === 0) return;
   await updateFoodEntries(userId, updates);
@@ -93,7 +94,8 @@ export function eatenAtOnDate(sourceEatenAtMs, entryDate) {
  *  - Each copied row keeps its time of day (eatenAtOnDate), so a copied meal
  *    reads in the order it was eaten. A source row with no eaten_at gets the
  *    write's own "now".
- *  - weight_state and quantity_g carry over; food_ref is unchanged.
+ *  - weight_state and quantity_g carry over; food_ref is unchanged, except
+ *    that a copy of a tracker-synced meal is written as a quick add.
  *
  * D230 R10: the copy is ONE logFoodEntries call, atomic: every row it writes
  * is validated as a single write is, and either all of them are copied or
@@ -117,7 +119,8 @@ export async function copyEntriesToDate(userId, entries, entryDate, { mealSlot =
     return {
       entryDate,
       mealSlot: e.meal_slot,
-      foodRef: e.food_ref,
+      // A copy of a synced meal is the person's own row: no tracker follows it.
+      foodRef: isSyncRef(e.food_ref) ? 'quick:adhoc' : e.food_ref,
       quantityG: e.quantity_g,
       kcal: e.kcal,
       proteinG: e.protein_g,

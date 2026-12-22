@@ -241,7 +241,7 @@ describe('both generation paths actually load recipes', () => {
 
   test('the week and day generators both read recipes into the pool', () => {
     expect((SERVICE.match(/listRecipesForPlanning\(userId\)/g) || []).length).toBe(2);
-    expect((SERVICE.match(/savedMeals: \[\.\.\.savedMeals\.map\(toPoolSavedMeal\), \.\.\.recipes\]/g) || []).length).toBe(2);
+    expect((SERVICE.match(/savedMeals: \[\.\.\.savedMeals\.map\(toPoolSavedMeal\), \.\.\.withoutSavedIdeas\(recipes\)\]/g) || []).length).toBe(2);
   });
 
   test('a recipe read failure degrades to the pre-17B behaviour, never a broken plan', () => {

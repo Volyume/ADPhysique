@@ -280,7 +280,7 @@ const MEAL_ADDITIONS = {
   curated_veg_skyr_berry_bowl: [
     { name: 'Cinnamon', why: 'Natural sweetness, no sugar.' },
     { name: 'Vanilla extract', why: 'Rounds out the tang of skyr.' },
-    { name: 'Lemon zest', why: 'Brightens the berries.' },
+    { name: 'Lemon zest', why: 'Brightens the skyr.' },
     { name: 'Cocoa powder', why: 'A chocolate version.' },
   ],
   curated_veg_eggwhite_scramble_sourdough: [

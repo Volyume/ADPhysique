@@ -12893,3 +12893,53 @@ Audit nine read 175 frames in four variants (412 and 360 dark, light, largest te
 10. **No bare text controls except a quiet decline (lane T).** Grammar, taken from the one NavRow already documents: a door keeps its words and gains the forward chevron; an in-place action is the compact outlined button (full width when it is the second choice under a full-width primary); a disclosure gains its down or up chevron. Left as text: a quiet decline beside a real button, header actions, inline legal links, toast actions, the sign-in conventions, anything that already carries an icon or chevron, and the ED lockout read-more (safety surface, untouched).
 
 Nothing here changes a calorie floor, the FFM floor, the rapid-loss gate, the 0.8 % caution, Beat UK signposting, calm mode, any withhold, consent, billing or identity.
+
+### D237 addendum 4 (2026-12-20, lead, under the founder's delegation "You make the decisions in line with all others" / "That's for all decisions"): confirmation audit ten and its fixes
+
+Two fresh auditors walked the full 213-frame set (412, 360, light, largest text) after the nine-audit fixes landed. No blocking fault at 412 or 360; one at the largest text (Settings, Workout). Rulings and fixes:
+
+1. **Allergen callout in light.** It drew grey-beige because the light theme's warning colour is a dark ink. The fill is now the theme's warning tint in both themes with the warning ink as edge and icon. Token reads did not rise (RoutineDetail's two tint reads share one constant).
+2. **An email address never parts at its dot** ("support@volyume. / app"). The display rule that gives web addresses break points skips an address after "@"; an email may part once, after the "@". Display only.
+3. **A row that opens in place draws the disclosure chevron** (down closed, up open) wherever NavRow is given `expanded`: nutrition education, "Show all muscles", "Previous plans", "Show the workouts". The education teaser ends at a whole sentence.
+4. **Logger exercise list.** Row dividers run the full row. The up and down arrows stay beside the drag handle on purpose: a drag needs a single-pointer alternative (WCAG 2.5.7), so this is not a duplicate door. The sheet is capped to the window, the list scrolls and "Add exercise" is a footer that cannot overlap a row at any text size.
+5. **Set-table headings stand.** "kg" and "Reps" align to the start of each column's value, like "Set" and "Last"; only the tick column is centred, over a centred tick.
+6. **Superset heads-up:** "Unlink" and "Swap exercise" are two outlined compact buttons; the door keeps its chevron. **Coach note "Got it"** stays (it records the note as seen; the chip only folds it) and is drawn as the compact outlined button.
+7. **Previous and Next exercise are equal halves**, in line with the two set-action buttons above them.
+8. **Goal lock uses the same tick as goal setup** for a pick-one row; role and state unchanged.
+9. **Sign-up confirmation:** the "Check your email" notice and its two buttons sit directly under the title, above the provider buttons.
+10. **People filters:** seven equal day chips in one row (4 + 3 at large text); times in an even grid. **Progress photos:** three equal columns to the content edge. **Training-days grid:** equal padding left and right at every width. **Clip camera:** pills on the screen gutter, on their own row at 360. **Scan label miss:** buttons inset like the barcode screen. **Community join:** the four rules are a numbered list, the one link keeps its chevron. **Food trends:** "View data" trails its chevron on every chart; one door to Nutrition targets. **Settings, Workout:** a stepper drops under its label at large text. **Header actions** that end a row sit on the content edge.
+11. **Ruled as they are:** the dietary prompt keeps both its cross and "No, none" (the cross is "not now" without answering, "No, none" is an answer; forcing an answer to dismiss would be worse); Diary "+ Add" (carries its icon); the light progress track (the fill and the stated figure carry the reading, and a 3:1 track would erase the range band drawn on it); the Community hub segments (they grow to the same 1.3 cap as the bottom bar); the sign-in text links (platform convention); "Prefer gentler coaching?" stays a sentence above the finish button (a door there would pull the user off the last step; the calm-mode pointer itself is untouched).
+
+Nothing here changes a calorie floor, the FFM floor, the rapid-loss gate, the 0.8 % caution, Beat UK signposting, calm mode, any withhold, consent, billing or identity.
+
+## D238 (2026-12-22, founder): tracker intake sync, read on the phone; re-rules D107-1
+Founder: "It needs to work on android too, I do not accept that as a solution only on iOS", and yes to adding `androidx.health.connect:connect-client` 1.1.0 (Apache 2.0).
+Route: Volyume reads Apple Health on iOS and Health Connect on Android, on the device, read only, for MyFitnessPal and Cronometer; no vendor API, no passwords. Android protein, carbs and fat from MyFitnessPal are unconfirmed until a device test.
+Excluded (route research, 22 Dec 2026): both vendor APIs are not openly available, Samsung Health, Google Fit and the Google Health cloud API fail the constraints, and file exports are manual.
+
+## D239 (2026-12-22, lead): one phone syncs, and what sync may touch
+One syncing phone per account (owner install id in synced preferences). Synced rows are sync's only while their tracker is followed and are not editable then. "Stop and keep it" and switching tracker make the rows the person's own and protect those days from further adds; "Stop and remove it" removes all synced rows and reconnecting syncs them again.
+Another device adopts rows by id only; new rows are written only after a successful cloud pull.
+Stated limits: on cloud accounts, closed-app background wakes and offline runs add nothing until the next open or connection; two phones taking over at once can race; "calories only" and zero macros cannot be told apart on an unlinked row (macro columns are NOT NULL).
+
+## D240 (2026-12-22, lead): meal building
+Recipes carry method steps inside notes (notes limit 5000) and URL import keeps the method; an Ideas library shows methods and batch notes; whole meals scale 0.5 to 2; own saved meals and recipes are "Fits today" candidates.
+When figures are withheld (calm mode, ED flag, screening) nothing is sized, ranked or labelled from remaining energy and the tab reads "Meal ideas". The allergen filter covers own foods and recipes.
+
+## D241 (2026-12-22, lead): meal imagery is not built
+No zero-cost route keeps images truthful per recipe, keeps private data out of AI and adds no bundle weight. Recorded as a stated gap against MyFitnessPal's recipe photos.
+
+## D242 (2026-12-22, lead): migration 208 written, not applied
+`supabase/migrate_208_food_ref_source.sql` fixes food references not resolving on a second device. Client flag `FOOD_REF_SOURCE_PUSH` is off.
+It awaits the founder's "run against production".
+
+## D243 (2026-12-22, lead): curated meal corrections
+"Skyr & berry bowl" is renamed "Skyr, granola & seed bowl" (it has no berries); the post-workout "Chicken & white rice" is renamed "Chicken, white rice & veg" (two meals shared one name).
+Seitan and noodles is tagged vegetarian, not vegan (the noodles carry an egg allergen tag).
+
+## D244 (2026-12-22): the session's best set and the search keyboard
+`bca7148e`: the personal best named is the session's best set; a later set at the same weight for more reps takes the record.
+`6b01ad18`: the search keyboard goes away (ticking an exercise, the Search key, dragging a results list), with the audit ten fixes of D237 addendum 4.
+
+### D245 (2026-12-22, founder answers): the three remaining Food differences stay as they are
+Asked whether to close each remaining difference against the rivals, the founder chose: **"Keep 27"** nutrients (Cronometer shows 95; the earlier micronutrient restraint stands), **"Keep one target"** (no training-day and rest-day split; D230's one daily truth stands), and **"No pictures"** on meals (no generated, bundled or personal photos). These are accepted differences, not open gaps. Database size was already exempt under D230 ("in every way but the data source").

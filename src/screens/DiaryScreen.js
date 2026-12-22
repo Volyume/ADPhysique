@@ -150,6 +150,8 @@ import { shouldShowOffConsentCard, dismissOffConsentCard } from '../lib/food/wri
 import { buildMealSlots, foldedMealSlot, highestLoggedMeal, inferMealSlotForHour, mealSlotLabel, DEFAULT_MEALS_PER_DAY } from '../lib/food/mealSlots';
 import { scaleMacrosAsWeighed } from '../lib/food/cookYield';
 import { deriveDiaryDayViewModel } from '../lib/food/diaryViewModel';
+import { isSyncRef, trackerOfRef } from '../lib/food/trackerSync/sources';
+import SyncedMealSheet from '../components/food/SyncedMealSheet';
 import { parseLocalDay } from '../lib/dayKey';
 import { touchTarget } from '../styles/layout';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
@@ -164,6 +166,8 @@ import { plural } from '../lib/displayFormat';
 // day's entries, and the usual chips per slot) via resolveFoodRefs.
 // F2-8: the per-user marker that the dietary question was answered ('none') or put away ('later').
 const DIETARY_ASKED_KEY_FOR = (userId) => `@volyume_dietary_asked_${userId}`;
+// Tracker sync: the per-user marker that its one discovery prompt was put away.
+const TRACKER_PROMPT_DISMISSED_KEY_FOR = (userId) => `@volyume_tracker_prompt_dismissed_${userId}`;
 
 async function resolveRefsBatched(userId, refs) {
   const unique = [...new Set((refs ?? []).filter(Boolean))];
@@ -423,11 +427,22 @@ export default function DiaryScreen({ navigation, route }) {
       // custom_foods tables in ONE batched read (D138 item 6; food_entries
       // denormalises macros at log time but NOT the name, so without this
       // enrichment the row falls through to a generic "Food" label).
-      const [foodMap, yEntries] = await Promise.all([
+      const [foodMap, yEntries, syncFacts, followed] = await Promise.all([
         resolveRefsBatched(userId, (es ?? []).map((e) => e.food_ref)).catch((e) => { logError('DiaryScreen.resolveRefs', e, { userId }); return new Map(); }),
         needYesterday
           ? getFoodEntriesForDay(userId, shiftDate(selectedDate, -1)).catch(() => [])
           : Promise.resolve([]),
+        // Tracker sync: which synced rows came without macros. Read only on a
+        // day that holds one; a failed read just drops "calories only".
+        (es ?? []).some((e) => isSyncRef(e.food_ref))
+          // eslint-disable-next-line global-require
+          ? require('../lib/food/trackerSync/store').getSyncRowFacts(userId, selectedDate).catch(() => null)
+          : Promise.resolve(null),
+        // The tracker some phone follows: its rows are changed there, not here.
+        (es ?? []).some((e) => isSyncRef(e.food_ref))
+          // eslint-disable-next-line global-require
+          ? require('../lib/food/trackerSync/shared').followedTracker(userId)
+          : Promise.resolve(null),
       ]);
       const enriched = (es ?? []).map((entry) => {
         const food = foodMap?.get?.(entry.food_ref) ?? null;
@@ -438,6 +453,8 @@ export default function DiaryScreen({ navigation, route }) {
           // A recipe's amount in servings when its grams are not grams of
           // the cooked dish (founder ruling 2026-10-16, cooked weight).
           _portion: recipeEntryPortion(entry, food),
+          _macrosKnown: syncFacts?.get(entry.id)?.macrosKnown,
+          _synced: followed != null && trackerOfRef(entry.food_ref) === followed,
         };
       });
       // Check again: the enrichment await above is itself a second point where
@@ -981,6 +998,29 @@ export default function DiaryScreen({ navigation, route }) {
     setMealReminderOfferVisible(false);
     AsyncStorage.setItem(MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR(userId), 'true').catch(() => {}); // the dismissal marker is a convenience; the offer returns at worst
   }, [userId]);
+  // Tracker sync discovery: offered to a person who has not connected a tracker, until they put it away. Read on
+  // focus, so it goes once they have connected. A phone that cannot share food is not offered it, and a failed read
+  // shows no card. Which day, an empty day and the other prompts are decided where it is drawn.
+  const [trackerOffer, setTrackerOffer] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    (async () => {
+      // eslint-disable-next-line global-require
+      const sync = require('../lib/food/trackerSync');
+      if (!userId || !sync.isSupportedPlatform()
+        || await AsyncStorage.getItem(TRACKER_PROMPT_DISMISSED_KEY_FOR(userId))) return false;
+      const state = await sync.getTrackerSyncState(userId);
+      // Someone who has connected before (and stopped) has already answered.
+      return !state.everConnected && !state.elsewhere && (state.available || state.reason === 'needs_install');
+    })()
+      .then((show) => { if (active) setTrackerOffer(show); })
+      .catch(() => { if (active) setTrackerOffer(false); }); // an optional card: no card on a failed read
+    return () => { active = false; };
+  }, [userId]));
+  const dismissTrackerOffer = useCallback(() => {
+    setTrackerOffer(false);
+    AsyncStorage.setItem(TRACKER_PROMPT_DISMISSED_KEY_FOR(userId), 'true').catch(() => {}); // the dismissal marker is a convenience; the offer returns at worst
+  }, [userId]);
   useFocusEffect(useCallback(() => {
     let active = true;
     AsyncStorage.getItem('@volyume_meals_per_day').then((v) => {
@@ -1364,6 +1404,8 @@ export default function DiaryScreen({ navigation, route }) {
           });
           const { suggestions } = rankSuggestions({
             targets, consumed, savedMeals: candidates, foods: [], slot: slot.key, mealsLeft, limit: 1,
+            sizeMeals: false, // this chip names the meal only, and logs one portion
+            withheld: figuresWithheld, // ED-safety: nothing is picked by what is left, as in FoodSearchScreen
           });
           if (suggestions.length) next[slot.key] = suggestions[0];
         });
@@ -1381,7 +1423,7 @@ export default function DiaryScreen({ navigation, route }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     userId, selectedDate, emptyKey, mealsPerDay, rollup?.kcal_total, viewEntries.length,
-    dietPreference, mealPlanExcludeFoods, mealPlanExcludeTags,
+    dietPreference, mealPlanExcludeFoods, mealPlanExcludeTags, figuresWithheld,
   ]);
 
   // One-tap log of the pre/post-workout meal suggestion: fans the curated
@@ -1643,7 +1685,9 @@ export default function DiaryScreen({ navigation, route }) {
     const sel = selectedEntries();
     setMovePickerVisible(false);
     if (sel.length === 0) return;
-    const moved = sel.filter((e) => e.meal_slot !== slot);
+    // A followed tracker's meals are changed there, so a move leaves them.
+    const moved = sel.filter((e) => e.meal_slot !== slot && !e._synced);
+    if (sel.every((e) => e._synced)) toast.show('Meals from your tracker stay where they are. Change them there.', { variant: 'info' });
     try {
       await moveEntriesToSlot(userId, sel, slot);
     } catch (e) {
@@ -1684,7 +1728,8 @@ export default function DiaryScreen({ navigation, route }) {
   // meal. Capture the items now (before the name prompt) so exiting
   // selection mid-prompt can't lose them.
   const mealItemsOf = (sel) => sel.map((e) => ({
-      foodRef: e.food_ref,
+      // A saved meal is the person's own: no tracker follows what it logs.
+      foodRef: isSyncRef(e.food_ref) ? 'quick:adhoc' : e.food_ref,
       name: friendlyFoodName(e),
       quantityG: e.quantity_g,
       kcal: e.kcal,
@@ -1738,7 +1783,12 @@ export default function DiaryScreen({ navigation, route }) {
   const isFixedEntry = (entry) => (typeof entry?.food_ref === 'string' && entry.food_ref.startsWith('quick:'))
     || !(Number(entry?.quantity_g) > 0);
 
+  // A meal from another tracker is changed there, so a tap opens its own short sheet, not the editor.
+  const [syncedEntry, setSyncedEntry] = useState(null);
+
   async function openEditSheet(entry) {
+    // A row of the followed tracker is never edited here, on any phone.
+    if (entry?._synced) { setSyncedEntry(entry); return; }
     const fixed = isFixedEntry(entry);
     const current = fixed ? null : await resolveFoodRef(userId, entry.food_ref).catch(() => null);
     // Item 1 (food Diary audit 2026-10-16): the sheet's figures are the
@@ -2564,6 +2614,21 @@ export default function DiaryScreen({ navigation, route }) {
             onDismiss={onDismissOffCard}
             dismissLabel="Not now"
           />
+        ) : trackerOffer && loaded && !loadError && dietaryAsked !== null && entries.length === 0 && selectedDate === isoDate(new Date())
+          && !(ownDoor && !hasOwnTargets) && !calmOn && !edFlagOpen ? (
+          // Tracker sync discovery: the last offer in the one slot, so it never sits beside another prompt. Quiet
+          // under calm mode or an open ED flag, like the reminder offer.
+          <PromptCard
+            style={styles.offCard}
+            title="Already logging in MyFitnessPal or Cronometer?"
+            line="Volyume can read it for you, so there is nothing to enter twice."
+            actionLabel="Set it up"
+            accessibilityLabel="Set up tracker sync"
+            onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'TrackerSync')}
+            onDismiss={dismissTrackerOffer}
+            dismissLabel="Not now"
+            testID="diary-tracker-prompt"
+          />
         ) : null}
       </ScrollView>
       </GestureDetector>
@@ -2576,6 +2641,13 @@ export default function DiaryScreen({ navigation, route }) {
         energyUnit={energyUnit}
         onSave={saveOwn}
         onRemove={removeOwn}
+      />
+
+      <SyncedMealSheet
+        entry={syncedEntry}
+        onClose={() => setSyncedEntry(null)}
+        onOpenSync={() => { setSyncedEntry(null); navigateCrossTab(navigation, 'ProfileTab', 'TrackerSync'); }}
+        onRemove={() => { const entry = syncedEntry; setSyncedEntry(null); requestDelete(entry); }}
       />
 
       <FoodDetailSheet

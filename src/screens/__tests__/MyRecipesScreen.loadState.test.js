@@ -129,6 +129,12 @@ describe('MyRecipesScreen load states', () => {
     });
     await flush();
 
+    // RE-POINTED (recipe ideas): with no recipes the screen opens on Ideas, and
+    // the empty prompt is one tap away under My recipes.
+    expect(flattenText(tree.toJSON())).toContain('Ideas');
+    const mine = tree.root.findAll((n) => n.props?.accessibilityLabel === 'My recipes' && typeof n.props?.onPress === 'function')[0];
+    await act(async () => { mine.props.onPress(); });
+
     const text = flattenText(tree.toJSON());
     expect(text).toContain('Recipes');
     expect(text).toContain('Create your first recipe');

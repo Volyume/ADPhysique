@@ -13,6 +13,9 @@
  *   handlers in src/lib/sync/tables/, pushed via syncAll.)
  */
 
+import {
+  ownerKey, importedDaysKey, marksKey, isOwnerPref, isUnionPref, mergeUnionValue,
+} from './sync/trackerPrefs';
 import { getSupabaseClient } from './supabase';
 import { isNetworkNoise } from './observability/networkNoise';
 import { CIRCUIT_SYNC_COLUMNS_ENABLED, PLAN_FACTS_PUSH, ENTRY_TYPED_PUSH, RECORDS_RESETS_PUSH } from './sync/featureFlags';
@@ -1902,6 +1905,11 @@ const SYNCED_PREF_PATTERNS = [
   // Nutrition/diary choices the user sets explicitly.
   /^@volyume_meal_labels$/,
   /^@volyume_meals_per_day$/,
+  // The days tracker sync must never add to (dates only: history imports and
+  // kept tracker meals). Needed after a sign-out or on a second phone.
+  /^@volyume_food_import_days_/,
+  // Which synced meals sync itself removed (not the person), by row id.
+  /^@volyume_tracker_sync_marks_/,
   /^@volyume_water_target_ml$/,
   // ── C15 job 4: generic-vs-dedicated ownership, ruled 2026-08-13 ──────────
   // Both keys below ALSO have a dedicated cloud table, so C14 left them here
@@ -2202,6 +2210,82 @@ async function _dropStaleGuardedPushes(sb, supabaseUserId, rows) {
   });
 }
 
+// The union preferences (sync/trackerPrefs.js): join the cloud's value before
+// pushing, and keep the result here too. A row whose cloud value cannot be read
+// is not pushed this time, so it can never overwrite what it did not see.
+async function _unionBeforePush(sb, supabaseUserId, rows) {
+  const union = rows.filter((r) => isUnionPref(r.key));
+  if (!union.length) return rows;
+  const others = rows.filter((r) => !isUnionPref(r.key));
+  try {
+    const { data, error } = await sb.from('user_prefs')
+      .select('key,value')
+      .eq('user_id', supabaseUserId)
+      .in('key', union.map((r) => r.key));
+    if (error) return others;
+    const cloud = new Map((data ?? []).map((r) => [r.key, r.value]));
+    for (const row of union) {
+      row.value = mergeUnionValue(row.value, cloud.get(row.key));
+      // Read again: it may have grown while the cloud was answering.
+      // eslint-disable-next-line no-await-in-loop
+      row.value = mergeUnionValue(await AsyncStorage.getItem(row.key), row.value);
+      // eslint-disable-next-line no-await-in-loop
+      await AsyncStorage.setItem(row.key, row.value);
+    }
+    return rows;
+  } catch (_) { return others; }
+}
+
+async function _joinLocalUnion(rows) {
+  for (const row of rows) {
+    if (!isUnionPref(row.key)) continue;
+    // eslint-disable-next-line no-await-in-loop
+    row.value = mergeUnionValue(await AsyncStorage.getItem(row.key), row.value);
+  }
+}
+
+/**
+ * Tracker sync, before it acts: the owner record and the union lists as the
+ * cloud holds them now. False when they could not be read.
+ */
+export async function pullTrackerPrefs(supabaseUserId) {
+  const sb = getClient();
+  if (!sb || !supabaseUserId) return false;
+  const keys = [ownerKey(supabaseUserId), importedDaysKey(supabaseUserId), marksKey(supabaseUserId)];
+  try {
+    const { data, error } = await sb.from('user_prefs')
+      .select('key,value').eq('user_id', supabaseUserId).in('key', keys);
+    if (error) return false;
+    const rows = (data ?? []).filter((r) => r.value);
+    await _joinLocalUnion(rows);
+    if (rows.length) await AsyncStorage.multiSet(rows.map((r) => [r.key, r.value]));
+    // No owner row in the cloud means none: a cached one must not stand.
+    if (!rows.some((r) => r.key === keys[0])) await AsyncStorage.removeItem(keys[0]);
+    return true;
+  } catch (e) {
+    logWarn('sync.pullTrackerPrefs', e?.message);
+    return false;
+  }
+}
+
+/** Write one tracker preference to the cloud, then here. False if refused. */
+export async function writeTrackerPref(supabaseUserId, key, value) {
+  const sb = getClient();
+  if (!sb || !supabaseUserId) return false;
+  try {
+    const { error } = await sb.from('user_prefs').upsert(
+      { user_id: supabaseUserId, key, value, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id,key' },
+    );
+    if (error) { logPgErr('sync.writeTrackerPref', error); return false; }
+    await AsyncStorage.setItem(key, value);
+    return true;
+  } catch (e) {
+    logWarn('sync.writeTrackerPref', e?.message);
+    return false;
+  }
+}
+
 /**
  * Push one preference key to the cloud. Idempotent, upsert on
  * (user_id, key). Called from the store whenever a synced
@@ -2257,7 +2341,8 @@ async function _pushAllUserPrefs(sb, supabaseUserId) {
     })));
     // C14 job 2: a stale device's routine bulk push must not walk the
     // cloud backwards over a newer edit (or a deletion) made elsewhere.
-    const rows = await _dropStaleGuardedPushes(sb, supabaseUserId, all);
+    const current = await _dropStaleGuardedPushes(sb, supabaseUserId, all);
+    const rows = await _unionBeforePush(sb, supabaseUserId, current);
     if (!rows.length) return;
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await sb.from('user_prefs').upsert(
@@ -3014,7 +3099,8 @@ async function _pullUserPrefs(sb, supabaseUserId) {
     // pullFromCloud — an unfiltered multiSet would overwrite the watermarks
     // the pull just set (silently skipping unpushed rows) and could resurrect
     // another device's dead workout snapshot.
-    const rows = data.filter(r => shouldSyncPref(r?.key ?? ''));
+    // The tracker sync owner record comes down but is never bulk-pushed.
+    const rows = data.filter(r => shouldSyncPref(r?.key ?? '') || isOwnerPref(r?.key ?? ''));
     // Campaign 1 P0-8 D10/D11: the guarded families (manual landmarks,
     // calm mode) are filtered here, BEFORE the multiSet, so a stale
     // device can never silently discard a manual override or turn calm
@@ -3027,6 +3113,7 @@ async function _pullUserPrefs(sb, supabaseUserId) {
     // a falsy stored value as absent; removing the key is what the deleting
     // device actually did, so every reader now sees the same state either
     // way and the delete cannot be half-applied.
+    await _joinLocalUnion(kept);
     const entries = [];
     const tombstoned = [];
     for (const r of kept) {

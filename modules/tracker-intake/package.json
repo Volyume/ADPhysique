@@ -1,0 +1,7 @@
+{
+  "name": "tracker-intake",
+  "version": "0.1.0",
+  "description": "Reads the food a person logs in another tracker from Apple Health (iOS) or Health Connect (Android). Read only.",
+  "main": "index.ts",
+  "private": true
+}

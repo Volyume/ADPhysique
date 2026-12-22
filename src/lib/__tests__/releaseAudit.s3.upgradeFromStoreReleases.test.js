@@ -10,6 +10,8 @@
  * The only migration added after 4.0.0 is #98, ADD COLUMN user_body_profile.records_resets TEXT
  * (commit 72b5a7f3, in 4.1.0). 4.3.0 adds none, so 4.2.0 -> 4.3.0 is a no-op step and
  * 4.0.0 -> 4.3.0 is exactly that one additive column.
+ * Since then #99 adds the three device-local tracker sync tables (CREATE ... IF NOT EXISTS),
+ * which touches no existing table or row.
  *
  * The aged database is the REAL head schema (captured from a freshly initialised database),
  * stamped back to the old version, with the one later column removed for 4.0.0, and seeded
@@ -111,8 +113,8 @@ const schemaOf = (raw) => raw.prepare("SELECT type, name, sql FROM sqlite_master
 const version = (raw) => raw.prepare('PRAGMA user_version').get().user_version;
 
 describe('S3 schema contract', () => {
-  test('4.3.0 adds no local migration beyond what 4.2.0 shipped', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(SCHEMA_4_2_0);
+  test('head adds one local migration (the tracker sync tables) beyond what 4.2.0 shipped', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(SCHEMA_4_2_0 + 1);
   });
 });
 

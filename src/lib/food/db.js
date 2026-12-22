@@ -14,6 +14,7 @@ import { CURATED_MEALS, mealItems } from './curatedMeals';
 import { resolveFoodRef, resolveFoodRefs } from './sources/localCache';
 import { microSqlColumns, microSqlPlaceholders, microSqlUpsertExcluded, microValuesFromRow, microValuesFromInput } from './micronutrients';
 import { isValidEntryGrams } from './servingEntry';
+import { MAX_RECIPE_NOTES } from './recipeMethod';
 import { serialisePortions } from './portions';
 import { cleanFoodNote } from './entryNote';
 import { todayLocalKey, localDayKey, parseLocalDay, addLocalCalendarDays } from '../dayKey';
@@ -381,12 +382,20 @@ export async function logFoodEntry(userId, entry) {
  *
  * @param {string} userId
  * @param {object[]} entries - each as logFoodEntry's `entry`
- * @param {{ keepUntimed?: boolean, telemetry?: boolean }} [options]
+ * `ids` (tracker sync) lets a caller name each new row's id, one per entry in
+ * order, so the same meal gets the same row id on every device. Absent, each
+ * row gets a fresh id as before.
+ *
+ * @param {{ keepUntimed?: boolean, telemetry?: boolean, ids?: string[]|null }} [options]
  * @returns {Promise<string[]>} the new ids, in the order of `entries`
  */
-export async function logFoodEntries(userId, entries, { keepUntimed = false, telemetry = true } = {}) {
+export async function logFoodEntries(userId, entries, { keepUntimed = false, telemetry = true, ids: givenIds = null } = {}) {
   if (!Array.isArray(entries)) throw new TypeError('logFoodEntries: entries must be an array');
   if (entries.length === 0) return [];
+  if (givenIds !== null && (!Array.isArray(givenIds) || givenIds.length !== entries.length
+    || !givenIds.every((id) => isBoundedString(id, 300)))) {
+    throw new TypeError('logFoodEntries: ids must name every entry');
+  }
   const now = Date.now();
   const prepared = entries.map((entry, i) => {
     const label = `logFoodEntries (row ${i + 1})`;
@@ -399,7 +408,7 @@ export async function logFoodEntries(userId, entries, { keepUntimed = false, tel
   const ids = [];
   await _inTx(d, async () => {
     for (let i = 0; i < entries.length; i += 1) {
-      const id = uid();
+      const id = givenIds ? givenIds[i] : uid();
       // eslint-disable-next-line no-await-in-loop
       await _insertDiaryRow(d, userId, id, entries[i], prepared[i], now + i, now);
       ids.push(id);
@@ -1199,6 +1208,21 @@ export async function getSlotRecents(userId, mealSlot, limit = 10) {
      ORDER BY log_count DESC, last_logged_at DESC
      LIMIT ?`,
     [userId, mealSlot, limit],
+  );
+}
+
+/**
+ * When each of the person's recipes and saved meals was last logged, at any
+ * meal: rows of { food_ref: 'recipe:<id>' | 'meal:<id>', last_logged_at }.
+ */
+export async function getMealRefsLastLogged(userId) {
+  const d = await db();
+  return d.getAllAsync(
+    `SELECT food_ref, MAX(last_logged_at) AS last_logged_at
+     FROM food_slot_recents
+     WHERE user_id = ? AND (food_ref LIKE 'recipe:%' OR food_ref LIKE 'meal:%')
+     GROUP BY food_ref`,
+    [userId],
   );
 }
 
@@ -2183,7 +2207,10 @@ export async function listRecipesForPlanning(userId) {
     if (!ingredients.length) continue;
     let kcal = 0; let protein = 0; let carbs = 0; let fat = 0;
     const items = [];
+    // Whole-recipe grams per food, and the notes: what tells an unedited saved idea apart.
+    const gramsByRef = {};
     for (const ing of ingredients) {
+      gramsByRef[ing.food_ref] = (gramsByRef[ing.food_ref] ?? 0) + (Number(ing.quantity_g) || 0);
       // eslint-disable-next-line no-await-in-loop
       const food = await resolveCached(ing.food_ref);
       items.push({ foodRef: ing.food_ref, name: food?.name ?? ing.food_ref });
@@ -2204,6 +2231,8 @@ export async function listRecipesForPlanning(userId) {
       name: recipe.name,
       totalServings: servings,
       items,
+      gramsByRef,
+      notes: recipe.notes ?? null,
       // ONE SERVING, the amount a meal slot actually holds.
       totals: {
         kcal: Math.round(kcal / servings),
@@ -2688,12 +2717,17 @@ export async function resolveSlotRecentRefs(userId, refs) {
  * exactly like a saved meal. Returns the number of items logged, or 0
  * when the meal id is unknown.
  */
-export async function applyCuratedMealToDiary(userId, mealId, { mealSlot, entryDate } = {}) {
+export async function applyCuratedMealToDiary(userId, mealId, options) {
+  return (await logCuratedMealEntries(userId, mealId, options)).length;
+}
+
+/** The same write, handing back the new rows' ids so the caller can offer Undo. */
+export async function logCuratedMealEntries(userId, mealId, { mealSlot, entryDate } = {}) {
   if (!mealSlot || !entryDate) {
     throw new Error('applyCuratedMealToDiary: mealSlot and entryDate are required');
   }
   const meal = CURATED_MEALS.find(m => m.id === mealId);
-  if (!meal) return 0;
+  if (!meal) return [];
   const entries = [];
   for (const it of mealItems(meal)) {
     const q = Number(it?.quantityG);
@@ -2713,8 +2747,7 @@ export async function applyCuratedMealToDiary(userId, mealId, { mealSlot, entryD
   // Food data-layer audit 2026-10-16, item 14: the whole meal is ONE write
   // (logFoodEntries, D230 R10), so a failure leaves none of it written
   // rather than the first few foods.
-  const ids = await logFoodEntries(userId, entries);
-  return ids.length;
+  return logFoodEntries(userId, entries);
 }
 
 // ───────────────────────────────────────────────────────────────────────
@@ -3286,7 +3319,7 @@ export async function applyRecipeFromCloud(userId, row) {
   if (!isBoundedString(userId, 300) || !isBoundedString(row?.id, 300)
     || !isBoundedString(row?.name, 500)
     || !isStrictNumberInRange(servings, 0.01, 1000)
-    || (row?.notes != null && !isBoundedString(row.notes, 5000)) || !times) {
+    || (row?.notes != null && !isBoundedString(row.notes, MAX_RECIPE_NOTES)) || !times) {
     _pullRejected('recipes', 'values');
     return false;
   }

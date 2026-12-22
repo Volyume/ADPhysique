@@ -108,6 +108,23 @@ TaskManager.defineTask(VOLYUME_REST_TIMER_KEEPALIVE, () => {
 // ---------------------------------------------------------------------------
 const VOLYUME_DAILY_SYNC = 'VOLYUME_DAILY_SYNC';
 
+// Tracker sync: bring the health store's intake into the diary. At most once a
+// minute per person (the store's own change event is not throttled), never
+// awaited by the UI, errors swallowed.
+let trackerPull = { userId: null, at: 0 };
+function pullTrackerIntake(reason, { throttle = true } = {}) {
+  try {
+    // eslint-disable-next-line global-require
+    const userId = require('./src/store/useAppStore').default.getState().user?.id;
+    const now = Date.now();
+    if (!userId || (throttle && trackerPull.userId === userId && now - trackerPull.at < 60_000)) return;
+    // A change event never holds back the next launch or foreground pull.
+    if (throttle) trackerPull = { userId, at: now };
+    // eslint-disable-next-line global-require
+    require('./src/lib/food/trackerSync').syncTrackerIntake(userId, { reason }).catch(() => {});
+  } catch (_) { /* never block launch or the foreground */ }
+}
+
 TaskManager.defineTask(VOLYUME_DAILY_SYNC, async () => {
   try {
     // eslint-disable-next-line global-require
@@ -126,6 +143,15 @@ TaskManager.defineTask(VOLYUME_DAILY_SYNC, async () => {
     const supabaseUserId = session?.user?.id;
     if (!supabaseUserId) return 'noData';
     // Local user id is whatever Supabase gave us once they signed in.
+    // Tracker sync first, so what it writes goes up in this run. Capped, so a
+    // slow health store never costs the cloud sync its turn.
+    try {
+      let timer = null;
+      // eslint-disable-next-line global-require
+      const intake = require('./src/lib/food/trackerSync').syncTrackerIntake(supabaseUserId, { reason: 'background' });
+      await Promise.race([intake, new Promise((resolve) => { timer = setTimeout(resolve, 20_000); })]);
+      if (timer) clearTimeout(timer);
+    } catch (_) { /* never block the cloud sync */ }
     await syncAll({ userId: supabaseUserId, localUserId: supabaseUserId, triggeredBy: 'periodic' });
     // CR-14 (communities-revamp-2026-09-10/24-PHASE4-SPEC.md section 2):
     // best-effort widget refresh, same shape as the AppState backgrounding
@@ -483,6 +509,23 @@ export default function App() {
   const privacyLoaded = useAppStore(s => s.privacyLoaded);
   const loadPrivacyPrefs = useAppStore(s => s.loadPrivacyPrefs);
   const privacyUserId = useAppStore(s => s.user?.id ?? null);
+  const healthConsented = useAppStore(s => s.healthConsent === true);
+  // Tracker sync at launch, once the session names the person (the database
+  // opens itself on first use), and whenever the health store reports a
+  // change. Declared before the cloud sync effects.
+  useEffect(() => {
+    if (!privacyUserId) return undefined;
+    // Consent can resolve after the first pull, which then skipped.
+    pullTrackerIntake('launch', { throttle: !healthConsented });
+    let unsubscribe = () => {};
+    try {
+      // eslint-disable-next-line global-require
+      unsubscribe = require('./src/lib/food/trackerSync/native').addIntakeChangeListener(
+        () => pullTrackerIntake('change', { throttle: false }),
+      );
+    } catch (_) { /* no native module in this build */ }
+    return unsubscribe;
+  }, [privacyUserId, healthConsented]);
   const [themeReady, setThemeReady] = useState(false);
   // CP-10 stage 2: drives the StatusBar below live. Reads the existing
   // accessibility slice (see src/hooks/useTheme.js) — cheap even before
@@ -874,6 +917,10 @@ export default function App() {
           // eslint-disable-next-line global-require
           if (uidNow) require('./src/lib/energyChoiceEnforce').enforceEnergyChoice(uidNow).catch(() => {});
         } catch (_) { /* never block the foreground */ }
+        // Before the cloud sync below is asked to run.
+        // Not throttled: a quick return from the tracker must show the log
+        // (a run already in flight takes the call).
+        pullTrackerIntake('foreground', { throttle: false });
       }
       // Telemetry brief 2026-10-19: a visit runs from foreground to
       // background; its summary (length, screens, errors, what it achieved)
@@ -1039,6 +1086,7 @@ export default function App() {
         const connected = !!state?.isConnected;
         if (prevConnected === false && connected === true) {
           callSyncAll('network');
+          pullTrackerIntake('network', { throttle: false });
           // Communities revamp phase 3, closing the recorded "foreground-only
           // flush" limitation (fresh-eyes review 2026-09-11, item 6): the
           // ambient items queued while offline drain on the SAME reconnect

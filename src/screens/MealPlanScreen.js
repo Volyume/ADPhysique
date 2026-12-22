@@ -79,6 +79,9 @@ import { hasCookToggle, nativeState, convertCookGrams, uncookedWord, weighAsList
 import { kitchenRound } from '../lib/food/gramSolve';
 import { buildGroceryList, formatGroceryListForShare, GROCERY_REPEAT_DAYS } from '../lib/food/groceryList';
 import { getMealAdditions, filterAdditionsForProfile, ADDITIONS_INTRO } from '../lib/food/mealAdditions';
+import MethodSteps from '../components/food/MethodSteps';
+import { CURATED_MEALS } from '../lib/food/curatedMeals';
+import { getMealMethod } from '../lib/food/mealMethods';
 import { formatNumber, formatEnergy, energyUnitLabel } from '../lib/format';
 import { logError } from '../lib/errorLog';
 import useSafetyState from '../hooks/useSafetyState';
@@ -348,6 +351,16 @@ function planItemWeight(it, foodKey) {
   };
 }
 
+// The method of the curated meal in a plan slot. A swapped food renames the
+// plate but keeps its meal id, so the method shows only while every food its
+// steps name is still in the slot.
+function slotMethod(slot) {
+  const meal = slot?.mealId ? CURATED_MEALS.find((m) => m.id === slot.mealId) : null;
+  if (!meal) return null;
+  const refs = new Set((slot.items || []).map((it) => it.foodRef));
+  return meal.components.every((c) => refs.has(`curated:${c.food}`)) ? getMealMethod(meal.id) : null;
+}
+
 export default function MealPlanScreen({ navigation, route }) {
   const user = useAppStore((s) => s.user);
   const userProfile = useAppStore((s) => s.userProfile);
@@ -382,6 +395,8 @@ export default function MealPlanScreen({ navigation, route }) {
   // macros) is the plan's most useful surface, so every meal shows it unless the
   // user collapses it. Absent key === open; only an explicit false collapses.
   const [expanded, setExpanded] = useState({});
+  // Which meals have their method open. Closed unless tapped, and not kept.
+  const [methodOpen, setMethodOpen] = useState({});
   const [prefsOpen, setPrefsOpen] = useState(false);
   // The meal-swap sheet: a generous, style-diverse list of alternatives for
   // one slot (rethink §3.3). { slotKey, replacement, alternatives } when open.
@@ -1625,6 +1640,24 @@ export default function MealPlanScreen({ navigation, route }) {
                           </View>
                         );
                       })()}
+                      {(() => {
+                        const method = slotMethod(slot);
+                        if (!method) return null;
+                        const methodKey = `${dayIndex}:${slot.slot}:${slot.mealId}`;
+                        const shown = !!methodOpen[methodKey];
+                        return (
+                          <View style={styles.method}>
+                            <NavRow
+                              inPanel
+                              label="Method"
+                              expanded={shown}
+                              onPress={() => setMethodOpen((prev) => ({ ...prev, [methodKey]: !prev[methodKey] }))}
+                              accessibilityLabel={`Method for ${slot.name}`}
+                            />
+                            {shown ? <MethodSteps steps={method.steps} minutes={method.minutes} batch={method.batch} /> : null}
+                          </View>
+                        );
+                      })()}
                     </View>
                   ) : null}
                 </Card>
@@ -2085,6 +2118,8 @@ const styles = StyleSheet.create({
   mealReason: { paddingTop: S.xs },
   season: { paddingTop: S.sm, gap: S.xs },
   seasonHead: { paddingTop: S.xs },
+  // Space above the Method row's own hairline, as the other ruled blocks have.
+  method: { paddingTop: S.sm },
   // Design round 4 (2026-12-20, Z-007): Swap and Keep are two equal cells on the card's left edge, 44 pt tall.
   mealActions: { flexDirection: 'row', gap: S.sm, paddingTop: S.sm },
   mealAction: { flex: 1, minHeight: 44 },

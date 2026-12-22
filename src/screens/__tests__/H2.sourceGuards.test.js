@@ -30,7 +30,8 @@ test('item 22: the diary folds by view only and the edit sheet still gets the st
 });
 
 test('item 28: a saved-meal add closes MyMeals and the add-food screen beneath it', () => {
-  const s = src('MyMealsScreen.js');
+  expect(src('MyMealsScreen.js')).toContain('closeAfterAdding(navigation, route?.key)');
+  const s = fs.readFileSync(path.join(__dirname, '..', '..', 'navigation', 'closeAfterAdding.js'), 'utf8');
   expect(s).toContain("below?.name === 'FoodSearch' && !below.params?.pickMode");
   expect(s).toContain('navigation.pop(2)');
 });

@@ -50,6 +50,11 @@
  * error, on the batch or on a row, keeps the old behaviour: no advance, the
  * rows go again next cycle.
  *
+ * Food ref identity (migrate_208, FOOD_REF_SOURCE_PUSH): a `global:<id>` ref
+ * holds an id that differs per install, so the push also sends the food's
+ * (source, source_id) and the pull points an unresolved ref at the local food.
+ * A row whose pair this device cannot name omits both keys, never nulls them.
+ *
  * Pull: read every row for the user from the cloud, including
  * tombstones. For each row, compare local updated_at against
  * cloud updated_at; only upsert when the cloud is strictly newer
@@ -59,8 +64,10 @@
 import { logSyncError } from '../telemetry';
 import { getPushWatermark, setPushWatermark, toMs } from '../watermark';
 import { logWarn } from '../../errorLog';
+import { FOOD_REF_SOURCE_PUSH } from '../featureFlags';
 
-const WATERMARK_TABLE = 'recipe_ingredients';
+// A separate cursor once the pair is sent, so rows pushed before it go again once.
+const WATERMARK_TABLE = FOOD_REF_SOURCE_PUSH ? 'recipe_ingredients_src' : 'recipe_ingredients';
 
 const PUSH_BATCH_SIZE = 200;
 
@@ -108,12 +115,28 @@ export async function pushRecipeIngredients(sb, { userId, localUserId } = {}) {
       deleted_at: r.deletedAt ? _toIso(r.deletedAt) : null,
     }));
 
+    // supabase-js fills a key missing from some rows of a bulk upsert with
+    // NULL, so rows with and without the food pair go in separate batches.
+    let groups = [rows];
+    if (FOOD_REF_SOURCE_PUSH) {
+      // eslint-disable-next-line global-require
+      const { getFoodSourcesForRefs } = require('../../database');
+      const sources = await getFoodSourcesForRefs(rows.map((r) => r.food_ref));
+      groups = [
+        rows.filter((r) => sources.has(r.food_ref)).map((r) => ({ ...r, ...sources.get(r.food_ref) })),
+        rows.filter((r) => !sources.has(r.food_ref)),
+      ];
+    }
+    const batches = [];
+    for (const group of groups) {
+      for (let i = 0; i < group.length; i += PUSH_BATCH_SIZE) batches.push(group.slice(i, i + PUSH_BATCH_SIZE));
+    }
+
     let pushed = 0;
     let errors = 0;
     let refused = 0;
     const upsert = (payload) => sb.from('recipe_ingredients').upsert(payload, { onConflict: 'user_id,id' });
-    for (let i = 0; i < rows.length; i += PUSH_BATCH_SIZE) {
-      const batch = rows.slice(i, i + PUSH_BATCH_SIZE);
+    for (const batch of batches) {
       const { error } = await upsert(batch);
       if (!error) {
         pushed += batch.length;
@@ -171,6 +194,7 @@ export async function pullRecipeIngredients(sb, { userId } = {}) {
     const {
       upsertRecipeIngredientFromCloud,
       getRecipeIngredientUpdatedAt,
+      remapFoodRefFromCloud,
     } = require('../../database');
     let applied = 0;
     let skipped = 0;
@@ -185,10 +209,12 @@ export async function pullRecipeIngredients(sb, { userId } = {}) {
         const cloudUpdatedAt = _toMs(row.updated_at);
         if (localUpdatedAt && cloudUpdatedAt && localUpdatedAt >= cloudUpdatedAt) {
           skipped += 1;
-          continue;
+        } else {
+          await upsertRecipeIngredientFromCloud(userId, row);
+          applied += 1;
         }
-        await upsertRecipeIngredientFromCloud(userId, row);
-        applied += 1;
+        // Skipped rows too: the food may have reached this device since.
+        if (row.food_source) await remapFoodRefFromCloud('recipe_ingredients', userId, row);
       } catch (e) {
         errors += 1;
         logSyncError('sync.tables.recipeIngredients.pullRow', e);

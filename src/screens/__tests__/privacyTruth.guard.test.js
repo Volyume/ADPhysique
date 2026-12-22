@@ -35,7 +35,9 @@ describe('privacy, consent, export and store-copy truth', () => {
     // workout), so the date moved with it.
     // RE-ANCHORED 2026-10-17 (member email, founder decision the same day):
     // the policy gained its News emails section, so the date moved with it.
-    expect(privacy).toContain("LAST_UPDATED = '12 December 2026'");
+    // RE-ANCHORED 2026-12-22 (tracker sync): the policy gained the sentence on
+    // what tracker sync reads, so the date moved with it.
+    expect(privacy).toContain("LAST_UPDATED = '22 December 2026'");
     expect(privacy).toMatch(/Volyume Score is a simple\s+progress read/);
     expect(privacy).toContain('not a DEXA scan, diagnosis, medical assessment, or medical advice');
     expect(privacy).toContain('progress photo metadata and Volyume Score analysis metadata');

@@ -2,7 +2,8 @@
  * RecipeBuilderScreen
  *
  * Create or edit a recipe. Persists name, total servings, notes,
- * and an ordered ingredient list. Live macros preview shows total
+ * a method (kept inside the notes text, recipeMethod.js), and an
+ * ordered ingredient list. Live macros preview shows total
  * and per-serving figures derived from each ingredient's macros
  * scaled by its quantity in grams.
  *
@@ -51,6 +52,9 @@ import {
 } from '../lib/food/db';
 import { resolveFoodRef } from '../lib/food/sources/localCache';
 import { importRecipeFromUrl } from '../lib/food/recipeImport';
+import {
+  splitRecipeNotes, joinRecipeNotes, stepsFromText, fitSteps, MAX_METHOD_STEPS, MAX_STEP_CHARS, MAX_RECIPE_NOTES,
+} from '../lib/food/recipeMethod';
 import { searchFoods } from '../lib/food/waterfall';
 import { mapWithConcurrency } from '../lib/food/concurrency';
 import { SkeletonRow } from '../components/Skeleton';
@@ -93,6 +97,15 @@ export default function RecipeBuilderScreen({ navigation, route }) {
   const [name, setName] = useState('');
   const [totalServings, setTotalServings] = useState('4');
   const [notes, setNotes] = useState('');
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+  // The method, one step per line; saved at the end of the notes text.
+  const [method, setMethod] = useState('');
+  // Read by the web import after its fetch, so what was typed meanwhile counts.
+  const methodRef = useRef(method);
+  methodRef.current = method;
+  const nameRef = useRef('');
+  const ingredientCountRef = useRef(0);
   // Founder ruling 2026-10-16 ("Add cooked weight"): the whole dish's weight
   // once cooked, optional. With it a recipe can be logged in grams of the
   // cooked dish; without it, in servings only. Held as typed text.
@@ -100,6 +113,8 @@ export default function RecipeBuilderScreen({ navigation, route }) {
   // Ingredients held locally until save. Each entry:
   // { id?, food_ref, quantity_g, food }
   const [ingredients, setIngredients] = useState([]);
+  nameRef.current = name;
+  ingredientCountRef.current = ingredients.length;
   const [loading, setLoading] = useState(!!recipeId);
   const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -111,7 +126,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
   // B5: leaving a recipe with real changes asks first. The baseline is what the form held once it was ready (the stored
   // recipe when editing, an empty form when new), so opening and leaving untouched never asks.
   const signature = JSON.stringify([
-    name, totalServings, notes, cookedWeight, importUrl,
+    name, totalServings, notes, method, cookedWeight, importUrl,
     ingredients.map((ing) => [ing.food_ref, ing.quantity_g]),
   ]);
   const baselineRef = useRef(null);
@@ -147,7 +162,9 @@ export default function RecipeBuilderScreen({ navigation, route }) {
         setName(recipe.name ?? '');
         setTotalServings(String(recipe.total_servings ?? 4));
         setCookedWeight(Number(recipe.cooked_weight_g) > 0 ? String(recipe.cooked_weight_g) : '');
-        setNotes(recipe.notes ?? '');
+        const parts = splitRecipeNotes(recipe.notes);
+        setNotes(parts.notes);
+        setMethod(parts.steps.join('\n'));
         // Resolve each ingredient's food so the preview can show
         // names + per-100g macros.
         const resolved = [];
@@ -226,11 +243,30 @@ export default function RecipeBuilderScreen({ navigation, route }) {
         toast.show('A recipe could not be read from that link. Check the link and try again.', { variant: 'warning' });
         return;
       }
-      if (typeof parsed.name === 'string' && parsed.name.trim()) {
+      // A recipe that already has a name or foods keeps its own name and servings.
+      const started = !!nameRef.current.trim() || ingredientCountRef.current > 0;
+      if (!started && typeof parsed.name === 'string' && parsed.name.trim()) {
         setName(parsed.name.trim().slice(0, 80));
       }
-      if (parsed.servings && Number(parsed.servings) > 0) {
+      if (!started && parsed.servings && Number(parsed.servings) > 0) {
         setTotalServings(String(parsed.servings));
+      }
+      // A method already typed is kept. Whatever is not brought in is said.
+      let stepsNote = '';
+      let stepsLost = false;
+      if (parsed.steps?.length) {
+        if (methodRef.current.trim()) {
+          stepsNote = ' Your method was kept and the one on the page was not imported.';
+        } else {
+          const fitted = fitSteps(notesRef.current, parsed.steps);
+          const omitted = fitted.leftOut + (parsed.stepsLeftOut || 0);
+          setMethod((prev) => (prev.trim() ? prev : fitted.steps.join('\n')));
+          if (fitted.steps.length) stepsNote = ' Check the method too.';
+          if (omitted > 0) {
+            stepsLost = true;
+            stepsNote += ` ${omitted} ${omitted === 1 ? 'step' : 'steps'} not imported.`;
+          }
+        }
       }
       const allLines = parsed.ingredients || [];
       // Cap the per-ingredient lookups: each falls through to two live food APIs
@@ -285,8 +321,10 @@ export default function RecipeBuilderScreen({ navigation, route }) {
       setImportUrl('');
       toast.show(
         `Imported ${matched.length} of ${lines.length} ingredients. Check the amounts.`
-        + (overflow > 0 ? ` (${overflow} more not imported.)` : ''),
-        { variant: matched.length > 0 ? 'success' : 'warning' },
+        + (overflow > 0 ? ` (${overflow} more not imported.)` : '')
+        + (started ? ' Your name and servings were kept.' : '')
+        + stepsNote,
+        { variant: matched.length > 0 && !stepsLost ? 'success' : 'warning' },
       );
     } catch (e) {
       logError('RecipeBuilder.importFromUrl', e);
@@ -368,6 +406,18 @@ export default function RecipeBuilderScreen({ navigation, route }) {
       toast.show(`Enter the cooked weight in grams, from 1 to ${MAX_COOKED_WEIGHT_G.toLocaleString('en-GB')}, or leave it blank.`, { variant: 'warning' });
       return;
     }
+    // Stored steps are capped, so say so rather than cut what was typed.
+    const methodLines = method.split('\n').map((line) => line.trim()).filter(Boolean);
+    if (methodLines.length > MAX_METHOD_STEPS || methodLines.some((line) => line.length > MAX_STEP_CHARS)) {
+      toast.show(`Keep the method to ${MAX_METHOD_STEPS} steps of up to ${MAX_STEP_CHARS} characters. Start a new line for each step.`, { variant: 'warning' });
+      return;
+    }
+    const storedNotes = joinRecipeNotes({ notes, steps: stepsFromText(method) }) || null;
+    // A longer text saves here but never reaches the person's other devices.
+    if (storedNotes && storedNotes.length > MAX_RECIPE_NOTES) {
+      toast.show(`Shorten the notes or the method. Together they can hold ${MAX_RECIPE_NOTES.toLocaleString('en-GB')} characters.`, { variant: 'warning' });
+      return;
+    }
     setSaving(true);
     try {
       let id = recipeId;
@@ -388,14 +438,14 @@ export default function RecipeBuilderScreen({ navigation, route }) {
         id = await createRecipe(userId, {
           name: name.trim(),
           totalServings: servingsNum,
-          notes: notes.trim() || null,
+          notes: storedNotes,
           cookedWeightG,
         });
       } else {
         await updateRecipe(userId, id, {
           name: name.trim(),
           totalServings: servingsNum,
-          notes: notes.trim() || null,
+          notes: storedNotes,
           cookedWeightG,
         });
       }
@@ -508,7 +558,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
           </NavGroup>
         </View>
 
-        {/* Design round 6 (V6-001, 2026-12-20): the four labelled fields are one heading over ONE filled panel, as New food and Profile draw theirs. */}
+        {/* Design round 6 (V6-001, 2026-12-20): the labelled fields are one heading over ONE filled panel, as New food and Profile draw theirs. */}
         <View style={[styles.section, side]}>
           <SectionHeader title="Recipe" style={styles.sectionHead} />
           <Card style={styles.panel}>
@@ -559,6 +609,18 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             fieldStyle={styles.notesField}
             inputStyle={styles.notesInput}
             accessibilityLabel="Notes"
+          />
+          <TextField
+            label="Method"
+            value={method}
+            onChangeText={setMethod}
+            placeholder="One step per line"
+            placeholderTextColor={t.colors.textMuted}
+            well
+            multiline
+            fieldStyle={styles.notesField}
+            inputStyle={styles.notesInput}
+            accessibilityLabel="Method"
           />
           </Card>
         </View>

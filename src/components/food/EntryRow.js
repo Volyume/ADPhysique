@@ -10,6 +10,7 @@ import { formatEnergy, energyUnitLabel, toEnergy } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
 import * as haptics from '../../lib/haptics';
 import { displayFoodNote } from '../../lib/food/entryNote';
+import { syncRowLine, isSyncRef } from '../../lib/food/trackerSync/sources';
 import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { plural } from '../../lib/displayFormat';
 
@@ -79,7 +80,12 @@ export function EntryRow({
   // "Planned" label in secondary ink, and said in the row's label.
   const isPlanned = !!entry?.is_planned;
   const spokenPlanned = isPlanned ? ' Planned, not eaten yet.' : '';
-  const spokenNote = noteLine ? ` Note: ${noteLine}${/[.!?]$/.test(noteLine) ? '' : '.'}` : '';
+  // Tracker sync: where a synced row came from (its note is already its name).
+  // A synced row with no link and no macros at all came as calories only.
+  const macrosKnown = entry?._macrosKnown ?? (isSyncRef(entry?.food_ref)
+    && !entry?.protein_g && !entry?.carbs_g && !entry?.fat_g ? false : undefined);
+  const syncLine = syncRowLine(entry?.food_ref, macrosKnown);
+  const spokenNote = `${noteLine ? ` Note: ${noteLine}${/[.!?]$/.test(noteLine) ? '' : '.'}` : ''}${syncLine ? ` ${syncLine}.` : ''}`;
   // Item 9 (campaign 2026-07-10): weight_state (raw/cooked/as_weighed) only
   // showed in FoodDetailSheet's edit sheet before. A quiet inline chip on
   // the row itself surfaces the weighing basis without opening the sheet --
@@ -102,8 +108,8 @@ export function EntryRow({
   // What the row says: the food, then its figures unless they are withheld (then its amount, if it has one).
   const spokenFigures = figuresWithheld
     ? (amountText ? `, ${amountText}` : '')
-    : `, ${energy}, ${spokenMacros}`;
-  const facts = [isPlanned ? 'Planned' : null, weightStateLabel, brand, noteLine, mealLabel].filter(Boolean).join(' \u00b7 ');
+    : `, ${energy}${macrosKnown === false ? '' : `, ${spokenMacros}`}`;
+  const facts = [isPlanned ? 'Planned' : null, weightStateLabel, brand, noteLine, syncLine, mealLabel].filter(Boolean).join(' \u00b7 ');
   return (
     <Press
       style={[styles.entryRow, { backgroundColor: selected ? t.colors.surface2 : t.colors.surface }]}
@@ -131,7 +137,8 @@ export function EntryRow({
           ? `${name}${spokenFigures}.${spokenPlanned}${spokenNote}`
           : selectionMode
             ? `${name}${spokenFigures}.${spokenPlanned}${spokenNote} ${selected ? 'Selected' : 'Not selected'}. Tap to toggle.`
-            : `${name}${spokenFigures}.${spokenPlanned}${spokenNote} Tap to edit.`
+            // A followed tracker's meal opens details, not the editor.
+            : `${name}${spokenFigures}.${spokenPlanned}${spokenNote} ${entry._synced ? 'Tap for details.' : 'Tap to edit.'}`
       }
       // D94 (Campaign 3, Phase 10): the long press is now an accelerator
       // (the edit sheet carries the visible route), but screen-reader users

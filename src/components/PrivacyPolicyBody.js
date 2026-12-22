@@ -10,7 +10,7 @@ import SectionHeader from './SectionHeader';
 // page (F-027), which has to show the policy without leaving the sheet. The
 // words are exactly what PrivacyPolicyScreen held; only where they live moved.
 // The caller supplies the scroll area and the header.
-const LAST_UPDATED = '12 December 2026';
+const LAST_UPDATED = '22 December 2026';
 
 export default function PrivacyPolicyBody() {
   // CP-10 batch F (2026-07-11): live theme (src/hooks/useTheme.js). This
@@ -29,6 +29,11 @@ export default function PrivacyPolicyBody() {
           body measurements, workout logs, food diary entries, check-ins, training preferences, and the
           settings you choose. This data is used solely to run the app and give you personalised training
           and nutrition guidance.
+        </Body>
+        <Body>
+          If you turn on tracker sync, Volyume reads the calories, protein, carbs and fat that MyFitnessPal or
+          Cronometer saved in Apple Health or Health Connect on this phone, and each meal's name when the tracker
+          sends one. It never writes there.
         </Body>
         <Body>
           If you use Progress Photos or Volyume Score analysis, the photo files stay on this device unless you choose

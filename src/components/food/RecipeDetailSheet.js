@@ -1,10 +1,12 @@
-import { View, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import Text from '../Text';
 import { colors, fontSize, fontWeight, spacing, fontFamily } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
+import MethodSteps from './MethodSteps';
+import { splitRecipeNotes } from '../../lib/food/recipeMethod';
 import { energyUnitLabel, joinDot, formatEnergy } from '../../lib/format';
 import { perServingTotals } from '../../lib/food/macros';
 import { plural, formatGrams } from '../../lib/displayFormat';
@@ -35,6 +37,10 @@ import { plural, formatGrams } from '../../lib/displayFormat';
  * the already-loaded row. `items` arrives pre-resolved; this component does
  * no I/O of its own.
  *
+ * A recipe with a method (the steps kept at the end of its notes,
+ * recipeMethod.js) lists it under the ingredients. The sheet scrolls as one
+ * (BottomSheet `scroll`), so a long method is reachable at any text size.
+ *
  * D230 R15 and R16: the title carries the header role, and the failed-read
  * line is a full sentence (it used to read "Couldn't load ...").
  *
@@ -44,7 +50,7 @@ import { plural, formatGrams } from '../../lib/displayFormat';
  *
  * Props:
  *   visible    show / hide
- *   recipe     { name, totals: { kcal, protein, carbs, fat }, total_servings } | null
+ *   recipe     { name, totals: { kcal, protein, carbs, fat }, total_servings, notes } | null
  *   items      [{ food_ref, name, quantityG, kcal }] | null while loading/unset
  *   loading    true while the ingredient read is in flight
  *   loadError  true if the ingredient read failed (totals above still show)
@@ -61,12 +67,13 @@ export default function RecipeDetailSheet({
   const totals = recipe?.totals;
   const servings = Number(recipe?.total_servings) || 1;
   const perServing = totals ? perServingTotals(totals, servings) : null;
+  const { steps } = splitRecipeNotes(recipe?.notes);
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} accessibilityLabel={recipe ? `${recipe.name} details` : 'Recipe details'}>
+    <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel={recipe ? `${recipe.name} details` : 'Recipe details'}>
       {recipe ? (
         <>
-          <Text style={[styles.title, live.title]} numberOfLines={2} accessibilityRole="header">{recipe.name}</Text>
+          <Text style={[styles.title, live.title]} accessibilityRole="header">{recipe.name}</Text>
           {perServing ? (
             <Text style={[styles.subtitle, live.subtitle]}>
               {joinDot('Per serving', `${formatEnergy(perServing.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(perServing.protein)} protein`, `${formatGrams(perServing.carbs)} carbs`, `${formatGrams(perServing.fat)} fat`)}
@@ -85,22 +92,27 @@ export default function RecipeDetailSheet({
           ) : loadError ? (
             <Text style={[styles.emptyNote, live.emptyNote]}>The ingredient list did not load. The totals above are still correct.</Text>
           ) : rows.length ? (
-            <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-              <View style={styles.section}>
-                <SectionLabel>In this recipe</SectionLabel>
-                {rows.map((it, i) => (
-                  <View key={it.food_ref ? `${it.food_ref}-${i}` : i} style={styles.itemRow}>
-                    <Text style={[styles.itemName, live.itemName]} numberOfLines={1}>{it.name ?? 'Food'}</Text>
-                    <Text style={[styles.itemMeta, live.itemMeta]}>
-                      {joinDot(`${formatGrams(Math.round(it.quantityG ?? 0))}`, `${formatEnergy(it.kcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </ScrollView>
+            <View style={styles.section}>
+              <SectionLabel heading>In this recipe</SectionLabel>
+              {rows.map((it, i) => (
+                <View key={it.food_ref ? `${it.food_ref}-${i}` : i} style={styles.itemRow}>
+                  <Text style={[styles.itemName, live.itemName]}>{it.name ?? 'Food'}</Text>
+                  <Text style={[styles.itemMeta, live.itemMeta]}>
+                    {joinDot(`${formatGrams(Math.round(it.quantityG ?? 0))}`, `${formatEnergy(it.kcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
+                  </Text>
+                </View>
+              ))}
+            </View>
           ) : (
             <Text style={[styles.emptyNote, live.emptyNote]}>No ingredients in this recipe yet.</Text>
           )}
+
+          {steps.length ? (
+            <View style={styles.section}>
+              <SectionLabel heading>Method</SectionLabel>
+              <MethodSteps steps={steps} />
+            </View>
+          ) : null}
 
           <View style={styles.actions}>
             <Button title="Close" variant="secondary" onPress={onClose} fullWidth={false} />
@@ -116,13 +128,12 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: fontSize.sm, color: colors.textMuted, marginTop: -spacing.xs },
   subtitleWhole: { fontSize: fontSize.sm, color: colors.textMuted, marginTop: spacing.xxs },
   loadingRow: { paddingVertical: spacing.md, alignItems: 'center' },
-  scroll: { maxHeight: 360 },
   section: { gap: spacing.xs, paddingTop: spacing.sm },
   itemRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md,
     paddingVertical: spacing.xs,
   },
-  itemName: { flex: 1, fontSize: fontSize.md, color: colors.textPrimary },
+  itemName: { flexGrow: 1, flexShrink: 1, flexBasis: '55%', fontSize: fontSize.md, color: colors.textPrimary },
   itemMeta: { fontSize: fontSize.sm, color: colors.textMuted },
   emptyNote: { fontSize: fontSize.sm, color: colors.textMuted, paddingTop: spacing.sm },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.sm },
@@ -130,7 +141,7 @@ const styles = StyleSheet.create({
 
 // CP-10 theming batch (component sweep, 2026-07-10): live override for the
 // frozen `styles` block above, same "frozen base + live override" pattern as
-// SavedMealDetailSheet.js's buildLiveStyles. scroll/section/itemRow/actions/
+// SavedMealDetailSheet.js's buildLiveStyles. section/itemRow/actions/
 // loadingRow have no colour tokens.
 function buildLiveStyles(t) {
   return {

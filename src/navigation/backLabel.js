@@ -71,6 +71,7 @@ export const ROUTE_LABELS = Object.freeze({
   SettingsDisplay: 'Display',
   SettingsUnits: 'Units',
   SettingsData: 'Your data',
+  TrackerSync: 'Tracker sync',
   SettingsDietary: 'Dietary needs',
   Snapshots: 'Restore a snapshot',
   SettingsPrivacy: 'Privacy and legal',

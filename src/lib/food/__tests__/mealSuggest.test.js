@@ -128,14 +128,16 @@ describe('rankSuggestions', () => {
     { foodRef: 'off:chk', name: 'Chicken breast', kcal100: 165, protein100: 31, carbs100: 0, fat100: 3.6 },
   ];
 
-  test('ranks lean high-protein options first; calorie bomb sinks last', () => {
+  // Re-pinned (fits-today sizing): a meal that passes what is left even at half
+  // a portion (Pizza, 750 kcal against 600) is no longer listed at all.
+  test('ranks lean high-protein options first; a meal too big at every size is left out', () => {
     const { suggestions } = rankSuggestions({ targets, consumed, savedMeals: meals, foods });
     const names = suggestions.map(s => s.name);
     // top pick is one of the lean, protein-dense, in-budget options
     expect(['Chicken & rice', 'Chicken breast']).toContain(suggestions[0].name);
-    // the calorie bomb ranks below both lean options
-    expect(names.indexOf('Pizza')).toBeGreaterThan(names.indexOf('Chicken & rice'));
-    expect(names.indexOf('Pizza')).toBeGreaterThan(names.indexOf('Chicken breast'));
+    expect(names).toContain('Chicken & rice');
+    expect(names).toContain('Chicken breast');
+    expect(names).not.toContain('Pizza');
   });
 
   test('returns the remaining macros alongside', () => {

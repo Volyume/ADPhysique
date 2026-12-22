@@ -173,7 +173,9 @@ describe('every log path goes through the guard (source guard)', () => {
   test('food search: scan and detail confirm, suggested meal, suggested food, typed lines', () => {
     const f = read('screens/FoodSearchScreen.js');
     expect(fn(f, 'async function confirmLog(')).toMatch(/confirmAllergen\(food\)/);
-    expect(fn(f, 'async function logCuratedMeal(')).toMatch(/confirmItemsBeforeLogging/);
+    // RE-POINTED (recipe ideas): a suggested meal and a recipe idea ask through one shared step.
+    expect(fn(f, 'async function logCuratedMeal(')).toMatch(/confirmCuratedMeal/);
+    expect(fn(read('lib/food/curatedMealActions.js'), 'function confirmCuratedMeal(')).toMatch(/confirmItemsBeforeLogging/);
     expect(fn(f, 'async function logSuggestedFood(')).toMatch(/confirmFoodBeforeLogging/);
     expect(fn(f, 'async function addLineReview(')).toMatch(/confirmFoodBeforeLogging/);
     // The scan lands on this screen's detail sheet, whose save is confirmLog above; it never writes itself.

@@ -15,8 +15,9 @@
  * saved is found by name and reused, never saved twice.
  *
  * What it never does: change a target, raise or clear a flag, start a
- * coaching run, or send anything read from the file anywhere. The diary
- * write's own housekeeping (the usual cloud sync of the person's diary) is
+ * coaching run, or send anything read from the file anywhere but the
+ * person's own account. The diary write's own housekeeping (the usual cloud
+ * sync of the person's diary) is
  * logFoodEntries' own. The write is made with two of its options:
  * `keepUntimed`, so a row the file did not time is stored with no time
  * rather than the moment of the import, and `telemetry: false`, so a history
@@ -33,6 +34,7 @@ import {
 } from './db';
 import { parseHistoryCsvAsync, planImport, PROBLEM } from './importHistory';
 import { todayLocalKey } from '../dayKey';
+import { importedDaysKey } from '../sync/trackerPrefs';
 
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 export const IMPORT_BATCH = 200;
@@ -95,12 +97,31 @@ export async function pickHistoryFile() {
   return { text };
 }
 
-async function readMealsPerDay() {
+export async function readMealsPerDay() {
   try {
     const n = parseInt(await AsyncStorage.getItem('@volyume_meals_per_day'), 10);
     if (Number.isFinite(n) && n >= 1) return n;
   } catch (_) { /* the default of four meals stands */ }
   return 4;
+}
+
+// Days tracker sync must never add to: those a history file has been written
+// into (a Cronometer row weighed in grams is stored as the person's own food,
+// so sync cannot tell it from one typed here), and those holding tracker meals
+// the person kept when they stopped or switched. The list follows the account
+// through preference sync (sync.js SYNCED_PREF_PATTERNS).
+export async function readImportedDays(userId) {
+  try {
+    return new Set(JSON.parse(await AsyncStorage.getItem(importedDaysKey(userId))) ?? []);
+  } catch (_) {
+    return new Set();
+  }
+}
+
+export async function recordImportedDays(userId, dates) {
+  const days = await readImportedDays(userId);
+  for (const date of dates) days.add(date);
+  await AsyncStorage.setItem(importedDaysKey(userId), JSON.stringify([...days]));
 }
 
 async function readDaysWithFood(userId) {
@@ -221,6 +242,9 @@ export async function writePlan(userId, plan, { onProgress } = {}) {
     for (const batch of batchByDay(entries)) {
       // eslint-disable-next-line no-await-in-loop
       await logFoodEntries(userId, batch, IMPORT_WRITE_OPTIONS);
+      // eslint-disable-next-line no-await-in-loop
+      await recordImportedDays(userId, batch.map((e) => e.entryDate))
+        .catch(() => {}); // the import itself stands
       written += batch.length;
       onProgress?.(written, entries.length);
       // eslint-disable-next-line no-await-in-loop

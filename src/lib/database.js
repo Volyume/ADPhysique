@@ -3107,6 +3107,64 @@ const SCHEMA_MIGRATIONS = [
   [
     'ALTER TABLE user_body_profile ADD COLUMN records_resets TEXT',
   ],
+  // Tracker sync: automatic intake from MyFitnessPal and Cronometer through
+  // the phone's health store (src/lib/food/trackerSync).
+  //   Purpose:  three new tables. `tracker_samples` holds the raw nutrition
+  //             samples read from the health store; `tracker_links` records
+  //             what this device last wrote to the diary for each meal (the
+  //             only authority for what sync may change or remove);
+  //             `tracker_state` holds the person's connection and cursor.
+  //   Applied locally: yes, on every device that reaches this migration index;
+  //             CREATE ... IF NOT EXISTS only.
+  //   Applied remotely: not applicable. LOCAL ONLY, never synced; the diary
+  //             rows sync as ordinary food_entries.
+  //   Safe to re-run: yes (IF NOT EXISTS throughout).
+  //   Rollback: leave the tables in place and ignore them; diary rows already
+  //             written are ordinary rows.
+  [
+    `CREATE TABLE IF NOT EXISTS tracker_samples (
+      id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      tracker TEXT NOT NULL,
+      source_id TEXT,
+      entry_date TEXT NOT NULL,
+      start_ms INTEGER NOT NULL,
+      kcal REAL,
+      protein_g REAL,
+      carbs_g REAL,
+      fat_g REAL,
+      meal_type TEXT,
+      name TEXT,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, id)
+    )`,
+    'CREATE INDEX IF NOT EXISTS idx_tracker_samples_day ON tracker_samples(user_id, tracker, entry_date)',
+    `CREATE TABLE IF NOT EXISTS tracker_links (
+      user_id TEXT NOT NULL,
+      group_key TEXT NOT NULL,
+      tracker TEXT NOT NULL,
+      entry_date TEXT NOT NULL,
+      entry_id TEXT NOT NULL,
+      kcal REAL,
+      protein_g REAL,
+      carbs_g REAL,
+      fat_g REAL,
+      macros_known INTEGER,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, group_key)
+    )`,
+    `CREATE TABLE IF NOT EXISTS tracker_state (
+      user_id TEXT PRIMARY KEY,
+      connected INTEGER NOT NULL DEFAULT 0,
+      tracker TEXT,
+      cursor TEXT,
+      connected_at INTEGER,
+      connected_day TEXT,
+      last_sync_at INTEGER,
+      last_change_at INTEGER,
+      last_error TEXT
+    )`,
+  ],
 ];
 
 // Tests and diagnostics may compare a database's durable marker with the
@@ -8603,6 +8661,9 @@ export const WIPE_DIRECT_TABLES = [
   // deleteAllClipsForUser, called before this loop), so it must never survive
   // sign-out or account deletion onto the next account on a shared phone.
   'workout_clips',
+  // Tracker sync: one person's health-store samples, links and connection must
+  // never survive into another's session.
+  'tracker_samples', 'tracker_links', 'tracker_state',
 ];
 
 export const FATAL_LOCAL_WIPE_TABLES = new Set([
@@ -9212,6 +9273,9 @@ export const BACKUP_TABLE_DISPOSITION = Object.freeze({
   }),
   transient: Object.freeze({
     pending_sync_ops: 'retry queue reconstructed from durable rows',
+    tracker_samples: 'device-local copy of health-store samples; read again after reconnecting',
+    tracker_links: 'device-local tracker sync bookkeeping; rebuilt from the deterministic row ids',
+    tracker_state: 'device-local health-store connection and cursor; tied to the permission on this phone',
     planned_muscle_volume_sync: 'cloud transport mirror; canonical planned_muscle_volume is included',
     adaptation_events_sync: 'cloud transport mirror; canonical adaptation_events is included',
     sync_meta: 'transport watermark',
@@ -9368,7 +9432,15 @@ export async function restoreAllTablesIntoDb(d, dump, userId) {
     schemas[table] = allowed;
   }
 
+  // Tracker sync's links describe the rows being replaced (and are not in a
+  // backup): drop them and have the next run check every day.
+  const trackerInfo = await d.getAllAsync('PRAGMA table_info(tracker_links)');
+
   await runInTransaction(d, async () => {
+    if (Array.isArray(trackerInfo) && trackerInfo.length > 0) {
+      await d.runAsync('DELETE FROM tracker_links WHERE user_id = ?', [userId]);
+      await d.runAsync("UPDATE tracker_state SET last_error = 'pending' WHERE user_id = ?", [userId]);
+    }
     // Delete deepest children first while their owner-bearing parents still
     // exist. The two canonical mesocycle child tables have no user_id column.
     for (const table of ['adaptation_events', 'planned_muscle_volume']) {
@@ -12849,6 +12921,64 @@ export async function upsertRecipeIngredientFromCloud(userId, row) {
       row.deleted_at ? _tsToMs(row.deleted_at) : null,
       userId,
     ],
+  );
+}
+
+/**
+ * The (source, source_id) pair behind each `global:<id>` ref this device can
+ * resolve. `foods.id` is random per install; the pair is not. Refs that are
+ * not global, not held here, or have no source_id are absent from the Map.
+ */
+export async function getFoodSourcesForRefs(refs) {
+  const ids = [...new Set((refs || [])
+    .filter((r) => typeof r === 'string' && r.startsWith('global:'))
+    .map((r) => r.slice(7)))];
+  const out = new Map();
+  if (ids.length === 0) return out;
+  const d = await db();
+  for (let i = 0; i < ids.length; i += 200) {
+    const chunk = ids.slice(i, i + 200);
+    const rows = await d.getAllAsync(
+      `SELECT id, source, source_id FROM foods
+       WHERE source_id IS NOT NULL AND id IN (${chunk.map(() => '?').join(', ')})`,
+      chunk,
+    );
+    for (const r of rows || []) {
+      out.set(`global:${r.id}`, { food_source: r.source, food_source_id: r.source_id });
+    }
+  }
+  return out;
+}
+
+// One local row, by its key, per table that stores a food ref.
+const FOOD_REF_ROW_KEY = {
+  recipe_ingredients: ['id', (row) => row.id],
+  food_entries: ['id', (row) => row.id],
+  food_favourites: ['food_ref', (row) => row.food_ref],
+};
+
+/**
+ * A pulled row's `global:<id>` can name another install's food. When the local
+ * row's ref resolves to nothing here and this device holds the same
+ * (source, source_id), point it at the local food. Nothing else changes:
+ * updated_at is left alone, and a ref that resolves is never touched. OR
+ * IGNORE: a favourite already held under the local ref stands.
+ */
+export async function remapFoodRefFromCloud(table, userId, row) {
+  const key = FOOD_REF_ROW_KEY[table];
+  if (!key || !row?.food_source || !row?.food_source_id) return;
+  const [column, valueOf] = key;
+  const d = await db();
+  const food = await d.getFirstAsync(
+    'SELECT id FROM foods WHERE source = ? AND source_id = ? LIMIT 1',
+    [row.food_source, row.food_source_id],
+  );
+  if (!food?.id) return;
+  await d.runAsync(
+    `UPDATE OR IGNORE ${table} SET food_ref = ?
+     WHERE user_id = ? AND ${column} = ? AND food_ref LIKE 'global:%'
+       AND NOT EXISTS (SELECT 1 FROM foods WHERE foods.id = substr(${table}.food_ref, 8))`,
+    [`global:${food.id}`, userId, valueOf(row)],
   );
 }
 

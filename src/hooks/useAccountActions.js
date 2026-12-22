@@ -588,6 +588,14 @@ export default function useAccountActions() {
                   }
                 }
                 setHealthConsent(false, true);
+                // Stop reading the health store now: the delete below can fail
+                // and leave the person signed in. Rows already in stay.
+                try {
+                  // eslint-disable-next-line global-require
+                  if (user?.id) await require('../lib/food/trackerSync').stopReading(user.id);
+                } catch (trackerErr) {
+                  logError('SettingsScreen.withdrawConsent.tracker', trackerErr, { uid: user?.id });
+                }
                 try {
                   // eslint-disable-next-line global-require
                   const { track } = require('../lib/engineTelemetry');

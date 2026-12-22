@@ -416,7 +416,7 @@ const MEAL_LABELS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 
 // The meal's place in the day: Breakfast, Lunch, Dinner, then Snacks and
 // anything else. "Meal 5" (a renamed MyFitnessPal meal) keeps its number.
-function mealPlace(name) {
+export function mealPlace(name) {
   const s = String(name ?? '').toLowerCase();
   const numbered = /^meal\s*(\d{1,2})$/.exec(s);
   if (numbered && +numbered[1] >= 1) return { idx: +numbered[1] - 1, label: `Meal ${+numbered[1]}` };
@@ -427,7 +427,7 @@ function mealPlace(name) {
   return { idx: 3, label: String(name).trim().slice(0, 40) };
 }
 // Meal N of the person's own day, never past their last meal.
-function slotFor(idx, mealsPerDay) {
+export function slotFor(idx, mealsPerDay) {
   const n = Math.max(1, Math.trunc(Number(mealsPerDay)) || 4);
   return `meal_${Math.min(idx + 1, n)}`;
 }

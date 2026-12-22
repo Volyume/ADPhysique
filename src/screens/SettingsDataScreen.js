@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { View } from 'react-native';
 import Switch from '../components/Switch';
@@ -45,7 +45,7 @@ const SCAN_SKIP_NAME_KEY = '@volyume_scan_skip_name';
 // Your data: cloud sync, import from other apps, backup/restore, CSV export,
 // and clear-history. Backup/restore and clear-history are destructive, so
 // each carries its own confirmation.
-export default function SettingsDataScreen({ navigation }) {
+export default function SettingsDataScreen({ navigation, route }) {
   const toast = useToast();
   const { user, tier } = useAppStore(useShallow(s => ({ user: s.user, tier: s.tier })));
   // CP-10 stage 3: live theme (src/hooks/useTheme.js), so the switch track/
@@ -75,6 +75,8 @@ export default function SettingsDataScreen({ navigation }) {
   // file, shown in a summary sheet before anything is written.
   const [importing, setImporting] = useState(false);
   const [importPlan, setImportPlan] = useState(null);
+  // Tracker sync: the row reads "On" while a tracker is connected.
+  const [trackerOn, setTrackerOn] = useState(false);
 
   const refreshVideos = useCallback(async () => {
     if (!user?.id) return;
@@ -175,7 +177,13 @@ export default function SettingsDataScreen({ navigation }) {
       refreshVideos();
       AsyncStorage.getItem(SCAN_SKIP_NAME_KEY)
         .then(v => setScanSkipName(v === 'true')).catch(() => {});
-    }, [refreshSyncSnapshot, refreshVideos]),
+      (async () => {
+        // eslint-disable-next-line global-require
+        const { getTrackerSyncState } = require('../lib/food/trackerSync');
+        const tracker = await getTrackerSyncState(user?.id);
+        setTrackerOn(tracker.connected || tracker.elsewhere);
+      })().catch(() => {}); // best effort: the row just shows no value
+    }, [refreshSyncSnapshot, refreshVideos, user?.id]),
   );
 
   // L05-SL1: the settings-side control for the flag ScanLabelScreen's "Skip
@@ -465,6 +473,15 @@ export default function SettingsDataScreen({ navigation }) {
     }
   }
 
+  // Tracker sync's "Import food history" row arrives here to open the picker.
+  const importRequested = route?.params?.importFood;
+  useEffect(() => {
+    if (!importRequested) return;
+    navigation.setParams({ importFood: undefined });
+    handleImportFood();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importRequested]);
+
   return (
     <SettingsPage title="Your data">
       <SectionHeader title="Sync" />
@@ -521,6 +538,13 @@ export default function SettingsDataScreen({ navigation }) {
           label="Import from another app"
           sub="Bring sessions over from Hevy or Strong"
           onPress={() => navigation.navigate('Import')}
+        />
+        <SettingRow
+          icon="sync-outline"
+          label="Tracker sync"
+          sub="MyFitnessPal or Cronometer, kept up to date for you"
+          value={trackerOn ? 'On' : undefined}
+          onPress={() => navigation.navigate('TrackerSync')}
         />
         <SettingRow
           icon="restaurant-outline"

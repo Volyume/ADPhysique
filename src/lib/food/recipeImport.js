@@ -2,15 +2,17 @@
  * Recipe import from a web URL.
  *
  * Pulls a schema.org/Recipe object out of a page's JSON-LD and
- * normalises the three fields the recipe builder needs: name,
- * ingredient strings, and servings. Best-effort: most recipe sites
- * publish ld+json, and the user reviews everything we extract.
+ * normalises the four fields the recipe builder needs: name,
+ * ingredient strings, servings and method steps. Best-effort: most
+ * recipe sites publish ld+json, and the user reviews everything we
+ * extract.
  *
  * No new dependency, no AI. Just fetch + JSON.parse + a regex to
  * pull the ld+json script blocks. The extractor is pure and never
  * throws, so a malformed page yields null rather than crashing the
  * builder.
  */
+import { MAX_STEP_CHARS, stepsFromText } from './recipeMethod';
 
 /**
  * Coerce recipeIngredient (string | string[] | other) to a clean
@@ -25,6 +27,94 @@ function normaliseIngredients(raw) {
     if (s) out.push(s);
   }
   return out;
+}
+
+const NAMED_ENTITIES = Object.freeze({
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', deg: '\u00b0',
+  frac12: '\u00bd', frac14: '\u00bc', frac34: '\u00be', times: '\u00d7', hellip: '\u2026',
+  ndash: '\u2013', mdash: ', ', lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201c', rdquo: '\u201d',
+  eacute: '\u00e9', egrave: '\u00e8',
+});
+
+function decodeEntities(text) {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (whole, body) => {
+    if (body[0] !== '#') return NAMED_ENTITIES[body.toLowerCase()] ?? whole;
+    const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : Number(body.slice(1));
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+}
+
+// Plain text from a fragment of HTML: a block end or a <br> starts a new line,
+// every other tag goes, then entities are read.
+function stripHtml(html) {
+  const text = html
+    .replace(/<br\s*\/?>|<\/(?:p|li|div|h[1-6])\s*>/gi, '\n')
+    .replace(/<\/?[a-z][^<>]*>/gi, '');
+  return decodeEntities(text).replace(/[^\S\n]+/g, ' ');
+}
+
+// A sentence over the step cap is broken at spaces, so no words are cut off.
+function breakAtSpaces(text) {
+  const out = [];
+  let rest = text.trim();
+  while (rest.length > MAX_STEP_CHARS) {
+    const space = rest.lastIndexOf(' ', MAX_STEP_CHARS);
+    const at = space > 0 ? space : MAX_STEP_CHARS;
+    out.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+
+// A site that puts its whole method in one paragraph would lose most of it to
+// the step length cap, so a long line is broken between sentences.
+function breakLongLine(line) {
+  if (line.length <= MAX_STEP_CHARS) return [line];
+  const sentences = line.match(/[\s\S]*?(?:[.!?](?=\s|$)|$)/g) || [line];
+  const out = [];
+  let current = '';
+  for (const sentence of sentences) {
+    if (!sentence.trim()) continue;
+    if (current && (current + sentence).trim().length > MAX_STEP_CHARS) {
+      out.push(current.trim());
+      current = '';
+    }
+    current += sentence;
+  }
+  if (current.trim()) out.push(current.trim());
+  return out.flatMap(breakAtSpaces);
+}
+
+/**
+ * Coerce recipeInstructions (a string, an array of strings, HowToStep objects
+ * with `text`, HowToSection objects with `itemListElement`) to plain steps, and
+ * how many steps past the step cap were left out.
+ */
+function normaliseInstructions(raw) {
+  const lines = [];
+  const walk = (node, depth) => {
+    if (depth > 8 || node == null) return;
+    if (typeof node === 'string') {
+      for (const line of stripHtml(node).split('\n')) {
+        if (line.trim()) lines.push(...breakLongLine(line.trim()));
+      }
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item, depth + 1);
+      return;
+    }
+    if (typeof node !== 'object') return;
+    const list = node.itemListElement;
+    const hasList = Array.isArray(list) ? list.length > 0 : !!list && typeof list === 'object';
+    if (hasList) walk(list, depth + 1);
+    else walk(node.text ?? node.name, depth + 1);
+  };
+  walk(raw, 0);
+  const steps = stepsFromText(lines.join('\n'));
+  const found = lines.filter((line) => stepsFromText(line).length > 0).length;
+  return { steps, leftOut: Math.max(0, found - steps.length) };
 }
 
 /**
@@ -84,7 +174,7 @@ function findRecipe(node) {
  * object (bare, in an array, or under @graph).
  *
  * @param {string} html
- * @returns {{ name: any, ingredients: string[], servings: number|null }|null}
+ * @returns {{ name: any, ingredients: string[], servings: number|null, steps: string[], stepsLeftOut?: number }|null}
  */
 export function extractRecipeJsonLd(html) {
   if (typeof html !== 'string' || !html) return null;
@@ -107,10 +197,13 @@ export function extractRecipeJsonLd(html) {
     }
     const recipe = findRecipe(parsed);
     if (recipe) {
+      const { steps, leftOut } = normaliseInstructions(recipe.recipeInstructions);
       return {
         name: typeof recipe.name === 'string' ? recipe.name : null,
         ingredients: normaliseIngredients(recipe.recipeIngredient),
         servings: parseServings(recipe.recipeYield),
+        steps,
+        ...(leftOut ? { stepsLeftOut: leftOut } : null),
       };
     }
   }
@@ -173,7 +266,7 @@ export function isAllowedRecipeUrl(url) {
  * other network/parse error all fold to the same calm null.
  *
  * @param {string} url
- * @returns {Promise<{ name: any, ingredients: string[], servings: number|null }|null>}
+ * @returns {Promise<{ name: any, ingredients: string[], servings: number|null, steps: string[] }|null>}
  */
 export async function importRecipeFromUrl(url) {
   if (!isAllowedRecipeUrl(url)) return null;

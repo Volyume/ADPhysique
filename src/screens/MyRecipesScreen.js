@@ -23,6 +23,12 @@
  * servings unit uses (applyRecipeToDiary's `grams`). The button reads
  * "Add to <meal>" for either unit.
  *
+ * Two views (the kit's top-level switch): "My recipes", the list above, and
+ * "Ideas", every curated meal the person may be offered (their diet, avoid
+ * list, allergens and "don't suggest" foods, curatedMealActions.js), filtered
+ * by a chip row. A tap opens the meal's sheet, to add it to the diary or keep
+ * it as one of their own recipes. With no recipes the screen opens on Ideas.
+ *
  * Voice rules from CLAUDE.md and COACHING_VOICE_SYNTHESIS_LOCKED.
  * No em dashes; plain spoken voice; British English.
  */
@@ -49,18 +55,29 @@ import TextField from '../components/TextField';
 import BottomSheet from '../components/BottomSheet';
 import Button from '../components/Button';
 import RecipeDetailSheet from '../components/food/RecipeDetailSheet';
+import CuratedMealSheet from '../components/food/CuratedMealSheet';
+import SegmentedControl from '../components/SegmentedControl';
+import ChipRow from '../components/ChipRow';
 import { useToast } from '../components/Toast';
 import { energyUnitLabel, DOT_JOIN, formatEnergy, joinDot } from '../lib/format';
 import { perServingTotals } from '../lib/food/macros';
 import {
   listRecipesWithTotals, deleteRecipe, applyRecipeToDiary, getRecipeWithIngredients, deleteFoodEntry,
+  logCuratedMealEntries, deleteFoodEntries,
 } from '../lib/food/db';
+import {
+  IDEA_FILTERS, curatedIdeas, confirmCuratedMeal, saveCuratedMealAsRecipe,
+} from '../lib/food/curatedMealActions';
+import { doNotSuggestRefs } from '../lib/food/mealPlanService';
+import { splitRecipeNotes } from '../lib/food/recipeMethod';
+import { formatGrams } from '../lib/displayFormat';
 import { resolveFoodRef } from '../lib/food/sources/localCache';
 import useAppStore from '../store/useAppStore';
 import { confirmItemsBeforeLogging, allergenTagsOf } from '../lib/food/allergenGuard';
 import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
 import { mealSlotLabel } from '../lib/food/mealSlots';
+import { closeAfterAdding } from '../navigation/closeAfterAdding';
 import { isValidEntryGrams, MAX_ENTRY_GRAMS } from '../lib/food/servingEntry';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import * as haptics from '../lib/haptics';
@@ -69,9 +86,12 @@ import * as haptics from '../lib/haptics';
 // the toast is on screen.
 const UNDO_WINDOW_MS = 8500;
 
+const VIEWS = [{ value: 'mine', label: 'My recipes' }, { value: 'ideas', label: 'Ideas' }];
+
 export default function MyRecipesScreen({ navigation, route }) {
   const { user, allergenTags } = useAppStore(useShallow((s) => ({ user: s.user, allergenTags: allergenTagsOf(s.userProfile) })));
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
+  const userProfile = useAppStore((s) => s.userProfile);
   const userId = user?.id;
   const toast = useToast();
   // Live theme (src/hooks/useTheme.js) for the page colour, and the page's own side
@@ -111,9 +131,25 @@ export default function MyRecipesScreen({ navigation, route }) {
   const pendingDeleteRef = useRef(null);
   const visibleRecipes = useMemo(() => recipes.filter((r) => !hiddenIds.has(r.id)), [recipes, hiddenIds]);
 
+  // Which view is showing: null until the first load says whether there are
+  // recipes, then the person's own choice.
+  const [view, setView] = useState(null); // null | 'mine' | 'ideas'
+  const [ideaFilter, setIdeaFilter] = useState('all');
+  // Null until read: no idea is offered before the "don't suggest" list is in.
+  const [dislikeRefs, setDislikeRefs] = useState(null);
+  const [idea, setIdea] = useState(null); // the meal open in CuratedMealSheet
+  const [ideaLogging, setIdeaLogging] = useState(false);
+  const [ideaSaving, setIdeaSaving] = useState(false);
+  const ideaBusyRef = useRef(false);
+  const ideas = useMemo(
+    () => (dislikeRefs === null ? null : curatedIdeas({ userProfile, dislikeRefs, filter: ideaFilter })),
+    [userProfile, dislikeRefs, ideaFilter],
+  );
+
   const reload = useCallback(async () => {
     if (!userId) {
       setLoading(false);
+      setView((v) => v ?? 'mine');
       return;
     }
     setLoading(true);
@@ -121,15 +157,23 @@ export default function MyRecipesScreen({ navigation, route }) {
     try {
       const rows = await listRecipesWithTotals(userId);
       setRecipes(rows);
+      setView((v) => v ?? (rows.length ? 'mine' : 'ideas'));
     } catch (e) {
       logError('MyRecipesScreen.reload', e, { userId });
       setLoadError(true);
+      setView((v) => v ?? 'mine');
     } finally {
       setLoading(false);
     }
   }, [userId]);
 
   useFocusEffect(useCallback(() => { reload(); }, [reload]));
+
+  useFocusEffect(useCallback(() => {
+    let cancelled = false;
+    doNotSuggestRefs(userId).then((refs) => { if (!cancelled) setDislikeRefs(refs ?? []); });
+    return () => { cancelled = true; };
+  }, [userId]));
 
   // Read-only ingredient resolution for the open inspect sheet. Runs once
   // per recipe opened (not on every render); the outer row list only carries
@@ -258,7 +302,7 @@ export default function MyRecipesScreen({ navigation, route }) {
           action: { label: 'Undo', onPress: () => undoRecipeLog(id) },
         });
         setServePrompt(null);
-        navigation.goBack();
+        closeAfterAdding(navigation, route?.key);
         return;
       }
       setLoggingId(null);
@@ -336,10 +380,96 @@ export default function MyRecipesScreen({ navigation, route }) {
     });
   }
 
+  // Adding an idea is the Suggested tab's own add: the allergen question, the
+  // meal's foods written in one go, then back to where the person was.
+  async function logIdea() {
+    const meal = idea;
+    if (!userId || !meal || ideaBusyRef.current) return;
+    ideaBusyRef.current = true;
+    setIdeaLogging(true);
+    try {
+      if (!(await confirmCuratedMeal(userId, meal, { mealSlot, allergenTags }))) return;
+      const ids = await logCuratedMealEntries(userId, meal.id, { mealSlot, entryDate });
+      if (!ids.length) throw new Error('meal has nothing to log');
+      setIdea(null);
+      toast.show(`${meal.name} added to ${mealSlotLabel(mealSlot)}.`, {
+        variant: 'undo',
+        action: { label: 'Undo', onPress: () => undoIdeaLog(ids) },
+      });
+      closeAfterAdding(navigation, route?.key);
+    } catch (e) {
+      logError('MyRecipes.logCuratedMeal', e, { mealId: meal.id });
+      toast.show('That meal was not added. Try again in a moment.', { variant: 'error' });
+    } finally {
+      ideaBusyRef.current = false;
+      setIdeaLogging(false);
+    }
+  }
+
+  // An idea writes one row per food, so Undo removes them all in one call.
+  async function undoIdeaLog(ids) {
+    try {
+      await deleteFoodEntries(userId, ids);
+    } catch (e) {
+      logError('MyRecipes.undoCuratedMeal', e, { count: ids.length });
+      toast.show('That meal was not removed. You can remove its foods from the diary.', { variant: 'error' });
+    }
+  }
+
+  async function saveIdea() {
+    const meal = idea;
+    if (!userId || !meal || ideaBusyRef.current) return;
+    ideaBusyRef.current = true;
+    setIdeaSaving(true);
+    try {
+      // A recipe deleted a moment ago must not count as "already there". Only that
+      // one is committed early; any other delete keeps its Undo.
+      if (pendingDeleteRef.current?.recipe.name === meal.name) await commitPendingDelete();
+      if (await saveCuratedMealAsRecipe(userId, meal.id) === 'exists') {
+        toast.show('Already in your recipes.', { variant: 'info' });
+        return;
+      }
+      haptics.commit();
+      toast.show('Saved to your recipes.', { variant: 'success' });
+      await reload();
+    } catch (e) {
+      logError('MyRecipes.saveCuratedMeal', e, { mealId: meal.id });
+      toast.show('That meal was not saved. Try again in a moment.', { variant: 'error' });
+    } finally {
+      ideaBusyRef.current = false;
+      setIdeaSaving(false);
+    }
+  }
+
+  function renderIdea({ item }) {
+    const facts = joinDot(
+      item.method ? `${item.method.minutes} min` : null,
+      `${formatEnergy(item.macros.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`,
+      `${formatGrams(Math.round(item.macros.protein))} protein`,
+    );
+    return (
+      <View style={[styles.row, { paddingHorizontal: side }]}>
+        <Press
+          style={styles.rowMain}
+          onPress={() => { haptics.selection(); setIdea(item); }}
+          label={`Open ${item.name}. ${facts}`}
+        >
+          <View style={styles.rowText}>
+            <T role="label">{item.name}</T>
+            <T role="detail" tone="muted">{facts}</T>
+          </View>
+          <Icon name="chevron" role="inline" color={t.colors.textMuted} />
+        </Press>
+      </View>
+    );
+  }
+
   function renderItem({ item }) {
     const busy = loggingId === item.id;
     // L05-MR1 / F-290: per serving, in the app's one macro format ("15 P · 20 C · 5 F").
     const per = item.totals ? perServingTotals(item.totals, item.total_servings) : null;
+    // The method sits inside the notes text; the row shows the notes without it.
+    const { notes } = splitRecipeNotes(item.notes);
     // Swipe left: Edit and Delete, the row's own buttons (Delete commits with an Undo toast, so no full swipe). Logging stays the tap.
     const swipeActions = [
       { key: 'edit', label: `Edit ${item.name}`, shortLabel: 'Edit', icon: 'create-outline', onPress: () => onEdit(item) },
@@ -360,7 +490,7 @@ export default function MyRecipesScreen({ navigation, route }) {
             <T role="label" numberOfLines={1}>{item.name}</T>
             <T role="detail" tone="muted">
               {item.total_servings} {item.total_servings === 1 ? 'serving' : 'servings'}
-              {item.notes ? `${DOT_JOIN}${item.notes}` : ''}
+              {notes ? `${DOT_JOIN}${notes}` : ''}
             </T>
             {/* L05-MR1 (2026-07-09 design audit): recipe rows showed no
                 calories/macros, unlike saved-meal rows. Shown per serving
@@ -429,49 +559,89 @@ export default function MyRecipesScreen({ navigation, route }) {
         title="Recipes"
         onClose={() => navigation.goBack()}
         // Design audit r8 V-063: with no recipes the empty state's button is the one way to create; the header "+" shows
-        // once there is a list to add to.
-        rightAccessory={(!loading && !loadError && visibleRecipes.length === 0) ? undefined : (
+        // once there is a list to add to, and over Ideas, where that button is not on screen.
+        rightAccessory={(view !== 'ideas' && !loading && !loadError && visibleRecipes.length === 0) ? undefined : (
           <Press onPress={() => { haptics.selection(); onCreate(); }} visual={24} label="New recipe">
             <Icon name="plus" role="control" color={t.colors.textPrimary} />
           </Press>
         )}
       />
 
-      {loading ? (
+      {view === null ? (
         <View style={{ paddingHorizontal: side }}>
           <SkeletonRow />
           <SkeletonRow />
           <SkeletonRow />
-        </View>
-      ) : loadError ? (
-        <View style={{ paddingHorizontal: side }}>
-          <EmptyState
-            icon="warning-outline"
-            title="Your recipes did not load"
-            text="These could not be loaded. Your saved recipes have not been changed."
-            actionLabel="Try again"
-            onAction={reload}
-          />
-        </View>
-      ) : visibleRecipes.length === 0 ? (
-        // Design round 2 (2026-12-19, R5): the empty state sits in the upper third, not hard against the header.
-        <View style={{ paddingHorizontal: side, paddingTop: redesignTokens.space.sectionGap }}>
-          {/* Design round 4 (2026-12-20, X-042): a panel with its one primary action, as the Community empties are, not a bold
-              heading floating on the page above an outline button. */}
-          <QuietEmpty
-            title="Create your first recipe"
-            text="Save the ingredients once, then log the recipe in one tap whenever you eat it."
-            actionLabel="Create a recipe"
-            onAction={onCreate}
-          />
         </View>
       ) : (
-        <FlashList
-          data={visibleRecipes}
-          keyExtractor={(r) => r.id}
-          renderItem={renderItem}
-          contentContainerStyle={styles.listContent}
-        />
+        <>
+          <View style={{ paddingHorizontal: side }}>
+            <SegmentedControl options={VIEWS} value={view} onChange={(v) => { haptics.selection(); setView(v); }} accessibilityLabel="Recipes view" variant="tabs" />
+          </View>
+          {view === 'ideas' ? (
+            ideas === null ? (
+              <View style={{ paddingHorizontal: side }}>
+                <SkeletonRow />
+                <SkeletonRow />
+                <SkeletonRow />
+              </View>
+            ) : (
+              <FlashList
+                key="ideas"
+                data={ideas}
+                keyExtractor={(m) => m.id}
+                renderItem={renderIdea}
+                contentContainerStyle={styles.listContent}
+                ListHeaderComponent={(
+                  <View style={[styles.filters, { paddingHorizontal: side }]}>
+                    <ChipRow options={IDEA_FILTERS} value={ideaFilter} onChange={setIdeaFilter} accessibilityLabel="Kind of meal" />
+                  </View>
+                )}
+                ListEmptyComponent={(
+                  <View style={{ paddingHorizontal: side }}>
+                    <EmptyState text="No ideas here fit your dietary needs. Your own recipes are under My recipes." />
+                  </View>
+                )}
+              />
+            )
+          ) : loading ? (
+            <View style={{ paddingHorizontal: side }}>
+              <SkeletonRow />
+              <SkeletonRow />
+              <SkeletonRow />
+            </View>
+          ) : loadError ? (
+            <View style={{ paddingHorizontal: side }}>
+              <EmptyState
+                icon="warning-outline"
+                title="Your recipes did not load"
+                text="These could not be loaded. Your saved recipes have not been changed."
+                actionLabel="Try again"
+                onAction={reload}
+              />
+            </View>
+          ) : visibleRecipes.length === 0 ? (
+            // Design round 2 (2026-12-19, R5): the empty state sits in the upper third, not hard against the header.
+            <View style={{ paddingHorizontal: side, paddingTop: redesignTokens.space.sectionGap }}>
+              {/* Design round 4 (2026-12-20, X-042): a panel with its one primary action, as the Community empties are, not a bold
+                  heading floating on the page above an outline button. */}
+              <QuietEmpty
+                title="Create your first recipe"
+                text="Save the ingredients once, then log the recipe in one tap whenever you eat it."
+                actionLabel="Create a recipe"
+                onAction={onCreate}
+              />
+            </View>
+          ) : (
+            <FlashList
+              key="mine"
+              data={visibleRecipes}
+              keyExtractor={(r) => r.id}
+              renderItem={renderItem}
+              contentContainerStyle={styles.listContent}
+            />
+          )}
+        </>
       )}
 
       <BottomSheet
@@ -572,6 +742,18 @@ export default function MyRecipesScreen({ navigation, route }) {
         energyUnit={energyUnit}
         onClose={() => setInspecting(null)}
       />
+
+      <CuratedMealSheet
+        visible={!!idea}
+        meal={idea}
+        logging={ideaLogging}
+        saving={ideaSaving}
+        energyUnit={energyUnit}
+        mealLabel={mealSlotLabel(mealSlot)}
+        onLog={logIdea}
+        onSave={saveIdea}
+        onClose={() => setIdea(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -597,7 +779,8 @@ const styles = StyleSheet.create({
   logMark: { flexDirection: 'row', alignItems: 'center', gap: S.xs },
   // 24 dp glyphs with a 12 dp hit slop are 48 dp targets (D230 R16).
   rowActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.xl },
-  listContent: { paddingBottom: S.xl },
+  listContent: { paddingTop: S.sm, paddingBottom: S.xl },
+  filters: { paddingTop: S.sm, paddingBottom: S.md },
   // Servings picker bottom sheet (food audit F-4)
   servingsSheet: { alignItems: 'center' },
   centred: { textAlign: 'center' },

@@ -651,6 +651,15 @@ const useAppStore = create((set, get) => ({
       } catch (_) { /* tolerate */ }
     }
 
+    // Tracker sync: let a run in flight finish its writes before the wipe, and
+    // switch off the health store's wake-ups so the next account has none.
+    if (prevUid) {
+      try {
+        // eslint-disable-next-line global-require
+        await require('../lib/food/trackerSync').quiesceTrackerSync();
+      } catch (_) { /* tolerate */ }
+    }
+
     // Remove THIS device's push-token row so the server stops pushing
     // to it after sign-out. Runs before AsyncStorage.clear() because it
     // reads the cached token from there. Best-effort: a failure here

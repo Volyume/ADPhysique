@@ -109,6 +109,31 @@ export function draftsFromItems(items, names) {
     .map((it) => draftFromItem(it, names?.get?.(it?.foodRef)?.name));
 }
 
+/**
+ * The list at `factor` portions. Each weight is multiplied (whole grams inside
+ * the diary's bound), so its figures follow exactly as an edit of its grams
+ * does. A quick add has no grams, so its stored figures are multiplied and
+ * rounded as the diary rounds them. One portion returns the list untouched.
+ */
+export function scaleDrafts(drafts, factor) {
+  if (factor === 1) return drafts;
+  return (drafts || []).map((d) => {
+    if (!d.fixed) return { ...d, quantityG: clampItemGrams(d.quantityG * factor) };
+    const { base } = d;
+    return {
+      ...d,
+      base: {
+        ...base,
+        kcal: Math.round(base.kcal * factor),
+        proteinG: r1(base.proteinG * factor),
+        carbsG: r1(base.carbsG * factor),
+        fatG: r1(base.fatG * factor),
+        fibreG: base.fibreG != null ? r1(base.fibreG * factor) : null,
+      },
+    };
+  });
+}
+
 /** The macros of one draft at its shown grams. */
 export function draftMacros(draft) {
   const { base } = draft;

@@ -44,7 +44,9 @@ import {
 import { bankedPlanDayEdits } from './calorieBank';
 import { normalisePreferences, mealAllowed, savedMealAllowed } from './planPreferences';
 import { foodExcluded } from './foodRoles';
-import { CURATED_MEALS, dietAllows } from './curatedMeals';
+import { CURATED_MEALS, dietAllows, mealItems } from './curatedMeals';
+import { getMealMethod } from './mealMethods';
+import { splitRecipeNotes, stepsFromText } from './recipeMethod';
 import { todayLocalKey, parseLocalDay, localDayKey } from '../dayKey';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { foldedMealSlot, highestLoggedMeal, DEFAULT_MEALS_PER_DAY } from './mealSlots';
@@ -339,6 +341,27 @@ function applyStandingReplacementsToDays(days, { replacements, prefs }) {
  * and SAVE it as the active plan. Returns { id, plan } or
  * { error: 'no_target' } when the user has no nutrition target yet.
  */
+// A recipe saved from a curated meal and left as saved (same name, foods, grams,
+// one serving, same method) is that meal: the curated one stays the candidate,
+// with its foods, swaps and method, and the dish cannot be planned twice. Once
+// the person edits grams, servings or method it is their own recipe.
+function withoutSavedIdeas(recipes) {
+  const shape = (name, grams, servings, steps) => JSON.stringify([
+    String(name ?? '').trim().toLowerCase(),
+    Object.keys(grams ?? {}).sort().map((ref) => [ref, Math.round(Number(grams[ref]) * 10) / 10]),
+    Number(servings),
+    steps ?? [],
+  ]);
+  const curated = new Set(CURATED_MEALS.map((m) => {
+    const grams = {};
+    mealItems(m).forEach((it) => { grams[it.foodRef] = (grams[it.foodRef] ?? 0) + it.quantityG; });
+    return shape(m.name, grams, 1, stepsFromText((getMealMethod(m.id)?.steps ?? []).join('\n')));
+  }));
+  return (recipes ?? []).filter(
+    (r) => !curated.has(shape(r.name, r.gramsByRef, r.totalServings, splitRecipeNotes(r.notes).steps)),
+  );
+}
+
 export async function generateAndSaveMealPlan(userId, profile, { seed = Date.now() % 100000 } = {}) {
   const [row, savedMeals, recipes] = await Promise.all([
     getNutritionTargets(userId),
@@ -362,7 +385,7 @@ export async function generateAndSaveMealPlan(userId, profile, { seed = Date.now
     engineTarget,
     prefs,
     seed,
-    savedMeals: [...savedMeals.map(toPoolSavedMeal), ...recipes],
+    savedMeals: [...savedMeals.map(toPoolSavedMeal), ...withoutSavedIdeas(recipes)],
     oilyFishCap: oilyFishCapFromProfile(profile), // item 25, from Meal preferences
   });
   // Campaign 17A job 3: what the user has actually TOLD us to use instead.
@@ -435,7 +458,7 @@ export async function generateAndSaveDayPlan(userId, profile, { seed = Date.now(
     band: { kcalMin: engineTarget.kcalMin, kcalMax: engineTarget.kcalMax },
     prefs,
     seed,
-    savedMeals: [...savedMeals.map(toPoolSavedMeal), ...recipes],
+    savedMeals: [...savedMeals.map(toPoolSavedMeal), ...withoutSavedIdeas(recipes)],
     // Thread the floor flag so per-meal balance degrades gracefully near a floor
     // (ED-safety), consistent with the week path (see assembleDayPlan).
     targetFloored: targetWasFloored(engineTarget),

@@ -222,7 +222,10 @@ describe('the live wiring', () => {
 
   test('the diary and search suggestion surfaces fold it in too', () => {
     expect(read('../../../screens/DiaryScreen.js')).toMatch(/\.\.\.withDoNotSuggest\(/);
-    expect(read('../../../screens/FoodSearchScreen.js')).toMatch(/\.\.\.withDoNotSuggest\(/);
+    // RE-POINTED (recipe ideas): the add screen and the ideas list share one set of
+    // filters, and the fold-in lives there.
+    expect(read('../../../screens/FoodSearchScreen.js')).toMatch(/\.\.\.curatedCandidateFilters\(userProfile, dislikeRefs\)/);
+    expect(read('../curatedMealActions.js')).toMatch(/\.\.\.withDoNotSuggest\(/);
   });
 
   test('a read failure never invents an exclusion', async () => {

@@ -43,7 +43,7 @@ const DEPENDENCIES = [
   'react-native-ios-utilities', 'react-native-keyboard-controller', 'react-native-nitro-modules',
   'react-native-reanimated', 'react-native-safe-area-context', 'react-native-screens', 'react-native-svg',
   'react-native-url-polyfill', 'react-native-vision-camera', 'react-native-webview', 'react-native-worklets',
-  'rest-timer-live', 'volyume-video-export', 'zeego', 'zustand',
+  'rest-timer-live', 'tracker-intake', 'volyume-video-export', 'zeego', 'zustand',
 ];
 
 const DEV_DEPENDENCIES = [
@@ -56,7 +56,9 @@ describe('package.json', () => {
   test('carries the module as one file: line, beside the other three', () => {
     expect(pkg.dependencies['volyume-video-export']).toBe('file:./modules/volyume-video-export');
     const local = Object.entries(pkg.dependencies).filter(([, v]) => String(v).startsWith('file:')).map(([k]) => k);
-    expect(local.sort()).toEqual(['live-activity', 'progress-scan-image', 'rest-timer-live', 'volyume-video-export']);
+    // tracker-intake: the read-only food bridge (founder yes 2026-12-22 for
+    // androidx.health.connect:connect-client 1.1.0, Apache 2.0).
+    expect(local.sort()).toEqual(['live-activity', 'progress-scan-image', 'rest-timer-live', 'tracker-intake', 'volyume-video-export']);
   });
 
   test('no other dependency was added', () => {

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import { fontSize, spacing, type } from '../../styles/theme';
@@ -6,9 +6,15 @@ import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
 import SectionLabel from '../SectionLabel';
+import Stepper from '../Stepper';
 import SavedMealItemRow, { RemovedNotice, useDraftList } from './SavedMealItemRow';
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
-import { draftsFromItems, draftTotals } from '../../lib/food/savedMealItems';
+import { clampItemGrams, draftsFromItems, draftTotals, scaleDrafts } from '../../lib/food/savedMealItems';
+
+const PORTIONS_MIN = 0.5;
+const PORTIONS_MAX = 4;
+const PORTIONS_STEP = 0.5;
+const fmtPortions = (p) => (Number.isInteger(p) ? String(p) : p.toFixed(1));
 
 /**
  * SavedMealDetailSheet: a saved meal before it is logged (D230 R12, which
@@ -21,6 +27,10 @@ import { draftsFromItems, draftTotals } from '../../lib/food/savedMealItems';
  * button, "Add to <meal>", hands the foods AS SHOWN to the screen, which writes
  * them in one call. The saved meal itself is never changed by logging; the
  * second button, "Edit this meal", hands the list as shown to the edit sheet.
+ *
+ * "Portions" (half to four) logs more or less of the whole meal: the list and
+ * total follow it, and a weight changed by hand applies on top. It belongs to
+ * this log only: the edit sheet is handed the list at one portion.
  *
  * Names arrive resolved (the caller makes one batched resolveFoodRefs read);
  * until then, or for a food the library no longer holds, the name stored with
@@ -38,7 +48,7 @@ import { draftsFromItems, draftTotals } from '../../lib/food/savedMealItems';
  *   busy       true while the write is in flight
  *   onClose    () => void
  *   onConfirm  (drafts) => void  the foods as shown
- *   onEdit     (drafts) => void  start editing the meal from the list as shown
+ *   onEdit     (drafts) => void  start editing the meal from the list, at one portion
  */
 export default function SavedMealDetailSheet({
   visible, meal, names = null, energyUnit = 'kcal', mealLabel = 'your diary', busy = false,
@@ -47,7 +57,19 @@ export default function SavedMealDetailSheet({
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const seed = useMemo(() => draftsFromItems(meal?.items), [meal]);
-  const { drafts, setGrams, remove, undoRemove, lastRemoved } = useDraftList(seed);
+  const { drafts: kept, remove, undoRemove, lastRemoved } = useDraftList(seed);
+  const [portions, setPortions] = useState(1);
+  // A weight set by hand, with the portions it was set at, so it keeps its share when they change.
+  const [byHand, setByHand] = useState({});
+  useEffect(() => { setPortions(1); setByHand({}); }, [seed]);
+  const atPortions = useCallback((n) => scaleDrafts(kept, n).map((d) => {
+    const own = byHand[d.key];
+    return own ? { ...d, quantityG: clampItemGrams((own.grams * n) / own.portions) } : d;
+  }), [kept, byHand]);
+  const drafts = useMemo(() => atPortions(portions), [atPortions, portions]);
+  const setGrams = useCallback((key, grams) => {
+    setByHand((prev) => ({ ...prev, [key]: { grams: clampItemGrams(grams), portions } }));
+  }, [portions]);
   const totals = useMemo(() => draftTotals(drafts), [drafts]);
   const nameOf = (d) => names?.get?.(d.foodRef)?.name ?? d.name;
   const hadItems = seed.length > 0;
@@ -65,7 +87,7 @@ export default function SavedMealDetailSheet({
 
           {hadItems ? (
             <View style={styles.section}>
-              <SectionLabel>In this meal</SectionLabel>
+              <SectionLabel heading>In this meal</SectionLabel>
               {drafts.map((d) => (
                 <SavedMealItemRow
                   key={d.key}
@@ -91,6 +113,24 @@ export default function SavedMealDetailSheet({
             <Text style={[styles.note, live.note]}>No food-by-food detail is stored for this meal.</Text>
           )}
 
+          {hadItems ? (
+            <View style={styles.portions}>
+              <SectionLabel>Portions</SectionLabel>
+              <Stepper
+                value={portions}
+                onChange={setPortions}
+                min={PORTIONS_MIN}
+                max={PORTIONS_MAX}
+                step={PORTIONS_STEP}
+                label="Portions"
+                formatValue={fmtPortions}
+                valueLabel={`${fmtPortions(portions)} ${portions === 1 ? 'portion' : 'portions'}`}
+                decreaseLabel="Fewer portions"
+                increaseLabel="More portions"
+              />
+            </View>
+          ) : null}
+
           <Button
             title={`Add to ${mealLabel}`}
             onPress={() => onConfirm?.(drafts)}
@@ -98,7 +138,7 @@ export default function SavedMealDetailSheet({
             loading={busy}
           />
           <View style={styles.actions}>
-            <Button title="Edit this meal" variant="secondary" onPress={() => onEdit?.(drafts)} fullWidth={false} disabled={!hadItems || busy} />
+            <Button title="Edit this meal" variant="secondary" onPress={() => onEdit?.(atPortions(1))} fullWidth={false} disabled={!hadItems || busy} />
             <Button title="Close" variant="secondary" onPress={onClose} fullWidth={false} />
           </View>
         </>
@@ -110,6 +150,7 @@ export default function SavedMealDetailSheet({
 const styles = StyleSheet.create({
   title: { ...type.title },
   section: { gap: spacing.sm, paddingTop: spacing.xs },
+  portions: { gap: spacing.sm, alignItems: 'flex-start' },
   note: { fontSize: fontSize.sm },
   total: { ...type.bodyStrong, fontSize: fontSize.sm },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.xs },

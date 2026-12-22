@@ -24,6 +24,7 @@ describe('extractRecipeJsonLd', () => {
       name: 'Sunday chilli',
       ingredients: ['500g beef mince', '1 onion'],
       servings: 4,
+      steps: [],
     });
   });
 
@@ -45,6 +46,7 @@ describe('extractRecipeJsonLd', () => {
       name: 'Lentil soup',
       ingredients: ['200g lentils'],
       servings: 6,
+      steps: [],
     });
   });
 
@@ -59,6 +61,7 @@ describe('extractRecipeJsonLd', () => {
       name: 'Hybrid',
       ingredients: ['1 thing'],
       servings: 2,
+      steps: [],
     });
   });
 
@@ -113,6 +116,7 @@ describe('extractRecipeJsonLd', () => {
       name: 'Found it',
       ingredients: ['1 carrot'],
       servings: 3,
+      steps: [],
     });
   });
 

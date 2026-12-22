@@ -8,7 +8,9 @@
  * Often, More. The search box under it searches the food database
  * from any tab (250ms-debounced waterfall: local cache first, then live
  * OFF + USDA), nothing shown until a 2+ char query. With no query each
- * tab shows its own list. Suggested lists curated meals, not food rows.
+ * tab shows its own list. Suggested lists what fits today: curated meals,
+ * the person's own recipes and saved meals (each at the size that fits) and
+ * single-food top-ups.
  *
  * Tap a row -> ServingPicker sheet -> "Add to diary". Long-press a row
  * to cycle its preference (favourite / "don't suggest"). Custom-food creation
@@ -47,7 +49,7 @@ import EmptyState from '../components/EmptyState';
 import {
   logFoodEntry, logFoodEntries, deleteFoodEntry, deleteFoodEntries, getFavourites,
   getDislikes, cycleFoodPreference, getAllCustomFoods, getFoodFrequents, getLocalFoodFrequents,
-  getRollupForDay, getLoggedMealSlotsForDay, applyCuratedMealToDiary,
+  getRollupForDay, getLoggedMealSlotsForDay, applyRecipeToDiary,
   upsertSlotRecent, getSlotRecents, getSlotRecentQuantities, resolveSlotRecentRefs,
   getEntriesForClockWindow,
 } from '../lib/food/db';
@@ -56,14 +58,15 @@ import { entryDateLine, shiftDate } from '../lib/food/diaryDates';
 import { getNutritionTargets } from '../lib/database';
 import { getCuratedCandidates, CURATED_MEALS, mealItems } from '../lib/food/curatedMeals';
 import { withCuratedServing } from '../lib/food/curatedFoods';
-import { rankSuggestions, mealsLeftToday } from '../lib/food/mealSuggest';
+import { rankSuggestions, mealsLeftToday, portionWords, scaleCuratedItems } from '../lib/food/mealSuggest';
+import { loadOwnMealCandidates } from '../lib/food/ownMealCandidates';
 // F1-4 (usability round one): the same remaining-today read and withhold the Diary and Today use.
 import { readRemainingToday } from '../lib/food/remainingToday';
 import { targetsForSurface } from '../lib/ownTargets';
 import { isCoachingSetUp } from '../lib/coachingSetup';
-// Campaign 17B job 8: one "don't suggest" instruction, obeyed everywhere the
-// app chooses food for the user.
-import { withDoNotSuggest } from '../lib/food/mealPlanService';
+// The diet, exclusions and allergen question a curated meal is offered and
+// logged under, shared with the recipe ideas.
+import { curatedCandidateFilters, confirmCuratedMeal, saveCuratedMealAsRecipe } from '../lib/food/curatedMealActions';
 import { refreshFrequentsIfStale, mergeFrequents } from '../lib/food/frequents';
 import {
   SEARCH_TABS, selectTabRows, rankByPersonalHistory, mergePersonalMatches,
@@ -76,7 +79,7 @@ import { foodRefExcluded } from '../lib/food/foodRoles';
 import { usePackTagsVersion } from '../lib/food/packAllergenStore';
 import { LOOKUP_DISCLOSURE } from '../lib/food/lookupDisclosure';
 import {
-  allergenHitDetails, allergenWarningText, splitByAllergen,
+  allergenHits, allergenHitDetails, allergenWarningText, splitByAllergen,
   ALLERGEN_SEARCH_NOTE_FILTERED, ALLERGEN_SEARCH_NOTE_PLAIN,
 } from '../lib/food/allergenMatch';
 import { audit } from '../lib/observability';
@@ -126,6 +129,9 @@ const EMPTY_ICON = {
 
 // D230 R7: "Around this time" looks back over the last 60 days (other days
 // only), so a habit counts while it is still a habit.
+// The quiet kind label on a suggestion that is the person's own.
+const OWN_KIND_LABEL = { recipe: 'Your recipe', saved: 'Your meal' };
+
 const AROUND_LOOKBACK_DAYS = 60;
 // F1-1: at least this many recents at the opened meal and the list leads, with the search box left unfocused.
 const REPEATS_FIRST_MIN = 3;
@@ -264,6 +270,8 @@ export default function FoodSearchScreen({ navigation, route }) {
   const [suggestLoading, setSuggestLoading] = useState(false);
   const [suggestMeta, setSuggestMeta] = useState(null);
   const [loggingMealId, setLoggingMealId] = useState(null);
+  const [savingMeal, setSavingMeal] = useState(false);
+  const savingMealRef = useRef(false);
   // The suggested curated meal opened in the detail sheet (its items + the free
   // "add to taste" suggestions). Tapping a meal opens this rather than logging
   // instantly, so the user can see what's in it and what they can add.
@@ -501,7 +509,11 @@ export default function FoodSearchScreen({ navigation, route }) {
       // as a suggestion. "A previously loved food that becomes excluded
       // disappears from future suggestions/plans immediately."
       if (foodRefExcluded(ref, suggestExclusions)) continue;
+      // Their own foods carry no allergen tags, so the name and pack data are matched.
+      if (allergenTags.length && allergenHits(f, allergenTags).length) continue;
       if (typeof ref === 'string' && ref.startsWith('quick:')) continue; // quick-add has no real macros
+      // Recipes and saved meals come from loadOwnMealCandidates, which checks every ingredient.
+      if (typeof ref === 'string' && (ref.startsWith('recipe:') || ref.startsWith('meal:'))) continue;
       seen.add(ref);
       out.push({
         foodRef: ref,
@@ -513,22 +525,24 @@ export default function FoodSearchScreen({ navigation, route }) {
         // carried through for the one-tap log of a suggested food
         fibre100: f.fibre_100g ?? null,
         source: f.source ?? null,
+        servingG: f.serving_g ?? null,
       });
     }
     return out;
-  }, [favouriteRows, frequentRows, recents, customRows, dislikeRefs, suggestExclusions]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- packVersion: the name check reads stored pack data
+  }, [favouriteRows, frequentRows, recents, customRows, dislikeRefs, suggestExclusions, allergenTags, packVersion]);
 
-  // Curated meal suggestions + single-food top-ups, sized to one meal's share
-  // of what's left today. Pulls the day's targets + intake, works out how many
-  // meals remain, filters the curated library to the user's diet + this slot,
-  // then ranks the curated meals AND the user's own foods together. Lazy: only
-  // runs when the Suggested tab is open.
+  // Meal suggestions + single-food top-ups, sized to one meal's share of what's
+  // left today. Pulls the day's targets + intake, works out how many meals
+  // remain, filters the curated library to the user's diet + this slot, then
+  // ranks the curated meals, the user's own recipes and saved meals AND their
+  // own foods together, each meal at the size that fits. Lazy: only runs when
+  // the Suggested tab is open.
   const loadSuggested = useCallback(async () => {
     if (!userId) return;
     setSuggestLoading(true);
     try {
-      const diet = userProfile?.dietPreference ?? 'omnivore';
-      const [storedTargetsRow, rollup, loggedSlots, mealsPerRaw, left] = await Promise.all([
+      const [storedTargetsRow, rollup, loggedSlots, mealsPerRaw, left, ownMeals] = await Promise.all([
         getNutritionTargets(userId),
         getRollupForDay(userId, entryDate),
         getLoggedMealSlotsForDay(userId, entryDate),
@@ -543,6 +557,8 @@ export default function FoodSearchScreen({ navigation, route }) {
           scoffScore: userProfile?.scoffScore,
           coachingSetUp: isCoachingSetUp(userProfile),
         }).catch(() => null),
+        // The person's own recipes and saved meals, with the same avoid list, allergens and "don't suggest" foods.
+        loadOwnMealCandidates(userId, curatedCandidateFilters(userProfile, dislikeRefs)),
       ]);
       // F4-1c: a person who has not set coaching up has targets only when the row is their own typed one.
       const targetsRow = targetsForSurface(storedTargetsRow, { coachingSetUp: isCoachingSetUp(userProfile) });
@@ -564,8 +580,8 @@ export default function FoodSearchScreen({ navigation, route }) {
       const mealsPerDay = (parsedMeals >= 3 && parsedMeals <= 8) ? parsedMeals : 4;
       const mealsLeft = mealsLeftToday(mealsPerDay, loggedSlots);
       // Dietary-needs build 2026-07-09: suggestions share the plan layer's
-      // hard exclusions (avoid list + allergens). The user's own saved
-      // foods/meals are deliberately not filtered: their history is theirs.
+      // hard exclusions (avoid list + allergens), the user's own foods, recipes
+      // and saved meals included. Their lists and history are not filtered.
       //
       // Campaign 17B job 8: and a food marked "don't suggest" on its own row
       // counts here too. The curated meals were filtered by the profile's
@@ -573,23 +589,20 @@ export default function FoodSearchScreen({ navigation, route }) {
       // the user had just told us not to suggest. Search RESULTS and history
       // are untouched - this is the choosing path, not the looking path.
       const candidates = getCuratedCandidates({
-        diet,
         slot: mealSlot,
-        ...withDoNotSuggest(
-          {
-            excludeFoodKeys: userProfile?.mealPlanExcludeFoods,
-            excludeTags: userProfile?.mealPlanExcludeTags,
-          },
-          [...dislikeRefs],
-        ),
+        ...curatedCandidateFilters(userProfile, dislikeRefs),
       });
+      const figuresWithheld = !left || left.withheld === true;
       const { suggestions: ranked, remaining, perMeal } = rankSuggestions({
-        targets, consumed, savedMeals: candidates, foods: suggestFoodCandidates, slot: mealSlot, mealsLeft, limit: 12,
+        targets, consumed, savedMeals: [...candidates, ...ownMeals], foods: suggestFoodCandidates, slot: mealSlot, mealsLeft, limit: 12,
+        // A sized meal also stays within the figure the line above the list states, when it is shown.
+        maxKcal: figuresWithheld ? null : left.remainingKcal,
+        // Withheld: nothing is sized or ordered by what is left.
+        withheld: figuresWithheld,
       });
       setSuggestions(ranked);
       // F1-4 / ED-safety: every figure that states what is LEFT (the header line and the per-meal share) is drawn only
       // when the Diary's own rule lets the day's figures show. `figuresWithheld` is true unless that read said otherwise.
-      const figuresWithheld = !left || left.withheld === true;
       setSuggestMeta({
         hasTargets: true, remaining, perMeal, figuresWithheld,
         remainingKcal: figuresWithheld ? null : left.remainingKcal,
@@ -604,6 +617,28 @@ export default function FoodSearchScreen({ navigation, route }) {
   }, [userId, userProfile, entryDate, mealSlot, suggestFoodCandidates, dislikeRefs]);
 
   useFocusEffect(useCallback(() => { loadBrowse(); }, [loadBrowse]));
+  // ED-safety: the Suggested tab is named for what is left only when the day's figures may show. It reads
+  // "Meal ideas" until readRemainingToday says so, and stays that way on a withheld or failed read.
+  const [figuresShown, setFiguresShown] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    (async () => {
+      try {
+        const left = await readRemainingToday({
+          userId,
+          dayKey: entryDate,
+          sex: userProfile?.sex ?? null,
+          calorieBank: userProfile?.calorieBank ?? null,
+          scoffScore: userProfile?.scoffScore,
+          coachingSetUp: isCoachingSetUp(userProfile),
+        });
+        if (active) setFiguresShown(!!left && left.withheld !== true);
+      } catch (_) {
+        if (active) setFiguresShown(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [userId, userProfile, entryDate]));
   useEffect(() => { if (activeTab === 'frequents') loadFrequents(); }, [activeTab, loadFrequents]);
   useEffect(() => { if (activeTab === 'suggested') loadSuggested(); }, [activeTab, loadSuggested]);
   // Close the plate review once the last item is removed.
@@ -1126,50 +1161,133 @@ export default function FoodSearchScreen({ navigation, route }) {
     navigation.goBack();
   }
 
-  // Log a whole curated meal: fan its items into the diary at this
-  // slot/date, then close back to the diary. Fixed portions, so no
-  // serving picker.
+  // The house Undo toast for a meal logged from this list, under its own name.
+  function mealToast(name, onUndo) {
+    toast.show(`${name ?? 'Meal'} added to ${slotName(mealSlot)}.`, {
+      variant: 'undo',
+      action: { label: 'Undo', onPress: onUndo },
+    });
+  }
+
+  // Log a whole curated meal at the size offered: fan its items into the diary
+  // at this slot/date in one write, then close back to the diary.
   async function logCuratedMeal(s) {
     if (!userId || !s?.id || loggingMealId) return;
     setLoggingMealId(s.id);
     try {
-      audit('food.suggestMeal', { mealId: s.id, mealSlot, itemCount: s.itemCount });
       // LOC-1207 (F-260): a suggested meal's foods are checked against the person's allergens before it is logged.
-      const toCheck = CURATED_MEALS.find((m) => m.id === s.id);
-      if (!(await confirmItemsBeforeLogging(userId, toCheck ? mealItems(toCheck) : [], allergenTags, { groupName: s.name }))) {
+      if (!(await confirmCuratedMeal(userId, s, { mealSlot, allergenTags }))) {
+        setLoggingMealId(null);
+        return;
+      }
+      const meal = CURATED_MEALS.find((m) => m.id === s.id);
+      const mealRows = (meal ? scaleCuratedItems(mealItems(meal), s.factor ?? 1) : [])
+        .filter((it) => it?.foodRef && Number(it.quantityG) > 0)
+        .map((it) => ({
+          food: { food_ref: it.foodRef, name: it.name },
+          quantityG: Number(it.quantityG),
+          kcal: Number(it.kcal) || 0,
+          proteinG: Number(it.proteinG) || 0,
+          carbsG: Number(it.carbsG) || 0,
+          fatG: Number(it.fatG) || 0,
+          fibreG: null,
+          skipSlotRecent: true,
+        }));
+      if (!mealRows.length) {
+        toast.show('That meal was not added. Try again in a moment.', { variant: 'error', duration: 4000 });
         setLoggingMealId(null);
         return;
       }
       const pending = pendingItems();
       if (pending.length > 0) {
-        const meal = CURATED_MEALS.find((m) => m.id === s.id);
-        const mealRows = (meal ? mealItems(meal) : [])
-          .filter((it) => it?.foodRef && Number(it.quantityG) > 0)
-          .map((it) => ({
-            food: { food_ref: it.foodRef, name: it.name },
-            quantityG: Number(it.quantityG),
-            kcal: Number(it.kcal) || 0,
-            proteinG: Number(it.proteinG) || 0,
-            carbsG: Number(it.carbsG) || 0,
-            fatG: Number(it.fatG) || 0,
-            fibreG: null,
-            skipSlotRecent: true,
-          }));
-        const ok = mealRows.length > 0
-          && await writeItems([...pending, ...mealRows], clearPending);
-        if (ok) setMealSheet(null);
-        else {
-          if (!mealRows.length) toast.show('That meal was not added. Try again in a moment.', { variant: 'error', duration: 4000 });
-          setLoggingMealId(null);
-        }
+        if (await writeItems([...pending, ...mealRows], clearPending)) setMealSheet(null);
+        else setLoggingMealId(null);
         return;
       }
-      await applyCuratedMealToDiary(userId, s.id, { mealSlot, entryDate });
+      const ids = await logFoodEntries(userId, mealRows.map(({ food, skipSlotRecent, ...row }) => ({
+        entryDate, mealSlot, foodRef: food.food_ref, ...row,
+      })));
       setMealSheet(null);
+      mealToast(s.name, () => undoPlate(ids));
       navigation.goBack();
     } catch (e) {
       // FF-007: surface the failure instead of only resetting the spinner.
       logError('FoodSearchScreen.logCuratedMeal', e, { mealId: s.id });
+      toast.show('That meal was not added. Try again in a moment.', { variant: 'error', duration: 4000 });
+      setLoggingMealId(null);
+    }
+  }
+
+  // Keep the library meal open in the sheet as one of the person's own recipes.
+  async function saveMealIdea(s) {
+    if (!userId || !s?.id || savingMealRef.current) return;
+    savingMealRef.current = true;
+    setSavingMeal(true);
+    try {
+      if (await saveCuratedMealAsRecipe(userId, s.id) === 'exists') {
+        toast.show('Already in your recipes.', { variant: 'info' });
+        return;
+      }
+      haptics.commit();
+      // A recipe is one serving: a sized row saves its one-portion weights, and says so.
+      toast.show(s.factor && s.factor !== 1 ? 'Saved to your recipes as one portion.' : 'Saved to your recipes.', { variant: 'success' });
+      await loadSuggested();
+    } catch (e) {
+      logError('FoodSearchScreen.saveCuratedMeal', e, { mealId: s.id });
+      toast.show('That meal was not saved. Try again in a moment.', { variant: 'error' });
+    } finally {
+      savingMealRef.current = false;
+      setSavingMeal(false);
+    }
+  }
+
+  // Log the person's own recipe or saved meal at the size offered, exactly as
+  // a manual log of that size writes it: a recipe by servings
+  // (applyRecipeToDiary), a saved meal as its sheet writes it (scaleDrafts).
+  async function logOwnMeal(s) {
+    if (!userId || !s?.id || loggingMealId) return;
+    setLoggingMealId(s.id);
+    const factor = s.factor ?? 1;
+    const isRecipe = s.kind === 'recipe';
+    try {
+      // LOC-1207 (F-260): checked against the person's allergens before it is logged.
+      if (!(await confirmItemsBeforeLogging(userId, s.askItems, allergenTags, { groupName: s.name }))) {
+        setLoggingMealId(null);
+        return;
+      }
+      const entries = isRecipe ? [] : s.entriesAt(factor, { mealSlot, entryDate });
+      if (!isRecipe) audit('food.savedMeal', { mealId: s.id, mealSlot, itemCount: entries.length });
+      // Derived memory for "Add again"; a saved meal as a whole has no grams.
+      const remember = () => upsertSlotRecent(userId, { mealSlot, foodRef: `meal:${s.id}`, quantityG: 0 })
+        .catch((e) => { logError('FoodSearchScreen.logOwnMeal.slotRecent', e, { mealSlot }); });
+      const pending = pendingItems();
+      if (pending.length > 0) {
+        const rows = isRecipe
+          ? [s.rowAt(factor)]
+          : entries.map(({ foodRef, entryDate: day, mealSlot: slot, ...row }) => ({
+            food: { food_ref: foodRef }, ...row, skipSlotRecent: true,
+          }));
+        if (await writeItems([...pending, ...rows], clearPending)) {
+          if (!isRecipe) await remember();
+          setMealSheet(null);
+        } else setLoggingMealId(null);
+        return;
+      }
+      let undo;
+      if (isRecipe) {
+        const entryId = await applyRecipeToDiary(userId, s.id, { mealSlot, entryDate, servings: factor });
+        if (!entryId) throw new Error('recipe has nothing to log');
+        undo = async () => { await deleteFoodEntry(entryId, userId); };
+      } else {
+        const ids = await logFoodEntries(userId, entries);
+        await remember();
+        undo = () => undoPlate(ids);
+      }
+      setMealSheet(null);
+      mealToast(s.name, undo);
+      navigation.goBack();
+    } catch (e) {
+      logError('FoodSearchScreen.logOwnMeal', e, { kind: s.kind, mealId: s.id });
       toast.show('That meal was not added. Try again in a moment.', { variant: 'error', duration: 4000 });
       setLoggingMealId(null);
     }
@@ -1620,7 +1738,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         data={suggestions}
         // Food and meal suggestions share one list, so the key must cover both
         // kinds: a food carries foodRef (no id), a meal carries id.
-        keyExtractor={(s) => (s.kind === 'food' ? `food:${s.foodRef}` : `meal:${s.id}`)}
+        keyExtractor={(s) => (s.kind === 'food' ? `food:${s.foodRef}` : `${s.kind}:${s.id}`)}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: spacing.xxxl, paddingHorizontal: side }}
         // D230 R3 (food level-up 2026-10-16): explanation is on demand. The
@@ -1657,10 +1775,21 @@ export default function FoodSearchScreen({ navigation, route }) {
         renderItem={({ item }) => {
           const isFood = item.kind === 'food';
           const busyKey = isFood ? item.foodRef : item.id;
+          // Whose it is, and its size when that is not one portion, in words before the figures.
+          const words = isFood ? [] : [
+            OWN_KIND_LABEL[item.kind],
+            item.factor && item.factor !== 1 ? portionWords(item.factor, item.kind === 'recipe' ? 'serving' : 'portion') : null,
+          ].filter(Boolean);
           return (
             // A suggestion is a borderless grey panel (no box edge, no amber bar).
             <Press
-              label={isFood ? `Add ${item.quantityG} grams ${item.name}` : `Open ${item.name}`}
+              // The row's own energy and protein, as shown; never the day's remaining figures.
+              label={[
+                isFood ? `Add ${item.quantityG} grams ${item.name}` : `Open ${item.name}`,
+                ...words.map((w) => w.toLowerCase()),
+                spokenEnergy(item.macros.kcal, energyUnit),
+                `${item.macros.protein} grams of protein`,
+              ].join(', ')}
               style={[styles.suggestCard, { backgroundColor: t.colors.surface }]}
               onPress={() => (isFood ? logSuggestedFood(item) : setMealSheet(item))}
               disabled={!!loggingMealId}
@@ -1670,7 +1799,7 @@ export default function FoodSearchScreen({ navigation, route }) {
                   {isFood ? `${item.name} · ${formatWithUnit(formatNumber(item.quantityG), 'g')}` : item.name}
                 </Type>
                 <Type role="detail" tone="muted" style={styles.suggestMacros}>
-                  {formatEnergy(item.macros.kcal, energyUnit)} {energyUnitLabel(energyUnit)} · {item.macros.protein} g protein · {item.macros.carbs} g carbs · {item.macros.fat} g fat
+                  {words.map((w) => `${w} · `).join('')}{formatEnergy(item.macros.kcal, energyUnit)} {energyUnitLabel(energyUnit)} · {item.macros.protein} g protein · {item.macros.carbs} g carbs · {item.macros.fat} g fat
                 </Type>
               </View>
               {loggingMealId === busyKey
@@ -1750,7 +1879,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             (role tab, selected state), each tab a full 48 dp target, the chosen one in SemiBold
             ink with an ink rule (the shared selected grammar: never colour alone). The names are
             the approved frame's own (Recent, Suggested, Favourites, Often, More). */}
-        {SEARCH_TABS.map((tab) => (
+        {SEARCH_TABS.map((entry) => (entry.key === 'suggested' && !figuresShown ? { ...entry, label: 'Meal ideas' } : entry)).map((tab) => (
           <Press
             key={tab.key}
             label={tab.label}
@@ -2029,7 +2158,10 @@ export default function FoodSearchScreen({ navigation, route }) {
         meal={mealSheet}
         logging={!!mealSheet && loggingMealId === mealSheet.id}
         energyUnit={energyUnit}
-        onLog={() => mealSheet && logCuratedMeal(mealSheet)}
+        mealLabel={slotName(mealSlot)}
+        saving={savingMeal}
+        onSave={mealSheet && !OWN_KIND_LABEL[mealSheet.kind] ? () => saveMealIdea(mealSheet) : undefined}
+        onLog={() => mealSheet && (OWN_KIND_LABEL[mealSheet.kind] ? logOwnMeal(mealSheet) : logCuratedMeal(mealSheet))}
         onClose={() => setMealSheet(null)}
       />
     </SafeAreaView>

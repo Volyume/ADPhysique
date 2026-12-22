@@ -33,7 +33,14 @@ describe('C7 release-config laws', () => {
   });
 
   test('no cardio/health permission or module ships', () => {
-    const raw = JSON.stringify(appJson);
+    // Tracker sync adds one thing: read-only HealthKit access to nutrition
+    // logged elsewhere. Only its two entitlements may name HealthKit.
+    const { entitlements, ...ios } = appJson.expo.ios;
+    expect(entitlements).toEqual({
+      'com.apple.developer.healthkit': true,
+      'com.apple.developer.healthkit.background-delivery': true,
+    });
+    const raw = JSON.stringify({ ...appJson, expo: { ...appJson.expo, ios } });
     expect(raw).not.toMatch(/health_connect|healthkit|BODY_SENSORS|ACTIVITY_RECOGNITION/i);
   });
 

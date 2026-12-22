@@ -161,6 +161,7 @@ const GoalLockConsentScreen = lazyScreen(() => require('../screens/GoalLockConse
 const NotificationSettingsScreen = lazyScreen(() => require('../screens/NotificationSettingsScreen').default);
 const CreditsScreen = lazyScreen(() => require('../screens/CreditsScreen').default);
 const ImportScreen = lazyScreen(() => require('../screens/ImportScreen').default);
+const TrackerSyncScreen = lazyScreen(() => require('../screens/TrackerSyncScreen').default);
 const ProOnboardingScreen = lazyScreen(() => require('../screens/ProOnboardingScreen').default);
 const StartChoiceScreen = lazyScreen(() => require('../screens/StartChoiceScreen').default);
 const ChallengeJoinScreen = lazyScreen(() => require('../screens/ChallengeJoinScreen').default);
@@ -838,6 +839,7 @@ function ProfileStack({ navigation }) {
       <Stack.Screen name="SettingsDisplay" component={SettingsDisplayScreen} options={{ headerShown: false }} />
       {sharedScreen('SettingsUnits')}
       <Stack.Screen name="SettingsData" component={SettingsDataScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="TrackerSync" component={TrackerSyncScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsDietary" component={SettingsDietaryScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Snapshots" component={SnapshotsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="SettingsPrivacy" component={SettingsPrivacyScreen} options={{ headerShown: false }} />
@@ -2004,7 +2006,9 @@ export default function RootNavigator() {
             // eslint-disable-next-line global-require
             require('../lib/sync/signOutGuard').setSignOutWiping(true);
             // eslint-disable-next-line global-require
-            const idle = await require('../lib/sync/runner').whenSyncIdle({ timeoutMs: 5000 });
+            const idle = await require('../lib/sync/runner').whenSyncIdle({ timeoutMs: 5000 })
+              // eslint-disable-next-line global-require
+              && await require('../lib/food/trackerSync').quiesceTrackerSync();
             return idle ? { ok: true } : { ok: false, step: 'sync_still_running' };
           } catch (_) {
             return { ok: false, step: 'sync_quiesce_error' };

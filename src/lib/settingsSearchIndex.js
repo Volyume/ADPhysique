@@ -88,6 +88,7 @@ export const SETTINGS_SEARCH_INDEX = [
   { id: 'import-app', label: 'Import from another app', words: 'hevy strong bring sessions over', route: 'Import', where: 'Your data', icon: 'swap-horizontal-outline' },
   { id: 'import-food', label: 'Import food history', words: 'myfitnesspal cronometer diary', route: 'SettingsData', where: 'Your data', icon: 'restaurant-outline' },
   { id: 'cloud-sync', label: 'Cloud sync', words: 'sync now last synced retry', route: 'SettingsData', where: 'Your data', icon: 'cloud-outline' },
+  { id: 'tracker-sync', label: 'Tracker sync', words: 'myfitnesspal cronometer apple health health connect sync', route: 'TrackerSync', where: 'Your data', icon: 'sync-outline' },
   { id: 'workout-videos', label: 'Workout videos', words: 'clips storage keep videos for until deleted 7 days 30 days 90 days delete space', route: 'SettingsData', where: 'Your data', icon: 'videocam-outline' },
   { id: 'clear-history', label: 'Clear workout history', words: 'delete reset erase workouts', route: 'SettingsData', where: 'Your data', icon: 'trash-outline' },
 

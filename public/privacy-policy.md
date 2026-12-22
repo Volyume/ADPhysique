@@ -1,7 +1,7 @@
 # Volyume Privacy Policy
 
 **Effective date:** 26 September 2026
-**Last updated:** 11 December 2026
+**Last updated:** 22 December 2026
 
 This policy explains what Volyume collects, why, how it is stored, and how to delete it. Volyume is a training and nutrition self-coaching tool. Your health data stays private: it is never shown to other people, used for advertising or sold. Community, where you can follow other lifters and share your workouts, is optional, and section 5 explains what it shares.
 
@@ -104,7 +104,7 @@ You can leave a challenge at any time. After you leave, your records are not rea
 
 ## 9. Health-app access
 
-If you opt in, Volyume can read body weight and daily steps and write completed workouts through Apple Health or Health Connect. We do not read heart rate, sleep, or HRV. Health-app permissions are controlled by the operating system and can be revoked there at any time.
+If you turn on tracker sync, Volyume reads the calories, protein, carbs and fat that MyFitnessPal or Cronometer saved in Apple Health or Health Connect on this phone, and each meal's name when the tracker sends one. It never writes there. It reads no other health data. Health-app permissions are controlled by the operating system and can be revoked there at any time.
 
 ## 10. Deletion and retention
 

@@ -80,7 +80,7 @@ export const CURATED_MEALS = Object.freeze([
   // Snack / pre / post
   m('curated_om_sn_tuna_ricecakes', 'Tuna & rice cakes', 'pescatarian', ['snack'], [{ food: 'tuna_water', g: 100 }, { food: 'rice_cakes', g: 30 }]),
   m('curated_om_pre_chicken_rice', 'Chicken & white rice', 'omnivore', ['preworkout'], [{ food: 'chicken_breast', g: 120 }, { food: 'white_rice', g: 150 }]),
-  m('curated_om_post_chicken_rice', 'Chicken & white rice', 'omnivore', ['postworkout'], [{ food: 'chicken_breast', g: 150 }, { food: 'white_rice', g: 180 }, { food: 'mixed_veg', g: 100 }]),
+  m('curated_om_post_chicken_rice', 'Chicken, white rice & veg', 'omnivore', ['postworkout'], [{ food: 'chicken_breast', g: 150 }, { food: 'white_rice', g: 180 }, { food: 'mixed_veg', g: 100 }]),
 
   // ─── PESCATARIAN (dietary-needs Phase B, 2026-07-09): the pescatarian axis
   // (added 2026-07-09) only had the fish/seafood dishes re-tagged out of the
@@ -103,7 +103,7 @@ export const CURATED_MEALS = Object.freeze([
   m('curated_veg_overnight_oats', 'Overnight oats', 'vegetarian', ['breakfast'], [{ food: 'oats', g: 60 }, { food: 'greek_yogurt_0', g: 100 }, { food: 'whey', g: 30 }, { food: 'milk_skimmed', g: 150 }, { food: 'peanut_butter', g: 20 }]),
   m('curated_veg_protein_pancakes', 'Protein pancakes', 'vegetarian', ['breakfast'], [{ food: 'oats', g: 50 }, { food: 'whey', g: 30 }, { food: 'egg_whites', g: 150 }, { food: 'banana', g: 60 }, { food: 'peanut_butter', g: 20 }]),
   m('curated_veg_greek_yogurt_bowl', 'Greek yoghurt bowl', 'vegetarian', ['breakfast'], [{ food: 'greek_yogurt_0', g: 250 }, { food: 'berries', g: 80 }, { food: 'honey', g: 15 }, { food: 'almonds', g: 15 }]),
-  m('curated_veg_skyr_berry_bowl', 'Skyr & berry bowl', 'vegetarian', ['breakfast'], [{ food: 'skyr', g: 250 }, { food: 'granola', g: 30 }, { food: 'mixed_seeds', g: 20 }]),
+  m('curated_veg_skyr_berry_bowl', 'Skyr, granola & seed bowl', 'vegetarian', ['breakfast'], [{ food: 'skyr', g: 250 }, { food: 'granola', g: 30 }, { food: 'mixed_seeds', g: 20 }]),
   m('curated_veg_eggwhite_scramble_sourdough', 'Egg-white scramble, spinach & sourdough', 'vegetarian', ['breakfast'], [{ food: 'egg_whites', g: 150 }, { food: 'eggs', g: 100 }, { food: 'spinach', g: 60 }, { food: 'sourdough', g: 80 }]),
   m('curated_veg_cottage_toast_egg', 'Cottage cheese on toast & poached egg', 'vegetarian', ['breakfast'], [{ food: 'cottage_cheese', g: 150 }, { food: 'wholemeal_bread', g: 80 }, { food: 'eggs', g: 50 }]),
 
@@ -160,7 +160,7 @@ export const CURATED_MEALS = Object.freeze([
   // the day clears the vegan leucine-matched protein bar.
   m('curated_vg_quorn_curry', 'Quorn vegan curry & rice', 'vegan', ['lunch', 'dinner'], [{ food: 'quorn_vegan_pieces', g: 150 }, { food: 'white_rice', g: 200 }, { food: 'mixed_veg', g: 100 }, { food: 'olive_oil', g: 10 }]),
   m('curated_vg_seitan_potato_greens', 'Seitan, potatoes & greens', 'vegan', ['lunch', 'dinner'], [{ food: 'seitan', g: 130 }, { food: 'white_potato', g: 250 }, { food: 'green_beans', g: 100 }, { food: 'olive_oil', g: 10 }]),
-  m('curated_vg_seitan_noodles', 'Seitan & noodles', 'vegan', ['lunch', 'dinner'], [{ food: 'seitan', g: 130 }, { food: 'noodles', g: 200 }, { food: 'stirfry_veg', g: 120 }, { food: 'olive_oil', g: 10 }]),
+  m('curated_vg_seitan_noodles', 'Seitan & noodles', 'vegetarian', ['lunch', 'dinner'], [{ food: 'seitan', g: 130 }, { food: 'noodles', g: 200 }, { food: 'stirfry_veg', g: 120 }, { food: 'olive_oil', g: 10 }]),
   m('curated_vg_tofu_sweetpot', 'Tofu & sweet potato bowl', 'vegan', ['lunch', 'dinner'], [{ food: 'tofu_firm', g: 200 }, { food: 'sweet_potato', g: 200 }, { food: 'broccoli', g: 100 }]),
   // M-3 (content-quality audit, 2026-07-04): two more vegan mains, using two
   // staples the table already carried but no meal actually used (tvp_dry,

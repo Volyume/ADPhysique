@@ -37,7 +37,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logSyncError } from '../telemetry';
 import { logError } from '../../errorLog';
-import { FOOD_ENTRY_NOTE_PUSH, CUSTOM_FOOD_PORTIONS_PUSH, RECIPE_COOKED_WEIGHT_PUSH } from '../featureFlags';
+import { FOOD_ENTRY_NOTE_PUSH, CUSTOM_FOOD_PORTIONS_PUSH, RECIPE_COOKED_WEIGHT_PUSH, FOOD_REF_SOURCE_PUSH } from '../featureFlags';
 import { parsePortions } from '../../food/portions';
 
 const FOOD_LAST_PUSHED_KEY = (userId) => `@volyume_food_last_pushed_${userId}`;
@@ -364,6 +364,15 @@ async function _doPushAll(sb, { userId, localUserId }) {
   };
   const tombstones = (mapper) => (rows) => _bucketTombstone(rows, mapper, userId);
 
+  // migrate_208: the food's (source, source_id) travels with its global ref.
+  let sources = new Map();
+  if (FOOD_REF_SOURCE_PUSH) {
+    // eslint-disable-next-line global-require
+    const { getFoodSourcesForRefs } = require('../../database');
+    sources = await getFoodSourcesForRefs([...entries, ...favs].map((r) => r.food_ref));
+  }
+  const withSource = (mapper) => (row, uid) => ({ ...mapper(row, uid), ...sources.get(row.food_ref) });
+
   // One payload slice per table. Each is pushed in its own
   // food_sync_push call so a failure in one table can't roll back the
   // rest (see the resilience note in the file header).
@@ -377,11 +386,11 @@ async function _doPushAll(sb, { userId, localUserId }) {
   // Each slice is built per chunk of FOOD_PUSH_CHUNK source rows (see the
   // constant), so a large table goes up in several calls.
   const slices = [
-    ['food_entries',    bucket(_foodEntryToCloud),  entries],
+    ['food_entries',    bucket(withSource(_foodEntryToCloud)),  entries],
     ['custom_foods',    bucket(_customFoodToCloud),  customs],
     ['saved_meals',     bucket(_savedMealToCloud),     meals],
     ['recipes',         bucket(_recipeToCloud),  recipesRows],
-    ['food_favourites', tombstones(_favouriteToCloud), favs],
+    ['food_favourites', tombstones(withSource(_favouriteToCloud)), favs],
     ['daily_water',     tombstones(_waterToCloud), water],
   ];
 
@@ -477,6 +486,11 @@ async function _doPullAll(sb, { userId }) {
       try {
         const result = await applyFn(userId, row);
         if (perRowSideEffect) perRowSideEffect(row, result);
+        // Only entries and favourites carry the pair (migrate_208).
+        if (row.food_source) {
+          // eslint-disable-next-line global-require
+          await require('../../database').remapFoodRefFromCloud(table, userId, row);
+        }
         n += 1;
       } catch (e) {
         failed += 1;
