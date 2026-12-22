@@ -33,10 +33,10 @@ def finish(slug,o):
         parts=[s,a,lp,m,lp[:-8]];cuts=[0]
         for x in parts: cuts.append(cuts[-1]+len(x))
         N=cuts[-1]+len(tail);keys=cuts+[N-1];out=f'v2/{slug}-{n}.mp4'
-        qp0=21
-        for attempt in range(8):
+        qp0=20
+        for attempt in range(6):
          for qp in range(qp0,42):
-             p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','yuv420p','-s','720x720','-framerate','30','-color_range','tv','-colorspace','bt709','-i','-','-an','-c:v','libx264','-preset','slow','-qp',str(qp),'-x264-params','keyint=900:min-keyint=1:scenecut=0:ipratio=1.0:aq-mode=0:mbtree=0','-force_key_frames','expr:'+'+'.join(f'eq(n,{k})' for k in keys),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-movflags','+faststart',out],stdin=subprocess.PIPE)
+             p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','yuv420p','-s','720x720','-framerate','30','-color_range','tv','-colorspace','bt709','-i','-','-an','-c:v','libx264','-preset','slow','-qp',str(qp),'-x264-params','keyint=900:min-keyint=1:scenecut=0:ipratio=1.0:aq-mode=0:mbtree=0:chroma-qp-offset=-6:psy=0','-force_key_frames','expr:'+'+'.join(f'eq(n,{k})' for k in keys),'-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-movflags','+faststart',out],stdin=subprocess.PIPE)
              for x in parts: p.stdin.write(x.tobytes())
              for k in tail: p.stdin.write(s[k].tobytes())
              p.stdin.close();assert p.wait()==0

@@ -640,12 +640,12 @@
    "review": null
   },
   "romanian-deadlift-barbell": {
-   "kind": "loop",
-   "dark": "v1/romanian-deadlift-barbell-dark.mp4",
-   "light": "v1/romanian-deadlift-barbell-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/romanian-deadlift-barbell-dark.mp4",
+   "light": "v2/romanian-deadlift-barbell-light.mp4",
+   "audio": "v2/romanian-deadlift-barbell.m4a",
+   "cues": "v2/romanian-deadlift-barbell.json",
+   "seconds": 28.83,
    "review": null
   },
   "romanian-deadlift-dumbbell": {
