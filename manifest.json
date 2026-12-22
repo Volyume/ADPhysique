@@ -82,12 +82,12 @@
    "review": null
   },
   "barbell-back-squat": {
-   "kind": "loop",
-   "dark": "v1/barbell-back-squat-dark.mp4",
-   "light": "v1/barbell-back-squat-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/barbell-back-squat-dark.mp4",
+   "light": "v2/barbell-back-squat-light.mp4",
+   "audio": "v2/barbell-back-squat.m4a",
+   "cues": "v2/barbell-back-squat.json",
+   "seconds": 22.43,
    "review": null
   },
   "barbell-bench-press": {
@@ -109,12 +109,12 @@
    "review": null
   },
   "barbell-overhead-press": {
-   "kind": "loop",
-   "dark": "v1/barbell-overhead-press-dark.mp4",
-   "light": "v1/barbell-overhead-press-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/barbell-overhead-press-dark.mp4",
+   "light": "v2/barbell-overhead-press-light.mp4",
+   "audio": "v2/barbell-overhead-press.m4a",
+   "cues": "v2/barbell-overhead-press.json",
+   "seconds": 19.13,
    "review": null
   },
   "barbell-row-bent-over": {
@@ -433,12 +433,12 @@
    "review": null
   },
   "incline-dumbbell-press": {
-   "kind": "loop",
-   "dark": "v1/incline-dumbbell-press-dark.mp4",
-   "light": "v1/incline-dumbbell-press-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/incline-dumbbell-press-dark.mp4",
+   "light": "v2/incline-dumbbell-press-light.mp4",
+   "audio": "v2/incline-dumbbell-press.m4a",
+   "cues": "v2/incline-dumbbell-press.json",
+   "seconds": 19.77,
    "review": null
   },
   "incline-machine-press": {
@@ -487,12 +487,12 @@
    "review": null
   },
   "leg-extension": {
-   "kind": "loop",
-   "dark": "v1/leg-extension-dark.mp4",
-   "light": "v1/leg-extension-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/leg-extension-dark.mp4",
+   "light": "v2/leg-extension-light.mp4",
+   "audio": "v2/leg-extension.m4a",
+   "cues": "v2/leg-extension.json",
+   "seconds": 20.1,
    "review": null
   },
   "leg-press": {
@@ -523,12 +523,12 @@
    "review": null
   },
   "lying-leg-curl": {
-   "kind": "loop",
-   "dark": "v1/lying-leg-curl-dark.mp4",
-   "light": "v1/lying-leg-curl-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/lying-leg-curl-dark.mp4",
+   "light": "v2/lying-leg-curl-light.mp4",
+   "audio": "v2/lying-leg-curl.m4a",
+   "cues": "v2/lying-leg-curl.json",
+   "seconds": 19.7,
    "review": null
   },
   "machine-chest-press": {
@@ -712,13 +712,13 @@
    "review": null
   },
   "seated-leg-curl": {
-   "kind": "loop",
-   "dark": "v1/seated-leg-curl-dark.mp4",
-   "light": "v1/seated-leg-curl-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
-   "review": "Copy says the pad rests on top of your shins, which is the leg extension position. Shown correctly, with the roller behind the ankles. Copy needs correcting."
+   "kind": "video",
+   "dark": "v2/seated-leg-curl-dark.mp4",
+   "light": "v2/seated-leg-curl-light.mp4",
+   "audio": "v2/seated-leg-curl.m4a",
+   "cues": "v2/seated-leg-curl.json",
+   "seconds": 21.87,
+   "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
   },
   "seated-machine-calf-raise": {
    "kind": "loop",

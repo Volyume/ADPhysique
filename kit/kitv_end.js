@@ -81,7 +81,7 @@ export function start(ex){E=ex;DIR=ex.cam||DIR;apply(0);contact([...(ex.rects||[
    // default: go into the fault, hold it, correct it in place, finish the rep properly
    if(u<.30){const r=ss(0,.30,u);return {r,m:{set:1,bad:ss(.12,.72,r),f:1},x:r}}if(u<.48)return {r:1,m:{set:1,bad:1,f:1},x:1};if(u<.64)return {r:1,m:{set:1,bad:1-ss(.48,.64,u),f:1},x:1};
    const r=1-ss(.69,.98,u);return {r,m:{set:1,bad:0,f:1},x:r}};
-  window.vshot=(seg,i,themes=['dark','light'])=>{const q=vstate(seg,i/30),c=at(cams[seg],q.x,q.m),key=seg+JSON.stringify([q.r,q.m]);if(key!==last){MODE=q.m;apply(q.r);place(c.dir,c.t,c.d);last=key}ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;return themes.map(n=>{paint(n);return cv.toDataURL('image/png')})};
+  window.vshot=(seg,i,themes=['dark','light'])=>{const q=vstate(seg,i/30),c=at(cams[seg],q.x,q.m),key=seg+JSON.stringify([q.r,q.m]);if(key!==last){MODE=q.m;apply(q.r);place(c.dir,c.t,c.d);last=key}ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;if(themes.length===2&&!window.NOMRT)return mrt()();return themes.map(n=>{paint(n);return cv.toDataURL('image/png')})};
   window.vfr=(seg,i)=>{const q=vstate(seg,i/30),c=at(cams[seg],q.x,q.m);MODE=q.m;apply(q.r);place(c.dir,c.t,c.d);last=null;return bounds()};
   window.vkey=(seg,i)=>{const q=vstate(seg,i/30);return JSON.stringify([q.r,q.m])};
   window.vmiss=()=>{const o2={};for(const [n,L] of [['setup',st],['fault',bd]]){let q=0;for(const [r,m] of L){MODE=m;apply(r);q=Math.max(q,out.miss)}o2[n]=+q.toFixed(3)}MODE=N;last=null;o2.follow=Object.fromEntries(Object.entries(cams).map(([a,c])=>[a,c.follow]));return o2}};

@@ -23,7 +23,7 @@ def openv(b,slug):
     g=b.new_page();g.on('console',lambda m:print(slug,'C',m.text[:500]) if m.type=='error' else None);g.on('pageerror',lambda e:print(slug,'E',str(e)[:700]))
     g.goto(f'http://127.0.0.1:{shoot.srv.server_port}/v_{slug}.html');g.wait_for_function('window.ready',timeout=90000);os.remove(f'v_{slug}.html');return g
 def seg_encode(d,n,o,N):
-    subprocess.run(['ffmpeg','-y','-loglevel','error','-framerate','30','-i',f'{d}/{n}_%04d.png','-vf',VF,'-an','-c:v','libx264','-preset','slow','-qp','13','-x264-params','keyint=600:min-keyint=1:scenecut=0:ipratio=1.0:pbratio=1.0:aq-mode=0:mbtree=0','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',o],check=True)
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-framerate','30','-i',f'{d}/{n}_%04d.png','-vf',VF,'-an','-c:v','libx264','-preset','veryfast','-qp','11','-x264-params','keyint=600:min-keyint=1:scenecut=0:ipratio=1.0:pbratio=1.0:aq-mode=0:mbtree=0','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',o],check=True)
 S2=720*720*3//2
 def rd(f): 
     a=np.frombuffer(subprocess.run(['ffmpeg','-loglevel','error','-i',f,'-f','rawvideo','-pix_fmt','yuv420p','-'],stdout=subprocess.PIPE).stdout,'u1');return a.reshape(-1,S2)
