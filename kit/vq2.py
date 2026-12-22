@@ -14,7 +14,7 @@ tries={}
 while idle<720 and not os.path.exists('vstop'):
     ids=[l.strip() for l in open('vapproved.txt') if l.strip()];got=None
     for i in ids:
-        if os.path.exists(f'v2/.{i}.ok') or not os.path.exists(f'voice/{i}_w.wav') or tries.get(i,0)>1 or os.path.exists(f'vlock/{i}'): continue
+        if os.path.exists(f'v2/.{i}.ok') or not os.path.exists(f'voice/{i}_w.wav') or tries.get(i,0)>1: continue
         if claim(i): got=i;break
     if not got: idle+=1;time.sleep(10);continue
     idle=0;t=time.time();r=subprocess.run(['python3','vrun.py','make',got],capture_output=True,text=True,env={**os.environ,'LP_NUM_THREADS':'1'});o=(r.stdout+r.stderr).strip()

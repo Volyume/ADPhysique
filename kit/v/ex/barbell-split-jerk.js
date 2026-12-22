@@ -1,6 +1,6 @@
 import {bb,barbell,ST,RK,LO,MIDP,down,sortK,faultSeq} from './_wF2.js';
 const bar=barbell({plates:[[2.25,.42],[1.75,.3]],half:10,grip:6.4}),F0={fzL:0,fzR:0,fhL:0,fhR:0,flL:0,flR:0},r0={...ST,...F0,...RK,hy:0,hx:0,nk:0,hd:0},SP={fzL:3.0,fzR:-3.5,fhL:0,fhR:46,flL:0,flR:0,sh:0,th:0,pt:0,hy:-1.75};
-bb({bar,split:true,x:1.4,yaw:10,secondary:['triceps','quads','glutes'],primary:'front_delts',cam:[29,4,24],cam2:[-32,5,14],setup:{cam:[-25,5,26]},fault:{red:['hips','knees'],cam:[30,5,20],phase:faultSeq([[.1,.7,.9,0,1],[.7,1.5,1.2,1,1],[1.5,1.6,1.1,1,1],[1.6,1.65,.9,1,0],[1.65,4.4,2.8]])},
+bb({bar,split:true,x:1.4,yaw:10,secondary:['triceps','quads','glutes'],primary:'front_delts',cam:[29,4,24],cam2:[-32,5,14],setup:{cam:[-25,5,26]},fault:{red:['knees','lower_back'],cam:[29,5,22],phase:faultSeq([[.1,.7,.9,0,1],[.7,1.5,1.2,1,1],[1.5,1.6,1.1,1,1],[1.6,1.65,.9,1,0],[1.65,4.4,2.8]])},
  S:{...ST,...RK,sp:14,nk:10,hd:4,pt:-3,p:[.8,-1,.1]},
  K:sortK([[0,r0],[.3,r0],[.66,{sh:19,th:27,pt:1,...RK}],[.72,{sh:19,th:27,pt:1,...RK,...F0}],[.92,{sh:3,th:3,pt:-1,hy:.2,fhL:16,fhR:16,fzL:0,fzR:0,u:.25,nk:-10,hd:-7}],[1.03,{...MIDP,u:.66,z:.8,ce:12,nk:-5,hd:-3,flL:.45,flR:.25,fzL:1.6,fzR:-1.9,hy:-.7}],[1.17,{...LO,...SP,nk:2,hd:0}],[1.65,{...SP}],
   // front foot steps back, then the rear foot steps in
