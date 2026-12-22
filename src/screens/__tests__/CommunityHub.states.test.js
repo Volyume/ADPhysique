@@ -56,6 +56,9 @@ jest.mock('../../hooks/useCommunityMe', () => ({
   default: jest.fn(() => ({ me: { profile: null }, loading: false, error: null, refresh: jest.fn() })),
 }));
 
+// The viewer's calm mode and ED flag (useCommunityQuiet).
+jest.mock('../../hooks/usePhotoSuppression', () => ({ readEdOrCalmSuppressed: jest.fn(() => Promise.resolve(false)) }));
+
 jest.mock('../../lib/community', () => ({
   ...jest.requireActual('../../lib/community/earlyDays'),
   getProfile: jest.fn(() => Promise.reject(Object.assign(new Error('offline'), { code: 'offline' }))),
@@ -1047,5 +1050,25 @@ describe('source guards', () => {
     expect(source).not.toMatch(/const BAND\s*=/);
     expect(source).not.toMatch(/function Band\b/);
     expect(source).toMatch(/import Band, \{ BandGap(, BandLine)? \} from '\.\.\/components\/community\/Band'/);
+  });
+});
+
+describe('a quiet viewer never gets a trained-today count on People or Groups', () => {
+  const { readEdOrCalmSuppressed } = require('../../hooks/usePhotoSuppression');
+  const summary = {
+    cohorts: [{ kind: 'gym', key: 'g', label: 'Volt Gym', member_count: 8, trained_today_count: 3, sample: [] }],
+    groups: [{ id: 'g1', name: 'Crew', member_count: 5, trained_today_count: 2, sample: [] }],
+  };
+
+  test.each(['people', 'groups'])('%s: member count only', async (segment) => {
+    asMember();
+    loadHubSummary.mockResolvedValue(summary);
+    readEdOrCalmSuppressed.mockResolvedValue(true);
+    const view = await render({ segment });
+    expect(view.text).toContain('members');
+    expect(view.text).not.toContain('trained today');
+    readEdOrCalmSuppressed.mockResolvedValue(false);
+    const open = await render({ segment });
+    expect(open.text).toContain('trained today');
   });
 });

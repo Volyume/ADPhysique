@@ -54,6 +54,9 @@ jest.mock('../../hooks/useCommunityMe', () => ({
   default: jest.fn(() => ({ me: { profile: null }, loading: false, error: null, refresh: jest.fn() })),
 }));
 
+// The viewer's calm mode and ED flag (useCommunityQuiet).
+jest.mock('../../hooks/usePhotoSuppression', () => ({ readEdOrCalmSuppressed: jest.fn(() => Promise.resolve(false)) }));
+
 jest.mock('../../lib/community', () => ({
   ...jest.requireActual('../../lib/community/earlyDays'),
   getProfile: jest.fn(() => Promise.reject(Object.assign(new Error('offline'), { code: 'offline' }))),

@@ -60,6 +60,9 @@ jest.mock('../../components/community/RespectAllRow', () => () => null);
 // filter/order behaviour this mock now stands in for.
 jest.mock('../../lib/database', () => ({ getLatestCompletedWorkoutId: jest.fn() }));
 
+// The viewer's calm mode and ED flag (useCommunityQuiet).
+jest.mock('../../hooks/usePhotoSuppression', () => ({ readEdOrCalmSuppressed: jest.fn(() => Promise.resolve(false)) }));
+
 jest.mock('../../lib/community', () => ({
   getGroup: jest.fn(),
   joinGroup: jest.fn(),
@@ -69,6 +72,7 @@ jest.mock('../../lib/community', () => ({
   reactToPost: jest.fn(),
   loadBoard: jest.fn(),
   daysLabel: () => '',
+  metricLabel: (window, n) => `${Number(n) || 0} sessions`,
   // Phase 3: real implementation (pure, no I/O) -- `groups.test.js` owns
   // its behaviour; mounting the real one here keeps this suite honest
   // about what actually renders instead of guessing a stand-in shape.
@@ -564,5 +568,43 @@ describe('D221 visual law: CommunityGroupScreen', () => {
   test('has at most two header glyphs, with no circular container', () => {
     expect((stripped.match(/<HeaderGlyph\b/g) || []).length).toBeLessThanOrEqual(2);
     expect(stripped).not.toMatch(/headerBtn/);
+  });
+});
+
+describe('calm mode or an open ED flag on the group page', () => {
+  const { readEdOrCalmSuppressed } = require('../../hooks/usePhotoSuppression');
+  const { consistencyGateState } = require('../../lib/community');
+  const row = (id, name, rank) => ({
+    card: { user_id: id, handle: name.toLowerCase(), display_name: name },
+    metric: 3, trainedDays: ['mon'], trainedToday: true, isYou: false, rank,
+  });
+  async function open(quiet) {
+    readEdOrCalmSuppressed.mockResolvedValue(quiet);
+    consistencyGateState.mockResolvedValue({ allowed: !quiet, gated: quiet, isMinor: false });
+    getGroup.mockResolvedValue({
+      ...OPEN_GROUP, myRole: 'member', myState: 'member',
+      togetherSessionsWeek: 5, togetherPlannedWeek: 8, sharingMembers: 3,
+    });
+    loadBoard.mockResolvedValue({ rows: [row('u2', 'Zed', 1), row('u3', 'Amy', 2)], you: null, count: 9, thresholdMet: true, cursor: null });
+    return mount();
+  }
+  const people = (tree) => tree.root.findAll((n) => typeof n.type === 'function' && n.props?.person && n.props.inBand);
+
+  test('names A to Z only; no together line', async () => {
+    const { tree } = await open(true);
+    const rows = people(tree);
+    expect(rows.map((n) => n.props.person.display_name)).toEqual(['Amy', 'Zed']);
+    for (const n of rows) {
+      expect([n.props.rank, n.props.metric, n.props.days, n.props.trainedToday]).toEqual([undefined, undefined, undefined, undefined]);
+    }
+    expect(texts(tree.toJSON())).not.toContain('Together:');
+    expect(tree.root.findAll((n) => n.props?.scope === 'group')).toHaveLength(0);
+  });
+
+  test('an open viewer keeps ranks, the together line and Respect-all', async () => {
+    const { tree } = await open(false);
+    expect(people(tree)[0].props.rank).toBe(1);
+    expect(texts(tree.toJSON())).toContain('Together:');
+    expect(tree.root.findAll((n) => n.props?.scope === 'group').length).toBeGreaterThan(0);
   });
 });

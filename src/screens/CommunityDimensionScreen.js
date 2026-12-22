@@ -45,6 +45,10 @@
  * itself refuses while `isPhysique && suppressed`, the same early-return
  * shape the age-band lock above already uses.
  *
+ * Every other kind: unless `useCommunityQuiet` says 'open', the week roster is
+ * plain names A to Z (no rank, counts, day dots or trained-today mark), with no
+ * "Respect everyone", no trained-today figure and no door to the board.
+ *
  * A gym dimension additionally carries a summary (`community_gym_summary`)
  * as a fallback when no board is available (a legacy free-text gym that
  * is not the viewer's own), read alongside `loadDimension` and best
@@ -88,6 +92,7 @@ import Button from '../components/Button';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
+import useCommunityQuiet from '../hooks/useCommunityQuiet';
 import { readEdOrCalmSuppressed } from '../hooks/usePhotoSuppression';
 import { getEdSupportLink } from '../lib/whyThisTemplates';
 import { spacing } from '../styles/theme';
@@ -189,7 +194,7 @@ export function dimensionCountLine({ own, others, rosterMode, trainedToday }) {
  * the helper's locale-varying name, so this row never reads "NEDA" on a
  * US-locale device for a UK-built signpost.
  */
-function BeatSignpostRow({ first = false }) {
+export function BeatSignpostRow({ first = false }) {
   async function open() {
     const link = getEdSupportLink(
       (() => {
@@ -355,7 +360,11 @@ export default function CommunityDimensionScreen({ navigation, route }) {
   // to `false` for a page the gate was never going to touch. For a
   // physique kind it tracks `suppressed` exactly (closed while `true`,
   // the fail-closed default; opens once the check confirms `false`).
-  const physiqueGateOpen = !isPhysique || !suppressed;
+  // Re-read on focus: calm mode switched on elsewhere rests this page too.
+  const quietState = useCommunityQuiet(uid);
+  const calmRoster = quietState !== 'open';
+  const restingPage = isPhysique && (suppressed || quietState === 'quiet');
+  const physiqueGateOpen = !restingPage;
 
   const [data, setData] = useState(null);
   const [summary, setSummary] = useState(null);
@@ -528,8 +537,7 @@ export default function CommunityDimensionScreen({ navigation, route }) {
   const youOffPage = rosterMode && board.you && !board.rows.some((r) => r.isYou);
   const displayRows = useMemo(() => {
     if (!rosterMode) return [];
-    if (!youOffPage || !me?.profile) return board.rows;
-    return [...board.rows, {
+    const all = !youOffPage || !me?.profile ? board.rows : [...board.rows, {
       card: me.profile,
       metric: board.you.metric,
       trainedDays: [],
@@ -537,7 +545,11 @@ export default function CommunityDimensionScreen({ navigation, route }) {
       isYou: true,
       rank: board.thresholdMet ? board.you.rank : null,
     }];
-  }, [rosterMode, board, youOffPage, me]);
+    if (!calmRoster) return all;
+    // A quiet viewer: names A to Z, so the order says nothing either.
+    const nameOf = (r) => String(r.card?.display_name || r.card?.handle || '');
+    return [...all].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  }, [rosterMode, board, youOffPage, me, calmRoster]);
   // Cold start (section 3): with nobody else on the roster, show whatever
   // row exists (0 or 1: just the viewer) plus the honest line, rather
   // than an empty roster with no explanation.
@@ -584,7 +596,7 @@ export default function CommunityDimensionScreen({ navigation, route }) {
 
   // Task 6(b): calm mode or an open ED flag, on a physique-division page
   // -- the header, the Beat row and one calm line, nothing else.
-  if (isPhysique && suppressed) {
+  if (restingPage) {
     return (
       <CommunityScreen title={label || 'Community'}>
         <Band>
@@ -603,7 +615,7 @@ export default function CommunityDimensionScreen({ navigation, route }) {
     own: ownCohort,
     others: memberCount,
     rosterMode,
-    trainedToday: displayRows.filter((r) => r.trainedToday).length,
+    trainedToday: calmRoster ? 0 : displayRows.filter((r) => r.trainedToday).length,
   });
   const summaryCountLine = ownCohort && summary ? cohortCountLine({ own: true, others: summary.count }) : null;
   // A summary that would draw nothing under the page's own title (zero count, no lines) is not a section: no
@@ -672,7 +684,7 @@ export default function CommunityDimensionScreen({ navigation, route }) {
       {hasSummaryBlock ? <BandGap /> : null}
       {/* Quiet when empty: no heading over a list with no one in it. */}
       {(rosterMode ? displayRows.length : people.length) || loading ? (
-        <Band><SectionHeader title={rosterMode ? 'Trained this week' : 'People'} /></Band>
+        <Band><SectionHeader title={rosterMode && !calmRoster ? 'Trained this week' : 'People'} /></Band>
       ) : null}
     </View>
   );
@@ -737,7 +749,7 @@ export default function CommunityDimensionScreen({ navigation, route }) {
                   ) : null}
                   {/* Phase 3 (spec section 5): "Respect everyone who trained
                       today", roster scopes only. */}
-                  {rosterMode ? (
+                  {rosterMode && !calmRoster ? (
                     <RespectAllRow
                       style={styles.bandAction}
                       scope={kind}
@@ -745,7 +757,7 @@ export default function CommunityDimensionScreen({ navigation, route }) {
                       hasTrainedToday={displayRows.some((row) => row.trainedToday && !row.isYou)}
                     />
                   ) : null}
-                  {boardRow}
+                  {calmRoster ? null : boardRow}
                 </Band>
                 {item.hasRecent ? (
                   <>
@@ -776,7 +788,13 @@ export default function CommunityDimensionScreen({ navigation, route }) {
           const card = item.row.card ?? item.row;
           return (
             <Band>
-              {rosterMode ? (
+              {rosterMode && calmRoster ? (
+                <PersonRow
+                  person={{ ...item.row.card, isYou: item.row.isYou }}
+                  onPress={() => openProfile(item.row.card)}
+                  onPressWithLayout={(rect) => openProfile(item.row.card, rect)}
+                />
+              ) : rosterMode ? (
                 <PersonRow
                   person={{ ...item.row.card, isYou: item.row.isYou }}
                   metric={Number(item.row.metric) > 0 ? metricLabel('week', item.row.metric) : undefined}

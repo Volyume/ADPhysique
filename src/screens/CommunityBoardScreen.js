@@ -23,6 +23,10 @@
  *
  * Route params: { scope ('gym'|'following'|'everyone'|'group'),
  *   scopeKey?, window? ('week'|'month'|'consistency'), label? }
+ * Calm mode or an open ED flag (`useCommunityQuiet`): the screen rests (the
+ * Beat row and one line, no controls) and no board is ever read; until the
+ * answer arrives it shows the loading state and reads nothing.
+ *
  * A 'group' scope is passed in by params (lane B2b's groups screens use
  * this same screen); this lane never opens it itself.
  *
@@ -42,7 +46,9 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import Type from '../components/Type';
 import { usePageSide } from '../components/Page';
-import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
+import CommunityScreen, { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
+import { BeatSignpostRow } from './CommunityDimensionScreen';
+import useCommunityQuiet from '../hooks/useCommunityQuiet';
 import EmptyState from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import Band from '../components/community/Band';
@@ -62,7 +68,7 @@ const PAGE = 20;
 /** One row: `PersonRow` with `DayDots` and the right-aligned metric
  * (spec section 4). `onPress` opens the person's profile (see the
  * header comment); a card with no handle simply has nothing to open. */
-function BoardRow({ row, window, onOpenPerson }) {
+function BoardRow({ row, window, ranked, onOpenPerson }) {
   return (
     <Band>
       <PersonRow
@@ -70,7 +76,8 @@ function BoardRow({ row, window, onOpenPerson }) {
         metric={Number(row.metric) > 0 ? metricLabel(window, row.metric) : undefined}
         days={row.trainedDays}
         trainedToday={row.trainedToday}
-        rank={row.rank}
+        // The small-group rule (boards.js): below the threshold, no rank numbers.
+        rank={ranked ? row.rank : null}
         onPress={row.card?.handle ? () => onOpenPerson(row.card) : undefined}
         onPressWithLayout={row.card?.handle ? (rect) => onOpenPerson(row.card, rect) : undefined}
       />
@@ -122,6 +129,8 @@ export default function CommunityBoardScreen({ navigation, route }) {
   const [sharing, setSharing] = useState(true);
 
   const uid = me?.profile?.user_id ?? null;
+  const quietState = useCommunityQuiet(uid);
+  const open = quietState === 'open';
 
   useEffect(() => {
     let alive = true;
@@ -130,6 +139,8 @@ export default function CommunityBoardScreen({ navigation, route }) {
   }, [uid]);
 
   const load = useCallback(async () => {
+    // Never read a board for a viewer not yet cleared to see one.
+    if (!open) return;
     setLoading(true);
     try {
       const page = await loadBoard({ scope, scopeKey, window, limit: PAGE });
@@ -143,12 +154,12 @@ export default function CommunityBoardScreen({ navigation, route }) {
     } finally {
       setLoading(false);
     }
-  }, [scope, scopeKey, window]);
+  }, [open, scope, scopeKey, window]);
 
   useEffect(() => { load(); }, [load]);
 
   const onEndReached = useCallback(async () => {
-    if (paging || !cursor || !rows.length) return;
+    if (!open || paging || !cursor || !rows.length) return;
     setPaging(true);
     try {
       const page = await loadBoard({ scope, scopeKey, window, cursor, limit: PAGE });
@@ -163,12 +174,13 @@ export default function CommunityBoardScreen({ navigation, route }) {
     } finally {
       setPaging(false);
     }
-  }, [cursor, paging, rows.length, scope, scopeKey, window]);
+  }, [open, cursor, paging, rows.length, scope, scopeKey, window]);
 
   // Pin the caller's own row at the bottom of the loaded page when the
   // server says they are off it (design 60 §4).
   const youOffPage = you && !rows.some((r) => r.isYou);
   const displayRows = useMemo(() => {
+    if (!open) return [];
     if (!youOffPage || !me?.profile) return rows;
     return [...rows, {
       card: me.profile,
@@ -178,7 +190,7 @@ export default function CommunityBoardScreen({ navigation, route }) {
       isYou: true,
       rank: thresholdMet ? you.rank : null,
     }];
-  }, [rows, youOffPage, you, me, thresholdMet]);
+  }, [open, rows, youOffPage, you, me, thresholdMet]);
 
   const scopeChips = BOARD_SCOPE_ORDER;
   const boardLabel = label || BOARD_SCOPES[scope] || 'Board';
@@ -229,7 +241,7 @@ export default function CommunityBoardScreen({ navigation, route }) {
     </View>
   );
 
-  const empty = loading ? (
+  const empty = loading || !open ? (
     <Band>
       <SkeletonPersonRow />
       <SkeletonPersonRow />
@@ -261,13 +273,27 @@ export default function CommunityBoardScreen({ navigation, route }) {
     />
   );
 
+  // The same resting state as a physique-division page.
+  if (quietState === 'quiet') {
+    return (
+      <CommunityScreen title={boardLabel}>
+        <Band>
+          <BeatSignpostRow first />
+          <Type role="body" tone="muted" style={styles.gateLine}>
+            This page is resting just now.
+          </Type>
+        </Band>
+      </CommunityScreen>
+    );
+  }
+
   return (
     <CommunityListScreen title={boardLabel}>
       <FlashList
         data={displayRows}
         keyExtractor={(item) => item.card.user_id}
         renderItem={({ item }) => (
-          <BoardRow row={item} window={window} onOpenPerson={openProfile} />
+          <BoardRow row={item} window={window} ranked={thresholdMet} onOpenPerson={openProfile} />
         )}
         ListHeaderComponent={listHeader}
         ListEmptyComponent={empty}
@@ -298,4 +324,5 @@ const styles = StyleSheet.create({
   group: { gap: spacing.sm },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   footer: { paddingVertical: spacing.lg },
+  gateLine: { paddingVertical: spacing.md },
 });

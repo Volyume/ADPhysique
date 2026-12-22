@@ -67,6 +67,9 @@ jest.mock('../../hooks/useCommunityMe', () => ({
 
 jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
 
+// The viewer's calm mode and ED flag (useCommunityQuiet).
+jest.mock('../../hooks/usePhotoSuppression', () => ({ readEdOrCalmSuppressed: jest.fn(() => Promise.resolve(false)) }));
+
 jest.mock('../../lib/community', () => ({
   getProfile: jest.fn(),
   listFollows: jest.fn(() => Promise.resolve({ people: [], cursor: null })),
@@ -400,5 +403,36 @@ describe('a count of zero is never written on a profile', () => {
     act(() => { part = create(header); });
     expect(JSON.stringify(part.toJSON())).not.toMatch(/0 followers|0 following|0 connections|"Activity"/);
     act(() => { part.unmount(); tree.unmount(); });
+  });
+});
+
+describe('calm mode or an open ED flag: no consistency strip, no weeks in a row', () => {
+  const { readEdOrCalmSuppressed } = require('../../hooks/usePhotoSuppression');
+  const counters = {
+    c_sessions_week: 3, c_weeks_streak: 6, c_consistent_weeks_12w: 9, c_trained_days_week: ['mon'], c_weeks_history: [1, 2],
+  };
+
+  test('another person', async () => {
+    readEdOrCalmSuppressed.mockResolvedValue(true);
+    getProfile.mockResolvedValue({ card: { ...OTHER_CARD, ...counters }, viewable: true, posts: [] });
+    const { text } = await mount();
+    expect(text).toContain('Sam Rees');
+    expect(text).not.toContain('Sessions this week');
+    expect(text).not.toContain('weeks in a row');
+    readEdOrCalmSuppressed.mockResolvedValue(false);
+  });
+
+  test('your own, and the open case still draws both', async () => {
+    readShareSettings.mockResolvedValue({ consistency: true, share_sessions: true });
+    loadConsistency.mockResolvedValue(counters);
+    getProfile.mockResolvedValue({ card: { ...OTHER_CARD, user_id: 'u1', c_weeks_streak: 6 }, viewable: true, posts: [] });
+    let out = await mount();
+    expect(out.text).toContain('Sessions this week');
+    expect(out.text).toContain('6 weeks in a row');
+    readEdOrCalmSuppressed.mockResolvedValue(true);
+    out = await mount();
+    expect(out.text).not.toContain('Sessions this week');
+    expect(out.text).not.toContain('weeks in a row');
+    readEdOrCalmSuppressed.mockResolvedValue(false);
   });
 });

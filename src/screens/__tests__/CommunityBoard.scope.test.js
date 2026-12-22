@@ -17,6 +17,7 @@
  */
 
 import { create, act } from 'react-test-renderer';
+import { NavigationContext } from '@react-navigation/native';
 
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
@@ -27,6 +28,9 @@ jest.mock('../../hooks/useCommunityMe', () => ({
   __esModule: true,
   default: jest.fn(() => ({ me: { profile: { user_id: 'u1' } } })),
 }));
+
+// The board is gated on the viewer's calm mode and ED flag (useCommunityQuiet).
+jest.mock('../../hooks/usePhotoSuppression', () => ({ readEdOrCalmSuppressed: jest.fn(() => Promise.resolve(false)) }));
 
 jest.mock('../../lib/community', () => ({
   loadBoard: jest.fn(() => Promise.resolve({
@@ -43,7 +47,9 @@ jest.mock('../../lib/community', () => ({
 }));
 
 const { loadBoard } = require('../../lib/community');
+const { readEdOrCalmSuppressed } = require('../../hooks/usePhotoSuppression');
 const CommunityBoardScreen = require('../CommunityBoardScreen').default;
+const useCommunityQuiet = require('../../hooks/useCommunityQuiet').default;
 
 async function flush() {
   await act(async () => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); });
@@ -144,6 +150,109 @@ describe('the arriving cohort joins the three as a fourth chip (task 7)', () => 
     const labels = scopeChips(header).map((c) => c.props.label);
     expect(labels[3]).toBeTruthy();
     expect(labels[3]).not.toBe('');
+  });
+});
+
+describe('calm mode or an open ED flag: the board rests', () => {
+  const texts = (n) => (n == null ? '' : typeof n === 'string' ? n : Array.isArray(n) ? n.map(texts).join(' ') : texts(n.children));
+  async function open(params = { scope: 'gym' }) {
+    let tree;
+    await act(async () => {
+      tree = create(<CommunityBoardScreen navigation={{ navigate: jest.fn(), setParams: jest.fn() }} route={{ params }} />);
+    });
+    await flush();
+    return tree;
+  }
+
+  test.each([
+    ['suppressed', () => readEdOrCalmSuppressed.mockResolvedValue(true)],
+    ['unreadable', () => readEdOrCalmSuppressed.mockRejectedValue(new Error('x'))],
+  ])('%s: Beat row and the resting line, no controls, loadBoard never called', async (_n, arrange) => {
+    arrange();
+    const tree = await open();
+    const text = texts(tree.toJSON());
+    expect(text).toContain('Support with eating and body image: Beat');
+    expect(text).toContain('This page is resting just now.');
+    expect(tree.root.findAll((n) => n.type === 'FlatList')).toHaveLength(0);
+    expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'Window')).toHaveLength(0);
+    expect(loadBoard).not.toHaveBeenCalled();
+    readEdOrCalmSuppressed.mockResolvedValue(false);
+  });
+
+  test('not yet known: the loading state and no loadBoard call', async () => {
+    readEdOrCalmSuppressed.mockReturnValue(new Promise(() => {}));
+    const tree = await open();
+    const list = tree.root.findAll((n) => n.type === 'FlatList')[0];
+    expect(list.props.data).toEqual([]);
+    expect(loadBoard).not.toHaveBeenCalled();
+    expect(texts(tree.toJSON())).not.toContain('resting');
+    readEdOrCalmSuppressed.mockResolvedValue(false);
+  });
+});
+
+describe('the small-group rule: no rank numbers below the threshold', () => {
+  test.each([[false, null], [true, 1]])('thresholdMet %s draws rank %s', async (thresholdMet, expected) => {
+    readEdOrCalmSuppressed.mockResolvedValue(false);
+    loadBoard.mockResolvedValue({
+      rows: [{ card: { user_id: 'u2', handle: 'sam' }, metric: 2, trainedDays: [], trainedToday: false, isYou: false, rank: 1 }],
+      you: null, count: 1, thresholdMet, cursor: null,
+    });
+    const { tree } = await mount({ scope: 'gym' });
+    const list = tree.root.findAll((n) => n.type === 'FlatList')[0];
+    let row;
+    act(() => { row = create(list.props.renderItem({ item: list.props.data[0] })); });
+    const person = row.root.findAll((n) => n.props?.person)[0];
+    expect(person.props.rank ?? null).toBe(expected);
+  });
+});
+
+// The hook the Community screens gate on. It FAILS CLOSED: 'unknown' until the
+// first read answers, 'quiet' on a suppressing answer or a failed read, 'open'
+// only on a clear false; re-read on focus, the last verdict standing meanwhile.
+describe('useCommunityQuiet', () => {
+  const seen = [];
+  function Probe({ uid }) { seen.push(useCommunityQuiet(uid)); return null; }
+  const latest = () => seen[seen.length - 1];
+  async function probe(uid, navigation) {
+    await act(async () => {
+      create(navigation
+        ? <NavigationContext.Provider value={navigation}><Probe uid={uid} /></NavigationContext.Provider>
+        : <Probe uid={uid} />);
+    });
+    await flush();
+  }
+  afterEach(() => { readEdOrCalmSuppressed.mockResolvedValue(false); });
+
+  test('unknown until the first read answers', async () => {
+    readEdOrCalmSuppressed.mockReturnValue(new Promise(() => {}));
+    await probe('u1');
+    expect(latest()).toBe('unknown');
+  });
+
+  test('a clear false is open; true is quiet; a rejected read is quiet', async () => {
+    readEdOrCalmSuppressed.mockResolvedValue(false);
+    await probe('u1');
+    expect(latest()).toBe('open');
+    readEdOrCalmSuppressed.mockResolvedValue(true);
+    await probe('u1');
+    expect(latest()).toBe('quiet');
+    readEdOrCalmSuppressed.mockRejectedValue(new Error('unreadable'));
+    await probe('u1');
+    expect(latest()).toBe('quiet');
+  });
+
+  test('re-reads on focus; the last verdict stands while the re-read resolves', async () => {
+    let onFocus;
+    const navigation = { addListener: jest.fn((e, cb) => { onFocus = cb; return () => {}; }) };
+    readEdOrCalmSuppressed.mockResolvedValue(false);
+    await probe('u1', navigation);
+    let answer;
+    readEdOrCalmSuppressed.mockReturnValue(new Promise((r) => { answer = r; }));
+    await act(async () => { onFocus(); });
+    expect(latest()).toBe('open');
+    await act(async () => { answer(true); });
+    await flush();
+    expect(latest()).toBe('quiet');
   });
 });
 

@@ -466,3 +466,49 @@ describe('D221 visual law: CommunityDimensionScreen', () => {
     expect(stripped).not.toMatch(/headerBtn/);
   });
 });
+
+// Calm mode or an open ED flag on a NON-physique page: plain names, no
+// ranking, counters, presence or door to a board.
+describe('a quiet viewer on a non-physique page', () => {
+  const rosterRow = (id, name, rank) => ({
+    card: { user_id: id, handle: name.toLowerCase(), display_name: name },
+    metric: 4 - rank, trainedDays: ['mon'], trainedToday: true, isYou: false, rank,
+  });
+  async function open() {
+    loadDimension.mockResolvedValue({ label: 'Powerlifting', people: [], programmes: [], count: 6 });
+    loadBoard.mockResolvedValue({
+      rows: [rosterRow('u2', 'Zed', 1), rosterRow('u3', 'Amy', 2)], you: null, count: 9, thresholdMet: true, cursor: null,
+    });
+    return mount({ kind: 'discipline', key: 'powerlifting', label: 'Powerlifting' });
+  }
+
+  test('roster is names A to Z with nothing else; no Respect-all, no board door, no trained today', async () => {
+    readEdOrCalmSuppressed.mockResolvedValue(true);
+    const { tree } = await open();
+    const list = tree.root.findAll((n) => n.type === 'FlatList')[0];
+    const people = list.props.data.filter((i) => i.type === 'person');
+    expect(people.map((i) => i.row.card.display_name)).toEqual(['Amy', 'Zed']);
+    for (const item of people) {
+      let row;
+      act(() => { row = create(list.props.renderItem({ item })); });
+      const person = row.root.findAll((n) => n.props?.person)[0].props;
+      expect([person.rank, person.metric, person.days, person.trainedToday]).toEqual([undefined, undefined, undefined, undefined]);
+    }
+    let brk;
+    act(() => { brk = create(list.props.renderItem({ item: list.props.data.find((i) => i.type === 'sectionBreak') })); });
+    expect(brk.root.findAll((n) => n.props?.accessibilityLabel === 'This month and consistency')).toHaveLength(0);
+    expect(brk.root.findAll((n) => n.props?.scopeKey !== undefined)).toHaveLength(0);
+    const head = texts(renderHeader(tree).toJSON());
+    expect(head).not.toContain('trained today');
+    expect(head).not.toContain('Trained this week');
+    expect(head).toContain('People');
+  });
+
+  test('an open viewer still sees the ranked roster', async () => {
+    readEdOrCalmSuppressed.mockResolvedValue(false);
+    const { tree } = await open();
+    const list = tree.root.findAll((n) => n.type === 'FlatList')[0];
+    expect(list.props.data.filter((i) => i.type === 'person').map((i) => i.row.card.display_name)).toEqual(['Zed', 'Amy']);
+    expect(texts(renderHeader(tree).toJSON())).toContain('Trained this week');
+  });
+});

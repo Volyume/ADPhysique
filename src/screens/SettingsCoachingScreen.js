@@ -10,6 +10,7 @@ import useTheme from '../hooks/useTheme';
 import * as haptics from '../lib/haptics';
 import { getUserBodyProfile } from '../lib/database';
 import { getWellbeingMode, setWellbeingMode } from '../lib/wellbeing';
+import { afterCalmModeChange } from '../lib/community/calmSync';
 import { enforceEnergyChoice } from '../lib/energyChoiceEnforce';
 import { getCycleTracking, setCycleTracking } from '../lib/cyclePrefs';
 import { deleteUserPref, setUserPref } from '../lib/sync';
@@ -90,6 +91,9 @@ export default function SettingsCoachingScreen() {
     const mode = value ? 'calm' : 'normal';
     await setWellbeingMode(mode);
     setCalmEnabled(value);
+    // Community: the server's mirror of calm mode, the published counters and
+    // presence follow at once. Not awaited; it never throws.
+    if (user?.id) afterCalmModeChange(user.id, mode);
     // D226: calm mode puts the engine's own calorie target back at once,
     // everywhere (best effort; the foreground check repeats it).
     if (value && user?.id) enforceEnergyChoice(user.id).catch(() => {});

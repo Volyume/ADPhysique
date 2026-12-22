@@ -17,6 +17,10 @@
  * dropped it; corrected here, `bodySm` `textSecondary`, capped to three
  * lines.
  *
+ * A quiet viewer (calm mode or an open ED flag, `useCommunityQuiet`) is shown
+ * no consistency strip (own or anyone's), no "weeks in a row" and therefore no
+ * door to a board.
+ *
  * DECISIONS the spec's own enumeration left implicit, flagged for the
  * lead (lane report): the followers/following/connections counts row,
  * the "Hidden from others" notes and `TrainingProfileLine` are KEPT
@@ -78,6 +82,7 @@ import { factLabels, placeLine } from '../components/community/ProfileCard';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
+import useCommunityQuiet from '../hooks/useCommunityQuiet';
 import { colors, spacing, circle } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import ProgressStrip from '../components/community/ProgressStrip';
@@ -145,6 +150,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
   const card = data?.card ?? null;
   const isMe = !!card && card.user_id === me?.profile?.user_id;
   const viewable = !!data?.viewable;
+  const quiet = useCommunityQuiet(me?.profile?.user_id) !== 'open';
 
   // Progress strip (design 60 §4, D4): own profile only, and only when
   // sharing consistency. Device-computed from the same local
@@ -414,7 +420,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
 
           {/* D221 3d: the weeks-in-a-row mark, from the card's gated
               counter, only at 2 or more. */}
-          {Number(card.c_weeks_streak) >= 2 ? (
+          {!quiet && Number(card.c_weeks_streak) >= 2 ? (
             <Text style={[{ ...t.type.caption, color: t.colors.textSecondary }]}>
               {`${Number(card.c_weeks_streak)} weeks in a row`}
             </Text>
@@ -426,7 +432,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
 
     </View>
 
-      {isMe && progress ? (
+      {quiet ? null : isMe && progress ? (
         <ProgressStrip
           band
           counters={progress}

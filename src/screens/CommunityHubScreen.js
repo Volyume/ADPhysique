@@ -79,6 +79,7 @@ import JoinToInteractRow from '../components/community/JoinToInteractRow';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
+import useCommunityQuiet from '../hooks/useCommunityQuiet';
 import { spacing } from '../styles/theme';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import {
@@ -225,6 +226,11 @@ export default function CommunityHubScreen({ navigation, route }) {
 
   const uid = me?.profile?.user_id ?? null;
   const isMinor = !!me?.is_minor;
+
+  // Calm mode or an open ED flag, re-read on focus (the Hub stays mounted, and
+  // `consistencyGated` is read once). Quiet until both checks clear.
+  const quietState = useCommunityQuiet(uid);
+  const viewerQuiet = consistencyGated || quietState !== 'open';
 
   const setScope = useCallback((value) => { scopeRef.current = value; setScopeState(value); }, []);
   const setSort = useCallback((value) => { sortRef.current = value; setSortState(value); }, []);
@@ -722,7 +728,7 @@ export default function CommunityHubScreen({ navigation, route }) {
   // on it only while the consistency gate allows (calm mode or an open ED flag
   // withholds it, and the counters are not even read then), and the progress
   // strip under it keeps the same gate.
-  const showWeek = !consistencyGated && !!weekCounters;
+  const showWeek = !viewerQuiet && !!weekCounters;
   const myProfilePerson = joined ? {
     user_id: uid,
     avatar_preset: me?.profile?.avatar_preset ?? null,
@@ -966,7 +972,7 @@ export default function CommunityHubScreen({ navigation, route }) {
       {/* D221 3a: who is training now. Hidden when the server withheld it
           (null) and, as a second check, while the consistency gate (calm
           mode or an open ED flag) withholds; `consistencyGated` fails closed. */}
-      {joined ? (
+      {joined && quietState === 'open' ? (
         <PresenceBand trainingNow={summary?.trainingNow ?? null} trainedToday={summary?.trainingNow?.trainedToday ?? null} gated={consistencyGated} gapAfter />
       ) : null}
       {/* Founder verdict 2026-10-09 ("no pills, like the rest of the app"):
@@ -1107,7 +1113,8 @@ export default function CommunityHubScreen({ navigation, route }) {
     <CohortRow
       key={`${c.kind}:${c.key}`}
       title={c.label}
-      line={trainedTodayLine(c.member_count, c.trained_today_count)}
+      // A quiet viewer gets the member count only, never who trained today.
+      line={trainedTodayLine(c.member_count, quietState === 'open' ? c.trained_today_count : 0)}
       people={Array.isArray(c.sample) ? c.sample : []}
       onPress={() => navigation.navigate('CommunityDimension', {
         kind: c.kind, key: c.key, label: c.label,
@@ -1208,7 +1215,7 @@ export default function CommunityHubScreen({ navigation, route }) {
                 <GroupRow
                   key={g.id}
                   group={g}
-                  line={trainedTodayLine(g.member_count, g.trained_today_count)}
+                  line={trainedTodayLine(g.member_count, quietState === 'open' ? g.trained_today_count : 0)}
                   siblings={groups.map((x) => x.name)}
                   people={Array.isArray(g.sample) ? g.sample : []}
                   unread={unreadById[g.id] ?? 0}

@@ -21,6 +21,10 @@
  * unread count, Open chat), the Challenge band (admins start and end it) and
  * Decline on an invite.
  *
+ * A quiet viewer (calm mode or an open ED flag, `useCommunityQuiet`) sees
+ * members as plain names A to Z, with no ranks, counts, day dots, trained-today
+ * mark, "Respect everyone" or "together this week".
+ *
  * Route params: { id: groupId } (also reached via the `g/?id=` deep link,
  * RootNavigator's linking config).
  */
@@ -51,6 +55,7 @@ import { useToast } from '../components/Toast';
 import { appAlert } from '../components/AppAlert';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
+import useCommunityQuiet from '../hooks/useCommunityQuiet';
 import { colors, spacing, radius } from '../styles/theme';
 import {
   getGroup, joinGroup, leaveGroup, closeGroup, loadGroupFeed, reactToPost,
@@ -134,6 +139,9 @@ export default function CommunityGroupScreen({ navigation, route }) {
       .catch(() => { if (alive) setGated(true); });
     return () => { alive = false; };
   }, [meUid]);
+
+  // Re-read on focus. Quiet until both checks clear.
+  const quiet = useCommunityQuiet(meUid) !== 'open';
 
   const load = useCallback(async () => {
     if (!groupId) return;
@@ -388,8 +396,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
   const youOffPage = isMember && board?.you && !board.rows.some((r) => r.isYou);
   const displayMembers = useMemo(() => {
     if (!board) return [];
-    if (!youOffPage || !me?.profile) return board.rows;
-    return [...board.rows, {
+    const all = !youOffPage || !me?.profile ? board.rows : [...board.rows, {
       card: me.profile,
       metric: board.you.metric,
       trainedDays: [],
@@ -397,7 +404,11 @@ export default function CommunityGroupScreen({ navigation, route }) {
       isYou: true,
       rank: board.thresholdMet ? board.you.rank : null,
     }];
-  }, [board, youOffPage, me]);
+    if (!quiet) return all;
+    // A quiet viewer: names A to Z, so the order says nothing either.
+    const nameOf = (r) => String(r.card?.display_name || r.card?.handle || '');
+    return [...all].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  }, [board, youOffPage, me, quiet]);
 
   if (!groupId) return null;
 
@@ -470,7 +481,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
     />
   ) : null;
 
-  const together = togetherLine(group);
+  const together = quiet ? null : togetherLine(group);
   const summaryBand = (
     <Band style={styles.summary}>
       <Text style={[t.type.label, { color: t.colors.textSecondary }]}>
@@ -565,12 +576,14 @@ export default function CommunityGroupScreen({ navigation, route }) {
   const challenge = challengeBoard?.challenge ?? null;
   const memberBands = isMember ? (
     <>
-      <PresenceBand
-        trainingNow={group?.trainingNow ?? null}
-        trainedToday={trainedTodayCount}
-        gated={gated}
-        gapAfter
-      />
+      {quiet ? null : (
+        <PresenceBand
+          trainingNow={group?.trainingNow ?? null}
+          trainedToday={trainedTodayCount}
+          gated={gated}
+          gapAfter
+        />
+      )}
       <Band>
         <SectionHeader
           title="Chat"
@@ -600,7 +613,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
           </Text>
         ) : null}
       </Band>
-      {!gated && (challenge || isAdmin) ? (
+      {!quiet && !gated && (challenge || isAdmin) ? (
         <>
           <BandGap />
           <Band>
@@ -653,10 +666,10 @@ export default function CommunityGroupScreen({ navigation, route }) {
             key={row.card.user_id}
             inBand
             person={{ ...row.card, isYou: row.isYou }}
-            metric={Number(row.metric) > 0 ? metricLabel('week', row.metric) : undefined}
-            days={row.trainedDays}
-            trainedToday={row.trainedToday}
-            rank={board?.thresholdMet ? row.rank : null}
+            metric={!quiet && Number(row.metric) > 0 ? metricLabel('week', row.metric) : undefined}
+            days={quiet ? undefined : row.trainedDays}
+            trainedToday={quiet ? undefined : row.trainedToday}
+            rank={!quiet && board?.thresholdMet ? row.rank : undefined}
             onPress={() => openProfile(row.card)}
             onPressWithLayout={(rect) => openProfile(row.card, rect)}
           />
@@ -674,11 +687,13 @@ export default function CommunityGroupScreen({ navigation, route }) {
         ) : null}
         {/* Phase 3 (spec section 5): "Respect everyone who trained today",
             foot of the roster. */}
-        <RespectAllRow
-          scope="group"
-          scopeKey={groupId}
-          hasTrainedToday={displayMembers.some((row) => row.trainedToday && !row.isYou)}
-        />
+        {quiet ? null : (
+          <RespectAllRow
+            scope="group"
+            scopeKey={groupId}
+            hasTrainedToday={displayMembers.some((row) => row.trainedToday && !row.isYou)}
+          />
+        )}
       </Band>
       <BandGap />
       <Band>
