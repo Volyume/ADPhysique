@@ -214,6 +214,8 @@ export default function CommunityFindPeopleScreen({ navigation }) {
   return (
     <CommunityListScreen title="Find people">
       <FlashList
+        // Dragging the results puts the keyboard away (owner report 22 Dec 2026: a search keyboard never left the screen).
+        keyboardDismissMode="on-drag"
         data={joined ? doors : []}
         keyExtractor={(item) => item.mode}
         renderItem={({ item, index }) => {

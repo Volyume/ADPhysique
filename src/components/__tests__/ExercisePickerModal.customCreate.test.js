@@ -219,6 +219,39 @@ afterEach(() => {
   if (tree) { try { act(() => { tree.unmount(); }); } catch (_) { /* gone */ } tree = null; }
 });
 
+// Owner report from the phone, 22 Dec 2026: with the keyboard up, nothing put it away, so the pinned "Add N exercises"
+// button (and every row under the keyboard) could not be reached. Three ways now put it away; each is pinned here.
+describe('the keyboard gets out of the way of the picker', () => {
+  const { Keyboard } = require('react-native');
+  let dismiss;
+  beforeEach(() => { dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {}); });
+  afterEach(() => { dismiss.mockRestore(); });
+
+  test('ticking an exercise puts the keyboard away, so the Add button is in view', async () => {
+    await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany: jest.fn(), saveLabel: 'Add to workout' });
+    dismiss.mockClear();
+    await tap('Charlie Row');
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(addButton().props.accessibilityLabel).toBe('Add 1 exercise');
+  });
+
+  test("the keyboard's Search key puts it away, and so does dragging the results", async () => {
+    await mount({ onClose: jest.fn(), onSelect: jest.fn(), onSelectMany: jest.fn(), saveLabel: 'Add to workout' });
+    const field = tree.root.findAll((n) => n.props?.placeholder === 'Search exercises' && typeof n.props.onSubmitEditing === 'function')[0];
+    expect(field).toBeTruthy();
+    dismiss.mockClear();
+    act(() => { field.props.onSubmitEditing(); });
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(list().props.keyboardDismissMode).toBe('on-drag');
+    expect(list().props.keyboardShouldPersistTaps).toBe('handled'); // a tap on a row still lands with the keyboard up
+  });
+
+  test('swap mode (one tap picks): the results still put the keyboard away on a drag', async () => {
+    await mount({ onClose: jest.fn(), onSelect: jest.fn(), isSwapAction: true });
+    expect(list().props.keyboardDismissMode).toBe('on-drag');
+  });
+});
+
 describe('P-1 add mode picks several exercises in one visit', () => {
   test('three ticks add in the order ticked with ONE callback, then close', async () => {
     const onSelect = jest.fn(); const onSelectMany = jest.fn(); const onClose = jest.fn();

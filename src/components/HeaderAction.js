@@ -32,7 +32,7 @@ const GLYPH = 18;
 // Design audit r8 P2 (ruling: header actions are plain, icon and word, no boxed outline, the same on every screen): the box
 // is gone for good, in dark and light; the 48 dp touch target stays. `plain` is still accepted by callers and is now the only look.
 // eslint-disable-next-line no-unused-vars
-export default function HeaderAction({ icon, label, onPress, accessibilityLabel, ink = false, plain = true, disabled = false, accessibilityHint }) {
+export default function HeaderAction({ icon, label, onPress, accessibilityLabel, ink = false, plain = true, disabled = false, accessibilityHint, flushEnd = false }) {
   const t = useTheme();
   return (
     <Pressable
@@ -42,7 +42,7 @@ export default function HeaderAction({ icon, label, onPress, accessibilityLabel,
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={disabled ? { disabled: true } : undefined}
-      style={[styles.box, disabled && styles.dimmed]}
+      style={[styles.box, flushEnd && styles.flushEnd, disabled && styles.dimmed]}
     >
       <Ionicons name={icon} size={GLYPH} color={ink ? t.colors.textSecondary : t.colors.primary} />
       <Text style={[styles.label, { color: t.colors.textPrimary }]}>{label}</Text>
@@ -61,6 +61,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: spacing.xs,
   },
+  // flushEnd: the action ends the header row, so its own side padding is taken back and the last glyph sits on the content
+  // edge like a section heading's link. The touch box is unchanged.
+  flushEnd: { marginRight: -spacing.xs },
   label: {
     ...type.label,
   },

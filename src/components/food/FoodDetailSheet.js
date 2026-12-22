@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Type from '../Type';
 import Icon, { textIconScale } from '../Icon';
-import { spacing, radius, withAlpha, alpha } from '../../styles/theme';
+import { spacing, radius } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { toEnergy, energyUnitLabel } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
@@ -564,11 +564,11 @@ export default function FoodDetailSheet({
               <Type role="detail" tone="muted" accessibilityLabel={`Source: ${sourceLabel}`}>{sourceText}</Type>
             ) : null}
             {allergenLines.length > 0 ? (
-              // Usability round one (R1-3): one caution callout, not plain copy. The theme's own caution tokens (a `warning` tint fill,
-              // `warning` edge and glyph), the glyph top-aligned with the first line, every line in the one column (one left
+              // Usability round one (R1-3): one caution callout, not plain copy. The theme's own caution tokens (the warning tint as the fill, so the
+              // box is yellow in light as well as dark, and the `warning` ink as its edge and glyph), the glyph top-aligned with the first line, every line in the one column (one left
               // edge), the first line in the stronger weight. The glyph stays, so the warning is never colour alone.
               <View
-                style={[styles.allergenLine, { backgroundColor: withAlpha(caution, alpha.tint), borderColor: withAlpha(caution, alpha.mid) }]}
+                style={[styles.allergenLine, { backgroundColor: t.colors.warningBg, borderColor: caution }]}
                 testID="food-sheet-allergen"
               >
                 <View style={styles.allergenIcon}>

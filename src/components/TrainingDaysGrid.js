@@ -57,9 +57,6 @@ const LABEL_COLUMN = spacing.lg;
 // to 1.15x (the numeral cap); at 2.0x the letters were cut and the month names ran into the first row.
 const LABEL_CAP = 1.15;
 const GRID_GAP = spacing.xs;
-// The window width minus the gutter and the card padding paid on each side
-// (16 + 16), the same assumption the retired calendar made with its fixed 90.
-const HORIZONTAL_CHROME = spacing.lg * 4;
 const MIN_CELL = 10;
 const MAX_CELL = 24;
 // A month label needs about three columns of room before the next one.
@@ -136,8 +133,13 @@ export default function TrainingDaysGrid({ trainedDayKeys, dayKeys, todayKey, st
     ? trainedDayKeys
     : new Set(Array.isArray(trainedDayKeys) ? trainedDayKeys : []);
 
-  const available = width - HORIZONTAL_CHROME - LABEL_COLUMN - GRID_GAP;
-  const raw = Math.floor((available - (columns.length - 1) * GRID_GAP) / columns.length);
+  // Usability round two (X10-017): the card's inner width is the window less the page side paid on each side (24, 16 at 360)
+  // and the card's own 16 on each side. The cells share it exactly (to a hundredth of a point, rounded down so a row can
+  // never run past the padding), so the left and right padding are equal at every width. It was a flat 64 of chrome, which
+  // overflowed the right padding by 9 at 412 and left 7 spare at 360.
+  const chrome = 2 * redesignTokens.space.pageSide(width) + 2 * spacing.lg;
+  const available = width - chrome - LABEL_COLUMN - GRID_GAP;
+  const raw = Math.floor(((available - (columns.length - 1) * GRID_GAP) / columns.length) * 100) / 100;
   const cell = Math.min(MAX_CELL, Math.max(MIN_CELL, raw));
 
   let trainedCount = 0;

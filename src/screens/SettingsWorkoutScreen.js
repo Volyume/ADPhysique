@@ -177,6 +177,8 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="barbell-outline"
           label="Bar weight"
+          // Usability round two (Y10-001): at large text the stepper drops under its label, full width, as it does at 1.3x and over for the other controls.
+          stackControl={stackedText}
           sub="The empty bar. Warm-ups and plates count it."
           showArrow={false}
           rightElement={
@@ -225,6 +227,7 @@ export default function SettingsWorkoutScreen() {
         <SettingRow
           icon="time-outline"
           label="Default rest timer"
+          stackControl={stackedText}
           sub="When an exercise sets no rest."
           showArrow={false}
           rightElement={

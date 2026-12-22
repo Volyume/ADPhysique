@@ -152,3 +152,21 @@ describe('keepRangeTogether (LOC-1100, R68)', () => {
     expect(keepRangeTogether(null)).toBe(null);
   });
 });
+
+// Audit 10 (Y10-003): an email address is one unit. It never parts at a dot ("support@volyume. / app"); when a line is too
+// narrow for it, it parts once, after the "@".
+describe('breakAtDots and an email address', () => {
+  const { breakAtDots } = require('../displayFormat');
+  const ZWSP = '\u200b';
+  it('never adds a break at a dot inside an email address', () => {
+    const out = breakAtDots('Write to support@volyume.app and we will read it.');
+    expect(out).toContain('volyume.app');
+    expect(out).not.toContain(`volyume.${ZWSP}app`);
+  });
+  it('lets the address part once, after the @', () => {
+    expect(breakAtDots('support@volyume.app')).toBe(`support@${ZWSP}volyume.app`);
+  });
+  it('still gives a web address its break points', () => {
+    expect(breakAtDots('See volyume.app/privacy')).toBe(`See volyume.${ZWSP}app/privacy`);
+  });
+});

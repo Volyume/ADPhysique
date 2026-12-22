@@ -10,7 +10,7 @@
  * onChangeText(''). Input font is >=16 so iOS doesn't zoom on focus.
  */
 
-import { ActivityIndicator, View, StyleSheet, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Keyboard, View, StyleSheet, useWindowDimensions } from 'react-native';
 import TextInput from './TextInput';
 import Icon, { textIconScale } from './Icon';
 import Press from './Press';
@@ -85,9 +85,11 @@ export default function SearchBar({
         autoFocus={autoFocus}
         returnKeyType="search"
         multiline={wrapPlaceholder}
-        submitBehavior="submit"
+        // The Search key closes the keyboard on every search field (owner report from the phone, 22 Dec 2026: it used to
+        // submit and stay, so a keyboard over the results could not be put away). Results are live as you type.
+        submitBehavior="blurAndSubmit"
         numberOfLines={wrapPlaceholder ? undefined : 1}
-        onSubmitEditing={onSubmitEditing}
+        onSubmitEditing={(e) => { Keyboard.dismiss(); onSubmitEditing?.(e); }}
         accessibilityLabel={accessibilityLabel || placeholder}
         testID={testID}
       />

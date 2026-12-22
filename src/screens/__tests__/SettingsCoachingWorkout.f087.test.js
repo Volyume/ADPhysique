@@ -131,3 +131,14 @@ describe('F-087 Workout settings: controls on their own row, one duration format
     expect(WORKOUT).not.toMatch(/\$\{s\}s/);
   });
 });
+
+// Usability round two (Y10-001): at large text each stepper row puts its label above the stepper (SettingRow stackControl),
+// so "Bar weight" is not cut by the stepper and "Default rest timer" is not squeezed to a word a line. Source guard (the house
+// convention for layout); the frame was looked at at 412 and font scale 2.0.
+describe('Y10-001 stepper rows stack at large text', () => {
+  test('both stepper rows (Bar weight, Default rest timer) pass stackControl from the large-text switch', () => {
+    const rows = WORKOUT.split('<SettingRow').slice(1).filter((r) => /label="(Bar weight|Default rest timer)"/.test(r));
+    expect(rows).toHaveLength(2);
+    rows.forEach((r) => expect(r.slice(0, r.indexOf('rightElement'))).toContain('stackControl={stackedText}'));
+  });
+});

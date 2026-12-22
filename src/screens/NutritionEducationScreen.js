@@ -21,7 +21,6 @@ import { View, StyleSheet, ScrollView, useWindowDimensions } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Type from '../components/Type';
 import SectionLabel from '../components/SectionLabel';
-import { cutAtWord } from '../components/DisclosedText';
 import { NavRow } from '../components/NavRow';
 import Card from '../components/Card';
 import BackHeader from '../components/BackHeader';
@@ -62,11 +61,26 @@ const SECTIONS = [
     "Volyume's starting numbers are estimates. The 2 to 4 week trend is what counts. That's exactly what your coach watches for you."] },
 ];
 
-// Usability round one (R1-6): the first note shows three lines at most (design round 3, X-025); the rest of the section,
+// Usability round one (R1-6): the first note shows about three lines of whole sentences (X10-004); the rest of the section,
 // every word of it, is behind the panel's last row, a chevron NavRow (the pattern Recovery's "Show all muscles" and the
 // FAQ use), 48 dp tall, whose spoken state is expanded or collapsed. It replaces the bare "Show more" text link.
 const PREVIEW_LINES = 3;
 const CHARS_PER_LINE = 34;
+
+// Usability round two (X10-004): the closed teaser is whole sentences, never a cut ending in an ellipsis. It holds the
+// leading sentences that fit `limit` characters, and always at least the first one, whole. Display only: the full
+// paragraph stays the spoken label and is what the disclosure row opens.
+export function leadingSentences(text, limit) {
+  const s = String(text || '').trim();
+  const parts = s.match(/[\s\S]+?[.!?](?=\s|$)|[\s\S]+$/g) || [s];
+  let out = (parts[0] || '').trim();
+  for (let i = 1; i < parts.length; i += 1) {
+    const next = `${out} ${parts[i].trim()}`;
+    if (limit < next.length) break;
+    out = next;
+  }
+  return out;
+}
 function Section({ s, borderColor, tipFill }) {
   const [open, setOpen] = useState(false);
   const { fontScale } = useWindowDimensions();
@@ -74,8 +88,8 @@ function Section({ s, borderColor, tipFill }) {
   const limit = Math.floor(PREVIEW_LINES * CHARS_PER_LINE / Math.max(1, Number(fontScale) || 1));
   return (
     <View>
-      <Type role="body" paragraph style={styles.para} numberOfLines={open ? undefined : PREVIEW_LINES} ellipsizeMode="tail" accessibilityLabel={first}>
-        {open ? first : cutAtWord(first, limit)}
+      <Type role="body" paragraph style={styles.para} accessibilityLabel={first}>
+        {open ? first : leadingSentences(first, limit)}
       </Type>
       {open ? (
         <View>

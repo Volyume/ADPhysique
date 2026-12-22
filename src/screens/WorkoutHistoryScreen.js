@@ -810,6 +810,8 @@ export default function WorkoutHistoryScreen({ navigation }) {
         </View>
 
         <FlashList
+          // Dragging the results puts the keyboard away (owner report 22 Dec 2026: a search keyboard never left the screen).
+          keyboardDismissMode="on-drag"
           data={entries}
           keyExtractor={entry => entry.key}
           getItemType={entry => entry.type}
@@ -899,14 +901,16 @@ const styles = StyleSheet.create({
   panelSliceFirst: { ...panelSlice.first, borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
   panelSliceLast: { ...panelSlice.last, borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
   safe: { flex: 1 },
-  fixed: { gap: S.sm, paddingBottom: S.sm },
+  // Usability round one (X10-013, 2026-12-20): the search, the scope caption and its button, and the Filter card are blocks
+  // of the fixed header, one block gap (S.md) apart. They were 7 to 9 px apart.
+  fixed: { gap: S.md, paddingBottom: S.sm },
   countRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: touchTarget.minimum,
   },
   countActions: { flexDirection: 'row', alignItems: 'center' },
   navTarget: { width: touchTarget.minimum, minHeight: touchTarget.minimum, alignItems: 'center', justifyContent: 'center' },
-  scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: S.sm, rowGap: S.xs },
+  scopeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: S.sm, rowGap: S.md },
   scopeText: { flexShrink: 1 },
 
   sectionHead: { paddingTop: S.lg, paddingBottom: S.xs },

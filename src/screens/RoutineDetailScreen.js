@@ -1355,6 +1355,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
   const reorderToggle = (
     <HeaderAction
       ink
+      flushEnd
       icon={isReordering ? 'checkmark' : 'reorder-three-outline'}
       label={isReordering ? 'Done' : 'Reorder'}
       onPress={() => { haptics.selection(); setIsReordering(prev => !prev); }}
@@ -2159,15 +2160,16 @@ const tagStyles = StyleSheet.create({
 // token) are correctly omitted -- there is nothing to unfreeze for them.
 // Same pattern as AddCustomFoodScreen.js's buildLiveStyles (batch D).
 function buildLiveStyles(t) {
+  const cautionTint = t.colors.warningBg; // one read: the unresolved row and its re-link chip share the tint
   return {
     list: { paddingHorizontal: t.screenPadding },
     safe: { backgroundColor: t.colors.background },
     exerciseRow: { backgroundColor: t.colors.surface },
-    exerciseRowUnresolved: { backgroundColor: t.colors.warningBg },
+    exerciseRowUnresolved: { backgroundColor: cautionTint },
     orderBadge: { backgroundColor: t.colors.surface2 },
     orderBadgeUnresolved: { backgroundColor: withAlpha(t.colors.warning, 0.251) },
     exerciseName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    relinkChip: { backgroundColor: t.colors.warningBg },
+    relinkChip: { backgroundColor: cautionTint },
     supersetChip: { backgroundColor: t.colors.primaryBg },
     // R9 (D70): colour matches the frozen exerciseMeta above (textSecondary,
     // not primary - a meta line is supporting text, not brand decoration).

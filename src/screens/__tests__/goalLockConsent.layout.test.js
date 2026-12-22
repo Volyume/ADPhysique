@@ -49,7 +49,7 @@ async function mount(props = {}) {
 const radios = (tree) => tree.root.findAll((n) => n.props?.accessibilityRole === 'radio' && typeof n.props.onPress === 'function');
 
 describe('the layout', () => {
-  test('each choice is one row with the radio on the left of its words', async () => {
+  test('each choice is one row with its words first and the tick (the ProGoal mark) at the end of the chosen one', async () => {
     const tree = await mount();
     const rows = radios(tree);
     expect(rows.length).toBeGreaterThanOrEqual(2);
@@ -60,10 +60,12 @@ describe('the layout', () => {
       expect(st.flexDirection).toBe('row');
       expect(st.alignItems).toBe('center');
     }
-    // Source order inside the row: the radio circle is drawn before the words.
+    // Re-pinned 2026-12-20: usability round one (V9-021): the radio ring is gone; the words come first and the chosen
+    // row ends in the same check icon ProGoalSetupScreen draws for its approaches.
     const choice = SRC.slice(SRC.indexOf('function RadioChoice'));
-    expect(choice.indexOf('styles.radio')).toBeGreaterThan(-1);
-    expect(choice.indexOf('styles.radio')).toBeLessThan(choice.indexOf('styles.choiceText'));
+    expect(choice).not.toContain('styles.radio');
+    expect(choice.indexOf('styles.choiceText')).toBeGreaterThan(-1);
+    expect(choice.indexOf('styles.choiceText')).toBeLessThan(choice.indexOf('<Icon name="check"'));
   });
 
   test('the two choices read as one radio group, and nothing is chosen until the person chooses', async () => {
@@ -79,6 +81,9 @@ describe('the layout', () => {
     await act(async () => { rows[1].props.onPress(); });
     rows = radios(tree).filter((r) => typeof r.type === 'string');
     expect(rows.map((r) => !!r.props.accessibilityState.selected)).toEqual([false, true]);
+    // The mark is a tick on the chosen row only, as on ProGoalSetupScreen.
+    const ticks = (row) => row.findAll((n) => n.props?.name === 'check').length;
+    expect(rows.map(ticks).map((n) => n > 0)).toEqual([false, true]);
     const save = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Save' && typeof n.props.onPress === 'function')[0];
     await act(async () => { await save.props.onPress(); });
     expect(setGoalLockAdvanced).toHaveBeenCalledWith('u1', false);

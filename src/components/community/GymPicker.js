@@ -355,6 +355,8 @@ export default function GymPicker({
 
       <View style={styles.list}>
         <FlashList
+          // Dragging the results puts the keyboard away (owner report 22 Dec 2026: a search keyboard never left the screen).
+          keyboardDismissMode="on-drag"
           data={results}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (

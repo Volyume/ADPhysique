@@ -140,14 +140,15 @@ describe('the docked column at large text (LOC-1100, reviewer finding 2; RE-POIN
 });
 
 describe('R76: the card matches PDF p02 (LOC-1100, CEO ruling 13 Dec)', () => {
-  test('Previous exercise keeps the width its one-line label needs, with no leading icon, and Next takes the rest', () => {
+  test('Previous exercise keeps the width its one-line label needs below 400 dp (equal halves above), with no leading icon', () => {
     const start = ACTIVE.indexOf('const previousButton = previousExerciseName');
     const button = ACTIVE.slice(start, ACTIVE.indexOf(') : null;', start));
     expect(button).toContain('label="Previous exercise"');
     expect(button).not.toContain('icon=');
     // RE-PINNED (owner review on the phone, 19 Dec 2026): on the last exercise there is no Next, so Previous takes the full
     // width (advanceCell); beside Next it keeps the width its label needs.
-    expect(ACTIVE).toContain('<View style={isLastExercise ? styles.advanceCell : styles.advancePrevious}>{previousButton}</View>');
+    // Re-pinned 2026-12-20: usability round one (X10-014): from 400 dp the pair are equal halves (equalAdvance).
+    expect(ACTIVE).toContain('<View style={isLastExercise || equalAdvance ? styles.advanceCell : styles.advancePrevious}>{previousButton}</View>');
     expect(ACTIVE).toMatch(/advancePrevious: \{ flexShrink: 0 \}/);
   });
 

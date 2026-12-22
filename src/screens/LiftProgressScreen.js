@@ -509,6 +509,8 @@ export default function LiftProgressScreen({ navigation }) {
         <BackHeader title="Lifts" />
         {filters}
         <FlashList
+          // Dragging the results puts the keyboard away (owner report 22 Dec 2026: a search keyboard never left the screen).
+          keyboardDismissMode="on-drag"
           data={data}
           keyExtractor={r => String(r.exerciseId)}
           contentContainerStyle={{ paddingHorizontal: side, paddingBottom: space.xl }}

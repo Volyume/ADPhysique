@@ -451,6 +451,21 @@ describe('FoodInsightsScreen - quiet valence under the safety state (D228 item 2
     expect(flattenText(tree.toJSON())).not.toContain('to see target colours');
   });
 
+  // Usability round two (X10-009): one door to one place. With no target the trend card carries the "Nutrition targets"
+  // door; the Calories card keeps its note and no second door.
+  test('with no calorie target there is one "Nutrition targets" door, and the Calories note stays', async () => {
+    getNutritionTargets.mockResolvedValue(null);
+    mockSafety.current = STATES.normal;
+    useAppStore.mockImplementation((sel) => sel({ user: { id: 'u1' } }));
+    getRollupsForRange.mockResolvedValue(fortnight());
+    let tree;
+    await act(async () => { tree = create(<FoodInsightsScreen navigation={nav} />); });
+    await flush();
+    const doors = tree.root.findAll((n) => n.props && n.props.title === 'Nutrition targets' && typeof n.props.onPress === 'function');
+    expect(new Set(doors.map((d) => d.props.accessibilityLabel)).size).toBeLessThanOrEqual(1);
+    expect(flattenText(tree.toJSON())).toContain('Set your calorie target to see target colours.');
+  });
+
   test('the real hook, end to end: an unreadable flag store reads as quiet; clean reads read as normal', async () => {
     mockSafety.real = true;
     getOpenEdPatternFlag.mockRejectedValue(new Error('sqlite'));

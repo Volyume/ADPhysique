@@ -1885,6 +1885,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             // Design audit 2026-12-19 (#66): the kit's header action (glyph and word), not bare header text.
             <HeaderAction
               ink
+              flushEnd
               icon="ellipsis-horizontal"
               label="Options"
               accessibilityLabel={`Options for ${headerTitle}`}

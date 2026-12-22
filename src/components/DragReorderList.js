@@ -182,6 +182,9 @@ export default function DragReorderList({
   gap = 0,
   style,
   testID,
+  // Optional style merged onto every row (the content and the drag handle together), so a caller can draw a divider
+  // that runs the full row width, handle included. Omitted, rows are drawn exactly as before.
+  rowStyle,
   // D35 auto-scroll opt-in pair (both optional, both required together):
   // pass the matching fields straight from useDragAutoScrollBridge(). See
   // the file header for the full design; omitted, this component behaves
@@ -493,7 +496,7 @@ export default function DragReorderList({
                 return (
                   <View
                     key={keyExtractor(item)}
-                    style={[styles.row, !isLastInBlock && styles.rowInBlockGap]}
+                    style={[styles.row, rowStyle, !isLastInBlock && styles.rowInBlockGap]}
                   >
                     <View style={styles.rowContent}>{renderRow({ item, index })}</View>
                     {!disabled && (

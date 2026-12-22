@@ -138,7 +138,9 @@ describe('SearchBar placeholder at large text (LOC-882)', () => {
     const tree = mountAt(scale, <SearchBar value="" onChangeText={() => {}} placeholder="Search foods or brands" />);
     const input = tree.root.find((n) => typeof n.type === 'string' && n.props.placeholder === 'Search foods or brands');
     expect(input.props.multiline).toBe(expected);
-    expect(input.props.submitBehavior).toBe('submit');
+    // Re-pinned 2026-12-22 (owner report: the search keyboard never left the screen): the Search key still submits, never adds
+    // a line at any text size, and now closes the keyboard too.
+    expect(input.props.submitBehavior).toBe('blurAndSubmit');
   });
   test('a typed value stays one line at 2.0x', () => {
     const tree = mountAt(2.0, <SearchBar value="oats" onChangeText={() => {}} placeholder="Search foods or brands" />);

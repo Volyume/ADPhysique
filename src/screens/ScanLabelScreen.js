@@ -534,7 +534,8 @@ const styles = StyleSheet.create({
   },
   captureRow: {
     // In the flow under the camera text, so the two never draw on each other at any text size.
-    paddingBottom: redesignTokens.space.md, alignItems: 'center',
+    // Usability round two (X10-010): the same 16 side inset as the miss banner above and the barcode scanner's buttons.
+    paddingBottom: redesignTokens.space.md, paddingHorizontal: redesignTokens.space.lg, alignItems: 'center',
   },
   // sweep-allow container-border: the shutter ring, a camera control outline and not a container
   shutter: {

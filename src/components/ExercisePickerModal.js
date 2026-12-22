@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
   View, StyleSheet, Modal,
-  TouchableOpacity, ScrollView, AccessibilityInfo, Platform,
+  TouchableOpacity, ScrollView, AccessibilityInfo, Platform, useWindowDimensions, Keyboard,
 } from 'react-native';
 import Text from './Text';
 // Campaign item 14 (D25): react-native-keyboard-controller outside sheets
@@ -60,6 +60,8 @@ import { useToast } from './Toast';
 // exercises are written with isCustom:1 into the exercises table, the same
 // path ManualBuilder already shipped, so getAllExercises() surfaces them and
 // the existing syncExercises push covers them.
+// Window width below which a set-aside row puts its action under its words (the 360 dp class of phone).
+const NARROW_ROW_WIDTH = 400;
 const PICKER_MUSCLES = Object.keys(MUSCLE_DISPLAY_NAMES);
 // F-09 (certification 2026-09-05): Kettlebell joins the chip row. The
 // corpus carries a full kettlebell family and five kettlebell library
@@ -211,7 +213,11 @@ export default function ExercisePickerModal({
   // as batch 1. `styles` stays frozen; `live` carries the colour/fontSize/
   // type-bearing keys only.
   const t = useTheme();
-  const stackRows = useStackAtLargeText();
+  const largeText = useStackAtLargeText();
+  // A set-aside row also puts "Allow again" under its words on a narrow phone (360 class): beside the button the reason
+  // was squeezed to one word a line. Beside it, the button is centred on the row.
+  const { width: windowWidth } = useWindowDimensions();
+  const stackRows = largeText || windowWidth < NARROW_ROW_WIDTH;
   const live = {
     pickerSafe: { backgroundColor: t.colors.background },
     pickerHeader: { borderBottomColor: t.colors.borderSubtle },
@@ -247,6 +253,11 @@ export default function ExercisePickerModal({
   const [picked, setPicked] = useState([]);
   const isPicked = (id) => picked.some(p => p.id === id);
   function togglePick(item) {
+    // Owner report from the phone, 22 Dec 2026: with the keyboard up the pinned "Add N exercises" button is behind it, and
+    // nothing put the keyboard away (the Search key submits without closing, and the list did not close it on a drag), so a
+    // ticked exercise could not be added. A tick now puts the keyboard away, which brings the button into view; the search
+    // text stays, and a tap on the field brings the keyboard back for the next search.
+    Keyboard.dismiss();
     setPicked(prev => (prev.some(p => p.id === item.id)
       ? prev.filter(p => p.id !== item.id)
       : [...prev, item]));
@@ -1070,6 +1081,8 @@ export default function ExercisePickerModal({
               // a recycled cell.
               getItemType={item => (item.__section ? 'sectionHeader' : 'row')}
               keyboardShouldPersistTaps="handled"
+              // Dragging the results puts the keyboard away, so the rows it covers (and the pinned button) can be reached.
+              keyboardDismissMode="on-drag"
               contentContainerStyle={styles.pickerList}
               renderItem={({ item }) => {
                 // EL-20: the empty-query list is sectioned (Recent, In your
@@ -1096,7 +1109,7 @@ export default function ExercisePickerModal({
                 const ticked = multi && isPicked(item.id);
                 // Re-pinned 2026-12-20: no bare text controls (lane T): an in-place action is the compact outlined button. At large
                 // text it sits under the row's words (lane V), so the name and its reason keep the row's width.
-                const allowAgain = setAside ? (
+                const allowAgainButton = setAside ? (
                   <Button
                     title="Allow again"
                     variant="secondary"
@@ -1113,6 +1126,9 @@ export default function ExercisePickerModal({
                     }}
                   />
                 ) : null;
+                // alignSelf centre: the compact button is flex-start by default, which drew it on the row's top line, off
+                // the centre line the tick circle sits on.
+                const allowAgain = allowAgainButton ? <View style={styles.pickerAllowAgainBeside}>{allowAgainButton}</View> : null;
                 return (
                   <TouchableOpacity accessibilityRole="button"
                     accessibilityLabel={`${multi ? '' : `${isSwapAction ? 'Swap in' : 'Add'} `}${item.name}${setAside ? ', set aside' : ''}${capCaption ? `, ${capCaption}` : ''}`}
@@ -1137,7 +1153,7 @@ export default function ExercisePickerModal({
                       ) : item.primaryMuscle ? (
                         <Text style={[styles.pickerMuscle, live.pickerMuscle]}>{muscleDisplayName(String(item.primaryMuscle).toLowerCase())}</Text>
                       ) : null}
-                      {setAside && stackRows ? <View style={styles.pickerAllowAgain}>{allowAgain}</View> : null}
+                      {setAside && stackRows ? <View style={styles.pickerAllowAgain}>{allowAgainButton}</View> : null}
                     </View>
                     {setAside ? (
                       stackRows ? null : allowAgain
@@ -1252,6 +1268,7 @@ const styles = StyleSheet.create({
   pickerSectionLabel: { paddingTop: spacing.md, paddingBottom: spacing.xs },
   pickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, paddingVertical: spacing.sm },
   pickerRowContent: { flex: 1, gap: spacing.xxs },
+  pickerAllowAgainBeside: { alignSelf: 'center', justifyContent: 'center' },
   pickerAllowAgain: { alignItems: 'flex-start', paddingTop: spacing.xs },
   pickerTickCircle: { width: spacing.xl, height: spacing.xl, borderRadius: spacing.xl / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   // R1-2: the circle sits on the list's right gutter (the search field's and the pinned button's edge); the box keeps its 48 dp height.

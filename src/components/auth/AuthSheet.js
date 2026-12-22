@@ -430,6 +430,35 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
           </Text>
         </View>
 
+        {/* E-8 / E-2 / E-3: the persistent outcome state. Survives leaving
+            the app for the inbox and coming back, which a toast cannot. Usability round one (X10-006, 2026-12-20): it
+            is the first thing under the title, above the member notice and the provider buttons, so the outcome the
+            person has to act on (check your email) is read first and never sits below the form. */}
+        {notice ? (
+          <View style={[styles.notice, live.notice]} accessibilityLiveRegion="polite">
+            <Icon name="mail-outline" role="inline" color={t.colors.textSecondary} />
+            <Text style={[styles.noticeText, live.noticeText]}>{notice.text}</Text>
+            <DismissButton onPress={() => setNotice(null)} label="Dismiss this message" />
+          </View>
+        ) : null}
+        {notice?.confirm ? (
+          // Design audit nine: the two actions are one pair of outlined buttons, equal halves, stacked at large text
+          // (a text action beside a small outlined one sat at different heights).
+          <ButtonPair
+            equal
+            primary={<Button variant="secondary" icon="mail-outline" title="Open mail" onPress={handleOpenMail} accessibilityLabel="Open your mail app" />}
+            secondary={(
+              <Button
+                variant="secondary"
+                title={resending ? 'Sending...' : 'Send again'}
+                onPress={handleResendConfirmation}
+                disabled={resending || !email.trim()}
+                accessibilityLabel="Send the confirmation email again"
+              />
+            )}
+          />
+        ) : null}
+
         {/* Design round 4 (2026-12-20, Z-025): the notice is read BEFORE the buttons that create the account, not after them. */}
         {/* Member email notice (founder 2026-10-17): information at account
             creation, not a checkbox and not a consent. Create-account mode
@@ -472,33 +501,6 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
           >
             Waiting for Google or Apple…
           </Text>
-        ) : null}
-
-        {/* E-8 / E-2 / E-3: the persistent outcome state. Survives leaving
-            the app for the inbox and coming back, which a toast cannot. */}
-        {notice ? (
-          <View style={[styles.notice, live.notice]} accessibilityLiveRegion="polite">
-            <Icon name="mail-outline" role="inline" color={t.colors.textSecondary} />
-            <Text style={[styles.noticeText, live.noticeText]}>{notice.text}</Text>
-            <DismissButton onPress={() => setNotice(null)} label="Dismiss this message" />
-          </View>
-        ) : null}
-        {notice?.confirm ? (
-          // Design audit nine: the two actions are one pair of outlined buttons, equal halves, stacked at large text
-          // (a text action beside a small outlined one sat at different heights).
-          <ButtonPair
-            equal
-            primary={<Button variant="secondary" icon="mail-outline" title="Open mail" onPress={handleOpenMail} accessibilityLabel="Open your mail app" />}
-            secondary={(
-              <Button
-                variant="secondary"
-                title={resending ? 'Sending...' : 'Send again'}
-                onPress={handleResendConfirmation}
-                disabled={resending || !email.trim()}
-                accessibilityLabel="Send the confirmation email again"
-              />
-            )}
-          />
         ) : null}
 
         {/* Email + password (founder 2026-07-21, for App Review demo accounts and

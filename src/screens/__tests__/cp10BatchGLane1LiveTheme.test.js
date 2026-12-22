@@ -385,4 +385,19 @@ describe('NutritionEducationScreen disclosure rows (R1-6)', () => {
     expect(allText(tree)).not.toContain('Hormones, vitamins, joint health.');
     await act(async () => { tree.unmount(); });
   });
+
+  // Usability round two (X10-004): the closed teaser is whole sentences, never an ellipsis cut.
+  test('the closed teaser of every section ends at the end of a sentence (or the lead-in colon), with no ellipsis', async () => {
+    const Screen = require('../NutritionEducationScreen').default;
+    const tree = await mount(Screen);
+    const text = allText(tree);
+    expect(text).not.toContain('\u2026');
+    expect(text).not.toContain('...');
+    expect(text).toContain('Your body burns energy every day just existing, plus more on top for training and movement.');
+    expect(text).not.toContain('That total');
+    const { leadingSentences } = require('../NutritionEducationScreen');
+    expect(leadingSentences('One long first sentence that is far over the limit. Two.', 10)).toBe('One long first sentence that is far over the limit.');
+    expect(leadingSentences('Short one. Short two. Short three.', 24)).toBe('Short one. Short two.');
+    await act(async () => { tree.unmount(); });
+  });
 });

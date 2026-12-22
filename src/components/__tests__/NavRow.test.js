@@ -86,4 +86,15 @@ describe('NavRow (shared from YouScreen, D214 lane 5)', () => {
     expect(lines(1)).toContain(2);
     expect(lines(2).filter((v) => v != null)).toEqual([]);
   });
+
+  // Usability round two (X10-004): a row that opens in place draws the disclosure chevron, down closed and up open.
+  test('an expanded row draws chevron-down closed, chevron-up open, and a plain door keeps the forward chevron', () => {
+    const icons = (el) => render(el).root.findAll((n) => n.type === 'Ionicons' || (n.props && typeof n.props.name === 'string' && /chevron/.test(n.props.name))).map((n) => n.props.name);
+    const names = (el) => [...new Set(icons(el))];
+    expect(names(<NavRow label="Show more" expanded={false} onPress={() => {}} />)).toEqual(['chevron-down']);
+    expect(names(<NavRow label="Show less" expanded onPress={() => {}} />)).toEqual(['chevron-up']);
+    expect(names(<NavRow label="Door" onPress={() => {}} />)).toEqual(['chevron']);
+    const card = render(<NavRow label="Show more" expanded={false} onPress={() => {}} />).root.findByType('PressableCard');
+    expect(card.props.accessibilityState).toEqual({ expanded: false });
+  });
 });

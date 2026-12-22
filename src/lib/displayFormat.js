@@ -219,7 +219,14 @@ export const keepRangeTogether = (text) => (typeof text === 'string'
  * a dot and never inside a word. Only an address is touched.
  */
 const WEB_ADDRESS = /\b[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z][A-Za-z0-9-]*)*\.(?:com|org|app|uk|net|io|gov|dev|eu)\b(?:\/\S*)?/g;
-export const breakAtDots = (text) => (typeof text === 'string' ? text.replace(WEB_ADDRESS, (a) => a.replace(/\./g, '.​')) : text);
+// An email address is one unit read aloud and typed whole, so it never parts at a dot ("support@volyume. / app"). It may
+// part once, after the "@", which is where a reader expects it when the line is too narrow for the whole address.
+const EMAIL_AT = /([A-Za-z0-9._%+-]@)(?=[A-Za-z0-9-]+\.[A-Za-z])/g;
+export const breakAtDots = (text) => (typeof text === 'string'
+  ? text
+    .replace(WEB_ADDRESS, (a, offset, whole) => (whole[offset - 1] === '@' ? a : a.replace(/\./g, '.​')))
+    .replace(EMAIL_AT, '$1​')
+  : text);
 
 /**
  * Round 4 (Q-001/N-005, 2026-12-20): "check-in" never breaks at its hyphen ("From your weekly check- / in"). Drawn with

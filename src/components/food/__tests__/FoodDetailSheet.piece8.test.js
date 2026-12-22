@@ -33,7 +33,7 @@ jest.mock('../../../lib/food/waterfall', () => ({ refetchStaleFood: jest.fn(() =
 
 import FoodDetailSheet from '../FoodDetailSheet';
 import { isoDate } from '../../../lib/food/diaryDates';
-import { resolveTheme, withAlpha, alpha } from '../../../styles/theme';
+import { resolveTheme } from '../../../styles/theme';
 
 const PLAIN = {
   name: 'Porridge oats', source: 'curated', food_ref: 'curated:oats',
@@ -135,10 +135,12 @@ describe('allergen callout', () => {
     const flat = StyleSheet.flatten(box.props.style);
     const c = resolveTheme({}).colors;
     expect(typeof flat.backgroundColor).toBe('string');
-    expect(flat.borderColor).toBe(withAlpha(c.warning, alpha.mid));
+    // Re-pinned 2026-12-20 (audit ten, Y10-004): the fill is the theme's warning tint and the edge its warning ink, so the
+    // box is yellow in light as well as dark (a tint of the light theme's dark ink drew grey-beige).
+    expect(flat.borderColor).toBe(c.warning);
     expect(flat.borderWidth).toBe(1);
     expect(flat.alignItems).toBe('flex-start');
-    expect(flat.backgroundColor).toBe(withAlpha(c.warning, alpha.tint));
+    expect(flat.backgroundColor).toBe(c.warningBg);
     // the glyph is still there
     expect(box.findAll((n) => n.props?.name === 'warning-outline').length).toBeGreaterThan(0);
   });

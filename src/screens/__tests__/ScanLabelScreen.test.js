@@ -223,6 +223,15 @@ describe('barcode miss with no label reader (R1-10)', () => {
     expect(rowsOf(tree)).toHaveLength(1);
   });
 
+  // Usability round two (X10-010): the doors sit 16 in from the camera frame, as the miss banner above and the barcode scanner's do.
+  test('the doors row is inset 16 on each side, the same as the miss banner', async () => {
+    const tree = await mountMiss(MISS);
+    const row = rowsOf(tree)[0];
+    let n = row.parent;
+    while (n && !(typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.paddingHorizontal != null)) n = n.parent;
+    expect(StyleSheet.flatten(n.props.style).paddingHorizontal).toBe(16);
+  });
+
   test('large text: each door sits in its own full-width row, stacked', async () => {
     mockLargeText = true;
     const tree = await mountMiss(MISS);

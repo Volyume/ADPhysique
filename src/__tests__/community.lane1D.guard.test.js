@@ -94,6 +94,17 @@ describe('L4: the four rules and the link sit above Create profile', () => {
   });
 });
 
+// Usability round two (X10-020): the four rules are a plain numbered list with no row dividers; the one door is the link row.
+describe('X10-020: the four rules read as a list, the link as the one door', () => {
+  test('the rules are not EntryRows (no tappable-looking dividers); only the rules link is', () => {
+    const src = read('screens/CommunityJoinScreen.js');
+    const block = src.slice(src.indexOf('<SectionHeader title="Four rules" />'), src.indexOf('title="Community rules and contact"') + 200);
+    expect(block).toContain('accessibilityRole="list"');
+    expect(block).not.toMatch(/<EntryRow[^>]*title=\{line\}/);
+    expect((block.match(/<EntryRow/g) || []).length).toBe(1);
+  });
+});
+
 describe('L5: one truthful audience sentence', () => {
   const { sessionsSharingSentence } = require('../lib/community/trainingProfile');
   test('the sentence for each real state', () => {

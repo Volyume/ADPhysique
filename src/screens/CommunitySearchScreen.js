@@ -201,6 +201,8 @@ export default function CommunitySearchScreen({ navigation, route }) {
       </View>
       <BandGap />
       <FlashList
+        // Dragging the results puts the keyboard away (owner report 22 Dec 2026: a search keyboard never left the screen).
+        keyboardDismissMode="on-drag"
         data={results}
         keyExtractor={(item) => (mode === 'groups' ? item.id : (item.card ?? item).user_id)}
         renderItem={({ item }) => (

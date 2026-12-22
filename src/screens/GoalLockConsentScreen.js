@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { circle, redesignTokens } from '../styles/theme';
+import { redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { selectedChoice, selectedRow } from '../styles/selected';
 import useAppStore from '../store/useAppStore';
@@ -11,6 +11,7 @@ import BackHeader from '../components/BackHeader';
 import Page from '../components/Page';
 import Press from '../components/Press';
 import Type from '../components/Type';
+import Icon from '../components/Icon';
 import Button from '../components/Button';
 import Card from '../components/Card';
 
@@ -165,11 +166,11 @@ export default function GoalLockConsentScreen({ navigation, route }) {
   );
 }
 
-// One choice: the radio on the left, the words beside it, in a single row. The chosen one carries the shared
-// selected grammar (ink edge, SemiBold words), and the filled dot, so colour is never the only cue.
+// One choice: the words, and a tick at the end of the chosen one, in a single row. The chosen one carries the shared
+// selected grammar (ink edge, SemiBold words), and the tick, so colour is never the only cue.
 function RadioChoice({ t, selected, onPress, label, first = false }) {
   // Design round 4 (2026-12-20, Z-010): the two choices are rows of the one panel, split by its hairline (they were
-  // outlined cards inside the panel, a panel in a panel). The chosen row still has the filled dot and SemiBold words.
+  // outlined cards inside the panel, a panel in a panel). The chosen row still has the tick and SemiBold words.
   const choice = selectedChoice(t, selected, {});
   return (
     <>
@@ -181,10 +182,10 @@ function RadioChoice({ t, selected, onPress, label, first = false }) {
       accessibilityState={{ selected }}
       style={[styles.choice, selectedRow(t, selected, { vertical: redesignTokens.space.md, bleed: redesignTokens.space.sm })]}
     >
-      <View style={[styles.radio, { borderColor: selected ? t.colors.textPrimary : t.colors.border }]}>
-        {selected ? <View style={[styles.radioDot, { backgroundColor: t.colors.textPrimary }]} /> : null}
-      </View>
       <Type role={choice.labelRole} style={styles.choiceText}>{label}</Type>
+      {/* Re-pinned 2026-12-20: usability round one (V9-021): the same mark as the protein approaches on ProGoalSetupScreen,
+          a tick at the end of the chosen row and nothing on the other (it was a radio ring and dot). */}
+      {choice.tick ? <Icon name="check" role="row" color={t.colors.textPrimary} /> : null}
     </Press>
     </>
   );
@@ -201,14 +202,5 @@ const styles = StyleSheet.create({
   choice: { flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md },
   choiceRule: { height: StyleSheet.hairlineWidth },
   choiceText: { flex: 1 },
-  // sweep-allow container-border: the radio ring is a control the size of its dot, not a container
-  radio: {
-    width: 22, height: 22,
-    borderRadius: circle(22),
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioDot: { width: 10, height: 10, borderRadius: circle(10) },
   cta: { marginTop: redesignTokens.space.lg },
 });

@@ -6,6 +6,7 @@ import * as hapticsVocab from '../../../lib/haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { redesignTokens } from '../../../styles/theme';
 import useTheme from '../../../hooks/useTheme';
+import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import BottomSheet from '../../BottomSheet';
 import Button, { TextAction } from '../../Button';
 import TextBesideAction from '../../TextBesideAction';
@@ -116,6 +117,8 @@ function InfoSheet({
   primaryLabel, primaryA11y, onPrimary, secondaryLabel, onSecondary, actions,
 }) {
   const t = useTheme();
+  // Large text: the sibling actions stack, one to a line, centred (the kit's pairing rule).
+  const stackActions = useStackAtLargeText();
   return (
     <Modal
       visible={visible}
@@ -174,14 +177,14 @@ function InfoSheet({
                 />
               ) : null}
               {actions && actions.length ? (
-                <View style={styles.actions}>
+                <View style={stackActions ? styles.actionsStacked : styles.actions}>
                   {actions.map((a) => (
                     // Lane T (2026-12-20): `kind` says what the action is: 'action' (in place, compact outlined)
                     // or 'door' (goes somewhere, chevron); absent keeps the quiet text (Discard stays text).
                     a.kind === 'action'
                       ? <Button key={a.label} title={a.label} variant="secondary" size="sm" fullWidth={false} onPress={a.onPress} accessibilityLabel={a.a11y || a.label} />
                       : a.kind === 'door'
-                        ? <Button key={a.label} title={a.label} variant="tertiary" size="sm" fullWidth={false} trailingIcon="chevron-forward" onPress={a.onPress} accessibilityLabel={a.a11y || a.label} />
+                        ? <Button key={a.label} title={a.label} variant="secondary" size="sm" fullWidth={false} trailingIcon="chevron-forward" onPress={a.onPress} accessibilityLabel={a.a11y || a.label} />
                         : <TextAction key={a.label} label={a.label} icon={a.icon} onPress={a.onPress} accessibilityLabel={a.a11y || a.label} />
                   ))}
                 </View>
@@ -793,7 +796,8 @@ const styles = StyleSheet.create({
   listNum: { width: 24 },
   primary: { marginTop: pv.space.lg },
   secondary: { marginTop: pv.space.sm },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: pv.space.lg, marginTop: pv.space.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: pv.space.md, rowGap: pv.space.sm, marginTop: pv.space.sm },
+  actionsStacked: { flexDirection: 'column', alignItems: 'center', rowGap: pv.space.sm, marginTop: pv.space.sm },
   rowOff: { opacity: 0.5 },
   swapSafe: { flex: 1, backgroundColor: pv.color.paper },
   swapHeader: {

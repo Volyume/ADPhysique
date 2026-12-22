@@ -83,7 +83,8 @@ describe('RE-PINNED (LOC-863, piece 6): the check logs; Next exercise is the one
     expect(advance).not.toContain('label="Finish workout"');
     expect(advance).not.toContain('handleFinishWorkout');
     expect(SRC).not.toContain('volyume-btn-finish-last');
-    expect(advance).toContain('<View style={isLastExercise ? styles.advanceCell : styles.advancePrevious}>{previousButton}</View>');
+    // Re-pinned 2026-12-20: usability round one (X10-014): from 400 dp the pair are equal halves (equalAdvance).
+    expect(advance).toContain('<View style={isLastExercise || equalAdvance ? styles.advanceCell : styles.advancePrevious}>{previousButton}</View>');
     expect(advance).not.toContain('<SecondaryButton');
     expect(advance).not.toContain('volyume-btn-add-exercise');
     expect(advance).not.toContain('openAddExercisePicker');

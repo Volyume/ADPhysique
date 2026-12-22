@@ -44,8 +44,9 @@ jest.mock('../../../lib/community', () => ({
     0: 'Same place', 5: 'Within 5 miles', 10: 'Within 10 miles', 25: 'Within 25 miles',
   },
   normaliseFilters: jest.requireActual('../../../lib/community/findPeople').normaliseFilters,
-  TP_DAYS: { mon: 'Mon', tue: 'Tue' },
-  TP_TIME_BANDS: { morning: 'mornings', evening: 'evenings' },
+  // Full week and all five bands (usability round two, X10-008), so the grid tests see the real counts.
+  TP_DAYS: { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' },
+  TP_TIME_BANDS: { morning: 'mornings', midday: 'midday', afternoon: 'afternoons', evening: 'evenings', late: 'late' },
   TP_EXPERIENCE_BANDS: { new: 'New', intermediate: 'Intermediate' },
   TP_AGE_BANDS: { '18_24': '18 to 24', '25_34': '25 to 34' },
   COMMUNITY_STYLE_KEYS: { strength: 'Strength' },
@@ -267,5 +268,37 @@ describe('reopening re-seeds the draft from what is applied', () => {
 
     await tap(tree, 'Show results');
     expect(onApply).toHaveBeenLastCalledWith({ scope: 'gym' });
+  });
+});
+
+// Usability round two (X10-008): the Days and Times chips are even grids, every chip one width, none alone on a line.
+describe('Days and Times are even grids', () => {
+  const RN = require('react-native');
+  const grid = (tree, label) => tree.root.findAll((n) => n.props.accessibilityLabel === label)[0];
+  const rowOf = (node) => { let n = node.parent; while (n && (typeof n.type !== 'string' || [].concat(n.props.style || []).flat(3).every((st) => !st || st.flexDirection !== 'row' || st.gap == null))) n = n.parent; return n; };
+  // Chips per line: group the grid's chips by the row view that holds them.
+  const lineSizes = (g) => {
+    const chips = g.findAll((n) => typeof n.type !== 'string' && n.props.label && typeof n.props.onPress === 'function');
+    const rows = new Map();
+    chips.forEach((c) => { const r = rowOf(c); rows.set(r, (rows.get(r) || 0) + 1); });
+    return [...rows.values()];
+  };
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  test('normal text: seven days in one row, the five times three and two, and a day still toggles', async () => {
+    const onApply = jest.fn();
+    const tree = await mount({ onApply, onClose: jest.fn(), me: ME_NO_AGE, value: null });
+    expect(lineSizes(grid(tree, 'Days'))).toEqual([7]);
+    expect(lineSizes(grid(tree, 'Times'))).toEqual([3, 2]);
+    await tap(tree, 'Sun');
+    await tap(tree, 'Show results');
+    expect(onApply).toHaveBeenCalledWith({ days: ['sun'] });
+  });
+
+  test('large text: days four and three on equal cells, times one to a line so none stands alone', async () => {
+    jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 412, height: 900, scale: 2, fontScale: 2 });
+    const tree = await mount({ onApply: jest.fn(), onClose: jest.fn(), me: ME_NO_AGE, value: null });
+    expect(lineSizes(grid(tree, 'Days'))).toEqual([4, 3]);
+    expect(lineSizes(grid(tree, 'Times'))).toEqual([1, 1, 1, 1, 1]);
   });
 });

@@ -546,6 +546,8 @@ export default function PlanLibraryScreen({ navigation, route }) {
         {/* Plans list */}
         <FlashList
         ref={listRef}
+        // Dragging the results puts the keyboard away (owner report 22 Dec 2026: a search keyboard never left the screen).
+        keyboardDismissMode="on-drag"
         data={filtered}
         keyExtractor={p => p.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />}

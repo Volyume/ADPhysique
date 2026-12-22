@@ -526,6 +526,23 @@ describe('LoggerSheets', () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
+  // Usability round one (X10-003, Y10-002, 2026-12-20): the divider is drawn by the row so it runs under the handle too; the list
+  // is the part of the sheet that shrinks and scrolls, Add exercise sits outside it; at large text the move controls take their own line.
+  test('ExercisesSheet: full-width row dividers, Add exercise outside the scrolling list, move controls on their own line at large text', () => {
+    const p = sheetProps(ITEMS, { onMove: jest.fn(), onAddExercise: jest.fn() });
+    const tree = render(<ExercisesSheet {...p} />);
+    const list = byId(tree, 'volyume-exercises-list');
+    expect(flat(list.props.style).flexShrink).toBe(1);
+    expect(list.findAll((n) => n.props && n.props.testID === 'volyume-exercises-add').length).toBe(0);
+    expect(byId(tree, 'volyume-exercises-add')).toBeTruthy();
+    const dividerRows = hosts(tree, (pr) => flat(pr.style).borderTopWidth === 1 && flat(pr.style).minHeight === 56);
+    expect(dividerRows.length).toBe(ITEMS.length);
+    const big = withWindow(412, 2, () => render(<ExercisesSheet {...p} />));
+    const hostParent = (n) => { let q = n.parent; while (q && typeof q.type !== 'string') q = q.parent; return q; };
+    expect(flat(hostParent(byId(big, 'volyume-exercise-row-0')).props.style).flexDirection).toBe('column');
+    expect(flat(hostParent(byId(tree, 'volyume-exercise-row-0')).props.style).flexDirection).toBe('row');
+  });
+
   test('ExercisesSheet: no Add exercise button without a handler', () => {
     expect(byId(render(<ExercisesSheet {...sheetProps(ITEMS)} />), 'volyume-exercises-add')).toBeUndefined();
   });

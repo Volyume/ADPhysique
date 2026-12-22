@@ -604,7 +604,7 @@ export default function VolyumeChart({
             variant="tertiary"
             size="sm"
             fullWidth={false}
-            icon={showTable ? 'chevron-up' : 'chevron-down'}
+            trailingIcon={showTable ? 'chevron-up' : 'chevron-down'}
             accessibilityLabel={showTable ? 'Hide chart data' : 'View chart data as a list'}
           />
           {showTable ? (

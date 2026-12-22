@@ -23,7 +23,7 @@
  *
  * Row: { key, label, detail, trailing, onPress, testID, a11y, icon }
  */
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import useStackAtLargeText from '../../../hooks/useStackAtLargeText';
 import BottomSheet from '../../BottomSheet';
 import Button from '../../Button';
@@ -119,10 +119,16 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, entries =
   const groupOf = (e) => e?.supersetGroupId ?? null;
   // Two lines at normal text; at large text a name takes two more (as ClampedName does), so "Barbell Row (Bent Over)"
   // is read whole at 2.0x instead of being cut to "Barbell Row (Bent..." beside the move controls.
-  const nameLines = useStackAtLargeText() ? 4 : 2;
+  const stackControls = useStackAtLargeText();
+  const nameLines = stackControls ? 4 : 2;
+  // The sheet is capped to what the BottomSheet itself allows (92% of the window less its handle and bottom padding), the
+  // list is the one part that gives way (flexShrink) and scrolls, and Add exercise is a footer that never shrinks, so
+  // at any text size the button sits below the last visible row and never over one.
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetMaxHeight = Math.max(280, Math.round((Number(windowHeight) || 760) * 0.92) - 96);
   return (
     <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Exercises">
-      <View testID="volyume-exercises-sheet" style={styles.sheet}>
+      <View testID="volyume-exercises-sheet" style={[styles.sheet, { maxHeight: sheetMaxHeight }]}>
         <Type role="sheetTitle" accessibilityRole="header">Exercises</Type>
         {sessionName ? <Type role="detail" tone="muted" style={styles.subtitle}>{sessionName}</Type> : null}
         <Type role="sub" tone="muted" style={styles.explainer}>Tap an exercise to open it. Hold and drag the handle to reorder.</Type>
@@ -132,11 +138,13 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, entries =
           onContentSizeChange={scroll.onContentSizeChange}
           scrollEventThrottle={scroll.onScroll ? 16 : undefined}
           style={styles.rows}
+          testID="volyume-exercises-list"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {visible ? (
             <DragReorderList
+              rowStyle={styles.dragRow}
               items={entries}
               keyExtractor={keyForEntry}
               getGroupId={groupOf}
@@ -159,11 +167,35 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, entries =
                 const name = it.name || 'exercise';
                 const canUp = !!onMove && swapAdjacentBlocks(entries, index, 'up', groupOf) !== entries;
                 const canDown = !!onMove && swapAdjacentBlocks(entries, index, 'down', groupOf) !== entries;
+                const moveControls = onMove ? (
+                  <View style={stackControls ? styles.chevronsStacked : styles.chevrons}>
+                    <Press
+                      testID={`volyume-exercise-up-${it.index}`}
+                      onPress={() => onMove(index, 'up')}
+                      disabled={!canUp}
+                      style={[styles.moveControl, !canUp && styles.chevronOff]}
+                      accessibilityState={{ disabled: !canUp }}
+                      label={`Move ${name} up`}
+                    >
+                      <Icon name="chevron-up" role="inline" />
+                    </Press>
+                    <Press
+                      testID={`volyume-exercise-down-${it.index}`}
+                      onPress={() => onMove(index, 'down')}
+                      disabled={!canDown}
+                      style={[styles.moveControl, !canDown && styles.chevronOff]}
+                      accessibilityState={{ disabled: !canDown }}
+                      label={`Move ${name} down`}
+                    >
+                      <Icon name="chevron-down" role="inline" />
+                    </Press>
+                  </View>
+                ) : null;
                 return (
-                  <View style={styles.dragRow}>
+                  <View style={stackControls ? styles.dragContentStacked : styles.dragContent}>
                     <Press
                       testID={`volyume-exercise-row-${it.index}`}
-                      style={styles.dragMain}
+                      style={stackControls ? styles.dragMainStacked : styles.dragMain}
                       onPress={() => {
                         onClose();
                         // After the close, so jumping starts clean.
@@ -181,30 +213,8 @@ export function ExercisesSheet({ visible, onClose, sessionName, items, entries =
                         </View>
                       </View>
                     </Press>
-                    {onMove ? (
-                      <View style={styles.chevrons}>
-                        <Press
-                          testID={`volyume-exercise-up-${it.index}`}
-                          onPress={() => onMove(index, 'up')}
-                          disabled={!canUp}
-                          style={[styles.moveControl, !canUp && styles.chevronOff]}
-                          accessibilityState={{ disabled: !canUp }}
-                          label={`Move ${name} up`}
-                        >
-                          <Icon name="chevron-up" role="inline" />
-                        </Press>
-                        <Press
-                          testID={`volyume-exercise-down-${it.index}`}
-                          onPress={() => onMove(index, 'down')}
-                          disabled={!canDown}
-                          style={[styles.moveControl, !canDown && styles.chevronOff]}
-                          accessibilityState={{ disabled: !canDown }}
-                          label={`Move ${name} down`}
-                        >
-                          <Icon name="chevron-down" role="inline" />
-                        </Press>
-                      </View>
-                    ) : null}
+                    {/* Large text: the move controls take their own line under the title, so a title is never squeezed. */}
+                    {moveControls}
                   </View>
                 );
               }}
@@ -236,7 +246,7 @@ const styles = StyleSheet.create({
   titleText: { flex: 1, minWidth: 0 },
   close: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   subtitle: { marginTop: pv.space.xs },
-  rows: { marginTop: pv.space.sm, maxHeight: 480, flexGrow: 0 },
+  rows: { marginTop: pv.space.sm, maxHeight: 480, flexGrow: 0, flexShrink: 1 },
   row: {
     minHeight: 56,
     flexDirection: 'row',
@@ -250,13 +260,18 @@ const styles = StyleSheet.create({
   status: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm, flexShrink: 1 },
   footer: { marginTop: pv.space.xs },
   explainer: { marginTop: pv.space.xs },
-  dragRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderTopWidth: 1, borderTopColor: pv.color.rule },
+  // The divider is drawn by DragReorderList's row (rowStyle), so it runs the full width, drag handle included.
+  dragRow: { minHeight: 56, borderTopWidth: 1, borderTopColor: pv.color.rule },
+  dragContent: { flexDirection: 'row', alignItems: 'center' },
+  dragContentStacked: { flexDirection: 'column', alignItems: 'stretch' },
   dragMain: { flex: 1, minWidth: 0, minHeight: 56, justifyContent: 'center', paddingVertical: pv.space.sm },
+  dragMainStacked: { minHeight: 56, justifyContent: 'center', paddingVertical: pv.space.sm },
   statusLine: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm },
   statusText: { flexShrink: 1 },
   chevrons: { flexDirection: 'row' },
+  chevronsStacked: { flexDirection: 'row', alignSelf: 'flex-start' },
   moveControl: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   chevronOff: { opacity: 0.3 },
-  add: { marginTop: pv.space.md },
+  add: { marginTop: pv.space.md, flexShrink: 0 },
   text: { flex: 1, minWidth: 0, gap: pv.space.hair },
 });

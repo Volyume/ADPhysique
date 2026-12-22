@@ -896,9 +896,16 @@ export default function CommunityJoinScreen({ navigation, route }) {
           {/* Design audit r13 W-031: the four rules are rows of one panel and the way on to the full rules is its last row,
               so the page keeps the one main button (Create profile) and no second full-width outline beside it. */}
           <Band panel>
-            {COMMUNITY_RULES_SUMMARY.map((line, i) => (
-              <EntryRow key={line} first={i === 0} title={line} trailing={null} />
-            ))}
+            {/* Usability round two (X10-020): the four rules are plain statements, so they read as a numbered list with no row
+                dividers (divided rows read as tappable); the one door is the last row, with its chevron. */}
+            <View style={styles.rulesList} accessibilityRole="list">
+              {COMMUNITY_RULES_SUMMARY.map((line, i) => (
+                <View key={line} style={styles.ruleLine} accessible accessibilityLabel={`${i + 1}. ${line}`}>
+                  <Type role="body" tone="muted" style={styles.ruleNumber}>{`${i + 1}.`}</Type>
+                  <Type role="body" style={styles.ruleText}>{line}</Type>
+                </View>
+              ))}
+            </View>
             <EntryRow
               title="Community rules and contact"
               onPress={() => navigation.navigate('CommunityRules')}
@@ -926,6 +933,11 @@ export default function CommunityJoinScreen({ navigation, route }) {
 const AVATAR_PICK = 48;
 
 const styles = StyleSheet.create({
+  // X10-020: the four rules, a plain numbered list (numeral column, then the sentence), no dividers.
+  rulesList: { paddingVertical: spacing.sm, gap: spacing.sm },
+  ruleLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  ruleNumber: { minWidth: spacing.xl },
+  ruleText: { flex: 1, minWidth: 0 },
   // Inside its panel (inset 16) six 48 dp targets and their gaps are 308 wide, over the 296 a 360 phone leaves: the row takes 8 of the
   // panel's inset each side, so the sixth avatar is not cut off (design round 6).
   presets: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs, marginHorizontal: -spacing.sm },

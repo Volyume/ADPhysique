@@ -1615,6 +1615,8 @@ export default function FoodSearchScreen({ navigation, route }) {
     }
     return (
       <FlashList
+        // Dragging the results puts the keyboard away (owner report 22 Dec 2026: a search keyboard never left the screen).
+        keyboardDismissMode="on-drag"
         data={suggestions}
         // Food and meal suggestions share one list, so the key must cover both
         // kinds: a food carries foodRef (no id), a meal carries id.
@@ -1851,6 +1853,8 @@ export default function FoodSearchScreen({ navigation, route }) {
       {activeTab === 'suggested' && query.trim().length < 2 ? renderSuggested() : (
       <>
       <FlashList
+        // Dragging the results puts the keyboard away (owner report 22 Dec 2026: a search keyboard never left the screen).
+        keyboardDismissMode="on-drag"
         data={listData}
         extraData={slotPortions}
         keyExtractor={(i) => i.key}

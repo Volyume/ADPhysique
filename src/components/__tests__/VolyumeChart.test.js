@@ -313,6 +313,9 @@ describe('AX-02: adjustable chart, accessibilityValue and "View data" list', () 
 
     const toggle = tree.root.findByType(Button);
     expect(toggle.props.title).toBe('View data');
+    // Usability round two (X10-009): the chevron trails the label like every other disclosure.
+    expect(toggle.props.trailingIcon).toBe('chevron-down');
+    expect(toggle.props.icon).toBeUndefined();
     act(() => { toggle.props.onPress(); });
 
     const list = tree.root.findByProps({ accessibilityRole: 'list' });

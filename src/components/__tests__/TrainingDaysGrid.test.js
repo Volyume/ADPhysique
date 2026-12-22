@@ -157,7 +157,7 @@ describe('weekday initials and month names', () => {
     expect(months).toEqual(['Jul', 'Aug', 'Sep']);
     // Placed by column: left = column index x (cell + gap).
     const slot = host(tree, (n) => n.props.testID === 'month-4')[0];
-    expect(flat(slot.props.style)).toMatchObject({ position: 'absolute', left: 4 * (21 + spacing.xs) });
+    expect(flat(slot.props.style)).toMatchObject({ position: 'absolute', left: 4 * (20.3 + spacing.xs) }); // Re-pinned 2026-12-20: usability round two (X10-017): the cell is the card's exact share, 20.3 at 412.
     const aug = tree.root.findAllByType(RN.Text).find((n) => n.props.children === 'Aug');
     expect(flat(aug.props.style).color).toBe(resolveTheme({}).colors.textMuted);
   });
@@ -300,13 +300,18 @@ describe('cells are sized from the window width', () => {
     return flat(cellFor(tree, '2026-09-15').props.style).width;
   };
 
-  test('412 dp gives 21, 360 dp gives 17, and the grid fits inside the window minus its chrome', () => {
-    expect(cellWidth(412)).toBe(21);
-    expect(cellWidth(360)).toBe(17);
+  // Re-pinned 2026-12-20: usability round two (X10-017). The cells share the card's inner width exactly (window less the page
+  // side each side, 24 or 16 at 360, and the card's 16 each side), so the grid's right padding equals its left at every width.
+  test('412 dp gives 20.3, 360 dp gives 17.53, and the grid fills the card inner width to within a hundredth of a point each cell', () => {
+    expect(cellWidth(412)).toBe(20.3);
+    expect(cellWidth(360)).toBe(17.53);
     [412, 390, 360, 320].forEach((w) => {
       const cell = cellWidth(w);
+      const side = w <= 360 ? 16 : 24;
+      const inner = w - 2 * side - 32;
       const gridWidth = 16 + 4 + 13 * cell + 12 * 4;
-      expect(gridWidth).toBeLessThanOrEqual(w - 64);
+      expect(gridWidth).toBeLessThanOrEqual(inner);
+      expect(inner - gridWidth).toBeLessThan(0.2);
     });
   });
 
@@ -320,8 +325,8 @@ describe('cells are sized from the window width', () => {
     const tree = create(<TrainingDaysGrid trainedDayKeys={[]} dayKeys={THURSDAY_KEYS} todayKey={THURSDAY_TODAY} />);
     columnsOf(tree)[0].children.forEach((slot) => {
       const s = flat(slot.props.style);
-      expect(s.width).toBe(21);
-      expect(s.height).toBe(21);
+      expect(s.width).toBe(20.3);
+      expect(s.height).toBe(20.3);
     });
   });
 });

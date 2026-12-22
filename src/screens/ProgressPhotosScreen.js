@@ -1431,13 +1431,27 @@ export default function ProgressPhotosScreen({ navigation }) {
 
   function renderPoseTiles(m) {
     const { item } = m;
+    // Usability round two (X10-016): the pose columns are equal flex cells of a row of three, so they fill the content width
+    // exactly (a 31% width with two 8 dp gaps ended 8 to 10 dp short of the edge). A fourth tile (an untagged photo) starts
+    // a new row of three, its short last row left-aligned on the same column width.
+    const cells = [
+      ...PHOTO_LIBRARY_POSES_ORDER.map((pose) => {
+        const photo = item.photos.find((p) => p.pose === pose);
+        return photo ? renderPhotoTile(m, photo, POSE_LABEL[pose]) : renderAddTile(m, pose);
+      }),
+      ...item.photos.filter((p) => !p.pose).map((photo) => renderPhotoTile(m, photo, 'Photo')),
+    ];
+    const rows = [];
+    for (let i = 0; i < cells.length; i += 3) rows.push(cells.slice(i, i + 3));
     return (
       <View style={styles.tiles}>
-        {PHOTO_LIBRARY_POSES_ORDER.map((pose) => {
-          const photo = item.photos.find((p) => p.pose === pose);
-          return photo ? renderPhotoTile(m, photo, POSE_LABEL[pose]) : renderAddTile(m, pose);
-        })}
-        {item.photos.filter((p) => !p.pose).map((photo) => renderPhotoTile(m, photo, 'Photo'))}
+        {rows.map((row, ri) => (
+          // eslint-disable-next-line react/no-array-index-key -- rows of a fixed-size chunking
+          <View key={ri} style={styles.tilesRow}>
+            {row}
+            {Array.from({ length: 3 - row.length }, (_, k) => <View key={`pad-${k}`} style={styles.tileCell} />)}
+          </View>
+        ))}
       </View>
     );
   }
@@ -2153,8 +2167,9 @@ const styles = StyleSheet.create({
   page: { gap: pv.space.xl, paddingBottom: pv.space.lg },
   section: { gap: pv.space.sm },
   sectionAction: { alignSelf: 'flex-start' },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.sm, rowGap: pv.space.sm },
-  tileCell: { width: '31%', gap: pv.space.xs },
+  tiles: { rowGap: pv.space.sm },
+  tilesRow: { flexDirection: 'row', columnGap: pv.space.sm },
+  tileCell: { flex: 1, minWidth: 0, gap: pv.space.xs },
   tile: { aspectRatio: 0.75, borderRadius: pv.round.panel, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   tileImage: { width: '100%', height: '100%' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.sm, rowGap: pv.space.sm },

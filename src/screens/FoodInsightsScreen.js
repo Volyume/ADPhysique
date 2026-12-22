@@ -591,18 +591,8 @@ export default function FoodInsightsScreen({ navigation }) {
               {isWeekly ? targetLine('/day. Each bar is a weekly average.') : targetLine('.')}
             </Type>
           ) : quiet ? null : (
-            <View style={styles.tight}>
-              <Type role="detail" tone="muted">Set your calorie target to see target colours.</Type>
-              <Button
-                variant="tertiary"
-                size="sm"
-                fullWidth={false}
-                trailingIcon="chevron-forward"
-                title="Nutrition targets"
-                onPress={goToNutritionTargets}
-                accessibilityLabel="Set a calorie target in Nutrition targets to see target colours"
-              />
-            </View>
+            // Usability round two (X10-009): the "Nutrition targets" door is the trend card's, one door to one place; this card keeps the note only.
+            <Type role="detail" tone="muted" style={styles.tight}>Set your calorie target to see target colours.</Type>
           )}
         </Block>
         )}

@@ -88,6 +88,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Pressable, StyleSheet, BackHandler, Platform, AppState, StatusBar } from 'react-native';
+import { usePageSide } from '../components/Page';
 import Text from '../components/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -106,7 +107,7 @@ import CameraGuides from '../components/clips/CameraGuides';
 import { CAM } from '../components/clips/cameraInk';
 import * as haptics from '../lib/haptics';
 import { logError } from '../lib/errorLog';
-import { spacing, radius, circle, iconSize, withAlpha, alpha, fontScaleCaps } from '../styles/theme';
+import { spacing, radius, circle, iconSize, withAlpha, alpha, fontScaleCaps, redesignTokens } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import { saveClip, deleteClip, countClipsForWorkout } from '../lib/clips/store';
 import {
@@ -191,6 +192,9 @@ function ValueControl({
     </Pressable>
   );
 }
+
+// The page gutter on a phone of normal width; a narrower phone gets less, and that is how this screen knows it is narrow.
+const NORMAL_PAGE_SIDE = redesignTokens.space.pageSide(414);
 
 export default function ClipCameraScreen({ navigation, route }) {
   const {
@@ -895,7 +899,12 @@ export default function ClipCameraScreen({ navigation, route }) {
   const isRecording = phase === 'recording';
   const idle = phase === 'ready';
   // R2-6: at large text the two setting pills take a row of their own above the shutter (hooks/useStackAtLargeText).
-  const stackPills = useStackAtLargeText();
+  const largeText = useStackAtLargeText();
+  // Usability round two (X10-011): the two setting pills sit on the screen gutter, not 8 dp from the edge.
+  const pageSide = usePageSide();
+  // On a narrow phone (where the page gutter itself steps down) "Countdown 3 s" would wrap in half a row at the gutter, so
+  // the two pills take their own row, as at large text. Read from the gutter, so the narrow rule lives in the theme alone.
+  const stackPills = largeText || pageSide < NORMAL_PAGE_SIDE;
   const leadInPill = (
     <ValueControl
       caption={CLIP_STRINGS.countdownCaption}
@@ -1159,14 +1168,14 @@ export default function ClipCameraScreen({ navigation, route }) {
             text they flank the shutter in equal halves; at large text they take a row of their own above it, so a pill
             is never squeezed against the screen edge by the other. */}
         {stackPills && !isRecording ? (
-          <View style={styles.pillsRow} testID="clip-camera-pills-row">
+          <View style={[styles.pillsRow, { paddingHorizontal: pageSide }]} testID="clip-camera-pills-row">
             {leadInPill}
             {lengthPill}
           </View>
         ) : null}
         <View style={styles.controlsRow}>
           {stackPills ? null : (
-            <View style={[styles.slot, styles.slotStart]}>
+            <View style={[styles.slot, styles.slotStart, { paddingLeft: pageSide }]}>
               {!isRecording ? leadInPill : null}
             </View>
           )}
@@ -1185,7 +1194,7 @@ export default function ClipCameraScreen({ navigation, route }) {
             <View style={isRecording ? [styles.stopSquare, { backgroundColor: innerColour }] : [styles.recordDot, { backgroundColor: innerColour }]} />
           </Pressable>
           {stackPills ? null : (
-            <View style={[styles.slot, styles.slotEnd]}>
+            <View style={[styles.slot, styles.slotEnd, { paddingRight: pageSide }]}>
               {!isRecording ? lengthPill : null}
             </View>
           )}

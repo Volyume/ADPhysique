@@ -46,6 +46,7 @@ import Button from '../Button';
 import Chip from '../Chip';
 import SectionHeader from './SectionHeader';
 import useTheme from '../../hooks/useTheme';
+import useStackAtLargeText from '../../hooks/useStackAtLargeText';
 import { spacing, type, colors, withAlpha, alpha } from '../../styles/theme';
 import { useBodySide } from '../Page';
 import {
@@ -54,6 +55,39 @@ import {
   COMMUNITY_STYLE_KEYS, COMMUNITY_GOALS,
   COMMUNITY_DISCIPLINE_KEYS, COMMUNITY_DISCIPLINE_LABELS,
 } from '../../lib/community';
+
+/**
+ * Usability round two (X10-008): a multi-pick row drawn as an even grid. Every chip has one width (a cell of the row's
+ * `perLine` share), a short last line leaves empty cells on its right, and the chips are 44 dp or more to touch. The
+ * tick is dropped on a seven-across row, where it would take the width the day's three letters need; the chip's fill
+ * and edge still show the pick.
+ */
+function EvenChips({ options, isOn, onToggle, perLine, label }) {
+  const rows = [];
+  for (let i = 0; i < options.length; i += perLine) rows.push(options.slice(i, i + perLine));
+  return (
+    <View style={styles.grid} accessibilityLabel={label}>
+      {rows.map((row) => (
+        <View key={row[0].key} style={styles.gridLine}>
+          {row.map((o) => (
+            <View key={o.key} style={styles.gridCell}>
+              <Chip
+                label={o.label}
+                selected={isOn(o.key)}
+                showTick={perLine < 5}
+                accessibilityRole="checkbox"
+                onPress={() => onToggle(o.key)}
+                style={styles.gridChip}
+                labelStyle={styles.gridLabel}
+              />
+            </View>
+          ))}
+          {Array.from({ length: perLine - row.length }, (_, k) => <View key={`pad-${k}`} style={styles.gridCell} />)}
+        </View>
+      ))}
+    </View>
+  );
+}
 
 /** Capitalised for a chip label; `TP_TIME_BANDS` reads as sentence
  * fragments ("evenings") for the training-profile preview line, which is
@@ -93,6 +127,7 @@ export default function PeopleFiltersSheet({
 }) {
   const side = useBodySide();
   const t = useTheme();
+  const large = useStackAtLargeText();
   const [draft, setDraft] = useState(() => draftFrom(value));
 
   // Re-seed from what is actually applied each time the sheet opens, so
@@ -179,27 +214,21 @@ export default function PeopleFiltersSheet({
       <View style={styles.section}>
         <SectionHeader flush title="When" />
         <Text style={[styles.hint, { ...t.type.caption, color: t.colors.textMuted }]}>Days</Text>
-        <View style={styles.chips} accessibilityLabel="Days">
-          {Object.entries(TP_DAYS).map(([key, label]) => (
-            <Chip
-              key={key}
-              label={label}
-              selected={draft.days.includes(key)}
-              onPress={() => set({ days: toggleMulti(draft.days, key) })}
-            />
-          ))}
-        </View>
+        <EvenChips
+          label="Days"
+          perLine={large ? 4 : 7}
+          options={Object.entries(TP_DAYS).map(([key, label]) => ({ key, label }))}
+          isOn={(key) => draft.days.includes(key)}
+          onToggle={(key) => set({ days: toggleMulti(draft.days, key) })}
+        />
         <Text style={[styles.hint, { ...t.type.caption, color: t.colors.textMuted }]}>Times</Text>
-        <View style={styles.chips} accessibilityLabel="Times">
-          {Object.keys(TP_TIME_BANDS).map((key) => (
-            <Chip
-              key={key}
-              label={TIME_BAND_CHIP_LABELS[key]}
-              selected={draft.time_bands.includes(key)}
-              onPress={() => set({ time_bands: toggleMulti(draft.time_bands, key) })}
-            />
-          ))}
-        </View>
+        <EvenChips
+          label="Times"
+          perLine={large ? 1 : 3}
+          options={Object.keys(TP_TIME_BANDS).map((key) => ({ key, label: TIME_BAND_CHIP_LABELS[key] }))}
+          isOn={(key) => draft.time_bands.includes(key)}
+          onToggle={(key) => set({ time_bands: toggleMulti(draft.time_bands, key) })}
+        />
       </View>
 
       <View style={styles.section}>
@@ -321,6 +350,11 @@ const styles = StyleSheet.create({
   section: { gap: spacing.xs2, marginBottom: spacing.lg },
   hint: { ...type.caption, color: colors.textMuted, marginTop: spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs2 },
+  grid: { gap: spacing.xs2 },
+  gridLine: { flexDirection: 'row', gap: spacing.xs2 },
+  gridCell: { flex: 1, minWidth: 0 },
+  gridChip: { alignSelf: 'stretch', maxWidth: undefined, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  gridLabel: { textAlign: 'center' },
   // D221 V3: a one-line row is 56 dp, the switch a 48 dp target.
   switchRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 56,

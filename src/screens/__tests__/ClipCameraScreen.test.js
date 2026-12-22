@@ -1574,19 +1574,28 @@ describe('a share screen that is gone (E9)', () => {
 // the shutter with equal outer margins; at large text they take a row of their own above the shutter, equal width, 16 dp margins.
 describe('R2-6: the Countdown and Length pills are equal', () => {
   const RN = require('react-native');
-  const withFontScale = (fontScale) => jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 360, height: 800, scale: 2, fontScale });
+  const withFontScale = (fontScale, width = 360) => jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width, height: 800, scale: 2, fontScale });
   afterEach(() => { jest.restoreAllMocks(); });
 
-  test('normal text: no row of their own; each pill stretches in its half with equal outer margins', async () => {
-    withFontScale(1);
+  // Re-pinned 2026-12-20: usability round one (X10-011 in round two): the outer margin is the screen gutter (24 at 412), not 8.
+  test('normal text at 412: no row of their own; each pill stretches in its half, its outer margin the 24 dp gutter', async () => {
+    withFontScale(1, 412);
     const tree = await mount();
     expect(hostById(tree, 'clip-camera-pills-row')).toBeUndefined();
     const left = hostById(tree, 'clip-camera-leadin');
     const right = hostById(tree, 'clip-camera-length');
     let l = left.parent; while (l && styleOf(l).paddingLeft == null) l = l.parent;
     let r = right.parent; while (r && styleOf(r).paddingRight == null) r = r.parent;
-    expect(styleOf(l)).toMatchObject({ alignItems: 'stretch', paddingLeft: 8, paddingRight: 4 });
-    expect(styleOf(r)).toMatchObject({ alignItems: 'stretch', paddingRight: 8, paddingLeft: 4 });
+    expect(styleOf(l)).toMatchObject({ alignItems: 'stretch', paddingLeft: 24, paddingRight: 4 });
+    expect(styleOf(r)).toMatchObject({ alignItems: 'stretch', paddingRight: 24, paddingLeft: 4 });
+  });
+
+  test('normal text at 360: the pills take a row of their own on the 16 dp gutter (half a row wrapped "Countdown 3 s")', async () => {
+    withFontScale(1, 360);
+    const tree = await mount();
+    const row = hostById(tree, 'clip-camera-pills-row');
+    expect(row).toBeDefined();
+    expect(styleOf(row)).toMatchObject({ flexDirection: 'row', paddingHorizontal: 16 });
   });
 
   test('large text: both pills share one row above the shutter, equal flex, 16 dp outer margins', async () => {

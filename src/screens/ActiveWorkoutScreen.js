@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SET_TYPE_OPTIONS } from '../lib/setTypes';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Keyboard, Platform, BackHandler, AppState, AccessibilityInfo, InputAccessoryView } from 'react-native';
+import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Keyboard, Platform, BackHandler, AppState, useWindowDimensions, AccessibilityInfo, InputAccessoryView } from 'react-native';
 import TextInput from '../components/TextInput';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -7100,6 +7100,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   while (nextExerciseIndex < workoutExercises.length && workoutExercises[nextExerciseIndex]?._timeCrunchSkipped) nextExerciseIndex += 1;
   const previousExerciseName = currentExerciseIndex > 0 ? (workoutExercises[currentExerciseIndex - 1]?.exercise?.name ?? 'the previous exercise') : null;
   const stackAdvance = useStackAtLargeText();
+  // Equal halves where the label "Previous exercise" holds one line in half the row (400 dp and up, the 412 class).
+  const equalAdvance = useWindowDimensions().width >= 400;
   // Swipe left / right on the exercise page = Next / Previous exercise. The SAME handlers the two buttons call
   // (handleNextExercise, handleJumpToExercise(index - 1)); nothing is blocked here that the buttons allow, except that
   // the swipe sleeps while a field, sheet, prompt or the rest view is open. On the last exercise there is no Next
@@ -7470,6 +7472,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     actions={[{
                       label: 'Got it',
                       accessibilityLabel: 'Dismiss note',
+                      // Not the same as the chip: the chip only folds the note away for now; this records it as shown,
+                      // so it does not come back next session. Drawn as the compact outlined button (an action in place).
+                      kind: 'action',
                       onPress: async () => {
                         try { await markNoteShown(note.id); } catch (_e) {}
                         setNextTimeNotes(prev => prev.filter(n => n.id !== note.id));
@@ -7744,7 +7749,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 overflow. It is left out on the first exercise, and Next is left out on the last. */}
             <View style={[styles.advanceRow, stackAdvance ? styles.advanceStacked : null]}>
               {previousExerciseName && !stackAdvance ? (
-                <View style={isLastExercise ? styles.advanceCell : styles.advancePrevious}>{previousButton}</View>
+                <View style={isLastExercise || equalAdvance ? styles.advanceCell : styles.advancePrevious}>{previousButton}</View>
               ) : null}
               {!isLastExercise ? (
                 <View style={stackAdvance ? null : styles.advanceCell}>
@@ -8050,7 +8055,8 @@ const styles = StyleSheet.create({
   advanceRow: { flexDirection: 'row', gap: spacing.sm },
   advanceStacked: { flexDirection: 'column' },
   advanceCell: { flex: 1, minWidth: 0 },
-  // LOC-1100 (R76): "Previous exercise" is a single line at 360; it keeps the width its label needs and Next takes the rest.
+  // LOC-1100 (R76): "Previous exercise" is a single line at 360; below the width where an equal half holds it, it keeps the
+  // width its label needs and Next takes the rest. From 400 dp up the two are equal halves (X10-014, usability round one).
   advancePrevious: { flexShrink: 0 },
   noteToggle: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center' },
   clusterInputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
