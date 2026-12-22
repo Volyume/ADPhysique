@@ -1,0 +1,3 @@
+import {start,V,link,out,sit2,foreG,DOWN,lerp,wbench,freeThigh,dhandle,band,vSit,redSide} from './_wL.js';
+const bn=wbench(),m0=band(),h=dhandle(m0),b=link(.1,m0),F=V(2.45,.1,4.6);link(.1,m0).set(F,V(.9,.1,4.6));link(.1,m0).set(V(.9,.1,4.6),V(.5,.1,5.6));redSide(1);
+start({primary:'forearms',secondary:[],follow:0,cam:[27,12,15],cam2:[33,10,-10],setup:{cam:[27,12,15]},fault:{red:['elbows','shoulders'],cam:[33,9,6]},rects:bn.rects,update(r,m){const e=m.bad,q=1-m.set;sit2({...vSit(q,e),thumb:{R:0},arm:(S,s)=>s>0?foreG(S,s,{w:lerp(...DOWN,r),dy:1.3*q+1.7*e,tilt:-24*e}):freeThigh(S,s)});b.set(h.set(out.L.G,out.L.k,F),F)}});

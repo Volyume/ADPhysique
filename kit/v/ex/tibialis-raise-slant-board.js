@@ -1,0 +1,7 @@
+import {start,pose,V,lerp,ss,heel,toes,rushP,bx,box,add,THREE,dark,rx,win,legMix,rot,Yx} from './_wK2.js';
+// heels on the high end, toes pointing down the slope: the shins start stretched. back rests on a wall
+const zw=-2.9,mt=new THREE.MeshStandardMaterial({color:'#6d6a62',roughness:.95}),w=add(box(7.4,17.2,.5,.06),mt,V(0,8.6,zw-.25));w.castShadow=false;
+const SL=17,HB=1.35,P0=V(0,HB,.75),pz=zw+1.14,L=4.1,g=new THREE.Shape();g.moveTo(0,0);g.lineTo(L,0);g.lineTo(L,.14);g.lineTo(0,.14+L*Math.tan(SL*Math.PI/180));g.closePath();
+const geo=new THREE.ExtrudeGeometry(g,{depth:4.6,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2}),wd=add(geo,dark);wd.rotation.y=-Math.PI/2;const ZB=P0.z-(.14+L*Math.tan(SL*Math.PI/180)-HB)/Math.tan(SL*Math.PI/180);wd.position.set(2.3,0,ZB);
+start({primary:'tibialis',secondary:[],cam:[28,5,21],cam2:[34,4,3],setup:{cam:[30,5,17]},fault:{red:['tibialis','ankles'],cam:[33,3,9],phase:rushP},rects:[[0,zw-.2,7.4,.6],[0,ZB+L/2,4.6,L]],update(r,m){toes(0);const q=1-m.set,a=lerp(-SL,13,r),T=s=>({...heel(V(1.05*s,P0.y,P0.z),a,s*3),pole:V(.1*s,0,1)}),A=T(1).A;
+ pose({pelvis:V(0,A.y+Math.sqrt(7.9**2-(A.z-pz)**2)-.02,pz),pitch:-1,spine:12*q,neck:4+9*q,head:5+6*q,clav:{e:-2,p:3},arm:(S,s)=>({G:V(S.x+.55*s,S.y-5.85,S.z+.55),k:V(-.1*s,0,1),pole:V(.4*s,0,-1),curl:.35}),leg:(h,s)=>{const t=T(s);if(q>0){const e=1-ss(.2,.9,m.set);return {...heel(V(1.05*s,P0.y,P0.z),lerp(a,4,e*(s>0?1:.6)),s*3),pole:t.pole}}return t}})}});

@@ -1,0 +1,9 @@
+import {start,V,lerp,ss,out,link,add,box,steel,chrome,dark,THREE,sit2,foreG,wbench,freeThigh,vSit,redSide,keepAmber,palmN} from './_wL.js';
+keepAmber({12:'1.'},1);redSide(1);
+// one handle lies in the palm, the fingers close the other one onto it. mistake: short quick squeezes that never close it
+const bn=wbench(),h=[link(.15,dark),link(.15,dark)],w=[link(.07,chrome),link(.07,chrome)],coil=[-.12,0,.12].map(()=>add(new THREE.TorusGeometry(.24,.06,12,32),chrome)),cap=[0,1].map(()=>add(new THREE.SphereGeometry(.15,16,12),dark));
+const ph=u=>{if(u<.50){const v=(u/.5*3)%1;return [.52*Math.sin(Math.PI*v)**2,ss(0,.06,u)*(1-ss(.44,.5,u)),1]}return [u<.74?ss(.52,.74,u):u<.82?1:1-ss(.82,.98,u),0,0]};
+start({primary:'forearms',secondary:[],follow:0,cam:[17,12,24],cam2:[31,12,-6],setup:{cam:[17,12,24]},fault:{red:['forearms'],dim:0,cam:[17,12,24],phase:ph},rects:bn.rects,update(r,m){const q=1-m.set;sit2({...vSit(q+.25),thumb:{R:0,L:.9},arm:(S,s)=>s>0?foreG(S,s,{g:62,tilt:36-8*q,dy:.1+.5*q,curl:lerp(.52,.94,r)}):freeThigh(S,s)});
+ const o=out.L,p=palmN('L'),A=o.G.clone().addScaledVector(p,-.10).addScaledVector(o.f,-.22),t=o.k,ap=A.clone().addScaledVector(t,1.55).addScaledVector(p,.12),e0=A.clone().addScaledVector(t,-.85),gap=lerp(.74,.31,r),d=o.f.clone().multiplyScalar(.62).addScaledVector(p,.78).normalize(),B=A.clone().addScaledVector(d,gap),e1=B.clone().addScaledVector(t,-.85).addScaledVector(d,lerp(.22,.0,r));
+ const a0=A.clone().addScaledVector(t,.72),a1=B.clone().addScaledVector(t,.72).addScaledVector(d,-lerp(.12,0,r));h[0].set(e0,a0);h[1].set(e1,a1);w[0].set(a0,ap);w[1].set(a1,ap.clone().addScaledVector(d,.1));cap[0].position.copy(e0);cap[1].position.copy(e1);
+ const n=t.clone().cross(d).normalize();coil.forEach((c,i)=>{c.position.copy(ap).addScaledVector(t,.18).addScaledVector(n,(i-1)*.12);c.quaternion.setFromUnitVectors(V(0,0,1),n)})}});

@@ -66,7 +66,7 @@ export function archer(r,d,{y=21.6,gx=4.9,m=M0,b=0,cx=1,mod,top=0}={}){const w=s
  return x}
 // hang with straight arms from a bar or rings at height y: a = arm angle (deg, + body behind the bar), pt pitch, sp spine. th/kn legs
 export function lever({y=21.6,gx=2.3,a=0,pt=0,sp=0,th=0,kn=0,pf=30,ab=0,neck=0,head=0,ce=14,cp=0,k,G,curl=1,L=LEN-.03,pole,leg}){const R=Math.sqrt(L*L-(gx-2.17)**2),T=V(0,y-R*Math.cos(a*D),-R*Math.sin(a*D));let H=T.clone().add(V(0,-5.4*Math.cos(pt*D),-5.4*Math.sin(pt*D)));const q=rot(X,pt+sp);
- const P={pitch:pt,spine:sp,neck,head,clav:{e:ce,p:cp},arm:(S,s)=>({G:G?G(s):V(gx*s,y,0),k:k?k(s):V(-s,0,0),curl,pole:(pole?V(pole[0]*s,pole[1],pole[2]):V(.8*s,0,-.6)).applyQuaternion(q)}),leg:leg||((h,s)=>{const o=legFK(V(0,0,0),s,th,kn,ab,pf),Q_=rot(X,pt);return {A:o.A.applyQuaternion(Q_).add(h),pole:o.pole.applyQuaternion(Q_),foot:Q_.clone().multiply(o.foot)}})};
+ const P={pitch:pt,spine:sp,neck,head,clav:{e:ce,p:cp},arm:(S,s)=>({G:G?G(s):V(gx*s,y,0),k:k?k(s):V(-s,0,0),curl,pole:(pole?V(pole[0]*s,pole[1],pole[2]):V(.8*s,0,-.6)).applyQuaternion(q)}),leg:leg||((h,s)=>{const o=legFK(V(0,0,0),s,th,kn,ab,pf),Q_=rot(X,pt);return {A:o.A.applyQuaternion(Q_).add(h),pole:(th>60?o.K.clone().normalize():o.pole).applyQuaternion(Q_),foot:Q_.clone().multiply(o.foot)}})};
  for(let i=0;i<4;i++){pose({...P,pelvis:H});const M=out.L.S.clone().add(out.R.S).multiplyScalar(.5);H=H.clone().add(T.clone().sub(M).setX(0))}pose({...P,pelvis:H});return H}
 // slow move into a hold, two small breaths, back
 export const holdPhase=(t1=1.35,t2=3.3)=>t=>t<.05||t>=4.68?0:t<t1?ss(.05,t1,t):t<t2?1-.012*(1-Math.cos((t-t1)/(t2-t1)*4*Math.PI)):1-ss(t2,4.68,t);
@@ -88,9 +88,9 @@ export function meadows(){const L=9.6,PV_=V(12.0,.75,2.6),bar=new THREE.Group();
  rod(V(-.6,0,0),V(-L+3.2,0,0),.15,chrome,bar);rod(V(-L+3.2,0,0),V(-L+2.95,0,0),.4,steel,bar);rod(V(-L+2.95,0,0),V(-L-.62,0,0),.25,chrome,bar);for(const [R,w,m] of [[1.35,.42,plate],[1.13,.47,dark],[.45,.5,plate]])for(const q of [0,.47,.94])disc(R,w,m,V(-L+2.6-q,0,0),bar);
  start({primary:'back',secondary:['biceps'],cam:[-20,17,-26],cam2:[17,9,-33],setup:{cam:[14,9,32]},fault:{red:['lower_back'],cam:[-13,15,-31]},rects:[[PV_.x,PV_.z,2.2,2.8]],update(r,m){const b=m.bad,q=1-m.set;
   const H=V(.05,7.3-1.0*q,-1.1),p=61+13*q-6*b,hj=H.clone().add(V(-.99,0,0)),K=hipIK(hj,V(-1.4,.71,2.2),V(-.1,0,1)),th=K.clone().sub(hj).normalize(),up=V(0,th.z,-th.y).normalize(),T0=K.clone().lerp(hj,.30).addScaledVector(up,.98);let k;
-  pose({pelvis:H,pitch:p,twist:4*r+40*b,neck:-10,head:-7,clav:{L:{e:0,p:lerp(6,-12,r)},R:{e:2,p:3}},
+  pose({pelvis:H,pitch:p,twist:4*r+30*b,neck:-10,head:-7,clav:{L:{e:0,p:lerp(6,-12,r)},R:{e:2,p:3}},
    arm:(S,s)=>{if(s<0)return rest(T0,-1,V(.1,th.y,th.z).normalize(),V(-1,.15,-.5));
-    const T=V(2.95,7.75,1.5),y0=S.y-5.6;let G=V(2.45,y0+0*b,S.z-.1).lerp(T,r);G.y+=1.3*b*r;G.z+=.25*4*r*(1-r);const d=G.clone().sub(PV_).normalize().multiplyScalar(L);G=PV_.clone().add(d);bar.quaternion.setFromUnitVectors(V(-1,0,0),d.clone().normalize());k=d.clone().normalize();return {G,k,pole:V(lerp(.4,1.0,r),lerp(.2,.75,r),-.75)}},
+    const T=V(2.95,7.75,1.5),y0=S.y-5.6+.55*b;let G=V(2.45,y0,S.z-.1-.3*b).lerp(T,r);G.y+=2.3*b*r;G.z+=.25*4*r*(1-r);const d=G.clone().sub(PV_).normalize().multiplyScalar(L);G=PV_.clone().add(d);bar.quaternion.setFromUnitVectors(V(-1,0,0),d.clone().normalize());k=d.clone().normalize();return {G,k,pole:V(lerp(.4,1.0,r),lerp(.2,.75,r),-.75)}},
    leg:(h,s)=>s<0?{A:V(-1.4,.71,2.2),pole:V(-.1,0,1),foot:rot(Y,-6)}:{A:V(1.35,.71,-2.5),pole:V(.2,0,1),foot:rot(Y,16)}})}})}
 // chin over the bar at height h (0..1), shifted x (-1..1) along it; the arm away from the shift straightens
 export function typew(h,x,m,{y=21.6,gx=4.9}={}){const b=m.bad,d=x<0?-1:1,w=Math.abs(x);const go=(r,X_,W)=>pu(r,{y,m,bot:.55,mod:(P,{g})=>{P.pelvis.x=X_;P.pelvis.y-=.35*W;P.roll=-X_*1.7;P.clav={L:{e:lerp(17,X_>=0?-3:lerp(-3,9,W),r),p:lerp(0,-6,r)},R:{e:lerp(17,X_<=0?-3:lerp(-3,9,W),r),p:lerp(0,-6,r)}}},

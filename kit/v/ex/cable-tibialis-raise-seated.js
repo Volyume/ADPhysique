@@ -1,0 +1,7 @@
+import {start,pose,V,lerp,ss,heel,toes,bx,steel,dark,rod,link,tower,pulley,win,legMix,rot,Yx,pad,onThigh} from './_wK2.js';
+import {bench} from '../kit.js';import {redSide} from './_c_squat_hinge.js';
+const top=4.7,bn=bench({y:top,z0:1.3,z1:-4.6}),HB=1.9,ZH=6.2,X=1.05,tw=tower({z:14.2,h:14,travel:2.0}),P=V(X,1.5,12.6);pulley(P,V(1,0,0));bx(.6,.6,1.7,steel,X,1.0,13.4);bx(3.9,.45,2.6,steel,0,.24,13.2);
+bx(2.2,.35,1.8,steel,X,.2,ZH-.1);bx(.8,HB-.7,.8,steel,X,(HB-.4)/2,ZH-.1);pad(2.0,.5,1.5,X,HB-.25,ZH-.1);const cb=link(.06,dark),s1=link(.10,dark),s2=link(.08,dark),s3=link(.08,dark),H=V(0,top+.85,0);redSide(1);
+start({primary:'tibialis',secondary:[],cam:[28,8,17],cam2:[-27,9,14],setup:{cam:[28,8,17]},fault:{red:['quads','hips'],cam:[33,6,8]},rects:[...bn.rects,...tw.rects,[X,ZH-.1,2.2,1.8],[0,13.2,3.9,2.6]],update(r,m){toes(0);const b=m.bad*r,q=1-m.set,a=lerp(12,54,r)-16*b,up=1.75*b,u=win(q,.05,.75),F=heel(V(X,HB+up,ZH+.55-.25*b),a,2);let ft;
+ pose({pelvis:H,pitch:4-3*q-6*b,spine:10*q+4*b,neck:8+8*q,head:8+5*q,clav:{e:-1,p:3},arm:(S,s)=>onThigh(H.y+.98,2.2,1.4)(S,s),leg:(h,s)=>s>0?(ft=legMix(u,1,{A:V(X+.05,HB+1.4,ZH-.9),pole:V(.1,1,.6),foot:rot(V(1,0,0),-10)},{...F,pole:V(.06,1,.4)},.5)):{A:V(-1.35,.71,2.9),pole:V(-.15,1,.7),foot:rot(Yx,-6)}});
+ const w=(x,y,z)=>V(x,y,z).applyQuaternion(ft.foot).add(ft.A),A=w(.58,-.10,1.0),B=w(-.58,-.10,1.0),T=P.clone().add(V(0,.4,-.1)),J=w(0,-.05,1.0);J.addScaledVector(T.clone().sub(J).normalize(),1.35);s1.set(A,B);s2.set(A,J);s3.set(B,J);cb.set(J,T);tw.set(r*.75)}});

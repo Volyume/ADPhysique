@@ -1,0 +1,16 @@
+import {start,pose,V,D,lerp,ss,bx,dark,THREE} from './_wK2.js';
+import {track,mix,flat,toe,seq,footShadows,LEN} from './_k_ballistic.js';
+import {liveFeet} from './_c_squat_hinge.js';
+const T=4.7,h=4.6,ZB=3.7,ZF=5.1,mt=new THREE.MeshStandardMaterial({color:'#6d6a62',roughness:.9});bx(5.4,h-.2,4.6,mt,0,(h-.2)/2,ZB+2.3);bx(5.5,.2,4.7,dark,0,h-.1,ZB+2.3);
+const G0={y:.71,z:0,h:0},UP={y:h+.71,z:ZF,h:0},AR=(a,e=.96,x=2.7,k=0)=>({aa:a,ae:e,ax:x}),F2=o=>({L:o,R:o}),ST={hy:8.5,hz:0,pt:1,sp:0,nk:0,...F2(G0),...AR(5)};
+const TOP={hy:h+8.5,hz:ZF,pt:1,nk:0,...F2(UP),...AR(5)};
+const A=[[0,ST],[.12,ST],[.42,{hy:7.0,hz:-1.15,pt:34,nk:-10,...F2(G0),...AR(-48)}],[.62,{hy:6.45,hz:-1.35,pt:42,nk:-14,...F2(G0),...AR(-58)}],[.86,{hy:9.65,hz:.85,pt:9,nk:-6,...F2({y:.71,z:0,h:38}),...AR(118,.9)}],
+ [.98,{hy:11.6,hz:1.35,pt:12,...F2({y:3.0,z:.55,h:30}),...AR(138,.9)}],[1.08,{hy:12.5,hz:1.95,pt:20,...F2({y:5.55,z:1.35,h:14}),...AR(120,.88)}],[1.2,{hy:12.4,hz:2.85,pt:28,nk:-10,...F2({y:h+1.45,z:3.7,h:4}),...AR(88,.86)}]];
+const DOWN=[[2.0,TOP],[2.3,TOP],[2.5,{hy:h+8.15,hz:4.75,pt:8,nk:4,L:UP,R:{y:h+1.05,z:3.9,h:10},...AR(10)}],[2.85,{hy:h+5.6,hz:3.35,pt:17,nk:6,L:UP,R:{y:3.3,z:1.62,h:16},...AR(22,.9,3.0)}],[3.15,{hy:8.45,hz:1.75,pt:13,nk:4,L:UP,R:{y:.75,z:.9,h:18},...AR(20,.92,3.0)}],[3.28,{hy:8.3,hz:1.45,L:{y:h+1.0,z:4.3,h:8},R:{y:.71,z:.9,h:4}}],[3.48,{hy:8.42,hz:1.0,pt:7,L:{y:h+.3,z:1.75,h:14},R:{y:.71,z:.9,h:0},...AR(10)}],[3.78,{hy:8.42,hz:.35,pt:3,L:{y:.71,z:0,h:8}}],[3.88,{L:{y:.71,z:0,h:0},R:{y:.71,z:.9,h:6}}],[4.05,{R:{y:1.05,z:.4,h:8}}],[4.22,{hy:8.48,hz:.05,R:{y:.71,z:0,h:0},pt:1}],[4.35,ST],[T,ST]];
+const LAND=[[1.32,{hy:h+6.75,hz:ZF-1.35,pt:31,nk:-12,...F2({y:h+.71,z:ZF,h:7}),...AR(62,.85)}],[1.48,{hy:h+6.1,hz:ZF-1.5,pt:35,nk:-12,...F2(UP),...AR(52,.84)}]];
+// mistake: legs already straight when the feet hit the box
+const STIFF=[[1.32,{hy:h+8.42,hz:ZF-.55,pt:16,nk:4,...F2(UP),...AR(48,.9)}],[1.48,{hy:h+8.38,hz:ZF-.45,pt:20,sp:12,nk:12,...F2(UP),...AR(34,.92)}]];
+const K0=track([...A,...LAND,...DOWN]),K1=track([...A.slice(0,-1),[1.2,{hy:h+8.7,hz:3.7,pt:12,nk:0,...F2({y:h+1.05,z:3.9,h:4}),...AR(80,.88)}],...STIFF,...DOWN]),FS=seq([[0,1.1,1.05,0,1],[1.1,1.48,.42,1,1],[1.48,1.5,1.25,1,1],[1.48,1.48,.7,1,0],[1.48,2.0,.55],[2.0,4.68,2.1]]);
+start({primary:'calves',secondary:['quads','glutes'],follow:0,phase:t=>t<=0||t>=T?0:t/T,samples:[0,.62,.86,1.08,1.4,2.1,2.85,3.3].map(t=>t/T),views:[0,.62/T,1.48/T],cam:[30,7,-8],cam2:[27,8,18],setup:{cam:[30,7,-8]},fault:{red:['knees','ankles'],cam:[33,6,3],phase:u=>{if(u>=.985)return [0,0,0];const [t,b]=FS(u/.985);return [t/T,b,1]}},rects:[[0,ZB+2.3,5.4,4.6]],update(r,m){const t=(r>=1?0:r)*T,q=1-m.set;let p=K0(t);if(m.bad>0)p=mix(p,K1(t),m.bad);
+ const f=(s,k)=>{let z=p[k+'.z'],y=p[k+'.y'];if(q>0){const w=s>0?ss(.1,.5,m.set):ss(.5,.9,m.set);z-=1.7*(1-w);y+=.4*Math.sin(Math.PI*w)}return toe(V(1.25*s,y,z),s,p[k+'.h'],7*s)},L=f(1,'L'),R=f(-1,'R');
+ pose({pelvis:V(0,p.hy-.1*q,p.hz-(q>0?1.7*(1-ss(.1,.9,m.set)):0)),pitch:p.pt,spine:(p.sp||0)+8*q,neck:(p.nk||0)+4*q,head:(p.nk||0)*.6,clav:{e:1},arm:(S,s)=>{const a=p.aa*D,e=LEN*p.ae,dx=p.ax-2.17,l=Math.sqrt(e*e-dx*dx);return {G:V(p.ax*s,S.y-l*Math.cos(a),S.z+l*Math.sin(a)),k:V(-.25*s,Math.sin(a),Math.cos(a)),pole:V(.35*s,-.35*Math.sin(a),-1),curl:.4}},leg:(H,s)=>({...(s>0?L:R),pole:V(.22*s,.1,1)})});footShadows()}});

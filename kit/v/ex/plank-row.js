@@ -12,5 +12,5 @@ const body=(l,q,w=0,tw=0)=>{const g0=l-q,o={toe,sh:SH,phi:62,sx:FX,neck:-12,head
  if(w>0||tw>0)for(let i=0;i<4;i++)for(const s of [1,-1]){const h=H.clone().add(V(.99*s*Math.cos(R),.99*s*Math.sin(R),0)),t=step(s).A,mx=DIM.LT+DIM.LS-.04,d2=mx*mx-(h.x-t.x)**2-(h.y-t.y)**2,z=t.z+Math.sqrt(Math.max(0,d2));if(h.z>z)H.z-=h.z-z}
  fist({pelvis:H,pitch:pt,roll:ro,neck:lerp(-12,-4,w),head:-8,clav:o.clav,arm:(S,s)=>{const a=A(S,s);if(tw&&(s>0?l:q)>0)a.G.y+=1.0*tw;return a},leg:(h,s)=>({...step(s),pole:V(.05*s,-1,0)})})};
 body(0,0);Z=out.L.S.z;
-start({primary:'abs',secondary:['back','biceps'],follow:0,cam:[27,8,17],cam2:[-26,14,-16],setup:{cam:[27,8,17]},fault:{red:['lower_back'],cam:[22,15,-22]},samples:[0,.5,1,-.5,-1],views:[0,1,-1],rects:[[FX,-7.35,.9,1],[-FX,-7.35,.9,1],[X,Z,1.3,2.8],[-X,Z,1.3,2.8]],
+start({primary:'abs',secondary:['back','biceps'],follow:0,cam:[27,8,17],cam2:[-29,14,2],setup:{cam:[27,8,17]},fault:{red:['lower_back'],cam:[31,15,-3]},samples:[0,.5,1,-.5,-1],views:[0,1,-1],rects:[[FX,-7.35,.9,1],[-FX,-7.35,.9,1],[X,Z,1.3,2.8],[-X,Z,1.3,2.8]],
  phase:t=>t>=4.7?0:rep(t,.1,.85,.25,1.1)-rep(t,2.4,.85,.25,1.1),update(r,m){body(Math.max(0,r),Math.max(0,-r),1-m.set,m.bad);['L','R'].forEach((k,i)=>along(db[i],out[k].G,out[k].k))}});

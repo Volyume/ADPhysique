@@ -48,7 +48,7 @@ export const ballArm=(C,R,{ex=X,back=.3,pole=[.9,-1,-.2],R0=null}={})=>(S,s)=>{c
 // ---- sitting on the floor, leaning back, turning side to side. C0 = load in front of the chest, C1 = touching the floor on the left
 export function twistSit({C0=[0,3.9,.2],C1=[3.3,.5,-1.6],lift=1,lean=42,arm,place,stiff=0,tw=62,rush=0,...e}){const HY=.98;
  start({primary:'abs',secondary:[],follow:0,cam:[17,8,31],cam2:[-27,9,18],setup:{cam:[17,8,31]},...WAVE,...e,fault:{red:['shoulders'],cam:[8,10,33],phase:rush?waveRush:waveFault,...e.fault},rects:[[0,-.4,3.4,2.8]],update(r,m){const b=m.bad,q=1-m.set,a=Math.abs(r),g=Math.sign(r)||1,k=1-.9*stiff*b,wide=rush?1+.12*b:1;
-  const t=r*tw*k*wide,p=-lean*(1-.55*q)-2*a*k-5*rush*b,dn=stiff?1-.36*b:1;
+  const t=r*tw*k*wide,p=-lean*(1-.55*q)-2*a*k-5*rush*b,dn=stiff?1-.48*b:1;
   const az=r*(1-.25*stiff*b),e1=ss(0,1,a),c0=V(...C0),c1=V(C1[0]*g,C1[1],C1[2]);const w=a*dn,C=c0.clone().lerp(c1,w);C.x+=g*.75*Math.sin(Math.PI*w);C.z+=1.1*Math.sin(Math.PI*w);if(q)C.add(V(0,.35*q,.9*q));
   pose({pelvis:V(0,HY+.02,-.2),pitch:p,yaw:r*7*k,twist:t,side:-r*13*k,spine:lerp(14,20,a)+6*q,neck:lerp(6,2,a),head:4,clav:{e:lerp(0,-4,a),p:lerp(9,16,a)},arm:arm(C,r,b),
    leg:(H,s)=>{const F={A:V(1.15*s,.71,4.4),pole:V(.10*s,1,.3),foot:rot(Y,5*s)};if(!lift)return F;const up=ss(s>0?0:.35,s>0?.65:1,1-q),yy=rot(Y,-r*7),T={A:V(.95*s,2.7+.1*a,4.75).applyQuaternion(yy),pole:V(.08*s,1,.1),foot:rot(Y,3*s).multiply(rot(X,-12))};return up>=1?T:{A:F.A.lerp(T.A,up),pole:F.pole.lerp(T.pole,up),foot:F.foot.slerp(T.foot,up)}}});

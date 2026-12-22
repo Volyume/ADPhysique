@@ -1,7 +1,7 @@
 import {body,track,mix,flat,go,twice,faultSeq,ST,FREE,out,V,D,lerp,clamp} from './_wG2.js';
 import {kbell,setupMix} from './_k_ballistic.js';
 const kbl=kbell({r:1.02,hw:.86}),h=kbl.h,G={k:[-1,0,0],c:1,phi:0};
-const F={sh:21,th:76,pt:41,heel:0,LR:{a:-4,e:.985,x:.43,...G,p:[.8,0,-1],fl:1,w:[.43,h,1.15],ce:-2}};
+const F={sh:22,th:87,pt:51,heel:0,LR:{a:-4,e:.985,x:.43,...G,p:[.8,0,-1],fl:1,w:[.43,h,1.15],ce:-2}};
 const top={a:70,e:.36,x:.43,...G,p:[1,.62,-.15],ce:9,fl:0};
 const rep=t=>[[t,F],[t+.12,F],[t+.30,{LR:{fl:0}}],[t+.68,{sh:6,th:24,pt:16,heel:0,LR:{a:7,e:.985,x:.43,p:[.8,0,-1],ce:-2,fl:0}}],[t+.86,{sh:0,th:0,pt:-2,heel:5,LR:{a:20,e:.80,x:.43,p:[1,.3,-.6],ce:5}}],[t+1.05,{sh:0,th:0,pt:-1,heel:0,LR:top}],[t+1.22,{sh:0,th:0,pt:-1,LR:top}],[t+1.52,{sh:1,th:3,pt:3,LR:{a:21,e:.82,x:.43,p:[1,.2,-.7],ce:2}}],[t+1.72,{sh:6,th:22,pt:15,LR:{a:8,e:.985,x:.43,p:[.8,0,-1],ce:-2,fl:0}}],[t+2.0,{LR:{fl:.35}}],[t+2.22,F]];
 const K=[...rep(.02),...rep(2.42),[4.7,F]],W={...G,x:.43,p:[.8,0,-1],e:.985,fl:0,ce:0},KB=[[0,F],[.14,F],[.32,{LR:{fl:0}}],[.68,{sh:5,th:20,pt:14,LR:{...W,a:34}}],[.9,{sh:0,th:0,pt:-7,LR:{...W,a:62}}],[1.07,{sh:0,th:0,pt:-9,sp:-5,LR:{...W,a:76}}],[1.24,{sh:0,th:0,pt:-9,sp:-5,LR:{...W,a:76}}],[1.6,{sh:3,th:12,pt:8,sp:0,LR:{...W,a:36}}],[1.9,{LR:{fl:0}}],[2.24,F],[4.7,F]];

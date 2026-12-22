@@ -2,7 +2,7 @@
 import {pose,V,Q,D,lerp,ss,clamp,rot,out,DIM,THREE,scene,B,bi,keys,toe,X,Y,LEN,flat,headTurn,blobs,go,faultSeq} from './_k_ballistic.js';
 import {sandbag,chestF,thumb} from './_wD3.js';
 const bag=sandbag({r:1.0,l:4.3});
-const bc=(b,q)=>V(lerp(.75,1.0,b),4.95-.7*b,2.2+1.35*b);
+const bc=(b,q)=>V(lerp(.75,1.0,b),4.6-.6*b,2.2+1.35*b);
 const hug=(s,b,q)=>{const c=chestF(),C=bc(b,q),f=c.d(-.93*s,-.10,.30).normalize(),pm=c.d(-.30*s,0,-1);pm.addScaledVector(f,-pm.dot(f)).normalize();return {G:c.p(s>0?C.x-.1:C.x-.75,C.y+(s>0?.45:-.75),C.z+1.12),f,k:thumb(f,pm,s),pole:c.d(1*s,-.6,-.1),curl:.3}};
 const put=(b,q)=>{const c=chestF();bag.position.copy(c.p(...bc(b,q).toArray()));bag.quaternion.copy(c.R).multiply(rot(V(0,0,1),84+14*b))};
 const HP=V(-5.0,.12,-1.65),HF=V(-.53,0,.85).normalize();
@@ -19,7 +19,7 @@ let gt=null;
 const trackS=()=>{const ch={};const put=(t,o)=>{const f=flat(o);for(const c in f)(ch[c]??=[]).push([t,f[c]])};[...GU.map((o,i)=>[i,o]),...MIDS].sort((a,b)=>a[0]-b[0]).forEach(([t,o])=>put(t,o));return s=>{const p={};for(const c in ch)p[c]=keys(clamp(s,0,6),ch[c]);return p}};
 export function bagUp(place,s,{q=0,bad:bd=0}={}){gt??=trackS();const p=gt(s),v=n=>V(p[n+0],p[n+1],p[n+2]),u=v('u').normalize(),l=v('l');l.addScaledVector(u,-l.dot(u)).normalize();const f=l.clone().cross(u),E=new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(l,u,f),'YZX');
  const LA=V(1.4,.71,3.2),H=v('H');
- pose({pelvis:H,yaw:E.y/D,roll:E.z/D,pitch:E.x/D,spine:p.sp,side:p.sd,twist:p.tw,neck:p.nk+(p.rest||0),head:p.hd,clav:{L:{e:6,p:0},R:{e:p.hy,p:0}},
+ pose({pelvis:H,yaw:E.y/D,roll:E.z/D,pitch:E.x/D,spine:p.sp,side:p.sd,twist:p.tw,neck:p.nk*.25,head:p.hd*.25,clav:{L:{e:6,p:0},R:{e:p.hy,p:0}},
   arm:(S,sd)=>{if(sd>0)return hug(1,bd,q);const P=HP.clone(),fr=S.clone().add(v('ha')),w=clamp(p.hw),G=fr.lerp(P,w),d=G.clone().sub(S),L=d.length(),mx=LEN+.3*w*w*w;if(L>mx)G.copy(S).addScaledVector(d,mx/L);
    const free=V(-.05,-1,.1),f=w>.02?free.lerp(HF,ss(0,.8,w)).normalize():null,pole=v('hp').normalize();
    // the elbow may rest on the floor, never sink into it

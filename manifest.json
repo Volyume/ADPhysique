@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 131,
+ "count": 143,
  "exercises": {
   "abduction-machine": {
    "kind": "video",
@@ -108,6 +108,15 @@
    "seconds": 20.47,
    "review": null
   },
+  "band-standing-hip-adduction": {
+   "kind": "video",
+   "dark": "v2/band-standing-hip-adduction-dark.mp4",
+   "light": "v2/band-standing-hip-adduction-light.mp4",
+   "audio": "v2/band-standing-hip-adduction.m4a",
+   "cues": "v2/band-standing-hip-adduction.json",
+   "seconds": 20.83,
+   "review": "The leg stops at the midline and does not cross over."
+  },
   "band-tricep-kickback": {
    "kind": "video",
    "dark": "v2/band-tricep-kickback-dark.mp4",
@@ -116,6 +125,15 @@
    "cues": "v2/band-tricep-kickback.json",
    "seconds": 20.87,
    "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
+  },
+  "band-wrist-curl": {
+   "kind": "video",
+   "dark": "v2/band-wrist-curl-dark.mp4",
+   "light": "v2/band-wrist-curl-light.mp4",
+   "audio": "v2/band-wrist-curl.m4a",
+   "cues": "v2/band-wrist-curl.json",
+   "seconds": 20.27,
+   "review": null
   },
   "barbell-back-squat": {
    "kind": "video",
@@ -196,6 +214,15 @@
    "audio": "v2/barbell-shrug.m4a",
    "cues": "v2/barbell-shrug.json",
    "seconds": 18.07,
+   "review": null
+  },
+  "barbell-wrist-curl": {
+   "kind": "video",
+   "dark": "v2/barbell-wrist-curl-dark.mp4",
+   "light": "v2/barbell-wrist-curl-light.mp4",
+   "audio": "v2/barbell-wrist-curl.m4a",
+   "cues": "v2/barbell-wrist-curl.json",
+   "seconds": 22.8,
    "review": null
   },
   "bench-dip": {
@@ -331,6 +358,15 @@
    "audio": "v2/cable-straight-arm-pulldown.m4a",
    "cues": "v2/cable-straight-arm-pulldown.json",
    "seconds": 20.67,
+   "review": null
+  },
+  "cable-wrist-curl": {
+   "kind": "video",
+   "dark": "v2/cable-wrist-curl-dark.mp4",
+   "light": "v2/cable-wrist-curl-light.mp4",
+   "audio": "v2/cable-wrist-curl.m4a",
+   "cues": "v2/cable-wrist-curl.json",
+   "seconds": 20.83,
    "review": null
   },
   "chest-supported-row-barbell": {
@@ -559,12 +595,21 @@
    "review": null
   },
   "dumbbell-tibialis-raise-seated": {
-   "kind": "loop",
-   "dark": "v1/dumbbell-tibialis-raise-seated-dark.mp4",
-   "light": "v1/dumbbell-tibialis-raise-seated-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/dumbbell-tibialis-raise-seated-dark.mp4",
+   "light": "v2/dumbbell-tibialis-raise-seated-light.mp4",
+   "audio": "v2/dumbbell-tibialis-raise-seated.m4a",
+   "cues": "v2/dumbbell-tibialis-raise-seated.json",
+   "seconds": 19.77,
+   "review": null
+  },
+  "dumbbell-wrist-curl": {
+   "kind": "video",
+   "dark": "v2/dumbbell-wrist-curl-dark.mp4",
+   "light": "v2/dumbbell-wrist-curl-light.mp4",
+   "audio": "v2/dumbbell-wrist-curl.m4a",
+   "cues": "v2/dumbbell-wrist-curl.json",
+   "seconds": 21.7,
    "review": null
   },
   "ez-bar-preacher-curl": {
@@ -855,6 +900,33 @@
    "seconds": 19.5,
    "review": "Generic standing plate-loaded machine. Confirm it is the style you mean."
   },
+  "neck-curl": {
+   "kind": "video",
+   "dark": "v2/neck-curl-dark.mp4",
+   "light": "v2/neck-curl-light.mp4",
+   "audio": "v2/neck-curl.m4a",
+   "cues": "v2/neck-curl.json",
+   "seconds": 22.2,
+   "review": null
+  },
+  "neck-extension-machine": {
+   "kind": "video",
+   "dark": "v2/neck-extension-machine-dark.mp4",
+   "light": "v2/neck-extension-machine-light.mp4",
+   "audio": "v2/neck-extension-machine.m4a",
+   "cues": "v2/neck-extension-machine.json",
+   "seconds": 20.23,
+   "review": null
+  },
+  "neck-flexion-machine": {
+   "kind": "video",
+   "dark": "v2/neck-flexion-machine-dark.mp4",
+   "light": "v2/neck-flexion-machine-light.mp4",
+   "audio": "v2/neck-flexion-machine.m4a",
+   "cues": "v2/neck-flexion-machine.json",
+   "seconds": 19.97,
+   "review": null
+  },
   "pec-deck-machine-fly": {
    "kind": "video",
    "dark": "v2/pec-deck-machine-fly-dark.mp4",
@@ -881,6 +953,15 @@
    "cues": null,
    "seconds": 5.2,
    "review": "Copy describes a two-handed raise in front, which works the front delts more than the side delts it is filed under. Check the copy or the muscle."
+  },
+  "plate-neck-curl": {
+   "kind": "video",
+   "dark": "v2/plate-neck-curl-dark.mp4",
+   "light": "v2/plate-neck-curl-light.mp4",
+   "audio": "v2/plate-neck-curl.m4a",
+   "cues": "v2/plate-neck-curl.json",
+   "seconds": 20.73,
+   "review": null
   },
   "preacher-curl-barbell": {
    "kind": "video",
@@ -1000,21 +1081,21 @@
    "review": null
   },
   "seated-calf-raise-barbell": {
-   "kind": "loop",
-   "dark": "v1/seated-calf-raise-barbell-dark.mp4",
-   "light": "v1/seated-calf-raise-barbell-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/seated-calf-raise-barbell-dark.mp4",
+   "light": "v2/seated-calf-raise-barbell-light.mp4",
+   "audio": "v2/seated-calf-raise-barbell.m4a",
+   "cues": "v2/seated-calf-raise-barbell.json",
+   "seconds": 20.07,
    "review": null
   },
   "seated-dumbbell-calf-raise": {
-   "kind": "loop",
-   "dark": "v1/seated-dumbbell-calf-raise-dark.mp4",
-   "light": "v1/seated-dumbbell-calf-raise-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/seated-dumbbell-calf-raise-dark.mp4",
+   "light": "v2/seated-dumbbell-calf-raise-light.mp4",
+   "audio": "v2/seated-dumbbell-calf-raise.m4a",
+   "cues": "v2/seated-dumbbell-calf-raise.json",
+   "seconds": 19.5,
    "review": null
   },
   "seated-lateral-raise": {
@@ -1042,6 +1123,15 @@
    "audio": "v2/seated-machine-calf-raise.m4a",
    "cues": "v2/seated-machine-calf-raise.json",
    "seconds": 21.0,
+   "review": null
+  },
+  "seated-tibialis-raise": {
+   "kind": "video",
+   "dark": "v2/seated-tibialis-raise-dark.mp4",
+   "light": "v2/seated-tibialis-raise-light.mp4",
+   "audio": "v2/seated-tibialis-raise.m4a",
+   "cues": "v2/seated-tibialis-raise.json",
+   "seconds": 20.4,
    "review": null
   },
   "single-leg-glute-bridge": {
@@ -1090,12 +1180,12 @@
    "review": null
   },
   "standing-calf-raise-barbell": {
-   "kind": "loop",
-   "dark": "v1/standing-calf-raise-barbell-dark.mp4",
-   "light": "v1/standing-calf-raise-barbell-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/standing-calf-raise-barbell-dark.mp4",
+   "light": "v2/standing-calf-raise-barbell-light.mp4",
+   "audio": "v2/standing-calf-raise-barbell.m4a",
+   "cues": "v2/standing-calf-raise-barbell.json",
+   "seconds": 19.47,
    "review": null
   },
   "standing-calf-raise-machine": {
@@ -1117,12 +1207,12 @@
    "review": null
   },
   "stiff-leg-deadlift-dumbbell": {
-   "kind": "loop",
-   "dark": "v1/stiff-leg-deadlift-dumbbell-dark.mp4",
-   "light": "v1/stiff-leg-deadlift-dumbbell-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/stiff-leg-deadlift-dumbbell-dark.mp4",
+   "light": "v2/stiff-leg-deadlift-dumbbell-light.mp4",
+   "audio": "v2/stiff-leg-deadlift-dumbbell.m4a",
+   "cues": "v2/stiff-leg-deadlift-dumbbell.json",
+   "seconds": 22.67,
    "review": null
   },
   "straight-arm-dumbbell-pullover": {
@@ -1187,6 +1277,24 @@
    "cues": "v2/walking-lunge.json",
    "seconds": 19.67,
    "review": "Shown as one step out and back so it can loop in place."
+  },
+  "weighted-dumbbell-crunch": {
+   "kind": "video",
+   "dark": "v2/weighted-dumbbell-crunch-dark.mp4",
+   "light": "v2/weighted-dumbbell-crunch-light.mp4",
+   "audio": "v2/weighted-dumbbell-crunch.m4a",
+   "cues": "v2/weighted-dumbbell-crunch.json",
+   "seconds": 19.67,
+   "review": null
+  },
+  "weighted-sit-up": {
+   "kind": "video",
+   "dark": "v2/weighted-sit-up-dark.mp4",
+   "light": "v2/weighted-sit-up-light.mp4",
+   "audio": "v2/weighted-sit-up.m4a",
+   "cues": "v2/weighted-sit-up.json",
+   "seconds": 21.23,
+   "review": null
   }
  }
 }
