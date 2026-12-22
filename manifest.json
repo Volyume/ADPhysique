@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 107,
+ "count": 116,
  "exercises": {
   "abduction-machine": {
    "kind": "video",
@@ -27,6 +27,15 @@
    "seconds": 5.2,
    "review": null
   },
+  "band-hammer-curl": {
+   "kind": "video",
+   "dark": "v2/band-hammer-curl-dark.mp4",
+   "light": "v2/band-hammer-curl-light.mp4",
+   "audio": "v2/band-hammer-curl.m4a",
+   "cues": "v2/band-hammer-curl.json",
+   "seconds": 20.4,
+   "review": null
+  },
   "band-lateral-raise": {
    "kind": "loop",
    "dark": "v1/band-lateral-raise-dark.mp4",
@@ -37,21 +46,21 @@
    "review": null
   },
   "band-pull-apart": {
-   "kind": "loop",
-   "dark": "v1/band-pull-apart-dark.mp4",
-   "light": "v1/band-pull-apart-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/band-pull-apart-dark.mp4",
+   "light": "v2/band-pull-apart-light.mp4",
+   "audio": "v2/band-pull-apart.m4a",
+   "cues": "v2/band-pull-apart.json",
+   "seconds": 19.23,
    "review": null
   },
   "band-rear-delt-fly": {
-   "kind": "loop",
-   "dark": "v1/band-rear-delt-fly-dark.mp4",
-   "light": "v1/band-rear-delt-fly-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/band-rear-delt-fly-dark.mp4",
+   "light": "v2/band-rear-delt-fly-light.mp4",
+   "audio": "v2/band-rear-delt-fly.m4a",
+   "cues": "v2/band-rear-delt-fly.json",
+   "seconds": 20.37,
    "review": null
   },
   "band-romanian-deadlift-bilateral": {
@@ -81,6 +90,24 @@
    "seconds": 5.2,
    "review": null
   },
+  "band-standing-curl-single-arm": {
+   "kind": "video",
+   "dark": "v2/band-standing-curl-single-arm-dark.mp4",
+   "light": "v2/band-standing-curl-single-arm-light.mp4",
+   "audio": "v2/band-standing-curl-single-arm.m4a",
+   "cues": "v2/band-standing-curl-single-arm.json",
+   "seconds": 20.07,
+   "review": null
+  },
+  "band-standing-hip-abduction": {
+   "kind": "video",
+   "dark": "v2/band-standing-hip-abduction-dark.mp4",
+   "light": "v2/band-standing-hip-abduction-light.mp4",
+   "audio": "v2/band-standing-hip-abduction.m4a",
+   "cues": "v2/band-standing-hip-abduction.json",
+   "seconds": 20.47,
+   "review": null
+  },
   "barbell-back-squat": {
    "kind": "video",
    "dark": "v2/barbell-back-squat-dark.mp4",
@@ -97,6 +124,15 @@
    "audio": "v2/barbell-bench-press.m4a",
    "cues": "v2/barbell-bench-press.json",
    "seconds": 19.57,
+   "review": null
+  },
+  "barbell-curl": {
+   "kind": "video",
+   "dark": "v2/barbell-curl-dark.mp4",
+   "light": "v2/barbell-curl-light.mp4",
+   "audio": "v2/barbell-curl.m4a",
+   "cues": "v2/barbell-curl.json",
+   "seconds": 19.6,
    "review": null
   },
   "barbell-hip-thrust": {
@@ -136,12 +172,12 @@
    "review": null
   },
   "barbell-shrug": {
-   "kind": "loop",
-   "dark": "v1/barbell-shrug-dark.mp4",
-   "light": "v1/barbell-shrug-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/barbell-shrug-dark.mp4",
+   "light": "v2/barbell-shrug-light.mp4",
+   "audio": "v2/barbell-shrug.m4a",
+   "cues": "v2/barbell-shrug.json",
+   "seconds": 18.07,
    "review": null
   },
   "bench-dip": {
@@ -154,12 +190,12 @@
    "review": null
   },
   "bodyweight-reverse-lunge": {
-   "kind": "loop",
-   "dark": "v1/bodyweight-reverse-lunge-dark.mp4",
-   "light": "v1/bodyweight-reverse-lunge-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/bodyweight-reverse-lunge-dark.mp4",
+   "light": "v2/bodyweight-reverse-lunge-light.mp4",
+   "audio": "v2/bodyweight-reverse-lunge.m4a",
+   "cues": "v2/bodyweight-reverse-lunge.json",
+   "seconds": 19.77,
    "review": null
   },
   "bodyweight-split-squat": {
@@ -172,12 +208,12 @@
    "review": null
   },
   "bodyweight-walking-lunge": {
-   "kind": "loop",
-   "dark": "v1/bodyweight-walking-lunge-dark.mp4",
-   "light": "v1/bodyweight-walking-lunge-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/bodyweight-walking-lunge-dark.mp4",
+   "light": "v2/bodyweight-walking-lunge-light.mp4",
+   "audio": "v2/bodyweight-walking-lunge.m4a",
+   "cues": "v2/bodyweight-walking-lunge.json",
+   "seconds": 21.97,
    "review": "Shown as one step out and back so it can loop in place."
   },
   "bulgarian-split-squat": {
@@ -190,12 +226,12 @@
    "review": null
   },
   "cable-crossover-high-to-low": {
-   "kind": "loop",
-   "dark": "v1/cable-crossover-high-to-low-dark.mp4",
-   "light": "v1/cable-crossover-high-to-low-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/cable-crossover-high-to-low-dark.mp4",
+   "light": "v2/cable-crossover-high-to-low-light.mp4",
+   "audio": "v2/cable-crossover-high-to-low.m4a",
+   "cues": "v2/cable-crossover-high-to-low.json",
+   "seconds": 19.1,
    "review": null
   },
   "cable-crunch": {
@@ -205,6 +241,24 @@
    "audio": "v2/cable-crunch.m4a",
    "cues": "v2/cable-crunch.json",
    "seconds": 19.0,
+   "review": null
+  },
+  "cable-curl": {
+   "kind": "video",
+   "dark": "v2/cable-curl-dark.mp4",
+   "light": "v2/cable-curl-light.mp4",
+   "audio": "v2/cable-curl.m4a",
+   "cues": "v2/cable-curl.json",
+   "seconds": 21.37,
+   "review": null
+  },
+  "cable-hip-abduction": {
+   "kind": "video",
+   "dark": "v2/cable-hip-abduction-dark.mp4",
+   "light": "v2/cable-hip-abduction-light.mp4",
+   "audio": "v2/cable-hip-abduction.m4a",
+   "cues": "v2/cable-hip-abduction.json",
+   "seconds": 21.8,
    "review": null
   },
   "cable-kickback": {
@@ -217,12 +271,12 @@
    "review": null
   },
   "cable-lat-pullover": {
-   "kind": "loop",
-   "dark": "v1/cable-lat-pullover-dark.mp4",
-   "light": "v1/cable-lat-pullover-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/cable-lat-pullover-dark.mp4",
+   "light": "v2/cable-lat-pullover-light.mp4",
+   "audio": "v2/cable-lat-pullover.m4a",
+   "cues": "v2/cable-lat-pullover.json",
+   "seconds": 20.63,
    "review": null
   },
   "cable-lateral-raise": {
@@ -289,12 +343,12 @@
    "review": null
   },
   "chin-up": {
-   "kind": "loop",
-   "dark": "v1/chin-up-dark.mp4",
-   "light": "v1/chin-up-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/chin-up-dark.mp4",
+   "light": "v2/chin-up-light.mp4",
+   "audio": "v2/chin-up.m4a",
+   "cues": "v2/chin-up.json",
+   "seconds": 21.1,
    "review": null
   },
   "close-grip-bench-press": {
@@ -352,12 +406,12 @@
    "review": null
   },
   "dumbbell-calf-raise-standing": {
-   "kind": "loop",
-   "dark": "v1/dumbbell-calf-raise-standing-dark.mp4",
-   "light": "v1/dumbbell-calf-raise-standing-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/dumbbell-calf-raise-standing-dark.mp4",
+   "light": "v2/dumbbell-calf-raise-standing-light.mp4",
+   "audio": "v2/dumbbell-calf-raise-standing.m4a",
+   "cues": "v2/dumbbell-calf-raise-standing.json",
+   "seconds": 19.67,
    "review": null
   },
   "dumbbell-curl": {
@@ -370,12 +424,12 @@
    "review": null
   },
   "dumbbell-fly": {
-   "kind": "loop",
-   "dark": "v1/dumbbell-fly-dark.mp4",
-   "light": "v1/dumbbell-fly-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/dumbbell-fly-dark.mp4",
+   "light": "v2/dumbbell-fly-light.mp4",
+   "audio": "v2/dumbbell-fly.m4a",
+   "cues": "v2/dumbbell-fly.json",
+   "seconds": 20.33,
    "review": null
   },
   "dumbbell-hip-thrust": {
@@ -433,12 +487,12 @@
    "review": null
   },
   "dumbbell-shrug": {
-   "kind": "loop",
-   "dark": "v1/dumbbell-shrug-dark.mp4",
-   "light": "v1/dumbbell-shrug-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/dumbbell-shrug-dark.mp4",
+   "light": "v2/dumbbell-shrug-light.mp4",
+   "audio": "v2/dumbbell-shrug.m4a",
+   "cues": "v2/dumbbell-shrug.json",
+   "seconds": 18.07,
    "review": null
   },
   "dumbbell-tibialis-raise-seated": {
@@ -513,6 +567,15 @@
    "seconds": 20.27,
    "review": null
   },
+  "hanging-leg-raise": {
+   "kind": "video",
+   "dark": "v2/hanging-leg-raise-dark.mp4",
+   "light": "v2/hanging-leg-raise-light.mp4",
+   "audio": "v2/hanging-leg-raise.m4a",
+   "cues": "v2/hanging-leg-raise.json",
+   "seconds": 20.77,
+   "review": null
+  },
   "hip-adduction-machine": {
    "kind": "video",
    "dark": "v2/hip-adduction-machine-dark.mp4",
@@ -532,12 +595,12 @@
    "review": null
   },
   "incline-dumbbell-fly": {
-   "kind": "loop",
-   "dark": "v1/incline-dumbbell-fly-dark.mp4",
-   "light": "v1/incline-dumbbell-fly-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/incline-dumbbell-fly-dark.mp4",
+   "light": "v2/incline-dumbbell-fly-light.mp4",
+   "audio": "v2/incline-dumbbell-fly.m4a",
+   "cues": "v2/incline-dumbbell-fly.json",
+   "seconds": 19.93,
    "review": null
   },
   "incline-dumbbell-press": {
@@ -729,6 +792,15 @@
    "seconds": 5.2,
    "review": "Copy describes a two-handed raise in front, which works the front delts more than the side delts it is filed under. Check the copy or the muscle."
   },
+  "preacher-curl-dumbbell": {
+   "kind": "video",
+   "dark": "v2/preacher-curl-dumbbell-dark.mp4",
+   "light": "v2/preacher-curl-dumbbell-light.mp4",
+   "audio": "v2/preacher-curl-dumbbell.m4a",
+   "cues": "v2/preacher-curl-dumbbell.json",
+   "seconds": 19.93,
+   "review": null
+  },
   "prone-reverse-fly": {
    "kind": "loop",
    "dark": "v1/prone-reverse-fly-dark.mp4",
@@ -883,12 +955,12 @@
    "review": null
   },
   "split-squat": {
-   "kind": "loop",
-   "dark": "v1/split-squat-dark.mp4",
-   "light": "v1/split-squat-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/split-squat-dark.mp4",
+   "light": "v2/split-squat-light.mp4",
+   "audio": "v2/split-squat.m4a",
+   "cues": "v2/split-squat.json",
+   "seconds": 22.43,
    "review": null
   },
   "standing-calf-raise-barbell": {
@@ -937,12 +1009,21 @@
    "review": null
   },
   "tricep-dip-parallel-bars": {
-   "kind": "loop",
-   "dark": "v1/tricep-dip-parallel-bars-dark.mp4",
-   "light": "v1/tricep-dip-parallel-bars-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/tricep-dip-parallel-bars-dark.mp4",
+   "light": "v2/tricep-dip-parallel-bars-light.mp4",
+   "audio": "v2/tricep-dip-parallel-bars.m4a",
+   "cues": "v2/tricep-dip-parallel-bars.json",
+   "seconds": 20.4,
+   "review": null
+  },
+  "tricep-pushdown-bar": {
+   "kind": "video",
+   "dark": "v2/tricep-pushdown-bar-dark.mp4",
+   "light": "v2/tricep-pushdown-bar-light.mp4",
+   "audio": "v2/tricep-pushdown-bar.m4a",
+   "cues": "v2/tricep-pushdown-bar.json",
+   "seconds": 21.1,
    "review": null
   },
   "tricep-pushdown-rope": {
@@ -964,12 +1045,12 @@
    "review": null
   },
   "walking-lunge": {
-   "kind": "loop",
-   "dark": "v1/walking-lunge-dark.mp4",
-   "light": "v1/walking-lunge-light.mp4",
-   "audio": null,
-   "cues": null,
-   "seconds": 5.2,
+   "kind": "video",
+   "dark": "v2/walking-lunge-dark.mp4",
+   "light": "v2/walking-lunge-light.mp4",
+   "audio": "v2/walking-lunge.m4a",
+   "cues": "v2/walking-lunge.json",
+   "seconds": 19.67,
    "review": "Shown as one step out and back so it can loop in place."
   }
  }
