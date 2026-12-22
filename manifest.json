@@ -4,8 +4,33 @@
  "height": 720,
  "seconds": 5.2,
  "fps": 30,
- "count": 19,
+ "count": 50,
  "exercises": {
+  "band-chest-press-single-arm": {
+   "dark": "v1/band-chest-press-single-arm-dark.mp4",
+   "light": "v1/band-chest-press-single-arm-light.mp4",
+   "review": null
+  },
+  "band-pull-apart": {
+   "dark": "v1/band-pull-apart-dark.mp4",
+   "light": "v1/band-pull-apart-light.mp4",
+   "review": null
+  },
+  "band-rear-delt-fly": {
+   "dark": "v1/band-rear-delt-fly-dark.mp4",
+   "light": "v1/band-rear-delt-fly-light.mp4",
+   "review": null
+  },
+  "band-row-single-arm": {
+   "dark": "v1/band-row-single-arm-dark.mp4",
+   "light": "v1/band-row-single-arm-light.mp4",
+   "review": "'Stand side on' shown as the torso part-turned in a staggered stance."
+  },
+  "band-shoulder-press-seated": {
+   "dark": "v1/band-shoulder-press-seated-dark.mp4",
+   "light": "v1/band-shoulder-press-seated-light.mp4",
+   "review": null
+  },
   "barbell-bench-press": {
    "dark": "v1/barbell-bench-press-dark.mp4",
    "light": "v1/barbell-bench-press-light.mp4",
@@ -16,9 +41,69 @@
    "light": "v1/barbell-overhead-press-light.mp4",
    "review": null
   },
+  "barbell-row-bent-over": {
+   "dark": "v1/barbell-row-bent-over-dark.mp4",
+   "light": "v1/barbell-row-bent-over-light.mp4",
+   "review": null
+  },
+  "bench-dip": {
+   "dark": "v1/bench-dip-dark.mp4",
+   "light": "v1/bench-dip-light.mp4",
+   "review": null
+  },
+  "cable-crossover-high-to-low": {
+   "dark": "v1/cable-crossover-high-to-low-dark.mp4",
+   "light": "v1/cable-crossover-high-to-low-light.mp4",
+   "review": null
+  },
+  "cable-lat-pullover": {
+   "dark": "v1/cable-lat-pullover-dark.mp4",
+   "light": "v1/cable-lat-pullover-light.mp4",
+   "review": null
+  },
+  "cable-lateral-raise": {
+   "dark": "v1/cable-lateral-raise-dark.mp4",
+   "light": "v1/cable-lateral-raise-light.mp4",
+   "review": null
+  },
+  "cable-straight-arm-pulldown": {
+   "dark": "v1/cable-straight-arm-pulldown-dark.mp4",
+   "light": "v1/cable-straight-arm-pulldown-light.mp4",
+   "review": null
+  },
+  "chest-supported-row-barbell": {
+   "dark": "v1/chest-supported-row-barbell-dark.mp4",
+   "light": "v1/chest-supported-row-barbell-light.mp4",
+   "review": null
+  },
+  "chest-supported-row-dumbbell": {
+   "dark": "v1/chest-supported-row-dumbbell-dark.mp4",
+   "light": "v1/chest-supported-row-dumbbell-light.mp4",
+   "review": null
+  },
+  "chest-supported-t-bar-row": {
+   "dark": "v1/chest-supported-t-bar-row-dark.mp4",
+   "light": "v1/chest-supported-t-bar-row-light.mp4",
+   "review": null
+  },
+  "chin-up": {
+   "dark": "v1/chin-up-dark.mp4",
+   "light": "v1/chin-up-light.mp4",
+   "review": null
+  },
   "close-grip-bench-press": {
    "dark": "v1/close-grip-bench-press-dark.mp4",
    "light": "v1/close-grip-bench-press-light.mp4",
+   "review": null
+  },
+  "decline-push-up": {
+   "dark": "v1/decline-push-up-dark.mp4",
+   "light": "v1/decline-push-up-light.mp4",
+   "review": null
+  },
+  "diamond-push-up": {
+   "dark": "v1/diamond-push-up-dark.mp4",
+   "light": "v1/diamond-push-up-light.mp4",
    "review": null
   },
   "dumbbell-bench-press": {
@@ -26,9 +111,24 @@
    "light": "v1/dumbbell-bench-press-light.mp4",
    "review": null
   },
+  "dumbbell-fly": {
+   "dark": "v1/dumbbell-fly-dark.mp4",
+   "light": "v1/dumbbell-fly-light.mp4",
+   "review": null
+  },
   "dumbbell-lateral-raise": {
    "dark": "v1/dumbbell-lateral-raise-dark.mp4",
    "light": "v1/dumbbell-lateral-raise-light.mp4",
+   "review": null
+  },
+  "dumbbell-rear-delt-fly": {
+   "dark": "v1/dumbbell-rear-delt-fly-dark.mp4",
+   "light": "v1/dumbbell-rear-delt-fly-light.mp4",
+   "review": null
+  },
+  "dumbbell-row": {
+   "dark": "v1/dumbbell-row-dark.mp4",
+   "light": "v1/dumbbell-row-light.mp4",
    "review": null
   },
   "dumbbell-shoulder-press": {
@@ -46,6 +146,11 @@
    "light": "v1/incline-barbell-bench-press-light.mp4",
    "review": null
   },
+  "incline-dumbbell-fly": {
+   "dark": "v1/incline-dumbbell-fly-dark.mp4",
+   "light": "v1/incline-dumbbell-fly-light.mp4",
+   "review": null
+  },
   "incline-dumbbell-press": {
    "dark": "v1/incline-dumbbell-press-dark.mp4",
    "light": "v1/incline-dumbbell-press-light.mp4",
@@ -54,6 +159,16 @@
   "incline-machine-press": {
    "dark": "v1/incline-machine-press-dark.mp4",
    "light": "v1/incline-machine-press-light.mp4",
+   "review": null
+  },
+  "inverted-row": {
+   "dark": "v1/inverted-row-dark.mp4",
+   "light": "v1/inverted-row-light.mp4",
+   "review": null
+  },
+  "lat-pulldown-neutral-grip": {
+   "dark": "v1/lat-pulldown-neutral-grip-dark.mp4",
+   "light": "v1/lat-pulldown-neutral-grip-light.mp4",
    "review": null
   },
   "lat-pulldown-wide-grip": {
@@ -76,6 +191,11 @@
    "light": "v1/machine-lateral-raise-light.mp4",
    "review": null
   },
+  "machine-row-chest-supported": {
+   "dark": "v1/machine-row-chest-supported-dark.mp4",
+   "light": "v1/machine-row-chest-supported-light.mp4",
+   "review": null
+  },
   "machine-shoulder-press": {
    "dark": "v1/machine-shoulder-press-dark.mp4",
    "light": "v1/machine-shoulder-press-light.mp4",
@@ -86,9 +206,29 @@
    "light": "v1/pec-deck-machine-fly-light.mp4",
    "review": null
   },
+  "pike-push-up": {
+   "dark": "v1/pike-push-up-dark.mp4",
+   "light": "v1/pike-push-up-light.mp4",
+   "review": null
+  },
+  "prone-reverse-fly": {
+   "dark": "v1/prone-reverse-fly-dark.mp4",
+   "light": "v1/prone-reverse-fly-light.mp4",
+   "review": null
+  },
+  "pull-up": {
+   "dark": "v1/pull-up-dark.mp4",
+   "light": "v1/pull-up-light.mp4",
+   "review": null
+  },
   "push-up": {
    "dark": "v1/push-up-dark.mp4",
    "light": "v1/push-up-light.mp4",
+   "review": null
+  },
+  "reverse-pec-deck": {
+   "dark": "v1/reverse-pec-deck-dark.mp4",
+   "light": "v1/reverse-pec-deck-light.mp4",
    "review": null
   },
   "romanian-deadlift-barbell": {
@@ -96,9 +236,24 @@
    "light": "v1/romanian-deadlift-barbell-light.mp4",
    "review": null
   },
+  "seal-row": {
+   "dark": "v1/seal-row-dark.mp4",
+   "light": "v1/seal-row-light.mp4",
+   "review": null
+  },
   "seated-cable-row": {
    "dark": "v1/seated-cable-row-dark.mp4",
    "light": "v1/seated-cable-row-light.mp4",
+   "review": null
+  },
+  "straight-arm-dumbbell-pullover": {
+   "dark": "v1/straight-arm-dumbbell-pullover-dark.mp4",
+   "light": "v1/straight-arm-dumbbell-pullover-light.mp4",
+   "review": null
+  },
+  "tricep-dip-parallel-bars": {
+   "dark": "v1/tricep-dip-parallel-bars-dark.mp4",
+   "light": "v1/tricep-dip-parallel-bars-light.mp4",
    "review": null
   }
  }

@@ -79,7 +79,7 @@ bodyMat.onBeforeCompile=s=>{Object.assign(s.uniforms,{uW:uni.w,uSide:uni.side,uA
  .replace('#include <dithering_fragment>',`#include <dithering_fragment>
   {float nv=clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);float base=max(dot(diffuseColor.rgb,vec3(.3333)),.004);
    float lit=dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(.3333))/base;float sd=mix(.84,1.,smoothstep(.05,.5,lit))*mix(.92,1.,smoothstep(.1,.6,nv));
-   float mA=0.;for(int i=0;i<17;i++){if(uW[i]>.001)mA=max(mA,uW[i]*mM(i,vR));}mA*=1.-step(.5,abs(uSide))*smoothstep(.02,-.02,uSide*vR.x);gl_FragColor.rgb=mix(gl_FragColor.rgb,uAmb*sd,mA);}`);};
+   float sF=1.-step(.5,abs(uSide))*smoothstep(.02,-.02,uSide*vR.x);float mA=0.;for(int i=0;i<17;i++){if(uW[i]>.001)mA=max(mA,uW[i]*mM(i,vR)*(i==13?1.:sF));}gl_FragColor.rgb=mix(gl_FragColor.rgb,uAmb*sd,mA);}`);};
 const eyeMat=new THREE.MeshStandardMaterial({color:'#8d867b',roughness:.5});eyeMat.onBeforeCompile=s=>{s.vertexShader='attribute vec3 rest;varying vec3 vR;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvR=rest;');s.fragmentShader='varying vec3 vR;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat ir=length(vec2(abs(vR.x)-EX,vR.y-EY));diffuseColor.rgb=mix(vec3(.06,.056,.05),diffuseColor.rgb,smoothstep(.055,.07,ir));'.replace('EX',window.EYE[0]).replace('EY',window.EYE[1]))};
 const body=await skin('body',bodyMat), eyes=await skin('eyes',eyeMat);
 // weld map for smooth normals is not needed: the mesh is indexed. Clothing thickness is a small offset along rest normals.

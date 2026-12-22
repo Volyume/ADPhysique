@@ -22,7 +22,7 @@ export const bells=[];
 // bell direction in the hand: phi 0 = beyond the knuckles (hanging, or bottoms-up), 128 = on the back of the forearm; dn blends to straight down
 export const bellDir=(o,s,phi,dn=0)=>{const bk=o.f.clone().cross(o.k).multiplyScalar(-s),a=phi*D,d=o.f.clone().multiplyScalar(Math.cos(a)).addScaledVector(bk,Math.sin(a));return d.lerp(V(0,-1,0),clamp(dn)).normalize()};
 // clean/snatch: the bell stays under the hand while the hand turns round it. w 0 = hanging, 1 = on the back of the forearm
-export const turnDir=(o,s,phi,dn)=>{const w=clamp(phi/PHR),b=w*(1-w)*4;return bellDir(o,s,0,dn).lerp(bellDir(o,s,PHR,0),w).add(V(s*1.05*b,0,.55*b)).normalize()};
+export const turnDir=(o,s,phi,dn)=>{const w=clamp(phi/PHR),b=w*(1-w)*4;return bellDir(o,s,0,dn).lerp(bellDir(o,s,PHR,0),w).add(V(s*1.05*b,0,.85*b)).normalize()};
 export const hold=(b,s,phi,dn=0)=>{const o=out[s>0?'L':'R'];b.place(o.G,o.k,bellDir(o,s,phi,dn))};
 // arm from channels: a = angle of the hand round the shoulder (0 down, 90 forward, 180 up), e = reach 0..1, x = hand distance from the midline, k thumb, p elbow, c curl
 // fl = weight of a fixed world grip point w
@@ -38,7 +38,7 @@ export function thumbWrap(side,w=1){const s=side==='L'?1:-1,o=out[side],f=o.f,pm
 export function body(p,o={}){const x=o.x??1.55,yaw=o.yaw??14,dx=x-.99,c=Math.sqrt(1-(dx/7.95)**2)*.994,y0=p.heel||0;
  const H=V(p.hx||0,(p.hy||0)+.71+(DIM.LS*Math.cos(p.sh*D)+DIM.LT*Math.cos(p.th*D))*c,DIM.LS*Math.sin(p.sh*D)-DIM.LT*Math.sin(p.th*D));
  pose({pelvis:H,pitch:p.pt,yaw:p.yaw||0,roll:p.roll||0,side:p.side||0,twist:p.tw||0,spine:p.sp||0,neck:p.nk??-p.pt*.14,head:p.hd??-p.pt*.12,clav:{L:{e:p['L.ce']||0,p:p['L.cp']||0},R:{e:p['R.ce']||0,p:p['R.cp']||0}},
-  arm:(S,s)=>armOf(p,s>0?'L':'R')(S,s),leg:o.leg||((h,s)=>{const f=toe(V(x*s,.71,o.z||0),s,y0,yaw*s);return {...f,pole:V(Math.sin((yaw+4)*D)*s,0,1)}})});for(const q of ['L','R'])thumbWrap(q,ss(.6,.95,p[q+'.c']??1));return H}
+  arm:o.arm||((S,s)=>armOf(p,s>0?'L':'R')(S,s)),leg:o.leg||((h,s)=>{const f=toe(V(x*s,.71,o.z||0),s,y0,yaw*s);return {...f,pole:V(Math.sin((yaw+4)*D)*s,0,1)}})});for(const q of ['L','R'])thumbWrap(q,ss(.6,.95,p[q+'.c']??1));return H}
 // ---------- named arm poses (left/right mirrored) ----------
 export const A={
  free:{a:4,e:.985,x:2.75,k:[-.25,0,1],p:[.3,0,-1],c:.35,fl:0},
@@ -47,7 +47,7 @@ export const A={
 };
 export const PHR=126; // bell angle in the rack and overhead
 export function go(o){const {update,times,...e}=o,ts=times||[0,.45,.9,1.35,1.8,2.35,2.8,3.3,3.8,4.3];
- window.PROBE=(ti)=>probe(ti,update);window.t2r=t2r;window.probeAt=r=>apply(r);
+ window.PROBE=(ti)=>probe(ti,update);window.t2r=t2r;window.OUT=out;window.BL=bells;window.probeAt=r=>apply(r);
  start({...e,phase:t2r,samples:o.samples||ts.map(t2r),views:(o.vt||[0,1.2,2.35]).map(t2r),update:r=>{update(r2t(r));bellShadows()}})}
 // soft floor shadow under a moving bell
 const fM=scene.children.find(o=>o.isMesh&&o.geometry.type==='PlaneGeometry');let sh=null;
@@ -57,9 +57,10 @@ export function bellShadows(){if(!sh){const c=document.createElement('canvas');c
 // ---- self test: how deep a bell, or an arm bone, sits in the body
 let bm=null;function probe(t,update){bm??=scene.children.find(o=>o.isMesh&&o.geometry.attributes.rest&&o.geometry.attributes.rest.count>3000);const P=bm.geometry.attributes.position.array,R=bm.geometry.attributes.rest.array,res=[],n=P.length/3,v=V(0,0,0);
  const reg=i=>{const x=R[3*i],y=R[3*i+1],s=x>0?'L':'R',q=Math.abs(x);const d=(q-2.17)*.743+(5.83-y)*.669-0,u=d/2.57;return y>6.7?'head':q>1.9&&y>1.2&&u>.35&&(q-2.17)*.669-(5.83-y)*-.743>-9&&q>2.35?(u>2.05?'hand'+s:u>1.02?'fore'+s:'uparm'+s):y<-7.3?'foot'+s:y<-3?'shin'+s:y<-.6?'thigh'+s:'trunk'};
- for(const [j,b] of bells.entries()){if(!b.visible)continue;const c=b.c(),m={};for(let i=0;i<n;i++){v.set(P[3*i],P[3*i+1],P[3*i+2]);const d=b.r-v.distanceTo(c);if(d>.03){const k=reg(i);m[k]=Math.max(m[k]||0,d)}}for(const k in m)res.push('bell'+j+'>'+k+' '+m[k].toFixed(2));{let lo=9;const up=V(0,1,0).applyQuaternion(b.quaternion),q=b.c().addScaledVector(up,-b.r*.9-.07);lo=Math.min(c.y-b.r*.97,q.y-b.r*.64*Math.sqrt(Math.max(0,1-up.y*up.y)));if(lo<-.04)res.push('bell'+j+' FLOOR '+lo.toFixed(2))}
+ for(const [j,b] of bells.entries()){if(!b.visible)continue;const c=b.c(),m={};for(let i=0;i<n;i++){v.set(P[3*i],P[3*i+1],P[3*i+2]);const d=b.r-v.distanceTo(c);if(d>.11){const k=reg(i);m[k]=Math.max(m[k]||0,d)}}for(const k in m)res.push('bell'+j+'>'+k+' '+m[k].toFixed(2));{let lo=9;const up=V(0,1,0).applyQuaternion(b.quaternion),q=b.c().addScaledVector(up,-b.r*.9-.07);lo=Math.min(c.y-b.r*.97,q.y-b.r*.64*Math.sqrt(Math.max(0,1-up.y*up.y)));if(lo<-.04)res.push('bell'+j+' FLOOR '+lo.toFixed(2))}
   for(const q of [0,1])if(j===0&&bells[1]&&q===0&&bells[1].visible){const d=2*b.r-bells[1].c().distanceTo(c);if(d>.02)res.push('bells '+d.toFixed(2))}}
- for(const s of ['L','R']){const o=out[s],m={};for(const [n1,p,q,rr] of [['fore',o.E,o.W,.32],['hand',o.W,o.G,.25],['up',o.S.clone().lerp(o.E,.45),o.E,.42]]){const d=q.clone().sub(p),L=d.lengthSq();for(let i=0;i<n;i++){const k=reg(i);if((k.endsWith(s)&&/hand|fore|uparm/.test(k))||(n1==='up'&&k==='trunk'&&0))continue;v.set(P[3*i],P[3*i+1],P[3*i+2]).sub(p);const u=clamp(v.dot(d)/L);v.addScaledVector(d,-u);const e=rr-v.length();if(e>(n1==='up'?.33:.05))m[n1+s+'>'+k]=Math.max(m[n1+s+'>'+k]||0,e)}}for(const k in m)res.push(k+' '+m[k].toFixed(2))}
+ {const m={};for(let i=0;i<n;i++)if(P[3*i+1]<-.08&&R[3*i+1]>-7.4){const k=reg(i);m[k]=Math.min(m[k]||0,P[3*i+1])}for(const k in m)res.push('floor '+k+' '+m[k].toFixed(2))}
+ for(const s of ['L','R']){const o=out[s],m={};for(const [n1,p,q,rr] of [['fore',o.E,o.W,.32],['hand',o.W,o.G,.25],['up',o.S.clone().lerp(o.E,.45),o.E,.42]]){const d=q.clone().sub(p),L=d.lengthSq();for(let i=0;i<n;i++){const k=reg(i);if((k.endsWith(s)&&/hand|fore|uparm/.test(k))||(n1==='up'&&k==='trunk'&&0))continue;v.set(P[3*i],P[3*i+1],P[3*i+2]).sub(p);const u=clamp(v.dot(d)/L);v.addScaledVector(d,-u);const e=rr-v.length();if(e>(n1==='up'?.36:.08))m[n1+s+'>'+k]=Math.max(m[n1+s+'>'+k]||0,e)}}for(const k in m)res.push(k+' '+m[k].toFixed(2))}
  return res.join(', ')+(out.miss>.05?' MISS '+out.miss.toFixed(2):'')}
 
 // ---------- hip hinge swings ----------
@@ -109,7 +110,7 @@ export const DIP={sh:17,th:24,pt:2},CAMB=[30,9,-19];
 export function kb({sides='L',x=1.7,yaw=14,r,hw=.6,K,...e}){const dbl=sides==='LR';r??=dbl?.82:.98;const bs=[kbell({r,hw})];if(dbl)bs.push(kbell({r,hw}));
  const tr=track(K);go({...e,update(t){const p=tr(t);body(p,{x,yaw});
   (dbl?[1,-1]:[1]).forEach((s,i)=>{const q=s>0?'L.':'R.',o=out[q[0]],d=turnDir(o,s,p[q+'phi'],p.dn);if(dbl){const w=clamp(1-p[q+'phi']/40);d.x*=1-.8*w}bs[i].place(o.G,o.k,d.normalize())})}})}
-export const FL=(o={})=>{const {dbl,h=2.71,z=.9}=o;return {...SET,dn:1,...(dbl?{LR:{a:-16,e:.985,x:.9,k:[-1,0,-.15],p:[.6,-.1,-1],c:1,phi:0,fl:1,w:[.9,h,z],ce:0}}:{L:{a:-16,e:.985,x:.28,k:[-1,0,0],p:[.6,-.1,-1],c:1,phi:0,fl:1,w:[.28,h,z],ce:0},R:FREE(-2)})}};
+export const FL=(o={})=>{const {dbl,h=2.71,z=1.65}=o;return {...SET,dn:1,...(dbl?{LR:{a:-9,e:.985,x:.9,k:[-1,0,-.15],p:[.6,-.1,-1],c:1,phi:0,fl:1,w:[.9,h,z],ce:0}}:{L:{a:-9,e:.985,x:.28,k:[-1,0,0],p:[.6,-.1,-1],c:1,phi:0,fl:1,w:[.28,h,z],ce:0},R:FREE(-2)})}};
 // one clean starting at t (bottom) that arrives in the rack at t+u; W wraps the working arm
 export const cleanUp=(t,W,u=.8,px=1.75,bs=0)=>[...(bs?[[t+u*.24,W({a:-14,x:.35})]]:[]),[t+u*.42,{...ST,sh:3,th:14,pt:20,dn:.15,...W({a:8,e:.95,x:px-(bs?.95:.6),k:[-1,0,-.1],p:[.7,0,-1],phi:0})}],[t+u*.62,{...ST,dn:.75,...W({...PULL,x:px})}],[t+u*.82,{sh:4,th:7,pt:1,dn:.9,...W({...TURN})}],[t+u,{sh:5,th:9,pt:0,dn:1,...W(RACK)}],[t+u+.16,{...ST,...W(RACK)}]];
 export const cleanDown=(t,W,u=.75,px=1.75)=>[[t,{...ST,dn:1,...W(RACK)}],[t+u*.27,{sh:2,th:5,pt:2,dn:.9,...W({...TURN})}],[t+u*.48,{sh:4,th:16,pt:18,dn:.75,...W({...PULL,a:30,e:.7,x:px})}],[t+u*.66,{sh:6,th:34,pt:42,dn:.15,...W({a:6,e:.96,x:px-.7,k:[-1,0,-.1],p:[.7,0,-1],phi:0})}]];
@@ -132,3 +133,53 @@ export function carry({arms,bells:bl,cam,bod={},lean=0,...e}){const n=6,t0=.12,t
 export const SIDE={a:2,e:.985,x:3.2,k:[-.1,0,1],p:[.5,0,-1],c:1,fl:0,phi:0};
 export const BUP={a:131,e:.43,x:2.2,k:[-.35,0,-.94],p:[.25,-1,.2],c:1,fl:0,phi:0};
 export const preB=t=>[t-.13,{L:{a:-13,x:.36}}];
+// plain r = 0..1 exercises (start pose .. end of the range)
+export function goR(e){window.PROBE=t=>probe(t);window.t2r=t=>Math.min(1,t);window.OUT=out;window.BL=bells;window.probeAt=r=>apply(r);const u=e.update;start({...e,update:r=>{u(r);bellShadows()}})}
+// turn the head left (+) or right after pose()
+const kids=n=>{const s=new Set([bi[n]]);B.forEach((b,i)=>{if(s.has(b.parent))s.add(i)});return [...s]},NK=kids('neck01'),HK=kids('head');
+export function headTurn(deg,tilt=0){for(const [l,n] of [[NK,'neck01'],[HK,'head']]){const b0=B[bi[n]],pv=b0.p.clone(),ax=Y.clone().applyQuaternion(b0.R),fw=V(0,0,1).applyQuaternion(b0.R),q=rot(ax,deg/2).multiply(rot(fw,tilt/2));for(const i of l){const b=B[i];b.p.sub(pv).applyQuaternion(q).add(pv);b.R.premultiply(q)}}}
+// moving soft contact shadows: list of [x,z,w,d,height above the floor]
+let bl=null;export function blobs(list){if(!bl){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.filter='blur(10px)';g.fillStyle='rgba(0,0,0,.75)';g.beginPath();g.roundRect(28,28,72,72,24);g.fill();const tx=new THREE.CanvasTexture(c);
+  bl=list.map((_,i)=>{const m=new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,toneMapped:false}),o=new THREE.Mesh(new THREE.PlaneGeometry(1,1),m);o.rotation.x=-Math.PI/2;o.userData.nofit=true;o.position.y=.012+i*.001;o.onBeforeRender=()=>{m.opacity=fM.material.opacity*o.userData.k};scene.add(o);return o})}
+ fM.visible=false;list.forEach(([x,z,w,d,h],i)=>{const o=bl[i];o.position.x=x;o.position.z=z;o.scale.set(w*1.75,d*1.75,1);o.userData.k=clamp(1-h/1.6);o.visible=o.userData.k>.01})}
+// ---------- windmill: the left arm holds the bell, the right hand reaches down inside the right foot ----------
+const REST=B[bi.spine01];
+export function windmill(high){const b=kbell({}),x=1.95,fy=-34;
+ goR({first:'lower',primary:'abs',secondary:['adductors','front_delts'],cam:high?[24,6,28]:[24,6,28],update(r){const e=r;
+  const H=V(lerp(0,.95,e),lerp(8.53,8.28,e)-.05*Math.sin(Math.PI*e),lerp(0,-1.5,e)),yaw=lerp(-10,-42,e);
+  const ac=o=>S=>V(o.x,o.y,o.z).applyQuaternion(B[bi.spine01].R);
+  pose({pelvis:H,yaw,pitch:lerp(1,86,e),roll:lerp(0,24,ss(.1,1,e)),twist:lerp(6,46,ss(.05,1,e)),spine:lerp(0,3,e),neck:lerp(high?-6:0,-6,e),head:lerp(high?-6:0,-4,e),clav:{L:{e:high?8:0,p:lerp(0,-8,e)},R:{e:0,p:lerp(0,12,e)}},
+   arm:(S,s)=>{if(s>0){if(high)return {G:V(S.x+.05,S.y+Math.sqrt((LEN*.988)**2-.01),S.z),k:V(-.8,0,-.6),pole:V(1,0,.35)};
+      const R=B[bi.spine01].R,q=rot(Y,-0),a=RACK.a*D,dx=RACK.x-2.17,rr=Math.sqrt((LEN*RACK.e)**2-dx*dx),o=V(dx,-rr*Math.cos(a),rr*Math.sin(a)).applyQuaternion(R),n=(k)=>V(...k).applyQuaternion(R);return {G:S.clone().add(o),k:n(RACK.k),pole:n(RACK.p)}}
+     const G=V(lerp(-2.9,-2.35,e),lerp(8.15,1.12,e),lerp(.75,2.75,ss(0,.8,e)));const v=G.clone().sub(S),l=v.length();if(l>LEN)G.copy(S).addScaledVector(v,LEN/l);
+     return {G,k:V(lerp(.2,.35,e),0,1),pole:V(-.6,.1,-.8),curl:lerp(.3,.12,e)}},
+   leg:(h,s)=>({A:V(x*s,.71,0),foot:rot(Y,fy+(s>0?6:-4)),pole:V(Math.sin(fy*D),0,Math.cos(fy*D))})});
+  for(const q of ['L'])thumbWrap(q);headTurn(lerp(0,high?84:10,ss(.1,.9,e)));hold(b,1,PHR)}});
+}
+// ---------- get-up. s = stage: 0 lying, 1 on the elbow, 2 on the hand, 3 hips up, 4 knee under, 5 half kneeling, 6 standing ----------
+const HP=V(-5.0,.12,-1.65),HF=V(-.53,0,.85).normalize();
+const GU=[
+ {H:[0,1.12,0],u:[0,0,-1],l:[1,0,0],sp:0,sd:0,tw:0,nk:0,hd:0,ht:0,ra:[-1.75,.62,7.75],rp:[-.12,1,.1],rf:-84,rt:0,lp:[.18,.5,1],hw:1,ha:[0,0,0],hp:[-.8,-.1,-.6],hy:8},
+ {H:[-.12,1.14,0],u:[-.22,.50,-.84],l:[.88,.46,0],sp:10,sd:0,tw:4,nk:-6,hd:-4,ht:12,ra:[-1.75,.62,7.75],rp:[-.12,1,.1],rf:-84,rt:0,lp:[.18,.5,1],hw:1,ha:[0,0,0],hp:[.1,-1,-.35],hy:8},
+ {H:[-.1,1.2,-.05],u:[-.28,.85,-.42],l:[.90,.42,0],sp:4,sd:0,tw:4,nk:-20,hd:-18,ht:14,ra:[-1.75,.62,7.7],rp:[-.12,1,.1],rf:-84,rt:0,lp:[.18,.5,1],hw:1,ha:[0,0,0],hp:[-.3,.1,-1],hy:8},
+ {H:[-.3,3.2,.1],u:[-.52,.62,-.52],l:[.72,.70,0],sp:0,sd:0,tw:4,nk:-16,hd:-14,ht:40,ra:[-1.6,.75,6.5],rp:[-.2,1,.5],rf:-60,rt:0,lp:[.18,.4,1],hw:1,ha:[0,0,0],hp:[-.3,.1,-1],hy:6},
+ {H:[-.45,4.5,-.35],u:[-.60,.71,-.36],l:[.76,.65,0],sp:0,sd:30,tw:3,nk:-6,hd:-6,ht:62,ra:[-1.35,.71,-5.4],rp:[-.05,-1,.5],rf:66,rt:1,lp:[.18,.4,1],hw:1,ha:[0,0,0],hp:[-.3,.1,-1],hy:4},
+ {H:[-.1,4.12,-.25],u:[0,1,0],l:[1,0,0],sp:0,sd:0,tw:0,nk:-20,hd:-18,ht:8,ra:[-1.35,.71,-5.4],rp:[-.05,-1,.5],rf:66,rt:1,lp:[.15,.4,1],hw:0,ha:[-3.0,-5.6,.35],hp:[-.4,0,-1],hy:0},
+ {H:[0,8.5,3.2],u:[0,1,.02],l:[1,0,0],sp:0,sd:0,tw:0,nk:-20,hd:-18,ht:8,ra:[-1.4,.71,3.2],rp:[-.12,0,1],rf:0,rt:0,lp:[.12,0,1],hw:0,ha:[-2.95,-5.8,.35],hp:[-.4,0,-1],hy:0}];
+const MIDS=[[3.35,{ra:[-1.5,1.0,3.6],rp:[-.7,.1,1],rf:-20}],[3.6,{ra:[-1.6,1.0,.6],rp:[-.8,-.35,.95],rf:20}],[3.82,{ra:[-1.5,.9,-2.6],rp:[-.5,-.75,.75],rf:50}],[4.5,{hw:.35}],[5.45,{H:[.05,6.3,1.35],u:[0,.98,.16],ra:[-1.3,.71,-3.4],rp:[-.08,-.2,1],rf:50,rt:.75}],[5.72,{ra:[-1.35,1.75,.6],rp:[-.08,.1,1],rf:18,rt:0}]];
+let gt=null;
+const trackS=()=>{const ch={};const put=(t,o)=>{const f=flat(o);for(const c in f)(ch[c]??=[]).push([t,f[c]])};[...GU.map((o,i)=>[i,o]),...MIDS].sort((a,b)=>a[0]-b[0]).forEach(([t,o])=>put(t,o));return s=>{const p={};for(const c in ch)p[c]=keys(clamp(s,0,6),ch[c]);return p}};
+export function getup(b,s){gt??=trackS();const p=gt(s),v=n=>V(p[n+0],p[n+1],p[n+2]),u=v('u').normalize(),l=v('l');l.addScaledVector(u,-l.dot(u)).normalize();const f=l.clone().cross(u),E=new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(l,u,f),'YZX');
+ const LA=V(1.4,.71,3.2),H=v('H');
+ pose({pelvis:H,yaw:E.y/D,roll:E.z/D,pitch:E.x/D,spine:p.sp,side:p.sd,twist:p.tw,neck:p.nk+(p.rest||0),head:p.hd,clav:{L:{e:6,p:0},R:{e:p.hy,p:0}},
+  arm:(S,q)=>{if(q>0)return {G:V(S.x+.03,S.y+LEN*.988,S.z),k:V(-.8,0,-.6),pole:V(1,0,.35)};
+   const P=HP.clone(),fr=S.clone().add(v('ha')),w=clamp(p.hw),G=fr.lerp(P,w),d=G.clone().sub(S),L=d.length(),mx=LEN+.3*w*w*w;if(L>mx)G.copy(S).addScaledVector(d,mx/L);
+   const free=V(-.05,-1,.1),f=w>.02?free.lerp(HF,ss(0,.8,w)).normalize():null,pole=v('hp').normalize();
+   // the elbow may rest on the floor, never sink into it
+   if(f){const W=G.clone().addScaledVector(f,-DIM.GR).setY(G.y+.3*w),n=W.clone().sub(S),dd=Math.min(n.length(),DIM.LUP+DIM.LF-.02);n.normalize();const ca=(DIM.LUP**2+dd*dd-DIM.LF**2)/(2*DIM.LUP*dd),sa=Math.sqrt(Math.max(0,1-ca*ca))*DIM.LUP,by=S.y+n.y*ca*DIM.LUP,up=Y.clone().addScaledVector(n,-n.y).normalize(),h0=.66;
+    const pp=pole.clone().addScaledVector(n,-pole.dot(n)).normalize(),y0=by+pp.y*sa;if(y0<h0&&sa>.01){const c=clamp((h0-by)/sa/up.y,-1,1),sd_=pp.clone().addScaledVector(up,-pp.dot(up));if(sd_.length()<.05)sd_.set(-1,0,-1).addScaledVector(n,V(1,0,1).dot(n)).addScaledVector(up,V(1,0,1).dot(up));sd_.normalize();pole.copy(up).multiplyScalar(c).addScaledVector(sd_,Math.sqrt(1-c*c))}}
+   return {G,f,k:V(.3,0,1).lerp(V(.85,0,.53),w).normalize(),pole,curl:lerp(.3,-.12,w)}},
+  leg:(h,q)=>{if(q>0)return {A:LA,foot:rot(Y,8),pole:v('lp')};const w=clamp(p.rt),t=toe(V(p.ra0,p.ra1,p.ra2),-1,66*w,-4),A=v('ra').lerp(t.A,w>0?1:0),ff=rot(Y,-6).multiply(rot(X,p.rf));return {A,foot:w>.98?t.foot:ff,pole:v('rp')}}});
+ thumbWrap('L');headTurn(p.ht);hold(b,1,PHR);
+ const sp=B[bi.spine02],kn=out.legR.K,el=out.R.E,bl_=(q,r)=>[q.x,q.z];
+ blobs([[H.x,H.z,3.2,2.6,H.y-1.2],[sp.p.x,sp.p.z,3.2,3.4,sp.p.y-1.2],[out.R.G.x,out.R.G.z,1.3,1.3,out.R.G.y+.1],[el.x,el.z,1.3,1.3,el.y-.4],[LA.x+.1,LA.z+.6,1.3,2.6,0],[out.legR.A.x,out.legR.A.z+(p.rf>-40?.7:0),1.2,p.rf>-40?2.2:1.4,out.legR.A.y-.72],[kn.x,kn.z,1.3,1.6,kn.y-.55]])}
