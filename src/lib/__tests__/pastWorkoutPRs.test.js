@@ -38,6 +38,16 @@ describe('pastWorkoutPRs', () => {
     })).toEqual([]);
   });
 
+  test('the record is the best set of the workout: 85 kg × 40 after 85 kg × 30, not the first that broke the old mark (owner report 22 Dec 2026)', () => {
+    const prs = pastWorkoutPRs({
+      sets: [set('row', 85, 30, 1000), set('row', 85, 25, 2000), set('row', 85, 40, 3000)],
+      priorSetsByExercise: { row: [set('row', 80, 30, 10)] },
+      exerciseById: EX,
+    });
+    expect(prs).toHaveLength(1);
+    expect(prs[0]).toMatchObject({ exerciseId: 'row', weight: 85, reps: 40 });
+  });
+
   test("the workout's own earlier sets are part of the bar, as when logging", () => {
     // 110 x 5 then 105 x 5: only the first beats what came before it.
     const prs = pastWorkoutPRs({

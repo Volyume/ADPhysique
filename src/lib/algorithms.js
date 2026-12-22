@@ -730,9 +730,45 @@ export function bestPRPerExercise(prs) {
     if (rank > existingRank
         || (rank === existingRank && (pr.value ?? 0) > (existing.value ?? 0))) {
       bestByKey.set(key, pr);
+    } else if (sameWeightMoreReps(pr, existing)) {
+      bestByKey.set(key, carryRecordToBetterSet(existing, pr, rank === existingRank));
     }
   }
   return order.map(k => bestByKey.get(k));
+}
+
+const prWeight = (pr) => Number(pr?.weight) || 0;
+const prReps = (pr) => Number(pr?.reps) || 0;
+/**
+ * Is `later` the same weight as `kept` for more reps? That set is the better set outright, on a loaded or an assisted
+ * lift alike, yet it can rank below the kept record: the estimated max stops counting reps at 20 (calculate1RM), so
+ * 85 kg × 40 earns no new estimated max over 85 kg × 30 and is left with "most reps", which every other type outranks.
+ * (Owner report from the phone, 22 Dec 2026: the summary named 85 kg × 30 as the new best in a session with 85 kg × 40.)
+ */
+function sameWeightMoreReps(later, kept) {
+  const w = prWeight(later);
+  return w > 0 && Math.abs(w - prWeight(kept)) < 0.1 && prReps(later) > prReps(kept) && prReps(kept) > 0;
+}
+
+/**
+ * The kept record, moved onto the better set. The record's kind and the bar it beat (type, value, previousValue) stay
+ * the kept record's: a set at the same weight for more reps beats everything the kept set beat. The set it names (weight,
+ * reps, setId, setNumber, the set's own `records`) is the better one, so the summary, the share image and the logger row
+ * all point at the session's best set. `sameRank`: the later record is the same kind at the same value, so it is taken
+ * whole. Display only, like the rest of this collapse.
+ */
+function carryRecordToBetterSet(kept, later, sameRank) {
+  if (sameRank) return later;
+  const units = later.units ?? kept.units ?? 'kg';
+  const reps = prReps(later);
+  const label = kept.type === 'heaviest_weight'
+    ? `New heaviest weight: ${kgByReps(later.weight, `${reps} reps`, { units })}`
+    : kept.type === 'least_assistance'
+      ? `New best: ${kgByReps(later.weight, `${reps} reps`, { units, assisted: true })}`
+      : kept.label;
+  const moved = { ...later, type: kept.type, value: kept.value, previousValue: kept.previousValue, label };
+  if (kept.companion) moved.companion = true; else delete moved.companion;
+  return moved;
 }
 
 /**

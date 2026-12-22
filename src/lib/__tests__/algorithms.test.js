@@ -467,6 +467,71 @@ describe('bestPRPerExercise (one PR per exercise per session)', () => {
     expect(out[0].value).toBe(65);
   });
 
+  // Owner report from the phone, 22 Dec 2026: Machine Crunch 85 kg × 30 was named the new best in a session whose third
+  // set was 85 kg × 40. Replayed here against the REAL detector, set by set, the way the logger collapses a session: the
+  // estimated max stops counting reps at 20, so the 40-rep set earns only "most reps" and used to lose to the 30-rep set.
+  describe('the session best is the best set, not the first set that broke the old mark', () => {
+    const { detectPR } = require('../algorithms');
+    const row = (weight, reps) => ({ weight, actualReps: reps, setType: 'straight' });
+    const collapseSession = (prior, session, exercise = { id: 'crunch', name: 'Machine Crunch' }) => {
+      let kept = [];
+      const logged = [];
+      session.forEach((s, i) => {
+        const prs = detectPR(s, [...prior, ...logged], exercise, 'kg');
+        kept = bestPRPerExercise([...kept, ...prs.map((p) => ({ ...p, exerciseId: exercise.id, exerciseName: exercise.name, units: 'kg', setId: `s${i + 1}`, setNumber: i + 1 }))]);
+        logged.push(s);
+      });
+      return kept;
+    };
+
+    test('85 kg × 30 then 85 kg × 40: the record names 85 kg × 40, set 3, and keeps its kind', () => {
+      const out = collapseSession([row(80, 30)], [row(85, 30), row(85, 25), row(85, 40)]);
+      expect(out).toHaveLength(1);
+      expect(out[0].weight).toBe(85);
+      expect(out[0].reps).toBe(40);
+      expect(out[0].setId).toBe('s3');
+      expect(out[0].setNumber).toBe(3);
+      // the kind of record and the bar it beat are the first set's: 85 kg × 40 beats everything 85 kg × 30 beat
+      expect(out[0].type).toBe('1rm_estimate');
+      expect(out[0].previousValue).toBeGreaterThan(0);
+      expect(out[0].companion).toBeUndefined();
+    });
+
+    test('a heaviest-weight record moved to the better set says the better set in its label', () => {
+      const out = bestPRPerExercise([
+        { exerciseId: 'x', type: 'heaviest_weight', value: 85, previousValue: 80, weight: 85, reps: 30, units: 'kg', setId: 's1', label: 'New heaviest weight: 85 kg × 30 reps' },
+        { exerciseId: 'x', type: 'most_reps_at_weight', value: 40, previousValue: 30, weight: 85, reps: 40, units: 'kg', setId: 's3', label: 'Most reps at 85 kg: 40 reps' },
+      ]);
+      expect(out).toHaveLength(1);
+      expect(out[0]).toMatchObject({ type: 'heaviest_weight', value: 85, previousValue: 80, weight: 85, reps: 40, setId: 's3' });
+      expect(out[0].label).toContain('40 reps');
+      expect(out[0].label).not.toContain('30 reps');
+    });
+
+    test('the same kind at the same value (a past session judged against earlier workouts only): the later, better set is taken whole', () => {
+      const out = bestPRPerExercise([
+        { exerciseId: 'x', type: '1rm_estimate', value: 141.7, weight: 85, reps: 30, setId: 's1' },
+        { exerciseId: 'x', type: '1rm_estimate', value: 141.7, weight: 85, reps: 40, setId: 's3' },
+      ]);
+      expect(out).toEqual([{ exerciseId: 'x', type: '1rm_estimate', value: 141.7, weight: 85, reps: 40, setId: 's3' }]);
+    });
+
+    test('fewer reps at the same weight, or a different weight for fewer reps, never takes the record', () => {
+      const kept = { exerciseId: 'x', type: '1rm_estimate', value: 141.7, weight: 85, reps: 30, setId: 's1' };
+      expect(bestPRPerExercise([kept, { exerciseId: 'x', type: 'most_reps_at_weight', value: 25, weight: 85, reps: 25, setId: 's2' }])).toEqual([kept]);
+      expect(bestPRPerExercise([kept, { exerciseId: 'x', type: 'most_reps_at_weight', value: 45, weight: 60, reps: 45, setId: 's2' }])).toEqual([kept]);
+    });
+
+    test('an assisted lift: the same assistance for more reps moves the least-assistance record onto the better set', () => {
+      const out = bestPRPerExercise([
+        { exerciseId: 'dip', type: 'least_assistance', value: 20, previousValue: 25, weight: 20, reps: 8, units: 'kg', setId: 's1', label: 'x' },
+        { exerciseId: 'dip', type: 'most_reps_at_weight', value: 10, previousValue: 8, weight: 20, reps: 10, units: 'kg', setId: 's2', label: 'y' },
+      ]);
+      expect(out[0]).toMatchObject({ type: 'least_assistance', weight: 20, reps: 10, setId: 's2', previousValue: 25 });
+      expect(out[0].label).toContain('10 reps');
+    });
+  });
+
   test('a six-exercise session of many raw PRs collapses to six', () => {
     const raw = [];
     for (let i = 0; i < 6; i++) {
