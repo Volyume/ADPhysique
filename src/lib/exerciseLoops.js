@@ -6,6 +6,11 @@
  * 'video' with a separate narration file and a cue file of step times. The
  * narration is fetched only when the person turns sound on.
  *
+ * Re-rendering: an entry may carry `rev` (a positive whole number), raised when
+ * that one exercise is rendered again under the same paths, and its files alone
+ * are fetched again. The manifest's `version` is in every file's name, so
+ * raising it fetches every file again: keep it for a change of layout only.
+ *
  * Downloaded once and played from the phone's cache. Everything here degrades
  * to "no loop" (or "muted"): no manifest, no entry, a flagged entry, no network or a custom
  * exercise all answer null and nothing throws. Nothing about the person is
@@ -145,15 +150,20 @@ function listedEntry(manifest, slug, theme) {
     audioPath: video && validPath(entry.audio, 'm4a') ? entry.audio : null,
     cuesPath: video && validPath(entry.cues, 'json') ? entry.cues : null,
     seconds: Number.isFinite(entry.seconds) && entry.seconds > 0 ? entry.seconds : null,
+    // The entry's own revision: raised when this one exercise is rendered again under the same paths.
+    rev: Number.isInteger(entry.rev) && entry.rev > 0 ? entry.rev : 0,
   };
 }
 
 /** Where one listed file comes from and is kept. */
-function fileSource(dir, manifest, prefix, path) {
-  // The version and path are in the name, so a change of either is a new file.
+function fileSource(dir, manifest, prefix, path, rev = 0) {
+  // The version, the entry's own revision and the path are in the name, so a change of any is a new file.
+  // An entry with no revision keeps the name it always had, so nothing already held is fetched again; a
+  // revision re-fetches that one exercise only, and asks for it by a new address so no cache on the way
+  // answers with the old file.
   // A slug never holds "--", so the prefix matches this exercise and file only.
-  const name = `${prefix}${manifest.version}--${path.replace(/\//g, '_')}`;
-  return { url: `${LOOPS_BASE_URL}/${path}`, file: `${dir}${name}`, dir, prefix, name };
+  const name = `${prefix}${manifest.version}--${rev ? `r${rev}--` : ''}${path.replace(/\//g, '_')}`;
+  return { url: `${LOOPS_BASE_URL}/${path}${rev ? `?rev=${rev}` : ''}`, file: `${dir}${name}`, dir, prefix, name };
 }
 
 /** The listed entry with where its files are kept; null when there is none. */
@@ -166,9 +176,9 @@ async function listing(exercise, theme) {
   if (!entry) return null;
   return {
     ...entry,
-    video: fileSource(dir, manifest, `${slug}--${themeKey(theme)}--`, entry.videoPath),
-    cues: entry.cuesPath ? fileSource(dir, manifest, `${slug}--cues--`, entry.cuesPath) : null,
-    audio: entry.audioPath ? fileSource(dir, manifest, `${slug}--audio--`, entry.audioPath) : null,
+    video: fileSource(dir, manifest, `${slug}--${themeKey(theme)}--`, entry.videoPath, entry.rev),
+    cues: entry.cuesPath ? fileSource(dir, manifest, `${slug}--cues--`, entry.cuesPath, entry.rev) : null,
+    audio: entry.audioPath ? fileSource(dir, manifest, `${slug}--audio--`, entry.audioPath, entry.rev) : null,
   };
 }
 

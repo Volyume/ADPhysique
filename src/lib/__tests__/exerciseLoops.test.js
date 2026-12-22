@@ -15,7 +15,7 @@ jest.mock('expo-file-system/legacy', () => {
     moveAsync: jest.fn(async ({ from, to }) => { files.set(to, files.get(from)); files.delete(from); }),
     readDirectoryAsync: jest.fn(async (d) => [...files.keys()].filter((f) => f.startsWith(d)).map((f) => f.slice(d.length))),
     downloadAsync: jest.fn(async (url, to) => {
-      files.set(to, url.endsWith('.json') ? '{"setup":[0,4.83],"execution":[4.83,15.03],"watch":[15.03,26.6]}' : 'bytes');
+      files.set(to, url.split('?')[0].endsWith('.json') ? '{"setup":[0,4.83],"execution":[4.83,15.03],"watch":[15.03,26.6]}' : 'bytes');
       return { status: 200 };
     }),
   };
@@ -92,4 +92,51 @@ test('a step owns its start and not its end', () => {
   expect([0, 4.82, 4.83, 15.02, 15.03, 26.59, 26.6, -1].map((s) => lib.stepAt(cues, s)))
     .toEqual(['setup', 'setup', 'execution', 'execution', 'watch', 'watch', null, null]);
   expect(lib.stepAt(null, 1)).toBeNull();
+});
+
+// One exercise can be rendered again without every other file being fetched again: its entry carries its own
+// revision. The manifest's version stays as it is; a bump there is a new name for every file.
+describe('a per-exercise revision', () => {
+  const cached = () => [...FS.__files.keys()].filter((f) => !f.endsWith('manifest.json')).sort();
+
+  test('an entry with no revision keeps the file names it always had', async () => {
+    load(2, video());
+    await lib.ensureLoop(EX, 'dark');
+    const slug = lib.loopSlug(EX.name);
+    expect(cached()).toEqual([`/cache/exercise-loops/${slug}--cues--2--v2_a.json`, `/cache/exercise-loops/${slug}--dark--2--v2_a-dark.mp4`].sort());
+    expect(downloads()).toEqual(['/v2/a-dark.mp4', '/v2/a.json']);
+  });
+
+  test('a revision is a new file, fetched once, and the file it replaces is removed', async () => {
+    load(2, video());
+    await lib.ensureLoop(EX, 'dark');
+    const before = cached();
+    // The same paths, rendered again: only the entry's revision moves.
+    const exercises = { [lib.loopSlug(EX.name)]: video({ rev: 3 }) };
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ version: 2, exercises }) }));
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + lib.MANIFEST_TTL_MS + 1000);
+    FS.downloadAsync.mockClear();
+    expect(await lib.ensureLoop(EX, 'dark')).toBeTruthy();
+    expect(downloads()).toEqual(['/v2/a-dark.mp4?rev=3', '/v2/a.json?rev=3']);
+    const after = cached();
+    expect(after).toHaveLength(2);
+    expect(after.every((f) => f.includes('--2--r3--'))).toBe(true);
+    expect(after.some((f) => before.includes(f))).toBe(false);
+    expect((await lib.getDemonstration(EX, 'dark')).cues).toEqual(expect.objectContaining({ watch: [15.03, 26.6] }));
+    // Held now: nothing is fetched a second time.
+    FS.downloadAsync.mockClear();
+    await lib.ensureLoop(EX, 'dark');
+    expect(downloads()).toEqual([]);
+    Date.now.mockRestore();
+  });
+
+  test('a revision that is not a positive whole number is no revision', async () => {
+    for (const rev of [0, -1, 1.5, '2', null, {}]) {
+      load(2, video({ rev }));
+      // eslint-disable-next-line no-await-in-loop
+      await lib.ensureLoop(EX, 'dark');
+      expect(downloads()).toEqual(['/v2/a-dark.mp4', '/v2/a.json']);
+      expect(cached().every((f) => !f.includes('--r'))).toBe(true);
+    }
+  });
 });
