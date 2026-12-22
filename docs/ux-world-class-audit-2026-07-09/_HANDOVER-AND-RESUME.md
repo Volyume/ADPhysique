@@ -1,8 +1,18 @@
 # UX world-class audit — handover and resume note
 
 ===============================================================================
-## ★ 2026-12-22 - FOOD SYNC AND MEAL BUILDING IN THE WORKING TREE, UNCOMMITTED (D238 TO D244) ★
-Food sync (D238, D239) and meal building (D240 to D243) are in the working tree, UNCOMMITTED, never run under jest or on a device. Founder actions before a build: the 4.6.0 bump with an empty What's new; an EAS iOS provisioning profile that includes the HealthKit entitlements; the Play health-permissions declaration; the App Store privacy labels (health data read); deploy the updated privacy pages (`public/privacy*`); apply migration 208 ("run against production"), then turn `FOOD_REF_SOURCE_PUSH` on; the schema pin in `src/lib/__tests__/releaseAudit.s3.upgradeFromStoreReleases.test.js` has been re-pinned by inspection (98 plus one), so run the suite. Community work: research done (session scratchpad); criteria and implementation not started.
+## ★ 2026-12-22 - FOOD, COMMUNITY QUIET, DEMONSTRATION VIDEOS AND "ONE VIEW OF THE PERSON" ON THE BRANCH (D238 TO D251) ★
+Branch `claude/audit-release-4.3.0`, pushed; `main` is 16 or more commits behind (last on main: `52ab7816`, 2026-12-20). NOT merged: GitHub's Jest job has been red since 2026-10-01 on an exit code, not on a failing test (`npx jest --runInBand --ci` passes every test, then exits 1 from work that outlives 13 test files; list and logs in the task board entry). Fix that, confirm the run is green, then merge. No build has been started; none may be without the founder's go for that build.
+
+Committed today, in order: food tracker sync and meal building (`cda31b3f`, `e95f1b5c`, `b40a9359`, `31af4168`); migration 208 applied and the food source push on, full suite green (`a147fbeb`); exercise loops and demonstration videos in the Guide (`8d207b49`, `aebd1e17`); Community account deletion for group creators with migration 209, and Community quiet when empty (`8abfcfaf`, `73b12a99`); privacy wording (`991eef29`); a planned bigger day honoured by food search and the meal builder, D249 (`0dabdde7`, `da276f7c`); the render harness's filled Community set and banked-day variant (`49214602`); a per-exercise video revision (`8fd3751e`).
+
+Gate over `da276f7c` plus the harness and video commits: lint, tsc, tokens, imports 0; `npx jest --ci` 2,250 suites, 38,432 tests passed, 17 skipped, exit 0 (the parallel run; the in-band CI command is the one that exits 1).
+
+Founder actions before a build (unchanged): the 4.6.0 bump with an empty What's new; an EAS iOS provisioning profile that includes the HealthKit entitlements with background delivery; the Play health-permissions declaration; the App Store privacy labels (health data read); deploy the updated privacy pages (`public/privacy*`). Device checklist: delivered in chat; the session copy is not in the repository.
+
+Landed after that gate: Community for a calm-mode viewer, session posts showing their exercises, and the dimension pages' recent posts (D250, D251), with a calm-viewer variant in the render harness.
+
+Open work, in the order it is being taken: the four unresolved Sentry issues (VOLYUME-3R lift targets never restore, 3F, 2D, 2F); the Jest exit code; the Community review against each rival with the filled renders (twenty ranked visual findings, session scratchpad) and its build.
 
 ===============================================================================
 ## ★ 2026-12-20 — USABILITY ROUND AND ELITE COACHING STANDARDS (D237 + ADDENDA) LANDED ON MAIN (`e2d85f74`), DESIGN AUDIT NINE (`c0d0015c`) ★
