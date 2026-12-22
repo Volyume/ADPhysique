@@ -787,7 +787,7 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
     expect(SRC).toMatch(/\{coachingSetUp \? <FeatureRow icon="list" title="Nutrition targets" onPress=\{openNutritionTargets\} \/> : null\}/);
     expect(SRC).toMatch(/\{loaded && !selectionMode \? \(\s*<View style=\{styles\.section\}>\s*<SectionHeader title="Plan" \/>/);
     expect(SRC).toMatch(
-      /const openNutritionTargets = useCallback\(\(\) => \{\s*haptics\.selection\(\);\s*navigateCrossTab\(navigation, 'ProfileTab', 'NutritionTargets'\);\s*\}, \[navigation\]\);/,
+      /const openNutritionTargets = useCallback\(\(\) => \{\s*haptics\.selection\(\);\s*navigateCrossTab\(navigation, 'ProfileTab', 'NutritionTargets', \{ returnToTab: 'DiaryTab' \}\);\s*\}, \[navigation\]\);/,
     );
   });
 

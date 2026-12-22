@@ -23,6 +23,7 @@
 jest.mock('../../database', () => ({
   getAllRecipeIngredientsForUser: jest.fn(),
   getTombstonedRecipeIdsForUser: jest.fn(),
+  getFoodSourcesForRefs: jest.fn(async () => new Map()),
 }));
 jest.mock('../telemetry', () => ({ logSyncError: jest.fn() }));
 jest.mock('../../errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn(), logInfo: jest.fn() }));
@@ -87,7 +88,7 @@ test('by watermark: an unchanged table is not re-sent; a changed row is', async 
   const first = makeSb();
   await pushRecipeIngredients(first, { userId: 'u', localUserId: 'u' });
   expect(sentIds(first).sort()).toEqual(['a', 'b']);
-  expect(await getPushWatermark('u', 'recipe_ingredients')).toBe(7000);
+  expect(await getPushWatermark('u', 'recipe_ingredients_src')).toBe(7000);
 
   // Nothing changed: only the boundary row (inclusive, an idempotent upsert) goes again.
   const second = makeSb();
@@ -100,7 +101,7 @@ test('by watermark: an unchanged table is not re-sent; a changed row is', async 
   const third = makeSb();
   await pushRecipeIngredients(third, { userId: 'u', localUserId: 'u' });
   expect(sentIds(third)).toEqual(['a', 'b']);
-  expect(await getPushWatermark('u', 'recipe_ingredients')).toBe(9000);
+  expect(await getPushWatermark('u', 'recipe_ingredients_src')).toBe(9000);
 });
 
 test('a failed batch leaves the watermark, so the rows go again next cycle', async () => {
@@ -109,10 +110,26 @@ test('a failed batch leaves the watermark, so the rows go again next cycle', asy
   const failed = makeSb({ fail: true });
   const res = await pushRecipeIngredients(failed, { userId: 'u', localUserId: 'u' });
   expect(res.errors).toBe(1);
-  expect(await getPushWatermark('u', 'recipe_ingredients')).toBe(0);
+  expect(await getPushWatermark('u', 'recipe_ingredients_src')).toBe(0);
   const retry = makeSb();
   await pushRecipeIngredients(retry, { userId: 'u', localUserId: 'u' });
   expect(sentIds(retry)).toEqual(['a']);
+});
+
+// migrate_208 applied (FOOD_REF_SOURCE_PUSH on).
+test('a ref this device can name carries the food pair; others omit both keys, in a separate batch', async () => {
+  db.getTombstonedRecipeIdsForUser.mockResolvedValue([]);
+  db.getAllRecipeIngredientsForUser.mockResolvedValue([
+    { ...ing('named', 'r', 5000), foodRef: 'global:abc' }, ing('unnamed', 'r', 6000),
+  ]);
+  db.getFoodSourcesForRefs.mockResolvedValueOnce(new Map([['global:abc', { food_source: 'off', food_source_id: '501' }]]));
+  const sb = makeSb();
+  await pushRecipeIngredients(sb, { userId: 'u', localUserId: 'u' });
+  expect(db.getFoodSourcesForRefs).toHaveBeenCalledWith(['global:abc', 'curated:oats']);
+  expect(sb.upserts.map((b) => b.map((r) => r.id))).toEqual([['named'], ['unnamed']]);
+  expect(sb.upserts[0][0]).toMatchObject({ food_ref: 'global:abc', food_source: 'off', food_source_id: '501' });
+  expect(sb.upserts[1][0]).not.toHaveProperty('food_source');
+  expect(sb.upserts[1][0]).not.toHaveProperty('food_source_id');
 });
 
 // Food review D2: a recipe another phone hard-deleted in the cloud before
@@ -153,10 +170,10 @@ describe('D2: rows of a recipe the cloud no longer holds', () => {
     const res = await pushRecipeIngredients(sb, { userId: 'u', localUserId: 'u' });
     expect(sb.stored.sort()).toEqual(['live-1', 'live-2']);
     expect(res).toEqual({ count: 2, errors: 0, skipped: 2 });
-    expect(await getPushWatermark('u', 'recipe_ingredients')).toBe(8000);
+    expect(await getPushWatermark('u', 'recipe_ingredients_src')).toBe(8000);
     // Logged once, the table and the count only: no id, recipe or food.
     expect(logWarn).toHaveBeenCalledTimes(1);
-    expect(logWarn).toHaveBeenCalledWith('sync.tables.recipeIngredients.pushRefused', null, { table: 'recipe_ingredients', count: 2 });
+    expect(logWarn).toHaveBeenCalledWith('sync.tables.recipeIngredients.pushRefused', null, { table: 'recipe_ingredients_src', count: 2 });
     const logged = JSON.stringify([logWarn.mock.calls, logSyncError.mock.calls]);
     for (const secret of ['orphan-1', 'orphan-2', 'r-gone', 'curated:oats']) expect(logged).not.toContain(secret);
     // Next cycle: only the boundary row goes, the batch is clean.
@@ -173,7 +190,7 @@ describe('D2: rows of a recipe the cloud no longer holds', () => {
     const res = await pushRecipeIngredients(sb, { userId: 'u', localUserId: 'u' });
     expect(res).toEqual({ count: 0, errors: 1 });
     expect(sb.calls).toEqual([['a', 'b']]);
-    expect(await getPushWatermark('u', 'recipe_ingredients')).toBe(0);
+    expect(await getPushWatermark('u', 'recipe_ingredients_src')).toBe(0);
     expect(logWarn).not.toHaveBeenCalled();
   });
 
@@ -200,7 +217,7 @@ describe('D2: rows of a recipe the cloud no longer holds', () => {
     const res = await pushRecipeIngredients(sb, { userId: 'u', localUserId: 'u' });
     expect(res).toEqual({ count: 1, errors: 1, skipped: 1 });
     expect(sb.stored).toEqual(['ok']);
-    expect(await getPushWatermark('u', 'recipe_ingredients')).toBe(0);
+    expect(await getPushWatermark('u', 'recipe_ingredients_src')).toBe(0);
   });
 });
 

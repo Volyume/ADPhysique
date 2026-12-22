@@ -12950,3 +12950,13 @@ Files: published on the `exercise-loops` branch of Volyume/adphysique (never mer
 Hosting: the app reads them from raw GitHub. That works only while the repository is public and is not a CDN, so a move to a static host is the follow-up (change `LOOPS_BASE_URL`, same layout). The Supabase bucket is no longer planned.
 The app fetches the manifest at most once every 12 hours and keeps it on the phone, requests only listed files, shows no flagged entry, caches each loop (replaced when the manifest version or path changes) and prefetches the active plan's loops in the current theme on unmetered Wi-Fi at most once a day.
 Guide highlight (founder request, 22 Dec 2026): while an exercise has a loop for the theme in use and its Guide has not been opened with that loop available, the Guide tab on the exercise detail and the logger's Guide toolbar cell have a 1 dp amber marker outline (no fill, badge or animation; spoken "New demonstration"). Opening the Guide from either place clears both for good (seen list on the phone, 2,000 most recent). Opening it before a loop exists does not count.
+
+## D247 (2026-12-22): the wipe also clears tracker sync data; migration 208 applied
+
+Ruled under D33 and the founder's "any decisions make them" and "you can run migrations as needed" of 2026-12-22.
+
+- The wipe guard (`src/lib/__tests__/deviceOnlyMedia.wipeUnchanged.guard.test.js`) moved two hashes. `WIPE_DIRECT_TABLES` gained `tracker_samples`, `tracker_links` and `tracker_state`; `clearAuthStateForSignOut` waits for a tracker sync run and stops the health store's wake-ups before the wipe. Both only widen the wipe; nothing was removed. Rationale: data read from the health store is health data and must leave the phone with the account.
+- Migration 208 applied 2026-12-22 13:46 UTC through the connector. The stored `food_sync_push` was built from the live 197 text and checked by checksum against the file (`140d7bfa3333efe79279585ebe838ec8`); a rolled-back call stored the source pair and an edit without it kept it. `FOOD_REF_SOURCE_PUSH` is on.
+- The full jest suite was run for the first time on the Food sync and meal work: 71 failures, 68 stale pins re-anchored as tightly as before, and real faults fixed (an unlogged catch in the Diary tracker offer and in Food search's figures gate, a stale copy of the privacy page under `docs/web`).
+- iPhone tracker module: reads from an anchor carry no date predicate, so a removal is never filtered out; samples are windowed in code. Type-checked against stand-ins for HealthKit and ExpoModulesCore, never against the real SDK.
+

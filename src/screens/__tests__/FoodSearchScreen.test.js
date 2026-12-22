@@ -235,7 +235,7 @@ describe('FoodSearchScreen selected plate sheet accessibility', () => {
   test('the no-target suggested state can open Nutrition Targets across tabs', () => {
     expect(SCREEN_SOURCE).toMatch(/import \{ navigateCrossTab \} from '\.\.\/navigation\/navigateCrossTab';/);
     expect(SCREEN_SOURCE).toMatch(/Set your targets first and Volyume can suggest meals that fit them\./);
-    expect(SCREEN_SOURCE).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'NutritionTargets'\)/);
+    expect(SCREEN_SOURCE).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'NutritionTargets', \{ returnToTab: 'DiaryTab' \}\)/);
     // Batch 2 EmptyState adoption (2026-07-09): this block was a hand-rolled
     // emptyWrap/emptyActionText pair, now the shared EmptyState primitive.
     // old -> new: accessibilityLabel="Set nutrition targets" on a raw

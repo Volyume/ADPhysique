@@ -204,6 +204,7 @@ const styles = StyleSheet.create({
   },
   toolLabel: { textAlign: 'center' },
   // Drawn over the cell's own bounds, so nothing moves.
+  // sweep-allow container-border: the founder's 1 dp new-demonstration outline on the Guide cell (D246)
   toolMarker: { ...StyleSheet.absoluteFillObject, borderWidth: 1, borderRadius: pv.round.secondary },
   // Owner review on the phone, 19 Dec 2026 ("Alignment of best and last session is wrong"): two EXACTLY equal halves,
   // the divider on the panel's centre line on every exercise, and each cell three lines (label, value, detail), so the

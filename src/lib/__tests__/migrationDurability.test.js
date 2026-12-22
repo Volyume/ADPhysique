@@ -1,3 +1,5 @@
+// 2026-12-22 (tracker sync): one migration (three new local tables, inert against these fixtures) was appended, so every
+// last-N window and user_version offset below moved by one again (the same mechanical +1 re-anchor).
 // 2026-10-16 (D230 R20, custom_foods.portions_json): a nullable column was appended after this file's window (inert against these
 // fixtures), so every last-N window and user_version offset below moved by one again (the same mechanical +1 re-anchor).
 // 2026-10-16 (D230 R20, food_entries.note): a nullable column was appended after this file's window (inert against these
@@ -257,7 +259,7 @@ describe('current function migrations fail closed under real storage faults', ()
       is_custom INTEGER DEFAULT 0
     )`);
     raw.exec('CREATE TABLE custom_exercises (id TEXT PRIMARY KEY)');
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 16}`);
+    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 17}`);
     const d = strictAdapt(raw, {
       beforeExec(sql) {
         if (/ALTER TABLE custom_exercises ADD COLUMN load_semantics/i.test(sql)) {
@@ -267,7 +269,7 @@ describe('current function migrations fail closed under real storage faults', ()
     });
 
     await expect(runMigrations(d)).rejects.toThrow('database or disk is full');
-    expect(version(raw)).toBe(CURRENT_SCHEMA_VERSION - 16);
+    expect(version(raw)).toBe(CURRENT_SCHEMA_VERSION - 17);
     expect(columns(raw, 'exercises')).not.toContain('load_semantics');
     expect(columns(raw, 'custom_exercises')).not.toContain('load_semantics');
   });
@@ -279,7 +281,7 @@ describe('current function migrations fail closed under real storage faults', ()
       is_custom INTEGER DEFAULT 0
     )`);
     raw.exec('CREATE TABLE custom_exercises (id TEXT PRIMARY KEY)');
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 16}`);
+    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 17}`);
     let customReads = 0;
     const d = strictAdapt(raw, {
       beforeGetAll(sql) {
@@ -290,7 +292,7 @@ describe('current function migrations fail closed under real storage faults', ()
     });
 
     await expect(runMigrations(d)).rejects.toThrow('schema readback');
-    expect(version(raw)).toBe(CURRENT_SCHEMA_VERSION - 16);
+    expect(version(raw)).toBe(CURRENT_SCHEMA_VERSION - 17);
     expect(columns(raw, 'exercises')).not.toContain('load_semantics');
     expect(columns(raw, 'custom_exercises')).not.toContain('load_semantics');
   });
@@ -299,7 +301,7 @@ describe('current function migrations fail closed under real storage faults', ()
     const raw = new DatabaseSync(':memory:');
     raw.exec('CREATE TABLE exercise_swaps (id TEXT PRIMARY KEY)');
     raw.exec('CREATE TABLE capability_constraints (id TEXT PRIMARY KEY)');
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 13}`);
+    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 14}`);
     const d = strictAdapt(raw, {
       beforeExec(sql) {
         if (/ALTER TABLE capability_constraints ADD COLUMN effective_choice/i.test(sql)) {
@@ -309,7 +311,7 @@ describe('current function migrations fail closed under real storage faults', ()
     });
 
     await expect(runMigrations(d)).rejects.toThrow('second ALTER');
-    expect(version(raw)).toBe(CURRENT_SCHEMA_VERSION - 13);
+    expect(version(raw)).toBe(CURRENT_SCHEMA_VERSION - 14);
     expect(columns(raw, 'exercise_swaps')).not.toContain('cause');
     expect(columns(raw, 'capability_constraints')).not.toContain('effective_choice');
   });
@@ -336,7 +338,7 @@ describe('current function migrations fail closed under real storage faults', ()
     // Founder ruling "Add cooked weight": and with recipes.cooked_weight_g.
     raw.exec('CREATE TABLE recipes (id TEXT PRIMARY KEY)');
     raw.exec('CREATE TABLE user_body_profile (id TEXT PRIMARY KEY)'); // the records-resets step ALTERs this table
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 13}`);
+    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 14}`);
 
     await expect(runMigrations(strictAdapt(raw))).resolves.not.toThrow();
     expect(version(raw)).toBe(CURRENT_SCHEMA_VERSION);

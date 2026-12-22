@@ -37,6 +37,8 @@ jest.mock('../../notifications/preferences', () => ({
 }));
 
 jest.mock('../../database', () => ({
+  // migrate_208 (FOOD_REF_SOURCE_PUSH on): the food pushes ask for each ref's pair.
+  getFoodSourcesForRefs: jest.fn().mockResolvedValue(new Map()),
   getAllWeeklyCheckinsForUser: jest.fn().mockResolvedValue([]),
   insertWeeklyCheckinFromCloud: jest.fn().mockResolvedValue(undefined),
   getWeeklyCheckinUpdatedAt: jest.fn().mockResolvedValue(null),

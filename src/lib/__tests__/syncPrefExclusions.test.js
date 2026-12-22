@@ -113,10 +113,15 @@ describe('the PULL side applies the same exclusions (F1, hostile-review blocker)
 
   test('_pullUserPrefs filters cloud rows through shouldSyncPref before multiSet', () => {
     const body = fnBody('async function _pullUserPrefs');
-    expect(body).toMatch(/\.filter\(r => shouldSyncPref\(r\?\.key \?\? ''\)\)/);
-    const filterIdx = body.indexOf(".filter(r => shouldSyncPref(r?.key ?? ''))");
+    expect(body).toMatch(/\.filter\(r => shouldSyncPref\(r\?\.key \?\? ''\) \|\| isOwnerPref\(r\?\.key \?\? ''\)\)/);
+    const filterIdx = body.indexOf(".filter(r => shouldSyncPref(r?.key ?? '') || isOwnerPref(r?.key ?? ''))");
     const writeIdx = body.indexOf('AsyncStorage.multiSet(');
     expect(filterIdx).toBeGreaterThan(-1);
     expect(writeIdx).toBeGreaterThan(filterIdx);
+  });
+
+  test('the tracker sync owner record is the one pull-only key: the bulk push never sends it', () => {
+    // eslint-disable-next-line global-require
+    expect(require('../sync').shouldSyncPref('@volyume_tracker_sync_owner_u1')).toBe(false);
   });
 });

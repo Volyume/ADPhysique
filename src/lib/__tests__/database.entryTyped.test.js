@@ -1,3 +1,5 @@
+// 2026-12-22 (tracker sync): one migration (three new local tables, inert against these fixtures) was appended, so every
+// last-N window and user_version offset below moved by one again (the same mechanical +1 re-anchor).
 // 2026-10-16 (D230 R20, custom_foods.portions_json): a nullable column was appended after this file's window (inert against these
 // fixtures), so every last-N window and user_version offset below moved by one again (the same mechanical +1 re-anchor).
 // 2026-10-16 (D230 R20, food_entries.note): a nullable column was appended after this file's window (inert against these
@@ -144,7 +146,7 @@ describe('the local migration', () => {
     // 2026-10-15 (D229 video shares): workout_clips was appended after this file's window (a new table only,
     // inert against these fixtures), so every last-N window and user_version reset below moves by one
     // (a mechanical +1 re-anchor, as LR2 did before it).
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 7}`);
+    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 8}`);
     return raw;
   }
 
@@ -165,7 +167,7 @@ describe('the local migration', () => {
 
     // A second boot that still sees the pre-migration version (a restored
     // snapshot, an interrupted run): the column is already there.
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 7}`);
+    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 8}`);
     await expect(runMigrations(adaptRaw(raw))).resolves.not.toThrow();
 
     const columns = raw.prepare('PRAGMA table_info(workout_sets)').all().filter((c) => c.name === 'entry_typed');

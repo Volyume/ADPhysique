@@ -427,7 +427,10 @@ describe('quiet', () => {
       .concat(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'components', 'food', 'ImportHistorySheet.js'), 'utf8'));
     const imports = files.join('\n').match(/(?:from\s+|require\()\s*'[^']+'/g) || [];
     const banned = /weeklyCoach|coachApply|edPatternDetector|wellbeing|nutritionEngine|coachingGoals|notifications|telemetry|engineTelemetry|supabase|sentry|fetch|\/sync['/]|syncQueue/i;
-    expect(imports.filter((i) => banned.test(i))).toEqual([]);
+    // sync/trackerPrefs holds preference key names only: it imports nothing, so it reaches no network.
+    const prefs = fs.readFileSync(path.join(__dirname, '..', '..', 'sync', 'trackerPrefs.js'), 'utf8');
+    expect(prefs).not.toMatch(/\bimport\b[^\n]*from\s|require\(|\bimport\(|fetch\(/);
+    expect(imports.filter((i) => banned.test(i) && i !== "from '../sync/trackerPrefs'")).toEqual([]);
   });
 
   test('every log line carries no food name and no figure from the file', () => {

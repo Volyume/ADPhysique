@@ -57,6 +57,8 @@ jest.mock('../../notifications/preferences', () => ({
 }));
 
 jest.mock('../../database', () => ({
+  // migrate_208 (FOOD_REF_SOURCE_PUSH on): the food pushes ask for each ref's pair.
+  getFoodSourcesForRefs: jest.fn().mockResolvedValue(new Map()),
   getAllWeeklyCheckinsForUser: jest.fn(),
   insertWeeklyCheckinFromCloud: jest.fn(),
   getWeeklyCheckinUpdatedAt: jest.fn(),
@@ -1074,6 +1076,25 @@ describe('food domain coordinator (food_entries / custom_foods / saved_meals / r
     expect(pushCall.args.changes.food_entries.created[0]).toMatchObject({
       id: 'fe-1', entry_date: '2026-05-26', meal_slot: 'breakfast', food_ref: 'off:1',
     });
+  });
+
+  // migrate_208 applied (FOOD_REF_SOURCE_PUSH on).
+  test('a food_entries row with a nameable ref carries the food pair; one without omits both keys', async () => {
+    const base = { entry_date: '2026-05-26', meal_slot: 'breakfast', quantity_g: 100, kcal: 100, protein_g: 10, carbs_g: 10, fat_g: 5, created_at: 1, updated_at: 1 };
+    foodDb.getAllFoodEntriesSince.mockResolvedValueOnce([
+      { ...base, id: 'fe-g', food_ref: 'global:abc' }, { ...base, id: 'fe-o', food_ref: 'off:1' },
+    ]);
+    db.getFoodSourcesForRefs.mockResolvedValueOnce(new Map([['global:abc', { food_source: 'off', food_source_id: '501' }]]));
+    const sb = makeFoodSb();
+    getSupabaseClient.mockReturnValue(sb);
+
+    await pushTable('food_entries', { userId: 'u1', localUserId: 'u1' });
+
+    const [named, unnamed] = sb._calls.rpcs.find((r) => r.name === 'food_sync_push').args.changes.food_entries.created;
+    expect(named).toMatchObject({ id: 'fe-g', food_ref: 'global:abc', food_source: 'off', food_source_id: '501' });
+    expect(unnamed.id).toBe('fe-o');
+    expect(unnamed).not.toHaveProperty('food_source');
+    expect(unnamed).not.toHaveProperty('food_source_id');
   });
 
   test('T2 update push: an updated food_entries row appears in the updated bucket', async () => {

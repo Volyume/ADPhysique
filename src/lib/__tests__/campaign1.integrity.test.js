@@ -38,7 +38,8 @@ describe('P0-2: the analytics opt-out is device-local and fails privacy-closed',
     expect(SRC).toMatch(/\^@volyume_privacy_prefs\$/);
     // The pull applies the SAME filter (F1 posture), so one pattern closes
     // push AND pull; this pins that the pull-side filter still exists.
-    expect(SRC).toMatch(/\.filter\(r => shouldSyncPref\(r\?\.key \?\? ''\)\)/);
+    // Tracker sync's owner record also comes down (never pushed): that one family only.
+    expect(SRC).toMatch(/\.filter\(r => shouldSyncPref\(r\?\.key \?\? ''\) \|\| isOwnerPref\(r\?\.key \?\? ''\)\)/);
   });
 
   test('loadPrivacyPrefs distinguishes a MISS from a FAILED read', async () => {

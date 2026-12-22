@@ -1014,7 +1014,8 @@ export default function DiaryScreen({ navigation, route }) {
       return !state.everConnected && !state.elsewhere && (state.available || state.reason === 'needs_install');
     })()
       .then((show) => { if (active) setTrackerOffer(show); })
-      .catch(() => { if (active) setTrackerOffer(false); }); // an optional card: no card on a failed read
+      // An optional card: no card on a failed read.
+      .catch((e) => { logError('DiaryScreen.trackerOffer', e); if (active) setTrackerOffer(false); });
     return () => { active = false; };
   }, [userId]));
   const dismissTrackerOffer = useCallback(() => {

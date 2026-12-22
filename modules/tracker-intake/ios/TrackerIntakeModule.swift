@@ -109,11 +109,8 @@ public class TrackerIntakeModule: Module {
         return
       }
       let anchors = TrackerIntakeModule.decodeCursor(cursor)
-      let predicate = HKQuery.predicateForSamples(
-        withStart: Date(timeIntervalSince1970: sinceMs / 1000.0),
-        end: nil,
-        options: []
-      )
+      let since = Date(timeIntervalSince1970: sinceMs / 1000.0)
+      let predicate = HKQuery.predicateForSamples(withStart: since, end: nil, options: [])
       let box = ReadBox()
       let group = DispatchGroup()
       for spec in TrackerIntakeModule.specs {
@@ -121,7 +118,10 @@ public class TrackerIntakeModule: Module {
         group.enter()
         let query = HKAnchoredObjectQuery(
           type: type,
-          predicate: predicate,
+          // The date window is applied by the query only on a first read. A
+          // read from an anchor carries no predicate, so a removal can never
+          // be filtered out with it; its samples are windowed below instead.
+          predicate: anchors?[spec.key] == nil ? predicate : nil,
           anchor: anchors?[spec.key],
           limit: HKObjectQueryNoLimit
         ) { _, samples, deletedObjects, newAnchor, error in
@@ -130,7 +130,7 @@ public class TrackerIntakeModule: Module {
             box.failure = error.localizedDescription
           } else {
             for sample in samples ?? [] {
-              if let quantitySample = sample as? HKQuantitySample {
+              if let quantitySample = sample as? HKQuantitySample, quantitySample.startDate >= since {
                 box.upserts.append(TrackerIntakeModule.sampleMap(quantitySample, spec))
               }
             }

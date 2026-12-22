@@ -372,7 +372,10 @@ describe('item 14: a meal or a plan day is one write; the banked replace is one 
       src.indexOf('export async function applyCuratedMealToDiary'),
       src.indexOf('export async function saveActiveMealPlan'),
     );
-    expect(body).toMatch(/await logFoodEntries\(userId, entries\)/);
+    // The count-returning door delegates to the id-returning one (Undo), which makes the single batch write.
+    expect(body).toMatch(/return \(await logCuratedMealEntries\(userId, mealId, options\)\)\.length;/);
+    expect(body).toMatch(/return logFoodEntries\(userId, entries\);/);
+    expect(body.match(/logFoodEntries\(userId/g)).toHaveLength(1);
     expect(body).not.toMatch(/await logFoodEntry\(/);
   });
 

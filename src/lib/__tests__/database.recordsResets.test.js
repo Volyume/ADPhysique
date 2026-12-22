@@ -1,3 +1,5 @@
+// 2026-12-22 (tracker sync): one migration (three new local tables, inert against these fixtures) was appended, so every
+// last-N window and user_version offset below moved by one again (the same mechanical +1 re-anchor).
 /**
  * database.recordsResets.test.js - LOC-970 (LOC-960 piece 2): the personal-
  * record reset markers on the user's body profile row.
@@ -105,7 +107,8 @@ describe('the local migration', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'database.js'), 'utf8');
     const op = "'ALTER TABLE user_body_profile ADD COLUMN records_resets TEXT'";
     expect(src.split(op).length - 1).toBe(1);
-    expect(src).toMatch(/\[\s*'ALTER TABLE user_body_profile ADD COLUMN records_resets TEXT',\s*\],\s*\];/);
+    // One entry, one additive ALTER. The only entry after it is the tracker sync tables.
+    expect(src).toMatch(/\[\s*'ALTER TABLE user_body_profile ADD COLUMN records_resets TEXT',\s*\],\s*(?:\/\/[^\n]*\n\s*)*\[\s*`CREATE TABLE IF NOT EXISTS tracker_samples \(/);
     const header = src.slice(src.indexOf(op) - 2400, src.indexOf(op));
     for (const word of ['Purpose', 'Applied locally', 'Applied remotely', 'Safe to re-run', 'Rollback', 'migrate_205']) {
       expect(header).toContain(word);
@@ -114,7 +117,7 @@ describe('the local migration', () => {
 
   test('a pre-migration database upgrades: the existing row reads NULL and nothing else moves', async () => {
     const raw = preMigrationDb();
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 1}`);
+    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 2}`);
     await runMigrations(adaptRaw(raw));
 
     expect(raw.prepare('SELECT * FROM user_body_profile WHERE id = ?').get('bp-old'))
@@ -124,12 +127,12 @@ describe('the local migration', () => {
 
   test('is idempotent: a second run changes nothing and throws on neither run', async () => {
     const raw = preMigrationDb();
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 1}`);
+    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 2}`);
     await runMigrations(adaptRaw(raw));
     raw.prepare('UPDATE user_body_profile SET records_resets = ? WHERE id = ?').run('{"all":5,"byExercise":{}}', 'bp-old');
     const before = raw.prepare('SELECT * FROM user_body_profile WHERE id = ?').get('bp-old');
 
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 1}`);
+    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 2}`);
     await expect(runMigrations(adaptRaw(raw))).resolves.not.toThrow();
 
     expect(raw.prepare('SELECT * FROM user_body_profile WHERE id = ?').get('bp-old')).toEqual(before);

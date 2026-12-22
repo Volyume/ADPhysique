@@ -121,6 +121,11 @@ jest.mock('../../lib/food/frequents', () => ({
   refreshFrequentsIfStale: jest.fn(() => Promise.resolve()),
   mergeFrequents: (...a) => jest.requireActual('../../lib/food/frequents').mergeFrequents(...a),
 }));
+// The screen reads what is left today to name the Suggested tab; that read is not this suite's subject.
+jest.mock('../../lib/food/remainingToday', () => ({
+  ...jest.requireActual('../../lib/food/remainingToday'),
+  readRemainingToday: jest.fn(() => Promise.resolve(null)),
+}));
 jest.mock('../../lib/food/waterfall', () => ({ searchFoods: jest.fn(() => Promise.resolve([])) }));
 jest.mock('../../lib/food/sources/localCache', () => ({
   resolveFoodRef: jest.fn(() => Promise.resolve({

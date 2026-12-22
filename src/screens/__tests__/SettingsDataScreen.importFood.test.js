@@ -115,7 +115,8 @@ describe('the row', () => {
     const labels = rows(tree).map((n) => n.props.accessibilityLabel);
     const i = labels.indexOf('Import from another app');
     expect(i).toBeGreaterThanOrEqual(0);
-    expect(labels[i + 1]).toBe('Import food history');
+    // Tracker sync sits between the two imports.
+    expect(labels.slice(i + 1, i + 3)).toEqual(['Tracker sync', 'Import food history']);
     const r = row(tree, 'Import food history');
     // Wave 4 review, item 10b: MyFitnessPal emails a zip, so the row says to
     // unzip it and which file inside to choose; true for Cronometer too.

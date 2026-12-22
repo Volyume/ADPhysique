@@ -16,6 +16,13 @@
  * A failure here means a change reached the wipe. That is a founder-level
  * change to a privacy control and needs its own decision; it is never fixed
  * by updating a hash in this file.
+ *
+ * Decision D247 (2026-12-22, under the founder's standing delegation): two
+ * hashes moved, and both changes only widen the wipe. WIPE_DIRECT_TABLES
+ * gained the three tracker sync tables (tracker_samples, tracker_links,
+ * tracker_state), so a wipe also removes what was read from the health store.
+ * clearAuthStateForSignOut now lets a tracker sync run finish and switches off
+ * the health store's wake-ups before the wipe. Nothing was removed from either.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -55,7 +62,7 @@ test.each([
   ['verifyUserWipeClean', () => fnSource(DB, 'export async function verifyUserWipeClean(userId) {'),
     '919e8e839df3bde2b871939661494c3e2bc8a74b920815be3e35096512e0a11f'],
   ['WIPE_DIRECT_TABLES', () => listSource(DB, 'export const WIPE_DIRECT_TABLES = ['),
-    '262b29f83bff01fbeacb7b8f1771229c9ba746f90bb34695c65606bc399daa0f'],
+    '4318140d0682b9e5c0266d0fb29523dc5e328c2083ad233b4ec50c9c8ebc9336'],
   ['FATAL_LOCAL_WIPE_TABLES', () => listSource(DB, 'export const FATAL_LOCAL_WIPE_TABLES = new Set(['),
     'b44b850cd100bd45e0d40e6ae13d59906c42c6700986ecdff787b79506bcd426'],
   ['PARTNER_LOCAL_WIPE_TABLES', () => listSource(DB, 'const PARTNER_LOCAL_WIPE_TABLES = ['),
@@ -68,7 +75,7 @@ test.each([
     'fdbb38dd84cb42fe3652fb4f499b3843f6b299f3a5d1cb57e5d5d2b6e94e90ca'],
   // Re-recorded 2026-12-01 (LOC-809 / LOC-847, CEO ruling LOC-848): sign-out also clears community.count, the Community badge count Step 4 added. Nothing else in the function changed.
   ['clearAuthStateForSignOut', () => storeActionSource(read('store/useAppStore.js'), '  clearAuthStateForSignOut: async ('),
-    '1c242083a4b9b8f10c8be343254b3c79643a09cb0632187a636da384302a0aa0'],
+    'f4fd231f55e77e8af8585efb30d1b8bc9ca842606c07b6f418868be21980b774'],
   ['signOutGuard.js', () => read('lib/sync/signOutGuard.js'),
     '37a8c668957c4a1ead308a60bc03ded13fb18826b5a59cb8afb7269bab211914'],
   ['deviceWipe.js', () => read('lib/deviceWipe.js'),

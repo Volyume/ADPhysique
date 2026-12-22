@@ -170,7 +170,11 @@ describe('Q3 double submit', () => {
   });
 
   test('PASS (repaired): two overlapping Save check-in calls leave ONE weekly_checkins row for the week, the second call applied as an update', async () => {
-    const weekStart = new Date(2026, 11, 14, 0, 0, 0, 0).getTime(); // a local Monday
+    // This week's local Monday: the save finds the week's row by when it was made (now), so a fixed week goes stale.
+    const monday = new Date();
+    monday.setHours(0, 0, 0, 0);
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    const weekStart = monday.getTime();
     const user = 'u-s2-checkin';
     await Promise.all([
       dbm.saveWeeklyCheckin(user, { weekStart, energyScore: 3, sorenessScore: 2, stressScore: 2 }),

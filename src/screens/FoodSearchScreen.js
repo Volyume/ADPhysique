@@ -633,7 +633,9 @@ export default function FoodSearchScreen({ navigation, route }) {
           coachingSetUp: isCoachingSetUp(userProfile),
         });
         if (active) setFiguresShown(!!left && left.withheld !== true);
-      } catch (_) {
+      } catch (e) {
+        // Fails closed: with no reading, nothing is sized from the energy left.
+        logError('FoodSearchScreen.figuresShown', e);
         if (active) setFiguresShown(false);
       }
     })();

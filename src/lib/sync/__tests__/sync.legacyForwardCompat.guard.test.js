@@ -57,6 +57,9 @@ const NOW_IS_HONEST_FUNCTIONS = [
   // beat every LWW gate. It now ships p.updatedAt, and its place here is
   // gone so the fix cannot silently regress.
   'syncUserPref',
+  // Tracker sync: written only at the moment which phone syncs changes
+  // (claim / unclaim), never from the bulk cycle.
+  'writeTrackerPref',
   // Recorded F5 Phase A exclusion, not an endorsement: local prefs carry no
   // updatedAt to derive from, and SD-8 (prefs out of the bulk cycle
   // entirely) is Phase B scope. Remove this entry when Phase B lands.

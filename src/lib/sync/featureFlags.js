@@ -220,8 +220,9 @@ export const RECORDS_RESETS_PUSH = true;
  * FOOD_REF_SOURCE_PUSH: gates sending food_source / food_source_id (the
  * install-independent identity behind a `global:<id>` food ref) with recipe
  * ingredients, diary entries and favourites. The cloud columns arrive with
- * supabase/migrate_208_food_ref_source.sql, NOT APPLIED. It must stay false
- * until then: recipe_ingredients is upserted directly, so an unknown column
- * (PGRST204) would fail the whole batch. The pull needs no flag.
+ * supabase/migrate_208_food_ref_source.sql, applied 2026-12-22 13:46 UTC, so
+ * this is on. It had to stay false before: recipe_ingredients is upserted
+ * directly, so an unknown column (PGRST204) would fail the whole batch. The
+ * pull needs no flag.
  */
-export const FOOD_REF_SOURCE_PUSH = false;
+export const FOOD_REF_SOURCE_PUSH = true;

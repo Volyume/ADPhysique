@@ -272,7 +272,9 @@ describe('FoodInsightsScreen — analytics windows 14/30/90d (ULTIMATE-NUT-05)',
     expect(empty).toContain('Open diary');
     const openDiary = tree.root.findByProps({ accessibilityLabel: 'Open diary' });
     await act(async () => { openDiary.props.onPress(); });
-    expect(nav.goBack).toHaveBeenCalled();
+    // The diary by name: Food can be entered from another tab, where Back would not reach it.
+    expect(nav.navigate).toHaveBeenCalledWith('Diary');
+    expect(nav.goBack).not.toHaveBeenCalled();
 
     const logged = await render([rollup(last7()[6], true)]);
     await tapWindow(logged, 90);

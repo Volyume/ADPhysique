@@ -15,10 +15,11 @@
 --                   grant or trigger change.
 -- Applied locally:  NOT APPLICABLE (no local column: the client reads the pair
 --                   from the cloud row and remaps food_ref).
--- Applied remotely: NO. NOT APPLIED. Needs the founder's exact phrase "run
---                   against production". After it is applied and verified
---                   read-only, set FOOD_REF_SOURCE_PUSH to true
---                   (src/lib/sync/featureFlags.js); it must stay false before.
+-- Applied remotely: YES, 2026-12-22 13:46:01 UTC, on the founder's "you can run
+--                   migrations as needed" (through the Supabase connector;
+--                   the stored function's text was checked against this
+--                   file's by checksum, and a rolled-back call stored and
+--                   kept the pair). FOOD_REF_SOURCE_PUSH is on from then.
 -- Depends on:       migrate_197_food_late_delete_delivery.sql.
 -- Safe to re-run:   YES (ADD COLUMN IF NOT EXISTS; CREATE OR REPLACE).
 -- Old builds:       send neither key; the stored values are kept (COALESCE,

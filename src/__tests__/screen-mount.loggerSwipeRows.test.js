@@ -16,6 +16,12 @@ const {
 } = require('./screenMountHarness');
 
 const mockToastShow = jest.fn();
+// The Guide cell's new-demonstration mark reads the published manifest; held here so no test reaches the network.
+let mockNewLoop = false;
+jest.mock('../lib/exerciseLoops', () => ({
+  ...jest.requireActual('../lib/exerciseLoops'),
+  useNewLoopMarker: () => mockNewLoop,
+}));
 jest.doMock('../components/Toast', () => {
   const React = require('react');
   return {
@@ -552,6 +558,19 @@ describe('round 2: layout and the rest card', () => {
         expect(footer.findAll((n) => n.props?.testID === id)).toHaveLength(0);
       });
     });
+  });
+
+  test('a new demonstration marks the Guide cell: an outline and the label, never a fifth cell', async () => {
+    mockNewLoop = true;
+    try {
+      await withScreen(baseState(0, 3), async (tree) => {
+        const bar = tree.root.findAll((n) => n.props?.testID === 'volyume-action-bar' && typeof n.type === 'string')[0];
+        const order = bar.findAll((n) => typeof n.type === 'string' && typeof n.props?.testID === 'string' && n.props.testID !== 'volyume-action-bar')
+          .map((n) => n.props.testID).filter((id, i, all) => all.indexOf(id) === i);
+        expect(order).toEqual(['volyume-tool-guide', 'volyume-tool-guide-marker', 'volyume-tool-history', 'volyume-tool-records', 'volyume-section-more']);
+        expect(tree.root.findAll((n) => /\. New demonstration$/.test(n.props?.accessibilityLabel ?? '')).length).toBeGreaterThan(0);
+      });
+    } finally { mockNewLoop = false; }
   });
 
   // Owner, 19 Dec 2026: "Why do we need swap there when there is more also". Swap exercise is the first row of More.
