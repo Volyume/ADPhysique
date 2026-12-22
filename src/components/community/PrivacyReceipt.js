@@ -45,7 +45,7 @@ import useTheme from '../../hooks/useTheme';
 const SHOWN = [
   'Your username and name',
   'Styles, goal, gym and area you type',
-  'Your sessions, shared with everyone on Community unless you change it',
+  'Sessions you post, and automatic ones only after you confirm your first post',
   'Posts you write',
   'Training profile: only the bands you choose',
 ];

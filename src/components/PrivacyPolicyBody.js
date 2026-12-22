@@ -133,7 +133,8 @@ export default function PrivacyPolicyBody() {
 
       {/* Founder order 2026-09-26 (register D194 addendum 2): workouts are
           shared to Community by default for every member, new and existing,
-          and "We need that in the privacy policy also". Every sentence here
+          and "We need that in the privacy policy also". Ruling of 17 October: nothing is posted
+          automatically until the member has confirmed their first post. Every sentence here
           is checked against the code it describes: the session payload
           allow-list (posts.js buildSessionPayload), the ED/calm gate
           (ambient.js), the minor clamp and the public-link 404 for minors
@@ -153,13 +154,14 @@ export default function PrivacyPolicyBody() {
           sessions you have done this week.
         </Body>
         <Body>
-          Your workouts are shared by default. Once you have joined, each workout you finish is posted to
-          Community automatically. The post shows the workout's name and date, how long it took, how many sets
-          you did, the total weight you lifted, the exercises, your best set and how many personal records you
-          set, and up to three of those records are posted alongside it. It never includes your body weight,
-          measurements, food diary, photos or check-ins. Everyone in Community can see these posts, except that
-          if you are under 18 only your followers can. The switch is shown, already on, before you create your
-          profile.
+          Your workouts are not posted on their own. Finished workouts are posted to Community automatically
+          only on a phone where you have confirmed your first post; until then nothing is posted. You can post
+          a session yourself and choose who sees it. An automatic post shows the workout's name and date, how
+          long it took, how many sets you did, the total weight you lifted, the exercises, your best set and
+          how many personal records you set, and up to three of those records are posted alongside it. It
+          never includes your body weight, measurements, food diary, photos or check-ins. Everyone in
+          Community can see these posts, except that if you are under 18 only your followers can. The switch
+          is shown, already on, before you create your profile.
         </Body>
         <Body>
           You can stop sharing at any time by turning off "Share what I did" in Community, under Training

@@ -115,7 +115,9 @@ describe('privacy, consent, export and store-copy truth', () => {
   // Markdown source and the docs/web mirror) carries the disclosure, the
   // way to turn it off, the under-18 audience and the public-link reach,
   // and none may claim again that Volyume has no community.
-  test('every privacy policy copy discloses default-on Community sharing', () => {
+  // RE-ANCHORED 2026-12-22 (founder-approved correction, ruling of 17
+  // October): nothing is posted automatically until a first post is confirmed.
+  test('every privacy policy copy discloses Community sharing, automatic only after a confirmed first post', () => {
     const copies = {
       inApp: readRepoFile('src', 'components', 'PrivacyPolicyBody.js'),
       html: readRepoFile('public', 'privacy.html'),
@@ -125,7 +127,7 @@ describe('privacy, consent, export and store-copy truth', () => {
     };
     for (const [name, text] of Object.entries(copies)) {
       const flat = text.replace(/\s+/g, ' ');
-      expect({ name, ok: /Your workouts are shared by default\./.test(flat) }).toEqual({ name, ok: true });
+      expect({ name, ok: /Your workouts are not posted on their own\./.test(flat) && !/shared by default/.test(flat) }).toEqual({ name, ok: true });
       expect({ name, ok: /Share what I did/.test(flat) }).toEqual({ name, ok: true });
       expect({ name, ok: /if you are under 18 only your followers can/.test(flat) }).toEqual({ name, ok: true });
       expect({ name, ok: /opened from a link by people who do not use Volyume/.test(flat) }).toEqual({ name, ok: true });

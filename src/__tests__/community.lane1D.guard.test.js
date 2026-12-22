@@ -118,7 +118,7 @@ describe('L5: one truthful audience sentence', () => {
     expect(tp).toContain('sessionsSharingSentence(!!share.share_sessions, share.sessions_audience, { automatic: autoPosts })');
     expect(tp).not.toContain('Off by default.');
     const receipt = read('components/community/PrivacyReceipt.js');
-    expect(receipt).toContain('shared with everyone on Community unless you change it');
+    expect(receipt).toContain('automatic ones only after you confirm your first post');
     expect(receipt).not.toContain('Sessions you choose to share');
     const summary = read('screens/WorkoutSummaryScreen.js');
     expect(summary).toContain('sessionsSharingSentence(true, ambientOutcome?.sessionAudience');
