@@ -1,0 +1,5 @@
+import {start,pose,V,lerp,ss,sq,add,box,dark,THREE,DIM,D,dropFault,bx,hip} from './_wC.js';
+const bot=hip(24,92),TOP=bot.y-.86,ZB=-2.55,mat=new THREE.MeshStandardMaterial({color:'#6d6a62',roughness:.9});
+add(box(4.6,TOP-.2,3.6,.08),mat,V(0,(TOP-.2)/2,ZB));add(box(4.7,.22,3.7,.06),dark,V(0,TOP-.11,ZB));for(const s of [1,-1])add(box(.06,.45,1.2,.02),dark,V(2.3*s,TOP*.66,ZB));
+start({primary:'quads',secondary:['glutes'],first:'lower',cam:[30,5,19],cam2:[-29,5,17],setup:{cam:[30,5,19]},fault:{red:['lower_back','hips'],cam:[34,5,4],phase:dropFault},rects:[[0,ZB,4.7,3.7]],update(r,m){const b=m.bad;const a=lerp(9,80,ss(0,1,r)*.55+r*.45)*D;
+ sq(r,m,{x:1.75,yaw:15,kp:.34,sh:[1,24],th:[3,92],p:[1,33],slo:1,dy:-.10*b*ss(.6,1,r),dz:-.25*b*ss(.6,1,r),dp:-12*b*ss(.6,1,r),spine:34*b*ss(.5,1,r),nk:10*b*ss(.5,1,r),arm:(S,s)=>{const c=a*(1-.35*b*ss(.6,1,r)),u=V(s*lerp(.13,-.1,r),-Math.cos(c),Math.sin(c)).normalize(),f=V(u.x,u.y+.16,u.z+.12).normalize();return {G:S.clone().addScaledVector(u,DIM.LUP).addScaledVector(f,DIM.LF+DIM.GR),f,k:V(-s*lerp(.1,.35,r),1,lerp(1,.2,r)),pole:V(.35*s,-.6,-1),curl:.14}}})}});

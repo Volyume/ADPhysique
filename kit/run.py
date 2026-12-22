@@ -7,6 +7,10 @@ import numpy as np
 D=lambda u:base64.b64decode(u.split(',')[1])
 EYE=re.search(r'window.EYE=(\[.*?\])',open('index2.html').read()).group(1)
 SIDES=json.load(open('sides.json')) if os.path.exists('sides.json') else {}
+import glob as _g
+for _f in _g.glob('/home/claude/w/sides_w*.json'):
+    try: SIDES.update(json.load(open(_f)))
+    except Exception: pass
 def open_ex(b,slug):
     open(f'p_{slug}.html','w').write('<!doctype html><link rel=icon href="data:,"><canvas id=c></canvas><script type=importmap>{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script><script>window.EYE='+EYE+f';window.SIDE={SIDES.get(slug,0)}</script><script type=module src="ex/{slug}.js"></script>')
     g=b.new_page();g.on('console',lambda m:print(slug,'C',m.text[:500]) if m.type=='error' else None);g.on('pageerror',lambda e:print(slug,'E',str(e)[:700]))

@@ -1,0 +1,5 @@
+import {keepAmber,start,V,lerp,ss,landmine,onArc,at,cupArm,strapHand,thrusterPose,thrustPhase,thrustFault} from './_wC.js';
+keepAmber({7:.4});const lm=landmine(16.9,19),C=V(0,5.45,1.95);
+start({primary:'quads',secondary:['front_delts','glutes'],reps:2,phase:thrustPhase,samples:[-1,-.5,0,.5,1],follow:0,cam:[30,6,9],cam2:[-24,7,19],setup:{cam:[30,6,9]},fault:{red:['shoulders','front_delts'],cam:[31,6,5],phase:thrustFault},rects:lm.rects,update(r,m){const d=Math.max(0,r),u=Math.max(0,-r);let G=null;
+ const f=(dz,free)=>thrusterPose(r,m,(S,s,u_,d_,b)=>{if(u>0&&s>0){const T=strapHand(V(0,S.y,S.z),lm.P,lm.L,lerp(5.45,5.35,b),0,true),R=at(C),g=R.lerp(T,u);g.z=lm.z(g.y);G=g;lm.aim(g)}else if(!u)lm.aim(at(C));return cupArm(lm,{pole:[lerp(.45,.75,u),-1,lerp(-.15,-.1,u)]})(S,s)},{slo:.6,sq:{dz,dy:-.16*(1-d),p:[4,15],dp:6*u}});
+ if(!u)onArc(lm,C,f);else{let dz=0;const e=x=>{for(let i=0;i<5;i++){thrusterPose(0,m,(S,s)=>cupArm(lm)(S,s),{sq:{dz,dy:-.16,p:[4,15]}});const c=at(C);dz+=lm.z(c.y)-c.z}return dz};lm.aim(V(0,13,lm.z(13)));e();f(dz+.35*u)}}});

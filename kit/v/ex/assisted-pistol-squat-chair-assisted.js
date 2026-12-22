@@ -1,0 +1,6 @@
+import {redArm,start,V,D,lerp,ss,pistol,bx,rod,add,box,steel,dark,vinyl,DIM,upFault} from './_wC.js';
+// a sturdy chair stands beside the free leg, the right hand rests on its back
+const cx=-3.05,TY=9.0;bx(3.2,.35,3.2,vinyl(),cx-1.7,4.5,1.9);for(const z of [.5,3.3]){rod(V(cx,.1,z),V(cx,TY-.05,z),.17,steel);rod(V(cx-3.1,.1,z),V(cx-3.1,4.4,z),.17,steel);rod(V(cx,1.8,z),V(cx-3.1,1.8,z),.11,steel)}rod(V(cx,TY,.5),V(cx,TY,3.3),.2,dark);bx(.3,1.3,2.7,dark,cx,7.4,1.9);bx(.15,.12,2.8,steel,cx,1.8,1.9);bx(.15,.12,2.8,steel,cx-3.1,1.8,1.9);
+redArm(-1);const R=[[cx-1.6,1.9,3.4,3.2]];
+start({primary:'quads',secondary:['glutes'],first:'lower',cam:[26,6,24],cam2:[-18,8,31],setup:{cam:[26,6,24]},fault:{red:['biceps','shoulders'],cam:[-24,9,24],phase:upFault(.6)},rects:R,update(r,m){const b=m.bad;
+ pistol(r,m,{p:[2,30],dp:-6*b,dH:V(-.45*b,.0,0),side:-12*b,clav:{L:{p:4},R:{e:7*b}},rects:R,arm:(S,s)=>{if(s<0)return {G:V(cx,TY+.02,1.95),k:V(0,0,1),pole:V(-.9,-.6-.2*b,-.7+.2*b)};const a=lerp(10,80,ss(0,1,r)*.5+r*.5)*D,u=V(.12,-Math.cos(a),Math.sin(a)).normalize(),f=V(u.x-.05,u.y+.14,u.z+.1).normalize();return {G:S.clone().addScaledVector(u,DIM.LUP).addScaledVector(f,DIM.LF+DIM.GR),f,k:V(-.25,1,lerp(1,.2,r)),pole:V(.35,-.6,-1),curl:.16}}})}});

@@ -1,0 +1,5 @@
+import {start,V,lerp,sq,barbell,rackArm,barOnBack,link,bandM,bx,rod,cyl,steel,chrome,dark,upFault,scene} from './_wC.js';
+const bar=barbell({plates:[[2.25,.42],[2.25,.42]],half:9.6,grip:6.5}),bx0=5.75,B=[];
+for(const s of [1,-1]){bx(1.5,.45,3.0,steel,bx0*s,.23,.15);rod(V((bx0-.6)*s,.85,.15),V((bx0+.6)*s,.85,.15),.14,chrome);for(const e of [.6,-.6])rod(V((bx0+e)*s,.3,.15),V((bx0+e)*s,.85,.15),.14,steel);for(const o of [.2,-.2])B.push({l:link(.15,bandM),x:bx0*s,o});for(const p of [bar])cyl(.24,.34,bandM,p,V(bx0*s,0,0));cyl(.24,.34,bandM,scene,V(bx0*s,.85,.15))}
+start({primary:'quads',secondary:['glutes'],first:'lower',cam:[26,5,26],cam2:[-29,6,15],setup:{cam:[26,5,26]},fault:{red:['lower_back','upper_back'],cam:[25,8,-24],phase:upFault(.6)},rects:[[bx0,.15,1.5,3],[-bx0,.15,1.5,3]],update(r,m){const b=m.bad;
+ sq(r,m,{x:1.85,yaw:18,sh:[1,33],th:[4,95],dip:.6,barZ:[-.15,.5],dp:21*b,dz:-.55*b,dy:.35*b,spine:18*b,nk:-6*b,clav:{e:4,p:-10},arm:rackArm(3.8)});barOnBack(bar);const c=bar.position;B.forEach(q=>q.l.set(V(q.x,.85,.15+q.o),V(q.x,c.y,c.z+q.o)))}});

@@ -1,0 +1,4 @@
+import {uprightBench,seatLegs,columns,handlesUp,start,pose,V,lerp,pth,VA} from './_wB.js';
+const Y=4.5,b=uprightBench(Y,6),c=columns({X:8.8,Z:-3.6,py:10.1,H:16.5}),h=handlesUp(c.P);
+start({primary:'chest',secondary:['triceps','front_delts'],first:'lift',cam:[22,7,30],cam2:[-25,9,27],setup:{cam:[-25,9,27]},fault:{red:['shoulders'],phase:VA.pre,cam:[33,11,13]},follow:0,rects:[...b.rects,...c.rects],update(r,M){const x=M.bad*(1-r),j=1-M.set,L=VA.sit(j,V(0,Y+.88,.1),-6,3,.5);
+ pose({pelvis:L.pelvis,pitch:L.pitch,spine:L.spine,neck:L.neck,clav:{e:-3+5*x,p:lerp(-7,1,r)-10*x},arm:(S,s)=>{const g=pth(V(3.15,9.45,1.25),V(1.25,10.2,5.72),r,.3);g.x*=s;g.x+=.35*s*x;g.z-=1.9*x;g.y+=.15*x;return VA.curlUp({G:g,k:V(-s,.1,0),pole:V(s*lerp(1,.55,x),lerp(-.8,-.6,r)+.55*x,-.35-1.0*x)},s,j,V(3.1,6.9,2.3),.5)},leg:seatLegs(3.4)});h();c.set(r)}});

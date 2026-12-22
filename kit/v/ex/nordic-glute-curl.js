@@ -1,0 +1,6 @@
+import {start,pose,V,D,lerp,ss,rot,X,rod,bx,pad,cyl,steel,vinyl,DIM,at,dirOf,upFault} from './_wE.js';
+const KY=1.2,AZ=-DIM.LS+.02,AY=1.08,ry=AY+.98,rz=AZ+.25;
+pad(3.6,.42,5.2,0,.39,-1.35);bx(3.4,.2,5.0,steel,0,.12,-1.35);cyl(.42,4.0,vinyl(),V(0,ry,rz));cyl(.16,5.2,steel,V(0,ry,rz));for(const s of [1,-1]){bx(.45,ry+.35,.5,steel,2.6*s,(ry+.35)/2,rz);bx(.5,.35,7.0,steel,2.6*s,.18,-1.9)}bx(5.6,.35,.5,steel,0,.18,-5.2);bx(5.6,.2,.5,steel,0,.1,1.1);
+start({primary:'glutes',secondary:['hamstrings'],first:'lower',cam:[29,8,-18],cam2:[31,6,11],setup:{cam:[31,6,11]},fault:{red:['hips','lower_back'],cam:[33,7,-6],phase:upFault(.6)},rects:[[0,-1.35,3.6,5.2],[2.6,-1.9,.5,7],[-2.6,-1.9,.5,7]],update(r,m){const b=m.bad,w=1-ss(0,.95,m.set),a=lerp(1,52,r)-22*b-40*w,H=V(0,KY,0).add(V(0,DIM.LT-.005,0).applyQuaternion(rot(X,a)));
+ pose({pelvis:H,pitch:a+62*b+58*w,spine:8*b+10*w,neck:-a*.1-6*b,head:-a*.1-6*b,clav:{p:12},arm:(S,s)=>{const f=V(-.72*s,.62,-.12).normalize(),pm=V(0,0,-1);pm.addScaledVector(f,-pm.dot(f)).normalize();const k=pm.clone().cross(f).multiplyScalar(s);
+   return {G:at(V(-1.15*s,5.45,s>0?1.72:1.22)),f:dirOf(f),k:dirOf(k),pole:dirOf(V(.55*s,-1,.45)),curl:.2}},leg:(h,s)=>({A:V(.95*s,AY,AZ),pole:V(0,-1,1),foot:rot(X,152)})})}});

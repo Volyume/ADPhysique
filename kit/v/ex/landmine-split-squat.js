@@ -1,0 +1,5 @@
+import {redSide,start,pose,V,lerp,ss,landmine,onArc,at,toe,cupArm,keys,slouch,liveFeet,startFault,stepK} from './_wC.js';
+const lm=landmine(19.05,20),C=V(0,5.0,2.2);
+redSide(1);start({primary:'quads',secondary:['glutes'],first:'lower',cam:[29,6,11],cam2:[-22,7,22],setup:{cam:[29,6,11]},fault:{red:['ankles','knees'],cam:[33,4,6],phase:startFault},rects:lm.rects,update(r,m){const b=m.bad,u=m.set,q=1-u,k=ss(.12,.92,u),sl=slouch(q*.6),sf=Math.sin(Math.PI*b);
+ onArc(lm,C,dz=>{lm.aim(at(C));pose({pelvis:V(0,lerp(7.2,4.42,r)+1.0*(1-k)+.35*b*(1-r)+.2*b*r,lerp(-.6,-.7,r)+dz),pitch:lerp(4,10,r)+sl.pitch,spine:sl.spine,neck:lerp(-1,-5,r)+sl.neck,head:sl.head,clav:{p:9+sl.p},arm:cupArm(lm),leg:(h,s)=>{if(s>0)return {...toe(V(1.1,.71,2.65),1,30*b*ss(.25,1,r),4),pole:V(.06,.15,1)};
+  const z=lerp(lerp(2.4,-6.0,k),-2.9,b),o=toe(V(-1.1,.71,z),-1,q>0?keys(k,[[0,0],[.25,30],[1,44]]):lerp(lerp(44,71,r),lerp(30,66,r),b),-2);o.A.y+=.7*Math.sin(Math.PI*k)+.45*sf;return {...o,pole:V(-.03,-.5,1)}}})});liveFeet(lm.rects)}});

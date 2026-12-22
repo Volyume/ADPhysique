@@ -1,0 +1,7 @@
+import {start,V,D,ss,pose,lift,flatHand,win,lerp,rot,X,link,add,box,bx,rod,steel,chrome,dark,THREE,hipIK,footAlong} from './_wE.js';
+const strap=new THREE.MeshStandardMaterial({color:'#57534b',roughness:.9}),AY=3.3,AZ=3.75,an=V(0,13.0,AZ+.3);
+bx(.6,13.8,.6,steel,-4.8,6.9,an.z);bx(5.8,.6,.6,steel,-2.2,13.7,an.z);bx(.7,.45,5.6,steel,-4.8,.24,an.z);bx(2.4,.45,.7,steel,-4.8,.24,an.z);rod(V(-4.8,11.2,an.z),V(-2.6,13.5,an.z),.2,steel);const rg=add(new THREE.TorusGeometry(.28,.07,12,30),chrome,V(0,13.2,an.z));rg.rotation.y=Math.PI/2;
+const F=[1,-1].map(()=>({m:link(.075,strap),a:link(.07,strap),b:link(.07,strap),bar:link(.13,dark),c:add(box(1.25,.12,.7,.05),strap)}));
+start({primary:'glutes',secondary:['hamstrings'],cam:[31,5,14],cam2:[31,9,-13],setup:{cam:[31,5,14]},fault:{red:['hips','lower_back'],cam:[28,17,9]},rects:[[0,-5,3.2,3.4],[-4.8,an.z,.8,5.6]],update(r,m){const b=m.bad,q=1-m.set,T=lift(r,{top:33});T.H.y-=.35*b;
+ pose({pelvis:T.H,pitch:T.p,roll:17*b,twist:17*b,spine:14*q,neck:T.N.neck+18*q,head:T.N.head+14*q,arm:flatHand,leg:(H,s)=>{const f=F[s>0?0:1],A=V(.95*s,AY,AZ),pole=V(.08*s,1,-.2),K=hipIK(H,A,pole),qf=footAlong(K,A,pole,-6),w=x=>V(x,-.10,-.72).applyQuaternion(qf).add(A),J=A.clone().add(V(0,2.35,.02));
+  f.c.position.copy(V(0,-.42,-.62).applyQuaternion(qf).add(A));f.c.quaternion.copy(qf).multiply(rot(X,40));f.a.set(w(.6),J.clone().add(V(.42,0,0)));f.b.set(w(-.6),J.clone().add(V(-.42,0,0)));f.bar.set(J.clone().add(V(-.55,0,0)),J.clone().add(V(.55,0,0)));f.m.set(J,an);return {A,pole,foot:qf}}})}});

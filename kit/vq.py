@@ -1,5 +1,5 @@
 import os,subprocess,time,glob,json
-os.chdir('/home/claude/w');os.makedirs('vlock',exist_ok=True);idle=0
+os.chdir('/home/claude/w');os.nice(-10);os.makedirs('vlock',exist_ok=True);idle=0
 while idle<720 and not os.path.exists('vstop'):
     ids=[l.strip() for l in open('vapproved.txt') if l.strip()];got=None
     for i in ids:

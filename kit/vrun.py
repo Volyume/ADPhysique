@@ -33,11 +33,15 @@ def finish(slug,o):
     for n,bg in(('dark',(48,127,128)),('light',(226,128,128))):
         s,a,lp,m=[rd(f'tmpv/{slug}_{q}_{n}.mp4') for q in 'salm']
         def clean(x):
+            # nothing is ever drawn in the outer 36 px except the soft end of a floor shadow: fade that to the exact background
             x=x.copy()
-            for off,sz,bv,w in((0,720,bg[0],16),(518400,360,bg[1],8),(648000,360,bg[2],8)):
-                p_=x[:,off:off+sz*sz].reshape(-1,sz,sz)
-                for sl in ((slice(None),slice(0,w)),(slice(None),slice(sz-w,sz)),(slice(None),slice(None),slice(0,w)),(slice(None),slice(None),slice(sz-w,sz))):
-                    q_=p_[sl];q_[(q_>=bv-4)&(q_<=bv+4)]=bv
+            for off,sz,bv,k_ in((0,720,bg[0],1),(518400,360,bg[1],2),(648000,360,bg[2],2)):
+                p_=x[:,off:off+sz*sz].reshape(-1,sz,sz);n_=36//k_;r_=np.clip((np.arange(n_)*k_-14)/20,0,1)
+                for t_ in range(n_):
+                    for sl in ((slice(None),t_),(slice(None),sz-1-t_),(slice(None),slice(None),t_),(slice(None),slice(None),sz-1-t_)):
+                        q_=p_[sl]
+                        if r_[t_]==0: q_[...]=bv
+                        elif (q_!=bv).any(): q_[...]=np.round(bv+(q_.astype('f4')-bv)*r_[t_])
             return x
         s,a,m,lp=clean(s),clean(a),clean(m),clean(lp)
         top=min(len(s)-1,int(round((.3+o['mot'])*30)));ez=lambda u:u*u*(3-2*u);tail=[int(round(top*(1-ez(min(1,k/25))))) for k in range(30)]
@@ -101,7 +105,8 @@ def make(b,slug):
 NOAUDIO=set(json.load(open('/home/claude/w/noaudio.json'))) if os.path.exists('/home/claude/w/noaudio.json') else set()
 os.makedirs('/home/claude/w/v2',exist_ok=True)
 if __name__=='__main__':
-  if mode=='check': os.nice(10)
+  if mode=='check':
+    import fcntl;os.environ['LP_NUM_THREADS']='1';_lk=open('/home/claude/w/check.lock','w');fcntl.flock(_lk,fcntl.LOCK_EX)  # one check at a time, rendering needs the rest
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     for slug in slugs:
