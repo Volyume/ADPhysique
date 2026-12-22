@@ -74,6 +74,8 @@ import {
   getFoodEntriesForRange, getRollupsForRange,
   listRecipes,
 } from '../lib/food/db';
+import { readDayBankContext } from '../lib/food/remainingToday';
+import { planDayForDate, editPlanDayForDate, bankedDayLine, slotTotalsForDate } from '../lib/food/planDayBank';
 // Campaign 17A job 3: what a food swap MEANS, in the user's own words.
 import { FOOD_SWAP_SCOPE, isFoodSwapScope } from '../lib/food/foodSwapScope';
 import { hasCookToggle, nativeState, convertCookGrams, uncookedWord, weighAsListed } from '../lib/food/cookYield';
@@ -494,10 +496,58 @@ export default function MealPlanScreen({ navigation, route }) {
     });
   }, []);
 
+  // "Plan a bigger day" (the calorie bank): the one thing that may move a single day. The same reader the food
+  // search uses decides it, so under every safety carve-out each date's delta is 0. Read for drawing here, and
+  // read again at the moment of a diary write. A failed read is no bank.
+  const readBank = useCallback(async () => {
+    if (!user?.id) return null;
+    try {
+      return await readDayBankContext({
+        userId: user.id,
+        sex: userProfile?.sex ?? null,
+        calorieBank: userProfile?.calorieBank ?? null,
+        scoffScore: userProfile?.scoffScore,
+        coachingSetUp,
+      });
+    } catch (e) {
+      logError('MealPlanScreen.readBank', e);
+      return null;
+    }
+  }, [user?.id, userProfile?.sex, userProfile?.calorieBank, userProfile?.scoffScore, coachingSetUp]);
+  const [bankContext, setBankContext] = useState(null);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => { readBank().then((next) => { if (active) setBankContext(next); }); };
+    refresh();
+    // The target can change on another screen while this one stays mounted.
+    const unsubscribe = navigation.addListener?.('focus', refresh);
+    return () => { active = false; unsubscribe?.(); };
+  }, [readBank, navigation, record, figuresWithheld]);
+
   const plan = record?.plan || null;
+  // The date plan day i is added to: a day plan to the start date, a week plan to start + i.
+  const bankedDeltaForIndex = useCallback(
+    (i) => (bankContext ? bankContext.deltaFor(shiftDate(planStartDate, i)) : 0),
+    [bankContext, planStartDate],
+  );
   const planDayCount = plan?.days?.length ?? 0;
   const planKind = plan?.kind ?? null;
   const day = plan?.days?.[dayIndex] || null;
+  // DRAWING ONLY: the day in view at the size it will be added. Every edit and write keeps using `day`, the
+  // stored, un-banked plan, which never receives banked grams.
+  const bankedDelta = day ? bankedDeltaForIndex(dayIndex) : 0;
+  const banked = useMemo(
+    () => (bankedDelta ? editPlanDayForDate(day, { deltaKcal: bankedDelta, floorKcal: bankContext.floorKcal }) : { day, change: null }),
+    [day, bankedDelta, bankContext],
+  );
+  const shownDay = banked.day;
+  // Said only as far as it is true: sized for the day, sized part of the way, or left as planned.
+  const bankedLine = bankedDayLine({ bankedDelta, change: banked.change });
+  // A swap sheet lists each choice at the size the plate will then draw it.
+  const shownSwapTotals = useCallback(
+    (slotKey, replacement) => slotTotalsForDate(day, slotKey, replacement, { deltaKcal: bankedDelta, floorKcal: bankContext?.floorKcal }),
+    [day, bankedDelta, bankContext],
+  );
   // Real weekday labels for the week picker (day i is scheduled to today + i).
   const dayLabels = useMemo(() => next7DayLabels(planStartDate), [planStartDate]);
 
@@ -586,7 +636,8 @@ export default function MealPlanScreen({ navigation, route }) {
       // Item 24: only the plan meals whose diary meal holds no eaten food are
       // added; a replace clears every planned row on the date first (and only
       // when something is going to be added). Eaten food is never touched.
-      const res = await applyPlanDayMerging(user.id, day, { entryDate: planStartDate, replacePlanned: !!clearPlannedFirst });
+      const bank = await readBank();
+      const res = await applyPlanDayMerging(user.id, day, { entryDate: planStartDate, replacePlanned: !!clearPlannedFirst, bank });
       const n = res.logged;
       toast.show(
         describeDayMerge(res, planStartLabel, mealSlotLabel, !!clearPlannedFirst),
@@ -605,7 +656,7 @@ export default function MealPlanScreen({ navigation, route }) {
     } finally {
       setBusy(false);
     }
-  }, [user?.id, day, planStartDate, planStartLabel, toast, navigation]);
+  }, [user?.id, day, planStartDate, planStartLabel, readBank, toast, navigation]);
 
   const handleLogDay = useCallback(async () => {
     if (!user?.id || !day || busy) return;
@@ -677,7 +728,8 @@ export default function MealPlanScreen({ navigation, route }) {
     if (!user?.id || !plan) return;
     setBusy(true);
     try {
-      const res = await applyPlanWeekToDiary(user.id, plan, { startDate: planStartDate, planned });
+      const bank = await readBank();
+      const res = await applyPlanWeekToDiary(user.id, plan, { startDate: planStartDate, planned, bank });
       toast.show(describeWeekMerge(res, mealSlotLabel), { variant: res.addedDays > 0 ? 'success' : 'info' });
       // Same landing rule as writeLogDay: a successful add returns the
       // user to the diary they just filled.
@@ -688,7 +740,7 @@ export default function MealPlanScreen({ navigation, route }) {
     } finally {
       setBusy(false);
     }
-  }, [user?.id, plan, planStartDate, toast, navigation]);
+  }, [user?.id, plan, planStartDate, readBank, toast, navigation]);
 
   // Item 24: when any of the seven days already holds planned meals, offer to
   // replace them (clearPlannedDay per day, the Day button's own scope) or to
@@ -780,6 +832,19 @@ export default function MealPlanScreen({ navigation, route }) {
   // explicitly clear.
   const [groceryTicks, setGroceryTicks] = useState({}); // { [sectionLabel::itemName]: true }
   const groceryTickKey = (label, name) => `${label}::${name}`;
+  // The list is for what will be added, so it is built from the banked view of the plan. Several days of a one-day
+  // plan are not all the banked date, so those repeat the stored day.
+  const buildShownGroceryList = useCallback((opts = {}) => {
+    const days = plan?.days;
+    if (!Array.isArray(days) || (opts.repeat ?? 1) > 1) return buildGroceryList(plan, opts);
+    return buildGroceryList({
+      ...plan,
+      days: days.map((d, i) => {
+        const deltaKcal = bankedDeltaForIndex(i);
+        return deltaKcal ? planDayForDate(d, { deltaKcal, floorKcal: bankContext.floorKcal }) : d;
+      }),
+    }, opts);
+  }, [plan, bankContext, bankedDeltaForIndex]);
   const rebuildGroceryList = useCallback((patch) => {
     const basis = patch.basis ?? groceryBasis;
     if (patch.basis && patch.basis !== groceryBasis) {
@@ -788,12 +853,12 @@ export default function MealPlanScreen({ navigation, route }) {
     const repeat = patch.repeat ?? groceryRepeat;
     setGroceryBasis(basis);
     setGroceryRepeat(repeat);
-    setGrocerySheet(buildGroceryList(plan, { basis, repeat }));
-  }, [plan, groceryBasis, groceryRepeat]);
+    setGrocerySheet(buildShownGroceryList({ basis, repeat }));
+  }, [buildShownGroceryList, groceryBasis, groceryRepeat]);
   const openGroceryList = useCallback(() => {
     setGroceryBasis('shop');
     setGroceryRepeat(1);
-    setGrocerySheet(buildGroceryList(plan));
+    setGrocerySheet(buildShownGroceryList());
     const planId = record?.id;
     if (!planId) { setGroceryTicks({}); return; }
     AsyncStorage.getItem(`@volyume_grocery_ticks_${planId}`)
@@ -811,7 +876,7 @@ export default function MealPlanScreen({ navigation, route }) {
         logError('MealPlanScreen.readGroceryTicks', e);
         setGroceryTicks({});
       });
-  }, [plan, record?.id]);
+  }, [buildShownGroceryList, record?.id]);
   const toggleGroceryTick = useCallback((key) => {
     setGroceryTicks((prev) => {
       const next = { ...prev };
@@ -892,7 +957,11 @@ export default function MealPlanScreen({ navigation, route }) {
         });
         if (res?.swap?.foodOutName) foodOutName = res.swap.foodOutName;
         return (res && res.swap?.foodIn === foodIn)
-          ? { foodIn, name: res.swap.foodInName, totals: res.totals }
+          ? {
+            foodIn,
+            name: res.swap.foodInName,
+            totals: shownSwapTotals(slotKey, { ...slot, components: res.components, items: res.items, totals: res.totals }),
+          }
           : null;
       })
       .filter(Boolean);
@@ -907,7 +976,7 @@ export default function MealPlanScreen({ navigation, route }) {
       .map((x) => ({ ...x, why: explainAbsence(x) }))
       .filter((x) => x.why);
     setFoodSwapSheet({ slotKey, foodKeyOut: foodKey, foodOutName, options, absent, pending: null });
-  }, [user?.id, record, plan, day, busy, toast]);
+  }, [user?.id, record, plan, day, busy, toast, shownSwapTotals]);
 
   // Apply the chosen food alternative (the highlighted closest match or any
   // option in the sheet) to the slot, persist it, and close the sheet. Same
@@ -1416,22 +1485,23 @@ export default function MealPlanScreen({ navigation, route }) {
               </ScrollView>
             ) : null}
 
-            {/* Day header: totals. There is no day-type chip: under the
-                one-daily-truth law (Campaign 17A) every day carries the same
-                target, so the day is just "the whole number, the same every
-                day". */}
+            {/* Day header: totals. Every day carries the same target
+                (one-daily-truth law, Campaign 17A) except a date the person
+                banked themselves ("Plan a bigger day"): that day is drawn at
+                its banked size, with one line under the header saying so. */}
             <View style={styles.dayHeader}>
               <T role="label">{activeDayLabel}</T>
               {day ? (
                 <T role="value" style={styles.dayKcal}>
-                  {`${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
-                  {target ? <T role="detail" tone="muted">{` of ${formatEnergy(day.target?.kcal ?? target.targetKcal, energyUnit)}`}</T> : null}
+                  {`${formatEnergy(shownDay.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
+                  {target ? <T role="detail" tone="muted">{` of ${formatEnergy(Number(day.target?.kcal ?? target.targetKcal) + bankedDelta, energyUnit)}`}</T> : null}
                 </T>
               ) : null}
             </View>
             {/* Campaign 17B job 5: WHY THESE MEALS, in one line, from the
                 reason codes stamped as the plan was built. Never inferred from
                 the meal names. */}
+            {bankedLine ? <T role="sub" tone="muted">{bankedLine}</T> : null}
             {dayReason ? <T role="sub" tone="muted">{dayReason}</T> : null}
             {honestyLine ? <T role="sub" tone="muted">{honestyLine}</T> : null}
             {dayWeightStates.length ? (
@@ -1533,7 +1603,7 @@ export default function MealPlanScreen({ navigation, route }) {
             </View>
 
             {/* Meals */}
-            {(day?.slots || []).map((slot) => {
+            {(shownDay?.slots || []).map((slot) => {
               const open = expanded[slot.slot] !== false;
               return (
                 <Card key={slot.slot} style={styles.mealCard}>
@@ -1705,7 +1775,7 @@ export default function MealPlanScreen({ navigation, route }) {
               <View style={styles.totalsRow}>
                 <T role="label">Day total</T>
                 <T role="detail" tone="muted" style={styles.totalsText}>
-                  {`${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${formatNumber(Math.round(day.totals.protein))} P · ${formatNumber(Math.round(day.totals.carbs))} C · ${formatNumber(Math.round(day.totals.fat))} F`}
+                  {`${formatEnergy(shownDay.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${formatNumber(Math.round(shownDay.totals.protein))} P · ${formatNumber(Math.round(shownDay.totals.carbs))} C · ${formatNumber(Math.round(shownDay.totals.fat))} F`}
                 </T>
               </View>
             ) : null}
@@ -1750,12 +1820,12 @@ export default function MealPlanScreen({ navigation, route }) {
           <Button
             variant="primary"
             title={isDayPlan
-              ? (!figuresWithheld && day ? `Add this day \u00b7 ${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}` : 'Add this day')
+              ? (!figuresWithheld && day ? `Add this day \u00b7 ${formatEnergy(shownDay.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}` : 'Add this day')
               : 'Add this week'}
             onPress={isDayPlan ? handleLogDay : handleLogWeek}
             loading={busy}
             accessibilityLabel={isDayPlan
-              ? (!figuresWithheld && day ? `Add this day, ${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}` : 'Add this day')
+              ? (!figuresWithheld && day ? `Add this day, ${formatEnergy(shownDay.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}` : 'Add this day')
               : 'Add this week'}
             testID="meal-plan-add"
           />
@@ -1783,10 +1853,10 @@ export default function MealPlanScreen({ navigation, route }) {
               {[
                 { meal: swapSheet.replacement, recommended: true },
                 ...swapSheet.alternatives.map((meal) => ({ meal, recommended: false })),
-              ].map(({ meal, recommended }, i) => (
+              ].map(({ meal, recommended }) => ({ meal, recommended, totals: shownSwapTotals(swapSheet.slotKey, meal) })).map(({ meal, recommended, totals }, i) => (
                 <Press
                   key={meal.mealId}
-                  label={`${meal.name}, ${formatEnergy(meal.totals.kcal, energyUnit)} ${energyWord}, ${Math.round(meal.totals.protein)} grams protein${recommended ? '. Closest match.' : ''}`}
+                  label={`${meal.name}, ${formatEnergy(totals.kcal, energyUnit)} ${energyWord}, ${Math.round(totals.protein)} grams protein${recommended ? '. Closest match.' : ''}`}
                   onPress={() => applyMealChoice(swapSheet.slotKey, meal)}
                   disabled={busy}
                   style={[styles.swapOption, i > 0 && styles.ruled]}
@@ -1796,7 +1866,7 @@ export default function MealPlanScreen({ navigation, route }) {
                     {recommended ? <T role="detail" tone="muted">Closest match</T> : null}
                   </View>
                   <T role="detail" tone="muted">
-                    {`${formatEnergy(meal.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${Math.round(meal.totals.protein)} P`}
+                    {`${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · ${Math.round(totals.protein)} P`}
                   </T>
                 </Press>
               ))}

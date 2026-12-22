@@ -236,7 +236,8 @@ describe('JOB 13: the chain is wired to the real Apply tap', () => {
   test('CASE G: the calorie bank remains the ONLY per-date redistribution', () => {
     const svc = read('../food/mealPlanService.js');
     // Banking has its own named path; nothing else writes per-day deltas.
-    expect(svc).toMatch(/bankedPlanDayEdits/);
+    // Re-pointed 2026-12-22: the path is the by-date helper (planDayBank), which runs the same food-level editor.
+    expect(svc).toMatch(/editPlanDayForDate/);
     const code = svc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(code).not.toMatch(/perDayTarget|dayVariantTargets|macroCycle/);
   });

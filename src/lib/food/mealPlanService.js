@@ -41,7 +41,9 @@ import {
   reconcilePlanToTarget, reconcileDayToTarget, decideContinuity,
   CONTINUITY_ACTION, REBUILD_REASON,
 } from './planContinuity';
-import { bankedPlanDayEdits } from './calorieBank';
+import {
+  diarySlotFor, planDayForDate, editPlanDayForDate, planDayIndexForPlannedRows, entriesForPlannedRows,
+} from './planDayBank';
 import { normalisePreferences, mealAllowed, savedMealAllowed } from './planPreferences';
 import { foodExcluded } from './foodRoles';
 import { CURATED_MEALS, dietAllows, mealItems } from './curatedMeals';
@@ -896,16 +898,7 @@ export async function commitReconciledPlan(userId, planId, plan) {
 /** The rebuild reasons, re-exported so screens need not import two modules. */
 export { CONTINUITY_ACTION, REBUILD_REASON };
 
-/**
- * Map a plan slot key to the diary's slot vocabulary. Pure. The plan uses
- * pre_workout/post_workout; the diary's legacy keys are preworkout/
- * postworkout; numbered meals are shared (meal_N).
- */
-export function diarySlotFor(planSlotKey) {
-  if (planSlotKey === 'pre_workout') return 'preworkout';
-  if (planSlotKey === 'post_workout') return 'postworkout';
-  return planSlotKey || 'meal_1';
-}
+export { diarySlotFor };
 
 /**
  * Log every food of one assembled plan day into the diary (the "Log this
@@ -1008,6 +1001,8 @@ export function planDayMergePlan(day, existingRows, entryDate, diaryMealsPerDay 
  * date first (the same clearPlannedDay the Replace button always used), and
  * only when there is something to add, so a refusal never strips the day.
  * Eaten rows are never touched. Returns { logged, addedSlots, skippedSlots }.
+ * `bank` ({ deltaFor(date), floorKcal }, from readDayBankContext): on a banked
+ * date the day is written at its banked size (planDayForDate).
  */
 /** The diary's meals-per-day setting, or null when it was never set. */
 export async function readDiaryMealsPerDay() {
@@ -1019,11 +1014,12 @@ export async function readDiaryMealsPerDay() {
   }
 }
 
-export async function applyPlanDayMerging(userId, day, { entryDate, replacePlanned = false, existing = null, diaryMealsPerDay } = {}) {
+export async function applyPlanDayMerging(userId, day, { entryDate, replacePlanned = false, existing = null, diaryMealsPerDay, bank = null } = {}) {
   if (!userId || !day || !entryDate) return { logged: 0, addedSlots: [], skippedSlots: [] };
   const rows = existing || await getFoodEntriesForDay(userId, entryDate);
   const meals = diaryMealsPerDay === undefined ? await readDiaryMealsPerDay() : diaryMealsPerDay;
-  const { entries, addedSlots, skippedSlots } = planDayMergePlan(day, rows, entryDate, meals);
+  const sized = bank ? planDayForDate(day, { deltaKcal: bank.deltaFor(entryDate), floorKcal: bank.floorKcal }) : day;
+  const { entries, addedSlots, skippedSlots } = planDayMergePlan(sized, rows, entryDate, meals);
   if (entries.length === 0) return { logged: 0, addedSlots: [], skippedSlots };
   if (replacePlanned) await clearPlannedDay(userId, entryDate);
   const ids = await logFoodEntries(userId, entries);
@@ -1040,7 +1036,7 @@ export async function applyPlanDayMerging(userId, day, { entryDate, replacePlann
  * food is never touched. Returns the totals the UI narrates plus `days`, one
  * { date, addedSlots, skippedSlots, keptPlanned } per day.
  */
-export async function applyPlanWeekToDiary(userId, plan, { startDate, planned = 'leave' } = {}) {
+export async function applyPlanWeekToDiary(userId, plan, { startDate, planned = 'leave', bank = null } = {}) {
   const days = Array.isArray(plan?.days) ? plan.days : [];
   if (!userId || days.length === 0) return { addedDays: 0, skippedDays: 0, loggedItems: 0, days: [] };
   const start = startDate || todayLocalKey();
@@ -1062,7 +1058,7 @@ export async function applyPlanWeekToDiary(userId, plan, { startDate, planned = 
       continue;
     }
     // eslint-disable-next-line no-await-in-loop
-    const res = await applyPlanDayMerging(userId, days[i], { entryDate: date, replacePlanned: hasPlanned, existing });
+    const res = await applyPlanDayMerging(userId, days[i], { entryDate: date, replacePlanned: hasPlanned, existing, bank });
     perDay.push({ date, addedSlots: res.addedSlots, skippedSlots: res.skippedSlots, keptPlanned: false });
     if (res.logged > 0) { addedDays += 1; loggedItems += res.logged; } else { skippedDays += 1; }
   }
@@ -1114,12 +1110,49 @@ export function describeWeekMerge(result, labelOf) {
 }
 
 /**
+ * The planned food to write on each date a bank names (today onwards; a day
+ * already gone keeps what it had). Each date is matched to its stored plan day
+ * from the planned rows actually on it (planDayIndexForPlannedRows), because a
+ * week can be added on any day and from any diary date. Only rows still planned
+ * are rewritten; no match leaves the date's food alone (the target still moves).
+ * `banked` false rewrites the stored, un-banked grams.
+ */
+async function plannedRewrites(userId, { perDayDeltaKcal, floorKcal, banked }) {
+  const out = { dayKeys: [], entries: [], perDayChanges: [] };
+  const active = await getActiveMealPlan(userId);
+  const days = Array.isArray(active?.plan?.days) ? active.plan.days : [];
+  if (days.length === 0) return out;
+  const today = todayLocalKey();
+  const dates = Object.keys(perDayDeltaKcal)
+    .filter((d) => d >= today && (Number(perDayDeltaKcal[d]) || 0))
+    .sort();
+  for (const dayKey of dates) {
+    // eslint-disable-next-line no-await-in-loop
+    const existing = await getFoodEntriesForDay(userId, dayKey);
+    const rows = (existing || []).filter((row) => row.is_planned);
+    const index = planDayIndexForPlannedRows(days, rows);
+    if (index == null) continue;
+    const { day, change } = editPlanDayForDate(days[index], {
+      deltaKcal: banked ? Number(perDayDeltaKcal[dayKey]) : 0, floorKcal,
+    });
+    const entries = entriesForPlannedRows(plannedEntriesForDay(day, dayKey), rows);
+    out.dayKeys.push(dayKey);
+    out.entries.push(...entries);
+    // Narrate only the portions that moved on rows actually rewritten.
+    const written = new Set(entries.map((e) => `${e.mealSlot}|${e.foodRef}`));
+    const edits = (change?.edits || []).filter((e) => written.has(`${diarySlotFor(e.slot)}|curated:${e.food}`));
+    if (change && (edits.length > 0 || change.floorHeld)) {
+      out.perDayChanges.push({ dayKey, change: { ...change, edits } });
+    }
+  }
+  return out;
+}
+
+/**
  * CB-1b: re-sync the diary's PLANNED food so each planned day matches its banked
- * target, not just the target number (founder 2026-06-16). For every plan day
- * mapped to a date that carries a non-zero banked delta AND already has planned
- * food in the diary, route that delta through the food-level editor (carbs lever,
- * floor-safe) and rewrite that day's planned entries. Days with no banked delta,
- * or no planned food yet, are left untouched (target-only, the prior behaviour).
+ * target, not just the target number (founder 2026-06-16): the delta goes
+ * through the food-level editor (carbs lever, floor-safe) and the rows still
+ * planned on that date are rewritten.
  *
  * The stored meal plan is the UN-banked source of truth and is never mutated
  * here, so clearing the bank can restore the original food (see restore below).
@@ -1128,68 +1161,24 @@ export function describeWeekMerge(result, labelOf) {
  * ALL OR NOTHING (food data-layer audit 2026-10-16, item 14): every adjusted
  * day's planned food is replaced in ONE transaction
  * (replacePlannedFoodForDays). Its caller (DiaryScreen's applyBank) says
- * "Nothing has changed" when this throws; until now each day was cleared and
- * rewritten as separate writes, so a failure part-way left days cleared or
- * half rewritten and that sentence was untrue.
+ * "Nothing has changed" when this throws.
  */
-export async function resyncBankedPlannedFood(userId, { perDayDeltaKcal, floorKcal, startDate } = {}) {
+export async function resyncBankedPlannedFood(userId, { perDayDeltaKcal, floorKcal } = {}) {
   if (!userId || !perDayDeltaKcal) return { perDayChanges: [] };
-  const active = await getActiveMealPlan(userId);
-  const days = Array.isArray(active?.plan?.days) ? active.plan.days : [];
-  if (days.length === 0) return { perDayChanges: [] };
-  const startObj = parseLocalDay(startDate || todayLocalKey());
-  const dayKeys = days.map((_, i) => {
-    const d = new Date(startObj.getTime());
-    d.setDate(d.getDate() + i);
-    return localDayKey(d.getTime());
-  });
-  const edits = bankedPlanDayEdits({ planDays: days, dayKeys, perDayDeltaKcal, floorKcal });
-  const perDayChanges = [];
-  const replacedDays = [];
-  const entries = [];
-  for (const e of edits) {
-    // Only adjust a day that already has planned food in the diary (decision
-    // D-cb1b-3): otherwise banking stays target-only for that day.
-    // eslint-disable-next-line no-await-in-loop
-    const existing = await getFoodEntriesForDay(userId, e.dayKey);
-    const hasPlanned = Array.isArray(existing) && existing.some((row) => row.is_planned);
-    if (!hasPlanned) continue;
-    replacedDays.push(e.dayKey);
-    entries.push(...plannedEntriesForDay(e.editedDay, e.dayKey));
-    if (e.change && ((e.change.edits && e.change.edits.length > 0) || e.change.floorHeld)) {
-      perDayChanges.push({ dayKey: e.dayKey, change: e.change });
-    }
-  }
-  if (replacedDays.length > 0) await replacePlannedFoodForDays(userId, replacedDays, entries);
+  const { dayKeys, entries, perDayChanges } = await plannedRewrites(userId, { perDayDeltaKcal, floorKcal, banked: true });
+  if (dayKeys.length > 0) await replacePlannedFoodForDays(userId, dayKeys, entries);
   return { perDayChanges };
 }
 
 /**
  * CB-1b: restore the original (un-banked) planned food for the dates a bank
- * touched (used when the higher-calorie day is cleared). The stored plan is never
- * banked, so we just rewrite each affected planned day from it. Only dates that
- * currently hold planned food are rewritten.
+ * touched (used when the higher-calorie day is cleared), by the same date
+ * matching and in the same single write as the re-sync.
  */
-export async function restoreUnbankedPlannedFood(userId, { perDayDeltaKcal, startDate } = {}) {
+export async function restoreUnbankedPlannedFood(userId, { perDayDeltaKcal } = {}) {
   if (!userId || !perDayDeltaKcal) return;
-  const active = await getActiveMealPlan(userId);
-  const days = Array.isArray(active?.plan?.days) ? active.plan.days : [];
-  if (days.length === 0) return;
-  const startObj = parseLocalDay(startDate || todayLocalKey());
-  for (let i = 0; i < days.length; i += 1) {
-    const d = new Date(startObj.getTime());
-    d.setDate(d.getDate() + i);
-    const dayKey = localDayKey(d.getTime());
-    if (!(Number(perDayDeltaKcal[dayKey]) || 0)) continue; // only dates the bank changed
-    // eslint-disable-next-line no-await-in-loop
-    const existing = await getFoodEntriesForDay(userId, dayKey);
-    const hasPlanned = Array.isArray(existing) && existing.some((row) => row.is_planned);
-    if (!hasPlanned) continue;
-    // eslint-disable-next-line no-await-in-loop
-    await clearPlannedDay(userId, dayKey);
-    // eslint-disable-next-line no-await-in-loop
-    await applyPlanDayToDiary(userId, days[i], { entryDate: dayKey });
-  }
+  const { dayKeys, entries } = await plannedRewrites(userId, { perDayDeltaKcal, banked: false });
+  if (dayKeys.length > 0) await replacePlannedFoodForDays(userId, dayKeys, entries);
 }
 
 export { swapFoodInMeal, swapMealInPlan, findRoleAlternatives, excludedRoleAlternatives };

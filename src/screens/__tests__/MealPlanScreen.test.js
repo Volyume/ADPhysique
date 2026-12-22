@@ -70,6 +70,8 @@ jest.mock('../../lib/food/db', () => ({
   getFoodEntriesForDay: jest.fn(async () => []),
   clearPlannedDay: jest.fn(),
 }));
+// The one shared bank reader. Null (the default) is "no bank": every other suite here draws the stored day.
+jest.mock('../../lib/food/remainingToday', () => ({ readDayBankContext: jest.fn(async () => null) }));
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
 jest.mock('../../lib/haptics', () => ({ selection: jest.fn() }));
 // Campaign item 4's one-time dietary-chip hint (DIETARY_CHIP_HINT_KEY) reads
@@ -843,5 +845,131 @@ describe('MealPlanScreen — calm failures with a logged cause, sheet headings (
     act(() => buttons(tree).find((b) => /for something else$/.test(String(b.props.accessibilityLabel || ''))).props.onPress());
     const headings = tree.root.findAll((n) => n.props?.accessibilityRole === 'header').map((n) => n.props.children);
     expect(headings).toContain('Swap this meal');
+  });
+});
+
+// "Plan a bigger day": the builder draws the day it will add to that date, and never writes banked grams into the
+// stored plan.
+describe('MealPlanScreen: a banked date is drawn and added banked', () => {
+  const { readDayBankContext } = require('../../lib/food/remainingToday');
+  const service = require('../../lib/food/mealPlanService');
+  const { resolveComponent } = require('../../lib/food/curatedFoods');
+  const { mealTotals } = require('../../lib/food/curatedMeals');
+  const { todayLocalKey } = require('../../lib/dayKey');
+  const LINE = 'Higher-calorie day. These portions are sized for it.';
+
+  function realPlan() {
+    const components = [{ food: 'chicken_breast', g: 150 }, { food: 'white_rice', g: 200 }];
+    const items = components.map((c) => resolveComponent(c.food, c.g));
+    const totals = mealTotals(items);
+    return {
+      kind: 'day',
+      prefs: {},
+      targetSnapshot: { targetKcal: 2400 },
+      days: [{ withinTolerance: true, totals, slots: [{ slot: 'meal_1', name: 'Chicken and rice', components, items, totals }] }],
+    };
+  }
+  const context = (delta) => ({ deltaFor: (d) => (d === todayLocalKey() ? delta : 0), floorKcal: 100 });
+  const flat = (node, out) => {
+    if (node == null) return out;
+    if (typeof node === 'string') { out.push(node); return out; }
+    if (Array.isArray(node)) { node.forEach((n) => flat(n, out)); return out; }
+    return flat(node.children, out);
+  };
+  // The kit may join a figure to its unit with a non-breaking space.
+  const text = (tree) => flat(tree.toJSON(), []).join('').replace(/\s/g, ' ');
+  const riceGrams = (tree) => Number(/(\d+)\s*g\s*White\s*rice/.exec(text(tree))[1]);
+
+  async function mountBanked(delta) {
+    const plan = realPlan();
+    readDayBankContext.mockResolvedValue(context(delta));
+    service.loadActiveMealPlan.mockResolvedValue({ id: 'rec1', plan });
+    let tree;
+    await act(async () => { tree = create(<MealPlanScreen navigation={nav} />); });
+    await act(async () => {});
+    return { tree, plan };
+  }
+  afterEach(() => { readDayBankContext.mockResolvedValue(null); });
+
+  test('header, cards and footer show the bigger day and say why', async () => {
+    const { tree, plan } = await mountBanked(100);
+    const t = text(tree);
+    expect(riceGrams(tree)).toBeGreaterThan(200);
+    expect(t).toContain(' of 2,500');
+    expect(t).toContain(LINE);
+    expect(t).not.toContain(`Add this day \u00b7 ${plan.days[0].totals.kcal} `);
+  });
+
+  test('a move the portions cannot fully carry is drawn as far as it goes, and the line says exactly that', async () => {
+    const { editPlanDayForDate, bankedDayLine } = require('../../lib/food/planDayBank');
+    const { tree, plan } = await mountBanked(300);
+    const { day, change } = editPlanDayForDate(plan.days[0], { deltaKcal: 300, floorKcal: 100 });
+    // The one rice portion tops out before 300 kcal, so this fixture is the part-way case.
+    expect(Math.abs(change.adjustmentKcalApplied - 300)).toBeGreaterThan(10);
+    const t = text(tree);
+    expect(riceGrams(tree)).toBe(day.slots[0].components[1].g);
+    expect(t).toContain(' of 2,700');
+    expect(t).toContain(bankedDayLine({ bankedDelta: 300, change }));
+    expect(t).toContain('Higher-calorie day. These portions are sized as close to it as they go.');
+    expect(t).not.toContain(LINE);
+  });
+
+  test('meals with no portion to resize say they stay as planned, never that they are sized', async () => {
+    const plan = realPlan();
+    // A saved meal or recipe: no components, so the editor moves nothing.
+    plan.days[0].slots[0] = { ...plan.days[0].slots[0], components: undefined };
+    readDayBankContext.mockResolvedValue(context(300));
+    service.loadActiveMealPlan.mockResolvedValue({ id: 'rec1', plan });
+    let tree;
+    await act(async () => { tree = create(<MealPlanScreen navigation={nav} />); });
+    await act(async () => {});
+    const t = text(tree);
+    expect(riceGrams(tree)).toBe(200);
+    expect(t).toContain(' of 2,700');
+    expect(t).toContain('Higher-calorie day. These meals stay as planned.');
+    expect(t).not.toContain('sized for it');
+  });
+
+  test('no bank: the stored day, with no extra line', async () => {
+    const { tree } = await mountBanked(0);
+    expect(riceGrams(tree)).toBe(200);
+    expect(text(tree)).toContain(' of 2,400');
+    expect(text(tree)).not.toContain('sized for it');
+  });
+
+  test('an edit saves the stored grams, never the banked ones', async () => {
+    const { tree } = await mountBanked(300);
+    const raw = tree.root.findAll((n) => /^Weigh .*rice.* raw$/i.test(n.props.accessibilityLabel || '') && n.props.onPress)[0];
+    await act(async () => { await raw.props.onPress(); });
+    const saved = updateMealPlan.mock.calls[0][2].days[0];
+    expect(saved.slots[0].items[1]).toEqual(expect.objectContaining({ quantityG: 200, weightState: 'raw' }));
+    expect(saved.slots[0].components[1].g).toBe(200);
+  });
+
+  test('adding the day hands the bank to the diary write, with the stored day', async () => {
+    const { tree, plan } = await mountBanked(300);
+    service.applyPlanDayMerging = jest.fn(async () => ({ logged: 2, addedSlots: ['meal_1'], skippedSlots: [] }));
+    service.describeDayMerge = jest.fn(() => 'Added');
+    const add = buttons(tree).filter((b) => /^Add this day/.test(b.props.accessibilityLabel || ''))[0];
+    await act(async () => { await add.props.onPress(); });
+    const [, day, opts] = service.applyPlanDayMerging.mock.calls[0];
+    expect(day).toBe(plan.days[0]);
+    expect(opts.bank.deltaFor(todayLocalKey())).toBe(300);
+    expect(opts.bank.floorKcal).toBe(100);
+  });
+
+  test('the shopping list lists what will be added', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({});
+    const { tree } = await mountBanked(300);
+    const shown = riceGrams(tree);
+    expect(shown).toBeGreaterThan(200);
+    await act(async () => { buttons(tree).filter((b) => b.props.accessibilityLabel === 'Shopping list')[0].props.onPress(); });
+    const btn = buttons(tree).filter((b) => /share/i.test(b.props.accessibilityLabel || ''))[0];
+    await act(async () => { await btn.props.onPress(); });
+    const line = share.mock.calls[0][0].message.split('\n').find((l) => /rice/i.test(l));
+    expect(line).not.toBeUndefined();
+    expect(line).toContain('cooked');
+    expect(line).toContain(String(Math.round(shown / 5) * 5));
+    share.mockRestore();
   });
 });

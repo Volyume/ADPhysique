@@ -834,3 +834,26 @@ describe('F1-5 a scanned food gets "Scan next" on its confirmation toast', () =>
     expect(options.secondaryAction.label).toBe('Scan next');
   });
 });
+
+// "Plan a bigger day": the Suggested list is sized from the banked day the Diary shows, not the stored one.
+describe('Suggested: sized from the banked day', () => {
+  const STORED = { targetKcal: 2400, proteinG: 180, carbsG: 250, fatG: 70 };
+  const BANKED = { kcal: 2700, protein: 180, carbs: 325, fat: 70 };
+  const sizedFrom = async (left) => {
+    mockGetTargets.mockResolvedValue(STORED);
+    mockReadRemaining.mockResolvedValue(left);
+    mockRank.mockClear();
+    await mount({ mealSlot: 'meal_1', entryDate: todayLocalKey(), initialTab: 'suggested' });
+    return mockRank.mock.calls.at(-1)[0].targets;
+  };
+
+  test('a bigger day sizes suggestions for the bigger day', async () => {
+    expect(await sizedFrom({ withheld: false, remainingKcal: 2700, effective: BANKED })).toEqual(BANKED);
+  });
+
+  test('withheld, or with no effective figures, the stored target is used as before', async () => {
+    const stored = { kcal: 2400, protein: 180, carbs: 250, fat: 70 };
+    expect(await sizedFrom({ withheld: true, remainingKcal: null, effective: null })).toEqual(stored);
+    expect(await sizedFrom(null)).toEqual(stored);
+  });
+});

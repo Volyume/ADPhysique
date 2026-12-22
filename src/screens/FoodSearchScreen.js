@@ -567,7 +567,8 @@ export default function FoodSearchScreen({ navigation, route }) {
         setSuggestMeta({ hasTargets: false });
         return;
       }
-      const targets = {
+      // "Plan a bigger day": size from the day's target as the Diary shows it (bank included), when it may show.
+      const targets = (left && left.withheld !== true && left.effective) || {
         kcal: targetsRow.targetKcal,
         protein: targetsRow.proteinG,
         carbs: targetsRow.carbsG,

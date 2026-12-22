@@ -66,46 +66,74 @@ export function effectiveTargetsForDay(targets, { calorieBank = null, edFlagOpen
 }
 
 /**
+ * The one read of everything that decides whether, and how far, a bank may move
+ * a day: stored target, open flag, calm mode, screening score and the floor.
+ * Every surface that sizes or shows a day other than the Diary asks this, so
+ * they cannot disagree. Read once, then ask per date: `deltaFor` is 0 and
+ * `effectiveFor` is the stored target under every carve-out. Not set up for
+ * coaching means no bank.
+ *
+ * @param {{ userId: string, sex?: string|null, calorieBank?: object|null, scoffScore?: number, coachingSetUp?: boolean }} args
+ */
+export async function readDayBankContext({ userId, sex = null, calorieBank = null, scoffScore, coachingSetUp = true }) {
+  const [storedTargets, edFlag, bodyWeight, bodyComp, calmRaw] = await Promise.all([
+    getNutritionTargets(userId).catch(() => null),
+    getOpenEdPatternFlag(userId).catch(() => 'read_failed'),
+    getLatestBodyWeight(userId).catch(() => null),
+    getLatestBodyComposition(userId).catch(() => null),
+    AsyncStorage.getItem(WELLBEING_KEY).catch(() => 'read_failed'),
+  ]);
+  // F4-1c (2026-12-20): a person who has not set coaching up has targets only when the row is their own typed one,
+  // and nothing the engine drives (the bank, the target's reason) applies to it.
+  const targets = targetsForSurface(storedTargets, { coachingSetUp });
+  const ownOnly = !coachingSetUp && !!targets;
+  let floorKcal = safeDayFloorKcal({ sex });
+  if (bodyWeight?.weightKg > 0) {
+    try {
+      const ffm = computeFFMFloor(bodyWeight.weightKg, {
+        bodyFatPercent: bodyComp?.bodyFatPercent ?? null,
+        bodyFatSource: bodyComp?.bodyFatSource ?? null,
+        sex,
+      });
+      floorKcal = safeDayFloorKcal({ sex, ffmFloorKcal: ffm?.floorKcal });
+    } catch (_) { /* keep the sex floor, as the Diary does */ }
+  }
+  const withheld = withholdsFiguresWiderChain(deriveSafetyState({ mode: calmRaw, edFlag, scoffScore }));
+  const gates = {
+    edFlagOpen: !!edFlag, calmOn: calmRaw === 'read_failed' || isCalm(calmRaw), figuresWithheld: withheld,
+  };
+  const bank = coachingSetUp ? calorieBank : null;
+  const bankingAvailable = coachingSetUp && bankingAvailableFor(targets, gates);
+  const deltaFor = (dayKey) => displayBankedDelta({
+    bankingAvailable, calorieBank: bank, dayKey, baseTargetKcal: targets?.targetKcal ?? null, floorKcal,
+  });
+  const effectiveFor = (dayKey) => effectiveTargetsForDay(targets, { calorieBank: bank, ...gates, floorKcal, dayKey });
+  return { targets, ownOnly, floorKcal, withheld, bankingAvailable, deltaFor, effectiveFor };
+}
+
+/**
  * @param {{ userId: string, dayKey: string, sex?: string|null, calorieBank?: object|null, scoffScore?: number }} args
  * @returns {Promise<{ withheld: boolean, eatenKcal: number, targetKcal: number|null, remainingKcal: number|null, remainingProteinG: number|null,
- *   target: { phase: string|null, targetKcal: number|null, floored: boolean }|null }|null>}
+ *   target: { phase: string|null, targetKcal: number|null, floored: boolean }|null,
+ *   effective: { kcal: number, protein: number, carbs: number, fat: number }|null }|null>}
  *   null when today's rollup could not be read. `target` is the stored target the figure starts
  *   from (its goal, its own kcal before any bank, whether a floor held it), for the on-demand
  *   reason Today offers (F-203, lib/home/todayTargetReason.js); null with no stored target.
  *   `withheld` (s2 / F-257): calm mode, an open flag, a positive screening score or a failed read;
  *   the eaten, target and remaining figures are then null and Today draws none of them.
+ *   `effective` is the day's target as the Diary shows it (bank included), for sizing what
+ *   goes on that day; null when withheld or with no target.
  */
 export async function readRemainingToday({ userId, dayKey, sex = null, calorieBank = null, scoffScore, coachingSetUp = true }) {
   if (!userId) return null;
   try {
-    const [rollup, storedTargets, edFlag, bodyWeight, bodyComp, calmRaw] = await Promise.all([
+    const [rollup, context] = await Promise.all([
       getRollupForDay(userId, dayKey),
-      getNutritionTargets(userId).catch(() => null),
-      getOpenEdPatternFlag(userId).catch(() => 'read_failed'),
-      getLatestBodyWeight(userId).catch(() => null),
-      getLatestBodyComposition(userId).catch(() => null),
-      AsyncStorage.getItem(WELLBEING_KEY).catch(() => 'read_failed'),
+      readDayBankContext({ userId, sex, calorieBank, scoffScore, coachingSetUp }),
     ]);
-    // F4-1c (2026-12-20): a person who has not set coaching up has targets only when the row is their own typed one,
-    // and nothing the engine drives (the bank, the target's reason) applies to it.
-    const targets = targetsForSurface(storedTargets, { coachingSetUp });
-    const ownOnly = !coachingSetUp && !!targets;
-    let floorKcal = safeDayFloorKcal({ sex });
-    if (bodyWeight?.weightKg > 0) {
-      try {
-        const ffm = computeFFMFloor(bodyWeight.weightKg, {
-          bodyFatPercent: bodyComp?.bodyFatPercent ?? null,
-          bodyFatSource: bodyComp?.bodyFatSource ?? null,
-          sex,
-        });
-        floorKcal = safeDayFloorKcal({ sex, ffmFloorKcal: ffm?.floorKcal });
-      } catch (_) { /* keep the sex floor, as the Diary does */ }
-    }
-    const withheld = withholdsFiguresWiderChain(deriveSafetyState({ mode: calmRaw, edFlag, scoffScore }));
+    const { targets, ownOnly, withheld } = context;
     const eatenKcal = Math.round(rollup?.kcal_total ?? 0);
-    const effective = effectiveTargetsForDay(targets, {
-      calorieBank: ownOnly ? null : calorieBank, edFlagOpen: !!edFlag, calmOn: calmRaw === 'read_failed' || isCalm(calmRaw), figuresWithheld: withheld, floorKcal, dayKey,
-    });
+    const effective = context.effectiveFor(dayKey);
     const targetKcal = Number.isFinite(Number(effective?.targetKcal)) && Number(effective.targetKcal) > 0
       ? Math.round(Number(effective.targetKcal))
       : null;
@@ -115,13 +143,16 @@ export async function readRemainingToday({ userId, dayKey, sex = null, calorieBa
       targetKcal: Number.isFinite(storedKcal) && storedKcal > 0 ? Math.round(storedKcal) : null,
       floored: targetWasFloored(targets),
     } : null;
-    if (withheld) return { withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, remainingProteinG: null, target };
+    if (withheld) return { withheld: true, eatenKcal: null, targetKcal: null, remainingKcal: null, remainingProteinG: null, target, effective: null };
     // F3-12 (N-012): the protein still to eat today, from the same stored target and the same rollup row. Null with
     // no protein target. Under the withhold above it is null with every other figure.
     const storedProtein = Number(targets?.proteinG);
     const eatenProteinG = Math.round(Number(rollup?.protein_g) || 0);
     const remainingProteinG = Number.isFinite(storedProtein) && storedProtein > 0 ? Math.round(storedProtein) - eatenProteinG : null;
-    return { withheld: false, eatenKcal, targetKcal, remainingKcal: targetKcal == null ? null : targetKcal - eatenKcal, remainingProteinG, target };
+    const sized = targetKcal == null ? null : {
+      kcal: targetKcal, protein: effective.proteinG, carbs: effective.carbsG, fat: effective.fatG,
+    };
+    return { withheld: false, eatenKcal, targetKcal, remainingKcal: targetKcal == null ? null : targetKcal - eatenKcal, remainingProteinG, target, effective: sized };
   } catch (e) {
     logWarn('remainingToday.read', e?.message);
     return null;

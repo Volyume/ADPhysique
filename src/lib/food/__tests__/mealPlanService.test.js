@@ -31,6 +31,7 @@ import {
   describeWeekMerge,
   planNextWeek,
   resyncBankedPlannedFood,
+  restoreUnbankedPlannedFood,
   repeatPlanDay,
 } from '../mealPlanService';
 import { logFoodEntries } from '../db';
@@ -308,55 +309,145 @@ describe('applyPlanWeekToDiary (Feature B — schedule the week, non-destructive
   });
 });
 
+// Re-pinned 2026-12-22: the re-sync and the restore work by DATE from the planned rows actually there. The old
+// tests passed a startDate and rows with no food on them, pinning "plan day i sits on today + i", which was false
+// for any week added on an earlier day or from another diary date.
+const PLAN_FOODS = ['oats', 'white_rice', 'banana', 'pasta', 'white_potato', 'bagel', 'rice_cakes'];
+const planDayWith = (carb) => ({
+  slots: [
+    _meal('meal_1', [{ food: carb, g: 100 }, { food: 'whey', g: 30 }]),
+    _meal('meal_2', [{ food: 'chicken_breast', g: 150 }, { food: 'white_rice', g: 180 }]),
+  ],
+});
+const WEEK = () => PLAN_FOODS.map(planDayWith);
+const plannedRows = (day) => day.slots.flatMap((s) => s.items.map((it) => ({
+  meal_slot: s.slot, food_ref: it.foodRef, quantity_g: it.quantityG, kcal: it.kcal, is_planned: 1,
+})));
+const pairs = (entries) => entries.map((e) => `${e.mealSlot} ${e.foodRef}`);
+const WED = '2026-12-23';
+const SAT = '2026-12-26';
+
 describe('resyncBankedPlannedFood (CB-1b — banking moves planned food)', () => {
   // eslint-disable-next-line global-require
   const db = require('../db');
+  let week;
+  let diary;
   beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(`${WED}T12:00:00`));
     jest.clearAllMocks();
-    db.clearPlannedDay.mockResolvedValue();
-    db.getActiveMealPlan.mockResolvedValue({ id: 'p1', plan: { kind: 'week', days: [_day(), _day()] } });
+    week = WEEK();
+    // The week was added on Monday 21st, so Saturday holds plan day 6 (index 5).
+    diary = { [SAT]: plannedRows(week[5]) };
+    db.getActiveMealPlan.mockResolvedValue({ id: 'p1', plan: { kind: 'week', days: week } });
+    db.getFoodEntriesForDay.mockImplementation((_u, date) => Promise.resolve(diary[date] ?? []));
   });
+  afterEach(() => { jest.useRealTimers(); });
 
-  test('adjusts only the banked days that already have planned food', async () => {
-    // 16th has planned food (adjust); 17th has none (skip, target-only).
-    db.getFoodEntriesForDay.mockImplementation((_u, date) =>
-      Promise.resolve(date === '2026-06-16' ? [{ is_planned: 1 }] : []));
-    const res = await resyncBankedPlannedFood('u1', {
-      perDayDeltaKcal: { '2026-06-16': 200, '2026-06-17': -200 },
-      floorKcal: 1200,
-      startDate: '2026-06-16',
-    });
-    // ONE atomic replace of the adjusted day (audit item 14), never a
-    // separate clear then a separate write.
+  const bank = { perDayDeltaKcal: { [SAT]: 300, '2026-12-27': -300 }, floorKcal: 500 };
+  const written = () => db.replacePlannedFoodForDays.mock.calls[0][2];
+
+  test('sizes the meals that are on the date, not the plan day counted from today', async () => {
+    const res = await resyncBankedPlannedFood('u1', bank);
     expect(db.replacePlannedFoodForDays).toHaveBeenCalledTimes(1);
-    const [uid, days, entries] = db.replacePlannedFoodForDays.mock.calls[0];
-    expect(uid).toBe('u1');
-    expect(days).toEqual(['2026-06-16']);
-    expect(entries.length).toBeGreaterThan(0); // rewrote the adjusted day
-    expect(entries.every((e) => e.entryDate === '2026-06-16' && e.isPlanned === true)).toBe(true);
+    expect(db.replacePlannedFoodForDays.mock.calls[0][1]).toEqual([SAT]);
+    expect(pairs(written())).toEqual(plannedRows(week[5]).map((r) => `${r.meal_slot} ${r.food_ref}`));
+    expect(written().reduce((a, e) => a + e.kcal, 0)).toBeGreaterThan(week[5].slots.reduce((a, s) => a + s.totals.kcal, 0) + 200);
+    expect(written().every((e) => e.entryDate === SAT && e.isPlanned === true)).toBe(true);
     expect(db.clearPlannedDay).not.toHaveBeenCalled();
     expect(db.logFoodEntries).not.toHaveBeenCalled();
-    expect(res.perDayChanges.map((c) => c.dayKey)).toEqual(['2026-06-16']);
+    expect(res.perDayChanges.map((c) => c.dayKey)).toEqual([SAT]);
+  });
+
+  test('an eaten meal is not written back as a second, planned copy', async () => {
+    diary[SAT] = plannedRows(week[5]).map((r) => (r.meal_slot === 'meal_1' ? { ...r, is_planned: 0 } : r));
+    const res = await resyncBankedPlannedFood('u1', bank);
+    expect(pairs(written())).toEqual(['meal_2 curated:chicken_breast', 'meal_2 curated:white_rice']);
+    // Only what moved is narrated.
+    expect(res.perDayChanges.flatMap((c) => c.change.edits.map((e) => e.slot))).not.toContain('meal_1');
+  });
+
+  test('a planned row the person deleted does not come back', async () => {
+    diary[SAT] = plannedRows(week[5]).filter((r) => r.food_ref !== 'curated:whey');
+    await resyncBankedPlannedFood('u1', bank);
+    expect(pairs(written())).not.toContain('meal_1 curated:whey');
+    expect(written()).toHaveLength(3);
+  });
+
+  test('planned food that is not from the plan is left alone (target only)', async () => {
+    diary[SAT] = [{ meal_slot: 'meal_1', food_ref: 'custom:cake', kcal: 300, is_planned: 1 }];
+    const res = await resyncBankedPlannedFood('u1', bank);
+    expect(db.replacePlannedFoodForDays).not.toHaveBeenCalled();
+    expect(res.perDayChanges).toEqual([]);
+  });
+
+  test('a day already gone is never rewritten', async () => {
+    diary['2026-12-21'] = plannedRows(week[0]);
+    await resyncBankedPlannedFood('u1', { perDayDeltaKcal: { '2026-12-21': -100, [SAT]: 100 }, floorKcal: 500 });
+    expect(db.replacePlannedFoodForDays.mock.calls[0][1]).toEqual([SAT]);
   });
 
   test('a failed replace throws, so the caller\'s "Nothing has changed" is true (audit item 14)', async () => {
-    db.getFoodEntriesForDay.mockResolvedValue([{ is_planned: 1 }]);
+    diary['2026-12-27'] = plannedRows(week[6]);
     db.replacePlannedFoodForDays.mockRejectedValueOnce(new Error('disk'));
-    await expect(resyncBankedPlannedFood('u1', {
-      perDayDeltaKcal: { '2026-06-16': 200, '2026-06-17': -200 }, floorKcal: 1200, startDate: '2026-06-16',
-    })).rejects.toThrow('disk');
+    await expect(resyncBankedPlannedFood('u1', bank)).rejects.toThrow('disk');
     // Both adjusted days went in the one replace: nothing was written before it.
-    expect(db.replacePlannedFoodForDays.mock.calls[0][1]).toEqual(['2026-06-16', '2026-06-17']);
+    expect(db.replacePlannedFoodForDays.mock.calls[0][1]).toEqual([SAT, '2026-12-27']);
     expect(db.clearPlannedDay).not.toHaveBeenCalled();
     expect(db.logFoodEntries).not.toHaveBeenCalled();
   });
 
   test('no active plan → no-op', async () => {
     db.getActiveMealPlan.mockResolvedValue(null);
-    const res = await resyncBankedPlannedFood('u1', { perDayDeltaKcal: { '2026-06-16': 200 }, floorKcal: 1200, startDate: '2026-06-16' });
+    const res = await resyncBankedPlannedFood('u1', bank);
     expect(res.perDayChanges).toEqual([]);
     expect(db.clearPlannedDay).not.toHaveBeenCalled();
     expect(db.replacePlannedFoodForDays).not.toHaveBeenCalled();
+  });
+
+  test('restore writes the date\'s own plan grams back, only for rows still planned, in one write', async () => {
+    diary[SAT] = plannedRows(week[5])
+      .filter((r) => r.food_ref !== 'curated:whey')
+      .map((r) => (r.food_ref === 'curated:chicken_breast' ? { ...r, is_planned: 0 } : { ...r, quantity_g: r.quantity_g + 30 }));
+    await restoreUnbankedPlannedFood('u1', bank);
+    expect(db.replacePlannedFoodForDays).toHaveBeenCalledTimes(1);
+    expect(db.replacePlannedFoodForDays.mock.calls[0][1]).toEqual([SAT]);
+    expect(written().map((e) => [e.foodRef, e.quantityG])).toEqual([['curated:bagel', 100], ['curated:white_rice', 180]]);
+    expect(db.clearPlannedDay).not.toHaveBeenCalled();
+    expect(db.logFoodEntries).not.toHaveBeenCalled();
+  });
+});
+
+describe('adding a plan to a banked date writes the banked day', () => {
+  // eslint-disable-next-line global-require
+  const db = require('../db');
+  const bank = { deltaFor: (d) => (d === SAT ? 300 : 0), floorKcal: 500 };
+  const kcal = (entries) => entries.reduce((a, e) => a + e.kcal, 0);
+  const planKcal = (day) => day.slots.reduce((a, s) => a + s.totals.kcal, 0);
+  beforeEach(() => {
+    jest.clearAllMocks();
+    db.getFoodEntriesForDay.mockResolvedValue([]);
+  });
+
+  test('a day plan', async () => {
+    const day = planDayWith('oats');
+    await applyPlanDayMerging('u1', day, { entryDate: SAT, bank, diaryMealsPerDay: 4 });
+    expect(kcal(batchedEntries())).toBeGreaterThan(planKcal(day) + 200);
+  });
+
+  test('a week plan: only the banked date moves', async () => {
+    const days = [planDayWith('oats'), planDayWith('pasta')];
+    await applyPlanWeekToDiary('u1', { days }, { startDate: '2026-12-25', bank });
+    const on = (d) => batchedEntries().filter((e) => e.entryDate === d);
+    expect(kcal(on('2026-12-25'))).toBe(planKcal(days[0]));
+    expect(kcal(on(SAT))).toBeGreaterThan(planKcal(days[1]) + 200);
+  });
+
+  test('a date with no delta writes exactly what is written with no bank', async () => {
+    const day = planDayWith('oats');
+    await applyPlanDayMerging('u1', day, { entryDate: WED, diaryMealsPerDay: 4 });
+    await applyPlanDayMerging('u1', day, { entryDate: WED, bank, diaryMealsPerDay: 4 });
+    expect(JSON.stringify(logFoodEntries.mock.calls[1][1])).toBe(JSON.stringify(logFoodEntries.mock.calls[0][1]));
   });
 });
 

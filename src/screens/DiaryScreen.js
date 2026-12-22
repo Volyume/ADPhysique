@@ -759,7 +759,7 @@ export default function DiaryScreen({ navigation, route }) {
     let perDayChanges = [];
     try {
       const res = await resyncBankedPlannedFood(userId, {
-        perDayDeltaKcal: bank?.perDayDeltaKcal, floorKcal, startDate: isoDate(new Date()),
+        perDayDeltaKcal: bank?.perDayDeltaKcal, floorKcal,
       });
       perDayChanges = res.perDayChanges || [];
     } catch (e) {
@@ -801,9 +801,7 @@ export default function DiaryScreen({ navigation, route }) {
   const clearBank = useCallback(async () => {
         // Restore the original (un-banked) planned food before clearing the bank.
     try {
-      await restoreUnbankedPlannedFood(userId, {
-        perDayDeltaKcal: calorieBank?.perDayDeltaKcal, startDate: isoDate(new Date()),
-      });
+      await restoreUnbankedPlannedFood(userId, { perDayDeltaKcal: calorieBank?.perDayDeltaKcal });
     } catch (e) {
       logError('DiaryScreen.clearBank', e, { userId });
       toast.show('Your higher-calorie day was not undone. It is still planned. Try again in a moment.', { variant: 'error' });
@@ -835,9 +833,7 @@ export default function DiaryScreen({ navigation, route }) {
     bankCancelRef.current = key;
     (async () => {
       try {
-        await restoreUnbankedPlannedFood(userId, {
-          perDayDeltaKcal: calorieBank.perDayDeltaKcal, startDate: isoDate(new Date()),
-        });
+        await restoreUnbankedPlannedFood(userId, { perDayDeltaKcal: calorieBank.perDayDeltaKcal });
         await setCalorieBank(null);
         await load();
         // Under an open ED flag the bank was already hidden: it is cleared
