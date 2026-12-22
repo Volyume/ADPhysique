@@ -4,11 +4,16 @@
  "height": 720,
  "seconds": 5.2,
  "fps": 30,
- "count": 50,
+ "count": 80,
  "exercises": {
   "band-chest-press-single-arm": {
    "dark": "v1/band-chest-press-single-arm-dark.mp4",
    "light": "v1/band-chest-press-single-arm-light.mp4",
+   "review": null
+  },
+  "band-lateral-raise": {
+   "dark": "v1/band-lateral-raise-dark.mp4",
+   "light": "v1/band-lateral-raise-light.mp4",
    "review": null
   },
   "band-pull-apart": {
@@ -21,6 +26,11 @@
    "light": "v1/band-rear-delt-fly-light.mp4",
    "review": null
   },
+  "band-romanian-deadlift-bilateral": {
+   "dark": "v1/band-romanian-deadlift-bilateral-dark.mp4",
+   "light": "v1/band-romanian-deadlift-bilateral-light.mp4",
+   "review": null
+  },
   "band-row-single-arm": {
    "dark": "v1/band-row-single-arm-dark.mp4",
    "light": "v1/band-row-single-arm-light.mp4",
@@ -31,9 +41,19 @@
    "light": "v1/band-shoulder-press-seated-light.mp4",
    "review": null
   },
+  "barbell-back-squat": {
+   "dark": "v1/barbell-back-squat-dark.mp4",
+   "light": "v1/barbell-back-squat-light.mp4",
+   "review": null
+  },
   "barbell-bench-press": {
    "dark": "v1/barbell-bench-press-dark.mp4",
    "light": "v1/barbell-bench-press-light.mp4",
+   "review": null
+  },
+  "barbell-lunge": {
+   "dark": "v1/barbell-lunge-dark.mp4",
+   "light": "v1/barbell-lunge-light.mp4",
    "review": null
   },
   "barbell-overhead-press": {
@@ -46,9 +66,34 @@
    "light": "v1/barbell-row-bent-over-light.mp4",
    "review": null
   },
+  "barbell-shrug": {
+   "dark": "v1/barbell-shrug-dark.mp4",
+   "light": "v1/barbell-shrug-light.mp4",
+   "review": null
+  },
   "bench-dip": {
    "dark": "v1/bench-dip-dark.mp4",
    "light": "v1/bench-dip-light.mp4",
+   "review": null
+  },
+  "bodyweight-reverse-lunge": {
+   "dark": "v1/bodyweight-reverse-lunge-dark.mp4",
+   "light": "v1/bodyweight-reverse-lunge-light.mp4",
+   "review": null
+  },
+  "bodyweight-split-squat": {
+   "dark": "v1/bodyweight-split-squat-dark.mp4",
+   "light": "v1/bodyweight-split-squat-light.mp4",
+   "review": null
+  },
+  "bodyweight-walking-lunge": {
+   "dark": "v1/bodyweight-walking-lunge-dark.mp4",
+   "light": "v1/bodyweight-walking-lunge-light.mp4",
+   "review": "Shown as one step out and back so it can loop in place."
+  },
+  "bulgarian-split-squat": {
+   "dark": "v1/bulgarian-split-squat-dark.mp4",
+   "light": "v1/bulgarian-split-squat-light.mp4",
    "review": null
   },
   "cable-crossover-high-to-low": {
@@ -64,6 +109,11 @@
   "cable-lateral-raise": {
    "dark": "v1/cable-lateral-raise-dark.mp4",
    "light": "v1/cable-lateral-raise-light.mp4",
+   "review": null
+  },
+  "cable-shrug": {
+   "dark": "v1/cable-shrug-dark.mp4",
+   "light": "v1/cable-shrug-light.mp4",
    "review": null
   },
   "cable-straight-arm-pulldown": {
@@ -136,9 +186,24 @@
    "light": "v1/dumbbell-shoulder-press-light.mp4",
    "review": null
   },
+  "dumbbell-shrug": {
+   "dark": "v1/dumbbell-shrug-dark.mp4",
+   "light": "v1/dumbbell-shrug-light.mp4",
+   "review": null
+  },
   "face-pull": {
    "dark": "v1/face-pull-dark.mp4",
    "light": "v1/face-pull-light.mp4",
+   "review": null
+  },
+  "goblet-squat": {
+   "dark": "v1/goblet-squat-dark.mp4",
+   "light": "v1/goblet-squat-light.mp4",
+   "review": null
+  },
+  "hack-squat-machine": {
+   "dark": "v1/hack-squat-machine-dark.mp4",
+   "light": "v1/hack-squat-machine-light.mp4",
    "review": null
   },
   "incline-barbell-bench-press": {
@@ -176,9 +241,24 @@
    "light": "v1/lat-pulldown-wide-grip-light.mp4",
    "review": null
   },
+  "leaning-lateral-raise": {
+   "dark": "v1/leaning-lateral-raise-dark.mp4",
+   "light": "v1/leaning-lateral-raise-light.mp4",
+   "review": null
+  },
+  "leg-extension": {
+   "dark": "v1/leg-extension-dark.mp4",
+   "light": "v1/leg-extension-light.mp4",
+   "review": null
+  },
   "leg-press": {
    "dark": "v1/leg-press-dark.mp4",
    "light": "v1/leg-press-light.mp4",
+   "review": null
+  },
+  "lying-leg-curl": {
+   "dark": "v1/lying-leg-curl-dark.mp4",
+   "light": "v1/lying-leg-curl-light.mp4",
    "review": null
   },
   "machine-chest-press": {
@@ -201,6 +281,11 @@
    "light": "v1/machine-shoulder-press-light.mp4",
    "review": null
   },
+  "machine-shrug": {
+   "dark": "v1/machine-shrug-dark.mp4",
+   "light": "v1/machine-shrug-light.mp4",
+   "review": "Generic standing plate-loaded machine. Confirm it is the style you mean."
+  },
   "pec-deck-machine-fly": {
    "dark": "v1/pec-deck-machine-fly-dark.mp4",
    "light": "v1/pec-deck-machine-fly-light.mp4",
@@ -210,6 +295,11 @@
    "dark": "v1/pike-push-up-dark.mp4",
    "light": "v1/pike-push-up-light.mp4",
    "review": null
+  },
+  "plate-lateral-raise": {
+   "dark": "v1/plate-lateral-raise-dark.mp4",
+   "light": "v1/plate-lateral-raise-light.mp4",
+   "review": "Copy describes a two-handed raise in front, which works the front delts more than the side delts it is filed under. Check the copy or the muscle."
   },
   "prone-reverse-fly": {
    "dark": "v1/prone-reverse-fly-dark.mp4",
@@ -236,6 +326,11 @@
    "light": "v1/romanian-deadlift-barbell-light.mp4",
    "review": null
   },
+  "romanian-deadlift-dumbbell": {
+   "dark": "v1/romanian-deadlift-dumbbell-dark.mp4",
+   "light": "v1/romanian-deadlift-dumbbell-light.mp4",
+   "review": null
+  },
   "seal-row": {
    "dark": "v1/seal-row-dark.mp4",
    "light": "v1/seal-row-light.mp4",
@@ -244,6 +339,56 @@
   "seated-cable-row": {
    "dark": "v1/seated-cable-row-dark.mp4",
    "light": "v1/seated-cable-row-light.mp4",
+   "review": null
+  },
+  "seated-calf-raise": {
+   "dark": "v1/seated-calf-raise-dark.mp4",
+   "light": "v1/seated-calf-raise-light.mp4",
+   "review": null
+  },
+  "seated-lateral-raise": {
+   "dark": "v1/seated-lateral-raise-dark.mp4",
+   "light": "v1/seated-lateral-raise-light.mp4",
+   "review": null
+  },
+  "seated-leg-curl": {
+   "dark": "v1/seated-leg-curl-dark.mp4",
+   "light": "v1/seated-leg-curl-light.mp4",
+   "review": "Copy says the pad rests on top of your shins, which is the leg extension position. Shown correctly, with the roller behind the ankles. Copy needs correcting."
+  },
+  "seated-machine-calf-raise": {
+   "dark": "v1/seated-machine-calf-raise-dark.mp4",
+   "light": "v1/seated-machine-calf-raise-light.mp4",
+   "review": null
+  },
+  "single-leg-romanian-deadlift-db": {
+   "dark": "v1/single-leg-romanian-deadlift-db-dark.mp4",
+   "light": "v1/single-leg-romanian-deadlift-db-light.mp4",
+   "review": null
+  },
+  "smith-machine-romanian-deadlift": {
+   "dark": "v1/smith-machine-romanian-deadlift-dark.mp4",
+   "light": "v1/smith-machine-romanian-deadlift-light.mp4",
+   "review": null
+  },
+  "split-squat": {
+   "dark": "v1/split-squat-dark.mp4",
+   "light": "v1/split-squat-light.mp4",
+   "review": null
+  },
+  "standing-calf-raise-machine": {
+   "dark": "v1/standing-calf-raise-machine-dark.mp4",
+   "light": "v1/standing-calf-raise-machine-light.mp4",
+   "review": null
+  },
+  "stiff-leg-deadlift": {
+   "dark": "v1/stiff-leg-deadlift-dark.mp4",
+   "light": "v1/stiff-leg-deadlift-light.mp4",
+   "review": null
+  },
+  "stiff-leg-deadlift-dumbbell": {
+   "dark": "v1/stiff-leg-deadlift-dumbbell-dark.mp4",
+   "light": "v1/stiff-leg-deadlift-dumbbell-light.mp4",
    "review": null
   },
   "straight-arm-dumbbell-pullover": {
@@ -255,6 +400,11 @@
    "dark": "v1/tricep-dip-parallel-bars-dark.mp4",
    "light": "v1/tricep-dip-parallel-bars-light.mp4",
    "review": null
+  },
+  "walking-lunge": {
+   "dark": "v1/walking-lunge-dark.mp4",
+   "light": "v1/walking-lunge-light.mp4",
+   "review": "Shown as one step out and back so it can loop in place."
   }
  }
 }
