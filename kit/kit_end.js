@@ -11,6 +11,10 @@ export function barbell({plates=[[2.25,.42],[1.75,.3]],half=11,grip=6.5,r=.14}={
 export function ezbar(o={}){return barbell({plates:[[1.45,.36]],half:6.4,grip:4.2,...o})}
 // dumbbell along local x
 export function dumbbell({r=.62,w=.75,h=1.35}={}){const g=new THREE.Group();scene.add(g);const c=add(new THREE.CylinderGeometry(.15,.15,h,24),chrome,null,g);c.rotation.z=Math.PI/2;for(const s of [1,-1]){const o=add(new THREE.CylinderGeometry(r,r,w,6),dark,V(s*(h/2+w/2),0,0),g);o.rotation.z=Math.PI/2;disc(r*.8,w+.04,plate,g,s*(h/2+w/2))}return g}
+// kettlebell: origin at the middle of the handle, handle along local x, bell hangs along local -y. kb.place(G, handleDir, bellDir) puts it in a hand
+export function kettlebell({r=.98}={}){const g=new THREE.Group();scene.add(g);const s=add(new THREE.SphereGeometry(r,48,32),plate,V(0,-r-.78,0),g);s.scale.set(1,.96,1);add(new THREE.CylinderGeometry(r*.62,r*.66,.14,40),dark,V(0,-r-.78-r*.9,0),g);
+ rod(V(-.52,0,0),V(.52,0,0),.165,steel,g);for(const q of [1,-1]){add(new THREE.SphereGeometry(.165,16,12),steel,V(.52*q,0,0),g);rod(V(.52*q,0,0),V(.66*q,-.98,0),.165,steel,g)}
+ g.place=(G,h,b)=>{const y=b.clone().normalize().negate(),x=h.clone().addScaledVector(y,-h.dot(y)).normalize(),z=x.clone().cross(y);g.position.copy(G);g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z))};return g}
 // put an object whose long axis is local x at p, along dir
 export const along=(o,p,dir)=>{o.position.copy(p);o.quaternion.setFromUnitVectors(X,dir.clone().normalize())};
 // bench: pad from z0 (foot end) to z1 (head end), top at height y, optional back pad hinged at zh with angle deg
@@ -38,14 +42,14 @@ export function phase(t,first){const {UP,HOLD,DN,PRE}=TEMPO;t-=PRE;if(t<=0)retur
 let E,CAM={t:V(0,7,0),d:40},DIR=[14,5,36];
 function place(dir=DIR,t=CAM.t,d=CAM.d){cam.position.copy(t).addScaledVector(V(...dir).normalize(),d);cam.up.set(0,1,0);cam.lookAt(t);cam.updateMatrixWorld();cam.updateProjectionMatrix()}
 function bounds(){let a=[9,9,-9,-9];const v=V();scene.traverse(o=>{if(!o.isMesh||o===floor||!o.visible||o.userData.nofit)return;const p=o.geometry.attributes.position,st=o===body.m?9:Math.max(1,Math.floor(p.count/160));for(let i=0;i<p.count;i+=st){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).project(cam);a[0]=Math.min(a[0],v.x);a[1]=Math.min(a[1],v.y);a[2]=Math.max(a[2],v.x);a[3]=Math.max(a[3],v.y)}});return a}
-export function apply(r,pull=true){const w=uni.w.value.fill(0),k=.92+.08*r;if(!(E.noMuscle)){w[MUS.indexOf(E.primary)]=k;for(const m of E.secondary||[])if(m)w[MUS.indexOf(m)]=.4}
+export function apply(r,pull=true){const w=uni.w.value.fill(0),k=.92+.08*Math.min(1,Math.abs(r));if(!(E.noMuscle)){w[MUS.indexOf(E.primary)]=k;for(const m of E.secondary||[])if(m)w[MUS.indexOf(m)]=.4}
  E.update(r);applySkin(body);applySkin(eyes);placeShoes();scene.updateMatrixWorld(true)}
 let last=null;
 export function start(ex){E=ex;DIR=ex.cam||DIR;apply(0);contact([...(ex.rects||[]),...[1,-1].flatMap(s=>{const b=B[bi[s>0?'foot.L':'foot.R']];return b.p.y<1.2?[[b.p.x,b.p.z+.7,1.05,2.6]]:[]})]);
- const measure=()=>{let a=[9,9,-9,-9];for(const r of [0,.33,.66,1]){apply(r);place();const b=bounds();a=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]}return a};
+ const measure=()=>{let a=[9,9,-9,-9];for(const r of E.samples||[0,.33,.66,1]){apply(r);place();const b=bounds();a=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]}return a};
  for(let i=0;i<7;i++){const a=measure(),k=Math.tan(13*D)*CAM.d,R=V(1,0,0).applyQuaternion(cam.quaternion),U=V(0,1,0).applyQuaternion(cam.quaternion);CAM.t.addScaledVector(R,(a[0]+a[2])/2*k).addScaledVector(U,(a[1]+a[3])/2*k);CAM.d*=lerp(1,Math.max((a[2]-a[0])/2,(a[3]-a[1])/2)/.872,.95)}
  const paint=n=>{theme(n);ren.render(scene,cam);x.drawImage(ren.domElement,0,0)};
  window.report=()=>{const m=[];for(let i=0;i<=20;i++){apply(i/20);m.push(+out.miss.toFixed(3))}last=null;return {fit:measure().map(v=>+v.toFixed(3)),dist:+CAM.d.toFixed(1),reachMiss:Math.max(...m)}};
- window.shot=i=>{const r=i>=TEMPO.REST?0:phase(i/30,E.first||'lift');if(r!==last){apply(r);place();last=r}return ['dark','light'].map(n=>{paint(n);return cv.toDataURL('image/png')})};
+ window.shot=i=>{const r=i>=TEMPO.REST?0:E.phase?E.phase(i/30):phase(i/30,E.first||'lift');if(r!==last){apply(r);place();last=r}ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;return ['dark','light'].map(n=>{paint(n);return cv.toDataURL('image/png')})};
  window.still=(r,dir,n='dark',zoom=1,tgt)=>{apply(r);place(dir||DIR,tgt?V(...tgt):CAM.t,CAM.d/zoom);paint(n);last=null;return cv.toDataURL('image/jpeg',.92)};
- window.ready=1}
+ window.views=E.views||[0,.5,1];window.ready=1}

@@ -30,3 +30,14 @@ Equipment helpers: barbell, ezbar, dumbbell, along, bench, tower, pulley, pullba
 `python3 run.py check <id>` writes chk/<id>.png: top row start/middle/end from the loop camera, bottom row the end pose from the side, front and back. reachMiss should be under ~.15 (above that a hand or foot cannot reach its target). LOOK at the picture with Read, compare it with the copy, fix, and repeat until it is right. `python3 zoom.py out.png '[["<id>",r,[dx,dy,dz],"light",zoom,[tx,ty,tz]]]'` gives close-ups for contact points. Do NOT run `run.py loop`: the lead renders.
 Share a family file when exercises differ only by details (put it in ex/_<yourgroup>.js and import it).
 Finish with one line per id: `ok` or `review: <what you are unsure of>`.
+
+## Added for the second round
+- kettlebell({r}) with .place(G, handleDir, bellDir): bellDir is where the bell sits from the handle (down when hanging, onto the back of the forearm in the rack and overhead, up for bottoms-up).
+- Every loop is 156 frames; the movement must be back at the start pose by t = 4.7 s and stay there. For explosive, alternating or multi-phase movements give start() a `phase(t)` (t seconds, returns the number passed to update; must return 0 at t=0 and for t>=4.7) and use a natural tempo with 2 or 3 reps if one is under 2 seconds. Also give `samples:[...]` (values covering the whole range, for framing) and `views:[a,b,c]` (three values to show in the check picture).
+- Alternating sides: phase may return -1..1 with the sign choosing the side, or show left then right in one loop.
+- Carries and marches: small steps on the spot that end in the start pose. Holds: tiny breath only.
+- One-sided exercises: add the id to a list in your final message as `side: L` or `side: R` (the figure's working side) so only that side lights up.
+- Resistance bands are always new THREE.MeshStandardMaterial({color:'#6b675f',roughness:.85}).
+- Reuse finished work: import helpers from the shared files of round one (_a_press, _b_pull, _c_squat_hinge, _d_leg_machines, _e_arms, _f_glutes_core_neck) and copy the closest finished exercise as a starting point. Do not edit those files.
+- If the CSV copy describes something that would not work the muscle, show the correct form closest to the copy and report it as `review:`.
+- No visible linkage gap: a stack that moves needs a cable or arm that plausibly connects it.

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from './node_modules/three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from './node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion(), D=Math.PI/180;
-const W=1080,H=1080,FPS=30;
+const W=864,H=864,FPS=30;
 const C={bg:'#1B1B19',ink:'#EAE6DD',muted:'#ADA89C',amber:'#F5A623',err:'#E8888F',raised:'#30302C',line:'#45453F'};
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
 const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*t*(t*(6*t-15)+10)};
@@ -25,7 +25,7 @@ function contact(rects){const c=fc.getContext('2d');c.clearRect(0,0,1024,1024);c
 // ---------- body ----------
 const rig=await (await fetch('rig.json')).json(), B=rig.bones, bi=Object.fromEntries(B.map((b,i)=>[b.name,i]));
 B.forEach(b=>{b.h=V(...b.head);b.t=V(...b.tail);b.R=Q();b.p=V(0,0,0)});
-const uni={w:{value:new Array(17).fill(0)},act:{value:0},trap:{value:0},amb:{value:new THREE.Vector3()},red:{value:new THREE.Vector3()}};
+const uni={side:{value:window.SIDE||0},w:{value:new Array(17).fill(0)},act:{value:0},trap:{value:0},amb:{value:new THREE.Vector3()},red:{value:new THREE.Vector3()}};
 async function skin(k,mat){
   const rest=await bin(k+'.pos',Float32Array),idx=await bin(k+'.idx',Uint32Array),jb=await bin(k+'.bi',Float32Array),jw=await bin(k+'.bw',Float32Array);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(rest.length),3));g.setAttribute('rest',new THREE.BufferAttribute(rest,3));
@@ -67,9 +67,9 @@ float vest(vec3 p){float x=abs(p.x),y=p.y;float xm=y<4.75?2.45:mix(1.98,1.46,smo
  return smoothstep(1.9,1.94,y)*smoothstep(xm+.025,xm-.025,x)*smoothstep(ny+.03,ny-.03,y);}
 float shoe(vec3 p){return smoothstep(-7.28,-7.32,p.y);}
 `;
-bodyMat.onBeforeCompile=s=>{Object.assign(s.uniforms,{uW:uni.w,uAmb:uni.amb});
+bodyMat.onBeforeCompile=s=>{Object.assign(s.uniforms,{uW:uni.w,uSide:uni.side,uAmb:uni.amb});
  s.vertexShader='attribute vec3 rest;varying vec3 vR;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvR=rest;');
- s.fragmentShader='varying vec3 vR;uniform float uW[17];uniform vec3 uAmb;\n'+MASK+s.fragmentShader
+ s.fragmentShader='varying vec3 vR;uniform float uW[17];uniform float uSide;uniform vec3 uAmb;\n'+MASK+s.fragmentShader
  .replace('#include <color_fragment>',`#include <color_fragment>
   float mH=shorts(vR),mF=shoe(vR);
   float mV=vest(vR)*(1.-mH);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.072,.066),mV);
@@ -79,7 +79,7 @@ bodyMat.onBeforeCompile=s=>{Object.assign(s.uniforms,{uW:uni.w,uAmb:uni.amb});
  .replace('#include <dithering_fragment>',`#include <dithering_fragment>
   {float nv=clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);float base=max(dot(diffuseColor.rgb,vec3(.3333)),.004);
    float lit=dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(.3333))/base;float sd=mix(.84,1.,smoothstep(.05,.5,lit))*mix(.92,1.,smoothstep(.1,.6,nv));
-   float mA=0.;for(int i=0;i<17;i++){if(uW[i]>.001)mA=max(mA,uW[i]*mM(i,vR));}gl_FragColor.rgb=mix(gl_FragColor.rgb,uAmb*sd,mA);}`);};
+   float mA=0.;for(int i=0;i<17;i++){if(uW[i]>.001)mA=max(mA,uW[i]*mM(i,vR));}mA*=1.-step(.5,abs(uSide))*smoothstep(.02,-.02,uSide*vR.x);gl_FragColor.rgb=mix(gl_FragColor.rgb,uAmb*sd,mA);}`);};
 const eyeMat=new THREE.MeshStandardMaterial({color:'#8d867b',roughness:.5});eyeMat.onBeforeCompile=s=>{s.vertexShader='attribute vec3 rest;varying vec3 vR;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvR=rest;');s.fragmentShader='varying vec3 vR;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat ir=length(vec2(abs(vR.x)-EX,vR.y-EY));diffuseColor.rgb=mix(vec3(.06,.056,.05),diffuseColor.rgb,smoothstep(.055,.07,ir));'.replace('EX',window.EYE[0]).replace('EY',window.EYE[1]))};
 const body=await skin('body',bodyMat), eyes=await skin('eyes',eyeMat);
 // weld map for smooth normals is not needed: the mesh is indexed. Clothing thickness is a small offset along rest normals.
