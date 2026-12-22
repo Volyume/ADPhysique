@@ -90,6 +90,23 @@ describe('planDayIndexForPlannedRows', () => {
   });
 });
 
+// A banked date's target has not changed, so no food may say "the amount changed to match your new target".
+describe('a banked view keeps each food\'s stored reason', () => {
+  test('a moved portion gains no target-change reason; a reason already stored is kept', () => {
+    const day = base();
+    day.slots[0].components[0] = { ...day.slots[0].components[0], foodReason: 'your_usual' };
+    const { day: out, change } = editPlanDayForDate(day, { deltaKcal: 300, floorKcal: 500 });
+    expect(change.edits.length).toBeGreaterThan(0);
+    const reasons = out.slots.flatMap((s) => s.components.map((c) => c.foodReason));
+    expect(reasons).not.toContain('target_change');
+    expect(out.slots[0].components[0].foodReason).toBe('your_usual');
+    // The moved portion still carries its new grams.
+    const moved = change.edits[0];
+    const slot = out.slots.find((s) => s.slot === moved.slot);
+    expect(slot.components.find((c) => c.food === moved.food).g).toBe(moved.gramsAfter);
+  });
+});
+
 // The builder's one line under a banked day's header says only what the editor really did.
 describe('bankedDayLine', () => {
   test('no bank is no line', () => {

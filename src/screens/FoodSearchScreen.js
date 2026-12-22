@@ -1703,6 +1703,12 @@ export default function FoodSearchScreen({ navigation, route }) {
     if (!parts.length) return null;
     return { text: `Fits what is left today: ${parts.join(', ')}`, spoken: `Fits what is left today: ${spoken.join(', ')}` };
   })();
+  // The share for this meal gets its own line, except at the last meal of the day: its share is then everything
+  // left, which the line above has just said, and the same figures are not said twice.
+  const perMealRepeatsLeft = !!leftLine && !!suggestMeta?.perMeal
+    && Math.round(Number(suggestMeta.perMeal.protein) || 0) === Math.round(Number(suggestMeta.remaining?.protein) || 0)
+    && Math.round(Number(suggestMeta.perMeal.kcal) || 0) === Math.round(Number(suggestMeta.remainingKcal) || 0);
+  const showPerMealLine = !!suggestMeta?.perMeal && !suggestMeta.figuresWithheld && !perMealRepeatsLeft;
 
   function renderSuggested() {
     if (suggestLoading) {
@@ -1772,7 +1778,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         // additions themselves are shown, the meal's own sheet
         // (CuratedMealSheet, ADDITIONS_INTRO from mealAdditions.js, the one
         // source), so this list carries no second copy of it.
-        ListHeaderComponent={(leftLine || (suggestMeta?.perMeal && !suggestMeta.figuresWithheld)) ? (
+        ListHeaderComponent={(leftLine || showPerMealLine) ? (
           <View>
             {leftLine ? (
               <Type
@@ -1785,7 +1791,7 @@ export default function FoodSearchScreen({ navigation, route }) {
                 {leftLine.text}
               </Type>
             ) : null}
-            {suggestMeta?.perMeal && !suggestMeta.figuresWithheld ? (
+            {showPerMealLine ? (
             <Type
               role="detail"
               tone="muted"

@@ -38,6 +38,23 @@ function keepItemLabels(before, after) {
   return { ...after, items };
 }
 
+// The editor stamps each portion it moves as changed "to match your new
+// target". On a banked date the target has not changed (the person planned the
+// day) and the builder's day line already says why the portions differ, so the
+// banked view keeps each food's stored reason and says the reason once.
+function keepStoredReasons(before, after) {
+  if (after.components === before.components || !Array.isArray(after.components)) return after;
+  const components = after.components.map((component, i) => {
+    const stored = before.components?.[i];
+    if (!stored || component.foodReason === stored.foodReason) return component;
+    const next = { ...component };
+    if (stored.foodReason) next.foodReason = stored.foodReason;
+    else delete next.foodReason;
+    return next;
+  });
+  return { ...after, components };
+}
+
 /**
  * The banked view of one plan day, with the editor's change record.
  * No delta: the very same day and a null change.
@@ -45,7 +62,10 @@ function keepItemLabels(before, after) {
 export function editPlanDayForDate(day, { deltaKcal = 0, floorKcal = 0 } = {}) {
   if (!day || !deltaKcal) return { day, change: null };
   const { plan, change } = applyMacroDeltaToPlan({ plan: day, adjustmentKcal: deltaKcal, floorKcal });
-  const slots = plan.slots.map((slot, i) => keepItemLabels(day.slots?.[i] || {}, slot));
+  const slots = plan.slots.map((slot, i) => {
+    const stored = day.slots?.[i] || {};
+    return keepStoredReasons(stored, keepItemLabels(stored, slot));
+  });
   return { day: { ...plan, slots }, change };
 }
 

@@ -765,6 +765,21 @@ describe('F1-4 initialTab suggested lands on "Fits today", unfocused, with one l
     expect(line.props.accessibilityLabel).toMatch(/^Fits what is left today: 43 grams of protein, /);
   });
 
+  test('several meals left: the share for this meal is its own line under what is left', async () => {
+    const { tree } = await mountF1({ initialTab: 'suggested', mealSlot: 'meal_2', entryDate: todayLocalKey() });
+    const all = plainTexts(tree).join(' | ');
+    expect(all).toMatch(/Fits what is left today: 43 g protein, 1,025 kcal/);
+    expect(all).toMatch(/Sized for this meal/);
+  });
+
+  test('the last meal of the day: its share is everything left, so the figures are said once', async () => {
+    mockRank.mockReturnValue({ suggestions: [SUGGESTION], remaining: REMAINING, perMeal: { kcal: 1025, protein: 43.2, carbs: 100, fat: 30 } });
+    const { tree } = await mountF1({ initialTab: 'suggested', mealSlot: 'meal_2', entryDate: todayLocalKey() });
+    const all = plainTexts(tree).join(' | ');
+    expect(all).toMatch(/Fits what is left today: 43 g protein, 1,025 kcal/);
+    expect(all).not.toMatch(/Sized for this meal/);
+  });
+
   test('ED-safety: figures withheld means NO line, and no per-meal figures either', async () => {
     mockReadRemaining.mockResolvedValue({ withheld: true, remainingKcal: null });
     const { tree } = await mountF1({ initialTab: 'suggested', mealSlot: 'meal_2', entryDate: todayLocalKey() });
