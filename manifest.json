@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "width": 720,
+ "height": 720,
+ "seconds": 5.2,
+ "fps": 30,
+ "count": 6,
+ "exercises": {
+  "barbell-bench-press": {
+   "dark": "v1/barbell-bench-press-dark.mp4",
+   "light": "v1/barbell-bench-press-light.mp4",
+   "review": null
+  },
+  "dumbbell-lateral-raise": {
+   "dark": "v1/dumbbell-lateral-raise-dark.mp4",
+   "light": "v1/dumbbell-lateral-raise-light.mp4",
+   "review": null
+  },
+  "lat-pulldown-wide-grip": {
+   "dark": "v1/lat-pulldown-wide-grip-dark.mp4",
+   "light": "v1/lat-pulldown-wide-grip-light.mp4",
+   "review": null
+  },
+  "leg-press": {
+   "dark": "v1/leg-press-dark.mp4",
+   "light": "v1/leg-press-light.mp4",
+   "review": null
+  },
+  "machine-lateral-raise": {
+   "dark": "v1/machine-lateral-raise-dark.mp4",
+   "light": "v1/machine-lateral-raise-light.mp4",
+   "review": null
+  },
+  "romanian-deadlift-barbell": {
+   "dark": "v1/romanian-deadlift-barbell-dark.mp4",
+   "light": "v1/romanian-deadlift-barbell-light.mp4",
+   "review": null
+  }
+ }
+}

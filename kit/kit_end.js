@@ -1,0 +1,51 @@
+// ---------- shared equipment ----------
+export {V,Q,D,lerp,ss,clamp,THREE,scene,add,box,rod,steel,dark,chrome,plate,vinyl,B,bi};
+export const mir=(v,s)=>V(v.x*s,v.y,v.z);
+export const mid=(a,b,t=.5)=>a.clone().lerp(b,t);
+// moving rod/cable between two points: call .set(a,b) every frame
+export function link(r,m,parent=scene){const o=add(new THREE.CylinderGeometry(r,r,1,16),m,null,parent);o.set=(a,b)=>{const d=b.clone().sub(a);o.position.copy(a).addScaledVector(d,.5);o.scale.y=Math.max(.001,d.length());o.quaternion.setFromUnitVectors(Y,d.normalize())};return o}
+const disc=(r,w,m,parent,x)=>{const o=add(new THREE.CylinderGeometry(r,r,w,56),m,V(x,0,0),parent);o.rotation.z=Math.PI/2;return o};
+// barbell along x. plates: [[radius,width],...] from the inside out
+export function barbell({plates=[[2.25,.42],[1.75,.3]],half=11,grip=6.5,r=.14}={}){const g=new THREE.Group();scene.add(g);const c=add(new THREE.CylinderGeometry(r,r,grip*2,24),chrome,null,g);c.rotation.z=Math.PI/2;
+ for(const s of [1,-1]){disc(.26,half-grip,chrome,g,s*(grip+half)/2);disc(.36,.16,steel,g,s*grip);let x=grip+.1;for(const [R,w] of plates){disc(R,w,plate,g,s*(x+w/2));disc(R*.86,w+.05,dark,g,s*(x+w/2));disc(R*.34,w+.09,plate,g,s*(x+w/2));x+=w+.05}disc(.34,.3,steel,g,s*(x+.17))}return g}
+export function ezbar(o={}){return barbell({plates:[[1.45,.36]],half:6.4,grip:4.2,...o})}
+// dumbbell along local x
+export function dumbbell({r=.62,w=.75,h=1.35}={}){const g=new THREE.Group();scene.add(g);const c=add(new THREE.CylinderGeometry(.15,.15,h,24),chrome,null,g);c.rotation.z=Math.PI/2;for(const s of [1,-1]){const o=add(new THREE.CylinderGeometry(r,r,w,6),dark,V(s*(h/2+w/2),0,0),g);o.rotation.z=Math.PI/2;disc(r*.8,w+.04,plate,g,s*(h/2+w/2))}return g}
+// put an object whose long axis is local x at p, along dir
+export const along=(o,p,dir)=>{o.position.copy(p);o.quaternion.setFromUnitVectors(X,dir.clone().normalize())};
+// bench: pad from z0 (foot end) to z1 (head end), top at height y, optional back pad hinged at zh with angle deg
+export function bench({y=4.5,z0=1.2,z1=-7.4,w=2.7,back=null,zh=-1.0}={}){const g=new THREE.Group();scene.add(g);const L=Math.abs(z1-z0);
+ if(back==null)add(box(w,.55,L,.24),vinyl(),V(0,y-.275,(z0+z1)/2),g);
+ else{add(box(w,.55,Math.abs(zh-z0),.24),vinyl(),V(0,y-.275,(z0+zh)/2),g);const b=add(box(w,.55,7.2,.24),vinyl(),null,g),a=back*D;b.rotation.x=a;b.position.set(0,y-.275+3.7*Math.sin(a),zh-3.7*Math.cos(a));rod(V(0,y-.9,zh-.4),V(0,y-.6+3.4*Math.sin(a),zh-3.4*Math.cos(a)),.16,steel,g)}
+ const zf=z0-1.0,zb=back==null?z1+1.1:zh-2.2;add(box(.7,.5,Math.abs(zb-zf)+.4),steel,V(0,y-.85,(zf+zb)/2),g);for(const z of [zf,zb]){add(box(.6,y-1.1,.6),steel,V(0,(y-1.1)/2+.3,z),g);add(box(3.4,.42,.7),steel,V(0,.24,z),g)}g.rects=[[0,zf,3.4,.7],[0,zb,3.4,.7]];return g}
+// weight stack tower standing at (0,0,z) facing the figure; set(lift 0..1)
+export function tower({x=0,z=-5,h=16,w=3.9,travel=5,n=14}={}){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);for(const s of [-1,1])add(box(.4,h,.8),steel,V(s*(w/2-.2),h/2,0),g);add(box(w,.5,.9),steel,V(0,h,0),g);add(box(w+1.4,.5,1.2),steel,V(0,.26,0),g);
+ for(const s of [-.75,.75])rod(V(s,.5,0),V(s,h-.2,0),.09,chrome,g);const ps=[],ph=.42,sel=6;for(let i=0;i<n;i++)ps.push(add(box(w-1,ph-.05,1.05,.05),plate,V(0,.95+ph*(i+.5),0),g));const cb=add(new THREE.CylinderGeometry(.06,.06,1,10),dark,V(0,1,0),g);
+ g.rects=[[x,z,w+1.4,1.2]];g.set=k=>{const l=k*travel;ps.forEach((m,i)=>m.position.y=.95+ph*(i+.5)+(i>=n-sel?l:0));const t=.95+ph*n+l;cb.scale.y=Math.max(.01,h-.2-t);cb.position.y=(h-.2+t)/2};g.set(0);return g}
+export function pulley(p,axis=X,r=.42){const g=new THREE.Group();scene.add(g);g.position.copy(p);g.quaternion.setFromUnitVectors(Y,axis);add(new THREE.CylinderGeometry(r,r,.2,40),dark,null,g);add(new THREE.CylinderGeometry(r*.35,r*.35,.34,24),chrome,null,g);return g}
+// straight or cambered pulldown bar along x
+export function pullbar({half=5.4,bend=1.1,drop=.75}={}){const g=new THREE.Group();scene.add(g);const a=half-bend;rod(V(-a,0,0),V(a,0,0),.14,chrome,g);for(const s of [1,-1]){add(new THREE.SphereGeometry(.14,16,12),chrome,V(s*a,0,0),g);rod(V(s*a,0,0),V(s*half,-drop,0),.14,chrome,g);rod(V(s*(a-2.0),0,0),V(s*(a-.1),0,0),.175,vinyl(),g)}rod(V(0,0,0),V(0,.7,0),.1,steel,g);return g}
+// ---------- render loop ----------
+const cv=document.getElementById('c');cv.width=W;cv.height=H;const x=cv.getContext('2d');cam.aspect=1;
+const MUS=['chest','back','quads','hamstrings','glutes','triceps','biceps','front_delts','side_delts','rear_delts','traps','calves','forearms','abs','adductors','tibialis','neck'];
+const hex=h=>{const n=parseInt(h.slice(1),16);return [n>>16,n>>8&255,n&255].map(v=>v/255)};
+function theme(n){const T=TH[n];scene.background=new THREE.Color(T.bg);ren.toneMappingExposure=T.exp;scene.environmentIntensity=T.env;rims.forEach(([l,i])=>l.intensity=i*T.rim);floorMat.opacity=T.sh;uni.amb.value.set(...hex(T.amber))}
+export const TEMPO={UP:1.5,HOLD:.4,DN:2.7,PRE:.1,N:156,REST:141};
+const easeDown=t=>{const a=.2;return t<a?t*t/(2*a)/(1-a):t>1-a?1-(1-t)*(1-t)/(2*a)/(1-a):(t-a/2)/(1-a)};
+// r: 0 at the start pose, 1 at the turn-round. first:'lift' lifts then lowers; first:'lower' lowers then lifts
+export function phase(t,first){const {UP,HOLD,DN,PRE}=TEMPO;t-=PRE;if(t<=0)return 0;if(first==='lower'){if(t<DN)return easeDown(t/DN);if(t<DN+HOLD)return 1;if(t<DN+HOLD+UP)return 1-ss(0,UP,t-DN-HOLD);return 0}
+ if(t<UP)return ss(0,UP,t);if(t<UP+HOLD)return 1;if(t<UP+HOLD+DN)return 1-easeDown((t-UP-HOLD)/DN);return 0}
+let E,CAM={t:V(0,7,0),d:40},DIR=[14,5,36];
+function place(dir=DIR,t=CAM.t,d=CAM.d){cam.position.copy(t).addScaledVector(V(...dir).normalize(),d);cam.up.set(0,1,0);cam.lookAt(t);cam.updateMatrixWorld();cam.updateProjectionMatrix()}
+function bounds(){let a=[9,9,-9,-9];const v=V();scene.traverse(o=>{if(!o.isMesh||o===floor||!o.visible||o.userData.nofit)return;const p=o.geometry.attributes.position,st=o===body.m?9:Math.max(1,Math.floor(p.count/160));for(let i=0;i<p.count;i+=st){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).project(cam);a[0]=Math.min(a[0],v.x);a[1]=Math.min(a[1],v.y);a[2]=Math.max(a[2],v.x);a[3]=Math.max(a[3],v.y)}});return a}
+export function apply(r,pull=true){const w=uni.w.value.fill(0),k=.92+.08*r;if(!(E.noMuscle)){w[MUS.indexOf(E.primary)]=k;for(const m of E.secondary||[])if(m)w[MUS.indexOf(m)]=.4}
+ E.update(r);applySkin(body);applySkin(eyes);placeShoes();scene.updateMatrixWorld(true)}
+let last=null;
+export function start(ex){E=ex;DIR=ex.cam||DIR;apply(0);contact([...(ex.rects||[]),...[1,-1].flatMap(s=>{const b=B[bi[s>0?'foot.L':'foot.R']];return b.p.y<1.2?[[b.p.x,b.p.z+.7,1.05,2.6]]:[]})]);
+ const measure=()=>{let a=[9,9,-9,-9];for(const r of [0,.33,.66,1]){apply(r);place();const b=bounds();a=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]}return a};
+ for(let i=0;i<7;i++){const a=measure(),k=Math.tan(13*D)*CAM.d,R=V(1,0,0).applyQuaternion(cam.quaternion),U=V(0,1,0).applyQuaternion(cam.quaternion);CAM.t.addScaledVector(R,(a[0]+a[2])/2*k).addScaledVector(U,(a[1]+a[3])/2*k);CAM.d*=lerp(1,Math.max((a[2]-a[0])/2,(a[3]-a[1])/2)/.872,.95)}
+ const paint=n=>{theme(n);ren.render(scene,cam);x.drawImage(ren.domElement,0,0)};
+ window.report=()=>{const m=[];for(let i=0;i<=20;i++){apply(i/20);m.push(+out.miss.toFixed(3))}last=null;return {fit:measure().map(v=>+v.toFixed(3)),dist:+CAM.d.toFixed(1),reachMiss:Math.max(...m)}};
+ window.shot=i=>{const r=i>=TEMPO.REST?0:phase(i/30,E.first||'lift');if(r!==last){apply(r);place();last=r}return ['dark','light'].map(n=>{paint(n);return cv.toDataURL('image/png')})};
+ window.still=(r,dir,n='dark',zoom=1,tgt)=>{apply(r);place(dir||DIR,tgt?V(...tgt):CAM.t,CAM.d/zoom);paint(n);last=null;return cv.toDataURL('image/jpeg',.92)};
+ window.ready=1}
