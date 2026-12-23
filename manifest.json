@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 513,
+ "count": 527,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -2151,6 +2151,15 @@
    "seconds": 20.73,
    "review": null
   },
+  "flutter-kick": {
+   "kind": "video",
+   "dark": "v2/flutter-kick-dark.mp4",
+   "light": "v2/flutter-kick-light.mp4",
+   "audio": "v2/flutter-kick.m4a",
+   "cues": "v2/flutter-kick.json",
+   "seconds": 21.77,
+   "review": null
+  },
   "get-up-to-elbow": {
    "kind": "video",
    "dark": "v2/get-up-to-elbow-dark.mp4",
@@ -2160,6 +2169,24 @@
    "seconds": 23.33,
    "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
   },
+  "ghd-hip-extension": {
+   "kind": "video",
+   "dark": "v2/ghd-hip-extension-dark.mp4",
+   "light": "v2/ghd-hip-extension-light.mp4",
+   "audio": "v2/ghd-hip-extension.m4a",
+   "cues": "v2/ghd-hip-extension.json",
+   "seconds": 21.67,
+   "review": null
+  },
+  "gironda-sternum-chin-up": {
+   "kind": "video",
+   "dark": "v2/gironda-sternum-chin-up-dark.mp4",
+   "light": "v2/gironda-sternum-chin-up-light.mp4",
+   "audio": "v2/gironda-sternum-chin-up.m4a",
+   "cues": "v2/gironda-sternum-chin-up.json",
+   "seconds": 22.13,
+   "review": null
+  },
   "glute-bridge": {
    "kind": "video",
    "dark": "v2/glute-bridge-dark.mp4",
@@ -2167,6 +2194,15 @@
    "audio": "v2/glute-bridge.m4a",
    "cues": "v2/glute-bridge.json",
    "seconds": 18.27,
+   "review": null
+  },
+  "glute-ham-raise": {
+   "kind": "video",
+   "dark": "v2/glute-ham-raise-dark.mp4",
+   "light": "v2/glute-ham-raise-light.mp4",
+   "audio": "v2/glute-ham-raise.m4a",
+   "cues": "v2/glute-ham-raise.json",
+   "seconds": 19.97,
    "review": null
   },
   "glute-ham-raise-machine": {
@@ -2214,6 +2250,15 @@
    "seconds": 22.03,
    "review": null
   },
+  "gripper-walks": {
+   "kind": "video",
+   "dark": "v2/gripper-walks-dark.mp4",
+   "light": "v2/gripper-walks-light.mp4",
+   "audio": "v2/gripper-walks.m4a",
+   "cues": "v2/gripper-walks.json",
+   "seconds": 18.93,
+   "review": null
+  },
   "hack-squat-machine": {
    "kind": "video",
    "dark": "v2/hack-squat-machine-dark.mp4",
@@ -2232,6 +2277,24 @@
    "seconds": 19.6,
    "review": null
   },
+  "half-kneeling-landmine-press": {
+   "kind": "video",
+   "dark": "v2/half-kneeling-landmine-press-dark.mp4",
+   "light": "v2/half-kneeling-landmine-press-light.mp4",
+   "audio": "v2/half-kneeling-landmine-press.m4a",
+   "cues": "v2/half-kneeling-landmine-press.json",
+   "seconds": 23.03,
+   "review": null
+  },
+  "half-kneeling-pallof-press": {
+   "kind": "video",
+   "dark": "v2/half-kneeling-pallof-press-dark.mp4",
+   "light": "v2/half-kneeling-pallof-press-light.mp4",
+   "audio": "v2/half-kneeling-pallof-press.m4a",
+   "cues": "v2/half-kneeling-pallof-press.json",
+   "seconds": 20.4,
+   "review": null
+  },
   "hammer-curl": {
    "kind": "video",
    "dark": "v2/hammer-curl-dark.mp4",
@@ -2248,6 +2311,15 @@
    "audio": "v2/hammer-strength-chest-press.m4a",
    "cues": "v2/hammer-strength-chest-press.json",
    "seconds": 21.07,
+   "review": null
+  },
+  "hand-gripper": {
+   "kind": "video",
+   "dark": "v2/hand-gripper-dark.mp4",
+   "light": "v2/hand-gripper-light.mp4",
+   "audio": "v2/hand-gripper.m4a",
+   "cues": "v2/hand-gripper.json",
+   "seconds": 21.3,
    "review": null
   },
   "hanging-knee-raise": {
@@ -2295,6 +2367,15 @@
    "seconds": 19.2,
    "review": null
   },
+  "heel-walk": {
+   "kind": "video",
+   "dark": "v2/heel-walk-dark.mp4",
+   "light": "v2/heel-walk-light.mp4",
+   "audio": "v2/heel-walk.m4a",
+   "cues": "v2/heel-walk.json",
+   "seconds": 20.8,
+   "review": null
+  },
   "hex-bar-shrug": {
    "kind": "video",
    "dark": "v2/hex-bar-shrug-dark.mp4",
@@ -2320,6 +2401,15 @@
    "audio": "v2/high-cable-fly.m4a",
    "cues": "v2/high-cable-fly.json",
    "seconds": 19.5,
+   "review": null
+  },
+  "hindu-push-up": {
+   "kind": "video",
+   "dark": "v2/hindu-push-up-dark.mp4",
+   "light": "v2/hindu-push-up-light.mp4",
+   "audio": "v2/hindu-push-up.m4a",
+   "cues": "v2/hindu-push-up.json",
+   "seconds": 22.57,
    "review": null
   },
   "hip-adduction-machine": {
@@ -2394,6 +2484,15 @@
    "seconds": 21.27,
    "review": null
   },
+  "incline-cable-chest-press-single-arm": {
+   "kind": "video",
+   "dark": "v2/incline-cable-chest-press-single-arm-dark.mp4",
+   "light": "v2/incline-cable-chest-press-single-arm-light.mp4",
+   "audio": "v2/incline-cable-chest-press-single-arm.m4a",
+   "cues": "v2/incline-cable-chest-press-single-arm.json",
+   "seconds": 23.13,
+   "review": null
+  },
   "incline-cable-fly": {
    "kind": "video",
    "dark": "v2/incline-cable-fly-dark.mp4",
@@ -2428,6 +2527,15 @@
    "audio": "v2/incline-dumbbell-press.m4a",
    "cues": "v2/incline-dumbbell-press.json",
    "seconds": 19.77,
+   "review": null
+  },
+  "incline-dumbbell-press-single-arm": {
+   "kind": "video",
+   "dark": "v2/incline-dumbbell-press-single-arm-dark.mp4",
+   "light": "v2/incline-dumbbell-press-single-arm-light.mp4",
+   "audio": "v2/incline-dumbbell-press-single-arm.m4a",
+   "cues": "v2/incline-dumbbell-press-single-arm.json",
+   "seconds": 22.33,
    "review": null
   },
   "incline-hammer-curl": {
@@ -3348,6 +3456,15 @@
    "seconds": 21.2,
    "review": null
   },
+  "plate-loaded-high-row": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-high-row-dark.mp4",
+   "light": "v2/plate-loaded-high-row-light.mp4",
+   "audio": "v2/plate-loaded-high-row.m4a",
+   "cues": "v2/plate-loaded-high-row.json",
+   "seconds": 22.17,
+   "review": null
+  },
   "plate-loaded-hip-thrust": {
    "kind": "video",
    "dark": "v2/plate-loaded-hip-thrust-dark.mp4",
@@ -3859,6 +3976,15 @@
    "audio": "v2/single-arm-cable-extension.m4a",
    "cues": "v2/single-arm-cable-extension.json",
    "seconds": 22.93,
+   "review": null
+  },
+  "single-arm-cable-fly-standing": {
+   "kind": "video",
+   "dark": "v2/single-arm-cable-fly-standing-dark.mp4",
+   "light": "v2/single-arm-cable-fly-standing-light.mp4",
+   "audio": "v2/single-arm-cable-fly-standing.m4a",
+   "cues": "v2/single-arm-cable-fly-standing.json",
+   "seconds": 23.67,
    "review": null
   },
   "single-arm-cable-lateral-raise": {
