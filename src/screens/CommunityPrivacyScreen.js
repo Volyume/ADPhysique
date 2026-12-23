@@ -25,7 +25,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  StyleSheet, ScrollView,
+  View, StyleSheet, ScrollView,
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -38,7 +38,7 @@ import SectionHeader from '../components/community/SectionHeader';
 import EntryRow from '../components/community/EntryRow';
 import SwitchRow from '../components/community/SwitchRow';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
-import EmptyState from '../components/community/QuietEmpty';
+import EmptyState, { COMMUNITY_OFFLINE_TITLE, COMMUNITY_SAFE_LINE } from '../components/community/QuietEmpty';
 import ProfileCard from '../components/community/ProfileCard';
 import PrivacyReceipt from '../components/community/PrivacyReceipt';
 import { appAlert } from '../components/AppAlert';
@@ -93,7 +93,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
   const t = useTheme();
   const side = usePageSide();
   const toast = useToast();
-  const { me, refresh } = useCommunityMe();
+  const { me, loading: meLoading, error: meError, refresh } = useCommunityMe();
   const joined = hasProfile(me);
   const profile = me?.profile ?? null;
 
@@ -391,7 +391,21 @@ export default function CommunityPrivacyScreen({ navigation }) {
         <PrivacyReceipt inBand />
         <BandGap />
 
-        {!joined ? (
+        {/* D255: "You are not in Community yet" is drawn only once membership has been read. */}
+        {!joined && meLoading ? (
+          <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
+            <SkeletonPersonRow />
+            <SkeletonPersonRow />
+            <SkeletonPersonRow />
+          </View>
+        ) : !joined && meError ? (
+          <EmptyState
+            title={meError === 'offline' ? COMMUNITY_OFFLINE_TITLE : 'Could not load your Community settings'}
+            text={COMMUNITY_SAFE_LINE}
+            actionLabel="Try again"
+            onAction={() => refresh(true)}
+          />
+        ) : !joined ? (
           <EmptyState
             icon="people-outline"
             title="You are not in Community yet"

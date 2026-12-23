@@ -29,6 +29,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { SettingsPage } from '../components/SettingsPrimitives';
 import Type from '../components/Type';
+import { Skeleton } from '../components/Skeleton';
 import Button from '../components/Button';
 import Press from '../components/Press';
 import Icon from '../components/Icon';
@@ -114,6 +115,8 @@ export default function ManageRecordsScreen() {
   }
 
   function confirmReset() {
+    // Until the saved resets are read, a write would be built on an empty set and drop the others.
+    if (!loaded) return;
     appAlert(
       all ? 'Reset records for every exercise?' : 'Reset records for this exercise?',
       all
@@ -130,6 +133,7 @@ export default function ManageRecordsScreen() {
     );
   }
   function undo() {
+    if (!loaded) return;
     write(all ? withoutAllReset(resets) : withoutExerciseReset(resets, exerciseId));
   }
   function viewEarlier() {
@@ -162,7 +166,11 @@ export default function ManageRecordsScreen() {
     <SettingsPage title="Manage records">
       {!all && exerciseName ? <Type role="eyebrow" tone="muted" style={{ marginBottom: pv.space.sm }}>{exerciseName}</Type> : null}
       <Panel testID="volyume-manage-baseline">
-        <Type role="labelStrong">{loaded ? baseline : 'Loading'}</Type>
+        {loaded ? <Type role="labelStrong">{baseline}</Type> : (
+          <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
+            <Skeleton width="72%" height={18} />
+          </View>
+        )}
         <Type role="detail" style={{ marginTop: 2 }}>Your workout history is never deleted by a reset.</Type>
         {underAllOnly ? (
           <Type role="detail" tone="muted" style={{ marginTop: pv.space.xs }}>
@@ -182,7 +190,7 @@ export default function ManageRecordsScreen() {
           button="View earlier records"
           onPress={viewEarlier}
           disabled={!all && floor <= 0}
-          disabledReason="Nothing has been reset yet, so there are no earlier records to view."
+          disabledReason={loaded ? 'Nothing has been reset yet, so there are no earlier records to view.' : undefined}
           testID="volyume-manage-view-before"
         />
         {all && exercises ? (
@@ -212,7 +220,7 @@ export default function ManageRecordsScreen() {
           button="Undo reset"
           onPress={undo}
           disabled={!hasMarker}
-          disabledReason="There is no reset to undo."
+          disabledReason={loaded ? 'There is no reset to undo.' : undefined}
           testID="volyume-manage-undo"
           last
         />

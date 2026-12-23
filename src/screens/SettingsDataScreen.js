@@ -57,6 +57,7 @@ export default function SettingsDataScreen({ navigation, route }) {
   // syncingNow tracks the manual "tap to sync" so the row shows progress.
   const [syncSnapshot, setSyncSnapshot] = useState(null);
   const [syncingNow, setSyncingNow] = useState(false);
+  const [syncReadFailed, setSyncReadFailed] = useState(false);
   const [refreshingFood, setRefreshingFood] = useState(false);
   const [buildingReport, setBuildingReport] = useState(false);
   // Item 8 (D141): busy state for the "Try again" action on ops that gave
@@ -182,7 +183,7 @@ export default function SettingsDataScreen({ navigation, route }) {
         failed: stats?.ok !== false ? (stats?.failed ?? 0) : (prev?.failed ?? 0),
       }));
     } catch (_) {
-      getSyncStatus().then(setSyncSnapshot).catch(() => {});
+      getSyncStatus().then(setSyncSnapshot).catch(() => setSyncReadFailed(true));
     }
   }, [user?.id]);
 
@@ -529,10 +530,13 @@ export default function SettingsDataScreen({ navigation, route }) {
     <SettingsPage title="Your data">
       <SectionHeader title="Sync" />
       <View style={[styles.section, live.section]}>
+        {/* D255: "Not saved online yet." is a claim, so it waits for the status to be read. */}
         <SettingRow
           icon="cloud-outline"
           label={syncingNow ? 'Syncing...' : 'Cloud sync'}
-          sub={syncingNow ? 'Checking for changes.' : formatLastSynced(syncSnapshot)}
+          sub={syncingNow ? 'Checking for changes.'
+            : syncSnapshot ? formatLastSynced(syncSnapshot)
+              : syncReadFailed ? 'Could not check sync just now.' : 'Checking...'}
           onPress={syncingNow ? null : handleSyncNow}
           showArrow={!syncingNow}
         />

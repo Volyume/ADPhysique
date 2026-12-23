@@ -253,3 +253,27 @@ describe('"Share what I did" shows what actually happens (D254)', () => {
     expect(mockToastShow).toHaveBeenCalledWith('Could not change that just now.', { variant: 'error' });
   });
 });
+
+// D255: "You are not in Community yet" is a claim, drawn only once membership has been read.
+const textOf = (tree) => JSON.stringify(tree.toJSON());
+
+test('while membership is pending, neither "not in Community yet" nor Open Community is drawn', async () => {
+  useCommunityMe.mockReturnValue({ me: { profile: null }, loading: true, error: null, refresh: mockRefresh });
+  const { tree } = await mount();
+  expect(textOf(tree)).not.toContain('You are not in Community yet');
+  expect(textOf(tree)).not.toContain('Open Community');
+  expect(textOf(tree)).toContain('"accessibilityLabel":"Loading"');
+});
+
+test('a failed membership read offers Try again, never "not in Community yet"', async () => {
+  useCommunityMe.mockReturnValue({ me: { profile: null }, loading: false, error: 'unavailable', refresh: mockRefresh });
+  const { tree } = await mount();
+  expect(textOf(tree)).not.toContain('You are not in Community yet');
+  expect(textOf(tree)).toContain('Could not load your Community settings');
+});
+
+test('a read that found no profile says so', async () => {
+  useCommunityMe.mockReturnValue({ me: { profile: null }, loading: false, error: null, refresh: mockRefresh });
+  const { tree } = await mount();
+  expect(textOf(tree)).toContain('You are not in Community yet');
+});

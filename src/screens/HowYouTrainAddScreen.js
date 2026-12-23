@@ -41,6 +41,7 @@ import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 import OptionCard from '../components/OptionCard';
 import Card from '../components/Card';
+import { SkeletonCard } from '../components/Skeleton';
 import TextField from '../components/TextField';
 import PressableCard from '../components/PressableCard';
 import Chip from '../components/Chip';
@@ -551,7 +552,11 @@ export default function HowYouTrainAddScreen() {
               </View>
             </>
           ) : (
-            <Text style={[styles.help, { color: t.colors.textSecondary }]} accessibilityLiveRegion="polite">Getting things ready.</Text>
+            <View accessible accessibilityRole="progressbar" accessibilityLabel="Getting things ready" accessibilityLiveRegion="polite" style={styles.placeholder}>
+              <SkeletonCard height={76} />
+              <SkeletonCard height={76} />
+              <SkeletonCard height={76} />
+            </View>
           )}
         </View>
       </SafeAreaView>
@@ -991,6 +996,7 @@ const styles = StyleSheet.create({
   doneIconWrap: { alignItems: 'center', marginBottom: spacing.md },
   doneIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   footer: { padding: spacing.lg, paddingTop: spacing.md, borderTopWidth: 1, gap: spacing.sm },
+  placeholder: { gap: spacing.sm },
   retryWrap: { gap: spacing.sm, marginTop: spacing.md },
   footerHint: { ...type.captionTight, textAlign: 'center' },
 });

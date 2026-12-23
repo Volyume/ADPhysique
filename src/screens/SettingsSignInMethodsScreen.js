@@ -7,6 +7,7 @@ import { getSignInIdentities, linkSignInMethod, unlinkSignInMethod } from '../li
 import { activeMethods, canUnlink, METHOD_KEYS, METHOD_LABELS, LAST_METHOD_MESSAGE } from '../lib/signInMethods';
 import { logError } from '../lib/errorLog';
 import EmptyState from '../components/EmptyState';
+import { SkeletonRow } from '../components/Skeleton';
 
 // Account > Sign-in methods: link or unlink Apple, Google and email. The last
 // method can never be removed: the row offers no Remove for it, and
@@ -108,7 +109,11 @@ export default function SettingsSignInMethodsScreen({ navigation }) {
       <SectionHeader title="Ways to sign in" />
       <View style={[styles.section, live.section]}>
         {identities === null ? (
-          <SettingRow icon="sync-outline" label="Loading..." showArrow={false} />
+          <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
+            <SkeletonRow />
+            <SkeletonRow />
+            <SkeletonRow />
+          </View>
         ) : METHOD_KEYS.map((m) => {
           const on = active.includes(m);
           const removable = on && canUnlink(identities, m);

@@ -30,6 +30,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import Type from '../components/Type';
 import EmptyState from '../components/EmptyState';
+import { SkeletonCard, SkeletonRow } from '../components/Skeleton';
 import Icon from '../components/Icon';
 import { BackLink } from '../components/ScreenHeader';
 import Button from '../components/Button';
@@ -407,7 +408,14 @@ export default function WorkoutExerciseDetailScreen() {
       </View>
     );
   } else if (priorSets === null) {
-    body = <Type role="detail" tone="muted" testID="volyume-detail-loading">Loading</Type>;
+    body = (
+      <View testID="volyume-detail-loading" accessible accessibilityRole="progressbar" accessibilityLabel="Loading" style={{ paddingTop: pv.space.lg, gap: pv.space.sm }}>
+        <SkeletonCard height={132} />
+        <SkeletonRow />
+        <SkeletonRow />
+        <SkeletonRow />
+      </View>
+    );
   } else if (tab === 'history') {
     body = (
       <HistoryBody

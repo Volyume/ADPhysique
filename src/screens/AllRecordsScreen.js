@@ -19,6 +19,7 @@ import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import { SettingsPage } from '../components/SettingsPrimitives';
 import Type from '../components/Type';
+import { SkeletonRow } from '../components/Skeleton';
 import Press from '../components/Press';
 import Icon from '../components/Icon';
 import { redesignTokens as pv } from '../styles/theme';
@@ -129,7 +130,12 @@ export default function AllRecordsScreen() {
           onAction={() => { setLoadFailed(false); setRetryKey((k) => k + 1); }}
         />
       ) : rows === null ? (
-        <Type role="detail" tone="muted">Loading</Type>
+        <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
+          <SkeletonRow />
+          <SkeletonRow />
+          <SkeletonRow />
+          <SkeletonRow />
+        </View>
       ) : rows.length === 0 ? (
         <Panel testID="volyume-all-records-empty">
           <Type role="labelStrong">{NO_ALL_RECORDS_TEXT}</Type>

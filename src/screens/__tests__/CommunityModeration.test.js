@@ -426,3 +426,33 @@ describe('D221 lane 2B: bands, blocks and the true-shape skeleton', () => {
     expect(src).toMatch(/<ComposerInput\s+well/);
   });
 });
+
+// D255: "Nothing waiting" is a claim about the queue, drawn only once the queue has answered.
+describe('while the queue is pending', () => {
+  const emptyComponentText = (tree) => {
+    const list = tree.root.findAll((n) => n.type === 'FlatList')[0];
+    let rendered = null;
+    act(() => { rendered = create(list.props.ListEmptyComponent); });
+    return texts(rendered);
+  };
+
+  test('a pending queue read draws no "Nothing waiting"', async () => {
+    moderationQueue.mockReturnValue(new Promise(() => {}));
+    const tree = await mount();
+    expect(emptyComponentText(tree)).not.toContain('Nothing waiting');
+  });
+
+  test('a pending membership read draws no "Nothing waiting"', async () => {
+    useCommunityMe.mockReturnValue({
+      me: { profile: null, is_moderator: false }, loading: true, error: null, refresh: jest.fn(),
+    });
+    const tree = await mount();
+    expect(emptyComponentText(tree)).not.toContain('Nothing waiting');
+  });
+
+  test('an answered, empty queue says "Nothing waiting"', async () => {
+    moderationQueue.mockResolvedValue({ reports: [], cursor: null });
+    const tree = await mount();
+    expect(emptyComponentText(tree)).toContain('Nothing waiting');
+  });
+});

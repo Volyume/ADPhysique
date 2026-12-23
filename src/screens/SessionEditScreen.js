@@ -37,6 +37,7 @@ import Button from '../components/Button';
 import TextField from '../components/TextField';
 import SectionHeader from '../components/SectionHeader';
 import Card from '../components/Card';
+import { SkeletonCard } from '../components/Skeleton';
 import SectionLabel from '../components/SectionLabel';
 import PeekMenu from '../components/PeekMenu';
 import PhotoDatePicker from '../components/PhotoDatePicker';
@@ -297,7 +298,13 @@ export default function SessionEditScreen({ navigation, route }) {
 
   let body;
   if (loadState === 'loading') {
-    body = <Type role="sub" tone="muted">Loading the session.</Type>;
+    body = (
+      <View style={styles.stack} accessible accessibilityRole="progressbar" accessibilityLabel="Loading the session">
+        <SkeletonCard height={132} />
+        <SkeletonCard height={92} />
+        <SkeletonCard height={180} />
+      </View>
+    );
   } else if (loadState === 'missing' || loadState === 'failed') {
     body = (
       <View style={styles.stack}>

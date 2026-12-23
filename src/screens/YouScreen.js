@@ -455,7 +455,13 @@ export default function YouScreen({ navigation }) {
         {coachingSetUp && !coachingPause.paused ? (
           <NavGroup style={styles.hero}>
             {/* D255: after a failed read with no review in hand, the block says nothing about reviews. */}
-            {loadError && !latestDecision ? null : (
+            {user?.id && !loaded ? (
+            // D255: "No weekly review yet" is a claim about the person's data, so until the reads answer the block is a placeholder.
+            <View style={styles.status} testID="coach-status-loading" accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
+              <SkeletonRow />
+              <SkeletonRow />
+            </View>
+            ) : loadError && !latestDecision ? null : (
             <View style={styles.status} testID="coach-status">
               <Type role="eyebrow" tone="muted">{homeCopy.eyebrow}</Type>
               <Type role="subject" accessibilityRole="header" style={styles.statusTitle}>{homeCopy.title}</Type>

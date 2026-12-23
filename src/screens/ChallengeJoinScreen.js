@@ -11,6 +11,7 @@ import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
 import ChipRow from '../components/ChipRow';
 import Card from '../components/Card';
+import { SkeletonCard } from '../components/Skeleton';
 import { NavRow } from '../components/NavRow';
 import SectionHeader from '../components/SectionHeader';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
@@ -244,7 +245,14 @@ export default function ChallengeJoinScreen({ navigation, route }) {
   // show and, for that state, the main action and whether "Not now" sits under it.
   function body() {
     if (phase === 'loading') {
-      return { content: <Text style={[t.type.body, secondary]}>Loading the challenge.</Text> };
+      return {
+        content: (
+          <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading the challenge">
+            <SkeletonCard height={132} />
+            <SkeletonCard height={180} style={styles.gap} />
+          </View>
+        ),
+      };
     }
     if (phase === 'error') {
       return {

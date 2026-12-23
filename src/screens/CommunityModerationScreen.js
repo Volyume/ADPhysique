@@ -135,6 +135,8 @@ export default function CommunityModerationScreen({ navigation } = {}) {
   const [gymBusy, setGymBusy] = useState(false);
   // A failed read is drawn as one (D255), never as an empty queue.
   const [queueError, setQueueError] = useState(null);
+  // The tab whose queue has answered. "Nothing waiting" is only said for that tab.
+  const [answeredStatus, setAnsweredStatus] = useState(null);
   const [gymsError, setGymsError] = useState(null);
 
   const load = useCallback(async () => {
@@ -151,6 +153,7 @@ export default function CommunityModerationScreen({ navigation } = {}) {
       setRows([]);
       setQueueError(e?.code ?? 'unavailable');
     } finally {
+      setAnsweredStatus(status);
       setLoading(false);
     }
   }, [status, isModerator]);
@@ -334,7 +337,7 @@ export default function CommunityModerationScreen({ navigation } = {}) {
           <>
           <Band>
             <SectionHeader title="Gym submissions" />
-            {gymsLoading ? (
+            {meLoading || gymsLoading ? (
               <SkeletonReportRow />
             ) : gymSubmissions.length === 0 ? (
               <EmptyState
@@ -395,7 +398,7 @@ export default function CommunityModerationScreen({ navigation } = {}) {
 
           <Band>
             <SectionHeader title="Gym reports" />
-            {gymsLoading ? (
+            {meLoading || gymsLoading ? (
               <SkeletonReportRow />
             ) : gymReports.length === 0 ? (
               <EmptyState
@@ -520,7 +523,7 @@ export default function CommunityModerationScreen({ navigation } = {}) {
         ListHeaderComponent={rows.length ? (
           <Band><SectionHeader title={status === 'open' ? 'Open reports' : 'Actioned reports'} /></Band>
         ) : null}
-        ListEmptyComponent={loading ? (
+        ListEmptyComponent={meLoading || loading || answeredStatus !== status ? (
           <Band>
             <SkeletonReportRow />
             <SkeletonReportRow />

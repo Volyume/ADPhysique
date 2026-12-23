@@ -142,3 +142,22 @@ describe('SettingsDataScreen "Skip name on label scans" toggle (L05-SL1)', () =>
     expect(deleteUserPref).not.toHaveBeenCalled();
   });
 });
+
+// D255: the sync line states a fact, so it waits for the status to be read.
+describe('SettingsDataScreen Cloud sync row while the status is pending', () => {
+  test('shows "Checking..." and no sync sentence', async () => {
+    const { getStatus } = require('../../lib/sync');
+    const { formatLastSynced } = require('../../lib/syncStatusLabel');
+    jest.clearAllMocks();
+    AsyncStorage.getItem.mockResolvedValue(null);
+    useAppStore.mockImplementation((selector) => selector({ user: { id: 'u1' }, tier: 'pro' }));
+    getStatus.mockImplementationOnce(() => new Promise(() => {}));
+    let tree;
+    await act(async () => { tree = create(<SettingsDataScreen navigation={{}} />); });
+    await flush();
+    const rows = tree.root.findAllByType('Text').map((n) => n.children.join(''));
+    expect(rows).toContain('Checking...');
+    expect(formatLastSynced).not.toHaveBeenCalled();
+    await act(async () => { tree.unmount(); });
+  });
+});

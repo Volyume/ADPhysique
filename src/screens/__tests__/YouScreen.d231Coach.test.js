@@ -973,3 +973,16 @@ describe('F6 pause coaching: mounted screens', () => {
     });
   });
 });
+
+// D255: a sentence about the person's data is drawn only once its read has answered.
+describe('Coach: while the reads are pending', () => {
+  test('neither "No weekly review yet" nor its line is drawn; the placeholder is', async () => {
+    await arrange();
+    patch(database, 'getCoachOutputHistory', () => new Promise(() => {}));
+    const { tree } = await mountCoach();
+    const text = flattenText(tree);
+    expect(text).not.toContain('No weekly review yet');
+    expect(text).not.toContain('Your first one follows your first check-in.');
+    expect(tree.root.findAll((n) => n.props?.testID === 'coach-status-loading').length).toBeGreaterThan(0);
+  });
+});
