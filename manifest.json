@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 494,
+ "count": 513,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -999,6 +999,15 @@
    "seconds": 20.2,
    "review": null
   },
+  "cable-external-rotation": {
+   "kind": "video",
+   "dark": "v2/cable-external-rotation-dark.mp4",
+   "light": "v2/cable-external-rotation-light.mp4",
+   "audio": "v2/cable-external-rotation.m4a",
+   "cues": "v2/cable-external-rotation.json",
+   "seconds": 22.93,
+   "review": null
+  },
   "cable-face-pull": {
    "kind": "video",
    "dark": "v2/cable-face-pull-dark.mp4",
@@ -1116,6 +1125,24 @@
    "seconds": 21.13,
    "review": null
   },
+  "cable-incline-curl": {
+   "kind": "video",
+   "dark": "v2/cable-incline-curl-dark.mp4",
+   "light": "v2/cable-incline-curl-light.mp4",
+   "audio": "v2/cable-incline-curl.m4a",
+   "cues": "v2/cable-incline-curl.json",
+   "seconds": 20.8,
+   "review": null
+  },
+  "cable-internal-rotation": {
+   "kind": "video",
+   "dark": "v2/cable-internal-rotation-dark.mp4",
+   "light": "v2/cable-internal-rotation-light.mp4",
+   "audio": "v2/cable-internal-rotation.m4a",
+   "cues": "v2/cable-internal-rotation.json",
+   "seconds": 22.83,
+   "review": null
+  },
   "cable-kickback": {
    "kind": "video",
    "dark": "v2/cable-kickback-dark.mp4",
@@ -1231,6 +1258,15 @@
    "audio": "v2/cable-reverse-wrist-curl.m4a",
    "cues": "v2/cable-reverse-wrist-curl.json",
    "seconds": 20.23,
+   "review": null
+  },
+  "cable-romanian-deadlift": {
+   "kind": "video",
+   "dark": "v2/cable-romanian-deadlift-dark.mp4",
+   "light": "v2/cable-romanian-deadlift-light.mp4",
+   "audio": "v2/cable-romanian-deadlift.m4a",
+   "cues": "v2/cable-romanian-deadlift.json",
+   "seconds": 21.83,
    "review": null
   },
   "cable-rope-hammer-curl": {
@@ -1539,6 +1575,24 @@
    "seconds": 21.23,
    "review": null
   },
+  "cross-body-cable-lateral-raise": {
+   "kind": "video",
+   "dark": "v2/cross-body-cable-lateral-raise-dark.mp4",
+   "light": "v2/cross-body-cable-lateral-raise-light.mp4",
+   "audio": "v2/cross-body-cable-lateral-raise.m4a",
+   "cues": "v2/cross-body-cable-lateral-raise.json",
+   "seconds": 21.63,
+   "review": null
+  },
+  "cross-body-cable-tricep-extension": {
+   "kind": "video",
+   "dark": "v2/cross-body-cable-tricep-extension-dark.mp4",
+   "light": "v2/cross-body-cable-tricep-extension-light.mp4",
+   "audio": "v2/cross-body-cable-tricep-extension.m4a",
+   "cues": "v2/cross-body-cable-tricep-extension.json",
+   "seconds": 24.27,
+   "review": null
+  },
   "cross-body-hammer-curl": {
    "kind": "video",
    "dark": "v2/cross-body-hammer-curl-dark.mp4",
@@ -1566,6 +1620,15 @@
    "seconds": 21.97,
    "review": null
   },
+  "dead-hang": {
+   "kind": "video",
+   "dark": "v2/dead-hang-dark.mp4",
+   "light": "v2/dead-hang-light.mp4",
+   "audio": "v2/dead-hang.m4a",
+   "cues": "v2/dead-hang.json",
+   "seconds": 19.5,
+   "review": null
+  },
   "decline-barbell-bench-press": {
    "kind": "video",
    "dark": "v2/decline-barbell-bench-press-dark.mp4",
@@ -1573,6 +1636,15 @@
    "audio": "v2/decline-barbell-bench-press.m4a",
    "cues": "v2/decline-barbell-bench-press.json",
    "seconds": 19.87,
+   "review": null
+  },
+  "decline-cable-chest-press": {
+   "kind": "video",
+   "dark": "v2/decline-cable-chest-press-dark.mp4",
+   "light": "v2/decline-cable-chest-press-light.mp4",
+   "audio": "v2/decline-cable-chest-press.m4a",
+   "cues": "v2/decline-cable-chest-press.json",
+   "seconds": 21.0,
    "review": null
   },
   "decline-crunch": {
@@ -1627,6 +1699,15 @@
    "audio": "v2/decline-skull-crusher.m4a",
    "cues": "v2/decline-skull-crusher.json",
    "seconds": 20.57,
+   "review": null
+  },
+  "deficit-dumbbell-calf-raise-standing": {
+   "kind": "video",
+   "dark": "v2/deficit-dumbbell-calf-raise-standing-dark.mp4",
+   "light": "v2/deficit-dumbbell-calf-raise-standing-light.mp4",
+   "audio": "v2/deficit-dumbbell-calf-raise-standing.m4a",
+   "cues": "v2/deficit-dumbbell-calf-raise-standing.json",
+   "seconds": 20.37,
    "review": null
   },
   "diamond-push-up": {
@@ -1728,6 +1809,15 @@
    "seconds": 20.13,
    "review": null
   },
+  "dumbbell-drag-curl": {
+   "kind": "video",
+   "dark": "v2/dumbbell-drag-curl-dark.mp4",
+   "light": "v2/dumbbell-drag-curl-light.mp4",
+   "audio": "v2/dumbbell-drag-curl.m4a",
+   "cues": "v2/dumbbell-drag-curl.json",
+   "seconds": 19.37,
+   "review": null
+  },
   "dumbbell-floor-skull-crusher": {
    "kind": "video",
    "dark": "v2/dumbbell-floor-skull-crusher-dark.mp4",
@@ -1800,6 +1890,15 @@
    "seconds": 20.3,
    "review": null
   },
+  "dumbbell-pronation-supination": {
+   "kind": "video",
+   "dark": "v2/dumbbell-pronation-supination-dark.mp4",
+   "light": "v2/dumbbell-pronation-supination-light.mp4",
+   "audio": "v2/dumbbell-pronation-supination.m4a",
+   "cues": "v2/dumbbell-pronation-supination.json",
+   "seconds": 19.43,
+   "review": null
+  },
   "dumbbell-pullover": {
    "kind": "video",
    "dark": "v2/dumbbell-pullover-dark.mp4",
@@ -1816,6 +1915,15 @@
    "audio": "v2/dumbbell-rear-delt-fly.m4a",
    "cues": "v2/dumbbell-rear-delt-fly.json",
    "seconds": 20.67,
+   "review": null
+  },
+  "dumbbell-reverse-curl": {
+   "kind": "video",
+   "dark": "v2/dumbbell-reverse-curl-dark.mp4",
+   "light": "v2/dumbbell-reverse-curl-light.mp4",
+   "audio": "v2/dumbbell-reverse-curl.m4a",
+   "cues": "v2/dumbbell-reverse-curl.json",
+   "seconds": 19.4,
    "review": null
   },
   "dumbbell-row": {
@@ -1881,6 +1989,15 @@
    "seconds": 20.1,
    "review": null
   },
+  "dumbbell-thruster": {
+   "kind": "video",
+   "dark": "v2/dumbbell-thruster-dark.mp4",
+   "light": "v2/dumbbell-thruster-light.mp4",
+   "audio": "v2/dumbbell-thruster.m4a",
+   "cues": "v2/dumbbell-thruster.json",
+   "seconds": 20.8,
+   "review": null
+  },
   "dumbbell-tibialis-raise-seated": {
    "kind": "video",
    "dark": "v2/dumbbell-tibialis-raise-seated-dark.mp4",
@@ -1890,6 +2007,15 @@
    "seconds": 19.77,
    "review": null
   },
+  "dumbbell-woodchop": {
+   "kind": "video",
+   "dark": "v2/dumbbell-woodchop-dark.mp4",
+   "light": "v2/dumbbell-woodchop-light.mp4",
+   "audio": "v2/dumbbell-woodchop.m4a",
+   "cues": "v2/dumbbell-woodchop.json",
+   "seconds": 21.27,
+   "review": null
+  },
   "dumbbell-wrist-curl": {
    "kind": "video",
    "dark": "v2/dumbbell-wrist-curl-dark.mp4",
@@ -1897,6 +2023,15 @@
    "audio": "v2/dumbbell-wrist-curl.m4a",
    "cues": "v2/dumbbell-wrist-curl.json",
    "seconds": 21.7,
+   "review": null
+  },
+  "elevated-pike-push-up": {
+   "kind": "video",
+   "dark": "v2/elevated-pike-push-up-dark.mp4",
+   "light": "v2/elevated-pike-push-up-light.mp4",
+   "audio": "v2/elevated-pike-push-up.m4a",
+   "cues": "v2/elevated-pike-push-up.json",
+   "seconds": 21.67,
    "review": null
   },
   "exercise-ball-crunch": {
@@ -1970,6 +2105,33 @@
    "cues": "v2/facing-in-shoulder-press.json",
    "seconds": 23.03,
    "review": "Generic machine. Confirm the style."
+  },
+  "farmer-s-walk": {
+   "kind": "video",
+   "dark": "v2/farmer-s-walk-dark.mp4",
+   "light": "v2/farmer-s-walk-light.mp4",
+   "audio": "v2/farmer-s-walk.m4a",
+   "cues": "v2/farmer-s-walk.json",
+   "seconds": 19.33,
+   "review": null
+  },
+  "farmer-walk-forearms": {
+   "kind": "video",
+   "dark": "v2/farmer-walk-forearms-dark.mp4",
+   "light": "v2/farmer-walk-forearms-light.mp4",
+   "audio": "v2/farmer-walk-forearms.m4a",
+   "cues": "v2/farmer-walk-forearms.json",
+   "seconds": 20.27,
+   "review": null
+  },
+  "fat-grip-curl": {
+   "kind": "video",
+   "dark": "v2/fat-grip-curl-dark.mp4",
+   "light": "v2/fat-grip-curl-light.mp4",
+   "audio": "v2/fat-grip-curl.m4a",
+   "cues": "v2/fat-grip-curl.json",
+   "seconds": 19.13,
+   "review": null
   },
   "floor-press-barbell": {
    "kind": "video",
@@ -2311,6 +2473,15 @@
    "audio": "v2/inverted-row-feet-elevated.m4a",
    "cues": "v2/inverted-row-feet-elevated.json",
    "seconds": 22.63,
+   "review": null
+  },
+  "inverted-row-high-bar": {
+   "kind": "video",
+   "dark": "v2/inverted-row-high-bar-dark.mp4",
+   "light": "v2/inverted-row-high-bar-light.mp4",
+   "audio": "v2/inverted-row-high-bar.m4a",
+   "cues": "v2/inverted-row-high-bar.json",
+   "seconds": 24.73,
    "review": null
   },
   "inverted-row-low-bar": {
