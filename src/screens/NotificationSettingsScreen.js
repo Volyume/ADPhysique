@@ -369,11 +369,11 @@ export default function NotificationSettingsScreen({ navigation, route }) {
     if (!value) trackReminderOff('training');
     if (value && permissionStatus !== 'granted') {
       // UX audit D3: never asked yet means ask now, as the meal switches do.
-      let status = permissionStatus;
-      if (status !== 'denied') {
-        status = await requestNotificationPermissions().catch(() => 'denied');
-        setPermissionStatus(status);
-      }
+      // Ask whatever the mount-time read said: Android reports 'denied' for a
+      // phone that was never asked. A real refusal shows no dialog and comes
+      // straight back as 'denied'.
+      const status = await requestNotificationPermissions().catch(() => 'denied');
+      setPermissionStatus(status);
       if (status !== 'granted') {
         appAlert(
           'Notifications disabled',

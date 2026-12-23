@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement } from 'react';
-import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import Text from './Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from './Icon';
@@ -10,6 +10,7 @@ import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import PressableCard from './PressableCard';
 import BackHeader from './BackHeader';
+import KeyboardAvoid from './KeyboardAvoid';
 import { PageHeader } from './Page';
 import SharedSectionHeader from './SectionHeader';
 import { touchTarget } from '../styles/layout';
@@ -186,13 +187,13 @@ export function SettingsPage({ title, children, scrollRef, keepTapsWithKeyboard 
       {title ? <PageHeader><BackHeader title={title} /></PageHeader> : null}
       {/* L03-C5 (2026-07-09 design audit): SettingsProfileScreen's first-name
           TextField has no keyboard avoidance; standardise on the app's
-          KeyboardAvoidingView pattern here in the shared page chrome (same
-          behavior prop as PlansScreen / ManualBuilderScreen) so it covers
+          keyboard avoidance here in the shared page chrome (KeyboardAvoid: on
+          Android the age box on Profile sat behind the keyboard) so it covers
           every SettingsPage sub-page consistently. A no-op for sub-pages
           with no text input. */}
-      <KeyboardAvoidingView style={styles.keyboardAvoid} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid style={styles.keyboardAvoid}>
         <ScrollView ref={scrollRef} keyboardShouldPersistTaps={keepTapsWithKeyboard ? 'handled' : undefined} contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>{children}</ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </SafeAreaView>
   );
 }

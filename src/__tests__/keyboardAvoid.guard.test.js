@@ -38,7 +38,6 @@ function takesNativeAvoidingView(source) {
 // screen moves to KeyboardAvoid; never add one.
 const NOT_MOVED_YET = Object.freeze({
   'components/ProgressPhotoViewer.js': 'inside a Modal, which is its own window on Android; to be seen before it changes',
-  'components/SettingsPrimitives.js': 'shared by 28 settings screens; to be seen on several before it changes',
   'screens/CommunityConversationScreen.js': 'a pinned message box; its own tests pin the layout',
   'screens/CommunityGroupChatScreen.js': 'a pinned message box; its own tests pin the layout',
   'screens/ProUpgradeScreen.js': 'not reachable while the product is free (D137)',
@@ -61,7 +60,7 @@ describe('typed-in screens keep their fields above the keyboard', () => {
   test('the not-moved-yet list holds no screen that has already moved (it may only shrink)', () => {
     const stale = Object.keys(NOT_MOVED_YET).filter((f) => !offenders.includes(f));
     expect(stale).toEqual([]);
-    expect(Object.keys(NOT_MOVED_YET).length).toBeLessThanOrEqual(5);
+    expect(Object.keys(NOT_MOVED_YET).length).toBeLessThanOrEqual(4);
   });
 
   test('coaching setup wraps every step with a field in KeyboardAvoid', () => {

@@ -2011,6 +2011,17 @@ describe('NOTIFICATIONS: the displayed reminder state is the real one (C5-P28-01
     expect(src).toMatch(/setPrefRow\(user\.id, 'weekly_checkin_reminder'/);
   });
 
+  test('the training switch asks for permission even when the first read said denied', () => {
+    // Android reports 'denied' before the phone has ever been asked.
+    const settings = read('screens/NotificationSettingsScreen.js');
+    const toggle = settings.slice(
+      settings.indexOf('async function handleTrainingToggle'),
+      settings.indexOf('async function handleReturnNudgeToggle'),
+    );
+    expect(toggle).toMatch(/await requestNotificationPermissions\(\)/);
+    expect(toggle).not.toMatch(/status !== 'denied'/);
+  });
+
   test('a training reminder that cannot fire yet says so, and is re-laid after a launch wipe', () => {
     const settings = read('screens/NotificationSettingsScreen.js');
     expect(settings).toMatch(/trainingScheduleReady === false \?/);
