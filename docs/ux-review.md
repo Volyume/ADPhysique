@@ -251,6 +251,75 @@ Evidence kind: Emulator (section 1). Rulings: D257 (founder) and D258 (lead). Ph
 | Platform | Twelve other typed-in screens still use the old view on Android (listed with reasons in `src/__tests__/keyboardAvoid.guard.test.js`) | Each moves only after it has been seen on the emulator |
 | Clarity | Today after setup: the check-in reads "In 11 days" after choosing Sunday on a Wednesday | May be deliberate (first full week); to check against the check-in rules, which are not to be changed |
 
+### 3.9 Second emulator pass: daily use, every prompt, spacing (2026-12-23, evening)
+
+Evidence kind: Emulator (section 1). Two Pixel 7 emulators, Android 15, local debug build against a local test
+backend, new accounts and a lived-in account. Each row was reproduced on the device before the change and seen on
+the device after it unless the last column says otherwise. Rulings: D260 (founder) and D261 (lead). Phone steps:
+checklist 142 to 169. iPhone was not seen for any row.
+
+**Changed, and seen working**
+
+| Angle | Found | Changed | How it was seen working |
+|---|---|---|---|
+| Effort, Real use, Platform | The keyboard stayed up. The logger's 5 second close was switched off whenever a typed number was not logged (a 20 Dec change), and no other screen had it. The founder saw it stay up on his iPhone and in exercise swap and add | D260: one clock for the whole app (`lib/keyboardIdle`), run by the house input and by fields inside sheets; the logger's hold is withdrawn. A box of several lines is left alone | Logger weight box with a number typed, exercise search, food search, Today weigh-in, Settings search: each closed at 5 to 6 s and kept what was typed. Ten seconds of typing kept it up. A notes box stayed up 17 s |
+| Interruptions, Effort | "How are you feeling today?" asked twice on one sheet: three rows of chips, then three answers. The founder: "It seems duplicated and a waste of questions" | The three answers are the question. Soreness, sleep and energy open from a card under them, drawn as the answers are. With the rows open the answers go compact so the sheet fits | Screenshot looked at by the lead: title, sentence, three answers, the optional card, Start without answering; nothing cut. Rows open above the answers |
+| Interruptions | A second workout on the same day asked the question again | Asked once a day; today's answer is carried into a later start (kept on the phone, no schema change) | Second start went straight in |
+| Interruptions | A feedback pop-up covered the first workout summary | It opens once, after the summary is left | Summary seen clear; pop-up after leaving |
+| Interruptions, Real use | The exact-alarm permission was asked after the first logged set, mid-workout | Asked at the start, before the first set; "Not now" is final | Seen at start; not seen again after Not now |
+| Interruptions | Straight after the first food was logged, a reminder card and a water hint both appeared | The reminder waits for the next visit to Nutrition; the water hint stays back while it is due | After a log: neither. After leaving and returning: the reminder |
+| Feedback | The feedback sheet closed itself after 12 s with its box in focus | It never closes itself while its box has focus or holds text | Focused: stayed open. With text and no focus: tested, not seen |
+| Trust, Platform | Android Back in a running workout opened "Discard workout?" with a red main button | Back closes what is open, then leaves the logger with the workout running in the bar. Discard is only where it is asked for | Seen with nothing logged and with one set logged |
+| Trust | After the app was swiped away and reopened mid-workout, the rest timer in the Today bar stood still | The bar ticks the rest itself (wall clock, so two tickers cannot run it fast) | Counting down after reopen |
+| Finding your way, Platform | Android Back on a tab's first screen retraced every earlier tab visit | Back goes to Today, then leaves the app; Community still returns to the tab it was opened from | Progress, Back: Today. Back: launcher. Community from Coach: Coach |
+| Clarity, Joined-up | After a workout was finished, Today and Train offered the next one as if nothing had been done | Today says "Done today" with the workout's name and offers the next as secondary; Train has no filled Start button that day | Seen on Today and Train, and with the week complete |
+| Words | "Workout" and "session" both used for the same thing | Text a person reads says "workout". The coaching engine's messages, locked notification wording and privacy text are unchanged | Seen on Today, Train, Progress, Settings |
+| Consistency, Effort | The finish confirm offered "Go back" and "Keep going" | One way back, which goes to the first exercise not done | One button seen; landed on the first exercise not done |
+| Feedback, Clarity | Locked "Recaps" and "Year of lifts" rows had a chevron and answered a tap with a toast | Drawn inert until they open something; the line under each says what it waits for | Seen: no chevron, no press |
+| Consistency, Clarity | Body weight written two ways ("12st 8.5lb", "12 st 9.5 lb") | One formatter | Stone seen matching on Today and Progress; the check-in in stone was not seen |
+| Feedback | Leaving an untouched weekly check-in warned of unsaved changes (a restored draft counted as a change) | Only a change from how the visit opened asks | Seen: no warning untouched |
+| Clarity, Joined-up | Progress said the trend appears after 7 weigh-ins while Body metrics already drew one; Coach used a third wording | One sentence: what waits is the direction | Seen on Progress and Coach |
+| Feedback | Progress photos said "No photos yet" with a photo saved | "Photos saved" until a full set can be compared | Seen with one photo |
+| Platform, Entering data | Settings > Profile: the Age box sat behind the number pad. The logger's Log set bar, the food tray and six forms sat behind the keyboard on Android | The shared settings page, the logger, food search and the six forms use `KeyboardAvoid` | Each box and bar seen above the keyboard |
+| Entering data | In the logger, Next closed the keyboard and "Weight needed" then OK sometimes gave none | Focus is retried on Android until the keyboard is up | 3 of 3 each |
+| Speed, Clarity | Food search for one word led with branded products ("chicken" gave ready meals) | One-word searches lead with the plain food | chicken, potato, rice, egg, banana, bread |
+| Interruptions, Platform | "Remind me to train" said notifications were disabled without ever asking Android | It always asks; a real refusal shows Open Settings | Android prompt seen; after refusal, the alert |
+| Clarity | "1 exercises" | Plural helper | Seen on Train |
+| First impressions | Welcome: opening the account sheet blanked the screen for a moment and the V restarted when it closed | The sign-in link is hidden in place, never unmounted, so the stage is not re-measured | Recording: V same size and place behind the sheet, pauses, carries on after |
+| Consistency (spacing) | Body metrics history: the "Week of ..." line sat against the panel under it (found by the founder) | Room under the line | Seen |
+
+**First-run steps seen on a new account (no change needed):** a bad email is refused with a plain message; consent
+is one button; setup shows "Step 1 of 7" before and after the age is typed; the keyboard does not cover the filled
+name; Back closes an open list; an error shows above the cards (checklist 142 to 146).
+
+**Checklist 118 to 134 on the emulator.** Passed: 120, 121, 123, 128, 129. Passed in part: 118 (local pages show
+content offline; "Try again" was never reached), 119 (saved workout, weigh-in and lift target Undo seen; folder and
+plan archive not run), 125, 127. Could not be checked on that account or on an emulator: 122, 124, 126, 130. Not
+run: 131, 133, 134. 132 is out of scope (largest text, founder ruling).
+
+**Looked at and left alone (deliberate)**
+
+| What | Why it stays |
+|---|---|
+| "Finish for today?" and "Start plan again?" confirms, camera permission | Each guards something that cannot be undone or that the phone requires |
+| Delete food or workout: Undo, no confirm | Already the better pattern |
+| Discard a workout: confirm, no Undo | The confirm is the guard; the workout is gone by design |
+| "Log the remaining sets?" at finish | Founder's list |
+| "Discard these foods?" on leaving Add food with a pick | Protects a multi-pick |
+| Nutrition trends, range chips above the first card | Checked from the screenshot by the lead: spaced as the other sections are |
+
+**Found, not changed (recorded in section 5)**
+
+- The Goal lock page says "You picked a goal that involves an aggressive cut" whatever the goal. Safety-system wording.
+- After today's workout is deleted, Train still marks the routine "Completed, ended early". The delete leaves the
+  ended-early resolution row and the progression engine keeps honouring it. Coaching engine state.
+- With stone chosen the weight chart draws in kilos. There is no existing conversion for the chart.
+- Coach setup asks name, sex, age, height again for an account that chose the quick start and already has a plan.
+- Signing out on the local test backend timed out on sync; "Sign out anyway" then wiped local data. Looks specific
+  to the local backend's address (an invalid secure-store key is built from `localhost:54321`); not proved.
+- One restart on the first emulator opened "How do you want to start?" with a running workout gone. Thirteen later
+  restarts and three swipe-away kills kept everything and opened on Today. Not reproduced, not explained.
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness
