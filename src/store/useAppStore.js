@@ -4,7 +4,7 @@ import { A11Y_PREFS_KEY, loadA11yPrefs } from '../lib/accessibilityPrefs';
 import { USAGE_DATA_CONSENT_KEY, loadPrivacyPrefs, usageDataConsentValue } from '../lib/privacyPrefs';
 import { safeIntInRange } from '../lib/nativeSafe';
 import { clampBarKg } from '../lib/warmupRamp';
-import { gymUnitFor } from '../lib/gymLoad';
+import { gymUnitFor, gymUnitOfProfile } from '../lib/gymLoad';
 
 // Auto-instrumentation lives in observability.js. Wrapping the store
 // once at module evaluation means every action call gets a
@@ -1253,7 +1253,35 @@ const useAppStore = create((set, get) => ({
     } catch (_) {}
 
     // Hydrate userProfile if we don't already have one locally.
+    // An empty store is not an empty device: at app start this can finish
+    // before the start-up read has loaded the saved profile. Look on disk
+    // first, so rebuilt defaults never replace the person's own choices.
+    let saved = null;
     if (!get().userProfile) {
+      try {
+        const raw = await AsyncStorage.getItem(PROFILE_KEY_PFX + supabaseUserId);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) saved = parsed;
+      } catch (_) {
+        saved = null; // unreadable counts as nothing saved
+      }
+      if (staleUid()) return;
+      if (saved && !get().userProfile) {
+        // Same fields as the start-up hydration in RootNavigator.
+        // eslint-disable-next-line global-require
+        const { migrateProfileGoals } = require('../lib/coachingGoals');
+        const profile = migrateProfileGoals(saved);
+        const gymUnit = gymUnitOfProfile(profile);
+        set({
+          userProfile: profile,
+          units: gymUnit,
+          gymUnits: gymUnit,
+          barWeight: profile?.barWeight || get().barWeight,
+          bodyWeightUnits: profile?.bodyWeightUnits || get().bodyWeightUnits,
+        });
+      }
+    }
+    if (!saved && !get().userProfile) {
       const profile = {
         firstName: cloudData.first_name ?? null,
         trainingFocus: cloudData.training_focus ?? 'bodybuilding',

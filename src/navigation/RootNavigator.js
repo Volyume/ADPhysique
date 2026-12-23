@@ -2121,9 +2121,9 @@ export default function RootNavigator() {
               // app restart for cloud-signed-in users. Previously the
               // bootstrap path skipped this entirely if a cloud session
               // existed, the result was firstName disappearing and the
-              // user seeing their email everywhere instead. The
-              // restoreSessionFromCloud handler only fires on the
-              // SIGNED_IN event (fresh sign-in), not on session-restore.
+              // user seeing their email everywhere instead. The cloud
+              // restore also runs on session-restore (INITIAL_SESSION), so
+              // the two can finish in either order.
               try {
                 const PROFILE_KEY_PFX = '@volyume_user_profile_';
                 const raw = await AsyncStorage.getItem(PROFILE_KEY_PFX + session.user.id);

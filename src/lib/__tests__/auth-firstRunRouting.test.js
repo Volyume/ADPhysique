@@ -130,3 +130,40 @@ describe('A2-021 signup seed (noteSignupPendingOnboarding)', () => {
     expect(useAppStore.getState().firstRunComplete).toBe(false);
   });
 });
+
+describe('restore never overwrites a profile saved on this device', () => {
+  const PROFILE_PFX = '@volyume_user_profile_';
+  const saved = { startChoice: 'track', coachingDeferred: true };
+  const cloudRow = { first_name: 'Cloud', first_run_complete: true, units: 'kg', bar_weight: 20 };
+
+  beforeEach(() => {
+    useAppStore.setState({ _profileBlobRebuilt: false });
+    mockCloudProfile = cloudRow;
+  });
+
+  test('saved profile, empty store: disk is left alone and the saved profile is loaded', async () => {
+    await AsyncStorage.setItem(PROFILE_PFX + 'u1', JSON.stringify(saved));
+    await restore('u1', { id: 'u1', created_at: oldAuthRow() });
+    expect(JSON.parse(await AsyncStorage.getItem(PROFILE_PFX + 'u1'))).toEqual(saved);
+    expect(useAppStore.getState().userProfile?.coachingDeferred).toBe(true);
+    expect(useAppStore.getState()._profileBlobRebuilt).not.toBe(true);
+  });
+
+  test('nothing saved, empty store: the profile is still rebuilt from the cloud row', async () => {
+    await restore('u1', { id: 'u1', created_at: oldAuthRow() });
+    const written = JSON.parse(await AsyncStorage.getItem(PROFILE_PFX + 'u1'));
+    expect(written.firstName).toBe('Cloud');
+    expect(useAppStore.getState().userProfile).toEqual(written);
+    expect(useAppStore.getState()._profileBlobRebuilt).toBe(true);
+  });
+
+  test('saved profile and a profile already in the store: neither is changed', async () => {
+    const inStore = { firstName: 'Already here' };
+    await AsyncStorage.setItem(PROFILE_PFX + 'u1', JSON.stringify(saved));
+    useAppStore.setState({ userProfile: inStore });
+    await restore('u1', { id: 'u1', created_at: oldAuthRow() });
+    expect(JSON.parse(await AsyncStorage.getItem(PROFILE_PFX + 'u1'))).toEqual(saved);
+    expect(useAppStore.getState().userProfile).toBe(inStore);
+    expect(useAppStore.getState()._profileBlobRebuilt).not.toBe(true);
+  });
+});
