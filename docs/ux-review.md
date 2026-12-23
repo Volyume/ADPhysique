@@ -291,6 +291,8 @@ From the changes in this pass (each is correct in code and tests, none has been 
 - Back up, Restore, Export and Clear history under a double tap; "Send again" coming back after 30 seconds.
 - Android Back on the plan-fit answer in onboarding; "No reminders" then Continue.
 - The clip camera's controls over a bright scene after the change of shape.
+- Placeholders on a slow phone: that the Coach tab, Edit session and sign-in methods do not jump when the content
+  arrives, and that a screen reader says "Loading" once.
 
 ## 7. Coverage: every area against every angle
 

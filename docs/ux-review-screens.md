@@ -2,7 +2,7 @@
 
 Every registered screen, the area it belongs to, and which account states draw a frame of their own in the render harness (dark theme; light and largest text are rendered for the same states). A state not listed looks the same as the full account. Generated from docs/design/render-coverage/state-coverage.json.
 
-Totals: 109 screens. Frames per appearance: dark 399, light 399, fs2 399 (states with their own frame; 582 state entries per appearance are the same as the full account).
+Totals: 109 screens. Frames per appearance: dark 401, light 401, fs2 401 (states with their own frame; 580 state entries per appearance are the same as the full account).
 
 ## First run and account entry
 
@@ -100,7 +100,7 @@ Totals: 109 screens. Frames per appearance: dark 399, light 399, fs2 399 (states
 | ChallengeJoinScreen | Gym challenge entry and terms | full, empty, loading, error, offline, calm, flag |
 | ChallengeScreen | Gym challenge for an entrant | full, loading, error, offline, calm, flag |
 | CommunityActivityScreen | "Notifications" | full, empty, loading, error, offline |
-| CommunityAppealScreen | Ask for a moderation decision to be reviewed | full |
+| CommunityAppealScreen | Ask for a moderation decision to be reviewed | full, loading, offline |
 | CommunityBoardScreen | Leaderboard | full, empty, loading, error, offline, calm, flag |
 | CommunityComposeScreen | Write a post or note, preview, audience, "Post" | full, empty, loading, error, offline |
 | CommunityConnectionsScreen | Own connections | full, empty, loading, error, offline |
