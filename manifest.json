@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 566,
+ "count": 586,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -4041,6 +4041,15 @@
    "seconds": 18.9,
    "review": null
   },
+  "reverse-hyperextension-glute": {
+   "kind": "video",
+   "dark": "v2/reverse-hyperextension-glute-dark.mp4",
+   "light": "v2/reverse-hyperextension-glute-light.mp4",
+   "audio": "v2/reverse-hyperextension-glute.m4a",
+   "cues": "v2/reverse-hyperextension-glute.json",
+   "seconds": 21.93,
+   "review": null
+  },
   "reverse-lunge": {
    "kind": "video",
    "dark": "v2/reverse-lunge-dark.mp4",
@@ -4066,6 +4075,60 @@
    "audio": "v2/reverse-pec-deck.m4a",
    "cues": "v2/reverse-pec-deck.json",
    "seconds": 20.6,
+   "review": null
+  },
+  "reverse-wrist-curl": {
+   "kind": "video",
+   "dark": "v2/reverse-wrist-curl-dark.mp4",
+   "light": "v2/reverse-wrist-curl-light.mp4",
+   "audio": "v2/reverse-wrist-curl.m4a",
+   "cues": "v2/reverse-wrist-curl.json",
+   "seconds": 23.2,
+   "review": null
+  },
+  "rice-bucket": {
+   "kind": "video",
+   "dark": "v2/rice-bucket-dark.mp4",
+   "light": "v2/rice-bucket-light.mp4",
+   "audio": "v2/rice-bucket.m4a",
+   "cues": "v2/rice-bucket.json",
+   "seconds": 21.53,
+   "review": null
+  },
+  "ring-chin-up": {
+   "kind": "video",
+   "dark": "v2/ring-chin-up-dark.mp4",
+   "light": "v2/ring-chin-up-light.mp4",
+   "audio": "v2/ring-chin-up.m4a",
+   "cues": "v2/ring-chin-up.json",
+   "seconds": 22.83,
+   "review": null
+  },
+  "ring-dip": {
+   "kind": "video",
+   "dark": "v2/ring-dip-dark.mp4",
+   "light": "v2/ring-dip-light.mp4",
+   "audio": "v2/ring-dip.m4a",
+   "cues": "v2/ring-dip.json",
+   "seconds": 20.5,
+   "review": null
+  },
+  "ring-pull-up": {
+   "kind": "video",
+   "dark": "v2/ring-pull-up-dark.mp4",
+   "light": "v2/ring-pull-up-light.mp4",
+   "audio": "v2/ring-pull-up.m4a",
+   "cues": "v2/ring-pull-up.json",
+   "seconds": 21.47,
+   "review": null
+  },
+  "rkc-plank": {
+   "kind": "video",
+   "dark": "v2/rkc-plank-dark.mp4",
+   "light": "v2/rkc-plank-light.mp4",
+   "audio": "v2/rkc-plank.m4a",
+   "cues": "v2/rkc-plank.json",
+   "seconds": 20.57,
    "review": null
   },
   "romanian-deadlift": {
@@ -4095,6 +4158,42 @@
    "seconds": 21.77,
    "review": null
   },
+  "romanian-deadlift-glute": {
+   "kind": "video",
+   "dark": "v2/romanian-deadlift-glute-dark.mp4",
+   "light": "v2/romanian-deadlift-glute-light.mp4",
+   "audio": "v2/romanian-deadlift-glute.m4a",
+   "cues": "v2/romanian-deadlift-glute.json",
+   "seconds": 22.27,
+   "review": null
+  },
+  "rope-lat-pulldown": {
+   "kind": "video",
+   "dark": "v2/rope-lat-pulldown-dark.mp4",
+   "light": "v2/rope-lat-pulldown-light.mp4",
+   "audio": "v2/rope-lat-pulldown.m4a",
+   "cues": "v2/rope-lat-pulldown.json",
+   "seconds": 20.73,
+   "review": null
+  },
+  "rotary-torso-machine": {
+   "kind": "video",
+   "dark": "v2/rotary-torso-machine-dark.mp4",
+   "light": "v2/rotary-torso-machine-light.mp4",
+   "audio": "v2/rotary-torso-machine.m4a",
+   "cues": "v2/rotary-torso-machine.json",
+   "seconds": 21.1,
+   "review": null
+  },
+  "rotational-landmine-press": {
+   "kind": "video",
+   "dark": "v2/rotational-landmine-press-dark.mp4",
+   "light": "v2/rotational-landmine-press-light.mp4",
+   "audio": "v2/rotational-landmine-press.m4a",
+   "cues": "v2/rotational-landmine-press.json",
+   "seconds": 22.1,
+   "review": null
+  },
   "safety-bar-squat": {
    "kind": "video",
    "dark": "v2/safety-bar-squat-dark.mp4",
@@ -4104,6 +4203,78 @@
    "seconds": 19.8,
    "review": null
   },
+  "sandbag-bear-hug-squat": {
+   "kind": "video",
+   "dark": "v2/sandbag-bear-hug-squat-dark.mp4",
+   "light": "v2/sandbag-bear-hug-squat-light.mp4",
+   "audio": "v2/sandbag-bear-hug-squat.m4a",
+   "cues": "v2/sandbag-bear-hug-squat.json",
+   "seconds": 20.83,
+   "review": null
+  },
+  "sandbag-bent-over-row": {
+   "kind": "video",
+   "dark": "v2/sandbag-bent-over-row-dark.mp4",
+   "light": "v2/sandbag-bent-over-row-light.mp4",
+   "audio": "v2/sandbag-bent-over-row.m4a",
+   "cues": "v2/sandbag-bent-over-row.json",
+   "seconds": 22.53,
+   "review": null
+  },
+  "sandbag-front-carry": {
+   "kind": "video",
+   "dark": "v2/sandbag-front-carry-dark.mp4",
+   "light": "v2/sandbag-front-carry-light.mp4",
+   "audio": "v2/sandbag-front-carry.m4a",
+   "cues": "v2/sandbag-front-carry.json",
+   "seconds": 21.37,
+   "review": null
+  },
+  "sandbag-lunge-bear-hug": {
+   "kind": "video",
+   "dark": "v2/sandbag-lunge-bear-hug-dark.mp4",
+   "light": "v2/sandbag-lunge-bear-hug-light.mp4",
+   "audio": "v2/sandbag-lunge-bear-hug.m4a",
+   "cues": "v2/sandbag-lunge-bear-hug.json",
+   "seconds": 23.47,
+   "review": null
+  },
+  "sandbag-zercher-carry": {
+   "kind": "video",
+   "dark": "v2/sandbag-zercher-carry-dark.mp4",
+   "light": "v2/sandbag-zercher-carry-light.mp4",
+   "audio": "v2/sandbag-zercher-carry.m4a",
+   "cues": "v2/sandbag-zercher-carry.json",
+   "seconds": 21.47,
+   "review": null
+  },
+  "scapular-pull-up": {
+   "kind": "video",
+   "dark": "v2/scapular-pull-up-dark.mp4",
+   "light": "v2/scapular-pull-up-light.mp4",
+   "audio": "v2/scapular-pull-up.m4a",
+   "cues": "v2/scapular-pull-up.json",
+   "seconds": 18.63,
+   "review": null
+  },
+  "scapular-push-up": {
+   "kind": "video",
+   "dark": "v2/scapular-push-up-dark.mp4",
+   "light": "v2/scapular-push-up-light.mp4",
+   "audio": "v2/scapular-push-up.m4a",
+   "cues": "v2/scapular-push-up.json",
+   "seconds": 19.37,
+   "review": null
+  },
+  "scissor-kick": {
+   "kind": "video",
+   "dark": "v2/scissor-kick-dark.mp4",
+   "light": "v2/scissor-kick-light.mp4",
+   "audio": "v2/scissor-kick.m4a",
+   "cues": "v2/scissor-kick.json",
+   "seconds": 19.73,
+   "review": null
+  },
   "seal-row": {
    "kind": "video",
    "dark": "v2/seal-row-dark.mp4",
@@ -4111,6 +4282,15 @@
    "audio": "v2/seal-row.m4a",
    "cues": "v2/seal-row.json",
    "seconds": 19.57,
+   "review": null
+  },
+  "seal-row-dumbbell": {
+   "kind": "video",
+   "dark": "v2/seal-row-dumbbell-dark.mp4",
+   "light": "v2/seal-row-dumbbell-light.mp4",
+   "audio": "v2/seal-row-dumbbell.m4a",
+   "cues": "v2/seal-row-dumbbell.json",
+   "seconds": 18.53,
    "review": null
   },
   "seated-band-lat-pulldown": {
