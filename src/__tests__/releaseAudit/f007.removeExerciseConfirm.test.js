@@ -15,7 +15,8 @@ describe('F-007 removing an exercise from the live workout', () => {
   const body = src.slice(start, src.indexOf('async function handleOpenSwap(', start));
 
   test('the removal is an undo toast, not a confirm, and the only exercise is still refused', () => {
-    expect(body).toMatch(/'Cannot remove', 'This is the only exercise in your session\.'/);
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(body).toMatch(/'Cannot remove', 'This is the only exercise in your workout\.'/);
     expect(body).not.toMatch(/'Remove exercise\?'/);
     expect(body).toMatch(/variant: 'undo'/);
     expect(body).toMatch(/label: 'Undo'/);

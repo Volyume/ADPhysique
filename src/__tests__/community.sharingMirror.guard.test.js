@@ -86,7 +86,8 @@ describe('a refused automatic post is said plainly', () => {
     const refused = strip.indexOf("if (ambientOutcome.sessionRefused === 'not_allowed') {");
     expect(refused).toBeGreaterThan(-1);
     expect(strip).toContain("title: 'Not shared to Community',");
-    expect(strip).toContain('Your Community sharing settings did not allow this session, so it was not posted.');
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(strip).toContain('Your Community sharing settings did not allow this workout, so it was not posted.');
     expect(SUMMARY).toContain("if (out?.sessionRefused === 'not_allowed') refreshMe(user.id).catch(() => {});");
   });
 });

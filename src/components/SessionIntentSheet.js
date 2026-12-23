@@ -118,7 +118,7 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
           is the coaching adjustment every user now gets, so this is the one
           sentence for everyone. */}
       <Text style={[styles.intentSub, live.intentSub]}>
-        Takes a second. When coaching is active, poor sleep or heavy soreness can ease today's session. Answering well never makes it harder than planned.
+        Takes a second. When coaching is active, poor sleep or heavy soreness can ease today's workout. Answering well never makes it harder than planned.
       </Text>
       {/* Founder, 2026-12-23: the sheet asked how you are twice, three rows of chips and then the three answers
           ("It seems duplicated and a waste of questions"). One question is on show: the three answers. The
@@ -228,11 +228,11 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
           onConfirm(null, NO_READINESS);
         }}
         accessibilityRole="button"
-        accessibilityLabel="Do not ask before each session"
+        accessibilityLabel="Do not ask before each workout"
       >
-        <Text style={[styles.intentOptOutText, live.intentOptOutText]}>Do not ask before each session</Text>
+        <Text style={[styles.intentOptOutText, live.intentOptOutText]}>Do not ask before each workout</Text>
         <Text style={[styles.intentOptOutSub, live.intentOptOutSub]}>
-          Without it, sessions are not adjusted to how you are feeling, and your next block's set targets stay where they are rather than moving based on what this block showed. Turn it back on any time in Settings, Coaching.
+          Without it, workouts are not adjusted to how you are feeling, and your next block's set targets stay where they are rather than moving based on what this block showed. Turn it back on any time in Settings, Coaching.
         </Text>
       </TouchableOpacity>
     </BottomSheet>

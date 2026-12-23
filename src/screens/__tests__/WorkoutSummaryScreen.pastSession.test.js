@@ -456,7 +456,8 @@ describe('F-224: the summary opens from a workout id alone', () => {
   test('a workout id that is not on this phone says so instead of drawing an empty session', async () => {
     database.getWorkoutById.mockResolvedValue(null);
     const { tree } = await renderScreen({ workoutId: 'gone', readOnly: true });
-    expect(text(tree)).toMatch(/Could not find this session|could not load this session/i);
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(text(tree)).toMatch(/Could not find this workout|could not load this workout/i);
     expect(text(tree)).not.toContain('Workout complete');
   });
 });
@@ -684,7 +685,7 @@ describe('the fresh finish', () => {
       await act(async () => { await repeatButton(tree).props.onPress(); });
       await flush();
       expect(mockRepeat).not.toHaveBeenCalled();
-      expect(mockToastShow).toHaveBeenCalledWith('Could not save your session yet. Try Close again.', { variant: 'error' });
+      expect(mockToastShow).toHaveBeenCalledWith('Could not save your workout yet. Try Close again.', { variant: 'error' });
     });
   });
 

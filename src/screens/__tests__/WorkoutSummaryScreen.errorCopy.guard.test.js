@@ -30,7 +30,8 @@ describe('WorkoutSummaryScreen local-save failure never claims a connection prob
 
   test('the save-error copy says the true, on-device thing', () => {
     expect(src).toContain(
-      "'Could not save your session notes and ratings on your device. Try Close again.'",
+      // lead ruling 2026-12-23: the screens say "workout".
+      "'Could not save your workout notes and ratings on your device. Try Close again.'",
     );
   });
 });

@@ -73,7 +73,8 @@ describe('HomeScreen pre-workout readiness sheet scrolls within a bounded height
     // Re-pinned 2026-12-20: usability round one (A6): Skip is the kit tertiary "Start without answering".
     expect(win).toContain('title="Start without answering"');
     expect(win).toContain('accessibilityLabel="Start without answering"');
-    expect(win).toContain("accessibilityLabel=\"Do not ask before each session\"");
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(win).toContain("accessibilityLabel=\"Do not ask before each workout\"");
   });
 });
 

@@ -114,7 +114,7 @@ import ShareChoiceSheet from '../components/workout/summary/ShareChoiceSheet';
 import PastSetsState from '../components/workout/summary/PastSetsState';
 
 // The full feedback explainer, verbatim, behind the info icon (design round 3, 2026-12-20, X-004; the F-063 and C5-P17-03 words are kept).
-const FEEDBACK_EXPLAINER_FULL = "Your answers shape how your recovery is read and, when coaching is active, whether next session's workload still makes sense. Skip anything you are not sure about.\n\nRate Difficulty so your weights can go up when you reach the top of a rep range. Without it, next session keeps the same weight.";
+const FEEDBACK_EXPLAINER_FULL = "Your answers shape how your recovery is read and, when coaching is active, whether next workout's workload still makes sense. Skip anything you are not sure about.\n\nRate Difficulty so your weights can go up when you reach the top of a rep range. Without it, next workout keeps the same weight.";
 
 const RATING_LABELS = {
   sessionDifficulty: ['', 'Very Easy', 'Easy', 'Moderate', 'Hard', 'Brutal'],
@@ -1316,8 +1316,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       } catch (e) {
         logError('WorkoutSummaryScreen.saveWorkoutFeedback', e, { workoutId, userId: user?.id });
         setSaving(false);
-        setSaveError('Could not save your session notes and ratings on your device. Try Close again.');
-        toast.show('Could not save your session yet. Try Close again.', { variant: 'error' });
+        setSaveError('Could not save your workout notes and ratings on your device. Try Close again.');
+        toast.show('Could not save your workout yet. Try Close again.', { variant: 'error' });
         return 'retry';
       }
       setSaving(false);
@@ -1354,8 +1354,8 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     } catch (e) {
       logError('WorkoutSummaryScreen.saveWorkoutFeedback', e, { workoutId, userId: user?.id });
       setSaving(false);
-      setSaveError('Could not save your session notes and ratings on your device. Try Close again.');
-      toast.show('Could not save your session yet. Try Close again.', { variant: 'error' });
+      setSaveError('Could not save your workout notes and ratings on your device. Try Close again.');
+      toast.show('Could not save your workout yet. Try Close again.', { variant: 'error' });
       return 'retry';
     }
 
@@ -1654,7 +1654,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
       // / checklist 11): a non-destructive "nothing to do here" guard is a calm
       // toast, not a blocking alert. A blocking confirm stays reserved for
       // genuinely destructive actions (there are none on this screen).
-      toast.show('Nothing to save from this session.', { variant: 'info' });
+      toast.show('Nothing to save from this workout.', { variant: 'info' });
       return;
     }
     setTemplateName(exerciseNames.slice(0, 2).join(' & ') || 'My Workout');
@@ -1799,7 +1799,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         sub: sessionsSharingSentence(true, ambientOutcome?.sessionAudience ?? 'followers'),
         action: {
           title: 'Add a note',
-          a11y: 'Add a note to this session',
+          a11y: 'Add a note to this workout',
           onPress: () => openCompose({ postId: autoSessionPost.id, kind: 'session', payload: autoSessionPost.payload }),
         },
         link: null,
@@ -1819,7 +1819,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
     if (ambientOutcome.sessionRefused === 'not_allowed') {
       return {
         title: 'Not shared to Community',
-        sub: 'Your Community sharing settings did not allow this session, so it was not posted.',
+        sub: 'Your Community sharing settings did not allow this workout, so it was not posted.',
         action: null,
         link: {
           title: 'Check sharing settings',
@@ -1915,15 +1915,15 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
           {sessionState === 'idle' ? <SkeletonPage /> : null}
           {sessionState === 'failed' ? (
             <EmptyState
-              title="Could not load this session"
-              text="Your sessions are saved on this phone. Try again in a moment."
+              title="Could not load this workout"
+              text="Your workouts are saved on this phone. Try again in a moment."
               actionLabel="Try again"
               onAction={() => setSessionLoadTick((n) => n + 1)}
             />
           ) : null}
           {sessionState === 'missing' ? (
             <EmptyState
-              title="Could not find this session"
+              title="Could not find this workout"
               text="It is not saved on this phone, so there is nothing to show."
             />
           ) : null}
@@ -2363,7 +2363,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 on a finished one. */}
             {!readOnly && weekProgress.inProgress && weekProgress.planned != null ? (
               <Type role="detail" tone="muted">
-                Week in progress: {weekProgress.logged} of {weekProgress.planned} sessions logged.
+                Week in progress: {weekProgress.logged} of {weekProgress.planned} workouts logged.
               </Type>
             ) : null}
             {/* F-223: mid-week the rows count sets "so far"; that is said once
@@ -2431,7 +2431,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                       state come first and the common ones fold behind "Show all N". Numbers and wording of the states
                       are untouched; only what is drawn at first changes. */}
                   {visibleRows.length > 0 || foldable ? (
-                    <Card>
+                    <Card style={!expandedVolumeWhy && (foldable || withWhy.length > 0) ? styles.endsInRow : null}>
                       {visibleRows.map((r, mi) => (
                         <SummaryRow
                           key={r.muscle}
@@ -2637,7 +2637,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                 {/* Design round 3 (2026-12-20, X-004): the explainer is two lines at most; the full sentences (verbatim) sit behind the
                     kit info icon on the heading. Nothing asked, no scale and no answer the coaching reads has changed. */}
                 <View style={styles.feedbackHeadRow}>
-                  <Type role="label">How did the session feel?</Type>
+                  <Type role="label">How did the workout feel?</Type>
                   <InfoTooltip text={FEEDBACK_EXPLAINER_FULL} />
                 </View>
                 <Type role="sub" tone="muted">Your answers shape how recovery is read.</Type>
@@ -2689,7 +2689,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                     inputStyle={styles.notesInput}
                     value={notes}
                     onChangeText={(t) => { notesDirtyRef.current = true; setNotes(t); }}
-                    placeholder="Anything notable from this session"
+                    placeholder="Anything notable from this workout"
                     placeholderTextColor={t.colors.textMuted}
                     multiline
                   />
@@ -2982,6 +2982,8 @@ const styles = StyleSheet.create({
     minHeight: touchTarget.minimum,
   },
   // The fold footer inside the muscle panel: summary left, toggle right; stacked at large text.
+  // Spacing pass 2026-12-23: a panel ending in a toggle row takes no bottom pad of its own.
+  endsInRow: { paddingBottom: 0 },
   whyFooter: { borderTopWidth: StyleSheet.hairlineWidth },
   foldFooter: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md },
   foldFooterStacked: { flexDirection: 'column', alignItems: 'stretch' },

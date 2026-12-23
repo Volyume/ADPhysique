@@ -28,7 +28,8 @@ describe('D139 item 5: one word for a workout, on WorkoutSummaryScreen', () => {
   });
 
   test('the empty-session guard and the failure toast are workout-worded', () => {
-    expect(source).toContain("toast.show('Nothing to save from this session.', { variant: 'info' });");
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(source).toContain("toast.show('Nothing to save from this workout.', { variant: 'info' });");
     expect(source).toContain("toast.show('Could not save this workout. Try again.', { variant: 'error' });");
     expect(source).not.toContain('No exercise data to save as a template.');
     expect(source).not.toContain('Could not save template.');

@@ -1745,15 +1745,15 @@ export default function WeeklyCheckInScreen({ navigation }) {
         <Type role="sub" tone="muted" style={styles.stepSubtitle}>
           {/* C5-P20-03 (D96): both variants now name the consequence. */}
           {autoDerived.trainingPerformance
-            ? 'Pre-filled from your logged sessions. Tap a different option if it feels wrong. This tells your coach whether the current amount of training suits you.'
-            : 'How did your sessions go compared to what you expected? This tells your coach whether the current amount of training suits you.'}
+            ? 'Pre-filled from your logged workouts. Tap a different option if it feels wrong. This tells your coach whether the current amount of training suits you.'
+            : 'How did your workouts go compared to what you expected? This tells your coach whether the current amount of training suits you.'}
         </Type>
 
         <Question required label="This week's training felt like">
           {m && m.completed > 0 ? (
             <Type role="sub" tone="muted" style={styles.note}>
               {/* F-078: the count names what it is a share of, as the quick card does. */}
-              From your logged sessions: {sessionsNote.charAt(0).toLowerCase() + sessionsNote.slice(1)}
+              From your logged workouts: {sessionsNote.charAt(0).toLowerCase() + sessionsNote.slice(1)}
               {' '}{m.prs} PR{m.prs === 1 ? '' : 's'} this week
               {m.volDeltaPct != null
                 ? `, with training volume ${
@@ -1766,7 +1766,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             </Type>
           ) : (
             <Type role="sub" tone="muted" style={styles.note}>
-              No sessions logged in the app this week. Pick how training went below.
+              No workouts logged in the app this week. Pick how training went below.
             </Type>
           )}
           <Choices

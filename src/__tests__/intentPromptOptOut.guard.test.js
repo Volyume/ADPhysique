@@ -41,7 +41,8 @@ describe('D2: readiness ask opt-out never fabricates coaching input', () => {
   });
 
   test('the modal opt-out persists the flag and starts as Skip in the same handler', () => {
-    const site = SHEET.indexOf('Do not ask before each session');
+    // lead ruling 2026-12-23: the screens say "workout".
+    const site = SHEET.indexOf('Do not ask before each workout');
     expect(site).toBeGreaterThan(-1);
     const window = SHEET.slice(Math.max(0, site - 1300), site + 400);
     // C14 job 2 re-anchor: the same write, through the one path that also

@@ -107,8 +107,9 @@ describe('render: once per session, at the top of the outline area, quiet text (
   });
 
   test('exact singular/plural copy', () => {
-    expect(SRC).toContain("? 'One exercise is left out of this session while your change lasts.'");
-    expect(SRC).toContain('`${omittedSessionCount} exercises are left out of this session while your change lasts.`');
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(SRC).toContain("? 'One exercise is left out of this workout while your change lasts.'");
+    expect(SRC).toContain('`${omittedSessionCount} exercises are left out of this workout while your change lasts.`');
   });
 
   test('quiet style: detail role + muted tone, matching swapNote\'s register - not a bordered/tinted banner', () => {

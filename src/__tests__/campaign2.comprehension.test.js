@@ -176,8 +176,9 @@ describe('READINESS comprehension', () => {
     // still keep the "when coaching is active" truthfulness caveat.
     // RE-POINTED (D231, app layout rework batch 2): the pre-session sheet's copy
     // moved verbatim to components/SessionIntentSheet.js.
-    expect(read('components/SessionIntentSheet.js')).toMatch(/When coaching is active, poor sleep or heavy soreness can ease today's session/);
-    expect(read('screens/WorkoutSummaryScreen.js')).toMatch(/when coaching is active, whether next session's workload still makes sense/);
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(read('components/SessionIntentSheet.js')).toMatch(/When coaching is active, poor sleep or heavy soreness can ease today's workout/);
+    expect(read('screens/WorkoutSummaryScreen.js')).toMatch(/when coaching is active, whether next workout's workload still makes sense/);
   });
 
   test('the purpose lines never teach direction (no set-count rewards revealed)', () => {

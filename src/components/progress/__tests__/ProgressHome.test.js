@@ -239,18 +239,19 @@ describe('Strength, Personal best and the doors', () => {
     const rowByLabel = (r, label) => hosts(r, (n) => typeof n.props.onPress === 'function'
       && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(label))[0];
 
-    test('under a year and under ten sessions: both rows show, with "N sessions to go" and "Opens on <date>"', () => {
+    test('under a year and under ten sessions: both rows show, with "N workouts to go" and "Opens on <date>"', () => {
       const { r } = mount('normal', { sessionCount: 4, earliestWorkoutAt: NOW - 30 * DAY_MS });
       const text = allText(r);
       expect(text).toContain('Recaps');
-      expect(text).toContain('6 sessions to go');
+      // lead ruling 2026-12-23: the screens say "workout".
+      expect(text).toContain('6 workouts to go');
       expect(text).toContain('Year of lifts');
       expect(text).toMatch(/Opens on \d{1,2} [A-Z][a-z]{2} \d{4}/);
       expect(text.lastIndexOf('Year of lifts')).toBeGreaterThan(text.lastIndexOf('Recaps'));
     });
 
     test('one session to go is singular', () => {
-      expect(allText(mount('normal', { sessionCount: 9 }).r)).toContain('1 session to go');
+      expect(allText(mount('normal', { sessionCount: 9 }).r)).toContain('1 workout to go');
     });
 
     test('no workouts at all: the Year row says "Opens after a year of training"', () => {

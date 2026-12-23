@@ -155,7 +155,8 @@ describe('WorkoutSummary food-design-standard compliance (remediation 2026-07-11
     expect(summary).not.toMatch(/appAlert/);
     // RE-ANCHORED (D139: one word, "workout", not "template"; Saved
     // workouts, not templates).
-    expect(summary).toMatch(/toast\.show\('Nothing to save from this session\.'/);
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(summary).toMatch(/toast\.show\('Nothing to save from this workout\.'/);
   });
 
   // RE-POINTED (LOC-868): the four stats are drawn in the `stat` role (tabular by construction, in

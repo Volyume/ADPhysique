@@ -52,7 +52,8 @@ describe('WorkoutSummaryScreen feedback controls', () => {
     // byte-identical.
     expect(SOURCE).toContain('>Workout feedback</SectionLabel>');
     expect(SOURCE).toContain('Rate this workout');
-    expect(SOURCE).toContain('placeholder="Anything notable from this session"');
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(SOURCE).toContain('placeholder="Anything notable from this workout"');
     // Re-pinned (Campaign 24 Wave A, WAVE-A-FINDINGS.md COPY_DEFECT :1744):
     // the placeholder used to hard-code 'kg' regardless of the user's chosen
     // unit; it now branches on the store's units, matching the tonnage hero

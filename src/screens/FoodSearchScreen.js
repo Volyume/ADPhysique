@@ -2088,7 +2088,7 @@ export default function FoodSearchScreen({ navigation, route }) {
             onPress={logPlate}
             variant="primary"
             fullWidth={false}
-            accessibilityLabel={`Log ${plate.length} foods to ${slotName(mealSlot)}`}
+            accessibilityLabel={`Log ${plate.length} ${plural(plate.length, 'food')} to ${slotName(mealSlot)}`}
           />
         </View>
       ) : null}

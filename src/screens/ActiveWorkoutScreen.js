@@ -75,7 +75,6 @@ import { warmupRamp, advanceWarmupQueue, warmupAfterWorkingSet, lastSessionEntry
 import { trackNow } from '../lib/telemetry/growth';
 import { toBucket } from '../lib/telemetry/schema';
 import { bump as bumpSessionCount, take as takeSessionCounts } from '../lib/telemetry/workoutSession';
-import { offerWorkoutDiscardReason } from '../lib/telemetry/exitReason';
 import { stepValue, WEIGHT_RULES, LB_RULES, DISTANCE_RULES, REPS_RULES } from '../lib/keypadEntry';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -1699,7 +1698,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       )));
     } catch (e) {
       logError('ActiveWorkoutScreen.saveRestLength', e, { routineExerciseId: rowId });
-      toast.show('Rest length kept for this session only. It could not be saved to your plan.', { variant: 'error' });
+      toast.show('Rest length kept for this workout only. It could not be saved to your plan.', { variant: 'error' });
     }
   }
 
@@ -1981,7 +1980,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   function handleRemoveExercise() {
     if (workoutExercises.length <= 1) {
-      appAlert('Cannot remove', 'This is the only exercise in your session.');
+      appAlert('Cannot remove', 'This is the only exercise in your workout.');
       return;
     }
     flushPendingRemovalEffects();
@@ -2622,15 +2621,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         useAppStore.getState().stopRestTimer();
       }
       clearWorkoutDrafts(discardId);
-      const discardedSets = trackWorkoutDiscarded();
+      trackWorkoutDiscarded();
       endWorkout();
       // D221 3a: a discard clears presence. Best effort.
       // eslint-disable-next-line global-require
       if (user?.id) require('../lib/community').announceTraining(user.id, false).catch(() => {});
       navigation.goBack();
-      // Optional one-tap reason, once a day, only when some work was thrown
-      // away. Offered after the screen has closed; never blocks (Skip closes it).
-      if (discardedSets > 0) setTimeout(() => { offerWorkoutDiscardReason(user?.id); }, 500);
+      // Lead ruling 2026-12-23: no question after a discard.
     } catch (e) {
       logError(errorSource, e, { workoutId: discardId });
       toast.show('Could not discard this workout. Please try again.', { variant: 'error' });
@@ -7304,8 +7301,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         {omittedSessionCount > 0 ? (
           <Type role="detail" tone="muted" style={[styles.omittedSessionNote, { paddingHorizontal: pageSide }]}>
             {omittedSessionCount === 1
-              ? 'One exercise is left out of this session while your change lasts.'
-              : `${omittedSessionCount} exercises are left out of this session while your change lasts.`}
+              ? 'One exercise is left out of this workout while your change lasts.'
+              : `${omittedSessionCount} exercises are left out of this workout while your change lasts.`}
           </Type>
         ) : null}
 
@@ -7395,14 +7392,14 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             if (starterActive) {
               items.push({
                 key: 'starter',
-                label: 'Starter session',
+                label: 'Starter workout',
                 icon: 'flash-outline',
                 content: (
                   <Notice
                     key="starter"
                     icon="flash-outline"
                     text={timeCrunchMsg}
-                    actions={[{ label: 'Full session', kind: 'action', onPress: handleRevertTimeCrunch, accessibilityLabel: 'Do the full session instead' }]}
+                    actions={[{ label: 'Full workout', kind: 'action', onPress: handleRevertTimeCrunch, accessibilityLabel: 'Do the full workout instead' }]}
                   />
                 ),
               });
@@ -7550,7 +7547,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     title={blockFinished
                       ? 'Block finished'
                       : (nextWorkoutRecoveryLabel(recoveryState) === 'Recovery-adjusted'
-                        ? 'Recovery-adjusted session'
+                        ? 'Recovery-adjusted workout'
                         : 'Recovery week')}
                     text={blockFinished
                       ? 'Holding at recovery-week volume until you choose your next block'

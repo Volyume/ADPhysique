@@ -1405,7 +1405,7 @@ describe('D214 lane 3 — the doors (plan 7.1 item 6)', () => {
     pressByLabel(tree, /^Year of lifts/);
     expect(nav.navigate).not.toHaveBeenCalledWith('YearOfLifts');
     expect(mockToastShow).toHaveBeenCalledTimes(1);
-    expect(mockToastShow.mock.calls[0][0]).toMatch(/^Year of lifts opens on \d{1,2} [A-Z][a-z]{2} \d{4}, a year after your first session\.$/);
+    expect(mockToastShow.mock.calls[0][0]).toMatch(/^Year of lifts opens on \d{1,2} [A-Z][a-z]{2} \d{4}, a year after your first workout\.$/);
   });
 
   test('Recaps is counted like the sessions milestone: completed workouts with at least one set (PR-12)', async () => {
@@ -1425,7 +1425,8 @@ describe('D214 lane 3 — the doors (plan 7.1 item 6)', () => {
       scan: null,
     });
     const { tree } = await mountAnalytics({});
-    expect(flattenText(tree)).toContain('7 sessions to go');
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(flattenText(tree)).toContain('7 workouts to go');
   });
 });
 
@@ -1547,7 +1548,7 @@ describe('D214 addendum 9: one session count and one trained day on the Progress
     // Training gate counted every completed workout) while Recaps counted none.
     expect(pillarRow(tree, 'Training')[0].props.accessibilityLabel)
       .toBe('Training. No workouts logged yet. Your training history starts with your first workout.');
-    expect(flattenText(tree)).toContain('10 sessions to go');
+    expect(flattenText(tree)).toContain('10 workouts to go');
   });
 
   test('6.11 (a): a completed workout with a cached set count and no set rows is a session for the Recaps door too', async () => {
@@ -1562,7 +1563,7 @@ describe('D214 addendum 9: one session count and one trained day on the Progress
     const { tree, errors } = await mountAnalytics({});
     expect(errors).toEqual([]);
     // The milestone counted it already; Recaps counted none (it read set rows only).
-    expect(flattenText(tree)).toContain('9 sessions to go');
+    expect(flattenText(tree)).toContain('9 workouts to go');
     expect(pillarRow(tree, 'Training')[0].props.accessibilityLabel)
       .toBe('Training. No weighted exercises logged in the last 30 days');
   });
@@ -1580,7 +1581,7 @@ describe('D214 addendum 9: one session count and one trained day on the Progress
     });
     const { tree, errors } = await mountAnalytics({});
     expect(errors).toEqual([]);
-    expect(flattenText(tree)).toContain('10 sessions to go');
+    expect(flattenText(tree)).toContain('10 workouts to go');
   });
 
   // 0.26 (a recent session reads "Tue 16 Sep · 45 min") and 6.13 (the seven cells
@@ -1700,7 +1701,7 @@ describe('D231: the Recaps row carries the monthly recap invitation (no banner)'
     expect(findByLabel(tree, 'Open your monthly recap, about 45 seconds')).toHaveLength(0);
     expect(findByLabel(tree, 'Dismiss')).toHaveLength(0);
     expect(flattenText(tree)).not.toContain('workouts to go');
-    expect(flattenText(tree)).not.toContain('sessions to go');
+    expect(flattenText(tree)).not.toContain('workouts to go');
   });
 
   test('a first-month user is invited to the month so far, the same wording the deck carries', async () => {
@@ -1745,12 +1746,12 @@ describe('D231: the Recaps row carries the monthly recap invitation (no banner)'
     expect(flattenText(tree)).not.toContain('recap is ready');
   });
 
-  test('before recaps unlock the row keeps its "N sessions to go" lock, in the window too', async () => {
+  test('before recaps unlock the row keeps its "N workouts to go" lock, in the window too', async () => {
     clockAt(2026, 9, 3);
     useAppStore.setState(PRO_USER);
     fixture(sessions(4, new Date(2026, 7, 1, 9).getTime()));
     const { tree } = await mountAnalytics({});
-    expect(findByLabel(tree, 'Recaps. 6 sessions to go')).toHaveLength(1);
+    expect(findByLabel(tree, 'Recaps. 6 workouts to go')).toHaveLength(1);
     expect(flattenText(tree)).not.toContain('recap is ready');
   });
 });

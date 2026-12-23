@@ -71,20 +71,20 @@ export function recapDoorRows({ sessionsRead, sessionCount, earliestWorkoutAt, i
   const recapToGo = Math.max(0, RECAP_GATE - sessionCount);
   const recap = {
     unlocked: recapUnlocked,
-    sub: invite ?? (recapUnlocked || !sessionsRead ? null : `${recapToGo} session${recapToGo === 1 ? '' : 's'} to go`),
+    sub: invite ?? (recapUnlocked || !sessionsRead ? null : `${recapToGo} workout${recapToGo === 1 ? '' : 's'} to go`),
     lockedMessage: sessionsRead
-      ? `Your first monthly recap is ready after ${RECAP_GATE} logged sessions. ${recapToGo} to go.`
-      : `Your first monthly recap is ready after ${RECAP_GATE} logged sessions.`,
+      ? `Your first monthly recap is ready after ${RECAP_GATE} logged workouts. ${recapToGo} to go.`
+      : `Your first monthly recap is ready after ${RECAP_GATE} logged workouts.`,
   };
 
   const yearUnlocked = !!earliestWorkoutAt && (now - earliestWorkoutAt) >= YEAR_MS;
   let ySub = null;
-  let yMessage = 'Year of lifts opens once your first session is a year old.';
+  let yMessage = 'Year of lifts opens once your first workout is a year old.';
   if (!yearUnlocked && sessionsRead) {
     if (earliestWorkoutAt) {
       const opens = formatDate(new Date(earliestWorkoutAt + YEAR_MS), 'short-year');
       ySub = `Opens on ${opens}`;
-      yMessage = `Year of lifts opens on ${opens}, a year after your first session.`;
+      yMessage = `Year of lifts opens on ${opens}, a year after your first workout.`;
     } else {
       ySub = 'Opens after a year of training';
     }

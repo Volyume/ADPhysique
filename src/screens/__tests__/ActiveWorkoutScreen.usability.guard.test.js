@@ -454,7 +454,8 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     // name for the same "Recovery week" banner it expands into.
     expect(ACTIVE_WORKOUT).not.toContain('noteCount');
     expect(ACTIVE_WORKOUT).not.toMatch(/note\{.*!== 1 \? 's' : ''\}/);
-    expect(ACTIVE_WORKOUT).toContain("label: 'Starter session'");
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(ACTIVE_WORKOUT).toContain("label: 'Starter workout'");
     expect(ACTIVE_WORKOUT).toContain("label: 'Superset'");
     expect(ACTIVE_WORKOUT).toContain("label: 'Coach note'");
     expect(ACTIVE_WORKOUT).toContain("label: 'Recovery'");

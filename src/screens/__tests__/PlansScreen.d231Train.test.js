@@ -1163,7 +1163,8 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     expect(text).toContain('Sharp');
     expect(text).toContain('Average');
     expect(text).toContain('Below par');
-    expect(text).toContain('Do not ask before each session');
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(text).toContain('Do not ask before each workout');
     expect(mockStartWorkout).not.toHaveBeenCalled();
     // Re-pinned 2026-12-20: usability round one (A6): Skip became "Start without answering".
     await pressAsync(tree, 'Start without answering');

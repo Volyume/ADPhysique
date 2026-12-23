@@ -247,7 +247,8 @@ describe('WorkoutSummaryScreen readOnly + allowRating (D200-2/P3(a))', () => {
 
     expect(navigation.goBack).not.toHaveBeenCalled();
     expect(mockToastShow).toHaveBeenCalledWith(
-      'Could not save your session yet. Try Close again.',
+      // lead ruling 2026-12-23: the screens say "workout".
+      'Could not save your workout yet. Try Close again.',
       { variant: 'error' },
     );
     expect(tree.root.findByProps({ accessibilityLabel: 'Done' })).toBeTruthy();

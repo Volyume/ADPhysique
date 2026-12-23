@@ -57,8 +57,9 @@ test('the standing opt-out is still the last control', () => {
   const { tree } = mount();
   const labels = tree.root.findAll((n) => n.props && typeof n.props.accessibilityLabel === 'string' && typeof n.props.onPress === 'function').map((n) => n.props.accessibilityLabel);
   const uniq = labels.filter((l, i) => labels.indexOf(l) === i);
-  expect(uniq[uniq.length - 1]).toBe('Do not ask before each session');
-  expect(uniq.indexOf('Start without answering')).toBeLessThan(uniq.indexOf('Do not ask before each session'));
+  // lead ruling 2026-12-23: the screens say "workout".
+  expect(uniq[uniq.length - 1]).toBe('Do not ask before each workout');
+  expect(uniq.indexOf('Start without answering')).toBeLessThan(uniq.indexOf('Do not ask before each workout'));
 });
 
 // Founder, 2026-12-23: 'It seems duplicated and a waste of questions.' One question on show; the detail is opened.

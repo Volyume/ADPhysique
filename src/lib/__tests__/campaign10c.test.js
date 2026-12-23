@@ -114,7 +114,8 @@ describe('readiness copy explains the consequence and its direction', () => {
   const home = read('components/SessionIntentSheet.js');
 
   test('it says poor recovery can ease the session', () => {
-    expect(home).toMatch(/poor sleep or heavy soreness can ease today's session/);
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(home).toMatch(/poor sleep or heavy soreness can ease today's workout/);
   });
 
   test('it states explicitly that good answers never add work', () => {

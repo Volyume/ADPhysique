@@ -47,12 +47,18 @@ export default function SavedMealEditSheet({
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const [name, setName] = useState(seed?.name ?? '');
-  useEffect(() => { setName(seed?.name ?? ''); }, [seed]);
+  // Lead ruling 2026-12-23: no "needs a food" message until a save has been tried with none.
+  const [triedSave, setTriedSave] = useState(false);
+  useEffect(() => { setName(seed?.name ?? ''); setTriedSave(false); }, [seed]);
   const { drafts, setGrams, remove, undoRemove, lastRemoved } = useDraftList(seed?.drafts);
   const totals = useMemo(() => draftTotals(drafts), [drafts]);
   const nameOf = (d) => names?.get?.(d.foodRef)?.name ?? d.name;
   const trimmed = name.trim();
-  const canSave = trimmed.length > 0 && drafts.length > 0;
+  const canSave = trimmed.length > 0;
+  const save = () => {
+    if (drafts.length === 0) { setTriedSave(true); return; }
+    onSave?.({ name: trimmed, items: drafts.map((d) => draftToItem(d, nameOf(d))) });
+  };
 
   return (
     <BottomSheet
@@ -85,9 +91,11 @@ export default function SavedMealEditSheet({
           />
         ))}
         <RemovedNotice name={lastRemoved ? nameOf(lastRemoved) : null} onUndo={undoRemove} />
-        {drafts.length === 0 ? (
-          <Text style={[styles.note, live.note]}>This meal needs at least one food. Add one or put one back.</Text>
-        ) : (
+        {drafts.length === 0 ? (triedSave ? (
+          <Text style={[styles.note, live.note]} accessibilityLiveRegion="polite">
+            {lastRemoved ? 'This meal needs at least one food. Add one or put one back.' : 'This meal needs at least one food. Add one to save it.'}
+          </Text>
+        ) : null) : (
           <Text style={[styles.total, live.total]}>
             {`Total: ${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}, ${totals.protein} g protein, ${totals.carbs} g carbs, ${totals.fat} g fat.`}
           </Text>
@@ -103,11 +111,10 @@ export default function SavedMealEditSheet({
       <View style={styles.actions}>
         <Button title="Cancel" variant="secondary" onPress={onClose} fullWidth={false} disabled={saving} />
         <Button
-          title="Save changes"
-          onPress={() => onSave?.({ name: trimmed, items: drafts.map((d) => draftToItem(d, nameOf(d))) })}
+          title={seed?.mealId ? 'Save changes' : 'Save meal'}
+          onPress={save}
           disabled={!canSave}
-          disabledReason={saving || canSave ? undefined
-            : !trimmed ? 'Add a name to save' : 'Add a food to save'}
+          disabledReason={saving || canSave ? undefined : 'Add a name to save'}
           loading={saving}
           fullWidth={false}
         />

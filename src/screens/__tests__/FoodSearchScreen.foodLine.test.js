@@ -338,6 +338,8 @@ describe('the one button', () => {
     expect(typeof mockRowProps.Egg?.onAdd).toBe('function');
     await act(async () => { mockRowProps.Egg.onAdd(); });
     await flush();
+    // lead ruling 2026-12-23: one food is "Log 1 food", never "Log 1 foods".
+    expect(tree.root.findAll((n) => /^Log 1 food to /.test(n.props?.accessibilityLabel ?? '')).length).toBeGreaterThan(0);
     await openReview(tree);
     await press(tree, 'Add 2 foods to Meal 1');
     expect(mockLogFoodEntries).toHaveBeenCalledTimes(1);

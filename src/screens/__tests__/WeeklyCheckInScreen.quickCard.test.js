@@ -361,7 +361,8 @@ describe('F-078: one plain footnote naming its coverage', () => {
   test('sessions only: "Based on 3 of 3 planned sessions."', async () => {
     const text = textOf(await mount());
     expect(text).toContain('Based on 3 of 3 planned sessions.');
-    expect(text).not.toMatch(/From your logged sessions|from your diary:/);
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(text).not.toMatch(/From your logged workouts|from your diary:/);
   });
 
   // RE-PINNED (LOC-978, K2): the approved check-in's eating hint keeps the diary's figure, "Your diary has 1 of the

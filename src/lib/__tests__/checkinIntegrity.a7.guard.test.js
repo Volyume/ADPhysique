@@ -116,6 +116,7 @@ describe('04 §4: pre-filled answers name their source log', () => {
   // below, which is what this section actually pins now.
   test('the calorie and training notes it mirrors are still present', () => {
     expect(CHECKIN).toMatch(/From your diary:/);
-    expect(CHECKIN).toMatch(/From your logged sessions:/);
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(CHECKIN).toMatch(/From your logged workouts:/);
   });
 });

@@ -585,7 +585,10 @@ describe('MyMealsScreen: Edit this meal (D230 R12)', () => {
     expect(byTitle(tree, 'Save changes').props.disabled).toBe(false);
     await press(byLabel(tree, 'Take Chicken breast out'));
     await press(byLabel(tree, 'Take White rice out'));
-    expect(byTitle(tree, 'Save changes').props.disabled).toBe(true);
+    // lead ruling 2026-12-23: no message until a save is tried with no food; the press says why and writes nothing.
+    expect(flattenText(tree.toJSON())).not.toContain('needs at least one food');
+    await press(byTitle(tree, 'Save changes'));
+    expect(flattenText(tree.toJSON())).toContain('Add one or put one back.');
     await press(byTitle(tree, 'Cancel'));
     expect(updateSavedMeal).not.toHaveBeenCalled();
   });
@@ -641,6 +644,18 @@ describe('B16: the empty saved-meals state offers to create one', () => {
   });
 
   // RE-PINNED (lead review 2026-12-19): the empty state has no second action; the close cross goes back.
+  // lead ruling 2026-12-23: a new meal says "Save meal", and shows no error before a save is tried.
+  test('a new meal says "Save meal" and asks for a food only once a save is tried', async () => {
+    const { tree } = await mountEmptyState();
+    await act(async () => { emptyStateNode(tree).props.onAction(); });
+    await act(async () => { tree.root.findAll((n) => n.props?.accessibilityLabel === 'Meal name' && typeof n.props?.onChangeText === 'function')[0].props.onChangeText('Lunch'); });
+    expect(byTitle(tree, 'Save changes')).toBeUndefined();
+    expect(flattenText(tree.toJSON())).not.toContain('needs at least one food');
+    await press(byTitle(tree, 'Save meal'));
+    expect(flattenText(tree.toJSON())).toContain('This meal needs at least one food. Add one to save it.');
+    expect(updateSavedMeal).not.toHaveBeenCalled();
+  });
+
   test('there is no second action on the empty state', async () => {
     const { tree } = await mountEmptyState();
     expect(emptyStateNode(tree).props.onSecondary).toBeUndefined();

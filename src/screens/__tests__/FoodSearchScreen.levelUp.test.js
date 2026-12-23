@@ -388,7 +388,8 @@ describe('R6: the plate closes with one undo toast that removes every row it wro
       await act(async () => { mockRowProps[f.name].onAdd(); });
     }
     const n = foods.length;
-    const logBtn = mounted.tree.root.findAll((node) => node.props?.accessibilityLabel === `Log ${n} foods to Brekkie`
+    // lead ruling 2026-12-23: the plural is correct for one food.
+    const logBtn = mounted.tree.root.findAll((node) => node.props?.accessibilityLabel === `Log ${n} ${n === 1 ? 'food' : 'foods'} to Brekkie`
       && typeof node.props.onPress === 'function')[0];
     await act(async () => { await logBtn.props.onPress(); });
     return mounted;

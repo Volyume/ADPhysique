@@ -138,7 +138,8 @@ describe('CHAIN A + B: TRAIN, now a detail surface rather than the only one', ()
   test('THE BANNER NO LONGER CALLS BOTH STATES A RECOVERY WEEK', () => {
     // The defect: one title for two meanings, so a week-three athlete easing
     // off was told the hard part of their block had finished.
-    expect(train).toMatch(/\? 'Recovery-adjusted session'\s*\n\s*: 'Recovery week'/);
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(train).toMatch(/\? 'Recovery-adjusted workout'\s*\n\s*: 'Recovery week'/);
     expect(trainRecoveryDetail(ADAPTIVE, [])).toMatch(/^Recovery-adjusted session\./);
     expect(trainRecoveryDetail(ADAPTIVE, [])).not.toMatch(/recovery week/i);
   });

@@ -107,9 +107,10 @@ describe('lane workout emitters', () => {
     expect(bodyOf(src, 'async function discardWorkout', 2600)).toContain('trackWorkoutDiscarded()');
   });
 
-  test('the exit-reason row is offered only after a confirmed discard with work lost', () => {
-    const body = bodyOf(read(WORKOUT), 'async function discardWorkout', 2600);
-    expect(body).toMatch(/discardedSets > 0\) setTimeout\(\(\) => \{ offerWorkoutDiscardReason/);
+  // lead ruling 2026-12-23: no question after a discard.
+  test('a discard never opens the exit-reason row', () => {
+    expect(read(WORKOUT)).not.toContain('offerWorkoutDiscardReason');
+    expect(bodyOf(read(WORKOUT), 'async function discardWorkout', 2600)).not.toContain('appAlert');
   });
 });
 

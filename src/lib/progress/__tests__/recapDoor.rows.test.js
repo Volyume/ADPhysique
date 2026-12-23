@@ -15,20 +15,21 @@ const rows = (o = {}) => recapDoorRows({
 });
 
 describe('Recaps door', () => {
-  test('locked: reads "N sessions to go", singular at one', () => {
-    expect(rows({ sessionCount: 4 }).recap.sub).toBe('6 sessions to go');
-    expect(rows({ sessionCount: RECAP_GATE - 1 }).recap.sub).toBe('1 session to go');
-    expect(rows({ sessionCount: 0 }).recap.sub).toBe('10 sessions to go');
+  // lead ruling 2026-12-23: the screens say "workout".
+  test('locked: reads "N workouts to go", singular at one', () => {
+    expect(rows({ sessionCount: 4 }).recap.sub).toBe('6 workouts to go');
+    expect(rows({ sessionCount: RECAP_GATE - 1 }).recap.sub).toBe('1 workout to go');
+    expect(rows({ sessionCount: 0 }).recap.sub).toBe('10 workouts to go');
     expect(rows({ sessionCount: 4 }).recap.unlocked).toBe(false);
   });
   test('locked: a tap explains in one sentence naming the count', () => {
-    expect(rows({ sessionCount: 4 }).recap.lockedMessage).toBe('Your first monthly recap is ready after 10 logged sessions. 6 to go.');
+    expect(rows({ sessionCount: 4 }).recap.lockedMessage).toBe('Your first monthly recap is ready after 10 logged workouts. 6 to go.');
   });
   test('unread (loading or failed): no count claimed, the message says only when recaps open', () => {
     const r = rows({ sessionsRead: false, sessionCount: 0 }).recap;
     expect(r.sub).toBeNull();
     expect(r.unlocked).toBe(false);
-    expect(r.lockedMessage).toBe('Your first monthly recap is ready after 10 logged sessions.');
+    expect(r.lockedMessage).toBe('Your first monthly recap is ready after 10 logged workouts.');
   });
   test('unlocked: no gate text; the invitation is the sub line when there is one', () => {
     expect(rows({ sessionCount: 10 }).recap).toEqual(expect.objectContaining({ unlocked: true, sub: null }));
@@ -45,7 +46,7 @@ describe('Year of lifts door', () => {
     const y = rows().year;
     expect(y.unlocked).toBe(false);
     expect(y.sub).toBe('Opens on 3 Mar 2027');
-    expect(y.lockedMessage).toBe('Year of lifts opens on 3 Mar 2027, a year after your first session.');
+    expect(y.lockedMessage).toBe('Year of lifts opens on 3 Mar 2027, a year after your first workout.');
   });
   test('the date is computed from earliestWorkoutAt + YEAR_MS', () => {
     const at = new Date(2026, 5, 20, 9).getTime();
@@ -60,9 +61,9 @@ describe('Year of lifts door', () => {
   test('a failed or unfinished read claims no date', () => {
     const y = rows({ sessionsRead: false, earliestWorkoutAt: null }).year;
     expect(y.sub).toBeNull();
-    expect(y.lockedMessage).toBe('Year of lifts opens once your first session is a year old.');
+    expect(y.lockedMessage).toBe('Year of lifts opens once your first workout is a year old.');
   });
-  test('unlocked once the first session is a year old: no sub line, no lock message', () => {
+  test('unlocked once the first workout is a year old: no sub line, no lock message', () => {
     const y = rows({ earliestWorkoutAt: NOW - YEAR_MS - 1 }).year;
     expect(y.unlocked).toBe(true);
     expect(y.sub).toBeNull();
