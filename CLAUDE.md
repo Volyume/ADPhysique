@@ -187,7 +187,8 @@ continually when needed. Leaving things on the branch thinking it's fine is
 what causes issues down the line."
 
 So: write code on a feature branch, but once a change is green
-(`npm run lint && npm test`) and lead-reviewed, merge it to main and push in
+(lint, typecheck and the tests for what it touches; see "After every change")
+and lead-reviewed, merge it to main and push in
 the SAME working session. Do not accumulate landed-but-unmerged work, and never
 end a turn with a finished fix sitting on a branch. No separate permission is
 needed per merge; this order IS the permission.
@@ -386,8 +387,15 @@ or reformatting; match existing patterns even if you'd do it differently; one
 verifiable step at a time. Unrelated bugs/dead code: mention, don't fix.
 Irreversible feeling: stop and ask.
 
-**After every change:** run `npm run lint && npm test` and report the exact
-output. Never claim done without it. Before commit/merge: list files changed.
+**After every change:** run `npm run lint`, `npm run typecheck` and the tests for
+what the change touches (`npx cross-env TZ=Europe/London NODE_ENV=test jest --ci
+--findRelatedTests <changed source files> <tests you wrote or edited>`, a minute or
+two) and report the exact output. The FULL suite (`npm test`, about 19 minutes and
+heavy on the machine) runs ONCE at the end of a job, not before every change or
+landing. (Founder, 2026-12-23, verbatim: "Why are you running a full test run every
+time? That makes absolutely no sense". A change to the store, the sync layer or
+another file nearly everything imports is the exception worth a wider run: say so
+when you choose one.) Never claim done without it. Before commit/merge: list files changed.
 
 **Audits and research** write to `docs/` — audit reports in `docs/audit/*.md`
 or a dated `docs/<topic>-audit-YYYY-MM-DD/` folder (existing convention).
@@ -510,8 +518,9 @@ campaign operating model as standing law; it is not campaign-scoped.
    PRICE changes remain founder-gated. Every ruling is recorded with
    rationale in the decisions register
    (`docs/ux-world-class-audit-2026-07-09/DECISIONS-2026-07-09.md`).
-5. **Landing discipline.** At every landing: `npm run lint && npm test`
-   over the settled tree with exact output reported; small per-feature
+5. **Landing discipline.** At every landing: lint, typecheck and the
+   related tests (see "After every change"; the full suite once, at the end
+   of the job) over the settled tree with exact output reported; small per-feature
    commits (no attribution of any kind); the handover stage log AND
    `docs/TASKBOARD.md` updated; then push — so a guardrail stop, token
    death or chat loss never loses progress. Before an agent runs, its
