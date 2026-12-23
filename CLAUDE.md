@@ -391,8 +391,11 @@ Irreversible feeling: stop and ask.
 what the change touches (`npx cross-env TZ=Europe/London NODE_ENV=test jest --ci
 --findRelatedTests <changed source files> <tests you wrote or edited>`, a minute or
 two) and report the exact output. The FULL suite (`npm test`, about 19 minutes and
-heavy on the machine) runs ONCE at the end of a job, not before every change or
-landing. (Founder, 2026-12-23, verbatim: "Why are you running a full test run every
+heavy on the machine) is NOT run locally before every change or landing: GitHub's
+"Main CI (tests + lint + Expo Doctor)" runs it on every push to main. After a push,
+read its result (`gh run list --branch main --limit 4`) and fix forward if it is
+red. Run the full suite locally only when that job cannot be read, once, at the end
+of a job. (Founder, 2026-12-23, verbatim: "Why are you running a full test run every
 time? That makes absolutely no sense". A change to the store, the sync layer or
 another file nearly everything imports is the exception worth a wider run: say so
 when you choose one.) Never claim done without it. Before commit/merge: list files changed.
