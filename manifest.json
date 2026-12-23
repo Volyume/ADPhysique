@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 379,
+ "count": 394,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -45,6 +45,24 @@
    "seconds": 19.43,
    "review": null
   },
+  "adductor-rock-back-kneeling": {
+   "kind": "video",
+   "dark": "v2/adductor-rock-back-kneeling-dark.mp4",
+   "light": "v2/adductor-rock-back-kneeling-light.mp4",
+   "audio": "v2/adductor-rock-back-kneeling.m4a",
+   "cues": "v2/adductor-rock-back-kneeling.json",
+   "seconds": 21.67,
+   "review": null
+  },
+  "adductor-squeeze-ball": {
+   "kind": "video",
+   "dark": "v2/adductor-squeeze-ball-dark.mp4",
+   "light": "v2/adductor-squeeze-ball-light.mp4",
+   "audio": "v2/adductor-squeeze-ball.m4a",
+   "cues": "v2/adductor-squeeze-ball.json",
+   "seconds": 18.87,
+   "review": null
+  },
   "alternating-kettlebell-snatch": {
    "kind": "video",
    "dark": "v2/alternating-kettlebell-snatch-dark.mp4",
@@ -52,6 +70,15 @@
    "audio": "v2/alternating-kettlebell-snatch.m4a",
    "cues": "v2/alternating-kettlebell-snatch.json",
    "seconds": 21.1,
+   "review": null
+  },
+  "arch-hold-superman": {
+   "kind": "video",
+   "dark": "v2/arch-hold-superman-dark.mp4",
+   "light": "v2/arch-hold-superman-light.mp4",
+   "audio": "v2/arch-hold-superman.m4a",
+   "cues": "v2/arch-hold-superman.json",
+   "seconds": 21.77,
    "review": null
   },
   "arnold-press": {
@@ -72,6 +99,15 @@
    "seconds": 22.87,
    "review": null
   },
+  "assisted-pistol-squat-chair-assisted": {
+   "kind": "video",
+   "dark": "v2/assisted-pistol-squat-chair-assisted-dark.mp4",
+   "light": "v2/assisted-pistol-squat-chair-assisted-light.mp4",
+   "audio": "v2/assisted-pistol-squat-chair-assisted.m4a",
+   "cues": "v2/assisted-pistol-squat-chair-assisted.json",
+   "seconds": 21.27,
+   "review": null
+  },
   "assisted-pull-up": {
    "kind": "video",
    "dark": "v2/assisted-pull-up-dark.mp4",
@@ -79,6 +115,15 @@
    "audio": "v2/assisted-pull-up.m4a",
    "cues": "v2/assisted-pull-up.json",
    "seconds": 22.73,
+   "review": null
+  },
+  "axle-deadlift": {
+   "kind": "video",
+   "dark": "v2/axle-deadlift-dark.mp4",
+   "light": "v2/axle-deadlift-light.mp4",
+   "audio": "v2/axle-deadlift.m4a",
+   "cues": "v2/axle-deadlift.json",
+   "seconds": 19.33,
    "review": null
   },
   "b-stance-hip-thrust": {
@@ -106,6 +151,24 @@
    "audio": "v2/back-extension-weighted.m4a",
    "cues": "v2/back-extension-weighted.json",
    "seconds": 22.0,
+   "review": null
+  },
+  "band-ankle-dorsiflexion": {
+   "kind": "video",
+   "dark": "v2/band-ankle-dorsiflexion-dark.mp4",
+   "light": "v2/band-ankle-dorsiflexion-light.mp4",
+   "audio": "v2/band-ankle-dorsiflexion.m4a",
+   "cues": "v2/band-ankle-dorsiflexion.json",
+   "seconds": 18.43,
+   "review": null
+  },
+  "band-assisted-ab-wheel-rollout": {
+   "kind": "video",
+   "dark": "v2/band-assisted-ab-wheel-rollout-dark.mp4",
+   "light": "v2/band-assisted-ab-wheel-rollout-light.mp4",
+   "audio": "v2/band-assisted-ab-wheel-rollout.m4a",
+   "cues": "v2/band-assisted-ab-wheel-rollout.json",
+   "seconds": 20.43,
    "review": null
   },
   "band-assisted-dip": {
@@ -142,6 +205,24 @@
    "audio": "v2/band-clamshell.m4a",
    "cues": "v2/band-clamshell.json",
    "seconds": 20.9,
+   "review": null
+  },
+  "band-concentration-curl": {
+   "kind": "video",
+   "dark": "v2/band-concentration-curl-dark.mp4",
+   "light": "v2/band-concentration-curl-light.mp4",
+   "audio": "v2/band-concentration-curl.m4a",
+   "cues": "v2/band-concentration-curl.json",
+   "seconds": 19.93,
+   "review": null
+  },
+  "band-fire-hydrant-kneeling": {
+   "kind": "video",
+   "dark": "v2/band-fire-hydrant-kneeling-dark.mp4",
+   "light": "v2/band-fire-hydrant-kneeling-light.mp4",
+   "audio": "v2/band-fire-hydrant-kneeling.m4a",
+   "cues": "v2/band-fire-hydrant-kneeling.json",
+   "seconds": 19.83,
    "review": null
   },
   "band-front-raise": {
@@ -2484,6 +2565,15 @@
    "seconds": 20.63,
    "review": null
   },
+  "machine-chest-fly-single-arm": {
+   "kind": "video",
+   "dark": "v2/machine-chest-fly-single-arm-dark.mp4",
+   "light": "v2/machine-chest-fly-single-arm-light.mp4",
+   "audio": "v2/machine-chest-fly-single-arm.m4a",
+   "cues": "v2/machine-chest-fly-single-arm.json",
+   "seconds": 21.53,
+   "review": null
+  },
   "machine-chest-press": {
    "kind": "video",
    "dark": "v2/machine-chest-press-dark.mp4",
@@ -2547,6 +2637,15 @@
    "seconds": 21.97,
    "review": null
   },
+  "machine-row-hammer-strength": {
+   "kind": "video",
+   "dark": "v2/machine-row-hammer-strength-dark.mp4",
+   "light": "v2/machine-row-hammer-strength-light.mp4",
+   "audio": "v2/machine-row-hammer-strength.m4a",
+   "cues": "v2/machine-row-hammer-strength.json",
+   "seconds": 22.03,
+   "review": null
+  },
   "machine-shoulder-press": {
    "kind": "video",
    "dark": "v2/machine-shoulder-press-dark.mp4",
@@ -2554,6 +2653,15 @@
    "audio": "v2/machine-shoulder-press.m4a",
    "cues": "v2/machine-shoulder-press.json",
    "seconds": 20.53,
+   "review": null
+  },
+  "machine-shoulder-press-front-delt-focus": {
+   "kind": "video",
+   "dark": "v2/machine-shoulder-press-front-delt-focus-dark.mp4",
+   "light": "v2/machine-shoulder-press-front-delt-focus-light.mp4",
+   "audio": "v2/machine-shoulder-press-front-delt-focus.m4a",
+   "cues": "v2/machine-shoulder-press-front-delt-focus.json",
+   "seconds": 19.53,
    "review": null
   },
   "machine-shrug": {
@@ -2572,6 +2680,15 @@
    "audio": "v2/machine-tricep-extension.m4a",
    "cues": "v2/machine-tricep-extension.json",
    "seconds": 22.5,
+   "review": null
+  },
+  "marching-glute-bridge-alternating": {
+   "kind": "video",
+   "dark": "v2/marching-glute-bridge-alternating-dark.mp4",
+   "light": "v2/marching-glute-bridge-alternating-light.mp4",
+   "audio": "v2/marching-glute-bridge-alternating.m4a",
+   "cues": "v2/marching-glute-bridge-alternating.json",
+   "seconds": 21.9,
    "review": null
   },
   "neck-curl": {
@@ -2601,6 +2718,15 @@
    "seconds": 19.97,
    "review": null
   },
+  "neutral-grip-pull-up": {
+   "kind": "video",
+   "dark": "v2/neutral-grip-pull-up-dark.mp4",
+   "light": "v2/neutral-grip-pull-up-light.mp4",
+   "audio": "v2/neutral-grip-pull-up.m4a",
+   "cues": "v2/neutral-grip-pull-up.json",
+   "seconds": 19.87,
+   "review": null
+  },
   "nordic-curl": {
    "kind": "video",
    "dark": "v2/nordic-curl-dark.mp4",
@@ -2608,6 +2734,15 @@
    "audio": "v2/nordic-curl.m4a",
    "cues": "v2/nordic-curl.json",
    "seconds": 23.73,
+   "review": null
+  },
+  "overhead-cable-rope-extension": {
+   "kind": "video",
+   "dark": "v2/overhead-cable-rope-extension-dark.mp4",
+   "light": "v2/overhead-cable-rope-extension-light.mp4",
+   "audio": "v2/overhead-cable-rope-extension.m4a",
+   "cues": "v2/overhead-cable-rope-extension.json",
+   "seconds": 20.53,
    "review": null
   },
   "pallof-press": {
