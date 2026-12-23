@@ -255,7 +255,10 @@ describe('under 18 there is no Community step', () => {
 
   test('every header carries the skip so the visible count is right on every step', () => {
     const headers = SRC.match(/<ProOnboardingHeader\b/g) || [];
-    const withSkip = SRC.match(/<ProOnboardingHeader\s*\n\s*step=\{step\} skipGym=\{skipGymStep\}/g) || [];
+    // 23 Dec 2026: the header's count reads headerSkipGym (skipGymStep once an age has been typed), so the count no
+    // longer starts at 6 and grows to 7 for an adult. Under 18 it is skipGymStep itself, so the skip still shows.
+    const withSkip = SRC.match(/<ProOnboardingHeader\s*\n\s*step=\{step\} skipGym=\{headerSkipGym\}/g) || [];
+    expect(SRC).toMatch(/const headerSkipGym = skipGymStep && Number\.isFinite\(parseInt\(age, 10\)\);/);
     expect(headers.length).toBeGreaterThan(7);
     expect(withSkip.length).toBe(headers.length); // every call site, the definition is not a tag
   });
