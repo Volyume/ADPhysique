@@ -928,7 +928,7 @@ function MainTabs() {
       // (opened from Today's people icon or Coach's row) must return to the tab
       // the person came from, not jump to the first tab. The D231 shell keeps the
       // navigator's default. Lead ruling 2026-12-23: the history is trimmed
-      // (screenListeners, shellTabs.trimTabHistory) so Back on a bar tab goes to
+      // (the tab listeners below, shellTabs.trimTabHistory) so Back on a bar tab goes to
       // Today and Back on Today leaves the app.
       backBehavior={REDESIGN_ENABLED ? 'history' : 'firstRoute'}
       // F6b (audit PR-2/UI-7): tabs are default-LAZY, each non-initial tab
