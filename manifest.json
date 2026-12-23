@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 593,
+ "count": 609,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -4635,6 +4635,15 @@
    "seconds": 18.87,
    "review": null
   },
+  "single-arm-high-pulley-seated-cable-row": {
+   "kind": "video",
+   "dark": "v2/single-arm-high-pulley-seated-cable-row-dark.mp4",
+   "light": "v2/single-arm-high-pulley-seated-cable-row-light.mp4",
+   "audio": "v2/single-arm-high-pulley-seated-cable-row.m4a",
+   "cues": "v2/single-arm-high-pulley-seated-cable-row.json",
+   "seconds": 20.2,
+   "review": null
+  },
   "single-arm-lat-pulldown": {
    "kind": "video",
    "dark": "v2/single-arm-lat-pulldown-dark.mp4",
@@ -4698,6 +4707,24 @@
    "seconds": 22.77,
    "review": "Copy describes the floor version, the same as Single-Leg Glute Bridge. If shoulders on a bench is meant, copy and loop both need changing."
   },
+  "single-leg-leg-extension": {
+   "kind": "video",
+   "dark": "v2/single-leg-leg-extension-dark.mp4",
+   "light": "v2/single-leg-leg-extension-light.mp4",
+   "audio": "v2/single-leg-leg-extension.m4a",
+   "cues": "v2/single-leg-leg-extension.json",
+   "seconds": 19.87,
+   "review": null
+  },
+  "single-leg-lying-leg-curl": {
+   "kind": "video",
+   "dark": "v2/single-leg-lying-leg-curl-dark.mp4",
+   "light": "v2/single-leg-lying-leg-curl-light.mp4",
+   "audio": "v2/single-leg-lying-leg-curl.m4a",
+   "cues": "v2/single-leg-lying-leg-curl.json",
+   "seconds": 20.2,
+   "review": null
+  },
   "single-leg-press": {
    "kind": "video",
    "dark": "v2/single-leg-press-dark.mp4",
@@ -4725,6 +4752,15 @@
    "seconds": 23.1,
    "review": null
   },
+  "single-leg-tibialis-raise": {
+   "kind": "video",
+   "dark": "v2/single-leg-tibialis-raise-dark.mp4",
+   "light": "v2/single-leg-tibialis-raise-light.mp4",
+   "audio": "v2/single-leg-tibialis-raise.m4a",
+   "cues": "v2/single-leg-tibialis-raise.json",
+   "seconds": 19.2,
+   "review": null
+  },
   "sissy-squat": {
    "kind": "video",
    "dark": "v2/sissy-squat-dark.mp4",
@@ -4750,6 +4786,24 @@
    "audio": "v2/sit-up.m4a",
    "cues": "v2/sit-up.json",
    "seconds": 20.77,
+   "review": null
+  },
+  "sled-reverse-drag": {
+   "kind": "video",
+   "dark": "v2/sled-reverse-drag-dark.mp4",
+   "light": "v2/sled-reverse-drag-light.mp4",
+   "audio": "v2/sled-reverse-drag.m4a",
+   "cues": "v2/sled-reverse-drag.json",
+   "seconds": 21.0,
+   "review": null
+  },
+  "sled-row": {
+   "kind": "video",
+   "dark": "v2/sled-row-dark.mp4",
+   "light": "v2/sled-row-light.mp4",
+   "audio": "v2/sled-row.m4a",
+   "cues": "v2/sled-row.json",
+   "seconds": 25.73,
    "review": null
   },
   "slider-leg-curl-bodyweight": {
@@ -4806,6 +4860,15 @@
    "seconds": 19.97,
    "review": null
   },
+  "smith-machine-overhead-press": {
+   "kind": "video",
+   "dark": "v2/smith-machine-overhead-press-dark.mp4",
+   "light": "v2/smith-machine-overhead-press-light.mp4",
+   "audio": "v2/smith-machine-overhead-press.m4a",
+   "cues": "v2/smith-machine-overhead-press.json",
+   "seconds": 22.23,
+   "review": null
+  },
   "smith-machine-romanian-deadlift": {
    "kind": "video",
    "dark": "v2/smith-machine-romanian-deadlift-dark.mp4",
@@ -4851,6 +4914,15 @@
    "seconds": 21.13,
    "review": null
   },
+  "snatch-grip-romanian-deadlift": {
+   "kind": "video",
+   "dark": "v2/snatch-grip-romanian-deadlift-dark.mp4",
+   "light": "v2/snatch-grip-romanian-deadlift-light.mp4",
+   "audio": "v2/snatch-grip-romanian-deadlift.m4a",
+   "cues": "v2/snatch-grip-romanian-deadlift.json",
+   "seconds": 21.83,
+   "review": null
+  },
   "spider-curl": {
    "kind": "video",
    "dark": "v2/spider-curl-dark.mp4",
@@ -4858,6 +4930,24 @@
    "audio": "v2/spider-curl.m4a",
    "cues": "v2/spider-curl.json",
    "seconds": 21.7,
+   "review": null
+  },
+  "spider-curl-dumbbell": {
+   "kind": "video",
+   "dark": "v2/spider-curl-dumbbell-dark.mp4",
+   "light": "v2/spider-curl-dumbbell-light.mp4",
+   "audio": "v2/spider-curl-dumbbell.m4a",
+   "cues": "v2/spider-curl-dumbbell.json",
+   "seconds": 21.97,
+   "review": null
+  },
+  "spiderman-push-up": {
+   "kind": "video",
+   "dark": "v2/spiderman-push-up-dark.mp4",
+   "light": "v2/spiderman-push-up-light.mp4",
+   "audio": "v2/spiderman-push-up.m4a",
+   "cues": "v2/spiderman-push-up.json",
+   "seconds": 20.47,
    "review": null
   },
   "split-squat": {
@@ -4869,6 +4959,15 @@
    "seconds": 22.43,
    "review": null
   },
+  "spoto-press": {
+   "kind": "video",
+   "dark": "v2/spoto-press-dark.mp4",
+   "light": "v2/spoto-press-light.mp4",
+   "audio": "v2/spoto-press.m4a",
+   "cues": "v2/spoto-press.json",
+   "seconds": 21.8,
+   "review": null
+  },
   "ssb-squat": {
    "kind": "video",
    "dark": "v2/ssb-squat-dark.mp4",
@@ -4876,6 +4975,33 @@
    "audio": "v2/ssb-squat.m4a",
    "cues": "v2/ssb-squat.json",
    "seconds": 19.8,
+   "review": null
+  },
+  "stability-ball-knee-tuck": {
+   "kind": "video",
+   "dark": "v2/stability-ball-knee-tuck-dark.mp4",
+   "light": "v2/stability-ball-knee-tuck-light.mp4",
+   "audio": "v2/stability-ball-knee-tuck.m4a",
+   "cues": "v2/stability-ball-knee-tuck.json",
+   "seconds": 19.9,
+   "review": null
+  },
+  "staggered-hands-push-up": {
+   "kind": "video",
+   "dark": "v2/staggered-hands-push-up-dark.mp4",
+   "light": "v2/staggered-hands-push-up-light.mp4",
+   "audio": "v2/staggered-hands-push-up.m4a",
+   "cues": "v2/staggered-hands-push-up.json",
+   "seconds": 20.37,
+   "review": null
+  },
+  "standing-barbell-overhead-tricep-extension": {
+   "kind": "video",
+   "dark": "v2/standing-barbell-overhead-tricep-extension-dark.mp4",
+   "light": "v2/standing-barbell-overhead-tricep-extension-light.mp4",
+   "audio": "v2/standing-barbell-overhead-tricep-extension.m4a",
+   "cues": "v2/standing-barbell-overhead-tricep-extension.json",
+   "seconds": 19.6,
    "review": null
   },
   "standing-cable-row-single-arm": {
@@ -4974,6 +5100,24 @@
    "light": "v2/sumo-deadlift-light.mp4",
    "audio": "v2/sumo-deadlift.m4a",
    "cues": "v2/sumo-deadlift.json",
+   "seconds": 19.8,
+   "review": null
+  },
+  "sumo-deadlift-glute-focus": {
+   "kind": "video",
+   "dark": "v2/sumo-deadlift-glute-focus-dark.mp4",
+   "light": "v2/sumo-deadlift-glute-focus-light.mp4",
+   "audio": "v2/sumo-deadlift-glute-focus.m4a",
+   "cues": "v2/sumo-deadlift-glute-focus.json",
+   "seconds": 21.97,
+   "review": null
+  },
+  "sumo-deadlift-wide-stance": {
+   "kind": "video",
+   "dark": "v2/sumo-deadlift-wide-stance-dark.mp4",
+   "light": "v2/sumo-deadlift-wide-stance-light.mp4",
+   "audio": "v2/sumo-deadlift-wide-stance.m4a",
+   "cues": "v2/sumo-deadlift-wide-stance.json",
    "seconds": 19.8,
    "review": null
   },
