@@ -37,6 +37,7 @@ test('the cue, the spoken answers and the start-without-answering button', () =>
 
 test('Start without answering is Skip: null intent and no readiness, even with chips tapped', () => {
   const { tree, onConfirm } = mount();
+  act(() => { byLabel(tree, 'Add soreness, sleep and energy. Optional.').props.onPress(); }); // founder, 2026-12-23: the detail is opened, not shown
   const chip = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Sleep last night: Good' && typeof n.props.onPress === 'function')[0];
   act(() => { chip.props.onPress(); });
   act(() => { byLabel(tree, 'Start without answering').props.onPress(); });
@@ -46,6 +47,7 @@ test('Start without answering is Skip: null intent and no readiness, even with c
 
 test('an answer still carries the readiness set above it', () => {
   const { tree, onConfirm } = mount();
+  act(() => { byLabel(tree, 'Add soreness, sleep and energy. Optional.').props.onPress(); }); // founder, 2026-12-23: the detail is opened, not shown
   act(() => { tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Sleep last night: Good' && typeof n.props.onPress === 'function')[0].props.onPress(); });
   act(() => { byLabel(tree, 'Sharp. Energised and ready. Starts the workout.').props.onPress(); });
   expect(onConfirm).toHaveBeenCalledWith('sharp', { soreness24hBefore: null, sleepQuality: 4, energyScore: null });
@@ -57,4 +59,15 @@ test('the standing opt-out is still the last control', () => {
   const uniq = labels.filter((l, i) => labels.indexOf(l) === i);
   expect(uniq[uniq.length - 1]).toBe('Do not ask before each session');
   expect(uniq.indexOf('Start without answering')).toBeLessThan(uniq.indexOf('Do not ask before each session'));
+});
+
+// Founder, 2026-12-23: 'It seems duplicated and a waste of questions.' One question on show; the detail is opened.
+test('the sheet opens with the three answers only; the readiness rows are behind one quiet line', () => {
+  const { tree } = mount();
+  const has = (label) => tree.root.findAll((n) => n.props && n.props.accessibilityLabel === label).length > 0;
+  expect(has('Sharp. Energised and ready. Starts the workout.')).toBe(true);
+  expect(has('Sleep last night: Good')).toBe(false);
+  act(() => { byLabel(tree, 'Add soreness, sleep and energy. Optional.').props.onPress(); });
+  expect(has('Sleep last night: Good')).toBe(true);
+  expect(has('Add soreness, sleep and energy. Optional.')).toBe(false);
 });

@@ -1142,7 +1142,8 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     await pressAsync(tree, 'Repeat Upper A');
     const text = flattenText(tree);
     expect(text).toContain('How are you feeling today?');
-    expect(text).toContain('Readiness (optional)');
+    // Founder, 2026-12-23: the optional rows are opened from one line, not shown at once.
+    expect(text).toContain('Add soreness, sleep and energy');
     expect(text).toContain('Sharp');
     expect(text).toContain('Average');
     expect(text).toContain('Below par');
@@ -1188,6 +1189,7 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
     await pressAsync(tree, 'Repeat Upper A');
+    await pressAsync(tree, 'Add soreness, sleep and energy. Optional.');
     await pressAsync(tree, 'Sleep last night: Poor');
     await pressAsync(tree, 'Sharp. Energised and ready. Starts the workout.');
     expect(createWorkout).toHaveBeenCalledWith('u1', 'r-upper', expect.objectContaining({

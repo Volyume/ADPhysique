@@ -1,4 +1,4 @@
-import { forwardRef, useState, useContext, useId } from 'react';
+import { forwardRef, useState, useContext, useId, useRef, useEffect } from 'react';
 import { View, StyleSheet, Keyboard, InputAccessoryView, Platform } from 'react-native';
 import Text from './Text';
 import TextInput from './TextInput';
@@ -8,6 +8,7 @@ import FieldError from './FieldError';
 import Press from './Press';
 import Type from './Type';
 import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import { keyboardTouched, keyboardReleased } from '../lib/keyboardIdle';
 import { InsideBottomSheetContext } from './BottomSheet';
 import { touchTarget } from '../styles/layout';
 import { roleText } from '../styles/designRole';
@@ -135,14 +136,27 @@ const TextField = forwardRef(function TextField({
   const accessoryID = 'volyume-textfield-done-' + useId().replace(/:/g, '');
   const numericAccessory = wantsAccessory ? { inputAccessoryViewID: accessoryID } : null;
 
+  // The 5 second idle close (lib/keyboardIdle). Outside a sheet the house TextInput runs it; the sheet's own input
+  // is the library's, so the same clock is run from here. A box of several lines is left alone.
+  const idleField = useRef({}).current;
+  const idleHere = insideSheet && !multiline;
+  useEffect(() => () => keyboardReleased(idleField), [idleField]);
+
   function handleFocus(event) {
     setFocused(true);
+    if (idleHere) keyboardTouched(idleField);
     if (onFocus) onFocus(event);
   }
 
   function handleBlur(event) {
     setFocused(false);
+    keyboardReleased(idleField);
     if (onBlur) onBlur(event);
+  }
+
+  function handleChangeText(text) {
+    if (idleHere) keyboardTouched(idleField);
+    if (onChangeText) onChangeText(text);
   }
 
   return (
@@ -186,7 +200,7 @@ const TextField = forwardRef(function TextField({
             inputStyle,
           ]}
           value={value}
-          onChangeText={onChangeText}
+          onChangeText={handleChangeText}
           accessibilityLabel={accessibilityLabel || label}
           placeholderTextColor={resolvedPlaceholderColor}
           editable={editable}

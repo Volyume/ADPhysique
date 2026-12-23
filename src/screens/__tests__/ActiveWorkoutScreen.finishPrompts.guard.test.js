@@ -5,7 +5,7 @@
  *   2. The set that finishes the LAST exercise while another was never started
  *      asks "Something left" (Go back / Finish anyway / Keep going), never
  *      twice for the same state; the ended-early confirm names the missed
- *      exercises and gains Go back; Finish anyway skips that confirm.
+ *      exercises (one way back, its cancel); Finish anyway skips that confirm.
  *   3. Remove set: a per-exercise target map (not a single number reset on
  *      every exercise change), floored at logged + 1.
  *   4. A logged set's type is changed from its sheet and written through
@@ -94,10 +94,13 @@ describe('finish prompts (items 1 and 2)', () => {
     expect(skip).not.toContain('appAlert(');
   });
 
-  test('the ended-early confirm names what was missed and offers Go back', () => {
+  test('the ended-early confirm names what was missed and offers one way back', () => {
     const conf = between('const missedAtFinish = missedExercises(snapshotExercises);', 'D218 (founder order 2026-10-03, audit F-7, F-19)');
     expect(conf).toContain('`You have not done ${missedNamesPhrase(missedAtFinish)} yet. `');
-    expect(conf).toContain("text: 'Go back'");
+    // RE-PINNED (owner review, 23 Dec 2026): 'Go back' beside 'Keep going' was
+    // the same choice twice; only the cancel (Keep going) stays.
+    expect(conf).not.toContain("'Go back'");
+    // ...and that one way back still goes to the first exercise not done (lead ruling 2026-12-23).
     expect(conf).toContain('handleJumpToExercise(missedAtFinish[0].index)');
     // Keep going and Finish for today are still there.
     expect(conf).toContain("style: 'cancel'");

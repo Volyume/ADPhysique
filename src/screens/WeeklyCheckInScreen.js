@@ -537,10 +537,16 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // B5: leaving a check-in part-way with answers entered asks first. The baseline is the form as it stood once it opened
   // (anything stored for this week already filled in), so only what the person changed since counts. This is a confirm
   // on leaving only: the submit, the answers and what the coach reads from them are untouched.
-  const answersSignature = JSON.stringify([
+  const signatureOf = (a) => JSON.stringify([
+    a.energyScore, a.stressScore, a.sleepHours, a.calsAdherence, a.sorenessScore, a.soreMuscles, a.jointPain, a.notes,
+    a.restrictionWeek, a.legsFlat, a.trainingPerformance, a.trainingPerfChosen, a.cycle,
+  ]);
+  const answersSignature = signatureOf({
     energyScore, stressScore, sleepHours, calsAdherence, sorenessScore, soreMuscles, jointPain, notes,
     restrictionWeek, legsFlat, trainingPerformance, trainingPerfChosen, cycle,
-  ]);
+  });
+  // The form as this visit opened it, restored draft included: only a change from it asks before leaving.
+  const openedSignatureRef = useRef(null);
   const answersBaselineRef = useRef(null);
   // F3-3 (N-021, 2026-12-20; D255): the answers survive a leave, a background or a closed app. They are held in
   // the store (keyed by this week's start, mirrored to the device's secure store), restored silently when the
@@ -552,9 +558,25 @@ export default function WeeklyCheckInScreen({ navigation }) {
   useEffect(() => {
     if (!loading && gateState === 'open' && answersBaselineRef.current === null) {
       answersBaselineRef.current = answersSignature;
+      openedSignatureRef.current = answersSignature;
       const restore = (draft) => {
         if (!draft || typeof draft !== 'object') return;
         restorePendingRef.current = true;
+        openedSignatureRef.current = signatureOf({
+          energyScore: draft.energyScore ?? null,
+          stressScore: draft.stressScore ?? null,
+          sleepHours: draft.sleepHours ?? '',
+          calsAdherence: draft.calsAdherence ?? null,
+          sorenessScore: draft.sorenessScore ?? null,
+          soreMuscles: Array.isArray(draft.soreMuscles) ? draft.soreMuscles : [],
+          jointPain: draft.jointPain ?? null,
+          notes: draft.notes ?? '',
+          restrictionWeek: draft.restrictionWeek ?? null,
+          legsFlat: draft.legsFlat ?? null,
+          trainingPerformance: draft.trainingPerformance ?? null,
+          trainingPerfChosen: !!draft.trainingPerfChosen,
+          cycle: draft.cycle ?? null,
+        });
         setEnergyScore(draft.energyScore ?? null);
         setStressScore(draft.stressScore ?? null);
         setSleepHours(draft.sleepHours ?? '');
@@ -583,7 +605,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, gateState]);
   const checkInDirty = !submitSuccess && !busy && gateState === 'open'
-    && answersBaselineRef.current !== null && answersSignature !== answersBaselineRef.current;
+    && openedSignatureRef.current !== null && answersSignature !== openedSignatureRef.current;
   useEffect(() => {
     if (submitSuccess || busy || gateState !== 'open' || answersBaselineRef.current === null) return;
     const store = useAppStore.getState?.();

@@ -79,3 +79,12 @@ describe('with no valid setting the default is the store\'s initial unit, stone'
     });
   });
 });
+
+describe('one spelling of a stone weight', () => {
+  test('the Today strip and check-in formatter reads exactly as the rest of the app', () => {
+    for (const kg of [80, 80.3, 82.5, 88.9]) {
+      expect(formatBodyWeightShort(kg, 'st')).toBe(formatBodyWeight(kg, 'st'));
+      expect(formatBodyWeightShort(kg, 'st')).toMatch(/^\d+ st( \d+(\.5)? lb)?$/);
+    }
+  });
+});

@@ -79,11 +79,12 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
   const t = useTheme();
   const userId = useAppStore(s => s.user?.id);
   const [readiness, setReadiness] = useState(NO_READINESS);
+  const [showDetail, setShowDetail] = useState(false);
 
   // Clear any readiness from a previously-cancelled prompt so each session
   // starts from blank chips and no remembered intent.
   useEffect(() => {
-    if (visible) setReadiness(NO_READINESS);
+    if (visible) { setReadiness(NO_READINESS); setShowDetail(false); }
   }, [visible]);
 
   const live = {
@@ -119,10 +120,16 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
       <Text style={[styles.intentSub, live.intentSub]}>
         Takes a second. When coaching is active, poor sleep or heavy soreness can ease today's session. Answering well never makes it harder than planned.
       </Text>
-      <Text style={[styles.readinessGroupLabel, live.readinessGroupLabel]}>
-        Readiness (optional)
-      </Text>
-      {READINESS_ROWS.map(row => (
+      {/* Founder, 2026-12-23: the sheet asked how you are twice, three rows of chips and then the three answers
+          ("It seems duplicated and a waste of questions"). One question is on show: the three answers. The
+          optional detail is one quiet line that opens the rows for the person who wants to give it; nothing the
+          coaching reads has changed, and unanswered rows were always allowed. */}
+      {showDetail ? (
+        <Text style={[styles.readinessGroupLabel, live.readinessGroupLabel]}>
+          Readiness (optional)
+        </Text>
+      ) : null}
+      {showDetail && READINESS_ROWS.map(row => (
         <View key={row.key} style={styles.readinessRow}>
           <Text style={[styles.readinessLabel, live.readinessLabel]}>{row.short}</Text>
           <View style={styles.readinessChips} accessibilityRole="radiogroup" accessibilityLabel={row.label}>
@@ -173,6 +180,25 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
           <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textMuted} />
         </PressableCard>
       ))}
+
+      {/* Under the three answers, drawn as they are, so it never reads as a fourth answer above them. */}
+      {!showDetail ? (
+        <PressableCard
+          style={[styles.intentOption, live.intentOption, null]}
+          onPress={() => { haptics.selection(); setShowDetail(true); }}
+          accessibilityLabel="Add soreness, sleep and energy. Optional."
+          testID="volyume-intent-detail"
+        >
+          <View style={[styles.intentOptionIcon, live.intentOptionIcon]}>
+            <Ionicons name="add-outline" size={20} color={t.colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.intentOptionLabel, live.intentOptionLabel]}>Add soreness, sleep and energy</Text>
+            <Text style={[styles.intentOptionSub, live.intentOptionSub]}>Optional</Text>
+          </View>
+          <Ionicons name="chevron-down" size={iconSize.sm} color={t.colors.textMuted} />
+        </PressableCard>
+      ) : null}
 
       {/* A6: the way through without answering is a kit tertiary button directly under the three answers, the same
           handler Skip had (null intent, no readiness, nothing fabricated). */}

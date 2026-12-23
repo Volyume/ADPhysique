@@ -1627,7 +1627,7 @@ export default function BodyMetricsScreen() {
         <SectionHeader title="History" />
         {future.length ? (
           <View>
-            <Role role="detail" muted>Future dates</Role>
+            <Role role="detail" muted style={styles.groupHeader}>Future dates</Role>
             <View style={[styles.historyPanel, { backgroundColor: t.colors.surface }]}>{future.map(renderHistoryRow)}</View>
           </View>
         ) : null}
@@ -1744,7 +1744,8 @@ const styles = StyleSheet.create({
   sectionAction: { alignSelf: 'flex-start' },
   hero: { gap: pv.space.xs },
   eyebrowRow: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs },
-  groupHeader: { paddingTop: pv.space.xs },
+  // Seen by the founder on the emulator, 23 Dec 2026: the week line sat hard against the panel under it.
+  groupHeader: { paddingTop: pv.space.xs, paddingBottom: pv.space.sm },
   // Design pass round 2 (2026-12-19): the kit panel's 16 inset (the chart sat 8 in), and the same panel for every
   // section's body (stats, measurements, maintenance, recomposition), which sat bare on the page.
   chartPanel: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg, gap: pv.space.md },

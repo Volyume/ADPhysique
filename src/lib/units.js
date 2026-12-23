@@ -108,20 +108,11 @@ export function formatBodyWeight(kg, bodyWeightUnits) {
 }
 
 /**
- * Short display for tight UI (chip/badge contexts).
+ * The name the Today strip and the check-in call. It was a second, tighter
+ * spelling ("12st 8.5lb" beside "12 st 9.5 lb" elsewhere); it is now the one
+ * formatter above, so the two cannot differ again.
  */
-export function formatBodyWeightShort(kg, bodyWeightUnits) {
-  if (kg == null || isNaN(kg)) return '';
-  const unit = resolveBodyWeightUnit(bodyWeightUnits);
-  if (unit === 'st') {
-    const { stone, lbs } = kgToStoneLbs(kg);
-    return `${stone}st ${lbs > 0 ? `${lbs}lb` : ''}`.trim();
-  }
-  if (unit === 'lbs') {
-    return `${Math.round(kgToLbs(kg))} lb`;
-  }
-  return `${parseFloat(kg.toFixed(1))} kg`;
-}
+export const formatBodyWeightShort = formatBodyWeight;
 
 /**
  * Weekly body-weight rate in the user's DISPLAY units (Campaign 23 §15:

@@ -126,20 +126,20 @@ describe('logger keyboard: step keys and the idle close', () => {
     });
   });
 
-  test('idle close: never while the focused row holds a typed or stepped value that is not logged', async () => {
+  // Re-pinned 2026-12-23 on the founder's word ("The keyboard should automatically retract after 5 seconds of
+  // inactivity"): the 20 Dec hold for a typed, unlogged number is withdrawn. The keyboard goes; the number stays.
+  test('idle close: the keyboard goes after 5 seconds even with a typed value, and the value is kept', async () => {
     await withLogger(async (tree) => {
       await actFlush(() => pressable(tree, 'volyume-well-reps').props.onPress());
       await actFlush(() => textInput(tree, 'volyume-reps-input').props.onChangeText('10'));
       await fireIdle();
-      expect(inputOpen(tree)).toBe(true);
-      // Still up after another quiet spell.
-      await fireIdle();
-      expect(inputOpen(tree)).toBe(true);
+      expect(inputOpen(tree)).toBe(false);
+      await actFlush(() => pressable(tree, 'volyume-well-reps').props.onPress());
       expect(String(textInput(tree, 'volyume-reps-input').props.value)).toBe('10');
     });
   });
 
-  test('idle close: logging the set clears the hold, so the next untouched row closes again', async () => {
+  test('idle close: after a set is logged the next untouched row closes too', async () => {
     await withLogger(async (tree) => {
       await actFlush(() => pressable(tree, 'volyume-well-weight').props.onPress());
       await actFlush(() => textInput(tree, 'volyume-weight-input').props.onChangeText('60'));

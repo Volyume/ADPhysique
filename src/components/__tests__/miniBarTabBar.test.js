@@ -94,6 +94,26 @@ describe('ActiveSessionMiniBar', () => {
     expect(txt).not.toContain('Set 3 of 4');
   });
 
+  // Swiped from recents and reopened: the logger is not mounted, so the bar has
+  // to keep the restored countdown moving itself.
+  test('ticks the rest while it is running, and stops with the bar', () => {
+    jest.useFakeTimers();
+    try {
+      const tickRestTimer = jest.fn();
+      setStore({ restTimerActive: true, restTimerRemaining: 83, tickRestTimer });
+      let tree;
+      act(() => { tree = create(<ActiveSessionMiniBar navigation={{ navigate: jest.fn() }} />); });
+      expect(tickRestTimer).toHaveBeenCalledTimes(1);
+      act(() => { jest.advanceTimersByTime(3000); });
+      expect(tickRestTimer).toHaveBeenCalledTimes(4);
+      act(() => { tree.unmount(); });
+      act(() => { jest.advanceTimersByTime(3000); });
+      expect(tickRestTimer).toHaveBeenCalledTimes(4);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('tapping returns to ActiveWorkout via the parent-tab form with initial: false', async () => {
     setStore();
     const navigate = jest.fn();

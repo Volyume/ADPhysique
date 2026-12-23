@@ -354,6 +354,7 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
       <View style={box}>
         <TextInput
           ref={inputRef}
+          idleDismiss={false /* the logger runs its own 5 second clock, which also counts the steppers */}
           testID={input.testID}
           hitSlop={FIELD_HIT_SLOP}
           style={[INPUT_ROLE.style, styles.fieldInput]}

@@ -812,7 +812,7 @@ describe('State matrix — E: neither training nor weight moving clearly', () =>
     const body = pillarRow(tree, 'Body');
     // RE-ANCHORED D214 addendum 6 (lane 3 review N11): the row's headline is a
     // fragment like the other rows', so the derivation's full stop is dropped.
-    expect(body[0].props.accessibilityLabel).toMatch(/Your trend appears after 7 weigh-ins: \d of 7 so far/);
+    expect(body[0].props.accessibilityLabel).toMatch(/Not enough weigh-ins yet to show which way your weight is going: \d of 7/);
     expect(flattenText(tree)).not.toMatch(/add (a |two )?(sets?|weight)/i);
   });
 });

@@ -5,7 +5,7 @@
  * A docked bar pinned directly above the tab bar on every tab while a
  * workout is live, so leaving ActiveWorkout never loses the session from
  * view. It is a REMOTE DISPLAY of the session store: it owns no session
- * state, writes nothing, and rides the crash-restore machinery by
+ * state, writes nothing (it only ticks the store's wall-clock rest), and rides the crash-restore machinery by
  * construction (it renders whatever restoreActiveWorkout rebuilt). Tapping
  * anywhere returns to ActiveWorkout, where the draft/interruption machinery
  * owns logging.
@@ -51,10 +51,11 @@ function MiniBarStatus() {
   // CP-10 stage 3 (theming batch 2): live theme, same append-after pattern
   // as batch 1.
   const t = useTheme();
-  const { restActive, remaining, setsDone, recommended, exerciseId, activeWorkout, workoutExercises } = useAppStore(useShallow((s) => {
+  const { restActive, tickRestTimer, remaining, setsDone, recommended, exerciseId, activeWorkout, workoutExercises } = useAppStore(useShallow((s) => {
     const ex = s.workoutExercises?.[s.currentExerciseIndex];
     return {
       restActive: s.restTimerActive,
+      tickRestTimer: s.tickRestTimer,
       remaining: s.restTimerRemaining,
       setsDone: ex?.sets?.length ?? 0,
       recommended: ex?.routineExercise?.recommendedSets ?? null,
@@ -81,6 +82,15 @@ function MiniBarStatus() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeWorkout?.id]);
   const target = served?.[exerciseId] ?? recommended;
+  // The logger's RestTimer is the other ticker, and it is not mounted after the
+  // app is swiped away and reopened: without this the restored countdown stands
+  // still. The tick reads the wall clock, so two tickers cannot run it fast.
+  useEffect(() => {
+    if (!restActive || !tickRestTimer) return undefined;
+    tickRestTimer();
+    const id = setInterval(tickRestTimer, 1000);
+    return () => clearInterval(id);
+  }, [restActive, tickRestTimer]);
   if (restActive && remaining > 0) {
     const mins = Math.floor(remaining / 60);
     const secs = remaining % 60;

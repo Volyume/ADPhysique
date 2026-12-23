@@ -541,6 +541,27 @@ describe('F3-3: the weekly check-in keeps a draft in memory', () => {
     expect(fakeDrafts.checkInDrafts[key]).toBeUndefined();
   });
 
+  test('a restored draft left untouched asks nothing on leaving; a change then does', async () => {
+    const { appAlert } = require('../../components/AppAlert');
+    let leave;
+    nav.addListener = jest.fn((name, cb) => { if (name === 'beforeRemove') leave = cb; return () => {}; });
+    const go = () => { const e = { preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } }; leave(e); return e.preventDefault; };
+    try {
+      const tree = await mount();
+      await press(tree, 'Normal, 3 of 5');
+      await act(async () => { tree.unmount(); });
+      _tree = null;
+      appAlert.mockClear();
+      const again = await mount();
+      expect(go()).not.toHaveBeenCalled();
+      expect(appAlert).not.toHaveBeenCalled();
+      await press(again, 'None, 1 of 5');
+      expect(go()).toHaveBeenCalled();
+    } finally {
+      delete nav.addListener;
+    }
+  });
+
   test('nothing entered writes no draft, and nothing goes to AsyncStorage', async () => {
     const setItem = jest.spyOn(AsyncStorage, 'setItem');
     const tree = await mount();

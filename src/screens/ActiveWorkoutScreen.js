@@ -5754,7 +5754,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     }
 
     // The exercises never started, by name, so the confirm says what would be
-    // left behind and offers the way back (founder request 2026-10-17).
+    // left behind (founder request 2026-10-17). One way back, the cancel button,
+    // which goes to the first missed exercise: a second 'Go back' beside it read as the same choice twice.
     const missedAtFinish = missedExercises(snapshotExercises);
 
     if (isEndedEarly && canResolveEndedEarly) {
@@ -5772,11 +5773,13 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         copy.title,
         `${missedAtFinish.length ? `You have not done ${missedNamesPhrase(missedAtFinish)} yet. ` : ''}${copy.body}${inProgressNote}`,
         [
-          { text: copy.cancel, style: 'cancel', onPress: () => { setFinishingFlag(false); } },
-          ...(missedAtFinish.length ? [{
-            text: 'Go back',
-            onPress: () => { setFinishingFlag(false); handleJumpToExercise(missedAtFinish[0].index); },
-          }] : []),
+          // Lead ruling 2026-12-23: the one way back also takes the person to the first exercise they have not
+          // done (what the separate second button did), so the founder's way back of 2026-10-17 is kept in one button.
+          {
+            text: copy.cancel,
+            style: 'cancel',
+            onPress: () => { setFinishingFlag(false); if (missedAtFinish.length) handleJumpToExercise(missedAtFinish[0].index); },
+          },
           {
             text: copy.confirm,
             onPress: async () => {
@@ -6108,8 +6111,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   const entryChangeKey = `${currentExerciseIndex}|${exercise?.id ?? ''}|${loggedSets.length}`;
   const changedEntryKeyRef = useRef(null);
   idleDismissRef.current = () => {
-    const holdsUnloggedChange = editingSet ? editIsDirty() : changedEntryKeyRef.current === entryChangeKey;
-    if (holdsUnloggedChange) return;
+    // Founder, 2026-12-23: it goes down after 5 seconds whatever is in the box ("The keyboard should automatically
+    // retract after 5 seconds of inactivity"). The 20 Dec hold for a typed, unlogged number is withdrawn; the number
+    // stays in the box either way.
     Keyboard.dismiss();
     if (!editingSet) handleInputOk();
   };

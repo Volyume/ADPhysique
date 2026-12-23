@@ -67,6 +67,8 @@ export function NavRow({
   labelLines,
   // R2-5 (usability round one): an optional test handle on the pressable row, additive.
   testID,
+  // A row with nothing to open yet: its words only, no chevron and no press state (redesign rows).
+  inert = false,
 }) {
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
@@ -101,7 +103,7 @@ export function NavRow({
             the action, 92 px off every other row's chevron column; the action is the row's end mark. */}
         {/* Usability round two (X10-004): a row that opens in place (`expanded` given) draws the disclosure form, down when closed and up when open. */}
         {mark}
-        {chevron && !action ? <Icon name={expanded == null ? 'chevron' : (expanded ? 'chevron-up' : 'chevron-down')} role="inline" color={t.colors.textMuted} /> : null}
+        {chevron && !action && !inert ? <Icon name={expanded == null ? 'chevron' : (expanded ? 'chevron-up' : 'chevron-down')} role="inline" color={t.colors.textMuted} /> : null}
       </>
     );
     const rowStyle = [styles.designRow, grouped && styles.designRowGrouped, first ? styles.designRowFirst : { borderTopColor: ruleColour }];
@@ -142,6 +144,13 @@ export function NavRow({
             {body}
           </PressableCard>
         </TextBesideAction>
+      );
+    }
+    if (inert) {
+      return (
+        <View style={rowStyle} testID={testID} accessible accessibilityLabel={accessibilityLabel || (sub ? `${label}. ${sub}` : label)}>
+          {body}
+        </View>
       );
     }
     return (

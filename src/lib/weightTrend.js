@@ -394,7 +394,9 @@ export function deriveWeightTrend({
       // count (D214 addendum 7, question 12), so the kept line stands here too.
       insight: edFlagOpen
         ? ED_KEPT_INSIGHT
-        : `Your trend appears after ${DIRECTION_MIN_POINTS} weigh-ins: ${n} of ${DIRECTION_MIN_POINTS} so far.`,
+        // Body metrics draws a trend figure and line well before this, so what waits for the
+        // count is the direction; said in Body metrics' own words (notEnoughForDirectionLine).
+        : `Not enough weigh-ins yet to show which way your weight is going: ${n} of ${DIRECTION_MIN_POINTS}.`,
       maintenance: null,
       edFlagOpen: !!edFlagOpen,
     };

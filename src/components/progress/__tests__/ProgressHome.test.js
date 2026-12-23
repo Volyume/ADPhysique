@@ -230,9 +230,10 @@ describe('Strength, Personal best and the doors', () => {
     expect(navigate).toHaveBeenCalledWith('Consistency', undefined);
   });
 
-  // F-240 (LOC-868): both doors are always visible, locked ones say what they wait for,
-  // and a tap on a locked one explains once in the toast (never a dead tap). The
-  // Coach tab's rows read the same helper (recapDoor.js), so the two cannot differ.
+  // F-240 (LOC-868): both doors are always visible and locked ones say what they wait for.
+  // RE-PINNED (owner review, 23 Dec 2026): a locked door is not tappable (it looked like a
+  // row that did nothing), so it has no press handler and no chevron; its sub line explains.
+  // Both read recapDoor.js.
   describe('Recaps and Year of lifts doors (F-240)', () => {
     const rowByLabel = (r, label) => hosts(r, (n) => typeof n.props.onPress === 'function'
       && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(label))[0];
@@ -257,16 +258,14 @@ describe('Strength, Personal best and the doors', () => {
       expect(text).toContain('Opens after a year of training');
     });
 
-    test('a tap on a locked Year row toasts once and does not navigate; Recaps likewise', () => {
-      mockToastShow.mockClear();
-      const { r, navigate } = mount('normal', { sessionCount: 4, earliestWorkoutAt: NOW - 30 * DAY_MS });
-      act(() => { rowByLabel(r, 'Year of lifts').props.onPress(); });
-      expect(mockToastShow).toHaveBeenCalledTimes(1);
-      expect(mockToastShow.mock.calls[0][0]).toMatch(/^Year of lifts opens on \d{1,2} [A-Z][a-z]{2} \d{4}, a year after your first session\.$/);
-      act(() => { rowByLabel(r, 'Recaps').props.onPress(); });
-      expect(mockToastShow).toHaveBeenCalledTimes(2);
-      expect(mockToastShow.mock.calls[1][0]).toBe('Your first monthly recap is ready after 10 logged sessions. 6 to go.');
-      expect(navigate).not.toHaveBeenCalled();
+    test('a locked Recaps or Year row is not tappable and draws no chevron', () => {
+      const { r } = mount('normal', { sessionCount: 4, earliestWorkoutAt: NOW - 30 * DAY_MS });
+      for (const label of ['Recaps', 'Year of lifts']) {
+        expect(rowByLabel(r, label)).toBeUndefined();
+        const row = hosts(r, (n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(label))[0];
+        expect(row).toBeTruthy();
+        expect(row.findAll((n) => n.props.name === 'chevron')).toHaveLength(0);
+      }
     });
 
     test('a year old: the Year row opens the story and carries no "Opens on" line', () => {

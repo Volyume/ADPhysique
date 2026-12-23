@@ -37,7 +37,6 @@ import { format } from 'date-fns/format';
 import EmptyState from '../EmptyState';
 import { NavRow, NavGroup } from '../NavRow';
 import { SkeletonCard } from '../Skeleton';
-import { useToast } from '../Toast';
 import { Ring } from '../Indicators';
 import DisplayFigure from '../DisplayFigure';
 import SectionHeader from '../SectionHeader';
@@ -95,7 +94,6 @@ function PersonalBest({ card, onPress }) {
 export default function ProgressHome({ navigation, data, scrollRef, focusBody = false, onFocusBodyDone }) {
   // Large text (L-029): the ring and its caption drop under the strength text instead of squeezing it.
   const largeText = useStackAtLargeText();
-  const toast = useToast();
   const user = useAppStore(s => s.user);
   const tier = useAppStore(s => s.tier);
   const bodyWeightUnits = useAppStore(s => s.bodyWeightUnits);
@@ -185,24 +183,15 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
     ? recapBannerText(recentMonthRecapParams(earliestWorkoutAt).monthLabel)
     : null;
   const doors = recapDoorRows({ sessionsRead, sessionCount, earliestWorkoutAt, invite: recapInvite });
+  // A locked door is drawn inert (no chevron, no press): its sub line already says what it waits for.
   const openRecap = () => {
-    if (!doors.recap.unlocked) {
-      toast.show(doors.recap.lockedMessage, { variant: 'info' });
-      return;
-    }
     if (recapInvite) {
       setRecapCardHidden(true);
       AsyncStorage.setItem(`@volyume_recap_card_${recapMonthKey}`, 'dismissed').catch(() => {});
     }
     navigation.navigate('RecapStory', recentMonthRecapParams(earliestWorkoutAt));
   };
-  const openYear = () => {
-    if (!doors.year.unlocked) {
-      toast.show(doors.year.lockedMessage, { variant: 'info' });
-      return;
-    }
-    navigation.navigate('YearOfLifts');
-  };
+  const openYear = () => navigation.navigate('YearOfLifts');
 
   // Nutrition's history lives in the Diary's stack; `returnToTab` brings Back to this tab.
   const openNutritionTrends = () => navigateCrossTab(navigation, 'DiaryTab', 'FoodInsights', { returnToTab: currentTabName(navigation) });
@@ -327,8 +316,8 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
         <NavGroup style={styles.underHead}>
           {/* `first`: a heading sits above the group, so the first row draws no hairline of its own (LOC-977). The three rows draw no glyph, as the approved frame has them (R233, ruled 14 Dec). */}
           <NavRow first label="Consistency" onPress={go('Consistency')} />
-          <NavRow label="Recaps" sub={doors.recap.sub} onPress={openRecap} />
-          <NavRow label="Year of lifts" sub={doors.year.sub} onPress={openYear} />
+          <NavRow label="Recaps" sub={doors.recap.sub} inert={!doors.recap.unlocked} onPress={doors.recap.unlocked ? openRecap : undefined} />
+          <NavRow label="Year of lifts" sub={doors.year.sub} inert={!doors.year.unlocked} onPress={doors.year.unlocked ? openYear : undefined} />
           <NavRow label="Nutrition trends" onPress={openNutritionTrends} />
         </NavGroup>
       </View>

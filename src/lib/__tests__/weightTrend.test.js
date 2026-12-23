@@ -42,7 +42,8 @@ describe('deriveWeightTrend', () => {
     expect(vm.showRate).toBe(false);
     expect(vm.dot).toBeNull();
     expect(vm.maintenance).toBeNull();
-    expect(vm.insight).toMatch(/^Your trend appears after 7 weigh-ins: \d of 7 so far\.$/); // census P5: the rung is 7 weigh-ins, with its denominator
+    // The rung is 7 weigh-ins, with its denominator; it is the direction that waits (Body metrics draws a trend before).
+    expect(vm.insight).toMatch(/^Not enough weigh-ins yet to show which way your weight is going: \d of 7\.$/);
   });
 
   // Closing review B1 (D214 addendum 10): under an open ED flag a count over
