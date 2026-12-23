@@ -295,8 +295,8 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
                 <PillarRow
                   icon="scale-outline"
                   label="Body"
-                  stateText={bodyCopy.state}
-                  evidenceText={bodyCopy.evidence}
+                  stateText={weightTrend.readFailed ? null : bodyCopy.state}
+                  evidenceText={weightTrend.readFailed ? null : bodyCopy.evidence}
                   onPress={() => navigation.navigate('BodyMetrics')}
                 />
               </View>
@@ -345,11 +345,11 @@ export default function CoachProgress({ navigation, scrollRef, focusBody = false
         {!loading && loadError && allSets.length === 0 && (
           <EmptyState
             icon="cloud-offline-outline"
-            title="Couldn't load your training trends"
-            text="Your training history is safe. This is a loading problem, not lost data."
-            actionLabel="Retry"
+            title="Could not load your training trends"
+            text="Your training history is safe on this phone."
+            actionLabel="Try again"
             onAction={handleRefresh}
-            actionAccessibilityLabel="Retry loading training trends"
+            actionAccessibilityLabel="Try again to load your training trends"
           />
         )}
 

@@ -34,7 +34,7 @@ describe('RoutineDetailScreen edit-exercise sheet (D36a)', () => {
   test('the Save action and its TextFields stay reachable inside the migrated sheet', () => {
     const editWindow = ROUTINE_DETAIL.match(/\{\/\* Edit exercise modal\.[\s\S]*?<\/BottomSheet>/)?.[0] ?? '';
     expect(editWindow).toContain('accessibilityLabel="Save exercise targets"');
-    expect(editWindow).toContain('onPress={saveEdit}');
+    expect(editWindow).toContain('onPress={handleSaveEdit}');
     // F-17: the first field is "Rounds" on a circuit and "Sets" otherwise,
     // and the per-station rest field is replaced by "Rest between rounds (s)"
     // on a circuit. The ORDER this pins is unchanged.

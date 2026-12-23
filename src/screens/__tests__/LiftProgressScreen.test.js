@@ -271,8 +271,8 @@ describe('LiftProgressScreen load safety', () => {
 
     expect(capturedListProps.data).toEqual([]);
     const emptyText = renderedText(capturedListProps.ListEmptyComponent);
-    expect(emptyText).toContain("Couldn't load lifts");
-    expect(emptyText).toContain('Your workout history is safe.');
+    expect(emptyText).toContain('Could not load your lifts');
+    expect(emptyText).toContain('Your workout history is safe on this phone.');
     expect(emptyText).toContain('Try again');
   });
 

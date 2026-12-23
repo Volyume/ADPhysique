@@ -28,7 +28,7 @@ import {
 import { formatBodyWeight, formatBodyWeightRate, formatApproxBodyWeightRate } from '../units';
 import { localDayKey } from '../dayKey';
 import { formatNumber, loadIn, unitLabel } from '../format';
-import { twoWeekWindowPhrase } from '../weightTrend';
+import { trendDirection, twoWeekWindowPhrase } from '../weightTrend';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -376,12 +376,17 @@ export function bodyPillarCopy(weightTrend, bodyWeightUnits) {
       // rule), never a kg rate beside an lbs/stone weight on the same row.
       // A short-window slope, said as the scale's own resolution and an estimate (LOC-855 Q2, R156). The sign is
       // always kept: the headline beside it does not always name a direction ("Moving at the planned rate").
-      parts.push(`${formatApproxBodyWeightRate(twoWeek.ratePerWeek, bodyWeightUnits)} ${twoWeekWindowPhrase(twoWeek)}`);
+      // A reading the one steady rule calls steady carries no signed rate: it is a sentence of its own.
+      parts.push(trendDirection(twoWeek) === 'steady'
+        ? `Holding steady ${twoWeekWindowPhrase(twoWeek)}.`
+        : `${formatApproxBodyWeightRate(twoWeek.ratePerWeek, bodyWeightUnits)} ${twoWeekWindowPhrase(twoWeek)}`);
     } else if (twoWeek === undefined && weightTrend.showRate && Number.isFinite(weightTrend.weeklyChange)) {
       // A derivation without the two-week reading (a caller that predates
       // it) prints the engine's own rate as before.
       parts.push(formatBodyWeightRate(weightTrend.weeklyChange, bodyWeightUnits));
     }
   }
-  return { state: headline, evidence: parts.length ? parts.join(', ') : null };
+  // The steady sentence ends in its own full stop and follows one; a rate is a fragment after a comma.
+  const joiner = parts[1]?.endsWith('.') ? '. ' : ', ';
+  return { state: headline, evidence: parts.length ? parts.join(joiner) : null };
 }

@@ -167,7 +167,8 @@ export default function useWeightTrend(userId) {
 
       setResult({ ...vm, ewmaData, rawData: weights || [], loading: false });
     } catch (_e) {
-      setResult({ ...EMPTY, loading: false });
+      // D255: a read that failed is not an account with no weigh-ins; the surfaces draw nothing for it.
+      setResult({ ...EMPTY, loading: false, readFailed: true });
     }
   }, [userId]);
 

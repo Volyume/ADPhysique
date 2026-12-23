@@ -29,6 +29,7 @@ import {
 import { loadExerciseRecordSources, recordSetsOf } from '../lib/exerciseRecordSources';
 import { exerciseKindOf } from '../lib/exerciseDetailModel';
 import { buildAllRecordsList } from '../lib/allRecords';
+import EmptyState from '../components/EmptyState';
 import { Panel, Hairline, Figure, useLargeText } from '../components/workout/exerciseDetail/parts';
 
 export const NO_ALL_RECORDS_TEXT = 'No records yet';
@@ -59,6 +60,8 @@ async function loadEntries(userId, activeWorkoutId) {
       return null;
     }
   }));
+  // Every exercise failing is a failed read, never an account with no records.
+  if (logged.length > 0 && entries.every((e) => e === null)) throw new Error('no exercise records could be read');
   return entries.filter((e) => e && e.name);
 }
 
@@ -91,20 +94,24 @@ export default function AllRecordsScreen() {
   const activeWorkoutId = activeWorkout?.id ?? null;
   const unit = units === 'lb' || units === 'lbs' ? 'lb' : 'kg';
   const [entries, setEntries] = useState(null);
+  // D255: a failed first read is not "No records yet". Later reads are quiet: the list stays while they run.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useFocusEffect(useCallback(() => {
     let cancelled = false;
     (async () => {
       try {
         const loaded = await loadEntries(userId, activeWorkoutId);
-        if (!cancelled) setEntries(loaded);
+        if (!cancelled) { setEntries(loaded); setLoadFailed(false); }
       } catch (e) {
         logError('AllRecords.load', e);
-        if (!cancelled) setEntries((p) => p ?? []);
+        if (!cancelled) setLoadFailed(true);
       }
     })();
     return () => { cancelled = true; };
-  }, [userId, activeWorkoutId]));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, activeWorkoutId, retryKey]));
 
   const rows = useMemo(() => (entries ? buildAllRecordsList({ entries, units: unit }) : null), [entries, unit]);
 
@@ -114,7 +121,14 @@ export default function AllRecordsScreen() {
 
   return (
     <SettingsPage title="Personal records">
-      {rows === null ? (
+      {rows === null && loadFailed ? (
+        <EmptyState
+          title="Could not load your records"
+          text="Your sessions are safe on this phone."
+          actionLabel="Try again"
+          onAction={() => { setLoadFailed(false); setRetryKey((k) => k + 1); }}
+        />
+      ) : rows === null ? (
         <Type role="detail" tone="muted">Loading</Type>
       ) : rows.length === 0 ? (
         <Panel testID="volyume-all-records-empty">

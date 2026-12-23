@@ -104,6 +104,8 @@ export default function SessionEditScreen({ navigation, route }) {
   const entryUnit = gymUnitFor(units);
   // The stored kilograms each opened row showed, so a box nobody touched saves back as exactly what it held.
   const openedKgRef = useRef(new Map());
+  // Each set's reps box, so the weight box's Next moves to it.
+  const repsRefs = useRef(new Map());
   const t = useTheme();
   const glyph = useGlyphScale();
   const side = usePageSide();
@@ -266,7 +268,7 @@ export default function SessionEditScreen({ navigation, route }) {
       } else {
         id = (await logPastWorkout({ userId: user.id, supabaseUserId, draft })).id;
       }
-      toast.show(mode === 'edit' ? 'Session saved.' : 'Workout logged.', { variant: 'success' });
+      toast.show(mode === 'edit' ? 'Session saved.' : 'Session logged.', { variant: 'success' });
       allowLeave();
       leave(id);
     } catch (e) {
@@ -290,7 +292,7 @@ export default function SessionEditScreen({ navigation, route }) {
     });
   }
 
-  const title = mode === 'edit' ? 'Edit session' : 'Log a past workout';
+  const title = mode === 'edit' ? 'Edit session' : 'Log a past session';
   const line = { borderBottomColor: t.colors.borderSubtle };
 
   let body;
@@ -377,6 +379,8 @@ export default function SessionEditScreen({ navigation, route }) {
                             value={String(s.weight ?? '')}
                             onChangeText={(v) => patchSet(s.key, { weight: v })}
                             keyboardType="decimal-pad"
+                            selectTextOnFocus
+                            onAccessoryNext={() => repsRefs.current.get(s.key)?.focus()}
                             labelNumberOfLines={1}
                             accessibilityLabel={`${label} of ${g.name}, ${f.weight}`}
                           />
@@ -384,6 +388,8 @@ export default function SessionEditScreen({ navigation, route }) {
                       ) : null}
                       <View style={styles.field}>
                         <TextField
+                          ref={(node) => { if (node) repsRefs.current.set(s.key, node); else repsRefs.current.delete(s.key); }}
+                          selectTextOnFocus
                           label={f.reps}
                           value={String(s.actualReps ?? '')}
                           onChangeText={(v) => patchSet(s.key, { actualReps: v })}
@@ -437,7 +443,7 @@ export default function SessionEditScreen({ navigation, route }) {
         {loadState === 'ready' ? (
           <View style={[styles.footer, { paddingHorizontal: side }]}>
             <Button
-              title={mode === 'edit' ? 'Save changes' : 'Save workout'}
+              title={mode === 'edit' ? 'Save changes' : 'Save session'}
               onPress={save}
               loading={saving}
             />

@@ -2905,12 +2905,12 @@ export default function ShareCardScreen({ navigation, route }) {
               <Type role="sub" tone="muted" style={styles.previewErrorText}>Could not build the preview.</Type>
               <View style={styles.retryWrap}>
                 <Button
-                  title="Retry"
+                  title="Try again"
                   onPress={renderPreview}
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  accessibilityLabel="Retry building the preview"
+                  accessibilityLabel="Try building the preview again"
                 />
               </View>
             </View>

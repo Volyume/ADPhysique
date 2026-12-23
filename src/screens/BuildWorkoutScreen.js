@@ -251,7 +251,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
       navigation.replace('ActiveWorkout');
     } catch (e) {
       logError('BuildWorkoutScreen.handleStartTraining', e, { userId: user?.id, exerciseCount: exercises.length });
-      toast.show("Couldn't start workout, try again", { variant: 'error' });
+      toast.show('Could not start workout. Please try again.', { variant: 'error' });
     } finally {
       setStarting(false);
     }
@@ -290,7 +290,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
       navigation.replace('ActiveWorkout');
     } catch (e) {
       logError('BuildWorkoutScreen.handleSkip', e, { userId: user?.id });
-      toast.show("Couldn't start workout, try again", { variant: 'error' });
+      toast.show('Could not start workout. Please try again.', { variant: 'error' });
     } finally {
       setStarting(false);
     }
@@ -400,7 +400,11 @@ export default function BuildWorkoutScreen({ navigation, route }) {
       <KeyboardAvoidingView style={styles.keyboardAvoid} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {/* LOC-1016 (L1): a toast lies over the foot of the scroll, directly above the footer below, never on it. */}
       <View style={styles.scroll}>
-      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}
+        keyboardShouldPersistTaps="handled"
+      >
         {exercises.length === 0 ? (
           // F-427: an empty workout used to be a subtitle and a long empty middle. It says what to do next, once.
           <View style={styles.emptyGuide} testID="build-workout-empty">
@@ -486,6 +490,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
                     onBlur={() => onNumBlur(item.key, 'repsMin')}
                     keyboardType="number-pad"
                     maxLength={3}
+                    selectTextOnFocus
                     accessibilityLabel="Minimum reps"
                   />
                   <Text style={[styles.repSep, live.repSep]}>-</Text>
@@ -498,6 +503,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
                     onBlur={() => onNumBlur(item.key, 'repsMax')}
                     keyboardType="number-pad"
                     maxLength={3}
+                    selectTextOnFocus
                     accessibilityLabel="Maximum reps"
                   />
                 </View>
@@ -537,6 +543,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
                   accessibilityLabel={`Starting weight in ${unitLabel(units)}`}
                   keyboardType="decimal-pad"
                   maxLength={6}
+                  selectTextOnFocus
                 />
               </View>
             </View>

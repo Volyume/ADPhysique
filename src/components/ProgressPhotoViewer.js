@@ -490,6 +490,12 @@ export default function ProgressPhotoViewer({
     setEditing(null);
   }
 
+  // A tap outside (and hardware back) keeps a typed note, as "Save changes" does; only Cancel drops it.
+  function dismissNote() {
+    if ((draftNote || '').trim() !== (currentMeta?.note || '').trim()) { saveNote(); return; }
+    setEditing(null);
+  }
+
   // Date editing now uses the real date picker (past-only, no future). The
   // chosen day keeps the photo's original time-of-day so ordering within a day
   // stays stable; changing takenAt re-snapshots the nearest weigh-in inside
@@ -748,7 +754,7 @@ export default function ProgressPhotoViewer({
         visible={editing === 'note'}
         transparent
         animationType={reduceMotion ? 'none' : 'fade'}
-        onRequestClose={() => setEditing(null)}
+        onRequestClose={dismissNote}
       >
         <KeyboardAvoidingView
           style={styles.sheetKeyboardAvoid}
@@ -756,7 +762,7 @@ export default function ProgressPhotoViewer({
         >
           <Pressable
             style={[styles.sheetBackdrop, live.sheetBackdrop]}
-            onPress={() => setEditing(null)}
+            onPress={dismissNote}
             accessibilityRole="button"
             accessibilityLabel="Dismiss the note editor"
           >
@@ -777,7 +783,7 @@ export default function ProgressPhotoViewer({
               />
               <View style={styles.sheetActions}>
                 <Button title="Cancel" variant="tertiary" size="sm" fullWidth={false} onPress={() => setEditing(null)} accessibilityLabel="Cancel the note" />
-                <Button title="Save" size="sm" fullWidth={false} onPress={saveNote} accessibilityLabel="Save the note" />
+                <Button title="Save changes" size="sm" fullWidth={false} onPress={saveNote} accessibilityLabel="Save the note" />
               </View>
               {isIOS && (
                 <InputAccessoryView nativeID={noteAccessoryID}>

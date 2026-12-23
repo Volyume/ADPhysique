@@ -127,8 +127,9 @@ describe('Reload on focus (C6)', () => {
     // RE-POINTED (exercise detail merge): a reload on focus never shows the loading line over what is on screen (the
     // loading line is for the first read, while priorSets is still null) and a failed reload keeps what it had.
     const ex = read('WorkoutExerciseDetailScreen.js');
-    expect(ex).toMatch(/if \(!cancelled\) setPriorSets\(\(p\) => p \?\? \[\]\)/);
-    expect(ex).toMatch(/priorSets === null/);
+    // D255 lane A: a failure only raises a flag, and the failed state is drawn only while nothing was ever read.
+    expect(ex).toMatch(/if \(!cancelled\) setSetsFailed\(true\)/);
+    expect(ex).toMatch(/priorSets === null && setsFailed/);
   });
 });
 

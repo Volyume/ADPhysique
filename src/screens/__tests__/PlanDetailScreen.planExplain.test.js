@@ -262,3 +262,23 @@ describe('"Why this plan" on the plan screen, for a plan without facts, is uncha
     for (const r of ROUTINES) expect(text).toContain(r.name);
   });
 });
+
+// D255: a failed read, and a plan that is no longer on the phone, never leave the placeholder up.
+describe('the plan screen never stays on its placeholder (D255)', () => {
+  test('a failed read says so, with Try again', async () => {
+    setUp();
+    getProgrammeById.mockRejectedValue(new Error('disk'));
+    const { text } = await renderScreen();
+    expect(text).toContain('Could not load this plan');
+    expect(text).toContain('Your plans are safe on this phone.');
+    expect(text).toContain('Try again');
+  });
+
+  test('a plan that is not on this phone says so', async () => {
+    setUp();
+    getProgrammeById.mockResolvedValue(null);
+    const { text } = await renderScreen();
+    expect(text).toContain('That plan is not on this phone any more.');
+    expect(text).not.toContain('Try again');
+  });
+});

@@ -18,6 +18,7 @@ import Button from '../Button';
 import TextField from '../TextField';
 import BottomSheet from '../BottomSheet';
 import SectionLabel from '../SectionLabel';
+import { useToast } from '../Toast';
 import useTheme from '../../hooks/useTheme';
 import useAppStore from '../../store/useAppStore';
 import { redesignTokens, motion } from '../../styles/theme';
@@ -70,6 +71,8 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
   const [dateInput, setDateInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState(false);
+  const [dateError, setDateError] = useState(null);
+  const toast = useToast();
   const bannerOpacity = useRef(new Animated.Value(0)).current;
 
   const detailType = exercise?.exerciseType ?? exercise?.exercise_type ?? 'weight_reps';
@@ -138,6 +141,7 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
       setWeightInput('');
       setDateInput('');
     }
+    setDateError(null);
     setSheetOpen(true);
   }
 
@@ -146,20 +150,48 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
     const unit = gymUnitFor(units);
     const w = unit === 'kg' ? typed : entryTextToStoredKg(weightInput, unit, goal?.targetWeight);
     if (!w || !(w > 0)) return;
+    const targetDate = parseLooseDate(dateInput);
+    // A date that cannot be read is said, never dropped in silence.
+    if (dateInput.trim() && targetDate == null) {
+      setDateError('Enter a month and year, for example Dec 2025.');
+      return;
+    }
     setSaving(true);
     try {
-      await saveExerciseGoal(userId, exerciseId, { targetWeight: w, targetDate: parseLooseDate(dateInput) });
+      await saveExerciseGoal(userId, exerciseId, { targetWeight: w, targetDate });
       setGoal(await getExerciseGoal(userId, exerciseId));
       setSheetOpen(false);
+    } catch (e) {
+      logError('TargetSection.save', e, { exerciseId });
+      toast.show('Could not save your target. Please try again.', { variant: 'error' });
     } finally {
       setSaving(false);
     }
   }
 
   async function remove() {
-    await deleteExerciseGoal(userId, exerciseId);
+    const removed = goal;
+    try {
+      await deleteExerciseGoal(userId, exerciseId);
+    } catch (e) {
+      logError('TargetSection.remove', e, { exerciseId });
+      toast.show('Could not remove your target. Please try again.', { variant: 'error' });
+      return;
+    }
     setGoal(null);
     setSheetOpen(false);
+    toast.show('Target removed.', { variant: 'undo', action: { label: 'Undo', onPress: () => restore(removed) } });
+  }
+
+  async function restore(removed) {
+    try {
+      const id = await saveExerciseGoal(userId, exerciseId, { targetWeight: removed.targetWeight, targetDate: removed.targetDate ?? null });
+      if (removed.achievedAt) await markGoalAchieved(id);
+      setGoal(await getExerciseGoal(userId, exerciseId));
+    } catch (e) {
+      logError('TargetSection.restore', e, { exerciseId });
+      toast.show('Could not restore your target. Please try again.', { variant: 'error' });
+    }
   }
 
   if (!goalLoaded) return null;
@@ -181,7 +213,7 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
           <RowPanel>
             <DetailRow
               title="Set a target weight"
-              detail="Track your estimated max against a goal"
+              detail="Track your estimated max against a target"
               label="Set a target weight"
               onPress={openSheet}
             />
@@ -207,7 +239,7 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
                 <View style={[styles.barFill, { backgroundColor: t.colors.primaryFill, width: `${Math.round(progress * 100)}%` }]} />
               </View>
               <Type role="detail" tone="muted" style={styles.caption}>
-                {progress >= 1 ? 'Goal reached.' : `${kg(kgToGo, { units, maxDp: 1, fallback: '-' })} to go`}
+                {progress >= 1 ? 'Target reached.' : `${kg(kgToGo, { units, maxDp: 1, fallback: '-' })} to go`}
               </Type>
             </View>
           </RowPanel>
@@ -233,7 +265,8 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
           label="Target date (optional)"
           inputStyle={designRole('body', t.colors.textPrimary).style}
           value={dateInput}
-          onChangeText={setDateInput}
+          onChangeText={(v) => { setDateInput(v); setDateError(null); }}
+          error={dateError}
           placeholder="e.g. Dec 2025"
           placeholderTextColor={t.colors.textMuted}
           returnKeyType="done"
@@ -241,24 +274,24 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
           accessibilityLabel="Target date, optional"
         />
         <Button
-          title="Save goal"
+          title="Save target"
           onPress={save}
           disabled={saving || !weightInput}
           disabledReason="Enter a target weight"
           loading={saving}
-          accessibilityLabel="Save goal"
+          accessibilityLabel="Save target"
           accessibilityState={{ disabled: saving || !weightInput }}
         />
         {goal ? (
           <Button
-            title="Remove goal"
+            title="Remove target"
             icon="trash-outline"
             variant="outline"
             size="sm"
             fullWidth={false}
             onPress={remove}
             style={styles.removeLink}
-            accessibilityLabel="Remove goal"
+            accessibilityLabel="Remove target"
           />
         ) : null}
       </BottomSheet>

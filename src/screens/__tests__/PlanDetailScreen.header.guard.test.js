@@ -16,7 +16,7 @@ const code = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g,
 describe('Plan detail header and stats (F-132)', () => {
   test('the header never repeats the plan name the H1 already shows', () => {
     expect(code).not.toMatch(/<BackHeader title=\{plan\?\.name/);
-    expect(code.match(/<BackHeader title="Plan" \/>/g)).toHaveLength(2);
+    expect(code.match(/<BackHeader title="Plan" \/>/g)).toHaveLength(3); // loading, failed or missing (D255), and loaded
     expect(code).toMatch(/planHeadingName\(plan\.name\)/);
   });
 

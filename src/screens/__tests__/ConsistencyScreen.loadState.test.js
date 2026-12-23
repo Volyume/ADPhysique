@@ -122,8 +122,8 @@ describe('ConsistencyScreen load states', () => {
 
     const tree = render();
     const text = flattenText(tree.toJSON());
-    expect(text).toContain("Couldn't load consistency");
-    expect(text).toContain('Your training history is safe.');
+    expect(text).toContain("Could not load consistency");
+    expect(text).toContain('Your training history is safe on this phone.');
     expect(text).not.toContain('No consistency data yet');
 
     const retry = tree.root.findByProps({ accessibilityLabel: 'Try again' });
@@ -137,7 +137,7 @@ describe('ConsistencyScreen load states', () => {
     expect(text).toContain('No consistency data yet');
     expect(text).toContain('Once you finish a session, this page shows how often you train, where you are in your block and the sets you do each week.');
     expect(text).not.toContain('Start a workout');
-    expect(text).not.toContain("Couldn't load consistency");
+    expect(text).not.toContain("Could not load consistency");
     // CS-4: the old sentence promised what moved to Recovery (D208).
     expect(text).not.toMatch(/recovery signals|load trends|rhythm|This page fills in/);
   });

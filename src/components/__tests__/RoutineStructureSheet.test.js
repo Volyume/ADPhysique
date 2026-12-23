@@ -36,8 +36,8 @@ describe('RoutineStructureSheet changes', () => {
     const t = text(await mount({ changes: [{ line: 'Removed Row', reason: 'the plan would break one of its checks', blocked: true }] }));
     expect(t).toContain('Not applicable: the plan would break one of its checks');
   });
-  test('when every change is blocked, Update existing routine is not offered', async () => {
+  test('when every change is blocked, Update existing workout is not offered', async () => {
     const t = text(await mount({ canUpdate: false, changes: [{ line: 'Removed Row', reason: 'x', blocked: true }] }));
-    expect(t).not.toContain('Update existing routine');
+    expect(t).not.toContain('Update existing workout');
   });
 });

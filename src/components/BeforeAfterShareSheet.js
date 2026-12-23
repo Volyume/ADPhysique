@@ -589,12 +589,12 @@ export default function BeforeAfterShareSheet({
                   Could not build the preview. Try again, or choose a different photo above.
                 </Text>
                 <Button
-                  title="Retry"
+                  title="Try again"
                   onPress={retryDecode}
                   variant="secondary"
                   size="sm"
                   fullWidth={false}
-                  accessibilityLabel="Retry building the preview"
+                  accessibilityLabel="Try building the preview again"
                 />
               </View>
             ) : (

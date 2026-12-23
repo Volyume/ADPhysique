@@ -65,14 +65,16 @@ describe('BodyMetricsScreen edit/delete (D16 NAV-2) source guard', () => {
     expect(del).toMatch(/for \(const id of entry\.morningIds\) \{[\s\S]*?await deleteMorningWeightById\(user\.id, id\)/);
   });
 
-  test('B18: a delete is Undo only (no confirm dialog), held for five seconds, then committed', () => {
+  test('B18: a delete is Undo only (no confirm dialog), held for the house eight seconds, then committed', () => {
     // RE-PINNED (B18): the old pin required a blocking "Delete this entry?" confirm. The house rule now matches food
     // entries and plans: the row leaves at once, an Undo toast holds the real delete, and leaving the screen commits it.
     const confirm = fnBody(source, 'function confirmDelete(');
     expect(confirm).not.toMatch(/appAlert\(/);
     expect(confirm).toMatch(/variant: 'undo'/);
     expect(confirm).toMatch(/label: 'Undo'/);
-    expect(confirm).toMatch(/setTimeout\([\s\S]*?5000\)/);
+    expect(confirm).toMatch(/setTimeout\([\s\S]*?UNDO_MS\)/);
+    expect(confirm).toMatch(/duration: UNDO_MS/);
+    expect(source).toMatch(/const UNDO_MS = 8000;/);
     expect(source).not.toMatch(/\bAlert\.alert\(/);
   });
 

@@ -15,6 +15,7 @@ import { usePageSide, PageHeader } from '../components/Page';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getPlanLandmarks, getPlanRoles } from '../lib/effectiveLandmarks';
 import BackHeader from '../components/BackHeader';
+import EmptyState from '../components/EmptyState';
 import SectionLabel from '../components/SectionLabel';
 import QuietEmpty from '../components/QuietEmpty';
 import RangeBar from '../components/RangeBar';
@@ -681,10 +682,9 @@ export default function VolumeHeatmapScreen({ route }) {
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Volume" /></PageHeader>
         <View style={[styles.content, { paddingHorizontal: side }]}>
-          <QuietEmpty
-            icon="warning-outline"
-            title="Couldn't load volume heatmap"
-            text="Couldn't load this on your device. Try again."
+          <EmptyState
+            title="Could not load volume heatmap"
+            text="Your sessions are safe on this phone."
             actionLabel="Try again"
             onAction={loadData}
           />

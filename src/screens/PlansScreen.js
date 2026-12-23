@@ -25,6 +25,7 @@ import { ProgrammeOptionsRow, WorkoutSequence } from '../components/train/TrainP
 import BlockDecisionPanel from '../components/train/BlockDecisionPanel';
 import SwipePanelRow from '../components/train/SwipePanelRow';
 import useSessionOptions from '../hooks/useSessionOptions';
+import { scheduleSessionDelete, cancelSessionDelete } from '../lib/pendingSessionDelete';
 import { buildWorkoutSequence, blockProgress, recentSessionDetail, noPlanWeekLine } from '../lib/trainDisplay';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
@@ -113,6 +114,9 @@ const BLOCK_SNOOZE_KEY_FOR = (uid) => `@volyume_block_snooze_${uid ?? 'anon'}`;
 // never touches nutrition targets.
 
 
+// The house Undo time (components/Toast.js).
+const DELETE_UNDO_MS = 8000;
+
 // A plan row in Previous plans, Archived plans and a folder (LOC-864: hairline rows, the approved list grammar).
 // AX-11 LAW: the options control and "Set active" are SIBLINGS of the row's pressable body, never nested in it.
 // Props: plan, meta (workout-count string or null), onPress, onLongPress, onOptions, onSetActive (null for archived
@@ -125,7 +129,7 @@ function CompactPlanRow({
   return (
     <View style={[styles.compactRow, first ? styles.compactRowFirst : { borderTopColor: t.colors.borderSubtle }]}>
       <Press label={name} onPress={onPress} onLongPress={onLongPress} style={styles.compactRowPress}>
-        <Type role="label" tone={archived ? 'muted' : 'ink'} numberOfLines={1} style={styles.compactRowName}>{name}</Type>
+        <Type role="label" tone={archived ? 'muted' : 'ink'} numberOfLines={2} style={styles.compactRowName}>{name}</Type>
         {meta ? <Type role="detail" tone="muted" numberOfLines={1}>{meta}</Type> : null}
       </Press>
       {onSetActive ? (
@@ -183,11 +187,12 @@ export default function PlansScreen({ navigation, route }) {
   const [activePlan, setActivePlanData] = useState(null);
   const [myPlans, setMyPlans] = useState([]);
   // Plan folders (Hevy teardown R1): organise the My plans list. FREE, no Pro gate.
-  const [folders, setFolders] = useState([]);
+  const [storedFolders, setFolders] = useState([]);
   const [collapsedFolders, setCollapsedFolders] = useState({});
   // Name prompt drives both create and rename. { mode: 'create' | 'rename', folder }.
   const [folderPrompt, setFolderPrompt] = useState(null);
   const [folderName, setFolderName] = useState('');
+  const [folderError, setFolderError] = useState(null);
   const [savingFolder, setSavingFolder] = useState(false);
   const [archivedPlans, setArchivedPlans] = useState([]);
   const [archivedExpanded, setArchivedExpanded] = useState(false);
@@ -277,11 +282,17 @@ export default function PlansScreen({ navigation, route }) {
   // A session deleted inside its Undo window leaves this list at once; when the window closes the week is re-read.
   const pendingDeletes = sessionOptions.pendingDeletes;
   const hadPendingDeletes = useRef(false);
+  const pendingCount = useRef(0);
   useEffect(() => {
+    // A window that closed (or was undone) elsewhere, as an archive from the plan page, leaves a stale list: read it again.
+    const closed = pendingDeletes.size < pendingCount.current;
+    pendingCount.current = pendingDeletes.size;
+    if (closed) loadData();
     if (pendingDeletes.size) { hadPendingDeletes.current = true; return; }
     if (hadPendingDeletes.current) { hadPendingDeletes.current = false; trainWeek.refresh?.(); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingDeletes]);
+  const folders = storedFolders.filter((f) => !pendingDeletes.has(f.id));
   const recentSessions = pendingDeletes.size
     ? trainWeek.recentSessions.filter((w) => !pendingDeletes.has(w.id))
     : trainWeek.recentSessions;
@@ -1115,6 +1126,8 @@ export default function PlansScreen({ navigation, route }) {
     setFolderPrompt({ mode: 'rename', folder });
   }
 
+  useEffect(() => { setFolderError(null); }, [folderPrompt]);
+
   async function handleSaveFolder() {
     const name = folderName.trim();
     if (!name || savingFolder) return;
@@ -1125,7 +1138,7 @@ export default function PlansScreen({ navigation, route }) {
       f => f.id !== editingId && (f.name || '').trim().toLowerCase() === name.toLowerCase(),
     );
     if (clash) {
-      toast.show('A folder with that name already exists', { variant: 'warning' });
+      setFolderError('A folder with that name already exists');
       return;
     }
     setSavingFolder(true);
@@ -1146,27 +1159,22 @@ export default function PlansScreen({ navigation, route }) {
     }
   }
 
+  // Undo, not a confirm: the folder leaves the page at once and is deleted when the Undo window closes.
   function handleDeleteFolder(folder) {
-    appAlert(
-      'Delete folder?',
-      `"${folder.name}" will be removed. Its plans are kept and moved back to My plans.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete folder',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deletePlanFolder(folder.id);
-              await loadData();
-            } catch (e) {
-              logError('PlansScreen.handleDeleteFolder', e, { userId: user?.id, folderId: folder?.id });
-              toast.show("Could not delete the folder. Please try again.", { variant: 'error' });
-            }
-          },
-        },
-      ],
-    );
+    scheduleSessionDelete(folder.id, async () => {
+      try {
+        await deletePlanFolder(folder.id);
+        await loadData();
+      } catch (e) {
+        logError('PlansScreen.handleDeleteFolder', e, { userId: user?.id, folderId: folder?.id });
+        toast.show("Could not delete the folder. Please try again.", { variant: 'error' });
+      }
+    }, DELETE_UNDO_MS);
+    toast.show('Folder deleted. Its plans are kept in My plans.', {
+      variant: 'undo',
+      duration: DELETE_UNDO_MS,
+      action: { label: 'Undo', onPress: () => cancelSessionDelete(folder.id) },
+    });
   }
 
   function handleFolderOptions(folder) {
@@ -1335,28 +1343,22 @@ export default function PlansScreen({ navigation, route }) {
     peekRef.current?.open({ title: planHeadingName(plan.name), items });
   }
 
-  // The one delete route for a saved workout: the Options menu and the row's swipe both run it.
+  // The one delete route for a saved workout: the Options menu and the row's swipe both run it. Undo, not a confirm.
   function confirmDeleteTemplate(routine) {
-    appAlert(
-      'Delete saved workout?',
-      `"${routine.name}" will be removed.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await softDeleteRoutine(routine.id);
-              await loadData();
-            } catch (e) {
-              logError('PlansScreen.handleDeleteRoutine', e, { userId: user?.id, routineId: routine?.id });
-              toast.show("Could not delete that workout. Please try again.", { variant: 'error' });
-            }
-          },
-        },
-      ],
-    );
+    scheduleSessionDelete(routine.id, async () => {
+      try {
+        await softDeleteRoutine(routine.id);
+        await loadData();
+      } catch (e) {
+        logError('PlansScreen.handleDeleteRoutine', e, { userId: user?.id, routineId: routine?.id });
+        toast.show("Could not delete that workout. Please try again.", { variant: 'error' });
+      }
+    }, DELETE_UNDO_MS);
+    toast.show('Saved workout deleted.', {
+      variant: 'undo',
+      duration: DELETE_UNDO_MS,
+      action: { label: 'Undo', onPress: () => cancelSessionDelete(routine.id) },
+    });
   }
 
   // The saved workout's options open the app's own sheet, as the plan options do (one idiom on Train).
@@ -1433,10 +1435,12 @@ export default function PlansScreen({ navigation, route }) {
   // Group the non-active plans by folder. Plans whose folder_id is null (or
   // points at a now-deleted folder) fall through to the unfiled "My plans"
   // list, so a plan can never become unreachable.
+  // A folder, plan or saved workout inside its Undo window is off the page; a hidden folder's plans list unfiled.
+  const shownTemplates = templates.filter((r) => !pendingDeletes.has(r.id));
   const folderIds = new Set(folders.map(f => f.id));
   const plansByFolder = {};
   const unfiledPlans = [];
-  for (const plan of myPlans) {
+  for (const plan of myPlans.filter((p) => !pendingDeletes.has(p.id))) {
     if (plan.folderId && folderIds.has(plan.folderId)) {
       (plansByFolder[plan.folderId] = plansByFolder[plan.folderId] || []).push(plan);
     } else {
@@ -1491,10 +1495,10 @@ export default function PlansScreen({ navigation, route }) {
           <EmptyState
             icon="cloud-offline-outline"
             title="Could not load your plans"
-            text="Check your connection and try again. Nothing has been lost."
-            actionLabel="Retry"
+            text="Your plans are safe on this phone."
+            actionLabel="Try again"
             onAction={loadData}
-            actionAccessibilityLabel="Retry loading your plans"
+            actionAccessibilityLabel="Try loading your plans again"
           />
         ) : activePlan ? (
           <View style={styles.section}>
@@ -1662,7 +1666,7 @@ export default function PlansScreen({ navigation, route }) {
                 );
               })}
               {/* B19: the one door to a workout done on another day, in words (it was a plus icon on All sessions). */}
-              <NavRow label="Log a past workout" onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })} />
+              <NavRow label="Log a past session" onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })} />
             </NavGroup>
           </View>
         ) : null}
@@ -1672,9 +1676,9 @@ export default function PlansScreen({ navigation, route }) {
           <View style={styles.section}>
             <SectionHeader title="Saved workouts" />
             <NavGroup>
-              {templates.length > 0 ? templates.map((routine, i) => (
-                // Swipe left: the Options menu's own Start workout and Delete workout (Delete keeps its confirmation; it
-                // has no Undo, so a full swipe only opens the buttons). The Options link stays.
+              {shownTemplates.length > 0 ? shownTemplates.map((routine, i) => (
+                // Swipe left: the Options menu's own Start workout and Delete workout (Delete offers Undo; a full swipe
+                // only opens the buttons).
                 <SwipePanelRow
                   key={routine.id}
                   first={i === 0}
@@ -1698,7 +1702,7 @@ export default function PlansScreen({ navigation, route }) {
               )) : null}
               {/* B10: always the last row of the list, so a second saved workout is as easy to make as the first. */}
               <NavRow
-                first={templates.length === 0}
+                first={shownTemplates.length === 0}
                 label="New saved workout"
                 onPress={() => navigation.navigate('BuildWorkout', { saveFirst: true })}
               />
@@ -1754,7 +1758,7 @@ export default function PlansScreen({ navigation, route }) {
                             style={styles.folderPress}
                           >
                             <Icon name={collapsed ? 'chevron-forward' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
-                            <Type role="label" numberOfLines={1} style={styles.folderName}>{folder.name}</Type>
+                            <Type role="label" numberOfLines={2} style={styles.folderName}>{folder.name}</Type>
                             <Type role="detail" tone="muted">{String(filed.length)}</Type>
                           </Press>
                           <Press label={`${folder.name} folder options`} onPress={() => handleFolderOptions(folder)} visual={24} style={styles.moreControl}>
@@ -1816,7 +1820,7 @@ export default function PlansScreen({ navigation, route }) {
                             style={styles.folderPress}
                           >
                             <Icon name={collapsed ? 'chevron-forward' : 'chevron-down'} role="inline" color={t.colors.textMuted} />
-                            <Type role="label" numberOfLines={1} style={styles.folderName}>{folder.name}</Type>
+                            <Type role="label" numberOfLines={2} style={styles.folderName}>{folder.name}</Type>
                             <Type role="detail" tone="muted">{String(filed.length)}</Type>
                           </Press>
                           <Press label={`${folder.name} folder options`} onPress={() => handleFolderOptions(folder)} visual={24} style={styles.moreControl}>
@@ -2101,7 +2105,8 @@ export default function PlansScreen({ navigation, route }) {
           fieldStyle={styles.folderInputField}
           inputStyle={[styles.folderInput, live.folderInput]}
           value={folderName}
-          onChangeText={setFolderName}
+          onChangeText={(v) => { setFolderName(v); setFolderError(null); }}
+          error={folderError}
           placeholder="Folder name"
           placeholderTextColor={t.colors.textMuted}
           autoFocus

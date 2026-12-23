@@ -349,9 +349,18 @@ describe('Strength, Personal best and the doors', () => {
   test('a failed load shows the one error state and no "no training yet" line beside it', () => {
     const { r } = mount('normal', { loadError: true, allSets: [], strength: computeStrengthLifts([], EX), showWeek: false, completedWorkoutCount: 0 });
     const text = allText(r);
-    expect(text).toContain("Couldn't load your training trends");
+    expect(text).toContain("Could not load your training trends");
     expect(text).not.toContain('No sessions logged yet');
     expect(text).not.toContain('Training this week');
+  });
+
+  test('D255: a failed weigh-in read draws no "No weigh-ins logged yet" claim, and keeps the door to log', () => {
+    const { r } = mount('normal');
+    useWeightTrend.mockReturnValue({ render: false, state: 0, loading: false, readFailed: true });
+    act(() => { r.update(<ProgressHome navigation={{ navigate: jest.fn() }} data={data()} />); });
+    const text = allText(r);
+    expect(text).not.toContain('No weigh-ins logged yet');
+    expect(text).toContain('Log weight');
   });
 });
 

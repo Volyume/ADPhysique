@@ -118,7 +118,7 @@ describe('MesocycleBuilderScreen load failure never reads as a genuine empty acc
 
     expect(capturedListProps).toBeTruthy();
     const text = renderedText(capturedListProps.ListEmptyComponent);
-    expect(text).toContain("Couldn't load your training blocks");
+    expect(text).toContain("Could not load your training blocks");
     expect(text).not.toContain('Your training blocks start here');
     expect(text).not.toContain('No block running yet');
   });
@@ -133,6 +133,8 @@ describe('MesocycleBuilderScreen load failure never reads as a genuine empty acc
 
     const text = renderedText(capturedListProps.ListEmptyComponent);
     expect(text).toContain('Your training blocks start here');
-    expect(text).not.toContain("Couldn't load your training blocks");
+    // D255 lane A: the empty state says "Activate one", so it offers the way to.
+    expect(text).toContain('Choose plan');
+    expect(text).not.toContain("Could not load your training blocks");
   });
 });

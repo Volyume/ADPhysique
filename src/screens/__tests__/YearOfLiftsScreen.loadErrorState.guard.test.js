@@ -55,8 +55,8 @@ describe('YearOfLiftsScreen EP-09/P-06 load-failure guard', () => {
     expect(idxError).toBeGreaterThan(-1);
     expect(idxEmpty).toBeGreaterThan(idxError);
     const errorBlock = SRC.slice(idxError, idxEmpty);
-    expect(errorBlock).toMatch(/title="Couldn't load this"/);
-    expect(errorBlock).toMatch(/actionLabel="Retry"/);
+    expect(errorBlock).toContain('Could not load your year');
+    expect(errorBlock).toMatch(/actionLabel="Try again"/);
     expect(errorBlock).toMatch(/onAction=\{load\}/);
     expect(errorBlock).not.toMatch(/No sessions/);
   });

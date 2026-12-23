@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, spacing, radius, type, iconSize, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import Card from './Card';
+import EmptyState from './EmptyState';
 import InfoTooltip from './InfoTooltip';
 import { GLOSSARY } from '../lib/coachGlossary';
 import { formatNumber, isPoundUnit, loadIn, loadTotal, unitLabel } from '../lib/format';
@@ -168,24 +169,17 @@ export function BlockCard({
 
   if (!meso) {
     return (
-      <Card onPress={onBuild} accessibilityRole="button" accessibilityLabel="Browse plans" style={styles.mesoEmpty}>
-        {/* Ink (D214 addendum 6, lane 4 review S3): the card is the control and
-            its pill already reads as one; a second amber beside the empty
-            state broke rule 3 on day zero. */}
-        <Ionicons name="layers-outline" size={32} color={t.colors.textSecondary} />
-        {/* D214 addendum 9 (census K1): the door describes, it does not tell. The
-            ruled text is two sentences, "No plan is running yet. Your progress
-            appears here once one starts, from the plan library or the plan
-            builder."; the title carries the first so it is read once, not twice. */}
-        <Text style={[styles.mesoEmptyTitle, live.mesoEmptyTitle]}>No plan is running yet</Text>
-        <Text style={[styles.mesoEmptySub, live.mesoEmptySub]}>Your progress appears here once one starts, from the plan library or the plan builder.</Text>
-        <View style={[styles.mesoEmptyBtn, live.mesoEmptyBtn]}>
-          {/* 2026-07-10 (CP-10 stage 4 batch C, theming): live-theme colour
-              prop (t.colors.textSecondary); see noPlanJourneyCopy.guard.test.js
-              for the mechanically-updated pin. */}
-          <Ionicons name="compass-outline" size={14} color={t.colors.textSecondary} />
-          <Text style={[styles.mesoEmptyBtnText, live.mesoEmptyBtnText]}>Browse plans</Text>
-        </View>
+      // The shared empty state (no pill or chip): one outlined button is the
+      // one control, so the card around it is not a button. D214 addendum 9
+      // (census K1): the door describes, it does not tell; the title carries
+      // the first of the two ruled sentences so it is read once, not twice.
+      <Card>
+        <EmptyState
+          title="No plan is running yet"
+          text="Your progress appears here once one starts, from the plan library or the plan builder."
+          actionLabel="Browse plans"
+          onAction={onBuild}
+        />
       </Card>
     );
   }
@@ -389,18 +383,6 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
 
-  // ── No-plan card ──
-  mesoEmpty:        { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
-  mesoEmptyTitle:   { ...type.bodyStrong, color: colors.textPrimary },
-  mesoEmptySub:     { ...type.bodySm, color: colors.textSecondary, textAlign: 'center' },
-  mesoEmptyBtn:     {
-    minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs,
-    backgroundColor: colors.surface2, borderRadius: radius.full,
-    paddingHorizontal: spacing.xl, paddingVertical: spacing.sm,
-    borderWidth: 1, borderColor: colors.border, marginTop: spacing.xs,
-  },
-  mesoEmptyBtnText: { ...type.label, color: colors.textPrimary },
-
   // ── Last 12 weeks ──
   gridCard:         { gap: spacing.md },
   gridMore:         { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
@@ -453,10 +435,6 @@ const styles = StyleSheet.create({
 function buildLiveStyles(t) {
   return {
     gridCaption: { ...t.type.bodySm, color: t.colors.textSecondary },
-    mesoEmptyTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    mesoEmptySub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    mesoEmptyBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    mesoEmptyBtnText: { ...t.type.label, color: t.colors.textPrimary },
     mesoName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     mesoWeek: { ...t.type.bodySm, color: t.colors.textSecondary },
     blockNote: { ...t.type.bodySm, color: t.colors.textSecondary },

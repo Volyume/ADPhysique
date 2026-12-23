@@ -109,7 +109,9 @@ describe('cross-stack navigation guard (F4 / NAV-1/2/3)', () => {
   // the Coach stack (ProfileTab), so the cross-tab form targets it.
   test('the post-workout photo prompt and block-story links use the cross-tab form', () => {
     const summary = read('src/screens/WorkoutSummaryScreen.js');
-    expect(summary).toMatch(/navigateCrossTab\(navigation,\s*'ProfileTab',\s*'ProgressPhotos'\)/);
+    // D255 lane A: opened in this stack when it registers the screen, else cross-tab with the way back.
+    expect(summary).toContain("openFromSummary('ProgressPhotos')");
+    expect(summary).toMatch(/navigateCrossTab\(navigation,\s*'ProfileTab',\s*screen,\s*\{\s*\.\.\.params,\s*returnToTab/);
     expect(summary.match(/navigateCrossTab\(navigation,\s*'ProfileTab',\s*'RecapStory'/g) ?? [])
       .toHaveLength(2);
     expect(summary).not.toMatch(/navigation\.navigate\(\s*['"](ProgressPhotos|RecapStory)['"]/);

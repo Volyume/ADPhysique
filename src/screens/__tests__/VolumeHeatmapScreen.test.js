@@ -274,8 +274,8 @@ describe('VolumeHeatmapScreen states', () => {
     const tree = await mount();
 
     const text = flattenText(tree.toJSON());
-    expect(text).toContain("Couldn't load volume heatmap");
-    expect(text).toContain("Couldn't load this on your device. Try again.");
+    expect(text).toContain("Could not load volume heatmap");
+    expect(text).toContain('Your sessions are safe on this phone.');
     expect(text).not.toContain('Check your connection');
     expect(text).toContain('Try again');
     expect(text).not.toContain('Under the range');
@@ -1339,7 +1339,7 @@ describe('D214 (7.4 item 6): the trend card', () => {
     getWeeklyVolumeByMuscle.mockRejectedValue(new Error('read failed'));
     const tree = await mount();
     const text = flattenText(tree.toJSON());
-    expect(text).not.toContain("Couldn't load volume heatmap");
+    expect(text).not.toContain("Could not load volume heatmap");
     expect(text).not.toContain('Sets a week');
     expect(text).toContain('5 sets logged so far this week');
   });
@@ -1745,7 +1745,7 @@ describe('D218 (F-3, P14): the heatmap credits every logged set through the unfi
     getExerciseLookup.mockImplementationOnce(async () => { throw new Error('exercises unreadable'); });
     const tree = await mount();
     const text = flattenText(tree.toJSON());
-    expect(text).toContain("Couldn't load volume heatmap");
+    expect(text).toContain("Could not load volume heatmap");
     expect(text).not.toContain('sets logged so far this week');
   });
 

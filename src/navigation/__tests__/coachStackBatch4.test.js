@@ -382,13 +382,19 @@ describe('4. Every jump into a tab names a route that tab registers', () => {
     // LOC-868 (D3): the per-exercise jump moved from the history card to the
     // past-session summary, so the summary half below carries it.
     const summary = at('screens/WorkoutSummaryScreen.js');
-    for (const screen of ['ExerciseDetail', 'LiftProgress', 'ProgressPhotos', 'RecapStory']) {
-      expect(summary).toContain(`navigateCrossTab(navigation, 'ProfileTab', '${screen}'`);
+    // D255 lane A: the summary's links open in its own stack where that stack registers the screen (so Back returns to
+    // the summary), and otherwise cross to the Coach tab carrying returnToTab. Exercise detail is in every such stack.
+    expect(summary).toContain("navigation.navigate('WorkoutExerciseDetail', { exerciseId })");
+    for (const screen of ['LiftProgress', 'ProgressPhotos', 'CoachOutput']) {
+      expect(summary).toContain(`openFromSummary('${screen}'`);
+      expect(coach[screen]).toBeDefined();
     }
+    expect(summary).toContain("navigateCrossTab(navigation, 'ProfileTab', screen, { ...params, returnToTab: currentTabName(navigation) })");
+    expect(summary).toContain("navigateCrossTab(navigation, 'ProfileTab', 'RecapStory'");
     // The Today strip's logged-weight door scrolls the Coach screen to the Body row.
     expect(at('screens/HomeScreen.js')).toContain("onOpenTrend={() => navigateCrossTab(navigation, 'ProfileTab', 'You', { focusWeightTrend: true })}");
     // The plateau note opens Exercise Detail in the Coach stack.
-    expect(at('screens/HomeScreen.js')).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'ExerciseDetail', \{ exerciseId: plateauBanner\.exerciseId \}\)/);
+    expect(at('screens/HomeScreen.js')).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'ExerciseDetail', \{ exerciseId: plateauBanner\.exerciseId, returnToTab: 'HomeTab' \}\)/);
     expect(coach.ExerciseDetail).toBeDefined();
     expect(coach.You).toBeDefined();
   });
@@ -442,7 +448,7 @@ describe('4b. Notifications and links that used to open Progress open Coach (fla
     const linking = source.slice(source.indexOf('const linking = {'));
     const profile = linking.slice(linking.indexOf('ProfileTab: {'));
     expect(profile).toMatch(/\.\.\.\(REDESIGN_ENABLED \? \{\} : \{ You: 'progress' \}\)/);
-    expect(linking).toMatch(/\.\.\.\(REDESIGN_ENABLED \? \{ ProgressTab: \{ screens: \{ Progress: 'progress' \} \} \} : \{\}\)/);
+    expect(linking).toMatch(/\.\.\.\(REDESIGN_ENABLED \? \{ ProgressTab: \{ screens: \{ Progress: 'progress' \}, initialRouteName: 'Progress' \} \} : \{\}\)/);
     expect(linking).not.toMatch(/Analytics: 'progress'/);
   });
 });

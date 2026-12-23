@@ -298,7 +298,9 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(ACTIVE_WORKOUT).not.toContain('targetText:');
     // Re-pinned for D43 S1 extraction: loggedSetRow moved to
     // src/components/workout/LoggedSetRow.js's own frozen styles.
-    expect(SHEETS).toContain('numberOfLines={1}');
+    // D255 lane A: a long exercise name runs to two lines in the swap header and on the empty exercise view.
+    expect(SHEETS).toContain('<Type role="sub" tone="muted" numberOfLines={2}>{exercise?.name}</Type>');
+    expect(EMPTY_EXERCISE_VIEW).toContain('<Type role="label" numberOfLines={2} ellipsizeMode="tail">{name}</Type>');
     // Phase 2B (founder ruling, screenshot failure 7): routine estimated-max
     // copy is REMOVED from the entry card - the record system (recordRow /
     // recordLine.isRecord) is the only max-adjacent surface left.
@@ -554,4 +556,10 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(SHEETS).not.toContain('staleResume');
     expect(SHEETS).not.toContain('supPrimaryBtn');
   });
+});
+
+// D255 lane A: a refused entry mid-set is a toast, never a modal; the words are unchanged.
+test('the cluster and left-right refusals are error toasts, not modals', () => {
+  expect(ACTIVE_WORKOUT).not.toMatch(/appAlert\('(Reps|Weight) needed'/);
+  expect(ACTIVE_WORKOUT.match(/toast\.show\(['`](Reps|Weight) needed\. [^\n]*variant: 'error'/g)).toHaveLength(5);
 });

@@ -35,30 +35,30 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
       <Type role="section">Keep these changes?</Type>
       <Type role="sub" tone="muted" style={styles.sub}>
         {hasRoutine
-          ? 'You changed the exercises or sets in this workout. Your workout is saved either way. Choose what happens to your routine.'
-          : 'Your workout is saved either way. You can also keep it as a routine to use again.'}
+          ? 'You changed the exercises or sets. This session is saved either way. Choose what happens to the workout itself.'
+          : 'This session is saved either way. You can also keep it as a saved workout to use again.'}
       </Type>
       <View style={styles.options}>
         <OptionCard
           icon="today-outline"
           label="This workout only"
-          detail={hasRoutine ? 'Your routine stays as it is.' : 'Do not save a routine.'}
+          detail={hasRoutine ? 'Your workout stays as it is.' : 'Do not save a workout.'}
           active={mode === 'session'}
           onPress={() => setMode('session')}
         />
         {hasRoutine && canUpdate ? (
           <OptionCard
             icon="refresh-outline"
-            label="Update existing routine"
-            detail={`Future sessions of ${routineName || 'this routine'} use this version. You can restore the previous one from the plan.`}
+            label="Update existing workout"
+            detail={`Future sessions of ${routineName || 'this workout'} use this version. You can restore the previous one from the plan.`}
             active={mode === 'update'}
             onPress={() => setMode('update')}
           />
         ) : null}
         <OptionCard
           icon="add-circle-outline"
-          label="Save as new routine"
-          detail={hasRoutine ? `${routineName || 'Your routine'} stays as it is.` : 'Keep this workout as a routine to use again.'}
+          label="Save as new workout"
+          detail={hasRoutine ? `${routineName || 'Your workout'} stays as it is.` : 'Keep it as a saved workout to use again.'}
           active={mode === 'new'}
           onPress={() => setMode('new')}
         />
@@ -79,17 +79,17 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
       {mode === 'new' ? (
         <View style={styles.field}>
           <TextField
-            label="Routine name"
+            label="Workout name"
             value={name}
             onChangeText={setName}
             maxLength={60}
-            accessibilityLabel="Routine name"
+            accessibilityLabel="Workout name"
           />
         </View>
       ) : null}
       <View style={styles.buttons}>
         <Button
-          title={mode === 'update' ? 'Update routine' : mode === 'new' ? 'Save routine' : 'Continue'}
+          title={mode === 'update' ? 'Update workout' : mode === 'new' ? 'Save workout' : 'Continue'}
           disabled={needsName}
           onPress={() => onChoose(mode === 'new' ? { mode, name: trimmed } : { mode })}
         />

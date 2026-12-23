@@ -3673,7 +3673,16 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
       weightAction: 'completing this set',
     });
     if (!validation.ok) {
-      appAlert(validation.title, validation.message);
+      // Closing the message opens the empty box it names on the set being
+      // entered (a first-time lifter's weight box is empty by design). Not for a
+      // cluster or a pair, whose numbers come from their own sheets.
+      const missing = validation.title === 'Weight needed' ? 'weight'
+        : validation.title === 'Reps needed' ? 'reps' : null;
+      if (missing && !cluster && !perSide && overrides.actualReps == null) {
+        appAlert(validation.title, validation.message, [{ text: 'OK', onPress: () => openWell(missing) }]);
+      } else {
+        appAlert(validation.title, validation.message);
+      }
       return;
     }
     // Cluster sets (myo-reps / rest-pause) commit the whole cluster as one
@@ -4749,13 +4758,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   function startCluster() {
     const activationReps = parseInt(currentSet.reps, 10);
     if (!Number.isFinite(activationReps) || activationReps < 1) {
-      appAlert('Reps needed', 'Add the number of reps you did for your activation set before starting the cluster.');
+      toast.show('Reps needed. Add the number of reps you did for your activation set before starting the cluster.', { variant: 'error' });
+      openWell('reps');
       return;
     }
     const isBodyweight = /body\s*weight/i.test(exercise?.equipment || '');
     const weightNum = parseDecimalInput(currentSet.weight);
     if (!isBodyweight && (currentSet.weight === '' || currentSet.weight == null || isNaN(weightNum) || weightNum <= 0)) {
-      appAlert('Weight needed', `Add the weight you used (in ${loadLb ? 'lb' : unitLabel(units)}) before starting the cluster.`);
+      toast.show(`Weight needed. Add the weight you used (in ${loadLb ? 'lb' : unitLabel(units)}) before starting the cluster.`, { variant: 'error' });
+      openWell('weight');
       return;
     }
     setCluster({
@@ -4841,7 +4852,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   function addMiniSet() {
     const n = parseInt(clusterReps, 10);
     if (!Number.isFinite(n) || n <= 0) {
-      appAlert('Reps needed', 'Add the number of reps you did for this mini-set.');
+      toast.show('Reps needed. Add the number of reps you did for this mini-set.', { variant: 'error' });
       return;
     }
     setCluster((c) => (c ? { ...c, reps: [...c.reps, n] } : c));
@@ -4903,13 +4914,15 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   function startPerSide() {
     const reps = parseInt(currentSet.reps, 10);
     if (!Number.isFinite(reps) || reps < 1) {
-      appAlert('Reps needed', 'Add the number of reps to do on each side before you start.');
+      toast.show('Reps needed. Add the number of reps to do on each side before you start.', { variant: 'error' });
+      openWell('reps');
       return;
     }
     const isBodyweight = /body\s*weight/i.test(exercise?.equipment || '');
     const weightNum = parseDecimalInput(currentSet.weight);
     if (!isBodyweight && (currentSet.weight === '' || currentSet.weight == null || isNaN(weightNum) || weightNum <= 0)) {
-      appAlert('Weight needed', `Add the weight you used (in ${loadLb ? 'lb' : unitLabel(units)}) before starting your first side.`);
+      toast.show(`Weight needed. Add the weight you used (in ${loadLb ? 'lb' : unitLabel(units)}) before starting your first side.`, { variant: 'error' });
+      openWell('weight');
       return;
     }
     // R4 (D64): pressing "Log set" IS side one's confirmation - the user
@@ -5238,8 +5251,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     } catch (e) {
       logError('ActiveWorkoutScreen.routineStructureSave', e, { workoutId: activeWorkout.id, mode: choice.mode });
       toast.show(choice.mode === 'update'
-        ? 'Your workout is saved. The routine may be only partly updated. You can restore the previous version from the plan.'
-        : 'Your workout is saved. The routine could not be changed just now.', { variant: 'warning' });
+        ? 'Your workout is saved. The saved workout may be only partly updated. You can restore the previous version from the plan.'
+        : 'Your workout is saved. The saved workout could not be changed just now.', { variant: 'warning' });
     }
   }
 

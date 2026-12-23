@@ -4,7 +4,7 @@
  *    Plans or Coach must still reach Edit session) and has its back label;
  *  - the session options menu offers Edit session, and Delete goes through the five-second Undo holder, never the
  *    immediate delete it used to call;
- *  - History offers "Log a past workout" and hides sessions inside their Undo window;
+ *  - History offers "Log a past session" and hides sessions inside their Undo window;
  *  - the screen saves only through lib/sessionCorrection.js (no direct set write, no sync call of its own).
  */
 const fs = require('fs');
@@ -38,7 +38,7 @@ test('the options menu offers Edit session and Delete runs through the Undo hold
 });
 
 test('History logs a past workout and hides sessions inside their Undo window', () => {
-  expect(HISTORY).toMatch(/label="Log a past workout"/);
+  expect(HISTORY).toMatch(/label="Log a past session"/);
   expect(HISTORY).toMatch(/navigation\.navigate\('SessionEdit', \{ mode: 'log' \}\)/);
   expect(HISTORY).toMatch(/sessionOptions\.pendingDeletes\.has\(item\.workout\.id\)/);
 });

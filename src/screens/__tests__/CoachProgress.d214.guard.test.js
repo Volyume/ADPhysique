@@ -264,7 +264,7 @@ describe('6. The empty state', () => {
   test('a load failure keeps the Training row\'s last copy and the one error state speaks (PR-2)', () => {
     expect(SCREEN).toContain('const trainingRow = loadError ? (lastTrainingCopyRef.current ?? NO_TRAINING_COPY) : trainingCopy;');
     expect(SCREEN).toContain('stateText={trainingRow.state}');
-    expect((SCREEN.match(/title="Couldn't load your training trends"/g) || []).length).toBe(1);
+    expect((SCREEN.match(/title="Could not load your training trends"/g) || []).length).toBe(1);
   });
 });
 
@@ -294,7 +294,8 @@ describe('7. D204: nothing here tells the athlete what to do', () => {
     ['volumeStrip.js', STRIP],
     ['RecentSessionCard.js (D231: moved to Train)', SESSION_CARD],
   ])('%s prints no instruction verb', (_name, src) => {
-    const offenders = printedStrings(src).filter((s) => INSTRUCTION.test(s));
+    // D255: "Try again" is the one label of the failed-read button, not an instruction about training.
+    const offenders = printedStrings(src).filter((s) => !/^Try again\b/.test(s) && INSTRUCTION.test(s));
     expect(offenders).toEqual([]);
   });
 

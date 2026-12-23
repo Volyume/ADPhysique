@@ -29,11 +29,11 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { useShallow } from 'zustand/react/shallow';
 import useAppStore from '../store/useAppStore';
 import Type from '../components/Type';
+import EmptyState from '../components/EmptyState';
 import Icon from '../components/Icon';
 import { BackLink } from '../components/ScreenHeader';
 import Button from '../components/Button';
 import ClampedName from '../components/ClampedName';
-import QuietEmpty from '../components/QuietEmpty';
 import GuideExtras from '../components/exercise/GuideExtras';
 import TargetSection from '../components/exercise/TargetSection';
 import useExercisePlateau from '../components/exercise/useExercisePlateau';
@@ -41,6 +41,7 @@ import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import { survivorExerciseId } from '../lib/exercise/retiredIds';
 import { exerciseNameFor, exerciseTypeOf, loadSemanticsOf } from '../lib/exercise/lookup';
 import SegmentedControl from '../components/SegmentedControl';
+import useReturnToTab from '../hooks/useReturnToTab';
 import useTheme from '../hooks/useTheme';
 import { redesignTokens as pv } from '../styles/theme';
 import SessionClock from '../components/workout/session/SessionClock';
@@ -126,6 +127,8 @@ function RestFooter({ onReturn }) {
 export default function WorkoutExerciseDetailScreen() {
   const navigation = useNavigation();
   const route = useRoute();
+  // Opened across tabs with `returnToTab`: Back goes to the tab it was opened from.
+  useReturnToTab(navigation, route);
   const t = useTheme();
   const large = useLargeText();
   const { width } = useWindowDimensions();
@@ -198,6 +201,8 @@ export default function WorkoutExerciseDetailScreen() {
   const [priorSets, setPriorSets] = useState(null);
   const [todaySets, setTodaySets] = useState([]);
   const [floorMs, setFloorMs] = useState(0);
+  // D255: a failed read of the sets is not "No sessions yet for this exercise".
+  const [setsFailed, setSetsFailed] = useState(false);
   useFocusEffect(useCallback(() => {
     let cancelled = false;
     (async () => {
@@ -208,13 +213,16 @@ export default function WorkoutExerciseDetailScreen() {
         setPriorSets(src.priorSets);
         setTodaySets(src.todaySets);
         setFloorMs(src.floorMs);
+        setSetsFailed(false);
       } catch (e) {
         logError('WorkoutExerciseDetail.load', e, { exerciseId });
-        if (!cancelled) setPriorSets((p) => p ?? []);
+        if (!cancelled) setSetsFailed(true);
       }
     })();
     return () => { cancelled = true; };
-  }, [exerciseId, activeWorkout?.id, userId]));
+  // reloadKey is "Try again": it has no reader here, only the re-run.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exerciseId, activeWorkout?.id, userId, reloadKey]));
 
   // D246: the Guide tab is marked until it is first opened for an exercise that has a demonstration loop.
   const newLoop = useNewLoopMarker(exercise, t.resolvedTheme, tab === 'guide');
@@ -351,12 +359,18 @@ export default function WorkoutExerciseDetailScreen() {
   );
 
   let body;
-  if (loadState === 'read_failed' || loadState === 'not_found') {
+  if (loadState === 'not_found') {
     body = (
       <View accessibilityLiveRegion="polite" style={{ paddingTop: pv.space.xl }}>
-        <QuietEmpty
+        <Type role="body">That exercise is not on this phone any more.</Type>
+      </View>
+    );
+  } else if (loadState === 'read_failed') {
+    body = (
+      <View accessibilityLiveRegion="polite" style={{ paddingTop: pv.space.xl }}>
+        <EmptyState
           title="Could not load exercise details"
-          text="Could not load this on your device. Try again. Your workout history has not been changed."
+          text="Your workout history is safe on this phone."
           actionLabel="Try again"
           onAction={() => { setLoadState('loading'); setReloadKey((k) => k + 1); }}
           actionAccessibilityLabel="Try loading exercise details again"
@@ -380,6 +394,17 @@ export default function WorkoutExerciseDetailScreen() {
       >
         <GuideExtras exercise={exercise} navigation={navigation} />
       </GuideBody>
+    );
+  } else if (priorSets === null && setsFailed) {
+    body = (
+      <View accessibilityLiveRegion="polite">
+        <EmptyState
+          title="Could not load your sessions"
+          text="Your workout history is safe on this phone."
+          actionLabel="Try again"
+          onAction={() => { setSetsFailed(false); setReloadKey((k) => k + 1); }}
+        />
+      </View>
     );
   } else if (priorSets === null) {
     body = <Type role="detail" tone="muted" testID="volyume-detail-loading">Loading</Type>;

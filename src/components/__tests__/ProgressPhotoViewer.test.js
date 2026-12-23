@@ -516,3 +516,20 @@ test('AX-13 source guard: both real-photo sites route through the shared Progres
   // a future edit bypass the shared invert-ignore flag).
   expect(SOURCE).not.toMatch(/import\s*\{\s*Image\s*\}\s*from\s*'expo-image';/);
 });
+
+// D255 lane A: a tap outside keeps a typed note.
+test('a typed note is saved when the person taps outside the note editor', async () => {
+  const tree = await mount(baseProps());
+  await act(async () => { findByLabel(tree, 'Add or edit a note')[0].props.onPress(); });
+  const input = tree.root.findAll((n) => n.props.accessibilityLabel === 'Photo note' && typeof n.props.onChangeText === 'function')[0];
+  await act(async () => { input.props.onChangeText('Morning light, fasted'); });
+  await act(async () => { findByLabel(tree, 'Dismiss the note editor')[0].props.onPress(); });
+  expect(upsertPhotoMeta).toHaveBeenCalledWith(USER_ID, NAME_A, { note: 'Morning light, fasted' });
+});
+
+test('tapping outside an unchanged note writes nothing', async () => {
+  const tree = await mount(baseProps());
+  await act(async () => { findByLabel(tree, 'Add or edit a note')[0].props.onPress(); });
+  await act(async () => { findByLabel(tree, 'Dismiss the note editor')[0].props.onPress(); });
+  expect(upsertPhotoMeta).not.toHaveBeenCalled();
+});

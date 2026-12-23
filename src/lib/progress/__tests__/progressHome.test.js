@@ -127,6 +127,27 @@ describe('Bodyweight follows the shared derivation in every safety state (S15)',
     expect(s.caption).toBe('Current trend');
   });
 
+  const lineFor = (ratePerWeek, deltaKg, unit) => bodyweightSection({
+    ...deriveWeightTrend(base), showRate: true, twoWeek: { enough: true, ratePerWeek, deltaKg, spanDays: 14, count: 10 },
+  }, unit).line;
+
+  test('a steady two-week reading says "Holding steady" with no signed figure, in every body-weight unit', () => {
+    for (const unit of ['kg', 'st', 'lbs']) {
+      const line = lineFor(-0.0319, -0.06, unit);
+      expect(line).toBe('Holding steady over the last 2 weeks');
+      expect(line).not.toMatch(/[+-]\d/);
+    }
+  });
+
+  test('an up and a down reading keep the rounded, signed rate (R156)', () => {
+    expect(lineFor(0.4, 0.8, 'kg')).toBe('about +0.4 kg a week over the last 2 weeks');
+    expect(lineFor(-0.4, -0.8, 'kg')).toBe('about -0.4 kg a week over the last 2 weeks');
+    for (const unit of ['st', 'lbs']) {
+      expect(lineFor(0.4, 0.8, unit)).toBe('about +0.9 lb a week over the last 2 weeks');
+      expect(lineFor(-0.4, -0.8, unit)).toBe('about -0.9 lb a week over the last 2 weeks');
+    }
+  });
+
   test('calm mode alone: no figure, the derivation\'s own calm line', () => {
     const s = bodyweightSection(deriveWeightTrend({ ...base, calm: true }), 'kg');
     expect(s.withheld).toBe(true);

@@ -26,6 +26,7 @@ import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
 import QuietEmpty from '../components/QuietEmpty';
+import EmptyState from '../components/EmptyState';
 import Card from '../components/Card';
 import {
   SettingRow, settingsStyles, useSettingsStyles,
@@ -127,12 +128,14 @@ export default function AvoidedMovementsScreen({ navigation }) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <PageHeader><BackHeader title="Avoided movements" onBack={() => navigation.goBack()} /></PageHeader>
-      {unavailable ? (
-        <View style={[styles.noticeRow, { paddingHorizontal: t.screenPadding }]}>
-          <Icon name="information-circle-outline" role="inline" color={t.colors.textMuted} />
-          <Type role="detail" tone="muted" style={styles.noticeText}>
-            Some avoided movements may not be shown right now. Nothing has been removed or changed.
-          </Type>
+      {unavailable && !loading ? (
+        <View style={{ paddingHorizontal: t.screenPadding }}>
+          <EmptyState
+            title="Could not load avoided movements"
+            text="Some may not be shown. Nothing has been removed or changed."
+            actionLabel="Try again"
+            onAction={load}
+          />
         </View>
       ) : null}
       {/* Restyle 2026-09-02: the list had no scroll container at all, so a
@@ -153,7 +156,7 @@ export default function AvoidedMovementsScreen({ navigation }) {
             <Skeleton height={64} radius={radius.lg} />
             <Skeleton height={64} radius={radius.lg} />
           </>
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 && unavailable ? null : rows.length === 0 ? (
           // QuietEmpty is itself the panel (radius 12, inset 16); an outer Card put the words 20 in (design round 4, Z-009).
           <QuietEmpty
             style={styles.emptyPanel}
@@ -255,9 +258,4 @@ const styles = StyleSheet.create({
     gap: spacing.xs, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm,
     minHeight: touchTarget.minimum,
   },
-  noticeRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    paddingHorizontal: spacing.lg, paddingBottom: spacing.sm,
-  },
-  noticeText: { flex: 1 },
 });

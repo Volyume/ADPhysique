@@ -189,8 +189,8 @@ describe('3: Retry in the error box is centred', () => {
   test('the box centres its contents and Retry is centred in it, not at the start', async () => {
     mockSkiaState.snapshotOk = false;
     const tree = await mount(SESSION);
-    await waitFor(() => hostsByLabel(tree, 'Retry building the preview').length > 0);
-    const retry = tree.root.findAll((n) => n.type === Button && n.props.title === 'Retry')[0];
+    await waitFor(() => hostsByLabel(tree, 'Try building the preview again').length > 0);
+    const retry = tree.root.findAll((n) => n.type === Button && n.props.title === 'Try again')[0];
     expect(retry.props.fullWidth).toBe(false);
     // LOC-871 (F-347, sweep local-button-style): Button carries no style of its
     // own here; the View around it centres it (what the Button's own style used

@@ -34,3 +34,23 @@ describe('RoutineDetailScreen saveEdit warns on invalid input instead of a silen
     expect(ROUTINE_DETAIL).not.toContain('if (!sets || !repsMin || !repsMax) return;');
   });
 });
+
+// D255 lane A: the edit sheet's writes are guarded, Save cannot run twice, and a rep range stays in order.
+describe('RoutineDetailScreen edit sheet save', () => {
+  const wrapper = ROUTINE_DETAIL.match(/async function handleSaveEdit\(\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
+
+  test('a failed write says so and the sheet is not closed by the catch', () => {
+    expect(wrapper).toContain('await saveEdit();');
+    expect(wrapper).toContain("toast.show('Could not save your changes. Please try again.', { variant: 'error' });");
+    expect(wrapper).not.toContain('setEditingExercise');
+  });
+
+  test('a second tap while saving does nothing, and the button shows busy', () => {
+    expect(wrapper).toContain('if (savingEditRef.current) return;');
+    expect(ROUTINE_DETAIL).toMatch(/title="Save changes"[\s\S]{0,120}onPress=\{handleSaveEdit\}\s*loading=\{savingEdit\}/);
+  });
+
+  test('reps minimum never exceeds maximum', () => {
+    expect(ROUTINE_DETAIL).toContain('if (repsMin > repsMax) {');
+  });
+});

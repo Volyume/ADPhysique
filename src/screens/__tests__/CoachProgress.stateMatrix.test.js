@@ -1428,8 +1428,8 @@ describe('D214 lane 3 — a failed load: the Training row keeps its last copy an
     applyFixture({ db: { getAllWorkouts: () => Promise.reject(new Error('db down')) }, scan: null });
     const { tree } = await mountAnalytics({});
     const text = flattenText(tree);
-    expect(text).toContain("Couldn't load your training trends");
-    expect((text.match(/Couldn't load your training trends/g) || []).length).toBe(1);
+    expect(text).toContain("Could not load your training trends");
+    expect((text.match(/Could not load your training trends/g) || []).length).toBe(1);
     expect(text).not.toContain('No sessions logged yet');
     expect(text).not.toContain('No training trends yet');
     expect(findByLabel(tree, /^\d+ sessions? so far this week\./).length).toBe(0);
@@ -1450,7 +1450,7 @@ describe('D214 lane 3 — a failed load: the Training row keeps its last copy an
       await new Promise(r => setImmediate(r));
     });
     const text = flattenText(tree);
-    expect(text).toContain("Couldn't load your training trends");
+    expect(text).toContain("Could not load your training trends");
     expect(text).not.toContain('No sessions logged yet');
     expect(pillarRow(tree, 'Training')[0].props.accessibilityLabel).toBe(good);
   });

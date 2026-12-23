@@ -43,6 +43,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
 import VolyumeChart from '../components/VolyumeChart';
 import BackHeader from '../components/BackHeader';
+import EmptyState from '../components/EmptyState';
+import FieldError from '../components/FieldError';
 import { PageHeader } from '../components/Page';
 import InfoTooltip from '../components/InfoTooltip';
 import LegendRow from '../components/LegendRow';
@@ -268,7 +270,9 @@ function rangeStartFor(nowMs, weeks) {
   return Math.min(chartStart, d.getTime());
 }
 
-const readErrorLine = (what) => `Couldn't load your ${what} just now.`;
+// The house Undo time (components/Toast.js), for the toast and the held delete alike.
+const UNDO_MS = 8000;
+const readErrorLine = (what) => `Could not load your ${what} just now.`;
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
@@ -301,6 +305,8 @@ export default function BodyMetricsScreen() {
   const live = useMemo(() => buildLiveStyles(t), [t]);
   const { width: windowWidth } = useWindowDimensions();
   const scrollRef = useRef(null);
+  // Two digits of stone move on to the pounds box, as Today's weigh-in does.
+  const poundsRef = useRef(null);
   // B18: a weigh-in delete leaves the list at once and an Undo toast holds the real delete for five seconds (the same
   // house rule as food entries and plans: Undo only, no confirm). Closing the screen inside the window commits it.
   const pendingDeletesRef = useRef(new Map());
@@ -359,6 +365,9 @@ export default function BodyMetricsScreen() {
   // ── The entry form (new, measurements, or an edit in place) ──
   const [formMode, setFormMode] = useState(null); // null | 'weight' | 'measure' | 'edit'
   const [form, setForm] = useState(() => blankMetricForm(localDayKey()));
+  // The box a save was refused at: { field, message }. Any change to the form clears it.
+  const [formError, setFormError] = useState(null);
+  useEffect(() => { setFormError(null); }, [form]);
   const [editingEntry, setEditingEntry] = useState(null);
   const [showMore, setShowMore] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -856,7 +865,7 @@ export default function BodyMetricsScreen() {
       readSafety();
     } catch (e) {
       logError('BodyMetricsScreen.save', e, { editing: !!entry });
-      toast.show("Couldn't save. Try again.", { variant: 'error' });
+      toast.show('Could not save. Try again.', { variant: 'error' });
       await loadAll();
       // A save or delete can raise or clear the ED flag: re-read it (N7).
       readSafety();
@@ -865,12 +874,29 @@ export default function BodyMetricsScreen() {
     }
   }
 
+  // Which box the shared save gate refused: it is asked again about one box at a time. A refusal no single box
+  // causes ("enter at least...") belongs to the weight.
+  function refusedField(message) {
+    const nothing = validateBodyMetricForm({}, { bwu }).message;
+    const groups = [
+      ['date', ['metric_date']],
+      ['weight', ['body_weight', 'body_weight_st', 'body_weight_st_lbs']],
+      ['body_fat', ['body_fat']],
+      ...MEASUREMENTS.map((m) => [m.key, [m.key]]),
+    ];
+    const hit = groups.find(([, keys]) => {
+      const one = validateBodyMetricForm(Object.fromEntries(keys.map((k) => [k, form[k]])), { bwu });
+      return !one.ok && one.message === message && message !== nothing;
+    });
+    return hit ? hit[0] : 'weight';
+  }
+
   function saveEntry() {
     // DATA-001: one shared, pure save-gate; impossible values and future dates
     // are refused with a calm toast rather than stored.
     const result = validateBodyMetricForm(form, { bwu });
     if (!result.ok) {
-      toast.show(result.message, { variant: 'warning' });
+      setFormError({ field: refusedField(result.message), message: result.message });
       return;
     }
     const data = result.data;
@@ -880,7 +906,7 @@ export default function BodyMetricsScreen() {
     // the history and the trend as if nothing had happened. Removal is the
     // delete path, with its own confirm.
     if (entry && Number(entry.body_weight) > 0 && data.weightKg == null) {
-      toast.show('This entry holds a weigh-in, so a weight is needed. To remove the weigh-in, use Delete this entry.', { variant: 'warning' });
+      setFormError({ field: 'weight', message: 'This entry holds a weigh-in, so a weight is needed. To remove the weigh-in, use Delete this entry.' });
       return;
     }
     // A save that leaves the weight as shown keeps the stored figure.
@@ -912,13 +938,13 @@ export default function BodyMetricsScreen() {
     const timer = setTimeout(() => {
       pendingDeletesRef.current.delete(entry.id);
       deleteEntry(entry);
-    }, 5000);
+    }, UNDO_MS);
     pendingDeletesRef.current.set(entry.id, { timer, entry });
     setEntries((prev) => prev.filter((e) => e.id !== entry.id));
     closeForm();
     toast.show('Entry deleted.', {
       variant: 'undo',
-      duration: 5000,
+      duration: UNDO_MS,
       action: {
         label: 'Undo',
         onPress: () => {
@@ -950,7 +976,7 @@ export default function BodyMetricsScreen() {
       syncNow();
     } catch (e) {
       logError('BodyMetricsScreen.deleteEntry', e, { entryId: entry.id });
-      toast.show("Couldn't delete. Try again.", { variant: 'error' });
+      toast.show('Could not delete. Try again.', { variant: 'error' });
     }
     await loadAll();
     // A save or delete can raise or clear the ED flag: re-read it (N7).
@@ -1002,21 +1028,18 @@ export default function BodyMetricsScreen() {
   // ── Render helpers: plain functions, never components declared here, so a
   // TextInput keeps one identity across keystrokes (innerComponentRemount). ──
 
-  function errorBlock(title, what) {
+  // D255: the weigh-ins are one read behind three sections, so its failure is one notice at the top; the trend
+  // and history sections draw nothing for it.
+  function renderReadError() {
     return (
       <View style={styles.section}>
-        <SectionHeader title={title} />
-        <Role role="body" muted>{readErrorLine(what)}</Role>
-        <View style={styles.sectionAction}>
-          <Button
-            title="Try again"
-            variant="secondary"
-            size="sm"
-            fullWidth={false}
-            onPress={() => loadAll()}
-            accessibilityLabel={`Try loading your ${what} again`}
-          />
-        </View>
+        <EmptyState
+          title="Could not load your weigh-ins"
+          text="Your weigh-ins are safe on this phone."
+          actionLabel="Try again"
+          onAction={() => loadAll()}
+          actionAccessibilityLabel="Try loading your weigh-ins again"
+        />
       </View>
     );
   }
@@ -1025,7 +1048,7 @@ export default function BodyMetricsScreen() {
   // many mornings were weighed. It sits on the page, in no card (LOC-867, piece 10).
   function renderHero() {
     if (entriesStatus === 'loading') return <SkeletonCard height={190} />;
-    if (entriesStatus === 'error') return errorBlock('Trend weight', 'weigh-ins');
+    if (entriesStatus === 'error') return renderReadError();
 
     // The verdict's slot: the policy's own line when set, else the coach's
     // fresh sentence, else the two-week direction with its rate, else the
@@ -1131,12 +1154,20 @@ export default function BodyMetricsScreen() {
     );
   }
 
-  function unitField({ value, onChangeText, label, unit, keyboardType, maxLength, flex = true }) {
+  // The line under a refused row, at the full width of the page.
+  function refusal(...fields) {
+    return fields.includes(formError?.field) ? <FieldError message={formError.message} /> : null;
+  }
+
+  function unitField({ value, onChangeText, label, unit, keyboardType, maxLength, flex = true, field, inputRef, onAccessoryNext }) {
+    const refused = !!field && formError?.field === field;
     return (
       <View style={[styles.unitField, flex ? styles.unitFieldFlex : null]}>
         <TextField
+          ref={inputRef}
+          onAccessoryNext={onAccessoryNext}
           containerStyle={styles.fieldContainer}
-          fieldStyle={styles.field}
+          fieldStyle={[styles.field, refused ? { borderColor: t.colors.error } : null]}
           inputStyle={styles.fieldText}
           value={value}
           onChangeText={onChangeText}
@@ -1168,6 +1199,7 @@ export default function BodyMetricsScreen() {
             <Ionicons name="calendar-outline" size={iconSize.sm} color={t.colors.textMuted} />
           </TouchableOpacity>
         </View>
+        {refusal('date')}
 
         <View style={styles.formRow}>
           {rowLabel('Weight')}
@@ -1175,7 +1207,13 @@ export default function BodyMetricsScreen() {
             <View style={styles.weightInputs}>
               {unitField({
                 value: form.body_weight_st,
-                onChangeText: (v) => setForm((f) => ({ ...f, body_weight_st: v })),
+                onChangeText: (v) => {
+                  const digits = String(v).replace(/[^0-9]/g, '');
+                  setForm((f) => ({ ...f, body_weight_st: digits }));
+                  if (digits.length >= 2) poundsRef.current?.focus?.();
+                },
+                onAccessoryNext: () => poundsRef.current?.focus?.(),
+                field: 'weight',
                 label: 'Weight, stone',
                 unit: 'st',
                 keyboardType: 'number-pad',
@@ -1185,6 +1223,8 @@ export default function BodyMetricsScreen() {
                 value: form.body_weight_st_lbs,
                 onChangeText: (v) => setForm((f) => ({ ...f, body_weight_st_lbs: v })),
                 label: 'Weight, pounds',
+                field: 'weight',
+                inputRef: poundsRef,
                 unit: 'lb',
                 keyboardType: 'decimal-pad',
                 maxLength: 4,
@@ -1194,12 +1234,15 @@ export default function BodyMetricsScreen() {
             unitField({
               value: form.body_weight,
               onChangeText: (v) => setForm((f) => ({ ...f, body_weight: v })),
+              field: 'weight',
               label: `Weight in ${bwu === 'kg' ? 'kilograms' : 'pounds'}`,
               unit: unitLabel(bwu),
               keyboardType: 'decimal-pad',
             })
           )}
         </View>
+
+        {refusal('weight')}
 
         {replaceText ? <Text style={live.noticeText}>{replaceText}</Text> : null}
 
@@ -1226,11 +1269,13 @@ export default function BodyMetricsScreen() {
                 value: form.body_fat,
                 onChangeText: (v) => setForm((f) => ({ ...f, body_fat: v })),
                 label: 'Body fat percentage',
+                field: 'body_fat',
                 unit: '%',
                 keyboardType: 'decimal-pad',
                 maxLength: 4,
               })}
             </View>
+            {refusal('body_fat')}
             {/* The method row, as the setup wizard asks it (BODY_FAT_METHOD_CHOICE, founder 2026-10-02). */}
             {form.body_fat && BODY_FAT_METHOD_CHOICE ? (
               <View style={styles.methodBlock}>
@@ -1252,15 +1297,19 @@ export default function BodyMetricsScreen() {
               <InfoTooltip text={MEASURE_HOW_INFO} size={13} />
             </View>
             {MEASUREMENTS.map((m) => (
-              <View key={m.key} style={styles.formRow}>
-                {rowLabel(m.label)}
-                {unitField({
-                  value: form[m.key],
-                  onChangeText: (v) => setForm((f) => ({ ...f, [m.key]: v })),
-                  label: `${m.label} in centimetres`,
-                  unit: 'cm',
-                  keyboardType: 'decimal-pad',
-                })}
+              <View key={m.key}>
+                <View style={styles.formRow}>
+                  {rowLabel(m.label)}
+                  {unitField({
+                    value: form[m.key],
+                    onChangeText: (v) => setForm((f) => ({ ...f, [m.key]: v })),
+                    label: `${m.label} in centimetres`,
+                    unit: 'cm',
+                    keyboardType: 'decimal-pad',
+                    field: m.key,
+                  })}
+                </View>
+                {refusal(m.key)}
               </View>
             ))}
           </View>
@@ -1335,7 +1384,7 @@ export default function BodyMetricsScreen() {
     // single weigh-in read plain "Trend", never "last year" over nothing).
     const heading = weighIns.length >= 2 ? trendTitle(windowKey) : 'Trend';
     if (entriesStatus === 'loading') return <SkeletonCard height={300} />;
-    if (entriesStatus === 'error') return errorBlock(heading, 'trend');
+    if (entriesStatus === 'error') return null;
     const unit = weightChartUnitLabel(bwu);
     const chartWidth = windowWidth - t.screenPadding * 2 - pv.space.lg * 2;
     const summary = chart.ready
@@ -1570,7 +1619,7 @@ export default function BodyMetricsScreen() {
   function renderHistory() {
     if (!policy.show.history) return null;
     if (entriesStatus === 'loading') return <SkeletonCard height={220} />;
-    if (entriesStatus === 'error') return errorBlock('History', 'history');
+    if (entriesStatus === 'error') return null;
     const { groups, future } = historyView;
     if (!groups.length && !future.length && !canShowEarlier) return null;
     return (

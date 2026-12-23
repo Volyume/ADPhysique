@@ -175,7 +175,7 @@ describe('photo from the phone', () => {
     await act(async () => { await byLabel(tree, 'Choose profile photo').props.onPress(); });
     await flush();
     expect(logError).toHaveBeenCalledWith('ProfileAvatarPicker.pickAvatar', expect.any(Error), { userId: 'u1' });
-    expect(mockToastShow).toHaveBeenCalledWith("Couldn't update profile picture", { variant: 'error' });
+    expect(mockToastShow).toHaveBeenCalledWith('Could not update profile picture', { variant: 'error' });
     expect(saveLocalProfile).not.toHaveBeenCalled();
   });
 
@@ -220,7 +220,7 @@ describe('a Volyume avatar', () => {
     await act(async () => { await byLabel(tree, 'Power avatar').props.onPress(); });
     await flush();
     expect(logError).toHaveBeenCalledWith('ProfileAvatarPicker.applyAvatarPreset', expect.any(Error), { userId: 'u1' });
-    expect(mockToastShow).toHaveBeenCalledWith("Couldn't update avatar", { variant: 'error' });
+    expect(mockToastShow).toHaveBeenCalledWith('Could not update avatar', { variant: 'error' });
   });
 });
 
@@ -251,7 +251,7 @@ describe('Clear', () => {
     await act(async () => { await buttons[1].onPress(); });
     await flush();
     expect(logError).toHaveBeenCalledWith('ProfileAvatarPicker.removeAvatar', expect.any(Error), { userId: 'u1' });
-    expect(mockToastShow).toHaveBeenCalledWith("Couldn't remove profile picture", { variant: 'error' });
+    expect(mockToastShow).toHaveBeenCalledWith('Could not remove profile picture', { variant: 'error' });
   });
 });
 

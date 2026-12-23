@@ -30,7 +30,9 @@ describe('rule 3: ink on the shared doors and block dots', () => {
   });
   test('the no-plan card\'s icon is ink (ProgressSections)', () => {
     const src = code(read('ProgressSections.js'));
-    expect(src).toMatch(/name="layers-outline" size=\{32\} color=\{t\.colors\.textSecondary\}/);
+    // The card is the shared EmptyState now: no icon of its own.
+    expect(src).not.toContain('layers-outline');
+    expect(src).toMatch(/<EmptyState/);
     expect(src).not.toMatch(/primaryDim/);
   });
   test('PlanWeekCard: the under-section is never an accessible group', () => {

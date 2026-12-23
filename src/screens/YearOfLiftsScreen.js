@@ -789,12 +789,11 @@ export default function YearOfLiftsScreen({ navigation, route }) {
       {!loading && loadError && cards.length === 0 && (
         <View style={styles.loadingWrap}>
           <EmptyState
-            icon="cloud-offline-outline"
-            title="Couldn't load this"
-            text="Check your connection and try again."
-            actionLabel="Retry"
+            title={variant === 'month' ? 'Could not load your recap' : variant === 'week' ? 'Could not load your week' : variant === 'block' ? 'Could not load your block story' : 'Could not load your year'}
+            text="Your sessions are safe on this phone."
+            actionLabel="Try again"
             onAction={load}
-            actionAccessibilityLabel="Retry loading"
+            actionAccessibilityLabel="Try loading again"
             secondaryLabel="Done"
             onSecondary={() => navigation.goBack()}
             secondaryAccessibilityLabel="Done"

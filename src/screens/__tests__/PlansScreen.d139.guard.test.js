@@ -118,7 +118,7 @@ describe('D139 item 3: the block position always states, state-aware, with the s
 describe('D139 item 5: one word for a workout', () => {
   test('the saved-workouts section and its delete confirm say "workout", not "template"', () => {
     expect(source).toContain('<SectionHeader title="Saved workouts" />');
-    expect(source).toContain("'Delete saved workout?'");
+    expect(source).toContain("'Saved workout deleted.'");
     expect(source).not.toContain('Workout templates');
     expect(source).not.toContain("'Delete template?'");
   });

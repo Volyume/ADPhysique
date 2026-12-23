@@ -47,7 +47,7 @@ export default function EmptyExerciseView({ onAdd, onFinish, onCancel, startTime
                 accessibilityState={{ selected: i === currentExerciseIndex }}
               >
                 <View style={styles.exerciseText}>
-                  <Type role="label" numberOfLines={1} ellipsizeMode="tail">{name}</Type>
+                  <Type role="label" numberOfLines={2} ellipsizeMode="tail">{name}</Type>
                   {count > 0 ? <Type role="detail" tone="muted">{`${count} ${plural(count, 'set')} logged`}</Type> : null}
                 </View>
                 {i === currentExerciseIndex ? <Type role="detail" tone="muted">Now</Type> : null}

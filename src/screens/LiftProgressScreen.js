@@ -9,6 +9,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { redesignTokens, panelSlice } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
+import useReturnToTab from '../hooks/useReturnToTab';
 import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import BackHeader from '../components/BackHeader';
 import AnimatedEntrance from '../components/AnimatedEntrance';
@@ -23,6 +24,7 @@ import InfoTooltip from '../components/InfoTooltip';
 import SectionLabel from '../components/SectionLabel';
 import SearchBar from '../components/SearchBar';
 import QuietEmpty from '../components/QuietEmpty';
+import EmptyState from '../components/EmptyState';
 import SetLockup from '../components/SetLockup';
 import { Divider, PageSideContext, usePageSide } from '../components/Page';
 import { SkeletonRow } from '../components/Skeleton';
@@ -149,7 +151,8 @@ function trendColor(t, deltaPct) {
   return t.colors.textMuted;
 }
 
-export default function LiftProgressScreen({ navigation }) {
+export default function LiftProgressScreen({ navigation, route }) {
+  useReturnToTab(navigation, route);
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user, units } = useAppStore(useShallow(s => ({
     user: s.user,
@@ -192,20 +195,27 @@ export default function LiftProgressScreen({ navigation }) {
   const [loadError, setLoadError] = useState(false);
   const peekRef = useRef(null);
   const loadRequestRef = useRef(0);
+  const loadedForRef = useRef(null);
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
   const side = usePageSide();
 
+  useFocusEffect(useCallback(() => {
+    // The skeleton is for the first read only; a later one is quiet, and the list stays while it runs.
+    loadData({ quiet: loadedForRef.current != null && loadedForRef.current === user?.id });
+    loadedForRef.current = user?.id ?? null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useFocusEffect(useCallback(() => { loadData(); }, [user?.id]));
+  }, [user?.id]));
 
-  async function loadData() {
+  async function loadData({ quiet = false } = {}) {
     const requestId = loadRequestRef.current + 1;
     loadRequestRef.current = requestId;
     const isCurrentRequest = () => loadRequestRef.current === requestId;
 
-    setLoading(true);
-    setLoadError(false);
+    if (!quiet) {
+      setLoading(true);
+      setLoadError(false);
+    }
 
     if (!user?.id) {
       setRows([]);
@@ -315,6 +325,8 @@ export default function LiftProgressScreen({ navigation }) {
     } catch (e) {
       if (!isCurrentRequest()) return false;
       logError('LiftProgressScreen.loadData', e);
+      // A quiet re-read that fails leaves what is on screen in place.
+      if (quiet) return true;
       setRows([]);
       setMetricSeries(new Map());
       setBodyWeight(null);
@@ -549,13 +561,11 @@ export default function LiftProgressScreen({ navigation }) {
               </View>
             ) : loadError ? (
               <View style={styles.emptyStateWrap}>
-                <QuietEmpty
-                  icon="cloud-offline-outline"
-                  title="Couldn't load lifts"
-                  text="Your workout history is safe. This is a loading problem, not lost data."
+                <EmptyState
+                  title="Could not load your lifts"
+                  text="Your workout history is safe on this phone."
                   actionLabel="Try again"
-                  onAction={loadData}
-                  compact
+                  onAction={() => loadData()}
                 />
               </View>
             ) : (

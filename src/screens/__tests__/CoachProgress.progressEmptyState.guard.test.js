@@ -41,8 +41,8 @@ describe('CoachProgress load-failure state', () => {
     // the error block runs to the end of its own JSX.
     expect(idxError).toBeGreaterThan(-1);
     const errorBlock = SRC.slice(idxError, SRC.indexOf(')}', idxError));
-    expect(errorBlock).toMatch(/title="Couldn't load your training trends"/);
-    expect(errorBlock).toMatch(/actionLabel="Retry"/);
+    expect(errorBlock).toMatch(/title="Could not load your training trends"/);
+    expect(errorBlock).toMatch(/actionLabel="Try again"/);
     expect(errorBlock).toMatch(/onAction=\{handleRefresh\}/);
     expect(errorBlock).not.toMatch(/No training trends yet/);
   });

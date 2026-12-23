@@ -87,6 +87,7 @@ import {
 import { formatProgressPhotoDay, formatProgressPhotoShortDay } from '../lib/progressPhotoDates';
 import { formatBodyWeight } from '../lib/units';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
+import useReturnToTab from '../hooks/useReturnToTab';
 import ProgressPhotoViewer from '../components/ProgressPhotoViewer';
 import ProgressPhotoCompare from '../components/ProgressPhotoCompare';
 import ProgressScanCompare from '../components/ProgressScanCompare';
@@ -156,7 +157,9 @@ const SORTS = [
 
 export { buildCheckInTimeline, filterAndSort, scanShareItemsFromEntries };
 
-export default function ProgressPhotosScreen({ navigation }) {
+export default function ProgressPhotosScreen({ navigation, route }) {
+  // Opened across tabs (the workout summary and others): Back returns to that tab.
+  useReturnToTab(navigation, route);
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing, type, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { useBodySide } from './Page';
+import useAppStore from '../store/useAppStore';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import ModalHeader from '../components/ModalHeader';
@@ -60,6 +61,7 @@ export default function ExerciseConflictSheet({
   const side = useBodySide();
   const [pickerFor, setPickerFor] = useState(null);
   const [resolved, setResolved] = useState({});
+  const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
 
   const blocked = mode === 'blocked';
   const remaining = conflicts.filter((c) => !resolved[c.exerciseId]);
@@ -114,7 +116,7 @@ export default function ExerciseConflictSheet({
     <>
       <Modal
         visible={visible && !pickerFor}
-        animationType="slide"
+        animationType={reduceMotion ? 'none' : 'slide'}
         transparent
         onRequestClose={onClose}
       >

@@ -829,3 +829,17 @@ describe('ManualBuilderScreen — day duration estimate (D139)', () => {
     ).length).toBeGreaterThan(0);
   });
 });
+
+// D255 lane A: a refused plan name is marked at its box.
+describe('ManualBuilderScreen - a plan with no name', () => {
+  test('the name box carries the refusal, and typing clears it', () => {
+    let tree;
+    act(() => { tree = create(<ManualBuilderScreen navigation={nav} />); });
+    press(tree, 'Goal'); press(tree, 'Build muscle');
+    press(tree, '3 training days per week');
+    press(tree, 'Save plan');
+    expect(JSON.stringify(tree.toJSON())).toContain('Enter a name for your plan');
+    setPlanName(tree, 'My Split');
+    expect(JSON.stringify(tree.toJSON())).not.toContain('Enter a name for your plan');
+  });
+});

@@ -99,20 +99,19 @@ describe('CO-3: navigation targets are pinned to the correct destinations', () =
     const site = SOURCE.indexOf('function handleSeeProgress() {');
     const body = SOURCE.slice(site, site + 400);
     expect(body).toContain("if (firstPrWithExercise) {");
-    expect(body).toContain(
-      "navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: firstPrWithExercise.exerciseId });"
-    );
-    expect(body).toContain("navigateCrossTab(navigation, 'ProfileTab', 'LiftProgress');");
+    // D255 lane A: both open so Back returns to the summary (in place where this stack holds the screen).
+    expect(body).toContain('openExerciseFromSummary(firstPrWithExercise.exerciseId);');
+    expect(body).toContain("openFromSummary('LiftProgress');");
+    expect(SOURCE).toContain("navigation.navigate('WorkoutExerciseDetail', { exerciseId });");
+    expect(SOURCE).toContain("navigateCrossTab(navigation, 'ProfileTab', screen, { ...params, returnToTab: currentTabName(navigation) });");
   });
 
   test('the Progress link calls handleSeeProgress, not a hand-rolled navigate', () => {
     expect(SOURCE).toContain('onPress={handleSeeProgress}');
   });
 
-  test('the Coach link routes via navigateCrossTab to ProfileTab -> CoachOutput, the withProGuard-wrapped route', () => {
-    expect(SOURCE).toContain(
-      "onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput')}"
-    );
+  test('the Coach link opens CoachOutput, the withProGuard-wrapped route, with the way back to this tab', () => {
+    expect(SOURCE).toContain("onPress={() => openFromSummary('CoachOutput')}");
   });
 
   test('neither new link uses a raw getParent().navigate (navigateCrossTab.guard.test.js convention)', () => {

@@ -15,7 +15,9 @@
  *            and hardware back
  *
  * Save calls onSave and then onClose, so the caller only has to store the note
- * and flip its own visible flag. Cancel only calls onClose and drops the draft.
+ * and flip its own visible flag. A swipe down, the backdrop and hardware back
+ * do the same when the note was changed (no discard prompt). Cancel only calls
+ * onClose and drops the draft.
  *
  * The draft is seeded from `value` each time the sheet opens, so a cancelled
  * edit never comes back and a note changed elsewhere is what opens next. A
@@ -60,10 +62,17 @@ export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
     onClose?.();
   }
 
+  // A swipe down, the backdrop and hardware back keep what was typed, as Save does. Only Cancel drops it.
+  function handleDismiss() {
+    Keyboard.dismiss();
+    if (draft.trim() !== (value ?? '').trim()) onSave?.(draft.trim());
+    onClose?.();
+  }
+
   return (
     <BottomSheet
       visible={visible}
-      onClose={onClose}
+      onClose={handleDismiss}
       keyboardAvoiding
       accessibilityLabel="Session notes"
     >

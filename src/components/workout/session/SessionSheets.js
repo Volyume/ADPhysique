@@ -631,7 +631,7 @@ function SessionSheets({
             <View style={styles.swapHeader}>
               <View style={styles.rowText}>
                 <Type role="sheetTitle" accessibilityRole="header">Swap exercise</Type>
-                <Type role="sub" tone="muted" numberOfLines={1}>{exercise?.name}</Type>
+                <Type role="sub" tone="muted" numberOfLines={2}>{exercise?.name}</Type>
               </View>
               <Press style={styles.swapClose} onPress={closeSwap} label="Close swap" visual={24}>
                 <Icon name="close" role="control" />

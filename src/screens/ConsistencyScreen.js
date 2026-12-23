@@ -192,8 +192,8 @@ export default function ConsistencyScreen({ navigation }) {
         {!loading && loadError ? (
           <EmptyState
             icon="warning-outline"
-            title="Couldn't load consistency"
-            text="Your training history is safe. This is a loading problem, not lost data."
+            title="Could not load consistency"
+            text="Your training history is safe on this phone."
             actionLabel="Try again"
             onAction={handleRefresh}
             compact

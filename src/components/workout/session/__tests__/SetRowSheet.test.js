@@ -38,6 +38,7 @@ jest.mock('../../../../store/useAppStore', () => {
 jest.mock('../../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() }));
 
 import SetRowSheet from '../SetRowSheet';
+import HouseSheet from '../../../BottomSheet';
 
 // 2026-12-20 (round 4, Q-002): the no-break spaces Text puts round a × between figures read as plain spaces here.
 const hostText = (node) => node.children.map((c) => (typeof c === 'string' ? c.replace(/\u00a0×\u00a0/g, ' × ') : hostText(c))).join('');
@@ -391,5 +392,27 @@ describe('SetRowSheet source guard (tokens only)', () => {
   });
   test('no persistence, engine or sync reach', () => {
     expect(SRC).not.toMatch(/lib\/(database|sync|notifications|nutritionEngine|edPatternDetector|wellbeing|weeklyCoach|coachApply|food)\b/);
+  });
+});
+
+// D255 lane A: a swipe, the backdrop and hardware back keep a typed note.
+describe('SetRowSheet, closing without Save', () => {
+  const dismiss = (tree) => act(() => tree.root.findByType(HouseSheet).props.onClose());
+
+  test('a changed note is saved, then the sheet closes', () => {
+    const onSaveNote = jest.fn();
+    const onClose = jest.fn();
+    const tree = render({ onSaveNote, onClose });
+    type(tree, ' Kept note ');
+    dismiss(tree);
+    expect(onSaveNote).toHaveBeenCalledWith('Kept note');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('an unchanged note, or one that cannot be edited, is not written', () => {
+    const onSaveNote = jest.fn();
+    dismiss(render({ onSaveNote }));
+    dismiss(render({ onSaveNote, canEditNote: false }));
+    expect(onSaveNote).not.toHaveBeenCalled();
   });
 });

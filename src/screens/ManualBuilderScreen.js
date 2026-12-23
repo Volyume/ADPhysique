@@ -342,6 +342,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
   // Page 1 state
   const [page, setPage]               = useState(1);
   const [planName, setPlanName]       = useState('');
+  // A refused plan name is marked at its box, not said in a toast.
+  const [planNameError, setPlanNameError] = useState(null);
   // Owner ruling (LOC-1117 Q23): the Goal field starts at the goal the person already has, where it names one of
   // these five; a phase with no match (maintain, weak points) leaves it to be chosen.
   const [selectedGoal, setGoal]       = useState(() => PHASE_TO_GOAL[trainingPhase] ?? null);
@@ -474,7 +476,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
   function handleCreatePlan() {
     if (!selectedGoal || !daysPerWeek) return;
     if (!planName.trim()) {
-      toast.show('Enter a name for your plan', { variant: 'warning' });
+      setPlanNameError('Enter a name for your plan');
       return;
     }
     if (!user?.id) {
@@ -918,7 +920,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
 
   function validate(requireExercises = true) {
     if (!editablePlanName.trim()) {
-      toast.show('Give your plan a name before saving', { variant: 'warning' });
+      setPlanNameError('Give your plan a name before saving');
+      scrollRef.current?.scrollTo?.({ y: 0, animated: true });
       return false;
     }
     if (days.length === 0) {
@@ -1157,7 +1160,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
                 label="Plan name"
                 accessibilityLabel="Plan name"
                 value={planName}
-                onChangeText={setPlanName}
+                onChangeText={(v) => { setPlanName(v); setPlanNameError(null); }}
+                error={planNameError}
                 placeholder="e.g. Push Pull Legs"
                 placeholderTextColor={t.colors.textMuted}
                 autoCapitalize="words"
@@ -1241,7 +1245,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
           fieldStyle={[styles.planNameField, live.planNameField]}
           inputStyle={[styles.planNameInput, live.planNameInput]}
           value={editablePlanName}
-          onChangeText={setEditableName}
+          onChangeText={(v) => { setEditableName(v); setPlanNameError(null); }}
+          error={planNameError}
           placeholder="Plan name"
           placeholderTextColor={t.colors.textMuted}
           autoCapitalize="words"

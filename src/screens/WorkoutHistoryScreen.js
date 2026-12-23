@@ -728,7 +728,12 @@ export default function WorkoutHistoryScreen({ navigation }) {
     );
   }
 
-  const countLine = dayCountLine || sessionCountLabel(headerSessionCount);
+  // D255: a count is a claim about the person's history, so none is drawn while it is unread or after the read
+  // failed with nothing loaded.
+  const nothingRead = (loading || loadError) && workouts.length === 0 && completedCount == null;
+  const countLine = nothingRead ? '' : dayCountLine || sessionCountLabel(headerSessionCount);
+  // With no sessions at all there is nothing to search or filter; both return with the first session.
+  const canNarrow = loading || workouts.length > 0 || (completedCount ?? 0) > 0;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
@@ -762,15 +767,17 @@ export default function WorkoutHistoryScreen({ navigation }) {
           </View>
 
           {/* L07-F11: search past workouts by exercise or workout name */}
-          <View style={{ paddingHorizontal: side }}>
-            <SearchBar
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search workouts"
-              accessibilityLabel="Search workout history by exercise or workout name"
-              hairline
-            />
-          </View>
+          {canNarrow ? (
+            <View style={{ paddingHorizontal: side }}>
+              <SearchBar
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Search workouts"
+                accessibilityLabel="Search workout history by exercise or workout name"
+                hairline
+              />
+            </View>
+          ) : null}
 
           {scopeLine ? (
             <View style={[styles.scopeRow, { paddingHorizontal: side }]}>
@@ -790,20 +797,23 @@ export default function WorkoutHistoryScreen({ navigation }) {
           {/* LOC-1117 (CEO ruling c): the filter is one plain row that opens a picker, not a row of chips. */}
           <View style={{ paddingHorizontal: side }}>
             <NavGroup>
-              <NavRow
-                first
-                label="Filter"
-                sub={FILTERS.find(f => f.key === filter)?.label ?? 'All'}
-                onPress={() => setFilterSheet(true)}
-                accessibilityLabel={`Filter: ${FILTERS.find(f => f.key === filter)?.label ?? 'All'}. Opens the list of filters`}
-              />
+              {canNarrow ? (
+                <NavRow
+                  first
+                  label="Filter"
+                  sub={FILTERS.find(f => f.key === filter)?.label ?? 'All'}
+                  onPress={() => setFilterSheet(true)}
+                  accessibilityLabel={`Filter: ${FILTERS.find(f => f.key === filter)?.label ?? 'All'}. Opens the list of filters`}
+                />
+              ) : null}
               {/* F-172: a workout that was done on another day is logged here, on the list of sessions it will join. It is a row
                   beside Filter (not a wrapping header link); the calendar toggle above stays, as it does something else: it
                   switches this list between the month calendar and the list. */}
               <NavRow
-                label="Log a past workout"
+                first={!canNarrow}
+                label="Log a past session"
                 onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })}
-                accessibilityLabel="Log a past workout"
+                accessibilityLabel="Log a past session"
               />
             </NavGroup>
           </View>
@@ -849,7 +859,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
               <EmptyState
                 icon="alert-circle-outline"
                 title="Could not load workout history"
-                text="Could not load this on your device. Try again. Your saved sessions have not been changed."
+                text="Your saved sessions are safe on this phone."
                 actionLabel="Try again"
                 onAction={loadWorkouts}
                 actionAccessibilityLabel="Try loading workout history again"
@@ -875,9 +885,6 @@ export default function WorkoutHistoryScreen({ navigation }) {
                 actionLabel="Build a workout"
                 onAction={() => navigateInStackOrCrossTab(navigation, 'HomeTab', 'BuildWorkout')}
                 actionAccessibilityLabel="Build a workout"
-                secondaryLabel="Log a past workout"
-                secondaryKind="door"
-                onSecondary={() => navigation.navigate('SessionEdit', { mode: 'log' })}
               />
             )
           }

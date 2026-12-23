@@ -32,6 +32,7 @@ jest.mock('../../../../store/useAppStore', () => {
 jest.mock('../../../../lib/haptics', () => ({ selection: jest.fn(), commit: jest.fn() }));
 
 import SessionNotesSheet from '../SessionNotesSheet';
+import HouseSheet from '../../../BottomSheet';
 
 const hostText = (node) => node.children.map((c) => (typeof c === 'string' ? c : hostText(c))).join('');
 const hosts = (tree, kind) => tree.root.findAll((n) => n.type === kind);
@@ -193,5 +194,27 @@ describe('SessionNotesSheet, the draft across opens', () => {
     type(tree, 'Typing in progress');
     act(() => tree.update(sheet({ value: 'Saved note, echoed back' })));
     expect(input(tree).props.value).toBe('Typing in progress');
+  });
+});
+
+// D255 lane A: a swipe, the backdrop and hardware back keep a typed note.
+describe('SessionNotesSheet, closing without Save', () => {
+  const dismiss = (tree) => act(() => tree.root.findByType(HouseSheet).props.onClose());
+
+  test('a changed note is saved, then the sheet closes', () => {
+    const onSave = jest.fn();
+    const onClose = jest.fn();
+    const tree = render({ onSave, onClose });
+    type(tree, ' Kept note ');
+    dismiss(tree);
+    expect(onSave).toHaveBeenCalledWith('Kept note');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('an unchanged note is not written again', () => {
+    const onSave = jest.fn();
+    const tree = render({ onSave, value: 'Same' });
+    dismiss(tree);
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

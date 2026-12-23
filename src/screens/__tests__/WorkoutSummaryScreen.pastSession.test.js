@@ -313,14 +313,16 @@ describe('F-227: a past session is titled by its name and dated, with no success
 
 describe('F-226: a past session shows its records and how it compared, and the comparison is withheld exactly as in the fresh summary', () => {
   test('the records are rows: the exercise, and what was beaten', async () => {
-    const { tree } = await renderScreen(pastParams());
+    const { tree, navigation } = await renderScreen(pastParams());
     const all = text(tree);
     expect(all).toContain('Personal bests');
     expect(all).toMatch(/New best: 100 kg × 5/);
     const rows = byLabel(tree, 'Bench Press, New best: 100 kg × 5');
     expect(rows.length).toBeGreaterThan(0);
     await act(async () => { rows[0].props.onPress(); });
-    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'ProfileTab', 'ExerciseDetail', { exerciseId: 'bench' });
+    // The exercise screen is in every stack the summary is in, so Back returns to the summary.
+    expect(navigation.navigate).toHaveBeenCalledWith('WorkoutExerciseDetail', { exerciseId: 'bench' });
+    expect(navigateCrossTab).not.toHaveBeenCalled();
   });
 
   test('the "vs your 4-week average" line is on screen', async () => {
@@ -377,11 +379,13 @@ describe('F-233: exercise rows describe a set one way', () => {
   });
 
   test('each exercise row opens that exercise\'s progress', async () => {
-    const { tree } = await renderScreen(pastParams());
+    const { tree, navigation } = await renderScreen(pastParams());
     const rows = byLabel(tree, 'See progress for Cable Row');
     expect(rows.length).toBeGreaterThan(0);
     await act(async () => { rows[0].props.onPress(); });
-    expect(navigateCrossTab).toHaveBeenCalledWith(expect.anything(), 'ProfileTab', 'ExerciseDetail', { exerciseId: 'row' });
+    // The exercise screen is in every stack the summary is in, so Back returns to the summary.
+    expect(navigation.navigate).toHaveBeenCalledWith('WorkoutExerciseDetail', { exerciseId: 'row' });
+    expect(navigateCrossTab).not.toHaveBeenCalled();
   });
 });
 
@@ -548,6 +552,15 @@ describe('the fresh finish', () => {
     const all = text(tree);
     for (const label of ['Time', 'Sets', 'Total weight lifted', 'Exercises']) expect(all).toContain(label);
     expect(lines(tree)).toEqual(expect.arrayContaining(['14,120', 'kg', '52', 'min']));
+  });
+
+  test('a count of one reads "1 Set" and "1 Exercise"', async () => {
+    setUpFresh();
+    const { tree } = await renderScreen(fresh({ setCount: 1, workingSetCount: 1, exerciseCount: 1 }));
+    const all = lines(tree);
+    expect(all).toEqual(expect.arrayContaining(['Set', 'Exercise']));
+    expect(all).not.toContain('Sets');
+    expect(all).not.toContain('Exercises');
   });
 
   test('F-453: the photo milestone invitation and the share-days offer never share the slot; the offer waits unseen', async () => {

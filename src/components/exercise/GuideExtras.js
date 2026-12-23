@@ -127,11 +127,11 @@ export default function GuideExtras({ exercise, navigation }) {
     const routineNames = routines.map((r) => r.name).filter(Boolean);
     let usageLine = '';
     if (routineNames.length === 1) {
-      usageLine = ` It's still used in "${routineNames[0]}". That keeps showing it as before, but you will not be able to add it to a routine again.`;
+      usageLine = ` It's still used in "${routineNames[0]}". That keeps showing it as before, but you will not be able to add it to a workout again.`;
     } else if (routineNames.length > 1) {
       const shown = routineNames.slice(0, 3).join('", "');
       const more = routineNames.length > 3 ? ` and ${routineNames.length - 3} more` : '';
-      usageLine = ` It's still used in "${shown}"${more}. Those keep showing it as before, but you will not be able to add it to a routine again.`;
+      usageLine = ` It's still used in "${shown}"${more}. Those keep showing it as before, but you will not be able to add it to a workout again.`;
     }
     appAlert(
       `Delete ${exercise.name}?`,

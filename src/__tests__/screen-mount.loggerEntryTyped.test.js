@@ -130,10 +130,11 @@ describe('D219 learner data path: the logger records whether an entry was typed 
     };
   }
 
-  async function withMountedLogger(exerciseId, run, { allTime = false } = {}) {
+  async function withMountedLogger(exerciseId, run, { allTime = false, history = true } = {}) {
     const database = require('../lib/database');
     const orig = { ...database };
     const histSets = mockHistory(database, exerciseId);
+    if (!history) database.getLastNWorkoutSets = async () => [];
     // The record check reads every completed set of the exercise; with it a set above 80 x 12 is a record.
     if (allTime) database.getAllCompletedSetsForExercise = async () => histSets;
     const calls = recordWrites(database);
@@ -170,6 +171,31 @@ describe('D219 learner data path: the logger records whether an entry was typed 
       expect(calls[0].weight).toBe(80);
       expect(calls[0].actualReps).toBe(filledReps);
     });
+  });
+
+  test('a tick with no weight says so, and OK opens and focuses that set\'s weight box', async () => {
+    const appAlertModule = require('../components/AppAlert');
+    const alert = jest.spyOn(appAlertModule, 'appAlert').mockImplementation(() => {});
+    // The mounted tree has no native nodes, so the weight box's ref is given a focus spy here.
+    const focus = jest.fn();
+    const create = TestRenderer.create;
+    const nodes = jest.spyOn(TestRenderer, 'create').mockImplementation((element) => create(element, {
+      createNodeMock: (el) => (el.props.testID === 'volyume-weight-input' ? { focus } : null),
+    }));
+    try {
+      await withMountedLogger('exET0', async ({ tree, calls }) => {
+        await tapLog(tree);
+        expect(calls).toHaveLength(0);
+        const [title, , buttons] = alert.mock.calls[alert.mock.calls.length - 1];
+        expect(title).toBe('Weight needed');
+        expect(textInput(tree, 'volyume-weight-input')).toBeUndefined();
+        await actFlush(() => buttons[0].onPress());
+        expect(focus).toHaveBeenCalled();
+      }, { history: false });
+    } finally {
+      alert.mockRestore();
+      nodes.mockRestore();
+    }
   });
 
   test('a weight the person typed stores 1', async () => {

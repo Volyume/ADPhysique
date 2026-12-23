@@ -63,7 +63,7 @@ export default function ProfileAvatarPicker({ userId, userProfile, saveLocalProf
       toast.show('Profile picture updated', { variant: 'success' });
     } catch (e) {
       logError('ProfileAvatarPicker.pickAvatar', e, { userId });
-      toast.show("Couldn't update profile picture", { variant: 'error' });
+      toast.show('Could not update profile picture', { variant: 'error' });
     }
   }
 
@@ -76,7 +76,7 @@ export default function ProfileAvatarPicker({ userId, userProfile, saveLocalProf
       toast.show('Avatar updated', { variant: 'success' });
     } catch (e) {
       logError('ProfileAvatarPicker.applyAvatarPreset', e, { userId });
-      toast.show("Couldn't update avatar", { variant: 'error' });
+      toast.show('Could not update avatar', { variant: 'error' });
     }
   }
 
@@ -94,7 +94,7 @@ export default function ProfileAvatarPicker({ userId, userProfile, saveLocalProf
             setSheetOpen(false);
           } catch (e) {
             logError('ProfileAvatarPicker.removeAvatar', e, { userId });
-            toast.show("Couldn't remove profile picture", { variant: 'error' });
+            toast.show('Could not remove profile picture', { variant: 'error' });
           }
         },
       },

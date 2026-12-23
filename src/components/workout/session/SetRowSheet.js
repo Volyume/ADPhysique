@@ -127,6 +127,15 @@ export default function SetRowSheet({
     onClose?.();
   }
 
+  // A swipe down, the backdrop and hardware back keep a typed note, as "Save note" does.
+  function handleDismiss() {
+    if (canEditNote && !unchanged) {
+      Keyboard.dismiss();
+      onSaveNote?.(draft.trim());
+    }
+    onClose?.();
+  }
+
   function handleEdit() {
     onEdit?.();
     onClose?.();
@@ -161,7 +170,7 @@ export default function SetRowSheet({
   return (
     <BottomSheet
       visible={visible}
-      onClose={onClose}
+      onClose={handleDismiss}
       keyboardAvoiding
       accessibilityLabel="Set options"
     >

@@ -207,7 +207,7 @@ import { WELLBEING_KEY, WELLBEING_HELPLINE } from '../../lib/wellbeing';
 import { BODY_METRICS_CALM_LINE, BODY_METRICS_FLAG_LINE } from '../../lib/bodyMetricsPolicy';
 import { DAY_ZERO_LINE } from '../../lib/bodyMetricsDisplay';
 import { buildExerciseLookup } from '../../lib/exercise/lookup';
-import { FUTURE_DATE_MESSAGE } from '../../lib/bodyMetricValidate';
+import { FUTURE_DATE_MESSAGE, BODY_WEIGHT_RANGE_MESSAGE } from '../../lib/bodyMetricValidate';
 import { localDayKey } from '../../lib/dayKey';
 import { resolveTheme } from '../../styles/theme';
 
@@ -764,7 +764,7 @@ describe('day zero: no weigh-in is made up, and nothing is written on open', () 
 });
 
 describe('states: a failed read says so, and the rest of the screen stays', () => {
-  test('a failed weigh-in read says so in the card, logs the error, and keeps the actions', async () => {
+  test('a failed weigh-in read says so once, logs the error, and keeps the actions', async () => {
     setup();
     db.getBodyMetricLog.mockRejectedValue(new Error('disk I/O error'));
     let tree;
@@ -772,7 +772,10 @@ describe('states: a failed read says so, and the rest of the screen stays', () =
     await settle();
     await owned.track(tree);
     const all = visible(tree);
-    expect(all).toContain("Couldn't load your weigh-ins just now.");
+    expect(all).toContain('Could not load your weigh-ins');
+    // D255: one notice, not one per section.
+    expect(all).not.toContain('Could not load your history just now.');
+    expect(all).not.toContain('Could not load your trend just now.');
     expect(logError).toHaveBeenCalledWith('BodyMetricsScreen.loadEntries', expect.any(Error), expect.any(Object));
     expect(hasLabel(tree, 'Log weight')).toBe(true);
     expect(hasLabel(tree, 'Try loading your weigh-ins again')).toBe(true);
@@ -800,7 +803,7 @@ describe('states: a failed read says so, and the rest of the screen stays', () =
     await settle();
     await owned.track(tree);
     const all = visible(tree);
-    expect(all).toContain("Couldn't load your maintenance estimate just now.");
+    expect(all).toContain("Could not load your maintenance estimate just now.");
     expect(all).toContain('82.4 kg');
     expect(all).toContain('History');
     expect(logError).toHaveBeenCalledWith('BodyMetricsScreen.loadMaintenance', expect.any(Error), expect.any(Object));
@@ -878,7 +881,9 @@ describe('logging a weigh-in', () => {
     await typeInto(tree, 'Weight in kilograms', '82.0');
     await act(async () => { mockCaptured.picker.onChange(NOW + 3 * DAY); });
     await press(tree, 'Save entry');
-    expect(mockToastShow).toHaveBeenCalledWith(FUTURE_DATE_MESSAGE, { variant: 'warning' });
+    // D255 lane A: the refusal is marked on the form, not raised as a toast.
+    expect(visible(tree)).toContain(FUTURE_DATE_MESSAGE);
+    expect(mockToastShow).not.toHaveBeenCalledWith(FUTURE_DATE_MESSAGE, { variant: 'warning' });
     expect(db.logBodyMetric).not.toHaveBeenCalled();
   });
 
@@ -888,7 +893,7 @@ describe('logging a weigh-in', () => {
     await press(tree, 'Log weight');
     await typeInto(tree, 'Weight in kilograms', '82.0');
     await press(tree, 'Save entry');
-    expect(mockToastShow).toHaveBeenCalledWith("Couldn't save. Try again.", { variant: 'error' });
+    expect(mockToastShow).toHaveBeenCalledWith('Could not save. Try again.', { variant: 'error' });
     expect(logError).toHaveBeenCalledWith('BodyMetricsScreen.save', expect.any(Error), expect.any(Object));
     expect(trackFirst).not.toHaveBeenCalled();
   });
@@ -960,9 +965,9 @@ describe('editing and deleting a weigh-in', () => {
   });
 
   // B18: a weigh-in delete is Undo only, no confirm (as food entries and plans). The entry leaves the list at once and the
-  // real delete runs when the five seconds of Undo close.
+  // real delete runs when the eight seconds of Undo close.
   const closeUndoWindow = async () => {
-    await act(async () => { jest.advanceTimersByTime(5000); });
+    await act(async () => { jest.advanceTimersByTime(8000); });
     await settle();
   };
 
@@ -1016,7 +1021,21 @@ describe('editing and deleting a weigh-in', () => {
       await press(tree, 'Edit weigh-in. Wed 16 Sep, 82.4 kg');
       await press(tree, 'Delete this entry');
       await closeUndoWindow();
-      expect(mockToastShow).toHaveBeenCalledWith("Couldn't delete. Try again.", { variant: 'error' });
+      expect(mockToastShow).toHaveBeenCalledWith('Could not delete. Try again.', { variant: 'error' });
     } finally { jest.useRealTimers(); }
+  });
+});
+
+// D255 lane A: stone moves on to pounds, as Today's weigh-in does.
+describe('the stone and pounds boxes', () => {
+  test('a refused weight is marked on the form with the range sentence', async () => {
+    const { tree } = await mount();
+    await press(tree, 'Log weight');
+    await typeInto(tree, 'Weight in kilograms', '5');
+    await press(tree, 'Save entry');
+    expect(visible(tree).join(' ')).toContain(BODY_WEIGHT_RANGE_MESSAGE);
+    expect(db.logBodyMetric).not.toHaveBeenCalled();
+    await typeInto(tree, 'Weight in kilograms', '80');
+    expect(visible(tree).join(' ')).not.toContain(BODY_WEIGHT_RANGE_MESSAGE);
   });
 });

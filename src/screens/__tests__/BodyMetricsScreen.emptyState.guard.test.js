@@ -63,12 +63,12 @@ describe('BodyMetricsScreen failed reads (item 11)', () => {
     expect(catchBody).not.toMatch(/setMorningRows\(\[\]\)/);
   });
 
-  test('each card says so under its own title: "Couldn\'t load your ... just now."', () => {
-    expect(source).toMatch(/const readErrorLine = \(what\) => `Couldn't load your \$\{what\} just now\.`;/);
-    expect(source).toMatch(/errorBlock\('Trend weight', 'weigh-ins'\)/);
+  test('the weigh-in failure is one notice, and the sections that share its read draw nothing (D255)', () => {
+    expect(source).toMatch(/const readErrorLine = \(what\) => `Could not load your \$\{what\} just now\.`;/);
+    expect(source).toMatch(/if \(entriesStatus === 'error'\) return renderReadError\(\);/);
+    expect(source).toMatch(/title="Could not load your weigh-ins"/);
     expect(source).toMatch(/const heading = weighIns\.length >= 2 \? trendTitle\(windowKey\) : 'Trend';/);
-    expect(source).toMatch(/errorBlock\(heading, 'trend'\)/);
-    expect(source).toMatch(/errorBlock\('History', 'history'\)/);
+    expect((source.match(/if \(entriesStatus === 'error'\) return null;/g) || []).length).toBe(2);
     expect(source).toMatch(/readErrorLine\('maintenance estimate'\)/);
     expect(source).toMatch(/logError\('BodyMetricsScreen\.loadMaintenance'/);
   });

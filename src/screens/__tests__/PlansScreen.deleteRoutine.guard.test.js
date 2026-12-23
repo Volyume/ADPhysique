@@ -12,13 +12,24 @@ const path = require('path');
 const src = fs.readFileSync(path.resolve(__dirname, '..', 'PlansScreen.js'), 'utf8');
 
 test('the saved-workout delete logs and tells the user on failure, in calm copy', () => {
-  const at = src.indexOf("'Delete saved workout?'");
+  const at = src.indexOf('function confirmDeleteTemplate(');
   expect(at).toBeGreaterThan(-1);
   const body = src.slice(at, at + 1200);
   expect(body).toMatch(/try \{\s*await softDeleteRoutine\(routine\.id\);\s*await loadData\(\);\s*\} catch \(e\) \{/);
   expect(body).toMatch(/logError\('PlansScreen\.handleDeleteRoutine', e, \{ userId: user\?\.id, routineId: routine\?\.id \}\)/);
   expect(body).toMatch(/Could not delete that workout\. Please try again/);
   expect(body).not.toMatch(/toast\.show\(e\?\.message/);
+});
+
+// D255 lane A: reversible, so Undo and no confirm (the house rule past sessions follow).
+test('deleting a saved workout or a plan folder offers Undo and writes nothing until the window closes', () => {
+  for (const [fn, write] of [['function confirmDeleteTemplate(', 'softDeleteRoutine'], ['function handleDeleteFolder(', 'deletePlanFolder']]) {
+    const body = src.slice(src.indexOf(fn), src.indexOf(fn) + 900);
+    expect(body).not.toMatch(/appAlert\(/);
+    expect(body).toMatch(new RegExp(`scheduleSessionDelete\\([\\s\\S]*?await ${write}\\(`));
+    expect(body).toMatch(/variant: 'undo'/);
+    expect(body).toMatch(/label: 'Undo', onPress: \(\) => cancelSessionDelete/);
+  }
 });
 
 // Swipe (owner order 19 Dec 2026): a faster route to actions the rows already have, never a new capability.

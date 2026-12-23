@@ -12,6 +12,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, fontSize, spacing, radius, type, withAlpha, circle, iconSize, redesignTokens, panelSlice } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
+import EmptyState from '../components/EmptyState';
 import { PageHeader } from '../components/Page';
 import Button from '../components/Button';
 import HeaderAction from '../components/HeaderAction';
@@ -207,6 +208,9 @@ export default function RoutineDetailScreen({ navigation, route }) {
     navigation, userId: user?.id, startWorkout, setSessionAdjustments, toast,
   });
   const [routine, setRoutine] = useState(null);
+  // D255: 'failed' is a read that threw with nothing to draw, 'missing' a workout that is not on this phone.
+  const [loadState, setLoadState] = useState('loading');
+  const hasRoutineRef = useRef(false);
   const [exercises, setExercises] = useState([]);
   const [showAddExercise, setShowAddExercise] = useState(false);
   const [allExercises, setAllExercises] = useState([]);
@@ -222,6 +226,13 @@ export default function RoutineDetailScreen({ navigation, route }) {
   // so on a circuit this replaces it rather than sitting beside it.
   const [editRoundRest, setEditRoundRest] = useState('');
   const [editStartWeight, setEditStartWeight] = useState('');
+  // Next moves box to box in the edit sheet; Save shows busy and runs once at a time.
+  const editRepsMinRef = useRef(null);
+  const editRepsMaxRef = useRef(null);
+  const editRestRef = useRef(null);
+  const editStartWeightRef = useRef(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const savingEditRef = useRef(false);
   const [swapState, setSwapState] = useState(null);
   const [swapCandidates, setSwapCandidates] = useState([]);
   // T2-08 (D112 R5, closes audit T2-08): how many structurally-valid
@@ -425,12 +436,20 @@ export default function RoutineDetailScreen({ navigation, route }) {
     let all;
     try {
       r = await getRoutineById(routineId);
-      if (!r) return;
+      if (!r) {
+        hasRoutineRef.current = false;
+        setRoutine(null);
+        setLoadState('missing');
+        return;
+      }
       withExercises = await getRoutineExercisesWithDetails(routineId);
       all = await getAllExercises();
     } catch (e) {
       logError('RoutineDetailScreen.loadRoutine', e, { routineId });
-      toast.show("Could not load this workout. Please try again.", { variant: 'error' });
+      // With the workout already on screen the rows stay and a toast says the re-read failed; with nothing to
+      // draw, the placeholder gives way to the failure and its Try again.
+      if (hasRoutineRef.current) toast.show("Could not load this workout. Please try again.", { variant: 'error' });
+      else setLoadState('failed');
       return;
     }
     // D219 (design 4.9: one number everywhere; review finding 3): the stored
@@ -445,7 +464,9 @@ export default function RoutineDetailScreen({ navigation, route }) {
     } catch (e) {
       logError('RoutineDetailScreen.servedSets', e, { routineId });
     }
+    hasRoutineRef.current = true;
     setRoutine(r);
+    setLoadState('ready');
     setExercises(withExercises);
     setServedSets(served);
     setAllExercises(all);
@@ -713,8 +734,8 @@ export default function RoutineDetailScreen({ navigation, route }) {
   async function saveEdit() {
     if (!editingExercise) return;
     const sets = parseInt(editSets, 10);
-    const repsMin = parseInt(editRepsMin, 10);
-    const repsMax = parseInt(editRepsMax, 10);
+    let repsMin = parseInt(editRepsMin, 10);
+    let repsMax = parseInt(editRepsMax, 10);
     // WAVE-A-FINDINGS.md STATE_DEFECT (:296-311): this used to return
     // silently on invalid input (0/NaN), leaving the BottomSheet open with
     // no visible reason nothing happened. Every sibling save path in this
@@ -726,6 +747,14 @@ export default function RoutineDetailScreen({ navigation, route }) {
       }
       toast.show('Enter a value for sets and reps before saving', { variant: 'warning' });
       return;
+    }
+    // The rep range stays coherent, as in the plan builder: the box the person changed gives way, so a saved
+    // target can never read "12-8 reps".
+    if (repsMin > repsMax) {
+      const onlyMinChanged = repsMin !== Number(editingExercise.routineExercise.recommendedRepsMin ?? 6)
+        && repsMax === Number(editingExercise.routineExercise.recommendedRepsMax ?? 12);
+      if (onlyMinChanged) repsMin = repsMax;
+      else repsMax = repsMin;
     }
     if (editingIsCircuit) {
       // F-17 / EL-9 equal-rounds law: rounds and round rest belong to the
@@ -790,6 +819,22 @@ export default function RoutineDetailScreen({ navigation, route }) {
     }
     setEditingExercise(null);
     await loadRoutine();
+  }
+
+  // A write that fails says so and leaves the sheet open with what was typed.
+  async function handleSaveEdit() {
+    if (savingEditRef.current) return;
+    savingEditRef.current = true;
+    setSavingEdit(true);
+    try {
+      await saveEdit();
+    } catch (e) {
+      logError('RoutineDetailScreen.saveEdit', e, { routineId });
+      toast.show('Could not save your changes. Please try again.', { variant: 'error' });
+    } finally {
+      savingEditRef.current = false;
+      setSavingEdit(false);
+    }
   }
 
   async function handleOpenSwap(routineExercise, exercise, { relaxStyle = false } = {}) {
@@ -1266,7 +1311,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
     if (exercises.length === 0) {
       appAlert(
         'No exercises',
-        'This routine has no exercises yet.',
+        'This workout has no exercises yet.',
         [
           { text: 'Add exercise', onPress: () => setShowAddExercise(true) },
           {
@@ -1315,6 +1360,29 @@ export default function RoutineDetailScreen({ navigation, route }) {
       logError('RoutineDetailScreen.handleStartWorkout', e, { userId: user?.id, routineId });
       toast.show("Could not start your workout. Please try again.", { variant: 'error' });
     }
+  }
+
+  if (!routine && (loadState === 'failed' || loadState === 'missing')) {
+    return (
+      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+        <PageHeader><BackHeader title="Workout" /></PageHeader>
+        <View style={[styles.list, live.list]}>
+          {loadState === 'missing' ? (
+            <Type role="body">That workout is not on this phone any more.</Type>
+          ) : (
+            <EmptyState
+              title="Could not load this workout"
+              text="Your saved workouts are safe on this phone."
+              actionLabel="Try again"
+              onAction={() => {
+                setLoadState('loading');
+                loadRoutine().catch((e) => logError('RoutineDetailScreen.loadRoutine', e, { routineId }));
+              }}
+            />
+          )}
+        </View>
+      </SafeAreaView>
+    );
   }
 
   if (!routine) {
@@ -1725,6 +1793,8 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 value={editSets}
                 onChangeText={setEditSets}
                 keyboardType="number-pad"
+                selectTextOnFocus
+                onAccessoryNext={() => editRepsMinRef.current?.focus()}
                 maxLength={2}
                 placeholderTextColor={t.colors.textMuted}
               />
@@ -1736,8 +1806,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 inputStyle={[styles.editInput, live.editInput]}
                 accessibilityLabel={`Minimum reps for ${editingExercise?.exercise?.name || 'exercise'}`}
                 value={editRepsMin}
+                ref={editRepsMinRef}
                 onChangeText={setEditRepsMin}
                 keyboardType="number-pad"
+                selectTextOnFocus
+                onAccessoryNext={() => editRepsMaxRef.current?.focus()}
                 maxLength={3}
                 placeholderTextColor={t.colors.textMuted}
               />
@@ -1749,8 +1822,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 inputStyle={[styles.editInput, live.editInput]}
                 accessibilityLabel={`Maximum reps for ${editingExercise?.exercise?.name || 'exercise'}`}
                 value={editRepsMax}
+                ref={editRepsMaxRef}
                 onChangeText={setEditRepsMax}
                 keyboardType="number-pad"
+                selectTextOnFocus
+                onAccessoryNext={() => editRestRef.current?.focus()}
                 maxLength={3}
                 placeholderTextColor={t.colors.textMuted}
               />
@@ -1774,8 +1850,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   inputStyle={[styles.editInput, live.editInput]}
                   accessibilityLabel="Rest between rounds, in seconds, for the whole circuit"
                   value={editRoundRest}
+                  ref={editRestRef}
                   onChangeText={setEditRoundRest}
                   keyboardType="number-pad"
+                  selectTextOnFocus
+                  onAccessoryNext={() => editStartWeightRef.current?.focus()}
                   placeholder="90"
                   maxLength={4}
                   placeholderTextColor={t.colors.textMuted}
@@ -1789,8 +1868,11 @@ export default function RoutineDetailScreen({ navigation, route }) {
                   inputStyle={[styles.editInput, live.editInput]}
                   accessibilityLabel={`Rest seconds for ${editingExercise?.exercise?.name || 'exercise'}`}
                   value={editRest}
+                  ref={editRestRef}
                   onChangeText={setEditRest}
                   keyboardType="number-pad"
+                  selectTextOnFocus
+                  onAccessoryNext={() => editStartWeightRef.current?.focus()}
                   placeholder="90"
                   maxLength={4}
                   placeholderTextColor={t.colors.textMuted}
@@ -1804,8 +1886,10 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 inputStyle={[styles.editInput, live.editInput]}
                 accessibilityLabel={`Starting weight for ${editingExercise?.exercise?.name || 'exercise'}`}
                 value={editStartWeight}
+                ref={editStartWeightRef}
                 onChangeText={setEditStartWeight}
                 keyboardType="decimal-pad"
+                selectTextOnFocus
                 placeholder={unitLabel(units)}
                 maxLength={6}
                 placeholderTextColor={t.colors.textMuted}
@@ -1813,9 +1897,10 @@ export default function RoutineDetailScreen({ navigation, route }) {
             </View>
             {/* sweep-allow competing-primary: the edit sheet is its own surface; Save is that sheet's one main action, not a second one on the screen (Start this workout is the screen's one primary). */}
             <Button
-              title="Save"
+              title="Save changes"
               style={styles.saveAction}
-              onPress={saveEdit}
+              onPress={handleSaveEdit}
+              loading={savingEdit}
               accessibilityLabel="Save exercise targets"
             />
       </BottomSheet>

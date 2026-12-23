@@ -121,7 +121,7 @@ describe('ShareCardScreen preview error state (EP-17/UI-05)', () => {
       sessionData: { sessionName: 'Push Day', duration: 60, workingSets: 12, exerciseCount: 5, tonnage: 5400, exercises: [], prCount: 0 },
     });
 
-    const retry = findByAccessibilityLabel(tree, 'Retry building the preview');
+    const retry = findByAccessibilityLabel(tree, 'Try building the preview again');
     expect(retry.length).toBeGreaterThan(0);
     expect(findAllText(tree)).toContain("Could not build the preview.");
   });
@@ -131,17 +131,17 @@ describe('ShareCardScreen preview error state (EP-17/UI-05)', () => {
       sessionData: { sessionName: 'Push Day', duration: 60, workingSets: 12, exerciseCount: 5, tonnage: 5400, exercises: [], prCount: 0 },
     });
 
-    expect(findByAccessibilityLabel(tree, 'Retry building the preview').length).toBeGreaterThan(0);
+    expect(findByAccessibilityLabel(tree, 'Try building the preview again').length).toBeGreaterThan(0);
 
     // The build now succeeds; pressing Retry should clear the error state.
     mockSnapshotSucceeds = true;
     const retryBtn = tree.root.findAll(
-      (n) => n.props && n.props.accessibilityLabel === 'Retry building the preview' && typeof n.props.onPress === 'function',
+      (n) => n.props && n.props.accessibilityLabel === 'Try building the preview again' && typeof n.props.onPress === 'function',
     )[0];
     await TestRenderer.act(async () => { retryBtn.props.onPress(); });
     await flush();
 
-    expect(findByAccessibilityLabel(tree, 'Retry building the preview').length).toBe(0);
+    expect(findByAccessibilityLabel(tree, 'Try building the preview again').length).toBe(0);
     expect(findAllText(tree)).not.toContain("Could not build the preview.");
   });
 });

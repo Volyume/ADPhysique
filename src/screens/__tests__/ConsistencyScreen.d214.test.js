@@ -596,7 +596,7 @@ describe('States (item 10, CS-4, CS-15)', () => {
 
   test('a failed read keeps its retryable state and shows no plan week', () => {
     const all = texts(render({ loadError: true, hasData: false }));
-    expect(all).toContain("Couldn't load consistency");
+    expect(all).toContain("Could not load consistency");
     expect(all).not.toContain('Your plan week');
   });
 });

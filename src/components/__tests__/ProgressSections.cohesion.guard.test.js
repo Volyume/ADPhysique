@@ -38,7 +38,7 @@ describe('ProgressSections cohesion census (R2, re-anchored D214)', () => {
     expect(SRC).toMatch(/import Card from '\.\/Card'/);
     expect((CODE.match(/<Card[\s>]/g) ?? []).length).toBeGreaterThanOrEqual(4);
     // No card surface of its own: a `surface` background, a card radius or a
-    // card hairline (the "Browse plans" pill's own `border` is a button's).
+    // card hairline.
     expect(CODE).not.toMatch(/backgroundColor: (t\.)?colors\.surface[,\s]/);
     expect(CODE).not.toMatch(/borderRadius: radius\.lg/);
     expect(CODE).not.toMatch(/borderColor: (t\.)?colors\.borderSubtle/);
@@ -62,11 +62,9 @@ describe('ProgressSections cohesion census (R2, re-anchored D214)', () => {
 
   test('facts are ink: no amber, warning, success or error colour on a figure, a bar or a line (plan rule 3)', () => {
     expect(CODE).not.toMatch(/colors\.(primary|primaryFill|warning|success|error|gold)\b/);
-    // RE-ANCHORED D214 addendum 6 (lane 4 review S3): the no-plan card's icon is
-    // ink too; day zero without a plan drew it amber beside the empty state's
-    // amber, two accents on one screen. No amber-family token remains here.
+    // The no-plan card draws no icon of its own: it is the shared EmptyState.
     expect(CODE).not.toMatch(/colors\.primaryDim/);
-    expect(CODE).toMatch(/<Ionicons name="layers-outline" size=\{32\} color=\{t\.colors\.textSecondary\}/);
+    expect(CODE).not.toContain('layers-outline');
     // The fills read the ink token.
     expect(SRC).toMatch(/blockBarFill:\s*\{[^}]*backgroundColor: colors\.textSecondary/);
     expect(SRC).toMatch(/loadBar:\s*\{[^}]*backgroundColor: colors\.textSecondary/);

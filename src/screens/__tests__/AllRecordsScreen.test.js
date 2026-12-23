@@ -129,10 +129,14 @@ test('no logged exercises says so plainly', async () => {
   expect(textOf(tree.root.findByProps({ testID: 'volyume-all-records-empty' }))).toContain(NO_ALL_RECORDS_TEXT);
 });
 
-test('a failed list read leaves the empty state, never a crash', async () => {
+// D255: a failed read says so; it is never drawn as an account with no records.
+test('a failed list read says so with Try again, never "No records yet" and never a crash', async () => {
   getLoggedExerciseIds.mockRejectedValue(new Error('db'));
   const tree = await mount();
-  expect(textOf(tree.root.findByProps({ testID: 'volyume-all-records-empty' }))).toContain(NO_ALL_RECORDS_TEXT);
+  const text = textOf(tree.toJSON ? tree.toJSON() : tree.root);
+  expect(text).toContain('Could not load your records');
+  expect(text).toContain('Try again');
+  expect(text).not.toContain(NO_ALL_RECORDS_TEXT);
   expect(logError).toHaveBeenCalledWith('AllRecords.load', expect.any(Error));
 });
 

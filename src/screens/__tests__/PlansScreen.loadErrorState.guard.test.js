@@ -65,7 +65,7 @@ describe('PlansScreen EP-09/P-06 load-failure guard', () => {
     // scaffolding was replaced with the shared EmptyState primitive, so the
     // retry action now shows up as actionLabel/onAction rather than a raw
     // Button's title/onPress -- same retryable action, same loadData wiring.
-    expect(errorBlock).toMatch(/actionLabel="Retry"/);
+    expect(errorBlock).toMatch(/actionLabel="Try again"/);
     expect(errorBlock).toMatch(/onAction=\{loadData\}/);
     expect(errorBlock).not.toMatch(/No active plan/);
   });

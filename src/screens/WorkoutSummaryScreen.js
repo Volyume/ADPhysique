@@ -84,6 +84,7 @@ import { localWeekStartMs, localWeekEndMs } from '../lib/dayKey';
 import { loadTotal, DOT_JOIN } from '../lib/format';
 import { formatLoad } from '../lib/displayFormat';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
+import { currentTabName } from '../hooks/useReturnToTab';
 import { logError } from '../lib/errorLog';
 import { touchTarget } from '../styles/layout';
 import {
@@ -1579,10 +1580,25 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // single exercise is what the volume verdict is about.
   function handleSeeProgress() {
     if (firstPrWithExercise) {
-      navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: firstPrWithExercise.exerciseId });
+      openExerciseFromSummary(firstPrWithExercise.exerciseId);
       return;
     }
-    navigateCrossTab(navigation, 'ProfileTab', 'LiftProgress');
+    openFromSummary('LiftProgress');
+  }
+
+  // Back from anything the summary opens returns to the summary. The exercise screen is registered in every stack
+  // that holds this one, so it opens in place; any other target opens in place where this stack holds it, and
+  // otherwise in its own tab carrying the tab to come back to (useReturnToTab on the target).
+  function openExerciseFromSummary(exerciseId) {
+    navigation.navigate('WorkoutExerciseDetail', { exerciseId });
+  }
+
+  function openFromSummary(screen, params) {
+    if (navigation.getState?.()?.routeNames?.includes(screen)) {
+      navigation.navigate(screen, params);
+      return;
+    }
+    navigateCrossTab(navigation, 'ProfileTab', screen, { ...params, returnToTab: currentTabName(navigation) });
   }
 
   // D2 (decision 4b: share artefacts are FREE): a 2-tap share of the early-win
@@ -1848,7 +1864,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         <View style={stackStats ? styles.statsStacked : styles.statsRow}>
           <StatBox
             value={String(displayWorkingSets)}
-            label="Sets"
+            label={displayWorkingSets === 1 ? 'Set' : 'Sets'}
             // D218 (audit F-17): the rule this tile applies. It used to call
             // itself "the sets counted in your weekly totals", but those
             // totals leave explosive lifts out and this tile does not.
@@ -1856,7 +1872,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
             animateOrder={2}
             stacked={stackStats}
           />
-          <StatBox value={String(exerciseCount || 0)} label="Exercises" animateOrder={3} stacked={stackStats} />
+          <StatBox value={String(exerciseCount || 0)} label={exerciseCount === 1 ? 'Exercise' : 'Exercises'} animateOrder={3} stacked={stackStats} />
         </View>
       </View>
     );
@@ -1985,7 +2001,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                     label={row.name}
                     detail={row.detail}
                     onPress={row.exerciseId
-                      ? () => navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: row.exerciseId })
+                      ? () => openExerciseFromSummary(row.exerciseId)
                       : undefined}
                   />
                 ))}
@@ -2164,7 +2180,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   first={!(showProgressLink && !blockShown)}
                   label="See this week&apos;s coaching decision"
                   accessibilityLabel="See this week's coaching decision"
-                  onPress={() => navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput')}
+                  onPress={() => openFromSummary('CoachOutput')}
                 />
               )}
             </Card>
@@ -2284,7 +2300,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
                   exercises={display}
                   units={unitLabel}
                   onOpenExercise={readOnly
-                    ? (exerciseId) => navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId })
+                    ? (exerciseId) => openExerciseFromSummary(exerciseId)
                     : undefined}
                 />
               </Card>
@@ -2516,7 +2532,7 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
         {photoPromptMilestoneId ? (
           <ProgressPhotoPrompt
             milestoneId={photoPromptMilestoneId}
-            onAddPhoto={() => navigateCrossTab(navigation, 'ProfileTab', 'ProgressPhotos')}
+            onAddPhoto={() => openFromSummary('ProgressPhotos')}
             onDecided={setPhotoPromptShown}
           />
         ) : null}

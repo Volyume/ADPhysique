@@ -51,9 +51,10 @@ describe('bodyPillarCopy', () => {
 describe('bodyPillarCopy, D214 addendum 4', () => {
   test('the evidence names the referent and the two-week window, in the person\'s units', () => {
     const vm = { render: true, state: 3, ewmaNow: 82.4, showRate: true, weeklyChange: 0.3, insight: 'Trending up over the last 2 weeks.', pillarFigure: true, twoWeek: { enough: true, ratePerWeek: 0.1, deltaKg: 0.2, spanDays: 14, count: 15 } };
-    expect(bodyPillarCopy(vm, 'kg').evidence).toBe('Trend 82.4 kg, about +0.1 kg a week over the last 2 weeks');
-    // LOC-855 ruling Q2 (R156): the scale's own resolution, 0.1 lb, and the trend figure's own unit word on the line
-    expect(bodyPillarCopy(vm, 'lbs').evidence).toMatch(/^Trend 182 lb, about \+0\.2 lb a week over the last 2 weeks$/);
+    expect(bodyPillarCopy(vm, 'kg').evidence).toBe('Trend 82.4 kg. Holding steady over the last 2 weeks.');
+    // LOC-855 ruling Q2 (R156): the scale's own resolution, 0.1 lb, and the trend figure's own unit word on the line.
+    // This reading is steady, so no rate is printed in either unit.
+    expect(bodyPillarCopy(vm, 'lbs').evidence).toMatch(/^Trend 182 lb\. Holding steady over the last 2 weeks\.$/);
   });
   test('a gain and a loss never read the same, whatever the headline names (LOC-1154 review; fails when the sign is dropped)', () => {
     for (const insight of ['Moving at the planned rate.', 'Holding steady, as planned.', 'Moving faster than planned.', 'Moving slower than planned.']) {

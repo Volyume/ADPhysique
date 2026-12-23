@@ -217,60 +217,66 @@ export default function ProgressHome({ navigation, data, scrollRef, focusBody = 
       {loadError && allSets.length === 0 ? (
         <EmptyState
           icon="cloud-offline-outline"
-          title="Couldn't load your training trends"
-          text="Your training history is safe. This is a loading problem, not lost data."
-          actionLabel="Retry"
+          title="Could not load your training trends"
+          text="Your training history is safe on this phone."
+          actionLabel="Try again"
           onAction={refresh}
-          actionAccessibilityLabel="Retry loading training trends"
+          actionAccessibilityLabel="Try again to load your training trends"
         />
       ) : null}
 
       {/* Design pass round 3 (2026-12-19): every section is its heading and ONE panel under it, rows split by in-panel
           hairlines (Strength, Bodyweight and Training this week were bare blocks with page rules between them, beside
           a "Looking back" that was already a panel). The headings keep their links; the sibling gap is the page's. */}
-      <View>
-        <SectionHeader title="Strength" linkLabel="View lifts" onLinkPress={go('LiftProgress')} />
-        <NavGroup style={styles.underHead}>
-          {headline ? (
-            <View style={[styles.strengthRow, styles.panelBlock, largeText && styles.strengthRowLarge]} accessible accessibilityLabel={headline.spoken}>
-              <View style={styles.strengthText}>
-                <DisplayFigure role="big">{headline.text}</DisplayFigure>
-                <Role role="label" style={styles.tight}>{STRENGTH_LABEL}</Role>
-                <Role role="detail" muted style={styles.tight}>{STRENGTH_EXPLAINER}</Role>
+      {/* D255: after a failed load with nothing read, the notice above speaks for this section. */}
+      {loadError && allSets.length === 0 ? null : (
+        <View>
+          <SectionHeader title="Strength" linkLabel="View lifts" onLinkPress={go('LiftProgress')} />
+          <NavGroup style={styles.underHead}>
+            {headline ? (
+              <View style={[styles.strengthRow, styles.panelBlock, largeText && styles.strengthRowLarge]} accessible accessibilityLabel={headline.spoken}>
+                <View style={styles.strengthText}>
+                  <DisplayFigure role="big">{headline.text}</DisplayFigure>
+                  <Role role="label" style={styles.tight}>{STRENGTH_LABEL}</Role>
+                  <Role role="detail" muted style={styles.tight}>{STRENGTH_EXPLAINER}</Role>
+                </View>
+                {/* The ring carries a caption like the labelled ring under "Training this week": a shape with no word is not allowed. */}
+                <View style={[styles.ringCaption, largeText && styles.ringCaptionLarge]}>
+                  <Ring value={headline.improved} max={headline.compared} size={64} />
+                  <Role role="detail" muted style={styles.ringCaptionText}>Improved</Role>
+                </View>
               </View>
-              {/* The ring carries a caption like the labelled ring under "Training this week": a shape with no word is not allowed. */}
-              <View style={[styles.ringCaption, largeText && styles.ringCaptionLarge]}>
-                <Ring value={headline.improved} max={headline.compared} size={64} />
-                <Role role="detail" muted style={styles.ringCaptionText}>Improved</Role>
+            ) : !loadError ? (
+              // Nothing to compare yet: the pillar's own line, never "0 of 0". After a failed load the error state above speaks alone.
+              <View style={[styles.strengthText, styles.panelBlock]}>
+                <Role role="label">{trainingCopy.state}</Role>
+                {trainingCopy.evidence ? <Role role="detail" muted style={styles.tight}>{trainingCopy.evidence}</Role> : null}
               </View>
-            </View>
-          ) : !loadError ? (
-            // Nothing to compare yet: the pillar's own line, never "0 of 0". After a failed load the error state above speaks alone.
-            <View style={[styles.strengthText, styles.panelBlock]}>
-              <Role role="label">{trainingCopy.state}</Role>
-              {trainingCopy.evidence ? <Role role="detail" muted style={styles.tight}>{trainingCopy.evidence}</Role> : null}
-            </View>
-          ) : null}
-          {bestCard ? <PersonalBest card={bestCard} onPress={go('AllRecords')} /> : null}
-        </NavGroup>
-      </View>
+            ) : null}
+            {bestCard ? <PersonalBest card={bestCard} onPress={go('AllRecords')} /> : null}
+          </NavGroup>
+        </View>
+      )}
 
       <View ref={bodyRef} collapsable={false}>
         <SectionHeader title="Bodyweight" linkLabel="View trend" onLinkPress={go('BodyMetrics')} />
         <NavGroup style={styles.underHead}>
-          <View style={styles.panelBlock}>
-            {body.figure ? (
-              <View accessible accessibilityLabel={body.spoken}>
-                <DisplayFigure role="big">{body.figure}</DisplayFigure>
-                <Role role="detail" muted style={styles.tight}>{body.caption}</Role>
-                {body.line ? <Role role="body" muted style={styles.gap}>{body.line}</Role> : null}
-              </View>
-            ) : body.withheld
-              ? <CalmNote title="Body metrics" bare>{body.line}</CalmNote>
-              : <Role role="body" muted>{body.line}</Role>}
-            {/* As the approved normal, calm and flag frames draw it. It is a plain door to Body metrics,
-                which offers "Log weight" itself under calm mode and an open flag (BodyMetricsScreen.d214). */}
-          </View>
+          {/* D255: a failed weigh-in read draws nothing here, never "No weigh-ins logged yet". */}
+          {weightTrend.readFailed ? null : (
+            <View style={styles.panelBlock}>
+              {body.figure ? (
+                <View accessible accessibilityLabel={body.spoken}>
+                  <DisplayFigure role="big">{body.figure}</DisplayFigure>
+                  <Role role="detail" muted style={styles.tight}>{body.caption}</Role>
+                  {body.line ? <Role role="body" muted style={styles.gap}>{body.line}</Role> : null}
+                </View>
+              ) : body.withheld
+                ? <CalmNote title="Body metrics" bare>{body.line}</CalmNote>
+                : <Role role="body" muted>{body.line}</Role>}
+              {/* As the approved normal, calm and flag frames draw it. It is a plain door to Body metrics,
+                  which offers "Log weight" itself under calm mode and an open flag (BodyMetricsScreen.d214). */}
+            </View>
+          )}
           {/* C5: photos are body progress, so the door sits with Bodyweight, not under Training this week. */}
           {!visualPillar.suppressed ? (
             <NavRow

@@ -327,11 +327,11 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
             // replaces).
             <EmptyState
               icon="cloud-offline-outline"
-              title="Couldn't load your training blocks"
-              text="Check your connection and try again. Nothing has been lost."
-              actionLabel="Retry"
+              title="Could not load your training blocks"
+              text="Your training blocks are safe on this phone."
+              actionLabel="Try again"
               onAction={loadAll}
-              actionAccessibilityLabel="Retry loading your training blocks"
+              actionAccessibilityLabel="Try loading your training blocks again"
             />
           ) : (
             <EmptyState
@@ -340,6 +340,9 @@ export default function MesocycleBuilderScreen({ navigation, route }) {
               text={activePlan
                 ? 'Your plan is active and ready to train. A training block adds week-by-week tracking on top, and one starts when you activate a plan.'
                 : 'Training blocks start when you activate a plan. Activate one to track week-by-week progress across a training phase.'}
+              // The same menu Today's and Train's "Choose plan" opens.
+              actionLabel="Choose plan"
+              onAction={() => navigateCrossTab(navigation, 'PlansTab', 'Plans', { chooseProgramme: Date.now() })}
             />
           )
         }

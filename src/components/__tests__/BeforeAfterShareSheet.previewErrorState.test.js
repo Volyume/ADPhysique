@@ -69,7 +69,7 @@ describe('BeforeAfterShareSheet preview error state (EP-17/UI-05)', () => {
     expect(text).toContain("Could not build the preview");
 
     const retryButtons = tree.root.findAll(
-      (n) => n.props && n.props.accessibilityLabel === 'Retry building the preview',
+      (n) => n.props && n.props.accessibilityLabel === 'Try building the preview again',
     );
     expect(retryButtons.length).toBeGreaterThan(0);
   });
@@ -77,7 +77,7 @@ describe('BeforeAfterShareSheet preview error state (EP-17/UI-05)', () => {
   test('pressing Retry re-attempts the decode (never throws, stays a calm error state when Skia is still absent)', async () => {
     const tree = await mount();
     const retryBtn = tree.root.findAll(
-      (n) => n.props && n.props.accessibilityLabel === 'Retry building the preview' && typeof n.props.onPress === 'function',
+      (n) => n.props && n.props.accessibilityLabel === 'Try building the preview again' && typeof n.props.onPress === 'function',
     )[0];
     expect(retryBtn).toBeTruthy();
 

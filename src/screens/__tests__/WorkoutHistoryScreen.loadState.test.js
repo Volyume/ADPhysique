@@ -182,7 +182,8 @@ describe('WorkoutHistoryScreen load states', () => {
 
     let text = flattenText(tree.toJSON());
     expect(text).toContain('Could not load workout history');
-    expect(text).toContain('Could not load this on your device. Try again.');
+    expect(text).toContain('Your saved sessions are safe on this phone.');
+    expect(text).not.toContain('0 sessions');
     expect(text).not.toContain('Check your connection');
     expect(text).toContain('Try again');
     expect(text).not.toContain('Your sessions will appear here');

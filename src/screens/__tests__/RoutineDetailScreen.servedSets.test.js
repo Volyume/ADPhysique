@@ -332,3 +332,33 @@ describe('Add exercise on a saved routine is a multi-pick', () => {
     expect(database.addExerciseToRoutine).toHaveBeenCalledWith('r1', 'z', 1, 8, 12);
   });
 });
+
+// D255: a failed read, and a workout that is no longer on the phone, never leave the placeholder up.
+describe('the routine screen never stays on its placeholder (D255)', () => {
+  async function open() {
+    let tree;
+    await act(async () => {
+      tree = create(<RoutineDetailScreen navigation={{ navigate: jest.fn(), goBack: jest.fn(), addListener: jest.fn(() => () => {}) }} route={{ params: { routineId: 'r1' } }} />);
+    });
+    await settle();
+    return tree;
+  }
+
+  test('a failed read says so, with Try again, and no toast over it', async () => {
+    setUp();
+    database.getRoutineById.mockRejectedValue(new Error('disk'));
+    const text = flattenText((await open()).toJSON());
+    expect(text).toContain('Could not load this workout');
+    expect(text).toContain('Your saved workouts are safe on this phone.');
+    expect(text).toContain('Try again');
+    expect(mockToastShow).not.toHaveBeenCalled();
+  });
+
+  test('a workout that is not on this phone says so', async () => {
+    setUp();
+    database.getRoutineById.mockResolvedValue(null);
+    const text = flattenText((await open()).toJSON());
+    expect(text).toContain('That workout is not on this phone any more.');
+    expect(text).not.toContain('Try again');
+  });
+});

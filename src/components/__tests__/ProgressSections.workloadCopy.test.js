@@ -38,6 +38,8 @@ jest.mock('../Card', () => {
   return ({ children }) => <View>{children}</View>;
 });
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+// The empty card's Button pulls in haptics, whose native module is absent here.
+jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn(() => Promise.resolve()), impactAsync: jest.fn(), notificationAsync: jest.fn() }));
 
 import {
   BlockCard, LoadCard, TrainingDaysSection, typicalSessionsLine, trainingDaysCaption, blockEffort,
@@ -246,6 +248,9 @@ describe('BlockCard: one block card, one total, no percent (CS-5, CS-7)', () => 
     expect(texts(none).filter((t) => /No plan (is )?running yet/.test(t))).toHaveLength(1);
     expect(texts(none).join(' | ')).not.toMatch(/Browse the plan library|build your own|right here/);
     expect(texts(none)).toContain('Browse plans');
+    // One control, one label: the button, not the card around it.
+    const controls = none.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Browse plans');
+    expect(controls).toHaveLength(1);
   });
 });
 

@@ -49,6 +49,7 @@ import Button from '../components/Button';
 import useAddLibraryPlan from '../hooks/useAddLibraryPlan';
 import { Skeleton, SkeletonCard } from '../components/Skeleton';
 import BackHeader from '../components/BackHeader';
+import EmptyState from '../components/EmptyState';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
@@ -57,6 +58,7 @@ import { useToast } from '../components/Toast';
 import SessionIntentSheet from '../components/SessionIntentSheet';
 import useSessionStart from '../hooks/useSessionStart';
 import { confirmPlanSwitchMidBlock } from '../lib/planSwitch';
+import { scheduleSessionDelete, cancelSessionDelete } from '../lib/pendingSessionDelete';
 import { getSplitRationale } from '../lib/whyThisTemplates';
 import { summariseCircuitGroups, formatCircuitPreviewLine } from '../lib/circuitRound';
 import { track } from '../lib/telemetry';
@@ -111,6 +113,9 @@ export default function PlanDetailScreen({ navigation, route }) {
   const activatingRef = useRef(false);
   const { requestAdd, addElement } = useAddLibraryPlan({ navigation, userId: user?.id });
   const [plan, setPlan] = useState(null);
+  // D255: what the placeholder stands for while there is no plan to draw. 'failed' is a read that threw,
+  // 'missing' a plan that is not on this phone.
+  const [loadState, setLoadState] = useState('loading');
   const [workouts, setWorkouts] = useState([]);
   const [exerciseCounts, setExerciseCounts] = useState({});
   const [setCounts, setSetCounts] = useState({});
@@ -189,6 +194,7 @@ export default function PlanDetailScreen({ navigation, route }) {
         user?.id ? getActivePlan(user.id) : Promise.resolve(null),
       ]);
       setPlan(p);
+      setLoadState(p ? 'ready' : 'missing');
       // A reload is the new truth: reseat the reorder baseline with it, or a
       // later chevron tap would swap against the pre-reload order.
       orderRef.current = routines;
@@ -352,6 +358,7 @@ export default function PlanDetailScreen({ navigation, route }) {
       }
     } catch (e) {
       logError('PlanDetailScreen.loadData', e, { planId, userId: user?.id });
+      setLoadState('failed');
     }
   }
 
@@ -514,25 +521,40 @@ export default function PlanDetailScreen({ navigation, route }) {
     await reorderChain.current;
   }
 
+  async function archiveNow() {
+    try {
+      await archivePlan(planId);
+    } catch (e) {
+      logError('PlanDetailScreen.handleArchive', e, { planId });
+      toast.show("Could not archive your plan. Please try again.", { variant: 'error' });
+      return false;
+    }
+    return true;
+  }
+
   async function handleArchive() {
+    // Only an archive that ends the running block asks first. Any other is reversible: Undo, and nothing is written
+    // until the Undo window closes.
+    if (!isActive) {
+      scheduleSessionDelete(planId, archiveNow, 8000);
+      toast.show('Plan archived. Session history stays intact.', {
+        variant: 'undo',
+        duration: 8000,
+        action: { label: 'Undo', onPress: () => cancelSessionDelete(planId) },
+      });
+      navigation.goBack();
+      return;
+    }
     appAlert(
       'Archive plan?',
-      isActive
-        ? 'Train will then have no plan and your current block ends. Session history remains intact.'
-        : 'The plan will be hidden. Session history remains intact.',
+      'Train will then have no plan and your current block ends. Session history remains intact.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Archive',
           style: 'destructive',
           onPress: async () => {
-            try {
-              await archivePlan(planId);
-              navigation.goBack();
-            } catch (e) {
-              logError('PlanDetailScreen.handleArchive', e, { planId });
-              toast.show("Could not archive your plan. Please try again.", { variant: 'error' });
-            }
+            if (await archiveNow()) navigation.goBack();
           },
         },
       ],
@@ -573,6 +595,26 @@ export default function PlanDetailScreen({ navigation, route }) {
   const hasWhy = !!explainLines
     || !!(isActive && !isLibrary && whyThis && WHY_ORDER.some(k => whyThis[k]))
     || !!splitRationale;
+
+  if (!plan && (loadState === 'failed' || loadState === 'missing')) {
+    return (
+      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+        <PageHeader><BackHeader title="Plan" /></PageHeader>
+        <View style={[styles.content, live.content]}>
+          {loadState === 'missing' ? (
+            <Type role="body">That plan is not on this phone any more.</Type>
+          ) : (
+            <EmptyState
+              title="Could not load this plan"
+              text="Your plans are safe on this phone."
+              actionLabel="Try again"
+              onAction={() => { setLoadState('loading'); loadData(); }}
+            />
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (!plan) {
     // Mirror the loaded layout (header block, primary button, workout rows)

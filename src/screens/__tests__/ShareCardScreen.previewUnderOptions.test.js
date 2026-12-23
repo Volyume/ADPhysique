@@ -321,11 +321,11 @@ describe('every preview state is the one card, in the page', () => {
   test('the error box and its Retry', async () => {
     mockSkiaState.snapshotOk = false;
     const tree = await mount(SESSION);
-    await waitFor(() => byLabel(card(tree), 'Retry building the preview').length > 0);
+    await waitFor(() => byLabel(card(tree), 'Try building the preview again').length > 0);
     mockSkiaState.snapshotOk = true;
-    const retry = card(tree).findAll((n) => n.props && n.props.accessibilityLabel === 'Retry building the preview' && typeof n.props.onPress === 'function')[0];
+    const retry = card(tree).findAll((n) => n.props && n.props.accessibilityLabel === 'Try building the preview again' && typeof n.props.onPress === 'function')[0];
     await press(retry);
-    expect(byLabel(tree.root, 'Retry building the preview')).toHaveLength(0);
+    expect(byLabel(tree.root, 'Try building the preview again')).toHaveLength(0);
     expect(stills(card(tree))).toHaveLength(1);
   });
 
