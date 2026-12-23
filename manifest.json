@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 536,
+ "count": 554,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -3087,6 +3087,15 @@
    "seconds": 20.87,
    "review": null
   },
+  "landmine-reverse-lunge": {
+   "kind": "video",
+   "dark": "v2/landmine-reverse-lunge-dark.mp4",
+   "light": "v2/landmine-reverse-lunge-light.mp4",
+   "audio": "v2/landmine-reverse-lunge.m4a",
+   "cues": "v2/landmine-reverse-lunge.json",
+   "seconds": 23.17,
+   "review": null
+  },
   "landmine-romanian-deadlift": {
    "kind": "video",
    "dark": "v2/landmine-romanian-deadlift-dark.mp4",
@@ -3104,6 +3113,42 @@
    "cues": "v2/landmine-row.json",
    "seconds": 19.73,
    "review": "Shown two-handed. Copy says 'your elbow' (one)."
+  },
+  "landmine-split-squat": {
+   "kind": "video",
+   "dark": "v2/landmine-split-squat-dark.mp4",
+   "light": "v2/landmine-split-squat-light.mp4",
+   "audio": "v2/landmine-split-squat.m4a",
+   "cues": "v2/landmine-split-squat.json",
+   "seconds": 21.67,
+   "review": null
+  },
+  "landmine-sumo-squat": {
+   "kind": "video",
+   "dark": "v2/landmine-sumo-squat-dark.mp4",
+   "light": "v2/landmine-sumo-squat-light.mp4",
+   "audio": "v2/landmine-sumo-squat.m4a",
+   "cues": "v2/landmine-sumo-squat.json",
+   "seconds": 23.17,
+   "review": null
+  },
+  "landmine-thruster": {
+   "kind": "video",
+   "dark": "v2/landmine-thruster-dark.mp4",
+   "light": "v2/landmine-thruster-light.mp4",
+   "audio": "v2/landmine-thruster.m4a",
+   "cues": "v2/landmine-thruster.json",
+   "seconds": 21.97,
+   "review": null
+  },
+  "landmine-zercher-squat": {
+   "kind": "video",
+   "dark": "v2/landmine-zercher-squat-dark.mp4",
+   "light": "v2/landmine-zercher-squat-light.mp4",
+   "audio": "v2/landmine-zercher-squat.m4a",
+   "cues": "v2/landmine-zercher-squat.json",
+   "seconds": 21.2,
+   "review": null
   },
   "lat-pulldown-close-grip": {
    "kind": "video",
@@ -3130,6 +3175,15 @@
    "audio": "v2/lat-pulldown-wide-grip.m4a",
    "cues": "v2/lat-pulldown-wide-grip.json",
    "seconds": 21.83,
+   "review": null
+  },
+  "lateral-lunge": {
+   "kind": "video",
+   "dark": "v2/lateral-lunge-dark.mp4",
+   "light": "v2/lateral-lunge-light.mp4",
+   "audio": "v2/lateral-lunge.m4a",
+   "cues": "v2/lateral-lunge.json",
+   "seconds": 25.13,
    "review": null
   },
   "leaning-cable-lateral-raise": {
@@ -3220,6 +3274,15 @@
    "audio": "v2/leg-raise-flat-bench.m4a",
    "cues": "v2/leg-raise-flat-bench.json",
    "seconds": 22.27,
+   "review": null
+  },
+  "long-lever-plank": {
+   "kind": "video",
+   "dark": "v2/long-lever-plank-dark.mp4",
+   "light": "v2/long-lever-plank-light.mp4",
+   "audio": "v2/long-lever-plank.m4a",
+   "cues": "v2/long-lever-plank.json",
+   "seconds": 18.03,
    "review": null
   },
   "low-bar-back-squat": {
@@ -3411,6 +3474,24 @@
    "seconds": 21.9,
    "review": null
   },
+  "mixed-grip-pull-up": {
+   "kind": "video",
+   "dark": "v2/mixed-grip-pull-up-dark.mp4",
+   "light": "v2/mixed-grip-pull-up-light.mp4",
+   "audio": "v2/mixed-grip-pull-up.m4a",
+   "cues": "v2/mixed-grip-pull-up.json",
+   "seconds": 20.83,
+   "review": null
+  },
+  "neck-bridge-front": {
+   "kind": "video",
+   "dark": "v2/neck-bridge-front-dark.mp4",
+   "light": "v2/neck-bridge-front-light.mp4",
+   "audio": "v2/neck-bridge-front.m4a",
+   "cues": "v2/neck-bridge-front.json",
+   "seconds": 22.2,
+   "review": null
+  },
   "neck-curl": {
    "kind": "video",
    "dark": "v2/neck-curl-dark.mp4",
@@ -3436,6 +3517,60 @@
    "audio": "v2/neck-flexion-machine.m4a",
    "cues": "v2/neck-flexion-machine.json",
    "seconds": 19.97,
+   "review": null
+  },
+  "neck-lateral-flexion": {
+   "kind": "video",
+   "dark": "v2/neck-lateral-flexion-dark.mp4",
+   "light": "v2/neck-lateral-flexion-light.mp4",
+   "audio": "v2/neck-lateral-flexion.m4a",
+   "cues": "v2/neck-lateral-flexion.json",
+   "seconds": 20.23,
+   "review": null
+  },
+  "neck-machine-lateral-flexion": {
+   "kind": "video",
+   "dark": "v2/neck-machine-lateral-flexion-dark.mp4",
+   "light": "v2/neck-machine-lateral-flexion-light.mp4",
+   "audio": "v2/neck-machine-lateral-flexion.m4a",
+   "cues": "v2/neck-machine-lateral-flexion.json",
+   "seconds": 21.17,
+   "review": null
+  },
+  "neck-rotation-resistance": {
+   "kind": "video",
+   "dark": "v2/neck-rotation-resistance-dark.mp4",
+   "light": "v2/neck-rotation-resistance-light.mp4",
+   "audio": "v2/neck-rotation-resistance.m4a",
+   "cues": "v2/neck-rotation-resistance.json",
+   "seconds": 21.17,
+   "review": null
+  },
+  "negative-pull-up-eccentric-only": {
+   "kind": "video",
+   "dark": "v2/negative-pull-up-eccentric-only-dark.mp4",
+   "light": "v2/negative-pull-up-eccentric-only-light.mp4",
+   "audio": "v2/negative-pull-up-eccentric-only.m4a",
+   "cues": "v2/negative-pull-up-eccentric-only.json",
+   "seconds": 21.77,
+   "review": null
+  },
+  "neutral-grip-dumbbell-bench-press": {
+   "kind": "video",
+   "dark": "v2/neutral-grip-dumbbell-bench-press-dark.mp4",
+   "light": "v2/neutral-grip-dumbbell-bench-press-light.mp4",
+   "audio": "v2/neutral-grip-dumbbell-bench-press.m4a",
+   "cues": "v2/neutral-grip-dumbbell-bench-press.json",
+   "seconds": 19.57,
+   "review": null
+  },
+  "neutral-grip-machine-pulldown": {
+   "kind": "video",
+   "dark": "v2/neutral-grip-machine-pulldown-dark.mp4",
+   "light": "v2/neutral-grip-machine-pulldown-light.mp4",
+   "audio": "v2/neutral-grip-machine-pulldown.m4a",
+   "cues": "v2/neutral-grip-machine-pulldown.json",
+   "seconds": 23.1,
    "review": null
   },
   "neutral-grip-pull-up": {
@@ -3472,6 +3607,33 @@
    "audio": "v2/pallof-press.m4a",
    "cues": "v2/pallof-press.json",
    "seconds": 20.67,
+   "review": null
+  },
+  "pallof-press-kneeling": {
+   "kind": "video",
+   "dark": "v2/pallof-press-kneeling-dark.mp4",
+   "light": "v2/pallof-press-kneeling-light.mp4",
+   "audio": "v2/pallof-press-kneeling.m4a",
+   "cues": "v2/pallof-press-kneeling.json",
+   "seconds": 20.83,
+   "review": null
+  },
+  "parallette-push-up-deep-range": {
+   "kind": "video",
+   "dark": "v2/parallette-push-up-deep-range-dark.mp4",
+   "light": "v2/parallette-push-up-deep-range-light.mp4",
+   "audio": "v2/parallette-push-up-deep-range.m4a",
+   "cues": "v2/parallette-push-up-deep-range.json",
+   "seconds": 19.7,
+   "review": null
+  },
+  "paused-bench-press": {
+   "kind": "video",
+   "dark": "v2/paused-bench-press-dark.mp4",
+   "light": "v2/paused-bench-press-light.mp4",
+   "audio": "v2/paused-bench-press.m4a",
+   "cues": "v2/paused-bench-press.json",
+   "seconds": 21.9,
    "review": null
   },
   "pec-deck-machine-fly": {
