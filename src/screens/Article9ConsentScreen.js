@@ -1,11 +1,11 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { View, StyleSheet, ScrollView, Platform } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Application from 'expo-application';
-import { colors, fontSize, spacing, type, redesignTokens } from '../styles/theme';
+import { spacing, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import Button from '../components/Button';
@@ -19,6 +19,7 @@ import { logError, logInfo } from '../lib/errorLog';
 import { isLocalDbEncrypted } from '../lib/database';
 import { audit } from '../lib/observability';
 import { touchTarget } from '../styles/layout';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 /**
  * Article 9 health-data consent screen.
@@ -67,7 +68,7 @@ export default function Article9ConsentScreen({ navigation }) {
   // style change here affects a touch target or the visibility of any
   // consent control.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const [busy, setBusy] = useState(false);
   // OB-6 (audit 02): the quiet "What if I don't agree?" affordance below the
   // actions. Purely additive: the consent copy above is compliance-locked and
@@ -218,7 +219,7 @@ export default function Article9ConsentScreen({ navigation }) {
     : `On your phone, in encrypted local storage. ${PHOTO_SENTENCE}`;
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       {/* F-021 (owner decision 11 Dec 2026): a back arrow. There is no screen
           beneath this one, so it cannot go back into the app and it cannot skip
           the gate: it is the same exit as "What if I do not agree?" below, the
@@ -232,22 +233,22 @@ export default function Article9ConsentScreen({ navigation }) {
         />
       </View>
       <ScrollView style={styles.scrollArea} contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.title, live.title]}>Health and nutrition data consent</Text>
+        <Text style={styles.title}>Health and nutrition data consent</Text>
 
         {/* F-021: a plain one-line summary above the full wording. It is not
             part of the consent text (CONSENT_VERSION covers the words below);
             every claim in it is stated again, in full, further down. */}
-        <View style={[styles.summaryPanel, live.summaryPanel]}>
-          <Text style={[styles.summaryText, live.summaryText]}>
+        <View style={styles.summaryPanel}>
+          <Text style={styles.summaryText}>
             In short: this lets Volyume use your health and food logs to coach you. Your photo files stay on this phone unless you share or export them, nothing is sold, and you can withdraw at any time. The full wording is below.
           </Text>
         </View>
 
-        <Text style={[styles.body, live.body]}>
+        <Text style={styles.body}>
           Volyume uses your health and food logs to help guide training, nutrition, and recovery. Under UK and EU data law, we need your explicit consent to use this data.
         </Text>
 
-        <Text style={[styles.subhead, live.subhead]}>What Volyume looks at:</Text>
+        <Text style={styles.subhead}>What Volyume looks at:</Text>
         <BulletList items={[
           'Your weight and how it changes over time',
           'Your body fat percentage and lean mass when you enter them',
@@ -257,7 +258,7 @@ export default function Article9ConsentScreen({ navigation }) {
           'Progress photos you choose to take, plus photo quality, result confidence, leanness band, Volyume Score and progress change when you use photo analysis',
         ]} />
 
-        <Text style={[styles.body, live.body]}>
+        <Text style={styles.body}>
           Volyume Score is a simple progress read, not a medical measure, DEXA scan, diagnosis, or medical advice. It may abstain or ask for a retake when photo quality is poor.
         </Text>
 
@@ -265,24 +266,24 @@ export default function Article9ConsentScreen({ navigation }) {
             disclosed under a transmission heading, not inside the on-device
             reads list, and the blocks run looks-at, leaves-phone, never-do,
             safety check. Same sentences; grouping and order only. */}
-        <Text style={[styles.subhead, live.subhead]}>What leaves your phone:</Text>
+        <Text style={styles.subhead}>What leaves your phone:</Text>
         <BulletList items={[
           'Anonymous measurement numbers from photo analysis (never the photos, never your name or account) to keep scoring accurate for every body type',
         ]} />
 
-        <Text style={[styles.subhead, live.subhead]}>What we never do with it:</Text>
+        <Text style={styles.subhead}>What we never do with it:</Text>
         <BulletList items={[
           'Never sell it',
           'Never share it with advertisers',
           'Never use your photos or health data for advertising or third-party model training',
         ]} />
 
-        <Text style={[styles.subhead, live.subhead]}>A safety check that runs in the background:</Text>
-        <Text style={[styles.body, live.body]}>
+        <Text style={styles.subhead}>A safety check that runs in the background:</Text>
+        <Text style={styles.body}>
           Volyume checks your weight trend, energy, and food logs together for signs of under-fuelling or disordered eating. If a concerning pattern shows up, it pauses your calorie changes and points you to support.
         </Text>
 
-        <Text style={[styles.subhead, live.subhead]}>Where it lives:</Text>
+        <Text style={styles.subhead}>Where it lives:</Text>
         <BulletList items={[
           storageLine,
           'In Supabase in the EU region for cloud-backed account data, with row-level security so only you and the team supporting your account can see it',
@@ -291,12 +292,12 @@ export default function Article9ConsentScreen({ navigation }) {
 
         {/* Art 7(3): the user must be informed of the right to withdraw BEFORE
             giving consent, and withdrawal must be as easy as giving it. */}
-        <Text style={[styles.withdrawNote, live.withdrawNote]}>
+        <Text style={styles.withdrawNote}>
           You can withdraw this consent at any time in Settings {'>'} Privacy and legal. Because Volyume cannot run health-data coaching without it, withdrawing means closing your account and deleting your data, the same as the choice below.
         </Text>
 
         {/* The two ways to read on or step away, as hairline rows on one panel. */}
-        <View style={[styles.rowsPanel, live.rowsPanel]}>
+        <View style={styles.rowsPanel}>
           <Press
             label="Read the full privacy policy"
             accessibilityRole="link"
@@ -329,8 +330,8 @@ export default function Article9ConsentScreen({ navigation }) {
         </View>
 
         {declineInfoOpen ? (
-          <View style={[styles.declineBox, live.declineBox]}>
-            <Text style={[styles.declineBody, live.declineBody]}>
+          <View style={styles.declineBox}>
+            <Text style={styles.declineBody}>
               Without this consent, Volyume cannot process your health data, so the app cannot be used. Nothing is processed until you agree. Your options are to agree, sign out and decide later, or delete your account and any data already stored.
             </Text>
             <Button
@@ -358,8 +359,8 @@ export default function Article9ConsentScreen({ navigation }) {
           word for word as it was beside the tick box; the button under it is the act of agreeing. Nothing is
           recorded until the tap, and there is still no way past this screen (the back arrow above is the
           sign-out exit, not a route into the app). */}
-      <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
-        <Text style={[styles.agreement, live.agreement]}>
+      <View style={[styles.footer, { paddingHorizontal: t.screenPadding }]}>
+        <Text style={styles.agreement}>
           I agree to Volyume using my health and nutrition data to coach me.
         </Text>
         <Button
@@ -377,143 +378,94 @@ export default function Article9ConsentScreen({ navigation }) {
 }
 
 // CP-10 batch G lane 1 (2026-07-11): BulletList is a sibling function-
-// component scope (not prop-drilled `live`/`t` from Article9ConsentScreen),
-// so its own useTheme() call is cleaner than threading two extra props
-// through every call site. Same shared buildLiveStyles(t) as the screen.
+// component scope (not prop-drilled `t` from Article9ConsentScreen),
+// so its own useTheme() call is cleaner than threading extra props
+// through every call site.
 function BulletList({ items }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   return (
     <View style={styles.bullets}>
       {items.map((text, i) => (
         <View key={i} style={styles.bulletRow}>
-          <Text style={[styles.bulletDot, live.bulletDot]}>-</Text>
-          <Text verbatim style={[styles.bulletText, live.bulletText]}>{text}</Text>
+          <Text style={styles.bulletDot}>-</Text>
+          <Text verbatim style={styles.bulletText}>{text}</Text>
         </View>
       ))}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  scroll: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.md },
-  title: {
-    ...type.h3,
-    color: colors.textPrimary,
-    marginTop: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  body: {
-    ...type.body,
-    color: colors.textSecondary,
-  },
-  subhead: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-    marginTop: spacing.md,
-  },
-  bullets: { gap: spacing.xs, marginLeft: spacing.xs },
-  bulletRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
-  bulletDot: {
-    color: colors.primary,
-    fontSize: fontSize.md,
-    lineHeight: 22,
-    // A column as wide as the glyph, never narrower: at the phone's largest
-    // text size the dash outgrows a fixed 12 and ran 3 px past its box
-    // (clip check, LOC-742 Step 10). 12 stays the floor at normal size.
-    minWidth: 12,
-    flexShrink: 0,
-  },
-  bulletText: {
-    ...type.bodySm,
-    flex: 1,
-    color: colors.textSecondary,
-  },
-  scrollArea: { flex: 1 },
-  // Design audit 2026-12-19 (round 2, layout only): the kit panel, inset 16 and radius 12, as every other panel.
-  summaryPanel: {
-    padding: spacing.lg,
-    borderRadius: redesignTokens.round.panel,
-    backgroundColor: colors.surface,
-  },
-  summaryText: {
-    ...type.bodySm,
-    color: colors.textPrimary,
-  },
-  // The consent statement above its button, in the footer.
-  agreement: {
-    ...type.bodySm,
-    color: colors.textPrimary,
-  },
-  withdrawNote: {
-    ...type.bodySm,
-    color: colors.textMuted,
-    marginTop: spacing.sm,
-  },
-  // One borderless panel holding the two hairline rows (policy, decline help).
-  rowsPanel: {
-    marginTop: spacing.sm,
-    borderRadius: redesignTokens.round.panel,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-  panelRow: {
-    minHeight: touchTarget.minimum + spacing.xs,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  panelRowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
-  panelRowText: { flex: 1 },
-  // The decline help: a panel of its own, its words then two shared buttons.
-  declineBox: {
-    backgroundColor: colors.surface,
-    borderRadius: redesignTokens.round.panel,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  declineBody: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-  },
-  footer: {
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    gap: spacing.md,
-    backgroundColor: colors.background,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: redesignTokens.color.lineInPanel,
-  },
-});
-
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/padding/gap/margin/borderRadius/borderWidth/minHeight/opacity,
-// no token) are correctly omitted. The consent gate logic, ordering and
-// every word of the locked copy (docs/PRIVACY_CONSENT_LOCKED.md) are
-// untouched -- colours only.
-function buildLiveStyles(t) {
+function buildStyles(t) {
   // Light panel recipe (Card.js): the quiet 1 px edge, taken out of the 16 inset; width is 0 in dark.
   const edge = { borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge };
-  return {
-    safe: { backgroundColor: t.colors.background },
-    title: { ...t.type.h3, color: t.colors.textPrimary },
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    scroll: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.md },
+    title: { marginTop: spacing.sm, marginBottom: spacing.sm, ...t.type.h3, color: t.colors.textPrimary },
     body: { ...t.type.body, color: t.colors.textSecondary },
-    subhead: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    bulletDot: { color: t.colors.primary, fontSize: t.fontSize.md },
-    bulletText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    withdrawNote: { ...t.type.bodySm, color: t.colors.textMuted },
-    agreement: { ...t.type.bodySm, color: t.colors.textPrimary },
-    summaryPanel: { backgroundColor: t.colors.surface, ...edge, padding: spacing.lg - edge.borderWidth },
+    subhead: { marginTop: spacing.md, ...t.type.bodyStrong, color: t.colors.textPrimary },
+    bullets: { gap: spacing.xs, marginLeft: spacing.xs },
+    bulletRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+    bulletDot: {
+      lineHeight: 22,
+      // A column as wide as the glyph, never narrower: at the phone's largest
+      // text size the dash outgrows a fixed 12 and ran 3 px past its box
+      // (clip check, LOC-742 Step 10). 12 stays the floor at normal size.
+      minWidth: 12,
+      flexShrink: 0,
+      color: t.colors.primary,
+      fontSize: t.fontSize.md,
+    },
+    bulletText: { flex: 1, ...t.type.bodySm, color: t.colors.textSecondary },
+    scrollArea: { flex: 1 },
+    // Design audit 2026-12-19 (round 2, layout only): the kit panel, inset 16 and radius 12, as every other panel.
+    summaryPanel: {
+      borderRadius: redesignTokens.round.panel,
+      backgroundColor: t.colors.surface,
+      ...edge,
+      padding: spacing.lg - edge.borderWidth,
+    },
     summaryText: { ...t.type.bodySm, color: t.colors.textPrimary },
-    rowsPanel: { backgroundColor: t.colors.surface, ...edge },
-    declineBox: { backgroundColor: t.colors.surface, ...edge, padding: spacing.lg - edge.borderWidth },
+    // The consent statement above its button, in the footer.
+    agreement: { ...t.type.bodySm, color: t.colors.textPrimary },
+    withdrawNote: { marginTop: spacing.sm, ...t.type.bodySm, color: t.colors.textMuted },
+    // One borderless panel holding the two hairline rows (policy, decline help).
+    rowsPanel: {
+      marginTop: spacing.sm,
+      borderRadius: redesignTokens.round.panel,
+      overflow: 'hidden',
+      backgroundColor: t.colors.surface,
+      ...edge,
+    },
+    panelRow: {
+      minHeight: touchTarget.minimum + spacing.xs,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+    },
+    panelRowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
+    panelRowText: { flex: 1 },
+    // The decline help: a panel of its own, its words then two shared buttons.
+    declineBox: {
+      borderRadius: redesignTokens.round.panel,
+      gap: spacing.sm,
+      backgroundColor: t.colors.surface,
+      ...edge,
+      padding: spacing.lg - edge.borderWidth,
+    },
     declineBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    footer: { backgroundColor: t.colors.background },
-  };
+    footer: {
+      paddingTop: spacing.md,
+      paddingBottom: spacing.sm,
+      gap: spacing.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: redesignTokens.color.lineInPanel,
+      backgroundColor: t.colors.background,
+    },
+  });
 }
+
+

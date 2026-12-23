@@ -1,10 +1,11 @@
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Press from './Press';
-import { colors, radius, spacing, type, redesignTokens } from '../styles/theme';
+import { radius, spacing, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { designRole } from '../styles/designRole';
 import ChipRow from './ChipRow';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // Equal-width segmented control: a bordered track with pill segments, the
 // selected one filled amber. Shared by the onboarding wizard and the coached
@@ -26,11 +27,8 @@ import ChipRow from './ChipRow';
 // other use (a time range, a metric, a sort, a single-choice filter, training days, session length) is the kit
 // chip row (ChipRow): equal chips, the house selected edge (no tick on a single choice). Same options, same order, same handler.
 export default function SegmentedControl({ options, value, onChange, accessibilityLabel, equalWidth = true, error = false, variant = 'chips' }) {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   if (t.redesign && variant !== 'tabs') {
     // A long label beside short ones (equalWidth false) takes two to a line, so no word breaks inside a chip.
     const columns = !equalWidth && options.length > 3 ? 2 : undefined;
@@ -77,20 +75,20 @@ export default function SegmentedControl({ options, value, onChange, accessibili
     );
   }
   return (
-    <View style={[styles.row, live.row, error ? { borderColor: t.colors.error } : null]} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+    <View style={[styles.row, error ? { borderColor: t.colors.error } : null]} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
       {options.map((opt) => {
         const active = opt.value === value;
         return (
           <Press
             key={String(opt.value)}
             label={opt.accessibilityLabel || opt.label}
-            style={[equalWidth ? styles.segment : styles.segmentFit, active && [styles.segmentActive, live.segmentActive]]}
+            style={[equalWidth ? styles.segment : styles.segmentFit, active && styles.segmentActive]}
             onPress={() => onChange(opt.value)}
             accessibilityRole="radio"
             accessibilityState={{ checked: active }}
           >
             <Text
-              style={[styles.segmentText, live.segmentText, active && [styles.segmentTextActive, live.segmentTextActive]]}
+              style={[styles.segmentText, active && styles.segmentTextActive]}
               numberOfLines={1}
             >{opt.label}</Text>
           </Press>
@@ -104,43 +102,39 @@ export default function SegmentedControl({ options, value, onChange, accessibili
 // new-activity dot, so the dot cannot drift off its label when the gap changes.
 export const SEGMENT_GAP = spacing.xs;
 
-const styles = StyleSheet.create({
-  // sweep-allow container-border: the old-look switch track is a control, its outline is the control outline
-  row: {
-    flexDirection: 'row', backgroundColor: colors.surface,
-    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, padding: spacing.xs,
-  },
-  segment: {
-    flex: 1, paddingVertical: spacing.sm + 2,
-    alignItems: 'center', borderRadius: radius.sm - 2,
-  },
-  // Content-sized variant (equalWidth={false}): each segment starts at its
-  // label width (flexBasis auto) and grows to share the leftover track space,
-  // so a long label keeps its room instead of cropping inside an equal quarter.
-  segmentFit: {
-    flexGrow: 1, flexShrink: 1, flexBasis: 'auto',
-    paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md,
-    alignItems: 'center', borderRadius: radius.sm - 2,
-  },
-  designRow: { flexDirection: 'row', borderBottomWidth: 1, gap: SEGMENT_GAP },
-  designSegment: { flex: 1, minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
-  designSegmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
-  designText: { textAlign: 'center' },
-  designMarker: { ...StyleSheet.absoluteFillObject, borderWidth: 1 },
-  designUnderline: { position: 'absolute', bottom: 0, height: 3, width: '60%', borderTopLeftRadius: 2, borderTopRightRadius: 2 },
-  segmentActive: { backgroundColor: colors.primaryFill },
-  segmentText: { ...type.label, color: colors.textMuted },
-  segmentTextActive: { color: colors.onPrimary },
-});
-
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
-function buildLiveStyles(t) {
-  return {
-    row: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+function buildStyles(t) {
+  return StyleSheet.create({
+    // sweep-allow container-border: the old-look switch track is a control, its outline is the control outline
+    row: {
+      flexDirection: 'row',
+      borderRadius: radius.md,
+      borderWidth: 1.5,
+      padding: spacing.xs,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    segment: {
+      flex: 1, paddingVertical: spacing.sm + 2,
+      alignItems: 'center', borderRadius: radius.sm - 2,
+    },
+    // Content-sized variant (equalWidth={false}): each segment starts at its
+    // label width (flexBasis auto) and grows to share the leftover track space,
+    // so a long label keeps its room instead of cropping inside an equal quarter.
+    segmentFit: {
+      flexGrow: 1, flexShrink: 1, flexBasis: 'auto',
+      paddingVertical: spacing.sm + 2, paddingHorizontal: spacing.md,
+      alignItems: 'center', borderRadius: radius.sm - 2,
+    },
+    designRow: { flexDirection: 'row', borderBottomWidth: 1, gap: SEGMENT_GAP },
+    designSegment: { flex: 1, minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+    designSegmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minHeight: redesignTokens.hit.min, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
+    designText: { textAlign: 'center' },
+    designMarker: { ...StyleSheet.absoluteFillObject, borderWidth: 1 },
+    designUnderline: { position: 'absolute', bottom: 0, height: 3, width: '60%', borderTopLeftRadius: 2, borderTopRightRadius: 2 },
     segmentActive: { backgroundColor: t.colors.primaryFill },
     segmentText: { ...t.type.label, color: t.colors.textMuted },
     segmentTextActive: { color: t.colors.onPrimary },
-  };
+  });
 }
+
+

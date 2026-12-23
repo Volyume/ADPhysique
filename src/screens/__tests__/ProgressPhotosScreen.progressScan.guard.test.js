@@ -133,7 +133,7 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     expect(SCREEN).toMatch(/contentContainerStyle=\{\[\s*styles\.captureRouteList,[\s\S]*insets\.bottom \+ spacing\.lg/);
     // CP-10 batch G lane 1: scanReviewFooter gained its live-theme override;
     // the inline paddingBottom-from-insets contract is unchanged.
-    expect(SCREEN).toMatch(/<\/ScrollView>\s*<View style=\{\[styles\.scanReviewFooter, live\.scanReviewFooter, \{ paddingBottom: Math\.max\(spacing\.lg, insets\.bottom \+ spacing\.md\) \}\]\}>/);
+    expect(SCREEN).toMatch(/<\/ScrollView>\s*<View style=\{\[styles\.scanReviewFooter, \{ paddingBottom: Math\.max\(spacing\.lg, insets\.bottom \+ spacing\.md\) \}\]\}>/);
     expect(SCREEN).toMatch(/scanReviewImageWrap: \{[\s\S]*minHeight: 220,[\s\S]*maxHeight: 460/);
     expect(SCREEN).toMatch(/setScanReview\(\{\s*name,\s*saved,\s*flow,\s*pose,\s*\}\);/);
     expect(SCREEN).toMatch(/previewApproved/);
@@ -232,9 +232,9 @@ describe('ProgressPhotosScreen Progress Scan flagship guards', () => {
     // literal is extended to the exact attribute, never weakened to a wildcard.
     // CP-10 batch G lane 1: scanDateValue gained its live-theme override;
     // the pinned single-line, tail-ellipsised contract is unchanged.
-    expect(SCREEN).toMatch(/<Text style=\{\[styles\.scanDateValue, live\.scanDateValue\]\} numberOfLines=\{1\} ellipsizeMode="tail">/);
-    expect(SCREEN).toMatch(/captureRouteTitle: \{ \.\.\.type\.title/);
-    expect(SCREEN).toMatch(/scanDateTitle: \{ \.\.\.type\.bodyStrong/);
+    expect(SCREEN).toMatch(/<Text style=\{styles\.scanDateValue\} numberOfLines=\{1\} ellipsizeMode="tail">/);
+    expect(SCREEN).toMatch(/captureRouteTitle: \{ flex: 1, \.\.\.t\.type\.title/);
+    expect(SCREEN).toMatch(/scanDateTitle: \{ \.\.\.t\.type\.bodyStrong/);
   });
 
   test('the Earlier sets controls are the shared segmented control and one tertiary date action, no loose chips (LOC-867)', () => {

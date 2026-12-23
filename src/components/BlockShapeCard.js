@@ -1,9 +1,10 @@
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from './Text';
-import { colors, fontScaleCaps, fontSize, fontWeight, spacing, type, circle, fontFamily } from '../styles/theme';
+import { fontScaleCaps, fontWeight, spacing, circle, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { plural } from '../lib/displayFormat';
 import { PROGRESSION } from '../lib/structure/rulebook';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 /**
  * BlockShapeCard (COMP-010), the shape of the training block as a row of
@@ -48,11 +49,8 @@ export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = fal
   const grow = Math.min(Math.max(Number(fontScale) || 1, 1), 1.3);
   const dotPx = Math.round(14 * grow);
   const currentPx = Math.round(16 * grow);
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const n = Number.isFinite(plannedWeeks) && plannedWeeks >= 2 ? Math.round(plannedWeeks) : null;
   if (!n) return null;
 
@@ -94,18 +92,18 @@ export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = fal
             <View key={i} style={styles.dotCol}>
               <View
                 style={[
-                  styles.dot, live.dot,
-                  isRecovery && [styles.dotRecovery, live.dotRecovery],
-                  isPast && [styles.dotPast, live.dotPast],
-                  !isPast && !isCurrent && !isRecovery && [styles.dotFuture, live.dotFuture],
-                  isCurrent && [styles.dotCurrent, live.dotCurrent],
+                  styles.dot,
+                  isRecovery && styles.dotRecovery,
+                  isPast && styles.dotPast,
+                  !isPast && !isCurrent && !isRecovery && styles.dotFuture,
+                  isCurrent && styles.dotCurrent,
                   grow > 1 && (isCurrent
                     ? { width: currentPx, height: currentPx, borderRadius: circle(currentPx) }
                     : { width: dotPx, height: dotPx, borderRadius: circle(dotPx) }),
                 ]}
               />
               {!compact && (
-                <Text style={[styles.dotLabel, live.dotLabel, isCurrent && [styles.dotLabelCurrent, live.dotLabelCurrent]]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>
+                <Text style={[styles.dotLabel, isCurrent && styles.dotLabelCurrent]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>
                   {PHASE_WORD(i, n)}
                 </Text>
               )}
@@ -113,47 +111,43 @@ export default function BlockShapeCard({ weekIndex, plannedWeeks, isDeload = fal
           );
         })}
       </View>
-      <Text style={[styles.line, live.line]}>{line}</Text>
+      <Text style={styles.line}>{line}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  card: { gap: spacing.md },
-  cardCompact: { gap: spacing.sm },
-  dotsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  dotCol: { flex: 1, alignItems: 'center', gap: spacing.xs },
-  dot: {
-    width: 14, height: 14, borderRadius: circle(14),
-    backgroundColor: colors.surface3, borderWidth: 1, borderColor: colors.border,
-  },
-  // Past weeks: quietly done. Future: outlined. Current: ringed in ink.
-  // Recovery: a dashed outline, a destination that differs by shape.
-  dotPast: { backgroundColor: colors.textMuted, borderColor: colors.textMuted },
-  dotFuture: { backgroundColor: 'transparent', borderColor: colors.border },
-  dotCurrent: {
-    backgroundColor: colors.surface3, borderColor: colors.textPrimary, borderWidth: 1.5, borderStyle: 'solid',
-    width: 16, height: 16, borderRadius: circle(16),
-  },
-  dotRecovery: { backgroundColor: 'transparent', borderColor: colors.textSecondary, borderStyle: 'dashed' },
-  dotLabel: { fontSize: fontSize.micro, color: colors.textMuted },
-  dotLabelCurrent: { color: colors.textPrimary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  line: { ...type.body, fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: 19 },
-});
-
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles. card/
-// cardCompact/dotsRow/dotCol have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    dot: { backgroundColor: t.colors.surface3, borderColor: t.colors.border },
+function buildStyles(t) {
+  return StyleSheet.create({
+    card: { gap: spacing.md },
+    cardCompact: { gap: spacing.sm },
+    dotsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+    dotCol: { flex: 1, alignItems: 'center', gap: spacing.xs },
+    dot: {
+      width: 14,
+      height: 14,
+      borderRadius: circle(14),
+      borderWidth: 1,
+      backgroundColor: t.colors.surface3,
+      borderColor: t.colors.border,
+    },
+    // Past weeks: quietly done. Future: outlined. Current: ringed in ink.
+    // Recovery: a dashed outline, a destination that differs by shape.
     dotPast: { backgroundColor: t.colors.textMuted, borderColor: t.colors.textMuted },
-    dotFuture: { borderColor: t.colors.border },
-    dotCurrent: { backgroundColor: t.colors.surface3, borderColor: t.colors.textPrimary },
-    dotRecovery: { borderColor: t.colors.textSecondary },
+    dotFuture: { backgroundColor: 'transparent', borderColor: t.colors.border },
+    dotCurrent: {
+      borderWidth: 1.5,
+      borderStyle: 'solid',
+      width: 16,
+      height: 16,
+      borderRadius: circle(16),
+      backgroundColor: t.colors.surface3,
+      borderColor: t.colors.textPrimary,
+    },
+    dotRecovery: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: t.colors.textSecondary },
     dotLabel: { fontSize: t.fontSize.micro, color: t.colors.textMuted },
-    dotLabelCurrent: { color: t.colors.textPrimary },
-    line: { ...t.type.body, fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-  };
+    dotLabelCurrent: { fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, color: t.colors.textPrimary },
+    line: { lineHeight: 19, ...t.type.body, fontSize: t.fontSize.sm, color: t.colors.textSecondary },
+  });
 }
+
+

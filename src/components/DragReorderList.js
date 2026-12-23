@@ -106,6 +106,7 @@ import useTheme from '../hooks/useTheme';
 import { spacing, radius, motion, iconSize } from '../styles/theme';
 import * as haptics from '../lib/haptics';
 import { groupIntoBlocks } from '../lib/reorder';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const LONG_PRESS_MS = 350;
 
@@ -150,12 +151,6 @@ export function useDragAutoScrollBridge() {
   return { scrollRef, scrollOffset, onScroll, onContentSizeChange };
 }
 
-function buildLiveStyles(t) {
-  return {
-    handleIcon: { color: t.colors.textMuted },
-    blockLifted: { backgroundColor: t.colors.surface2, borderColor: t.colors.primary, ...t.shadow.md },
-  };
-}
 
 function sameKeys(a, b, keyExtractor) {
   if (a === b) return true;
@@ -194,7 +189,7 @@ export default function DragReorderList({
 }) {
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
 
   // While NOT dragging, `order` always tracks `items` directly (never a
   // stale local copy) so any parent-side edit -- a stepper change, a
@@ -484,7 +479,7 @@ export default function DragReorderList({
                 blockGapStyle,
                 isDragging && [
                   styles.blockFloating,
-                  live.blockLifted,
+                  styles.blockLifted,
                   { top: floatTop },
                   floatingAnimatedStyle,
                 ],
@@ -508,7 +503,7 @@ export default function DragReorderList({
                           importantForAccessibility="no-hide-descendants"
                           accessibilityLabel={handleAccessibilityLabel ? handleAccessibilityLabel(item) : 'Drag to reorder'}
                         >
-                          <Ionicons name="reorder-three" size={iconSize.lg} style={live.handleIcon} />
+                          <Ionicons name="reorder-three" size={iconSize.lg} style={styles.handleIcon} />
                         </View>
                       </GestureDetector>
                     )}
@@ -523,32 +518,37 @@ export default function DragReorderList({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { position: 'relative' },
-  blockWrap: {
-    borderRadius: radius.lg,
-  },
-  blockFloating: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    zIndex: 50,
-    elevation: 8,
-    borderWidth: 1,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  rowInBlockGap: {
-    marginBottom: spacing.xs,
-  },
-  rowContent: { flex: 1 },
-  handle: {
-    width: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.sm,
-  },
-});
+function buildStyles(t) {
+  return StyleSheet.create({
+    container: { position: 'relative' },
+    blockWrap: {
+      borderRadius: radius.lg,
+    },
+    blockFloating: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      zIndex: 50,
+      elevation: 8,
+      borderWidth: 1,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    rowInBlockGap: {
+      marginBottom: spacing.xs,
+    },
+    rowContent: { flex: 1 },
+    handle: {
+      width: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: spacing.sm,
+    },
+
+    handleIcon: { color: t.colors.textMuted },
+    blockLifted: { backgroundColor: t.colors.surface2, borderColor: t.colors.primary, ...t.shadow.md },
+  });
+}

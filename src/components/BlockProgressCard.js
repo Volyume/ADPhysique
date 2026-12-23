@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
-import { colors, fontScaleCaps, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { fontScaleCaps, spacing, radius, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import useGlyphScale from '../hooks/useGlyphScale';
@@ -10,6 +10,7 @@ import PressableCard from './PressableCard';
 import { NavRow } from './NavRow';
 import SectionHeader from './SectionHeader';
 import { plural } from '../lib/displayFormat';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 /**
  * "This week's plan": planned vs actual weekly sets per muscle for the current
@@ -46,14 +47,11 @@ import { plural } from '../lib/displayFormat';
 const MIN_ROWS = 6;
 
 export default function BlockProgressCard({ blockProgress, currentMesoWeek, planWeek = null, onPress }) {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   // LQ7-006 (2026-12-20): the volume bars grow with the text (6 dp at normal text, 12 at 2.0x).
   const barGrow = useGlyphScale();
   const barH = barGrow > 1 ? { height: Math.round(spacing.xs2 * barGrow) } : null;
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const stack = useStackAtLargeText();
   // Design round 6 (V6-004 / V5-011, 2026-12-20): the muscles with sets done lead, the rest sit behind a last row, so a
   // week with six muscles worked is six rows and not seventeen. At least MIN_ROWS show so an empty week is not blank.
@@ -80,7 +78,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
     <SectionHeader title={headerText} info={planWeekInfo} />
   ) : (
     <View style={styles.header}>
-      <Text style={[styles.title, live.title]}>{headerText}</Text>
+      <Text style={styles.title}>{headerText}</Text>
       {/* CS-8: the plan week is the BLOCK's, not Monday to Sunday. */}
       {planWeekInfo}
     </View>
@@ -98,8 +96,8 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
 
   const cardContent = (
     <>
-      {sessionsText ? <Text style={[styles.finished, live.finished]} testID="block-progress-sessions">{sessionsText}</Text> : null}
-      {finishedText ? <Text style={[styles.finished, live.finished]}>{finishedText}</Text> : null}
+      {sessionsText ? <Text style={styles.finished} testID="block-progress-sessions">{sessionsText}</Text> : null}
+      {finishedText ? <Text style={styles.finished}>{finishedText}</Text> : null}
       {visibleRows.map(p => {
         const pct = p.planned > 0 ? Math.min(1, p.actual / p.planned) : 0;
         return (
@@ -114,20 +112,20 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
               // size (they were held at the chrome cap, 13 beside 2x copy), the muscle free to wrap.
               <>
                 <View style={styles.rowHead}>
-                  <Text style={[styles.muscleStacked, live.muscle]}>{p.label}</Text>
-                  <Text style={[styles.sets, live.sets, styles.setsStacked]}>{`${p.actual} of ${p.planned}`}</Text>
+                  <Text style={[styles.muscleStacked, styles.muscle]}>{p.label}</Text>
+                  <Text style={[styles.sets, styles.setsStacked]}>{`${p.actual} of ${p.planned}`}</Text>
                 </View>
-                <View style={[styles.barBg, live.barBg, styles.barStacked, barH]}>
-                  <View style={[styles.barFill, live.barFill, { width: `${Math.round(pct * 100)}%` }]} />
+                <View style={[styles.barBg, styles.barStacked, barH]}>
+                  <View style={[styles.barFill, { width: `${Math.round(pct * 100)}%` }]} />
                 </View>
               </>
             ) : (
               <>
-                <Text style={[styles.muscle, live.muscle]} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>{p.label}</Text>
-                <View style={[styles.barBg, live.barBg, barH]}>
-                  <View style={[styles.barFill, live.barFill, { width: `${Math.round(pct * 100)}%` }]} />
+                <Text style={styles.muscle} numberOfLines={1} maxFontSizeMultiplier={fontScaleCaps.chrome}>{p.label}</Text>
+                <View style={[styles.barBg, barH]}>
+                  <View style={[styles.barFill, { width: `${Math.round(pct * 100)}%` }]} />
                 </View>
-                <Text style={[styles.sets, live.sets]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{`${p.actual} of ${p.planned}`}</Text>
+                <Text style={styles.sets} maxFontSizeMultiplier={fontScaleCaps.chrome}>{`${p.actual} of ${p.planned}`}</Text>
               </>
             )}
           </View>
@@ -156,7 +154,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
       <View style={styles.wrap}>
         {header}
         <PressableCard
-          style={[styles.card, live.card, t.redesign && styles.panel, endsInRow && styles.endsInRow]}
+          style={[styles.card, t.redesign && styles.panel, endsInRow && styles.endsInRow]}
           onPress={onPress}
           accessibilityRole="button"
           accessibilityLabel={headerText}
@@ -171,94 +169,65 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   return (
     <View style={styles.wrap}>
       {header}
-    <View style={[styles.card, live.card, t.redesign && styles.panel, endsInRow && styles.endsInRow]}>
+    <View style={[styles.card, t.redesign && styles.panel, endsInRow && styles.endsInRow]}>
       {cardContent}
     </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { gap: redesignTokens.space.headingGap },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    gap: spacing.sm,
-  },
-  endsInRow: { paddingBottom: 0 },
-  // Design pass round 2 (2026-12-19): the kit panel (Card): radius 12, no outline, so the text sits 16 in (it was
-  // radius 16 with a 1 px outline, a 17 px inset).
-  panel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge },
-  // Audit #56: the (i) sits right after the words, as it does on "Your block".
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  title: {
-    ...type.label,
-    flexShrink: 1,
-    color: colors.textPrimary,
-  },
-  // Design round 3 (2026-12-20, X-028): nothing on this card is below the kit caption size (13); it was 11.
-  finished: {
-    ...type.bodySm,
-    color: colors.textMuted,
-  },
-  // Design round 6 (V6-004): 13 type on a row at least 28 tall, so the rows read and are not a ruled table.
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 28,
-  },
-  rowStacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs },
-  rowHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
-  muscleStacked: { flex: 1, minWidth: 0 },
-  setsStacked: { width: undefined, flexShrink: 0 },
-  barStacked: { flex: 0, alignSelf: 'stretch' },
-  muscle: {
-    width: 96,
-    ...type.label,
-    color: colors.textSecondary,
-  },
-  barBg: {
-    flex: 1,
-    height: spacing.xs2,
-    borderRadius: radius.xs,
-    backgroundColor: colors.surface2,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: '100%',
-    borderRadius: radius.xs,
-    backgroundColor: colors.textSecondary,
-  },
-  sets: {
-    width: 64,
-    ...type.num('bodySm'),
-    color: colors.textMuted,
-    textAlign: 'right',
-  },
-});
-
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles. header/row
-// have no colour tokens of their own. The fill is ink at every level (D214,
-// CS-10): no yellow, no amber.
-function buildLiveStyles(t) {
-  return {
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.borderSubtle },
-    title: { ...t.type.label, color: t.colors.textPrimary },
+function buildStyles(t) {
+  return StyleSheet.create({
+    wrap: { gap: redesignTokens.space.headingGap },
+    card: {
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      borderWidth: 1,
+      gap: spacing.sm,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.borderSubtle,
+    },
+    // Design pass round 2 (2026-12-19): the kit panel (Card): radius 12, no outline, so the text sits 16 in (it was
+    // radius 16 with a 1 px outline, a 17 px inset).
+    endsInRow: { paddingBottom: 0 },
+    panel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge },
+    // Audit #56: the (i) sits right after the words, as it does on "Your block".
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    title: { flexShrink: 1, ...t.type.label, color: t.colors.textPrimary },
+    // Design round 3 (2026-12-20, X-028): nothing on this card is below the kit caption size (13); it was 11.
     finished: { ...t.type.bodySm, color: t.colors.textMuted },
-    muscle: { ...t.type.label, color: t.colors.textSecondary },
-    // Round 7 (LP6-001): light draws the empty track in the meter grey (1.62:1 on the panel), the pale fill was 1.12:1; dark is unchanged.
-    barBg: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2 },
-    barFill: { backgroundColor: t.colors.textSecondary },
-    sets: { ...t.type.num('bodySm'), color: t.colors.textMuted },
-  };
+    // Design round 6 (V6-004): 13 type on a row at least 28 tall, so the rows read and are not a ruled table.
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      minHeight: 28,
+    },
+    rowStacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs },
+    rowHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
+    muscleStacked: { flex: 1, minWidth: 0 },
+    setsStacked: { width: undefined, flexShrink: 0 },
+    barStacked: { flex: 0, alignSelf: 'stretch' },
+    muscle: { width: 96, ...t.type.label, color: t.colors.textSecondary },
+    barBg: {
+      flex: 1,
+      height: spacing.xs2,
+      borderRadius: radius.xs,
+      overflow: 'hidden',
+      backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2,
+    },
+    barFill: { height: '100%', borderRadius: radius.xs, backgroundColor: t.colors.textSecondary },
+    sets: {
+      width: 64,
+      textAlign: 'right',
+      ...t.type.num('bodySm'),
+      color: t.colors.textMuted,
+    },
+  });
 }
+
+

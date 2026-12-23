@@ -28,7 +28,7 @@
  * Built from named house parts only: BottomSheet, Card, Text, Button, Chip,
  * Toast, the house alert.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { format } from 'date-fns';
 import Text from '../Text';
@@ -39,7 +39,7 @@ import Chip from '../Chip';
 import { useToast } from '../Toast';
 import { appAlert } from '../AppAlert';
 import useTheme from '../../hooks/useTheme';
-import { colors, spacing, type } from '../../styles/theme';
+import { spacing } from '../../styles/theme';
 import { logError } from '../../lib/errorLog';
 import { listClipsForWorkout, deleteClip, setClipKept, getClipsStorage, getKeepDays, isClipPastWindow } from '../../lib/clips/store';
 import {
@@ -51,6 +51,7 @@ import {
   storageLine,
 } from '../../lib/clips/rules';
 import { plural } from '../../lib/displayFormat';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 // The player decodes video through Skia and the worklet runtime: required
 // only when a row is played, so the sheet (and the screens that list it)
@@ -72,7 +73,7 @@ function secondsSpoken(ms) {
 // to start playing as soon as the sheet opens, when it is in the list.
 export default function ClipsSheet({ visible, onClose, userId, workoutId, onChanged, notice = null, playOnOpenId = null }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const toast = useToast();
   const [clips, setClips] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -190,10 +191,10 @@ export default function ClipsSheet({ visible, onClose, userId, workoutId, onChan
       onClose={onClose}
       accessibilityLabel={CLIP_STRINGS.sheetTitle}
     >
-      <Text style={[styles.title, live.title]}>{CLIP_STRINGS.sheetTitle}</Text>
-      {notice ? <Text style={[styles.notice, live.notice]}>{notice}</Text> : null}
+      <Text style={styles.title}>{CLIP_STRINGS.sheetTitle}</Text>
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
       {loaded && clips.length === 0 ? (
-        <Text style={[styles.empty, live.empty]}>{CLIP_STRINGS.sheetEmpty}</Text>
+        <Text style={styles.empty}>{CLIP_STRINGS.sheetEmpty}</Text>
       ) : (
         <Card padding="md">
           {clips.map((clip, i) => {
@@ -202,15 +203,15 @@ export default function ClipsSheet({ visible, onClose, userId, workoutId, onChan
             const when = format(new Date(clip.createdAt), 'HH:mm');
             const playing = playingId === clip.id;
             return (
-              <View key={clip.id} style={[i > 0 && styles.rowDivided, i > 0 && live.rowDivided]}>
+              <View key={clip.id} style={[i > 0 && styles.rowDivided, i > 0 && styles.rowDivided]}>
                 <View style={styles.row}>
                   <View
                     style={styles.rowText}
                     accessible
                     accessibilityLabel={`${name}, ${secondsSpoken(clip.durationMs)}, recorded ${when}`}
                   >
-                    <Text style={[styles.name, live.name]} numberOfLines={2}>{title}</Text>
-                    <Text style={[styles.when, live.when]}>{when}</Text>
+                    <Text style={styles.name} numberOfLines={2}>{title}</Text>
+                    <Text style={styles.when}>{when}</Text>
                   </View>
                 </View>
                 <View style={styles.actions}>
@@ -255,7 +256,7 @@ export default function ClipsSheet({ visible, onClose, userId, workoutId, onChan
         </Card>
       )}
       {loaded && clips.length > 0 ? (
-        <Text style={[styles.foot, live.foot]} testID="clips-sheet-foot">
+        <Text style={styles.foot} testID="clips-sheet-foot">
           {`${storage ? `${storageLine(storage.count, storage.bytes)}. ` : ''}${keepDays == null ? '' : keepRuleLine(keepDays)}`}
         </Text>
       ) : null}
@@ -263,36 +264,27 @@ export default function ClipsSheet({ visible, onClose, userId, workoutId, onChan
   );
 }
 
-const styles = StyleSheet.create({
-  title: { ...type.title, color: colors.textPrimary },
-  notice: { ...type.bodySm, color: colors.textPrimary },
-  empty: { ...type.bodySm, color: colors.textMuted },
-  row: { paddingTop: spacing.sm },
-  // Play, Keep and Delete on their own line under the name and time, so a
-  // long exercise name is never crushed and large text wraps instead of clips.
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  rowDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle },
-  rowText: { flex: 1 },
-  name: { ...type.bodyStrong, color: colors.textPrimary },
-  when: { ...type.num('label'), color: colors.textMuted, marginTop: spacing.xxs },
-  foot: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.md },
-});
-
-// Frozen styles above, live colour and type mirrors here (the CP-10 pattern).
-function buildLiveStyles(t) {
-  return {
+function buildStyles(t) {
+  return StyleSheet.create({
     title: { ...t.type.title, color: t.colors.textPrimary },
     notice: { ...t.type.bodySm, color: t.colors.textPrimary },
     empty: { ...t.type.bodySm, color: t.colors.textMuted },
-    rowDivided: { borderTopColor: t.colors.borderSubtle },
+    row: { paddingTop: spacing.sm },
+    // Play, Keep and Delete on their own line under the name and time, so a
+    // long exercise name is never crushed and large text wraps instead of clips.
+    actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    rowDivided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.colors.borderSubtle },
+    rowText: { flex: 1 },
     name: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    when: { ...t.type.num('label'), color: t.colors.textMuted },
-    foot: { ...t.type.bodySm, color: t.colors.textMuted },
-  };
+    when: { marginTop: spacing.xxs, ...t.type.num('label'), color: t.colors.textMuted },
+    foot: { marginTop: spacing.md, ...t.type.bodySm, color: t.colors.textMuted },
+  });
 }
+
+

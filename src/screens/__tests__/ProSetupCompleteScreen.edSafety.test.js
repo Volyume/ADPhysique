@@ -198,7 +198,7 @@ describe('ProSetupCompleteScreen ED-safety copy', () => {
     expect(SOURCE).not.toContain('Create or choose a routine before your first session.');
     expect(SOURCE).toContain('Head to the Train tab and start with a plan to get your split going.');
     expect(SOURCE).toMatch(/eduLearnRow: \{[\s\S]*minHeight: touchTarget\.minimum/);
-    expect(SOURCE).toMatch(/eduLearnText: \{ color: colors\.textPrimary/);
+    expect(SOURCE).toMatch(/eduLearnText: \{ flex: 1, color: t\.colors\.textPrimary/);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, createContext, useContext } from 'react';
+import { useState, useEffect, useRef, createContext, useContext } from 'react';
 import {
   View, StyleSheet, Linking, AccessibilityInfo,
 } from 'react-native';
@@ -151,7 +151,7 @@ import { selectCoachOutputZones } from '../lib/coachOutputZones';
 import { isGreatWeek, weeklyRecapDataFor } from '../lib/shareCard/greatWeek';
 import { getTrainingStatus, gainCeilingFor } from '../lib/trainingStatus';
 import { enforceEnergyChoice } from '../lib/energyChoiceEnforce';
-import { colors, motion, redesignTokens } from '../styles/theme';
+import { motion, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { displayWeekLabel } from '../lib/coachGoalLabel';
@@ -195,6 +195,7 @@ import { NavRow, NavGroup } from '../components/NavRow';
 import { deriveSafetyState, withholdsWeightFigures } from '../lib/safetyState';
 import useSafetyState from '../hooks/useSafetyState';
 import { isOwnMarked } from '../lib/ownTargets';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 // Usability round two (F4, lead review 2026-12-20): this screen is only open to a person who has set coaching up.
 // A row carrying the own-targets marker is that person's own typed figures from before setup (it can only survive
@@ -289,6 +290,7 @@ function AdjustmentRow({
   label, note, detail, holdNote, holdArrived, applied,
   applyState = 'idle', tooltip,
 }) {
+  const styles = useThemedStyles(buildStyles);
   const settling = applyState === 'success';
   return (
     <View style={styles.adjustment}>
@@ -326,6 +328,7 @@ function AdjustmentActions({
   onDecline, label, holdNote, applied,
   onApply, applyState = 'idle', onApplySettled, emphasis,
 }) {
+  const styles = useThemedStyles(buildStyles);
   const stacked = useStackAtLargeText();
   const settling = applyState === 'success';
   const showApply = (!!onApply && !applied && !holdNote) || settling;
@@ -373,6 +376,7 @@ function NextWeekCard({
   // and footer (the reason, the last change, confidence, the link).
   eyebrow = null, footer = null,
 }) {
+  const styles = useThemedStyles(buildStyles);
   const { calories } = adjustments;
 
   const calLabel =
@@ -472,6 +476,7 @@ function TrainingNextWeekCard({
   rampLine = null,
   eyebrow = null, footer = null,
 }) {
+  const styles = useThemedStyles(buildStyles);
   const signal = output.volumeSignal ?? 0;
   const applied = isApplied(output, 'training');
   const note = output.adjustments?.training?.note;
@@ -620,6 +625,7 @@ function TrainingNextWeekCard({
 // the card states the post-tap absolute + honest duration before the tap.
 // NU-3: a tap-time null renders its reason (notice) instead of silence.
 function DietBreakCard({ weeksInDeficit, continuityEvidenced = true, applied, declined = false, onApply, onDecline, applyState, onApplySettled, energyUnit, previewKcal, notice, allowApplyWithNotice = false, hero, eyebrow = null, footer = null }) {
+  const styles = useThemedStyles(buildStyles);
   const combinedApplyCtx = useContext(CombinedApplyContext);
   const stacked = useStackAtLargeText();
   const settling = applyState === 'success';
@@ -720,6 +726,7 @@ export function heldSectionLabel(decisions) {
 }
 
 export function HeldDecisionsCard({ decisions, energyUnit }) {
+  const styles = useThemedStyles(buildStyles);
   // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
   // No haptics in this card: it is a held-decision surface (hard exclusion,
   // campaign item 1 authority doc).
@@ -774,6 +781,7 @@ export function HeldDecisionsCard({ decisions, energyUnit }) {
 }
 
 function EdPatternLockoutBlock({ decision }) {
+  const styles = useThemedStyles(buildStyles);
   // No haptics here: explicit ED-pattern-lockout exclusion (campaign item 1
   // authority doc). The two buttons below are secondary and tertiary Buttons,
   // which are silent, and say `tick={false}` so that stays true if the default
@@ -848,6 +856,7 @@ function EdPatternLockoutBlock({ decision }) {
 }
 
 function EdPatternClearedBlock() {
+  const styles = useThemedStyles(buildStyles);
   useEffect(() => {
     // AY-7/D7: same announce-on-appearance treatment as the lockout block
     // above, reading ED_PATTERN_CLEARED_COPY verbatim (header, title, body,
@@ -877,6 +886,7 @@ function EdPatternClearedBlock() {
 // row makes the magnitude explicit so the user sees the size of the change, not
 // just that "something happened".
 function RapidLossCorrectedBlock({ decision, energyUnit }) {
+  const styles = useThemedStyles(buildStyles);
   const delta = decision?.kcalDelta;
   return (
     <View style={styles.safetyBlock}>
@@ -894,6 +904,7 @@ function RapidLossCorrectedBlock({ decision, energyUnit }) {
 // ─── Screens ──────────────────────────────────────────────────────────────────
 
 function LoadingView() {
+  const styles = useThemedStyles(buildStyles);
   return (
     <View style={styles.stack}>
       <SkeletonCard height={72} />
@@ -905,6 +916,7 @@ function LoadingView() {
 }
 
 function InsufficientDataView({ dataNote, receipt, onClose }) {
+  const styles = useThemedStyles(buildStyles);
   return (
     <View style={styles.stack}>
       <Card style={styles.insufficientCard}>
@@ -1038,12 +1050,8 @@ export default function CoachOutputScreen({ navigation, route }) {
     energyUnit: s.accessibility?.energyUnit ?? 'kcal',
     reduceMotion: !!s.accessibility?.reduceMotion,
   })));
-  // CP-10 stage 3 (theming, item 1 coach-half polish, 2026-07-10): live theme.
-  // See buildLiveStyles' header comment (defined below the frozen `styles`
-  // block) for why. Memoised on `t` (this screen is large and re-renders
-  // often across the apply/settle state machine above).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // D228 item 2, tier c: the one safety read, taken before any early return.
   // It decides only whether the weekly weight figures print in "Your week"
   // (below); the decision, its numbers and the apply rows are not read from it.
@@ -2847,7 +2855,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // ── Setup gate (founder brief 2026-10-19) ─────────────────────────────────
   if (!coachingSetUp) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
           <CoachingSetupCard surface="coach_output" onPress={() => navigation.navigate('CoachingSetup')} />
         </Page>
@@ -2858,7 +2866,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // ── Paused (lane F6, N-027) ────────────────────────────────────────────────
   if (coachingPause.paused) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
           <CoachingPausedCard pausedAt={coachingPause.pausedAt} onResume={resumeCoaching} testID="coach-output-paused" />
         </Page>
@@ -2869,7 +2877,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // ── Loading state ──────────────────────────────────────────────────────────
   if (loading) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
           <LoadingView />
         </Page>
@@ -2880,7 +2888,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // ── Load error state (retryable) ───────────────────────────────────────────
   if (loadError) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
           <LoadErrorView onRetry={() => setReloadKey(k => k + 1)} />
         </Page>
@@ -2891,7 +2899,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // ── Insufficient data state ────────────────────────────────────────────────
   if (!output || !output.hasEnoughData) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
           <InsufficientDataView dataNote={output?.dataNote} receipt={holdReceipt} onClose={handleClose} />
         </Page>
@@ -2927,8 +2935,7 @@ export default function CoachOutputScreen({ navigation, route }) {
   // not take. `changes` carries only what the engine actually produced.
   // Not memoised, deliberately: this destructure sits AFTER the screen's
   // early returns, so a hook here would be called conditionally. buildCoachStory
-  // is a pure string assembly over an object the run already produced - the
-  // same reasoning the file's own buildLiveStyles(t) call documents above.
+  // is a pure string assembly over an object the run already produced.
   // CAMPAIGN 18 OUTCOME FOLLOW-UP, at the surface. The most recent accepted
   // change, classified against the context THIS run produced - so the line
   // the user reads and the memory a later decision uses are the same
@@ -3418,7 +3425,7 @@ export default function CoachOutputScreen({ navigation, route }) {
 
   return (
     <CombinedApplyContext.Provider value={combinedApplyValue}>
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
         <View style={styles.stack}>
         {/* D15 (founder ruling 2026-07-09): the adherence-why line, said once
@@ -3659,57 +3666,51 @@ export default function CoachOutputScreen({ navigation, route }) {
 // LOC-866 (F-135): every value is a token of the approved kit (`redesignTokens.space`); type is
 // by role (Type), colour is the live theme's, so this block carries layout only.
 const S = redesignTokens.space;
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  // The page's blocks, 16 apart; a section (its title and its group) sits a little further
-  // from the block above it, as the Coach tab's sections do.
-  stack: { gap: S.lg },
-  section: { gap: redesignTokens.space.headingGap, marginTop: S.sm },
-  // The other decisions are titled sections ("Nutrition"), so they sit the one section gap (24) from the decision's
-  // buttons and from each other, as the sections below do (design audit 2026-12-19, round 2; it was 16).
-  secondaryStack: { gap: S.sectionGap, marginTop: S.sm },
-  // The once-ever coach note and the cycle-phase note: one small muted line with a glyph.
-  coachNoteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
-  coachNoteText: { flex: 1, minWidth: 0 },
-  decisionOutcome: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
-  decisionOutcomeText: { flex: 1, minWidth: 0 },
-  // An adjustment: the change as the value line, its reason, then the full-width Apply under the text.
-  adjustment: { gap: S.xs },
-  // No wrap: the label gives way and wraps its own words beside its (i), so the glyph never sits alone at 2.0x.
-  adjustmentLabelRow: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
-  adjustmentLabel: { flexShrink: 1 },
-  applySlot: { alignSelf: 'stretch', gap: S.sm },
-  reverseNote: { marginTop: S.sm },
-  applySlotRow: { flexDirection: 'row' },
-  equalWidth: { flex: 1, minWidth: 0 },
-  keepAsIs: { alignSelf: 'center' },
-  applied: { textAlign: 'center', paddingVertical: S.md },
-  quietActionSpace: { marginTop: S.xs },
-  // D219 lane A3: the check-in card's set-by-set lines sit under the Apply row.
-  checkinLines: { gap: S.xs },
-  planEditCard: { gap: S.xs },
-  countdownCard: { gap: S.sm },
-  credentialNote: { textAlign: 'center' },
-  // The held card's structured safety blocks: plain text on the one grey panel.
-  heldSafety: { padding: S.lg, gap: S.lg },
-  safetyBlock: { gap: S.sm },
-  safetyActions: { gap: S.sm, marginTop: S.xs },
-  // Insufficient data
-  insufficientCard: { gap: S.md },
-  insufficientIconRow: { alignItems: 'center' },
-  centred: { textAlign: 'center' },
-  // A3 held-decision receipt inside the insufficient-data card.
-  receiptRows: { alignSelf: 'stretch', gap: S.xs },
-  receiptRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
-  receiptRowText: { flex: 1, minWidth: 0 },
-});
-
-// The screen's live background (the frozen `styles.safe` above is read once at import).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    // The page's blocks, 16 apart; a section (its title and its group) sits a little further
+    // from the block above it, as the Coach tab's sections do.
+    stack: { gap: S.lg },
+    section: { gap: redesignTokens.space.headingGap, marginTop: S.sm },
+    // The other decisions are titled sections ("Nutrition"), so they sit the one section gap (24) from the decision's
+    // buttons and from each other, as the sections below do (design audit 2026-12-19, round 2; it was 16).
+    secondaryStack: { gap: S.sectionGap, marginTop: S.sm },
+    // The once-ever coach note and the cycle-phase note: one small muted line with a glyph.
+    coachNoteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
+    coachNoteText: { flex: 1, minWidth: 0 },
+    decisionOutcome: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
+    decisionOutcomeText: { flex: 1, minWidth: 0 },
+    // An adjustment: the change as the value line, its reason, then the full-width Apply under the text.
+    adjustment: { gap: S.xs },
+    // No wrap: the label gives way and wraps its own words beside its (i), so the glyph never sits alone at 2.0x.
+    adjustmentLabelRow: { flexDirection: 'row', alignItems: 'center', columnGap: S.sm },
+    adjustmentLabel: { flexShrink: 1 },
+    applySlot: { alignSelf: 'stretch', gap: S.sm },
+    reverseNote: { marginTop: S.sm },
+    applySlotRow: { flexDirection: 'row' },
+    equalWidth: { flex: 1, minWidth: 0 },
+    keepAsIs: { alignSelf: 'center' },
+    applied: { textAlign: 'center', paddingVertical: S.md },
+    quietActionSpace: { marginTop: S.xs },
+    // D219 lane A3: the check-in card's set-by-set lines sit under the Apply row.
+    checkinLines: { gap: S.xs },
+    planEditCard: { gap: S.xs },
+    countdownCard: { gap: S.sm },
+    credentialNote: { textAlign: 'center' },
+    // The held card's structured safety blocks: plain text on the one grey panel.
+    heldSafety: { padding: S.lg, gap: S.lg },
+    safetyBlock: { gap: S.sm },
+    safetyActions: { gap: S.sm, marginTop: S.xs },
+    // Insufficient data
+    insufficientCard: { gap: S.md },
+    insufficientIconRow: { alignItems: 'center' },
+    centred: { textAlign: 'center' },
+    // A3 held-decision receipt inside the insufficient-data card.
+    receiptRows: { alignSelf: 'stretch', gap: S.xs },
+    receiptRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
+    receiptRowText: { flex: 1, minWidth: 0 },
+  });
 }
+
+

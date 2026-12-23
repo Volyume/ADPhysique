@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Text from '../Text';
 import Card from '../Card';
 import Button from '../Button';
 import Stepper from '../Stepper';
-import { fontSize, spacing, type, iconSize } from '../../styles/theme';
+import { spacing, iconSize } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import useTheme from '../../hooks/useTheme';
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
@@ -13,6 +13,7 @@ import * as haptics from '../../lib/haptics';
 import {
   ITEM_STEP_G, ITEM_MIN_G, ITEM_MAX_G, clampItemGrams, draftMacros,
 } from '../../lib/food/savedMealItems';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 /**
  * SavedMealItemRow and useDraftList: the list pieces a saved meal's two sheets
@@ -75,11 +76,11 @@ export function useDraftList(seed) {
 
 export function RemovedNotice({ name, onUndo }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   if (!name) return null;
   return (
     <View style={styles.notice} accessibilityLiveRegion="polite">
-      <Text style={[styles.noticeText, live.noticeText]}>{`${name} was taken out.`}</Text>
+      <Text style={styles.noticeText}>{`${name} was taken out.`}</Text>
       <Button
         title="Undo"
         variant="secondary"
@@ -94,14 +95,14 @@ export function RemovedNotice({ name, onUndo }) {
 
 export default function SavedMealItemRow({ draft, name, energyUnit = 'kcal', onGrams, onRemove }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const shown = name ?? draft.name ?? 'Food';
   const { kcal } = draftMacros(draft);
   const grams = draft.quantityG;
   return (
     <Card padding="md" style={styles.card}>
       <View style={styles.top}>
-        <Text style={[styles.name, live.name]} numberOfLines={2}>{shown}</Text>
+        <Text style={styles.name} numberOfLines={2}>{shown}</Text>
         <TouchableOpacity
           onPress={() => { haptics.selection(); onRemove(draft.key); }}
           style={styles.removeBtn}
@@ -113,7 +114,7 @@ export default function SavedMealItemRow({ draft, name, energyUnit = 'kcal', onG
       </View>
       <View style={styles.bottom}>
         {draft.fixed ? (
-          <Text style={[styles.energy, live.energy]} accessibilityLabel={`${shown}, a quick add, no amount`}>Quick add</Text>
+          <Text style={styles.energy} accessibilityLabel={`${shown}, a quick add, no amount`}>Quick add</Text>
         ) : (
         <Stepper
           value={grams}
@@ -130,7 +131,7 @@ export default function SavedMealItemRow({ draft, name, energyUnit = 'kcal', onG
           onIncreaseLongPress={() => onGrams(draft.key, grams + 100)}
         />
         )}
-        <Text style={[styles.energy, live.energy]}>
+        <Text style={styles.energy}>
           {`${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`}
         </Text>
       </View>
@@ -138,24 +139,20 @@ export default function SavedMealItemRow({ draft, name, energyUnit = 'kcal', onG
   );
 }
 
-const styles = StyleSheet.create({
-  card: { gap: spacing.sm },
-  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  name: { flex: 1, ...type.bodyStrong },
-  removeBtn: {
-    width: touchTarget.minimum, height: touchTarget.minimum,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
-  energy: { fontSize: fontSize.sm },
-  notice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  noticeText: { flex: 1, fontSize: fontSize.sm },
-});
-
-function buildLiveStyles(t) {
-  return {
-    name: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+function buildStyles(t) {
+  return StyleSheet.create({
+    card: { gap: spacing.sm },
+    top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    name: { flex: 1, ...t.type.bodyStrong, color: t.colors.textPrimary },
+    removeBtn: {
+      width: touchTarget.minimum, height: touchTarget.minimum,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
     energy: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-    noticeText: { color: t.colors.textMuted, fontSize: t.fontSize.sm },
-  };
+    notice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    noticeText: { flex: 1, color: t.colors.textMuted, fontSize: t.fontSize.sm },
+  });
 }
+
+

@@ -18,8 +18,9 @@ import * as Application from 'expo-application';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
-import { colors, spacing, fontSize, fontWeight, type } from '../styles/theme';
+import { spacing, fontWeight } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const LAST_SEEN_KEY = '@volyume_whats_new_last_seen';
 
@@ -314,11 +315,8 @@ export const WHATS_NEW = {
 };
 
 export default function WhatsNewSheet() {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const [visible, setVisible] = useState(false);
   const [items, setItems] = useState([]);
   const version = Application.nativeApplicationVersion;
@@ -365,13 +363,13 @@ export default function WhatsNewSheet() {
   // own REDUCE_MOTION_CONFIG), unaffected by this change.
   return (
     <BottomSheet visible={visible} onClose={() => setVisible(false)} accessibilityLabel="What's new">
-      <Text style={[styles.title, live.title]}>What&apos;s new</Text>
-      <Text style={[styles.sub, live.sub]}>Version {version}</Text>
+      <Text style={styles.title}>What&apos;s new</Text>
+      <Text style={styles.sub}>Version {version}</Text>
       <View style={styles.list}>
         {items.map((item) => (
           <View key={item.text} style={styles.row}>
             <Ionicons name={item.icon} size={18} color={t.colors.primary} style={styles.rowIcon} />
-            <Text style={[styles.rowText, live.rowText]}>{item.text}</Text>
+            <Text style={styles.rowText}>{item.text}</Text>
           </View>
         ))}
       </View>
@@ -380,23 +378,16 @@ export default function WhatsNewSheet() {
   );
 }
 
-const styles = StyleSheet.create({
-  title: { ...type.h2, color: colors.textPrimary },
-  sub: { fontSize: fontSize.xs, color: colors.textMuted, marginTop: spacing.xxs },
-  list: { marginTop: spacing.lg, gap: spacing.md },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  rowIcon: { marginTop: 1 },
-  rowText: { ...type.body, color: colors.textSecondary, flex: 1, fontWeight: fontWeight.regular },
-  btn: { marginTop: spacing.xl },
-});
-
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles.
-function buildLiveStyles(t) {
-  return {
+function buildStyles(t) {
+  return StyleSheet.create({
     title: { ...t.type.h2, color: t.colors.textPrimary },
-    sub: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    rowText: { ...t.type.body, color: t.colors.textSecondary },
-  };
+    sub: { marginTop: spacing.xxs, fontSize: t.fontSize.xs, color: t.colors.textMuted },
+    list: { marginTop: spacing.lg, gap: spacing.md },
+    row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+    rowIcon: { marginTop: 1 },
+    rowText: { flex: 1, fontWeight: fontWeight.regular, ...t.type.body, color: t.colors.textSecondary },
+    btn: { marginTop: spacing.xl },
+  });
 }
+
+

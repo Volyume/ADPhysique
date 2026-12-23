@@ -60,16 +60,15 @@ import { getPoseCaptureGuidance } from '../lib/progressCaptureGuide';
 import { normaliseCapturedPhoto } from '../lib/progressPhotoOrientation';
 import { useToast } from './Toast';
 import {
-  colors,
   spacing,
   radius,
-  type,
   iconSize,
   hitSlop,
   withAlpha,
   motion,
 } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // expo-camera is a native module (config plugin). Lazy-require at module load
 // like the image picker on the gallery screen, so a stale/rebuild-pending
@@ -114,7 +113,7 @@ function clampOpacity(v) {
 function OpacitySlider({ value, onChange }) {
   // CP-10 theming tail (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const widthRef = useRef(0);
 
   const setFromX = useCallback((x) => {
@@ -159,10 +158,10 @@ function OpacitySlider({ value, onChange }) {
         }}
         {...responder.panHandlers}
       >
-        <View style={[styles.sliderFill, live.sliderFill, { width: `${Math.round(fillRatio * 100)}%` }]} />
-        <View style={[styles.sliderThumb, live.sliderThumb, { left: `${Math.round(fillRatio * 100)}%` }]} />
+        <View style={[styles.sliderFill, { width: `${Math.round(fillRatio * 100)}%` }]} />
+        <View style={[styles.sliderThumb, { left: `${Math.round(fillRatio * 100)}%` }]} />
       </View>
-      <Text style={[styles.sliderPct, live.sliderPct]} accessibilityElementsHidden>{pct}%</Text>
+      <Text style={styles.sliderPct} accessibilityElementsHidden>{pct}%</Text>
     </View>
   );
 }
@@ -184,7 +183,7 @@ export default function ProgressGhostCapture({
   const insets = useSafeAreaInsets();
   // CP-10 theming tail (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
 
   const cameraRef = useRef(null);
   const [permission, requestPermission] = useCameraPermissions();
@@ -372,24 +371,24 @@ export default function ProgressGhostCapture({
   if (!cameraAvailable || (permission && !permission.granted && !permission.canAskAgain)) {
     const noModule = !cameraAvailable;
     return (
-      <View style={[styles.fallback, live.fallback]} accessibilityRole="summary">
+      <View style={styles.fallback} accessibilityRole="summary">
         <Ionicons name="camera-outline" size={iconSize.xl} color={t.colors.textSecondary} />
-        <Text style={[styles.fallbackTitle, live.fallbackTitle]}>
+        <Text style={styles.fallbackTitle}>
           {noModule ? 'Camera not ready on this device' : 'Camera access is off'}
         </Text>
-        <Text style={[styles.fallbackBody, live.fallbackBody]}>
+        <Text style={styles.fallbackBody}>
           {noModule
             ? 'The camera is not available on this device right now. You can still add a photo from your library.'
             : 'You can turn camera access on in Settings whenever you like, or add a photo from your library instead.'}
         </Text>
         {onFallback ? (
           <Pressable
-            style={[styles.fallbackBtn, live.fallbackBtn]}
+            style={styles.fallbackBtn}
             onPress={() => onFallback()}
             accessibilityRole="button"
             accessibilityLabel="Add a photo from your library"
           >
-            <Text style={[styles.fallbackBtnLabel, live.fallbackBtnLabel]}>Use your photo library</Text>
+            <Text style={styles.fallbackBtnLabel}>Use your photo library</Text>
           </Pressable>
         ) : null}
         {/* C5-P27-03 (D96): the copy above says camera access can be turned
@@ -406,7 +405,7 @@ export default function ProgressGhostCapture({
             accessibilityRole="button"
             accessibilityLabel="Open Settings"
           >
-            <Text style={[styles.fallbackCloseLabel, live.fallbackCloseLabel]}>Open Settings</Text>
+            <Text style={styles.fallbackCloseLabel}>Open Settings</Text>
             <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textSecondary} />
           </Pressable>
         ) : null}
@@ -417,7 +416,7 @@ export default function ProgressGhostCapture({
           accessibilityRole="button"
           accessibilityLabel="Close"
         >
-          <Text style={[styles.fallbackCloseLabel, live.fallbackCloseLabel]}>Not now</Text>
+          <Text style={styles.fallbackCloseLabel}>Not now</Text>
         </Pressable>
       </View>
     );
@@ -427,20 +426,20 @@ export default function ProgressGhostCapture({
   // motion needed) rather than a flash of the camera.
   if (!granted) {
     return (
-      <View style={[styles.loading, live.loading]} accessibilityRole="summary">
+      <View style={styles.loading} accessibilityRole="summary">
         <Ionicons name="camera-outline" size={iconSize.xl} color={t.colors.textSecondary} />
-        <Text style={[styles.fallbackTitle, live.fallbackTitle]}>Waiting for camera permission</Text>
-        <Text style={[styles.fallbackBody, live.fallbackBody]}>
+        <Text style={styles.fallbackTitle}>Waiting for camera permission</Text>
+        <Text style={styles.fallbackBody}>
           If the permission prompt does not appear, you can still add a photo from your library.
         </Text>
         {onFallback ? (
           <Pressable
-            style={[styles.fallbackBtn, live.fallbackBtn]}
+            style={styles.fallbackBtn}
             onPress={() => onFallback()}
             accessibilityRole="button"
             accessibilityLabel="Add a photo from your library"
           >
-            <Text style={[styles.fallbackBtnLabel, live.fallbackBtnLabel]}>Use your photo library</Text>
+            <Text style={styles.fallbackBtnLabel}>Use your photo library</Text>
           </Pressable>
         ) : null}
         <Pressable
@@ -450,7 +449,7 @@ export default function ProgressGhostCapture({
           accessibilityRole="button"
           accessibilityLabel="Close"
         >
-          <Text style={[styles.fallbackCloseLabel, live.fallbackCloseLabel]}>Not now</Text>
+          <Text style={styles.fallbackCloseLabel}>Not now</Text>
         </Pressable>
       </View>
     );
@@ -502,35 +501,35 @@ export default function ProgressGhostCapture({
           accessibilityIgnoresInvertColors
           accessibilityLabel="Photo preview"
         />
-        <View style={[styles.previewTopBar, live.previewTopBar, { paddingTop: Math.max(spacing.lg, (Number(insets?.top) || 0) + spacing.sm) }]}>
-          <View style={[styles.previewCopy, live.previewCopy]}>
-            <Text style={[styles.modeChip, live.modeChip]}>Photo preview</Text>
-            <Text style={[styles.title, live.title]}>Check this photo</Text>
-            <Text style={[styles.subtitle, live.subtitle]}>
+        <View style={[styles.previewTopBar, { paddingTop: Math.max(spacing.lg, (Number(insets?.top) || 0) + spacing.sm) }]}>
+          <View style={styles.previewCopy}>
+            <Text style={styles.modeChip}>Photo preview</Text>
+            <Text style={styles.title}>Check this photo</Text>
+            <Text style={styles.subtitle}>
               Use it if your whole body is visible, the photo is sharp, and the camera looks upright.
             </Text>
           </View>
         </View>
-        <View style={[styles.previewActions, live.previewActions, { paddingBottom: Math.max(spacing.xl, safeBottomInset + spacing.md) }]}>
+        <View style={[styles.previewActions, { paddingBottom: Math.max(spacing.xl, safeBottomInset + spacing.md) }]}>
           <Pressable
-            style={[styles.previewButton, styles.previewSecondary, live.previewSecondary]}
+            style={[styles.previewButton, styles.previewSecondary]}
             onPress={retakeCapturedPhoto}
             disabled={savingCapture}
             accessibilityRole="button"
             accessibilityLabel="Retake photo"
             accessibilityState={{ disabled: savingCapture }}
           >
-            <Text style={[styles.previewSecondaryText, live.previewSecondaryText]}>Retake</Text>
+            <Text style={styles.previewSecondaryText}>Retake</Text>
           </Pressable>
           <Pressable
-            style={[styles.previewButton, styles.previewPrimary, live.previewPrimary]}
+            style={[styles.previewButton, styles.previewPrimary]}
             onPress={confirmCapturedPhoto}
             disabled={savingCapture}
             accessibilityRole="button"
             accessibilityLabel="Use photo"
             accessibilityState={{ disabled: savingCapture }}
           >
-            <Text style={[styles.previewPrimaryText, live.previewPrimaryText]}>{savingCapture ? 'Saving' : 'Use photo'}</Text>
+            <Text style={styles.previewPrimaryText}>{savingCapture ? 'Saving' : 'Use photo'}</Text>
           </Pressable>
         </View>
       </View>
@@ -538,7 +537,7 @@ export default function ProgressGhostCapture({
   }
 
   return (
-    <View style={[styles.root, live.root]}>
+    <View style={styles.root}>
       {/* Founder root cause (2026-07-13 night, "why is it cropped that super
           thin?"): expo-camera crops every STILL to the PREVIEW's aspect
           (CameraPhotoCapture.swift AVMakeRect against previewSize). With a
@@ -589,10 +588,10 @@ export default function ProgressGhostCapture({
         {/* Rule-of-thirds framing grid. */}
         {showGrid ? (
           <View style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
-            <View style={[styles.gridV, live.gridV, { left: '33.33%' }]} />
-            <View style={[styles.gridV, live.gridV, { left: '66.66%' }]} />
-            <View style={[styles.gridH, live.gridH, { top: '33.33%' }]} />
-            <View style={[styles.gridH, live.gridH, { top: '66.66%' }]} />
+            <View style={[styles.gridV, { left: '33.33%' }]} />
+            <View style={[styles.gridV, { left: '66.66%' }]} />
+            <View style={[styles.gridH, { top: '33.33%' }]} />
+            <View style={[styles.gridH, { top: '66.66%' }]} />
           </View>
         ) : null}
 
@@ -610,8 +609,8 @@ export default function ProgressGhostCapture({
 
         {countdown != null ? (
           <View style={[styles.countdownWrap, compactOverlay && styles.countdownWrapCompact]} pointerEvents="none" accessible={false}>
-            <Text style={[styles.countdownText, live.countdownText]}>{countdown}</Text>
-            {!compactOverlay ? <Text style={[styles.countdownHint, live.countdownHint]}>Step into the frame</Text> : null}
+            <Text style={styles.countdownText}>{countdown}</Text>
+            {!compactOverlay ? <Text style={styles.countdownHint}>Step into the frame</Text> : null}
           </View>
         ) : null}
       </CameraView>
@@ -620,20 +619,20 @@ export default function ProgressGhostCapture({
       {/* Top bar: framing copy + close. */}
       <View style={[styles.topBar, compactOverlay && styles.topBarCompact, topInsetStyle]} pointerEvents="box-none">
         <View style={styles.topColumn} pointerEvents="box-none">
-          <View style={[styles.topCopy, live.topCopy, compactOverlay && styles.topCopyCompact]} pointerEvents="none">
-            <Text style={[styles.modeChip, live.modeChip]}>{modeLabel}</Text>
-            <Text style={[styles.title, live.title]} numberOfLines={1}>
+          <View style={[styles.topCopy, compactOverlay && styles.topCopyCompact]} pointerEvents="none">
+            <Text style={styles.modeChip}>{modeLabel}</Text>
+            <Text style={styles.title} numberOfLines={1}>
               {title || guidance.title}
             </Text>
-            <Text style={[styles.subtitle, live.subtitle, compactOverlay && styles.subtitleCompact]} numberOfLines={compactOverlay ? 1 : 2}>
+            <Text style={[styles.subtitle, compactOverlay && styles.subtitleCompact]} numberOfLines={compactOverlay ? 1 : 2}>
               {captureInstruction}
             </Text>
           </View>
           {/* F-099 (owner answer 11 Dec 2026): what was just saved, said inline in the camera in place of the old
               "Front saved" and "Back saved" alerts, with the one choice the step can need (finish without the side). */}
           {banner?.text ? (
-            <View style={[styles.topCopy, live.topCopy, styles.savedBanner]} testID="capture-saved-banner">
-              <Text style={[styles.subtitle, live.subtitle]} accessibilityLiveRegion="polite">{banner.text}</Text>
+            <View style={[styles.topCopy, styles.savedBanner]} testID="capture-saved-banner">
+              <Text style={styles.subtitle} accessibilityLiveRegion="polite">{banner.text}</Text>
               {banner.actionLabel && banner.onAction ? (
                 <Pressable
                   onPress={banner.onAction}
@@ -643,7 +642,7 @@ export default function ProgressGhostCapture({
                   style={[styles.savedBannerAction, styles.doorRow]}
                   testID="capture-saved-banner-action"
                 >
-                  <Text style={[styles.title, live.title]}>{banner.actionLabel}</Text>
+                  <Text style={styles.title}>{banner.actionLabel}</Text>
                   <Ionicons name="chevron-forward" size={iconSize.sm} color={t.colors.textPrimary} />
                 </Pressable>
               ) : null}
@@ -651,7 +650,7 @@ export default function ProgressGhostCapture({
           ) : null}
         </View>
         <Pressable
-          style={[styles.iconBtn, live.iconBtn]}
+          style={styles.iconBtn}
           onPress={() => onClose?.()}
           hitSlop={hitSlop}
           accessibilityRole="button"
@@ -673,7 +672,7 @@ export default function ProgressGhostCapture({
                 return (
                   <Pressable
                     key={preset.key}
-                    style={[styles.opacityPreset, live.opacityPreset, active && [styles.opacityPresetActive, live.opacityPresetActive]]}
+                    style={[styles.opacityPreset, active && styles.opacityPresetActive]}
                     onPress={() => setOpacity(preset.value)}
                     hitSlop={hitSlop}
                     accessibilityRole="button"
@@ -681,7 +680,7 @@ export default function ProgressGhostCapture({
                     accessibilityLabel={`${preset.label} overlay strength`}
                     accessibilityHint="Changes how strongly the previous photo appears over the camera preview"
                   >
-                    <Text style={[styles.opacityPresetText, live.opacityPresetText, active && [styles.opacityPresetTextActive, live.opacityPresetTextActive]]}>
+                    <Text style={[styles.opacityPresetText, active && styles.opacityPresetTextActive]}>
                       {preset.label}
                     </Text>
                   </Pressable>
@@ -693,16 +692,16 @@ export default function ProgressGhostCapture({
         ) : null}
 
         {selfieAdvice ? (
-          <Text style={[styles.selfieAdvice, live.selfieAdvice]} accessibilityLiveRegion="polite">
+          <Text style={styles.selfieAdvice} accessibilityLiveRegion="polite">
             {selfieAdvice}
           </Text>
         ) : null}
 
-        <View style={[styles.timerRow, live.timerRow]}>
+        <View style={styles.timerRow}>
           {[0, 5, 10].map((seconds) => (
             <Pressable
               key={seconds}
-              style={[styles.timerChip, timerSeconds === seconds && [styles.timerChipActive, live.timerChipActive]]}
+              style={[styles.timerChip, timerSeconds === seconds && styles.timerChipActive]}
               onPress={() => chooseTimer(seconds)}
               hitSlop={hitSlop}
               accessibilityRole="button"
@@ -710,7 +709,7 @@ export default function ProgressGhostCapture({
               accessibilityLabel={seconds === 0 ? 'Timer off' : `${seconds} second timer`}
               accessibilityHint="Sets a delay before the photo is taken"
             >
-              <Text style={[styles.timerChipText, live.timerChipText, timerSeconds === seconds && [styles.timerChipTextActive, live.timerChipTextActive]]}>
+              <Text style={[styles.timerChipText, timerSeconds === seconds && styles.timerChipTextActive]}>
                 {seconds === 0 ? 'Off' : `${seconds}s`}
               </Text>
             </Pressable>
@@ -719,7 +718,7 @@ export default function ProgressGhostCapture({
 
         <View style={styles.controlRow} pointerEvents="box-none">
           <Pressable
-            style={[styles.pillBtn, live.pillBtn]}
+            style={styles.pillBtn}
             onPress={() => setShowGrid((g) => !g)}
             hitSlop={hitSlop}
             accessibilityRole="button"
@@ -731,7 +730,7 @@ export default function ProgressGhostCapture({
           </Pressable>
 
           <Pressable
-            style={[styles.captureBtn, live.captureBtn]}
+            style={styles.captureBtn}
             onPress={startCapture}
             disabled={capturing || countdown != null}
             accessibilityRole="button"
@@ -739,11 +738,11 @@ export default function ProgressGhostCapture({
             accessibilityHint="Saves a private progress photo on this device"
             accessibilityState={{ disabled: capturing || countdown != null }}
           >
-            <View style={[styles.captureInner, live.captureInner]} />
+            <View style={styles.captureInner} />
           </Pressable>
 
           <Pressable
-            style={[styles.pillBtn, live.pillBtn]}
+            style={styles.pillBtn}
             onPress={flipCamera}
             hitSlop={hitSlop}
             accessibilityRole="button"
@@ -758,448 +757,340 @@ export default function ProgressGhostCapture({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.camera,
-  },
-  // The preview box IS the sensor's portrait 3:4 shape, centred with black
-  // bars: stills are cropped to the preview's aspect, so a full-screen
-  // preview silently threw away ~40% of every frame (founder root cause,
-  // 2026-07-13 night). WYSIWYG: framed = saved = scored, both platforms.
-  previewFrame: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  preview: {
-    width: '100%',
-    aspectRatio: 3 / 4,
-  },
+function buildStyles(t) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: t.colors.camera },
+    // The preview box IS the sensor's portrait 3:4 shape, centred with black
+    // bars: stills are cropped to the preview's aspect, so a full-screen
+    // preview silently threw away ~40% of every frame (founder root cause,
+    // 2026-07-13 night). WYSIWYG: framed = saved = scored, both platforms.
+    previewFrame: {
+      flex: 1,
+      justifyContent: 'center',
+    },
+    preview: {
+      width: '100%',
+      aspectRatio: 3 / 4,
+    },
 
-  // Grid lines (rule of thirds).
-  gridV: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: withAlpha(colors.textPrimary, 0.35),
-  },
-  gridH: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: withAlpha(colors.textPrimary, 0.35),
-  },
+    // Grid lines (rule of thirds).
+    gridV: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      width: StyleSheet.hairlineWidth,
+      backgroundColor: withAlpha(t.colors.textPrimary, 0.35),
+    },
+    gridH: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: withAlpha(t.colors.textPrimary, 0.35),
+    },
 
-  // Horizon level.
-  levelWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: '50%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  levelLine: {
-    width: 80,
-    height: 2,
-    borderRadius: radius.hair,
-  },
-  countdownWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: '38%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-  },
-  countdownWrapCompact: {
-    top: '44%',
-  },
-  countdownText: {
-    ...type.display,
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  countdownHint: {
-    ...type.bodySm,
-    color: withAlpha(colors.textPrimary, 0.9),
-    backgroundColor: withAlpha(colors.background, 0.5),
-    borderRadius: radius.full,
-    overflow: 'hidden',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
+    // Horizon level.
+    levelWrap: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: '50%',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    levelLine: {
+      width: 80,
+      height: 2,
+      borderRadius: radius.hair,
+    },
+    countdownWrap: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: '38%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.xs,
+    },
+    countdownWrapCompact: {
+      top: '44%',
+    },
+    countdownText: { ...t.type.display, fontVariant: ['tabular-nums'], color: t.colors.textPrimary },
+    countdownHint: {
+      ...t.type.bodySm,
+      borderRadius: radius.full,
+      overflow: 'hidden',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      color: withAlpha(t.colors.textPrimary, 0.9),
+      backgroundColor: withAlpha(t.colors.background, 0.5),
+    },
 
-  // Top bar.
-  topBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: spacing.lg,
-    paddingTop: spacing.xxl,
-    gap: spacing.md,
-    zIndex: 4,
-  },
-  topBarCompact: {
-    padding: spacing.md,
-    paddingTop: spacing.lg,
-    gap: spacing.sm,
-  },
-  topCopy: {
-    flex: 1,
-    gap: spacing.xxs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: withAlpha(colors.background, 0.62),
-    borderWidth: 1,
-    borderColor: withAlpha(colors.textPrimary, 0.16),
-  },
-  topColumn: { flex: 1, gap: spacing.sm },
-  savedBanner: { flex: 0 },
-  savedBannerAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  topCopyCompact: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.sm,
-  },
-  title: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-  modeChip: {
-    ...type.label,
-    color: withAlpha(colors.textPrimary, 0.82),
-  },
-  subtitle: {
-    ...type.bodySm,
-    color: withAlpha(colors.textPrimary, 0.85),
-    lineHeight: 20,
-  },
-  subtitleCompact: {
-    ...type.caption,
-    lineHeight: 17,
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: withAlpha(colors.background, 0.5),
-  },
-  // Bottom controls.
-  controls: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-    zIndex: 3,
-  },
-  controlsCompact: {
-    padding: spacing.md,
-    paddingBottom: spacing.lg,
-    gap: spacing.md,
-  },
-  overlayControls: {
-    gap: spacing.sm,
-  },
-  overlayControlsCompact: {
-    gap: spacing.xs,
-  },
-  sliderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.sm,
-  },
-  sliderTrack: {
-    flex: 1,
-    height: 28,
-    justifyContent: 'center',
-  },
-  sliderFill: {
-    position: 'absolute',
-    left: 0,
-    height: 4,
-    borderRadius: radius.hair,
-    backgroundColor: withAlpha(colors.primary, 0.9),
-  },
-  sliderThumb: {
-    position: 'absolute',
-    width: 18,
-    height: 18,
-    marginLeft: -9,
-    borderRadius: radius.full,
-    backgroundColor: colors.textPrimary,
-  },
-  sliderPct: {
-    ...type.caption,
-    color: withAlpha(colors.textPrimary, 0.85),
-    width: 36,
-    textAlign: 'right',
-    fontVariant: ['tabular-nums'],
-  },
-  opacityPresetRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.xs,
-  },
-  opacityPreset: {
-    minHeight: 36,
-    minWidth: 76,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.full,
-    backgroundColor: withAlpha(colors.background, 0.46),
-    borderWidth: 1,
-    borderColor: withAlpha(colors.textPrimary, 0.16),
-  },
-  opacityPresetActive: {
-    backgroundColor: colors.primaryFill,
-    borderColor: colors.primary,
-  },
-  opacityPresetText: {
-    ...type.label,
-    color: withAlpha(colors.textPrimary, 0.86),
-  },
-  opacityPresetTextActive: {
-    color: colors.onPrimary,
-  },
-  controlRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-  },
-  selfieAdvice: {
-    ...type.caption,
-    color: withAlpha(colors.textPrimary, 0.92),
-    textAlign: 'center',
-    alignSelf: 'center',
-    maxWidth: 360,
-    backgroundColor: withAlpha(colors.background, 0.55),
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    lineHeight: 18,
-  },
-  timerRow: {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    alignItems: 'center',
-    gap: spacing.xs,
-    padding: spacing.xs,
-    borderRadius: radius.full,
-    backgroundColor: withAlpha(colors.background, 0.5),
-  },
-  timerChip: {
-    minWidth: 48,
-    minHeight: 34,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  timerChipActive: {
-    backgroundColor: colors.primaryFill,
-  },
-  timerChipText: {
-    ...type.label,
-    color: colors.textSecondary,
-  },
-  timerChipTextActive: {
-    color: colors.onPrimary,
-  },
-  pillBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: withAlpha(colors.background, 0.5),
-  },
-  captureBtn: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 4,
-    borderColor: colors.textPrimary,
-    backgroundColor: withAlpha(colors.textPrimary, 0.15),
-  },
-  captureInner: {
-    width: 54,
-    height: 54,
-    borderRadius: radius.full,
-    backgroundColor: colors.textPrimary,
-  },
-  previewTopBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    backgroundColor: withAlpha(colors.camera, 0.36),
-  },
-  previewCopy: {
-    gap: spacing.xxs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: withAlpha(colors.background, 0.72),
-    borderWidth: 1,
-    borderColor: withAlpha(colors.textPrimary, 0.16),
-  },
-  previewActions: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: 'row',
-    gap: spacing.md,
-    padding: spacing.lg,
-    backgroundColor: withAlpha(colors.camera, 0.48),
-  },
-  previewButton: {
-    flex: 1,
-    minHeight: 52,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-  },
-  previewPrimary: {
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  previewSecondary: {
-    backgroundColor: withAlpha(colors.background, 0.72),
-    borderWidth: 1,
-    borderColor: withAlpha(colors.textPrimary, 0.16),
-  },
-  previewPrimaryText: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-  previewSecondaryText: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-
-  // Fallback + loading surfaces.
-  fallback: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.md,
-    backgroundColor: colors.background,
-  },
-  fallbackTitle: {
-    ...type.h3,
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  fallbackBody: {
-    ...type.body,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  fallbackBtn: {
-    marginTop: spacing.sm,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  fallbackBtnLabel: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-  // Lane T (2026-12-20): a word that goes somewhere carries its forward chevron.
-  doorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  fallbackClose: {
-    marginTop: spacing.xs,
-    padding: spacing.sm,
-  },
-  fallbackCloseLabel: {
-    ...type.body,
-    color: colors.textSecondary,
-  },
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.md,
-    backgroundColor: colors.background,
-  },
-});
-
-// CP-10 theming tail (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. controls/controlsCompact/
-// overlayControls/overlayControlsCompact/sliderRow/sliderTrack/topBar/
-// topBarCompact/topCopyCompact/subtitleCompact/countdownWrap/
-// countdownWrapCompact/opacityPresetRow/controlRow/timerChip/fallbackClose
-// have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    root: { backgroundColor: t.colors.camera },
-    gridV: { backgroundColor: withAlpha(t.colors.textPrimary, 0.35) },
-    gridH: { backgroundColor: withAlpha(t.colors.textPrimary, 0.35) },
-    countdownText: { color: t.colors.textPrimary },
-    countdownHint: { color: withAlpha(t.colors.textPrimary, 0.9), backgroundColor: withAlpha(t.colors.background, 0.5) },
-    topCopy: { backgroundColor: withAlpha(t.colors.background, 0.62), borderColor: withAlpha(t.colors.textPrimary, 0.16) },
-    title: { color: t.colors.textPrimary },
-    modeChip: { color: withAlpha(t.colors.textPrimary, 0.82) },
-    subtitle: { color: withAlpha(t.colors.textPrimary, 0.85) },
-    iconBtn: { backgroundColor: withAlpha(t.colors.background, 0.5) },
-    sliderFill: { backgroundColor: withAlpha(t.colors.primary, 0.9) },
-    sliderThumb: { backgroundColor: t.colors.textPrimary },
-    sliderPct: { color: withAlpha(t.colors.textPrimary, 0.85) },
-    opacityPreset: { backgroundColor: withAlpha(t.colors.background, 0.46), borderColor: withAlpha(t.colors.textPrimary, 0.16) },
+    // Top bar.
+    topBar: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      padding: spacing.lg,
+      paddingTop: spacing.xxl,
+      gap: spacing.md,
+      zIndex: 4,
+    },
+    topBarCompact: {
+      padding: spacing.md,
+      paddingTop: spacing.lg,
+      gap: spacing.sm,
+    },
+    topCopy: {
+      flex: 1,
+      gap: spacing.xxs,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      backgroundColor: withAlpha(t.colors.background, 0.62),
+      borderColor: withAlpha(t.colors.textPrimary, 0.16),
+    },
+    topColumn: { flex: 1, gap: spacing.sm },
+    savedBanner: { flex: 0 },
+    savedBannerAction: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+    topCopyCompact: {
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.sm,
+    },
+    title: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    modeChip: { ...t.type.label, color: withAlpha(t.colors.textPrimary, 0.82) },
+    subtitle: { ...t.type.bodySm, lineHeight: 20, color: withAlpha(t.colors.textPrimary, 0.85) },
+    subtitleCompact: {
+      ...t.type.caption,
+      lineHeight: 17,
+    },
+    iconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: withAlpha(t.colors.background, 0.5),
+    },
+    // Bottom controls.
+    controls: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      padding: spacing.lg,
+      paddingBottom: spacing.xxl,
+      gap: spacing.lg,
+      zIndex: 3,
+    },
+    controlsCompact: {
+      padding: spacing.md,
+      paddingBottom: spacing.lg,
+      gap: spacing.md,
+    },
+    overlayControls: {
+      gap: spacing.sm,
+    },
+    overlayControlsCompact: {
+      gap: spacing.xs,
+    },
+    sliderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.sm,
+    },
+    sliderTrack: {
+      flex: 1,
+      height: 28,
+      justifyContent: 'center',
+    },
+    sliderFill: {
+      position: 'absolute',
+      left: 0,
+      height: 4,
+      borderRadius: radius.hair,
+      backgroundColor: withAlpha(t.colors.primary, 0.9),
+    },
+    sliderThumb: {
+      position: 'absolute',
+      width: 18,
+      height: 18,
+      marginLeft: -9,
+      borderRadius: radius.full,
+      backgroundColor: t.colors.textPrimary,
+    },
+    sliderPct: {
+      ...t.type.caption,
+      width: 36,
+      textAlign: 'right',
+      fontVariant: ['tabular-nums'],
+      color: withAlpha(t.colors.textPrimary, 0.85),
+    },
+    opacityPresetRow: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: spacing.xs,
+    },
+    opacityPreset: {
+      minHeight: 36,
+      minWidth: 76,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.full,
+      borderWidth: 1,
+      backgroundColor: withAlpha(t.colors.background, 0.46),
+      borderColor: withAlpha(t.colors.textPrimary, 0.16),
+    },
     opacityPresetActive: { backgroundColor: t.colors.primaryFill, borderColor: t.colors.primary },
-    opacityPresetText: { color: withAlpha(t.colors.textPrimary, 0.86) },
+    opacityPresetText: { ...t.type.label, color: withAlpha(t.colors.textPrimary, 0.86) },
     opacityPresetTextActive: { color: t.colors.onPrimary },
-    selfieAdvice: { color: withAlpha(t.colors.textPrimary, 0.92), backgroundColor: withAlpha(t.colors.background, 0.55) },
-    timerRow: { backgroundColor: withAlpha(t.colors.background, 0.5) },
+    controlRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+    },
+    selfieAdvice: {
+      ...t.type.caption,
+      textAlign: 'center',
+      alignSelf: 'center',
+      maxWidth: 360,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      lineHeight: 18,
+      color: withAlpha(t.colors.textPrimary, 0.92),
+      backgroundColor: withAlpha(t.colors.background, 0.55),
+    },
+    timerRow: {
+      flexDirection: 'row',
+      alignSelf: 'center',
+      alignItems: 'center',
+      gap: spacing.xs,
+      padding: spacing.xs,
+      borderRadius: radius.full,
+      backgroundColor: withAlpha(t.colors.background, 0.5),
+    },
+    timerChip: {
+      minWidth: 48,
+      minHeight: 34,
+      borderRadius: radius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.md,
+    },
     timerChipActive: { backgroundColor: t.colors.primaryFill },
-    timerChipText: { color: t.colors.textSecondary },
+    timerChipText: { ...t.type.label, color: t.colors.textSecondary },
     timerChipTextActive: { color: t.colors.onPrimary },
-    pillBtn: { backgroundColor: withAlpha(t.colors.background, 0.5) },
-    captureBtn: { borderColor: t.colors.textPrimary, backgroundColor: withAlpha(t.colors.textPrimary, 0.15) },
-    captureInner: { backgroundColor: t.colors.textPrimary },
-    previewTopBar: { backgroundColor: withAlpha(t.colors.camera, 0.36) },
-    previewCopy: { backgroundColor: withAlpha(t.colors.background, 0.72), borderColor: withAlpha(t.colors.textPrimary, 0.16) },
-    previewActions: { backgroundColor: withAlpha(t.colors.camera, 0.48) },
-    previewPrimary: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    previewSecondary: { backgroundColor: withAlpha(t.colors.background, 0.72), borderColor: withAlpha(t.colors.textPrimary, 0.16) },
-    previewPrimaryText: { color: t.colors.textPrimary },
-    previewSecondaryText: { color: t.colors.textPrimary },
-    fallback: { backgroundColor: t.colors.background },
-    fallbackTitle: { color: t.colors.textPrimary },
-    fallbackBody: { color: t.colors.textSecondary },
-    fallbackBtn: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    fallbackBtnLabel: { color: t.colors.textPrimary },
-    fallbackCloseLabel: { color: t.colors.textSecondary },
-    loading: { backgroundColor: t.colors.background },
-  };
+    pillBtn: {
+      width: 48,
+      height: 48,
+      borderRadius: radius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: withAlpha(t.colors.background, 0.5),
+    },
+    captureBtn: {
+      width: 72,
+      height: 72,
+      borderRadius: radius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 4,
+      borderColor: t.colors.textPrimary,
+      backgroundColor: withAlpha(t.colors.textPrimary, 0.15),
+    },
+    captureInner: { width: 54, height: 54, borderRadius: radius.full, backgroundColor: t.colors.textPrimary },
+    previewTopBar: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.md,
+      backgroundColor: withAlpha(t.colors.camera, 0.36),
+    },
+    previewCopy: {
+      gap: spacing.xxs,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      backgroundColor: withAlpha(t.colors.background, 0.72),
+      borderColor: withAlpha(t.colors.textPrimary, 0.16),
+    },
+    previewActions: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      flexDirection: 'row',
+      gap: spacing.md,
+      padding: spacing.lg,
+      backgroundColor: withAlpha(t.colors.camera, 0.48),
+    },
+    previewButton: {
+      flex: 1,
+      minHeight: 52,
+      borderRadius: radius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+    },
+    previewPrimary: { borderWidth: 1, backgroundColor: t.colors.surface2, borderColor: t.colors.border },
+    previewSecondary: {
+      borderWidth: 1,
+      backgroundColor: withAlpha(t.colors.background, 0.72),
+      borderColor: withAlpha(t.colors.textPrimary, 0.16),
+    },
+    previewPrimaryText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    previewSecondaryText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+
+    // Fallback + loading surfaces.
+    fallback: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      gap: spacing.md,
+      backgroundColor: t.colors.background,
+    },
+    fallbackTitle: { ...t.type.h3, textAlign: 'center', color: t.colors.textPrimary },
+    fallbackBody: { ...t.type.body, textAlign: 'center', color: t.colors.textSecondary },
+    fallbackBtn: {
+      marginTop: spacing.sm,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.xl,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      backgroundColor: t.colors.surface2,
+      borderColor: t.colors.border,
+    },
+    fallbackBtnLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    // Lane T (2026-12-20): a word that goes somewhere carries its forward chevron.
+    doorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    fallbackClose: {
+      marginTop: spacing.xs,
+      padding: spacing.sm,
+    },
+    fallbackCloseLabel: { ...t.type.body, color: t.colors.textSecondary },
+    loading: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      gap: spacing.md,
+      backgroundColor: t.colors.background,
+    },
+  });
 }
+
+

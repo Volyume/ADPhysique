@@ -8,12 +8,13 @@
  * redraw on iOS (Sentry VOLYUME-3M), so nothing on a video surface draws
  * through one any more. Tap to pause and play.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from '../Text';
 import useTheme from '../../hooks/useTheme';
-import { colors, radius, spacing, type } from '../../styles/theme';
+import { radius, spacing } from '../../styles/theme';
 import { logError } from '../../lib/errorLog';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 let Video = null;
 let ResizeMode = null;
@@ -27,7 +28,7 @@ const PORTRAIT = 16 / 9;
 
 export default function ClipPlayer({ uri, maxWidth }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const [paused, setPaused] = useState(false);
   const [ratio, setRatio] = useState(PORTRAIT);
   const ref = useRef(null);
@@ -35,14 +36,14 @@ export default function ClipPlayer({ uri, maxWidth }) {
   const height = Math.round(width * ratio);
 
   if (!Video || !uri) {
-    return <Text style={[styles.line, live.line]}>This video cannot be played on this device.</Text>;
+    return <Text style={styles.line}>This video cannot be played on this device.</Text>;
   }
   return (
     <TouchableOpacity
       onPress={() => setPaused((p) => !p)}
       accessibilityRole="button"
       accessibilityLabel={paused ? 'Play the video' : 'Pause the video'}
-      style={[styles.frame, live.frame, { width, height }]}
+      style={[styles.frame, { width, height }]}
       testID="clip-player"
     >
       <Video
@@ -63,24 +64,26 @@ export default function ClipPlayer({ uri, maxWidth }) {
       />
       {paused ? (
         <View style={styles.pausedBadge} pointerEvents="none">
-          <Text style={[styles.pausedText, live.pausedText]}>Tap to play</Text>
+          <Text style={styles.pausedText}>Tap to play</Text>
         </View>
       ) : null}
     </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
-  frame: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface2, marginTop: spacing.sm, alignSelf: 'center' },
-  line: { ...type.bodySm, color: colors.textMuted, marginTop: spacing.sm },
-  pausedBadge: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  pausedText: { ...type.bodyStrong, color: colors.textPrimary },
-});
-
-function buildLiveStyles(t) {
-  return {
-    frame: { backgroundColor: t.colors.surface2 },
-    line: { ...t.type.bodySm, color: t.colors.textMuted },
+function buildStyles(t) {
+  return StyleSheet.create({
+    frame: {
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      marginTop: spacing.sm,
+      alignSelf: 'center',
+      backgroundColor: t.colors.surface2,
+    },
+    line: { marginTop: spacing.sm, ...t.type.bodySm, color: t.colors.textMuted },
+    pausedBadge: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
     pausedText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-  };
+  });
 }
+
+

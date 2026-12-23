@@ -25,7 +25,7 @@ import InfoTooltip from '../components/InfoTooltip';
 import DragReorderList from '../components/DragReorderList';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
 
-import { colors, fontSize, spacing, radius, hitSlop, redesignTokens } from '../styles/theme';
+import { spacing, radius, hitSlop, redesignTokens } from '../styles/theme';
 import { roleText } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
 import {
@@ -54,6 +54,7 @@ import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { useShallow } from 'zustand/react/shallow';
 import { useToast } from '../components/Toast';
 import * as haptics from '../lib/haptics';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -189,7 +190,7 @@ const STATUS_DOT = {
 // useTheme() call rather than prop-drilling `t`/`live` from the parent.
 function PlanBalanceCard({ days }) {
   const t = useTheme();
-  const live = useMemo(() => buildBalanceLiveStyles(t), [t]);
+  const balanceStyles = themedStyles(buildBalanceStyles, t);
   const statusColor = useMemo(() => buildStatusColor(t.colors), [t]);
   const volume = computePlanVolume(days);
   const daysWithWork = days.filter(d => d.exercises.length > 0);
@@ -232,10 +233,10 @@ function PlanBalanceCard({ days }) {
       <View style={balanceStyles.grid}>
         {rows.map(({ muscle, sets, status }) => (
           <View key={muscle} style={balanceStyles.cell}>
-            <Text style={[balanceStyles.dot, live.dot, { color: statusColor[status] }]}>
+            <Text style={[balanceStyles.dot, { color: statusColor[status] }]}>
               {STATUS_DOT[status]}
             </Text>
-            <Text style={[balanceStyles.muscleName, live.muscleName]}>{MUSCLE_DISPLAY_NAMES[muscle]}</Text>
+            <Text style={balanceStyles.muscleName}>{MUSCLE_DISPLAY_NAMES[muscle]}</Text>
             {sets > 0 && (
               <Type role="detailSmall" tone="muted" style={balanceStyles.setCount}>{sets}×</Type>
             )}
@@ -283,10 +284,9 @@ function PlanBalanceCard({ days }) {
 // S5: compact wrapper around the shared +/- Stepper so sets, rep ranges and
 // rest use the app's one numeric-control primitive while the screen keeps the
 // training-specific clamp/coherence rules.
-// CP-10 batch G (2026-07-11): called many times per row (once per target),
-// so its own useTheme() call rather than prop-drilling `t`/`live` through
-// every TargetStepper call site. Shares the parent's `buildLiveStyles(t)`
-// since both read the same `styles` block.
+// Called many times per row (once per target), so its own useTheme() call
+// rather than prop-drilling `t` through every TargetStepper call site. It reads
+// the parent's `buildStyles(t)` sheet (cached per theme).
 function TargetStepper({
   label,
   value,
@@ -299,6 +299,7 @@ function TargetStepper({
   max,
   step = 1,
 }) {
+  const styles = useThemedStyles(buildStyles);
   return (
     <View style={styles.controlGroup}>
       {/* One line only: a two-word label (Reps min/Reps max) must not wrap
@@ -370,7 +371,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
   const [removedRoutineIds, setRemovedRoutineIds] = useState([]);
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   useEffect(() => {
     if (!planId) return undefined;
@@ -1128,7 +1129,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
 
   if (loadingExisting) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Edit plan" /></PageHeader>
         <View style={[styles.page2Content, { paddingHorizontal: t.screenPadding }]}>
           <Skeleton width="55%" height={24} />
@@ -1143,7 +1144,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
 
   if (page === 1) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Create your own" /></PageHeader>
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView
@@ -1217,7 +1218,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
   // ── Page 2 render ─────────────────────────────────────────────────────────
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title={isEditMode ? 'Edit plan' : 'Create your own'} /></PageHeader>
       <ExercisePickerModal
         visible={showPicker}
@@ -1244,8 +1245,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
         <TextField
           accessibilityLabel="Plan name"
           containerStyle={styles.planNameFieldContainer}
-          fieldStyle={[styles.planNameField, live.planNameField]}
-          inputStyle={[styles.planNameInput, live.planNameInput]}
+          fieldStyle={styles.planNameField}
+          inputStyle={styles.planNameInput}
           value={editablePlanName}
           onChangeText={(v) => { setEditableName(v); setPlanNameError(null); }}
           error={planNameError}
@@ -1259,7 +1260,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
         {days.map((day, dayIdx) => (
           <View key={day.localId} style={[styles.dayCard, { borderTopColor: t.colors.borderSubtle }]}>
             {/* Day header */}
-            <View style={[styles.dayHeader, live.dayHeader]}>
+            <View style={styles.dayHeader}>
               <View style={styles.dayHeaderLabel}>
                 <Type role="labelStrong">Day {dayIdx + 1}</Type>
                 {/* D139: how long this day takes, before someone leaves the
@@ -1274,7 +1275,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
                 accessibilityLabel={`Name for day ${dayIdx + 1}`}
                 containerStyle={styles.dayNameFieldContainer}
                 fieldStyle={styles.dayNameField}
-                inputStyle={[styles.dayNameInput, live.dayNameInput]}
+                inputStyle={styles.dayNameInput}
                 value={day.name}
                 onChangeText={v => updateDayName(dayIdx, v)}
                 placeholder="Day name"
@@ -1338,7 +1339,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
                       && day.exercises.findIndex(e => e.supersetGroupId === ex.supersetGroupId) === exIdx;
                     return (
                       <Press
-                        style={[styles.exRow, live.exRow, isSelected && [styles.exRowSelected, live.exRowSelected]]}
+                        style={[styles.exRow, isSelected && styles.exRowSelected]}
                         onPress={() => toggleSupersetSelect(dayIdx, ex.localId)}
                         onLongPress={() => handleLongPressExercise(dayIdx, ex.localId, ex.name)}
                         delayLongPress={400}
@@ -1364,7 +1365,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           <View style={styles.exNameRow}>
                             <Type role="label">{ex.name}</Type>
                             {groupIdx >= 0 && (
-                              <View style={[styles.ssChip, live.ssChip]}>
+                              <View style={styles.ssChip}>
                                 <Icon name={isCircuit ? 'repeat' : 'link'} role="inline" color={t.colors.primary} />
                                 <Type role="link">
                                   {isCircuit ? 'Circuit' : 'Superset'} {String.fromCharCode(65 + groupIdx)}
@@ -1462,7 +1463,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           <Press
                             onPress={() => moveExercise(dayIdx, ex.localId, 'up')}
                             disabled={isFirst}
-                            style={[styles.reorderStep, live.reorderStep, isFirst && styles.reorderStepDisabled]}
+                            style={[styles.reorderStep, isFirst && styles.reorderStepDisabled]}
                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                             label={`Move ${ex.name} up`}
                             accessibilityState={{ disabled: isFirst }}
@@ -1472,7 +1473,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
                           <Press
                             onPress={() => moveExercise(dayIdx, ex.localId, 'down')}
                             disabled={isLast}
-                            style={[styles.reorderStep, live.reorderStep, isLast && styles.reorderStepDisabled]}
+                            style={[styles.reorderStep, isLast && styles.reorderStepDisabled]}
                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                             label={`Move ${ex.name} down`}
                             accessibilityState={{ disabled: isLast }}
@@ -1619,12 +1620,12 @@ export default function ManualBuilderScreen({ navigation, route }) {
           <Icon name="checkmark-circle" role="feature" color={t.colors.success} />
         </View>
         <Type role="sheetTitle">Plan activated</Type>
-        <Text style={[styles.successName, live.successName]}>{savedPlanName}</Text>
+        <Text style={styles.successName}>{savedPlanName}</Text>
         {/* C5-P10-01 (D96): "Your plan is set as active and ready to use"
             never mentioned that a training block had just been created,
             with a fixed effort ladder and a scheduled recovery week. Same
             tier-blind sentence the other activation paths state. */}
-        <Text style={[styles.successSub, live.successSub]}>
+        <Text style={styles.successSub}>
           Your plan is set as active and ready to use. {BLOCK_START_SENTENCE}
         </Text>
         <View style={styles.successActions}>
@@ -1633,7 +1634,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
             variant="secondary"
             fullWidth={false}
             style={styles.successSecondary}
-            textStyle={[styles.successSecondaryText, live.successSecondaryText]}
+            textStyle={styles.successSecondaryText}
             onPress={() => setSuccessModal(false)}
             accessibilityLabel="Stay here"
           />
@@ -1648,7 +1649,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
             icon="home"
             fullWidth={false}
             style={styles.successPrimary}
-            textStyle={[styles.successPrimaryText, live.successPrimaryText]}
+            textStyle={styles.successPrimaryText}
             onPress={handleGoToToday}
             accessibilityLabel="Go to Today"
           />
@@ -1660,367 +1661,294 @@ export default function ManualBuilderScreen({ navigation, route }) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
 
-  // ── Page 1 ──────────────────────────────────────────────────────────────────
+    // ── Page 1 ──────────────────────────────────────────────────────────────────
 
-  page1Content: {
-    padding: spacing.lg,
-    gap: spacing.xl,
-    paddingBottom: spacing.xxxl,
-  },
-  subtitle: {
-    ...roleText('sub'),
-    color: colors.textMuted,
-    marginTop: 0,
-  },
-  section: {
-    gap: spacing.md,
-  },
-  // The page spaces its fields with the column gap, so the shared Dropdown's own bottom margin is dropped here,
-  // and a label sits the same distance over its control as TextField's and Dropdown's do.
-  panel: { gap: spacing.lg },
-  fieldNoMargin: { marginBottom: 0 },
-  fieldLabelGap: { gap: spacing.sm },
-  label: {
-    ...roleText('label'),
-    color: colors.textSecondary,
-  },
-  textField: {
-    backgroundColor: colors.inputBg,
-    borderRadius: radius.md,
-  },
-  textInput: {
-    ...roleText('body'),
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  pillWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  pill: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    maxWidth: '100%',
-  },
-  pillText: {
-    ...roleText('label'),
-  },
-  // Coherence pass: label typography and the disabled state come from the
-  // shared Button primitive (size="lg"), so only the local margin survives.
-  createAction: {
-    marginTop: spacing.sm,
-  },
-
-  // ── Page 2 ──────────────────────────────────────────────────────────────────
-
-  page2Content: {
-    padding: spacing.lg,
-    gap: spacing.lg,
-    paddingBottom: spacing.xxxl,
-  },
-  planNameFieldContainer: {
-    gap: 0,
-    marginBottom: spacing.xs,
-  },
-  planNameField: {
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
-    borderRadius: 0,
-    minHeight: 48,
-  },
-  // The approved hairline field (the shared Dropdown's): the value sits `space.xxs` under its label, `space.sm` over the rule.
-  hairlineContainer: { gap: 0 },
-  hairlineField: { minHeight: 0, alignItems: 'flex-start' },
-  hairlineInput: { paddingHorizontal: 0, paddingTop: redesignTokens.space.xxs, paddingBottom: redesignTokens.space.sm },
-  planNameInput: {
-    ...roleText('section'),
-    paddingBottom: spacing.sm,
-    paddingHorizontal: 0,
-    paddingTop: 0,
-  },
-  dayCard: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  dayHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  dayHeaderLabel: {
-    minWidth: 44,
-  },
-  dayDuration: {
-    marginTop: 2,
-  },
-  dayNameFieldContainer: {
-    flex: 1,
-    gap: 0,
-  },
-  dayNameField: {
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    minHeight: 32,
-  },
-  dayNameInput: {
-    ...roleText('labelStrong'),
-    paddingVertical: 0,
-    paddingHorizontal: 0,
-  },
-  exList: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
-    gap: spacing.xs,
-  },
-  exRow: {
-    flexDirection: 'row',
-    // flex-start, not center: the control row below the exercise name can
-    // wrap onto a second line, so the leading select icon stays pinned to
-    // the name rather than floating in the middle of a taller row.
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surface3,
-  },
-  exRowSelected: {
-    backgroundColor: colors.primaryBg,
-    borderRadius: radius.sm,
-  },
-  exRowLeft: {
-    flex: 1,
-    gap: spacing.xxs,
-  },
-  // T7: up/down reorder controls, same reorderActions/reorderBtn look as
-  // RoutineDetailScreen's existing exercise-reorder chevrons.
-  reorderCol: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: spacing.xxs,
-  },
-  reorderStep: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-  },
-  reorderStepDisabled: {
-    opacity: 0.3,
-  },
-  exNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  ssChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xxs,
-    borderRadius: radius.sm,
-    backgroundColor: colors.primaryBg,
-  },
-  groupRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.xs,
-  },
-  groupAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
-    flex: 1,
-  },
-  // Target steppers (S5): compact layout around the shared Stepper primitive.
-  controls: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  controlGroup: {
-    gap: spacing.xs,
-    alignItems: 'center',
-    minWidth: 70,
-  },
-  controlLabel: {
-    textAlign: 'center',
-  },
-  addExerciseAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.sm,
-  },
-  draftAction: {
-    flex: 1,
-    paddingVertical: spacing.lg,
-  },
-  saveAction: {
-    flex: 2,
-    paddingVertical: spacing.lg,
-  },
-  successSheet: {
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  successIconWrap: {
-    marginBottom: spacing.sm,
-  },
-  successName: {
-    ...roleText('labelStrong'),
-    color: colors.primary,
-    textAlign: 'center',
-  },
-  successSub: {
-    ...roleText('sub'),
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: spacing.sm,
-  },
-  successActions: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    width: '100%',
-  },
-  successSecondary: {
-    flex: 1,
-    paddingVertical: spacing.lg,
-  },
-  successSecondaryText: {
-    ...roleText('labelStrong'),
-    color: colors.textSecondary,
-  },
-  successPrimary: {
-    flex: 1,
-    paddingVertical: spacing.lg,
-  },
-  successPrimaryText: {
-    ...roleText('labelStrong'),
-    color: colors.textPrimary,
-  },
-});
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/borderWidth/borderRadius/borderStyle, no token) and
-// fontWeight/opacity (not part of the live theme table) are correctly
-// omitted -- there is nothing to unfreeze for them. Same pattern as
-// DebugLogScreen.js's buildLiveStyles (batch F).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    subtitle: { ...roleText('sub'), color: t.colors.textMuted },
+    page1Content: {
+      padding: spacing.lg,
+      gap: spacing.xl,
+      paddingBottom: spacing.xxxl,
+    },
+    subtitle: { marginTop: 0, ...roleText('sub'), color: t.colors.textMuted },
+    section: {
+      gap: spacing.md,
+    },
+    // The page spaces its fields with the column gap, so the shared Dropdown's own bottom margin is dropped here,
+    // and a label sits the same distance over its control as TextField's and Dropdown's do.
+    panel: { gap: spacing.lg },
+    fieldNoMargin: { marginBottom: 0 },
+    fieldLabelGap: { gap: spacing.sm },
     label: { ...roleText('label'), color: t.colors.textSecondary },
-    textField: { backgroundColor: t.colors.inputBg },
-    textInput: { ...roleText('body') },
+    textField: { borderRadius: radius.md, backgroundColor: t.colors.inputBg },
+    textInput: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, ...roleText('body') },
+    pillWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    pill: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+      maxWidth: '100%',
+    },
     pillText: { ...roleText('label') },
-    planNameField: { borderBottomColor: t.colors.borderLight },
-    planNameInput: { ...roleText('section') },
-    dayHeader: { borderBottomColor: t.colors.border },
-    dayNameInput: { ...roleText('labelStrong') },
-    exRow: { borderBottomColor: t.colors.surface3 },
-    exRowSelected: { backgroundColor: t.colors.primaryBg },
-    reorderStep: { backgroundColor: t.colors.surface2 },
-    ssChip: { backgroundColor: t.colors.primaryBg },
-    successName: { ...roleText('labelStrong'), color: t.colors.primary },
-    successSub: { ...roleText('sub'), color: t.colors.textSecondary },
+    // Coherence pass: label typography and the disabled state come from the
+    // shared Button primitive (size="lg"), so only the local margin survives.
+    createAction: {
+      marginTop: spacing.sm,
+    },
+
+    // ── Page 2 ──────────────────────────────────────────────────────────────────
+
+    page2Content: {
+      padding: spacing.lg,
+      gap: spacing.lg,
+      paddingBottom: spacing.xxxl,
+    },
+    planNameFieldContainer: {
+      gap: 0,
+      marginBottom: spacing.xs,
+    },
+    planNameField: {
+      backgroundColor: 'transparent',
+      borderWidth: 0,
+      borderBottomWidth: 1,
+      borderRadius: 0,
+      minHeight: 48,
+      borderBottomColor: t.colors.borderLight,
+    },
+    // The approved hairline field (the shared Dropdown's): the value sits `space.xxs` under its label, `space.sm` over the rule.
+    hairlineContainer: { gap: 0 },
+    hairlineField: { minHeight: 0, alignItems: 'flex-start' },
+    hairlineInput: { paddingHorizontal: 0, paddingTop: redesignTokens.space.xxs, paddingBottom: redesignTokens.space.sm },
+    planNameInput: {
+      paddingBottom: spacing.sm,
+      paddingHorizontal: 0,
+      paddingTop: 0,
+      ...roleText('section'),
+    },
+    dayCard: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      overflow: 'hidden',
+    },
+    dayHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.lg,
+      paddingBottom: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: t.colors.border,
+    },
+    dayHeaderLabel: {
+      minWidth: 44,
+    },
+    dayDuration: {
+      marginTop: 2,
+    },
+    dayNameFieldContainer: {
+      flex: 1,
+      gap: 0,
+    },
+    dayNameField: {
+      backgroundColor: 'transparent',
+      borderWidth: 0,
+      minHeight: 32,
+    },
+    dayNameInput: { paddingVertical: 0, paddingHorizontal: 0, ...roleText('labelStrong') },
+    exList: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.xs,
+      gap: spacing.xs,
+    },
+    exRow: {
+      flexDirection: 'row',
+      // flex-start, not center: the control row below the exercise name can
+      // wrap onto a second line, so the leading select icon stays pinned to
+      // the name rather than floating in the middle of a taller row.
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+      paddingVertical: spacing.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: t.colors.surface3,
+    },
+    exRowSelected: { borderRadius: radius.sm, backgroundColor: t.colors.primaryBg },
+    exRowLeft: {
+      flex: 1,
+      gap: spacing.xxs,
+    },
+    // T7: up/down reorder controls, same reorderActions/reorderBtn look as
+    // RoutineDetailScreen's existing exercise-reorder chevrons.
+    reorderCol: {
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: spacing.xxs,
+    },
+    reorderStep: {
+      width: 32,
+      height: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.sm,
+      backgroundColor: t.colors.surface2,
+    },
+    reorderStepDisabled: {
+      opacity: 0.3,
+    },
+    exNameRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: spacing.xs,
+    },
+    ssChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xxs,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xxs,
+      borderRadius: radius.sm,
+      backgroundColor: t.colors.primaryBg,
+    },
+    groupRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      marginTop: spacing.xs,
+    },
+    groupAction: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.xs,
+      paddingVertical: spacing.sm,
+      flex: 1,
+    },
+    // Target steppers (S5): compact layout around the shared Stepper primitive.
+    controls: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.md,
+    },
+    controlGroup: {
+      gap: spacing.xs,
+      alignItems: 'center',
+      minWidth: 70,
+    },
+    controlLabel: {
+      textAlign: 'center',
+    },
+    addExerciseAction: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      gap: spacing.md,
+      marginTop: spacing.sm,
+    },
+    draftAction: {
+      flex: 1,
+      paddingVertical: spacing.lg,
+    },
+    saveAction: {
+      flex: 2,
+      paddingVertical: spacing.lg,
+    },
+    successSheet: {
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    successIconWrap: {
+      marginBottom: spacing.sm,
+    },
+    successName: {
+      textAlign: 'center',
+      ...roleText('labelStrong'),
+      color: t.colors.primary,
+    },
+    successSub: {
+      textAlign: 'center',
+      marginBottom: spacing.sm,
+      ...roleText('sub'),
+      color: t.colors.textSecondary,
+    },
+    successActions: {
+      flexDirection: 'row',
+      gap: spacing.md,
+      width: '100%',
+    },
+    successSecondary: {
+      flex: 1,
+      paddingVertical: spacing.lg,
+    },
     successSecondaryText: { ...roleText('labelStrong'), color: t.colors.textSecondary },
+    successPrimary: {
+      flex: 1,
+      paddingVertical: spacing.lg,
+    },
     successPrimaryText: { ...roleText('labelStrong'), color: t.colors.textPrimary },
-  };
+  });
 }
 
-const balanceStyles = StyleSheet.create({
-  // LOC-1117: a plain section under a hairline, no card (the approved Create your own draws none).
-  card: {
-    gap: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: spacing.lg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  cell: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minWidth: '45%',
-    flex: 1,
-  },
-  dot: {
-    fontSize: fontSize.sm,
-    lineHeight: 16,
-  },
-  muscleName: {
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-    flex: 1,
-  },
-  setCount: {
-    minWidth: 24,
-    textAlign: 'right',
-  },
-  warningBox: {
-    gap: spacing.sm,
-  },
-  warningRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  warningText: {
-    flex: 1,
-  },
-});
 
-// CP-10 batch G (2026-07-11): the frozen `balanceStyles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing
-// sub-properties of the matching frozen style, at identical rest values, so
-// PlanBalanceCard carries no static island under a live theme toggle. Pure
-// layout keys (flex/gap, no token) and fontWeight/lineHeight (not part of
-// the live theme table) are correctly omitted -- there is nothing to
-// unfreeze for them. Own function (not `buildLiveStyles`) because this is a
-// separate StyleSheet.create block for PlanBalanceCard's own scope.
-function buildBalanceLiveStyles(t) {
-  return {
-    dot: { fontSize: t.fontSize.sm },
-    muscleName: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-  };
+function buildBalanceStyles(t) {
+  return StyleSheet.create({
+    // LOC-1117: a plain section under a hairline, no card (the approved Create your own draws none).
+    card: {
+      gap: spacing.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      paddingTop: spacing.lg,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    grid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+    },
+    cell: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      minWidth: '45%',
+      flex: 1,
+    },
+    dot: {
+      fontSize: t.fontSize.sm,
+      lineHeight: 16,
+    },
+    muscleName: {
+      fontSize: t.fontSize.sm,
+      color: t.colors.textSecondary,
+      flex: 1,
+    },
+    setCount: {
+      minWidth: 24,
+      textAlign: 'right',
+    },
+    warningBox: {
+      gap: spacing.sm,
+    },
+    warningRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+    },
+    warningText: {
+      flex: 1,
+    },
+  });
 }

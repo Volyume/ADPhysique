@@ -15,12 +15,13 @@
 import { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import { colors, fontSize, fontWeight, spacing, radius, type, fontFamily } from '../../styles/theme';
+import { fontWeight, spacing, radius, fontFamily } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { energyUnitLabel, formatEnergy } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
 import { assembleDayPlan } from '../../lib/food/mealPlanAssembler';
 import { mealSlotLabel } from '../../lib/food/mealSlots';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 // A representative omnivore day. Illustrative only; deterministic seed so
 // every free user sees the same calm, sensible example.
@@ -30,7 +31,7 @@ const SAMPLE_BAND = Object.freeze({ kcalMin: 1980, kcalMax: 2420 });
 export default function TodaysPlateTeaser() {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // Energy DISPLAY unit (kcal | kj). Display-only: SAMPLE_TARGET and the
   // assembled plan totals stay kcal (the engine works in kcal); only the
   // rendered energy number + label convert.
@@ -45,76 +46,77 @@ export default function TodaysPlateTeaser() {
   if (!day || !day.slots?.length) return null;
 
   return (
-    <View style={[styles.card, live.card]} accessibilityRole="summary" accessibilityLabel="Example meal plan day. Pro builds this around your own targets.">
-      <Text style={[styles.eyebrow, live.eyebrow]}>A day on Pro</Text>
-      <Text style={[styles.title, live.title]}>Your meals, sorted.</Text>
-      <Text style={[styles.sub, live.sub]}>
+    <View style={styles.card} accessibilityRole="summary" accessibilityLabel="Example meal plan day. Pro builds this around your own targets.">
+      <Text style={styles.eyebrow}>A day on Pro</Text>
+      <Text style={styles.title}>Your meals, sorted.</Text>
+      <Text style={styles.sub}>
         Pro builds a day of real food to your own calories and macros, and lets
         you swap anything and log it in a tap. Here is what a day looks like.
       </Text>
 
       <View style={styles.plates} pointerEvents="none">
         {day.slots.map((slot) => (
-          <View key={slot.slot} style={[styles.plate, live.plate]}>
+          <View key={slot.slot} style={styles.plate}>
             <View style={styles.plateHead}>
-              <Text style={[styles.plateSlot, live.plateSlot]}>{mealSlotLabel(slot.slot)}</Text>
-              <Text style={[styles.plateKcal, live.plateKcal]}>{formatEnergy(slot.totals.kcal, energyUnit)} {energyUnitLabel(energyUnit)}</Text>
+              <Text style={styles.plateSlot}>{mealSlotLabel(slot.slot)}</Text>
+              <Text style={styles.plateKcal}>{formatEnergy(slot.totals.kcal, energyUnit)} {energyUnitLabel(energyUnit)}</Text>
             </View>
-            <Text style={[styles.plateName, live.plateName]} numberOfLines={1}>{slot.name}</Text>
+            <Text style={styles.plateName} numberOfLines={1}>{slot.name}</Text>
           </View>
         ))}
         <View style={styles.totalRow}>
-          <Text style={[styles.totalText, live.totalText]}>
+          <Text style={styles.totalText}>
             {`${formatEnergy(day.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)} · P ${Math.round(day.totals.protein)} g · C ${Math.round(day.totals.carbs)} g · F ${Math.round(day.totals.fat)} g`}
           </Text>
         </View>
       </View>
 
-      <Text style={[styles.foot, live.foot]}>An example, not medical advice. Your plan is built around your numbers.</Text>
+      <Text style={styles.foot}>An example, not medical advice. Your plan is built around your numbers.</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.borderSubtle,
-    padding: spacing.lg, gap: spacing.xs, alignSelf: 'stretch',
-    marginBottom: spacing.lg,
-  },
-  eyebrow: { ...type.captionStrong, color: colors.primary },
-  title: { color: colors.textPrimary, fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold },
-  sub: { ...type.bodySm, color: colors.textSecondary, marginBottom: spacing.sm },
-  plates: { gap: spacing.sm },
-  plate: {
-    backgroundColor: colors.surface2,
-    borderRadius: radius.md, padding: spacing.sm, gap: 2,
-  },
-  plateHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  plateSlot: { color: colors.textSecondary, fontSize: fontSize.xs, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold, textTransform: 'uppercase' },
-  plateKcal: { color: colors.textSecondary, fontSize: fontSize.xs, fontVariant: ['tabular-nums'] },
-  plateName: { color: colors.textPrimary, fontSize: fontSize.sm, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  totalRow: { paddingTop: spacing.xs, alignItems: 'flex-end' },
-  totalText: { color: colors.textSecondary, fontSize: fontSize.xs, fontVariant: ['tabular-nums'] },
-  foot: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.sm },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. plates/plateHead/totalRow have
-// no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    card: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    eyebrow: { color: t.colors.primary },
-    title: { color: t.colors.textPrimary },
-    sub: { color: t.colors.textSecondary },
-    plate: { backgroundColor: t.colors.surface2 },
-    plateSlot: { color: t.colors.textSecondary },
-    plateKcal: { color: t.colors.textSecondary },
-    plateName: { color: t.colors.textPrimary },
-    totalText: { color: t.colors.textSecondary },
-    foot: { color: t.colors.textMuted },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    card: {
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.lg,
+      gap: spacing.xs,
+      alignSelf: 'stretch',
+      marginBottom: spacing.lg,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    eyebrow: { ...t.type.captionStrong, color: t.colors.primary },
+    title: {
+      fontSize: t.fontSize.lg,
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      color: t.colors.textPrimary,
+    },
+    sub: { ...t.type.bodySm, marginBottom: spacing.sm, color: t.colors.textSecondary },
+    plates: { gap: spacing.sm },
+    plate: { borderRadius: radius.md, padding: spacing.sm, gap: 2, backgroundColor: t.colors.surface2 },
+    plateHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    plateSlot: {
+      fontSize: t.fontSize.xs,
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      textTransform: 'uppercase',
+      color: t.colors.textSecondary,
+    },
+    plateKcal: { fontSize: t.fontSize.xs, fontVariant: ['tabular-nums'], color: t.colors.textSecondary },
+    plateName: {
+      fontSize: t.fontSize.sm,
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textPrimary,
+    },
+    totalRow: { paddingTop: spacing.xs, alignItems: 'flex-end' },
+    totalText: { fontSize: t.fontSize.xs, fontVariant: ['tabular-nums'], color: t.colors.textSecondary },
+    foot: { ...t.type.captionTight, marginTop: spacing.sm, color: t.colors.textMuted },
+  });
 }
+
+

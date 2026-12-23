@@ -117,6 +117,7 @@ import {
 } from '../lib/bodyMetricsHistoryMerge';
 import { parseDecimalInput } from '../lib/parseDecimalInput';
 import { unitLabel } from '../lib/format';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const pv = redesignTokens;
 
@@ -302,7 +303,7 @@ export default function BodyMetricsScreen() {
   const toast = useToast();
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const { width: windowWidth } = useWindowDimensions();
   const scrollRef = useRef(null);
   // Two digits of stone move on to the pounds box, as Today's weigh-in does.
@@ -988,7 +989,7 @@ export default function BodyMetricsScreen() {
   // ── Before the safety reads have returned, nothing below the header (ED-C) ──
   if (!policy.ready) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Body metrics" /></PageHeader>
       </SafeAreaView>
     );
@@ -998,13 +999,13 @@ export default function BodyMetricsScreen() {
   // policy's withholds apply after it.
   if (policy.calm && !sessionConfirmed) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Body metrics" /></PageHeader>
         <ScrollView contentContainerStyle={[styles.optInContent, { paddingHorizontal: t.screenPadding }]}>
-          <View style={[styles.confirmCard, live.confirmCard]}>
+          <View style={styles.confirmCard}>
             <Ionicons name="leaf-outline" size={32} color={t.colors.textSecondary} />
-            <Text style={[styles.confirmTitle, live.confirmTitle]}>A gentle pause</Text>
-            <Text style={[styles.confirmBody, live.confirmBody]}>
+            <Text style={styles.confirmTitle}>A gentle pause</Text>
+            <Text style={styles.confirmBody}>
               You asked for a calmer experience. Body measurements can be a
               sensitive space. Open it only if it feels right for you today.
             </Text>
@@ -1018,7 +1019,7 @@ export default function BodyMetricsScreen() {
               size="lg"
               style={styles.confirmBtn}
             />
-            <Text style={[styles.confirmHelpline, live.confirmHelpline]}>{WELLBEING_HELPLINE}</Text>
+            <Text style={styles.confirmHelpline}>{WELLBEING_HELPLINE}</Text>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -1149,7 +1150,7 @@ export default function BodyMetricsScreen() {
   function rowLabel(text) {
     return (
       <View style={styles.rowLabel}>
-        <Text style={live.formLabel}>{text}</Text>
+        <Text style={styles.formLabel}>{text}</Text>
       </View>
     );
   }
@@ -1175,7 +1176,7 @@ export default function BodyMetricsScreen() {
           maxLength={maxLength}
           accessibilityLabel={label}
         />
-        <Text style={live.unitText}>{unit}</Text>
+        <Text style={styles.unitText}>{unit}</Text>
       </View>
     );
   }
@@ -1185,17 +1186,17 @@ export default function BodyMetricsScreen() {
     const title = editing ? 'Edit weigh-in' : (formMode === 'measure' ? 'Add measurements' : 'Log weight');
     const content = (
       <View style={styles.formBody}>
-        <Text style={live.formTitle}>{title}</Text>
+        <Text style={styles.formTitle}>{title}</Text>
 
         <View style={styles.formRow}>
           {rowLabel('Date')}
           <TouchableOpacity
-            style={[styles.dateField, live.dateField]}
+            style={styles.dateField}
             onPress={() => setShowDatePicker(true)}
             accessibilityRole="button"
             accessibilityLabel={`Date, ${dateLabelFor(form.metric_date)}. Change the date.`}
           >
-            <Text style={live.dateText}>{dateLabelFor(form.metric_date)}</Text>
+            <Text style={styles.dateText}>{dateLabelFor(form.metric_date)}</Text>
             <Ionicons name="calendar-outline" size={iconSize.sm} color={t.colors.textMuted} />
           </TouchableOpacity>
         </View>
@@ -1244,10 +1245,10 @@ export default function BodyMetricsScreen() {
 
         {refusal('weight')}
 
-        {replaceText ? <Text style={live.noticeText}>{replaceText}</Text> : null}
+        {replaceText ? <Text style={styles.noticeText}>{replaceText}</Text> : null}
 
         <View style={styles.noteBlock}>
-          <Text style={live.formLabel}>Note</Text>
+          <Text style={styles.formLabel}>Note</Text>
           <TextField
             containerStyle={styles.noteContainer}
             fieldStyle={styles.noteField}
@@ -1280,7 +1281,7 @@ export default function BodyMetricsScreen() {
             {form.body_fat && BODY_FAT_METHOD_CHOICE ? (
               <View style={styles.methodBlock}>
                 <View style={styles.titleRow}>
-                  <Text style={live.formLabel}>How it was measured</Text>
+                  <Text style={styles.formLabel}>How it was measured</Text>
                   <InfoTooltip text={GLOSSARY.bodyFatMethod} size={13} />
                 </View>
                 <SegmentedControl
@@ -1293,7 +1294,7 @@ export default function BodyMetricsScreen() {
               </View>
             ) : null}
             <View style={styles.titleRow}>
-              <Text style={live.formLabel}>Measurements</Text>
+              <Text style={styles.formLabel}>Measurements</Text>
               <InfoTooltip text={MEASURE_HOW_INFO} size={13} />
             </View>
             {MEASUREMENTS.map((m) => (
@@ -1315,12 +1316,12 @@ export default function BodyMetricsScreen() {
           </View>
         ) : (
           <TouchableOpacity
-            style={[styles.moreToggle, live.moreToggle]}
+            style={styles.moreToggle}
             onPress={() => setShowMore(true)}
             accessibilityRole="button"
             accessibilityLabel="Add body fat and measurements"
           >
-            <Text style={live.moreToggleText}>Add body fat and measurements</Text>
+            <Text style={styles.moreToggleText}>Add body fat and measurements</Text>
             <Ionicons name="chevron-down" size={16} color={t.colors.textMuted} />
           </TouchableOpacity>
         )}
@@ -1690,7 +1691,7 @@ export default function BodyMetricsScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Body metrics" /></PageHeader>
       {/* L03-C5 (2026-07-09 design audit): the app's KeyboardAvoidingView
           pattern, so the entry form's fields stay reachable above the keyboard. */}
@@ -1724,89 +1725,92 @@ export default function BodyMetricsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  historyPanel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: redesignTokens.space.lg, overflow: 'hidden' },
-  safe: { flex: 1 },
-  keyboardAvoid: { flex: 1 },
-  content: { padding: spacing.lg, gap: pv.space.xl, paddingBottom: spacing.xxl },
-  optInContent: { padding: spacing.lg },
-  confirmCard: {
-    borderRadius: radius.lg, padding: spacing.xl,
-    borderWidth: 1, gap: spacing.md, alignItems: 'flex-start',
-  },
-  confirmTitle: {},
-  confirmBody: {},
-  confirmBtn: { marginTop: spacing.sm },
-  confirmHelpline: { marginTop: spacing.sm },
-
-  // Sections sit on the page, in no box: a heading, then its content, a step apart.
-  section: { gap: pv.space.sm },
-  sectionAction: { alignSelf: 'flex-start' },
-  hero: { gap: pv.space.xs },
-  eyebrowRow: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs },
-  // Seen by the founder on the emulator, 23 Dec 2026: the week line sat hard against the panel under it.
-  groupHeader: { paddingTop: pv.space.xs, paddingBottom: pv.space.sm },
-  // Design pass round 2 (2026-12-19): the kit panel's 16 inset (the chart sat 8 in), and the same panel for every
-  // section's body (stats, measurements, maintenance, recomposition), which sat bare on the page.
-  chartPanel: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg, gap: pv.space.md },
-  panel: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg, gap: pv.space.sm },
-  // Design round 4 (2026-12-20): a panel whose last child is a NavRow (48 dp tall already) takes no bottom inset of its own.
-  endsInRow: { paddingBottom: 0 },
-  formPanel: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg },
-
-  formBody: { gap: spacing.md },
-  formRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  // One label column, so every field of the form starts at the same edge.
-  rowLabel: { width: FORM_LABEL_WIDTH },
-  dateField: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    minHeight: touchTarget.minimum, paddingHorizontal: spacing.md,
-    borderRadius: radius.sm, borderWidth: 1,
-  },
-  weightInputs: { flex: 1, flexDirection: 'row', gap: spacing.sm },
-  unitField: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  unitFieldFlex: { flex: 1 },
-  fieldContainer: { flex: 1 },
-  field: { borderRadius: radius.sm, minHeight: touchTarget.minimum },
-  fieldText: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-  noteBlock: { gap: spacing.xs },
-  noteContainer: { gap: 0 },
-  noteField: { minHeight: NOTE_FIELD_MIN_HEIGHT },
-  noteText: {
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: NOTE_FIELD_MIN_HEIGHT, textAlignVertical: 'top',
-  },
-  moreBlock: { gap: spacing.md },
-  methodBlock: { gap: spacing.xs },
-  moreToggle: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingVertical: spacing.sm, borderTopWidth: 1,
-  },
-  inlineForm: { paddingVertical: spacing.sm },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-});
-
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above carries
-// layout and spacing at rest; every colour and type role is read from the live
-// theme here, so the screen follows dark, light, higher-contrast and
-// colour-blind-safe without a restart. Amber appears once on this screen, on
-// the "Log weight" action (Button's own primary treatment); facts are ink.
-function buildLiveStyles(t) {
+function buildStyles(t) {
   const c = t.colors;
   const ty = t.type;
-  return {
-    safe: { backgroundColor: c.background },
-    confirmCard: { backgroundColor: c.surface, borderColor: c.border },
+  return StyleSheet.create({
+    historyPanel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, paddingHorizontal: redesignTokens.space.lg, overflow: 'hidden' },
+    safe: { flex: 1, backgroundColor: c.background },
+    keyboardAvoid: { flex: 1 },
+    content: { padding: spacing.lg, gap: pv.space.xl, paddingBottom: spacing.xxl },
+    optInContent: { padding: spacing.lg },
+    confirmCard: {
+      borderRadius: radius.lg,
+      padding: spacing.xl,
+      borderWidth: 1,
+      gap: spacing.md,
+      alignItems: 'flex-start',
+      backgroundColor: c.surface,
+      borderColor: c.border,
+    },
     confirmTitle: { ...ty.h3, color: c.textPrimary },
     confirmBody: { ...ty.bodySm, color: c.textSecondary },
-    confirmHelpline: { ...ty.caption, color: c.textMuted },
+    confirmBtn: { marginTop: spacing.sm },
+    confirmHelpline: { marginTop: spacing.sm, ...ty.caption, color: c.textMuted },
+
+    // Sections sit on the page, in no box: a heading, then its content, a step apart.
+    section: { gap: pv.space.sm },
+    sectionAction: { alignSelf: 'flex-start' },
+    hero: { gap: pv.space.xs },
+    eyebrowRow: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs },
+    // Seen by the founder on the emulator, 23 Dec 2026: the week line sat hard against the panel under it.
+  groupHeader: { paddingTop: pv.space.xs, paddingBottom: pv.space.sm },
+    // Design pass round 2 (2026-12-19): the kit panel's 16 inset (the chart sat 8 in), and the same panel for every
+    // section's body (stats, measurements, maintenance, recomposition), which sat bare on the page.
+    chartPanel: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg, gap: pv.space.md },
+    panel: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg, gap: pv.space.sm },
+    // Design round 4 (2026-12-20): a panel whose last child is a NavRow (48 dp tall already) takes no bottom inset of its own.
+    endsInRow: { paddingBottom: 0 },
+    formPanel: { borderRadius: pv.round.panel, borderWidth: pv.color.panelEdgeWidth, borderColor: pv.color.panelEdge, padding: pv.space.lg },
+
+    formBody: { gap: spacing.md },
+    formRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    // One label column, so every field of the form starts at the same edge.
+    rowLabel: { width: FORM_LABEL_WIDTH },
+    dateField: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      minHeight: touchTarget.minimum,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      backgroundColor: c.surface2,
+      borderColor: c.border,
+    },
+    weightInputs: { flex: 1, flexDirection: 'row', gap: spacing.sm },
+    unitField: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    unitFieldFlex: { flex: 1 },
+    fieldContainer: { flex: 1 },
+    field: { borderRadius: radius.sm, minHeight: touchTarget.minimum },
+    fieldText: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+    noteBlock: { gap: spacing.xs },
+    noteContainer: { gap: 0 },
+    noteField: { minHeight: NOTE_FIELD_MIN_HEIGHT },
+    noteText: {
+      paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: NOTE_FIELD_MIN_HEIGHT, textAlignVertical: 'top',
+    },
+    moreBlock: { gap: spacing.md },
+    methodBlock: { gap: spacing.xs },
+    moreToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: spacing.sm,
+      borderTopWidth: 1,
+      borderTopColor: c.border,
+    },
+    inlineForm: { paddingVertical: spacing.sm },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 
     formTitle: { ...ty.title, color: c.textPrimary },
     formLabel: { ...ty.bodySm, color: c.textSecondary },
     unitText: { ...ty.bodySm, color: c.textSecondary },
     noticeText: { ...ty.bodySm, color: c.textPrimary },
-    dateField: { backgroundColor: c.surface2, borderColor: c.border },
     dateText: { ...ty.bodyStrong, color: c.textPrimary },
-    moreToggle: { borderTopColor: c.border },
     moreToggleText: { ...ty.bodySm, color: c.textSecondary },
-  };
+  });
 }
+
+

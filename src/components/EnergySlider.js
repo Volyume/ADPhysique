@@ -24,8 +24,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { colors, spacing, radius } from '../styles/theme';
+import { spacing, radius } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 function snap(n, min, max, step) {
   if (!Number.isFinite(n)) return min;
@@ -47,7 +48,7 @@ export default function EnergySlider({
   accessibilityLabel = 'Daily energy target',
 }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const widthRef = useRef(0);
   // Non-null only while a drag is in progress, so the thumb tracks the finger.
   const [dragValue, setDragValue] = useState(null);
@@ -118,36 +119,37 @@ export default function EnergySlider({
           style={styles.hit}
           onLayout={(e) => { widthRef.current = e.nativeEvent.layout.width; }}
         >
-          <View style={[styles.base, live.base]} />
-          <View style={[styles.fill, live.fill, { width: `${pct}%` }]} />
-          <View style={[styles.thumb, live.thumb, { left: `${pct}%` }]} />
+          <View style={styles.base} />
+          <View style={[styles.fill, { width: `${pct}%` }]} />
+          <View style={[styles.thumb, { left: `${pct}%` }]} />
         </View>
       </GestureDetector>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { alignSelf: 'stretch', paddingVertical: spacing.xs },
-  // 44pt tall so the whole row is a comfortable target at any text size.
-  hit: { height: 44, justifyContent: 'center' },
-  base: { height: 4, borderRadius: radius.hair, backgroundColor: colors.surface3 },
-  fill: {
-    position: 'absolute', left: 0, height: 4, borderRadius: radius.hair,
-    backgroundColor: colors.primaryFill,
-  },
-  thumb: {
-    position: 'absolute', width: 20, height: 20, marginLeft: -10,
-    borderRadius: radius.full, backgroundColor: colors.primaryFill,
-  },
-});
-
-// Frozen-plus-live pattern: layout above, every colour re-read from the live
-// theme here.
-function buildLiveStyles(t) {
-  return {
-    base: { backgroundColor: t.colors.surface3 },
-    fill: { backgroundColor: t.colors.primaryFill },
-    thumb: { backgroundColor: t.colors.primaryFill },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    wrap: { alignSelf: 'stretch', paddingVertical: spacing.xs },
+    // 44pt tall so the whole row is a comfortable target at any text size.
+    hit: { height: 44, justifyContent: 'center' },
+    base: { height: 4, borderRadius: radius.hair, backgroundColor: t.colors.surface3 },
+    fill: {
+      position: 'absolute',
+      left: 0,
+      height: 4,
+      borderRadius: radius.hair,
+      backgroundColor: t.colors.primaryFill,
+    },
+    thumb: {
+      position: 'absolute',
+      width: 20,
+      height: 20,
+      marginLeft: -10,
+      borderRadius: radius.full,
+      backgroundColor: t.colors.primaryFill,
+    },
+  });
 }
+
+

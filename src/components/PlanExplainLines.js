@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import Text from './Text';
 import Icon from './Icon';
-import { colors, spacing, type, circle, hitSlop } from '../styles/theme';
+import { colors, spacing, circle, hitSlop } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 /**
  * D219 lane B5 (design section 6): the lines that explain a plan, each with its
@@ -21,10 +22,8 @@ import useTheme from '../hooks/useTheme';
  *          source: { gradeLabel: string, line: string } }>} props.lines
  */
 export default function PlanExplainLines({ lines }) {
-  // Live theme (src/hooks/useTheme.js): the frozen `styles` below plus the live
-  // override from buildLiveStyles, the same pattern as the other components.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const [open, setOpen] = useState({});
 
   if (!Array.isArray(lines) || lines.length === 0) return null;
@@ -37,9 +36,9 @@ export default function PlanExplainLines({ lines }) {
         const isOpen = open[item.id] === true;
         return (
           <View key={item.id} style={styles.item}>
-            <View style={[styles.bullet, live.bullet]} />
+            <View style={styles.bullet} />
             <View style={styles.body}>
-              <Text style={[styles.text, live.text]}>{item.text}</Text>
+              <Text style={styles.text}>{item.text}</Text>
               <TouchableOpacity
                 onPress={() => toggle(item.id)}
                 hitSlop={hitSlop}
@@ -48,11 +47,11 @@ export default function PlanExplainLines({ lines }) {
                 accessibilityState={{ expanded: isOpen }}
                 style={styles.sourceButton}
               >
-                <Text style={[styles.sourceToggle, live.sourceToggle]}>{isOpen ? 'Hide source' : 'Source'}</Text>
+                <Text style={styles.sourceToggle}>{isOpen ? 'Hide source' : 'Source'}</Text>
                 <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} role="inline" color={colors.primary} />
               </TouchableOpacity>
               {isOpen ? (
-                <Text style={[styles.sourceText, live.sourceText]}>
+                <Text style={styles.sourceText}>
                   {`${item.source?.gradeLabel ?? 'Source'}. ${item.source?.line ?? ''}`}
                 </Text>
               ) : null}
@@ -64,24 +63,17 @@ export default function PlanExplainLines({ lines }) {
   );
 }
 
-const styles = StyleSheet.create({
-  list: { gap: spacing.md },
-  item: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
-  bullet: { width: 6, height: 6, borderRadius: circle(6), backgroundColor: colors.primary, marginTop: spacing.xs2 },
-  body: { flex: 1, gap: spacing.xs },
-  text: { ...type.bodySm, color: colors.textSecondary },
-  sourceButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  sourceToggle: { ...type.caption, color: colors.primary },
-  sourceText: { ...type.caption, color: colors.textMuted },
-});
-
-// Live override for the frozen `styles` block above (the same "frozen base +
-// live override" pattern as SectionLabel.js and the screens).
-function buildLiveStyles(t) {
-  return {
-    bullet: { backgroundColor: t.colors.primary },
+function buildStyles(t) {
+  return StyleSheet.create({
+    list: { gap: spacing.md },
+    item: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+    bullet: { width: 6, height: 6, borderRadius: circle(6), marginTop: spacing.xs2, backgroundColor: t.colors.primary },
+    body: { flex: 1, gap: spacing.xs },
     text: { ...t.type.bodySm, color: t.colors.textSecondary },
+    sourceButton: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     sourceToggle: { ...t.type.caption, color: t.colors.primary },
     sourceText: { ...t.type.caption, color: t.colors.textMuted },
-  };
+  });
 }
+
+

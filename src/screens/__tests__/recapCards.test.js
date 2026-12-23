@@ -260,10 +260,9 @@ describe('YearOfLiftsScreen — R2 (2026-07-11) design-cohesion census (chrome o
   // is the headline role), because the design-system sweep forbids a literal fontWeight and
   // an amber rank. The rank keeps tabular figures through its role; the hero value and the
   // per-row secondary keep theirs as written.
-  test('every pure numeric readout carries tabular figures (frozen + live twin)', () => {
+  test('every pure numeric readout carries tabular figures', () => {
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(/statValue: \{[\s\S]*?fontVariant: \['tabular-nums'\]/);
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(/listSecondary: \{[\s\S]*?fontVariant: \['tabular-nums'\]/);
-    expect(YEAR_OF_LIFTS_SOURCE).toMatch(/statValue: \{ color: t\.colors\.textPrimary, fontVariant: \['tabular-nums'\] \}/);
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(/listSecondary: \{ fontSize: t\.fontSize\.sm, color: t\.colors\.textSecondary, fontVariant: \['tabular-nums'\] \}/);
     // The rank is the tabular `value` role, in ink (amber is never text).
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(/<Type role="value" tone="muted" style=\{styles\.listRank\}>\{i \+ 1\}<\/Type>/);
@@ -274,7 +273,7 @@ describe('YearOfLiftsScreen — R2 (2026-07-11) design-cohesion census (chrome o
     // Theme gap held for the 96/44 hero pair (no display role at that size), each carried by
     // a reasoned sweep-allow. heroHeadline renders prose, so it has NO fontVariant line.
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(
-      /heroHeadline: \{[\s\S]*?fontWeight: fontWeight\.black,[\s\S]*?color: colors\.textPrimary,\n {2}\},/,
+      /heroHeadline: \{[\s\S]*?fontWeight: fontWeight\.black,[\s\S]*?color: t\.colors\.textPrimary,\n {4}\},/,
     );
     expect(YEAR_OF_LIFTS_SOURCE).toMatch(/<Type role="section" style=\{styles\.listHeadline\}>\{card\.headline\}<\/Type>/);
   });

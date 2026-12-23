@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fontSize, fontWeight, spacing, radius, type, circle, withAlpha, fontFamily, fontScaleCaps } from '../styles/theme';
+import { fontWeight, spacing, radius, circle, withAlpha, fontFamily, fontScaleCaps } from '../styles/theme';
 
 // The 96 px marquee figure is display size already: it keeps its drawn size whatever the phone's text size (L-002).
 const MARQUEE_FIXED_SCALE = 1;
@@ -52,6 +52,7 @@ import EmptyState from '../components/EmptyState';
 import { logError } from '../lib/errorLog';
 import { deriveSafetyState } from '../lib/safetyState';
 import { joinDot, int, kg, loadTotal, unitLabel } from '../lib/format';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // How long each story card holds before auto-advancing (Instagram-story feel).
 const STORY_MS = 5000;
@@ -485,25 +486,23 @@ const STORY_FRAME_SHARE = 0.55;
  * intro/outro = headline + subline only).
  */
 function StoryCard({ card, width }) {
-  // CP-10 batch G (2026-07-11): StoryCard is rendered as FlatList's
-  // renderItem (a sibling function-component scope, not prop-drilled
-  // `live`/`t` from YearOfLiftsScreen), so its own useTheme() call is
-  // cleaner than threading two extra props through every card. Same shared
-  // buildLiveStyles(t) as the parent screen.
+  // StoryCard is rendered as FlatList's renderItem (a sibling function-component
+  // scope, not prop-drilled `t` from YearOfLiftsScreen), so its own useTheme()
+  // call is cleaner than threading props through every card.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // Round 7 (V6-012): a story frame is a tall frame, not a strip: it is at least this share of the page high, its words at the foot.
   const frameFloor = Math.round(useWindowDimensions().height * STORY_FRAME_SHARE);
   const valueLen = String(card.value ?? '').length || 1;
   const valueSize = Math.max(48, Math.min(96, Math.floor((width - 2 * t.screenPadding - 2 * spacing.xl) / (valueLen * 0.74))));
   const valueFit = valueSize < 96 ? { fontSize: valueSize, lineHeight: valueSize + 4 } : null;
   return (
-    <View style={[styles.cardWrap, live.cardWrap, { width }]}>
+    <View style={[styles.cardWrap, { width }]}>
       <Card
         tone={card.tone || 'primary'}
         style={[styles.card, { minHeight: frameFloor }]}
       >
-        <View style={[styles.iconWrap, live.iconWrap]}>
+        <View style={styles.iconWrap}>
           <Icon name={card.icon} role="feature" color={t.colors.textPrimary} />
         </View>
 
@@ -512,32 +511,32 @@ function StoryCard({ card, width }) {
             {/* Large text (L-002): the 96 px marquee figure is already display size, so it does not follow the phone's text scale; it also shrinks to fit. */}
             {/* Round 2 (L-002): the figure is also sized to the card from its length (about 0.74 em a character at this weight), so a
                 "-100%" or "12,450" fits the card in the first paint too, not only after the platform's own shrink. */}
-            <Text style={[styles.statValue, live.statValue, valueFit]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.4} maxFontSizeMultiplier={MARQUEE_FIXED_SCALE}>
+            <Text style={[styles.statValue, valueFit]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.4} maxFontSizeMultiplier={MARQUEE_FIXED_SCALE}>
               {card.value}
             </Text>
-            <Text style={[styles.statUnit, live.statUnit]}>{card.unit}</Text>
-            <Text style={[styles.statCaption, live.statCaption]}>{card.caption}</Text>
+            <Text style={styles.statUnit}>{card.unit}</Text>
+            <Text style={styles.statCaption}>{card.caption}</Text>
           </>
         )}
 
         {(card.type === 'intro' || card.type === 'outro') && (
           <>
             {/* Large text (L-001): a 44 px headline stops growing at 1.3x, so its longest word fits the card at 200% text. */}
-            <Text style={[styles.heroHeadline, live.heroHeadline]} maxFontSizeMultiplier={fontScaleCaps.chrome}>{holdHyphens(card.headline)}</Text>
-            <Text style={[styles.heroSubline, live.heroSubline]}>{card.subline}</Text>
+            <Text style={styles.heroHeadline} maxFontSizeMultiplier={fontScaleCaps.chrome}>{holdHyphens(card.headline)}</Text>
+            <Text style={styles.heroSubline}>{card.subline}</Text>
           </>
         )}
 
         {card.type === 'list' && (
           <View style={styles.listWrap}>
             <Type role="section" style={styles.listHeadline}>{card.headline}</Type>
-            <Text style={[styles.listSubline, live.listSubline]}>{card.subline}</Text>
+            <Text style={styles.listSubline}>{card.subline}</Text>
             <View style={styles.listRows}>
               {card.rows.map((row, i) => (
                 <View key={i} style={styles.listRow}>
                   <Type role="value" tone="muted" style={styles.listRank}>{i + 1}</Type>
-                  <Text style={[styles.listPrimary, live.listPrimary]} numberOfLines={1}>{row.primary}</Text>
-                  <Text style={[styles.listSecondary, live.listSecondary]}>{row.secondary}</Text>
+                  <Text style={styles.listPrimary} numberOfLines={1}>{row.primary}</Text>
+                  <Text style={styles.listSecondary}>{row.secondary}</Text>
                 </View>
               ))}
             </View>
@@ -567,7 +566,7 @@ export default function YearOfLiftsScreen({ navigation, route }) {
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js). Memoised
   // because this screen renders a FlatList (renderItem runs once per card).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const [data, setData] = useState(null);
   const [lifetime, setLifetime] = useState(null);
   const [neutral, setNeutral] = useState(false);
@@ -721,7 +720,7 @@ export default function YearOfLiftsScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'left', 'right', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
       {/* barStyle is intentionally static (not theme-derived): this screen
           is a fixed dark "story" surface regardless of the app's light/dark
           theme setting, so light-content icons are always correct here.
@@ -739,15 +738,14 @@ export default function YearOfLiftsScreen({ navigation, route }) {
 
       {/* Progress pips at the top, one per card. The current card's pip fills
           over its on-screen time (Instagram-story timer). */}
-      <View style={[styles.pipsRow, live.pipsRow]}>
+      <View style={styles.pipsRow}>
         {cards.map((_, i) => (
-          <View key={i} style={[styles.pip, live.pip]}>
-            {i < index ? <View style={[styles.pipFillFull, live.pipFillFull]} /> : null}
+          <View key={i} style={styles.pip}>
+            {i < index ? <View style={styles.pipFillFull} /> : null}
             {i === index ? (
               <Animated.View
                 style={[
                   styles.pipFill,
-                  live.pipFill,
                   { width: progressAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) },
                 ]}
               />
@@ -778,7 +776,7 @@ export default function YearOfLiftsScreen({ navigation, route }) {
 
       {loading && (
         <View style={styles.loadingWrap}>
-          <Text style={[styles.loadingText, live.loadingText]}>{variant === 'month' ? 'Building your recap...' : variant === 'week' ? 'Building your week...' : variant === 'block' ? 'Building your block story...' : 'Building your year...'}</Text>
+          <Text style={styles.loadingText}>{variant === 'month' ? 'Building your recap...' : variant === 'week' ? 'Building your week...' : variant === 'block' ? 'Building your block story...' : 'Building your year...'}</Text>
         </View>
       )}
 
@@ -847,13 +845,13 @@ export default function YearOfLiftsScreen({ navigation, route }) {
                 visual acknowledgment a tap gets; the selection tick fires on
                 the TAP handlers only, never on the auto-advance timer. */}
             <Pressable
-              style={({ pressed }) => [styles.tapLeft, pressed && [styles.tapPressed, live.tapPressed]]}
+              style={({ pressed }) => [styles.tapLeft, pressed && styles.tapPressed]}
               onPress={() => { haptics.selection(); rewind(); }}
               accessibilityRole="button"
               accessibilityLabel="Previous slide"
             />
             <Pressable
-              style={({ pressed }) => [styles.tapRight, pressed && [styles.tapPressed, live.tapPressed]]}
+              style={({ pressed }) => [styles.tapRight, pressed && styles.tapPressed]}
               onPress={() => { haptics.selection(); advance(); }}
               accessibilityRole="button"
               accessibilityLabel="Next slide"
@@ -865,188 +863,131 @@ export default function YearOfLiftsScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
 
-  pipsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-  },
-  brandRow: { alignItems: 'center', paddingTop: spacing.xs },
-  pip: {
-    flex: 1, height: 3, borderRadius: radius.hair,
-    backgroundColor: colors.border,
-    overflow: 'hidden',
-  },
-  pipFill: { height: '100%', borderRadius: radius.hair, backgroundColor: colors.primary },
-  pipFillFull: { height: '100%', width: '100%', borderRadius: radius.hair, backgroundColor: colors.textSecondary },
-  // The share and close controls on the pips row: 24 dp drawn, 48 dp to touch (Press).
-  pipAction: {
-    marginLeft: spacing.sm,
-    width: 24, height: 24,
-    alignItems: 'center', justifyContent: 'center',
-  },
+    pipsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.md,
+      paddingHorizontal: t.screenPadding,
+    },
+    brandRow: { alignItems: 'center', paddingTop: spacing.xs },
+    pip: { flex: 1, height: 3, borderRadius: radius.hair, overflow: 'hidden', backgroundColor: t.colors.border },
+    pipFill: { height: '100%', borderRadius: radius.hair, backgroundColor: t.colors.primary },
+    pipFillFull: { height: '100%', width: '100%', borderRadius: radius.hair, backgroundColor: t.colors.textSecondary },
+    // The share and close controls on the pips row: 24 dp drawn, 48 dp to touch (Press).
+    pipAction: {
+      marginLeft: spacing.sm,
+      width: 24, height: 24,
+      alignItems: 'center', justifyContent: 'center',
+    },
 
-  loadingWrap: {
-    flex: 1, alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: spacing.xl, gap: spacing.md,
-  },
-  loadingText: { fontSize: fontSize.sm, color: colors.textMuted },
-
-  // The story list takes the whole height under the pips, so each card fills
-  // the screen rather than stopping where its content ends (audit #61).
-  storyList: { flex: 1 },
-  // Cards
-  cardWrap: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.lg,
-  },
-  // Round 7 (V6-012, 2026-12-20): a story frame fills the page under the pips and is COMPOSED, not left half empty: the glyph sits at the
-  // top and the words (title, figure, date) are anchored to the foot of the frame, the way a story slide reads. A long list card
-  // simply fills it.
-  card: {
-    flexGrow: 1,
-    // Round 8 (V8-002, 2026-12-20): the glyph, the words and the date are one group, vertically centred in the frame, so there is no
-    // large empty area above the title (they were pinned to opposite ends of the frame, the title at the foot).
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-  },
-  iconWrap: {
-    width: 64, height: 64,
-    borderRadius: circle(64),
-    backgroundColor: colors.borderSubtle,
-    alignItems: 'center', justifyContent: 'center',
-    alignSelf: 'flex-start',
-    // Round 8 (V8-002): the glyph sits with the words under it (the card's gap), not at the far top of the frame.
-  },
-
-  // Stat layout
-  statValue: {
-    // Theme gap: no display-size + black type role exists; the raw hero pair
-    // stays (96px + black weight preserved). R2 (2026-07-11): the hero value is
-    // a data readout (sessions/tonnage/sets), so it gains tabular figures.
-    // sweep-allow non-role-type: the story's marquee figure; no 96 px display role exists in the type roles
-    // eslint-disable-next-line no-restricted-syntax -- Year-of-Lifts hero number, 96px by design
-    fontSize: 96, fontWeight: fontWeight.black,
-    lineHeight: 100,
-    fontFamily: fontFamily.heavy,
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  statUnit: {
-    ...type.h3,
-    color: colors.textPrimary,
-  },
-  statCaption: {
-    ...type.body,
-    color: colors.textSecondary,
-    marginTop: spacing.sm,
-  },
-
-  // Intro / outro hero
-  heroHeadline: {
-    // Theme gap: no 44px + black type role exists; the raw hero pair stays
-    // (weight preserved). R2 (2026-07-11): intro/outro headlines render prose
-    // ("Your year of lifts", block names), not a pure readout, so no tabular.
-    // sweep-allow non-role-type: the story's headline; no 44 px display role exists in the type roles
-    // eslint-disable-next-line no-restricted-syntax -- Year-of-Lifts secondary hero number
-    fontSize: 44, fontWeight: fontWeight.black,
-    lineHeight: 48,
-    fontFamily: fontFamily.heavy,
-    color: colors.textPrimary,
-  },
-  heroSubline: {
-    ...type.body,
-    color: colors.textSecondary,
-  },
-
-  // List layout
-  listWrap: { gap: spacing.md },
-  // The list headline ("Your top lifts") is the `section` type role (Type).
-  listHeadline: {},
-  listSubline: {
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
-  },
-  listRows: { gap: spacing.md },
-  listRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  // The rank (1-5) is a readout: the `value` type role (tabular), ink not amber (amber is never text).
-  listRank: {
-    width: 24,
-    textAlign: 'center',
-  },
-  listPrimary: {
-    ...type.bodyStrong,
-    flex: 1,
-    color: colors.textPrimary,
-  },
-  listSecondary: {
-    // R2 (2026-07-11): the secondary readout is a data numeral ("12 sets",
-    // "100.0kg"), so it gains tabular figures so the column doesn't jitter.
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-    fontVariant: ['tabular-nums'],
-  },
-
-  // Tap-zone band, narrow strip just under the pips, so the bulk of
-  // the card area is left clean for FlatList swipe gestures. Without
-  // this layout the previous full-screen overlay swallowed every
-  // horizontal drag on Android.
-  tapZones: {
-    position: 'absolute',
-    top: 50,
-    height: 56,
-    left: 0, right: 0,
-    flexDirection: 'row',
-  },
-  tapLeft: { flex: 1 },
-  tapRight: { flex: 2 },
-  // A faint light wash while pressed: enough to acknowledge the tap on an
-  // otherwise invisible zone without competing with the card artwork.
-  tapPressed: { backgroundColor: withAlpha(colors.textPrimary, 0.08), borderRadius: radius.md },
-});
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, shared
-// by this screen's two function-component scopes (YearOfLiftsScreen and
-// StoryCard) so they can never drift out of step with each other or the
-// frozen block. Pure layout keys (flex/gap/padding/width/position, no
-// colour/fontSize/type token) are correctly omitted -- there is nothing to
-// unfreeze for them.
-function buildLiveStyles(t) {
-  return {
-    pipsRow: { paddingHorizontal: t.screenPadding },
-    cardWrap: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    pip: { backgroundColor: t.colors.border },
-    pipFill: { backgroundColor: t.colors.primary },
-    pipFillFull: { backgroundColor: t.colors.textSecondary },
+    loadingWrap: {
+      flex: 1, alignItems: 'center', justifyContent: 'center',
+      paddingHorizontal: spacing.xl, gap: spacing.md,
+    },
     loadingText: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    iconWrap: { backgroundColor: t.colors.borderSubtle },
-    // statValue/heroHeadline keep their raw display-size literals in the
-    // frozen block (intentional hero sizes, theme-invariant) -- only the
-    // ink is mirrored here.
-    statValue: { color: t.colors.textPrimary, fontVariant: ['tabular-nums'] },
+
+    // The story list takes the whole height under the pips, so each card fills
+    // the screen rather than stopping where its content ends (audit #61).
+    storyList: { flex: 1 },
+    // Cards
+    cardWrap: { paddingBottom: spacing.lg, paddingHorizontal: t.screenPadding },
+    // Round 7 (V6-012, 2026-12-20): a story frame fills the page under the pips and is COMPOSED, not left half empty: the glyph sits at the
+    // top and the words (title, figure, date) are anchored to the foot of the frame, the way a story slide reads. A long list card
+    // simply fills it.
+    card: {
+      flexGrow: 1,
+      // Round 8 (V8-002, 2026-12-20): the glyph, the words and the date are one group, vertically centred in the frame, so there is no
+      // large empty area above the title (they were pinned to opposite ends of the frame, the title at the foot).
+      justifyContent: 'center',
+      paddingHorizontal: spacing.xl,
+      paddingTop: spacing.xl,
+      paddingBottom: spacing.xxl,
+      gap: spacing.lg,
+    },
+    iconWrap: {
+      width: 64,
+      height: 64,
+      borderRadius: circle(64),
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'flex-start',
+      backgroundColor: t.colors.borderSubtle,
+    },
+
+    // Stat layout
+    statValue: {
+      // Theme gap: no display-size + black type role exists; the raw hero pair
+      // stays (96px + black weight preserved). R2 (2026-07-11): the hero value is
+      // a data readout (sessions/tonnage/sets), so it gains tabular figures.
+      // sweep-allow non-role-type: the story's marquee figure; no 96 px display role exists in the type roles
+      // eslint-disable-next-line no-restricted-syntax -- Year-of-Lifts hero number, 96px by design
+      fontSize: 96,
+      fontWeight: fontWeight.black,
+      lineHeight: 100,
+      fontFamily: fontFamily.heavy,
+      color: t.colors.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
     statUnit: { ...t.type.h3, color: t.colors.textPrimary },
-    statCaption: { ...t.type.body, color: t.colors.textSecondary },
-    heroHeadline: { color: t.colors.textPrimary },
+    statCaption: { marginTop: spacing.sm, ...t.type.body, color: t.colors.textSecondary },
+
+    // Intro / outro hero
+    heroHeadline: {
+      // Theme gap: no 44px + black type role exists; the raw hero pair stays
+      // (weight preserved). R2 (2026-07-11): intro/outro headlines render prose
+      // ("Your year of lifts", block names), not a pure readout, so no tabular.
+      // sweep-allow non-role-type: the story's headline; no 44 px display role exists in the type roles
+      // eslint-disable-next-line no-restricted-syntax -- Year-of-Lifts secondary hero number
+      fontSize: 44,
+      fontWeight: fontWeight.black,
+      lineHeight: 48,
+      fontFamily: fontFamily.heavy,
+      color: t.colors.textPrimary,
+    },
     heroSubline: { ...t.type.body, color: t.colors.textSecondary },
-    listSubline: { fontSize: t.fontSize.sm, color: t.colors.textSecondary },
-    listPrimary: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+
+    // List layout
+    listWrap: { gap: spacing.md },
+    // The list headline ("Your top lifts") is the `section` type role (Type).
+    listHeadline: {},
+    listSubline: { marginBottom: spacing.sm, fontSize: t.fontSize.sm, color: t.colors.textSecondary },
+    listRows: { gap: spacing.md },
+    listRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    // The rank (1-5) is a readout: the `value` type role (tabular), ink not amber (amber is never text).
+    listRank: {
+      width: 24,
+      textAlign: 'center',
+    },
+    listPrimary: { flex: 1, ...t.type.bodyStrong, color: t.colors.textPrimary },
     listSecondary: { fontSize: t.fontSize.sm, color: t.colors.textSecondary, fontVariant: ['tabular-nums'] },
-    tapPressed: { backgroundColor: withAlpha(t.colors.textPrimary, 0.08) },
-  };
+
+    // Tap-zone band, narrow strip just under the pips, so the bulk of
+    // the card area is left clean for FlatList swipe gestures. Without
+    // this layout the previous full-screen overlay swallowed every
+    // horizontal drag on Android.
+    tapZones: {
+      position: 'absolute',
+      top: 50,
+      height: 56,
+      left: 0, right: 0,
+      flexDirection: 'row',
+    },
+    tapLeft: { flex: 1 },
+    tapRight: { flex: 2 },
+    // A faint light wash while pressed: enough to acknowledge the tap on an
+    // otherwise invisible zone without competing with the card artwork.
+    tapPressed: { borderRadius: radius.md, backgroundColor: withAlpha(t.colors.textPrimary, 0.08) },
+  });
 }
+
+

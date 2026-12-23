@@ -29,8 +29,9 @@ import TextField from '../TextField';
 import Button from '../Button';
 import { defaultMealSlotLabel, getMealLabelOverrides, setMealLabel } from '../../lib/food/mealSlots';
 import { logError } from '../../lib/errorLog';
-import { colors, spacing, type } from '../../styles/theme';
+import { spacing } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 // NutritionTargetsScreen's bounds for the same pref (its chip row offers 3..8).
 export const MEALS_PER_DAY_MIN = 3;
@@ -41,7 +42,7 @@ export default function MealsSheet({
   visible, onClose, mealsPerDay, onChangeMealsPerDay, slots = [], onLabelsChanged,
 }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const [drafts, setDrafts] = useState({});
   const wasVisibleRef = useRef(false);
   const keysSig = slots.map((s) => s.key).join('|');
@@ -103,7 +104,7 @@ export default function MealsSheet({
     >
       <SectionLabel heading style={styles.title}>Meals</SectionLabel>
       <View style={styles.countRow}>
-        <Text style={[styles.countLabel, live.countLabel]}>Diary meals per day</Text>
+        <Text style={styles.countLabel}>Diary meals per day</Text>
         <Stepper
           value={value}
           onChange={changeMealsPerDay}
@@ -144,20 +145,17 @@ export default function MealsSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  title: {
-    paddingHorizontal: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.xs,
-  },
-  countRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.sm,
-  },
-  countLabel: { ...type.bodyStrong, color: colors.textPrimary, flexShrink: 1 },
-});
-
-// The tree's frozen-plus-live pattern: colour- and type-bearing keys only.
-function buildLiveStyles(t) {
-  return {
-    countLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      paddingHorizontal: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.xs,
+    },
+    countRow: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.sm,
+    },
+    countLabel: { flexShrink: 1, ...t.type.bodyStrong, color: t.colors.textPrimary },
+  });
 }
+
+

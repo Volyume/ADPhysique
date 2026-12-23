@@ -1,10 +1,11 @@
 import { View, TouchableOpacity, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import Text from '../Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, spacing, radius, fontSize, fontWeight, fontFamily, redesignTokens, fontScaleCaps } from '../../styles/theme';
+import { spacing, radius, fontWeight, fontFamily, redesignTokens, fontScaleCaps } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import { isGoogleIosConfigured } from '../../lib/supabase';
 import { designRole } from '../../styles/designRole';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 // expo-apple-authentication is iOS-only; require it lazily and only on iOS so
 // Android never loads the native module. Falls back to null where absent so the
@@ -40,7 +41,7 @@ if (Platform.OS === 'ios') {
 export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel = null, style }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // Google on iPhone needs the iOS client id; hide the button until it is set.
   const showGoogle = Platform.OS !== 'ios' || isGoogleIosConfigured();
   const AppleButton = AppleAuthentication?.AppleAuthenticationButton;
@@ -80,7 +81,7 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
           </View>
         ) : (
           <TouchableOpacity
-            style={[styles.btnApple, live.btnApple, { backgroundColor: appleFill }, disabled && styles.btnDisabled]}
+            style={[styles.btnApple, { backgroundColor: appleFill }, disabled && styles.btnDisabled]}
             onPress={onApple}
             disabled={disabled}
             accessibilityRole="button"
@@ -98,7 +99,7 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
           docs/release/SIGN-IN-SETUP.md. */}
       {showGoogle ? (
       <TouchableOpacity
-        style={[styles.btn, live.btn, disabled && styles.btnDisabled]}
+        style={[styles.btn, disabled && styles.btnDisabled]}
         onPress={onGoogle}
         disabled={disabled}
         accessibilityRole="button"
@@ -110,9 +111,9 @@ export default function OAuthButtons({ onApple, onGoogle, disabled, dividerLabel
       ) : null}
       {dividerLabel ? (
         <View style={styles.divider}>
-          <View style={[styles.dividerLine, live.dividerLine]} />
-          <Text style={[styles.dividerText, live.dividerText]}>{dividerLabel}</Text>
-          <View style={[styles.dividerLine, live.dividerLine]} />
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>{dividerLabel}</Text>
+          <View style={styles.dividerLine} />
         </View>
       ) : null}
     </View>
@@ -127,41 +128,50 @@ const BUTTON_HEIGHT = 52;
  *  longest label, "Continue with Google", plus its mark fits one line in the 360 dp sheet. */
 export const ACCOUNT_LABEL_CAP = 1.4;
 
-const styles = StyleSheet.create({
-  block: { gap: spacing.sm, marginBottom: spacing.lg },
-  btn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-    minHeight: BUTTON_HEIGHT, borderRadius: radius.lg, paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
-    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
-  },
-  btnLabel: { flexShrink: 1, textAlign: 'center' },
-  btnApple: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-    minHeight: BUTTON_HEIGHT, borderRadius: radius.md, backgroundColor: colors.appleBtnBg, paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
-  },
-  // The native AppleAuthenticationButton needs an explicit height; match the
-  // custom buttons' tap target so the Apple/Google buttons line up.
-  appleNativeWrap: { height: BUTTON_HEIGHT },
-  appleNativeBtn: { width: '100%', height: BUTTON_HEIGHT },
-  btnDisabled: { opacity: 0.55 },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
-  dividerText: { color: colors.textMuted, fontSize: fontSize.xs, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. block/appleNativeWrap/appleNativeBtn/
-// btnDisabled/divider have no colour tokens. appleBtnBg/appleBtnText are
-// Apple-brand-locked in every palette (styling.md), still routed through
-// t.colors so the read stays live like every other token.
-function buildLiveStyles(t) {
-  return {
-    // The redesign draws them with the kit Button's corner too, so the three read as one stack.
-    btn: { borderColor: t.colors.border, backgroundColor: t.redesign ? t.colors.background : t.colors.surface, ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null) },
-    // Light (audit T-006): Google is the same white outline as the email button; the grey raised fill read as a third style.
-    btnApple: { backgroundColor: t.colors.appleBtnBg, ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null) },
-    dividerLine: { backgroundColor: t.colors.border },
-    dividerText: { color: t.colors.textMuted },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    block: { gap: spacing.sm, marginBottom: spacing.lg },
+    btn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      minHeight: BUTTON_HEIGHT,
+      borderRadius: radius.lg,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.md,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+      backgroundColor: t.redesign ? t.colors.background : t.colors.surface,
+      ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null),
+    },
+    btnLabel: { flexShrink: 1, textAlign: 'center' },
+    btnApple: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      minHeight: BUTTON_HEIGHT,
+      borderRadius: radius.md,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.md,
+      backgroundColor: t.colors.appleBtnBg,
+      ...(t.redesign ? { borderRadius: redesignTokens.round.button } : null),
+    },
+    // The native AppleAuthenticationButton needs an explicit height; match the
+    // custom buttons' tap target so the Apple/Google buttons line up.
+    appleNativeWrap: { height: BUTTON_HEIGHT },
+    appleNativeBtn: { width: '100%', height: BUTTON_HEIGHT },
+    btnDisabled: { opacity: 0.55 },
+    divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+    dividerLine: { flex: 1, height: 1, backgroundColor: t.colors.border },
+    dividerText: {
+      fontSize: t.fontSize.xs,
+      fontFamily: fontFamily.medium,
+      fontWeight: fontWeight.medium,
+      color: t.colors.textMuted,
+    },
+  });
 }
+
+

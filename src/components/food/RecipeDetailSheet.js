@@ -1,6 +1,6 @@
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import Text from '../Text';
-import { colors, fontSize, fontWeight, spacing, fontFamily } from '../../styles/theme';
+import { fontWeight, spacing, fontFamily } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
@@ -10,6 +10,7 @@ import { splitRecipeNotes } from '../../lib/food/recipeMethod';
 import { energyUnitLabel, joinDot, formatEnergy } from '../../lib/format';
 import { perServingTotals } from '../../lib/food/macros';
 import { plural, formatGrams } from '../../lib/displayFormat';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 /**
  * RecipeDetailSheet — Campaign 24 Wave B (docs/whole-app-coherence-
@@ -62,7 +63,7 @@ export default function RecipeDetailSheet({
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10) convention, matched.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const rows = Array.isArray(items) ? items : [];
   const totals = recipe?.totals;
   const servings = Number(recipe?.total_servings) || 1;
@@ -73,14 +74,14 @@ export default function RecipeDetailSheet({
     <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel={recipe ? `${recipe.name} details` : 'Recipe details'}>
       {recipe ? (
         <>
-          <Text style={[styles.title, live.title]} accessibilityRole="header">{recipe.name}</Text>
+          <Text style={styles.title} accessibilityRole="header">{recipe.name}</Text>
           {perServing ? (
-            <Text style={[styles.subtitle, live.subtitle]}>
+            <Text style={styles.subtitle}>
               {joinDot('Per serving', `${formatEnergy(perServing.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(perServing.protein)} protein`, `${formatGrams(perServing.carbs)} carbs`, `${formatGrams(perServing.fat)} fat`)}
             </Text>
           ) : null}
           {totals ? (
-            <Text style={[styles.subtitleWhole, live.subtitle]}>
+            <Text style={[styles.subtitleWhole, styles.subtitle]}>
               {joinDot(`Whole recipe (${servings} ${plural(servings, 'serving')})`, `${formatEnergy(totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${formatGrams(totals.protein)} protein`, `${formatGrams(totals.carbs)} carbs`, `${formatGrams(totals.fat)} fat`)}
             </Text>
           ) : null}
@@ -90,21 +91,21 @@ export default function RecipeDetailSheet({
               <ActivityIndicator size="small" color={t.colors.primary} />
             </View>
           ) : loadError ? (
-            <Text style={[styles.emptyNote, live.emptyNote]}>The ingredient list did not load. The totals above are still correct.</Text>
+            <Text style={styles.emptyNote}>The ingredient list did not load. The totals above are still correct.</Text>
           ) : rows.length ? (
             <View style={styles.section}>
               <SectionLabel heading>In this recipe</SectionLabel>
               {rows.map((it, i) => (
                 <View key={it.food_ref ? `${it.food_ref}-${i}` : i} style={styles.itemRow}>
-                  <Text style={[styles.itemName, live.itemName]}>{it.name ?? 'Food'}</Text>
-                  <Text style={[styles.itemMeta, live.itemMeta]}>
+                  <Text style={styles.itemName}>{it.name ?? 'Food'}</Text>
+                  <Text style={styles.itemMeta}>
                     {joinDot(`${formatGrams(Math.round(it.quantityG ?? 0))}`, `${formatEnergy(it.kcal ?? 0, energyUnit)} ${energyUnitLabel(energyUnit)}`)}
                   </Text>
                 </View>
               ))}
             </View>
           ) : (
-            <Text style={[styles.emptyNote, live.emptyNote]}>No ingredients in this recipe yet.</Text>
+            <Text style={styles.emptyNote}>No ingredients in this recipe yet.</Text>
           )}
 
           {steps.length ? (
@@ -123,32 +124,27 @@ export default function RecipeDetailSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  title: { fontSize: fontSize.lg, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  subtitle: { fontSize: fontSize.sm, color: colors.textMuted, marginTop: -spacing.xs },
-  subtitleWhole: { fontSize: fontSize.sm, color: colors.textMuted, marginTop: spacing.xxs },
-  loadingRow: { paddingVertical: spacing.md, alignItems: 'center' },
-  section: { gap: spacing.xs, paddingTop: spacing.sm },
-  itemRow: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  itemName: { flexGrow: 1, flexShrink: 1, flexBasis: '55%', fontSize: fontSize.md, color: colors.textPrimary },
-  itemMeta: { fontSize: fontSize.sm, color: colors.textMuted },
-  emptyNote: { fontSize: fontSize.sm, color: colors.textMuted, paddingTop: spacing.sm },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.sm },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// SavedMealDetailSheet.js's buildLiveStyles. section/itemRow/actions/
-// loadingRow have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
-    subtitle: { color: t.colors.textMuted },
-    itemName: { color: t.colors.textPrimary },
-    itemMeta: { color: t.colors.textMuted },
-    emptyNote: { color: t.colors.textMuted },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      fontSize: t.fontSize.lg,
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      color: t.colors.textPrimary,
+    },
+    subtitle: { fontSize: t.fontSize.sm, marginTop: -spacing.xs, color: t.colors.textMuted },
+    subtitleWhole: { fontSize: t.fontSize.sm, color: t.colors.textMuted, marginTop: spacing.xxs },
+    loadingRow: { paddingVertical: spacing.md, alignItems: 'center' },
+    section: { gap: spacing.xs, paddingTop: spacing.sm },
+    itemRow: {
+      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.md,
+      paddingVertical: spacing.xs,
+    },
+    itemName: { flexGrow: 1, flexShrink: 1, flexBasis: '55%', fontSize: t.fontSize.md, color: t.colors.textPrimary },
+    itemMeta: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
+    emptyNote: { fontSize: t.fontSize.sm, paddingTop: spacing.sm, color: t.colors.textMuted },
+    actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.sm },
+  });
 }
+
+

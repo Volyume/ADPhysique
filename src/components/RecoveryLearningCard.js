@@ -48,6 +48,7 @@ import {
   PERSONAL_FACTOR_MIN, PERSONAL_FACTOR_MAX, PERSONAL_MIN_PAIRS, PERSONAL_MIN_MUSCLE_PAIRS, REFERENCE_SETS, recoveryHours,
 } from '../lib/recovery/constants';
 import { personalDirection } from '../lib/recovery/personalRecovery';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 export const RECOVERY_SPEED_TITLE = 'Your recovery speed';
 export const RECOVERY_SPEED_FOOTER = 'It starts from your answer to ‘How’s your recovery?’ and only changes when your workouts show a clear difference. It’s an estimate, not a measurement.';
@@ -254,6 +255,7 @@ export function pointLabelPlacement(position, width = LABEL_WIDTH) {
 /** One marker label, positioned by a View so the text sits where the
  * marker is on every renderer. */
 function PointLabel({ text, position, edge, textStyle, width = LABEL_WIDTH }) {
+  const styles = useThemedStyles(buildStyles);
   const placement = pointLabelPlacement(position, width);
   return (
     <View style={[styles.pointLabel, { width }, edge, placement.style]}>
@@ -269,7 +271,8 @@ export function speedScaleSpokenLabel(copy) {
   return 'Recovery speed scale from faster to slower. You are at the first estimate.';
 }
 
-function SpeedScale({ copy, personal, live }) {
+function SpeedScale({ copy, personal }) {
+  const styles = useThemedStyles(buildStyles);
   // Round 2 (M-005): at large text the marker labels wrap to several lines, so the box round the track grows with the
   // text (room above for "You" and below for "First estimate"), and the track and markers stay on its centre line.
   const { fontScale } = useWindowDimensions();
@@ -294,23 +297,23 @@ function SpeedScale({ copy, personal, live }) {
       accessibilityLabel={speedScaleSpokenLabel(copy)}
     >
       <View style={styles.scaleRow}>
-        <Text style={live.scaleEnd}>Faster</Text>
+        <Text style={styles.scaleEnd}>Faster</Text>
         <View style={[styles.trackBox, sized]}>
           <PointLabel
             text={moved ? 'You' : 'You, at the first estimate'}
             position={yours}
             edge={aboveEdge}
-            textStyle={live.youLabel}
+            textStyle={styles.youLabel}
             width={moved ? LABEL_WIDTH : LABEL_WIDTH_WIDE}
           />
-          <View style={[styles.track, live.track, large && { height: Math.round(spacing.xs * Math.min(fontScale, 2)) }]}>
-            {moved ? <View style={[styles.span, live.span, { left: pct(from), width: pct(to - from) }]} /> : null}
+          <View style={[styles.track, large && { height: Math.round(spacing.xs * Math.min(fontScale, 2)) }]}>
+            {moved ? <View style={[styles.span, { left: pct(from), width: pct(to - from) }]} /> : null}
           </View>
-          <View style={[styles.tick, live.tick, { left: pct(start), top: boxH / 2 - TICK_ABOVE }]} />
-          <View style={[styles.youMarker, live.youMarker, { left: pct(yours), top: (boxH - YOU_H) / 2 }]} />
-          {moved ? <PointLabel text="First estimate" position={start} edge={belowEdge} textStyle={live.startLabel} /> : null}
+          <View style={[styles.tick, { left: pct(start), top: boxH / 2 - TICK_ABOVE }]} />
+          <View style={[styles.youMarker, { left: pct(yours), top: (boxH - YOU_H) / 2 }]} />
+          {moved ? <PointLabel text="First estimate" position={start} edge={belowEdge} textStyle={styles.startLabel} /> : null}
         </View>
-        <Text style={live.scaleEnd}>Slower</Text>
+        <Text style={styles.scaleEnd}>Slower</Text>
       </View>
     </View>
   );
@@ -320,7 +323,7 @@ function SpeedScale({ copy, personal, live }) {
 // opens in place inside the Recovery screen's "More about your recovery" panel.
 export default function RecoveryLearningCard({ personal = null, bare = false }) {
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // Round 5 (N-006): the progress bar grows with the text (6 dp at normal text, 12 at 2.0x), so it is not a hairline beside 2x words.
   const { fontScale: barScale } = useWindowDimensions();
   const barH = Math.round(spacing.xs2 * Math.min(Math.max(Number(barScale) || 1, 1), 2));
@@ -331,21 +334,21 @@ export default function RecoveryLearningCard({ personal = null, bare = false }) 
   const body = (
     <>
       <View style={styles.words}>
-        <Text style={live.headline}>{copy.headline}</Text>
-        <Text style={live.summary}>{copy.summary}</Text>
+        <Text style={styles.headline}>{copy.headline}</Text>
+        <Text style={styles.summary}>{copy.summary}</Text>
       </View>
-      <SpeedScale copy={copy} personal={personal} live={live} />
+      <SpeedScale copy={copy} personal={personal} />
       {copy.progress ? (
         <View style={styles.progress}>
-          <View style={[styles.progressTrack, live.track, barH > spacing.xs2 && { height: barH }]}>
-            <View style={[styles.progressFill, live.progressFill, { width: progressPct }]} />
+          <View style={[styles.progressTrack, styles.track, barH > spacing.xs2 && { height: barH }]}>
+            <View style={[styles.progressFill, { width: progressPct }]} />
           </View>
-          <Text style={live.meta}>
+          <Text style={styles.meta}>
             {`${copy.progress.done} of ${copy.progress.needed} matching workouts so far`}
           </Text>
         </View>
       ) : null}
-      {copy.evidence ? <Text style={live.meta}>{copy.evidence}</Text> : null}
+      {copy.evidence ? <Text style={styles.meta}>{copy.evidence}</Text> : null}
       {/* Audit #59: the kit's one tertiary text action (the face "Show details"
           uses on the same screen), not a one-off underlined link. */}
       <TextAction
@@ -359,9 +362,9 @@ export default function RecoveryLearningCard({ personal = null, bare = false }) 
       />
       {open ? (
         <View style={styles.method}>
-          <Text style={live.body}>{copy.body}</Text>
-          {copy.example ? <Text style={live.body}>{`For example, ${copy.example.sentence.charAt(0).toLowerCase()}${copy.example.sentence.slice(1)}`}</Text> : null}
-          <Text style={live.footer}>{RECOVERY_SPEED_FOOTER}</Text>
+          <Text style={styles.body}>{copy.body}</Text>
+          {copy.example ? <Text style={styles.body}>{`For example, ${copy.example.sentence.charAt(0).toLowerCase()}${copy.example.sentence.slice(1)}`}</Text> : null}
+          <Text style={styles.footer}>{RECOVERY_SPEED_FOOTER}</Text>
         </View>
       ) : null}
     </>
@@ -393,52 +396,60 @@ export default function RecoveryLearningCard({ personal = null, bare = false }) 
   );
 }
 
-// The frozen block holds layout, spacing and radius only; every colour and
-// type role is read live (buildLiveStyles below), the frozen-plus-live
-// pattern the tree carries, so a theme change re-reads every token.
-const styles = StyleSheet.create({
-  section: { gap: redesignTokens.space.headingGap },
-  sub: { marginTop: spacing.xxs },
-  card: { gap: spacing.md },
-  scale: { paddingVertical: spacing.xs },
-  scaleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  trackBox: { flex: 1, height: TRACK_BOX_H, justifyContent: 'center' },
-  track: { height: spacing.xs, borderRadius: radius.full, overflow: 'hidden' },
-  span: { position: 'absolute', top: 0, bottom: 0 },
-  tick: {
-    position: 'absolute', width: TICK_W, height: TICK_H, marginLeft: -TICK_W / 2,
-    top: TRACK_BOX_H / 2 - TICK_ABOVE, borderRadius: radius.hair,
-  },
-  youMarker: {
-    position: 'absolute', width: YOU_W, height: YOU_H, marginLeft: -YOU_W / 2,
-    top: (TRACK_BOX_H - YOU_H) / 2, borderRadius: radius.hair,
-  },
-  pointLabel: { position: 'absolute', width: LABEL_WIDTH },
-  aboveTrack: { top: 0 },
-  belowTrack: { bottom: 0 },
-  words: { gap: spacing.xs },
-  progress: { gap: spacing.xs },
-  progressTrack: { height: spacing.xs2, borderRadius: radius.full, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: radius.full },
-  howToggle: { minHeight: spacing.xxxl, alignSelf: 'flex-start' },
-  method: { gap: spacing.sm },
-});
+// The sheet holds layout, spacing and radius; every colour and type role is
+// read from the live theme, so a theme change re-reads every token.
+function buildStyles(t) {
+  return StyleSheet.create({
+    section: { gap: redesignTokens.space.headingGap },
+    sub: { marginTop: spacing.xxs },
+    card: { gap: spacing.md },
+    scale: { paddingVertical: spacing.xs },
+    scaleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    trackBox: { flex: 1, height: TRACK_BOX_H, justifyContent: 'center' },
+    track: {
+      height: spacing.xs,
+      borderRadius: radius.full,
+      overflow: 'hidden',
+      backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2,
+    },
+    span: { position: 'absolute', top: 0, bottom: 0, backgroundColor: t.colors.border },
+    tick: {
+      position: 'absolute',
+      width: TICK_W,
+      height: TICK_H,
+      marginLeft: -TICK_W / 2,
+      top: TRACK_BOX_H / 2 - TICK_ABOVE,
+      borderRadius: radius.hair,
+      backgroundColor: t.colors.textMuted,
+    },
+    youMarker: {
+      position: 'absolute',
+      width: YOU_W,
+      height: YOU_H,
+      marginLeft: -YOU_W / 2,
+      top: (TRACK_BOX_H - YOU_H) / 2,
+      borderRadius: radius.hair,
+      backgroundColor: t.colors.textPrimary,
+    },
+    pointLabel: { position: 'absolute', width: LABEL_WIDTH },
+    aboveTrack: { top: 0 },
+    belowTrack: { bottom: 0 },
+    words: { gap: spacing.xs },
+    progress: { gap: spacing.xs },
+    progressTrack: { height: spacing.xs2, borderRadius: radius.full, overflow: 'hidden' },
+    progressFill: { height: '100%', borderRadius: radius.full, backgroundColor: t.colors.textSecondary },
+    howToggle: { minHeight: spacing.xxxl, alignSelf: 'flex-start' },
+    method: { gap: spacing.sm },
 
-function buildLiveStyles(t) {
-  return {
     scaleEnd: { ...t.type.captionTight, color: t.colors.textMuted },
-    // Round 3 (Y-003): the light track is the 1.6:1 meter grey; dark keeps surface2.
-    track: { backgroundColor: redesignTokens.color.meterTrack ?? t.colors.surface2 },
-    span: { backgroundColor: t.colors.border },
-    tick: { backgroundColor: t.colors.textMuted },
-    youMarker: { backgroundColor: t.colors.textPrimary },
     youLabel: { ...t.type.captionStrong, color: t.colors.textPrimary },
     startLabel: { ...t.type.captionTight, color: t.colors.textMuted },
     headline: { ...t.type.title, color: t.colors.textPrimary },
     summary: { ...t.type.bodySm, color: t.colors.textSecondary },
-    progressFill: { backgroundColor: t.colors.textSecondary },
     meta: { ...t.type.bodySm, color: t.colors.textMuted },
     body: { ...t.type.bodySm, color: t.colors.textSecondary },
     footer: { ...t.type.bodySm, color: t.colors.textMuted },
-  };
+  });
 }
+
+

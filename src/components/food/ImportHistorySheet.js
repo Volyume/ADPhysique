@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
-import { fontSize, fontWeight, spacing, fontFamily } from '../../styles/theme';
+import { fontWeight, spacing, fontFamily } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
@@ -9,6 +9,7 @@ import { useToast } from '../Toast';
 import { logError } from '../../lib/errorLog';
 import { summariseImport, summariseResult, problemLines } from '../../lib/food/importHistory';
 import { writePlan } from '../../lib/food/importHistoryFlow';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 /**
  * Import food history (D230 R21): one sheet, four moments.
@@ -26,7 +27,7 @@ import { writePlan } from '../../lib/food/importHistoryFlow';
  */
 export default function ImportHistorySheet({ visible, userId, plan, onClose }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const [phase, setPhase] = useState('review');
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState(null);
@@ -89,16 +90,16 @@ export default function ImportHistorySheet({ visible, userId, plan, onClose }) {
 
   return (
     <BottomSheet visible={visible} onClose={close} scroll accessibilityLabel="Import food history">
-      <Text style={[styles.title, live.title]} accessibilityRole="header">Import food history</Text>
+      <Text style={styles.title} accessibilityRole="header">Import food history</Text>
       {phase === 'failed' ? (
-        <Text style={[styles.line, live.line]} accessibilityRole="alert" testID="import-history-problem">{problem}</Text>
+        <Text style={styles.line} accessibilityRole="alert" testID="import-history-problem">{problem}</Text>
       ) : (
         <View style={styles.lines} testID="import-history-lines">
           {lines.map((line) => (
-            <Text key={line} style={[styles.line, live.line]}>{line}</Text>
+            <Text key={line} style={styles.line}>{line}</Text>
           ))}
           {writing ? (
-            <Text style={[styles.line, live.muted]} accessibilityLiveRegion="polite" testID="import-history-progress">
+            <Text style={[styles.line, styles.muted]} accessibilityLiveRegion="polite" testID="import-history-progress">
               {`Adding your history: ${progress} of ${plan.addedRows} so far.`}
             </Text>
           ) : null}
@@ -117,7 +118,7 @@ export default function ImportHistorySheet({ visible, userId, plan, onClose }) {
             testID="import-history-reasons-toggle"
           />
           {showReasons ? reasons.map((line) => (
-            <Text key={line} style={[styles.reason, live.muted]}>{line}</Text>
+            <Text key={line} style={[styles.reason, styles.muted]}>{line}</Text>
           )) : null}
         </View>
       ) : null}
@@ -146,20 +147,23 @@ export default function ImportHistorySheet({ visible, userId, plan, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
-  title: { fontSize: fontSize.lg, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  lines: { gap: spacing.xs, marginTop: spacing.sm },
-  line: { fontSize: fontSize.md },
-  reasons: { gap: spacing.xs, marginTop: spacing.sm, alignItems: 'flex-start' },
-  reason: { fontSize: fontSize.sm },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
-  actionButton: { flex: 1 },
-});
+function buildStyles(t) {
+  return StyleSheet.create({
+    title: {
+      fontSize: t.fontSize.lg,
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textPrimary,
+    },
+    lines: { gap: spacing.xs, marginTop: spacing.sm },
+    line: { fontSize: t.fontSize.md, color: t.colors.textPrimary },
+    reasons: { gap: spacing.xs, marginTop: spacing.sm, alignItems: 'flex-start' },
+    reason: { fontSize: t.fontSize.sm },
+    actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
+    actionButton: { flex: 1 },
 
-function buildLiveStyles(t) {
-  return {
-    title: { color: t.colors.textPrimary },
-    line: { color: t.colors.textPrimary },
     muted: { color: t.colors.textMuted },
-  };
+  });
 }
+
+

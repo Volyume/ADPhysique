@@ -11,16 +11,14 @@
  * `primaryBg`, so a list of five doors no longer carries five accents and
  * the one amber on a screen stays its one action. The spoken label carries
  * the `sub` line too, so a gate such as "N sessions to go" is read aloud.
- * The frozen `styles` block carries
- * layout and tokens at rest; `buildLiveStyles` mirrors only its colour- and
- * type-bearing keys so the row follows a theme change with no restart (the
- * tree's frozen-plus-live pattern).
+ * The one `buildStyles(t)` sheet reads the live theme, so the row follows a
+ * theme change with no restart.
  */
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Icon from './Icon';
-import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { spacing, radius, redesignTokens } from '../styles/theme';
 import { holdHyphens } from '../lib/displayFormat';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
@@ -31,11 +29,10 @@ import TextBesideAction from './TextBesideAction';
 import Button from './Button';
 import { SectionLinkFace } from './SectionHeader';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
-// CP-10 batch G (2026-07-11): sibling function-component scope (not
-// prop-drilled `live`/`t` from YouScreen, matching NutritionTargetsScreen's
-// MacroCard/WhySection precedent from batch E), own useTheme() call and the
-// shared buildLiveStyles(t) (same `styles` block this component reads).
+// Sibling function-component scope (not prop-drilled `t` from YouScreen), own
+// useTheme() call and the same `buildStyles(t)` sheet this component reads.
 // FOUNDER DECISION (fully free, no tier split): the `pro` flag (ProBadge +
 // "Part of Pro" accessibility suffix) is retired -- no row on this screen
 // gates on tier any more.
@@ -71,7 +68,7 @@ export function NavRow({
   inert = false,
 }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const stacked = useStackAtLargeText();
   const grouped = useContext(NavGroupContext);
   const inPanel = inPanelProp || grouped;
@@ -170,18 +167,18 @@ export function NavRow({
   }
   return (
     <PressableCard
-      style={[styles.navRow, live.navRow]}
+      style={styles.navRow}
       onPress={handlePress}
       accessibilityLabel={sub ? `${label}. ${sub}` : label}
     >
-      <View style={[styles.navRowIcon, live.navRowIcon]}>
+      <View style={styles.navRowIcon}>
         <Icon name={icon} role="row" color={t.colors.textSecondary} />
       </View>
       <View style={styles.navRowText}>
         <View style={styles.navRowLabelRow}>
-          <Text style={[styles.navRowLabel, live.navRowLabel]}>{label}</Text>
+          <Text style={styles.navRowLabel}>{label}</Text>
         </View>
-        {sub ? <Text style={[styles.navRowSub, live.navRowSub]}>{sub}</Text> : null}
+        {sub ? <Text style={styles.navRowSub}>{sub}</Text> : null}
       </View>
       {mark}
       <Icon name="chevron" role="inline" color={t.colors.textMuted} />
@@ -201,6 +198,7 @@ export function NavRow({
  * up by its own width, so the panel clips the one above the first row.
  */
 export function NavGroup({ children, style }) {
+  const styles = useThemedStyles(buildStyles);
   const t = useTheme();
   if (t.redesign) {
     return (
@@ -217,68 +215,59 @@ export function NavGroup({ children, style }) {
   );
 }
 
-const styles = StyleSheet.create({
-  navGroup: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSubtle,
-    overflow: 'hidden',
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  navRowIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navRowText: { flex: 1, minWidth: 0 },
-  // Redesign: one panel for the run of rows, as a Settings section.
-  designGroup: { overflow: 'hidden', borderRadius: redesignTokens.round.panel, paddingHorizontal: redesignTokens.space.lg },
-  designRowGrouped: { marginTop: -StyleSheet.hairlineWidth },
-  designRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: redesignTokens.space.md - 1,
-    minHeight: 52,
-    paddingVertical: redesignTokens.space.row,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  designRowFirst: { borderTopWidth: 0 },
-  // The row of a body and its own action: the container is TextBesideAction's (row at rest, column at large text),
-  // so it carries only the row's rule and height.
-  designRowAction: { minHeight: 52, paddingVertical: redesignTokens.space.row, borderTopWidth: StyleSheet.hairlineWidth },
-  designBody: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md - 1 },
-  designAction: { justifyContent: 'center', alignItems: 'flex-end', paddingLeft: redesignTokens.space.sm },
-  // Design pass round 2 (2026-12-19): the link's words and chevron sit on one line, the chevron on the row's end and
-  // centred on it (the Press is a column by default, so the chevron fell under "Options").
-  designActionLink: { flexDirection: 'row', alignItems: 'center', columnGap: redesignTokens.space.xs },
-  // Under the body the action starts at the body's left edge.
-  designActionStacked: { alignItems: 'flex-start', paddingLeft: 0 },
-  designDetail: { marginTop: 2 },
-  navRowLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  navRowLabel: { ...type.bodyStrong, color: colors.textPrimary },
-  navRowSub: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.xxs },
-});
-
-// The frozen `styles` block above stays byte-identical to the one YouScreen
-// carried. This mirrors ONLY the colour/type-bearing sub-properties at
-// identical rest values, so the rows carry no static island under a live
-// theme toggle.
-function buildLiveStyles(t) {
-  return {
-    navRow: { borderBottomColor: t.colors.borderSubtle },
-    navRowIcon: { backgroundColor: t.colors.surface2 },
+function buildStyles(t) {
+  return StyleSheet.create({
+    navGroup: {
+      backgroundColor: t.colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.colors.borderSubtle,
+      overflow: 'hidden',
+    },
+    navRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      padding: spacing.lg,
+      borderBottomWidth: 1,
+      borderBottomColor: t.colors.borderSubtle,
+    },
+    navRowIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.surface2,
+    },
+    navRowText: { flex: 1, minWidth: 0 },
+    // Redesign: one panel for the run of rows, as a Settings section.
+    designGroup: { overflow: 'hidden', borderRadius: redesignTokens.round.panel, paddingHorizontal: redesignTokens.space.lg },
+    designRowGrouped: { marginTop: -StyleSheet.hairlineWidth },
+    designRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: redesignTokens.space.md - 1,
+      minHeight: 52,
+      paddingVertical: redesignTokens.space.row,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    designRowFirst: { borderTopWidth: 0 },
+    // The row of a body and its own action: the container is TextBesideAction's (row at rest, column at large text),
+    // so it carries only the row's rule and height.
+    designRowAction: { minHeight: 52, paddingVertical: redesignTokens.space.row, borderTopWidth: StyleSheet.hairlineWidth },
+    designBody: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: redesignTokens.space.md - 1 },
+    designAction: { justifyContent: 'center', alignItems: 'flex-end', paddingLeft: redesignTokens.space.sm },
+    // Design pass round 2 (2026-12-19): the link's words and chevron sit on one line, the chevron on the row's end and
+    // centred on it (the Press is a column by default, so the chevron fell under "Options").
+    designActionLink: { flexDirection: 'row', alignItems: 'center', columnGap: redesignTokens.space.xs },
+    // Under the body the action starts at the body's left edge.
+    designActionStacked: { alignItems: 'flex-start', paddingLeft: 0 },
+    designDetail: { marginTop: 2 },
+    navRowLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     navRowLabel: { ...t.type.bodyStrong, color: t.colors.textPrimary },
-    navRowSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+    navRowSub: { marginTop: spacing.xxs, ...t.type.bodySm, color: t.colors.textSecondary },
+  });
 }
+
+

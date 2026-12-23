@@ -29,11 +29,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Button from './Button';
 import PhotoDatePicker from './PhotoDatePicker';
 import useAppStore from '../store/useAppStore';
-import {
-  colors, spacing, radius, type, iconSize, motion,
-} from '../styles/theme';
+import { spacing, radius, iconSize, motion } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { formatProgressPhotoDay } from '../lib/progressPhotoDates';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const POSES = [
   { key: 'front', label: 'Front', icon: 'body-outline' },
@@ -56,7 +55,7 @@ export default function PhotoDetailsSheet({
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const [dateMs, setDateMs] = useState(Number.isFinite(initialDateMs) ? initialDateMs : Date.now());
   const [pose, setPose] = useState(initialPose ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -87,24 +86,24 @@ export default function PhotoDetailsSheet({
       onRequestClose={cancel}
     >
       <Pressable
-        style={[styles.backdrop, live.backdrop]}
+        style={styles.backdrop}
         onPress={cancel}
         accessibilityRole="button"
         accessibilityLabel="Dismiss photo details"
       >
-        <View style={[styles.sheet, live.sheet]} onStartShouldSetResponder={() => true}>
+        <View style={styles.sheet} onStartShouldSetResponder={() => true}>
           <ScrollView
             style={styles.sheetScroll}
             contentContainerStyle={styles.sheetScrollBody}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={[styles.sheetTitle, live.sheetTitle]}>Photo details</Text>
-            <Text style={[styles.sheetIntro, live.sheetIntro]}>
+            <Text style={styles.sheetTitle}>Photo details</Text>
+            <Text style={styles.sheetIntro}>
               Add the date and pose so Progress Photos can keep this image in the right place.
             </Text>
             {previewUri ? (
-              <View style={[styles.previewWrap, live.previewWrap]}>
+              <View style={styles.previewWrap}>
                 <Image
                   source={{ uri: previewUri }}
                   style={styles.previewImage}
@@ -115,26 +114,26 @@ export default function PhotoDetailsSheet({
                 />
               </View>
             ) : null}
-            <View style={[styles.contextBox, live.contextBox]}>
+            <View style={styles.contextBox}>
               <Ionicons name="shield-checkmark-outline" size={iconSize.sm} color={t.colors.primary} />
-              <Text style={[styles.contextText, live.contextText]}>
+              <Text style={styles.contextText}>
                 Date and pose make future reviews fairer by grouping photos from the same day together.
               </Text>
             </View>
 
-            <Text style={[styles.helper, live.helper]}>When was this photo taken?</Text>
+            <Text style={styles.helper}>When was this photo taken?</Text>
             <TouchableOpacity
-              style={[styles.dateField, live.dateField]}
+              style={styles.dateField}
               onPress={() => setPickerOpen(true)}
               accessibilityRole="button"
               accessibilityLabel={`Change the date, currently ${formatProgressPhotoDay(dateMs)}`}
             >
               <Ionicons name="calendar-outline" size={iconSize.md} color={t.colors.primary} />
-              <Text style={[styles.dateText, live.dateText]} numberOfLines={1} ellipsizeMode="tail">{formatProgressPhotoDay(dateMs)}</Text>
+              <Text style={styles.dateText} numberOfLines={1} ellipsizeMode="tail">{formatProgressPhotoDay(dateMs)}</Text>
               <Ionicons name="chevron-down" size={iconSize.sm} color={t.colors.textMuted} />
             </TouchableOpacity>
 
-            <Text style={[styles.sectionLabel, live.sectionLabel]}>Pose</Text>
+            <Text style={styles.sectionLabel}>Pose</Text>
             <View style={styles.poseSelector}>
               {POSES.map((p) => {
                 const active = pose === p.key;
@@ -142,7 +141,7 @@ export default function PhotoDetailsSheet({
                   <TouchableOpacity
                     key={p.key}
                     onPress={() => onSelectPose(p.key)}
-                    style={[styles.poseOption, live.poseOption, active && [styles.poseOptionActive, live.poseOptionActive]]}
+                    style={[styles.poseOption, active && styles.poseOptionActive]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={`Set pose to ${p.label}`}
@@ -152,7 +151,7 @@ export default function PhotoDetailsSheet({
                       size={iconSize.sm}
                       color={active ? t.colors.primary : t.colors.textMuted}
                     />
-                    <Text style={[styles.poseOptionText, live.poseOptionText, active && [styles.poseOptionTextActive, live.poseOptionTextActive]]}>
+                    <Text style={[styles.poseOptionText, active && styles.poseOptionTextActive]}>
                       {p.label}
                     </Text>
                   </TouchableOpacity>
@@ -196,94 +195,93 @@ export default function PhotoDetailsSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1, backgroundColor: colors.scrim, alignItems: 'center', justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  sheet: {
-    width: '100%', maxWidth: 420, backgroundColor: colors.surfaceElevated ?? colors.surface,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.xl,
-    maxHeight: '90%',
-  },
-  sheetScroll: { flexShrink: 1, minHeight: 0 },
-  sheetScrollBody: { paddingBottom: spacing.xs },
-  sheetTitle: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.md },
-  sheetIntro: { ...type.bodySm, color: colors.textSecondary, marginBottom: spacing.lg },
-  previewWrap: {
-    width: '100%',
-    aspectRatio: 3 / 4,
-    maxHeight: 260,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: spacing.lg,
-  },
-  previewImage: { width: '100%', height: '100%' },
-  contextBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    backgroundColor: colors.primaryBg,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  contextText: { ...type.bodySm, color: colors.textPrimary, flex: 1 },
-  helper: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.sm },
-  dateField: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
-  },
-  dateText: { ...type.bodyStrong, color: colors.textPrimary, flex: 1 },
-  sectionLabel: { ...type.label, color: colors.textMuted, marginTop: spacing.lg, marginBottom: spacing.sm },
-  poseSelector: { flexDirection: 'row', gap: spacing.sm },
-  poseOption: {
-    flex: 1, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: spacing.xs,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-    backgroundColor: colors.surface2,
-  },
-  poseOptionActive: { backgroundColor: colors.primaryBg, borderColor: colors.primary },
-  poseOptionText: { ...type.label, color: colors.textSecondary },
-  poseOptionTextActive: { color: colors.primary },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    gap: spacing.sm,
-    marginTop: spacing.xl,
-  },
-  actionButton: {
-    flexGrow: 1,
-    minWidth: 136,
-  },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. sheetScroll/sheetScrollBody/
-// previewImage/poseSelector/actions/actionButton have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    backdrop: { backgroundColor: t.colors.scrim },
-    sheet: { backgroundColor: t.colors.surfaceElevated ?? t.colors.surface, borderColor: t.colors.border },
-    sheetTitle: { color: t.colors.textPrimary },
-    sheetIntro: { color: t.colors.textSecondary },
-    previewWrap: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    contextBox: { backgroundColor: t.colors.primaryBg },
-    contextText: { color: t.colors.textPrimary },
-    helper: { color: t.colors.textMuted },
-    dateField: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    dateText: { color: t.colors.textPrimary },
-    sectionLabel: { color: t.colors.textMuted },
-    poseOption: { borderColor: t.colors.border, backgroundColor: t.colors.surface2 },
+function buildStyles(t) {
+  return StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      backgroundColor: t.colors.scrim,
+    },
+    sheet: {
+      width: '100%',
+      maxWidth: 420,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.xl,
+      maxHeight: '90%',
+      backgroundColor: t.colors.surfaceElevated ?? t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    sheetScroll: { flexShrink: 1, minHeight: 0 },
+    sheetScrollBody: { paddingBottom: spacing.xs },
+    sheetTitle: { ...t.type.bodyStrong, marginBottom: spacing.md, color: t.colors.textPrimary },
+    sheetIntro: { ...t.type.bodySm, marginBottom: spacing.lg, color: t.colors.textSecondary },
+    previewWrap: {
+      width: '100%',
+      aspectRatio: 3 / 4,
+      maxHeight: 260,
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      borderWidth: 1,
+      marginBottom: spacing.lg,
+      backgroundColor: t.colors.surface2,
+      borderColor: t.colors.border,
+    },
+    previewImage: { width: '100%', height: '100%' },
+    contextBox: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      padding: spacing.md,
+      marginBottom: spacing.lg,
+      backgroundColor: t.colors.primaryBg,
+    },
+    contextText: { ...t.type.bodySm, flex: 1, color: t.colors.textPrimary },
+    helper: { ...t.type.bodySm, marginBottom: spacing.sm, color: t.colors.textMuted },
+    dateField: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      backgroundColor: t.colors.surface2,
+      borderColor: t.colors.border,
+    },
+    dateText: { ...t.type.bodyStrong, flex: 1, color: t.colors.textPrimary },
+    sectionLabel: { ...t.type.label, marginTop: spacing.lg, marginBottom: spacing.sm, color: t.colors.textMuted },
+    poseSelector: { flexDirection: 'row', gap: spacing.sm },
+    poseOption: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexDirection: 'row',
+      gap: spacing.xs,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: t.colors.border,
+      backgroundColor: t.colors.surface2,
+    },
     poseOptionActive: { backgroundColor: t.colors.primaryBg, borderColor: t.colors.primary },
-    poseOptionText: { color: t.colors.textSecondary },
+    poseOptionText: { ...t.type.label, color: t.colors.textSecondary },
     poseOptionTextActive: { color: t.colors.primary },
-  };
+    actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'flex-end',
+      gap: spacing.sm,
+      marginTop: spacing.xl,
+    },
+    actionButton: {
+      flexGrow: 1,
+      minWidth: 136,
+    },
+  });
 }
+
+
