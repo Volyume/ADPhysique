@@ -1,6 +1,9 @@
 # UX world-class audit — handover and resume note
 
 ===============================================================================
+## ★ 2026-12-23 (last) - SESSION MOVED FROM CLOUD TO THE FOUNDER'S PC: READ `docs/handover-2026-12-23/README.md` FIRST ★
+The emulator pass is NOT started (the cloud emulator was too slow and the founder stopped it). Steps: `docs/DEVICE-CHECKLIST-4.6.md` 118 to 134 and section 6 of `docs/ux-review.md`. The `/goal` must be set again in the PC session. The video state, the items left unfixed, the pre-build list and the suggested later goals are in that README.
+
 ## ★ 2026-12-23 (later) - UX REVIEW OF THE WHOLE APP (D255, D256): FIXES ON MAIN, PHONE PASS OUTSTANDING ★
 Founder goal 2026-12-23: every part of the existing experience reviewed and improved, evidence in `docs/ux-review.md` (screen list `docs/ux-review-screens.md`). No emulator could run in the cloud session; the founder ruled "do everything you can before an emulator is needed". What exists now: the render harness draws all 109 screens in nine account states and three appearances (`PAPER_RENDER_STATES=1 bash scripts/paper-render/run.sh`, index `docs/design/render-coverage/state-coverage.json`, guard `src/__tests__/renderCoverage.guard.test.js`) and walks six core journeys with assertions (`PAPER_RENDER_JOURNEYS=1 ...`). Five read-only audits (failed reads; entering and correcting; joined-up and finding your way; first run, sharing, import, settings, Community; the screens those missed) were ruled row by row and fixed in lanes; rulings D255, D256 and its addendum. Position: all of it is on main; `docs/ux-review.md` section 5 holds nine decisions for the founder, section 6 the list that needs a phone or emulator, section 7 the area-by-angle coverage. Next: when a computer with an emulator is attached, run section 6. Not touched: the coaching engine, the safety system, the screener, the consent gate, schemas, dependencies; no build was started.
 

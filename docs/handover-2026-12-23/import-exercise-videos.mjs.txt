@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+/**
+ * import-exercise-videos.mjs: publish the exercise demonstration videos to
+ * storage, from a checkout of the `exercise-loops` branch.
+ *
+ * WHAT IT DOES
+ *   Reads manifest.json (version 2) in the source folder. That file is the
+ *   list: only exercises in it are published, and only their four files
+ *   (dark video, light video, narration, cue times). Anything else in the
+ *   folder, including the old loops in v1/, is ignored.
+ *
+ * SAFE TO RE-RUN
+ *   A state file in the bucket (import-state.json) records the SHA-256 of
+ *   every file already published. A file whose hash matches is skipped, so a
+ *   second run with nothing new uploads nothing. A file that changed is
+ *   uploaded again and its exercise's `rev` goes up by one; the app adds the
+ *   rev to the address, so a phone fetches the new file and nothing else.
+ *   The published manifest is written LAST and lists only exercises whose
+ *   four files are all in storage, so a run that stops half way leaves the
+ *   app on the previous manifest or a shorter complete one, never a broken one.
+ *   Nothing is ever deleted.
+ *
+ * USE
+ *   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
+ *     node scripts/import-exercise-videos.mjs --source <checkout> [--bucket exercise-demos] [--dry-run]
+ *   --dry-run reads and compares, prints what would be uploaded, writes nothing.
+ *   The key is read from the environment only and is never printed.
+ */
+import { createHash } from 'node:crypto';
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+
+const MEDIA_CACHE = 'max-age=31536000, immutable';
+const MANIFEST_CACHE = 'max-age=300';
+const CONCURRENCY = 4;
+const RETRIES = 4;
+const TYPES = { '.mp4': 'video/mp4', '.m4a': 'audio/mp4', '.json': 'application/json' };
+const FILE_KEYS = ['dark', 'light', 'audio', 'cues'];
+
+export function parseArgs(argv) {
+  const out = { source: null, bucket: 'exercise-demos', dryRun: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--source') { out.source = argv[i + 1]; i += 1; }
+    else if (argv[i] === '--bucket') { out.bucket = argv[i + 1]; i += 1; }
+    else if (argv[i] === '--dry-run') out.dryRun = true;
+    else throw new Error(`Unknown option: ${argv[i]}`);
+  }
+  if (!out.source) throw new Error('--source <folder> is required');
+  return out;
+}
+
+/** The files the manifest lists, per exercise. Refuses a path outside v2/ or one that climbs out of the folder. */
+export function filesFromManifest(manifest) {
+  if (!manifest || manifest.version !== 2 || typeof manifest.exercises !== 'object') {
+    throw new Error('manifest.json is not a version 2 manifest');
+  }
+  const list = [];
+  for (const [slug, entry] of Object.entries(manifest.exercises)) {
+    if (!entry || entry.kind !== 'video') continue;
+    const files = {};
+    for (const key of FILE_KEYS) {
+      const p = entry[key];
+      if (typeof p !== 'string' || !/^v2\/[a-z0-9-]+(-dark|-light)?\.(mp4|m4a|json)$/.test(p)) {
+        throw new Error(`${slug}: "${key}" is missing or not a v2 file: ${p}`);
+      }
+      files[key] = p;
+    }
+    list.push({ slug, entry, files });
+  }
+  return list;
+}
+
+/**
+ * Decide what to upload. Pure: hashes in, plan out.
+ * @param {Array} exercises  from filesFromManifest
+ * @param {Object} localHashes  path -> sha256 of the file on disk
+ * @param {Object} state  the stored state: { files: {path: sha256}, revs: {slug: n} }
+ */
+export function planImport(exercises, localHashes, state) {
+  const prior = { files: (state && state.files) || {}, revs: (state && state.revs) || {} };
+  const uploads = [];
+  const revs = { ...prior.revs };
+  let unchanged = 0;
+  for (const { slug, files } of exercises) {
+    let replaced = false;
+    for (const key of FILE_KEYS) {
+      const p = files[key];
+      const had = prior.files[p];
+      if (had && had === localHashes[p]) { unchanged += 1; continue; }
+      uploads.push({ slug, path: p });
+      if (had) replaced = true;
+    }
+    if (replaced) revs[slug] = (prior.revs[slug] || 0) + 1;
+  }
+  return { uploads, revs, unchanged };
+}
+
+/** The manifest the app reads: the source manifest, limited to complete exercises, with each rev added. */
+export function publishedManifest(manifest, exercises, published, revs) {
+  const out = { ...manifest, exercises: {} };
+  for (const { slug, entry, files } of exercises) {
+    if (!FILE_KEYS.every((k) => published[files[k]])) continue;
+    out.exercises[slug] = revs[slug] ? { ...entry, rev: revs[slug] } : { ...entry };
+  }
+  out.count = Object.keys(out.exercises).length;
+  return out;
+}
+
+async function sha256(file) {
+  return createHash('sha256').update(await readFile(file)).digest('hex');
+}
+
+function client(url, key, bucket) {
+  const base = `${url.replace(/\/+$/, '')}/storage/v1/object`;
+  const auth = { Authorization: `Bearer ${key}`, apikey: key };
+  async function attempt(fn) {
+    let last;
+    for (let i = 0; i < RETRIES; i += 1) {
+      try { return await fn(); } catch (e) {
+        last = e;
+        if (e.permanent) break;
+        await new Promise((r) => setTimeout(r, 1000 * 2 ** i));
+      }
+    }
+    throw last;
+  }
+  return {
+    async getJson(p) {
+      return attempt(async () => {
+        const res = await fetch(`${base}/${bucket}/${p}`, { headers: auth });
+        if (res.status === 404 || res.status === 400) return null;
+        if (!res.ok) throw new Error(`read ${p}: HTTP ${res.status}`);
+        return res.json();
+      });
+    },
+    async put(p, body, cacheControl) {
+      return attempt(async () => {
+        const res = await fetch(`${base}/${bucket}/${p}`, {
+          method: 'POST',
+          headers: {
+            ...auth,
+            'x-upsert': 'true',
+            'cache-control': cacheControl,
+            'content-type': TYPES[path.extname(p)] || 'application/octet-stream',
+          },
+          body,
+        });
+        if (!res.ok) {
+          const err = new Error(`upload ${p}: HTTP ${res.status}`);
+          err.permanent = res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429;
+          throw err;
+        }
+      });
+    },
+  };
+}
+
+async function pool(items, size, worker) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {
+    while (next < items.length) {
+      const item = items[next];
+      next += 1;
+      await worker(item);
+    }
+  }));
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set');
+
+  const manifest = JSON.parse(await readFile(path.join(args.source, 'manifest.json'), 'utf8'));
+  const exercises = filesFromManifest(manifest);
+
+  const localHashes = {};
+  const sizes = {};
+  const missing = [];
+  for (const { slug, files } of exercises) {
+    for (const k of FILE_KEYS) {
+      const file = path.join(args.source, files[k]);
+      try {
+        sizes[files[k]] = (await stat(file)).size;
+        localHashes[files[k]] = await sha256(file);
+      } catch (_) { missing.push(`${slug}: ${files[k]}`); }
+    }
+  }
+  if (missing.length) throw new Error(`The manifest lists files that are not in the folder:\n${missing.join('\n')}`);
+
+  const store = client(url, key, args.bucket);
+  const state = (await store.getJson('import-state.json')) || { files: {}, revs: {} };
+  const plan = planImport(exercises, localHashes, state);
+  const bytes = plan.uploads.reduce((a, u) => a + sizes[u.path], 0);
+  console.log(`${exercises.length} exercises in the manifest. ${plan.uploads.length} files to upload (${(bytes / 1048576).toFixed(1)} MB), ${plan.unchanged} already published.`);
+  if (args.dryRun) {
+    plan.uploads.slice(0, 20).forEach((u) => console.log(`  would upload ${u.path}`));
+    if (plan.uploads.length > 20) console.log(`  and ${plan.uploads.length - 20} more`);
+    return;
+  }
+
+  const published = { ...state.files };
+  const failed = [];
+  await pool(plan.uploads, CONCURRENCY, async (u) => {
+    try {
+      await store.put(u.path, await readFile(path.join(args.source, u.path)), MEDIA_CACHE);
+      published[u.path] = localHashes[u.path];
+    } catch (e) { failed.push(`${u.path}: ${e.message}`); }
+  });
+
+  // A failed upload leaves the earlier copy (if there was one) in storage and
+  // in the record, so its exercise stays listed on the old files. An exercise
+  // is listed once all four of its files are in storage; its rev goes up only
+  // when every one of them is the new copy.
+  const complete = (ex) => FILE_KEYS.every((k) => published[ex.files[k]]);
+  const current = (ex) => FILE_KEYS.every((k) => published[ex.files[k]] === localHashes[ex.files[k]]);
+  const revs = { ...state.revs };
+  exercises.filter(current).forEach((ex) => { if (plan.revs[ex.slug]) revs[ex.slug] = plan.revs[ex.slug]; });
+
+  const out = publishedManifest(manifest, exercises.filter(complete), published, revs);
+  await store.put('import-state.json', JSON.stringify({ files: published, revs }), 'no-store');
+  await store.put('manifest.json', JSON.stringify(out), MANIFEST_CACHE);
+  console.log(`Published manifest with ${out.count} exercises. Uploaded ${plan.uploads.length - failed.length} files.`);
+  if (failed.length) {
+    console.error(`${failed.length} files failed:\n${failed.join('\n')}`);
+    process.exitCode = 1;
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((e) => { console.error(e.message); process.exitCode = 1; });
+}

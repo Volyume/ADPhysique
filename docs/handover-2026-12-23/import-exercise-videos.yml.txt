@@ -1,0 +1,53 @@
+# Publish the exercise demonstration videos from the `exercise-loops` branch
+# to storage. Manual only. Safe to re-run: files already published with the
+# same content are skipped (see scripts/import-exercise-videos.mjs).
+#
+# The media branch is checked out into its own folder and is never merged.
+name: Import exercise videos
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Compare only and print what would be uploaded"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: import-exercise-videos
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/import-exercise-videos.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Check out the media branch beside it
+        uses: actions/checkout@v4
+        with:
+          ref: exercise-loops
+          path: media
+          sparse-checkout: |
+            manifest.json
+            v2
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Import
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node scripts/import-exercise-videos.mjs --source media ${{ inputs.dry_run && '--dry-run' || '' }}
