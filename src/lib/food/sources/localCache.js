@@ -75,6 +75,28 @@ export async function searchLocalByName(userId, query, limit = 25) {
   return _searchLike(d, userId, q, limit);
 }
 
+/**
+ * The plain food before the dishes made with it (emulator pass, 2026-12-23).
+ *
+ * The food tables name a plain food head first, then what was done to it: "Chicken, breast, grilled without skin,
+ * meat only", "Eggs, chicken, whole, boiled", "Bananas, flesh only". The ordering below this one prefers short
+ * names, so "chicken" listed chasseur, fricassee, satay and branded slices before any plain chicken. A row counts
+ * as the plain food when its name IS the query (or its simple plural), or starts with the query and a comma, or,
+ * for a query of two or more words, reads as the query once the commas are taken out ("chicken breast" finds
+ * "Chicken, breast, ..."). Those rows come first; inside each group the existing order stands. It is an ORDER BY
+ * term only: `rank` and the columns returned are untouched, so the waterfall's local-confidence check is too.
+ */
+const NO_MATCH = '\u0000';
+export function plainFoodFirst(nameCol) {
+  return `CASE WHEN lower(${nameCol}) IN (?, ?, ?)
+      OR lower(${nameCol}) LIKE ? OR lower(${nameCol}) LIKE ? OR lower(${nameCol}) LIKE ?
+      OR (instr(${nameCol}, ',') > 0 AND replace(lower(${nameCol}), ',', '') LIKE ?)
+    THEN 0 ELSE 1 END`;
+}
+export function plainFoodParams(q) {
+  return [q, `${q}s`, `${q}es`, `${q},%`, `${q}s,%`, `${q}es,%`, /\s/.test(q) ? `${q}%` : NO_MATCH];
+}
+
 async function _searchFts(d, userId, q, match, limit) {
   const like = `${q}%`;
   const globals = await d.getAllAsync(
@@ -86,9 +108,9 @@ async function _searchFts(d, userId, q, match, limit) {
      FROM foods_fts
      JOIN foods f ON f.rowid = foods_fts.rowid
      WHERE foods_fts MATCH ?
-     ORDER BY rank, f.verified DESC, bm25(foods_fts)
+     ORDER BY ${plainFoodFirst('f.name')}, rank, f.verified DESC, bm25(foods_fts)
      LIMIT ?`,
-    [like, match, limit]
+    [like, match, ...plainFoodParams(q), limit]
   );
   const customs = await d.getAllAsync(
     `SELECT
@@ -118,9 +140,9 @@ async function _searchLike(d, userId, q, limit) {
        CASE WHEN lower(name) LIKE ? THEN 0 ELSE 1 END AS rank
      FROM foods
      WHERE lower(name) LIKE ?
-     ORDER BY rank, verified DESC, lower(name)
+     ORDER BY ${plainFoodFirst('name')}, rank, verified DESC, lower(name)
      LIMIT ?`,
-    [like, contains, limit]
+    [like, contains, ...plainFoodParams(q), limit]
   );
 
   const customs = await d.getAllAsync(

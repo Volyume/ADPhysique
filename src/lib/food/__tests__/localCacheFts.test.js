@@ -241,3 +241,94 @@ describe('searchLocalByName over the real FTS index', () => {
     expect(await searchLocalByName('u1', 'chick brea')).toEqual([]);
   });
 });
+
+// Emulator pass, 2026-12-23. Typing "chicken" in food search listed chasseur, fricassee, satay and branded slices
+// before any plain chicken, because the order under the name-prefix test prefers short names and the plain foods
+// are named head first ("Chicken, breast, grilled without skin, meat only"). The names below are real rows from
+// the bundled tables (assets/seed/cofid_uk.dat and the OpenFoodFacts snapshot).
+describe('the plain food comes before the dishes made with it', () => {
+  async function library() {
+    const raw = freshDb();
+    const rows = [
+      ['d1', 'Chicken chasseur, homemade', null, 1],
+      ['d2', 'Chicken fricassee, homemade', null, 1],
+      ['d3', 'Chicken satay', null, 1],
+      ['b1', 'Chicken slices', 'Bernard Matthews', 0],
+      ['b2', 'Chicken Noodles', 'Batchelors', 0],
+      ['p1', 'Chicken, breast, grilled without skin, meat only', null, 1],
+      ['p2', 'Chicken, dark meat, raw', null, 1],
+      ['p3', 'Chicken breast/steak, coated, baked', null, 1],
+      ['e1', 'Egg fu yung', null, 1],
+      ['e2', 'Egg Fried Microwave Rice', 'Taste of', 0],
+      ['e3', 'Eggs, chicken, whole, boiled', null, 1],
+      ['e4', 'Eggs', 'Asda Just Essentials', 0],
+      ['n1', 'Banana bread, homemade', null, 1],
+      ['n2', 'Banana Loaf', 'Soreen', 0],
+      ['n3', 'Bananas, flesh only', null, 1],
+      ['t1', 'Potato cakes, fried in rapeseed oil', null, 1],
+      ['t2', 'Potatoes, old, boiled in unsalted water, flesh only', null, 1],
+    ];
+    for (const [id, name, brand, verified] of rows) seedFood(raw, id, name, brand, verified);
+    mockHandle = adapt(raw);
+    await ensureFoodSearchIndex(mockHandle);
+    return raw;
+  }
+  const names = async (q) => (await searchLocalByName('u1', q)).map((r) => r.name);
+
+  test('"chicken": the plain chicken rows first, then dishes and branded foods', async () => {
+    await library();
+    const got = await names('chicken');
+    expect(got.slice(0, 2).sort()).toEqual(['Chicken, breast, grilled without skin, meat only', 'Chicken, dark meat, raw']);
+    expect(got.indexOf('Chicken chasseur, homemade')).toBeGreaterThan(1);
+    expect(got.indexOf('Chicken slices')).toBeGreaterThan(1);
+    // Nothing is dropped: every row with the word is still found (eight chicken foods and the chicken egg).
+    expect(got).toHaveLength(9);
+  });
+
+  test('a plural head counts: "egg" finds "Eggs, ..." and the food named just "Eggs" first', async () => {
+    await library();
+    const got = await names('egg');
+    expect(got.slice(0, 2).sort()).toEqual(['Eggs', 'Eggs, chicken, whole, boiled']);
+    expect(got).toContain('Egg fu yung');
+  });
+
+  test('"banana" and "potato": the fruit and the vegetable before the loaf and the cakes', async () => {
+    await library();
+    expect((await names('banana'))[0]).toBe('Bananas, flesh only');
+    expect((await names('potato'))[0]).toBe('Potatoes, old, boiled in unsalted water, flesh only');
+  });
+
+  test('two words read past the comma: "chicken breast" finds "Chicken, breast, ..." first', async () => {
+    await library();
+    const got = await names('chicken breast');
+    expect(got[0]).toMatch(/^Chicken(, breast, grilled| breast\/steak)/);
+    expect(got).toContain('Chicken, breast, grilled without skin, meat only');
+    expect(got.indexOf('Chicken, breast, grilled without skin, meat only')).toBeLessThan(2);
+  });
+
+  test('a half-typed word changes nothing: "chick" keeps the old order and the old signal', async () => {
+    await library();
+    const rows = await searchLocalByName('u1', 'chick');
+    expect(rows.length).toBe(9);
+    // A literal name prefix is rank 0 and nothing else is, so the strong local signal is exactly as before.
+    for (const r of rows) expect(r.rank).toBe(/^chick/i.test(r.name) ? 0 : 1);
+    // No row is the plain food for a half-typed word, so the name-prefix rows still lead.
+    expect(rows[rows.length - 1].name).toBe('Eggs, chicken, whole, boiled');
+  });
+
+  test('the rows returned keep their shape (the ordering adds no column) and rank still means name prefix', async () => {
+    await library();
+    const rows = await searchLocalByName('u1', 'chicken breast');
+    const plain = rows.find((r) => r.name === 'Chicken, breast, grilled without skin, meat only');
+    expect(plain.rank).toBe(1);
+    expect(Object.keys(plain)).not.toContain('head');
+  });
+
+  test('the same order without the search index (the LIKE fallback)', async () => {
+    const raw = freshDb();
+    seedFood(raw, 'd1', 'Chicken chasseur, homemade', null, 1);
+    seedFood(raw, 'p1', 'Chicken, dark meat, raw', null, 1);
+    mockHandle = adapt(raw); // no index
+    expect(await names('chicken')).toEqual(['Chicken, dark meat, raw', 'Chicken chasseur, homemade']);
+  });
+});
