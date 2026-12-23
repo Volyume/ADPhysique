@@ -9,7 +9,7 @@
       }
     },
     "scheme": "volyume",
-    "version": "4.5.0",
+    "version": "4.6.0",
     "runtimeVersion": {
       "policy": "fingerprint"
     },
@@ -30,7 +30,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.volyume",
-      "buildNumber": "16",
+      "buildNumber": "17",
       "requireFullScreen": true,
       "usesAppleSignIn": true,
       "entitlements": {
@@ -75,7 +75,7 @@
         "monochromeImage": "./assets/adaptive-icon-monochrome.png"
       },
       "package": "app.volyume",
-      "versionCode": 3363,
+      "versionCode": 3364,
       "allowBackup": false,
       "permissions": [
         "android.permission.CAMERA",
