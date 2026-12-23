@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 726,
+ "count": 745,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -2961,6 +2961,15 @@
    "seconds": 20.27,
    "review": null
   },
+  "glute-squeeze-hold": {
+   "kind": "video",
+   "dark": "v2/glute-squeeze-hold-dark.mp4",
+   "light": "v2/glute-squeeze-hold-light.mp4",
+   "audio": "v2/glute-squeeze-hold.m4a",
+   "cues": "v2/glute-squeeze-hold.json",
+   "seconds": 19.3,
+   "review": null
+  },
   "goblet-squat": {
    "kind": "video",
    "dark": "v2/goblet-squat-dark.mp4",
@@ -3006,6 +3015,15 @@
    "seconds": 21.8,
    "review": null
   },
+  "half-kneeling-cable-row": {
+   "kind": "video",
+   "dark": "v2/half-kneeling-cable-row-dark.mp4",
+   "light": "v2/half-kneeling-cable-row-light.mp4",
+   "audio": "v2/half-kneeling-cable-row.m4a",
+   "cues": "v2/half-kneeling-cable-row.json",
+   "seconds": 21.63,
+   "review": null
+  },
   "half-kneeling-kettlebell-press": {
    "kind": "video",
    "dark": "v2/half-kneeling-kettlebell-press-dark.mp4",
@@ -3031,6 +3049,15 @@
    "audio": "v2/half-kneeling-pallof-press.m4a",
    "cues": "v2/half-kneeling-pallof-press.json",
    "seconds": 20.4,
+   "review": null
+  },
+  "half-kneeling-shoulder-press": {
+   "kind": "video",
+   "dark": "v2/half-kneeling-shoulder-press-dark.mp4",
+   "light": "v2/half-kneeling-shoulder-press-light.mp4",
+   "audio": "v2/half-kneeling-shoulder-press.m4a",
+   "cues": "v2/half-kneeling-shoulder-press.json",
+   "seconds": 20.03,
    "review": null
   },
   "hammer-curl": {
@@ -3067,6 +3094,15 @@
    "audio": "v2/hanging-knee-raise.m4a",
    "cues": "v2/hanging-knee-raise.json",
    "seconds": 20.3,
+   "review": null
+  },
+  "hanging-l-sit": {
+   "kind": "video",
+   "dark": "v2/hanging-l-sit-dark.mp4",
+   "light": "v2/hanging-l-sit-light.mp4",
+   "audio": "v2/hanging-l-sit.m4a",
+   "cues": "v2/hanging-l-sit.json",
+   "seconds": 19.97,
    "review": null
   },
   "hanging-leg-raise": {
@@ -3112,6 +3148,15 @@
    "audio": "v2/heel-walk.m4a",
    "cues": "v2/heel-walk.json",
    "seconds": 20.8,
+   "review": null
+  },
+  "helms-row": {
+   "kind": "video",
+   "dark": "v2/helms-row-dark.mp4",
+   "light": "v2/helms-row-light.mp4",
+   "audio": "v2/helms-row.m4a",
+   "cues": "v2/helms-row.json",
+   "seconds": 20.03,
    "review": null
   },
   "hex-bar-shrug": {
@@ -3168,6 +3213,24 @@
    "seconds": 19.87,
    "review": "Low step added under the standing foot so the working leg clears the floor."
   },
+  "hip-flexion-machine-seated": {
+   "kind": "video",
+   "dark": "v2/hip-flexion-machine-seated-dark.mp4",
+   "light": "v2/hip-flexion-machine-seated-light.mp4",
+   "audio": "v2/hip-flexion-machine-seated.m4a",
+   "cues": "v2/hip-flexion-machine-seated.json",
+   "seconds": 20.73,
+   "review": null
+  },
+  "hollow-body-hold": {
+   "kind": "video",
+   "dark": "v2/hollow-body-hold-dark.mp4",
+   "light": "v2/hollow-body-hold-light.mp4",
+   "audio": "v2/hollow-body-hold.m4a",
+   "cues": "v2/hollow-body-hold.json",
+   "seconds": 20.93,
+   "review": null
+  },
   "horizontal-back-extension": {
    "kind": "video",
    "dark": "v2/horizontal-back-extension-dark.mp4",
@@ -3184,6 +3247,15 @@
    "audio": "v2/horizontal-leg-press.m4a",
    "cues": "v2/horizontal-leg-press.json",
    "seconds": 21.6,
+   "review": null
+  },
+  "human-flag-tuck-progression": {
+   "kind": "video",
+   "dark": "v2/human-flag-tuck-progression-dark.mp4",
+   "light": "v2/human-flag-tuck-progression-light.mp4",
+   "audio": "v2/human-flag-tuck-progression.m4a",
+   "cues": "v2/human-flag-tuck-progression.json",
+   "seconds": 26.5,
    "review": null
   },
   "hyperextension-back-extension": {
@@ -3258,6 +3330,15 @@
    "seconds": 19.93,
    "review": null
   },
+  "incline-dumbbell-fly-single-arm": {
+   "kind": "video",
+   "dark": "v2/incline-dumbbell-fly-single-arm-dark.mp4",
+   "light": "v2/incline-dumbbell-fly-single-arm-light.mp4",
+   "audio": "v2/incline-dumbbell-fly-single-arm.m4a",
+   "cues": "v2/incline-dumbbell-fly-single-arm.json",
+   "seconds": 20.83,
+   "review": null
+  },
   "incline-dumbbell-press": {
    "kind": "video",
    "dark": "v2/incline-dumbbell-press-dark.mp4",
@@ -3276,6 +3357,15 @@
    "seconds": 22.33,
    "review": null
   },
+  "incline-dumbbell-pullover": {
+   "kind": "video",
+   "dark": "v2/incline-dumbbell-pullover-dark.mp4",
+   "light": "v2/incline-dumbbell-pullover-light.mp4",
+   "audio": "v2/incline-dumbbell-pullover.m4a",
+   "cues": "v2/incline-dumbbell-pullover.json",
+   "seconds": 20.13,
+   "review": null
+  },
   "incline-hammer-curl": {
    "kind": "video",
    "dark": "v2/incline-hammer-curl-dark.mp4",
@@ -3283,6 +3373,15 @@
    "audio": "v2/incline-hammer-curl.m4a",
    "cues": "v2/incline-hammer-curl.json",
    "seconds": 20.0,
+   "review": null
+  },
+  "incline-lateral-raise-bench": {
+   "kind": "video",
+   "dark": "v2/incline-lateral-raise-bench-dark.mp4",
+   "light": "v2/incline-lateral-raise-bench-light.mp4",
+   "audio": "v2/incline-lateral-raise-bench.m4a",
+   "cues": "v2/incline-lateral-raise-bench.json",
+   "seconds": 21.63,
    "review": null
   },
   "incline-machine-press": {
@@ -3294,6 +3393,15 @@
    "seconds": 22.47,
    "review": null
   },
+  "incline-push-up-hands-elevated": {
+   "kind": "video",
+   "dark": "v2/incline-push-up-hands-elevated-dark.mp4",
+   "light": "v2/incline-push-up-hands-elevated-light.mp4",
+   "audio": "v2/incline-push-up-hands-elevated.m4a",
+   "cues": "v2/incline-push-up-hands-elevated.json",
+   "seconds": 19.07,
+   "review": null
+  },
   "incline-shrug": {
    "kind": "video",
    "dark": "v2/incline-shrug-dark.mp4",
@@ -3301,6 +3409,15 @@
    "audio": "v2/incline-shrug.m4a",
    "cues": "v2/incline-shrug.json",
    "seconds": 19.93,
+   "review": null
+  },
+  "incline-skull-crusher-barbell": {
+   "kind": "video",
+   "dark": "v2/incline-skull-crusher-barbell-dark.mp4",
+   "light": "v2/incline-skull-crusher-barbell-light.mp4",
+   "audio": "v2/incline-skull-crusher-barbell.m4a",
+   "cues": "v2/incline-skull-crusher-barbell.json",
+   "seconds": 20.03,
    "review": null
   },
   "inverted-row": {
@@ -3393,6 +3510,24 @@
    "seconds": 20.63,
    "review": null
   },
+  "jefferson-curl": {
+   "kind": "video",
+   "dark": "v2/jefferson-curl-dark.mp4",
+   "light": "v2/jefferson-curl-light.mp4",
+   "audio": "v2/jefferson-curl.m4a",
+   "cues": "v2/jefferson-curl.json",
+   "seconds": 21.63,
+   "review": null
+  },
+  "jefferson-squat": {
+   "kind": "video",
+   "dark": "v2/jefferson-squat-dark.mp4",
+   "light": "v2/jefferson-squat-light.mp4",
+   "audio": "v2/jefferson-squat.m4a",
+   "cues": "v2/jefferson-squat.json",
+   "seconds": 19.63,
+   "review": null
+  },
   "jm-press": {
    "kind": "video",
    "dark": "v2/jm-press-dark.mp4",
@@ -3402,6 +3537,15 @@
    "seconds": 19.37,
    "review": null
   },
+  "keg-carry": {
+   "kind": "video",
+   "dark": "v2/keg-carry-dark.mp4",
+   "light": "v2/keg-carry-light.mp4",
+   "audio": "v2/keg-carry.m4a",
+   "cues": "v2/keg-carry.json",
+   "seconds": 19.8,
+   "review": null
+  },
   "kettlebell-around-the-world": {
    "kind": "video",
    "dark": "v2/kettlebell-around-the-world-dark.mp4",
@@ -3409,6 +3553,15 @@
    "audio": "v2/kettlebell-around-the-world.m4a",
    "cues": "v2/kettlebell-around-the-world.json",
    "seconds": 19.97,
+   "review": null
+  },
+  "kettlebell-bent-press": {
+   "kind": "video",
+   "dark": "v2/kettlebell-bent-press-dark.mp4",
+   "light": "v2/kettlebell-bent-press-light.mp4",
+   "audio": "v2/kettlebell-bent-press.m4a",
+   "cues": "v2/kettlebell-bent-press.json",
+   "seconds": 22.07,
    "review": null
   },
   "kettlebell-clean": {
@@ -3571,6 +3724,15 @@
    "audio": "v2/kettlebell-overhead-lunge.m4a",
    "cues": "v2/kettlebell-overhead-lunge.json",
    "seconds": 21.83,
+   "review": null
+  },
+  "kettlebell-overhead-squat": {
+   "kind": "video",
+   "dark": "v2/kettlebell-overhead-squat-dark.mp4",
+   "light": "v2/kettlebell-overhead-squat-light.mp4",
+   "audio": "v2/kettlebell-overhead-squat.m4a",
+   "cues": "v2/kettlebell-overhead-squat.json",
+   "seconds": 22.3,
    "review": null
   },
   "kettlebell-pistol-squat": {
@@ -3778,6 +3940,15 @@
    "audio": "v2/kneeling-cable-crunch.m4a",
    "cues": "v2/kneeling-cable-crunch.json",
    "seconds": 18.63,
+   "review": null
+  },
+  "kneeling-dumbbell-press": {
+   "kind": "video",
+   "dark": "v2/kneeling-dumbbell-press-dark.mp4",
+   "light": "v2/kneeling-dumbbell-press-light.mp4",
+   "audio": "v2/kneeling-dumbbell-press.m4a",
+   "cues": "v2/kneeling-dumbbell-press.json",
+   "seconds": 20.63,
    "review": null
   },
   "landmine-anti-rotation-press-half-kneeling": {
