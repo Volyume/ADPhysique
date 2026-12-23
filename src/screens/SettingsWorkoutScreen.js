@@ -18,6 +18,8 @@ import { touchTarget } from '../styles/layout';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import * as haptics from '../lib/haptics';
+import { logError } from '../lib/errorLog';
+import { useToast } from '../components/Toast';
 import { formatRestSeconds } from '../lib/restDuration';
 import { BAR_KG_MIN, BAR_KG_MAX, BAR_KG_STEP, BAR_LB_MIN, BAR_LB_MAX, BAR_LB_STEP, barKgFor, normaliseBarWeightKg } from '../lib/warmupRamp';
 import { kg } from '../lib/format';
@@ -62,6 +64,7 @@ const sessionChipStyle = { paddingHorizontal: R.space.xs };
 // picked the wrong unit in onboarding, or wants a non-90s default rest, is
 // no longer stuck.
 export default function SettingsWorkoutScreen() {
+  const toast = useToast();
   const { user, userProfile, saveLocalProfile,
     defaultRestSeconds, setDefaultRestSeconds,
     autoStartRestTimer, setAutoStartRestTimer,
@@ -168,7 +171,10 @@ export default function SettingsWorkoutScreen() {
               haptics.selection();
               try {
                 await saveLocalProfile(user.id, { ...(userProfile || {}), sessionLengthMinutes: min });
-              } catch (_) { /* best effort; the row re-reads the store */ }
+              } catch (e) {
+                logError('SettingsWorkout.sessionLength', e, {});
+                toast.show('That was not saved. Try again in a moment.', { variant: 'error' });
+              }
             }}
           />
         </SettingsChoice>

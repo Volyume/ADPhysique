@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { View } from 'react-native';
 import Switch from '../components/Switch';
@@ -59,9 +59,24 @@ export default function SettingsDataScreen({ navigation, route }) {
   const [syncingNow, setSyncingNow] = useState(false);
   const [refreshingFood, setRefreshingFood] = useState(false);
   const [buildingReport, setBuildingReport] = useState(false);
-  // Item 8 (D141): busy state for the "Retry now" action on ops that gave
+  // Item 8 (D141): busy state for the "Try again" action on ops that gave
   // up after MAX_RETRIES.
   const [retryingFailed, setRetryingFailed] = useState(false);
+  // UX audit C2: Back up, Restore, Export and Clear history each say they are
+  // busy and take no second tap. One at a time: while one runs, all four lose
+  // their tap and arrow. The ref is the guard (state lags a render).
+  const [busyData, setBusyData] = useState(null); // 'backup' | 'restore' | 'export' | 'clear' | null
+  const busyDataRef = useRef(null);
+  function startBusy(key) {
+    if (busyDataRef.current) return false;
+    busyDataRef.current = key;
+    setBusyData(key);
+    return true;
+  }
+  function endBusy() {
+    busyDataRef.current = null;
+    setBusyData(null);
+  }
   // L05-SL1: mirrors the persisted flag so the row reflects the real state,
   // not just an intent. Defaults false (asks for a name) until read on focus.
   const [scanSkipName, setScanSkipName] = useState(false);
@@ -221,10 +236,23 @@ export default function SettingsDataScreen({ navigation, route }) {
       await syncAll({ userId: supabaseUserId, localUserId: user?.id ?? null, triggeredBy: 'manual' });
       await refreshSyncSnapshot();
       const stats = await getQueueStats(user?.id);
-      toast.show(
-        (stats?.pending ?? 0) > 0 ? 'Backing up a few recent changes.' : 'Everything is backed up and safe.',
-        { variant: 'success' },
-      );
+      // UX audit C1: "backed up and safe" only when the read succeeded and
+      // nothing is waiting or failed. The words are the status row's own
+      // (lib/syncStatusLabel.js).
+      const failed = stats?.failed ?? 0;
+      const pending = stats?.pending ?? 0;
+      if (!stats || stats.ok === false) {
+        toast.show('Could not check sync just now.', { variant: 'warning' });
+      } else if (failed > 0) {
+        toast.show(
+          `${failed} ${plural(failed, 'change')} could not be saved online. ${failed === 1 ? 'It is' : 'They are'} safe on this phone.`,
+          { variant: 'warning' },
+        );
+      } else if (pending > 0) {
+        toast.show(`${pending} ${plural(pending, 'change')} still waiting to be saved online.`, { variant: 'info' });
+      } else {
+        toast.show('Everything is backed up and safe.', { variant: 'success' });
+      }
     } catch (e) {
       logError('SettingsScreen.syncNow', e);
       refreshSyncSnapshot();
@@ -243,7 +271,7 @@ export default function SettingsDataScreen({ navigation, route }) {
     try {
       const result = await retryFailedOps(user.id);
       if (!result?.ok) {
-        toast.show("Could not retry those changes. Please try again.", { variant: 'error' });
+        toast.show("Could not sync those changes. Please try again.", { variant: 'error' });
         return;
       }
       // The reset only makes the ops eligible for the drain again; push one
@@ -258,12 +286,12 @@ export default function SettingsDataScreen({ navigation, route }) {
       } catch (_) { /* offline: retried ops stay queued for the next live trigger */ }
       await refreshSyncSnapshot();
       toast.show(
-        result.reset > 0 ? 'Retrying now.' : "Everything's already up to date.",
+        result.reset > 0 ? 'Trying again now.' : "Everything's already up to date.",
         { variant: 'success' },
       );
     } catch (e) {
       logError('SettingsDataScreen.retryFailedOps', e, { userId: user.id });
-      toast.show("Could not retry those changes. Please try again.", { variant: 'error' });
+      toast.show("Could not sync those changes. Please try again.", { variant: 'error' });
     } finally {
       setRetryingFailed(false);
     }
@@ -297,7 +325,7 @@ export default function SettingsDataScreen({ navigation, route }) {
 
   // F-005: one file with workouts, food and weight (src/lib/fullExport.js).
   async function exportData() {
-    if (!user?.id) return;
+    if (!user?.id || !startBusy('export')) return;
     try {
       const res = await exportEverythingCsv(user.id);
       if (res.total === 0) {
@@ -310,6 +338,8 @@ export default function SettingsDataScreen({ navigation, route }) {
     } catch (e) {
       logError('SettingsScreen.exportData', e, { userId: user?.id });
       toast.show('Could not export your data. Please try again.', { variant: 'error' });
+    } finally {
+      endBusy();
     }
   }
 
@@ -345,8 +375,8 @@ export default function SettingsDataScreen({ navigation, route }) {
   }
 
   async function handleFullBackup() {
+    if (!user?.id || !startBusy('backup')) return;
     try {
-      if (!user?.id) return;
       const { bytes } = await exportBackup(user.id);
       appAlert(
         'Backup created',
@@ -361,6 +391,8 @@ export default function SettingsDataScreen({ navigation, route }) {
       }
       logError('SettingsScreen.handleFullBackup', e);
       appAlert('Backup failed', 'Could not create a backup. Please try again.');
+    } finally {
+      endBusy();
     }
   }
 
@@ -374,8 +406,8 @@ export default function SettingsDataScreen({ navigation, route }) {
           text: 'Choose backup',
           style: 'destructive',
           onPress: async () => {
+            if (!user?.id || !startBusy('restore')) return;
             try {
-              if (!user?.id) return;
               const res = await importBackup(user.id);
               if (res?.cancelled) return;
               const total = Object.values(res.counts || {}).reduce((a, b) => a + b, 0);
@@ -407,6 +439,8 @@ export default function SettingsDataScreen({ navigation, route }) {
                 return;
               }
               appAlert('Restore failed', 'Could not read that backup file.');
+            } finally {
+              endBusy();
             }
           },
         },
@@ -418,7 +452,14 @@ export default function SettingsDataScreen({ navigation, route }) {
     // Clearing the history also deletes every workout video on this phone, and
     // videos are never in the cloud, so the count is read first and the
     // confirmation says so (P0-1, the same helper as sign-out).
-    const videoNote = clearHistoryVideoNote(await countDeviceOnlyVideos(user?.id));
+    // The count is a read, so a second tap during it must not queue a second confirm.
+    if (!startBusy('clear-check')) return;
+    let videoNote;
+    try {
+      videoNote = clearHistoryVideoNote(await countDeviceOnlyVideos(user?.id));
+    } finally {
+      endBusy();
+    }
     appAlert(
       'Clear workout history?',
       'This permanently deletes all your logged sessions and sets. Your personal records will also be cleared as they are calculated from your history.'
@@ -430,13 +471,15 @@ export default function SettingsDataScreen({ navigation, route }) {
           text: 'Clear everything',
           style: 'destructive',
           onPress: async () => {
-            if (!user?.id) return;
+            if (!user?.id || !startBusy('clear')) return;
             try {
               await clearWorkoutHistory(user.id);
               toast.show('Workout history cleared', { variant: 'success' });
             } catch (e) {
               logError('SettingsScreen.handleClearHistory', e, { userId: user.id });
               appAlert('Could not clear history', 'Please try again.');
+            } finally {
+              endBusy();
             }
           },
         },
@@ -496,7 +539,7 @@ export default function SettingsDataScreen({ navigation, route }) {
         {(syncSnapshot?.failed ?? 0) > 0 ? (
           <SettingRow
             icon="alert-circle-outline"
-            label={retryingFailed ? 'Retrying...' : 'Retry now'}
+            label={retryingFailed ? 'Trying again...' : 'Try again'}
             sub={`${syncSnapshot.failed} ${plural(syncSnapshot.failed, 'change')} could not sync`}
             onPress={retryingFailed ? null : handleRetryFailedOps}
             showArrow={!retryingFailed}
@@ -564,15 +607,17 @@ export default function SettingsDataScreen({ navigation, route }) {
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="save-outline"
-          label="Back up your data to a file"
+          label={busyData === 'backup' ? 'Backing up...' : 'Back up your data to a file'}
           sub="Your data, progress photos, scan scores and workout videos, saved to a folder you choose"
-          onPress={handleFullBackup}
+          onPress={busyData ? null : handleFullBackup}
+          showArrow={!busyData}
         />
         <SettingRow
           icon="cloud-upload-outline"
-          label="Restore from backup"
+          label={busyData === 'restore' ? 'Restoring...' : 'Restore from backup'}
           sub="Choose a Volyume backup to replace the data on this phone"
-          onPress={handleRestoreBackup}
+          onPress={busyData ? null : handleRestoreBackup}
+          showArrow={!busyData}
         />
         <SettingRow
           icon="time-outline"
@@ -590,9 +635,10 @@ export default function SettingsDataScreen({ navigation, route }) {
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="download-outline"
-          label="Export everything (CSV)"
+          label={busyData === 'export' ? 'Exporting...' : 'Export everything (CSV)'}
           sub="Workouts, food and weight in one file"
-          onPress={exportData}
+          onPress={busyData ? null : exportData}
+          showArrow={!busyData}
         />
         <SettingRow
           icon="document-text-outline"
@@ -639,10 +685,11 @@ export default function SettingsDataScreen({ navigation, route }) {
       <View style={[styles.section, live.section]}>
         <SettingRow
           icon="trash-outline"
-          label="Clear workout history"
+          label={busyData === 'clear' ? 'Clearing history...' : 'Clear workout history'}
           sub="Deletes logged sessions and the PRs calculated from them"
           destructive
-          onPress={handleClearHistory}
+          onPress={busyData ? null : handleClearHistory}
+          showArrow={!busyData}
         />
         {/* Design round 3 (2026-12-20, X-033): a destructive row that has nothing to destroy is not drawn (it read as live with a
             "no videos" sub line). It shows while the count is unknown, while deleting, and whenever there is a video. */}

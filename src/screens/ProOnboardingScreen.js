@@ -71,6 +71,7 @@ import { toBucket } from '../lib/telemetry/schema';
 import EquipmentChecklist from '../components/EquipmentChecklist';
 import { itemsFromAnswer, normaliseItems } from '../lib/equipmentItems';
 import { capabilityPreflight, offerCapabilityPreflightChoice } from '../lib/capability/preflight';
+import { loadCapabilityState } from '../lib/capability/store';
 import {
   PLAN_FIT, fitCopy, alternativeCopy, keepChoiceCopy, coverageCopy,
 } from '../lib/planFit';
@@ -754,7 +755,8 @@ export default function ProOnboardingScreen({ navigation, route }) {
   }
   function validateReminderChoices() {
     const errs = {};
-    if (weightOfferAllowed && morningHour == null) errs.hour = 'Choose a morning reminder time.';
+    // "No reminders" asks for no time; the check-in day is still kept (OB-2).
+    if (weightOfferAllowed && remindersWanted !== false && morningHour == null) errs.hour = 'Choose a morning reminder time.';
     if (checkinDay == null) errs.day = 'Choose your check-in day.';
     return errs;
   }
@@ -1000,6 +1002,21 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // step 4 where three of its four inputs would still be missing. Assessing
   // early and calling the result a recommendation would be fake precision.
   const [fitReview, setFitReview] = useState(null);
+  // Step 6: whether any injury or limitation is recorded, so the way on reads
+  // "Continue" rather than "Skip for now" after coming back from setting it up.
+  const [capabilityRecorded, setCapabilityRecorded] = useState(false);
+  useEffect(() => {
+    if (step !== 6 || !user?.id) return undefined;
+    let live = true;
+    const read = () => {
+      loadCapabilityState(user.id)
+        .then((s) => { if (live) setCapabilityRecorded(s.baseline.length + s.episodes.length > 0); })
+        .catch(() => {});
+    };
+    read();
+    const off = navigation?.addListener?.('focus', read);
+    return () => { live = false; off?.(); };
+  }, [step, user?.id, navigation]);
   // D228 item 5: the count behind the fit review's "Review avoided movements"
   // step, read once when a refused week is shown (best effort, 0 on failure).
   const [fitAvoidedCount, setFitAvoidedCount] = useState(0);
@@ -1193,6 +1210,9 @@ export default function ProOnboardingScreen({ navigation, route }) {
     if (step === 1) return;
     Keyboard.dismiss();
     if (step === 2 && accountCreated) return; // can't go back past completed registration
+    // The fit answer sits over the reminders step: Back closes it, as its
+    // header Back does, and stays on that step.
+    if (fitReview) { setFitReview(null); return; }
     // Going back means an answer may change, and every answer behind this
     // screen feeds the fit assessment. A stale acceptance would let a
     // re-edited schedule skip the check it was never run against.
@@ -1292,7 +1312,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
     });
     return () => sub.remove();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, accountCreated]);
+  }, [step, accountCreated, fitReview]);
 
   async function handleOAuthOnboarding(provider) {
     // OAuth happens inside the in-app browser sheet, the Supabase session
@@ -1810,9 +1830,17 @@ export default function ProOnboardingScreen({ navigation, route }) {
     const offerWeight = (await mayPromptWeightReminders(user?.id, { scoffScore: userProfile?.scoffScore }))
       && morningHour != null;
     weightOfferedRef.current = offerWeight && wanted;
+    // "No reminders" asks for no hour, so a morning reminder already held on
+    // is switched off here; its saved time is left as it was. It rests on the
+    // same fresh verdict as the offer: when the offer is withheld, nothing
+    // about the morning reminder is written.
+    const declineHeld = remindersWanted === false
+      && morningHour == null && existingPrefs.morningEnabled === true
+      && (await mayPromptWeightReminders(user?.id, { scoffScore: userProfile?.scoffScore }));
     const prefs = {
       ...existingPrefs,
       ...(offerWeight ? { morningEnabled: wanted, morningHour, morningMinute: 0 } : {}),
+      ...(declineHeld ? { morningEnabled: false } : {}),
       checkinEnabled: wanted,
       checkinDay,
       checkinHour: 18,
@@ -1839,6 +1867,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
         const morningTime = `${String(morningHour).padStart(2, '0')}:00`;
         const dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][checkinDay] ?? 'sun';
         if (offerWeight) await setPrefRow(user.id, 'morning_weight', { enabled: wanted, time_pref: morningTime });
+        if (declineHeld) {
+          const held = `${String(existingPrefs.morningHour ?? 7).padStart(2, '0')}:00`;
+          await setPrefRow(user.id, 'morning_weight', { enabled: false, time_pref: held });
+        }
         await setPrefRow(user.id, 'weekly_checkin_reminder', {
           enabled: wanted,
           time_pref: `${dow}_18:00`,
@@ -3364,24 +3396,41 @@ export default function ProOnboardingScreen({ navigation, route }) {
               promised a reminder that did not exist. One honest skip now,
               with the caption saying where the door actually is. */}
           <QuestionGroup icon="body-outline">
-            <View style={styles.section}>
-              <StepContinue
-                title="Yes, set that up"
-                trailingIcon={null}
-                onPress={() => navigation.navigate('HowYouTrain')}
-              />
-            </View>
-            <View style={styles.sectionLast}>
-              {/* NOT "Not now": that phrase is reserved by the R8-3/R9
-                  guard for the button that actually DECLINES a capability
-                  change (HowYouTrainScreen.capabilityFlows.guard.test.js).
-                  This one writes nothing, so it says what it does. */}
-              <Button
-                title="Skip for now"
-                variant="secondary"
-                onPress={advanceFrom6}
-              />
-            </View>
+            {capabilityRecorded ? (
+              <>
+                <View style={styles.section}>
+                  <StepContinue title="Continue" onPress={advanceFrom6} />
+                </View>
+                <View style={styles.sectionLast}>
+                  <Button
+                    title="Yes, set that up"
+                    variant="secondary"
+                    onPress={() => navigation.navigate('HowYouTrain')}
+                  />
+                </View>
+              </>
+            ) : (
+              <>
+                <View style={styles.section}>
+                  <StepContinue
+                    title="Yes, set that up"
+                    trailingIcon={null}
+                    onPress={() => navigation.navigate('HowYouTrain')}
+                  />
+                </View>
+                <View style={styles.sectionLast}>
+                  {/* NOT "Not now": that phrase is reserved by the R8-3/R9
+                      guard for the button that actually DECLINES a capability
+                      change (HowYouTrainScreen.capabilityFlows.guard.test.js).
+                      This one writes nothing, so it says what it does. */}
+                  <Button
+                    title="Skip for now"
+                    variant="secondary"
+                    onPress={advanceFrom6}
+                  />
+                </View>
+              </>
+            )}
           </QuestionGroup>
 
           <Text style={[styles.fieldHint, live.fieldHint]}>
@@ -3872,13 +3921,13 @@ export default function ProOnboardingScreen({ navigation, route }) {
                 for notification permission. One clause, so the OS dialog
                 arrives as the expected consequence of a choice already
                 explained above it. */}
-            {weightOfferAllowed ? (
+            {weightOfferAllowed && remindersWanted !== false ? (
               <Text style={[styles.fieldHint, live.fieldHint]}>Pick a morning time and weekly check-in day. If you say yes, your phone will ask to allow notifications when you continue. Change them any time in your coaching reminder settings.</Text>
             ) : (
               <Text style={[styles.fieldHint, live.fieldHint]}>Pick a weekly check-in day. If you say yes, your phone will ask to allow notifications when you continue. Change it any time in your coaching reminder settings.</Text>
             )}
 
-            {weightOfferAllowed ? (
+            {weightOfferAllowed && remindersWanted !== false ? (
             <View style={[styles.notifSection, live.notifSection]}>
               <View style={styles.notifHeader}>
                 <Icon name="scale-outline" role="row" color={t.colors.textMuted} />

@@ -28,6 +28,7 @@ import PressableCard from '../components/PressableCard';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import BottomSheet from '../components/BottomSheet';
+import EmptyState from '../components/EmptyState';
 import * as haptics from '../lib/haptics';
 import { logError } from '../lib/errorLog';
 import {
@@ -162,6 +163,7 @@ export default function HowYouTrainScreen() {
   // D133 slice C (HYT-09): the episode whose options sheet is open.
   const [optionsFor, setOptionsFor] = useState(null);
   const scrollRef = useRef(null);
+  const reviewShownRef = useRef(null);
   const cardYRef = useRef(new Map());
   const pendingHighlightRef = useRef(null);
 
@@ -173,7 +175,7 @@ export default function HowYouTrainScreen() {
       // notice on iOS too (ARCHITECTURE section 27 names both mechanisms).
       if (st.unavailable) {
         AccessibilityInfo.announceForAccessibility(
-          'Volyume could not read this. Nothing has changed.',
+          'Could not load your injuries and limitations. Nothing has changed.',
         );
       }
       // T1-06 (closes audit): a rule that arrived by sync, or was left
@@ -938,9 +940,15 @@ export default function HowYouTrainScreen() {
 
   // "Still going": the section 33.7 third option - resets the ask cadence
   // without committing to a new end date. Nothing ends.
+  // A write from the episode options that did not land is said, never silent.
+  const notSaved = (e) => {
+    logError('HowYouTrain.save', e);
+    toast.show('That did not save.', { variant: 'error' });
+  };
+
   const stillGoing = async (ep, subject) => {
     haptics.selection();
-    await acknowledgeEpisode(userId, ep.groupId);
+    try { await acknowledgeEpisode(userId, ep.groupId); } catch (e) { notSaved(e); return; }
     toast.show(subject ? `Noted. Volyume will keep ${subject} out until you end it here.` : 'Noted. Volyume will keep working around this until you end it here.');
     refresh();
   };
@@ -954,7 +962,7 @@ export default function HowYouTrainScreen() {
       {
         text: subject ? 'Yes, bring it back' : 'Done with it',
         onPress: async () => {
-          await endEpisode(userId, ep.groupId);
+          try { await endEpisode(userId, ep.groupId); } catch (e) { notSaved(e); return; }
           // CC31 (section 23): apply reintroduction ramp and show toast if muscles ramped.
           try {
             // eslint-disable-next-line global-require
@@ -997,11 +1005,13 @@ export default function HowYouTrainScreen() {
           // already being served into the plan itself; declining keeps
           // the plan with the affected rows quietly marked. Either way,
           // nothing silently reverts to an excluded exercise.
-          const promotedIds = await promoteEpisode(userId, ep.groupId);
-          refresh();
-          if (Array.isArray(promotedIds) && promotedIds.length) {
-            proposeCapabilityPlanRewrite(promotedIds, subject).catch(() => { /* additive */ });
-          }
+          try {
+            const promotedIds = await promoteEpisode(userId, ep.groupId);
+            refresh();
+            if (Array.isArray(promotedIds) && promotedIds.length) {
+              proposeCapabilityPlanRewrite(promotedIds, subject).catch(() => { /* additive */ });
+            }
+          } catch (e) { notSaved(e); }
         },
       },
     ]);
@@ -1156,6 +1166,14 @@ export default function HowYouTrainScreen() {
   const renderLineReview = () => {
     if (!lineReview) return null;
     return (
+      // Opened from a row further down, so the page goes to it, once.
+      <View
+        onLayout={(e) => {
+          if (reviewShownRef.current === lineReview.ruleIds) return;
+          reviewShownRef.current = lineReview.ruleIds;
+          scrollRef.current?.scrollTo?.({ y: Math.max(0, e.nativeEvent.layout.y - spacing.lg), animated: true });
+        }}
+      >
       <Card>
         <Text style={[styles.q, { color: t.colors.textPrimary }]}>Choose per exercise</Text>
         <Text style={[styles.hint, { color: t.colors.textSecondary }]}>
@@ -1191,6 +1209,7 @@ export default function HowYouTrainScreen() {
         <Choice label="Save your choices" onPress={saveLineReview} t={t} primary />
         <Choice label="Cancel" onPress={() => setLineReview(null)} t={t} />
       </Card>
+      </View>
     );
   };
 
@@ -1248,10 +1267,15 @@ export default function HowYouTrainScreen() {
   return (
     <SettingsPage title="Injuries and limitations" scrollRef={scrollRef}>
       {state.unavailable ? (
-        <Text style={[styles.hint, { color: t.colors.textSecondary, margin: spacing.lg }]}
-          accessibilityLiveRegion="polite">
-          Volyume could not read this. Nothing has changed. Try again.
-        </Text>
+        <View accessibilityLiveRegion="polite">
+          <EmptyState
+            compact
+            title="Could not load your injuries and limitations"
+            text="Nothing has changed."
+            actionLabel="Try again"
+            onAction={refresh}
+          />
+        </View>
       ) : null}
 
       {/* D133 (flow audit 2026-09-03): the screen says what it is in two
@@ -1509,7 +1533,7 @@ export default function HowYouTrainScreen() {
                   sub={`Adds two weeks. Volyume checks with you again around ${shortDate(Date.now() + 14 * DAY_MS)}.`}
                   onPress={() => after(async () => {
                     haptics.selection();
-                    await extendEpisode(userId, ep.groupId, Date.now() + 14 * DAY_MS);
+                    try { await extendEpisode(userId, ep.groupId, Date.now() + 14 * DAY_MS); } catch (e) { notSaved(e); return; }
                     toast.show(subject ? `Extended by two weeks. Volyume will check in about ${subject} around then.` : 'Extended by two weeks. Volyume will ask again around then.');
                     refresh();
                   })} />
@@ -1521,11 +1545,11 @@ export default function HowYouTrainScreen() {
                 {held ? (
                   <SettingRow icon="refresh-outline" label="Start working around it again"
                     sub="Volyume works around this again from your next session."
-                    onPress={() => after(async () => { haptics.selection(); await setEpisodeAdaptationMode(userId, ep.groupId, 'propose'); toast.show('Volyume will work around this again from your next session.'); refresh(); })} />
+                    onPress={() => after(async () => { haptics.selection(); try { await setEpisodeAdaptationMode(userId, ep.groupId, 'propose'); } catch (e) { notSaved(e); return; } toast.show('Volyume will work around this again from your next session.'); refresh(); })} />
                 ) : (
                   <SettingRow icon="pause-outline" label="Keep your plan as it is"
                     sub="Volyume changes nothing for this until you say so. Your plan runs exactly as it is."
-                    onPress={() => after(async () => { haptics.selection(); await setEpisodeAdaptationMode(userId, ep.groupId, 'hold'); toast.show('Volyume is keeping your plan as it is for this. Changes for it are paused; your training is not.'); refresh(); })} />
+                    onPress={() => after(async () => { haptics.selection(); try { await setEpisodeAdaptationMode(userId, ep.groupId, 'hold'); } catch (e) { notSaved(e); return; } toast.show('Volyume is keeping your plan as it is for this. Changes for it are paused; your training is not.'); refresh(); })} />
                 )}
                 <SettingRow icon="body-outline" label="Make it long-term"
                   sub="Becomes part of your normal setup, with full progression and coaching."

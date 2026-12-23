@@ -35,7 +35,9 @@ import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FlashList } from '@shopify/flash-list';
 import BackHeader from '../components/BackHeader';
-import EmptyState from '../components/community/QuietEmpty';
+import { usePageSide } from '../components/Page';
+import { listContent } from '../components/community/CommunityScreen';
+import EmptyState, { COMMUNITY_SAFE_LINE } from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import Button from '../components/Button';
 import SectionHeader from '../components/community/SectionHeader';
@@ -98,6 +100,7 @@ function groupLine(group, redesign = false) {
 export default function CommunityGroupScreen({ navigation, route }) {
   const t = useTheme();
   const toast = useToast();
+  const side = usePageSide();
   const { me } = useCommunityMe();
   const groupId = route?.params?.id ?? route?.params?.scopeKey ?? null;
   // Early days (26-EARLY-DAYS-SPEC.md 1.7): an invite link carries its
@@ -474,7 +477,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
       title={error === 'offline' ? 'You are offline' : 'Could not load this group'}
       text={error === 'offline'
         ? 'Community needs a connection. Your training is unaffected.'
-        : 'Try that again in a moment.'}
+        : COMMUNITY_SAFE_LINE}
       actionLabel="Try again"
       onAction={load}
       actionAccessibilityLabel="Try loading this group again"
@@ -598,7 +601,10 @@ export default function CommunityGroupScreen({ navigation, route }) {
           </Text>
         )) : chat.failed ? (
           // F10: a failed read is not an empty chat.
-          <BandLine text="Could not load the chat. Try again." />
+          <BandLine
+            text="Could not load the chat. Your training is unaffected."
+            action={{ label: 'Try again', onPress: load, accessibilityLabel: 'Try loading the chat again' }}
+          />
         ) : (
           <EntryRow
             first
@@ -723,7 +729,9 @@ export default function CommunityGroupScreen({ navigation, route }) {
           <Band style={styles.postCard}><SkeletonPostRow /></Band>
           <Band style={styles.postCard}><SkeletonPostRow /></Band>
         </View>
-      ) : error && !group ? empty : (
+      ) : error && !group ? (
+        <View style={listContent(side)}>{empty}</View>
+      ) : (
         <FlashList
           data={isMember ? feedRows : []}
           keyExtractor={(item) => item.post.id}

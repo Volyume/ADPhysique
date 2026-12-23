@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../Text';
 import { fontSize, fontWeight, spacing, fontFamily } from '../../styles/theme';
 import useTheme from '../../hooks/useTheme';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
+import { useToast } from '../Toast';
 import { logError } from '../../lib/errorLog';
 import { summariseImport, summariseResult, problemLines } from '../../lib/food/importHistory';
 import { writePlan } from '../../lib/food/importHistoryFlow';
@@ -31,6 +32,15 @@ export default function ImportHistorySheet({ visible, userId, plan, onClose }) {
   const [result, setResult] = useState(null);
   const [problem, setProblem] = useState(null);
   const [showReasons, setShowReasons] = useState(false);
+  const toast = useToast();
+  // A dismissal asked for while the write runs, or the sheet going away: the
+  // result is then said in a toast as well, so it is never lost.
+  const closeAskedRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   useEffect(() => {
     if (visible) {
@@ -45,7 +55,8 @@ export default function ImportHistorySheet({ visible, userId, plan, onClose }) {
   const lines = phase === 'done' && result ? summariseResult(plan, result) : summariseImport(plan);
 
   function close() {
-    if (writing) return; // the write runs to its end; the sheet stays to say so
+    // The write runs to its end; the sheet stays to say so.
+    if (writing) { closeAskedRef.current = true; return; }
     onClose?.();
   }
 
@@ -53,17 +64,24 @@ export default function ImportHistorySheet({ visible, userId, plan, onClose }) {
     if (writing || !canImport) return;
     setPhase('writing');
     setProblem(null);
+    closeAskedRef.current = false;
+    const sayIfDismissed = (text, variant) => {
+      if (closeAskedRef.current || !mountedRef.current) toast.show(text, { variant });
+    };
     try {
       const out = await writePlan(userId, plan, { onProgress: (n) => setProgress(n) });
       setResult(out);
       setPhase('done');
+      sayIfDismissed(summariseResult(plan, out).join(' '), 'success');
     } catch (e) {
       const written = Number(e?.written) || 0;
       logError('ImportHistory.write', e, { stage: e?.stage ?? 'unknown', format: plan.format ?? null });
-      setProblem(written > 0
+      const said = written > 0
         ? `${written} added before a problem stopped the import. Import the same file again and the days already added will be left as they are.`
-        : 'Your food history was not added. Try again in a moment.');
+        : 'Your food history was not added. Try again in a moment.';
+      setProblem(said);
       setPhase('failed');
+      sayIfDismissed(said, 'error');
     }
   }
 

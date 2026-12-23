@@ -50,7 +50,7 @@ describe('client', () => {
     const src = read('screens/CommunityPrivacyScreen.js');
     for (const list of ['blocked', 'muted']) {
       expect(src).toContain(`listsState === 'ok' && !lists.${list}.length`);
-      expect(src).toContain(`Your ${list} list could not be loaded.`);
+      expect(src).toContain(`Could not load your ${list} list.`);
     }
     expect(src).toContain("disabled: value === 'groups' && !hasGroups");
   });

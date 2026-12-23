@@ -256,6 +256,7 @@ export default function SettingsProfileScreen({ navigation }) {
     } catch (e) {
       setSex(previous);
       logError('SettingsProfile.changeSex', e, {});
+      toast.show(SAVE_FAILED, { variant: 'error' });
     }
   }
 

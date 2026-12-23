@@ -7,7 +7,7 @@
  *     same snapshot formatLastSynced reads - the existing queue_depth path,
  *     not a second one)
  *   - shows it plainly next to Cloud sync when > 0
- *   - offers a "Retry now" action that calls retryFailedOps(userId) and then
+ *   - offers a "Try again" action that calls retryFailedOps(userId) and then
  *     refreshes the snapshot
  *
  * A source-level guard (not a full render) matches this suite's existing
@@ -32,9 +32,9 @@ describe('SettingsDataScreen surfaces parked (failed) sync ops and lets the user
     expect(src).toMatch(/failed: stats\?\.ok !== false \? \(stats\?\.failed \?\? 0\) : \(prev\?\.failed \?\? 0\)/);
   });
 
-  test('a "Retry now" row renders only when something is actually parked', () => {
+  test('a "Try again" row renders only when something is actually parked', () => {
     expect(src).toMatch(/\{\(syncSnapshot\?\.failed \?\? 0\) > 0 \? \(/);
-    expect(src).toMatch(/label=\{retryingFailed \? 'Retrying\.\.\.' : 'Retry now'\}/);
+    expect(src).toMatch(/label=\{retryingFailed \? 'Trying again\.\.\.' : 'Try again'\}/);
     expect(src).toMatch(/could not sync`/);
   });
 
@@ -53,6 +53,6 @@ describe('SettingsDataScreen surfaces parked (failed) sync ops and lets the user
   test('never shows a raw exception message for the retry action', () => {
     const at = src.indexOf('async function handleRetryFailedOps');
     const body = src.slice(at, src.indexOf('async function handleRefreshFoodLibrary'));
-    expect(body).toMatch(/toast\.show\("Could not retry those changes\. Please try again\.", \{ variant: 'error' \}\)/);
+    expect(body).toMatch(/toast\.show\("Could not sync those changes\. Please try again\.", \{ variant: 'error' \}\)/);
   });
 });

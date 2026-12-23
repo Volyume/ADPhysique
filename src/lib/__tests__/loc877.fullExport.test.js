@@ -93,7 +93,7 @@ describe('exportEverythingCsv', () => {
 describe('wiring', () => {
   test('Settings > Your data row exports everything, not workouts only', () => {
     const src = read('src', 'screens', 'SettingsDataScreen.js');
-    expect(src).toMatch(/label="Export everything \(CSV\)"/);
+    expect(src).toMatch(/label=\{busyData === 'export' \? 'Exporting\.\.\.' : 'Export everything \(CSV\)'\}/);
     expect(src).toMatch(/exportEverythingCsv\(user\.id\)/);
     expect(src).not.toMatch(/Workout sets only/);
   });

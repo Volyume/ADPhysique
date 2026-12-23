@@ -44,7 +44,7 @@ import { FlashList } from '@shopify/flash-list';
 import { setCommunityUnseen } from '../lib/community/unseen';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
-import EmptyState from '../components/community/QuietEmpty';
+import EmptyState, { COMMUNITY_SAFE_LINE } from '../components/community/QuietEmpty';
 import SectionHeader from '../components/community/SectionHeader';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import Band, { BandGap } from '../components/community/Band';
@@ -284,7 +284,7 @@ export default function CommunityActivityScreen({ navigation }) {
       title={error === 'offline' ? 'You are offline' : 'Could not load activity'}
       text={error === 'offline'
         ? 'Community needs a connection. Your training is unaffected.'
-        : 'Try that again in a moment.'}
+        : COMMUNITY_SAFE_LINE}
       actionLabel="Try again"
       onAction={load}
       actionAccessibilityLabel="Try loading activity again"

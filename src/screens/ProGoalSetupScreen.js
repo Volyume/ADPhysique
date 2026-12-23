@@ -19,6 +19,7 @@ import Dropdown from '../components/Dropdown';
 import BackHeader from '../components/BackHeader';
 import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import SectionLabel from '../components/SectionLabel';
@@ -105,6 +106,11 @@ export default function ProGoalSetupScreen({ navigation }) {
     userProfile?.proteinApproach
     ?? (ADVANCED_PROTEIN_GOALS.includes(userProfile?.trainingGoal) ? 'advanced' : 'optimised')
   );
+  // What the form opened with (UX audit A3): leaving asks first only when the
+  // form differs from it. Each later load of a saved value moves it too.
+  const [seed, setSeed] = useState(() => ({
+    phase: selectedPhase, protein: proteinApproach, showDate: '',
+  }));
   // D94 (Campaign 3, ownership finding 6): every live consumer reads the
   // nutrition_targets row, and NutritionTargetsScreen writes ONLY that row.
   // Seeding this picker from the profile copy alone meant a save here
@@ -123,6 +129,7 @@ export default function ProGoalSetupScreen({ navigation }) {
         const saved = t?.proteinApproach ?? t?.protein_approach;
         if (!cancelled && saved && PROTEIN_APPROACHES[saved]) {
           setProteinApproach(saved);
+          setSeed((s) => ({ ...s, protein: saved }));
         }
       } catch (_) { /* profile-seeded default stands */ }
     })();
@@ -146,8 +153,13 @@ export default function ProGoalSetupScreen({ navigation }) {
     if (sig === seededSigRef.current) return;
     seededSigRef.current = sig;
     const p = userProfile || {};
-    setSelectedPhase(p.trainingPhase ?? 'lean_gain');
-    if (p.proteinApproach && PROTEIN_APPROACHES[p.proteinApproach]) setProteinApproach(p.proteinApproach);
+    const phase = p.trainingPhase ?? 'lean_gain';
+    setSelectedPhase(phase);
+    setSeed((s) => ({ ...s, phase }));
+    if (p.proteinApproach && PROTEIN_APPROACHES[p.proteinApproach]) {
+      setProteinApproach(p.proteinApproach);
+      setSeed((s) => ({ ...s, protein: p.proteinApproach }));
+    }
     setSetupReloaded(true);
   }, [userProfile]));
 
@@ -180,10 +192,20 @@ export default function ProGoalSetupScreen({ navigation }) {
     (async () => {
       try {
         const plan = await getActivePeakWeekPlan(user.id);
-        if (plan?.showDate) setShowDateInput(String(plan.showDate));
+        if (plan?.showDate) {
+          setShowDateInput(String(plan.showDate));
+          setSeed((s) => ({ ...s, showDate: String(plan.showDate) }));
+        }
       } catch (_) {} // best effort: an unreadable plan just leaves the field blank
     })();
   }, [user?.id]);
+
+  const dirty = coachingSetUp && (
+    selectedPhase !== seed.phase
+    || proteinApproach !== seed.protein
+    || showDateInput.trim() !== seed.showDate.trim()
+  );
+  const { allowLeave } = useUnsavedChangesGuard(navigation, dirty);
 
   async function handleSave() {
     if (savingRef.current) return;
@@ -203,7 +225,7 @@ export default function ProGoalSetupScreen({ navigation }) {
     // B4: validate the optional show date up front so nothing half-saves.
     const trimmedShowDate = showDateInput.trim();
     if (showDateApplicable && trimmedShowDate && parseShowDate(trimmedShowDate) === null) {
-      toast.show('Show date needs the format YYYY-MM-DD, for example 2026-09-19', { variant: 'warning' });
+      toast.show('Choose the show date again.', { variant: 'warning' });
       return;
     }
 
@@ -228,6 +250,7 @@ export default function ProGoalSetupScreen({ navigation }) {
     // The plan is not part of this save: the phase is no input to the plan
     // builder, and the category and every training field are set on Adjust
     // training plan, which previews and rebuilds. The summary says so.
+    allowLeave();
     navigation.replace('GoalChangeSummary', goalChangeSummaryParams({
       previousProfile, previousTargets, nextTargets, selectedPhase, proteinApproach,
     }));

@@ -48,9 +48,10 @@ const POSES = [
  * @param {string}   [props.previewUri]     optional image preview for picker/camera routes
  * @param {Function} props.onConfirm       called with `{ takenAt, pose }`
  * @param {Function} props.onCancel        called to dismiss without saving
+ * @param {boolean}  [props.busy]          a save is running: show it, take no second tap
  */
 export default function PhotoDetailsSheet({
-  visible, initialDateMs, initialPose = null, previewUri = null, onConfirm, onCancel,
+  visible, initialDateMs, initialPose = null, previewUri = null, onConfirm, onCancel, busy = false,
 }) {
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
@@ -71,6 +72,8 @@ export default function PhotoDetailsSheet({
 
   if (!visible) return null;
 
+  const cancel = busy ? () => {} : onCancel;
+
   const onSelectPose = (key) => {
     // Re-tapping the active pose clears it; otherwise set it.
     setPose((prev) => (prev === key ? null : key));
@@ -81,11 +84,11 @@ export default function PhotoDetailsSheet({
       transparent
       visible
       animationType={reduceMotion ? 'none' : 'fade'}
-      onRequestClose={onCancel}
+      onRequestClose={cancel}
     >
       <Pressable
         style={[styles.backdrop, live.backdrop]}
-        onPress={onCancel}
+        onPress={cancel}
         accessibilityRole="button"
         accessibilityLabel="Dismiss photo details"
       >
@@ -165,7 +168,8 @@ export default function PhotoDetailsSheet({
               size="sm"
               fullWidth={false}
               style={styles.actionButton}
-              onPress={onCancel}
+              onPress={cancel}
+              disabled={busy}
               accessibilityLabel="Cancel adding the photo"
             />
             <Button
@@ -173,7 +177,8 @@ export default function PhotoDetailsSheet({
               size="sm"
               fullWidth={false}
               style={styles.actionButton}
-              onPress={() => onConfirm?.({ takenAt: dateMs, pose })}
+              onPress={busy ? undefined : () => onConfirm?.({ takenAt: dateMs, pose })}
+              loading={busy}
               accessibilityLabel="Save the progress photo"
             />
           </View>

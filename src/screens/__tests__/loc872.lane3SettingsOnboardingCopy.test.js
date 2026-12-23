@@ -45,7 +45,7 @@ describe('F-045: Your data wording', () => {
     expect(data).toContain("'Coach handover report'");
     // RE-POINTED (LOC-1095 combine): LOC-877 (F-259) made this row one full export of workouts, food and weight,
     // and named it "Export everything (CSV)" (pinned in loc877.fullExport.test.js).
-    expect(data).toContain('label="Export everything (CSV)"');
+    expect(data).toContain("label={busyData === 'export' ? 'Exporting...' : 'Export everything (CSV)'}");
   });
 
   test('the duplicate "No videos on this phone." is gone', () => {

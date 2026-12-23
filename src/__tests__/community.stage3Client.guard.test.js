@@ -154,7 +154,8 @@ describe('round 3R wiring', () => {
     expect(chat).toMatch(/if \(!activeRef\.current\) return;/);
   });
   test('F10: the Chat band says a failed read apart from an empty chat', () => {
-    expect(code('src/screens/CommunityGroupScreen.js')).toContain('Could not load the chat. Try again.');
+    expect(code('src/screens/CommunityGroupScreen.js')).toContain('Could not load the chat. Your training is unaffected.');
+    expect(code('src/screens/CommunityGroupScreen.js')).toContain("action={{ label: 'Try again', onPress: load");
   });
   test('F4: a challenge not yet started says so', () => {
     expect(code('src/screens/CommunityGroupScreen.js')).toMatch(/challengeStartsLine\(challenge\.startsOn, localDayKey\(\)\)/);

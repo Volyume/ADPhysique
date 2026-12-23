@@ -1332,10 +1332,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     columnGap: spacing.xs,
-    // Design round 3 (2026-12-20, X-050): a tighter side padding and a pill that never shrinks below its content, so "Countdown 3 s" is one line at 360.
+    // Design round 3 (2026-12-20, X-050): a tighter side padding and a control that never shrinks below its content, so "Countdown 3 s" is one line at 360.
     paddingHorizontal: spacing.xs,
     paddingVertical: spacing.xs,
-    borderRadius: radius.full,
+    borderRadius: redesignTokens.round.button,
     borderWidth: 1,
     borderColor: withAlpha(CAM.textPrimary, alpha.mid),
     backgroundColor: CAM.pill,

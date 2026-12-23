@@ -3,8 +3,7 @@
  *
  * Pick a CSV exported from Hevy or Strong, preview what will land in
  * Volyume, confirm. One-shot flow, there's no edit-mapping UI in
- * this iteration; unmatched exercises become custom exercises that
- * the user can edit in the library later.
+ * this iteration; unmatched exercises become custom exercises.
  *
  * The heavy lifting is in src/lib/importExternal.js; this file is
  * pure presentation.
@@ -26,6 +25,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { colors, fontSize, fontWeight, spacing, type, circle, letterSpacing, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { formatNumber } from '../lib/format';
+import { plural } from '../lib/displayFormat';
 import useAppStore from '../store/useAppStore';
 import { useToast } from '../components/Toast';
 import Button from '../components/Button';
@@ -156,7 +156,7 @@ export default function ImportScreen({ navigation }) {
       logInfo('Import.complete', `${format}: ${res.workouts}w/${res.sets}s/${res.exercisesCreated}new`);
       setResult(res);
       setStage('done');
-      toast.show(`Imported ${res.workouts} sessions`, { variant: 'success' });
+      toast.show(`Imported ${res.workouts} ${plural(res.workouts, 'session')}`, { variant: 'success' });
       // Kick the just-imported rows up to the cloud immediately so the
       // user's freshly-imported Hevy / Strong history shows on any
       // other device they sign into. Without this the user could
@@ -281,15 +281,12 @@ export default function ImportScreen({ navigation }) {
                       ? `, and ${analysis.unmappedCount - analysis.unmappedNames.length} more`
                       : ''}
                   </Text>
-                  <Text style={[styles.unmappedHint, live.unmappedHint]}>
-                    You can edit muscle, equipment and notes later in Exercise Library.
-                  </Text>
                 </View>
               )}
             </Card>
 
             <Button variant="emphatic"
-              title={`Import ${analysis.workoutCount} sessions`}
+              title={`Import ${analysis.workoutCount} ${plural(analysis.workoutCount, 'session')}`}
               icon="checkmark"
               onPress={handleConfirmImport}
               style={styles.primaryButton}
@@ -316,10 +313,10 @@ export default function ImportScreen({ navigation }) {
           <>
             <Card padding="xl" style={[styles.doneCard, live.doneCard]}>
               <Ionicons name="checkmark-circle" size={32} color={t.colors.success} />
-              <Text style={[styles.doneTitle, live.doneTitle]}>Welcome to Volyume</Text>
+              <Text style={[styles.doneTitle, live.doneTitle]}>Import complete</Text>
               <Text style={[styles.doneBody, live.doneBody]}>
-                {result.workouts} sessions, {result.sets} sets and {result.exercisesCreated} new exercises
-                are now in your library.{result.skipped > 0
+                {`${result.workouts} ${plural(result.workouts, 'session')}, ${result.sets} ${plural(result.sets, 'set')} and ${result.exercisesCreated} new ${plural(result.exercisesCreated, 'exercise')} `}
+                are now in your history.{result.skipped > 0
                   ? ` Skipped ${result.skipped} that were already imported.`
                   : ''}
               </Text>
@@ -490,11 +487,6 @@ const styles = StyleSheet.create({
     ...type.bodySm,
     color: colors.textSecondary,
   },
-  unmappedHint: {
-    ...type.caption,
-    color: colors.textMuted,
-    marginTop: spacing.xs,
-  },
 
   // backgroundColor/borderRadius/padding now come from Card (surface,
   // radius.lg, padding="xl"); borderColor stays explicit (a solid success
@@ -540,7 +532,6 @@ function buildLiveStyles(t) {
     unmappedBlock: { borderTopColor: t.colors.borderSubtle },
     unmappedHead: { fontSize: t.fontSize.xs, color: t.colors.textPrimary },
     unmappedText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    unmappedHint: { ...t.type.caption, color: t.colors.textMuted },
     doneCard: { borderColor: t.colors.success },
     doneTitle: { ...t.type.title, color: t.colors.textPrimary },
     doneBody: { ...t.type.bodySm, color: t.colors.textSecondary },

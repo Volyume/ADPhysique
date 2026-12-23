@@ -27,7 +27,7 @@ import Icon from '../components/Icon';
 import Press from '../components/Press';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
-import EmptyState from '../components/community/QuietEmpty';
+import EmptyState, { COMMUNITY_SAFE_LINE } from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import Band from '../components/community/Band';
 import ProfileCard from '../components/community/ProfileCard';
@@ -146,7 +146,7 @@ export default function CommunityFollowersScreen({ navigation }) {
     <EmptyState
       icon="cloud-offline-outline"
       title={error === 'offline' ? 'You are offline' : 'Could not load your followers'}
-      text={REFUSALS[error] ?? 'Try again in a moment.'}
+      text={REFUSALS[error] ?? COMMUNITY_SAFE_LINE}
       actionLabel="Try again"
       onAction={load}
       actionAccessibilityLabel="Try loading your followers again"

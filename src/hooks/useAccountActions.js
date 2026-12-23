@@ -188,7 +188,7 @@ export default function useAccountActions() {
       const result = await clearAuthStateForSignOut();
       if (result?.ok === false) {
         if (result.reason === 'wipe_failed') {
-          appAlert("Couldn't sign out safely", wipeFailedBody(result.step));
+          appAlert("Could not sign out safely", wipeFailedBody(result.step));
           return;
         }
         // AUTH-5 escape hatch: rather than a dead-end "couldn't sign
@@ -197,7 +197,7 @@ export default function useAccountActions() {
         // user may accept losing unsynced changes to sign out anyway.
         appAlert(
           'Sync incomplete',
-          "We couldn't sync your latest changes (you might be offline). Sign out anyway? Any changes since your last successful sync may be lost.",
+          "We could not sync your latest changes (you might be offline). Sign out anyway? Any changes since your last successful sync may be lost.",
           [
             { text: 'Stay signed in', style: 'cancel' },
             {
@@ -208,7 +208,7 @@ export default function useAccountActions() {
                 try {
                   const forced = await clearAuthStateForSignOut({ force: true });
                   if (forced?.ok === false && forced.reason === 'wipe_failed') {
-                    appAlert("Couldn't sign out safely", wipeFailedBody(forced.step));
+                    appAlert("Could not sign out safely", wipeFailedBody(forced.step));
                     return;
                   }
                   await finishCloudSignOut();
@@ -394,7 +394,7 @@ export default function useAccountActions() {
         // and leave the session alone so they can retry or contact us.
         if (!cloudOk) {
           appAlert(
-            authRemovalPending ? 'Account deletion needs attention' : "Couldn't delete your account",
+            authRemovalPending ? 'Account deletion needs attention' : "Could not delete your account",
             authRemovalPending
               ? 'Your account data was deleted, but removal of the remaining sign-in record could not be safely scheduled. You are still signed in on this device. Try deletion again or contact support.'
               : 'Try again.',
@@ -414,7 +414,7 @@ export default function useAccountActions() {
       const localWipe = await wipeAllUserDataWithRetry(userId);
       if (!localWipe.ok) {
         logError('SettingsScreen.deleteAccount.wipeLocal', new Error(`wipe failed at ${localWipe.step ?? 'unknown step'}`), { userId });
-        appAlert("Couldn't finish deletion on this device", wipeFailedBody(localWipe.step));
+        appAlert("Could not finish deletion on this device", wipeFailedBody(localWipe.step));
         setDeletingAccount(false);
         return;
       }
@@ -613,7 +613,7 @@ export default function useAccountActions() {
                 await performDeleteAccount('consent_withdrawal');
               } catch (e) {
                 logError('SettingsScreen.withdrawConsent', e, { uid: user?.id });
-                appAlert("Couldn't withdraw", 'Try again in a moment.');
+                appAlert("Could not withdraw", 'Try again in a moment.');
               } finally {
                 setWithdrawing(false);
               }

@@ -61,7 +61,7 @@ import { CommunityListScreen, listContent } from '../components/community/Commun
 import HubSegments from '../components/community/HubSegments';
 import HubInboxRows, { HubSearchRow } from '../components/community/HubInboxRows';
 import Band, { BandGap, BandLine } from '../components/community/Band';
-import EmptyState from '../components/community/QuietEmpty';
+import EmptyState, { COMMUNITY_SAFE_LINE, COMMUNITY_OFFLINE_TITLE } from '../components/community/QuietEmpty';
 import AnimatedEntrance from '../components/AnimatedEntrance';
 import PrivacyReceipt from '../components/community/PrivacyReceipt';
 import SectionHeader from '../components/community/SectionHeader';
@@ -204,6 +204,9 @@ export default function CommunityHubScreen({ navigation, route }) {
   // People and Groups: one call, `community_hub_summary`.
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
+  // The code of a summary read that failed with nothing read before it: the
+  // sections then say so, and never draw as if the person had no groups.
+  const [summaryError, setSummaryError] = useState(null);
   const [status, setStatus] = useState(null);
   // D228 item 1 (option C): the one-time receipt, { sentence } or null.
   const [joinReceipt, setJoinReceipt] = useState(null);
@@ -299,8 +302,10 @@ export default function CommunityHubScreen({ navigation, route }) {
   const loadSummary = useCallback(async () => {
     try {
       setSummary(await loadHubSummary());
-    } catch (_e) {
-      setSummary(null);
+      setSummaryError(null);
+    } catch (e) {
+      // What was read earlier stays on screen.
+      setSummaryError(e?.code ?? 'unavailable');
     }
   }, []);
 
@@ -310,9 +315,10 @@ export default function CommunityHubScreen({ navigation, route }) {
     if (!joined || !uid) { setSummary(null); setSummaryLoading(false); return undefined; }
     let alive = true;
     setSummaryLoading(true);
+    setSummaryError(null);
     loadHubSummary()
       .then((out) => { if (alive) setSummary(out); })
-      .catch(() => { if (alive) setSummary(null); })
+      .catch((e) => { if (alive) { setSummary(null); setSummaryError(e?.code ?? 'unavailable'); } })
       .finally(() => { if (alive) setSummaryLoading(false); });
     return () => { alive = false; };
   }, [joined, uid]);
@@ -717,6 +723,20 @@ export default function CommunityHubScreen({ navigation, route }) {
   const disciplineCohorts = cohorts.filter((c) => c.kind === 'discipline');
   const areaCohorts = cohorts.filter((c) => c.kind === 'area');
   const groups = summary?.groups ?? [];
+  const summaryFailed = !summaryLoading && !summary && !!summaryError;
+  const retrySummary = () => {
+    setSummaryLoading(true);
+    loadSummary().finally(() => setSummaryLoading(false));
+  };
+  const summaryNotice = (what) => (
+    <EmptyState
+      title={summaryError === 'offline' ? COMMUNITY_OFFLINE_TITLE : `Could not load ${what}`}
+      text={COMMUNITY_SAFE_LINE}
+      actionLabel="Try again"
+      onAction={retrySummary}
+      actionAccessibilityLabel={`Try loading ${what} again`}
+    />
+  );
   // The early-days invite needs a summary that ANSWERED and carries no cohort
   // at all, style included (review blocker 2): a failed or rate-limited read
   // shows nothing.
@@ -1051,10 +1071,10 @@ export default function CommunityHubScreen({ navigation, route }) {
         title={hub.error === 'offline' ? 'You are offline' : 'Could not load Community'}
         text={hub.error === 'offline'
           ? 'Community needs a connection. Your training is unaffected.'
-          : 'Try that again in a moment.'}
-        secondaryLabel="Try again"
-        onSecondary={() => load()}
-        secondaryAccessibilityLabel="Try loading Community again"
+          : COMMUNITY_SAFE_LINE}
+        actionLabel="Try again"
+        onAction={() => load()}
+        actionAccessibilityLabel="Try loading Community again"
       />
       {joined ? null : inboxRows}
     </View>
@@ -1137,6 +1157,7 @@ export default function CommunityHubScreen({ navigation, route }) {
         />
       </Band>
       <BandGap />
+      {summaryFailed ? summaryNotice('your gym and disciplines') : null}
       {summaryLoading || gymCohort || !me?.profile?.gym_label ? (
         <>
           <SectionHeader title="Your gym" />
@@ -1187,7 +1208,8 @@ export default function CommunityHubScreen({ navigation, route }) {
   // (the screen's one filled button), in place of a "My groups" section holding
   // a single line. A minor has no New group (groups are not offered to them) and
   // keeps the old rule.
-  const groupsEmpty = !summaryLoading && groups.length === 0 && !isMinor;
+  const groupsEmpty = !summaryLoading && !summaryFailed && groups.length === 0 && !isMinor;
+
 
   const groupsSegment = joined ? (
     <>
@@ -1204,7 +1226,8 @@ export default function CommunityHubScreen({ navigation, route }) {
           />
         </View>
       ) : null}
-      {!(groups.length === 0 && isMinor) && !groupsEmpty ? (
+      {summaryFailed ? summaryNotice('your groups') : null}
+      {!(groups.length === 0 && isMinor) && !groupsEmpty && !summaryFailed ? (
         <>
           <SectionHeader title="My groups" />
           <Band panel>

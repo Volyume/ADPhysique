@@ -368,11 +368,23 @@ export default function NotificationSettingsScreen({ navigation, route }) {
   async function handleTrainingToggle(value) {
     if (!value) trackReminderOff('training');
     if (value && permissionStatus !== 'granted') {
-      appAlert(
-        'Notifications disabled',
-        'You\'ll need to enable notifications in your device settings first.',
-      );
-      return;
+      // UX audit D3: never asked yet means ask now, as the meal switches do.
+      let status = permissionStatus;
+      if (status !== 'denied') {
+        status = await requestNotificationPermissions().catch(() => 'denied');
+        setPermissionStatus(status);
+      }
+      if (status !== 'granted') {
+        appAlert(
+          'Notifications disabled',
+          'You\'ll need to enable notifications in your device settings first.',
+          [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+          ],
+        );
+        return;
+      }
     }
     const nextPrefs = getPrefs({ te: value });
     setTrainingEnabled(value);
@@ -1016,7 +1028,7 @@ export default function NotificationSettingsScreen({ navigation, route }) {
             false for Community alerts (sent when something happens). The
             weekly-cap and Android-channel sentences are unchanged. */}
         <SectionNote>
-          {`Volyume never sends marketing notifications. Email is separate and set under Privacy. Reminders are set on this phone, and Community alerts are sent when something happens. You can turn any of them off here or in your device settings. To stay unobtrusive, Volyume also caps how many nudges it sends in a week, so an expected one can occasionally be skipped.${Platform.OS === 'android' ? ' Your device groups these into notification channels you can tune in system settings.' : ''}`}
+          {`Volyume never sends marketing notifications. Email is separate and set under Privacy and legal. Reminders are set on this phone, and Community alerts are sent when something happens. You can turn any of them off here or in your device settings. To stay unobtrusive, Volyume also caps how many nudges it sends in a week, so an expected one can occasionally be skipped.${Platform.OS === 'android' ? ' Your device groups these into notification channels you can tune in system settings.' : ''}`}
         </SectionNote>
       </View>
 

@@ -8,9 +8,10 @@ import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, motion, iconSize, fontFamily, redesignTokens } from '../styles/theme';
+import { colors, fontSize, fontWeight, spacing, radius, type, circle, motion, iconSize, fontFamily, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { VolyumeIcon } from '../components/BrandMark';
+import { useToast } from '../components/Toast';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import { NavRow } from '../components/NavRow';
@@ -43,7 +44,10 @@ import { touchTarget } from '../styles/layout';
 // recovery / nutrition adjustments that shaped it.
 const WHY_ORDER = ['schedule', 'goal', 'experience', 'progression', 'equipment', 'recovery', 'nutrition', 'weakPoints'];
 
+const MEALS_FAILED_TOAST = 'Could not create your week. Try again.';
+
 export default function ProSetupCompleteScreen({ navigation }) {
+  const toast = useToast();
   // F7: subscribe to just these fields (a bare useAppStore() re-renders on every store mutation).
   const { user, userProfile, completeFirstRun, setPostSetupLanding } = useAppStore(useShallow(s => ({
     user: s.user,
@@ -110,15 +114,24 @@ export default function ProSetupCompleteScreen({ navigation }) {
   // case). Read-only status check on mount, same idiom as the hasPlan row
   // below - default false (pessimistic) until the real status resolves, no
   // re-request here.
-  const [notifPermissionGranted, setNotifPermissionGranted] = useState(false);
+  const [remindersSet, setRemindersSet] = useState(false);
 
-  useEffect(() => {
+  // Read on every focus: the row opens NotificationSettings, and what was
+  // changed there must show on the way back. "Set" needs both the permission
+  // and the saved choice; "No reminders" with permission held is not set.
+  useFocusEffect(useCallback(() => {
     let cancelled = false;
-    getNotificationPermissionStatus()
-      .then((status) => { if (!cancelled) setNotifPermissionGranted(status === 'granted'); })
+    Promise.all([
+      getNotificationPermissionStatus(),
+      AsyncStorage.getItem('@volyume_notification_prefs'),
+    ])
+      .then(([status, raw]) => {
+        const chosen = raw ? JSON.parse(raw)?.checkinEnabled === true : false;
+        if (!cancelled) setRemindersSet(status === 'granted' && chosen);
+      })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, []);
+  }, []));
 
   useEffect(() => {
     let cancelled = false;
@@ -175,7 +188,11 @@ export default function ProSetupCompleteScreen({ navigation }) {
     try {
       const res = await planNextWeek(user.id, userProfile, { repeat: false });
       setMealsBuilt(!res?.error);
-    } catch (_) { /* leave the affordance so they can retry */ }
+      if (res?.error) toast.show(MEALS_FAILED_TOAST, { variant: 'error' });
+    } catch (_) {
+      // The affordance stays so they can retry.
+      toast.show(MEALS_FAILED_TOAST, { variant: 'error' });
+    }
     setBuildingMeals(false);
   };
 
@@ -321,15 +338,15 @@ export default function ProSetupCompleteScreen({ navigation }) {
             </View>
             <TouchableOpacity
               style={[styles.readyItem, styles.readyItemNext, live.readyItem]}
-              onPress={notifPermissionGranted ? undefined : () => navigation.navigate('NotificationSettings')}
-              activeOpacity={notifPermissionGranted ? 1 : 0.7}
-              disabled={notifPermissionGranted}
-              accessibilityRole={notifPermissionGranted ? undefined : 'button'}
-              accessibilityLabel={notifPermissionGranted ? undefined : 'Reminders off. Enable them any time in Settings.'}
+              onPress={remindersSet ? undefined : () => navigation.navigate('NotificationSettings')}
+              activeOpacity={remindersSet ? 1 : 0.7}
+              disabled={remindersSet}
+              accessibilityRole={remindersSet ? undefined : 'button'}
+              accessibilityLabel={remindersSet ? undefined : 'Reminders off. Enable them any time in Settings.'}
             >
               <View style={[styles.routineIconWrap, live.routineIconWrap]}><Ionicons name="calendar-outline" size={18} color={t.colors.primary} /></View>
               <Text style={[styles.readyText, live.readyText]}>
-                {notifPermissionGranted ? 'Coach reminders set' : 'Reminders off. Enable them any time in Settings.'}
+                {remindersSet ? 'Coach reminders set' : 'Reminders off. Enable them any time in Settings.'}
               </Text>
             </TouchableOpacity>
           </Card>
@@ -532,7 +549,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                 ))}
               </View>
               <View style={styles.goalRow}>
-                <View style={[styles.goalChip, live.goalChip]}>
+                <View style={styles.goalChip}>
                   <Ionicons
                     name={isCompetitionGoal(userProfile?.trainingGoal) ? 'trophy-outline' : 'body-outline'}
                     size={11}
@@ -541,7 +558,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                   <Text style={[styles.goalChipText, live.goalChipText]}>{goalLabel}</Text>
                 </View>
                 {phaseLabel ? (
-                  <View style={[styles.goalChip, live.goalChip]}>
+                  <View style={styles.goalChip}>
                     <Ionicons name="layers-outline" size={11} color={t.colors.textMuted} />
                     <Text style={[styles.goalChipText, live.goalChipText, { color: t.colors.textMuted }]}>{phaseLabel}</Text>
                   </View>
@@ -785,12 +802,7 @@ const styles = StyleSheet.create({
   macroTrack: { height: 6, borderRadius: radius.full, backgroundColor: colors.surface2, overflow: 'hidden' },
   macroFill: { height: '100%', borderRadius: radius.full, backgroundColor: colors.primary },
   goalRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  goalChip: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
-    backgroundColor: colors.primaryBg, borderRadius: radius.full,
-    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs,
-    borderWidth: 1, borderColor: withAlpha(colors.primary, 0.188),
-  },
+  goalChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   goalChipText: { fontSize: fontSize.xs, color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
   eduLearnRow: {
     minHeight: touchTarget.minimum,
@@ -869,7 +881,6 @@ function buildLiveStyles(t) {
     macroBarLabelPrimary: { color: t.colors.textSecondary },
     macroBarValue: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
     macroBarValuePrimary: { color: t.colors.textPrimary },
-    goalChip: { backgroundColor: t.colors.primaryBg, borderColor: withAlpha(t.colors.primary, 0.188) },
     goalChipText: { fontSize: t.fontSize.xs, color: t.colors.primary },
     eduLearnRow: { borderTopColor: t.colors.borderSubtle },
     eduLearnText: { color: t.colors.textPrimary, ...t.type.label },

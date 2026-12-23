@@ -45,6 +45,7 @@ import { colors, fontSize, fontWeight, spacing, radius, withAlpha, alpha, type, 
 import useTheme from '../hooks/useTheme';
 import { useBodySide } from './Page';
 import { useToast } from './Toast';
+import { ToastSlot } from './toastSlot';
 import { appAlert } from './AppAlert';
 import Button from './Button';
 import ModalHeader from './ModalHeader';
@@ -612,6 +613,7 @@ export default function BeforeAfterShareSheet({
             <View style={[styles.toggleRow, live.toggleRow, styles.toggleRowLast]}>
               <Text style={[styles.toggleLabel, live.toggleLabel]}>Include weight on this export</Text>
               <Switch
+                accessibilityLabel="Include weight on this export"
                 value={showWeight}
                 onValueChange={setShowWeight}
                 trackColor={{ false: t.colors.surface2, true: withAlpha(t.colors.primary, alpha.strong) }}
@@ -664,6 +666,8 @@ export default function BeforeAfterShareSheet({
           />
         ) : null}
       </ScrollView>
+      {/* This sheet is shown in a native Modal, so a toast is drawn inside it. */}
+      <ToastSlot inline />
     </SafeAreaView>
   );
 }

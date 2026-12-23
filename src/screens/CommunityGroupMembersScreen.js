@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import EmptyState from '../components/community/QuietEmpty';
+import EmptyState, { COMMUNITY_SAFE_LINE } from '../components/community/QuietEmpty';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
 import { usePageSide } from '../components/Page';
@@ -237,7 +237,7 @@ export default function CommunityGroupMembersScreen({ route }) {
       title={error === 'offline' ? 'You are offline' : 'Could not load members'}
       text={error === 'offline'
         ? 'Community needs a connection. Your training is unaffected.'
-        : 'Try that again in a moment.'}
+        : COMMUNITY_SAFE_LINE}
       actionLabel="Try again"
       onAction={load}
       actionAccessibilityLabel="Try loading members again"

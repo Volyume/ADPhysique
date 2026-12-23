@@ -31,7 +31,7 @@ export const FAQS = [
   {
     key: 'log-workout',
     q: 'How do I log a workout?',
-    a: 'Start a session from Home, then log each set as you go: weight, reps, and done. You can tap any logged set afterwards to edit or delete it, so a mistyped number is never stuck. Your personal records and progress stats update automatically from what you log.',
+    a: 'Start a session from Today, then log each set as you go: weight, reps, and done. You can tap any logged set afterwards to edit or delete it, so a mistyped number is never stuck. Your personal records and progress stats update automatically from what you log.',
   },
   {
     key: 'rest-timer',
@@ -65,12 +65,12 @@ export const FAQS = [
     // the old answer framed local-only purely as a privacy property, and
     // nothing anywhere warned that the photo files do not come back after
     // a reinstall or a new phone.
-    a: "Yes. Progress photos are private on this device: they are never uploaded anywhere. Because of that, the image files do not come back after a reinstall or on a new phone; everything else syncs, photos stay where they were taken. A full data backup includes your photo metadata but not the image files themselves, so if you want to keep the photos, save or share them from the photo screen before changing device.",
+    a: "Yes. Progress photos are private on this device: they are never uploaded anywhere. Because of that, the image files do not come back after a reinstall or on a new phone; everything else syncs, photos stay where they were taken. To take them with you, use \"Back up your data to a file\" in Settings > Your data. It saves your data, progress photos, scan scores and workout videos to a folder you choose. The photos and videos are saved as ordinary files, so keep the folder somewhere private. On a new phone, copy the whole folder across, then use \"Restore from backup\".",
   },
   {
     key: 'data-privacy',
     q: 'Where is my data stored, and can I export or back it up?',
-    a: 'Your data lives on your device first, and syncs to a European (Dublin) server so it follows you across devices. The one exception is progress photo and scan image files, which stay only on this device. From Settings > Your data you can export your workout log as a CSV, create a full backup file, or restore a safety snapshot from before a recent app update.',
+    a: 'Your data lives on your device first, and syncs to a European (Dublin) server so it follows you across devices. The one exception is progress photo and scan image files, which stay only on this device. From Settings > Your data you can export everything as a CSV, create a full backup file, or restore a safety snapshot from before a recent app update.',
   },
   {
     key: 'delete-account',
@@ -80,7 +80,7 @@ export const FAQS = [
   {
     key: 'notifications',
     q: 'How do notifications and quiet hours work?',
-    a: 'Volyume can remind you about training, meals and weekly check-ins; choose what you want from Settings > Notifications and reminders. Quiet hours set a window where none of these land, whatever else is due.',
+    a: 'Volyume can remind you about training, meals and weekly check-ins; choose what you want from Settings > Reminders. Quiet hours set a window where none of these land, whatever else is due.',
   },
   {
     key: 'widgets',
@@ -90,7 +90,7 @@ export const FAQS = [
   {
     key: 'app-lock',
     q: 'Can I lock the app with Face ID or a fingerprint?',
-    a: "Yes, if you want an extra layer on a shared or borrowed phone. Turn on App lock in Settings > Privacy and Volyume asks for your device's Face ID, fingerprint or passcode every time you open it or return to it. It is off by default and needs a biometric or passcode already set up on your device.",
+    a: "Yes, if you want an extra layer on a shared or borrowed phone. Turn on App lock in Settings > Privacy and legal and Volyume asks for your device's Face ID, fingerprint or passcode every time you open it or return to it. It is off by default and needs a biometric or passcode already set up on your device.",
   },
   {
     key: 'calmer-coaching',

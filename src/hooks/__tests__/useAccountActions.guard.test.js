@@ -44,7 +44,7 @@ describe('SC-2: total cloud failure aborts honestly', () => {
     // The abort block surfaces the failure and returns without falling
     // through to the success path.
     const abortBlock = HOOK.slice(abortAt, HOOK.indexOf('}', HOOK.indexOf('return;', abortAt)));
-    expect(abortBlock).toContain("Couldn't delete your account");
+    expect(abortBlock).toContain('Could not delete your account');
     expect(abortBlock).toContain('return;');
   });
 });

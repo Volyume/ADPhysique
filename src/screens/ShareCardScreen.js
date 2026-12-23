@@ -30,7 +30,8 @@
  * mounted anywhere on this screen.
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator, Image, Platform, useWindowDimensions, Share } from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator, Image, Platform, useWindowDimensions, Share, Linking } from 'react-native';
+import { appAlert } from '../components/AppAlert';
 import Switch from '../components/Switch';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -1483,7 +1484,18 @@ export default function ShareCardScreen({ navigation, route }) {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!mountedRef.current) return;
-      if (!perm.granted) { toast.show('Camera access is needed to add a background', { variant: 'warning' }); return; }
+      if (!perm.granted) {
+        // Refused for good: only the phone's settings can change it (as the scan screens offer).
+        if (perm.canAskAgain === false) {
+          appAlert('Camera access needed', 'Camera access is needed to add a background. Turn it on in Settings.', [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+          ]);
+          return;
+        }
+        toast.show('Camera access is needed to add a background', { variant: 'warning' });
+        return;
+      }
       const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 });
       if (!mountedRef.current || res.canceled || !res.assets?.[0]?.uri) return;
       const b64 = await FileSystem.readAsStringAsync(res.assets[0].uri, { encoding: FileSystem.EncodingType.Base64 });

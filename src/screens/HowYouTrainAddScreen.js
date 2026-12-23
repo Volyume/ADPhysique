@@ -46,6 +46,7 @@ import PressableCard from '../components/PressableCard';
 import Chip from '../components/Chip';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
+import EmptyState from '../components/EmptyState';
 import { appAlert } from '../components/AppAlert';
 import { SettingRow, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
 import * as haptics from '../lib/haptics';
@@ -558,6 +559,17 @@ export default function HowYouTrainAddScreen() {
   }
 
   const pos = stepPosition(draft, step, ctx);
+  // A library that could not be read is said so on the step that needs it,
+  // never as a search with no matches.
+  const libraryFailed = (
+    <EmptyState
+      compact
+      title="Could not load your exercise list"
+      text="Nothing has changed."
+      actionLabel="Try again"
+      onAction={loadLibrary}
+    />
+  );
   const postSave = step === ADD_STEP.PLAN || step === ADD_STEP.DONE;
 
   // ── Render ────────────────────────────────────────────────────────────
@@ -630,7 +642,8 @@ export default function HowYouTrainAddScreen() {
               <OptionCard key={key} icon="repeat-outline" label={familyLabel(key)} active={draft.families.includes(key)}
                 accessibilityRole="checkbox" onPress={() => { haptics.selection(); toggleIn('families', key); }} />
             ))}</OptionList>
-            {!familyShown.length ? <Text style={[styles.help, { color: t.colors.textMuted }]}>Nothing matches that. Try a different word.</Text> : null}
+            {libraryStatus === 'failed' ? libraryFailed : null}
+            {libraryStatus !== 'failed' && !familyShown.length ? <Text style={[styles.help, { color: t.colors.textMuted }]}>Nothing matches that. Try a different word.</Text> : null}
           </>
         ) : null}
 
@@ -650,7 +663,8 @@ export default function HowYouTrainAddScreen() {
                 onPress={() => { haptics.selection(); toggleExercise(ex); }} />
             ))}
             </OptionList>
-            {exerciseQuery.trim().length >= 2 && !exerciseMatches.length && !draft.exercises.length
+            {libraryStatus === 'failed' ? libraryFailed : null}
+            {libraryStatus !== 'failed' && exerciseQuery.trim().length >= 2 && !exerciseMatches.length && !draft.exercises.length
               ? <Text style={[styles.help, { color: t.colors.textMuted }]}>Nothing matches that. Try a different word.</Text> : null}
           </>
         ) : null}

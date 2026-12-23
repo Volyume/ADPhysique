@@ -530,7 +530,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
               {loading || listsState === 'waiting' ? <SkeletonPersonRow /> : null}
               {!loading && listsState === 'error' ? (
                 <BandLine
-                  text="Your blocked list could not be loaded."
+                  text="Could not load your blocked list."
                   action={{ label: 'Try again', onPress: load, accessibilityLabel: 'Try loading your blocked list again' }}
                 />
               ) : null}
@@ -569,7 +569,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
               {loading || listsState === 'waiting' ? <SkeletonPersonRow /> : null}
               {!loading && listsState === 'error' ? (
                 <BandLine
-                  text="Your muted list could not be loaded."
+                  text="Could not load your muted list."
                   action={{ label: 'Try again', onPress: load, accessibilityLabel: 'Try loading your muted list again' }}
                 />
               ) : null}

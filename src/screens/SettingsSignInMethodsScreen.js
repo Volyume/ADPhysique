@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
@@ -6,6 +6,7 @@ import { SettingsPage, SectionHeader, SettingRow, settingsStyles as styles, useS
 import { getSignInIdentities, linkSignInMethod, unlinkSignInMethod } from '../lib/supabase';
 import { activeMethods, canUnlink, METHOD_KEYS, METHOD_LABELS, LAST_METHOD_MESSAGE } from '../lib/signInMethods';
 import { logError } from '../lib/errorLog';
+import EmptyState from '../components/EmptyState';
 
 // Account > Sign-in methods: link or unlink Apple, Google and email. The last
 // method can never be removed: the row offers no Remove for it, and
@@ -17,20 +18,18 @@ export default function SettingsSignInMethodsScreen({ navigation }) {
   const live = useSettingsStyles();
   const [identities, setIdentities] = useState(null);
   const [busy, setBusy] = useState(null);
+  // A failed read is its own state (D255): never drawn as "no methods".
+  const [failed, setFailed] = useState(false);
 
-  // The toast helper is read through a ref so `refresh` is stable: depending
-  // on it directly re-ran the load on every render wherever the helper is not
-  // memoised, and a failing read then looped (lead review 2026-10-21).
-  const toastRef = useRef(toast);
-  toastRef.current = toast;
   const refresh = useCallback(async () => {
     const { identities: list, error } = await getSignInIdentities();
     if (error) {
       logError('SettingsSignInMethods.read', error, {});
-      toastRef.current?.show('Could not load your sign-in methods. Try again in a moment.', { variant: 'error' });
-      setIdentities([]);
+      setFailed(true);
+      setIdentities(null);
       return;
     }
+    setFailed(false);
     setIdentities(list);
   }, []);
 
@@ -92,6 +91,18 @@ export default function SettingsSignInMethodsScreen({ navigation }) {
   }
 
   const active = activeMethods(identities);
+  if (failed) {
+    return (
+      <SettingsPage title="Sign-in methods">
+        <EmptyState
+          title="Could not load your sign-in methods"
+          text="Your sign-in methods have not changed."
+          actionLabel="Try again"
+          onAction={() => { setFailed(false); refresh(); }}
+        />
+      </SettingsPage>
+    );
+  }
   return (
     <SettingsPage title="Sign-in methods">
       <SectionHeader title="Ways to sign in" />

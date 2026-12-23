@@ -506,12 +506,14 @@ export async function setShowPlace(on) {
  * someone with no profile yet, `'active'` for an untouched profile, or
  * `'restricted'`/`'suspended'`, in which case `reason_class` names the
  * most recent report reason against them from `REPORT_REASONS` (or null
- * when no report is on record). Never throws: the Hub notice is best
- * effort, same posture as the rest of `me`.
+ * when no report is on record). Never throws by default: the Hub notice is
+ * best effort, same posture as the rest of `me`. A caller that says something
+ * about an unrestricted account passes `throwOnError`, so a failed read is
+ * never taken for one.
  *
  * @returns {Promise<{status: (string|null), reason_class: (string|null), since: (string|null)}>}
  */
-export async function myStatus() {
+export async function myStatus({ throwOnError = false } = {}) {
   try {
     const data = await callCommunity('community_my_status', {});
     return {
@@ -519,7 +521,8 @@ export async function myStatus() {
       reason_class: data?.reason_class ?? null,
       since: data?.since ?? null,
     };
-  } catch (_e) {
+  } catch (e) {
+    if (throwOnError) throw e;
     return { status: null, reason_class: null, since: null };
   }
 }

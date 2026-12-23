@@ -233,7 +233,7 @@ describe('F-041 marketing wording agrees with Privacy', () => {
   const src = read('NotificationSettingsScreen.js');
 
   test('the header line says what is true and where email lives', () => {
-    expect(src).toMatch(/Volyume never sends marketing notifications\. Email is separate and set under Privacy\./);
+    expect(src).toMatch(/Volyume never sends marketing notifications\. Email is separate and set under Privacy and legal\./);
     expect(src).not.toMatch(/local notifications only/);
   });
 

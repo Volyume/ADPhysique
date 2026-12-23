@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, StyleSheet, TouchableOpacity, Modal, ScrollView,
+  View, StyleSheet, TouchableOpacity, Modal, ScrollView, Linking, ActivityIndicator,
 } from 'react-native';
 import Text from '../components/Text';
 import { Image } from 'expo-image';
@@ -197,7 +197,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
   const [metaMap, setMetaMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [calm, setCalm] = useState(false);
   // F-102: only a calm mode the person switched on is named as the reason the figures are off; a failed read also
   // withholds (`calm` above), but is never described as calmer mode.
@@ -389,7 +389,18 @@ export default function ProgressPhotosScreen({ navigation, route }) {
       let perm; let result;
       if (source === 'camera') {
         perm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!perm?.granted) { toast.show('Camera permission is needed to take a photo.', { variant: 'warning' }); return; }
+        if (!perm?.granted) {
+          // Refused for good: only the phone's settings can change it (as the scan screens offer).
+          if (perm?.canAskAgain === false) {
+            appAlert('Camera access needed', 'Camera permission is needed to take a photo. Turn it on in Settings.', [
+              { text: 'Not now', style: 'cancel' },
+              { text: 'Open Settings', onPress: () => Linking.openSettings() },
+            ]);
+            return;
+          }
+          toast.show('Camera permission is needed to take a photo.', { variant: 'warning' });
+          return;
+        }
         result = await ImagePicker.launchCameraAsync(opts);
       } else {
         result = await ImagePicker.launchImageLibraryAsync(opts);
@@ -425,6 +436,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
         quality: PROGRESS_SCAN_IMAGE_QUALITY,
       });
       if (result?.canceled) {
+        if (pose === 'back') { askToDiscardSet(() => pickScanPoseFromLibrary(flow, pose), () => abandonLapsedScanFlow(flow)); return; }
         // F-099: the side photo is optional, so cancelling it finishes the set.
         if (pose === 'side') {
           setScanFlow(null);
@@ -733,6 +745,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
     // side-photo continue path) is a no-op, not a second mutation.
     if (finishScanInFlightRef.current.has(scanId)) return;
     finishScanInFlightRef.current.add(scanId);
+    setBusy(true);
     try {
       let finished = false;
       try {
@@ -763,6 +776,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
       }
     } finally {
       finishScanInFlightRef.current.delete(scanId);
+      setBusy(false);
     }
   }
 
@@ -823,10 +837,27 @@ export default function ProgressPhotosScreen({ navigation, route }) {
     finishScan(flow.scanId);
   }
 
+  // Discarding deletes a photo already taken, so it is always asked.
+  function askToDiscardSet(keepGoing, discard) {
+    appAlert('Discard this set?', 'The photos you have taken for it will be deleted.', [
+      { text: 'Keep going', style: 'cancel', onPress: keepGoing },
+      { text: 'Discard', style: 'destructive', onPress: discard },
+    ]);
+  }
+
   // Closing the camera mid-set: at the optional side pose the set finishes
-  // with what it has; before that the draft is discarded as before.
+  // with what it has; at the back pose the front is already saved, so it asks
+  // before discarding; with nothing saved the draft is discarded.
   function closeCapture() {
     setCaptureOpen(false);
+    if (scanFlow && capturePose === 'back') {
+      const flow = scanFlow;
+      askToDiscardSet(
+        () => setCaptureOpen(true),
+        () => { setCaptureBanner(null); discardScanDraft(flow); },
+      );
+      return;
+    }
     setCaptureBanner(null);
     if (!scanFlow) return;
     if (capturePose === 'side') finishWithoutSide(scanFlow);
@@ -957,7 +988,6 @@ export default function ProgressPhotosScreen({ navigation, route }) {
     try {
       setBusy(true);
       const vision = await analyseProgressScanPhoto({ uri: saved.uri, pose });
-      setBusy(false);
       const retakeCopy = retakeCopyForVisionResult(vision);
       if (retakeCopy) {
         appAlert('Retake this photo?', isFirstPose ? firstPoseRetakeCopy(retakeCopy) : retakeCopy, [
@@ -1936,7 +1966,6 @@ export default function ProgressPhotosScreen({ navigation, route }) {
             />
             <SafeAreaView edges={['bottom']} style={styles.captureRouteSafe}>
               <View style={[styles.captureRouteSheet, live.captureRouteSheet]}>
-                <View style={[styles.captureRouteHandle, live.captureRouteHandle]} />
                 <View style={styles.captureRouteHeader}>
                   <Text style={[styles.captureRouteTitle, live.captureRouteTitle]}>
                     {latestPartialCapture ? 'Add missing angle' : 'Add photos'}
@@ -1981,9 +2010,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
                         <View style={styles.captureRouteTopLine}>
                           <Text style={[styles.captureRouteEyebrow, live.captureRouteEyebrow]}>{route.eyebrow}</Text>
                           {route.recommended ? (
-                            <View style={[styles.captureRoutePill, live.captureRoutePill]}>
-                              <Text style={[styles.captureRoutePillText, live.captureRoutePillText]}>{route.recommendationLabel || 'Recommended'}</Text>
-                            </View>
+                            <Role role="detail" muted>{route.recommendationLabel || 'Recommended'}</Role>
                           ) : null}
                         </View>
                         <Text style={[styles.captureRouteName, live.captureRouteName]}>{route.title}</Text>
@@ -2105,6 +2132,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
         initialPose={pendingPose}
         previewUri={pendingUri}
         onConfirm={onDetailsConfirm}
+        busy={busy}
         onCancel={onDetailsCancel}
       />
 
@@ -2117,6 +2145,22 @@ export default function ProgressPhotosScreen({ navigation, route }) {
         onApply={({ fromMs, toMs }) => { setRangeFrom(fromMs); setRangeTo(toMs); setRangeOpen(false); }}
         onCancel={() => setRangeOpen(false)}
       />
+
+      {/* A photo being analysed or saved: said on screen, and nothing under
+          it takes a second tap meanwhile. */}
+      {busy ? (
+        <View
+          style={[styles.busyOverlay, live.busyOverlay]}
+          testID="progress-photos-busy"
+          accessibilityViewIsModal
+          accessibilityRole="progressbar"
+          accessibilityLabel="Working on your photo"
+          accessibilityLiveRegion="polite"
+          accessible
+        >
+          <ActivityIndicator color={t.colors.primary} />
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -2188,6 +2232,12 @@ const styles = StyleSheet.create({
   setPanel: { ...panelSlice.side, paddingHorizontal: pv.space.lg },
   setPanelFirst: { ...panelSlice.first, borderTopLeftRadius: pv.round.panel, borderTopRightRadius: pv.round.panel, paddingTop: pv.space.xs },
   setPanelLast: { ...panelSlice.last, borderBottomLeftRadius: pv.round.panel, borderBottomRightRadius: pv.round.panel, paddingBottom: pv.space.xs },
+  busyOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.scrim,
+  },
   captureRouteOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -2218,13 +2268,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     flexShrink: 1,
     minHeight: 0,
-  },
-  captureRouteHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: radius.hair,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
   },
   captureRouteHeader: {
     flexDirection: 'row',
@@ -2267,13 +2310,6 @@ const styles = StyleSheet.create({
     ...type.caption,
     color: colors.primary,
   },
-  captureRoutePill: {
-    borderRadius: radius.full,
-    backgroundColor: colors.primaryBg,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
-  },
-  captureRoutePillText: { ...type.caption, color: colors.primary },
   captureRouteName: { ...type.label, color: colors.textPrimary },
   captureRouteBody: { ...type.captionTight, color: colors.textSecondary },
   captureRouteSteps: {
@@ -2358,16 +2394,14 @@ function buildLiveStyles(t) {
     scanReviewImageWrap: { marginHorizontal: t.screenPadding, backgroundColor: t.colors.camera },
     scanReviewFooter: { paddingHorizontal: t.screenPadding, borderTopColor: t.colors.border, backgroundColor: t.colors.background },
     scanReviewCopy: { ...t.type.bodySm, color: t.colors.textSecondary },
+    busyOverlay: { backgroundColor: t.colors.scrim },
     captureRouteOverlay: { backgroundColor: t.colors.scrim },
     captureRouteSheet: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
-    captureRouteHandle: { backgroundColor: t.colors.border },
     captureRouteTitle: { ...t.type.title, color: t.colors.textPrimary },
     captureRouteIntro: { ...t.type.bodySm, color: t.colors.textMuted },
     captureRouteCard: { borderColor: t.colors.borderSubtle, backgroundColor: t.colors.surface },
     captureRouteIcon: { backgroundColor: t.colors.primaryBg },
     captureRouteEyebrow: { ...t.type.caption, color: t.colors.primary },
-    captureRoutePill: { backgroundColor: t.colors.primaryBg },
-    captureRoutePillText: { ...t.type.caption, color: t.colors.primary },
     captureRouteName: { ...t.type.label, color: t.colors.textPrimary },
     captureRouteBody: { ...t.type.captionTight, color: t.colors.textSecondary },
     captureRouteSteps: { borderTopColor: t.colors.border },

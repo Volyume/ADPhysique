@@ -7,6 +7,8 @@
 import QuietEmpty from '../QuietEmpty';
 import EmptyState from '../EmptyState';
 
+/** The one safe sentence under a failed Community read that is not offline (D255). */
+export const COMMUNITY_SAFE_LINE = 'Your training is unaffected.';
 export const COMMUNITY_OFFLINE_TITLE = 'You are offline';
 export const COMMUNITY_OFFLINE_LINE = 'Community needs a connection. Your training is unaffected.';
 

@@ -45,7 +45,7 @@ import Type from '../components/Type';
 import { FlashList } from '@shopify/flash-list';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
-import EmptyState from '../components/community/QuietEmpty';
+import EmptyState, { COMMUNITY_SAFE_LINE } from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import SectionHeader from '../components/community/SectionHeader';
 import HeaderGlyph from '../components/community/HeaderGlyph';
@@ -235,7 +235,7 @@ export default function CommunityPeopleListScreen({ navigation, route }) {
       title={error === 'offline' ? 'You are offline' : 'Could not load this list'}
       text={error === 'offline'
         ? 'Community needs a connection. Your training is unaffected.'
-        : 'Try that again in a moment.'}
+        : COMMUNITY_SAFE_LINE}
       actionLabel="Try again"
       onAction={load}
       actionAccessibilityLabel="Try loading this list again"

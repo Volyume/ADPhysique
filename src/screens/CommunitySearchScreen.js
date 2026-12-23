@@ -33,7 +33,7 @@ import { FlashList } from '@shopify/flash-list';
 import BackHeader from '../components/BackHeader';
 import { PageHeader, usePageSide } from '../components/Page';
 import SearchBar from '../components/SearchBar';
-import EmptyState from '../components/community/QuietEmpty';
+import EmptyState, { COMMUNITY_SAFE_LINE } from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
 import SectionHeader from '../components/community/SectionHeader';
 import Band, { BandGap } from '../components/community/Band';
@@ -160,7 +160,7 @@ export default function CommunitySearchScreen({ navigation, route }) {
       title={error === 'offline' ? 'You are offline' : 'Could not search'}
       text={error === 'offline'
         ? 'Community needs a connection. Your training is unaffected.'
-        : 'Try that again in a moment.'}
+        : COMMUNITY_SAFE_LINE}
       actionLabel="Try again"
       onAction={() => run(query, mode)}
       actionAccessibilityLabel="Try the search again"

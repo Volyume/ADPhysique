@@ -552,6 +552,35 @@ describe('Feed: a member', () => {
     expect(view.text).toContain('Try again');
   });
 
+  // The offline feed used to pass its retry under a prop the shared block drops, so it had no way to try again.
+  test('offline with nothing cached: one offline block, with Try again that reloads', async () => {
+    asMember();
+    loadHub.mockResolvedValue(emptyHub({ error: 'offline' }));
+    const view = await render();
+    expect(view.text).toContain('You are offline');
+    expect(view.text).toContain('Community needs a connection. Your training is unaffected.');
+    expect(view.text).toContain('Try again');
+    const calls = loadHub.mock.calls.length;
+    await press(view, 'Try loading Community again');
+    expect(loadHub.mock.calls.length).toBeGreaterThan(calls);
+  });
+
+  // UX pass two (G2): a failed summary read is said, never drawn as "you have no groups".
+  test.each([
+    ['groups', 'Could not load your groups'],
+    ['people', 'Could not load your gym and disciplines'],
+  ])('a failed summary read on %s says so, with Try again', async (segment, title) => {
+    asMember();
+    loadHubSummary.mockRejectedValue(Object.assign(new Error('x'), { code: 'unavailable' }));
+    const view = await render({ segment });
+    expect(view.text).toContain(title);
+    expect(view.text).toContain('Try again');
+    expect(view.text).not.toContain('Train with others');
+    loadHubSummary.mockResolvedValue({ cohorts: [], groups: [] });
+    await press(view, `Try loading ${title.replace('Could not load ', '')} again`);
+    expect(view.text).not.toContain(title);
+  });
+
   test('offline with a cached payload: the content under one quiet line', async () => {
     asMember();
     loadHub.mockResolvedValue(emptyHub({ posts: [post()], fromCache: true, error: 'offline' }));

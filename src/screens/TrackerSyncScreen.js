@@ -318,7 +318,7 @@ export default function TrackerSyncScreen({ navigation, route }) {
   function body() {
     if (!sync) {
       return loadFailed ? (
-        <EmptyState title="Could not load tracker sync" text="Please try again in a moment." actionLabel="Try again" onAction={load} />
+        <EmptyState title="Could not load tracker sync" text="Your diary is unchanged." actionLabel="Try again" onAction={load} />
       ) : <SkeletonPage />;
     }
 
@@ -341,7 +341,7 @@ export default function TrackerSyncScreen({ navigation, route }) {
     if (!sync.available && sync.reason === 'unknown') {
       return (
         <>
-          <EmptyState title="Could not load tracker sync" text="Please try again in a moment." actionLabel="Try again" onAction={load} />
+          <EmptyState title="Could not load tracker sync" text="Your diary is unchanged." actionLabel="Try again" onAction={load} />
           {stopButton}
         </>
       );

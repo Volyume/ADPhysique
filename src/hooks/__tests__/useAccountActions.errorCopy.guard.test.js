@@ -16,12 +16,12 @@ const src = fs.readFileSync(
 
 describe('useAccountActions withdraw-consent alert never shows a raw exception message', () => {
   test('the catch no longer interpolates e.message/e?.message', () => {
-    expect(src).not.toMatch(/appAlert\("Couldn't withdraw", e\?\.message/);
+    expect(src).not.toMatch(/appAlert\("Could not withdraw", e\?\.message/);
   });
 
   test('the catch logs the cause and shows calm, stable copy', () => {
     expect(src).toMatch(
-      /logError\('SettingsScreen\.withdrawConsent', e, \{ uid: user\?\.id \}\);\s*\n\s*appAlert\("Couldn't withdraw", 'Try again in a moment\.'\);/,
+      /logError\('SettingsScreen\.withdrawConsent', e, \{ uid: user\?\.id \}\);\s*\n\s*appAlert\("Could not withdraw", 'Try again in a moment\.'\);/,
     );
   });
 });

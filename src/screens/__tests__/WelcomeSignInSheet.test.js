@@ -225,7 +225,9 @@ describe('Sign-in sheet email + password (founder 2026-07-21)', () => {
     await act(async () => { await submit.props.onPress(); });
     await flush();
     expect(signInWithEmail).not.toHaveBeenCalled();
-    expect(mockToastShow).toHaveBeenCalledWith('Enter your email and password.', expect.objectContaining({ variant: 'info' }));
+    // UX audit A1: the words sit under the empty field, not only in a toast.
+    expect(JSON.stringify(tree.toJSON())).toContain('Enter your email and password.');
+    expect(mockToastShow).not.toHaveBeenCalled();
   });
 
   test('toggling to sign-up routes the submit to signUpWithEmail', async () => {
@@ -355,10 +357,8 @@ describe('Sign-in sheet entry honesty and recovery (Wave B, D96)', () => {
     await flush();
 
     expect(resetPassword).not.toHaveBeenCalled();
-    expect(mockToastShow).toHaveBeenCalledWith(
-      'Enter your email above first, then tap Forgot password.',
-      expect.objectContaining({ variant: 'info' }),
-    );
+    expect(html(tree)).toContain('Enter your email above first, then tap Forgot password.');
+    expect(mockToastShow).not.toHaveBeenCalled();
   });
 
   test('E-5: a dead connection names connectivity instead of blaming the credentials', async () => {

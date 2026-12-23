@@ -54,6 +54,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { appAlert } from './AppAlert';
+import { useToast } from './Toast';
+import { ToastSlot } from './toastSlot';
 import Button from './Button';
 import Chip from './Chip';
 import TextField from './TextField';
@@ -132,6 +134,7 @@ export default function ProgressPhotoViewer({
   const suppressed = usePhotoSuppression();
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
+  const toast = useToast();
   const live = buildLiveStyles(t);
 
   const startIndex = Math.max(0, photos.findIndex((p) => p.name === initialName));
@@ -439,10 +442,13 @@ export default function ProgressPhotoViewer({
     try {
       const updated = await upsertPhotoMeta(userId, name, patch);
       setMetaMap((m) => ({ ...m, [name]: updated }));
+      return true;
     } catch (e) {
       logError('ProgressPhotoViewer.saveMeta', e, { name });
+      toast.show('That did not save.', { variant: 'error' });
+      return false;
     }
-  }, [current, userId]);
+  }, [current, userId, toast]);
 
   // Backfill (progress-photos DATING): a photo added before the metadata layer
   // existed has no snapshotted weigh-in. The FIRST time such a photo is opened,
@@ -486,7 +492,8 @@ export default function ProgressPhotoViewer({
 
   async function saveNote() {
     const trimmed = (draftNote || '').trim();
-    await applyMeta({ note: trimmed.length ? trimmed : null });
+    // A failed save keeps the editor open, so the typed note is not lost.
+    if (await applyMeta({ note: trimmed.length ? trimmed : null }) === false) return;
     setEditing(null);
   }
 
@@ -525,6 +532,7 @@ export default function ProgressPhotoViewer({
   function onPressReference() {
     if (!current) return;
     onSetReference?.(current.name);
+    toast.show('Set as your reference photo.', { variant: 'success' });
   }
 
   function onPressCompare() {
@@ -639,9 +647,7 @@ export default function ProgressPhotoViewer({
             <>
               <View style={styles.metaRow}>
                 {currentMeta.pose ? (
-                  <View style={[styles.poseTag, live.poseTag]}>
-                    <Text style={[styles.poseTagText, live.poseTagText]}>{POSE_LABEL[currentMeta.pose]}</Text>
-                  </View>
+                  <Text style={[styles.poseTagText, live.poseTagText]}>{POSE_LABEL[currentMeta.pose]}</Text>
                 ) : null}
                 <Text style={[styles.metaDate, live.metaDate]}>{formatProgressPhotoDay(currentMeta.takenAt)}</Text>
               </View>
@@ -713,6 +719,8 @@ export default function ProgressPhotoViewer({
             </>
           ) : null}
         </ScrollView>
+        {/* This viewer is a native Modal, so a toast is drawn inside it. */}
+        <ToastSlot inline />
       </View>
       </Animated.View>
 
@@ -800,6 +808,8 @@ export default function ProgressPhotoViewer({
                 </InputAccessoryView>
               )}
             </View>
+            {/* Above the viewer's own slot, so a failed save is seen here. */}
+            <ToastSlot inline />
           </Pressable>
         </KeyboardAvoidingView>
       </Modal>
@@ -837,11 +847,7 @@ const styles = StyleSheet.create({
   panel: { maxHeight: 320 },
   panelContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  poseTag: {
-    backgroundColor: colors.primaryBg, borderRadius: radius.full,
-    paddingHorizontal: spacing.sm, paddingVertical: spacing.xxs,
-  },
-  poseTagText: { ...type.label, color: colors.primary },
+  poseTagText: { ...type.label, color: colors.textMuted },
   metaDate: { ...type.bodyStrong, color: colors.textPrimary },
   metaWeight: { ...type.num('body'), color: colors.textSecondary, marginTop: spacing.xxs },
   metaNote: { ...type.bodySm, color: colors.textSecondary, marginTop: spacing.sm },
@@ -936,8 +942,7 @@ function buildLiveStyles(t) {
     counter: { color: t.colors.textMuted },
     stage: { backgroundColor: t.colors.camera },
     emptyText: { color: t.colors.textMuted },
-    poseTag: { backgroundColor: t.colors.primaryBg },
-    poseTagText: { color: t.colors.primary },
+    poseTagText: { color: t.colors.textMuted },
     metaDate: { color: t.colors.textPrimary },
     metaWeight: { color: t.colors.textSecondary },
     metaNote: { color: t.colors.textSecondary },

@@ -86,6 +86,10 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   // email, password, mode and the open email form all live up here, not in the
   // form's own children, and the form page comes back exactly as it was left.
   const [page, setPage] = useState('form'); // 'form' | 'policy'
+  // A1 (UX audit, 2026-12-23): a missing field is marked where it is, with the
+  // words under it, not only in a toast. Cleared as soon as the person types.
+  const [emailError, setEmailError] = useState(null);
+  const [passwordError, setPasswordError] = useState(null);
   const passwordRef = useRef(null);
   // CP-10 batch F (2026-07-11): live theme (src/hooks/useTheme.js). This
   // screen never renders a FlatList/FlashList/SectionList row (a single
@@ -104,6 +108,8 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
     setNotice(null);
     setAwaitingConfirmation(false);
     setShowPassword(false);
+    setEmailError(null);
+    setPasswordError(null);
     setPage('form');
   }, [visible, initialMode]);
 
@@ -186,9 +192,13 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   async function handleEmailAuth() {
     const e = email.trim();
     if (!e || !password) {
-      toast.show('Enter your email and password.', { variant: 'info' });
+      const words = 'Enter your email and password.';
+      setEmailError(e ? null : words);
+      setPasswordError(e ? words : null);
       return;
     }
+    setEmailError(null);
+    setPasswordError(null);
     audit('auth.signin.attempt', { method: emailMode === 'signup' ? 'email_signup' : 'email' });
     const { logInfo, logError } = require('../../lib/errorLog');
     logInfo('LoginScreen.email.begin', `mode=${emailMode}`);
@@ -283,6 +293,13 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   // so the button cannot be used to flood an inbox).
   const [resendWaitUntil, setResendWaitUntil] = useState(0);
   const [resending, setResending] = useState(false);
+  // A2: during the wait the control is off and says so, never a silent no-op.
+  const resendWaiting = resendWaitUntil > 0;
+  useEffect(() => {
+    if (!resendWaitUntil) return undefined;
+    const id = setTimeout(() => setResendWaitUntil(0), Math.max(0, resendWaitUntil - Date.now()));
+    return () => clearTimeout(id);
+  }, [resendWaitUntil]);
   async function handleOpenMail() {
     audit('auth.confirm.openMail.tap');
     const opened = await openMailApp();
@@ -320,7 +337,7 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   async function handleForgotPassword() {
     const e = email.trim();
     if (!e) {
-      toast.show('Enter your email above first, then tap Forgot password.', { variant: 'info' });
+      setEmailError('Enter your email above first, then tap Forgot password.');
       return;
     }
     const { logInfo, logError } = require('../../lib/errorLog');
@@ -353,6 +370,8 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
   // "Continue with email" every time it is entered, sign-in is always open.
   function switchEmailMode(next) {
     setEmailMode(next);
+    setEmailError(null);
+    setPasswordError(null);
     setEmailFormOpen(next !== 'signup');
     setAwaitingConfirmation(false);
   }
@@ -452,11 +471,16 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
                 variant="secondary"
                 title={resending ? 'Sending...' : 'Send again'}
                 onPress={handleResendConfirmation}
-                disabled={resending || !email.trim()}
+                disabled={resending || resendWaiting || !email.trim()}
                 accessibilityLabel="Send the confirmation email again"
               />
             )}
           />
+        ) : null}
+        {notice?.confirm && resendWaiting ? (
+          <Text style={[styles.oauthWaiting, live.oauthWaiting]} accessibilityLiveRegion="polite">
+            Sent. You can send again in 30 seconds.
+          </Text>
         ) : null}
 
         {/* Design round 4 (2026-12-20, Z-025): the notice is read BEFORE the buttons that create the account, not after them. */}
@@ -515,7 +539,8 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
                 label="Email"
                 size="sm"
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(value) => { setEmail(value); setEmailError(null); }}
+                error={emailError}
                 accessibilityLabel="Email address"
                 placeholder="you@example.com"
                 keyboardType="email-address"
@@ -533,7 +558,8 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
                 label="Password"
                 size="sm"
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(value) => { setPassword(value); setPasswordError(null); }}
+                error={passwordError}
                 accessibilityLabel="Password"
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"

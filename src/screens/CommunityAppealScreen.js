@@ -24,6 +24,8 @@ import Type from '../components/Type';
 import { useToast } from '../components/Toast';
 import Button from '../components/Button';
 import CommunityScreen from '../components/community/CommunityScreen';
+import EmptyState, { COMMUNITY_SAFE_LINE, COMMUNITY_OFFLINE_TITLE } from '../components/community/QuietEmpty';
+import { Skeleton } from '../components/Skeleton';
 import Band, { BandBody, BandGap } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
 import { myStatus, isModeratedStatus, REPORT_REASONS } from '../lib/community';
@@ -40,6 +42,7 @@ export const COMMUNITY_APPEAL_TEXT = Object.freeze({
     suspended: 'Your Community access is suspended.',
     none: 'Nothing on your Community account is restricted right now. If a post or comment of yours was removed, you can still ask us to look at it.',
     reason: 'Reason given:',
+    failed: 'Could not load your account status',
   },
   include: {
     heading: 'What to include',
@@ -77,6 +80,9 @@ export default function CommunityAppealScreen({ navigation }) {
   const t = COMMUNITY_APPEAL_TEXT;
   const address = COMMUNITY_RULES_TEXT.contact.address;
   const [status, setStatus] = useState(null);
+  // What is said about the account is said only from a status really read.
+  const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const toast = useToast();
   const stackAtLargeText = useStackAtLargeText();
 
@@ -92,9 +98,13 @@ export default function CommunityAppealScreen({ navigation }) {
 
   useEffect(() => {
     let alive = true;
-    myStatus().then((s) => { if (alive) setStatus(s); }).catch(() => { /* best effort: the template just has no decision line */ });
+    setError(null);
+    myStatus({ throwOnError: true })
+      .then((s) => { if (alive) setStatus(s); })
+      // The template just has no decision line; the page says the read failed.
+      .catch((e) => { if (alive) setError(e?.code ?? 'unavailable'); });
     return () => { alive = false; };
-  }, []);
+  }, [attempt]);
 
   const moderated = isModeratedStatus(status?.status);
   const reason = moderated && status.reason_class ? REPORT_REASONS[status.reason_class] : null;
@@ -109,12 +119,26 @@ export default function CommunityAppealScreen({ navigation }) {
 
       <Band>
         <SectionHeader title={t.decision.heading} />
-        <BandBody>
-          <Type role="sub" tone="muted">
-            {moderated ? (status.status === 'suspended' ? t.decision.suspended : t.decision.restricted) : t.decision.none}
-          </Type>
-          {reason ? <Type role="sub" tone="muted">{`${t.decision.reason} ${reason}.`}</Type> : null}
-        </BandBody>
+        {error ? (
+          <EmptyState
+            title={error === 'offline' ? COMMUNITY_OFFLINE_TITLE : t.decision.failed}
+            text={COMMUNITY_SAFE_LINE}
+            actionLabel="Try again"
+            onAction={() => setAttempt((n) => n + 1)}
+            actionAccessibilityLabel="Try loading your account status again"
+          />
+        ) : !status ? (
+          <BandBody>
+            <Skeleton width="80%" />
+          </BandBody>
+        ) : (
+          <BandBody>
+            <Type role="sub" tone="muted">
+              {moderated ? (status.status === 'suspended' ? t.decision.suspended : t.decision.restricted) : t.decision.none}
+            </Type>
+            {reason ? <Type role="sub" tone="muted">{`${t.decision.reason} ${reason}.`}</Type> : null}
+          </BandBody>
+        )}
       </Band>
 
       <Band>

@@ -63,7 +63,7 @@ import { profileIdentity } from '../lib/community/hubDisplay';
 import BottomSheet from '../components/BottomSheet';
 import ModalHeader from '../components/ModalHeader';
 import Button from '../components/Button';
-import EmptyState from '../components/community/QuietEmpty';
+import EmptyState, { COMMUNITY_SAFE_LINE } from '../components/community/QuietEmpty';
 import { Skeleton } from '../components/Skeleton';
 import SkeletonPostRow from '../components/community/SkeletonPostRow';
 import SectionHeader from '../components/community/SectionHeader';
@@ -618,8 +618,8 @@ export default function CommunityProfileScreen({ navigation, route }) {
   ) : error ? (
     <EmptyState
       icon="cloud-offline-outline"
-      title="Could not open this profile"
-      text="Try that again in a moment."
+      title="Could not load this profile"
+      text={COMMUNITY_SAFE_LINE}
       actionLabel="Try again"
       onAction={load}
       actionAccessibilityLabel="Try loading this profile again"
