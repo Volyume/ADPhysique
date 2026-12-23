@@ -52,6 +52,16 @@ describe('no render file shows the photo score, band, stored signal or a reveal 
   });
 });
 
+// F-398 item 6: the render dirs above are not the only place photo wording is built. These lib modules turn a scan
+// into the words a screen draws (the Progress photos row and the Coach line), so they carry the same ban.
+describe('the lib modules that write photo wording carry no direction word (F-107)', () => {
+  const WORDING = ['lib/progress/pillars.js', 'lib/progressScanCoachResolver.js'];
+  test.each(WORDING)('%s names a change as a change', (rel) => {
+    const text = code(fs.readFileSync(path.join(SRC, rel), 'utf8'));
+    expect(text).not.toMatch(/Looks \$\{|'leaner'|'fuller'|Slight drift|Clear drift|drift to watch|N\/100|\/100/);
+  });
+});
+
 describe('the photo capture flow does not block with save alerts (F-099)', () => {
   test('no "Front saved" or "Back saved" alert anywhere', () => {
     expect(offenders(/appAlert\(\s*'(Front|Back|Side) saved'/)).toEqual([]);
