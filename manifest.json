@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 681,
+ "count": 693,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -1476,6 +1476,15 @@
    "seconds": 22.83,
    "review": null
   },
+  "cable-iron-cross": {
+   "kind": "video",
+   "dark": "v2/cable-iron-cross-dark.mp4",
+   "light": "v2/cable-iron-cross-light.mp4",
+   "audio": "v2/cable-iron-cross.m4a",
+   "cues": "v2/cable-iron-cross.json",
+   "seconds": 21.0,
+   "review": null
+  },
   "cable-kickback": {
    "kind": "video",
    "dark": "v2/cable-kickback-dark.mp4",
@@ -1483,6 +1492,15 @@
    "audio": "v2/cable-kickback.m4a",
    "cues": "v2/cable-kickback.json",
    "seconds": 19.47,
+   "review": null
+  },
+  "cable-kickback-triceps": {
+   "kind": "video",
+   "dark": "v2/cable-kickback-triceps-dark.mp4",
+   "light": "v2/cable-kickback-triceps-light.mp4",
+   "audio": "v2/cable-kickback-triceps.m4a",
+   "cues": "v2/cable-kickback-triceps.json",
+   "seconds": 21.9,
    "review": null
   },
   "cable-lat-pullover": {
@@ -1510,6 +1528,15 @@
    "audio": "v2/cable-lateral-raise-behind-the-back.m4a",
    "cues": "v2/cable-lateral-raise-behind-the-back.json",
    "seconds": 20.47,
+   "review": null
+  },
+  "cable-overhead-bicep-curl": {
+   "kind": "video",
+   "dark": "v2/cable-overhead-bicep-curl-dark.mp4",
+   "light": "v2/cable-overhead-bicep-curl-light.mp4",
+   "audio": "v2/cable-overhead-bicep-curl.m4a",
+   "cues": "v2/cable-overhead-bicep-curl.json",
+   "seconds": 20.37,
    "review": null
   },
   "cable-overhead-tricep-extension": {
@@ -1566,6 +1593,15 @@
    "seconds": 21.03,
    "review": null
   },
+  "cable-reverse-curl": {
+   "kind": "video",
+   "dark": "v2/cable-reverse-curl-dark.mp4",
+   "light": "v2/cable-reverse-curl-light.mp4",
+   "audio": "v2/cable-reverse-curl.m4a",
+   "cues": "v2/cable-reverse-curl.json",
+   "seconds": 19.7,
+   "review": null
+  },
   "cable-reverse-curl-forearms": {
    "kind": "video",
    "dark": "v2/cable-reverse-curl-forearms-dark.mp4",
@@ -1573,6 +1609,15 @@
    "audio": "v2/cable-reverse-curl-forearms.m4a",
    "cues": "v2/cable-reverse-curl-forearms.json",
    "seconds": 19.87,
+   "review": null
+  },
+  "cable-reverse-grip-pulldown": {
+   "kind": "video",
+   "dark": "v2/cable-reverse-grip-pulldown-dark.mp4",
+   "light": "v2/cable-reverse-grip-pulldown-light.mp4",
+   "audio": "v2/cable-reverse-grip-pulldown.m4a",
+   "cues": "v2/cable-reverse-grip-pulldown.json",
+   "seconds": 21.87,
    "review": null
   },
   "cable-reverse-woodchop-kneeling": {
@@ -1611,6 +1656,15 @@
    "seconds": 20.0,
    "review": null
   },
+  "cable-rope-straight-arm-pulldown-single-arm": {
+   "kind": "video",
+   "dark": "v2/cable-rope-straight-arm-pulldown-single-arm-dark.mp4",
+   "light": "v2/cable-rope-straight-arm-pulldown-single-arm-light.mp4",
+   "audio": "v2/cable-rope-straight-arm-pulldown-single-arm.m4a",
+   "cues": "v2/cable-rope-straight-arm-pulldown-single-arm.json",
+   "seconds": 19.53,
+   "review": null
+  },
   "cable-shoulder-press-standing": {
    "kind": "video",
    "dark": "v2/cable-shoulder-press-standing-dark.mp4",
@@ -1629,6 +1683,33 @@
    "seconds": 19.33,
    "review": null
   },
+  "cable-side-bend": {
+   "kind": "video",
+   "dark": "v2/cable-side-bend-dark.mp4",
+   "light": "v2/cable-side-bend-light.mp4",
+   "audio": "v2/cable-side-bend.m4a",
+   "cues": "v2/cable-side-bend.json",
+   "seconds": 22.13,
+   "review": null
+  },
+  "cable-squat-standing": {
+   "kind": "video",
+   "dark": "v2/cable-squat-standing-dark.mp4",
+   "light": "v2/cable-squat-standing-light.mp4",
+   "audio": "v2/cable-squat-standing.m4a",
+   "cues": "v2/cable-squat-standing.json",
+   "seconds": 20.57,
+   "review": null
+  },
+  "cable-squeeze-press-chest": {
+   "kind": "video",
+   "dark": "v2/cable-squeeze-press-chest-dark.mp4",
+   "light": "v2/cable-squeeze-press-chest-light.mp4",
+   "audio": "v2/cable-squeeze-press-chest.m4a",
+   "cues": "v2/cable-squeeze-press-chest.json",
+   "seconds": 20.17,
+   "review": null
+  },
   "cable-straight-arm-pulldown": {
    "kind": "video",
    "dark": "v2/cable-straight-arm-pulldown-dark.mp4",
@@ -1636,6 +1717,24 @@
    "audio": "v2/cable-straight-arm-pulldown.m4a",
    "cues": "v2/cable-straight-arm-pulldown.json",
    "seconds": 20.67,
+   "review": null
+  },
+  "cable-tibialis-raise-seated": {
+   "kind": "video",
+   "dark": "v2/cable-tibialis-raise-seated-dark.mp4",
+   "light": "v2/cable-tibialis-raise-seated-light.mp4",
+   "audio": "v2/cable-tibialis-raise-seated.m4a",
+   "cues": "v2/cable-tibialis-raise-seated.json",
+   "seconds": 20.27,
+   "review": null
+  },
+  "cable-upright-row-traps": {
+   "kind": "video",
+   "dark": "v2/cable-upright-row-traps-dark.mp4",
+   "light": "v2/cable-upright-row-traps-light.mp4",
+   "audio": "v2/cable-upright-row-traps.m4a",
+   "cues": "v2/cable-upright-row-traps.json",
+   "seconds": 19.63,
    "review": null
   },
   "cable-woodchop": {
@@ -1690,6 +1789,15 @@
    "audio": "v2/cable-y-raise-prone.m4a",
    "cues": "v2/cable-y-raise-prone.json",
    "seconds": 21.83,
+   "review": null
+  },
+  "cable-y-raise-standing": {
+   "kind": "video",
+   "dark": "v2/cable-y-raise-standing-dark.mp4",
+   "light": "v2/cable-y-raise-standing-light.mp4",
+   "audio": "v2/cable-y-raise-standing.m4a",
+   "cues": "v2/cable-y-raise-standing.json",
+   "seconds": 19.33,
    "review": null
   },
   "calf-raise-on-leg-press-sled": {
