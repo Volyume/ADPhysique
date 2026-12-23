@@ -13124,3 +13124,10 @@ Follows the second half of D257 (the founder: "Consider any points of contention
 - **Settings pages use KeyboardAvoid**, as the other typed-in screens do.
 - **Welcome (under D259 step 4):** the sign-in link is hidden in place while the sheet is open, never unmounted.
 - **Left for the founder, not changed:** the Goal lock page says "You picked a goal that involves an aggressive cut" whatever the goal (safety-system wording); with stone chosen the weight chart draws in kilos (no existing conversion for the chart).
+
+## D262 (2026-12-23, lead rulings under D260; evidence in `docs/ux-review.md` section 3.10)
+- **Avatar badge.** A shown avatar (list row, profile) draws no category badge: at every size it covered the glyph. The picker's tick and the editable mark keep the badge, hung off the rim. Replaces the rule that drew it at 40 dp and above. The lead viewed the profile and picker screenshots. Reversible by the founder.
+- **A caller's dimmed style survives a press.** `PressableCard` multiplies its press opacity by the caller's own, so disabled chips, steppers and outline buttons look disabled. Every caller that passes an opacity does so for a disabled state (checked by search). The filled button's quiet disabled look (owner order 19 Dec 2026) is untouched.
+- **Community typed-in screens use KeyboardAvoid** (comment, group chat, direct message, Write a post, Edit profile). Write a post and Edit profile had none before, so iPhone gets padding there for the first time: first iPhone check.
+- **A submitted check-in is clean:** no leave warning and no draft saved after "Got it". Tests only.
+- **Left for the founder:** a followers-only post missing from the default feed (server query); the number of optional questions on Join; "No weekly review yet" after a first check-in (engine rule, coach wording).

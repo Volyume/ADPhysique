@@ -339,7 +339,7 @@ Android emulator, local test backend, a test account joined to Community as @sam
 | Next kept the last step's scroll position | Every step opens at its top | Tests only |
 | The quick card's hint asked for energy already rated | The hint names only what is missing | Tests only |
 | The direct message box sat behind the keyboard | Shared `KeyboardAvoid`, told about the status bar on Android | Seen with a second local account |
-| Write a post: Post sat behind the keyboard until it was closed | Shared `KeyboardAvoid` round the form | Related tests; emulator result in the handover entry |
+| Write a post: Post sat behind the keyboard until it was closed | Shared `KeyboardAvoid` round the form | Seen: with the keyboard open, scrolling brings Post into view above it; closing leaves no gap |
 | After a comment, the "Posted to Community" toast covered the comment box | The toast sits above the box | Seen |
 | Avatar badges covered the glyph on list rows and profiles | A shown avatar draws no badge; on the picker and the editable mark the badge hangs off the rim | Seen. Reverses a pinned `size >= 40` rule (section 5 item 33) |
 | Edit profile: Bio hidden by the keyboard | Shared `KeyboardAvoid` | Seen |
@@ -349,6 +349,15 @@ Android emulator, local test backend, a test account joined to Community as @sam
 Looked into and left alone: after a first check-in Coach still says "No weekly review yet" because the coaching
 engine holds a review until two weeks of data (engine, not touched); the check-in's "Not yet today" beside Today's
 80 kg is most likely the sign-up weight, which the check-in ignores on purpose (D153), not confirmed.
+
+Community screens walked with the joined account: Hub, Feed, People, Groups, a group and its chat, Boards, a post
+and its comments, Write a post, own profile, another person's profile, Edit profile, Privacy, Search, Join, training
+profile, New group, messages. Not opened with a joined account (covered only by the earlier render pass, 3.6):
+Activity, Appeal, Moderation, Add gym, Dimension, Rules, Followers, Connections, Find people, group members.
+
+For sections 6.1 and 7.1: this pass moves Community's entering-data, feedback and platform (keyboard) cells to seen
+on the Android emulator. iPhone gains keyboard padding on Write a post and Edit profile for the first time and has
+not been seen: it is the first iPhone check (checklist 170).
 
 ## 4. Journeys
 
