@@ -14,9 +14,10 @@
  */
 import { View, StyleSheet, Pressable } from 'react-native';
 import Text from './Text';
-import { colors, spacing, radius, fontSize, fontWeight, type, fontFamily } from '../styles/theme';
+import { spacing, radius, fontWeight, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { usePlayPrices } from '../lib/payments/usePlayPrices';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // Three-row content for the 2-tier model. Free on the left (the lesser
 // tier), Pro on the right (the fuller, paid tier). Each row names a real,
@@ -46,17 +47,16 @@ export default function TierComparisonStrip({
   const priceFor = usePlayPrices();
   // CP-10 theming tail (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
 
   const FreeColumn = (
     <View
       style={[
         styles.col,
-        live.col,
-        highlighted === 'free' && [styles.colHighlighted, live.colHighlighted],
+        highlighted === 'free' && styles.colHighlighted,
       ]}
     >
-      <Text style={[styles.colHeader, live.colHeader]}>Free</Text>
+      <Text style={styles.colHeader}>Free</Text>
       {/* C5-P8-01 (D96): this slot rendered a hardcoded "£0" beside the Pro
           column's store-localised price, so a user in Ireland or the US read
           "£0" next to "$4.99" - a currency the app does not charge in,
@@ -64,12 +64,12 @@ export default function TierComparisonStrip({
           forbids exactly this. The tier word carries the same meaning with
           no currency at all. No price, product ID or purchase path is
           touched. */}
-      <Text style={[styles.colPrice, live.colPrice]}>Free</Text>
+      <Text style={styles.colPrice}>Free</Text>
       {/* COMP-007: empty cadence spacer keeps Free's rows aligned with Pro's
           (only Pro shows a real "per year/month" line). */}
-      <Text style={[styles.colCadence, live.colCadence]}> </Text>
+      <Text style={styles.colCadence}> </Text>
       {COMPARISON_ROWS.map((row, i) => (
-        <Text key={`free-${i}`} style={[styles.rowText, live.rowText]} numberOfLines={2}>
+        <Text key={`free-${i}`} style={styles.rowText} numberOfLines={2}>
           {row.free}
         </Text>
       ))}
@@ -92,17 +92,16 @@ export default function TierComparisonStrip({
       disabled={!onPickPro}
       style={({ pressed }) => [
         styles.col,
-        live.col,
-        highlighted === 'pro' && [styles.colHighlighted, live.colHighlighted],
+        highlighted === 'pro' && styles.colHighlighted,
         pressed && { opacity: 0.7 },
       ]}
     >
-      <Text style={[styles.colHeader, live.colHeader]}>Pro</Text>
-      <Text style={[styles.colPrice, live.colPrice]}>{proPrice ?? '…'}</Text>
+      <Text style={styles.colHeader}>Pro</Text>
+      <Text style={styles.colPrice}>{proPrice ?? '…'}</Text>
       {/* COMP-007: cadence suffix so the annual price isn't misread as monthly. */}
-      <Text style={[styles.colCadence, live.colCadence]}>{pricingWindow === 'annual' ? 'per year' : 'per month'}</Text>
+      <Text style={styles.colCadence}>{pricingWindow === 'annual' ? 'per year' : 'per month'}</Text>
       {COMPARISON_ROWS.map((row, i) => (
-        <Text key={`pro-${i}`} style={[styles.rowText, live.rowText]} numberOfLines={2}>
+        <Text key={`pro-${i}`} style={styles.rowText} numberOfLines={2}>
           {row.pro}
         </Text>
       ))}
@@ -117,57 +116,38 @@ export default function TierComparisonStrip({
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    width: '100%',
-  },
-  col: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 2,
-    borderColor: colors.border,
-  },
-  colHighlighted: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryBg,
-  },
-  colHeader: {
-    color: colors.textPrimary,
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    marginBottom: spacing.xs,
-  },
-  colPrice: {
-    color: colors.textPrimary,
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-  },
-  colCadence: {
-    ...type.caption,
-    color: colors.textMuted,
-    marginBottom: spacing.md,
-  },
-  rowText: {
-    ...type.bodySm,
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
-  },
-});
-
-// CP-10 theming tail (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. wrap has no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    col: { backgroundColor: t.colors.surface, borderColor: t.colors.border },
+function buildStyles(t) {
+  return StyleSheet.create({
+    wrap: {
+      flexDirection: 'row',
+      gap: spacing.md,
+      width: '100%',
+    },
+    col: {
+      flex: 1,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      borderWidth: 2,
+      backgroundColor: t.colors.surface,
+      borderColor: t.colors.border,
+    },
     colHighlighted: { borderColor: t.colors.primary, backgroundColor: t.colors.primaryBg },
-    colHeader: { color: t.colors.textPrimary },
-    colPrice: { color: t.colors.textPrimary },
-    colCadence: { color: t.colors.textMuted },
-    rowText: { color: t.colors.textSecondary },
-  };
+    colHeader: {
+      fontSize: t.fontSize.lg,
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      marginBottom: spacing.xs,
+      color: t.colors.textPrimary,
+    },
+    colPrice: {
+      fontSize: t.fontSize.xxl,
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textPrimary,
+    },
+    colCadence: { ...t.type.caption, marginBottom: spacing.md, color: t.colors.textMuted },
+    rowText: { ...t.type.bodySm, marginBottom: spacing.sm, color: t.colors.textSecondary },
+  });
 }
+
+

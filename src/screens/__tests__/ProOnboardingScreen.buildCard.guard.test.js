@@ -26,7 +26,7 @@ describe('the layout never moves during generation', () => {
     expect(SRC).toMatch(/seqPayoff: \{\s*position: 'absolute', left: spacing\.lg, right: spacing\.lg, top: spacing\.lg,\s*\}/);
   });
   test('only status treatments animate: opacity on the tick and the text, nothing on the box', () => {
-    expect(SRC).toMatch(/function StageRow\(\{ label, state, reduceMotion, t, live \}\)/);
+    expect(SRC).toMatch(/function StageRow\(\{ label, state, reduceMotion, t \}\)/);
     expect(SRC).toMatch(/Animated\.timing\(textOpacity, \{ toValue: textTo, duration: motion\.state, useNativeDriver: true \}\)/);
     expect(SRC).toMatch(/Animated\.timing\(tickOpacity, \{ toValue: tickTo, duration: motion\.state, useNativeDriver: true \}\)/);
     expect(SRC).toMatch(/seqIcon: \{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' \}/);
@@ -40,7 +40,7 @@ describe('the layout never moves during generation', () => {
     // panel may carry ONLY the theme's own panel edge (0 px in dark, so dark is
     // still borderless; a quiet 1 px edge in light). Any other border is still
     // refused.
-    expect(SRC).toMatch(/seqPanel: \{\s*borderRadius: redesignTokens\.round\.panel, borderWidth: redesignTokens\.color\.panelEdgeWidth, borderColor: redesignTokens\.color\.panelEdge,\s*padding: spacing\.lg,\s*\}/);
+    expect(SRC).toMatch(/seqPanel: \{\s*borderRadius: redesignTokens\.round\.panel,\s*borderWidth: redesignTokens\.color\.panelEdgeWidth,\s*borderColor: redesignTokens\.color\.panelEdge,\s*padding: spacing\.lg,\s*backgroundColor: c\.surface,\s*\}/);
     expect(SRC).not.toMatch(/seqPanel: \{[\s\S]{0,200}borderWidth: (?!redesignTokens\.color\.panelEdgeWidth)/);
   });
   test('reduce motion runs the same card with instant transitions', () => {

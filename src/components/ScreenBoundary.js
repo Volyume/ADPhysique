@@ -111,13 +111,14 @@ export class ScreenBoundaryClass extends React.Component {
     // theme read. fontWeight is theme-invariant (not part of useTheme()'s
     // returned object, same treatment as BeforeAfterShareSheet.js) so it
     // always reads the static import.
-    const live = buildLiveStyles(this.props.theme);
+    const styles = buildStyles(this.props.theme);
+    const iconColor = (this.props.theme?.colors ?? colors).textMuted;
     const showHomeEscape = this.state.retryCount >= MAX_QUIET_RETRIES;
     return (
-      <View style={[styles.container, live.container]}>
-        <Ionicons name="alert-circle-outline" size={40} color={live.iconColor} />
-        <Text style={[styles.title, live.title]}>This screen hit a problem.</Text>
-        <Text style={[styles.body, live.body]}>Your data is safe. Try again, or come back in a moment.</Text>
+      <View style={styles.container}>
+        <Ionicons name="alert-circle-outline" size={40} color={iconColor} />
+        <Text style={styles.title}>This screen hit a problem.</Text>
+        <Text style={styles.body}>Your data is safe. Try again, or come back in a moment.</Text>
         <Button
           title="Try again"
           onPress={this.handleRetry}
@@ -220,49 +221,33 @@ export function withScreenBoundaries(navigator) {
   return { ...navigator, Navigator };
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  title: {
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.bold, fontWeight: fontWeight.bold,
-    color: colors.textPrimary,
-    textAlign: 'center',
-    marginTop: spacing.md,
-  },
-  body: {
-    fontSize: fontSize.sm,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: spacing.sm,
-    lineHeight: 20,
-  },
-  retry: {
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-    paddingHorizontal: spacing.xl,
-  },
-});
-
-// CP-10 theming tail / D39 (2026-07-10): live override for the frozen
-// `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles -- except `t` here is
-// deliberately treated as OPTIONAL: this fallback UI must render correctly
-// even if the theme wrapper failed to resolve a value, so every read below
-// falls back to the frozen static `colors`/`fontSize` imports. `retry` has
-// no colour/fontSize tokens of its own.
-function buildLiveStyles(t) {
+function buildStyles(t) {
   const c = t?.colors ?? colors;
   const fsz = t?.fontSize ?? fontSize;
-  return {
-    container: { backgroundColor: c.background },
-    iconColor: c.textMuted,
-    title: { color: c.textPrimary, fontSize: fsz.lg },
-    body: { color: c.textSecondary, fontSize: fsz.sm },
-  };
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      backgroundColor: c.background,
+    },
+    title: {
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      textAlign: 'center',
+      marginTop: spacing.md,
+      color: c.textPrimary,
+      fontSize: fsz.lg,
+    },
+    body: { textAlign: 'center', marginTop: spacing.sm, lineHeight: 20, color: c.textSecondary, fontSize: fsz.sm },
+    retry: {
+      marginTop: spacing.lg,
+      marginBottom: spacing.sm,
+      paddingHorizontal: spacing.xl,
+    },
+
+  });
 }
+
+

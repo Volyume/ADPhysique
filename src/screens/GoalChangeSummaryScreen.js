@@ -20,6 +20,7 @@ import useSafetyState from '../hooks/useSafetyState';
 import { libraryKitInstalledLine } from '../lib/startWithPlan';
 import useAppStore from '../store/useAppStore';
 import { formatEnergy, energyUnitLabel } from '../lib/format';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 // ─── Reasoning helpers ────────────────────────────────────────────────────────
 
@@ -96,6 +97,7 @@ function buildProteinApproachReason(prevApproach, nextApproach) {
 // Design audit 2026-12-19 (round 2): a section is ONE panel, so the changes in it are items split by the in-panel
 // hairline, not a card each (Nutrition drew Daily calories and Daily macros as two panels under one heading).
 function ChangeCard({ icon, title, prev, next, reason, first = true }) {
+  const styles = useThemedStyles(buildStyles);
   const t = useTheme();
   return (
     <View style={[styles.card, !first && styles.itemNext]}>
@@ -116,6 +118,7 @@ function ChangeCard({ icon, title, prev, next, reason, first = true }) {
 // F-433: a macro row is "Carbs", then "313 g to 285 g (down 28 g)": spaced figures, words for
 // the direction, and the whole row restacks at large text instead of cutting a word.
 function MacroRow({ label, prev, next }) {
+  const styles = useThemedStyles(buildStyles);
   // Round 2 (M-010): at large text every row is one template, the label above and its figures left-aligned below.
   const stack = useStackAtLargeText();
   const delta = (next ?? 0) - (prev ?? 0);
@@ -145,6 +148,7 @@ function MacroRow({ label, prev, next }) {
 
 /** One line under "What happens next". */
 function NextLine({ children }) {
+  const styles = useThemedStyles(buildStyles);
   return (
     <View style={styles.nextRow}>
       <Type role="sub" tone="muted">{'\u2022'}</Type>
@@ -179,7 +183,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   // CP-10 batch G (2026-07-11): live theme (src/hooks/useTheme.js).
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const side = usePageSide();
 
   // D7 (founder decision, 2026-07-03), now through src/lib/safetyState.js
@@ -231,7 +235,7 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       {/* D1 sweep (DD34): plain-push registration (RootNavigator.js sets
           headerShown:false only, no presentation:'modal'), and handleDone
           pops/goes back rather than replacing -- so this matches its
@@ -359,40 +363,35 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
 
 const S = redesignTokens.space;
 
-const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  scroll: { paddingTop: S.md, gap: S.md, paddingBottom: S.xl },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    scroll: { paddingTop: S.md, gap: S.md, paddingBottom: S.xl },
 
-  heroCard: { flexDirection: 'row', alignItems: 'flex-start', gap: S.md },
-  heroBody: { flex: 1, minWidth: 0 },
+    heroCard: { flexDirection: 'row', alignItems: 'flex-start', gap: S.md },
+    heroBody: { flex: 1, minWidth: 0 },
 
-  sectionLabelSpacing: { marginTop: S.md },
+    sectionLabelSpacing: { marginTop: S.md },
 
-  card: { gap: S.sm },
-  itemNext: { marginTop: S.md, paddingTop: S.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
-  cardTitle: { flex: 1, flexShrink: 1 },
-  diffRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.sm },
-  struck: { textDecorationLine: 'line-through' },
+    card: { gap: S.sm },
+    itemNext: { marginTop: S.md, paddingTop: S.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
+    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
+    cardTitle: { flex: 1, flexShrink: 1 },
+    diffRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.sm },
+    struck: { textDecorationLine: 'line-through' },
 
-  macroRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: S.md, paddingVertical: S.xs },
-  macroRowStacked: { flexDirection: 'column', alignItems: 'flex-start', rowGap: S.xs },
-  macroValuesStacked: { justifyContent: 'flex-start' },
-  macroLabel: { flexShrink: 1 },
-  macroValues: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.sm, justifyContent: 'flex-end', flexShrink: 1 },
+    macroRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: S.md, paddingVertical: S.xs },
+    macroRowStacked: { flexDirection: 'column', alignItems: 'flex-start', rowGap: S.xs },
+    macroValuesStacked: { justifyContent: 'flex-start' },
+    macroLabel: { flexShrink: 1 },
+    macroValues: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: S.sm, justifyContent: 'flex-end', flexShrink: 1 },
 
-  nextCard: { gap: S.sm },
-  nextRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
-  nextText: { flex: 1, minWidth: 0 },
+    nextCard: { gap: S.sm },
+    nextRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
+    nextText: { flex: 1, minWidth: 0 },
 
-  cta: { marginTop: S.md },
-});
-
-// CP-10: the one light palette follows the live theme, so the safe-area background is read from
-// the hook. Every other colour here comes from a shared component, which reads the live theme
-// itself (F-433: the local style table this used to mirror is gone).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-  };
+    cta: { marginTop: S.md },
+  });
 }
+
+

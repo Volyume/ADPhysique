@@ -70,8 +70,8 @@ describe('AppAlert overflow contract (D42)', () => {
   test('title and message render inside the ScrollView, and the action row is a sibling AFTER it, not a descendant', () => {
     const scrollOpen = SOURCE.indexOf('<ScrollView style={styles.cardScroll}');
     const scrollClose = SOURCE.indexOf('</ScrollView>', scrollOpen);
-    const titleIdx = SOURCE.indexOf('styles.title, live.title');
-    const messageIdx = SOURCE.indexOf('styles.message, live.message');
+    const titleIdx = SOURCE.indexOf('[styles.title, styles.titleProps.style]');
+    const messageIdx = SOURCE.indexOf('[styles.message, styles.messageProps.style]');
     const actionsIdx = SOURCE.indexOf('styles.actions, stacked ? styles.actionsStacked : styles.actionsRow');
 
     expect(scrollOpen).toBeGreaterThan(-1);

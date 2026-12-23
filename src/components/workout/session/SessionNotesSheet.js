@@ -27,7 +27,7 @@
  * fix, TextField.js).
  */
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View, StyleSheet, Keyboard } from 'react-native';
 import Text from '../../Text';
 import BottomSheet from '../../BottomSheet';
@@ -35,12 +35,11 @@ import Button from '../../Button';
 import TextField from '../../TextField';
 import useTheme from '../../../hooks/useTheme';
 import { spacing } from '../../../styles/theme';
+import { themedStyles } from '../../../hooks/useThemedStyles';
 
 export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
   const t = useTheme();
-  const live = useMemo(() => ({
-    title: { ...t.type.title, color: t.colors.textPrimary },
-  }), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   const [draft, setDraft] = useState(value ?? '');
   // Reseed the draft on the closed-to-open edge, during render, so the first
@@ -76,7 +75,7 @@ export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
       keyboardAvoiding
       accessibilityLabel="Workout notes"
     >
-      <Text style={live.title} accessibilityRole="header">Workout notes</Text>
+      <Text style={styles.title} accessibilityRole="header">Workout notes</Text>
       <TextField
         value={draft}
         onChangeText={setDraft}
@@ -108,9 +107,12 @@ export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
   );
 }
 
-// Layout only (theme-invariant). The title's type role and colour come from
-// the live theme above.
-const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  action: { flex: 1 },
-});
+
+function buildStyles(t) {
+  return StyleSheet.create({
+    actions: { flexDirection: 'row', gap: spacing.sm },
+    action: { flex: 1 },
+
+    title: { ...t.type.title, color: t.colors.textPrimary },
+  });
+}

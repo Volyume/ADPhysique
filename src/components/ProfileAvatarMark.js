@@ -2,10 +2,11 @@ import { StyleSheet, View } from 'react-native';
 import Text from './Text';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontWeight, radius, type, circle, withAlpha, alpha, motion } from '../styles/theme';
+import { fontWeight, radius, circle, withAlpha, alpha, motion } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { avatarPresetFor } from '../lib/profileAvatarPresets';
 import useAppStore from '../store/useAppStore';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 function initialFor(displayName) {
   const first = String(displayName || 'Athlete').trim()[0];
@@ -23,7 +24,7 @@ export default function ProfileAvatarMark({
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   const preset = presetKey ? avatarPresetFor(presetKey) : null;
   const accent = t.colors[preset?.tone || 'primary'] || t.colors.primary;
@@ -65,7 +66,7 @@ export default function ProfileAvatarMark({
           transition={reduceMotion ? 0 : motion.state}
         />
         {editable ? (
-          <View style={[styles.badge, live.badge, { width: badgeSize, height: badgeSize, borderRadius: circle(badgeSize), backgroundColor: t.colors.primaryFill }]}>
+          <View style={[styles.badge, { width: badgeSize, height: badgeSize, borderRadius: circle(badgeSize), backgroundColor: t.colors.primaryFill }]}>
             <Ionicons name="camera-outline" size={Math.max(12, Math.round(size * 0.17))} color={t.colors.onPrimary} />
           </View>
         ) : null}
@@ -78,7 +79,7 @@ export default function ProfileAvatarMark({
       <View style={baseStyle}>
         <Ionicons name={preset.icon} size={iconSize} color={accent} />
         {showBadge ? (
-          <View style={[styles.badge, live.badge, { width: badgeSize, height: badgeSize, borderRadius: circle(badgeSize), backgroundColor: selected ? t.colors.primary : t.colors.surface }]}>
+          <View style={[styles.badge, { width: badgeSize, height: badgeSize, borderRadius: circle(badgeSize), backgroundColor: selected ? t.colors.primary : t.colors.surface }]}>
             <Ionicons
               name={selected ? 'checkmark' : preset.badgeIcon}
               size={Math.max(10, Math.round(badgeSize * 0.6))}
@@ -92,9 +93,9 @@ export default function ProfileAvatarMark({
 
   return (
     <View style={baseStyle}>
-      <Text style={[styles.initial, live.initial, { fontSize: Math.round(size * 0.34) }]}>{initialFor(displayName)}</Text>
+      <Text style={[styles.initial, { fontSize: Math.round(size * 0.34) }]}>{initialFor(displayName)}</Text>
       {editable ? (
-        <View style={[styles.badge, live.badge, { width: badgeSize, height: badgeSize, borderRadius: circle(badgeSize), backgroundColor: t.colors.primaryFill }]}>
+        <View style={[styles.badge, { width: badgeSize, height: badgeSize, borderRadius: circle(badgeSize), backgroundColor: t.colors.primaryFill }]}>
           <Ionicons name="camera-outline" size={Math.max(12, Math.round(size * 0.17))} color={t.colors.onPrimary} />
         </View>
       ) : null}
@@ -102,35 +103,27 @@ export default function ProfileAvatarMark({
   );
 }
 
-const styles = StyleSheet.create({
-  avatar: {
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  image: { width: '100%', height: '100%' },
-  initial: { ...type.h3, color: colors.primary, fontWeight: fontWeight.black },
-  badge: {
-    position: 'absolute',
-    right: 3,
-    bottom: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.surface,
-    borderRadius: radius.full,
-  },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. `avatar`/`image` carry no colour tokens
-// of their own (borderColor/backgroundColor are supplied inline per call, see
-// baseStyle above).
-function buildLiveStyles(t) {
-  return {
-    initial: { ...t.type.h3, color: t.colors.primary },
-    badge: { borderColor: t.colors.surface },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    avatar: {
+      borderWidth: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+    image: { width: '100%', height: '100%' },
+    initial: { fontWeight: fontWeight.black, ...t.type.h3, color: t.colors.primary },
+    badge: {
+      position: 'absolute',
+      right: 3,
+      bottom: 3,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderRadius: radius.full,
+      borderColor: t.colors.surface,
+    },
+  });
 }
+
+

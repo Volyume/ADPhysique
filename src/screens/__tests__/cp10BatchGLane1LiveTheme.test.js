@@ -311,11 +311,12 @@ describe('CP-10 batch G lane 1: remaining screens carry the live-theme wiring', 
     'Article9ConsentScreen.js',
     'BodyMetricsScreen.js',
     'ProgressPhotosScreen.js',
-  ])('%s imports useTheme, calls it, and defines buildLiveStyles(t)', (file) => {
+  ])('%s imports useTheme, calls it, and defines the one buildStyles(t)', (file) => {
     const source = readScreen(file);
     expect(source).toMatch(/import useTheme from '\.\.\/hooks\/useTheme';/);
     expect(source).toMatch(/const t = useTheme\(\);/);
-    expect(source).toMatch(/function buildLiveStyles\(t\)/);
+    expect(source).toMatch(/function buildStyles\(t[,)]/);
+    expect(source).not.toMatch(/buildLiveStyles/);
   });
 
   // LOC-870 F-041: NotificationSettingsScreen left the list above. It is now

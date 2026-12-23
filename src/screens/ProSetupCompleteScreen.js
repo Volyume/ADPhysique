@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   View, StyleSheet, TouchableOpacity, ScrollView, Platform, BackHandler,
@@ -8,7 +8,7 @@ import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { colors, fontSize, fontWeight, spacing, radius, type, circle, motion, iconSize, fontFamily, redesignTokens } from '../styles/theme';
+import { fontWeight, spacing, radius, circle, motion, iconSize, fontFamily, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { VolyumeIcon } from '../components/BrandMark';
 import { useToast } from '../components/Toast';
@@ -38,6 +38,7 @@ import { isCalm, WELLBEING_KEY } from '../lib/wellbeing';
 import { isPhotoSuppressed } from '../hooks/usePhotoSuppression';
 import { BLOCK_START_SENTENCE } from '../lib/blockExplain';
 import { touchTarget } from '../styles/layout';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // Order the rationale reads top-to-bottom: how the week is structured,
 // then why the volume and progression, then exercise selection and the
@@ -61,7 +62,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   // Memoised: this screen renders a mapped macroTargets list.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   // RB-1 (D96, Review B): this screen is reached by navigation.replace, so
   // the stack holds one screen and hardware Back exited the APP from the
@@ -300,7 +301,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
   const maxMacroKcal = Math.max(1, ...macroTargets.map(m => m.kcal));
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]}>
+    <SafeAreaView style={styles.safe}>
       <ScrollView style={styles.scrollFlex} contentContainerStyle={[styles.scroll, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
         <View style={styles.mainBlock}>
           {/* Same header furniture as the wizard steps, so this reads as the
@@ -314,38 +315,38 @@ export default function ProSetupCompleteScreen({ navigation }) {
             <VolyumeIcon size={22} />
           </View>
 
-          <View style={[styles.progressTrack, live.progressTrack]}>
-            <View style={[styles.progressFill, live.progressFill]} />
+          <View style={styles.progressTrack}>
+            <View style={styles.progressFill} />
           </View>
           <View style={styles.doneRow}>
             <Ionicons name="checkmark-circle" size={iconSize.md} color={t.colors.primary} />
-            <Text style={[styles.doneEyebrow, live.doneEyebrow]}>Setup complete</Text>
+            <Text style={styles.doneEyebrow}>Setup complete</Text>
           </View>
 
-          <Text style={[styles.headline, live.headline]}>You're all set, {firstName}.</Text>
-          <Text style={[styles.sub, live.sub]}>{receiptLine || "Here's your daily routine."}</Text>
+          <Text style={styles.headline}>You're all set, {firstName}.</Text>
+          <Text style={styles.sub}>{receiptLine || "Here's your daily routine."}</Text>
           {/* Design audit 2026-12-19 (round 2): the three statuses are one panel with in-panel hairlines, not three
               floating tiles. */}
           {/* Design round 4 (2026-12-20, X-047): the three statuses wear the same 36 dp icon tile as the step cards below. */}
           <Card padding="none" style={styles.readyGrid} accessibilityLabel="Setup summary">
-            <View style={[styles.readyItem, live.readyItem]}>
-              <View style={[styles.routineIconWrap, live.routineIconWrap]}><Ionicons name="flame-outline" size={18} color={t.colors.primary} /></View>
-              <Text style={[styles.readyText, live.readyText]}>Targets saved</Text>
+            <View style={styles.readyItem}>
+              <View style={styles.routineIconWrap}><Ionicons name="flame-outline" size={18} color={t.colors.primary} /></View>
+              <Text style={styles.readyText}>Targets saved</Text>
             </View>
-            <View style={[styles.readyItem, styles.readyItemNext, live.readyItem]}>
-              <View style={[styles.routineIconWrap, live.routineIconWrap]}><Ionicons name="barbell-outline" size={18} color={t.colors.primary} /></View>
-              <Text style={[styles.readyText, live.readyText]}>{hasPlan ? 'Plan ready' : 'Plan pending'}</Text>
+            <View style={[styles.readyItem, styles.readyItemNext]}>
+              <View style={styles.routineIconWrap}><Ionicons name="barbell-outline" size={18} color={t.colors.primary} /></View>
+              <Text style={styles.readyText}>{hasPlan ? 'Plan ready' : 'Plan pending'}</Text>
             </View>
             <TouchableOpacity
-              style={[styles.readyItem, styles.readyItemNext, live.readyItem]}
+              style={[styles.readyItem, styles.readyItemNext]}
               onPress={remindersSet ? undefined : () => navigation.navigate('NotificationSettings')}
               activeOpacity={remindersSet ? 1 : 0.7}
               disabled={remindersSet}
               accessibilityRole={remindersSet ? undefined : 'button'}
               accessibilityLabel={remindersSet ? undefined : 'Reminders off. Enable them any time in Settings.'}
             >
-              <View style={[styles.routineIconWrap, live.routineIconWrap]}><Ionicons name="calendar-outline" size={18} color={t.colors.primary} /></View>
-              <Text style={[styles.readyText, live.readyText]}>
+              <View style={styles.routineIconWrap}><Ionicons name="calendar-outline" size={18} color={t.colors.primary} /></View>
+              <Text style={styles.readyText}>
                 {remindersSet ? 'Coach reminders set' : 'Reminders off. Enable them any time in Settings.'}
               </Text>
             </TouchableOpacity>
@@ -354,14 +355,14 @@ export default function ProSetupCompleteScreen({ navigation }) {
 
           {/* 1. Log your weight, first thing each morning */}
           <Animated.View entering={stage(1)}>
-          <Card style={[styles.routineCardChrome, live.routineCardChrome]}>
+          <Card style={styles.routineCardChrome}>
             <View style={styles.routineHeader}>
-              <View style={[styles.routineIconWrap, live.routineIconWrap]}>
+              <View style={styles.routineIconWrap}>
                 <Ionicons name="scale-outline" size={18} color={t.colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.routineTitle, live.routineTitle]}>1. Log your weight</Text>
-                <Text style={[styles.routineBody, live.routineBody]}>
+                <Text style={styles.routineTitle}>1. Log your weight</Text>
+                <Text style={styles.routineBody}>
                   Weigh yourself every morning before food and after the bathroom. It takes about three seconds, and it feeds your weight trend so Coach can make steadier weekly decisions.
                 </Text>
               </View>
@@ -398,18 +399,18 @@ export default function ProSetupCompleteScreen({ navigation }) {
               : {};
             return (
           <RowWrapper
-            style={[styles.routineCard, live.routineCard, planOpen && [styles.routineCardOpen, live.routineCardOpen]]}
+            style={[styles.routineCard, planOpen && styles.routineCardOpen]}
             {...rowProps}
           >
             <View style={styles.routineHeader}>
-              <View style={[styles.routineIconWrap, live.routineIconWrap]}>
+              <View style={styles.routineIconWrap}>
                 <Ionicons name="barbell-outline" size={18} color={t.colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.routineTitle, live.routineTitle]}>2. Train your split</Text>
+                <Text style={styles.routineTitle}>2. Train your split</Text>
                 {hasPlan ? (
                   <>
-                    <Text style={[styles.routineBody, live.routineBody]}>
+                    <Text style={styles.routineBody}>
                       {holdHyphens(joinDot(planName ?? 'Your plan', `${planRoutines.length} workout${planRoutines.length !== 1 ? 's' : ''} per week`))}
                     </Text>
                     {/* C5-P10-01 (D96, wave C carry-over): setup generated
@@ -419,44 +420,44 @@ export default function ProSetupCompleteScreen({ navigation }) {
                         never knowingly started. Same canonical sentence as
                         every activation decision point, outside the collapse
                         so it is read without a tap. */}
-                    <Text style={[styles.routineBody, live.routineBody]}>
+                    <Text style={styles.routineBody}>
                       {BLOCK_START_SENTENCE}
                     </Text>
                   </>
                 ) : (
-                  <Text style={[styles.routineBody, live.routineBody]}>
+                  <Text style={styles.routineBody}>
                     No plan yet. Head to the Train tab and start with a plan to get your split going.
                   </Text>
                 )}
               </View>
             </View>
             {hasPlan && planOpen && (
-              <View style={[styles.splitList, live.splitList]}>
+              <View style={styles.splitList}>
                 {/* The richer engine rationale supersedes the one-line split
                     note when it's available. */}
                 {!explainLines && !whyThis && planRoutines[0]?.split_type ? (
-                  <Text style={[styles.splitWhy, live.splitWhy]}>{getSplitRationale(planRoutines[0].split_type)}</Text>
+                  <Text style={styles.splitWhy}>{getSplitRationale(planRoutines[0].split_type)}</Text>
                 ) : null}
                 {planRoutines.map((r, i) => (
-                  <View key={r.id} style={[styles.splitRow, i < planRoutines.length - 1 && [styles.splitRowBorder, live.splitRowBorder]]}>
-                    <View style={[styles.splitBadge, live.splitBadge]}>
-                      <Text style={[styles.splitBadgeText, live.splitBadgeText]}>{i + 1}</Text>
+                  <View key={r.id} style={[styles.splitRow, i < planRoutines.length - 1 && styles.splitRowBorder]}>
+                    <View style={styles.splitBadge}>
+                      <Text style={styles.splitBadgeText}>{i + 1}</Text>
                     </View>
-                    <Text style={[styles.splitName, live.splitName]}>{r.name}</Text>
+                    <Text style={styles.splitName}>{r.name}</Text>
                   </View>
                 ))}
                 {explainLines ? (
-                  <View style={[styles.whyPlanWrap, live.whyPlanWrap]}>
+                  <View style={styles.whyPlanWrap}>
                     <SectionLabel>Why this plan, for you</SectionLabel>
                     <PlanExplainLines lines={explainLines} />
                   </View>
                 ) : whyThis && WHY_ORDER.some(k => whyThis[k]) ? (
-                  <View style={[styles.whyPlanWrap, live.whyPlanWrap]}>
+                  <View style={styles.whyPlanWrap}>
                     <SectionLabel>Why this plan, for you</SectionLabel>
                     {WHY_ORDER.filter(k => whyThis[k]).map(k => (
                       <View key={k} style={styles.whyPlanItem}>
-                        <View style={[styles.whyPlanBullet, live.whyPlanBullet]} />
-                        <Text style={[styles.whyPlanText, live.whyPlanText]}>{whyThis[k]}</Text>
+                        <View style={styles.whyPlanBullet} />
+                        <Text style={styles.whyPlanText}>{whyThis[k]}</Text>
                       </View>
                     ))}
                   </View>
@@ -504,13 +505,13 @@ export default function ProSetupCompleteScreen({ navigation }) {
           {/* 3. Hit your calorie + macro targets */}
           {nutritionSummary?.targetKcal ? (
             <Animated.View entering={stage(3)}>
-            <Card style={[styles.routineCardChrome, live.routineCardChrome]}>
+            <Card style={styles.routineCardChrome}>
               <View style={styles.routineHeader}>
-                <View style={[styles.routineIconWrap, live.routineIconWrap]}>
+                <View style={styles.routineIconWrap}>
                   <Ionicons name="flame-outline" size={18} color={t.colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.routineTitle, live.routineTitle]}>3. Hit your daily targets</Text>
+                  <Text style={styles.routineTitle}>3. Hit your daily targets</Text>
                 </View>
               </View>
               {/* Wave A B5: the primer is offered BEFORE the numbers. Most
@@ -529,20 +530,20 @@ export default function ProSetupCompleteScreen({ navigation }) {
                   the whole ring is the day's allowance and nothing is logged
                   yet. No "remaining" readout, that belongs in the diary. */}
               <View style={styles.ringWrap}>
-                <View style={[styles.ring, live.ring]}>
-                  <Text style={[styles.ringValue, live.ringValue]}>{formatEnergy(nutritionSummary.targetKcal, energyUnit)}</Text>
-                  <Text style={[styles.ringSub, live.ringSub]}>{energyUnitLabel(energyUnit)} per day</Text>
+                <View style={styles.ring}>
+                  <Text style={styles.ringValue}>{formatEnergy(nutritionSummary.targetKcal, energyUnit)}</Text>
+                  <Text style={styles.ringSub}>{energyUnitLabel(energyUnit)} per day</Text>
                 </View>
               </View>
               {/* Same horizontal macro bars the Nutrition tab uses. */}
-              <View style={[styles.macroBars, live.macroBars]}>
+              <View style={styles.macroBars}>
                 {macroTargets.map(m => (
                   <View key={m.label} style={styles.macroBar}>
                     <View style={styles.macroBarTop}>
-                      <Text style={[styles.macroBarLabel, live.macroBarLabel, m.primary && [styles.macroBarLabelPrimary, live.macroBarLabelPrimary]]}>{m.label}</Text>
-                      <Text style={[styles.macroBarValue, live.macroBarValue, m.primary && [styles.macroBarValuePrimary, live.macroBarValuePrimary]]}>{m.g}g</Text>
+                      <Text style={[styles.macroBarLabel, m.primary && styles.macroBarLabelPrimary]}>{m.label}</Text>
+                      <Text style={[styles.macroBarValue, m.primary && styles.macroBarValuePrimary]}>{m.g}g</Text>
                     </View>
-                    <View style={[styles.macroTrack, live.macroTrack]}>
+                    <View style={styles.macroTrack}>
                       <View style={[styles.macroFill, { width: `${Math.round((m.kcal / maxMacroKcal) * 100)}%` }]} />
                     </View>
                   </View>
@@ -555,12 +556,12 @@ export default function ProSetupCompleteScreen({ navigation }) {
                     size={11}
                     color={t.colors.primary}
                   />
-                  <Text style={[styles.goalChipText, live.goalChipText]}>{goalLabel}</Text>
+                  <Text style={styles.goalChipText}>{goalLabel}</Text>
                 </View>
                 {phaseLabel ? (
                   <View style={styles.goalChip}>
                     <Ionicons name="layers-outline" size={11} color={t.colors.textMuted} />
-                    <Text style={[styles.goalChipText, live.goalChipText, { color: t.colors.textMuted }]}>{phaseLabel}</Text>
+                    <Text style={[styles.goalChipText, { color: t.colors.textMuted }]}>{phaseLabel}</Text>
                   </View>
                 ) : null}
               </View>
@@ -569,18 +570,18 @@ export default function ProSetupCompleteScreen({ navigation }) {
                   provenance - profile and research now, personalised by
                   evidence later. Third first-use law: no claimed learning
                   before history exists. */}
-              <Text style={[styles.targetsNote, live.targetsNote]}>
+              <Text style={styles.targetsNote}>
                 These start from your profile and the research, then adjust as your logs and weight trend come in.
               </Text>
-              <Text style={[styles.targetsNote, live.targetsNote]}>
+              <Text style={styles.targetsNote}>
                 Hit these most days. What you log tells your coach what you're eating, and your weight over the weeks tells it how that's going.
               </Text>
               {/* Optional head start: a full week of meals built to these
                   targets, with a shopping list, waiting in Meal planning. */}
               {mealsBuilt ? (
-                <View style={[styles.eduLearnRow, live.eduLearnRow]}>
+                <View style={styles.eduLearnRow}>
                   <Ionicons name="checkmark-circle" size={iconSize.md} color={t.colors.success} />
-                  <Text style={[styles.eduLearnText, live.eduLearnText, { color: t.colors.textSecondary }]}>
+                  <Text style={[styles.eduLearnText, { color: t.colors.textSecondary }]}>
                     Your first week of meals is ready in Meal planning.
                   </Text>
                 </View>
@@ -603,14 +604,14 @@ export default function ProSetupCompleteScreen({ navigation }) {
               the edSafety suite), and this step shows no figure, so it follows the same rule: always drawn. The row's
               own action is the quiet kind; "Start training" stays the one primary. */}
           <Animated.View entering={stage(3)}>
-          <Card style={[styles.routineCardChrome, live.routineCardChrome]}>
+          <Card style={styles.routineCardChrome}>
             <View style={styles.routineHeader}>
-              <View style={[styles.routineIconWrap, live.routineIconWrap]}>
+              <View style={styles.routineIconWrap}>
                 <Ionicons name="restaurant-outline" size={18} color={t.colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.routineTitle, live.routineTitle]}>{`${nutritionSummary?.targetKcal ? 4 : 3}. Log your first meal`}</Text>
-                <Text style={[styles.routineBody, live.routineBody]}>
+                <Text style={styles.routineTitle}>{`${nutritionSummary?.targetKcal ? 4 : 3}. Log your first meal`}</Text>
+                <Text style={styles.routineBody}>
                   Search for a food or scan a barcode, and it goes into today in your Nutrition tab.
                 </Text>
               </View>
@@ -628,14 +629,14 @@ export default function ProSetupCompleteScreen({ navigation }) {
 
           {/* 4 or 5. Check in once a week: numbered after the targets and food cards, so the steps never skip a number. */}
           <Animated.View entering={stage(4)}>
-          <Card style={[styles.routineCardChrome, live.routineCardChrome]}>
+          <Card style={styles.routineCardChrome}>
             <View style={styles.routineHeader}>
-              <View style={[styles.routineIconWrap, live.routineIconWrap]}>
+              <View style={styles.routineIconWrap}>
                 <Ionicons name="calendar-outline" size={18} color={t.colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.routineTitle, live.routineTitle]}>{`${nutritionSummary?.targetKcal ? 5 : 4}. Check in once a week`}</Text>
-                <Text style={[styles.routineBody, live.routineBody]}>
+                <Text style={styles.routineTitle}>{`${nutritionSummary?.targetKcal ? 5 : 4}. Check in once a week`}</Text>
+                <Text style={styles.routineBody}>
                   {/* F3-9 (N-039, 2026-12-20): when it happens and what it does, in two lines at most. The dated line
                       is still drawn only when the ED state allows it (firstReviewLabel stays null under a flag). */}
                   {firstReviewLabel
@@ -657,7 +658,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
                     logging only means it never needs that same gate). The
                     other placement is CoachOutputScreen's first real weekly
                     output. */}
-                <Text style={[styles.routineBody, live.routineBody]}>
+                <Text style={styles.routineBody}>
                   The more workouts you log, the better your coach can work out how much training you need, and when to give you an easier week.
                 </Text>
               </View>
@@ -679,7 +680,7 @@ export default function ProSetupCompleteScreen({ navigation }) {
       </ScrollView>
       {/* Owner order 19 Dec 2026: the screen's one primary is pinned at the foot, not set between the step cards. */}
       <View style={[styles.footer, { paddingHorizontal: t.screenPadding, borderTopColor: t.colors.borderSubtle }]}>
-        <Text style={[styles.calmPointer, live.calmPointer]}>
+        <Text style={styles.calmPointer}>
           Prefer gentler coaching? You can turn on Calmer coaching any time in Settings, under Coaching.
         </Text>
 
@@ -696,204 +697,214 @@ export default function ProSetupCompleteScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  scrollFlex: { flex: 1 },
-  scroll: { flexGrow: 1, paddingTop: spacing.xl, paddingBottom: spacing.xl },
-  footer: { paddingTop: spacing.md, paddingBottom: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    scrollFlex: { flex: 1 },
+    scroll: { flexGrow: 1, paddingTop: spacing.xl, paddingBottom: spacing.xl },
+    footer: { paddingTop: spacing.md, paddingBottom: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
 
-  mainBlock: { flex: 1, marginTop: spacing.sm },
-  // The steps after the first block keep the one 12 gap between step cards (it was 12 + 8).
-  mainBlockNext: { marginTop: 0 },
+    mainBlock: { flex: 1, marginTop: spacing.sm },
+    // The steps after the first block keep the one 12 gap between step cards (it was 12 + 8).
+    mainBlockNext: { marginTop: 0 },
 
-  // Header furniture, matched to ProOnboardingScreen so the wizard and this
-  // completion screen share one visual system.
-  brandRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg,
-  },
-  // Matched to the wizard's continuous track, drawn full here (setup complete).
-  progressTrack: {
-    height: 3, borderRadius: radius.hair, backgroundColor: colors.border,
-    overflow: 'hidden', marginBottom: spacing.lg,
-  },
-  progressFill: { width: '100%', height: '100%', borderRadius: radius.hair, backgroundColor: colors.primary },
-  doneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
-  doneEyebrow: { ...type.num('label'), color: colors.primary, fontWeight: fontWeight.semibold },
+    // Header furniture, matched to ProOnboardingScreen so the wizard and this
+    // completion screen share one visual system.
+    brandRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg,
+    },
+    // Matched to the wizard's continuous track, drawn full here (setup complete).
+    progressTrack: {
+      height: 3,
+      borderRadius: radius.hair,
+      overflow: 'hidden',
+      marginBottom: spacing.lg,
+      backgroundColor: t.colors.border,
+    },
+    progressFill: { width: '100%', height: '100%', borderRadius: radius.hair, backgroundColor: t.colors.primary },
+    doneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
+    doneEyebrow: {
+      fontWeight: fontWeight.semibold,
+      ...t.type.num('label'),
+      color: t.colors.primary,
+    },
 
-  headline: {
-    ...type.h2,
-    color: colors.textPrimary, marginBottom: spacing.sm,
-  },
-  sub: {
-    ...type.bodySm, color: colors.textSecondary, marginBottom: spacing.md,
-  },
-  readyGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.xl,
-  },
-  readyItem: {
-    flexGrow: 1,
-    flexBasis: '100%',
-    minHeight: touchTarget.minimum,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  // W-042: the glyph sits in the step cards' 36 slot, so the summary's words start where the cards' words do.
-  readyItemNext: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
-  readyText: { ...type.label, color: colors.textPrimary, flexShrink: 1 },
+    headline: { marginBottom: spacing.sm, ...t.type.h2, color: t.colors.textPrimary },
+    sub: { marginBottom: spacing.md, ...t.type.bodySm, color: t.colors.textSecondary },
+    readyGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      paddingHorizontal: spacing.lg,
+      marginBottom: spacing.xl,
+    },
+    readyItem: {
+      flexGrow: 1,
+      flexBasis: '100%',
+      minHeight: touchTarget.minimum,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    // W-042: the glyph sits in the step cards' 36 slot, so the summary's words start where the cards' words do.
+    readyItemNext: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: redesignTokens.color.lineInPanel },
+    readyText: { flexShrink: 1, ...t.type.label, color: t.colors.textPrimary },
 
-  // Cards 1, 2 and 4 (plain, non-collapsible) now render via the shared
-  // Card component; this is just the residual chrome Card doesn't own
-  // (its hairline border is 1px, this reveal has always drawn 1.5px, so
-  // it stays explicit here to keep the conversion visually identical).
-  // backgroundColor/borderRadius/padding come from Card's defaults
-  // (surface, radius.lg, spacing.lg) and match what this used to set.
-  // Round 8: no `borderWidth: 0` here any more: Card draws the one panel edge itself (a 0 here hid it in light).
-  routineCardChrome: {
-    marginBottom: spacing.md,
-  },
-  // Card 3 (the collapsible split card) stays a hand-rolled TouchableOpacity:
-  // it needs accessibilityState={{expanded}} which Card doesn't forward, so
-  // it keeps its own full chrome rather than going through Card.
-  routineCard: {
-    backgroundColor: colors.surface, borderRadius: redesignTokens.round.panel,
-    borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
-    padding: spacing.lg, marginBottom: spacing.md,
-  },
-  // Round 8: an open card keeps the one panel edge (the amber-tinted edge it had was never drawn in dark: width 0).
-  routineCardOpen: { borderColor: redesignTokens.color.panelEdge },
-  routineHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  routineIconWrap: {
-    width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.primaryBg,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  routineTitle: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.xs },
-  routineBody: { ...type.bodySm, color: colors.textSecondary },
-
-  // Full amber ring drawn as a thick-bordered circle. At full progress a Skia
-  // arc and a bordered circle are visually identical, and this keeps the native
-  // canvas (and its test setup) out of the onboarding flow. The surface2 inner
-  // fill matches the Diary ring's track colour.
-  ringWrap: { alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.md },
-  ring: {
-    width: 128, height: 128, borderRadius: circle(128),
-    borderWidth: 13, borderColor: colors.primary,
-    backgroundColor: colors.surface2,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  // eslint-disable-next-line no-restricted-syntax -- setup-complete hero numeral
-  ringValue: { fontSize: 34, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textPrimary, lineHeight: 38, fontVariant: ['tabular-nums'] },
-  ringSub: { fontSize: fontSize.xs, color: colors.textMuted, marginTop: spacing.xxs },
-  // Macro bars, matched to the Nutrition tab's MacroRings so the reveal and the
-  // place the user tracks every day read as one component.
-  macroBars: {
-    gap: spacing.md, borderTopWidth: 1, borderTopColor: colors.border,
-    paddingTop: spacing.md, marginBottom: spacing.md,
-  },
-  macroBar: { gap: spacing.xs2 },
-  macroBarTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  macroBarLabel: { color: colors.textMuted, fontSize: fontSize.xs, fontFamily: fontFamily.medium, fontWeight: fontWeight.medium },
-  macroBarLabelPrimary: { color: colors.textSecondary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  macroBarValue: { color: colors.textSecondary, fontSize: fontSize.sm, fontVariant: ['tabular-nums'] },
-  macroBarValuePrimary: { color: colors.textPrimary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  macroTrack: { height: 6, borderRadius: radius.full, backgroundColor: colors.surface2, overflow: 'hidden' },
-  macroFill: { height: '100%', borderRadius: radius.full, backgroundColor: colors.primary },
-  goalRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  goalChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  goalChipText: { fontSize: fontSize.xs, color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-  eduLearnRow: {
-    minHeight: touchTarget.minimum,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-    borderRadius: radius.md,
-  },
-  // Variant for a primer offered ABOVE content (B5): no divider, tighter.
-  // R2-5: a kit row in a card sits one step under the body above it, and its own row padding stands in for the card's foot.
-  cardRow: { marginTop: spacing.sm, marginBottom: -spacing.xs },
-  eduLearnText: { color: colors.textPrimary, ...type.label, flex: 1 },
-  targetsNote: { ...type.captionTight, color: colors.textMuted, marginTop: spacing.sm },
-
-  splitList: { marginTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
-  splitWhy: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.sm },
-  splitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
-  splitRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.borderSubtle },
-  splitBadge: {
-    width: 24, height: 24, borderRadius: circle(24),
-    backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: colors.border,
-  },
-  splitBadgeText: { fontSize: fontSize.xs, fontFamily: fontFamily.bold, fontWeight: fontWeight.bold, color: colors.textSecondary },
-  splitName: { ...type.label, color: colors.textPrimary, flex: 1 },
-  whyPlanWrap: { marginTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md, gap: spacing.sm },
-  // B-5: whyPlanTitle's typography now comes from SectionLabel (default tone).
-  whyPlanItem: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
-  whyPlanBullet: { width: 6, height: 6, borderRadius: circle(6), backgroundColor: colors.primary, marginTop: 7 },
-  whyPlanText: { ...type.bodySm, flex: 1, color: colors.textSecondary },
-
-
-  // FQ-1(c): the quiet calm-coaching pointer above the start button.
-  calmPointer: {
-    ...type.bodySm, color: colors.textSecondary,
-    textAlign: 'center', paddingHorizontal: spacing.md, marginBottom: spacing.sm,
-  },
-});
-
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/padding/gap/margin/width/height/borderRadius/borderWidth, no
-// token) and fontWeight (not part of useTheme()'s shape) are correctly
-// omitted. The 34px hero numeral (ringValue) keeps its explicit magic-number
-// fontSize (already lint-exempted on the frozen style); only its colour
-// unfreezes. No plan-generation or ED-safety logic touched -- colours only.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    progressTrack: { backgroundColor: t.colors.border },
-    progressFill: { backgroundColor: t.colors.primary },
-    doneEyebrow: { ...t.type.num('label'), color: t.colors.primary },
-    headline: { ...t.type.h2, color: t.colors.textPrimary },
-    sub: { ...t.type.bodySm, color: t.colors.textSecondary },
-    readyItem: {},
-    readyText: { ...t.type.label, color: t.colors.textPrimary },
-    routineCardChrome: {},
-    routineCard: { backgroundColor: t.colors.surface },
+    // Cards 1, 2 and 4 (plain, non-collapsible) now render via the shared
+    // Card component; this is just the residual chrome Card doesn't own
+    // (its hairline border is 1px, this reveal has always drawn 1.5px, so
+    // it stays explicit here to keep the conversion visually identical).
+    // backgroundColor/borderRadius/padding come from Card's defaults
+    // (surface, radius.lg, spacing.lg) and match what this used to set.
+    // Round 8: no `borderWidth: 0` here any more: Card draws the one panel edge itself (a 0 here hid it in light).
+    routineCardChrome: { marginBottom: spacing.md },
+    // Card 3 (the collapsible split card) stays a hand-rolled TouchableOpacity:
+    // it needs accessibilityState={{expanded}} which Card doesn't forward, so
+    // it keeps its own full chrome rather than going through Card.
+    routineCard: {
+      borderRadius: redesignTokens.round.panel,
+      borderWidth: redesignTokens.color.panelEdgeWidth,
+      borderColor: redesignTokens.color.panelEdge,
+      padding: spacing.lg,
+      marginBottom: spacing.md,
+      backgroundColor: t.colors.surface,
+    },
+    // Round 8: an open card keeps the one panel edge (the amber-tinted edge it had was never drawn in dark: width 0).
     routineCardOpen: { borderColor: redesignTokens.color.panelEdge },
-    routineIconWrap: { backgroundColor: t.colors.primaryBg },
-    routineTitle: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    routineHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+    routineIconWrap: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.primaryBg,
+    },
+    routineTitle: { marginBottom: spacing.xs, ...t.type.bodyStrong, color: t.colors.textPrimary },
     routineBody: { ...t.type.bodySm, color: t.colors.textSecondary },
-    ring: { borderColor: t.colors.primary, backgroundColor: t.colors.surface2 },
-    ringValue: { color: t.colors.textPrimary },
-    ringSub: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
-    macroBars: { borderTopColor: t.colors.border },
-    macroTrack: { backgroundColor: t.colors.surface2 },
-    macroFill: { backgroundColor: t.colors.primary },
-    macroBarLabel: { color: t.colors.textMuted, fontSize: t.fontSize.xs },
-    macroBarLabelPrimary: { color: t.colors.textSecondary },
-    macroBarValue: { color: t.colors.textSecondary, fontSize: t.fontSize.sm },
-    macroBarValuePrimary: { color: t.colors.textPrimary },
-    goalChipText: { fontSize: t.fontSize.xs, color: t.colors.primary },
-    eduLearnRow: { borderTopColor: t.colors.borderSubtle },
-    eduLearnText: { color: t.colors.textPrimary, ...t.type.label },
-    targetsNote: { ...t.type.captionTight, color: t.colors.textMuted },
-    splitList: { borderTopColor: t.colors.border },
-    splitWhy: { ...t.type.bodySm, color: t.colors.textMuted },
-    splitRowBorder: { borderBottomColor: t.colors.borderSubtle },
-    splitBadge: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    splitBadgeText: { fontSize: t.fontSize.xs, color: t.colors.textSecondary },
-    splitName: { ...t.type.label, color: t.colors.textPrimary },
-    whyPlanWrap: { borderTopColor: t.colors.border },
-    whyPlanBullet: { backgroundColor: t.colors.primary },
-    whyPlanText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    calmPointer: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+
+    // Full amber ring drawn as a thick-bordered circle. At full progress a Skia
+    // arc and a bordered circle are visually identical, and this keeps the native
+    // canvas (and its test setup) out of the onboarding flow. The surface2 inner
+    // fill matches the Diary ring's track colour.
+    ringWrap: { alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.md },
+    ring: {
+      width: 128,
+      height: 128,
+      borderRadius: circle(128),
+      borderWidth: 13,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderColor: t.colors.primary,
+      backgroundColor: t.colors.surface2,
+    },
+    ringValue: {
+      // eslint-disable-next-line no-restricted-syntax -- setup-complete hero numeral
+      fontSize: 34,
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      lineHeight: 38,
+      fontVariant: ['tabular-nums'],
+      color: t.colors.textPrimary,
+    },
+    ringSub: { marginTop: spacing.xxs, fontSize: t.fontSize.xs, color: t.colors.textMuted },
+    // Macro bars, matched to the Nutrition tab's MacroRings so the reveal and the
+    // place the user tracks every day read as one component.
+    macroBars: {
+      gap: spacing.md,
+      borderTopWidth: 1,
+      paddingTop: spacing.md,
+      marginBottom: spacing.md,
+      borderTopColor: t.colors.border,
+    },
+    macroBar: { gap: spacing.xs2 },
+    macroBarTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    macroBarLabel: {
+      fontFamily: fontFamily.medium,
+      fontWeight: fontWeight.medium,
+      color: t.colors.textMuted,
+      fontSize: t.fontSize.xs,
+    },
+    macroBarLabelPrimary: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textSecondary,
+    },
+    macroBarValue: { fontVariant: ['tabular-nums'], color: t.colors.textSecondary, fontSize: t.fontSize.sm },
+    macroBarValuePrimary: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      color: t.colors.textPrimary,
+    },
+    macroTrack: { height: 6, borderRadius: radius.full, overflow: 'hidden', backgroundColor: t.colors.surface2 },
+    macroFill: { height: '100%', borderRadius: radius.full, backgroundColor: t.colors.primary },
+    goalRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+    goalChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    goalChipText: {
+      fontFamily: fontFamily.semibold,
+      fontWeight: fontWeight.semibold,
+      fontSize: t.fontSize.xs,
+      color: t.colors.primary,
+    },
+    eduLearnRow: {
+      minHeight: touchTarget.minimum,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.md,
+      paddingTop: spacing.md,
+      borderTopWidth: 1,
+      borderRadius: radius.md,
+      borderTopColor: t.colors.borderSubtle,
+    },
+    // Variant for a primer offered ABOVE content (B5): no divider, tighter.
+    // R2-5: a kit row in a card sits one step under the body above it, and its own row padding stands in for the card's foot.
+    cardRow: { marginTop: spacing.sm, marginBottom: -spacing.xs },
+    eduLearnText: { flex: 1, color: t.colors.textPrimary, ...t.type.label },
+    targetsNote: { marginTop: spacing.sm, ...t.type.captionTight, color: t.colors.textMuted },
+
+    splitList: { marginTop: spacing.md, borderTopWidth: 1, paddingTop: spacing.sm, borderTopColor: t.colors.border },
+    splitWhy: { marginBottom: spacing.sm, ...t.type.bodySm, color: t.colors.textMuted },
+    splitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+    splitRowBorder: { borderBottomWidth: 1, borderBottomColor: t.colors.borderSubtle },
+    splitBadge: {
+      width: 24,
+      height: 24,
+      borderRadius: circle(24),
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      backgroundColor: t.colors.surface2,
+      borderColor: t.colors.border,
+    },
+    splitBadgeText: {
+      fontFamily: fontFamily.bold,
+      fontWeight: fontWeight.bold,
+      fontSize: t.fontSize.xs,
+      color: t.colors.textSecondary,
+    },
+    splitName: { flex: 1, ...t.type.label, color: t.colors.textPrimary },
+    whyPlanWrap: {
+      marginTop: spacing.md,
+      borderTopWidth: 1,
+      paddingTop: spacing.md,
+      gap: spacing.sm,
+      borderTopColor: t.colors.border,
+    },
+    // B-5: whyPlanTitle's typography now comes from SectionLabel (default tone).
+    whyPlanItem: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+    whyPlanBullet: { width: 6, height: 6, borderRadius: circle(6), marginTop: 7, backgroundColor: t.colors.primary },
+    whyPlanText: { flex: 1, ...t.type.bodySm, color: t.colors.textSecondary },
+
+
+    // FQ-1(c): the quiet calm-coaching pointer above the start button.
+    calmPointer: {
+      textAlign: 'center',
+      paddingHorizontal: spacing.md,
+      marginBottom: spacing.sm,
+      ...t.type.bodySm,
+      color: t.colors.textSecondary,
+    },
+  });
 }
+
+

@@ -16,20 +16,21 @@
  *
  * Built from named house parts only: BottomSheet, Text, Button.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import Text from '../Text';
 import BottomSheet from '../BottomSheet';
 import Button from '../Button';
 import useTheme from '../../hooks/useTheme';
-import { colors, type } from '../../styles/theme';
+
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CLIP_STRINGS, KEEP_DAYS_KEY, parseKeepDays, primerBody } from '../../lib/clips/rules';
 import { logError } from '../../lib/errorLog';
+import { themedStyles } from '../../hooks/useThemedStyles';
 
 export default function ClipPrimerSheet({ visible, onOpenCamera, onNotNow }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // The keep window in the person's own setting (the default reads 7), read
   // each time the sheet opens so a change in Settings shows here.
   const [keepDays, setKeepDays] = useState(parseKeepDays(null));
@@ -47,8 +48,8 @@ export default function ClipPrimerSheet({ visible, onOpenCamera, onNotNow }) {
       onClose={onNotNow}
       accessibilityLabel={CLIP_STRINGS.primerTitle}
     >
-      <Text style={[styles.title, live.title]}>{CLIP_STRINGS.primerTitle}</Text>
-      <Text style={[styles.body, live.body]}>{primerBody(keepDays)}</Text>
+      <Text style={styles.title}>{CLIP_STRINGS.primerTitle}</Text>
+      <Text style={styles.body}>{primerBody(keepDays)}</Text>
       <Button
         title={CLIP_STRINGS.primerOpen}
         variant="primary"
@@ -66,15 +67,11 @@ export default function ClipPrimerSheet({ visible, onOpenCamera, onNotNow }) {
   );
 }
 
-const styles = StyleSheet.create({
-  title: { ...type.title, color: colors.textPrimary },
-  body: { ...type.bodySm, color: colors.textSecondary },
-});
-
-// Frozen styles above, live colour and type mirrors here (the CP-10 pattern).
-function buildLiveStyles(t) {
-  return {
+function buildStyles(t) {
+  return StyleSheet.create({
     title: { ...t.type.title, color: t.colors.textPrimary },
     body: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+  });
 }
+
+

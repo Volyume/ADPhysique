@@ -29,7 +29,7 @@ describe('every tab root leaves the same gap under ScreenHeader', () => {
   test.each(['HomeScreen.js'])(
     '%s spaces its content with spacing.lg',
     (f) => {
-      expect(read(f)).toMatch(/^ {2}content: \{ padding: spacing\.lg, gap: spacing\.lg,/m);
+      expect(read(f)).toMatch(/^ {2,4}content: \{ padding: spacing\.lg, gap: spacing\.lg,/m);
     },
   );
 
@@ -38,7 +38,7 @@ describe('every tab root leaves the same gap under ScreenHeader', () => {
   test('PlansScreen.js spaces its content with the rhythm tokens and takes its sides from the page token', () => {
     const src = read('PlansScreen.js');
     // The title-to-first-block gap and the section gap are tokens (owner polish 18 Dec 2026), on a body view under the header.
-    expect(src).toMatch(/^ {2}content: \{ paddingBottom: redesignTokens\.space\.tabBottom \},/m);
+    expect(src).toMatch(/^ {2,4}content: \{ paddingBottom: redesignTokens\.space\.tabBottom \},/m);
     expect(src).toMatch(/body: \{ marginTop: redesignTokens\.space\.tabTitleToContent - redesignTokens\.space\.eyebrowRowInset, gap: redesignTokens\.space\.sectionGap \}/);
     expect(src).toMatch(/paddingHorizontal: pageSide/);
   });
@@ -71,9 +71,9 @@ describe('every tab root leaves the same gap under ScreenHeader', () => {
     // (ScreenHeader's redesign wrap had spacing.xs), and the pager's 48 dp row already holds about 14 px above its
     // words, so the margin it carried (spacing.lg, 16) is gone: the visible gap under the title is the same as on
     // the other four tabs (about 32 px glyph to glyph, was about 50).
-    expect(src).toMatch(/^ {2}dayPagerCard: \{(?![^\n]*marginTop: redesignTokens\.space\.lg)[^\n]*\}/m);
+    expect(src).toMatch(/^ {2,4}dayPagerCard: \{(?![^\n]*marginTop: redesignTokens\.space\.lg)[^\n]*\}/m);
     // The scroll content has no gap of its own. If a gap is ever added there, the pager must be revisited.
-    expect(src).toMatch(/^ {2}scrollContent: \{ padding: redesignTokens\.space\.lg, paddingBottom:/m);
+    expect(src).toMatch(/^ {2,4}scrollContent: \{ padding: redesignTokens\.space\.lg, paddingBottom:/m);
   });
 });
 

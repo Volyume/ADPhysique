@@ -35,7 +35,7 @@ import { appAlert } from '../components/AppAlert';
 import Switch from '../components/Switch';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { colors, spacing, radius, withAlpha, alpha, type, fontScaleCaps, redesignTokens } from '../styles/theme';
+import { spacing, radius, withAlpha, alpha, fontScaleCaps, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { stackAtFontScale } from '../hooks/useStackAtLargeText';
 import BackHeader from '../components/BackHeader';
@@ -87,6 +87,7 @@ import useClipRecorder from '../components/clips/useClipRecorder';
 import useAppStore from '../store/useAppStore';
 import { kgByReps, loadIn } from '../lib/format';
 import { plural } from '../lib/displayFormat';
+import { themedStyles, useThemedStyles } from '../hooks/useThemedStyles';
 
 // A share's video is this long at the longest (D229 addendum 4); a longer
 // recording offers its start.
@@ -388,7 +389,7 @@ export default function ShareCardScreen({ navigation, route }) {
   // only (segmented controls, toggles, preview placeholder) -- the card
   // CONTENT (drawShareCard/buildParams) is GDPR-locked and untouched.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const {
     sessionData = null,
     // Community entry point 7 (social-discovery blueprint section 1): the id
@@ -2345,12 +2346,12 @@ export default function ShareCardScreen({ navigation, route }) {
   const lockedA11y = (state) => (locked ? { ...(state || {}), disabled: true } : state);
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Share" /></PageHeader>
       <View style={styles.body}>
       <GestureDetector gesture={scrollGesture}>
       <ScrollView
-        contentContainerStyle={[styles.content, live.content]}
+        contentContainerStyle={styles.content}
       >
 
         {/* Card type (pillar 5): live template thumbnails when more than one
@@ -2417,7 +2418,7 @@ export default function ShareCardScreen({ navigation, route }) {
         {ImagePicker && !isSticker ? (
         <View style={styles.section}>
           <SectionHeader title="Background" />
-          <View style={[styles.togglesCard, live.togglesCard, styles.chipPanel]}>
+          <View style={[styles.togglesCard, styles.chipPanel]}>
           {/* Four chips take two lines of two (the chip row's columns), so no word is squeezed beside its icon. */}
           <View style={styles.segmentRow}>
             <SegmentBtn
@@ -2511,12 +2512,12 @@ export default function ShareCardScreen({ navigation, route }) {
                             resizeMode="cover"
                           />
                         ) : (
-                          <View style={[styles.templateThumb, styles.templateThumbEmpty, live.templateThumbEmpty]}>
+                          <View style={[styles.templateThumb, styles.templateThumbEmpty]}>
                             <Icon name="videocam-outline" role="row" color={t.colors.textMuted} />
                           </View>
                         )}
                         {opening ? (
-                          <View style={[styles.thumbBusy, live.thumbBusy]} pointerEvents="none" testID="share-video-tile-busy">
+                          <View style={styles.thumbBusy} pointerEvents="none" testID="share-video-tile-busy">
                             <ActivityIndicator color={t.colors.primary} />
                           </View>
                         ) : null}
@@ -2569,7 +2570,7 @@ export default function ShareCardScreen({ navigation, route }) {
                   <Press
                     key={row.id}
                     label={`${clipDisplayName(row)}, ${secondsWords(row.durationMs)}`}
-                    style={[styles.sheetRow, live.sheetRow, locked && styles.lockedControl]}
+                    style={[styles.sheetRow, locked && styles.lockedControl]}
                     onPress={() => { acceptClip(row).catch((e) => { logError('ShareCardScreen.chooseVideo', e); }); }}
                     disabled={locked}
                     accessibilityState={lockedA11y({ selected: chosen })}
@@ -2602,7 +2603,7 @@ export default function ShareCardScreen({ navigation, route }) {
             word. */}
         <View style={styles.section}>
           <SectionHeader title="Format" />
-          <View style={[styles.togglesCard, live.togglesCard, styles.chipPanel]}>
+          <View style={[styles.togglesCard, styles.chipPanel]}>
           {/* One wrapping group of chips, the shared selected grammar (F-347):
               "Full screen" no longer wraps inside a five-way box. Every format
               and the default stay. */}
@@ -2641,7 +2642,7 @@ export default function ShareCardScreen({ navigation, route }) {
         {!isSticker ? (
         <View style={styles.section}>
           <SectionHeader title="Theme" />
-          <View style={[styles.togglesCard, live.togglesCard, styles.chipPanel]}>
+          <View style={[styles.togglesCard, styles.chipPanel]}>
           <View style={styles.segmentRow}>
             <SegmentBtn
               disabled={locked}
@@ -2671,7 +2672,7 @@ export default function ShareCardScreen({ navigation, route }) {
         {bgPhoto && !isSticker ? (
         <View style={styles.section}>
           <SectionHeader title="Look" />
-          <View style={[styles.togglesCard, live.togglesCard, styles.chipPanel]}>
+          <View style={[styles.togglesCard, styles.chipPanel]}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -2695,7 +2696,7 @@ export default function ShareCardScreen({ navigation, route }) {
                       resizeMode="cover"
                     />
                   ) : (
-                    <View style={[styles.lookThumb, styles.lookThumbEmpty, live.lookThumbEmpty]} />
+                    <View style={[styles.lookThumb, styles.lookThumbEmpty]} />
                   )}
                   <Type
                     role={active ? 'labelStrong' : 'detail'}
@@ -2711,7 +2712,7 @@ export default function ShareCardScreen({ navigation, route }) {
           </ScrollView>
           {photoLook !== 'none' ? (
             <>
-              <View style={[styles.togglesCard, live.togglesCard, styles.strengthCard]}>
+              <View style={[styles.togglesCard, styles.strengthCard]}>
                 <View style={styles.strengthRow}>
                   <Type role="label">Strength</Type>
                   <Type role="label">{strengthDisplayPct}%</Type>
@@ -2737,7 +2738,7 @@ export default function ShareCardScreen({ navigation, route }) {
         {isSession && liftOptions.length > 0 && !isSticker ? (
           <View style={styles.section}>
             <SectionHeader title={chosenLifts.length > 1 ? 'Top lifts' : 'Top lift'} />
-            <View style={[styles.togglesCard, live.togglesCard]}>
+            <View style={styles.togglesCard}>
               <Press
                 label={liftRowLabel}
                 style={[styles.pickerRow, bgStacked && styles.pickerRowStacked, locked && styles.lockedControl]}
@@ -2767,7 +2768,7 @@ export default function ShareCardScreen({ navigation, route }) {
         {isSession && highlightOptions.length > 0 && !isSticker ? (
           <View style={styles.section}>
             <SectionHeader title={highlightOptions.length === 1 ? 'Highlight' : 'Highlights'} />
-            <View style={[styles.togglesCard, live.togglesCard]}>
+            <View style={styles.togglesCard}>
               {highlightOptions.map((o, i) => {
                 const on = highlightKeys.includes(o.key);
                 return (
@@ -2791,7 +2792,7 @@ export default function ShareCardScreen({ navigation, route }) {
         {!isSticker ? (
           <View style={styles.section}>
             <SectionHeader title="Quote or caption" />
-            <View style={[styles.togglesCard, live.togglesCard]}>
+            <View style={styles.togglesCard}>
               <Press
                 label={quote ? `Quote or caption: ${quote.text}${quote.by ? `, ${quote.by}` : ''}. Change` : 'Quote or caption: none. Choose one'}
                 style={[styles.pickerRow, bgStacked && styles.pickerRowStacked, locked && styles.lockedControl]}
@@ -2824,7 +2825,7 @@ export default function ShareCardScreen({ navigation, route }) {
           {cardType === 'pr' && prs.length > 1 ? (
             <>
               <SectionHeader title="Which PR" />
-              <View style={[styles.togglesCard, live.togglesCard]}>
+              <View style={styles.togglesCard}>
                 <Press
                   label={`Personal record: ${selectedPrName}. Change`}
                   style={[styles.pickerRow, bgStacked && styles.pickerRowStacked, locked && styles.lockedControl]}
@@ -2847,7 +2848,7 @@ export default function ShareCardScreen({ navigation, route }) {
           {includeRows.length ? (
             <>
               <SectionHeader title="What to include" />
-              <View style={[styles.togglesCard, live.togglesCard]}>
+              <View style={styles.togglesCard}>
                 {includeRows.map((r, i) => (
                   <ToggleRow key={r.label} label={r.label} value={r.value} onChange={r.onChange} last={i === includeRows.length - 1} disabled={locked} />
                 ))}
@@ -2878,7 +2879,7 @@ export default function ShareCardScreen({ navigation, route }) {
               onPress={pausePreview}
               accessible={false}
               testID="share-preview-video"
-              style={[styles.previewVideoFrame, live.previewVideoFrame, { width: previewW, height: previewH }]}
+              style={[styles.previewVideoFrame, { width: previewW, height: previewH }]}
             >
               <AvVideo
                 source={{ uri: previewVideo.uri }}
@@ -2912,7 +2913,7 @@ export default function ShareCardScreen({ navigation, route }) {
               resizeMode="contain"
             />
           ) : previewStatus === 'error' ? (
-            <View style={[styles.previewPlaceholder, live.previewPlaceholder, styles.previewErrorBox, { width: previewW }]}>
+            <View style={[styles.previewPlaceholder, styles.previewErrorBox, { width: previewW }]}>
               <Icon name="alert-circle-outline" role="control" color={t.colors.textMuted} />
               <Type role="sub" tone="muted" style={styles.previewErrorText}>Could not build the preview.</Type>
               <View style={styles.retryWrap}>
@@ -2927,7 +2928,7 @@ export default function ShareCardScreen({ navigation, route }) {
               </View>
             </View>
           ) : (
-            <View style={[styles.previewPlaceholder, live.previewPlaceholder, { width: previewW, height: previewH }]}>
+            <View style={[styles.previewPlaceholder, { width: previewW, height: previewH }]}>
               <ActivityIndicator color={t.colors.primary} />
             </View>
           )}
@@ -2936,7 +2937,7 @@ export default function ShareCardScreen({ navigation, route }) {
               the rest of the screen keeps working. */}
           {frameLoading ? (
             <View
-              style={[styles.previewBusy, live.previewBusy]}
+              style={styles.previewBusy}
               pointerEvents="none"
               accessible
               accessibilityLabel={FRAME_BUSY_LABEL[frameLoading] || FRAME_BUSY_LABEL.open}
@@ -3239,11 +3240,11 @@ export default function ShareCardScreen({ navigation, route }) {
 // it announces as a checkbox. `disabled`: shown, but cannot be chosen.
 function OptionRow({ title, meta, note, selected, onPress, last, disabled = false, multi = false }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   return (
     <Press
       label={[title, meta, note].filter(Boolean).join(', ')}
-      style={[styles.optionRow, live.optionRow, last && styles.optionRowLast, selected && [styles.optionRowActive, live.optionRowActive], disabled && styles.optionRowDisabled]}
+      style={[styles.optionRow, last && styles.optionRowLast, selected && styles.optionRowActive, disabled && styles.optionRowDisabled]}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole={multi ? 'checkbox' : 'button'}
@@ -3259,10 +3260,8 @@ function OptionRow({ title, meta, note, selected, onPress, last, disabled = fals
   );
 }
 
-// CP-10 batch G (2026-07-11): sibling function-component scope (not
-// prop-drilled `live`/`t` from ShareCardScreen, matching NutritionTargetsScreen's
-// MacroCard/WhySection precedent from batch E), own useTheme() call and the
-// shared buildLiveStyles(t) (same `styles` block this component reads).
+// Sibling function-component scope (not prop-drilled `t` from ShareCardScreen),
+// own useTheme() call and the same `buildStyles(t)` sheet this component reads.
 // `stacked`: the icon over the word, for a row of five (the Format row),
 // with the word allowed a second line, and shrunk to fit, at a large text
 // size. Every segment's word is held to the chrome cap, as Chip and Button
@@ -3271,6 +3270,7 @@ function OptionRow({ title, meta, note, selected, onPress, last, disabled = fals
 // `disabled`: cannot be chosen just now (while the share's video is being
 // made, audit item 2); it looks it and says so.
 function SegmentBtn({ label, active, onPress, icon, stacked = false, accessibilityLabel = null, disabled = false, half = false }) {
+  const styles = useThemedStyles(buildStyles);
   const t = useTheme();
   // Design pass round 3: the kit chip's face (selectedChoice: the thin edge and faint wash when chosen, no tick:
   // the one tick rule of the 2026-12-19 design pass), so these rows read as the one chip row the rest of the app uses.
@@ -3305,9 +3305,9 @@ function SegmentBtn({ label, active, onPress, icon, stacked = false, accessibili
 
 function ToggleRow({ label, value, onChange, last, disabled = false }) {
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   return (
-    <View style={[styles.toggleRow, live.toggleRow, last && styles.toggleRowLast]}>
+    <View style={[styles.toggleRow, last && styles.toggleRowLast]}>
       <Type role="label" style={disabled && styles.toggleLabelDisabled}>{label}</Type>
       <Switch
         value={value}
@@ -3323,176 +3323,169 @@ function ToggleRow({ label, value, onChange, last, disabled = false }) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
-  // Addendum 17: the video's start row, the video chooser's rows.
-  videoStartRow: { marginTop: spacing.sm, gap: spacing.sm },
-  videoStrip: { marginTop: spacing.sm, gap: spacing.xs },
-  // A long video name wraps to two lines and the row grows to fit, the
-  // duration staying on the right (render audit 2026-10-16, lead ruling 5).
-  sheetRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48,
-    paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle,
-  },
-  sheetRowText: { ...type.body, color: colors.textPrimary, flex: 1 },
-  sheetRowMeta: { ...type.num('label'), color: colors.textMuted },
-  sheetActions: { marginTop: spacing.md, gap: spacing.sm },
-  makingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
-  makingText: { flex: 1 },
-  safe: { flex: 1, backgroundColor: colors.background },
-  body: { flex: 1 },
-  // The preview's header: the live preview at full size, shrinking to the
-  // small size as the page scrolls; the card scales towards the top, and
-  // the back target covers the small preview.
-  previewSection: { alignItems: 'center' },
-  previewCard: { alignSelf: 'center' },
-  content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
-  section: { gap: spacing.md },
-  // Template strip (Campaign 30 pillar 5): live card thumbnails as the
-  // type picker. Tiles are quiet cards; the active tile carries the accent
-  // border the segmented control used to express with a fill.
-  templateStrip: { gap: spacing.sm, paddingVertical: spacing.xs, paddingRight: spacing.lg },
-  // A labelled tile: its edge and fill come from the shared selected grammar
-  // (`selectedChoice`), never a box edge of its own (F-347).
-  templateTile: { gap: spacing.xs, alignItems: 'center', justifyContent: 'center', minWidth: 96 },
-  tileLabel: { textAlign: 'center' },
-  hintCentre: { textAlign: 'center' },
-  secondaryColumn: { gap: spacing.md },
-  retryWrap: { alignSelf: 'center' },
-  sheetTitle: { marginBottom: spacing.xs },
-  sheetSub: { marginBottom: spacing.lg },
-  previewErrorText: { textAlign: 'center' },
-  templateThumb: { width: 96, height: 96, borderRadius: radius.sm },
-  templateThumbEmpty: {
-    alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface2,
-  },
-  // Photo look strip: the same quiet-card-plus-accent-border language as the
-  // template strip above, at a smaller tile size for eight looks in a row.
-  lookStrip: { gap: spacing.sm, paddingVertical: spacing.xs, paddingRight: spacing.lg },
-  lookTile: { width: 72, gap: spacing.xs, alignItems: 'center' },
-  lookThumb: { width: 56, height: 56, borderRadius: radius.sm },
-  lookThumbEmpty: { backgroundColor: colors.surface2 },
-  lookName: { textAlign: 'center' },
-  // The strength control in the screen's card, padded like its rows.
-  strengthCard: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
-  strengthRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-  },
-  // The kit chip row's layout (ChipRow): equal chips sharing the line with the 8 px gap.
-  segmentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  // Four chips: two to a line (each takes half less the gap, so the wrap falls after the second).
-  segmentHalf: { flexBasis: '40%' },
-  segment: {
-    flexGrow: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.xs, minHeight: redesignTokens.hit.min,
-  },
-  // The Video segment's held place while the safety check is read.
-  segmentHeld: { flexGrow: 1, flexBasis: 0 },
-  // The quiet keep-window line under Film now.
-  keepLine: { marginTop: spacing.sm, textAlign: 'center' },
-  // The Format row's five: the icon over the word, centred.
-  segmentStacked: { flexDirection: 'column', gap: spacing.xxs, paddingHorizontal: spacing.xxs },
-  segmentTextStacked: { textAlign: 'center' },
-  // The preview's player (founder follow-up 2026-10-16). Its Play/Pause is
-  // a secondary button under the preview, the first thing in the page
-  // (lead ruling 1, render audit 2026-10-16), in Button's secondary dress:
-  // the base surface, the same border, a softer semibold label.
-  previewVideoFrame: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface },
-  previewControls: { gap: spacing.md },
-  // Retry, centred in the error box (Button's fullWidth={false} sets its
-  // own alignSelf to the start).
-  // A control that cannot be used while the share's video is being made
-  // (audit item 2): the house disabled treatment, Button's one opacity.
-  lockedControl: { opacity: 0.5 },
-  // A video's frame on its way: a quiet veil with a spinner over the
-  // preview, and over a tile in the strip.
-  previewBusy: {
-    ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center',
-    borderRadius: radius.lg, backgroundColor: withAlpha(colors.surface, alpha.half),
-  },
-  thumbBusy: {
-    ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center',
-    borderRadius: radius.sm, backgroundColor: withAlpha(colors.surface, alpha.half),
-  },
-  previewPlaceholder: {
-    alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.surface, borderRadius: radius.lg,
-  },
-  // EP-17/UI-05: the compact error card shown in place of an endlessly
-  // spinning preview when the card can't be rendered.
-  previewErrorBox: { gap: spacing.sm, padding: spacing.xl, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, },
-  // The one grey panel, borderless (F-347); its rows are divided by the hairline.
-  togglesCard: {
-    backgroundColor: colors.surface, borderRadius: radius.lg, overflow: 'hidden',
-    borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
-  },
-  // Design round 6 (V6-001, 2026-12-20): a group of chips is a heading over ONE filled panel, as the toggle lists below are.
-  chipPanel: { padding: spacing.lg, gap: spacing.md },
-  toggleRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-    borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-  },
-  toggleRowLast: { borderBottomWidth: 0 },
-  // A highlight that cannot be switched on while two already are.
-  toggleLabelDisabled: { opacity: 0.5 },
-  captionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
-  captionField: { flex: 1 },
-  sheetGroupLabel: { marginTop: spacing.md },
-  // The top-lift and which-PR rows: one row in a card that opens its list
-  // (the "Which PR" pill strip is retired, founder order 2026-09-26).
-  pickerRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
-  },
-  pickerText: { flex: 1, gap: spacing.xxs },
-  // Round 2 (L-014, M-018): at large text the value takes the whole row and "Change" drops under it, never squeezing the lift name.
-  pickerRowStacked: { flexWrap: 'wrap' },
-  pickerTextStacked: { flexBasis: '100%', flexGrow: 1 },
-  photoHintRow: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.md,
-  },
-  cameraChoice: { gap: spacing.sm, marginTop: spacing.sm },
-  optionRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.borderSubtle,
-  },
-  optionRowLast: { borderBottomWidth: 0 },
-  optionRowDisabled: { opacity: 0.5 },
-  sheetDone: { marginTop: spacing.lg },
-  optionRowActive: {
-    backgroundColor: colors.primaryBg,
-    marginHorizontal: -spacing.xl,
-    paddingHorizontal: spacing.xl,
-  },
-  // The iOS line under Full screen, where the wallpaper action would sit.
-  wallpaperHint: { textAlign: 'center', marginTop: spacing.md },
-  // The iOS line under Full screen, where the wallpaper action would sit.
-});
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/width/overflow, no token) are correctly omitted --
-// there is nothing to unfreeze for them. Screen chrome only (this file
-// never composes share-card CONTENT, which stays untouched in
-// src/lib/shareCard/drawShareCard.js). Same pattern as
-// AddCustomFoodScreen.js's buildLiveStyles (batch D).
-function buildLiveStyles(t) {
-  return {
-    sheetRow: { borderBottomColor: t.colors.borderSubtle },
-    previewVideoFrame: { backgroundColor: t.colors.surface },
-    previewBusy: { backgroundColor: withAlpha(t.colors.surface, alpha.half) },
-    thumbBusy: { backgroundColor: withAlpha(t.colors.surface, alpha.half) },
-    sheetRowText: { ...t.type.body, color: t.colors.textPrimary },
+function buildStyles(t) {
+  return StyleSheet.create({
+    // Addendum 17: the video's start row, the video chooser's rows.
+    videoStartRow: { marginTop: spacing.sm, gap: spacing.sm },
+    videoStrip: { marginTop: spacing.sm, gap: spacing.xs },
+    // A long video name wraps to two lines and the row grows to fit, the
+    // duration staying on the right (render audit 2026-10-16, lead ruling 5).
+    sheetRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      minHeight: 48,
+      paddingVertical: spacing.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: t.colors.borderSubtle,
+    },
+    sheetRowText: { flex: 1, ...t.type.body, color: t.colors.textPrimary },
     sheetRowMeta: { ...t.type.num('label'), color: t.colors.textMuted },
-    content: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    templateThumbEmpty: { backgroundColor: t.colors.surface2 },
+    sheetActions: { marginTop: spacing.md, gap: spacing.sm },
+    makingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+    makingText: { flex: 1 },
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    body: { flex: 1 },
+    // The preview's header: the live preview at full size, shrinking to the
+    // small size as the page scrolls; the card scales towards the top, and
+    // the back target covers the small preview.
+    previewSection: { alignItems: 'center' },
+    previewCard: { alignSelf: 'center' },
+    content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl, paddingHorizontal: t.screenPadding },
+    section: { gap: spacing.md },
+    // Template strip (Campaign 30 pillar 5): live card thumbnails as the
+    // type picker. Tiles are quiet cards; the active tile carries the accent
+    // border the segmented control used to express with a fill.
+    templateStrip: { gap: spacing.sm, paddingVertical: spacing.xs, paddingRight: spacing.lg },
+    // A labelled tile: its edge and fill come from the shared selected grammar
+    // (`selectedChoice`), never a box edge of its own (F-347).
+    templateTile: { gap: spacing.xs, alignItems: 'center', justifyContent: 'center', minWidth: 96 },
+    tileLabel: { textAlign: 'center' },
+    hintCentre: { textAlign: 'center' },
+    secondaryColumn: { gap: spacing.md },
+    retryWrap: { alignSelf: 'center' },
+    sheetTitle: { marginBottom: spacing.xs },
+    sheetSub: { marginBottom: spacing.lg },
+    previewErrorText: { textAlign: 'center' },
+    templateThumb: { width: 96, height: 96, borderRadius: radius.sm },
+    templateThumbEmpty: { alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surface2 },
+    // Photo look strip: the same quiet-card-plus-accent-border language as the
+    // template strip above, at a smaller tile size for eight looks in a row.
+    lookStrip: { gap: spacing.sm, paddingVertical: spacing.xs, paddingRight: spacing.lg },
+    lookTile: { width: 72, gap: spacing.xs, alignItems: 'center' },
+    lookThumb: { width: 56, height: 56, borderRadius: radius.sm },
     lookThumbEmpty: { backgroundColor: t.colors.surface2 },
-    toggleRow: { borderBottomColor: t.colors.borderSubtle },
-    optionRow: { borderBottomColor: t.colors.borderSubtle },
-    optionRowActive: { backgroundColor: t.colors.primaryBg },
-  };
+    lookName: { textAlign: 'center' },
+    // The strength control in the screen's card, padded like its rows.
+    strengthCard: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
+    strengthRow: {
+      flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    },
+    // The kit chip row's layout (ChipRow): equal chips sharing the line with the 8 px gap.
+    segmentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    // Four chips: two to a line (each takes half less the gap, so the wrap falls after the second).
+    segmentHalf: { flexBasis: '40%' },
+    segment: {
+      flexGrow: 1, flexBasis: 0, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+      gap: spacing.xs, minHeight: redesignTokens.hit.min,
+    },
+    // The Video segment's held place while the safety check is read.
+    segmentHeld: { flexGrow: 1, flexBasis: 0 },
+    // The quiet keep-window line under Film now.
+    keepLine: { marginTop: spacing.sm, textAlign: 'center' },
+    // The Format row's five: the icon over the word, centred.
+    segmentStacked: { flexDirection: 'column', gap: spacing.xxs, paddingHorizontal: spacing.xxs },
+    segmentTextStacked: { textAlign: 'center' },
+    // The preview's player (founder follow-up 2026-10-16). Its Play/Pause is
+    // a secondary button under the preview, the first thing in the page
+    // (lead ruling 1, render audit 2026-10-16), in Button's secondary dress:
+    // the base surface, the same border, a softer semibold label.
+    previewVideoFrame: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: t.colors.surface },
+    previewControls: { gap: spacing.md },
+    // Retry, centred in the error box (Button's fullWidth={false} sets its
+    // own alignSelf to the start).
+    // A control that cannot be used while the share's video is being made
+    // (audit item 2): the house disabled treatment, Button's one opacity.
+    lockedControl: { opacity: 0.5 },
+    // A video's frame on its way: a quiet veil with a spinner over the
+    // preview, and over a tile in the strip.
+    previewBusy: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.lg,
+      backgroundColor: withAlpha(t.colors.surface, alpha.half),
+    },
+    thumbBusy: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.sm,
+      backgroundColor: withAlpha(t.colors.surface, alpha.half),
+    },
+    previewPlaceholder: {
+      alignItems: 'center', justifyContent: 'center',
+      backgroundColor: t.colors.surface, borderRadius: radius.lg,
+    },
+    // EP-17/UI-05: the compact error card shown in place of an endlessly
+    // spinning preview when the card can't be rendered.
+    previewErrorBox: { gap: spacing.sm, padding: spacing.xl, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, },
+    // The one grey panel, borderless (F-347); its rows are divided by the hairline.
+    togglesCard: {
+      backgroundColor: t.colors.surface, borderRadius: radius.lg, overflow: 'hidden',
+      borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge,
+    },
+    // Design round 6 (V6-001, 2026-12-20): a group of chips is a heading over ONE filled panel, as the toggle lists below are.
+    chipPanel: { padding: spacing.lg, gap: spacing.md },
+    toggleRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: t.colors.borderSubtle,
+    },
+    toggleRowLast: { borderBottomWidth: 0 },
+    // A highlight that cannot be switched on while two already are.
+    toggleLabelDisabled: { opacity: 0.5 },
+    captionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+    captionField: { flex: 1 },
+    sheetGroupLabel: { marginTop: spacing.md },
+    // The top-lift and which-PR rows: one row in a card that opens its list
+    // (the "Which PR" pill strip is retired, founder order 2026-09-26).
+    pickerRow: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+      paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
+    },
+    pickerText: { flex: 1, gap: spacing.xxs },
+    // Round 2 (L-014, M-018): at large text the value takes the whole row and "Change" drops under it, never squeezing the lift name.
+    pickerRowStacked: { flexWrap: 'wrap' },
+    pickerTextStacked: { flexBasis: '100%', flexGrow: 1 },
+    photoHintRow: {
+      flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.md,
+    },
+    cameraChoice: { gap: spacing.sm, marginTop: spacing.sm },
+    optionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingVertical: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: t.colors.borderSubtle,
+    },
+    optionRowLast: { borderBottomWidth: 0 },
+    optionRowDisabled: { opacity: 0.5 },
+    sheetDone: { marginTop: spacing.lg },
+    optionRowActive: {
+      marginHorizontal: -spacing.xl,
+      paddingHorizontal: spacing.xl,
+      backgroundColor: t.colors.primaryBg,
+    },
+    // The iOS line under Full screen, where the wallpaper action would sit.
+    wallpaperHint: { textAlign: 'center', marginTop: spacing.md },
+    // The iOS line under Full screen, where the wallpaper action would sit.,
+  });
 }
+
+

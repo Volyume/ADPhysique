@@ -30,11 +30,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Button from './Button';
 import PhotoDatePicker from './PhotoDatePicker';
 import useAppStore from '../store/useAppStore';
-import {
-  colors, spacing, radius, type, iconSize,
-} from '../styles/theme';
+import { spacing, radius, iconSize } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { formatProgressPhotoDay } from '../lib/progressPhotoDates';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 function startOfDay(ms) {
   const d = new Date(ms);
@@ -61,7 +60,7 @@ export default function PhotoDateRangeSheet({
   const reduceMotion = useAppStore((s) => s.accessibility?.reduceMotion);
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   const [fromDraft, setFromDraft] = useState(Number.isFinite(fromMs) ? fromMs : null);
   const [toDraft, setToDraft] = useState(Number.isFinite(toMs) ? toMs : null);
   const [fromPickerOpen, setFromPickerOpen] = useState(false);
@@ -99,38 +98,38 @@ export default function PhotoDateRangeSheet({
       animationType={reduceMotion ? 'none' : 'fade'}
       onRequestClose={onCancel}
     >
-      <View style={[styles.backdrop, live.backdrop]}>
-        <View style={[styles.sheet, live.sheet]}>
+      <View style={styles.backdrop}>
+        <View style={styles.sheet}>
           <ScrollView
             style={styles.sheetScroll}
             contentContainerStyle={styles.sheetScrollBody}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={[styles.sheetTitle, live.sheetTitle]}>Filter by date</Text>
-            <Text style={[styles.helper, live.helper]}>Show only photos within a range. Leave either side on Any to keep everything before or after it.</Text>
+            <Text style={styles.sheetTitle}>Filter by date</Text>
+            <Text style={styles.helper}>Show only photos within a range. Leave either side on Any to keep everything before or after it.</Text>
 
-            <Text style={[styles.sectionLabel, live.sectionLabel]}>From</Text>
+            <Text style={styles.sectionLabel}>From</Text>
             <TouchableOpacity
-              style={[styles.dateField, live.dateField]}
+              style={styles.dateField}
               onPress={() => { setToPickerOpen(false); setFromPickerOpen(true); }}
               accessibilityRole="button"
               accessibilityLabel={`Change the earliest date, currently ${Number.isFinite(fromDraft) ? formatProgressPhotoDay(fromDraft) : 'Any'}`}
             >
               <Ionicons name="calendar-outline" size={iconSize.md} color={t.colors.primary} />
-              <Text style={[styles.dateText, live.dateText]} numberOfLines={1} ellipsizeMode="tail">{Number.isFinite(fromDraft) ? formatProgressPhotoDay(fromDraft) : 'Any'}</Text>
+              <Text style={styles.dateText} numberOfLines={1} ellipsizeMode="tail">{Number.isFinite(fromDraft) ? formatProgressPhotoDay(fromDraft) : 'Any'}</Text>
               <Ionicons name="chevron-down" size={iconSize.sm} color={t.colors.textMuted} />
             </TouchableOpacity>
 
-            <Text style={[styles.sectionLabel, live.sectionLabel]}>To</Text>
+            <Text style={styles.sectionLabel}>To</Text>
             <TouchableOpacity
-              style={[styles.dateField, live.dateField]}
+              style={styles.dateField}
               onPress={() => { setFromPickerOpen(false); setToPickerOpen(true); }}
               accessibilityRole="button"
               accessibilityLabel={`Change the latest date, currently ${Number.isFinite(toDraft) ? formatProgressPhotoDay(toDraft) : 'Any'}`}
             >
               <Ionicons name="calendar-outline" size={iconSize.md} color={t.colors.primary} />
-              <Text style={[styles.dateText, live.dateText]} numberOfLines={1} ellipsizeMode="tail">{Number.isFinite(toDraft) ? formatProgressPhotoDay(toDraft) : 'Any'}</Text>
+              <Text style={styles.dateText} numberOfLines={1} ellipsizeMode="tail">{Number.isFinite(toDraft) ? formatProgressPhotoDay(toDraft) : 'Any'}</Text>
               <Ionicons name="chevron-down" size={iconSize.sm} color={t.colors.textMuted} />
             </TouchableOpacity>
           </ScrollView>
@@ -186,53 +185,54 @@ export default function PhotoDateRangeSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1, backgroundColor: colors.scrim, alignItems: 'center', justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  sheet: {
-    width: '100%', maxWidth: 420, backgroundColor: colors.surfaceElevated ?? colors.surface,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.xl,
-    maxHeight: '90%',
-  },
-  sheetScroll: { flexShrink: 1, minHeight: 0 },
-  sheetScrollBody: { paddingBottom: spacing.xs },
-  sheetTitle: { ...type.bodyStrong, color: colors.textPrimary, marginBottom: spacing.md },
-  helper: { ...type.bodySm, color: colors.textMuted, marginBottom: spacing.sm },
-  sectionLabel: { ...type.label, color: colors.textMuted, marginTop: spacing.lg, marginBottom: spacing.sm },
-  dateField: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.surface2, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
-  },
-  dateText: { ...type.bodyStrong, color: colors.textPrimary, flex: 1 },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    gap: spacing.sm,
-    marginTop: spacing.xl,
-  },
-  actionButton: {
-    flexGrow: 1,
-    minWidth: 118,
-  },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. sheetScroll/sheetScrollBody/
-// actions/actionButton have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    backdrop: { backgroundColor: t.colors.scrim },
-    sheet: { backgroundColor: t.colors.surfaceElevated ?? t.colors.surface, borderColor: t.colors.border },
-    sheetTitle: { color: t.colors.textPrimary },
-    helper: { color: t.colors.textMuted },
-    sectionLabel: { color: t.colors.textMuted },
-    dateField: { backgroundColor: t.colors.surface2, borderColor: t.colors.border },
-    dateText: { color: t.colors.textPrimary },
-  };
+function buildStyles(t) {
+  return StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+      backgroundColor: t.colors.scrim,
+    },
+    sheet: {
+      width: '100%',
+      maxWidth: 420,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.xl,
+      maxHeight: '90%',
+      backgroundColor: t.colors.surfaceElevated ?? t.colors.surface,
+      borderColor: t.colors.border,
+    },
+    sheetScroll: { flexShrink: 1, minHeight: 0 },
+    sheetScrollBody: { paddingBottom: spacing.xs },
+    sheetTitle: { ...t.type.bodyStrong, marginBottom: spacing.md, color: t.colors.textPrimary },
+    helper: { ...t.type.bodySm, marginBottom: spacing.sm, color: t.colors.textMuted },
+    sectionLabel: { ...t.type.label, marginTop: spacing.lg, marginBottom: spacing.sm, color: t.colors.textMuted },
+    dateField: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.md,
+      backgroundColor: t.colors.surface2,
+      borderColor: t.colors.border,
+    },
+    dateText: { ...t.type.bodyStrong, flex: 1, color: t.colors.textPrimary },
+    actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'flex-end',
+      gap: spacing.sm,
+      marginTop: spacing.xl,
+    },
+    actionButton: {
+      flexGrow: 1,
+      minWidth: 118,
+    },
+  });
 }
+
+

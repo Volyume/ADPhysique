@@ -10,7 +10,7 @@ import Icon from '../components/Icon';
 import Press from '../components/Press';
 import { designRole } from '../styles/designRole';
 
-import { colors, fontSize, spacing, radius, type, circle } from '../styles/theme';
+import { spacing, radius, circle } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
@@ -46,6 +46,7 @@ import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import * as haptics from '../lib/haptics';
 import { DOT_JOIN, unitLabel } from '../lib/format';
 import { gymUnitFor, lbToKg } from '../lib/gymLoad';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const DEFAULT_SETS = 3;
 // The shipped global default rest (defaultRestSeconds starts at 90, Hevy
@@ -106,7 +107,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
   const t = useTheme();
   // Round 5 (LQ-010): at large text the two stacked buttons keep one line each, so the second takes its short label (its spoken name is unchanged).
   const largeText = useStackAtLargeText();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   // The numeric entry boxes read in the role face for figures (the bold weight they carried is the role's own).
   const inputFace = useMemo(() => designRole('valueSmall', t.colors.textPrimary).style, [t]);
 
@@ -389,7 +390,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title={saveFirst ? 'New saved workout' : 'New workout'} /></PageHeader>
 
       {/* L03-C5 (2026-07-09 design audit): the rep/weight TextFields sit in
@@ -434,17 +435,17 @@ export default function BuildWorkoutScreen({ navigation, route }) {
             </View>
           </View>
         ) : (
-          <Text style={[styles.subtitle, live.subtitle]}>Adjust sets, reps, rest and starting weight before you train.</Text>
+          <Text style={styles.subtitle}>Adjust sets, reps, rest and starting weight before you train.</Text>
         )}
 
         {exercises.map((item, index) => (
-          <View key={item.key} style={[styles.exerciseCard, live.exerciseCard]}>
+          <View key={item.key} style={styles.exerciseCard}>
             <View style={styles.exerciseCardHeader}>
-              <View style={[styles.indexBadge, live.indexBadge]}>
+              <View style={styles.indexBadge}>
                 <Type role="valueSmall" tone="muted">{index + 1}</Type>
               </View>
               <View style={styles.exerciseInfo}>
-                <Text style={[styles.exerciseName, live.exerciseName]}>{item.exercise.name}</Text>
+                <Text style={styles.exerciseName}>{item.exercise.name}</Text>
                 <Type role="detail" tone="muted" style={styles.exerciseMuscle}>
                   {item.exercise.primaryMuscle ? muscleDisplayName(item.exercise.primaryMuscle) : ''}
                   {item.exercise.equipment ? `${DOT_JOIN}${item.exercise.equipment}` : ''}
@@ -493,7 +494,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
                     selectTextOnFocus
                     accessibilityLabel="Minimum reps"
                   />
-                  <Text style={[styles.repSep, live.repSep]}>-</Text>
+                  <Text style={styles.repSep}>-</Text>
                   <TextField
                     containerStyle={styles.repFieldContainer}
                     fieldStyle={styles.repField}
@@ -588,7 +589,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
       <ToastSlot inline navigation={navigation} />
 
       {saveFirst || exercises.length > 0 ? (
-      <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
+      <View style={[styles.footer, { paddingHorizontal: t.screenPadding }]}>
         {saveFirst ? (
           <>
             {/* sweep-allow competing-primary: it is primary only once there is an exercise to save, and the saveFirst footer shows no start button beside it. */}
@@ -657,8 +658,8 @@ export default function BuildWorkoutScreen({ navigation, route }) {
         onClose={() => setShowTravelModal(false)}
         accessibilityLabel="Quick workout equipment picker"
       >
-        <Text style={[styles.travelTitle, live.travelTitle]}>Quick full-body workout</Text>
-        <Text style={[styles.travelSub, live.travelSub]}>
+        <Text style={styles.travelTitle}>Quick full-body workout</Text>
+        <Text style={styles.travelSub}>
           {'Pick what you have to hand and Volyume fills this workout with a full-body workout for it, without changing your plan. Bodyweight moves are always included. Change anything before you start, or close this and add your own exercises.'}
           {exercises.length > 0
             ? ` This replaces the ${exercises.length === 1 ? 'exercise' : `${exercises.length} exercises`} you have added.`
@@ -744,131 +745,93 @@ export default function BuildWorkoutScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
-  emptyGuide: { gap: spacing.xs, paddingVertical: spacing.lg },
-  emptyActions: { gap: spacing.sm, marginTop: spacing.md },
-  safe: { flex: 1, backgroundColor: colors.background },
-  keyboardAvoid: { flex: 1 },
-  scroll: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md },
-  subtitle: {
-    ...type.bodySm,
-    color: colors.textMuted,
-    lineHeight: 20,
-  },
-  exerciseCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.lg,
-  },
-  exerciseCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  indexBadge: {
-    width: 32,
-    height: 32,
-    borderRadius: circle(32),
-    backgroundColor: colors.surface2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  exerciseInfo: { flex: 1 },
-  exerciseName: {
-    ...type.bodyStrong,
-    color: colors.textPrimary,
-  },
-  exerciseMuscle: {
-    marginTop: spacing.xxs,
-  },
-  controls: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  controlGroup: {
-    gap: spacing.xs,
-    alignItems: 'center',
-    minWidth: 70,
-  },
-  controlLabel: {
-    textAlign: 'center',
-  },
-  repRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  repFieldContainer: {
-    width: 40,
-    gap: 0,
-  },
-  repField: {
-    borderRadius: radius.sm,
-    minHeight: 34,
-  },
-  repInput: {
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 0,
-    textAlign: 'center',
-  },
-  repSep: {
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
-  weightFieldContainer: {
-    width: 64,
-    gap: 0,
-  },
-  weightField: {
-    borderRadius: radius.sm,
-    minHeight: 34,
-  },
-  weightInput: {
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 0,
-    textAlign: 'center',
-  },
-  footer: {
-    padding: spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    gap: spacing.sm,
-  },
-
-  // Travel mode chip + modal
-  travelTitle: { ...type.title, color: colors.textPrimary },
-  travelSub: { ...type.bodySm, color: colors.textSecondary },
-  // D156 ruling 7: the two presets sit in their own row above the six kind
-  // chips, side by side rather than stretched full-width like the kind
-  // list below.
-  kitPresetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  travelOptions: { gap: spacing.sm },
-  travelOptionChip: { alignSelf: 'stretch', borderRadius: radius.md },
-  travelActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
-  travelAction: { flex: 1 },
-});
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/gap/padding/borderWidth/borderRadius/borderStyle, no token) and
-// fontWeight/lineHeight (not part of the live theme table) are correctly
-// omitted -- there is nothing to unfreeze for them. Same pattern as
-// DebugLogScreen.js's buildLiveStyles (batch F).
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    subtitle: { ...t.type.bodySm, color: t.colors.textMuted },
-    exerciseCard: { backgroundColor: t.colors.surface },
-    indexBadge: { backgroundColor: t.colors.surface2 },
+function buildStyles(t) {
+  return StyleSheet.create({
+    emptyGuide: { gap: spacing.xs, paddingVertical: spacing.lg },
+    emptyActions: { gap: spacing.sm, marginTop: spacing.md },
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    keyboardAvoid: { flex: 1 },
+    scroll: { flex: 1 },
+    content: { padding: spacing.lg, gap: spacing.md },
+    subtitle: { lineHeight: 20, ...t.type.bodySm, color: t.colors.textMuted },
+    exerciseCard: { borderRadius: radius.lg, padding: spacing.lg, gap: spacing.lg, backgroundColor: t.colors.surface },
+    exerciseCardHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    indexBadge: {
+      width: 32,
+      height: 32,
+      borderRadius: circle(32),
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.surface2,
+    },
+    exerciseInfo: { flex: 1 },
     exerciseName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    exerciseMuscle: {
+      marginTop: spacing.xxs,
+    },
+    controls: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.md,
+    },
+    controlGroup: {
+      gap: spacing.xs,
+      alignItems: 'center',
+      minWidth: 70,
+    },
+    controlLabel: {
+      textAlign: 'center',
+    },
+    repRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    repFieldContainer: {
+      width: 40,
+      gap: 0,
+    },
+    repField: {
+      borderRadius: radius.sm,
+      minHeight: 34,
+    },
+    repInput: {
+      paddingHorizontal: spacing.xs,
+      paddingVertical: 0,
+      textAlign: 'center',
+    },
     repSep: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    footer: { borderTopColor: t.colors.border },
+    weightFieldContainer: {
+      width: 64,
+      gap: 0,
+    },
+    weightField: {
+      borderRadius: radius.sm,
+      minHeight: 34,
+    },
+    weightInput: {
+      paddingHorizontal: spacing.xs,
+      paddingVertical: 0,
+      textAlign: 'center',
+    },
+    footer: { padding: spacing.lg, borderTopWidth: 1, gap: spacing.sm, borderTopColor: t.colors.border },
+
+    // Travel mode chip + modal
     travelTitle: { ...t.type.title, color: t.colors.textPrimary },
     travelSub: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+    // D156 ruling 7: the two presets sit in their own row above the six kind
+    // chips, side by side rather than stretched full-width like the kind
+    // list below.
+    kitPresetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    travelOptions: { gap: spacing.sm },
+    travelOptionChip: { alignSelf: 'stretch', borderRadius: radius.md },
+    travelActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
+    travelAction: { flex: 1 },
+  });
 }
+
+

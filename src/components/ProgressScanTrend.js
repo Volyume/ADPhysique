@@ -26,7 +26,7 @@ import {
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing, radius, type, iconSize } from '../styles/theme';
+import { spacing, radius, iconSize } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { useBodySide } from './Page';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
@@ -40,14 +40,15 @@ import {
   trendLadderLabel,
   TREND_EMPTY_STATE_TEXT,
 } from '../lib/progressScanTrendViewModel';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 function MarkerIcon({ shape }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
-  if (shape === 'solid') return <View style={[styles.marker, styles.markerSolid, live.markerSolid]} />;
-  if (shape === 'hollow') return <View style={[styles.marker, styles.markerHollow, live.markerHollow]} />;
-  return <View style={[styles.marker, styles.markerUnscored, live.markerUnscored]} />;
+  const styles = themedStyles(buildStyles, t);
+  if (shape === 'solid') return <View style={[styles.marker, styles.markerSolid]} />;
+  if (shape === 'hollow') return <View style={[styles.marker, styles.markerHollow]} />;
+  return <View style={[styles.marker, styles.markerUnscored]} />;
 }
 
 function pointAccessibilityLabel(point, dateLabel) {
@@ -60,7 +61,7 @@ function pointAccessibilityLabel(point, dateLabel) {
 export default function ProgressScanTrend({ scans = [], onClose }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // The page token, so the rows and the header over them share one edge (LOC-975, D12).
   const side = useBodySide();
   const suppressed = usePhotoSuppression();
@@ -80,7 +81,7 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
   function renderSubheader() {
     return (
       <View style={[styles.subheaderRow, { paddingHorizontal: side }]}>
-        <Text style={[styles.subtitle, live.subtitle]}>
+        <Text style={styles.subtitle}>
           Comparable photo sets only. Gaps are shown, never smoothed over.
         </Text>
         {/* O2: persistent explanation of the photo reading and what the
@@ -92,12 +93,12 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
 
   if (suppressed) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         {renderHeader()}
         {renderSubheader()}
         <View style={styles.placeholder}>
           <Ionicons name="leaf-outline" size={32} color={t.colors.textMuted} />
-          <Text style={[styles.placeholderText, live.placeholderText]}>Trend view is hidden for now.</Text>
+          <Text style={styles.placeholderText}>Trend view is hidden for now.</Text>
         </View>
       </SafeAreaView>
     );
@@ -105,24 +106,24 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
 
   if (points.length === 0) {
     return (
-      <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         {renderHeader()}
         {renderSubheader()}
         <View style={styles.placeholder}>
           <Ionicons name="trending-up-outline" size={32} color={t.colors.textMuted} />
-          <Text style={[styles.placeholderText, live.placeholderText]}>{TREND_EMPTY_STATE_TEXT}</Text>
+          <Text style={styles.placeholderText}>{TREND_EMPTY_STATE_TEXT}</Text>
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       {renderHeader()}
       {renderSubheader()}
       {ladderLabel ? (
         <View style={[styles.ladderRow, { paddingHorizontal: side }]}>
-          <Text style={[styles.ladderText, live.ladderText]}>{ladderLabel}</Text>
+          <Text style={styles.ladderText}>{ladderLabel}</Text>
         </View>
       ) : null}
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: side }]}>
@@ -140,7 +141,7 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
           return (
             <View key={point.scanId} style={styles.row}>
               {index > 0 ? (
-                <View style={[styles.connector, live.connector, showsGap && [styles.connectorGap, live.connectorGap]]} />
+                <View style={[styles.connector, showsGap && styles.connectorGap]} />
               ) : null}
               <TouchableOpacity
                 style={styles.pointRow}
@@ -151,8 +152,8 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
               >
                 <MarkerIcon shape={point.shape} />
                 <View style={styles.pointCopy}>
-                  <Text style={[styles.pointDate, live.pointDate]}>{dateLabel}</Text>
-                  <Text style={[styles.pointValue, live.pointValue]} numberOfLines={1}>
+                  <Text style={styles.pointDate}>{dateLabel}</Text>
+                  <Text style={styles.pointValue} numberOfLines={1}>
                     {`${point.changeWord}. ${point.chipLabel}`}
                   </Text>
                 </View>
@@ -163,8 +164,8 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
                 />
               </TouchableOpacity>
               {expanded ? (
-                <View style={[styles.pointDetail, live.pointDetail]}>
-                  <Text style={[styles.pointDetailText, live.pointDetailText]}>{detailText}</Text>
+                <View style={styles.pointDetail}>
+                  <Text style={styles.pointDetailText}>{detailText}</Text>
                 </View>
               ) : null}
             </View>
@@ -175,67 +176,58 @@ export default function ProgressScanTrend({ scans = [], onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  subheaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    paddingBottom: spacing.sm,
-  },
-  subtitle: { ...type.caption, color: colors.textMuted, lineHeight: 18, flex: 1 },
-  ladderRow: { marginBottom: spacing.sm },
-  ladderText: { ...type.bodyStrong, color: colors.textPrimary },
-  content: { paddingBottom: spacing.xxl },
-  placeholder: { alignItems: 'center', marginTop: spacing.xxxl, gap: spacing.sm, paddingHorizontal: spacing.xl },
-  placeholderText: { ...type.bodyStrong, color: colors.textPrimary, textAlign: 'center' },
-  row: { gap: 0 },
-  connector: { width: 2, height: spacing.md, marginLeft: 6 + spacing.lg, backgroundColor: colors.border },
-  connectorGap: { backgroundColor: 'transparent', borderLeftWidth: 2, borderLeftColor: colors.border, borderStyle: 'dashed', width: 0 },
-  pointRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: touchTarget.minimum,
-    paddingVertical: spacing.xs,
-  },
-  marker: { width: 14, height: 14, borderRadius: 7 },
-  markerSolid: { backgroundColor: colors.primary },
-  markerHollow: { backgroundColor: 'transparent', borderWidth: 2, borderColor: colors.primary },
-  markerUnscored: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed' },
-  pointCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
-  pointDate: { ...type.label, color: colors.textPrimary },
-  pointValue: { ...type.bodySm, color: colors.textMuted },
-  pointDetail: {
-    marginLeft: 14 + spacing.md,
-    marginBottom: spacing.sm,
-    padding: spacing.sm,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-  },
-  pointDetailText: { ...type.bodySm, color: colors.textSecondary, lineHeight: 20 },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BillingPeriodSelector.js's buildLiveStyles. subheaderRow/ladderRow/
-// content/placeholder/row/pointRow/marker/pointCopy have no colour tokens.
-// The header chrome itself is the shared ModalHeader component now (D1
-// sweep, DD3), not a local style pair.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    subtitle: { color: t.colors.textMuted },
-    ladderText: { color: t.colors.textPrimary },
-    placeholderText: { color: t.colors.textPrimary },
-    connector: { backgroundColor: t.colors.border },
-    connectorGap: { borderLeftColor: t.colors.border },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    subheaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xxs,
+      paddingBottom: spacing.sm,
+    },
+    subtitle: { ...t.type.caption, lineHeight: 18, flex: 1, color: t.colors.textMuted },
+    ladderRow: { marginBottom: spacing.sm },
+    ladderText: { ...t.type.bodyStrong, color: t.colors.textPrimary },
+    content: { paddingBottom: spacing.xxl },
+    placeholder: { alignItems: 'center', marginTop: spacing.xxxl, gap: spacing.sm, paddingHorizontal: spacing.xl },
+    placeholderText: { ...t.type.bodyStrong, textAlign: 'center', color: t.colors.textPrimary },
+    row: { gap: 0 },
+    connector: { width: 2, height: spacing.md, marginLeft: 6 + spacing.lg, backgroundColor: t.colors.border },
+    connectorGap: {
+      backgroundColor: 'transparent',
+      borderLeftWidth: 2,
+      borderStyle: 'dashed',
+      width: 0,
+      borderLeftColor: t.colors.border,
+    },
+    pointRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      minHeight: touchTarget.minimum,
+      paddingVertical: spacing.xs,
+    },
+    marker: { width: 14, height: 14, borderRadius: 7 },
     markerSolid: { backgroundColor: t.colors.primary },
-    markerHollow: { borderColor: t.colors.primary },
-    markerUnscored: { borderColor: t.colors.border },
-    pointDate: { color: t.colors.textPrimary },
-    pointValue: { color: t.colors.textMuted },
-    pointDetail: { backgroundColor: t.colors.surface2 },
-    pointDetailText: { color: t.colors.textSecondary },
-  };
+    markerHollow: { backgroundColor: 'transparent', borderWidth: 2, borderColor: t.colors.primary },
+    markerUnscored: {
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: t.colors.border,
+    },
+    pointCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
+    pointDate: { ...t.type.label, color: t.colors.textPrimary },
+    pointValue: { ...t.type.bodySm, color: t.colors.textMuted },
+    pointDetail: {
+      marginLeft: 14 + spacing.md,
+      marginBottom: spacing.sm,
+      padding: spacing.sm,
+      borderRadius: radius.sm,
+      backgroundColor: t.colors.surface2,
+    },
+    pointDetailText: { ...t.type.bodySm, lineHeight: 20, color: t.colors.textSecondary },
+  });
 }
+
+

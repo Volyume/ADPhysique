@@ -5,12 +5,12 @@
  * (flip FULL_ACCESS_FOR_ALL and re-register the billing surfaces). Do not delete
  * it or design against it.
  */
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { View, StyleSheet, TouchableOpacity, ScrollView, Platform, KeyboardAvoidingView, Linking } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, circle, shadow, fontFamily } from '../styles/theme';
+import { fontWeight, spacing, radius, withAlpha, circle, fontFamily } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { track as trackEvent } from '../lib/engineTelemetry';
 import Button from '../components/Button';
@@ -35,6 +35,7 @@ import { usePlayPrices } from '../lib/payments/usePlayPrices';
 import { pickPaywallExcerpt } from './paywallExcerpts';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { joinDot } from '../lib/format';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 const PRO_PERKS = [
   { icon: 'barbell-outline', text: 'A plan built around your schedule, goals, and experience level' },
@@ -93,7 +94,7 @@ export default function ProUpgradeScreen({ navigation, route }) {
   // CP-10 batch G lane 1 (2026-07-11): live theme (src/hooks/useTheme.js).
   // Memoised: this screen renders a mapped PRO_PERKS/FAQ_ITEMS list.
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
   const hasAccount = Boolean(session?.user?.id) && !user?.isLocal;
   const canTrial = cascade.canStillTrial(userProfile);
 
@@ -442,13 +443,13 @@ export default function ProUpgradeScreen({ navigation, route }) {
     // through resetFirstRun back into full onboarding. They just get "Done".
     const needsSetup = !firstRunComplete;
     return (
-      <SafeAreaView style={[styles.safe, live.safe]}>
+      <SafeAreaView style={styles.safe}>
         <View style={styles.successWrap}>
-          <View style={[styles.successCircle, live.successCircle]}>
+          <View style={styles.successCircle}>
             <Ionicons name="checkmark" size={40} color={t.colors.onPrimary} />
           </View>
-          <Text style={[styles.successTitle, live.successTitle]}>You're Pro.</Text>
-          <Text style={[styles.successBody, live.successBody]}>
+          <Text style={styles.successTitle}>You're Pro.</Text>
+          <Text style={styles.successBody}>
             {needsSetup
               ? 'Everything is ready and your data is backed up. Set up your training plan and nutrition targets and the coach can start.'
               : 'Everything is ready and your data is backed up.'}
@@ -477,30 +478,30 @@ export default function ProUpgradeScreen({ navigation, route }) {
   // Pitch + action.
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <ModalHeader title="Upgrade" onClose={() => { trackCta('dismiss'); navigation.goBack(); }} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={[styles.iconWrap, live.iconWrap]}>
+          <View style={styles.iconWrap}>
             <Ionicons name="barbell-outline" size={30} color={t.colors.primary} />
           </View>
-          <Text style={[styles.title, live.title]}>Go Pro</Text>
-          <Text style={[styles.subtitle, live.subtitle]}>
+          <Text style={styles.title}>Go Pro</Text>
+          <Text style={styles.subtitle}>
             Free keeps your training log. Pro reads it like a coach and adjusts your plan as you go.
           </Text>
 
           <View style={styles.perks}>
             {PRO_PERKS.map(p => (
               <View key={p.text} style={styles.perkRow}>
-                <View style={[styles.perkIcon, live.perkIcon]}>
+                <View style={styles.perkIcon}>
                   <Ionicons name={p.icon} size={16} color={t.colors.primary} />
                 </View>
-                <Text style={[styles.perkText, live.perkText]}>{p.text}</Text>
+                <Text style={styles.perkText}>{p.text}</Text>
               </View>
             ))}
           </View>
 
-          <Text style={[styles.credentialNote, live.credentialNote]}>
+          <Text style={styles.credentialNote}>
             Precision Coaching follows clear training rules and explains every change. It uses your recovery, food and progress.
           </Text>
 
@@ -509,14 +510,14 @@ export default function ProUpgradeScreen({ navigation, route }) {
               when a curated excerpt exists (ships dark until the honesty bar
               in paywallExcerpts.js is met). */}
           {excerpt ? (
-            <View style={[styles.reviewCard, live.reviewCard]} accessible accessibilityLabel={`${excerpt.stars} star review. ${excerpt.quote}. ${excerpt.name}, ${excerpt.source}, ${excerpt.date}.`}>
+            <View style={styles.reviewCard} accessible accessibilityLabel={`${excerpt.stars} star review. ${excerpt.quote}. ${excerpt.name}, ${excerpt.source}, ${excerpt.date}.`}>
               <View style={styles.reviewStars} accessibilityElementsHidden importantForAccessibility="no">
                 {Array.from({ length: Math.max(0, Math.min(5, excerpt.stars)) }).map((_, i) => (
                   <Ionicons key={i} name="star" size={13} color={t.colors.primary} />
                 ))}
               </View>
-              <Text style={[styles.reviewQuote, live.reviewQuote]} numberOfLines={3}>{`"${excerpt.quote}"`}</Text>
-              <Text style={[styles.reviewMeta, live.reviewMeta]}>{joinDot(excerpt.name, excerpt.source, excerpt.date)}</Text>
+              <Text style={styles.reviewQuote} numberOfLines={3}>{`"${excerpt.quote}"`}</Text>
+              <Text style={styles.reviewMeta}>{joinDot(excerpt.name, excerpt.source, excerpt.date)}</Text>
             </View>
           ) : null}
 
@@ -530,7 +531,7 @@ export default function ProUpgradeScreen({ navigation, route }) {
 
           {hasAccount ? (
             <>
-              <Text style={[styles.accountNote, live.accountNote]}>
+              <Text style={styles.accountNote}>
                 {PRO_BETA_ACTIVE
                   ? 'Your account is ready. Activate Pro to switch on the coaching features.'
                   : canTrial
@@ -570,7 +571,7 @@ export default function ProUpgradeScreen({ navigation, route }) {
                   kept as the defensive branch it is, but its copy repeated
                   C5-P7-03's error: it framed the account as something Pro
                   needs, when every user has one and sync reads no tier. */}
-              <Text style={[styles.accountNote, live.accountNote]}>
+              <Text style={styles.accountNote}>
                 Volyume needs a free account, whichever tier you are on, so your plan and progress are backed up and carry over across devices. Sign in to continue.
               </Text>
 
@@ -589,11 +590,11 @@ export default function ProUpgradeScreen({ navigation, route }) {
               legal links. Plain headings (this screen has no collapse
               pattern); each answer is one or two calm, honest sentences. */}
           <View style={styles.faqWrap}>
-            <Text style={[styles.faqTitle, live.faqTitle]}>Common questions</Text>
+            <Text style={styles.faqTitle}>Common questions</Text>
             {FAQ_ITEMS.map(item => (
               <View key={item.q} style={styles.faqItem}>
-                <Text style={[styles.faqQ, live.faqQ]}>{item.q}</Text>
-                <Text style={[styles.faqA, live.faqA]}>{item.a}</Text>
+                <Text style={styles.faqQ}>{item.q}</Text>
+                <Text style={styles.faqA}>{item.a}</Text>
               </View>
             ))}
           </View>
@@ -655,15 +656,15 @@ export default function ProUpgradeScreen({ navigation, route }) {
               accessibilityRole="link"
               accessibilityLabel="Terms of use"
             >
-              <Text style={[styles.legalLink, live.legalLink]}>Terms of use</Text>
+              <Text style={styles.legalLink}>Terms of use</Text>
             </TouchableOpacity>
-            <Text style={[styles.legalDot, live.legalDot]}>·</Text>
+            <Text style={styles.legalDot}>·</Text>
             <TouchableOpacity
               onPress={() => { Linking.openURL('https://volyume.app/privacy').catch(() => {}); }}
               accessibilityRole="link"
               accessibilityLabel="Privacy policy"
             >
-              <Text style={[styles.legalLink, live.legalLink]}>Privacy policy</Text>
+              <Text style={styles.legalLink}>Privacy policy</Text>
             </TouchableOpacity>
           </View>
 
@@ -672,7 +673,7 @@ export default function ProUpgradeScreen({ navigation, route }) {
               allowed set for this screen family) -- left without an added
               haptic. */}
           <TouchableOpacity style={styles.laterBtn} onPress={() => { trackCta('dismiss'); navigation.goBack(); }} accessibilityRole="button" accessibilityLabel="Maybe later">
-            <Text style={[styles.laterText, live.laterText]}>Maybe later</Text>
+            <Text style={styles.laterText}>Maybe later</Text>
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -680,158 +681,146 @@ export default function ProUpgradeScreen({ navigation, route }) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  scroll: { flexGrow: 1, padding: spacing.xl, paddingBottom: spacing.xxxl },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
+    scroll: { flexGrow: 1, padding: spacing.xl, paddingBottom: spacing.xxxl },
 
-  iconWrap: {
-    width: 64, height: 64, borderRadius: circle(64),
-    backgroundColor: colors.primaryBg,
-    alignItems: 'center', justifyContent: 'center',
-    alignSelf: 'center', marginBottom: spacing.lg,
-  },
-  title: {
-    fontSize: fontSize.xxxl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textPrimary, textAlign: 'center',
-    marginBottom: spacing.sm,
-  },
-  subtitle: {
-    fontSize: fontSize.md, color: colors.textSecondary,
-    textAlign: 'center', lineHeight: 22, marginBottom: spacing.xl,
-  },
+    iconWrap: {
+      width: 64,
+      height: 64,
+      borderRadius: circle(64),
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'center',
+      marginBottom: spacing.lg,
+      backgroundColor: t.colors.primaryBg,
+    },
+    title: {
+      fontFamily: fontFamily.heavy,
+      fontWeight: fontWeight.black,
+      textAlign: 'center',
+      marginBottom: spacing.sm,
+      fontSize: t.fontSize.xxxl,
+      color: t.colors.textPrimary,
+    },
+    subtitle: {
+      textAlign: 'center',
+      lineHeight: 22,
+      marginBottom: spacing.xl,
+      fontSize: t.fontSize.md,
+      color: t.colors.textSecondary,
+    },
 
-  perks: { gap: spacing.md, marginBottom: spacing.md },
-  policyLink: { alignSelf: 'center', marginBottom: spacing.lg },
-  restoreLink: { alignSelf: 'center', marginTop: spacing.sm },
-  perkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  perkIcon: {
-    width: 32, height: 32, borderRadius: radius.md,
-    backgroundColor: colors.primaryBg,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  perkText: { ...type.bodySm, color: colors.textSecondary, flex: 1 },
-  credentialNote: {
-    ...type.captionTight, color: colors.textMuted,
-    marginTop: spacing.md, paddingHorizontal: spacing.xs,
-  },
+    perks: { gap: spacing.md, marginBottom: spacing.md },
+    policyLink: { alignSelf: 'center', marginBottom: spacing.lg },
+    restoreLink: { alignSelf: 'center', marginTop: spacing.sm },
+    perkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    perkIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.colors.primaryBg,
+    },
+    perkText: { flex: 1, ...t.type.bodySm, color: t.colors.textSecondary },
+    credentialNote: {
+      marginTop: spacing.md,
+      paddingHorizontal: spacing.xs,
+      ...t.type.captionTight,
+      color: t.colors.textMuted,
+    },
 
-  compareWrap: { marginTop: spacing.lg, marginBottom: spacing.xl },
+    compareWrap: { marginTop: spacing.lg, marginBottom: spacing.xl },
 
-  // C3 (D71): Play-review social-proof card, ported from PaywallScreen and
-  // matched to this screen's card idiom.
-  reviewCard: {
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface, padding: spacing.md,
-    marginTop: spacing.lg, gap: spacing.xs,
-  },
-  reviewStars: { flexDirection: 'row', gap: 2 },
-  reviewQuote: { ...type.bodySm, color: colors.textPrimary, fontStyle: 'italic' },
-  reviewMeta: { ...type.caption, color: colors.textMuted },
-
-  // Wave-1 A8 FAQ
-  faqWrap: { gap: spacing.md, marginTop: spacing.xl },
-  faqTitle: { ...type.label, color: colors.textSecondary },
-  faqItem: { gap: spacing.xxs },
-  faqQ: { ...type.bodyStrong, color: colors.textPrimary },
-  faqA: { ...type.bodySm, color: colors.textSecondary },
-
-  accountNote: {
-    ...type.bodySm, color: colors.textMuted, marginBottom: spacing.lg,
-  },
-  periodSelector: { marginBottom: spacing.lg },
-
-  section: { marginBottom: spacing.lg },
-  fieldLabel: {
-    fontSize: fontSize.xs, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
-    color: colors.textMuted,
-    marginBottom: spacing.sm,
-  },
-  fieldWrap: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.surface, borderRadius: radius.md,
-    borderWidth: 1.5, borderColor: colors.border,
-  },
-  fieldWrapFocused: { borderColor: withAlpha(colors.primary, 0.502) },
-  fieldInput: {
-    flex: 1, paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md + 2, fontSize: fontSize.md,
-    color: colors.textPrimary,
-  },
-  eyeBtn: {
-    position: 'absolute', right: spacing.md,
-    top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: spacing.xs,
-  },
-
-  switchBtn: { alignItems: 'center', paddingVertical: spacing.md },
-  switchText: { fontSize: fontSize.sm, color: colors.textMuted },
-  switchAction: { color: colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
-
-  laterBtn: { alignItems: 'center', paddingVertical: spacing.md, marginTop: spacing.xs },
-  // C7: the paywall's legal links row (terms of use + privacy policy).
-  legalRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  // No underline: this screen's contained-neutral-chrome rule bans
-  // textDecorationLine (shareCopyPolish.guard). The links read as links
-  // from their placement, colour and accessibilityRole.
-  legalLink: { fontSize: fontSize.xs, color: colors.textSecondary, paddingVertical: spacing.xs },
-  legalDot: { fontSize: fontSize.xs, color: colors.textMuted },
-  laterText: { fontSize: fontSize.sm, color: colors.textMuted },
-
-  // Success
-  successWrap: {
-    flex: 1, alignItems: 'center', justifyContent: 'center',
-    padding: spacing.xl, gap: spacing.lg,
-  },
-  successCircle: {
-    width: 80, height: 80, borderRadius: circle(80),
-    backgroundColor: colors.primary,
-    alignItems: 'center', justifyContent: 'center',
-    ...shadow.glow,
-  },
-  successTitle: {
-    fontSize: fontSize.xxxl, fontFamily: fontFamily.heavy, fontWeight: fontWeight.black,
-    color: colors.textPrimary,
-  },
-  successBody: {
-    fontSize: fontSize.md, color: colors.textSecondary,
-    textAlign: 'center', lineHeight: 22,
-  },
-  secondaryLink: {
-    alignSelf: 'center',
-    paddingHorizontal: spacing.lg,
-  },
-});
-
-// CP-10 batch G lane 1 (2026-07-11): the frozen `styles` block above stays
-// byte-identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen carries no static island under a live theme toggle. Pure layout
-// keys (flex/padding/gap/margin/width/height/borderRadius, no token) and
-// fontWeight (not part of useTheme()'s shape) are correctly omitted. The
-// dead section/fieldLabel/fieldWrap/fieldInput/eyeBtn/switchBtn/switchText/
-// switchAction styles (unreferenced in this screen's JSX) are left out of
-// scope, matching "touch only what the task requires". No billing/IAP flow
-// or product ID touched -- colours only.
-function buildLiveStyles(t) {
-  return {
-    safe: { backgroundColor: t.colors.background },
-    legalLink: { color: t.colors.textSecondary },
-    legalDot: { color: t.colors.textMuted },
-    iconWrap: { backgroundColor: t.colors.primaryBg },
-    title: { fontSize: t.fontSize.xxxl, color: t.colors.textPrimary },
-    subtitle: { fontSize: t.fontSize.md, color: t.colors.textSecondary },
-    reviewCard: { borderColor: t.colors.border, backgroundColor: t.colors.surface },
-    reviewQuote: { ...t.type.bodySm, color: t.colors.textPrimary },
+    // C3 (D71): Play-review social-proof card, ported from PaywallScreen and
+    // matched to this screen's card idiom.
+    reviewCard: {
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      padding: spacing.md,
+      marginTop: spacing.lg,
+      gap: spacing.xs,
+      borderColor: t.colors.border,
+      backgroundColor: t.colors.surface,
+    },
+    reviewStars: { flexDirection: 'row', gap: 2 },
+    reviewQuote: { fontStyle: 'italic', ...t.type.bodySm, color: t.colors.textPrimary },
     reviewMeta: { ...t.type.caption, color: t.colors.textMuted },
-    perkIcon: { backgroundColor: t.colors.primaryBg },
-    perkText: { ...t.type.bodySm, color: t.colors.textSecondary },
-    credentialNote: { ...t.type.captionTight, color: t.colors.textMuted },
+
+    // Wave-1 A8 FAQ
+    faqWrap: { gap: spacing.md, marginTop: spacing.xl },
     faqTitle: { ...t.type.label, color: t.colors.textSecondary },
+    faqItem: { gap: spacing.xxs },
     faqQ: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     faqA: { ...t.type.bodySm, color: t.colors.textSecondary },
-    accountNote: { ...t.type.bodySm, color: t.colors.textMuted },
+
+    accountNote: { marginBottom: spacing.lg, ...t.type.bodySm, color: t.colors.textMuted },
+    periodSelector: { marginBottom: spacing.lg },
+
+    section: { marginBottom: spacing.lg },
+    fieldLabel: {
+      fontSize: t.fontSize.xs, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold,
+      color: t.colors.textMuted,
+      marginBottom: spacing.sm,
+    },
+    fieldWrap: {
+      flexDirection: 'row', alignItems: 'center',
+      backgroundColor: t.colors.surface, borderRadius: radius.md,
+      borderWidth: 1.5, borderColor: t.colors.border,
+    },
+    fieldWrapFocused: { borderColor: withAlpha(t.colors.primary, 0.502) },
+    fieldInput: {
+      flex: 1, paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md + 2, fontSize: t.fontSize.md,
+      color: t.colors.textPrimary,
+    },
+    eyeBtn: {
+      position: 'absolute', right: spacing.md,
+      top: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: spacing.xs,
+    },
+
+    switchBtn: { alignItems: 'center', paddingVertical: spacing.md },
+    switchText: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
+    switchAction: { color: t.colors.primary, fontFamily: fontFamily.semibold, fontWeight: fontWeight.semibold },
+
+    laterBtn: { alignItems: 'center', paddingVertical: spacing.md, marginTop: spacing.xs },
+    // C7: the paywall's legal links row (terms of use + privacy policy).
+    legalRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+    // No underline: this screen's contained-neutral-chrome rule bans
+    // textDecorationLine (shareCopyPolish.guard). The links read as links
+    // from their placement, colour and accessibilityRole.
+    legalLink: { fontSize: t.fontSize.xs, paddingVertical: spacing.xs, color: t.colors.textSecondary },
+    legalDot: { fontSize: t.fontSize.xs, color: t.colors.textMuted },
     laterText: { fontSize: t.fontSize.sm, color: t.colors.textMuted },
-    successCircle: { backgroundColor: t.colors.primary },
-    successTitle: { fontSize: t.fontSize.xxxl, color: t.colors.textPrimary },
-    successBody: { fontSize: t.fontSize.md, color: t.colors.textSecondary },
-  };
+
+    // Success
+    successWrap: {
+      flex: 1, alignItems: 'center', justifyContent: 'center',
+      padding: spacing.xl, gap: spacing.lg,
+    },
+    successCircle: {
+      width: 80,
+      height: 80,
+      borderRadius: circle(80),
+      alignItems: 'center',
+      justifyContent: 'center',
+      ...t.shadow.glow,
+      backgroundColor: t.colors.primary,
+    },
+    successTitle: {
+      fontFamily: fontFamily.heavy,
+      fontWeight: fontWeight.black,
+      fontSize: t.fontSize.xxxl,
+      color: t.colors.textPrimary,
+    },
+    successBody: { textAlign: 'center', lineHeight: 22, fontSize: t.fontSize.md, color: t.colors.textSecondary },
+    secondaryLink: {
+      alignSelf: 'center',
+      paddingHorizontal: spacing.lg,
+    },
+  });
 }
+
+

@@ -214,7 +214,7 @@ describe('icon-and-label rows can give way: the label shrinks, the chevron or fi
   // until a row cannot fit.)
   const styleBlock = (src, name) => {
     const body = src.slice(src.indexOf('StyleSheet.create'));
-    const m = body.match(new RegExp(`\\n  ${name}: \\{([^{}]*)\\}`));
+    const m = body.match(new RegExp(`\\n {2,4}${name}: \\{([^{}]*)\\}`));
     return m ? m[1] : null;
   };
   // LOC-865 (piece 8): the targets screen no longer carries label styles of its own (the old

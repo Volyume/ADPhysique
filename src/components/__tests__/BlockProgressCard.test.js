@@ -148,9 +148,9 @@ describe('rows read "5 of 12" with an ink fill at every level (CS-10)', () => {
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
     expect(SRC).not.toMatch(/colors\.(warning|primary|primaryFill|success|error|gold)\b/);
     expect(SRC).not.toMatch(/withAlpha|alpha\./);
-    expect(SRC).toMatch(/barFill: \{ backgroundColor: t\.colors\.textSecondary \}/);
-    // The live twin of the card edge is the card's own hairline (CS-19), not the bright border.
-    expect(SRC).toMatch(/card: \{ backgroundColor: t\.colors\.surface, borderColor: t\.colors\.borderSubtle \}/);
+    expect(SRC).toMatch(/barFill: \{[^}]*backgroundColor: t\.colors\.textSecondary \}/);
+    // The card edge is the card's own hairline (CS-19), not the bright border.
+    expect(SRC).toMatch(/card: \{[^}]*backgroundColor: t\.colors\.surface,\s*borderColor: t\.colors\.borderSubtle/);
   });
 
   test('nothing to show renders nothing', () => {

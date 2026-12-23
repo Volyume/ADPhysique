@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import useReturnToTab from '../hooks/useReturnToTab';
 import { View, StyleSheet, RefreshControl, useWindowDimensions } from 'react-native';
 import Text from '../components/Text';
@@ -13,7 +13,7 @@ import BackHeader from '../components/BackHeader';
 import Button from '../components/Button';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { colors, spacing, type, circle, redesignTokens, panelSlice } from '../styles/theme';
+import { spacing, circle, redesignTokens, panelSlice } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 import { getLibraryPlans, getPlanWorkoutCounts, getLibraryPlanExerciseRows, getActivePlan, getAllPlansForUser } from '../lib/database';
@@ -32,6 +32,7 @@ import EmptyState from '../components/EmptyState';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import BottomSheet from '../components/BottomSheet';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 // ─── Collections ─────────────────────────────────────────────────────────────
 
@@ -272,10 +273,8 @@ const DIFFICULTY_LABELS = ['Beginner', 'Intermediate', 'Advanced'];
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-// CP-10 batch G (2026-07-11): sibling function-component scope (not
-// prop-drilled `live`/`t` from PlanLibraryScreen), so its own useTheme() call
-// is cleaner than threading two extra props through. Same shared
-// buildLiveStyles(t) as the parent screen.
+// Sibling function-component scope (not prop-drilled `t` from PlanLibraryScreen),
+// so its own useTheme() call is cleaner than threading props through.
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
@@ -299,7 +298,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
   // because this screen renders a plan list (FlashList) and a chip list
   // (FlatList).
   const t = useTheme();
-  const live = useMemo(() => buildLiveStyles(t), [t]);
+  const styles = themedStyles(buildStyles, t);
 
   const [plans, setPlans] = useState([]);
   // CC28: { state, byPlan: Map<planId, verdict> } or null (no constraints /
@@ -510,10 +509,10 @@ export default function PlanLibraryScreen({ navigation, route }) {
 
 
   return (
-    <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <PageHeader><BackHeader title="Plan library" /></PageHeader>
 
-      <View style={[styles.filterPanel, live.filterPanel]}>
+      <View style={styles.filterPanel}>
         <SearchBar
           value={query}
           onChangeText={setQuery}
@@ -542,7 +541,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
         </NavGroup>
       </View>
 
-      <View style={[styles.listBand, live.listBand]}>
+      <View style={styles.listBand}>
         {/* Plans list */}
         <FlashList
         ref={listRef}
@@ -551,7 +550,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
         data={filtered}
         keyExtractor={p => p.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={t.colors.primary} />}
-        contentContainerStyle={[styles.listContent, live.listContent]}
+        contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <>
             {/* The approved plain row (LOC-1117, R228/R233): no card, no icon disc; the whole row opens the quiz. */}
@@ -747,7 +746,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                   {QUIZ_STEPS.map((_, i) => (
                     <View
                       key={i}
-                      style={[styles.quizDot, live.quizDot, i <= quizStep && [styles.quizDotActive, live.quizDotActive]]}
+                      style={[styles.quizDot, i <= quizStep && styles.quizDotActive]}
                     />
                   ))}
                 </View>
@@ -785,9 +784,9 @@ export default function PlanLibraryScreen({ navigation, route }) {
                 </View>
                 <Type role="section" style={styles.quizResultTitle}>Here is your coach's suggestion</Type>
                 <Card surface="surface2" style={styles.quizResultCard}>
-                  <Text style={[styles.quizResultName, live.quizResultName]}>{quizResult.name}</Text>
+                  <Text style={styles.quizResultName}>{quizResult.name}</Text>
                   {quizResult.description ? (
-                    <Text style={[styles.quizResultDesc, live.quizResultDesc]} numberOfLines={3}>{quizResult.description}</Text>
+                    <Text style={styles.quizResultDesc} numberOfLines={3}>{quizResult.description}</Text>
                   ) : null}
                   {/* C5-P10-02/04 (D96): the suggestion states what it asks
                       of you (equipment, days a week) before it is added. */}
@@ -823,7 +822,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
               // No result
               <>
                 <Type role="section" style={styles.quizResultTitle}>No exact match found</Type>
-                <Text style={[styles.quizResultDesc, live.quizResultDesc]}>Browse all the plans below to find one that suits you.</Text>
+                <Text style={styles.quizResultDesc}>Browse all the plans below to find one that suits you.</Text>
                 <Button
                   title="Browse all plans"
                   variant="secondary"
@@ -838,107 +837,87 @@ export default function PlanLibraryScreen({ navigation, route }) {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+function buildStyles(t) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: t.colors.background },
 
-  filterPanel: {
-    backgroundColor: colors.background,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.sm,
-    gap: spacing.sm,
-  },
-  searchRow: {
-    margin: 0,
-  },
+    filterPanel: {
+      paddingTop: spacing.xs,
+      paddingBottom: spacing.sm,
+      gap: spacing.sm,
+      paddingHorizontal: t.screenPadding,
+      backgroundColor: t.colors.background,
+    },
+    searchRow: {
+      margin: 0,
+    },
 
-  // Plan list
-  listBand: { flex: 1, backgroundColor: colors.background },
-  listContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xl },
-  // The section gap Train draws between its sections (PlansScreen content gap): spacing.lg above each heading.
-  // The full section gap (redesign space.xl) above "Your plans" and "Library".
-  sectionGap: { marginTop: redesignTokens.space.xl },
-  panelUnderHead: { marginTop: redesignTokens.space.headingGap },
-  // The Library heading ends the list header, so its gap to the panel (the list's first row) is its own bottom margin.
-  headingOverPanel: { marginBottom: redesignTokens.space.headingGap },
-  listEmptyWrap: {
-    minHeight: 340,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xl,
-  },
+    // Plan list
+    listBand: { flex: 1, backgroundColor: t.colors.background },
+    listContent: { paddingTop: spacing.sm, paddingBottom: spacing.xl, paddingHorizontal: t.screenPadding },
+    // The section gap Train draws between its sections (PlansScreen content gap): spacing.lg above each heading.
+    // The full section gap (redesign space.xl) above "Your plans" and "Library".
+    sectionGap: { marginTop: redesignTokens.space.xl },
+    panelUnderHead: { marginTop: redesignTokens.space.headingGap },
+    // The Library heading ends the list header, so its gap to the panel (the list's first row) is its own bottom margin.
+    headingOverPanel: { marginBottom: redesignTokens.space.headingGap },
+    listEmptyWrap: {
+      minHeight: 340,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.xl,
+    },
 
-  // Quiz banner. Card owns background/radius/padding/border here.
+    // Quiz banner. Card owns background/radius/padding/border here.
 
-  // Plan card. Card owns background/radius/border; overflow clips the
-  // footer's top border to the rounded corner.
-  // Design audit 2026-12-19 (#49, #50): the rows draw the one filled panel the comment above promises (r12, 16 inset).
-  planRow: { ...panelSlice.side, paddingHorizontal: redesignTokens.space.lg },
-  planRowFirst: { ...panelSlice.first, borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
-  planRowLast: { ...panelSlice.last, borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
-  planCardMain: { paddingVertical: spacing.md },
-  planRowBody: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  planRowText: { flex: 1, minWidth: 0, gap: spacing.xxs },
-  planCardTopRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-  },
+    // Plan card. Card owns background/radius/border; overflow clips the
+    // footer's top border to the rounded corner.
+    // Design audit 2026-12-19 (#49, #50): the rows draw the one filled panel the comment above promises (r12, 16 inset).
+    planRow: { ...panelSlice.side, paddingHorizontal: redesignTokens.space.lg },
+    planRowFirst: { ...panelSlice.first, borderTopLeftRadius: redesignTokens.round.panel, borderTopRightRadius: redesignTokens.round.panel },
+    planRowLast: { ...panelSlice.last, borderBottomLeftRadius: redesignTokens.round.panel, borderBottomRightRadius: redesignTokens.round.panel },
+    planCardMain: { paddingVertical: spacing.md },
+    planRowBody: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    planRowText: { flex: 1, minWidth: 0, gap: spacing.xxs },
+    planCardTopRow: {
+      flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    },
 
-  skeletonWrap: { gap: spacing.md },
+    skeletonWrap: { gap: spacing.md },
 
-  // Quiz modal. BottomSheet supplies the backdrop, panel chrome and drag
-  // handle now (D36a migration) -- only the content-level styles remain.
-  quizProgress: {
-    flexDirection: 'row', gap: spacing.sm, alignSelf: 'center',
-    marginBottom: spacing.xs,
-  },
-  quizDot: {
-    width: 8, height: 8, borderRadius: circle(8),
-    backgroundColor: colors.border,
-  },
-  quizDotActive: { backgroundColor: colors.primary },
-  quizQuestion: {
-    textAlign: 'center',
-    marginBottom: spacing.xs,
-  },
-  quizOptions: { gap: spacing.sm },
-  // Card owns background/radius/padding/border here.
-  quizOption: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-  },
-  quizOptionIcon: { marginRight: spacing.md },
-  quizOptionText: { flex: 1 },
-  quizSkip: { alignSelf: 'center', paddingVertical: spacing.sm },
-
-  // Quiz result
-  quizResultIcon: { alignSelf: 'center', marginBottom: spacing.xs },
-  quizResultTitle: {
-    textAlign: 'center',
-  },
-  // Card owns background/radius/padding/border here.
-  quizResultCard: {
-    gap: spacing.sm,
-  },
-  quizResultName: { ...type.bodyStrong, color: colors.textPrimary },
-  quizResultDesc: { ...type.bodySm, color: colors.textSecondary },
-});
-
-// CP-10 batch G (2026-07-11): the frozen `styles` block above stays byte-
-// identical. This mirrors ONLY the colour/fontSize/type-bearing sub-
-// properties of the matching frozen style, at identical rest values, so the
-// screen (and its sibling PlanBadge/DivisionGrid components) carries no
-// static island under a live theme toggle. Pure layout keys (flex/gap/
-// padding/width/borderWidth, no token) are correctly omitted -- there is
-// nothing to unfreeze for them. Same pattern as WorkoutSummaryScreen.js's
-// buildLiveStyles.
-function buildLiveStyles(t) {
-  return {
-    listContent: { paddingHorizontal: t.screenPadding },
-    safe: { backgroundColor: t.colors.background },
-    filterPanel: { paddingHorizontal: t.screenPadding, backgroundColor: t.colors.background },
-    listBand: { backgroundColor: t.colors.background },
-    quizDot: { backgroundColor: t.colors.border },
+    // Quiz modal. BottomSheet supplies the backdrop, panel chrome and drag
+    // handle now (D36a migration) -- only the content-level styles remain.
+    quizProgress: {
+      flexDirection: 'row', gap: spacing.sm, alignSelf: 'center',
+      marginBottom: spacing.xs,
+    },
+    quizDot: { width: 8, height: 8, borderRadius: circle(8), backgroundColor: t.colors.border },
     quizDotActive: { backgroundColor: t.colors.primary },
+    quizQuestion: {
+      textAlign: 'center',
+      marginBottom: spacing.xs,
+    },
+    quizOptions: { gap: spacing.sm },
+    // Card owns background/radius/padding/border here.
+    quizOption: {
+      flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    },
+    quizOptionIcon: { marginRight: spacing.md },
+    quizOptionText: { flex: 1 },
+    quizSkip: { alignSelf: 'center', paddingVertical: spacing.sm },
+
+    // Quiz result
+    quizResultIcon: { alignSelf: 'center', marginBottom: spacing.xs },
+    quizResultTitle: {
+      textAlign: 'center',
+    },
+    // Card owns background/radius/padding/border here.
+    quizResultCard: {
+      gap: spacing.sm,
+    },
     quizResultName: { ...t.type.bodyStrong, color: t.colors.textPrimary },
     quizResultDesc: { ...t.type.bodySm, color: t.colors.textSecondary },
-  };
+  });
 }
+
+

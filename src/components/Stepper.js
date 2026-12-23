@@ -28,7 +28,7 @@ import { View, StyleSheet } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import PressableCard from './PressableCard';
-import { colors, spacing, radius, type, redesignTokens } from '../styles/theme';
+import { spacing, radius, redesignTokens } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import useGlyphScale from '../hooks/useGlyphScale';
 import { touchTarget } from '../styles/layout';
@@ -62,15 +62,12 @@ export default function Stepper({
   // LOC-882 D5 (R262): the approved water control draws its two buttons outlined on the page's paper, not grey-filled.
   outlined = false,
 }) {
-  // CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-  // theme (src/hooks/useTheme.js). See buildLiveStyles' header comment
-  // (defined further down this file, after the frozen `styles` block).
   const t = useTheme();
   // Round 4 (Q-005): the plus and minus grow with the text (cap 2.0, round 5); the 48 dp button is the hit area and stays,
   // and from the large-text step it grows by 16 dp per whole text step so the glyph is not a speck in a big box.
   const glyph = useGlyphScale();
   const boxPx = glyph > 1 ? { width: touchTarget.minimum + Math.round((glyph - 1) * 16), height: touchTarget.minimum + Math.round((glyph - 1) * 16) } : null;
-  const live = buildLiveStyles(t, outlined);
+  const styles = buildStyles(t, outlined);
   const clamp = (n) => Math.max(min, Math.min(max, n));
   const dec = () => onChange?.(clamp(value - step));
   const inc = () => onChange?.(clamp(value + step));
@@ -98,7 +95,6 @@ export default function Stepper({
     <Text
       style={[
         styles.value,
-        live.value,
         {
           minWidth: sizeStyle.valueMinWidth,
           fontSize: sizeStyle.fontSize,
@@ -123,7 +119,7 @@ export default function Stepper({
       accessibilityValue={centre ? undefined : { text: String(display) }}
       accessibilityActions={centre ? undefined : accessibilityActions}
       onAccessibilityAction={centre ? undefined : handleAccessibilityAction}
-      style={[styles.row, { gap: sizeStyle.gap }, isCompact && [styles.rowCompact, live.rowCompact], style]}
+      style={[styles.row, { gap: sizeStyle.gap }, isCompact && styles.rowCompact, style]}
     >
       <PressableCard
         onPress={dec}
@@ -133,7 +129,7 @@ export default function Stepper({
         accessibilityRole="button"
         accessibilityLabel={decreaseLabel || `Decrease ${label}`}
         accessibilityState={{ disabled: atMin }}
-        style={[styles.btn, live.btn, isCompact && styles.btnCompact, boxPx, atMin && styles.btnDisabled]}
+        style={[styles.btn, isCompact && styles.btnCompact, boxPx, atMin && styles.btnDisabled]}
       >
         <Ionicons
           name="remove"
@@ -161,7 +157,7 @@ export default function Stepper({
         accessibilityRole="button"
         accessibilityLabel={increaseLabel || `Increase ${label}`}
         accessibilityState={{ disabled: atMax }}
-        style={[styles.btn, live.btn, isCompact && styles.btnCompact, boxPx, atMax && styles.btnDisabled]}
+        style={[styles.btn, isCompact && styles.btnCompact, boxPx, atMax && styles.btnDisabled]}
       >
         <Ionicons
           name="add"
@@ -187,67 +183,52 @@ function buildSizes(fs) {
   };
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center' },
-  // F-028: a borderless `surface` fill (no outline, no padding); the two 48 dp
-  // buttons sit flush inside it.
-  rowCompact: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
-  // sweep-allow container-border: a standalone (md) +/- button is a control, and its 3:1 outline is what marks it as one
-  btn: {
-    width: touchTarget.minimum,
-    height: touchTarget.minimum,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Compact: the same 48 x 48 box, but no outline and no fill of its own (the row draws the surface).
-  btnCompact: {
-    width: touchTarget.minimum,
-    height: touchTarget.minimum,
-    borderWidth: 0,
-    borderRadius: 0,
-    backgroundColor: 'transparent',
-  },
-  // Disabled keeps its glyph legible: the box softens a little and the glyph reads muted, so a stepper at its
-  // limit is a dimmed minus or plus, never an empty square (operability review fault 6).
-  btnDisabled: { opacity: 0.7 },
-  // `centre` only: the caller's node fills the space between the buttons.
-  centreSlot: { flex: 1, minWidth: touchTarget.minimum * 2, justifyContent: 'center' },
-  // onValuePress only: the value is a full-height control between the two
-  // buttons.
-  valuePress: {
-    flex: 1,
-    minHeight: touchTarget.minimum,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  value: {
-    ...type.numBody,
-    textAlign: 'center',
-    color: colors.textPrimary,
-  },
-});
-
-// CP-10 stage 4 tail (theming, remaining components, 2026-07-10): live
-// override for the frozen `styles` block above, same "frozen base + live
-// override" pattern as WorkoutSummaryScreen.js's buildLiveStyles. btnCompact/
-// btnDisabled/row have no colour tokens, so there is nothing to unfreeze for
-// them.
-function buildLiveStyles(t, outlined) {
-  return {
-    // Round 4 (P-003, 2026-12-20): in LIGHT the compact row's fill is the panel's own grey, so it drew as bare glyphs. Light
-    // gives it the control look (white fill, 1 px control outline, 3:1). Dark is unchanged.
-    rowCompact: t.redesign && t.resolvedTheme === 'light'
-      ? { backgroundColor: redesignTokens.color.paper, borderWidth: 1, borderColor: redesignTokens.color.outline }
-      : { backgroundColor: t.colors.surface },
-    btn: { backgroundColor: outlined ? t.colors.background : t.colors.surface2, borderColor: t.colors.border },
-    value: { ...t.type.numBody, color: t.colors.textPrimary },
-  };
+function buildStyles(t, outlined) {
+  return StyleSheet.create({
+    row: { flexDirection: 'row', alignItems: 'center' },
+    // F-028: a borderless `surface` fill (no outline, no padding); the two 48 dp
+    // buttons sit flush inside it.
+    rowCompact: {
+      borderRadius: radius.md,
+      overflow: 'hidden',
+      ...(t.redesign && t.resolvedTheme === 'light'
+        ? { backgroundColor: redesignTokens.color.paper, borderWidth: 1, borderColor: redesignTokens.color.outline }
+        : { backgroundColor: t.colors.surface }),
+    },
+    // sweep-allow container-border: a standalone (md) +/- button is a control, and its 3:1 outline is what marks it as one
+    btn: {
+      width: touchTarget.minimum,
+      height: touchTarget.minimum,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: outlined ? t.colors.background : t.colors.surface2,
+      borderColor: t.colors.border,
+    },
+    // Compact: the same 48 x 48 box, but no outline and no fill of its own (the row draws the surface).
+    btnCompact: {
+      width: touchTarget.minimum,
+      height: touchTarget.minimum,
+      borderWidth: 0,
+      borderRadius: 0,
+      backgroundColor: 'transparent',
+    },
+    // Disabled keeps its glyph legible: the box softens a little and the glyph reads muted, so a stepper at its
+    // limit is a dimmed minus or plus, never an empty square (operability review fault 6).
+    btnDisabled: { opacity: 0.7 },
+    // `centre` only: the caller's node fills the space between the buttons.
+    centreSlot: { flex: 1, minWidth: touchTarget.minimum * 2, justifyContent: 'center' },
+    // onValuePress only: the value is a full-height control between the two
+    // buttons.
+    valuePress: {
+      flex: 1,
+      minHeight: touchTarget.minimum,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    value: { textAlign: 'center', ...t.type.numBody, color: t.colors.textPrimary },
+  });
 }
+
+

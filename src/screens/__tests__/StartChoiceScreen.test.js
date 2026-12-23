@@ -247,7 +247,7 @@ describe('source guards', () => {
 describe('matches the onboarding wizard (founder 2026-10-19: match what is used everywhere)', () => {
   const SRC = fs.readFileSync(path.join(__dirname, '../StartChoiceScreen.js'), 'utf8');
   const WIZ = fs.readFileSync(path.join(__dirname, '../ProOnboardingScreen.js'), 'utf8');
-  const style = (src, name) => ((src.match(new RegExp(`\\n  ${name}: (\\{[^}]*\\})`)) || [])[1] || '')
+  const style = (src, name) => ((src.match(new RegExp(`\\n {2,4}${name}: (\\{[^}]*\\})`)) || [])[1] || '')
     .replace(/\s+/g, ' ').replace(/,\s*\}/, ' }');
 
   it('the step title is the wizard title role (pageTitle), not a local size', () => {
@@ -265,7 +265,7 @@ describe('matches the onboarding wizard (founder 2026-10-19: match what is used 
     expect(style(WIZ, 'scroll')).toContain('flexGrow: 1');
     expect(style(WIZ, 'scroll')).toContain('paddingTop: spacing.xl');
     expect(style(SRC, 'scroll')).toBe('{ flexGrow: 1, paddingTop: spacing.xl, paddingBottom: spacing.xl }');
-    expect(WIZ).toMatch(/scroll: \{ paddingHorizontal: t\.screenPadding \}/);
+    expect(style(WIZ, 'scroll')).toContain('paddingHorizontal: t.screenPadding');
     expect(SRC).toMatch(/contentContainerStyle=\{\[styles\.scroll, \{ paddingHorizontal: t\.screenPadding \}\]\}/);
     expect(SRC).toMatch(/<View style=\{\[styles\.cta, \{ paddingHorizontal: t\.screenPadding \}\]\}>/);
     // Continue sits after the ScrollView closes, never inside it.

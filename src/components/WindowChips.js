@@ -15,17 +15,18 @@
  */
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import Chip from './Chip';
-import { colors, spacing, type } from '../styles/theme';
+import { spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { touchTarget } from '../styles/layout';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import { themedStyles } from '../hooks/useThemedStyles';
 
 export default function WindowChips({
   windows, selectedKey, onSelect, accessibilityPrefix = 'time window', inkSelected = false,
 }) {
   // CP-10 theming batch (component sweep, 2026-07-10): live theme.
   const t = useTheme();
-  const live = buildLiveStyles(t);
+  const styles = themedStyles(buildStyles, t);
   // Large text (L-003, L-004): three or more windows wrap two to a line, each chip the same width, rather than
   // running their labels into one another on a single row.
   // Design round 2 (2026-12-19, R2): four windows do not fit one row below 400 wide without a label wrapping ("3 months"),
@@ -44,11 +45,11 @@ export default function WindowChips({
             onPress={() => onSelect(w.key)}
             accessibilityRole="tab"
             accessibilityLabel={`${accessibilityPrefix}: ${w.label}`}
-            style={[styles.chip, large && styles.chipLarge, active && inkSelected && styles.chipInkSelected, active && inkSelected && live.chipInkSelected]}
-            labelStyle={[styles.chipText, live.chipText]}
+            style={[styles.chip, large && styles.chipLarge, active && inkSelected && styles.chipInkSelected, active && inkSelected && styles.chipInkSelected]}
+            labelStyle={styles.chipText}
             selectedLabelStyle={inkSelected
-              ? [styles.chipTextInkSelected, live.chipTextInkSelected]
-              : [styles.chipTextActive, live.chipTextActive]}
+              ? styles.chipTextInkSelected
+              : styles.chipTextActive}
           />
         );
       })}
@@ -56,36 +57,28 @@ export default function WindowChips({
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.sm },
-  chip: {
-    flex: 1,
-    minWidth: 0,
-    alignSelf: 'stretch',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: touchTarget.minimum, // 44pt touch target
-  },
-  rowLarge: { flexWrap: 'wrap' },
-  chipLarge: { flexGrow: 1, flexShrink: 0, flexBasis: '45%' },
-  chipText: { ...type.label, color: colors.textSecondary, textAlign: 'center' },
-  chipTextActive: { color: colors.primary },
-  // The ink-selected variant: no amber on a control that does not change what
-  // the screen shows.
-  chipInkSelected: { backgroundColor: colors.surface3, borderColor: colors.textPrimary },
-  chipTextInkSelected: { color: colors.textPrimary },
-});
-
-// CP-10 theming batch (component sweep, 2026-07-10): live override for the
-// frozen `styles` block above, same "frozen base + live override" pattern as
-// BottomSheet.js's buildLiveStyles. row/chip have no colour tokens.
-function buildLiveStyles(t) {
-  return {
-    chipText: { ...t.type.label, color: t.colors.textSecondary },
+function buildStyles(t) {
+  return StyleSheet.create({
+    row: { flexDirection: 'row', gap: spacing.sm },
+    chip: {
+      flex: 1,
+      minWidth: 0,
+      alignSelf: 'stretch',
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: touchTarget.minimum, // 44pt touch target
+    },
+    rowLarge: { flexWrap: 'wrap' },
+    chipLarge: { flexGrow: 1, flexShrink: 0, flexBasis: '45%' },
+    chipText: { textAlign: 'center', ...t.type.label, color: t.colors.textSecondary },
     chipTextActive: { color: t.colors.primary },
+    // The ink-selected variant: no amber on a control that does not change what
+    // the screen shows.
     chipInkSelected: { backgroundColor: t.colors.surface3, borderColor: t.colors.textPrimary },
     chipTextInkSelected: { color: t.colors.textPrimary },
-  };
+  });
 }
+
+

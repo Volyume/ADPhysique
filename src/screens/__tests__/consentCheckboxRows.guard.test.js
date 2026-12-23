@@ -20,7 +20,7 @@ describe('shared consent checkbox rows', () => {
     expect(article9).not.toMatch(/styles\.checkbox|styles\.checkboxChecked|accessibilityRole="checkbox"/);
     expect(article9).toMatch(/import Button from '\.\.\/components\/Button';/);
     expect(article9).toMatch(
-      /styles\.agreement, live\.agreement\]\}>\s*I agree to Volyume using my health and nutrition data to coach me\.\s*<\/Text>\s*<Button\s+variant="emphatic"\s+title="Agree and continue"/,
+      /styles\.agreement\}>\s*I agree to Volyume using my health and nutrition data to coach me\.\s*<\/Text>\s*<Button\s+variant="emphatic"\s+title="Agree and continue"/,
     );
   });
 
@@ -38,7 +38,7 @@ describe('shared consent checkbox rows', () => {
     expect(article9).toMatch(/label="Read the full privacy policy"\s*accessibilityRole="link"/);
     expect(article9).toMatch(/label="What if I do not agree\?"/);
     expect(article9).toMatch(/panelRow: \{[\s\S]*minHeight: touchTarget\.minimum \+ spacing\.xs,/);
-    expect(article9).toMatch(/rowsPanel: \{[\s\S]*backgroundColor: colors\.surface,/);
+    expect(article9).toMatch(/rowsPanel: \{[\s\S]*backgroundColor: t\.colors\.surface,/);
     expect(article9).not.toMatch(/ctaGhost|declineLink|declineAction|TouchableOpacity|size=\{16\}/);
     expect(article9).not.toMatch(/textDecorationLine: 'underline'/);
   });
@@ -47,7 +47,6 @@ describe('shared consent checkbox rows', () => {
   // text in the footer, in the theme's own type and colour, with no box, outline or panel of its own.
   test('the Article 9 agreement sentence is plain themed text in the footer, with no panel or outline (D257)', () => {
     expect(article9).not.toMatch(/consentPanel/);
-    expect(article9).toMatch(/agreement: \{\s*\.\.\.type\.bodySm,\s*color: colors\.textPrimary,\s*\}/);
     expect(article9).toMatch(/agreement: \{ \.\.\.t\.type\.bodySm, color: t\.colors\.textPrimary \}/);
     expect(article9).not.toMatch(/agreement: \{[^}]*(borderWidth|borderColor|backgroundColor): /);
   });
