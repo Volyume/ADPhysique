@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 709,
+ "count": 726,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -2394,6 +2394,15 @@
    "seconds": 20.13,
    "review": null
   },
+  "dumbbell-dead-bug": {
+   "kind": "video",
+   "dark": "v2/dumbbell-dead-bug-dark.mp4",
+   "light": "v2/dumbbell-dead-bug-light.mp4",
+   "audio": "v2/dumbbell-dead-bug.m4a",
+   "cues": "v2/dumbbell-dead-bug.json",
+   "seconds": 23.97,
+   "review": null
+  },
   "dumbbell-drag-curl": {
    "kind": "video",
    "dark": "v2/dumbbell-drag-curl-dark.mp4",
@@ -2419,6 +2428,15 @@
    "audio": "v2/dumbbell-fly.m4a",
    "cues": "v2/dumbbell-fly.json",
    "seconds": 20.33,
+   "review": null
+  },
+  "dumbbell-front-rack-carry": {
+   "kind": "video",
+   "dark": "v2/dumbbell-front-rack-carry-dark.mp4",
+   "light": "v2/dumbbell-front-rack-carry-light.mp4",
+   "audio": "v2/dumbbell-front-rack-carry.m4a",
+   "cues": "v2/dumbbell-front-rack-carry.json",
+   "seconds": 20.53,
    "review": null
   },
   "dumbbell-front-raise": {
@@ -2457,6 +2475,15 @@
    "seconds": 19.8,
    "review": null
   },
+  "dumbbell-lateral-to-front-raise": {
+   "kind": "video",
+   "dark": "v2/dumbbell-lateral-to-front-raise-dark.mp4",
+   "light": "v2/dumbbell-lateral-to-front-raise-light.mp4",
+   "audio": "v2/dumbbell-lateral-to-front-raise.m4a",
+   "cues": "v2/dumbbell-lateral-to-front-raise.json",
+   "seconds": 20.0,
+   "review": null
+  },
   "dumbbell-lunge": {
    "kind": "video",
    "dark": "v2/dumbbell-lunge-dark.mp4",
@@ -2464,6 +2491,15 @@
    "audio": "v2/dumbbell-lunge.m4a",
    "cues": "v2/dumbbell-lunge.json",
    "seconds": 20.1,
+   "review": null
+  },
+  "dumbbell-overhead-carry": {
+   "kind": "video",
+   "dark": "v2/dumbbell-overhead-carry-dark.mp4",
+   "light": "v2/dumbbell-overhead-carry-light.mp4",
+   "audio": "v2/dumbbell-overhead-carry.m4a",
+   "cues": "v2/dumbbell-overhead-carry.json",
+   "seconds": 21.6,
    "review": null
   },
   "dumbbell-overhead-tricep-extension": {
@@ -2493,6 +2529,15 @@
    "seconds": 22.33,
    "review": null
   },
+  "dumbbell-pullover-chest": {
+   "kind": "video",
+   "dark": "v2/dumbbell-pullover-chest-dark.mp4",
+   "light": "v2/dumbbell-pullover-chest-light.mp4",
+   "audio": "v2/dumbbell-pullover-chest.m4a",
+   "cues": "v2/dumbbell-pullover-chest.json",
+   "seconds": 22.33,
+   "review": null
+  },
   "dumbbell-rear-delt-fly": {
    "kind": "video",
    "dark": "v2/dumbbell-rear-delt-fly-dark.mp4",
@@ -2509,6 +2554,15 @@
    "audio": "v2/dumbbell-reverse-curl.m4a",
    "cues": "v2/dumbbell-reverse-curl.json",
    "seconds": 19.4,
+   "review": null
+  },
+  "dumbbell-reverse-wrist-curl": {
+   "kind": "video",
+   "dark": "v2/dumbbell-reverse-wrist-curl-dark.mp4",
+   "light": "v2/dumbbell-reverse-wrist-curl-light.mp4",
+   "audio": "v2/dumbbell-reverse-wrist-curl.m4a",
+   "cues": "v2/dumbbell-reverse-wrist-curl.json",
+   "seconds": 21.1,
    "review": null
   },
   "dumbbell-row": {
@@ -2574,6 +2628,24 @@
    "seconds": 20.1,
    "review": null
   },
+  "dumbbell-spellcaster": {
+   "kind": "video",
+   "dark": "v2/dumbbell-spellcaster-dark.mp4",
+   "light": "v2/dumbbell-spellcaster-light.mp4",
+   "audio": "v2/dumbbell-spellcaster.m4a",
+   "cues": "v2/dumbbell-spellcaster.json",
+   "seconds": 19.7,
+   "review": null
+  },
+  "dumbbell-squeeze-press": {
+   "kind": "video",
+   "dark": "v2/dumbbell-squeeze-press-dark.mp4",
+   "light": "v2/dumbbell-squeeze-press-light.mp4",
+   "audio": "v2/dumbbell-squeeze-press.m4a",
+   "cues": "v2/dumbbell-squeeze-press.json",
+   "seconds": 21.33,
+   "review": null
+  },
   "dumbbell-thruster": {
    "kind": "video",
    "dark": "v2/dumbbell-thruster-dark.mp4",
@@ -2592,6 +2664,15 @@
    "seconds": 19.77,
    "review": null
   },
+  "dumbbell-waiter-s-carry": {
+   "kind": "video",
+   "dark": "v2/dumbbell-waiter-s-carry-dark.mp4",
+   "light": "v2/dumbbell-waiter-s-carry-light.mp4",
+   "audio": "v2/dumbbell-waiter-s-carry.m4a",
+   "cues": "v2/dumbbell-waiter-s-carry.json",
+   "seconds": 22.5,
+   "review": null
+  },
   "dumbbell-woodchop": {
    "kind": "video",
    "dark": "v2/dumbbell-woodchop-dark.mp4",
@@ -2608,6 +2689,33 @@
    "audio": "v2/dumbbell-wrist-curl.m4a",
    "cues": "v2/dumbbell-wrist-curl.json",
    "seconds": 21.7,
+   "review": null
+  },
+  "dumbbell-y-raise": {
+   "kind": "video",
+   "dark": "v2/dumbbell-y-raise-dark.mp4",
+   "light": "v2/dumbbell-y-raise-light.mp4",
+   "audio": "v2/dumbbell-y-raise.m4a",
+   "cues": "v2/dumbbell-y-raise.json",
+   "seconds": 20.5,
+   "review": null
+  },
+  "eccentric-calf-raise-bodyweight": {
+   "kind": "video",
+   "dark": "v2/eccentric-calf-raise-bodyweight-dark.mp4",
+   "light": "v2/eccentric-calf-raise-bodyweight-light.mp4",
+   "audio": "v2/eccentric-calf-raise-bodyweight.m4a",
+   "cues": "v2/eccentric-calf-raise-bodyweight.json",
+   "seconds": 19.57,
+   "review": null
+  },
+  "egyptian-lateral-raise": {
+   "kind": "video",
+   "dark": "v2/egyptian-lateral-raise-dark.mp4",
+   "light": "v2/egyptian-lateral-raise-light.mp4",
+   "audio": "v2/egyptian-lateral-raise.m4a",
+   "cues": "v2/egyptian-lateral-raise.json",
+   "seconds": 20.93,
    "review": null
   },
   "elevated-pike-push-up": {
@@ -2635,6 +2743,15 @@
    "audio": "v2/ez-bar-curl.m4a",
    "cues": "v2/ez-bar-curl.json",
    "seconds": 20.7,
+   "review": null
+  },
+  "ez-bar-drag-curl": {
+   "kind": "video",
+   "dark": "v2/ez-bar-drag-curl-dark.mp4",
+   "light": "v2/ez-bar-drag-curl-light.mp4",
+   "audio": "v2/ez-bar-drag-curl.m4a",
+   "cues": "v2/ez-bar-drag-curl.json",
+   "seconds": 19.47,
    "review": null
   },
   "ez-bar-preacher-curl": {
@@ -2718,6 +2835,15 @@
    "seconds": 19.13,
    "review": null
   },
+  "floor-fly-dumbbell": {
+   "kind": "video",
+   "dark": "v2/floor-fly-dumbbell-dark.mp4",
+   "light": "v2/floor-fly-dumbbell-light.mp4",
+   "audio": "v2/floor-fly-dumbbell.m4a",
+   "cues": "v2/floor-fly-dumbbell.json",
+   "seconds": 20.53,
+   "review": null
+  },
   "floor-press-barbell": {
    "kind": "video",
    "dark": "v2/floor-press-barbell-dark.mp4",
@@ -2743,6 +2869,33 @@
    "audio": "v2/flutter-kick.m4a",
    "cues": "v2/flutter-kick.json",
    "seconds": 21.77,
+   "review": null
+  },
+  "frog-pump": {
+   "kind": "video",
+   "dark": "v2/frog-pump-dark.mp4",
+   "light": "v2/frog-pump-light.mp4",
+   "audio": "v2/frog-pump.m4a",
+   "cues": "v2/frog-pump.json",
+   "seconds": 19.23,
+   "review": null
+  },
+  "front-lever-tuck": {
+   "kind": "video",
+   "dark": "v2/front-lever-tuck-dark.mp4",
+   "light": "v2/front-lever-tuck-light.mp4",
+   "audio": "v2/front-lever-tuck.m4a",
+   "cues": "v2/front-lever-tuck.json",
+   "seconds": 22.23,
+   "review": null
+  },
+  "front-squat-dumbbell": {
+   "kind": "video",
+   "dark": "v2/front-squat-dumbbell-dark.mp4",
+   "light": "v2/front-squat-dumbbell-light.mp4",
+   "audio": "v2/front-squat-dumbbell.m4a",
+   "cues": "v2/front-squat-dumbbell.json",
+   "seconds": 19.3,
    "review": null
   },
   "get-up-to-elbow": {
