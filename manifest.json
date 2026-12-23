@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 645,
+ "count": 663,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -81,6 +81,15 @@
    "seconds": 19.87,
    "review": null
   },
+  "alternating-dumbbell-front-raise": {
+   "kind": "video",
+   "dark": "v2/alternating-dumbbell-front-raise-dark.mp4",
+   "light": "v2/alternating-dumbbell-front-raise-light.mp4",
+   "audio": "v2/alternating-dumbbell-front-raise.m4a",
+   "cues": "v2/alternating-dumbbell-front-raise.json",
+   "seconds": 19.97,
+   "review": null
+  },
   "alternating-kettlebell-snatch": {
    "kind": "video",
    "dark": "v2/alternating-kettlebell-snatch-dark.mp4",
@@ -90,6 +99,15 @@
    "seconds": 21.1,
    "review": null
   },
+  "anderson-squat": {
+   "kind": "video",
+   "dark": "v2/anderson-squat-dark.mp4",
+   "light": "v2/anderson-squat-light.mp4",
+   "audio": "v2/anderson-squat.m4a",
+   "cues": "v2/anderson-squat.json",
+   "seconds": 19.4,
+   "review": null
+  },
   "arch-hold-superman": {
    "kind": "video",
    "dark": "v2/arch-hold-superman-dark.mp4",
@@ -97,6 +115,33 @@
    "audio": "v2/arch-hold-superman.m4a",
    "cues": "v2/arch-hold-superman.json",
    "seconds": 21.77,
+   "review": null
+  },
+  "archer-pull-up": {
+   "kind": "video",
+   "dark": "v2/archer-pull-up-dark.mp4",
+   "light": "v2/archer-pull-up-light.mp4",
+   "audio": "v2/archer-pull-up.m4a",
+   "cues": "v2/archer-pull-up.json",
+   "seconds": 19.5,
+   "review": null
+  },
+  "archer-push-up": {
+   "kind": "video",
+   "dark": "v2/archer-push-up-dark.mp4",
+   "light": "v2/archer-push-up-light.mp4",
+   "audio": "v2/archer-push-up.m4a",
+   "cues": "v2/archer-push-up.json",
+   "seconds": 21.77,
+   "review": null
+  },
+  "archer-row-on-rings": {
+   "kind": "video",
+   "dark": "v2/archer-row-on-rings-dark.mp4",
+   "light": "v2/archer-row-on-rings-light.mp4",
+   "audio": "v2/archer-row-on-rings.m4a",
+   "cues": "v2/archer-row-on-rings.json",
+   "seconds": 22.6,
    "review": null
   },
   "arnold-press": {
@@ -171,6 +216,15 @@
    "seconds": 22.0,
    "review": null
   },
+  "back-lever-tuck": {
+   "kind": "video",
+   "dark": "v2/back-lever-tuck-dark.mp4",
+   "light": "v2/back-lever-tuck-light.mp4",
+   "audio": "v2/back-lever-tuck.m4a",
+   "cues": "v2/back-lever-tuck.json",
+   "seconds": 24.03,
+   "review": null
+  },
   "band-ankle-dorsiflexion": {
    "kind": "video",
    "dark": "v2/band-ankle-dorsiflexion-dark.mp4",
@@ -178,6 +232,15 @@
    "audio": "v2/band-ankle-dorsiflexion.m4a",
    "cues": "v2/band-ankle-dorsiflexion.json",
    "seconds": 18.43,
+   "review": null
+  },
+  "band-ankle-plantarflexion": {
+   "kind": "video",
+   "dark": "v2/band-ankle-plantarflexion-dark.mp4",
+   "light": "v2/band-ankle-plantarflexion-light.mp4",
+   "audio": "v2/band-ankle-plantarflexion.m4a",
+   "cues": "v2/band-ankle-plantarflexion.json",
+   "seconds": 19.6,
    "review": null
   },
   "band-assisted-ab-wheel-rollout": {
@@ -198,6 +261,24 @@
    "seconds": 19.33,
    "review": null
   },
+  "band-assisted-pull-up": {
+   "kind": "video",
+   "dark": "v2/band-assisted-pull-up-dark.mp4",
+   "light": "v2/band-assisted-pull-up-light.mp4",
+   "audio": "v2/band-assisted-pull-up.m4a",
+   "cues": "v2/band-assisted-pull-up.json",
+   "seconds": 19.4,
+   "review": null
+  },
+  "band-bicep-curl": {
+   "kind": "video",
+   "dark": "v2/band-bicep-curl-dark.mp4",
+   "light": "v2/band-bicep-curl-light.mp4",
+   "audio": "v2/band-bicep-curl.m4a",
+   "cues": "v2/band-bicep-curl.json",
+   "seconds": 19.23,
+   "review": null
+  },
   "band-chest-fly-standing": {
    "kind": "video",
    "dark": "v2/band-chest-fly-standing-dark.mp4",
@@ -205,6 +286,15 @@
    "audio": "v2/band-chest-fly-standing.m4a",
    "cues": "v2/band-chest-fly-standing.json",
    "seconds": 20.8,
+   "review": null
+  },
+  "band-chest-press": {
+   "kind": "video",
+   "dark": "v2/band-chest-press-dark.mp4",
+   "light": "v2/band-chest-press-light.mp4",
+   "audio": "v2/band-chest-press.m4a",
+   "cues": "v2/band-chest-press.json",
+   "seconds": 20.4,
    "review": null
   },
   "band-chest-press-single-arm": {
@@ -232,6 +322,24 @@
    "audio": "v2/band-concentration-curl.m4a",
    "cues": "v2/band-concentration-curl.json",
    "seconds": 19.93,
+   "review": null
+  },
+  "band-deadlift": {
+   "kind": "video",
+   "dark": "v2/band-deadlift-dark.mp4",
+   "light": "v2/band-deadlift-light.mp4",
+   "audio": "v2/band-deadlift.m4a",
+   "cues": "v2/band-deadlift.json",
+   "seconds": 20.03,
+   "review": null
+  },
+  "band-face-pull": {
+   "kind": "video",
+   "dark": "v2/band-face-pull-dark.mp4",
+   "light": "v2/band-face-pull-light.mp4",
+   "audio": "v2/band-face-pull.m4a",
+   "cues": "v2/band-face-pull.json",
+   "seconds": 18.43,
    "review": null
   },
   "band-fire-hydrant-kneeling": {
@@ -277,6 +385,15 @@
    "audio": "v2/band-goblet-squat.m4a",
    "cues": "v2/band-goblet-squat.json",
    "seconds": 19.83,
+   "review": null
+  },
+  "band-good-morning": {
+   "kind": "video",
+   "dark": "v2/band-good-morning-dark.mp4",
+   "light": "v2/band-good-morning-light.mp4",
+   "audio": "v2/band-good-morning.m4a",
+   "cues": "v2/band-good-morning.json",
+   "seconds": 18.8,
    "review": null
   },
   "band-hammer-curl": {
@@ -342,6 +459,15 @@
    "seconds": 18.17,
    "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
   },
+  "band-leg-extension": {
+   "kind": "video",
+   "dark": "v2/band-leg-extension-dark.mp4",
+   "light": "v2/band-leg-extension-light.mp4",
+   "audio": "v2/band-leg-extension.m4a",
+   "cues": "v2/band-leg-extension.json",
+   "seconds": 19.2,
+   "review": null
+  },
   "band-monster-walk": {
    "kind": "video",
    "dark": "v2/band-monster-walk-dark.mp4",
@@ -349,6 +475,15 @@
    "audio": "v2/band-monster-walk.m4a",
    "cues": "v2/band-monster-walk.json",
    "seconds": 21.53,
+   "review": null
+  },
+  "band-overhead-tricep-extension": {
+   "kind": "video",
+   "dark": "v2/band-overhead-tricep-extension-dark.mp4",
+   "light": "v2/band-overhead-tricep-extension-light.mp4",
+   "audio": "v2/band-overhead-tricep-extension.m4a",
+   "cues": "v2/band-overhead-tricep-extension.json",
+   "seconds": 20.0,
    "review": null
   },
   "band-pallof-press": {
@@ -376,6 +511,15 @@
    "audio": "v2/band-pull-apart-overhead.m4a",
    "cues": "v2/band-pull-apart-overhead.json",
    "seconds": 19.6,
+   "review": null
+  },
+  "band-pull-through": {
+   "kind": "video",
+   "dark": "v2/band-pull-through-dark.mp4",
+   "light": "v2/band-pull-through-light.mp4",
+   "audio": "v2/band-pull-through.m4a",
+   "cues": "v2/band-pull-through.json",
+   "seconds": 20.73,
    "review": null
   },
   "band-rear-delt-fly": {
@@ -432,6 +576,15 @@
    "seconds": 22.37,
    "review": null
   },
+  "band-row": {
+   "kind": "video",
+   "dark": "v2/band-row-dark.mp4",
+   "light": "v2/band-row-light.mp4",
+   "audio": "v2/band-row.m4a",
+   "cues": "v2/band-row.json",
+   "seconds": 19.53,
+   "review": null
+  },
   "band-row-single-arm": {
    "kind": "video",
    "dark": "v2/band-row-single-arm-dark.mp4",
@@ -440,6 +593,15 @@
    "cues": "v2/band-row-single-arm.json",
    "seconds": 19.87,
    "review": "'Stand side on' shown as the torso part-turned in a staggered stance."
+  },
+  "band-shoulder-press": {
+   "kind": "video",
+   "dark": "v2/band-shoulder-press-dark.mp4",
+   "light": "v2/band-shoulder-press-light.mp4",
+   "audio": "v2/band-shoulder-press.m4a",
+   "cues": "v2/band-shoulder-press.json",
+   "seconds": 19.17,
+   "review": null
   },
   "band-shoulder-press-seated": {
    "kind": "video",
