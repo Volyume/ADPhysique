@@ -75,8 +75,16 @@ export default function WelcomeScreen({ navigation, route }) {
             <FromLine at={CLOCK.action} fill={t.colors.primaryFill} line={t.colors.primaryFill} radius={redesignTokens.round.button}>
               <Button variant="emphatic" size="lg" title="Get started" onPress={getStarted} accessibilityLabel="Get started" />
             </FromLine>
-            {/* Design audit r8 V-160: one Sign in on screen; the sheet carries its own while it is open. */}
-            {sheet == null ? (
+            {/* Design audit r8 V-160: one Sign in on screen; the sheet carries its own while it is open. Seen on the
+                emulator, 23 Dec 2026: taking it out of the tree re-measured the stage, which resized the V, blanked the
+                screen for a moment as the sheet opened and restarted the turn when it closed. It keeps its place and
+                is hidden instead: not drawn, not touchable, not read out. */}
+            <View
+              style={sheet != null ? styles.designHidden : null}
+              pointerEvents={sheet != null ? 'none' : 'auto'}
+              accessibilityElementsHidden={sheet != null}
+              importantForAccessibility={sheet != null ? 'no-hide-descendants' : 'auto'}
+            >
               <Rise at={CLOCK.notes}>
                 <Button
                   variant="tertiary"
@@ -85,7 +93,7 @@ export default function WelcomeScreen({ navigation, route }) {
                   onPress={() => setSheet('signin')}
                 />
               </Rise>
-            ) : null}
+            </View>
           </View>
         </WelcomeOpening>
       </ScrollView>
@@ -102,6 +110,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   designPage: { flexGrow: 1, paddingTop: spacing.md, paddingBottom: spacing.md },
   designWords: { gap: spacing.lg, paddingBottom: spacing.lg },
+  designHidden: { opacity: 0 },
   designCentred: { textAlign: 'center' },
   designActions: { gap: spacing.sm },
 });

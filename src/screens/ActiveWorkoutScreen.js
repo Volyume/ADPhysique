@@ -2666,7 +2666,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
   // a muted Keep training, the destructive action in the dialog's own red
   // action role). The hand-rolled modal it replaces drew "Discard workout"
   // at the 13 dp label role, which the founder could barely read (2026-10-09,
-  // D220 addendum 26). Shared by the X and the stale-session sheet.
+  // D220 addendum 26). Shared by the Leave workout sheet and the stale-session sheet.
   function confirmDiscard(source) {
     appAlert('Discard workout?', 'This workout will be deleted. Your plan will not move on.', [
       { text: 'Keep training', style: 'cancel' },
@@ -2674,22 +2674,34 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     ]);
   }
 
-  // Hardware back → cancel flow. Through a ref so the listener, installed
-  // once, runs the LATEST handleCancelWorkout: the first render's closure
-  // saw the seed as the entry and discarded typed work with no confirm
+  // Hardware back never offers to throw the workout away (lead ruling
+  // 2026-12-23). It closes what is open first (the logger's sheets answer
+  // their own Back; a well or an edit of a logged set is closed here), then
+  // minimises exactly as the logger's own minimise control does: the workout
+  // keeps running in the bar above the tabs, with or without sets logged.
+  // Discard stays where the person asks for it (the Leave workout sheet).
+  // Through a ref so the listener, installed once, runs the LATEST handler
   // (2026-10-09 audit C7).
-  const handleCancelWorkoutRef = useRef(null);
-  handleCancelWorkoutRef.current = handleCancelWorkout;
+  const handleHardwareBack = () => {
+    if (finishingRef.current) return; // a finish is saving and will leave by itself
+    if (inputOpen || editingSet) {
+      handleInputOk();
+      // Leaving an edit saves it, the same as when the keyboard goes away.
+      if (editingSet) setEditLeftTick((n) => n + 1);
+      return;
+    }
+    handleMinimise();
+  };
+  const hardwareBackRef = useRef(null);
+  hardwareBackRef.current = handleHardwareBack;
   // Registered only while the logger is FOCUSED (audit blocker 1): the
   // logger stays mounted under a pushed screen (How you train from "I can't
   // do this") and under the other tabs, and a listener that always answered
-  // true ran the cancel flow from any of them: with nothing logged the
-  // session was discarded from under that screen; with sets logged the
-  // discard dialog appeared there and the back press never navigated.
+  // true swallowed the back press from any of them.
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        handleCancelWorkoutRef.current?.();
+        hardwareBackRef.current?.();
         return true;
       });
       return () => sub.remove();

@@ -787,30 +787,30 @@ export default function WorkoutSummaryScreen({ navigation, route }) {
   // completed their first ~3 sessions. Suppressed thereafter via
   // the @volyume_feedback_prompt_history_v1 store. Never fires in
   // read-only mode (viewing old history).
+  // Lead ruling 2026-12-23: it never covers the summary. The window is noted
+  // while the summary is up and the sheet opens once the person has left it.
+  const feedbackSheetRef = useRef(feedbackSheet);
+  feedbackSheetRef.current = feedbackSheet;
+  const feedbackPromptKeyRef = useRef(null);
   useEffect(() => {
-    if (readOnly || !feedbackSheet) return;
+    if (readOnly) return;
     const totalDone = completedWorkoutCount ?? 0;
     // Trigger windows: after session 1 (the "is this for you?" beat)
     // and after session 10 (the "still working?" beat). Both gated
     // by the 14-day suppression in feedback.js.
-    let triggerKey = null;
-    if (totalDone === 1) triggerKey = 'first_workout_summary';
-    else if (totalDone === 10) triggerKey = 'tenth_workout_summary';
+    if (totalDone === 1) feedbackPromptKeyRef.current = 'first_workout_summary';
+    else if (totalDone === 10) feedbackPromptKeyRef.current = 'tenth_workout_summary';
+  }, [readOnly, completedWorkoutCount]);
+  useEffect(() => () => {
+    const triggerKey = feedbackPromptKeyRef.current;
     if (!triggerKey) return;
-    // Show the sheet a beat after the screen settles so the user
-    // has registered the summary before we ask. 1.4s feels natural
-    //, long enough to read the headline, short enough to not feel
-    // detached from the completion moment.
-    const t = setTimeout(async () => {
+    // A beat for the next screen to settle. Never over a running workout (Repeat leaves straight into one).
+    setTimeout(async () => {
+      if (useAppStore.getState().activeWorkout) return;
       const ok = await shouldPrompt(triggerKey).catch(() => false);
-      if (!ok) return;
-      feedbackSheet.open({
-        trigger: 'contextual',
-        triggerKey,
-      });
-    }, 1400);
-    return () => clearTimeout(t);
-  }, [readOnly, completedWorkoutCount, feedbackSheet]);
+      if (ok) feedbackSheetRef.current?.open({ trigger: 'contextual', triggerKey });
+    }, 600);
+  }, []);
 
   // 4-week comparison against prior sessions of the SAME routine, and the
   // last of them (compareWithPriorSessions). Skipped for one-off sessions

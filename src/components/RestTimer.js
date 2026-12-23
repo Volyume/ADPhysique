@@ -15,7 +15,7 @@ import useAppStore from '../store/useAppStore';
 import { restCountdown, restDone, selection as hapticSelection } from '../lib/haptics';
 import { playRestBeep, preloadRestBeeps } from '../lib/restSound';
 import { clampRestDelta } from '../lib/restTimerMath';
-import { formatSeconds } from '../lib/workoutHelpers';
+import { formatSeconds, slotAllSets } from '../lib/workoutHelpers';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
 
 // The rest cues' vibration has its own switch (Workout Settings), independent
@@ -322,12 +322,6 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
     if (restTimerActive) preloadRestBeeps();
   }, [restTimerActive]);
 
-  // E6A exact alarms, the one-time calm ask (memo: "a calm one-time grant
-  // prompt"). Android 12+ batches alarms, so the end-of-rest alert can land
-  // late; granting exact-alarm access makes it second-accurate with no other
-  // change (expo-notifications upgrades automatically). Asked once ever, in
-  // context, and only when the rest alert itself is on; either answer is
-  // final here, the Settings row remains for later.
   // P9 TalkBack: one spoken edge when the rest begins (the per-second live
   // region is gone; see the timer-row comment below).
   useEffect(() => {
@@ -335,8 +329,19 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
     try { AccessibilityInfo.announceForAccessibility('Rest timer started'); } catch (_) {}
   }, [restTimerActive]);
 
+  // E6A exact alarms, the one-time calm ask (memo: "a calm one-time grant
+  // prompt"). Android 12+ batches alarms, so the end-of-rest alert can land
+  // late; granting exact-alarm access makes it second-accurate with no other
+  // change (expo-notifications upgrades automatically). Never between sets
+  // (lead ruling 2026-12-23): asked when the logger opens with nothing logged
+  // and no rest running, so it is out of the way before the first set. Asked
+  // once ever, and only when the rest alert itself is on; either answer is
+  // final here, the Settings row remains for later. Rests run without it.
+  const prefsLoaded = useAppStore(s => s.workoutPrefsLoaded);
   useEffect(() => {
-    if (!restTimerActive || Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android' || !prefsLoaded) return;
+    const st = useAppStore.getState();
+    if (st.restTimerActive || (st.workoutExercises || []).some((e) => slotAllSets(e).length > 0)) return;
     if (!useAppStore.getState().restEndAlertEnabled) return;
     (async () => {
       try {
@@ -351,9 +356,9 @@ export default function RestTimer({ controlsHidden = false, footer = null, onRes
             { text: 'Allow exact alarms', onPress: () => { requestExactAlarmAccess().catch(() => {}); } },
           ],
         );
-      } catch (_) { /* never interrupt a rest over a prompt failure */ }
+      } catch (_) { /* never interrupt a workout over a prompt failure */ }
     })();
-  }, [restTimerActive]);
+  }, [prefsLoaded]);
 
   // Countdown alerts. 3-2-1 escalates both haptic and audio pitch so the
   // user can feel/hear which tick they're on without looking at the screen.

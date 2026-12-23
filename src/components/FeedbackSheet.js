@@ -148,6 +148,8 @@ const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
   const [done, setDone] = useState(false);
 
   const autoDismissRef = useRef(null);
+  // The sheet never closes itself while the notes box has focus (lead ruling 2026-12-23).
+  const notesFocusedRef = useRef(false);
 
   function clearAutoDismiss() {
     if (autoDismissRef.current) {
@@ -159,7 +161,7 @@ const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
   function scheduleAutoDismiss() {
     clearAutoDismiss();
     autoDismissRef.current = setTimeout(() => {
-      if (!sentiment && !message) closeSheet();
+      if (!notesFocusedRef.current && !sentiment && !message) closeSheet();
     }, 12_000);
   }
 
@@ -187,6 +189,7 @@ const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
       setMessage('');
       setDone(false);
       setSubmitting(false);
+      notesFocusedRef.current = false;
       // Record that we showed the prompt so the suppression window
       // starts even if the user dismisses without submitting.
       if (cfg.triggerKey) markPromptShown(cfg.triggerKey).catch(() => {});
@@ -286,6 +289,8 @@ const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
                 maxLength={500}
                 value={message}
                 onChangeText={(txt) => { setMessage(txt); scheduleAutoDismiss(); }}
+                onFocus={() => { notesFocusedRef.current = true; clearAutoDismiss(); }}
+                onBlur={() => { notesFocusedRef.current = false; scheduleAutoDismiss(); }}
                 accessibilityLabel="Optional details"
                 surface="surface2"
                 containerStyle={styles.inputContainer}

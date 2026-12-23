@@ -13097,5 +13097,30 @@ Follows the second half of D257 (the founder: "Consider any points of contention
 - **Files:** `src/screens/WelcomeScreen.js`, `src/components/welcome/WelcomeOpening.js`, `TurningMark.js`, `PillarSquares.js`, `src/lib/welcomeOpening.js`, `assets/volyume-v-turn.webp` (216 frames, 7.2 s a turn, clear background). No new dependency: the turn is played by expo-image, already in the app.
 - **One change made after seeing it on Android (lead, under step 4 of the order):** a square's word shrinks a little when it does not fit (`adjustsFontSizeToFit`, never below 85%). On a 360-wide screen at the largest text "Coaching" lost its last letter. Nothing changes at ordinary sizes (the words keep the same bounds, seen on the emulator).
 - **Seen on the Android emulator (Pixel 7, Android 15, local debug build, signed out):** the V still and square on while it is uncovered, turning about 1.2 s after the light; the loop with no jump, flash or pause; a clean edge on the dark and the light palette; Get started opens the sheet on "Create your account" and Sign in on "Welcome back", with the V stopped behind the sheet and moving again after; Reduce Motion shows the finished screen at once with nothing moving.
-- **Not seen:** iPhone, a real phone of either kind, a release build. On the emulator the turn is drawn at about 30 frames a second and one turn took longer than 7.2 s while the screen was being recorded; whether a real phone holds 7.2 s is for the device checklist.
+- **Not seen:** iPhone, a real phone of either kind, a release build. On the emulator the whole app draws at 36 to 39 frames a second while the V turns (the app's rate on that machine, not the V's own) and one turn took longer than 7.2 s while the screen was being recorded; whether a real phone holds 7.2 s is for the device checklist.
 - **Founder, the same day, on the small-screen check the order listed:** "Are you back wasting time on tiny tiny dispay screens that dont really exist in teh real world?" No further work on very small screens or the largest text.
+
+## D260 (2026-12-23, FOUNDER rulings, given in chat during the emulator pass)
+
+**Authority.** The founder, 23 Dec 2026, watching the emulator.
+
+- **The keyboard goes down after 5 seconds with nothing typed, everywhere.** "The keyboard should automatically retract after 5 seconds of inactivity"; "I have seen it stay up on my apple device, and on other areas such as exercise swapping or adding"; "all other places in the app like that". This restores the order of 2026-10-15 for the logger and withdraws the 20 Dec 2026 usability hold (A2 / U-010) that kept the keyboard up while a typed number was not logged. The number stays in the box; the clock saves and sends nothing. One clock, `src/lib/keyboardIdle.js`, run by the house `TextInput` and by `TextField` inside sheets. **Lead's exception:** a box of several lines (a message, a note) is left alone, told to the founder in chat and not objected to.
+- **The start-workout sheet asks once.** "It seems duplicated and a waste of questions." The three answers are the question. Soreness, sleep and energy stay reachable from a card under the answers, drawn as the answers are ("Make sure the look / feel fits with the actual design"). The founder agreed to keeping the detail rather than removing it. Nothing the coaching reads has changed.
+- **The lead decides.** "You make the decisions based on best practise and bringing the best app for the end user." Product calls of this kind are made by the lead and recorded here (D261), not brought back as questions.
+- **Scope.** No work for the largest text size or for very small screens (360 by 640). Spacing is judged from screenshots by the lead, after the founder found a label sitting against a panel in Body metrics history.
+
+## D261 (2026-12-23, lead rulings under D260; evidence in `docs/ux-review.md` section 3.9)
+
+- **Android Back on a bar tab's first screen goes to Today, and on Today leaves the app.** Narrows D232: Community, which the bar does not draw, still returns to the tab it was opened from. The tab history is trimmed (`trimTabHistory`); the navigator's prop is unchanged.
+- **Today says "Done today" after a workout is finished today**, with the next workout as a secondary action.
+- **One word: "workout".** Text a person reads in screens and components says workout, not session. Unchanged on purpose: the coaching engine's messages, the locked notification wording, the privacy text.
+- **The finish confirm has one way back**, and it goes to the first exercise not done (the founder's way back of 2026-10-17, in one button).
+- **A locked row does not look tappable.** Recaps and Year of lifts draw no chevron and take no press until they open something; the line under each says what it waits for. Replaces the F-240 toast.
+- **Body weight is written one way** (`formatBodyWeight`); the short spelling is gone.
+- **An untouched weekly check-in does not warn on leaving**, restored draft included.
+- **Progress and Body metrics say the same thing about the weight trend:** what waits for seven weigh-ins is the direction, not the line.
+- **Progress photos says "Photos saved"** when photos exist and no full set has been compared.
+- **"Remind me to train" always asks Android**; a phone never asked reports "denied".
+- **Settings pages use KeyboardAvoid**, as the other typed-in screens do.
+- **Welcome (under D259 step 4):** the sign-in link is hidden in place while the sheet is open, never unmounted.
+- **Left for the founder, not changed:** the Goal lock page says "You picked a goal that involves an aggressive cut" whatever the goal (safety-system wording); with stone chosen the weight chart draws in kilos (no existing conversion for the chart).

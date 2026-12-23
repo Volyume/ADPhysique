@@ -166,7 +166,7 @@ export default function SessionIntentSheet({ visible, onClose, onConfirm }) {
       {INTENT_OPTIONS.map((opt, i) => (
         <PressableCard
           key={opt.key}
-          style={[styles.intentOption, live.intentOption, i === 0 && styles.intentOptionFirst]}
+          style={[styles.intentOption, live.intentOption, i === 0 && styles.intentOptionFirst, showDetail && styles.intentOptionCompact]}
           onPress={() => { haptics.selection(); onConfirm(opt.key, readiness); }}
           accessibilityLabel={`${opt.label}. ${opt.sub}. Starts the workout.`}
         >
@@ -308,6 +308,11 @@ const styles = StyleSheet.create({
   // Breathing room between the optional block and the primary answers.
   intentOptionFirst: {
     marginTop: spacing.md,
+  },
+  // With the optional rows open the three answers sit closer, so the whole sheet, down to the opt-out's last
+  // line, is on screen instead of cut off mid-sentence (lead ruling 2026-12-23).
+  intentOptionCompact: {
+    paddingVertical: spacing.sm,
   },
   intentSkip: {
     marginTop: spacing.xs,
