@@ -11,8 +11,8 @@ Everything the cloud session held that was not already in the repo is in this fo
   section 6 of `docs/ux-review.md`. The cloud container has no hardware acceleration, so its emulator was too slow
   and the founder stopped it. It runs from a Claude Code session on the PC with a local debug build
   (`npx expo run:android`), which is free and never uploaded but still needs the founder's go under the build rule.
-- The founder's goal (the `/goal` text quoted in the `docs/ux-review.md` header and in D255) does not carry between
-  sessions. It has to be set again in the PC session.
+- The founder's goal does not carry between sessions. Its full text is in `GOAL.md` in this folder, to be set
+  again with `/goal` in the PC session.
 - Small items found in the review and not fixed, each waiting for the emulator: Progress photos capture and route
   modals are not yet BottomSheet; one failure toast draws under `PhotoDetailsSheet`; Community Moderation shows
   "Moderators only" when the membership read fails; Manage records states its baseline as fact when the read of
