@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 347,
+ "count": 363,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -1566,6 +1566,15 @@
    "seconds": 18.27,
    "review": null
   },
+  "glute-ham-raise-machine": {
+   "kind": "video",
+   "dark": "v2/glute-ham-raise-machine-dark.mp4",
+   "light": "v2/glute-ham-raise-machine-light.mp4",
+   "audio": "v2/glute-ham-raise-machine.m4a",
+   "cues": "v2/glute-ham-raise-machine.json",
+   "seconds": 20.63,
+   "review": null
+  },
   "glute-kickback-machine": {
    "kind": "video",
    "dark": "v2/glute-kickback-machine-dark.mp4",
@@ -1629,6 +1638,15 @@
    "seconds": 20.27,
    "review": null
   },
+  "hammer-strength-chest-press": {
+   "kind": "video",
+   "dark": "v2/hammer-strength-chest-press-dark.mp4",
+   "light": "v2/hammer-strength-chest-press-light.mp4",
+   "audio": "v2/hammer-strength-chest-press.m4a",
+   "cues": "v2/hammer-strength-chest-press.json",
+   "seconds": 21.07,
+   "review": null
+  },
   "hanging-knee-raise": {
    "kind": "video",
    "dark": "v2/hanging-knee-raise-dark.mp4",
@@ -1645,6 +1663,60 @@
    "audio": "v2/hanging-leg-raise.m4a",
    "cues": "v2/hanging-leg-raise.json",
    "seconds": 20.77,
+   "review": null
+  },
+  "hanging-oblique-raise": {
+   "kind": "video",
+   "dark": "v2/hanging-oblique-raise-dark.mp4",
+   "light": "v2/hanging-oblique-raise-light.mp4",
+   "audio": "v2/hanging-oblique-raise.m4a",
+   "cues": "v2/hanging-oblique-raise.json",
+   "seconds": 19.8,
+   "review": null
+  },
+  "hatfield-squat": {
+   "kind": "video",
+   "dark": "v2/hatfield-squat-dark.mp4",
+   "light": "v2/hatfield-squat-light.mp4",
+   "audio": "v2/hatfield-squat.m4a",
+   "cues": "v2/hatfield-squat.json",
+   "seconds": 22.77,
+   "review": null
+  },
+  "heel-elevated-squat": {
+   "kind": "video",
+   "dark": "v2/heel-elevated-squat-dark.mp4",
+   "light": "v2/heel-elevated-squat-light.mp4",
+   "audio": "v2/heel-elevated-squat.m4a",
+   "cues": "v2/heel-elevated-squat.json",
+   "seconds": 19.2,
+   "review": null
+  },
+  "hex-bar-shrug": {
+   "kind": "video",
+   "dark": "v2/hex-bar-shrug-dark.mp4",
+   "light": "v2/hex-bar-shrug-light.mp4",
+   "audio": "v2/hex-bar-shrug.m4a",
+   "cues": "v2/hex-bar-shrug.json",
+   "seconds": 18.77,
+   "review": null
+  },
+  "high-cable-curl": {
+   "kind": "video",
+   "dark": "v2/high-cable-curl-dark.mp4",
+   "light": "v2/high-cable-curl-light.mp4",
+   "audio": "v2/high-cable-curl.m4a",
+   "cues": "v2/high-cable-curl.json",
+   "seconds": 21.73,
+   "review": null
+  },
+  "high-cable-fly": {
+   "kind": "video",
+   "dark": "v2/high-cable-fly-dark.mp4",
+   "light": "v2/high-cable-fly-light.mp4",
+   "audio": "v2/high-cable-fly.m4a",
+   "cues": "v2/high-cable-fly.json",
+   "seconds": 19.5,
    "review": null
   },
   "hip-adduction-machine": {
@@ -1665,6 +1737,33 @@
    "seconds": 19.87,
    "review": "Low step added under the standing foot so the working leg clears the floor."
   },
+  "horizontal-back-extension": {
+   "kind": "video",
+   "dark": "v2/horizontal-back-extension-dark.mp4",
+   "light": "v2/horizontal-back-extension-light.mp4",
+   "audio": "v2/horizontal-back-extension.m4a",
+   "cues": "v2/horizontal-back-extension.json",
+   "seconds": 22.27,
+   "review": null
+  },
+  "horizontal-leg-press": {
+   "kind": "video",
+   "dark": "v2/horizontal-leg-press-dark.mp4",
+   "light": "v2/horizontal-leg-press-light.mp4",
+   "audio": "v2/horizontal-leg-press.m4a",
+   "cues": "v2/horizontal-leg-press.json",
+   "seconds": 21.6,
+   "review": null
+  },
+  "hyperextension-back-extension": {
+   "kind": "video",
+   "dark": "v2/hyperextension-back-extension-dark.mp4",
+   "light": "v2/hyperextension-back-extension-light.mp4",
+   "audio": "v2/hyperextension-back-extension.m4a",
+   "cues": "v2/hyperextension-back-extension.json",
+   "seconds": 21.0,
+   "review": null
+  },
   "incline-barbell-bench-press": {
    "kind": "video",
    "dark": "v2/incline-barbell-bench-press-dark.mp4",
@@ -1672,6 +1771,33 @@
    "audio": "v2/incline-barbell-bench-press.m4a",
    "cues": "v2/incline-barbell-bench-press.json",
    "seconds": 19.03,
+   "review": null
+  },
+  "incline-board-sit-up": {
+   "kind": "video",
+   "dark": "v2/incline-board-sit-up-dark.mp4",
+   "light": "v2/incline-board-sit-up-light.mp4",
+   "audio": "v2/incline-board-sit-up.m4a",
+   "cues": "v2/incline-board-sit-up.json",
+   "seconds": 22.03,
+   "review": null
+  },
+  "incline-cable-chest-press": {
+   "kind": "video",
+   "dark": "v2/incline-cable-chest-press-dark.mp4",
+   "light": "v2/incline-cable-chest-press-light.mp4",
+   "audio": "v2/incline-cable-chest-press.m4a",
+   "cues": "v2/incline-cable-chest-press.json",
+   "seconds": 21.27,
+   "review": null
+  },
+  "incline-cable-fly": {
+   "kind": "video",
+   "dark": "v2/incline-cable-fly-dark.mp4",
+   "light": "v2/incline-cable-fly-light.mp4",
+   "audio": "v2/incline-cable-fly.m4a",
+   "cues": "v2/incline-cable-fly.json",
+   "seconds": 20.67,
    "review": null
   },
   "incline-dumbbell-curl": {
@@ -1701,6 +1827,15 @@
    "seconds": 19.77,
    "review": null
   },
+  "incline-hammer-curl": {
+   "kind": "video",
+   "dark": "v2/incline-hammer-curl-dark.mp4",
+   "light": "v2/incline-hammer-curl-light.mp4",
+   "audio": "v2/incline-hammer-curl.m4a",
+   "cues": "v2/incline-hammer-curl.json",
+   "seconds": 20.0,
+   "review": null
+  },
   "incline-machine-press": {
    "kind": "video",
    "dark": "v2/incline-machine-press-dark.mp4",
@@ -1708,6 +1843,15 @@
    "audio": "v2/incline-machine-press.m4a",
    "cues": "v2/incline-machine-press.json",
    "seconds": 22.47,
+   "review": null
+  },
+  "incline-shrug": {
+   "kind": "video",
+   "dark": "v2/incline-shrug-dark.mp4",
+   "light": "v2/incline-shrug-light.mp4",
+   "audio": "v2/incline-shrug.m4a",
+   "cues": "v2/incline-shrug.json",
+   "seconds": 19.93,
    "review": null
   },
   "inverted-row": {
