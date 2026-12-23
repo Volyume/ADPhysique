@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 219,
+ "count": 234,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -504,6 +504,15 @@
    "seconds": 20.67,
    "review": null
   },
+  "cable-woodchop": {
+   "kind": "video",
+   "dark": "v2/cable-woodchop-dark.mp4",
+   "light": "v2/cable-woodchop-light.mp4",
+   "audio": "v2/cable-woodchop.m4a",
+   "cues": "v2/cable-woodchop.json",
+   "seconds": 21.57,
+   "review": null
+  },
   "cable-wrist-curl": {
    "kind": "video",
    "dark": "v2/cable-wrist-curl-dark.mp4",
@@ -520,6 +529,15 @@
    "audio": "v2/calf-raise-on-steps.m4a",
    "cues": "v2/calf-raise-on-steps.json",
    "seconds": 21.07,
+   "review": null
+  },
+  "chest-press-machine-single-arm": {
+   "kind": "video",
+   "dark": "v2/chest-press-machine-single-arm-dark.mp4",
+   "light": "v2/chest-press-machine-single-arm-light.mp4",
+   "audio": "v2/chest-press-machine-single-arm.m4a",
+   "cues": "v2/chest-press-machine-single-arm.json",
+   "seconds": 22.03,
    "review": null
   },
   "chest-supported-row-barbell": {
@@ -603,6 +621,15 @@
    "seconds": 21.5,
    "review": null
   },
+  "cross-body-hammer-curl": {
+   "kind": "video",
+   "dark": "v2/cross-body-hammer-curl-dark.mp4",
+   "light": "v2/cross-body-hammer-curl-light.mp4",
+   "audio": "v2/cross-body-hammer-curl.m4a",
+   "cues": "v2/cross-body-hammer-curl.json",
+   "seconds": 19.2,
+   "review": null
+  },
   "crunch": {
    "kind": "video",
    "dark": "v2/crunch-dark.mp4",
@@ -628,6 +655,15 @@
    "audio": "v2/decline-crunch.m4a",
    "cues": "v2/decline-crunch.json",
    "seconds": 20.8,
+   "review": null
+  },
+  "decline-dumbbell-press": {
+   "kind": "video",
+   "dark": "v2/decline-dumbbell-press-dark.mp4",
+   "light": "v2/decline-dumbbell-press-light.mp4",
+   "audio": "v2/decline-dumbbell-press.m4a",
+   "cues": "v2/decline-dumbbell-press.json",
+   "seconds": 18.57,
    "review": null
   },
   "decline-push-up": {
@@ -709,6 +745,15 @@
    "audio": "v2/dumbbell-fly.m4a",
    "cues": "v2/dumbbell-fly.json",
    "seconds": 20.33,
+   "review": null
+  },
+  "dumbbell-front-raise": {
+   "kind": "video",
+   "dark": "v2/dumbbell-front-raise-dark.mp4",
+   "light": "v2/dumbbell-front-raise-light.mp4",
+   "audio": "v2/dumbbell-front-raise.m4a",
+   "cues": "v2/dumbbell-front-raise.json",
+   "seconds": 18.97,
    "review": null
   },
   "dumbbell-glute-bridge": {
@@ -863,6 +908,15 @@
    "cues": "v2/face-pull.json",
    "seconds": 20.1,
    "review": null
+  },
+  "face-pull-rope": {
+   "kind": "video",
+   "dark": "v2/face-pull-rope-dark.mp4",
+   "light": "v2/face-pull-rope-light.mp4",
+   "audio": "v2/face-pull-rope.m4a",
+   "cues": "v2/face-pull-rope.json",
+   "seconds": 20.0,
+   "review": "Filed under back, but Face Pull is filed under rear delts for the same movement. Confirm the muscle."
   },
   "facing-in-shoulder-press": {
    "kind": "video",
@@ -1224,6 +1278,15 @@
    "seconds": 22.73,
    "review": null
   },
+  "landmine-row": {
+   "kind": "video",
+   "dark": "v2/landmine-row-dark.mp4",
+   "light": "v2/landmine-row-light.mp4",
+   "audio": "v2/landmine-row.m4a",
+   "cues": "v2/landmine-row.json",
+   "seconds": 19.73,
+   "review": "Shown two-handed. Copy says 'your elbow' (one)."
+  },
   "lat-pulldown-close-grip": {
    "kind": "video",
    "dark": "v2/lat-pulldown-close-grip-dark.mp4",
@@ -1305,6 +1368,15 @@
    "seconds": 23.17,
    "review": null
   },
+  "leg-raise-flat-bench": {
+   "kind": "video",
+   "dark": "v2/leg-raise-flat-bench-dark.mp4",
+   "light": "v2/leg-raise-flat-bench-light.mp4",
+   "audio": "v2/leg-raise-flat-bench.m4a",
+   "cues": "v2/leg-raise-flat-bench.json",
+   "seconds": 22.27,
+   "review": null
+  },
   "lunge": {
    "kind": "video",
    "dark": "v2/lunge-dark.mp4",
@@ -1330,6 +1402,15 @@
    "audio": "v2/lying-leg-curl.m4a",
    "cues": "v2/lying-leg-curl.json",
    "seconds": 19.7,
+   "review": null
+  },
+  "lying-tricep-extension": {
+   "kind": "video",
+   "dark": "v2/lying-tricep-extension-dark.mp4",
+   "light": "v2/lying-tricep-extension-light.mp4",
+   "audio": "v2/lying-tricep-extension.m4a",
+   "cues": "v2/lying-tricep-extension.json",
+   "seconds": 20.63,
    "review": null
   },
   "machine-chest-press": {
@@ -1458,6 +1539,15 @@
    "seconds": 23.73,
    "review": null
   },
+  "pallof-press": {
+   "kind": "video",
+   "dark": "v2/pallof-press-dark.mp4",
+   "light": "v2/pallof-press-light.mp4",
+   "audio": "v2/pallof-press.m4a",
+   "cues": "v2/pallof-press.json",
+   "seconds": 20.67,
+   "review": null
+  },
   "pec-deck-machine-fly": {
    "kind": "video",
    "dark": "v2/pec-deck-machine-fly-dark.mp4",
@@ -1466,6 +1556,24 @@
    "cues": "v2/pec-deck-machine-fly.json",
    "seconds": 21.03,
    "review": null
+  },
+  "pendlay-row": {
+   "kind": "video",
+   "dark": "v2/pendlay-row-dark.mp4",
+   "light": "v2/pendlay-row-light.mp4",
+   "audio": "v2/pendlay-row.m4a",
+   "cues": "v2/pendlay-row.json",
+   "seconds": 20.07,
+   "review": null
+  },
+  "pendulum-squat": {
+   "kind": "video",
+   "dark": "v2/pendulum-squat-dark.mp4",
+   "light": "v2/pendulum-squat-light.mp4",
+   "audio": "v2/pendulum-squat.m4a",
+   "cues": "v2/pendulum-squat.json",
+   "seconds": 20.17,
+   "review": "Generic machine. Confirm the style."
   },
   "pike-push-up": {
    "kind": "video",
@@ -1701,6 +1809,15 @@
    "seconds": 21.0,
    "review": null
   },
+  "seated-machine-row-wide": {
+   "kind": "video",
+   "dark": "v2/seated-machine-row-wide-dark.mp4",
+   "light": "v2/seated-machine-row-wide-light.mp4",
+   "audio": "v2/seated-machine-row-wide.m4a",
+   "cues": "v2/seated-machine-row-wide.json",
+   "seconds": 23.07,
+   "review": null
+  },
   "seated-tibialis-raise": {
    "kind": "video",
    "dark": "v2/seated-tibialis-raise-dark.mp4",
@@ -1718,6 +1835,15 @@
    "cues": "v2/side-plank.json",
    "seconds": 20.5,
    "review": "Shown as a hip lift and hold. Front abs lit, as there is no obliques highlight."
+  },
+  "single-arm-cable-extension": {
+   "kind": "video",
+   "dark": "v2/single-arm-cable-extension-dark.mp4",
+   "light": "v2/single-arm-cable-extension-light.mp4",
+   "audio": "v2/single-arm-cable-extension.m4a",
+   "cues": "v2/single-arm-cable-extension.json",
+   "seconds": 22.93,
+   "review": null
   },
   "single-arm-cable-row": {
    "kind": "video",
@@ -1745,6 +1871,15 @@
    "cues": "v2/single-leg-glute-bridge.json",
    "seconds": 21.9,
    "review": null
+  },
+  "single-leg-hip-thrust": {
+   "kind": "video",
+   "dark": "v2/single-leg-hip-thrust-dark.mp4",
+   "light": "v2/single-leg-hip-thrust-light.mp4",
+   "audio": "v2/single-leg-hip-thrust.m4a",
+   "cues": "v2/single-leg-hip-thrust.json",
+   "seconds": 22.77,
+   "review": "Copy describes the floor version, the same as Single-Leg Glute Bridge. If shoulders on a bench is meant, copy and loop both need changing."
   },
   "single-leg-romanian-deadlift-db": {
    "kind": "video",
