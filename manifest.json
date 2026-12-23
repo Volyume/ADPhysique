@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 527,
+ "count": 536,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -2628,6 +2628,33 @@
    "seconds": 22.5,
    "review": null
   },
+  "iso-lateral-row-machine-single-arm": {
+   "kind": "video",
+   "dark": "v2/iso-lateral-row-machine-single-arm-dark.mp4",
+   "light": "v2/iso-lateral-row-machine-single-arm-light.mp4",
+   "audio": "v2/iso-lateral-row-machine-single-arm.m4a",
+   "cues": "v2/iso-lateral-row-machine-single-arm.json",
+   "seconds": 21.9,
+   "review": null
+  },
+  "iso-lateral-shoulder-press-single-arm": {
+   "kind": "video",
+   "dark": "v2/iso-lateral-shoulder-press-single-arm-dark.mp4",
+   "light": "v2/iso-lateral-shoulder-press-single-arm-light.mp4",
+   "audio": "v2/iso-lateral-shoulder-press-single-arm.m4a",
+   "cues": "v2/iso-lateral-shoulder-press-single-arm.json",
+   "seconds": 19.93,
+   "review": null
+  },
+  "isometric-pull-up-hold-flexed-arm-hang": {
+   "kind": "video",
+   "dark": "v2/isometric-pull-up-hold-flexed-arm-hang-dark.mp4",
+   "light": "v2/isometric-pull-up-hold-flexed-arm-hang-light.mp4",
+   "audio": "v2/isometric-pull-up-hold-flexed-arm-hang.m4a",
+   "cues": "v2/isometric-pull-up-hold-flexed-arm-hang.json",
+   "seconds": 20.63,
+   "review": null
+  },
   "jm-press": {
    "kind": "video",
    "dark": "v2/jm-press-dark.mp4",
@@ -2707,6 +2734,15 @@
    "audio": "v2/kettlebell-floor-press-alternating.m4a",
    "cues": "v2/kettlebell-floor-press-alternating.json",
    "seconds": 20.0,
+   "review": null
+  },
+  "kettlebell-floor-press-single-arm": {
+   "kind": "video",
+   "dark": "v2/kettlebell-floor-press-single-arm-dark.mp4",
+   "light": "v2/kettlebell-floor-press-single-arm-light.mp4",
+   "audio": "v2/kettlebell-floor-press-single-arm.m4a",
+   "cues": "v2/kettlebell-floor-press-single-arm.json",
+   "seconds": 23.43,
    "review": null
   },
   "kettlebell-forward-lunge-rack-position": {
@@ -2797,6 +2833,15 @@
    "audio": "v2/kettlebell-overhead-lunge.m4a",
    "cues": "v2/kettlebell-overhead-lunge.json",
    "seconds": 21.83,
+   "review": null
+  },
+  "kettlebell-pistol-squat": {
+   "kind": "video",
+   "dark": "v2/kettlebell-pistol-squat-dark.mp4",
+   "light": "v2/kettlebell-pistol-squat-light.mp4",
+   "audio": "v2/kettlebell-pistol-squat.m4a",
+   "cues": "v2/kettlebell-pistol-squat.json",
+   "seconds": 22.07,
    "review": null
   },
   "kettlebell-press-single-arm": {
@@ -2995,6 +3040,42 @@
    "audio": "v2/kneeling-cable-crunch.m4a",
    "cues": "v2/kneeling-cable-crunch.json",
    "seconds": 18.63,
+   "review": null
+  },
+  "landmine-anti-rotation-press-half-kneeling": {
+   "kind": "video",
+   "dark": "v2/landmine-anti-rotation-press-half-kneeling-dark.mp4",
+   "light": "v2/landmine-anti-rotation-press-half-kneeling-light.mp4",
+   "audio": "v2/landmine-anti-rotation-press-half-kneeling.m4a",
+   "cues": "v2/landmine-anti-rotation-press-half-kneeling.json",
+   "seconds": 22.13,
+   "review": null
+  },
+  "landmine-floor-press": {
+   "kind": "video",
+   "dark": "v2/landmine-floor-press-dark.mp4",
+   "light": "v2/landmine-floor-press-light.mp4",
+   "audio": "v2/landmine-floor-press.m4a",
+   "cues": "v2/landmine-floor-press.json",
+   "seconds": 23.97,
+   "review": null
+  },
+  "landmine-hack-squat": {
+   "kind": "video",
+   "dark": "v2/landmine-hack-squat-dark.mp4",
+   "light": "v2/landmine-hack-squat-light.mp4",
+   "audio": "v2/landmine-hack-squat.m4a",
+   "cues": "v2/landmine-hack-squat.json",
+   "seconds": 25.03,
+   "review": null
+  },
+  "landmine-meadows-row": {
+   "kind": "video",
+   "dark": "v2/landmine-meadows-row-dark.mp4",
+   "light": "v2/landmine-meadows-row-light.mp4",
+   "audio": "v2/landmine-meadows-row.m4a",
+   "cues": "v2/landmine-meadows-row.json",
+   "seconds": 21.2,
    "review": null
   },
   "landmine-press": {
