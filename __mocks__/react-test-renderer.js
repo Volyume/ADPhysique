@@ -10,7 +10,15 @@
 // flushes the way it used to. act and the renderer instance API pass straight
 // through to the real module. Suites that already wrap create() in act() keep
 // working: a nested act() just flushes and returns.
+//
+// 2026-12-23: every tree made here is also put on a list, and taken off it when
+// the test unmounts it. jest.afterEnv.js unmounts whatever is still on the list
+// when the test file ends, so a screen a test left up cannot re-render, log or
+// import after Jest has torn the file down (the fault that kept GitHub's test
+// job red from 2026-10-01 with every test passing).
 const actual = jest.requireActual('react-test-renderer');
+
+if (!global.__volyumeOpenTestTrees) global.__volyumeOpenTestTrees = new Set();
 
 module.exports = {
   ...actual,
@@ -19,6 +27,14 @@ module.exports = {
     actual.act(() => {
       tree = actual.create(element, options);
     });
+    const entry = { tree, act: actual.act };
+    global.__volyumeOpenTestTrees.add(entry);
+    // A file that draws hundreds of trees and unmounts each holds none of them.
+    const unmount = tree.unmount;
+    tree.unmount = (...rest) => {
+      global.__volyumeOpenTestTrees.delete(entry);
+      return unmount.apply(tree, rest);
+    };
     return tree;
   },
 };

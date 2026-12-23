@@ -16,7 +16,8 @@
  *   1. real timers back, so the steps below are not waiting on a fake clock;
  *   2. every tree made with react-test-renderer's `create` and not yet
  *      unmounted is unmounted inside act(), so effects clean up and nothing
- *      re-renders later;
+ *      re-renders later. The list is kept by the project's stand-in for the
+ *      renderer, __mocks__/react-test-renderer.js, which every test file gets;
  *   3. queued work is allowed to finish: a few turns of the timer queue.
  *      One turn runs every promise continuation that is ready (the microtask
  *      queue empties completely between timers) and every zero-delay timer
@@ -31,23 +32,6 @@
  */
 const OPEN = '__volyumeOpenTestTrees';
 if (!global[OPEN]) global[OPEN] = new Set();
-
-jest.mock('react-test-renderer', () => {
-  const actual = jest.requireActual('react-test-renderer');
-  const create = (...args) => {
-    const tree = actual.create(...args);
-    const entry = { tree, act: actual.act };
-    global.__volyumeOpenTestTrees.add(entry);
-    // A test that unmounts its own tree takes it off the list, so a file that draws hundreds of trees holds none of them.
-    const unmount = tree.unmount;
-    tree.unmount = (...rest) => {
-      global.__volyumeOpenTestTrees.delete(entry);
-      return unmount.apply(tree, rest);
-    };
-    return tree;
-  };
-  return { ...actual, create };
-});
 
 const TURNS = 5;
 
