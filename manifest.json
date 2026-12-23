@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 457,
+ "count": 472,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -1206,6 +1206,24 @@
    "seconds": 19.87,
    "review": null
   },
+  "cable-reverse-woodchop-kneeling": {
+   "kind": "video",
+   "dark": "v2/cable-reverse-woodchop-kneeling-dark.mp4",
+   "light": "v2/cable-reverse-woodchop-kneeling-light.mp4",
+   "audio": "v2/cable-reverse-woodchop-kneeling.m4a",
+   "cues": "v2/cable-reverse-woodchop-kneeling.json",
+   "seconds": 21.23,
+   "review": null
+  },
+  "cable-reverse-wrist-curl": {
+   "kind": "video",
+   "dark": "v2/cable-reverse-wrist-curl-dark.mp4",
+   "light": "v2/cable-reverse-wrist-curl-light.mp4",
+   "audio": "v2/cable-reverse-wrist-curl.m4a",
+   "cues": "v2/cable-reverse-wrist-curl.json",
+   "seconds": 20.23,
+   "review": null
+  },
   "cable-rope-hammer-curl": {
    "kind": "video",
    "dark": "v2/cable-rope-hammer-curl-dark.mp4",
@@ -1213,6 +1231,15 @@
    "audio": "v2/cable-rope-hammer-curl.m4a",
    "cues": "v2/cable-rope-hammer-curl.json",
    "seconds": 20.0,
+   "review": null
+  },
+  "cable-shoulder-press-standing": {
+   "kind": "video",
+   "dark": "v2/cable-shoulder-press-standing-dark.mp4",
+   "light": "v2/cable-shoulder-press-standing-light.mp4",
+   "audio": "v2/cable-shoulder-press-standing.m4a",
+   "cues": "v2/cable-shoulder-press-standing.json",
+   "seconds": 19.77,
    "review": null
   },
   "cable-shrug": {
@@ -1240,6 +1267,15 @@
    "audio": "v2/cable-woodchop.m4a",
    "cues": "v2/cable-woodchop.json",
    "seconds": 21.57,
+   "review": null
+  },
+  "cable-woodchop-half-kneeling": {
+   "kind": "video",
+   "dark": "v2/cable-woodchop-half-kneeling-dark.mp4",
+   "light": "v2/cable-woodchop-half-kneeling-light.mp4",
+   "audio": "v2/cable-woodchop-half-kneeling.m4a",
+   "cues": "v2/cable-woodchop-half-kneeling.json",
+   "seconds": 21.07,
    "review": null
   },
   "cable-woodchop-high-to-low": {
@@ -1294,6 +1330,42 @@
    "audio": "v2/calf-raise-on-steps.m4a",
    "cues": "v2/calf-raise-on-steps.json",
    "seconds": 21.07,
+   "review": null
+  },
+  "cambered-bar-bench-press": {
+   "kind": "video",
+   "dark": "v2/cambered-bar-bench-press-dark.mp4",
+   "light": "v2/cambered-bar-bench-press-light.mp4",
+   "audio": "v2/cambered-bar-bench-press.m4a",
+   "cues": "v2/cambered-bar-bench-press.json",
+   "seconds": 19.13,
+   "review": null
+  },
+  "chain-loaded-bench-press": {
+   "kind": "video",
+   "dark": "v2/chain-loaded-bench-press-dark.mp4",
+   "light": "v2/chain-loaded-bench-press-light.mp4",
+   "audio": "v2/chain-loaded-bench-press.m4a",
+   "cues": "v2/chain-loaded-bench-press.json",
+   "seconds": 22.2,
+   "review": null
+  },
+  "chain-loaded-deadlift": {
+   "kind": "video",
+   "dark": "v2/chain-loaded-deadlift-dark.mp4",
+   "light": "v2/chain-loaded-deadlift-light.mp4",
+   "audio": "v2/chain-loaded-deadlift.m4a",
+   "cues": "v2/chain-loaded-deadlift.json",
+   "seconds": 22.73,
+   "review": null
+  },
+  "chain-loaded-squat": {
+   "kind": "video",
+   "dark": "v2/chain-loaded-squat-dark.mp4",
+   "light": "v2/chain-loaded-squat-light.mp4",
+   "audio": "v2/chain-loaded-squat.m4a",
+   "cues": "v2/chain-loaded-squat.json",
+   "seconds": 21.77,
    "review": null
   },
   "chest-press-machine-single-arm": {
@@ -3942,6 +4014,15 @@
    "seconds": 21.47,
    "review": null
   },
+  "straight-bar-dip-chest-lean": {
+   "kind": "video",
+   "dark": "v2/straight-bar-dip-chest-lean-dark.mp4",
+   "light": "v2/straight-bar-dip-chest-lean-light.mp4",
+   "audio": "v2/straight-bar-dip-chest-lean.m4a",
+   "cues": "v2/straight-bar-dip-chest-lean.json",
+   "seconds": 19.7,
+   "review": null
+  },
   "sumo-deadlift": {
    "kind": "video",
    "dark": "v2/sumo-deadlift-dark.mp4",
@@ -3949,6 +4030,15 @@
    "audio": "v2/sumo-deadlift.m4a",
    "cues": "v2/sumo-deadlift.json",
    "seconds": 19.8,
+   "review": null
+  },
+  "sumo-squat-glute-focus": {
+   "kind": "video",
+   "dark": "v2/sumo-squat-glute-focus-dark.mp4",
+   "light": "v2/sumo-squat-glute-focus-light.mp4",
+   "audio": "v2/sumo-squat-glute-focus.m4a",
+   "cues": "v2/sumo-squat-glute-focus.json",
+   "seconds": 19.3,
    "review": null
   },
   "t-bar-row": {
@@ -3987,6 +4077,24 @@
    "seconds": 20.13,
    "review": null
   },
+  "toe-to-bar": {
+   "kind": "video",
+   "dark": "v2/toe-to-bar-dark.mp4",
+   "light": "v2/toe-to-bar-light.mp4",
+   "audio": "v2/toe-to-bar.m4a",
+   "cues": "v2/toe-to-bar.json",
+   "seconds": 21.63,
+   "review": null
+  },
+  "trap-bar-shrug": {
+   "kind": "video",
+   "dark": "v2/trap-bar-shrug-dark.mp4",
+   "light": "v2/trap-bar-shrug-light.mp4",
+   "audio": "v2/trap-bar-shrug.m4a",
+   "cues": "v2/trap-bar-shrug.json",
+   "seconds": 18.77,
+   "review": null
+  },
   "tricep-dip-parallel-bars": {
    "kind": "video",
    "dark": "v2/tricep-dip-parallel-bars-dark.mp4",
@@ -4021,6 +4129,33 @@
    "audio": "v2/tricep-pushdown-rope.m4a",
    "cues": "v2/tricep-pushdown-rope.json",
    "seconds": 20.67,
+   "review": null
+  },
+  "trx-assisted-squat": {
+   "kind": "video",
+   "dark": "v2/trx-assisted-squat-dark.mp4",
+   "light": "v2/trx-assisted-squat-light.mp4",
+   "audio": "v2/trx-assisted-squat.m4a",
+   "cues": "v2/trx-assisted-squat.json",
+   "seconds": 20.23,
+   "review": null
+  },
+  "trx-chest-press": {
+   "kind": "video",
+   "dark": "v2/trx-chest-press-dark.mp4",
+   "light": "v2/trx-chest-press-light.mp4",
+   "audio": "v2/trx-chest-press.m4a",
+   "cues": "v2/trx-chest-press.json",
+   "seconds": 19.6,
+   "review": null
+  },
+  "trx-face-pull": {
+   "kind": "video",
+   "dark": "v2/trx-face-pull-dark.mp4",
+   "light": "v2/trx-face-pull-light.mp4",
+   "audio": "v2/trx-face-pull.m4a",
+   "cues": "v2/trx-face-pull.json",
+   "seconds": 20.7,
    "review": null
   },
   "trx-hamstring-curl": {
