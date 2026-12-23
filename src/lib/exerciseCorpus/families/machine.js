@@ -1048,7 +1048,7 @@ export default [
     subregion: "upper_mid_row",
     loadCharacter: "grind",
     setup: "Sit or kneel with your chest against the pad, gripping the handles above you.",
-    execution: "Pull the handles towards your torso, driving your elbows up and back, then extend slowly.",
+    execution: "Pull the handles down towards your upper chest, driving your elbows down and back, then extend slowly.",
     watch: "Leaning back to start the pull turns it into a low row, so keep your chest on the pad.",
   },
   {
@@ -1378,7 +1378,7 @@ export default [
     subregion: "knee_flexion",
     aliases: ["Seated Hamstring Curl"],
     loadCharacter: "grind",
-    setup: "Sit with the pad resting on top of your shins near your ankles, back flat against the seat.",
+    setup: "Sit with the pad behind your lower legs, just above your heels, back flat against the seat.",
     execution: "Curl your legs back and down against the resistance, then return slowly.",
     watch: "Lifting your thighs off the seat as you curl shortens the range, so keep the pad pressed down.",
   },

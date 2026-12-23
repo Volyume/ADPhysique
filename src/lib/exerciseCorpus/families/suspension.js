@@ -193,7 +193,7 @@ export default [
     loadCharacter: "grind",
     overrides: {"difficulty":3,"demands":{"position":"mixed","floorAccess":false,"overheadPosition":true,"gripDemand":"bar","bilateralUpper":true,"unilateralLoadable":false,"balanceDemand":"high","axialLoad":false,"weightBearingHands":false}},
     setup: "Hang from two rings or a bar with straight arms.",
-    execution: "Tuck your knees and roll your hips up and over so your feet pass below your hands, ending upside down, then reverse back to the start.",
+    execution: "Tuck your knees and roll your hips up and back between your arms until your feet point to the floor behind you, then reverse back to the start.",
     watch: "Rolling through faster than you can reverse leaves you stuck at the bottom, so go slowly.",
   },
   {

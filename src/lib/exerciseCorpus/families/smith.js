@@ -227,7 +227,7 @@ export default [
     loadCharacter: "grind",
     overrides: {"difficulty":3,"demands":{"position":"standing","floorAccess":false,"overheadPosition":false,"gripDemand":"bar","unilateralLoadable":false,"bilateralUpper":true,"bilateralLower":false,"axialLoad":false,"impact":false,"balanceDemand":"supported","weightBearingHands":false}},
     setup: "Stand holding the fixed bar in front of your thighs.",
-    execution: "Pull it straight up towards your chin, leading with your elbows, then lower with control.",
+    execution: "Pull it straight up, leading with your elbows, until they are level with your shoulders, then lower with control.",
     watch: "Pulling your elbows above shoulder height adds nothing to the delts, so stop level with them.",
   },
   // ── END INTEGRATION STAGE 2 ──
