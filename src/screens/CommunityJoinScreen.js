@@ -81,7 +81,10 @@ import {
   ensureBodyProfilePushed,
 } from '../lib/community';
 import { COMMUNITY_DISCIPLINE_CHIP_LABELS } from '../lib/community/validation';
-import { JOIN_DEFAULT_SESSIONS_AUDIENCE, tpShareKey } from '../lib/community/trainingProfile';
+import {
+  JOIN_DEFAULT_SESSIONS_AUDIENCE, tpShareKey, automaticPostingSentence,
+} from '../lib/community/trainingProfile';
+import { readFirstPostConfirmed, automaticPostingOn, confirmAutomaticPosting } from '../lib/community/firstPost';
 import { memberGroups } from '../lib/community/groups';
 import { bandRows, NOT_ENOUGH_LINE, NOTHING_SHARED_LINE } from './CommunityTrainingProfileScreen';
 import { RESTRICTION_REFUSALS } from '../lib/community/restriction';
@@ -149,12 +152,12 @@ export function joinAgeState({ me, meLoading, meError, settle, expired }) {
   return 'unknown';
 }
 
-/** The sessions audience this device really holds for this person, or null
- * when none was ever stored (or the store cannot be read). */
-async function readStoredAudience(uid) {
+/** The sharing settings this device really holds for this person, or null
+ * when none were ever stored (or the store cannot be read). */
+async function readStoredShare(uid) {
   try {
     const raw = await AsyncStorage.getItem(tpShareKey(uid));
-    return raw ? (JSON.parse(raw)?.sessions_audience ?? null) : null;
+    return raw ? JSON.parse(raw) : null;
   } catch (_e) {
     return null;
   }
@@ -229,6 +232,9 @@ export default function CommunityJoinScreen({ navigation, route }) {
   // on themselves. An adult keeps the founder's default, on (D194).
   const [shareChosen, setShareChosen] = useState(false);
   const [tpLoading, setTpLoading] = useState(true);
+  // Sharing already stored on by this device, never turned on by the person
+  // themselves: the switch shows off, which is what actually happens (D254).
+  const [heldOff, setHeldOff] = useState(false);
   const uid = currentUserId();
 
   // D228 addendum Q3-A: the age is awaited, never assumed. `ageSettle` is
@@ -318,17 +324,19 @@ export default function CommunityJoinScreen({ navigation, route }) {
     let alive = true;
     (async () => {
       try {
-        const [bands, settings, storedAudience] = await Promise.all([
+        const [bands, settings, stored, confirmed] = await Promise.all([
           loadTrainingProfile(uid),
           readShareSettings(uid),
-          readStoredAudience(uid),
+          readStoredShare(uid),
+          readFirstPostConfirmed(uid),
         ]);
         if (!alive) return;
         setTpBands(bands);
+        setHeldOff(!!stored?.share_sessions && !automaticPostingOn(stored.share_sessions, confirmed));
         // `readShareSettings` fills a missing audience with the existing
         // member's default (everyone). A new member who has chosen nothing
         // keeps the join default (followers).
-        setTpShare(storedAudience
+        setTpShare(stored?.sessions_audience
           ? settings
           : { ...settings, sessions_audience: JOIN_DEFAULT_SESSIONS_AUDIENCE });
       } catch (_e) {
@@ -413,10 +421,10 @@ export default function CommunityJoinScreen({ navigation, route }) {
     await writeShareSettings(uid, settings);
   }
 
-  // What the step shows and what "Create profile" sends (D212 above).
+  // What the step shows and what "Create profile" sends (D212 and D254 above).
   const effectiveShare = useMemo(
-    () => (isMinor && !shareChosen ? { ...tpShare, share_sessions: false } : tpShare),
-    [isMinor, shareChosen, tpShare],
+    () => ((isMinor || heldOff) && !shareChosen ? { ...tpShare, share_sessions: false } : tpShare),
+    [isMinor, heldOff, shareChosen, tpShare],
   );
 
   const tpPreview = previewLine(shareablePayload(tpBands ?? {}, effectiveShare));
@@ -506,6 +514,9 @@ export default function CommunityJoinScreen({ navigation, route }) {
         share_sessions: !!effectiveShare.share_sessions,
         sessions_audience: isMinor ? 'followers' : effectiveShare.sessions_audience,
       });
+      // Creating with the switch showing on is the person's own act (D254).
+      // Only after the create has succeeded.
+      const unconfirmed = !!effectiveShare.share_sessions && !(await confirmAutomaticPosting(uid));
       // Best effort: the training profile bands (and, if switched on here,
       // the consistency counters) are sent through the same publish paths
       // the Training profile screen uses, forced/computed so the choices
@@ -539,6 +550,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
       // its own (fresh-eyes review N4).
       clearOnboardingChoice(uid).catch(() => { /* best effort */ });
       toast.show('Your profile is live');
+      if (unconfirmed) toast.show('Could not change that just now.', { variant: 'error' });
       if (next?.screen) navigation.replace(next.screen, next.params ?? {});
       else navigation.goBack();
     } catch (e) {
@@ -855,12 +867,16 @@ export default function CommunityJoinScreen({ navigation, route }) {
             .filter((row) => !(isMinor && (row.key === 'age_band' || row.key === 'consistency')))
             .map((row) => {
               const isShareSessions = row.key === 'share_sessions';
+              // On: say what creating the profile will do, and to whom (D254).
+              const posts = isShareSessions && !!effectiveShare.share_sessions;
               return (
                 <Fragment key={row.key}>
                   <SwitchRow
                     title={row.label}
-                    subtitle={row.short || row.value || row.empty || NOT_ENOUGH_LINE}
-                    info={row.short ? row.empty : undefined}
+                    subtitle={posts
+                      ? automaticPostingSentence(isMinor ? 'followers' : effectiveShare.sessions_audience)
+                      : (row.short || row.value || row.empty || NOT_ENOUGH_LINE)}
+                    info={!posts && row.short ? row.empty : undefined}
                     value={!!effectiveShare[row.key]}
                     onValueChange={(next) => toggleBand(row.key, next)}
                     disabled={tpLoading}

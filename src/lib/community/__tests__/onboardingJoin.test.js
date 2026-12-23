@@ -153,6 +153,13 @@ describe('performCommunityJoin: the success order', () => {
     });
   });
 
+  // D254: the wizard's step says finished workouts are not posted on their
+  // own, so its Join button is not a confirmation of automatic posting.
+  test('the wizard join records no automatic-posting confirmation', async () => {
+    await performCommunityJoin('u1', { handle: 'rowan_lifts', displayName: 'Rowan', gymId: null });
+    expect([...mockStore.keys()].filter((k) => k.includes('first_post_confirmed'))).toEqual([]);
+  });
+
   test('no gym chosen never calls setGyms', async () => {
     await performCommunityJoin('u1', { handle: 'rowan_lifts', displayName: 'Rowan', gymId: null });
     expect(setGyms).not.toHaveBeenCalled();

@@ -45,10 +45,11 @@ import {
   TP_DAYS, TP_TIME_BANDS, TP_SESSIONS_BANDS, TP_EXPERIENCE_BANDS, TP_AGE_BANDS,
   TP_DEFAULT_SHARE, dayListLabel, timeBandsLabel, previewLine, shareablePayload,
   loadTrainingProfile, readShareSettings, syncTrainingProfile,
-  SESSIONS_AUDIENCE_VALUES, SESSIONS_AUDIENCE_LABELS, sessionsSharingSentence,
+  SESSIONS_AUDIENCE_VALUES, SESSIONS_AUDIENCE_LABELS,
   setPartner, listMyGroups,
 } from '../lib/community';
-import { readFirstPostConfirmed } from '../lib/community/firstPost';
+import { readFirstPostConfirmed, automaticPostingOn, confirmAutomaticPosting } from '../lib/community/firstPost';
+import { NO_AUTO_POST_SENTENCE, automaticPostingSentence } from '../lib/community/trainingProfile';
 import { memberGroups } from '../lib/community/groups';
 import { saveBandToggle } from '../lib/community/bandShare';
 import { saveShareSessions, SHARE_OFF_TITLE, SHARE_OFF_BODY } from '../lib/community/shareSessions';
@@ -143,6 +144,9 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
   // is never blocked on a network error, only disabled once the person
   // is positively known to have no groups.
   const [hasGroups, setHasGroups] = useState(true);
+  // The switch shows what actually happens: stored on AND turned on by the
+  // person on this phone (D254).
+  const sharingOn = automaticPostingOn(share.share_sessions, autoPosts);
 
   const load = useCallback(async () => {
     if (!uid) return;
@@ -224,12 +228,25 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
    * helper rather than reusing `toggleBand`. Same optimistic-then-revert
    * shape.
    */
-  async function saveSharing(nextSettings, { removeShared = false } = {}) {
+  async function saveSharing(nextSettings, { removeShared = false, turningOn = false } = {}) {
     const prevSettings = share;
     setShare(isMinor ? { ...nextSettings, sessions_audience: 'followers' } : nextSettings);
+    if (turningOn) setAutoPosts(true);
     // The one setter shared with the Privacy screen's mirrored row (L17).
     const out = await saveShareSessions(uid, prevSettings, nextSettings, { removeShared, isMinor });
     setShare(out.settings);
+    if (turningOn) {
+      // Their own tap is the confirmation (D254). A refused save records
+      // nothing; a flag that cannot be written leaves the switch off.
+      const confirmed = out.status === 'rules_outdated'
+        ? await readFirstPostConfirmed(uid)
+        : await confirmAutomaticPosting(uid);
+      setAutoPosts(confirmed);
+      if (!confirmed && out.status !== 'rules_outdated') {
+        toast.show('Could not change that just now.', { variant: 'error' });
+        return;
+      }
+    }
     if (out.status === 'rules_outdated') {
       navigation.navigate('CommunityRules', { mustAccept: true });
       return;
@@ -259,7 +276,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
       );
       return;
     }
-    saveSharing({ ...share, share_sessions: true });
+    saveSharing({ ...share, share_sessions: true }, { turningOn: true });
   }
 
   function setSessionsAudience(value) {
@@ -361,9 +378,9 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
                       <SwitchRow
                         title={row.label}
                         subtitle={isShareSessions
-                          ? sessionsSharingSentence(!!share.share_sessions, share.sessions_audience, { automatic: autoPosts })
+                          ? (sharingOn ? automaticPostingSentence(share.sessions_audience) : NO_AUTO_POST_SENTENCE)
                           : (row.value || row.empty || NOT_ENOUGH_LINE)}
-                        value={!!share[row.key]}
+                        value={isShareSessions ? sharingOn : !!share[row.key]}
                         onValueChange={(next) => (isShareSessions ? toggleShareSessions(next) : toggleBand(row.key, next))}
                         accessibilityLabel={`Share ${row.label.toLowerCase()}`}
                       />
@@ -373,7 +390,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
                           the row itself never renders for one -- a single
                           calm line instead, matching the age-band row's own
                           minor treatment elsewhere on this screen. */}
-                      {isShareSessions && share.share_sessions ? (
+                      {isShareSessions && sharingOn ? (
                         isMinor ? (
                           <BandBody style={styles.noteBody}>
                             <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>

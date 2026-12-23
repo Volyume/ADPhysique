@@ -13,9 +13,13 @@
  *  3. A `rules_outdated` refusal sends the person to CommunityRules
  *     instead of a generic error, and the switch still reverts.
  *  4. "Followers" and "Connections" rows navigate to their screens.
+ *  5. "Share what I did" shows stored on AND turned on by the person on this
+ *     phone (D254); turning it on records that, a failed record leaves it off.
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, act } from 'react-test-renderer';
+import { firstPostConfirmedKey, readFirstPostConfirmed } from '../../lib/community/firstPost';
 
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
@@ -42,9 +46,19 @@ jest.mock('../../lib/community', () => ({
   CONNECT_FROM_VALUES: { anyone: 'Anyone', followers: 'People who follow me', nobody: 'Nobody' },
   setShowGym: jest.fn(),
   setShowPlace: jest.fn(),
+  SESSIONS_AUDIENCE_VALUES: ['followers', 'groups', 'everyone'],
+  SESSIONS_AUDIENCE_LABELS: { followers: 'Followers', groups: 'My groups', everyone: 'Everyone' },
+  listMyGroups: jest.fn(() => Promise.resolve([])),
+  readShareSettings: jest.fn(() => Promise.resolve(null)),
+  writeShareSettings: jest.fn(() => Promise.resolve()),
+  publishSharingSettings: jest.fn(() => Promise.resolve({ sent: true, reason: null })),
+  setSharingPublishPending: jest.fn(() => Promise.resolve()),
+  readShowTrainingNow: jest.fn(() => Promise.resolve(false)),
 }));
 
-import { setShowGym, setShowPlace } from '../../lib/community';
+import {
+  setShowGym, setShowPlace, readShareSettings, writeShareSettings,
+} from '../../lib/community';
 import useCommunityMe from '../../hooks/useCommunityMe';
 import CommunityPrivacyScreen from '../CommunityPrivacyScreen';
 
@@ -64,12 +78,18 @@ function mockMe(overrides = {}) {
   });
 }
 
+const mounted = [];
+afterEach(async () => {
+  await act(async () => { mounted.splice(0).forEach((tree) => tree.unmount()); });
+});
+
 async function mount() {
   const navigation = { navigate: jest.fn(), goBack: jest.fn() };
   let tree;
   await act(async () => {
     tree = create(<CommunityPrivacyScreen navigation={navigation} />);
   });
+  mounted.push(tree);
   await act(async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); });
   return { tree, navigation };
 }
@@ -191,5 +211,45 @@ describe('F-054 Community privacy headings and wording', () => {
     for (const label of ['Show my gym', 'Show my place', 'Leave Community']) {
       expect(byLabel(tree, label)).toBeTruthy();
     }
+  });
+});
+
+describe('"Share what I did" shows what actually happens (D254)', () => {
+  const sharing = (tree) => tree.root.findAll(
+    (n) => n.props?.title === 'Share what I did' && typeof n.props?.onValueChange === 'function',
+  )[0];
+  const turnOn = async (tree) => {
+    await act(async () => { sharing(tree).props.onValueChange(true); });
+    await act(async () => { for (let i = 0; i < 12; i += 1) await Promise.resolve(); });
+  };
+  beforeEach(async () => {
+    await AsyncStorage.removeItem(firstPostConfirmedKey('u1'));
+    mockMe({ user_id: 'u1' });
+    readShareSettings.mockResolvedValue({ share_sessions: true, sessions_audience: 'followers' });
+  });
+
+  test('stored on but never turned on here shows off and says nothing posts on its own', async () => {
+    const { tree } = await mount();
+    expect(sharing(tree).props.value).toBe(false);
+    expect(sharing(tree).props.subtitle).toMatch(/not posted on their own/);
+  });
+
+  test('turning it on saves, records the confirmation and names the audience', async () => {
+    const { tree } = await mount();
+    await turnOn(tree);
+    expect(writeShareSettings).toHaveBeenCalledWith('u1', expect.objectContaining({ share_sessions: true }));
+    expect(await readFirstPostConfirmed('u1')).toBe(true);
+    expect(sharing(tree).props.value).toBe(true);
+    expect(sharing(tree).props.subtitle)
+      .toBe('Finished workouts are posted when you finish them, to people who follow you.');
+  });
+
+  test('a confirmation that cannot be written leaves it off, with the calm toast', async () => {
+    const { tree } = await mount();
+    AsyncStorage.setItem.mockRejectedValueOnce(new Error('disk'));
+    await turnOn(tree);
+    expect(sharing(tree).props.value).toBe(false);
+    expect(await readFirstPostConfirmed('u1')).toBe(false);
+    expect(mockToastShow).toHaveBeenCalledWith('Could not change that just now.', { variant: 'error' });
   });
 });

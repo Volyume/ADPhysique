@@ -510,6 +510,24 @@ describe('the fresh finish', () => {
     community.hasSeenSessionShareOffer.mockResolvedValue(false);
   }
 
+  // D254: the flag the sharing switch writes lets the summary publish, and
+  // the calm / open ED flag gate still decides first.
+  test.each([[true, 1], [false, 0]])('the switch\'s confirmation, gate open %s: publishes %s time(s)', async (allowed, times) => {
+    setUpFresh();
+    const firstPost = require('../../lib/community/firstPost');
+    firstPost.readFirstPostConfirmed.mockImplementation(
+      jest.requireActual('../../lib/community/firstPost').readFirstPostConfirmed,
+    );
+    AsyncStorage.getItem.mockImplementation(async (k) => (k.startsWith('@volyume_community_first_post_confirmed_') ? '1' : null));
+    community.readCachedMe.mockResolvedValue({ profile: { handle: 'rowan' } });
+    community.readShareSettings.mockResolvedValue({ share_sessions: true, consistency: false });
+    community.sessionShareGateState.mockResolvedValue({ allowed });
+    community.flushPendingAmbientItems.mockResolvedValue({});
+    community.publishAmbientItems.mockResolvedValue({ created: 1, queued: 0, skipped: null });
+    await renderScreen(fresh());
+    expect(community.publishAmbientItems).toHaveBeenCalledTimes(times);
+  });
+
   test('F-213: the first things are the total weight lifted and the record, then the milestone', async () => {
     setUpFresh();
     const { tree } = await renderScreen(fresh());

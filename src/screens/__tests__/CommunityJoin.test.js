@@ -14,6 +14,9 @@
  *
  *   3. A new adult's sessions audience is Followers when nothing is stored
  *      on the device; an audience the person did store is kept (D254).
+ *   4. Creating with "Share what I did" showing on records the person's own
+ *      confirmation, only after the create succeeds. Sharing stored on but
+ *      never confirmed shows off (D254).
  *
  * The client library is mocked: this is about what the screen sends and
  * shows, not about the RPC.
@@ -23,6 +26,7 @@ import { useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, act } from 'react-test-renderer';
 import { tpShareKey } from '../../lib/community/trainingProfile';
+import { firstPostConfirmedKey, readFirstPostConfirmed } from '../../lib/community/firstPost';
 
 // GymDetailSheet's BottomSheet reads insets unconditionally on mount (not
 // only once visible), so this needs a stub even though this suite never
@@ -138,6 +142,7 @@ jest.mock('../../lib/community', () => ({
   readOnboardingChoice: jest.fn(),
   readPendingJoin: jest.fn(),
   clearPendingJoin: jest.fn(),
+  clearOnboardingChoice: jest.fn(() => Promise.resolve()),
 }));
 
 import {
@@ -195,7 +200,8 @@ async function type(tree, label, value) {
   await flush();
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await AsyncStorage.removeItem(firstPostConfirmedKey('u1'));
   jest.useFakeTimers();
   jest.clearAllMocks();
   checkHandle.mockResolvedValue(true);
@@ -323,6 +329,65 @@ describe('creating the profile', () => {
       expect.objectContaining({ variant: 'error' }),
     );
     expect(navigation.goBack).not.toHaveBeenCalled();
+  });
+});
+
+describe('creating with the switch on is the confirmation (D254)', () => {
+  const sharing = (tree) => tree.root.findAll(
+    (n) => n.props?.accessibilityLabel === 'Share share what i did' && typeof n.props?.onValueChange === 'function',
+  )[0];
+  const createProfile = async (tree) => {
+    await type(tree, 'Username', 'rowan_lifts');
+    await type(tree, 'Display name', 'Rowan M');
+    await act(async () => { button(tree, 'Create my Community profile').props.onPress(); });
+    await flush();
+  };
+
+  test('the switch says what creating will do, and a create records it', async () => {
+    const { tree } = await mount();
+    expect(flattenText(tree.toJSON()))
+      .toContain('Finished workouts are posted when you finish them, to people who follow you.');
+    expect(await readFirstPostConfirmed('u1')).toBe(false);
+    await createProfile(tree);
+    expect(await readFirstPostConfirmed('u1')).toBe(true);
+  });
+
+  test('a failed create records nothing', async () => {
+    upsertProfile.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'offline' }));
+    const { tree } = await mount();
+    await createProfile(tree);
+    expect(upsertProfile).toHaveBeenCalled();
+    expect(await readFirstPostConfirmed('u1')).toBe(false);
+  });
+
+  test('switched off before Create records nothing', async () => {
+    const { tree } = await mount();
+    await act(async () => { sharing(tree).props.onValueChange(false); });
+    await flush();
+    await createProfile(tree);
+    expect(await readFirstPostConfirmed('u1')).toBe(false);
+  });
+
+  test('stored on but never confirmed shows off, and creates with off', async () => {
+    const key = tpShareKey('u1');
+    await AsyncStorage.setItem(key, JSON.stringify({ share_sessions: true }));
+    try {
+      const { tree } = await mount();
+      expect(sharing(tree).props.value).toBe(false);
+      await createProfile(tree);
+      expect(upsertProfile).toHaveBeenCalledWith(expect.objectContaining({ share_sessions: false }));
+      expect(await readFirstPostConfirmed('u1')).toBe(false);
+    } finally {
+      await AsyncStorage.removeItem(key);
+    }
+  });
+
+  test('a confirmation that cannot be written is said calmly and nothing is confirmed', async () => {
+    const { tree } = await mount();
+    AsyncStorage.setItem.mockRejectedValueOnce(new Error('disk'));
+    await createProfile(tree);
+    expect(await readFirstPostConfirmed('u1')).toBe(false);
+    expect(mockToastShow).toHaveBeenCalledWith('Could not change that just now.', { variant: 'error' });
   });
 });
 

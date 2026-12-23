@@ -115,10 +115,11 @@ describe('L5: one truthful audience sentence', () => {
   });
   test('the three surfaces say it, and "Off by default." is gone from the row', () => {
     const tp = read('screens/CommunityTrainingProfileScreen.js');
-    expect(tp).toContain('sessionsSharingSentence(!!share.share_sessions, share.sessions_audience, { automatic: autoPosts })');
+    expect(tp).toContain('(sharingOn ? automaticPostingSentence(share.sessions_audience) : NO_AUTO_POST_SENTENCE)');
     expect(tp).not.toContain('Off by default.');
     const receipt = read('components/community/PrivacyReceipt.js');
-    expect(receipt).toContain('automatic ones only after you confirm your first post');
+    // D254: the confirmation is the switch itself; there has been no first-post question since 2026-10-17.
+    expect(receipt).toContain('automatic ones only while "Share what I did" is on');
     expect(receipt).not.toContain('Sessions you choose to share');
     const summary = read('screens/WorkoutSummaryScreen.js');
     expect(summary).toContain('sessionsSharingSentence(true, ambientOutcome?.sessionAudience');

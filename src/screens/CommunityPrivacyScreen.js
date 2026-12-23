@@ -49,11 +49,12 @@ import { spacing } from '../styles/theme';
 import {
   relationships, unblockUser, unmuteUser, upsertProfile, leaveCommunity,
   hasProfile, setConnectFrom, CONNECT_FROM_VALUES, setShowGym, setShowPlace,
-  readShareSettings, sessionsSharingSentence, listMyGroups,
+  readShareSettings, listMyGroups,
   SESSIONS_AUDIENCE_VALUES, SESSIONS_AUDIENCE_LABELS,
   readShowTrainingNow, saveShowTrainingNow, presenceFailureLine,
 } from '../lib/community';
-import { readFirstPostConfirmed } from '../lib/community/firstPost';
+import { readFirstPostConfirmed, automaticPostingOn, confirmAutomaticPosting } from '../lib/community/firstPost';
+import { NO_AUTO_POST_SENTENCE, automaticPostingSentence } from '../lib/community/trainingProfile';
 import { memberGroups } from '../lib/community/groups';
 import { saveBandToggle } from '../lib/community/bandShare';
 import { saveShareSessions, SHARE_OFF_TITLE, SHARE_OFF_BODY } from '../lib/community/shareSessions';
@@ -113,9 +114,10 @@ export default function CommunityPrivacyScreen({ navigation }) {
   // A safety list states "nobody" only once a read has said so.
   const [listsState, setListsState] = useState('waiting');
   const [hasGroups, setHasGroups] = useState(true);
-  // Has this phone ever been told to post sessions on its own? (D228; no
-  // pop-up since 2026-10-17, so most people have not, and the copy says so.)
+  // Has the person turned automatic posting on, on this phone? (D228, D254.)
+  // The switch shows stored on AND this.
   const [autoPosts, setAutoPosts] = useState(false);
+  const sharingOn = automaticPostingOn(share?.share_sessions, autoPosts);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -196,13 +198,27 @@ export default function CommunityPrivacyScreen({ navigation }) {
     }
   }
 
-  async function saveShareSessionsChange(next, { removeShared = false } = {}) {
+  async function saveShareSessionsChange(next, { removeShared = false, turningOn = false } = {}) {
     if (!share) return;
     const prev = share;
+    const prevAutoPosts = autoPosts;
     setShare(next);
+    if (turningOn) setAutoPosts(true);
     try {
       const out = await saveShareSessions(uid, prev, next, { removeShared, isMinor });
       setShare(out.settings);
+      if (turningOn) {
+        // Their own tap is the confirmation (D254). A refused save records
+        // nothing; a flag that cannot be written leaves the switch off.
+        const confirmed = out.status === 'rules_outdated'
+          ? await readFirstPostConfirmed(uid)
+          : await confirmAutomaticPosting(uid);
+        setAutoPosts(confirmed);
+        if (!confirmed && out.status !== 'rules_outdated') {
+          toast.show('Could not change that just now.', { variant: 'error' });
+          return;
+        }
+      }
       if (out.status === 'rules_outdated') {
         goCommunity(navigation, 'CommunityRules', { mustAccept: true });
       } else if (out.status === 'queued') {
@@ -212,6 +228,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
       }
     } catch (_e) {
       setShare(prev);
+      setAutoPosts(prevAutoPosts);
       toast.show('Could not change that just now.', { variant: 'error' });
     }
   }
@@ -229,7 +246,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
       ]);
       return;
     }
-    saveShareSessionsChange({ ...share, share_sessions: true });
+    saveShareSessionsChange({ ...share, share_sessions: true }, { turningOn: true });
   }
 
   const load = useCallback(async () => {
@@ -450,12 +467,12 @@ export default function CommunityPrivacyScreen({ navigation }) {
                 <SwitchRow
                   icon="share-social-outline"
                   title="Share what I did"
-                  subtitle={sessionsSharingSentence(!!share.share_sessions, share.sessions_audience, { automatic: autoPosts })}
-                  value={!!share.share_sessions}
+                  subtitle={sharingOn ? automaticPostingSentence(share.sessions_audience) : NO_AUTO_POST_SENTENCE}
+                  value={sharingOn}
                   onValueChange={toggleShareSessions}
                 />
               ) : null}
-              {share && share.share_sessions ? (
+              {share && sharingOn ? (
                 isMinor ? (
                   <BandBody>
                     <Text style={[t.type.bodySm, { color: t.colors.textMuted }]}>Shared with people who follow you.</Text>

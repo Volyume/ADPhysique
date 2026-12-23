@@ -200,6 +200,14 @@ export function defaultFeedScope({ joined, followingCount, gymId }) {
 /** What is true on a phone where automatic posting was never confirmed. */
 export const NO_AUTO_POST_SENTENCE = 'Finished workouts are not posted on their own. You post them yourself and choose who sees each one.';
 
+/** The "Share what I did" switch is effectively on (D254): finished workouts
+ * post on their own, to this audience. */
+export function automaticPostingSentence(audience) {
+  if (audience === 'groups') return 'Finished workouts are posted when you finish them, to your groups.';
+  if (audience === 'everyone') return 'Finished workouts are posted when you finish them, to everyone on Community.';
+  return 'Finished workouts are posted when you finish them, to people who follow you.';
+}
+
 /**
  * L5 (D221 spec 2.6): one truthful sentence naming the real audience of
  * "Share what I did", used by the sharing row, the Privacy row and the

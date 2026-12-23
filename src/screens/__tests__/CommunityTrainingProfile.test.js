@@ -17,12 +17,17 @@
  *   3. "Open to training together" calls `setPartner` with exactly what
  *      is on screen, and switching it off is nothing anywhere claiming
  *      the person was ever looking (SD-25).
+ *   4. "Share what I did" shows what actually happens (D254): stored on AND
+ *      turned on by the person on this phone. Turning it on records that;
+ *      a failed record leaves it off.
  *
  * The client library is mocked: this is about what the screen sends,
  * not about the RPC.
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, act } from 'react-test-renderer';
+import { firstPostConfirmedKey, readFirstPostConfirmed } from '../../lib/community/firstPost';
 
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
@@ -125,18 +130,26 @@ function switchFor(tree, label) {
   )[0];
 }
 
+const mounted = [];
+afterEach(async () => {
+  await act(async () => { mounted.splice(0).forEach((tree) => tree.unmount()); });
+});
+
 async function mount() {
   const navigation = { navigate: jest.fn() };
   let tree;
   await act(async () => {
     tree = create(<CommunityTrainingProfileScreen navigation={navigation} route={{ params: {} }} />);
   });
+  mounted.push(tree);
   await flush();
   return { tree, navigation };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  // The person has turned sharing on before, so a stored "on" shows as on.
+  await AsyncStorage.setItem(firstPostConfirmedKey('u1'), '1');
   mockAppAlert.mockReset();
   loadTrainingProfile.mockResolvedValue({ ...BANDS });
   readShareSettings.mockResolvedValue({ ...TP_DEFAULT_SHARE });
@@ -381,6 +394,59 @@ describe('share what I did (phase 3 spec section 1)', () => {
     await flush();
 
     expect(setSharingPublishPending).toHaveBeenCalledWith('u1', false);
+  });
+});
+
+describe('the switch shows what actually happens (D254)', () => {
+  const sharing = (tree) => switchFor(tree, 'Share share what i did');
+  const turn = async (tree, next) => {
+    await act(async () => { sharing(tree).props.onValueChange(next); });
+    await flush();
+  };
+  beforeEach(async () => { await AsyncStorage.removeItem(firstPostConfirmedKey('u1')); });
+
+  test('stored on but never turned on here shows off, with no audience row', async () => {
+    readShareSettings.mockResolvedValue({ ...TP_DEFAULT_SHARE, share_sessions: true });
+    const { tree } = await mount();
+    expect(sharing(tree).props.value).toBe(false);
+    expect(tree.root.findAll((n) => n.props?.label === 'Everyone' && n.props?.onPress)).toHaveLength(0);
+  });
+
+  test('turning it on saves the setting and records the confirmation', async () => {
+    readShareSettings.mockResolvedValue({ ...TP_DEFAULT_SHARE, share_sessions: true });
+    const { tree } = await mount();
+    await turn(tree, true);
+    expect(writeShareSettings).toHaveBeenCalledWith('u1', expect.objectContaining({ share_sessions: true }));
+    expect(await readFirstPostConfirmed('u1')).toBe(true);
+    expect(sharing(tree).props.value).toBe(true);
+  });
+
+  test('a confirmation that cannot be written leaves it off, with the calm toast', async () => {
+    const { tree } = await mount();
+    AsyncStorage.setItem.mockRejectedValueOnce(new Error('disk'));
+    await turn(tree, true);
+    expect(sharing(tree).props.value).toBe(false);
+    expect(await readFirstPostConfirmed('u1')).toBe(false);
+    expect(mockToastShow).toHaveBeenCalledWith('Could not change that just now.', { variant: 'error' });
+  });
+
+  test('a save refused for the rules records nothing', async () => {
+    publishSharingSettings.mockResolvedValueOnce({ sent: false, reason: 'rules_outdated' });
+    const { tree } = await mount();
+    await turn(tree, true);
+    expect(sharing(tree).props.value).toBe(false);
+    expect(await readFirstPostConfirmed('u1')).toBe(false);
+  });
+
+  test('turning it off saves off and leaves the confirmation alone', async () => {
+    await AsyncStorage.setItem(firstPostConfirmedKey('u1'), '1');
+    readShareSettings.mockResolvedValue({ ...TP_DEFAULT_SHARE, share_sessions: true });
+    const { tree } = await mount();
+    await turn(tree, false);
+    await act(async () => { mockAppAlert.mock.calls[0][2].find((b) => b.text === 'Keep').onPress(); });
+    await flush();
+    expect(sharing(tree).props.value).toBe(false);
+    expect(await readFirstPostConfirmed('u1')).toBe(true);
   });
 });
 

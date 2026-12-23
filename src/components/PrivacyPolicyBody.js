@@ -155,7 +155,7 @@ export default function PrivacyPolicyBody() {
         </Body>
         <Body>
           Your workouts are not posted on their own. Finished workouts are posted to Community automatically
-          only on a phone where you have confirmed your first post; until then nothing is posted. You can post
+          only after you turn the switch on yourself, or join with it on; until then nothing is posted. You can post
           a session yourself and choose who sees it. An automatic post shows the workout's name and date, how
           long it took, how many sets you did, the total weight you lifted, the exercises, your best set and
           how many personal records you set, and up to three of those records are posted alongside it. It

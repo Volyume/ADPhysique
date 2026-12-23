@@ -205,10 +205,12 @@ async function attemptJoin(handle, displayName, gymId) {
   }
   // Avatar preset stays the client (server) default, as Join. CR-13 had
   // the sharing toggles stay OFF here; founder order 2026-09-22 turns
-  // "Share what I did" on by default, to followers (item 31), and the wizard's step
-  // says so in plain words above its Join button, so the create carries
-  // it (the server clamps a minor to followers, and the wizard never
-  // shows the step to one). A missing name falls back to the handle
+  // "Share what I did" on by default, to followers (item 31), so the create
+  // carries it (the server clamps a minor to followers, and the wizard never
+  // shows the step to one). Since the no-pop-up order of 2026-10-17 the
+  // wizard's step says finished workouts are NOT posted on their own, so this
+  // join does not confirm automatic posting (D254): the stored value is on,
+  // the switch shows off, and nothing posts until the person turns it on. A missing name falls back to the handle
   // (lead review 2026-09-11): the server refuses an empty name as
   // invalid_input, and a retry with the same empty name would refuse
   // forever.

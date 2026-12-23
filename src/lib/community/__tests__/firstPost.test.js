@@ -29,6 +29,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 const {
   FIRST_POST_AUDIENCES, firstPostConfirmedKey, readFirstPostConfirmed, markFirstPostConfirmed,
+  automaticPostingOn,
 } = require('../firstPost');
 
 beforeEach(() => {
@@ -96,5 +97,15 @@ describe('markFirstPostConfirmed', () => {
 describe('the audiences the sheet can write', () => {
   test('exactly Everyone and Followers, in that order, as sessions_audience values', () => {
     expect(FIRST_POST_AUDIENCES).toEqual(['everyone', 'followers']);
+  });
+});
+
+// D254: the switches show the stored setting AND the person's own act.
+describe('automaticPostingOn', () => {
+  test('on only when stored on and confirmed', () => {
+    expect(automaticPostingOn(true, true)).toBe(true);
+    expect(automaticPostingOn(true, false)).toBe(false);
+    expect(automaticPostingOn(false, true)).toBe(false);
+    expect(automaticPostingOn(undefined, true)).toBe(false);
   });
 });
