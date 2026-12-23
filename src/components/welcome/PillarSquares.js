@@ -46,7 +46,9 @@ export default function PillarSquares({ label }) {
               <Icon name={icon} role="control" color={c.textPrimary} />
               <Lit index={index} style={styles.over}><Icon name={icon} role="control" color={c.marker} /></Lit>
             </View>
-            <Text maxFontSizeMultiplier={redesignTokens.cap.chrome} numberOfLines={1} style={word.style}>{name}</Text>
+            {/* On a 360-wide phone at the largest text "Coaching" was a hair wider than its square and lost its
+                last letter (seen on the emulator, 23 Dec 2026): a word that does not fit shrinks a little. */}
+            <Text maxFontSizeMultiplier={redesignTokens.cap.chrome} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={word.style}>{name}</Text>
           </View>
         </FromLine>
       ))}

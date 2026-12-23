@@ -66,6 +66,16 @@ describe('Welcome', () => {
   // Owner order, 18 Dec 2026: no captures of the app and no list of facts on
   // the first screen ("we don't need to say any of that text"). This overturns
   // F-024's three captures (11 Dec) and the D145 / item 30 fact lines.
+  // Seen on the Android emulator, 23 Dec 2026: on a 360-wide screen at the largest text "Coaching" was a hair
+  // wider than its square and was cut to "Coachin..". A word that does not fit shrinks a little instead.
+  test('a square\'s word shrinks to fit its square rather than losing its last letter', () => {
+    const r = mount();
+    const words = r.root.findAll((n) => typeof n.type === 'string' && n.props.numberOfLines === 1
+      && ['Training', 'Nutrition', 'Progress', 'Coaching'].includes([].concat(n.props.children).join('')));
+    expect(words).toHaveLength(4);
+    for (const w of words) expect(w.props).toMatchObject({ adjustsFontSizeToFit: true, minimumFontScale: 0.85 });
+  });
+
   test('owner order 18 Dec 2026: no captures and no fact lines on the first screen', () => {
     mockRedesign = true;
     const r = mount();
