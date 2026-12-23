@@ -45,6 +45,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import Press from '../components/Press';
@@ -80,7 +81,8 @@ import {
   ensureBodyProfilePushed,
 } from '../lib/community';
 import { COMMUNITY_DISCIPLINE_CHIP_LABELS } from '../lib/community/validation';
-import { JOIN_DEFAULT_SESSIONS_AUDIENCE } from '../lib/community/trainingProfile';
+import { JOIN_DEFAULT_SESSIONS_AUDIENCE, tpShareKey } from '../lib/community/trainingProfile';
+import { memberGroups } from '../lib/community/groups';
 import { bandRows, NOT_ENOUGH_LINE, NOTHING_SHARED_LINE } from './CommunityTrainingProfileScreen';
 import { RESTRICTION_REFUSALS } from '../lib/community/restriction';
 
@@ -145,6 +147,17 @@ export function joinAgeState({ me, meLoading, meError, settle, expired }) {
   if (!expired && (meLoading || !settle)) return 'loading';
   if (settle?.pushed && !meError) return 'known';
   return 'unknown';
+}
+
+/** The sessions audience this device really holds for this person, or null
+ * when none was ever stored (or the store cannot be read). */
+async function readStoredAudience(uid) {
+  try {
+    const raw = await AsyncStorage.getItem(tpShareKey(uid));
+    return raw ? (JSON.parse(raw)?.sessions_audience ?? null) : null;
+  } catch (_e) {
+    return null;
+  }
 }
 
 export default function CommunityJoinScreen({ navigation, route }) {
@@ -305,13 +318,19 @@ export default function CommunityJoinScreen({ navigation, route }) {
     let alive = true;
     (async () => {
       try {
-        const [bands, settings] = await Promise.all([
+        const [bands, settings, storedAudience] = await Promise.all([
           loadTrainingProfile(uid),
           readShareSettings(uid),
+          readStoredAudience(uid),
         ]);
         if (!alive) return;
         setTpBands(bands);
-        setTpShare(settings);
+        // `readShareSettings` fills a missing audience with the existing
+        // member's default (everyone). A new member who has chosen nothing
+        // keeps the join default (followers).
+        setTpShare(storedAudience
+          ? settings
+          : { ...settings, sessions_audience: JOIN_DEFAULT_SESSIONS_AUDIENCE });
       } catch (_e) {
         // The derivation reads the device only, so a failure here is not a
         // network story: the step still shows the toggles, which stay the
@@ -334,7 +353,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
     if (!joined) { setHasGroups(false); return undefined; }
     (async () => {
       try {
-        const mine = await listMyGroups();
+        const mine = memberGroups(await listMyGroups());
         if (alive) setHasGroups(mine.length > 0);
       } catch (_e) {
         if (alive) setHasGroups(true);

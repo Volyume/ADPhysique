@@ -38,7 +38,7 @@ const {
   approveGroupRequest, removeGroupMember, promoteGroupMember,
   inviteToGroup, createGroupInviteLink, acceptGroupInvite, declineGroupInvite,
   listMyGroups, getGroup, listGroupMembers, searchGroups, loadGroupFeed,
-  togetherLine,
+  togetherLine, memberGroups,
 } = require('../groups');
 
 const CARD = {
@@ -249,6 +249,13 @@ test('listMyGroups answers an empty array when the server sends nothing', async 
   callCommunity.mockResolvedValueOnce({});
   const out = await listMyGroups();
   expect(out).toEqual([]);
+});
+
+// D254: only a member can post to a group.
+test('memberGroups keeps member rows only', () => {
+  const rows = [{ state: 'member' }, { state: 'invited' }, { state: 'requested' }, { state: null }];
+  expect(memberGroups(rows)).toEqual([{ state: 'member' }]);
+  expect(memberGroups(undefined)).toEqual([]);
 });
 
 test('getGroup carries myRole/myState alongside the card, null for null', async () => {

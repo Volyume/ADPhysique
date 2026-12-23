@@ -8,6 +8,8 @@
  *    plus the caller's own groups (checkboxes); picking a group sets
  *    `visibility: 'groups'` and sends exactly that group's id, clearing
  *    the radio; picking Followers/Everyone clears any chosen group;
+ *  - only groups the caller is a member of are offered or preset: an
+ *    invite or a pending request cannot be posted to (D254);
  *  - "Add a note" (`route.params.postId` present) shows no audience
  *    chooser at all, previews the item's own payload without a network
  *    read, and Save calls `setPostNote`, never `createPost`.
@@ -52,12 +54,18 @@ async function flush() {
   });
 }
 
+const mounted = [];
+afterEach(async () => {
+  await act(async () => { mounted.splice(0).forEach((tree) => tree.unmount()); });
+});
+
 async function mount(params) {
   const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
   let tree = null;
   await act(async () => {
     tree = create(<CommunityComposeScreen navigation={navigation} route={{ params }} />);
   });
+  mounted.push(tree);
   await flush();
   return { tree, navigation };
 }
@@ -100,8 +108,8 @@ describe('manual post: the audience chooser', () => {
 
   test('the caller\'s own groups render as additional chips', async () => {
     listMyGroups.mockResolvedValue([
-      { group: { id: 'g1', name: 'Iron Collective' } },
-      { group: { id: 'g2', name: 'Leeds crew' } },
+      { group: { id: 'g1', name: 'Iron Collective' }, state: 'member' },
+      { group: { id: 'g2', name: 'Leeds crew' }, state: 'member' },
     ]);
     const { tree } = await mount({ kind: 'session', workoutId: 'w1' });
     expect(chip(tree, 'Iron Collective')).toBeTruthy();
@@ -112,8 +120,8 @@ describe('manual post: the audience chooser', () => {
   // the group" hands over presetGroupId.
   test('presetGroupId preselects that group when the caller is still a member of it', async () => {
     listMyGroups.mockResolvedValue([
-      { group: { id: 'g1', name: 'Iron Collective' } },
-      { group: { id: 'g2', name: 'Leeds crew' } },
+      { group: { id: 'g1', name: 'Iron Collective' }, state: 'member' },
+      { group: { id: 'g2', name: 'Leeds crew' }, state: 'member' },
     ]);
     const { tree } = await mount({ kind: 'session', workoutId: 'w1', presetGroupId: 'g2' });
     expect(chip(tree, 'Leeds crew').props.selected).toBe(true);
@@ -121,14 +129,27 @@ describe('manual post: the audience chooser', () => {
     expect(chip(tree, 'Followers').props.selected).toBe(false);
   });
 
+  test('invited and requested groups are neither offered nor preset', async () => {
+    listMyGroups.mockResolvedValue([
+      { group: { id: 'g1', name: 'Iron Collective' }, state: 'member' },
+      { group: { id: 'g2', name: 'Leeds crew' }, state: 'invited' },
+      { group: { id: 'g3', name: 'York lifters' }, state: 'requested' },
+    ]);
+    const { tree } = await mount({ kind: 'session', workoutId: 'w1', presetGroupId: 'g2' });
+    expect(chip(tree, 'Iron Collective')).toBeTruthy();
+    expect(chip(tree, 'Leeds crew')).toBeFalsy();
+    expect(chip(tree, 'York lifters')).toBeFalsy();
+    expect(chip(tree, 'Followers').props.selected).toBe(true);
+  });
+
   test('a presetGroupId the caller is no longer a member of is ignored, never taken on faith', async () => {
-    listMyGroups.mockResolvedValue([{ group: { id: 'g1', name: 'Iron Collective' } }]);
+    listMyGroups.mockResolvedValue([{ group: { id: 'g1', name: 'Iron Collective' }, state: 'member' }]);
     const { tree } = await mount({ kind: 'session', workoutId: 'w1', presetGroupId: 'stale-group' });
     expect(chip(tree, 'Followers').props.selected).toBe(true);
   });
 
   test('picking a group sets visibility to groups and clears the radio; posting sends that group id', async () => {
-    listMyGroups.mockResolvedValue([{ group: { id: 'g1', name: 'Iron Collective' } }]);
+    listMyGroups.mockResolvedValue([{ group: { id: 'g1', name: 'Iron Collective' }, state: 'member' }]);
     createPost.mockResolvedValue({ id: 'p1' });
     const { tree } = await mount({ kind: 'session', workoutId: 'w1' });
 
@@ -147,7 +168,7 @@ describe('manual post: the audience chooser', () => {
   });
 
   test('picking Everyone after a group clears the group selection', async () => {
-    listMyGroups.mockResolvedValue([{ group: { id: 'g1', name: 'Iron Collective' } }]);
+    listMyGroups.mockResolvedValue([{ group: { id: 'g1', name: 'Iron Collective' }, state: 'member' }]);
     createPost.mockResolvedValue({ id: 'p1' });
     const { tree } = await mount({ kind: 'session', workoutId: 'w1' });
 

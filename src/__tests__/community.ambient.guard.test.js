@@ -44,7 +44,10 @@ jest.mock('../lib/community/feed', () => ({ createPost: jest.fn() }));
 jest.mock('../lib/community/trainingProfile', () => ({ readShareSettings: jest.fn() }));
 jest.mock('../lib/community/trainingConsistency', () => ({ sessionShareGateState: jest.fn() }));
 jest.mock('../lib/community/profile', () => ({ readCachedMe: jest.fn() }));
-jest.mock('../lib/community/groups', () => ({ listMyGroups: jest.fn() }));
+jest.mock('../lib/community/groups', () => ({
+  listMyGroups: jest.fn(),
+  memberGroups: jest.requireActual('../lib/community/groups').memberGroups,
+}));
 jest.mock('../lib/community/posts', () => ({
   buildSessionPayload: jest.fn(async () => ({ sessionName: 'Upper A', workingSets: 12 })),
   buildPrPayload: jest.fn((pr) => ({ exerciseName: pr.exerciseName, weight: pr.weight, reps: pr.reps })),
@@ -174,9 +177,36 @@ describe('publishAmbientItems: client_ref on every auto call, and at most three 
 
   test('a "my groups" audience with current groups sends _group_ids for those groups', async () => {
     readShareSettings.mockResolvedValue({ share_sessions: true, sessions_audience: 'groups' });
-    listMyGroups.mockResolvedValue([{ group: { id: 'g1' } }, { group: { id: 'g2' } }]);
+    listMyGroups.mockResolvedValue([
+      { group: { id: 'g1' }, state: 'member' }, { group: { id: 'g2' }, state: 'member' },
+    ]);
     await publishAmbientItems({ userId: 'u1', workoutId: 'w1' });
     expect(createPost).toHaveBeenCalledWith(expect.objectContaining({ visibility: 'groups', groupIds: ['g1', 'g2'] }));
+  });
+});
+
+// D254: `listMyGroups` also returns invited and requested groups. Naming one
+// makes the server refuse the whole post, so only member rows are sent.
+describe('a "my groups" post names member groups only', () => {
+  beforeEach(() => {
+    readShareSettings.mockResolvedValue({ share_sessions: true, sessions_audience: 'groups' });
+  });
+
+  test('invited and requested groups are left out', async () => {
+    listMyGroups.mockResolvedValue([
+      { group: { id: 'g1' }, state: 'member' },
+      { group: { id: 'g2' }, state: 'invited' },
+      { group: { id: 'g3' }, state: 'requested' },
+    ]);
+    await publishAmbientItems({ userId: 'u1', workoutId: 'w1' });
+    expect(createPost).toHaveBeenCalledWith(expect.objectContaining({ groupIds: ['g1'] }));
+  });
+
+  test('only an invite: skipped as no_groups, nothing sent', async () => {
+    listMyGroups.mockResolvedValue([{ group: { id: 'g2' }, state: 'invited' }]);
+    const out = await publishAmbientItems({ userId: 'u1', workoutId: 'w1' });
+    expect(createPost).not.toHaveBeenCalled();
+    expect(out.skipped).toBe('no_groups');
   });
 });
 

@@ -54,6 +54,7 @@ import {
   readShowTrainingNow, saveShowTrainingNow, presenceFailureLine,
 } from '../lib/community';
 import { readFirstPostConfirmed } from '../lib/community/firstPost';
+import { memberGroups } from '../lib/community/groups';
 import { saveBandToggle } from '../lib/community/bandShare';
 import { saveShareSessions, SHARE_OFF_TITLE, SHARE_OFF_BODY } from '../lib/community/shareSessions';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
@@ -149,7 +150,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
     let alive = true;
     (async () => {
       try {
-        const mine = await listMyGroups();
+        const mine = memberGroups(await listMyGroups());
         if (alive) setHasGroups(mine.length > 0);
       } catch (_e) { if (alive) setHasGroups(true); }
     })();

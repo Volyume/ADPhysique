@@ -49,6 +49,7 @@ import {
   setPartner, listMyGroups,
 } from '../lib/community';
 import { readFirstPostConfirmed } from '../lib/community/firstPost';
+import { memberGroups } from '../lib/community/groups';
 import { saveBandToggle } from '../lib/community/bandShare';
 import { saveShareSessions, SHARE_OFF_TITLE, SHARE_OFF_BODY } from '../lib/community/shareSessions';
 import { plural } from '../lib/displayFormat';
@@ -186,7 +187,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
     let cancelled = false;
     (async () => {
       try {
-        const mine = await listMyGroups();
+        const mine = memberGroups(await listMyGroups());
         if (!cancelled) setHasGroups(mine.length > 0);
       } catch (_e) {
         if (!cancelled) setHasGroups(true);

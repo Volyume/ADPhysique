@@ -243,6 +243,12 @@ export async function listMyGroups() {
   }).filter((row) => !!row.group);
 }
 
+/** Only the rows the caller is a member of. `listMyGroups` also carries
+ * requested and invited groups, which nothing can be posted to. */
+export function memberGroups(rows) {
+  return (Array.isArray(rows) ? rows : []).filter((row) => row?.state === 'member');
+}
+
 /**
  * One group's header. `myRole`/`myState` are null for a non-member. An
  * invite-only group withholds `blurb`/`memberCount` from a non-member

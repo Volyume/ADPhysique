@@ -24,7 +24,7 @@ import { createPost } from './feed';
 import { readShareSettings } from './trainingProfile';
 import { sessionShareGateState } from './trainingConsistency';
 import { readCachedMe } from './profile';
-import { listMyGroups } from './groups';
+import { listMyGroups, memberGroups } from './groups';
 import { readFirstPostConfirmed } from './firstPost';
 import { buildSessionPayload, buildPrPayload, buildMilestonePayload } from './posts';
 
@@ -178,7 +178,7 @@ export async function publishAmbientItems({
   if (visibility === 'groups') {
     try {
       const mine = await listMyGroups();
-      groupIds = mine.map((row) => row.group?.id).filter(Boolean);
+      groupIds = memberGroups(mine).map((row) => row.group?.id).filter(Boolean);
     } catch (_e) {
       groupIds = [];
     }

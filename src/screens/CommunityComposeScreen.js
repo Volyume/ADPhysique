@@ -45,6 +45,7 @@ import {
   CAPTION_MAX, sessionShareGateState,
 } from '../lib/community';
 import { restrictionLine } from '../lib/community/restriction';
+import { memberGroups } from '../lib/community/groups';
 
 // Phase 3 (spec section 3): "Followers / Everyone / one or more of my
 // groups" -- the first two behave as a radio pair, the group chips
@@ -236,7 +237,7 @@ export default function CommunityComposeScreen({ navigation, route }) {
         listMyGroups().catch(() => []),
       ]);
       setPayload(builtPayload);
-      const groups = groupsResult.map((row) => row.group).filter(Boolean);
+      const groups = memberGroups(groupsResult).map((row) => row.group).filter(Boolean);
       setMyGroups(groups);
       // Communities revamp phase 3 (blueprint section 9's group page; lead
       // ruling): "Share a workout with the group" hands over a group id to

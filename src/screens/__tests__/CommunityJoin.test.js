@@ -12,12 +12,17 @@
  *      `accept_rules_version`, because a profile created without the
  *      accepted version is a Community row with no consent behind it.
  *
+ *   3. A new adult's sessions audience is Followers when nothing is stored
+ *      on the device; an audience the person did store is kept (D254).
+ *
  * The client library is mocked: this is about what the screen sends and
  * shows, not about the RPC.
  */
 
 import { useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, act } from 'react-test-renderer';
+import { tpShareKey } from '../../lib/community/trainingProfile';
 
 // GymDetailSheet's BottomSheet reads insets unconditionally on mount (not
 // only once visible), so this needs a stub even though this suite never
@@ -170,6 +175,8 @@ function button(tree, label) {
   )[0];
 }
 
+const mounted = [];
+
 async function mount() {
   const navigation = {
     navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), addListener: jest.fn(() => jest.fn()),
@@ -178,6 +185,7 @@ async function mount() {
   await act(async () => {
     tree = create(<CommunityJoinScreen navigation={navigation} route={{ params: {} }} />);
   });
+  mounted.push(tree);
   await flush();
   return { tree, navigation };
 }
@@ -209,7 +217,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => { jest.useRealTimers(); });
+afterEach(async () => {
+  await act(async () => { mounted.splice(0).forEach((tree) => tree.unmount()); });
+  jest.useRealTimers();
+});
 
 describe('the handle line', () => {
   test('starts as the shape rule, and asks the server nothing', async () => {
@@ -356,14 +367,32 @@ describe('the training profile step (SD-22)', () => {
   // RE-ANCHORED 2026-09-22 (founder order: "Share what I did" is on by
   // default, to everyone): Create publishes the default without a tap, and
   // only a person who switches it off before Create publishes nothing.
-  test('D228: the audience travels in the create call itself (everyone for an adult by default)', async () => {
+  // RE-PINNED (D254): a new member's audience is Followers, not Everyone.
+  // The mocked `readShareSettings` answers 'everyone' as the real one does
+  // with nothing stored; the screen must not take that for a choice.
+  test('D228: the audience travels in the create call itself (followers for a new adult by default)', async () => {
     const { tree } = await mount();
     await type(tree, 'Username', 'rowan_lifts');
     await type(tree, 'Display name', 'Rowan M');
     await act(async () => { button(tree, 'Create my Community profile').props.onPress(); });
     await flush();
 
-    expect(upsertProfile).toHaveBeenCalledWith(expect.objectContaining({ sessions_audience: 'everyone' }));
+    expect(upsertProfile).toHaveBeenCalledWith(expect.objectContaining({ sessions_audience: 'followers' }));
+  });
+
+  test('a stored "everyone" is the person\'s own choice and is kept', async () => {
+    const key = tpShareKey('u1');
+    await AsyncStorage.setItem(key, JSON.stringify({ share_sessions: true, sessions_audience: 'everyone' }));
+    try {
+      const { tree } = await mount();
+      await type(tree, 'Username', 'rowan_lifts');
+      await type(tree, 'Display name', 'Rowan M');
+      await act(async () => { button(tree, 'Create my Community profile').props.onPress(); });
+      await flush();
+      expect(upsertProfile).toHaveBeenCalledWith(expect.objectContaining({ sessions_audience: 'everyone' }));
+    } finally {
+      await AsyncStorage.removeItem(key);
+    }
   });
 
   test('D228: a minor never sends everyone in the create call, followers only', async () => {
@@ -379,7 +408,7 @@ describe('the training profile step (SD-22)', () => {
     expect(upsertProfile).toHaveBeenCalledWith(expect.objectContaining({ sessions_audience: 'followers' }));
   });
 
-  test('on by default, Create publishes sharing to everyone without a tap', async () => {
+  test('on by default, Create publishes sharing to followers without a tap', async () => {
     const { tree } = await mount();
     await type(tree, 'Username', 'rowan_lifts');
     await type(tree, 'Display name', 'Rowan M');
@@ -387,7 +416,7 @@ describe('the training profile step (SD-22)', () => {
     await flush();
 
     expect(publishSharingSettings).toHaveBeenCalledWith(
-      'u1', expect.objectContaining({ share_sessions: true, sessions_audience: 'everyone' }),
+      'u1', expect.objectContaining({ share_sessions: true, sessions_audience: 'followers' }),
     );
     // D212: the choice travels with the create itself.
     expect(upsertProfile).toHaveBeenCalledWith(expect.objectContaining({ share_sessions: true }));
@@ -1008,7 +1037,7 @@ describe('D228 addendum Q3-A: Community Join waits for the age', () => {
 
     await fillAndCreate(tree);
     expect(upsertProfile).toHaveBeenCalledWith(expect.objectContaining({
-      visibility: 'public', share_sessions: true, sessions_audience: 'everyone',
+      visibility: 'public', share_sessions: true, sessions_audience: 'followers',
     }));
   });
 
