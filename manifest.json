@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 394,
+ "count": 407,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -278,6 +278,15 @@
    "cues": "v2/band-hip-thrust.json",
    "seconds": 18.73,
    "review": "Copy doesn't say how the band is anchored. Shown pinned under two dumbbells."
+  },
+  "band-hip-thrust-single-leg": {
+   "kind": "video",
+   "dark": "v2/band-hip-thrust-single-leg-dark.mp4",
+   "light": "v2/band-hip-thrust-single-leg-light.mp4",
+   "audio": "v2/band-hip-thrust-single-leg.m4a",
+   "cues": "v2/band-hip-thrust-single-leg.json",
+   "seconds": 21.9,
+   "review": null
   },
   "band-lat-pulldown": {
    "kind": "video",
@@ -2808,6 +2817,33 @@
    "seconds": 19.83,
    "review": "Copy describes a two-handed raise in front, which works the front delts more than the side delts it is filed under. Check the copy or the muscle."
   },
+  "plate-loaded-chest-press": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-chest-press-dark.mp4",
+   "light": "v2/plate-loaded-chest-press-light.mp4",
+   "audio": "v2/plate-loaded-chest-press.m4a",
+   "cues": "v2/plate-loaded-chest-press.json",
+   "seconds": 21.2,
+   "review": null
+  },
+  "plate-loaded-hip-thrust": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-hip-thrust-dark.mp4",
+   "light": "v2/plate-loaded-hip-thrust-light.mp4",
+   "audio": "v2/plate-loaded-hip-thrust.m4a",
+   "cues": "v2/plate-loaded-hip-thrust.json",
+   "seconds": 21.63,
+   "review": null
+  },
+  "plate-loaded-incline-press": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-incline-press-dark.mp4",
+   "light": "v2/plate-loaded-incline-press-light.mp4",
+   "audio": "v2/plate-loaded-incline-press.m4a",
+   "cues": "v2/plate-loaded-incline-press.json",
+   "seconds": 22.4,
+   "review": null
+  },
   "plate-loaded-lat-pulldown": {
    "kind": "video",
    "dark": "v2/plate-loaded-lat-pulldown-dark.mp4",
@@ -2817,6 +2853,51 @@
    "seconds": 23.73,
    "review": null
   },
+  "plate-loaded-low-row": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-low-row-dark.mp4",
+   "light": "v2/plate-loaded-low-row-light.mp4",
+   "audio": "v2/plate-loaded-low-row.m4a",
+   "cues": "v2/plate-loaded-low-row.json",
+   "seconds": 21.73,
+   "review": null
+  },
+  "plate-loaded-overhead-extension": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-overhead-extension-dark.mp4",
+   "light": "v2/plate-loaded-overhead-extension-light.mp4",
+   "audio": "v2/plate-loaded-overhead-extension.m4a",
+   "cues": "v2/plate-loaded-overhead-extension.json",
+   "seconds": 21.87,
+   "review": null
+  },
+  "plate-loaded-preacher-curl": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-preacher-curl-dark.mp4",
+   "light": "v2/plate-loaded-preacher-curl-light.mp4",
+   "audio": "v2/plate-loaded-preacher-curl.m4a",
+   "cues": "v2/plate-loaded-preacher-curl.json",
+   "seconds": 21.27,
+   "review": null
+  },
+  "plate-loaded-rear-delt": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-rear-delt-dark.mp4",
+   "light": "v2/plate-loaded-rear-delt-light.mp4",
+   "audio": "v2/plate-loaded-rear-delt.m4a",
+   "cues": "v2/plate-loaded-rear-delt.json",
+   "seconds": 21.57,
+   "review": null
+  },
+  "plate-loaded-row": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-row-dark.mp4",
+   "light": "v2/plate-loaded-row-light.mp4",
+   "audio": "v2/plate-loaded-row.m4a",
+   "cues": "v2/plate-loaded-row.json",
+   "seconds": 22.53,
+   "review": null
+  },
   "plate-loaded-seated-row": {
    "kind": "video",
    "dark": "v2/plate-loaded-seated-row-dark.mp4",
@@ -2824,6 +2905,24 @@
    "audio": "v2/plate-loaded-seated-row.m4a",
    "cues": "v2/plate-loaded-seated-row.json",
    "seconds": 21.53,
+   "review": null
+  },
+  "plate-loaded-shoulder-press": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-shoulder-press-dark.mp4",
+   "light": "v2/plate-loaded-shoulder-press-light.mp4",
+   "audio": "v2/plate-loaded-shoulder-press.m4a",
+   "cues": "v2/plate-loaded-shoulder-press.json",
+   "seconds": 21.77,
+   "review": null
+  },
+  "plate-loaded-t-bar-row-chest-supported": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-t-bar-row-chest-supported-dark.mp4",
+   "light": "v2/plate-loaded-t-bar-row-chest-supported-light.mp4",
+   "audio": "v2/plate-loaded-t-bar-row-chest-supported.m4a",
+   "cues": "v2/plate-loaded-t-bar-row-chest-supported.json",
+   "seconds": 21.6,
    "review": null
   },
   "plate-neck-curl": {
@@ -2871,6 +2970,15 @@
    "seconds": 21.4,
    "review": null
   },
+  "prone-leg-curl": {
+   "kind": "video",
+   "dark": "v2/prone-leg-curl-dark.mp4",
+   "light": "v2/prone-leg-curl-light.mp4",
+   "audio": "v2/prone-leg-curl.m4a",
+   "cues": "v2/prone-leg-curl.json",
+   "seconds": 20.67,
+   "review": null
+  },
   "prone-reverse-fly": {
    "kind": "video",
    "dark": "v2/prone-reverse-fly-dark.mp4",
@@ -2905,6 +3013,15 @@
    "audio": "v2/reverse-crunch.m4a",
    "cues": "v2/reverse-crunch.json",
    "seconds": 21.57,
+   "review": null
+  },
+  "reverse-curl": {
+   "kind": "video",
+   "dark": "v2/reverse-curl-dark.mp4",
+   "light": "v2/reverse-curl-light.mp4",
+   "audio": "v2/reverse-curl.m4a",
+   "cues": "v2/reverse-curl.json",
+   "seconds": 20.03,
    "review": null
   },
   "reverse-pec-deck": {
