@@ -142,6 +142,9 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
   // picker on arrival instead of leaving the person to find it.
   const [editingPrimaryGym, setEditingPrimaryGym] = useState(!!route?.params?.openGymPicker);
   const [addingOtherGym, setAddingOtherGym] = useState(false);
+  // Arriving to set a gym also scrolls to it: the picker sits well down a long form.
+  const scrollRef = useRef(null);
+  const scrollToGym = useRef(!!route?.params?.openGymPicker);
   // Community product audit 2026-09-07 (gym finder brief): every tapped
   // gym row opens GymDetailSheet before it is ever selected (same pattern
   // as CommunityJoinScreen); `pendingGym.commit` is the one thing that
@@ -383,7 +386,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
       <BackHeader title="Edit profile" />
       {/* The one screen gutter is the page side; Band and the rows add none inside it (owner order 19 Dec 2026). */}
       <KeyboardAvoid style={styles.flex}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: side }]} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, { paddingHorizontal: side }]} keyboardShouldPersistTaps="handled">
         {meLoading ? (
           // First paint: nothing below can render honestly until `me`
           // resolves (the form otherwise flashes its empty defaults,
@@ -503,7 +506,15 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
             </Band>
             <BandGap />
 
-            <SectionHeader title="Trains at" />
+            <View
+              onLayout={(e) => {
+                if (!scrollToGym.current) return;
+                scrollToGym.current = false;
+                scrollRef.current?.scrollTo({ y: e.nativeEvent.layout.y, animated: false });
+              }}
+            >
+              <SectionHeader title="Trains at" />
+            </View>
             <Band form>
               {editingPrimaryGym || (!primaryGym && !legacyGymLabel) ? (
                 <BandBody>

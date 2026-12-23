@@ -139,6 +139,10 @@ export default function PeopleFiltersSheet({
   const hasGym = !!me?.profile?.gym_label;
   const hasPlace = !!(me?.profile?.place_label || me?.profile?.area_label);
   const ownAgeBand = me?.tp_age_band ?? null;
+  // A dimmed chip answers no tap, so the sheet says on screen what would turn it on.
+  const scopeHint = !hasGym && !hasPlace ? 'Add your gym and area on Edit profile to use My gym and Near me.'
+    : !hasGym ? 'Add your gym on Edit profile to use My gym.'
+      : !hasPlace ? 'Add your area on Edit profile to use Near me.' : null;
 
   function set(patch) {
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -196,6 +200,7 @@ export default function PeopleFiltersSheet({
             onPress={() => setScope('any')}
           />
         </View>
+        {scopeHint ? <Text style={[styles.hint, { ...t.type.caption, color: t.colors.textMuted }]}>{scopeHint}</Text> : null}
         {draft.scope === 'place' ? (
           <View style={styles.chips} accessibilityLabel="Distance">
             {PLACE_BAND_MILES.map((band) => (

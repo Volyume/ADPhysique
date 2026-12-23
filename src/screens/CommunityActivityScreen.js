@@ -289,7 +289,8 @@ export default function CommunityActivityScreen({ navigation }) {
       onAction={load}
       actionAccessibilityLabel="Try loading activity again"
     />
-  ) : (
+  ) : requests.length || connectRequests.length ? null : (
+    // A request waiting above is something to show, so the page is not empty.
     <EmptyState
       icon="notifications-outline"
       text="Follows, reactions and comments on your posts appear here."

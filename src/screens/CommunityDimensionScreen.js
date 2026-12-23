@@ -73,7 +73,7 @@ import Type from '../components/Type';
 // blueprint's own list contract (keyExtractor, onEndReached paging,
 // pull-to-refresh, an empty state); the list underneath recycles.
 import { FlashList } from '@shopify/flash-list';
-import { usePageSide } from '../components/Page';
+import { usePageSide, useBodySide } from '../components/Page';
 import CommunityScreen, { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
 import EmptyState, { COMMUNITY_SAFE_LINE } from '../components/community/QuietEmpty';
 import SkeletonPersonRow from '../components/community/SkeletonPersonRow';
@@ -222,6 +222,7 @@ export function BeatSignpostRow({ first = false }) {
  */
 function GymReportSheet({ visible, onClose, venueId }) {
   const toast = useToast();
+  const side = useBodySide();
   const [kind, setKind] = useState(null);
   const [detail, setDetail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -245,8 +246,11 @@ function GymReportSheet({ visible, onClose, venueId }) {
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Report a problem with this gym">
-      <ModalHeader title="Report a problem" onClose={onClose} />
+    <BottomSheet visible={visible} onClose={onClose} scroll accessibilityLabel="Report a problem with this gym">
+      {/* The sheet pads by the page side already; the header pays it once, as on the Filters sheet. */}
+      <View style={{ marginHorizontal: -side }}>
+        <ModalHeader title="Report a problem" onClose={onClose} />
+      </View>
       <View style={styles.reportBody}>
         <Type role="sub" tone="muted">
           Pick the closest reason. Two matching reports send this for a moderator to check.

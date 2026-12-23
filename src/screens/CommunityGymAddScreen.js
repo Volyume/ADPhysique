@@ -21,7 +21,6 @@
  */
 
 import { useState, useRef } from 'react';
-import { ScrollView } from 'react-native';
 import Type from '../components/Type';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen, listContent } from '../components/community/CommunityScreen';
@@ -29,6 +28,8 @@ import Band, { BandGap, BandBody } from '../components/community/Band';
 import SectionHeader from '../components/community/SectionHeader';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { spacing } from '../styles/theme';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
 import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
@@ -123,7 +124,8 @@ export default function CommunityGymAddScreen({ navigation, route }) {
 
   return (
     <CommunityListScreen title="Add your gym">
-      <ScrollView contentContainerStyle={listContent(side)} keyboardShouldPersistTaps="handled">
+      {/* Keeps the focused field above the keyboard, the last two optional boxes included. */}
+      <KeyboardAwareScrollView contentContainerStyle={listContent(side)} keyboardShouldPersistTaps="handled" bottomOffset={spacing.lg}>
         {duplicate ? (
           <Band>
             <SectionHeader title="Already in the directory" />
@@ -259,7 +261,7 @@ export default function CommunityGymAddScreen({ navigation, route }) {
             accessibilityLabel="Add a new gym anyway"
           />
         ) : null}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </CommunityListScreen>
   );
 }

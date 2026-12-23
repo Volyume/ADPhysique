@@ -29,6 +29,7 @@ import MenuSheet from '../components/community/MenuSheet';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
+import useCommunityMe from '../hooks/useCommunityMe';
 import { spacing } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import {
@@ -50,7 +51,7 @@ const REFUSALS = {
 
 /** One member: the shared roster row (D221 V3) with the role as its second
  * line and the admin's one action at the trailing edge. */
-function MemberRow({ t, row, myRole, onOpenMenu, onApprove, onDecline, busy }) {
+function MemberRow({ t, row, myRole, isYou, onOpen, onOpenMenu, onApprove, onDecline, busy }) {
   const card = row.card;
   const name = card.display_name || card.handle || 'Athlete';
   const isRequest = row.state === 'requested';
@@ -80,7 +81,8 @@ function MemberRow({ t, row, myRole, onOpenMenu, onApprove, onDecline, busy }) {
         />
       </View>
     );
-  } else if (myRole === 'admin') {
+  } else if (myRole === 'admin' && !isYou) {
+    // Never on your own row: leaving is the group menu's job, not "Remove".
     trailing = (
       <Press
         onPress={() => onOpenMenu(row)}
@@ -91,13 +93,21 @@ function MemberRow({ t, row, myRole, onOpenMenu, onApprove, onDecline, busy }) {
       </Press>
     );
   }
-  return <PersonRow person={{ ...card, caption }} trailing={trailing} />;
+  return (
+    <PersonRow
+      person={{ ...card, caption, isYou }}
+      trailing={trailing}
+      onPress={() => onOpen(card.user_id)}
+    />
+  );
 }
 
-export default function CommunityGroupMembersScreen({ route }) {
+export default function CommunityGroupMembersScreen({ navigation, route }) {
   const t = useTheme();
   const side = usePageSide();
   const toast = useToast();
+  const { me } = useCommunityMe();
+  const myId = me?.profile?.user_id ?? null;
   const groupId = route?.params?.id ?? null;
   const groupName = route?.params?.name ?? 'Group';
   const myRole = route?.params?.myRole ?? null;
@@ -256,6 +266,8 @@ export default function CommunityGroupMembersScreen({ route }) {
             t={t}
             row={item}
             myRole={myRole}
+            isYou={!!myId && item.card.user_id === myId}
+            onOpen={(userId) => navigation.navigate('CommunityProfile', { userId })}
             onOpenMenu={setMenuRow}
             onApprove={approve}
             onDecline={decline}

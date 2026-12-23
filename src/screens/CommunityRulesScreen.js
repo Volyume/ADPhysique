@@ -315,7 +315,9 @@ export default function CommunityRulesScreen({ navigation, route }) {
               icon="mail-outline"
               label={breakAtDots(text.contact.address)}
               chevron={false}
-              onPress={() => Linking.openURL(`mailto:${text.contact.address}`).catch(() => {})}
+              onPress={() => Linking.openURL(`mailto:${text.contact.address}`)
+                // With no mail app the tap must still answer (the appeal page says the same).
+                .catch(() => toast.show(`Could not open your mail app. You can write to ${text.contact.address} instead.`, { variant: 'error' }))}
               accessibilityLabel={`Email ${text.contact.address}`}
             />
           </NavGroup>

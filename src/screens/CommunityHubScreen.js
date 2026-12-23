@@ -1184,7 +1184,7 @@ export default function CommunityHubScreen({ navigation, route }) {
                 icon="location-outline"
                 title="Set your gym"
                 subtitle="See who trains there"
-                onPress={() => navigation.navigate('CommunityEditProfile')}
+                onPress={() => navigation.navigate('CommunityEditProfile', { openGymPicker: true })}
               />
             )}
           </Band>
