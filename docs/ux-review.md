@@ -62,7 +62,42 @@ sign-in and new-password fields have the right keyboard, autofill and Return beh
 plate, quick add, copy yesterday, Today's weigh-in, check-in submit and message send all guard against a double tap
 and answer visibly; permissions are asked at the point of use and once.
 
-### 3.3 Everyday frames (full account), dark and largest text
+### 3.3 Cluster 3: joined-up, speed, trust and finding your way (audit that follows each fact from writer to reader)
+
+Evidence: Code (`ux-audit-joined`, 28 rows, each ruled by the lead). Status: ruled; fixes in hand.
+
+| Angle | Found | Where | Ruling |
+|---|---|---|---|
+| Joined-up, Trust | The Nutrition tab stays on yesterday after midnight, and "Log food" writes to yesterday | `DiaryScreen.js` sets the day once at mount | Move to the new today on focus or return to the foreground, unless the person chose the day |
+| Joined-up, Trust | The meal builder keeps the plan from before a coaching change, and a swap then saves the old plan over the adjusted one | `MealPlanScreen.js` loads once | Reload quietly on focus |
+| Finding your way | Links on the workout summary go to another tab and Back does not return to the summary | `WorkoutSummaryScreen.js` | Back returns to the summary |
+| Finding your way | Doors from Today and Nutrition into Coach or Progress come back to the wrong tab | Today, Nutrition, Trends | Return to where the person came from |
+| Finding your way | A link opened from cold has no tab root under it | `RootNavigator.js` linking config | Each stack names its root |
+| Finding your way | Today's Community row can reopen an old thread | `TodayRedesign.js` | Open Community itself |
+| Trust | A half-done weekly check-in is lost if the app is killed | store, memory only | Kept in the phone's secure store (health answers, so not plain storage) |
+| Trust | A failed height save looks saved | `SettingsProfileScreen.js` | Say so |
+| Joined-up | Height opens in feet and inches every visit whatever the person uses | `SettingsProfileScreen.js` | Open on the person's unit |
+| Joined-up | The coach report prints body weight in kg whatever the unit | `lib/coachReport.js` | The person's unit |
+| Joined-up | Meals per day asked twice with separate storage | Nutrition targets, Meal builder | The builder starts from the Diary's value |
+| Joined-up | The coaching review does not refresh after a session started from it | `CoachReviewScreen.js` | Reload on focus |
+| Speed | Lifts and Trends show their loading placeholder on every return | `LiftProgressScreen.js`, `FoodInsightsScreen.js` | Placeholder on first load only |
+| Speed | Today reads the whole workout history three or four times per load | `HomeScreen.js` | One read shared within a load |
+
+Checked and found sound, so left alone: today's eaten and remaining calories (Today and the Diary share one
+calculation and both refresh); targets, today's weigh-in and finished, edited or deleted sessions refresh on every
+screen traced; every ticked set is written at the tick and a session survives the app being killed; the half-typed
+set is drafted; sign-out refuses with unsynced changes and asks; the five tabs pop to root and scroll to top on a
+second tap; the Android back button closes a sheet before it leaves a screen.
+
+Not changed, and why:
+- Train, Today and Progress read every set ever logged on each visit. This grows with use, but narrowing the read
+  changes what several figures are computed from, and without a phone there is no measurement to say it is worth
+  that risk. On the phone list: time these three tabs on an account with a year of history.
+- Personal records runs a query per exercise. Same reasoning; the visible flash is fixed, the query shape is not.
+- Seeding the Community display name from the first name in Settings: left alone on purpose. One is private, the
+  other is public, and filling a public field with a real name the person gave privately is not a favour.
+
+### 3.4 Everyday frames (full account), dark and largest text
 
 Evidence: Frame. The 109 full-account frames read as one product: one header pattern, one card surface, one
 primary button per screen, section headings and rows aligned. At the largest text size the headings, rows and
@@ -75,8 +110,22 @@ To be filled: each of the 12 journeys with its steps, tap count, what was found 
 
 ## 5. Decisions left for the founder
 
-None yet. (Anything that would need the coaching engine, safety system, SCOFF, a schema change or a product
-decision is recorded here, not asked mid-work.)
+Recorded, not asked mid-work. None blocks anything.
+
+1. **Two "trend weight" figures.** The weekly check-in shows a trend worked out from the last 7 days of weigh-ins;
+   Progress and Body metrics show one worked out from 90 days. On the same morning the two can differ, more so while
+   weight is moving. The check-in's figure is the one the coaching decision uses, so changing either the sum or which
+   one is shown is a coaching-engine and product decision, not a tidy-up. Options: (a) leave both and label the
+   check-in's "this week's trend"; (b) show the Progress figure on the check-in and keep the engine's input as it
+   is; (c) change the engine's window (not recommended without a review of every decision it feeds).
+2. **Body weight on Nutrition targets is typed in kg only**, while the line above it prints stones or pounds. A code
+   comment records this as your decision (D94). Flagged because a stone or pound user has to convert by hand.
+3. **Changing theme needs an app restart** (five taps and a reload). Most apps switch at once. Doing that means every
+   screen reading its colours live, which is a large change across the app, not a fix.
+4. **A label can only be scanned after a barcode misses.** There is no direct "scan a label" door. Adding one would
+   be a second door to the same job, which you have ruled against elsewhere, so it is left.
+5. **Sessions this week is worked out by two different sums** (one counts every finished session, one counts only
+   the plan's). No case was found where a person sees them disagree; recorded in case one turns up on a phone.
 
 ## 6. What needs a real phone or an emulator
 
