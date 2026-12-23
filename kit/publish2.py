@@ -15,7 +15,7 @@ for f in ls(w):
 for s,d in (('ex/','kit/ex/'),('v/ex/','kit/v/ex/')):
     for f in ls(w+s):
         if f.endswith('.js'): put(w+s+f,p+d+f)
-put(w+'copy-changes.json',p+'copy-changes.json')
+put(w+'copy-changes.json',p+'copy-changes.json');put(w+'copy-changes-2.json',p+'copy-changes-2.json')
 loops={f[:-9] for f in ls(p+'v1') if f.endswith('-dark.mp4')};E={}
 for i in sorted(loops|set(vids)):
     if i in vids:
@@ -31,6 +31,7 @@ Never merge this branch into main. It shares no history with it. Copy the files 
 - `v1/`: silent 5.2 second loops.
 - `manifest.json` (version 2) lists only files that passed the checks. `review` is filled where a person should look.
 - `copy-changes.json`: approved corrections to Setup text. The app text must be changed to match the narration.
+- `copy-changes-2.json`: the second approved set, for exercises not in plans: `text` (field, old, new) and `tags` (primary, secondary, equipment).
 - `kit/`: the source used to render everything.
 
 ## Voice

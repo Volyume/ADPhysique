@@ -1,0 +1,421 @@
+{
+ "text": {
+  "ab-wheel-rollout": [
+   {
+    "field": "Execution",
+    "old": "Draw it back by bracing your stomach and pulling with your arms and hips.",
+    "new": "Keep your arms long and draw the wheel back by bracing your stomach and curling your ribs towards your hips."
+   }
+  ],
+  "back-lever-tuck": [
+   {
+    "field": "Execution",
+    "old": "Roll back and under the bar until your back faces the floor and your body is level, hold, then roll back to hanging.",
+    "new": "Roll back and under the bar until your chest faces the floor and your back is level, hold, then roll back to hanging."
+   }
+  ],
+  "barbell-upright-row-wide": [
+   {
+    "field": "Execution",
+    "old": "Pull it straight up towards your collarbone, leading with your elbows out to the sides, then lower with control.",
+    "new": "Pull it straight up to your lower chest, leading with your elbows out to the sides until they reach about shoulder height, then lower with control."
+   }
+  ],
+  "cable-external-rotation": [
+   {
+    "field": "Setup",
+    "old": "Stand side on to a low pulley, elbow tucked at your side and bent to ninety degrees, holding the handle across your stomach.",
+    "new": "Stand side on to a pulley set at elbow height, elbow tucked at your side and bent to ninety degrees, holding the handle across your stomach."
+   }
+  ],
+  "cable-incline-curl": [
+   {
+    "field": "Setup",
+    "old": "Set the pulley low and sit on an incline bench facing it, arm hanging straight down.",
+    "new": "Set the pulley low behind an incline bench and sit facing away from it, arm hanging straight down."
+   }
+  ],
+  "cable-internal-rotation": [
+   {
+    "field": "Setup",
+    "old": "Stand side on to a low pulley, elbow tucked at your side and bent to ninety degrees, holding the handle out to the side.",
+    "new": "Stand side on to a pulley set at elbow height, elbow tucked at your side and bent to ninety degrees, holding the handle out to the side."
+   }
+  ],
+  "cable-kickback-triceps": [
+   {
+    "field": "Setup",
+    "old": "Stand facing away from a low pulley with your elbow pinned high and close to your body.",
+    "new": "Face a low pulley and hinge forward, holding the handle with your elbow pinned high and close to your body."
+   }
+  ],
+  "cable-romanian-deadlift": [
+   {
+    "field": "Setup",
+    "old": "Stand facing away from a low pulley with the handle at your thighs.",
+    "new": "Stand facing a low pulley, holding the bar at your thighs with arms straight."
+   }
+  ],
+  "cable-side-bend": [
+   {
+    "field": "Execution",
+    "old": "Bend sideways away from the machine, then pull back up to standing using your side abs.",
+    "new": "Bend sideways away from the machine by squeezing the far side of your waist, then return to standing slowly against the pull."
+   }
+  ],
+  "cross-body-cable-lateral-raise": [
+   {
+    "field": "Setup",
+    "old": "Stand side on to a low pulley, holding the handle across the front of your body with the near hand.",
+    "new": "Stand side on to a low pulley, holding the handle across the front of your body with the far hand."
+   }
+  ],
+  "cross-body-cable-tricep-extension": [
+   {
+    "field": "Setup",
+    "old": "Stand side-on to a low pulley, holding the handle across your body with your elbow bent.",
+    "new": "Stand side-on to a high pulley, holding the handle across your body near the opposite shoulder with your elbow bent."
+   },
+   {
+    "field": "Execution",
+    "old": "Extend your arm down and across your body until it straightens, then return slowly.",
+    "new": "Extend your arm down and across your body until it straightens by your hip, then return slowly."
+   }
+  ],
+  "curtsy-lunge": [
+   {
+    "field": "Setup",
+    "old": "Stand tall and step one leg diagonally behind and across the other, lowering into a lunge.",
+    "new": "Stand tall with a dumbbell in each hand, feet hip-width apart."
+   },
+   {
+    "field": "Execution",
+    "old": "Push back through the front leg to return to standing.",
+    "new": "Step one leg diagonally behind and across the other, lower into a lunge, then push back up through the front leg."
+   }
+  ],
+  "decline-cable-chest-press": [
+   {
+    "field": "Setup",
+    "old": "Set a bench to a decline angle between two high pulleys, holding a handle in each hand at chest height.",
+    "new": "Set a decline bench between two low pulleys, holding a handle in each hand at chest height."
+   }
+  ],
+  "donkey-calf-raise-barbell": [
+   {
+    "field": "Setup",
+    "old": "Bend forward at the hips with the bar across your lower back and the balls of your feet on a raised platform.",
+    "new": "Bend forward with your chest on a high pad, the bar held across your lower back and the balls of your feet on a raised platform."
+   }
+  ],
+  "dumbbell-dead-bug": [
+   {
+    "field": "Setup",
+    "old": "Lie on your back, arms reaching to the ceiling, knees bent at ninety degrees.",
+    "new": "Lie on your back holding a dumbbell in each hand, arms reaching to the ceiling, knees bent at ninety degrees."
+   }
+  ],
+  "dumbbell-upright-row": [
+   {
+    "field": "Execution",
+    "old": "Pull them straight up towards your chin, leading with your elbows, then lower with control.",
+    "new": "Pull them straight up, leading with your elbows, until they are level with your shoulders, then lower with control."
+   }
+  ],
+  "egyptian-lateral-raise": [
+   {
+    "field": "Setup",
+    "old": "Stand side-on to a support, holding it with your free hand and leaning your torso away from the raising arm.",
+    "new": "Stand side-on to a support, holding it with your free hand and leaning your body away from it, dumbbell in the outside hand."
+   }
+  ],
+  "incline-dumbbell-fly-single-arm": [
+   {
+    "field": "Watch",
+    "old": "Losing the elbow bend turns this into a press.",
+    "new": "Bending the elbow more turns this into a press."
+   }
+  ],
+  "inverted-row-high-bar": [
+   {
+    "field": "Setup",
+    "old": "Set a bar high, lie underneath with your body at a shallow angle, heels on the floor and torso close to vertical.",
+    "new": "Set a bar at about chest height, hold it with straight arms and walk your feet forward until you lean back in one straight line, heels on the floor."
+   }
+  ],
+  "kneeling-squat": [
+   {
+    "field": "Setup",
+    "old": "Kneel on a pad with the bar across your upper back, sitting your hips back towards your heels.",
+    "new": "Kneel tall on a pad with the bar across your upper back, knees about hip-width apart."
+   },
+   {
+    "field": "Execution",
+    "old": "Push your hips forward to rise back up to the kneeling start.",
+    "new": "Sit your hips back towards your heels under control, then push them forward to rise back to tall kneeling."
+   }
+  ],
+  "landmine-hack-squat": [
+   {
+    "field": "Setup",
+    "old": "Stand facing away from the landmine, holding the end of the bar in both hands behind you.",
+    "new": "Stand facing away from the landmine with the end of the bar resting on one shoulder, both hands holding it in place, and lean back slightly into the bar."
+   }
+  ],
+  "landmine-lateral-raise": [
+   {
+    "field": "Setup",
+    "old": "Stand side-on to the landmine, holding the end of the bar with the arm furthest from it.",
+    "new": "Stand with the landmine out to one side and slightly in front of you, holding the end of the bar in the hand nearest to it, down by your thigh."
+   }
+  ],
+  "landmine-rotation": [
+   {
+    "field": "Execution",
+    "old": "Rotate your torso and hips to swing the bar from one side towards the floor, then reverse to the other side.",
+    "new": "Rotate your torso and hips to swing the bar down to one hip, then back up and over to the other."
+   }
+  ],
+  "landmine-tricep-extension": [
+   {
+    "field": "Execution",
+    "old": "Extend your arms to press it up and forward, then lower back behind your head.",
+    "new": "Extend your arms to press the end of the bar up overhead, letting your body come upright with it, then lower back behind your head."
+   }
+  ],
+  "landmine-twist": [
+   {
+    "field": "Execution",
+    "old": "Rotate your torso and hips to swing the bar from one side towards the floor, then reverse to the other side.",
+    "new": "Rotate your torso and hips to swing the bar down to one hip, then back up and over to the other."
+   }
+  ],
+  "pause-squat": [
+   {
+    "field": "Setup",
+    "old": "Set the bar on your back and squat down as usual.",
+    "new": "Set the bar on your back and stand tall, feet about shoulder-width apart."
+   },
+   {
+    "field": "Execution",
+    "old": "At the bottom, hold the position without bouncing for a moment, then drive back up.",
+    "new": "Squat down, hold the bottom position without bouncing for a moment, then drive back up."
+   }
+  ],
+  "pin-squat": [
+   {
+    "field": "Setup",
+    "old": "Set the safety pins in a rack at your target depth and stand under the bar racked just above them.",
+    "new": "Set the safety pins in a rack at your target depth, then stand tall between them with the bar on your back."
+   }
+  ],
+  "plate-loaded-high-row": [
+   {
+    "field": "Execution",
+    "old": "Pull the handles towards your torso, driving your elbows up and back, then extend slowly.",
+    "new": "Pull the handles down towards your upper chest, driving your elbows down and back, then extend slowly."
+   }
+  ],
+  "pseudo-planche-push-up": [
+   {
+    "field": "Setup",
+    "old": "Set up in a push-up position, hands turned slightly inward and set further back near your hips.",
+    "new": "Set up in a push-up position, fingers turned slightly outward and hands set further back, near your lower ribs."
+   }
+  ],
+  "reverse-grip-bench-press": [
+   {
+    "field": "Execution",
+    "old": "Lower it to your upper chest, elbows tucked, then press back up.",
+    "new": "Lower it to your lower chest, elbows tucked, then press back up."
+   }
+  ],
+  "scissor-kick": [
+   {
+    "field": "Setup",
+    "old": "Lie on your back with legs straight, lifted a little off the floor, hands under your lower back for support.",
+    "new": "Lie on your back with legs straight, lifted a little off the floor, hands under your hips for support."
+   }
+  ],
+  "single-arm-cable-fly-standing": [
+   {
+    "field": "Setup",
+    "old": "Stand side on to a mid height pulley, holding the handle in the far hand across your chest.",
+    "new": "Stand side on to a mid height pulley, holding the handle in the hand nearest the machine, arm out to the side with a slight elbow bend."
+   },
+   {
+    "field": "Execution",
+    "old": "Extend your arm out with a slight elbow bend, then bring it back across your body.",
+    "new": "Sweep your hand across the front of your chest in a wide arc, then return slowly."
+   }
+  ],
+  "skin-the-cat": [
+   {
+    "field": "Execution",
+    "old": "Tuck your knees and roll your hips up and over so your feet pass below your hands, ending upside down, then reverse back to the start.",
+    "new": "Tuck your knees and roll your hips up and back between your arms until your feet point to the floor behind you, then reverse back to the start."
+   }
+  ],
+  "sled-row": [
+   {
+    "field": "Execution",
+    "old": "Pull the handles towards your ribs, then extend your arms forward to let the sled slide back before pulling again.",
+    "new": "Pull the handles towards your ribs with your feet planted, then straighten your arms and step back until the strap is tight before pulling again."
+   }
+  ],
+  "smith-machine-upright-row": [
+   {
+    "field": "Execution",
+    "old": "Pull it straight up towards your chin, leading with your elbows, then lower with control.",
+    "new": "Pull it straight up, leading with your elbows, until they are level with your shoulders, then lower with control."
+   }
+  ],
+  "standing-cable-chest-press-single-arm": [
+   {
+    "field": "Setup",
+    "old": "Stand facing away from a low pulley with one foot forward, holding the handle at chest height with one arm.",
+    "new": "Stand facing away from a pulley set at chest height with one foot forward, holding the handle at chest height with one arm."
+   }
+  ],
+  "tibialis-raise-slant-board": [
+   {
+    "field": "Setup",
+    "old": "Stand on a slant board with your heels lower than your toes.",
+    "new": "Stand on a slant board with your toes lower than your heels, back resting against a wall."
+   }
+  ],
+  "trap-bar-deadlift-hamstring": [
+   {
+    "field": "Setup",
+    "old": "Stand inside the hex-shaped bar, feet under the handles, hips set slightly lower than usual, flat back.",
+    "new": "Stand inside the hex-shaped bar, feet under the handles, hips set slightly higher than usual, flat back."
+   }
+  ],
+  "trap-bar-row": [
+   {
+    "field": "Setup",
+    "old": "Stand over the trap bar, hinge at the hips with a flat back, and grip the handles.",
+    "new": "Stand inside an open trap bar, hinge at the hips with a flat back, and grip the handles."
+   }
+  ],
+  "tuck-planche-hold": [
+   {
+    "field": "Setup",
+    "old": "Sit tall with hands beside your hips and knees drawn tightly to your chest.",
+    "new": "Crouch with your hands flat on the floor, arms straight and knees tucked to your chest."
+   },
+   {
+    "field": "Execution",
+    "old": "Press down through your hands to lift your whole body off the floor, arms staying straight.",
+    "new": "Lean your shoulders ahead of your hands until your feet lift, then hold with your hips level with your shoulders."
+   },
+   {
+    "field": "Watch",
+    "old": "Hips drifting behind your shoulders makes the hold much harder.",
+    "new": "Letting your shoulders drift back drops the hips, so keep leaning forward."
+   }
+  ],
+  "upright-row": [
+   {
+    "field": "Execution",
+    "old": "Pull it straight up towards your collarbone, elbows leading out to the sides, then lower.",
+    "new": "Pull it straight up, leading with your elbows, until they are level with your shoulders, then lower with control."
+   }
+  ],
+  "wall-handstand-hold": [
+   {
+    "field": "Setup",
+    "old": "Kick up into a handstand facing a wall, walking your hands back until upright and braced against it.",
+    "new": "Place your hands on the floor about a hand's length from the wall, then kick up into a handstand until your heels rest lightly against it."
+   }
+  ],
+  "zercher-deadlift": [
+   {
+    "field": "Setup",
+    "old": "Stand over the bar with your feet close together and squat down to cradle it in the crooks of your elbows.",
+    "new": "Set the bar on blocks just below knee height, feet about hip width apart, then squat down and cradle it in the crooks of your elbows."
+   }
+  ]
+ },
+ "tags": {
+  "band-clamshell": [
+   {
+    "field": "secondary",
+    "old": "adductors",
+    "new": []
+   }
+  ],
+  "band-fire-hydrant-kneeling": [
+   {
+    "field": "secondary",
+    "old": "adductors",
+    "new": []
+   }
+  ],
+  "cable-internal-rotation": [
+   {
+    "field": "primary",
+    "old": "rear_delts",
+    "new": "front_delts"
+   },
+   {
+    "field": "secondary",
+    "old": "",
+    "new": [
+     "chest",
+     "back"
+    ]
+   }
+  ],
+  "reverse-plank": [
+   {
+    "field": "primary",
+    "old": "abs",
+    "new": "glutes"
+   },
+   {
+    "field": "secondary",
+    "old": "",
+    "new": [
+     "hamstrings",
+     "abs"
+    ]
+   }
+  ],
+  "seated-twist-plate": [
+   {
+    "field": "equipment",
+    "old": "barbell",
+    "new": "weight plate"
+   }
+  ],
+  "toe-walk": [
+   {
+    "field": "primary",
+    "old": "tibialis",
+    "new": "calves"
+   },
+   {
+    "field": "secondary",
+    "old": "calves",
+    "new": [
+     "tibialis"
+    ]
+   }
+  ],
+  "wall-ball-squat": [
+   {
+    "field": "equipment",
+    "old": "dumbbell",
+    "new": "medicine ball"
+   }
+  ],
+  "weighted-russian-twist-medicine-ball": [
+   {
+    "field": "equipment",
+    "old": "dumbbell",
+    "new": "medicine ball"
+   }
+  ]
+ }
+}

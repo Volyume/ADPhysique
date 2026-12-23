@@ -6,6 +6,7 @@ Never merge this branch into main. It shares no history with it. Copy the files 
 - `v1/`: silent 5.2 second loops.
 - `manifest.json` (version 2) lists only files that passed the checks. `review` is filled where a person should look.
 - `copy-changes.json`: approved corrections to Setup text. The app text must be changed to match the narration.
+- `copy-changes-2.json`: the second approved set, for exercises not in plans: `text` (field, old, new) and `tags` (primary, secondary, equipment).
 - `kit/`: the source used to render everything.
 
 ## Voice
