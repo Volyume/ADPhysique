@@ -35,7 +35,9 @@ describe('F-049: the privacy policy uses plain words', () => {
 
   test('the Article 9 consent wording is unchanged by this piece (its version stamp is the lock)', () => {
     const consent = read('src', 'screens', 'Article9ConsentScreen.js');
-    expect(consent).toMatch(/const CONSENT_VERSION = '2026-08-10';/);
+    // Re-pinned 2026-12-23 (founder ruling D257): the stamp records that the control which gives consent changed
+    // (no tick box; "Agree and continue"). The wording this test guards, checked on the next line, did not.
+    expect(consent).toMatch(/const CONSENT_VERSION = '2026-12-23';/);
     expect(consent).toMatch(/In Supabase in the EU region for cloud-backed account data, with row-level security so only you and the team supporting your account can see it/);
   });
 });

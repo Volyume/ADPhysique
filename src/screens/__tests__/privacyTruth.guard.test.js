@@ -15,7 +15,9 @@ describe('privacy, consent, export and store-copy truth', () => {
     // canonical consent record and the version stamp moved to the
     // reconciliation date. The pin still holds the stamp to the exact
     // value PRIVACY_CONSENT_LOCKED.md prints.
-    expect(source).toContain("const CONSENT_VERSION = '2026-08-10'");
+    // Re-pinned 2026-12-23 (founder ruling D257): the stamp moved because the control that gives consent changed
+    // (tick box and "Continue" became "Agree and continue"). Every sentence of the consent text is as it was.
+    expect(source).toContain("const CONSENT_VERSION = '2026-12-23'");
     expect(source).toContain('photo quality, result confidence, leanness band, Volyume Score and progress change');
     expect(source).toContain('not a medical measure, DEXA scan, diagnosis, or medical advice');
     expect(source).toContain('Progress photo image files stay on this device');

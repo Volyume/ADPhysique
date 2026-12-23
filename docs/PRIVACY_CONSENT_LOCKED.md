@@ -45,8 +45,12 @@ be skipped.
 D81 calibration blocks shipped on screen without this record being
 updated); reconciled 2026-08-10 under the FQ-5 founder ruling: the
 SHIPPED SCREEN IS THE CANONICAL RECORD, this document prints it
-verbatim, and `Article9ConsentScreen.js`'s `CONSENT_VERSION =
-'2026-08-10'` stamps exactly this text into the consent audit trail.**
+verbatim, and `Article9ConsentScreen.js`'s `CONSENT_VERSION` stamps
+exactly this text into the consent audit trail. Revised 2026-12-23
+(founder ruling D257): the tick box is removed. The agreement sentence,
+unchanged, now sits in a fixed footer above one button, "Agree and
+continue", which is always on screen; `CONSENT_VERSION = '2026-12-23'`.
+No sentence of the consent text changed.**
 Locked copy:
 
 > **Health and nutrition data consent**
@@ -109,17 +113,21 @@ Locked copy:
 > - If you delete your account, cloud removal starts immediately, this
 >   device is wiped, and backup copies are purged within 30 days
 >
-> [ ] I agree to Volyume using my health and nutrition data to
-> coach me.
->
 > You can withdraw this consent at any time in Settings > Privacy and
 > legal. Because Volyume cannot run health-data coaching without it,
 > withdrawing means closing your account and deleting your data, the
 > same as the choice below.
 >
-> [ Continue ]   [ Read the full privacy policy ]
-> [ What if I don't agree? — expander: sign out, or delete the
->   account and any data already stored ]
+> [ Read the full privacy policy ]
+> [ What if I do not agree? (expander: sign out, or delete the
+>   account and any data already stored) ]
+>
+> Fixed footer, always on screen, under the scrolling text above:
+>
+> I agree to Volyume using my health and nutrition data to
+> coach me.
+>
+> [ Agree and continue ]
 
 Why the three 2026-07-04 blocks exist (FQ-5 item 2 record): the
 Volyume Score bound, the background safety check disclosure and the
@@ -132,7 +140,18 @@ calibration-numbers bullet under a truthful "What leaves your phone"
 heading, and orders the blocks looks-at → leaves-phone → never-do →
 safety check. No sentence was removed.
 
-The Continue button is disabled until the box is ticked. Tapping the
+There is no tick box (founder ruling D257, 2026-12-23: "I don't think
+I want a tick box and forcing users to scroll down and find it"). The
+explicit act of consent is the tap on "Agree and continue", a button
+whose own words state agreement, drawn directly under the agreement
+sentence; the button is spoken to screen readers with that sentence.
+It must never be relabelled to a bare "Continue": the word "Agree" on
+the control is what makes the tap an express statement of consent
+(Article 9(2)(a)). Nothing is recorded before that tap, the tap
+records once, and no other control on the screen leads into the app.
+The right to withdraw is stated in the summary at the top of the
+screen, so it is in view before the button is used, and in full in
+the note above. Tapping the
 policy link opens the in-app native `PrivacyPolicyScreen`
 (`src/screens/PrivacyPolicyScreen.js`), registered twice in
 `RootNavigator.js` (once per stack); the user is never bounced to a
@@ -366,7 +385,8 @@ A single Privacy section in You tab, with:
 
 ## Acceptance check
 
-- Article 9 consent screen blocks signup until ticked.
+- Article 9 consent screen blocks the app until "Agree and continue"
+  is tapped (no tick box since D257, 2026-12-23).
 - Withdrawing consent from You → Privacy → "Withdraw" triggers the
   account deletion flow.
 - Sentry test event contains no scrubbed-pattern fields after

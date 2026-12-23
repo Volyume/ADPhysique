@@ -8,7 +8,6 @@ import * as Application from 'expo-application';
 import { colors, fontSize, spacing, type, redesignTokens } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import useTheme from '../hooks/useTheme';
-import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import Button from '../components/Button';
 import Press from '../components/Press';
 import { BackLink } from '../components/ScreenHeader';
@@ -27,7 +26,17 @@ import { touchTarget } from '../styles/layout';
  * Locked copy in docs/PRIVACY_CONSENT_LOCKED.md. Shown to every
  * signed-in user who hasn't yet granted explicit consent to Volyume
  * using their health and nutrition data. Blocks the rest of the app
- * until they tick the checkbox and tap Continue.
+ * until they tap "Agree and continue" under the agreement sentence.
+ *
+ * Founder decision 2026-12-23 (D257), seen on the emulator pass: "I don't
+ * think I want a tick box and forcing users to scroll down and find it
+ * [...] can't we have it so they can click Continue if they agree, without
+ * forcing them to scroll down and find the box to allow the button?" The
+ * tick box is gone. The agreement sentence and its button sit together in
+ * the fixed footer, always on screen. The button's own words say "Agree",
+ * so the tap is still an express statement of consent (Article 9(2)(a));
+ * a bare "Continue" would not be. Nothing is recorded before that tap and
+ * there is still no other way into the app.
  *
  * On consent: calls record_health_consent(true) on Supabase which
  * updates users_profile.health_data_consent AND appends a row to
@@ -40,11 +49,12 @@ const CONSENT_KEY_PFX = '@volyume_health_consent_';
 // Version of the on-screen consent text the user is shown. Pinned in the
 // audit trail (Art 7(1) / EDPB: the record should capture which consent copy
 // was presented, not just the app version). Bump this whenever the consent
-// body copy changes. PRIVACY_CONSENT_LOCKED.md prints this screen's copy
+// body copy changes, or the words on the control that gives consent do
+// (2026-12-23: the tick box and "Continue" became "Agree and continue"). PRIVACY_CONSENT_LOCKED.md prints this screen's copy
 // verbatim under the same version stamp (reconciled 2026-08-10, FQ-5 item 2:
 // the shipped screen is the canonical record). Version comparisons gate
 // nothing at runtime - the stamp records which text was agreed to.
-const CONSENT_VERSION = '2026-08-10';
+const CONSENT_VERSION = '2026-12-23';
 
 export default function Article9ConsentScreen({ navigation }) {
   const { user, healthConsentGranted } = useAppStore(s => ({
@@ -58,7 +68,6 @@ export default function Article9ConsentScreen({ navigation }) {
   // consent control.
   const t = useTheme();
   const live = useMemo(() => buildLiveStyles(t), [t]);
-  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   // OB-6 (audit 02): the quiet "What if I don't agree?" affordance below the
   // actions. Purely additive: the consent copy above is compliance-locked and
@@ -67,7 +76,7 @@ export default function Article9ConsentScreen({ navigation }) {
   const { signingOut, deletingAccount, handleSignOut, handleDeleteAccount } = useAccountActions();
 
   async function handleContinue() {
-    if (!agreed || busy) return;
+    if (busy) return;
     audit('consent.article9.continue.tap');
     setBusy(true);
     try {
@@ -280,21 +289,6 @@ export default function Article9ConsentScreen({ navigation }) {
           'If you delete your account, cloud removal starts immediately, this device is wiped, and backup copies are purged within 30 days',
         ]} />
 
-        {/* F-021 (LOC-870, layout only): the box is drawn beside its label inside a
-            borderless panel. The shared row's own `card` variant draws an outline
-            (the design system has none on a panel), so the inline row sits in the
-            panel instead. The words, the box and what it does are unchanged. */}
-        <View style={[styles.consentPanel, live.consentPanel]}>
-          <ConsentCheckboxRow
-            checked={agreed}
-            onPress={() => setAgreed(v => !v)}
-            label="I agree to Volyume using my health and nutrition data to coach me."
-            accessibilityLabel="I agree to Volyume using my health and nutrition data to coach me"
-            variant="inline"
-            size="md"
-          />
-        </View>
-
         {/* Art 7(3): the user must be informed of the right to withdraw BEFORE
             giving consent, and withdrawal must be as easy as giving it. */}
         <Text style={[styles.withdrawNote, live.withdrawNote]}>
@@ -337,7 +331,7 @@ export default function Article9ConsentScreen({ navigation }) {
         {declineInfoOpen ? (
           <View style={[styles.declineBox, live.declineBox]}>
             <Text style={[styles.declineBody, live.declineBody]}>
-              Without this consent, Volyume cannot process your health data, so the app cannot be used. Nothing is processed until you agree. Your options are to agree above, sign out and decide later, or delete your account and any data already stored.
+              Without this consent, Volyume cannot process your health data, so the app cannot be used. Nothing is processed until you agree. Your options are to agree, sign out and decide later, or delete your account and any data already stored.
             </Text>
             <Button
               variant="secondary"
@@ -359,20 +353,23 @@ export default function Article9ConsentScreen({ navigation }) {
         ) : null}
       </ScrollView>
 
-      {/* F-021: Continue lives in a fixed footer under the scroll area, so it is
-          on screen however long the consent text is, and while the box is
-          unticked it says why. The reason is a UI hint, not consent text; the
-          gate is as before (disabled until agreed, nothing recorded until the
-          tap), and there is still no way past it (the back arrow above is the
+      {/* The agreement and its button, in a fixed footer under the scroll area: on screen however long the
+          consent text is, with nothing to find first (D257, 2026-12-23). The sentence is the consent statement,
+          word for word as it was beside the tick box; the button under it is the act of agreeing. Nothing is
+          recorded until the tap, and there is still no way past this screen (the back arrow above is the
           sign-out exit, not a route into the app). */}
       <View style={[styles.footer, live.footer, { paddingHorizontal: t.screenPadding }]}>
+        <Text style={[styles.agreement, live.agreement]}>
+          I agree to Volyume using my health and nutrition data to coach me.
+        </Text>
         <Button
           variant="emphatic"
-          title={busy ? 'Saving...' : 'Continue'}
+          title="Agree and continue"
           onPress={handleContinue}
-          disabled={!agreed || busy}
-          disabledReason={!agreed ? 'Tick the box above to continue' : undefined}
-          accessibilityLabel={busy ? 'Saving' : 'Continue'}
+          // While the consent is being saved the shared working state shows (a spinner, not pressable).
+          loading={busy}
+          // Spoken with the statement: someone who lands on the button by touch hears what they are agreeing to.
+          accessibilityLabel={busy ? 'Saving' : 'Agree and continue. I agree to Volyume using my health and nutrition data to coach me.'}
         />
       </View>
     </SafeAreaView>
@@ -444,11 +441,10 @@ const styles = StyleSheet.create({
     ...type.bodySm,
     color: colors.textPrimary,
   },
-  consentPanel: {
-    marginTop: spacing.lg,
-    padding: spacing.lg,
-    borderRadius: redesignTokens.round.panel,
-    backgroundColor: colors.surface,
+  // The consent statement above its button, in the footer.
+  agreement: {
+    ...type.bodySm,
+    color: colors.textPrimary,
   },
   withdrawNote: {
     ...type.bodySm,
@@ -484,8 +480,9 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   footer: {
-    paddingTop: spacing.sm,
+    paddingTop: spacing.md,
     paddingBottom: spacing.sm,
+    gap: spacing.md,
     backgroundColor: colors.background,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: redesignTokens.color.lineInPanel,
@@ -499,8 +496,7 @@ const styles = StyleSheet.create({
 // keys (flex/padding/gap/margin/borderRadius/borderWidth/minHeight/opacity,
 // no token) are correctly omitted. The consent gate logic, ordering and
 // every word of the locked copy (docs/PRIVACY_CONSENT_LOCKED.md) are
-// untouched -- colours only. ConsentCheckboxRow (consentRow's child) owns
-// its own colours and is out of this batch's scope.
+// untouched -- colours only.
 function buildLiveStyles(t) {
   // Light panel recipe (Card.js): the quiet 1 px edge, taken out of the 16 inset; width is 0 in dark.
   const edge = { borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge };
@@ -512,7 +508,7 @@ function buildLiveStyles(t) {
     bulletDot: { color: t.colors.primary, fontSize: t.fontSize.md },
     bulletText: { ...t.type.bodySm, color: t.colors.textSecondary },
     withdrawNote: { ...t.type.bodySm, color: t.colors.textMuted },
-    consentPanel: { backgroundColor: t.colors.surface, ...edge, padding: spacing.lg - edge.borderWidth },
+    agreement: { ...t.type.bodySm, color: t.colors.textPrimary },
     summaryPanel: { backgroundColor: t.colors.surface, ...edge, padding: spacing.lg - edge.borderWidth },
     summaryText: { ...t.type.bodySm, color: t.colors.textPrimary },
     rowsPanel: { backgroundColor: t.colors.surface, ...edge },

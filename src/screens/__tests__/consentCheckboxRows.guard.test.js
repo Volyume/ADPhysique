@@ -1,6 +1,7 @@
 /**
- * Source guard: Article 9 and Nutrition Targets should share the consent
- * checkbox primitive. These screens own the legal/body-data copy and state;
+ * Source guard: Nutrition Targets uses the shared consent checkbox primitive,
+ * and Article 9 (which had one until founder ruling D257, 2026-12-23) has no
+ * tick box at all. These screens own the legal/body-data copy and state;
  * the component owns checkbox presentation and accessibility.
  */
 const fs = require('fs');
@@ -10,13 +11,17 @@ const article9 = fs.readFileSync(path.join(__dirname, '..', 'Article9ConsentScre
 const nutritionTargets = fs.readFileSync(path.join(__dirname, '..', 'NutritionTargetsScreen.js'), 'utf8');
 
 describe('shared consent checkbox rows', () => {
-  test('Article 9 uses the shared consent row for explicit health-data consent', () => {
-    // F-021: variant="card" became "inline" inside the screen's own panel (see below).
-    expect(article9).toMatch(/import ConsentCheckboxRow from '\.\.\/components\/ConsentCheckboxRow';/);
-    expect(article9).toMatch(
-      /<ConsentCheckboxRow[\s\S]*checked=\{agreed\}[\s\S]*onPress=\{\(\) => setAgreed\(v => !v\)\}[\s\S]*variant="inline"[\s\S]*size="md"/,
-    );
+  // Re-pinned 2026-12-23 (founder ruling D257: "I don't think I want a tick box and forcing users to scroll down
+  // and find it"). Article 9 no longer has a tick box at all: the agreement sentence sits above one shared
+  // button, "Agree and continue", in the fixed footer. What this pin protects is unchanged in spirit: the screen
+  // draws no checkbox of its own, and the act of consenting is a shared component, not a bespoke control.
+  test('Article 9 has no tick box: the agreement is a sentence above the shared Button (D257)', () => {
+    expect(article9).not.toMatch(/ConsentCheckboxRow/);
     expect(article9).not.toMatch(/styles\.checkbox|styles\.checkboxChecked|accessibilityRole="checkbox"/);
+    expect(article9).toMatch(/import Button from '\.\.\/components\/Button';/);
+    expect(article9).toMatch(
+      /styles\.agreement, live\.agreement\]\}>\s*I agree to Volyume using my health and nutrition data to coach me\.\s*<\/Text>\s*<Button\s+variant="emphatic"\s+title="Agree and continue"/,
+    );
   });
 
   test('Article 9 secondary actions are hairline rows on one borderless panel, not underlined text links', () => {
@@ -38,12 +43,13 @@ describe('shared consent checkbox rows', () => {
     expect(article9).not.toMatch(/textDecorationLine: 'underline'/);
   });
 
-  test('Article 9 uses the shared checkbox row inside a borderless panel (F-021)', () => {
-    // The row's own `card` variant draws an outline; the panel is the screen's own.
-    expect(article9).toMatch(/consentPanel: \{[\s\S]*backgroundColor: colors\.surface,\s*\}/);
-    // Re-pinned 2026-12-20: founder-approved presentation change (the light panel recipe: the shared quiet panelEdge, 0 wide in dark; no bespoke outline).
-    expect(article9).not.toMatch(/consentPanel: \{[^}]*(borderWidth|borderColor): /);
-    expect(article9).toMatch(/consentPanel: \{ backgroundColor: t\.colors\.surface, \.\.\.edge/);
+  // Re-pinned 2026-12-23 (D257): the panel that held the tick box went with it. The agreement sentence is plain
+  // text in the footer, in the theme's own type and colour, with no box, outline or panel of its own.
+  test('the Article 9 agreement sentence is plain themed text in the footer, with no panel or outline (D257)', () => {
+    expect(article9).not.toMatch(/consentPanel/);
+    expect(article9).toMatch(/agreement: \{\s*\.\.\.type\.bodySm,\s*color: colors\.textPrimary,\s*\}/);
+    expect(article9).toMatch(/agreement: \{ \.\.\.t\.type\.bodySm, color: t\.colors\.textPrimary \}/);
+    expect(article9).not.toMatch(/agreement: \{[^}]*(borderWidth|borderColor|backgroundColor): /);
   });
 
   test('Nutrition Targets uses the shared row in both body-data consent placements', () => {

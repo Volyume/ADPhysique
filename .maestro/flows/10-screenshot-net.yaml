@@ -37,10 +37,7 @@ tags:
     when:
       visible: "I agree to Volyume using my health and nutrition data to coach me.*"
     commands:
-      - tapOn:
-          text: "I agree to Volyume using my health and nutrition data to coach me.*"
-          index: 0
-      - tapOn: "Continue"
+      - tapOn: "Agree and continue.*"
       - extendedWaitUntil:
           visible: "Train"
           timeout: 90000
