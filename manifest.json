@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 609,
+ "count": 625,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -5121,6 +5121,15 @@
    "seconds": 19.8,
    "review": null
   },
+  "sumo-squat-adductor-focus": {
+   "kind": "video",
+   "dark": "v2/sumo-squat-adductor-focus-dark.mp4",
+   "light": "v2/sumo-squat-adductor-focus-light.mp4",
+   "audio": "v2/sumo-squat-adductor-focus.m4a",
+   "cues": "v2/sumo-squat-adductor-focus.json",
+   "seconds": 21.17,
+   "review": null
+  },
   "sumo-squat-glute-focus": {
    "kind": "video",
    "dark": "v2/sumo-squat-glute-focus-dark.mp4",
@@ -5130,6 +5139,24 @@
    "seconds": 19.3,
    "review": null
   },
+  "swiss-bar-bench-press": {
+   "kind": "video",
+   "dark": "v2/swiss-bar-bench-press-dark.mp4",
+   "light": "v2/swiss-bar-bench-press-light.mp4",
+   "audio": "v2/swiss-bar-bench-press.m4a",
+   "cues": "v2/swiss-bar-bench-press.json",
+   "seconds": 19.0,
+   "review": null
+  },
+  "swiss-bar-row": {
+   "kind": "video",
+   "dark": "v2/swiss-bar-row-dark.mp4",
+   "light": "v2/swiss-bar-row-light.mp4",
+   "audio": "v2/swiss-bar-row.m4a",
+   "cues": "v2/swiss-bar-row.json",
+   "seconds": 20.1,
+   "review": null
+  },
   "t-bar-row": {
    "kind": "video",
    "dark": "v2/t-bar-row-dark.mp4",
@@ -5137,6 +5164,15 @@
    "audio": "v2/t-bar-row.m4a",
    "cues": "v2/t-bar-row.json",
    "seconds": 20.5,
+   "review": null
+  },
+  "tall-kneeling-pallof-press": {
+   "kind": "video",
+   "dark": "v2/tall-kneeling-pallof-press-dark.mp4",
+   "light": "v2/tall-kneeling-pallof-press-light.mp4",
+   "audio": "v2/tall-kneeling-pallof-press.m4a",
+   "cues": "v2/tall-kneeling-pallof-press.json",
+   "seconds": 21.97,
    "review": null
   },
   "tate-press": {
@@ -5157,6 +5193,33 @@
    "seconds": 22.63,
    "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
   },
+  "thick-bar-curl": {
+   "kind": "video",
+   "dark": "v2/thick-bar-curl-dark.mp4",
+   "light": "v2/thick-bar-curl-light.mp4",
+   "audio": "v2/thick-bar-curl.m4a",
+   "cues": "v2/thick-bar-curl.json",
+   "seconds": 19.17,
+   "review": null
+  },
+  "tib-bar-raise-machine": {
+   "kind": "video",
+   "dark": "v2/tib-bar-raise-machine-dark.mp4",
+   "light": "v2/tib-bar-raise-machine-light.mp4",
+   "audio": "v2/tib-bar-raise-machine.m4a",
+   "cues": "v2/tib-bar-raise-machine.json",
+   "seconds": 21.1,
+   "review": null
+  },
+  "tibialis-raise-slant-board": {
+   "kind": "video",
+   "dark": "v2/tibialis-raise-slant-board-dark.mp4",
+   "light": "v2/tibialis-raise-slant-board-light.mp4",
+   "audio": "v2/tibialis-raise-slant-board.m4a",
+   "cues": "v2/tibialis-raise-slant-board.json",
+   "seconds": 21.37,
+   "review": null
+  },
   "tibialis-raise-wall": {
    "kind": "video",
    "dark": "v2/tibialis-raise-wall-dark.mp4",
@@ -5173,6 +5236,69 @@
    "audio": "v2/toe-to-bar.m4a",
    "cues": "v2/toe-to-bar.json",
    "seconds": 21.63,
+   "review": null
+  },
+  "toe-walk": {
+   "kind": "video",
+   "dark": "v2/toe-walk-dark.mp4",
+   "light": "v2/toe-walk-light.mp4",
+   "audio": "v2/toe-walk.m4a",
+   "cues": "v2/toe-walk.json",
+   "seconds": 20.57,
+   "review": null
+  },
+  "towel-pull-up": {
+   "kind": "video",
+   "dark": "v2/towel-pull-up-dark.mp4",
+   "light": "v2/towel-pull-up-light.mp4",
+   "audio": "v2/towel-pull-up.m4a",
+   "cues": "v2/towel-pull-up.json",
+   "seconds": 20.5,
+   "review": null
+  },
+  "trap-bar-carry": {
+   "kind": "video",
+   "dark": "v2/trap-bar-carry-dark.mp4",
+   "light": "v2/trap-bar-carry-light.mp4",
+   "audio": "v2/trap-bar-carry.m4a",
+   "cues": "v2/trap-bar-carry.json",
+   "seconds": 21.17,
+   "review": null
+  },
+  "trap-bar-deadlift": {
+   "kind": "video",
+   "dark": "v2/trap-bar-deadlift-dark.mp4",
+   "light": "v2/trap-bar-deadlift-light.mp4",
+   "audio": "v2/trap-bar-deadlift.m4a",
+   "cues": "v2/trap-bar-deadlift.json",
+   "seconds": 19.13,
+   "review": null
+  },
+  "trap-bar-deadlift-hamstring": {
+   "kind": "video",
+   "dark": "v2/trap-bar-deadlift-hamstring-dark.mp4",
+   "light": "v2/trap-bar-deadlift-hamstring-light.mp4",
+   "audio": "v2/trap-bar-deadlift-hamstring.m4a",
+   "cues": "v2/trap-bar-deadlift-hamstring.json",
+   "seconds": 22.3,
+   "review": null
+  },
+  "trap-bar-floor-press": {
+   "kind": "video",
+   "dark": "v2/trap-bar-floor-press-dark.mp4",
+   "light": "v2/trap-bar-floor-press-light.mp4",
+   "audio": "v2/trap-bar-floor-press.m4a",
+   "cues": "v2/trap-bar-floor-press.json",
+   "seconds": 18.97,
+   "review": null
+  },
+  "trap-bar-row": {
+   "kind": "video",
+   "dark": "v2/trap-bar-row-dark.mp4",
+   "light": "v2/trap-bar-row-light.mp4",
+   "audio": "v2/trap-bar-row.m4a",
+   "cues": "v2/trap-bar-row.json",
+   "seconds": 21.8,
    "review": null
   },
   "trap-bar-shrug": {
@@ -5220,6 +5346,15 @@
    "seconds": 20.67,
    "review": null
   },
+  "trx-assisted-pistol-squat": {
+   "kind": "video",
+   "dark": "v2/trx-assisted-pistol-squat-dark.mp4",
+   "light": "v2/trx-assisted-pistol-squat-light.mp4",
+   "audio": "v2/trx-assisted-pistol-squat.m4a",
+   "cues": "v2/trx-assisted-pistol-squat.json",
+   "seconds": 20.6,
+   "review": null
+  },
   "trx-assisted-squat": {
    "kind": "video",
    "dark": "v2/trx-assisted-squat-dark.mp4",
@@ -5227,6 +5362,15 @@
    "audio": "v2/trx-assisted-squat.m4a",
    "cues": "v2/trx-assisted-squat.json",
    "seconds": 20.23,
+   "review": null
+  },
+  "trx-atomic-push-up": {
+   "kind": "video",
+   "dark": "v2/trx-atomic-push-up-dark.mp4",
+   "light": "v2/trx-atomic-push-up-light.mp4",
+   "audio": "v2/trx-atomic-push-up.m4a",
+   "cues": "v2/trx-atomic-push-up.json",
+   "seconds": 20.67,
    "review": null
   },
   "trx-chest-press": {
