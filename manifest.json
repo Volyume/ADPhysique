@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 183,
+ "count": 203,
  "exercises": {
   "abduction-machine": {
    "kind": "video",
@@ -306,6 +306,15 @@
    "seconds": 21.37,
    "review": null
   },
+  "cable-fly-low-to-high": {
+   "kind": "video",
+   "dark": "v2/cable-fly-low-to-high-dark.mp4",
+   "light": "v2/cable-fly-low-to-high-light.mp4",
+   "audio": "v2/cable-fly-low-to-high.m4a",
+   "cues": "v2/cable-fly-low-to-high.json",
+   "seconds": 19.7,
+   "review": null
+  },
   "cable-hip-abduction": {
    "kind": "video",
    "dark": "v2/cable-hip-abduction-dark.mp4",
@@ -351,6 +360,15 @@
    "seconds": 20.83,
    "review": null
   },
+  "cable-pull-through": {
+   "kind": "video",
+   "dark": "v2/cable-pull-through-dark.mp4",
+   "light": "v2/cable-pull-through-light.mp4",
+   "audio": "v2/cable-pull-through.m4a",
+   "cues": "v2/cable-pull-through.json",
+   "seconds": 20.33,
+   "review": null
+  },
   "cable-pushdown-straight-bar": {
    "kind": "video",
    "dark": "v2/cable-pushdown-straight-bar-dark.mp4",
@@ -367,6 +385,15 @@
    "audio": "v2/cable-rear-delt-fly.m4a",
    "cues": "v2/cable-rear-delt-fly.json",
    "seconds": 21.03,
+   "review": null
+  },
+  "cable-rope-hammer-curl": {
+   "kind": "video",
+   "dark": "v2/cable-rope-hammer-curl-dark.mp4",
+   "light": "v2/cable-rope-hammer-curl-light.mp4",
+   "audio": "v2/cable-rope-hammer-curl.m4a",
+   "cues": "v2/cable-rope-hammer-curl.json",
+   "seconds": 20.0,
    "review": null
   },
   "cable-shrug": {
@@ -394,6 +421,15 @@
    "audio": "v2/cable-wrist-curl.m4a",
    "cues": "v2/cable-wrist-curl.json",
    "seconds": 20.83,
+   "review": null
+  },
+  "calf-raise-on-steps": {
+   "kind": "video",
+   "dark": "v2/calf-raise-on-steps-dark.mp4",
+   "light": "v2/calf-raise-on-steps-light.mp4",
+   "audio": "v2/calf-raise-on-steps.m4a",
+   "cues": "v2/calf-raise-on-steps.json",
+   "seconds": 21.07,
    "review": null
   },
   "chest-supported-row-barbell": {
@@ -448,6 +484,15 @@
    "audio": "v2/close-grip-bench-press.m4a",
    "cues": "v2/close-grip-bench-press.json",
    "seconds": 18.8,
+   "review": null
+  },
+  "concentration-curl": {
+   "kind": "video",
+   "dark": "v2/concentration-curl-dark.mp4",
+   "light": "v2/concentration-curl-light.mp4",
+   "audio": "v2/concentration-curl.m4a",
+   "cues": "v2/concentration-curl.json",
+   "seconds": 20.33,
    "review": null
   },
   "conventional-deadlift": {
@@ -558,6 +603,15 @@
    "seconds": 20.13,
    "review": null
   },
+  "dumbbell-floor-skull-crusher": {
+   "kind": "video",
+   "dark": "v2/dumbbell-floor-skull-crusher-dark.mp4",
+   "light": "v2/dumbbell-floor-skull-crusher-light.mp4",
+   "audio": "v2/dumbbell-floor-skull-crusher.m4a",
+   "cues": "v2/dumbbell-floor-skull-crusher.json",
+   "seconds": 21.67,
+   "review": null
+  },
   "dumbbell-fly": {
    "kind": "video",
    "dark": "v2/dumbbell-fly-dark.mp4",
@@ -592,6 +646,15 @@
    "audio": "v2/dumbbell-lateral-raise.m4a",
    "cues": "v2/dumbbell-lateral-raise.json",
    "seconds": 19.8,
+   "review": null
+  },
+  "dumbbell-lunge": {
+   "kind": "video",
+   "dark": "v2/dumbbell-lunge-dark.mp4",
+   "light": "v2/dumbbell-lunge-light.mp4",
+   "audio": "v2/dumbbell-lunge.m4a",
+   "cues": "v2/dumbbell-lunge.json",
+   "seconds": 20.1,
    "review": null
   },
   "dumbbell-overhead-tricep-extension": {
@@ -637,6 +700,15 @@
    "audio": "v2/dumbbell-shrug.m4a",
    "cues": "v2/dumbbell-shrug.json",
    "seconds": 18.07,
+   "review": null
+  },
+  "dumbbell-side-lying-rear-delt": {
+   "kind": "video",
+   "dark": "v2/dumbbell-side-lying-rear-delt-dark.mp4",
+   "light": "v2/dumbbell-side-lying-rear-delt-light.mp4",
+   "audio": "v2/dumbbell-side-lying-rear-delt.m4a",
+   "cues": "v2/dumbbell-side-lying-rear-delt.json",
+   "seconds": 20.87,
    "review": null
   },
   "dumbbell-skull-crusher": {
@@ -702,6 +774,15 @@
    "seconds": 20.1,
    "review": null
   },
+  "get-up-to-elbow": {
+   "kind": "video",
+   "dark": "v2/get-up-to-elbow-dark.mp4",
+   "light": "v2/get-up-to-elbow-light.mp4",
+   "audio": "v2/get-up-to-elbow.m4a",
+   "cues": "v2/get-up-to-elbow.json",
+   "seconds": 23.33,
+   "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
+  },
   "glute-bridge": {
    "kind": "video",
    "dark": "v2/glute-bridge-dark.mp4",
@@ -729,6 +810,15 @@
    "seconds": 19.6,
    "review": null
   },
+  "good-morning": {
+   "kind": "video",
+   "dark": "v2/good-morning-dark.mp4",
+   "light": "v2/good-morning-light.mp4",
+   "audio": "v2/good-morning.m4a",
+   "cues": "v2/good-morning.json",
+   "seconds": 22.27,
+   "review": null
+  },
   "gorilla-row": {
    "kind": "video",
    "dark": "v2/gorilla-row-dark.mp4",
@@ -745,6 +835,15 @@
    "audio": "v2/hack-squat-machine.m4a",
    "cues": "v2/hack-squat-machine.json",
    "seconds": 21.8,
+   "review": null
+  },
+  "half-kneeling-kettlebell-press": {
+   "kind": "video",
+   "dark": "v2/half-kneeling-kettlebell-press-dark.mp4",
+   "light": "v2/half-kneeling-kettlebell-press-light.mp4",
+   "audio": "v2/half-kneeling-kettlebell-press.m4a",
+   "cues": "v2/half-kneeling-kettlebell-press.json",
+   "seconds": 19.6,
    "review": null
   },
   "hammer-curl": {
@@ -900,6 +999,15 @@
    "seconds": 20.0,
    "review": null
   },
+  "kettlebell-overhead-carry": {
+   "kind": "video",
+   "dark": "v2/kettlebell-overhead-carry-dark.mp4",
+   "light": "v2/kettlebell-overhead-carry-light.mp4",
+   "audio": "v2/kettlebell-overhead-carry.m4a",
+   "cues": "v2/kettlebell-overhead-carry.json",
+   "seconds": 20.07,
+   "review": null
+  },
   "kettlebell-press-single-arm": {
    "kind": "video",
    "dark": "v2/kettlebell-press-single-arm-dark.mp4",
@@ -934,6 +1042,15 @@
    "audio": "v2/kettlebell-reverse-lunge-rack-position.m4a",
    "cues": "v2/kettlebell-reverse-lunge-rack-position.json",
    "seconds": 22.27,
+   "review": null
+  },
+  "kettlebell-romanian-deadlift": {
+   "kind": "video",
+   "dark": "v2/kettlebell-romanian-deadlift-dark.mp4",
+   "light": "v2/kettlebell-romanian-deadlift-light.mp4",
+   "audio": "v2/kettlebell-romanian-deadlift.m4a",
+   "cues": "v2/kettlebell-romanian-deadlift.json",
+   "seconds": 19.23,
    "review": null
   },
   "kettlebell-row-single-arm": {
@@ -1060,6 +1177,15 @@
    "audio": "v2/leg-press-calf-raise.m4a",
    "cues": "v2/leg-press-calf-raise.json",
    "seconds": 20.5,
+   "review": null
+  },
+  "leg-press-high-foot": {
+   "kind": "video",
+   "dark": "v2/leg-press-high-foot-dark.mp4",
+   "light": "v2/leg-press-high-foot-light.mp4",
+   "audio": "v2/leg-press-high-foot.m4a",
+   "cues": "v2/leg-press-high-foot.json",
+   "seconds": 19.8,
    "review": null
   },
   "leg-raise": {
@@ -1215,6 +1341,15 @@
    "seconds": 19.97,
    "review": null
   },
+  "nordic-curl": {
+   "kind": "video",
+   "dark": "v2/nordic-curl-dark.mp4",
+   "light": "v2/nordic-curl-light.mp4",
+   "audio": "v2/nordic-curl.m4a",
+   "cues": "v2/nordic-curl.json",
+   "seconds": 23.73,
+   "review": null
+  },
   "pec-deck-machine-fly": {
    "kind": "video",
    "dark": "v2/pec-deck-machine-fly-dark.mp4",
@@ -1250,6 +1385,15 @@
    "cues": "v2/plate-lateral-raise.json",
    "seconds": 19.83,
    "review": "Copy describes a two-handed raise in front, which works the front delts more than the side delts it is filed under. Check the copy or the muscle."
+  },
+  "plate-loaded-lat-pulldown": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-lat-pulldown-dark.mp4",
+   "light": "v2/plate-loaded-lat-pulldown-light.mp4",
+   "audio": "v2/plate-loaded-lat-pulldown.m4a",
+   "cues": "v2/plate-loaded-lat-pulldown.json",
+   "seconds": 23.73,
+   "review": null
   },
   "plate-neck-curl": {
    "kind": "video",
@@ -1449,6 +1593,24 @@
    "seconds": 20.5,
    "review": "Shown as a hip lift and hold. Front abs lit, as there is no obliques highlight."
   },
+  "single-arm-cable-row": {
+   "kind": "video",
+   "dark": "v2/single-arm-cable-row-dark.mp4",
+   "light": "v2/single-arm-cable-row-light.mp4",
+   "audio": "v2/single-arm-cable-row.m4a",
+   "cues": "v2/single-arm-cable-row.json",
+   "seconds": 21.9,
+   "review": null
+  },
+  "single-arm-lat-pulldown": {
+   "kind": "video",
+   "dark": "v2/single-arm-lat-pulldown-dark.mp4",
+   "light": "v2/single-arm-lat-pulldown-light.mp4",
+   "audio": "v2/single-arm-lat-pulldown.m4a",
+   "cues": "v2/single-arm-lat-pulldown.json",
+   "seconds": 20.4,
+   "review": null
+  },
   "single-leg-glute-bridge": {
    "kind": "video",
    "dark": "v2/single-leg-glute-bridge-dark.mp4",
@@ -1476,6 +1638,15 @@
    "seconds": 20.23,
    "review": null
   },
+  "smith-machine-bench-press": {
+   "kind": "video",
+   "dark": "v2/smith-machine-bench-press-dark.mp4",
+   "light": "v2/smith-machine-bench-press-light.mp4",
+   "audio": "v2/smith-machine-bench-press.m4a",
+   "cues": "v2/smith-machine-bench-press.json",
+   "seconds": 20.47,
+   "review": null
+  },
   "smith-machine-romanian-deadlift": {
    "kind": "video",
    "dark": "v2/smith-machine-romanian-deadlift-dark.mp4",
@@ -1483,6 +1654,15 @@
    "audio": "v2/smith-machine-romanian-deadlift.m4a",
    "cues": "v2/smith-machine-romanian-deadlift.json",
    "seconds": 19.2,
+   "review": null
+  },
+  "smith-machine-squat": {
+   "kind": "video",
+   "dark": "v2/smith-machine-squat-dark.mp4",
+   "light": "v2/smith-machine-squat-light.mp4",
+   "audio": "v2/smith-machine-squat.m4a",
+   "cues": "v2/smith-machine-squat.json",
+   "seconds": 21.13,
    "review": null
   },
   "split-squat": {
