@@ -3,8 +3,8 @@
 Founder goal, 2026-12-23: every part of the existing experience reviewed in the running app and improved until it
 is the best in its class, with the evidence here. No new features, no new screens, no redesign.
 
-Status of this file: LIVE. Sections fill as each cluster lands. A row is only marked "changed" when the commit is
-on main and the change was looked at in a frame.
+Status of this file: every section is filled. A row marked "changed" is on main; each says what its evidence is
+(section 1), and section 7 says, per area and angle, what could not be judged without a phone.
 
 ## 1. How it was reviewed, and what "seen working" means here
 
@@ -12,13 +12,14 @@ on main and the change was looked at in a frame.
 hardware virtualisation and no attached computer (checked 2026-12-23). The founder's ruling the same day: "run what
 you can and we can transfer to PC later and an emulator can be run".
 
-So three kinds of evidence are used, and each row below says which one it rests on:
+So four kinds of evidence are used, and each row below says which one it rests on:
 
 | Kind | What it is | What it can and cannot show |
 |---|---|---|
 | **Frame** | The render harness (`scripts/paper-render`) mounts the real screen with the real code against a seeded account and photographs it in Chromium, in dark, light and largest text, in nine states: full, empty, loading, error, offline, calm, open flag, paused, first week. 109 registered screens. | Shows layout, hierarchy, wording, truncation, what each state draws. Cannot show gestures, haptics, the keyboard, transitions, speed, safe areas or a screen reader. |
 | **Code** | The mechanism read to its end (writer, readers, how a reader learns of a write) by a read-only audit, each finding checked by the lead before a ruling. | Shows what the app does. Cannot show how it feels. |
 | **Test** | A test that fails before the change and passes after it, in the suite GitHub runs. | Proves the behaviour, not the feel. |
+| **Journey** | A core flow walked end to end in the harness by pressing the real controls and following the app's own navigation, with assertions at each step (section 4). | Shows that the flow completes and the figures agree across screens. Cannot show how it feels. |
 
 Nothing in this file was run on a phone. Section 6 lists what needs one.
 
@@ -147,8 +148,42 @@ Not changed, and why:
 
 Evidence: Frame. The 109 full-account frames read as one product: one header pattern, one card surface, one
 primary button per screen, section headings and rows aligned. At the largest text size the headings, rows and
-figures wrap instead of cutting off on the screens reviewed so far. Detailed per-area notes follow as each area is
-walked.
+figures wrap instead of cutting off on the screens reviewed so far. One frame misleads: the full-account food search shows "Your recent foods will
+appear here" because the harness account does not seed the recents table the app writes when food is logged
+through the screen. The app is right; the fixture is thin.
+
+### 3.6 The remaining areas: first run, sharing and photos, import and sync, settings, Community read screens
+
+Two further read-only audits covered every screen the first three had not read line by line (59 rows). Evidence:
+Code for every row, Test where a test pins it, Frame where the changed state can be drawn.
+
+| Area | Angle | Found | Changed |
+|---|---|---|---|
+| Sync and backup | Trust | "Sync now" could answer "Everything is backed up and safe." while the row beside it said changes had failed, or when the check itself failed | It says safe only after a good check with nothing waiting and nothing failed; otherwise it says how many changes are waiting or could not be saved, or that it could not check |
+| Sync and backup | Feedback | Back up, Restore, Export and Clear history showed nothing while they ran and could be tapped twice | Each shows what it is doing and the four are held while one runs |
+| Help | Trust, Words | The help page said a backup leaves photo files out and told people to save photos one by one; the backup now carries photos and videos. It also named Settings rows and a tab by names that are not on screen | The answer matches the Backup row; rows and tabs are named as they are drawn |
+| Sign-in methods | Feedback | A failed read showed every method as "Tap to add." | "Could not load your sign-in methods" with one Try again |
+| Reminders | Interruptions | Switching on the training reminder before the phone had ever asked for permission said to enable notifications in device settings | It asks at that moment; if refused, the message offers Open Settings |
+| Photos, share card | Interruptions | A camera refusal that can no longer be asked again was a message with no way forward | The message offers Open Settings |
+| Sign in | Entering, Feedback | An empty email or password was a passing message; "Send again" did nothing for 30 seconds while looking ready | The gap is marked at the field; "Send again" is held and says when it can be used |
+| Goal setup | Trust, Words | A changed phase, protein target or show date was dropped on Back; one message asked for a typed date format though the date is picked | Asks before leaving; "Choose the show date again." |
+| Import | Words, Finding your way | "Import 1 sessions"; a done card headed "Welcome to Volyume" for a long-standing member; a promise to edit details "in Exercise Library", which is not a place in the app | Singular at one; "Import complete"; the promise is removed |
+| Tracker sync, Community | Feedback, Words | Failed reads without the sentence saying what is safe; "Retry now"; four titles not in the "Could not load <thing>" form; a failed group chat with no way to try again | One safe sentence across Community ("Your training is unaffected."); "Try again" everywhere; the chat has its action |
+| Account | Words | "Couldn't" in the sign-out, delete and withdraw dialogs | "Could not" |
+| Profile, training settings | Feedback | A failed save of biological sex or session length was silent | The same "That was not saved." the other fields use |
+| Progress photos | Trust | After "Front saved", cancelling the picker or closing the camera at the back pose deleted the whole set without a word | It asks first: "Discard this set?", with "Keep going" as the default |
+| Progress photos | Feedback | Analysing and saving a photo showed nothing; messages raised over the photo viewer and the before-and-after sheet were drawn underneath them; a failed note or date save was only logged and the typed note lost; "Set reference" gave no answer | A working indicator that also blocks a second tap; messages are drawn inside those two; a failed save says so and keeps the editor open; "Set as your reference photo." |
+| Onboarding | Entering | With "No reminders" chosen, Continue still demanded a reminder time | The time is neither shown nor required (the check-in day still is); a morning reminder already on is switched off, under the same safety verdict as the offer |
+| Onboarding | Finding your way | Android Back on the plan-fit answer went to a different step from the header's Back; after setting up an injury the only ways on were "Yes, set that up" and "Skip for now" | Both Backs close the answer; "Continue" once something is recorded |
+| Setup complete | Trust, Feedback | "Coach reminders set" rested on the phone's permission alone and was read once; a failed "Create my first week of meals" said nothing | It needs permission and the saved choice, and is re-read on return; "Could not create your week. Try again." |
+| Injuries and limitations | Feedback | Two failed reads with no way to try again, one of them drawn as "Nothing matches that"; six saves that failed silently; "Choose per exercise" opened a card off screen | "Could not load ..." with Try again; "That did not save."; the page scrolls to the card |
+| Community hub, appeal | Feedback, Trust | A failed read drew "Train with others" to someone who has groups, and "Nothing on your Community account is restricted" before any status was read; the hub's offline state had lost its Try again (found in its frame); a failed next page ended the list for good | Failed and offline states with Try again; the restriction line only after a real answer; scrolling to the end tries the page again |
+| Food history import | Feedback | The sheet could be swiped away mid-write and the result never shown | The result is shown as a message if the sheet has gone |
+| Photos, camera, setup | Consistency | Four pill shapes: the clip camera's controls, "Recommended", the pose tag, the goal and phase labels | Camera controls take the button's rounding (dark fill kept); the other three are plain text. A drag handle that could not be dragged is removed |
+
+Left as it is, with the reason: the appearance restart prompt stays on the phone's own dialog (a test
+pins that screen to it; the restart itself is founder decision 3); the camera refusal in the clip recorder stays one calm
+message (recorded decision); the meal builder's meals-per-day stays separate from the Diary's.
 
 ## 4. Journeys
 
@@ -228,3 +263,74 @@ From the changes in this pass (each is correct in code and tests, none has been 
 - A half-done check-in surviving a closed app, and being gone after sign-out.
 - Leaving a form with typed changes: the confirm, on swipe-back as well as the button.
 - Timing of Train, Today and Progress on an account with a year of history.
+- Messages drawn inside the photo viewer, the before-and-after sheet and the note editor; the photo details sheet
+  still draws one failure message underneath itself (left: its layout cannot be judged without a phone).
+- "Discard this set?" appearing straight after the camera or picker closes (an iPhone can refuse to show a dialog
+  while another screen is closing).
+- The photo working indicator: how long it shows, and that it does not flash before the picker opens.
+- The capture and route sheets in Progress photos are still the app's older modal, not the shared bottom sheet:
+  moving them changes gestures, so it waits for a phone.
+- Camera refused for good, then "Open Settings" (Progress photos, share card); the notification prompt from "Remind
+  me to train", and its refused path.
+- Back up, Restore, Export and Clear history under a double tap; "Send again" coming back after 30 seconds.
+- Android Back on the plan-fit answer in onboarding; "No reminders" then Continue.
+- The clip camera's controls over a bright scene after the change of shape.
+
+## 7. Coverage: every area against every angle
+
+Every one of the 109 screens is listed with its area and the states it has a frame for in
+[`ux-review-screens.md`](ux-review-screens.md). The table below says, for each area and each of the founder's 17
+angles, what kind of evidence the judgement rests on and whether something was changed. It is deliberately blunt
+about what could not be judged without a phone.
+
+Key: **F** frames looked at (nine states, three appearances). **C** code read to the end of the mechanism by an
+audit and checked by the lead. **J** walked as a journey with assertions. **T** a test pins it. **P** can only be
+judged on a phone or emulator: not judged here. A trailing **+** means a defect was found and fixed (sections 3.1
+to 3.6); no **+** means nothing was found that this review may change.
+
+| Area | First impression | Finding your way | Effort | Entering and correcting | Clarity | Feedback and states | Words | Consistency | Joined-up | Feel | Speed | Trust | Real use | Accessibility | Platform | Interruptions | Settings and control |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| First run and sign-in | F J C+ | C+ | J C+ | C+ | F | F C+ | C+ | F C | C | P | P | C+ | P | F C, P | C+, P | C | C+ |
+| Today | F J | C+ | J | C | F | F C+ | F C | F | J C+ | P | C+, P | C | P | F, P | P | C | C |
+| Session logger | F J | C | J C+ | C+ T | F J | F C+ | C+ | F C+ | J | P | P | C T | C+, P | F C, P | C, P | C+ | C |
+| Plans and plan building | F | C+ | C+ | C+ | F | F C+ | C+ | F C+ | C | P | P | C+ | P | F+, P | P | C+ | C |
+| Food logging | F | C+ | C+ | C+ | F | F C+ | C+ | F | J C+ | P | P | C+ | P | F, P | C+, P | C | C |
+| Nutrition targets, training days | F | C | C | C+ | F | F C+ | C | F | J C | P | P | C | P | F, P | P | C | C+ |
+| Weigh-in and weight trend | F J | C | J C+ | C+ | F J+ | F C+ | C+ T | F C+ | J+ T | P | P | C+ | P | F, P | P | C+ | C |
+| Progress | F | C+ | C | C+ | F+ | F C+ | C+ | F+ | J C+ | P | C, P | C+ | P | F C+, P | P | C | C |
+| Coach and the weekly check-in | F J | C+ | J C | C+ | F | F C+ | C+ | F C+ | J C+ | P | P | C+ T | P | F, P | P | C | C |
+| Community and sharing | F J | C+ | J C | C+ | F | F C+ | C+ | F C+ | C | P | P | C+ | P | F C+, P | C, P | C+ | C |
+| Settings, data and account | F | C+ | C | C+ | F | F C+ | C+ | F C | C | P | P | C+ | P | F, P | P | C+ | C+ |
+| Exercise guidance | F | C+ | C | n/a | F | F C+ | C | F | C | P | P | C | P | F, P | P | C | C |
+
+What each angle rests on, and its honest limit:
+
+- **First impression.** First-week and empty-account frames of every screen, and the first-log journey from a new
+  account. The sign-up and onboarding screens were read in code; their step-by-step feel is a phone job.
+- **Finding your way.** Every cross-tab door and every Back handler was traced in code. Thirteen screens return to
+  the tab they were opened from, seven of them added in this pass; links opened from cold have their tab root under them.
+- **Effort.** Taps to done were counted on the six journeys (5 to 9). Defaults and "remember last time" were read in
+  code. No timed comparison against a rival exists (section 5, item 9).
+- **Entering and correcting.** Every field, picker and save in the app was audited in code: keyboard type, Next
+  chain, where a refusal is shown, what Back does with typed text. Which keyboard actually opens is a phone job.
+- **Clarity.** Full-account frames of all 109 screens in dark, light and largest text.
+- **Feedback and states.** All 109 screens were drawn loading, empty, failed, offline, calm, flagged, paused and in
+  the first week, and a guard test fails if a screen or state loses its frame.
+- **Words.** Frames and a code read for the terms that differed between screens; one term per thing in sections 3.2
+  and 3.6. The coaching, safety and screener wording was not touched.
+- **Consistency.** One failed-read pattern, one retry word, one Undo pattern, one outlined secondary action; pills
+  replaced where found.
+- **Joined-up.** Each fact (weight, targets, the plan, a logged session, meals) was followed from the screen that
+  writes it to every screen that reads it; three journeys assert the same figure on two or three screens.
+- **Feel and Real use.** Not judged. Reduce-motion handling and haptic calls were read in code where a change
+  touched them; nothing about feel is claimed.
+- **Speed.** One duplicated read on Today was removed and quiet reloads replaced blanking on three screens. Launch,
+  scrolling and search speed are not measured.
+- **Trust.** Typed work kept across leaving and a closed app, Undo on deletes, honest sync and backup messages, all
+  with tests or a code trace. Behaviour under a real kill, a real lost signal and backgrounding is a phone job.
+- **Accessibility.** Largest-text frames of every screen; labels and roles checked in code where a control was
+  touched. Contrast was not measured in this pass, and no screen reader has read these screens.
+- **Platform.** Keyboard handling and Android Back were read in code. Safe areas and screen sizes are a phone job.
+- **Interruptions.** Every alert, permission request and prompt on the audited screens was read: five logger alerts
+  became messages, permission is asked at the point of use, and a permanent refusal now offers Open Settings.
+- **Settings and control.** Every Settings page and each "can I change or undo this" was read in code.

@@ -13052,3 +13052,12 @@ Found by rendering every registered screen with its reads made to fail (the stat
 - **Meals per day in the meal builder stays separate from the Diary's.** The audit called it "asked twice"; a pinned test and the screen's own sentence show the separation is deliberate. Left alone.
 - **Words.** "Saved workout" / "workout" for the reusable thing, "session" for the logged record, lift "target" not "goal", "Save changes" when editing a stored record, singular at one ("1 Exercise").
 - Not seen on a phone: frames, journey walks and tests only.
+
+### D256 addendum (2026-12-23, the remaining areas: first run, photos, import, settings, Community read screens)
+
+- **"Safe" is only said when it was checked.** "Sync now" answers "Everything is backed up and safe." only after a good read with nothing waiting and nothing failed; Community's "Nothing on your account is restricted" only after a status was really read.
+- **A permission refused for good offers the way to fix it** ("Open Settings") on the reminder switch, Progress photos and the share card. The clip camera's single calm message stays, as recorded there.
+- **Discarding a photo set asks once a pose is saved** ("Discard this set?", default "Keep going"). Rejected: Undo, because the files are deleted at once and cannot be brought back.
+- **"No reminders" in onboarding asks for no time.** The check-in day stays required (OB-2). A morning weight reminder already on is switched off, resting on the same fresh safety verdict as the offer, so nothing is written when the offer is withheld.
+- **Pill shapes removed where found** (clip camera controls keep the founder's dark fill and take the button's rounding; "Recommended", pose tag, goal and phase labels are plain text). The app's own Chip is not pill-shaped and stays.
+- **Left alone:** the appearance restart prompt on the phone's own dialog (pinned by `cp10Stage5RetireRestartPrompt.test.js`); the capture and route modals in Progress photos stay off the shared bottom sheet until gestures can be seen on a phone; one failure message still draws under the photo details sheet.
