@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 165,
+ "count": 176,
  "exercises": {
   "abduction-machine": {
    "kind": "video",
@@ -513,6 +513,15 @@
    "seconds": 21.3,
    "review": null
   },
+  "double-kettlebell-press": {
+   "kind": "video",
+   "dark": "v2/double-kettlebell-press-dark.mp4",
+   "light": "v2/double-kettlebell-press-light.mp4",
+   "audio": "v2/double-kettlebell-press.m4a",
+   "cues": "v2/double-kettlebell-press.json",
+   "seconds": 19.23,
+   "review": null
+  },
   "dumbbell-bench-press": {
    "kind": "video",
    "dark": "v2/dumbbell-bench-press-dark.mp4",
@@ -819,6 +828,42 @@
    "seconds": 22.03,
    "review": null
   },
+  "kettlebell-deadlift": {
+   "kind": "video",
+   "dark": "v2/kettlebell-deadlift-dark.mp4",
+   "light": "v2/kettlebell-deadlift-light.mp4",
+   "audio": "v2/kettlebell-deadlift.m4a",
+   "cues": "v2/kettlebell-deadlift.json",
+   "seconds": 19.47,
+   "review": null
+  },
+  "kettlebell-farmer-s-carry": {
+   "kind": "video",
+   "dark": "v2/kettlebell-farmer-s-carry-dark.mp4",
+   "light": "v2/kettlebell-farmer-s-carry-light.mp4",
+   "audio": "v2/kettlebell-farmer-s-carry.m4a",
+   "cues": "v2/kettlebell-farmer-s-carry.json",
+   "seconds": 21.1,
+   "review": null
+  },
+  "kettlebell-floor-press": {
+   "kind": "video",
+   "dark": "v2/kettlebell-floor-press-dark.mp4",
+   "light": "v2/kettlebell-floor-press-light.mp4",
+   "audio": "v2/kettlebell-floor-press.m4a",
+   "cues": "v2/kettlebell-floor-press.json",
+   "seconds": 23.63,
+   "review": null
+  },
+  "kettlebell-front-rack-squat-double": {
+   "kind": "video",
+   "dark": "v2/kettlebell-front-rack-squat-double-dark.mp4",
+   "light": "v2/kettlebell-front-rack-squat-double-light.mp4",
+   "audio": "v2/kettlebell-front-rack-squat-double.m4a",
+   "cues": "v2/kettlebell-front-rack-squat-double.json",
+   "seconds": 19.7,
+   "review": null
+  },
   "kettlebell-goblet-squat": {
    "kind": "video",
    "dark": "v2/kettlebell-goblet-squat-dark.mp4",
@@ -835,6 +880,60 @@
    "audio": "v2/kettlebell-halo.m4a",
    "cues": "v2/kettlebell-halo.json",
    "seconds": 20.0,
+   "review": null
+  },
+  "kettlebell-press-single-arm": {
+   "kind": "video",
+   "dark": "v2/kettlebell-press-single-arm-dark.mp4",
+   "light": "v2/kettlebell-press-single-arm-light.mp4",
+   "audio": "v2/kettlebell-press-single-arm.m4a",
+   "cues": "v2/kettlebell-press-single-arm.json",
+   "seconds": 18.23,
+   "review": null
+  },
+  "kettlebell-rack-carry": {
+   "kind": "video",
+   "dark": "v2/kettlebell-rack-carry-dark.mp4",
+   "light": "v2/kettlebell-rack-carry-light.mp4",
+   "audio": "v2/kettlebell-rack-carry.m4a",
+   "cues": "v2/kettlebell-rack-carry.json",
+   "seconds": 18.9,
+   "review": null
+  },
+  "kettlebell-reverse-lunge-rack-position": {
+   "kind": "video",
+   "dark": "v2/kettlebell-reverse-lunge-rack-position-dark.mp4",
+   "light": "v2/kettlebell-reverse-lunge-rack-position-light.mp4",
+   "audio": "v2/kettlebell-reverse-lunge-rack-position.m4a",
+   "cues": "v2/kettlebell-reverse-lunge-rack-position.json",
+   "seconds": 22.27,
+   "review": null
+  },
+  "kettlebell-row-single-arm": {
+   "kind": "video",
+   "dark": "v2/kettlebell-row-single-arm-dark.mp4",
+   "light": "v2/kettlebell-row-single-arm-light.mp4",
+   "audio": "v2/kettlebell-row-single-arm.m4a",
+   "cues": "v2/kettlebell-row-single-arm.json",
+   "seconds": 19.63,
+   "review": null
+  },
+  "kettlebell-single-leg-deadlift": {
+   "kind": "video",
+   "dark": "v2/kettlebell-single-leg-deadlift-dark.mp4",
+   "light": "v2/kettlebell-single-leg-deadlift-light.mp4",
+   "audio": "v2/kettlebell-single-leg-deadlift.m4a",
+   "cues": "v2/kettlebell-single-leg-deadlift.json",
+   "seconds": 22.43,
+   "review": null
+  },
+  "kettlebell-sumo-deadlift": {
+   "kind": "video",
+   "dark": "v2/kettlebell-sumo-deadlift-dark.mp4",
+   "light": "v2/kettlebell-sumo-deadlift-light.mp4",
+   "audio": "v2/kettlebell-sumo-deadlift.m4a",
+   "cues": "v2/kettlebell-sumo-deadlift.json",
+   "seconds": 21.43,
    "review": null
   },
   "kettlebell-swing": {

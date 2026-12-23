@@ -16,10 +16,10 @@ export function rearSweep({load=false,a0=-6,a1=93,bad,...o}){const YL=15.9,R=5.6
    arm:(S,s)=>{const G=V(s*R*sa,0,R*ca).applyQuaternion(T).add(V(2.1*s,HY,0)),k=V(0,1,0).applyQuaternion(T);return reach({G,k,pole:V(s*ca,-.6,-Math.max(.2,sa)).lerp(V(.5*s,-.8,-1),B_.el||0)},q,{...lap(s,5.25,1.9),via:V(3.3*s,8,4.2)})}});
   lev.forEach((g,i)=>g.rotation.y=(i?-1:1)*a*D);if(tw)tw.set(r)}})}
 // ---- cable rotation at the shoulder, left elbow at the side. s = side of the pulley, az = forearm angle [start,end], 0 forward, + out to the left
-export function rotation({s,az,bad,PZ=3.4,...o}){const col=column1({X:8.9,Z:PZ,H:16,py:9.55,s,travel:3.6}),h=dhandle(),c=link(.06,dark),FL=DIM.LF+DIM.GR;let roll=null;
+export function rotation({s,az,bad,PZ=3.4,...o}){const col=column1({X:8.9,Z:PZ,H:16,py:10.9,s,travel:3.6}),h=dhandle(),c=link(.06,dark),FL=DIM.LF+DIM.GR;let roll=null;
  // small rolled towel between elbow and ribs keeps the elbow honest
  start({primary:'rear_delts',setup:{cam:o.cam2},rects:col.rects,...o,update(r,m){const b=m.bad,q=1-m.set,B_=bad(b,r),a=(lerp(...az,r)+(B_.az||0))*D;
   pose({pelvis:V(0,8.5,0),yaw:B_.yaw||0,twist:B_.tw||0,pitch:1,spine:12*q,neck:6*q,thumb:{R:0},clav:{L:{e:(B_.e||0)-1,p:lerp(3,az[1]>az[0]?-9:7,r)},R:{e:-2,p:0}},leg:(H,k)=>({A:V(1.5*k,.71,0),pole:V(.12*k,0,1),foot:rot(Y,7*k)}),
-   arm:(S,k)=>{if(k<0)return handOnHip(V(-.99,8.5,0),-1,1);const u=V(.10+(B_.ux||0),-1,.02+(B_.uz||0)).normalize(),E=S.clone().addScaledVector(u,DIM.LUP),f=V(Math.sin(a),-.02-.55*q+(B_.fy||0),Math.cos(a)).normalize(),kk=V(0,1,0).addScaledVector(f,-f.y).normalize(),pm=f.clone().cross(kk);
+   arm:(S,k)=>{if(k<0)return handOnHip(V(0,8.5,0),-1,1);const u=V(.10+(B_.ux||0),-1,.02+(B_.uz||0)).normalize(),E=S.clone().addScaledVector(u,DIM.LUP),f=V(Math.sin(a),-.02-.55*q+(B_.fy||0),Math.cos(a)).normalize(),kk=V(0,1,0).addScaledVector(f,-f.y).normalize(),pm=f.clone().cross(kk);
     return {G:E.clone().addScaledVector(f,FL).addScaledVector(pm,DIM.GP),f,k:kk,pole:u.clone().multiplyScalar(DIM.LUP).addScaledVector(f,-DIM.LF)}}});
   const o_=out.L,P=col.P();c.set(h.put(o_.G,o_.k,P.clone().sub(o_.G)),P);col.set(r)}})}

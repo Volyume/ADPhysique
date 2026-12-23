@@ -20,7 +20,7 @@ start({primary:'hamstrings',secondary:['glutes'],follow:0,phase:ph,samples:[0,.1
  const armAt=(S,s)=>{near=V(.05,S.y-3.45,S.z-.1);dir=E.clone().sub(near).normalize();
   // left hand pulls on even strokes, right on odd ones; the free hand reaches forward above the rope
   let w,free=0;if(pull){const mine=(P.i%2===0)===(s>0);if(mine)w=P.e;else{w=1-ss(.05,.85,P.u);free=Math.sin(Math.PI*tw(P.u,.03,.90))}}else{const lead=s>0?0:1;w=lerp(lead,lead,1);const y=clamp(v*1.0);w=lead;}
-  const far=.3+ST,G=near.clone().addScaledVector(dir,lerp(far,.3,w)).add(V(.16*s+.35*s*free,.55*free,0));if(q>0)G.lerp(near.clone().addScaledVector(dir,s>0?1.6:.4).add(V(.14*s,0,0)),0);
+  const far=.3+ST,G=near.clone().addScaledVector(dir,lerp(far-.4*b,.3,w)).add(V(.16*s+.35*s*free,.55*free,0));if(q>0)G.lerp(near.clone().addScaledVector(dir,s>0?1.6:.4).add(V(.14*s,0,0)),0);
   return {G,k:V(-.12*s,0,0).addScaledVector(dir,1),pole:V(.75*s,-1,-.4),curl:lerp(1,.35,Math.min(1,free*1.6))}};
  pose({pelvis:H,pitch:pt,spine:5+5*q+20*b*(1-jerk),twist:pull?(P.i%2===0?1:-1)*lerp(9,-9,P.e)*(1-q):-9,neck:lerp(-12,4,q),head:lerp(-8,3,q),clav:{e:-2,p:6},arm:armAt,leg:(h,s)=>{const f=foot(v,s);return {A:V(lerp(1.75,1.35,q*0)*s,.71+(v>0&&v<1?f.y:0),(v>0?TT*(v-f.p)*1:0)+(s>0?.25:-.25)*0),pole:V(.22*s,.05,1),foot:rot(Yx,12*s).multiply(rot(V(1,0,0),(v>0&&v<1?f.y:0)*22))}}});footShadows();
  // rope: sled eye - hands - down to a small coil beside the right foot

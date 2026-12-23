@@ -28,7 +28,7 @@ export function bike({air=false,turns=5,...e}){
  start({primary:'quads',secondary:['calves','glutes'],follow:0,phase:t=>run(t),samples:[0,.05,.1,.15],views:[0,.05,.1],...e,fault:{phase:u=>[u>=.985?0:u,ss(.08,.22,u)*(1-ss(.52,.66,u)),1],...e.fault},rects,update(r,m){const f=(r%1)*turns+P0,a=f*TAU,b=m.bad,q=1-m.set,rock=air?0:b*Math.sin(a),sl=air?b:0;ck.rotation.x=a;wh.rotation.x=a*2;
   const PD=s=>V(PX*s,CY+s*CR*Math.cos(a),s*CR*Math.sin(a)),tilt=s=>13+9*s*Math.sin(a-.9),FT=s=>{const p=PD(s),R=rot(Y,3*s).multiply(rot(X,tilt(s)));return {A:p.clone().add(V(0,.71+.13,-1.02).applyQuaternion(R)),foot:R,pole:V(.05*s,.4,1)}};
   if(lev)lev.forEach(o=>{const z=PD(o.s).z;o.g.rotation.x=-.21*z/CR;o.g.updateMatrixWorld(true);const e_=V(0,-1.35,0).applyQuaternion(o.g.quaternion).add(o.g.position);e_.x=(1.72)*o.s;const c_=V(1.72*o.s,CY+o.s*.5*Math.cos(a),o.s*.5*Math.sin(a));o.l.set(c_.setX(.95*o.s),e_)});
-  const H=HP.clone().add(V(.42*rock,-.12*Math.abs(rock),.25*sl)),pt=(air?21:31)+7*q*0-12*q+20*sl,hu=win(q,.3,.95);
-  pose({pelvis:H,pitch:pt,roll:-10*rock,side:13*rock,twist:air?-6*Math.sin(a)*(1-q):0,spine:(air?6:7)+13*q+32*sl,neck:-pt*.45+(air?0:-3)+9*q+4*sl,head:-pt*.3+5*q+4*sl,clav:{e:1+3*sl,p:air?6:8},
+  const H=HP.clone().add(V(.42*rock,-.12*Math.abs(rock),.25*sl)),pt=(air?21:31)+7*q*0-12*q+11*sl,hu=win(q,.3,.95);
+  pose({pelvis:H,pitch:pt,roll:-10*rock,side:13*rock,twist:air?-6*Math.sin(a)*(1-q):0,spine:(air?6:7)+13*q+25*sl,neck:-pt*.45+(air?0:-3)+9*q+4*sl,head:-pt*.3+5*q+4*sl,clav:{e:1+3*sl,p:air?6:8},
    arm:(S,s)=>{let T;if(air){const o=lev[s>0?0:1],G=V(.40*s,7.35,-.03).applyQuaternion(o.g.quaternion).add(o.g.position),k=V(.04*s,1,-.12).applyQuaternion(o.g.quaternion);T={G,k,pole:V(.75*s,-1,-.35)}}else T={G:HG(s),k:V(-.05*s,.1,1),pole:V(.6*s,-1,-.4)};return q>0?armMix(hu,onThigh(9.6,-.1,1.4)(S,s),T,V(.5*s,.6,0),.6):T},
    leg:(h,s)=>FT(s)});pd.forEach(([s,p])=>{p.position.copy(PD(s));p.quaternion.copy(rot(X,tilt(s)))})}})}

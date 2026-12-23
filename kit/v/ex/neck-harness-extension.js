@@ -1,4 +1,4 @@
-import {lerp,V,vWing} from './_wM.js';
+import {lerp,V} from './_wM.js';
 import {start,poseN,seatN,seatLeg,lapHand,harness,hangPlate} from './_wMneck.js';
 const b0=seatN(),H=harness(),pl=hangPlate(2.9);
 start({secondary:['traps'],cam:[33,6,6],cam2:[27,8,-19],setup:{cam:[33,6,6]},fault:{mode:'redo',red:['lower_back','upper_back'],cam:[35,6,2]},rects:b0.rects,update(r,m){const b=m.bad,q=1-m.set,sw=m.f?b:0,N={nod:lerp(20,-52,r)*(1-.75*sw)+6*q};

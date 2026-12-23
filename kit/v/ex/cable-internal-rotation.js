@@ -2,4 +2,4 @@ import {rotation} from './_wN9.js';
 import {redArm} from './_vf.js';
 redArm(1);
 // cable comes from the left. mistake: the elbow leaves the ribs and the trunk turns with the handle
-rotation({s:1,az:[56,-58],cam:[-10,16,32],cam2:[-22,11,-28],setup:{cam:[-9,8,34]},fault:{red:['elbows','shoulders'],cam:[-7,14,33]},bad:(b,r)=>({ux:.72*b*r,uz:.42*b*r,tw:-26*b*r,yaw:-9*b*r,az:20*b*r,e:5*b*r})});
+rotation({s:1,az:[56,-58],cam:[19,13,-29],cam2:[-10,16,32],setup:{cam:[-9,8,34]},fault:{red:['elbows','shoulders'],cam:[-7,14,33]},bad:(b,r)=>({ux:.72*b*r,uz:.42*b*r,tw:-26*b*r,yaw:-9*b*r,az:20*b*r,e:5*b*r})});

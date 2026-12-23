@@ -15,7 +15,7 @@ export const LEAN={PX:-4.75,Z0:.35,deg:17};
 export const leanBody=(up,r,arm,o={})=>({pelvis:V(-1.72*up,7.98+.52*up,0),roll:-LEAN.deg*(1-up),clav:{L:{e:lerp(-2,4,r)},R:{e:7}},
   arm:(S,s)=>s>0?arm(S,s):{G:V(LEAN.PX,10.3,LEAN.Z0),k:V(0,1,0),pole:V(-.3,-1,-.5-1.0*up)},leg:(h,s)=>({A:V(-2.25+1.0*s,.71,0),pole:V(.12*s,0,1),foot:rot(Y,8*s)}),...o});
 // ---- upright row. y1: how far below the shoulder joints the hands stop. mis: shrug | high
-export function uprow({gx=2.3,z=1.4,y1=2.35,mis='shrug',high=.75,st=1.3,wide=0,kz=0,set='slouch',barZ=null,...ex},put){
+export function uprow({gx=2.3,z=1.4,y1=2.35,mis='shrug',high=1.2,st=1.3,wide=0,kz=0,set='slouch',barZ=null,...ex},put){
  start({secondary:['traps'],cam:[16,5,33],cam2:[-27,6,21],setup:{cam:[16,5,33]},...ex,fault:{red:mis==='shrug'?['traps']:['shoulders'],cam:[9,5,35],...ex.fault},update(r,m){const b=m.bad,q=1-m.set,h=mis==='high'?b*r:0,sh=mis==='shrug'?b*r:0;
   const P=vSlouch({pelvis:V(0,8.55,0),pitch:lerp(1,-1,r),neck:5*sh+0,clav:{e:lerp(-3,6,r)+22*sh+13*h,p:lerp(4,-3,r)}},q);
   pose({...P,leg:stand(st),arm:(S,s)=>{const L=5.98,y0=S.y-Math.sqrt(L*L-(gx-2.17)**2-(z-S.z)**2)+.06,yy=lerp(y0,S.y-lerp(y1,high,h),r);

@@ -1,6 +1,6 @@
 import {jumper,lerp,ss} from './_wIj.js';
 // split stance: drop, jump, swap the legs in the air, land in the lunge on the other side; two swaps make one rep
-const F=2.25,B=-4.6,A=(aa,ad,ae=.60)=>({aa,ad,ae,ax:2.6,ed:0}),W=(s,o)=>s>0?{L:o[0],R:o[1]}:{L:o[1],R:o[0]};
+const F=2.25,B=-4.6,A=(aa,ad,ae=.70)=>({aa,ad,ae,ax:2.6,ed:.004*ad}),W=(s,o)=>s>0?{L:o[0],R:o[1]}:{L:o[1],R:o[0]};
 const half=(T0,s)=>{const f=h=>({y:.71,z:F,h}),b=h=>({y:.71,z:B,h}),t=x=>T0+x,H=x=>8.75+49*(x-.52)*(.90-x)-.35*(x-.52)/.38;
  return [[t(0),{hy:7.45,hz:-.95,pt:4,tw:-6*s,...W(s,[f(0),b(48)]),...A(14,-26*s)}],[t(.30),{hy:4.85,hz:-.75,pt:9,tw:-8*s,...W(s,[f(0),b(66)]),...A(12,-34*s)}],[t(.36),{hy:4.85,hz:-.75,pt:9,tw:-8*s,...W(s,[f(0),b(66)]),...A(12,-34*s)}],[t(.52),{hy:8.45,hz:-.85,pt:4,tw:-3*s,...W(s,[f(26),b(58)]),...A(22,-12*s)}],
   [t(.62),{hy:H(.62),...W(s,[{y:H(.62)-7.45,z:1.0,h:34},{y:H(.62)-7.0,z:-3.4,h:50}])}],[t(.71),{hy:H(.71),pt:3,tw:0,...W(s,[{y:H(.71)-7.3,z:-1.1,h:36},{y:H(.71)-6.3,z:-1.0,h:28}]),...A(26,0)}],[t(.80),{hy:H(.80),...W(s,[{y:H(.80)-7.25,z:-3.2,h:46},{y:H(.80)-6.9,z:1.1,h:12}])}]]};

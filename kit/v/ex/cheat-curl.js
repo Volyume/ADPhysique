@@ -1,9 +1,9 @@
 import {start,V,D,lerp,ss,barbell,pose,dir,fk,stand,holdBar,vHinge} from './_wM.js';
-const bar=barbell({plates:[[2.0,.42],[1.5,.3]],half:8.9,grip:5.6}),ease=t=>{t=Math.max(0,Math.min(1,t));const a=.2;return t<a?t*t/(2*a)/(1-a):t>1-a?1-(1-t)*(1-t)/(2*a)/(1-a):(t-a/2)/(1-a)};
+const bar=barbell({plates:[[1.35,.42],[1.35,.42]],half:8.9,grip:5.6}),ease=t=>{t=Math.max(0,Math.min(1,t));const a=.2;return t<a?t*t/(2*a)/(1-a):t>1-a?1-(1-t)*(1-t)/(2*a)/(1-a):(t-a/2)/(1-a)};
 // value 0..1 up with a small hip drive, 1..2 slow lowering. mistake: the bar is dropped, twice, then one slow lowering
 const wrong=u=>{for(const t0 of [0,.25]){const u1=u-t0;if(u1<.25&&u1>=0){if(u1<.12)return [ss(0,.12,u1),0,1];if(u1<.14)return [1,0,1];if(u1<.185)return [1+((u1-.14)/.045)**1.7,ss(.14,.18,u1),1];return [2,1-ss(.21,.25,u1),1]}}
  return u<.63?[ss(.51,.63,u),0,0]:u<.66?[1,0,0]:u<.985?[1+ease((u-.66)/.325),0,0]:[0,0,0]};
-start({secondary:['traps'],cam:[27,6,22],cam2:[-29,7,16],setup:{cam:[27,6,22]},fault:{red:['elbows','lower_back'],cam:[33,6,10],phase:wrong},samples:[0,.25,.5,1,1.5,2],
+start({secondary:['traps'],cam:[14,6,32],cam2:[-33,7,7],setup:{cam:[14,6,32]},fault:{red:['elbows','lower_back'],cam:[23,7,26],phase:wrong},samples:[0,.25,.5,1,1.5,2],
  reps:1.2,phase:t=>{if(t<=.1||t>=3.85)return 0;if(t<1.0)return ss(.1,1.0,t);if(t<1.25)return 1;return t<3.8?1+ease((t-1.25)/2.55):0},
  update(v,m){const b=m.bad,q=1-m.set,up=v<=1,r=up?v:2-v,w=up?Math.sin(Math.PI*ss(0,.42,r)):0,h=up?ss(.12,.45,r)*(1-ss(.55,1,r)):0;
  const P=vHinge({pelvis:V(0,8.55-.10*w-.05*b,-.62*w+.62*h-.35*b),pitch:13*w-9*h+9*b,spine:9*b,neck:-4*w+3*h,clav:{e:lerp(-2,3,r)-3*b}},q);

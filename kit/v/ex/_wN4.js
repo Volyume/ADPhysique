@@ -17,7 +17,7 @@ export const TALL={...N0,sh:0,th:1,pt:1,heel:0,fl:0,by:0,bz:1.25,p:[.3,0,-1],ce:
 export const FLOOR={...N0,sh:15,th:82,pt:57,by:0,bz:1.0,fl:1,heel:0,p:[.3,0,-1],ce:-3,cp:4,nk:-8,hd:-6};
 export const SFLOOR={...FLOOR,sh:18,th:92,pt:59,bz:1.05,p:[.4,0,-1]};
 export const HANGP={...N0,sh:9,th:30,pt:34,by:0,bz:1.16,fl:0,heel:0,p:[.35,0,-1],ce:-3,cp:3};
-export const RACKP={rk:1,wr:1,u:0,z:1.2,p:[.5,-.5,1],ce:3,cp:9};
+export const RACKP={rk:1,wr:1,u:0,z:1.2,p:[.45,-.08,1.2],ce:3,cp:9};
 export const OVERP={rk:1,wr:0,u:1,z:-.05,p:[1,-.35,.35],ce:17,cp:0};
 export const STD={sh:0,th:1,pt:0,heel:0,hy:0,sp:0};
 export const QSQ={sh:21,th:43,pt:9,heel:0,hy:0,sp:0},DEEP={sh:33,th:99,pt:20,heel:0,hy:0,sp:0};

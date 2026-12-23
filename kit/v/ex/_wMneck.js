@@ -8,7 +8,7 @@ const NK=sub('neck01'),HD=sub('head');
 const half=(a,b,c)=>rot(Y,b/2).multiply(rot(Z,-a/2)).multiply(rot(X,c/2));
 export function headN({nod=0,tilt=0,turn=0}){const c=B[bi.spine01],n=B[bi.neck01],h=B[bi.head],q=half(tilt,turn,nod),R1=c.R.clone().multiply(q),p1=n.h.clone().sub(c.h).applyQuaternion(c.R).add(c.p),p2=h.h.clone().sub(n.h).applyQuaternion(R1).add(p1),R2=R1.clone().multiply(q);
  return {R:R2,p:(x,y,z)=>V(x,y,z).sub(h.h).applyQuaternion(R2).add(p2),d:(x,y,z)=>V(x,y,z).applyQuaternion(R2)}}
-export function poseN(P,N){poseA({...P,neck:0,head:0});const q=half(N.tilt||0,N.turn||0,N.nod||0);for(const [n,L] of [['neck01',NK],['head',HD]]){const b=B[bi[n]],w=b.R.clone().multiply(q).multiply(b.R.clone().invert()),c=b.p.clone();for(const i of L){const o=B[i];o.p.sub(c).applyQuaternion(w).add(c);o.R.premultiply(w)}}return headN(N)}
+export function poseN(P,N){poseA({thumb:{L:0,R:0},...P,neck:0,head:0});const q=half(N.tilt||0,N.turn||0,N.nod||0);for(const [n,L] of [['neck01',NK],['head',HD]]){const b=B[bi[n]],w=b.R.clone().multiply(q).multiply(b.R.clone().invert()),c=b.p.clone();for(const i of L){const o=B[i];o.p.sub(c).applyQuaternion(w).add(c);o.R.premultiply(w)}}return headN(N)}
 // hand from a world finger direction and palm normal
 export const flat=(G,f,pm,s,pole,curl=.15,o={})=>{f=f.clone().normalize();pm=pm.clone().addScaledVector(f,-pm.dot(f)).normalize();return {G,f,k:pm.clone().cross(f).multiplyScalar(s).normalize(),pole,curl,...o}};
 // ---- lying on the right side on a bench, head over the end towards -x. top = pad height
@@ -16,7 +16,7 @@ export const TOP=4.6,SIDE={pelvis:V(0,TOP+1.72,0),roll:82,side:0};
 export function sideBench(){const g=new THREE.Group(),w=3.1,z0=6.4,z1=-5.7,y=TOP;scene.add(g);add(box(z0-z1,.55,w,.24),vinyl(),V((z0+z1)/2,y-.275,0),g);add(box(z0-z1-1.4,.4,.7),steel,V((z0+z1)/2,y-.75,0),g);for(const x of [z0-1.4,z1+1.8]){add(box(.6,y-1.1,.6),steel,V(x,(y-1.1)/2+.3,0),g);add(box(.7,.42,3.6),steel,V(x,.24,0),g)}return [[z0-1.4,0,.7,3.6],[z1+1.8,0,.7,3.6]]}
 export const sideLegs=(H,s)=>{const h=30*D,k=62*D,dx=Math.cos(h),dz=Math.sin(h),K=V(H.x+3.52*dx,TOP+(s>0?2.45:.92),H.z+3.52*dz),A=V(K.x+4.4*Math.cos(k-h),TOP+(s>0?1.72:.62),K.z-4.4*Math.sin(k-h));return {A,pole:V(-.15,s>0?.1:0,1),foot:rot(Y,k/D-h/D).multiply(rot(Z,-90)).multiply(rot(X,18))}};
 // lower arm folded across the chest, upper hand resting on the hip. up: hand on its way
-export const sideArms=(q=0)=>(S,s)=>{if(s<0)return flat(V(S.x-1.1+1.9,TOP+2.15,S.z+2.3),V(.35,.9,-.35),V(.1,.2,-1),s,V(.5,-.5,1),.25);
+export const sideArms=(q=0)=>(S,s)=>{if(s<0)return flat(V(S.x+1.0,TOP+2.5,1.5),V(.15,1,-.05),V(0,.1,-1),s,V(.6,-.45,1),.15,{gp:.1});
  const l=out.legL,t=V(1,-.12,.05).normalize(),h=l?l.H.clone().add(V(.35,1.02,.25)):S.clone().add(V(5.6,-.4,0));return flat(h,t,V(0,-1,-.1),s,V(-.2,1,-.35),.2,{gp:.12})};
 // ---- strap harness: band round the head, strap over the top, a ring strap each side meeting at J
 export function harness(){const m=new THREE.MeshStandardMaterial({color:'#3a3732',roughness:.9}),g=new THREE.Group();scene.add(g);const ell=(a,b,n=48,A0=0,A1=2*Math.PI)=>Array.from({length:n+1},(_,i)=>{const t=lerp(A0,A1,i/n);return [a*Math.cos(t),b*Math.sin(t)]});
