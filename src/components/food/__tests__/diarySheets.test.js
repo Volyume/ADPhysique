@@ -182,6 +182,7 @@ describe('SaveAsMealSheet', () => {
     const blank = render(<SaveAsMealSheet visible count={2} name="  " onChangeName={() => {}} onClose={() => {}} onSave={onSave} />);
     const disabled = blank.root.findAll((n) => n.props?.accessibilityLabel === 'Save meal' && n.props?.disabled === true);
     expect(disabled.length).toBeGreaterThan(0);
+    expect(JSON.stringify(blank.toJSON())).toContain('Add a name to save');
     const named = render(<SaveAsMealSheet visible count={2} name="Breakfast" onChangeName={() => {}} onClose={() => {}} onSave={onSave} />);
     const save = byLabel(named, 'Save meal');
     act(() => { save[0].props.onPress(); });

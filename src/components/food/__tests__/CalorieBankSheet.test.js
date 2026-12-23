@@ -223,6 +223,7 @@ describe('"Plan it" is the house Button, disabled when the plan is not ok', () =
   test('a base below the safe minimum: the plan is refused, the button is disabled and does nothing', () => {
     const { tree, onApply } = mount(BELOW_FLOOR);
     expect(joined(tree)).toMatch(/safe minimum/);
+    expect(joined(tree)).toContain('This cannot be set. The note above says why.');
     const nodes = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Apply the higher-calorie day');
     expect(nodes.length).toBeGreaterThan(0);
     expect(nodes.some((n) => n.props.accessibilityState?.disabled === true)).toBe(true);
@@ -338,6 +339,7 @@ describe('today onwards only (food audit 2026-10-16)', () => {
   test('one day left: the last-day line, and Plan it stays disabled', () => {
     const { tree, onApply } = mount({ weekDates: ['2026-10-18'], defaultBigDay: '2026-10-18' });
     expect(joined(tree)).toContain('Today is the last day of this week, so there is no other day to make room. You can plan one from Monday.');
+    expect(joined(tree)).toContain('Not enough days left this week');
     const plan = deepest(pressables(tree, 'Apply the higher-calorie day'));
     expect(plan.props.accessibilityState?.disabled ?? plan.props.disabled).toBe(true);
     expect(onApply).not.toHaveBeenCalled();
@@ -382,6 +384,7 @@ describe('training days (D252)', () => {
     expect(allText(tree)).toContain('Pick the days you are training.');
     expect(allText(tree)).toContain('Pick the days you are training this week. Those days get more food and your rest days make room for it.');
     expect(allText(tree)).toContain('Set training days');
+    expect(allText(tree)).toContain('Pick a training day first');
     expect(isDisabled(tree)).toBe(true);
     expect(onApply).not.toHaveBeenCalled();
   });

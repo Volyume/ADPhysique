@@ -98,6 +98,8 @@ export default function ChallengeSheet({ visible, onClose, onCreate }) {
           fullWidth={false}
           title="Start challenge"
           disabled={!canStart}
+          disabledReason={canStart || busy ? undefined
+            : !name.trim() ? 'Add a name to start' : `Enter a target from 1 to ${CHALLENGE_TARGET_MAX}`}
           loading={busy}
           onPress={submit}
           accessibilityLabel="Start the challenge"

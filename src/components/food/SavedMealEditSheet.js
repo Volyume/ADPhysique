@@ -106,6 +106,8 @@ export default function SavedMealEditSheet({
           title="Save changes"
           onPress={() => onSave?.({ name: trimmed, items: drafts.map((d) => draftToItem(d, nameOf(d))) })}
           disabled={!canSave}
+          disabledReason={saving || canSave ? undefined
+            : !trimmed ? 'Add a name to save' : 'Add a food to save'}
           loading={saving}
           fullWidth={false}
         />

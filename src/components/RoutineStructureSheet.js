@@ -91,6 +91,7 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
         <Button
           title={mode === 'update' ? 'Update workout' : mode === 'new' ? 'Save workout' : 'Continue'}
           disabled={needsName}
+          disabledReason={needsName ? 'Add a name to save' : undefined}
           onPress={() => onChoose(mode === 'new' ? { mode, name: trimmed } : { mode })}
         />
       </View>

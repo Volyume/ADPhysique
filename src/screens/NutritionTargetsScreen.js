@@ -559,6 +559,10 @@ export default function NutritionTargetsScreen({ navigation, route }) {
             await restoreChoice(hydrated);
             setResults(hydrated);
             syncFormFromTargets(hydrated);
+            // The person ticked this box when these targets were saved, and the tick was stored with
+            // them. Show it as it stands, so it is asked once, not on every recalculation (D258). A
+            // person with no saved tick still starts with the box clear.
+            if (fromDb.gdprConsented) setConsent(true);
             setFormCollapsed(true);
             return;
           }
@@ -571,6 +575,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           await restoreChoice(hydrated);
           setResults(hydrated);
           syncFormFromTargets(hydrated);
+          if (rich.gdprConsented) setConsent(true); // D258, as above
           setFormCollapsed(true);
         } else if (readFailed) {
           setSavedReadFailed(true);
@@ -1885,8 +1890,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
               })()}
 
               {/* Recalculate. F-281: never a dead-looking button. With the saved details complete it
-                  recalculates; with them not yet confirmed (the consent box starts unticked on this
-                  page) it opens the form, the one place to confirm them. The calculation itself still
+                  recalculates; with them not yet confirmed (saved targets without the consent flag
+                  leave the box unticked, D258) it opens the form, the one place to confirm them. The calculation itself still
                   needs every field and the consent, exactly as before. */}
               <SecondaryButton
                 label="Recalculate"

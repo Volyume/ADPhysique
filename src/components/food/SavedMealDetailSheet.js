@@ -135,6 +135,8 @@ export default function SavedMealDetailSheet({
             title={`Add to ${mealLabel}`}
             onPress={() => onConfirm?.(drafts)}
             disabled={drafts.length === 0}
+            disabledReason={drafts.length > 0 || busy ? undefined
+              : hadItems ? 'Put a food back to add this meal' : 'No foods are stored for this meal'}
             loading={busy}
           />
           <View style={styles.actions}>

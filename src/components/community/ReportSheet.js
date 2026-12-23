@@ -108,6 +108,7 @@ export default function ReportSheet({ visible, onClose, targetKind, targetId, on
           variant="primary"
           title="Send report"
           disabled={!reason}
+          disabledReason={!reason && !busy ? 'Choose a reason first.' : undefined}
           loading={busy}
           onPress={send}
           accessibilityLabel="Send report"

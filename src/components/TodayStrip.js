@@ -422,6 +422,7 @@ export default function TodayStrip({
           style={(!hasDraft || savingWeight) && styles.logBtnDisabled}
           onPress={submitWeight}
           disabled={!hasDraft || savingWeight}
+          disabledReason={!hasDraft && !savingWeight ? 'Enter a weight to save' : undefined}
           accessibilityLabel="Save weight"
           accessibilityState={{ disabled: !hasDraft || savingWeight }}
         />

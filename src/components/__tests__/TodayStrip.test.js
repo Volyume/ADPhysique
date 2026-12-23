@@ -470,6 +470,7 @@ describe('F3-1 weigh-in sheet: number pad up, replace on type, step, and a day',
   test('under the withhold: no prefill, no stepper', async () => {
     const tree = await open({ withholdFigures: true, prefillLastWeight: false });
     expect(kgBox(tree).props.value).toBe('');
+    expect(JSON.stringify(tree.toJSON())).toContain('Enter a weight to save');
     expect(tree.root.findAll((n) => String(n.props.accessibilityLabel || '').startsWith('Increase weight')).length).toBe(0);
   });
 

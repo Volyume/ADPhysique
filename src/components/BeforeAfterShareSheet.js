@@ -645,6 +645,7 @@ export default function BeforeAfterShareSheet({
           icon="share-outline"
           onPress={onShare}
           disabled={busy || !pairReady}
+          disabledReason={!pairReady && !busy ? (usingScans ? 'Choose two scans first' : 'Choose two photos first') : undefined}
           loading={sharing}
           accessibilityLabel="Share progress image"
           size="lg"

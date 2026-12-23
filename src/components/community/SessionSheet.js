@@ -114,6 +114,8 @@ export default function SessionSheet({
           title="Send suggestion"
           onPress={send}
           disabled={!day || !band}
+          disabledReason={(day && band) || busy ? undefined
+            : !day ? 'Choose a day first.' : 'Choose a time first.'}
           loading={busy}
           accessibilityLabel="Send session suggestion"
         />

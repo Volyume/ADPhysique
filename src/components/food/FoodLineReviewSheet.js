@@ -102,6 +102,8 @@ export default function FoodLineReviewSheet({
         onPress={onAdd}
         variant="primary"
         disabled={matched.length === 0 || adding}
+        disabledReason={matched.length > 0 || adding ? undefined
+          : items.length > 0 ? 'Search for a food to add it' : 'No foods left to add'}
         loading={adding}
         style={styles.addBtn}
         accessibilityLabel={addLabel}

@@ -69,6 +69,7 @@ export default function SaveAsMealSheet({
           textStyle={[styles.btnTextPrimary, live.btnTextPrimary]}
           onPress={onSave}
           disabled={!canSave}
+          disabledReason={!name.trim() && !busy ? 'Add a name to save' : undefined}
           loading={busy}
           accessibilityLabel="Save meal"
           accessibilityState={{ disabled: !canSave }}

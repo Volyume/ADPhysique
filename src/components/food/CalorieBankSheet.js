@@ -377,6 +377,10 @@ export default function CalorieBankSheet({
         variant="primary"
         onPress={apply}
         disabled={!canApply}
+        disabledReason={canApply ? undefined
+          : weekDates.length < 2 ? 'Not enough days left this week'
+            : training && picked.length === 0 ? 'Pick a training day first'
+              : 'This cannot be set. The note above says why.'}
         accessibilityLabel={training ? 'Set the training days' : 'Apply the higher-calorie day'}
         style={styles.applyBtn}
       />

@@ -106,6 +106,7 @@ export default function GroupInviteSheet({ visible, onClose, groupId, groupName 
           fullWidth={false}
           title="Invite"
           disabled={!handle.trim()}
+          disabledReason={!handle.trim() && !busy ? 'Enter a username to invite' : undefined}
           loading={busy}
           onPress={sendInvite}
           accessibilityLabel="Send invite"

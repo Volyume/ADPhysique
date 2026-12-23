@@ -50,6 +50,7 @@ jest.mock('../../lib/database', () => ({
   getUserBodyProfile: jest.fn(async () => null),
   getLatestBodyWeight: jest.fn(async () => null),
   getLatestBodyComposition: jest.fn(async () => null),
+  getOpenEdPatternFlag: jest.fn(async () => null),
 }));
 jest.mock('../../lib/food/mealPlanService', () => ({
   reviewTargetChangeAgainstActivePlan: jest.fn(async () => ({ action: 'KEEP' })),
@@ -61,10 +62,14 @@ jest.mock('../../lib/food/mealPlanService', () => ({
 jest.mock('../../lib/effectiveMaintenanceService', () => ({
   resolveEffectiveMaintenanceForUser: jest.fn(async () => null),
 }));
+jest.mock('../../lib/maintenanceInputs', () => ({
+  readMaintenanceInputs: jest.fn(async () => ({ weightKg: 80 })),
+}));
 
 
 import useAppStore from '../../store/useAppStore';
-import { getUserBodyProfile } from '../../lib/database';
+import { getUserBodyProfile, getNutritionTargets, getLatestBodyWeight } from '../../lib/database';
+import { resolveEffectiveMaintenanceForUser } from '../../lib/effectiveMaintenanceService';
 import NutritionTargetsScreen from '../NutritionTargetsScreen';
 import Chip from '../../components/Chip';
 
@@ -162,6 +167,68 @@ describe('Nutrition Targets: sex is never defaulted', () => {
     expect(find('Set my targets').props.disabled).toBe(true);
     await act(async () => { sexChips(tree).female.props.onPress(); });
     expect(find('Set my targets').props.disabled).toBe(false);
+    await act(async () => { tree.unmount(); });
+  });
+});
+
+// Lead ruling D258, 2026-12-23 (the founder asked for needless friction to go): saved targets carry the consent already given,
+// so the box is ticked on later visits instead of being asked for again before
+// Recalculate will recalculate. With no saved targets, or saved targets without
+// the flag, it stays unticked.
+describe('the consent tick is remembered (D258)', () => {
+  const saved = {
+    targetKcal: 2600, proteinG: 160, fatG: 80, carbsG: 310, tdee: 2600, maintenanceKcal: 2600, goal: 'maintain',
+  };
+
+  // clearAllMocks keeps implementations, so undo those set by the tests above.
+  beforeEach(() => {
+    getUserBodyProfile.mockImplementation(async () => null);
+    getLatestBodyWeight.mockImplementation(async () => null);
+    // Loading saved targets reads the resolver's answer object.
+    resolveEffectiveMaintenanceForUser.mockImplementation(async () => ({ resolved: null }));
+  });
+
+  async function mountLoaded() {
+    const tree = await mount();
+    await act(async () => {});
+    return tree;
+  }
+
+  // With saved targets the form is folded away behind "Adjust".
+  async function openForm(tree) {
+    const adjust = tree.root.findAll((n) => n.props?.label === 'Adjust' && typeof n.props.onPress === 'function');
+    expect(adjust.length).toBeGreaterThan(0);
+    await act(async () => { adjust[0].props.onPress(); });
+  }
+
+  function consentChecked(tree) {
+    const rows = tree.root.findAll(
+      (n) => n.props?.accessibilityLabel === 'I consent to storing this data' && n.props.accessibilityState,
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    return rows[0].props.accessibilityState.checked;
+  }
+
+  test('saved targets that carry consent show the box ticked', async () => {
+    getNutritionTargets.mockImplementation(async () => ({ ...saved, gdprConsented: 1 }));
+    const tree = await mountLoaded();
+    await openForm(tree);
+    expect(consentChecked(tree)).toBe(true);
+    await act(async () => { tree.unmount(); });
+  });
+
+  test('saved targets without consent leave the box unticked', async () => {
+    getNutritionTargets.mockImplementation(async () => ({ ...saved, gdprConsented: 0 }));
+    const tree = await mountLoaded();
+    await openForm(tree);
+    expect(consentChecked(tree)).toBe(false);
+    await act(async () => { tree.unmount(); });
+  });
+
+  test('no saved targets leaves the box unticked', async () => {
+    getNutritionTargets.mockImplementation(async () => null);
+    const tree = await mountLoaded();
+    expect(consentChecked(tree)).toBe(false);
     await act(async () => { tree.unmount(); });
   });
 });
