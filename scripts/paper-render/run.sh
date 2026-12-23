@@ -84,6 +84,25 @@ if [ "${PAPER_RENDER_STATES:-}" = "1" ]; then
   exit "${STATUS}"
 fi
 
+# PAPER_RENDER_JOURNEYS=1: the journey pass instead (README.md, "Journeys"): core flows walked screen by screen.
+if [ "${PAPER_RENDER_JOURNEYS:-}" = "1" ]; then
+  export TZ=Europe/London LANG=en_GB.UTF-8
+  export NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=8192"
+  RENDERS="${SCRATCH}/journey-renders"
+  rm -rf "${WORK_DIR}" "${RENDERS}"
+  mkdir -p "${WORK_DIR}" "${RENDERS}"
+  STATUS=0
+  set +e
+  npx jest --config "${SCRIPT_DIR}/jest.config.js" scripts/paper-render
+  [ "$?" = "0" ] || STATUS=1
+  set -e
+  if [ -z "${PAPER_RENDER_NO_SHOTS:-}" ] && [ -f "${WORK_DIR}/report-data.json" ]; then
+    PAPER_RENDER_OUT_DIR="${RENDERS}" node "${SCRIPT_DIR}/shoot.js" || STATUS=1
+  fi
+  echo "[paper-render] journeys: ${RENDERS}/journeys.json and <journey>/*.html, *.png"
+  exit "${STATUS}"
+fi
+
 echo "[paper-render] clearing last run's working state (${WORK_DIR})..."
 rm -rf "${WORK_DIR}"
 mkdir -p "${WORK_DIR}"

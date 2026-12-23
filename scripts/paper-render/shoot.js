@@ -154,6 +154,8 @@ async function main() {
 
     // 2. shoot at exactly that height (plus the window gap), 3. crop.
     const rawPath = path.join(WORK_DIR, 'raw', pngName);
+    // The journey pass names its pictures <journey>/<step>.png.
+    for (const f of [rawPath, pngPath]) fs.mkdirSync(path.dirname(f), { recursive: true });
     try { fs.unlinkSync(rawPath); } catch (_) { /* none yet */ }
     const res = await runChrome([
       ...COMMON_FLAGS, `--force-device-scale-factor=${DEVICE_SCALE}`, `--window-size=${CSS_WIDTH},${cssHeight + gap}`,

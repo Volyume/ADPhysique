@@ -85,6 +85,8 @@ require('./mockPreamble');
 // PAPER_RENDER_STATES=1: the state-coverage pass (stateCoverage.js) and nothing else.
 const STATES = process.env.PAPER_RENDER_STATES === '1';
 if (STATES) require('./stateMocks');
+// PAPER_RENDER_JOURNEYS=1: the journey pass (journeys.js) and nothing else.
+const JOURNEYS = process.env.PAPER_RENDER_JOURNEYS === '1';
 
 // The palette and font scale this run renders in (a11yParams.js). Applied to
 // theme.js's legacy singleton here, before anything that might require a
@@ -173,8 +175,8 @@ const ONLY = (process.env.PAPER_RENDER_ONLY || '').split(',').map((s) => s.trim(
 const SET = process.env.PAPER_RENDER_SET || '';
 if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b', 'today-states', 'safety-figures', 'welcome'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a, preview-2b, today-states, safety-figures or welcome, got ${JSON.stringify(SET)}`);
 const QUICK = ONLY.length > 0 || SET !== '';
-const full = QUICK || STATES ? test.skip : test;
-if (!A11Y.isDefault && !QUICK && !STATES) {
+const full = QUICK || STATES || JOURNEYS ? test.skip : test;
+if (!A11Y.isDefault && !QUICK && !STATES && !JOURNEYS) {
   throw new Error('paper-render: a palette or font scale variant renders with PAPER_RENDER_ONLY or PAPER_RENDER_SET only (the later passes fix their own theme)');
 }
 
@@ -1769,7 +1771,7 @@ async function buildScreenPlan(seed) {
 }
 
 // ── Test 1: seed + the every-screen dark pass ────────────────────────────
-(STATES ? test.skip : test)('seed the persona and paper-render every registered screen in dark theme', async () => {
+(STATES || JOURNEYS ? test.skip : test)('seed the persona and paper-render every registered screen in dark theme', async () => {
   fakeTimers();
   REPORT.a11y = { ...A11Y, set: SET || null };
   REPORT.kitStyles = loadKitStyles();
@@ -2340,5 +2342,14 @@ if (STATES) {
       prepareCalmViewer, clearCalmViewer, resetSafetyState, flagState: SAFETY_STATES.find((s) => s.key === 'flag'),
       prepareCoachingPaused, prepareEarlyFirstWeek, clearEarlyCheckin,
     },
+  });
+}
+
+// ── The journey pass (PAPER_RENDER_JOURNEYS=1, journeys.js) ──────────────
+if (JOURNEYS) {
+  require('./journeys').register({
+    test, expect, ENV, A11Y, REPORT, fakeTimers, loadKitStyles, settle, mountScreen, safeTreeJSON, treeSignals,
+    treeToHtml, personaStoreState, restoreCommunityMe, buildTabBarElement, seedPersona, dayZeroSeedFor, dayZeroProfile,
+    tabs: TAB_DEFS,
   });
 }

@@ -513,10 +513,46 @@ rule in `npm test`, so a misplaced harness test fails there first.
   interdependent inputs correctly wired. All are named in `seedPersona.js`'s
   own `report.bypassedWrites` and repeated in `report.md` section 1.
 
+## Journeys
+
+```
+PAPER_RENDER_JOURNEYS=1 bash scripts/paper-render/run.sh
+```
+
+Six core flows (first log, a session, a weigh-in, a check-in, a meal plan, a Community post) walked screen by screen.
+Off by default; the normal and state passes are unchanged. Each step presses the screen's real control (its `onPress`
+or `onChangeText`), the next screen is mounted from the navigation call the app made, with that call's params, and the
+step asserts what is on screen and, where it writes, the row in the database. A failed assertion fails that
+journey's Jest test with the journey and step named. Output, under `$PAPER_RENDER_SCRATCH/journey-renders/`:
+`<journey>/<nn>-<step>.html` and `.png`, and `journeys.json` (steps, controls, assertions, findings, any "needs a
+phone" stop). `PAPER_RENDER_JOURNEY=weigh-in,session` runs some of them; `PAPER_RENDER_NO_SHOTS=1` skips the PNGs.
+
+What it does not cover: native parts (camera, keyboard, system sheets, gestures), animation, and the server. The
+Community post is answered by the harness's stand-in server. A screen is remounted when the person goes back to it,
+where a phone keeps it mounted.
+
+To add a step, add to the journey in `journeyFlows.js`:
+
+```js
+await j.step('Name of the step', 'the control pressed', () => j.press('Its spoken label'), async (t) => {
+  t.see('text that must be on screen');
+  t.gone('text that must not be');
+  t.equal(await rows('SELECT ...', [userId]), [expected], 'what was written');
+});
+```
+
+`j.press` takes a label, testID, title or visible words (or a RegExp); `j.type(field, text)` types; `j.tab(title, route)`
+taps a tab; `j.untilNavigated()` waits for a press whose navigation comes later; `j.needsPhone(why)` stops a journey at
+a step only a phone can do. A new journey is an entry in the list at the foot of that file, with the account it starts
+in (`full`, `empty`, or one built in `accounts` there). `journeyEngine.js` holds the walking, `accounts.js` the seeded
+accounts (shared with State coverage).
+
 ## Files
 
 - `run.sh` -- the one command.
 - `paper-render.test.js` -- Jest driver.
+- `journeys.js`, `journeyFlows.js`, `journeyEngine.js` -- the journey pass; `accounts.js` -- the account snapshots it
+  shares with the state pass.
 - `jest.config.js`, `assetTransform.js` -- the harness's own Jest config and
   image transform.
 - `registry.js`, `screenPlan.js` -- the every-screen list (from
