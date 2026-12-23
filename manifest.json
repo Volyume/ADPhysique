@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 363,
+ "count": 379,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -1863,6 +1863,51 @@
    "seconds": 22.03,
    "review": null
   },
+  "inverted-row-feet-elevated": {
+   "kind": "video",
+   "dark": "v2/inverted-row-feet-elevated-dark.mp4",
+   "light": "v2/inverted-row-feet-elevated-light.mp4",
+   "audio": "v2/inverted-row-feet-elevated.m4a",
+   "cues": "v2/inverted-row-feet-elevated.json",
+   "seconds": 22.63,
+   "review": null
+  },
+  "inverted-row-low-bar": {
+   "kind": "video",
+   "dark": "v2/inverted-row-low-bar-dark.mp4",
+   "light": "v2/inverted-row-low-bar-light.mp4",
+   "audio": "v2/inverted-row-low-bar.m4a",
+   "cues": "v2/inverted-row-low-bar.json",
+   "seconds": 21.57,
+   "review": null
+  },
+  "inverted-row-underhand-grip": {
+   "kind": "video",
+   "dark": "v2/inverted-row-underhand-grip-dark.mp4",
+   "light": "v2/inverted-row-underhand-grip-light.mp4",
+   "audio": "v2/inverted-row-underhand-grip.m4a",
+   "cues": "v2/inverted-row-underhand-grip.json",
+   "seconds": 21.57,
+   "review": null
+  },
+  "iso-lateral-chest-press": {
+   "kind": "video",
+   "dark": "v2/iso-lateral-chest-press-dark.mp4",
+   "light": "v2/iso-lateral-chest-press-light.mp4",
+   "audio": "v2/iso-lateral-chest-press.m4a",
+   "cues": "v2/iso-lateral-chest-press.json",
+   "seconds": 20.77,
+   "review": null
+  },
+  "iso-lateral-front-pulldown": {
+   "kind": "video",
+   "dark": "v2/iso-lateral-front-pulldown-dark.mp4",
+   "light": "v2/iso-lateral-front-pulldown-light.mp4",
+   "audio": "v2/iso-lateral-front-pulldown.m4a",
+   "cues": "v2/iso-lateral-front-pulldown.json",
+   "seconds": 22.5,
+   "review": null
+  },
   "jm-press": {
    "kind": "video",
    "dark": "v2/jm-press-dark.mp4",
@@ -2196,6 +2241,60 @@
    "seconds": 22.73,
    "review": null
   },
+  "kickstand-hip-thrust": {
+   "kind": "video",
+   "dark": "v2/kickstand-hip-thrust-dark.mp4",
+   "light": "v2/kickstand-hip-thrust-light.mp4",
+   "audio": "v2/kickstand-hip-thrust.m4a",
+   "cues": "v2/kickstand-hip-thrust.json",
+   "seconds": 20.4,
+   "review": null
+  },
+  "knee-push-up": {
+   "kind": "video",
+   "dark": "v2/knee-push-up-dark.mp4",
+   "light": "v2/knee-push-up-light.mp4",
+   "audio": "v2/knee-push-up.m4a",
+   "cues": "v2/knee-push-up.json",
+   "seconds": 18.03,
+   "review": null
+  },
+  "kneeling-ab-rollout": {
+   "kind": "video",
+   "dark": "v2/kneeling-ab-rollout-dark.mp4",
+   "light": "v2/kneeling-ab-rollout-light.mp4",
+   "audio": "v2/kneeling-ab-rollout.m4a",
+   "cues": "v2/kneeling-ab-rollout.json",
+   "seconds": 21.57,
+   "review": null
+  },
+  "kneeling-cable-crunch": {
+   "kind": "video",
+   "dark": "v2/kneeling-cable-crunch-dark.mp4",
+   "light": "v2/kneeling-cable-crunch-light.mp4",
+   "audio": "v2/kneeling-cable-crunch.m4a",
+   "cues": "v2/kneeling-cable-crunch.json",
+   "seconds": 18.63,
+   "review": null
+  },
+  "landmine-press": {
+   "kind": "video",
+   "dark": "v2/landmine-press-dark.mp4",
+   "light": "v2/landmine-press-light.mp4",
+   "audio": "v2/landmine-press.m4a",
+   "cues": "v2/landmine-press.json",
+   "seconds": 20.87,
+   "review": null
+  },
+  "landmine-romanian-deadlift": {
+   "kind": "video",
+   "dark": "v2/landmine-romanian-deadlift-dark.mp4",
+   "light": "v2/landmine-romanian-deadlift-light.mp4",
+   "audio": "v2/landmine-romanian-deadlift.m4a",
+   "cues": "v2/landmine-romanian-deadlift.json",
+   "seconds": 19.47,
+   "review": null
+  },
   "landmine-row": {
    "kind": "video",
    "dark": "v2/landmine-row-dark.mp4",
@@ -2232,6 +2331,15 @@
    "seconds": 21.83,
    "review": null
   },
+  "leaning-cable-lateral-raise": {
+   "kind": "video",
+   "dark": "v2/leaning-cable-lateral-raise-dark.mp4",
+   "light": "v2/leaning-cable-lateral-raise-light.mp4",
+   "audio": "v2/leaning-cable-lateral-raise.m4a",
+   "cues": "v2/leaning-cable-lateral-raise.json",
+   "seconds": 19.87,
+   "review": null
+  },
   "leaning-lateral-raise": {
    "kind": "video",
    "dark": "v2/leaning-lateral-raise-dark.mp4",
@@ -2239,6 +2347,15 @@
    "audio": "v2/leaning-lateral-raise.m4a",
    "cues": "v2/leaning-lateral-raise.json",
    "seconds": 20.67,
+   "review": null
+  },
+  "leg-curl-cable": {
+   "kind": "video",
+   "dark": "v2/leg-curl-cable-dark.mp4",
+   "light": "v2/leg-curl-cable-light.mp4",
+   "audio": "v2/leg-curl-cable.m4a",
+   "cues": "v2/leg-curl-cable.json",
+   "seconds": 20.53,
    "review": null
   },
   "leg-extension": {
@@ -2277,6 +2394,15 @@
    "seconds": 19.8,
    "review": null
   },
+  "leg-press-narrow-stance": {
+   "kind": "video",
+   "dark": "v2/leg-press-narrow-stance-dark.mp4",
+   "light": "v2/leg-press-narrow-stance-light.mp4",
+   "audio": "v2/leg-press-narrow-stance.m4a",
+   "cues": "v2/leg-press-narrow-stance.json",
+   "seconds": 20.83,
+   "review": null
+  },
   "leg-raise": {
    "kind": "video",
    "dark": "v2/leg-raise-dark.mp4",
@@ -2293,6 +2419,24 @@
    "audio": "v2/leg-raise-flat-bench.m4a",
    "cues": "v2/leg-raise-flat-bench.json",
    "seconds": 22.27,
+   "review": null
+  },
+  "low-bar-back-squat": {
+   "kind": "video",
+   "dark": "v2/low-bar-back-squat-dark.mp4",
+   "light": "v2/low-bar-back-squat-light.mp4",
+   "audio": "v2/low-bar-back-squat.m4a",
+   "cues": "v2/low-bar-back-squat.json",
+   "seconds": 21.67,
+   "review": null
+  },
+  "low-cable-fly": {
+   "kind": "video",
+   "dark": "v2/low-cable-fly-dark.mp4",
+   "light": "v2/low-cable-fly-light.mp4",
+   "audio": "v2/low-cable-fly.m4a",
+   "cues": "v2/low-cable-fly.json",
+   "seconds": 19.47,
    "review": null
   },
   "lunge": {
