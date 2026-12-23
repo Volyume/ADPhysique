@@ -130,3 +130,26 @@ describe('ArchetypePicker, flag off', () => {
     expect(cardWidths(tree)).toEqual(ARCHETYPE_OPTIONS.map(() => '100%'));
   });
 });
+
+// Emulator pass, 2026-12-23: Continue with no style chosen scrolled to this group's heading, and the red line was
+// under four tall cards, out of view. It is drawn above them now, so it is on screen where the step lands.
+describe('ArchetypePicker, a missed answer', () => {
+  beforeEach(() => { mockRedesign = true; });
+  test('the error is drawn above the cards, and is announced', () => {
+    let tree;
+    act(() => { tree = create(<ArchetypePicker onChange={() => {}} error="Choose a training style." />); });
+    const json = JSON.stringify(tree.toJSON());
+    const errorAt = json.indexOf('Choose a training style.');
+    const firstCardAt = json.indexOf(`archetype-${ARCHETYPE_OPTIONS[0].value}`);
+    expect(errorAt).toBeGreaterThan(-1);
+    expect(firstCardAt).toBeGreaterThan(-1);
+    expect(errorAt).toBeLessThan(firstCardAt);
+    const line = tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'alert');
+    expect(line.length).toBe(1);
+  });
+  test('no error, no line', () => {
+    let tree;
+    act(() => { tree = create(<ArchetypePicker onChange={() => {}} />); });
+    expect(JSON.stringify(tree.toJSON())).not.toContain('Choose a training style.');
+  });
+});

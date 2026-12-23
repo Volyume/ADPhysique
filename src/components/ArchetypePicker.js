@@ -67,6 +67,9 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
 
   return (
     <View style={styles.wrap} accessibilityRole="radiogroup">
+      {/* The error sits ABOVE the cards. The four cards are taller than a phone screen, and a step that scrolls to
+          this group on a missed answer left the error under them, out of view (emulator pass, 2026-12-23). */}
+      {error ? <Text style={[styles.error, live.error]} accessibilityRole="alert">{error}</Text> : null}
       <View style={styles.grid}>
         {ARCHETYPE_OPTIONS.map((opt) => {
           const selected = value === opt.value;
@@ -99,7 +102,6 @@ export default function ArchetypePicker({ value = null, onChange, error = null }
           );
         })}
       </View>
-      {error ? <Text style={[styles.error, live.error]}>{error}</Text> : null}
     </View>
   );
 }

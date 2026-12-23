@@ -144,6 +144,8 @@ describe('F-030 step 2 says how long it takes, from the same count as the step l
   test.each([
     ['a full run', 7, { age: '30' }, {}],
     ['under 18 (no gym step)', 6, { age: '16' }, {}],
+    // Emulator pass, 2026-12-23: with no age typed yet it said 6 and grew to 7 as an adult typed their age.
+    ['no age typed yet (the adult count, so it never grows)', 7, {}, {}],
     ['coaching mode', 5, { age: '30' }, { params: { mode: 'coaching' }, name: 'ProOnboarding' }],
   ])('%s: "About 2 minutes, %i short steps" and the step line agree', async (_n, total, extra, route) => {
     seed({ draft: { step: 2, answers: { sex: 'male', ...extra } } });
@@ -212,6 +214,39 @@ describe('F-030 step 2 has a way back to the start choice', () => {
       await act(async () => { handled = hw[1](); });
       expect(handled).toBe(true);
       expect(nav.replace).toHaveBeenCalledWith('StartChoice', { revisit: true });
+    } finally {
+      unmountTree(tree);
+      BackHandler.addEventListener = original;
+    }
+  });
+});
+
+// Emulator pass, 2026-12-23: with the experience list open on Training week, Android Back left the step.
+describe('Android Back with a list open closes the list and stays on the step', () => {
+  test('Training week, experience list open', async () => {
+    expect(Platform.OS).toBe('android');
+    const handlers = [];
+    const original = BackHandler.addEventListener;
+    BackHandler.addEventListener = (ev, cb) => { handlers.push([ev, cb]); return { remove: () => {} }; };
+    seed({ draft: { step: 4, answers: ANSWERS_ALL } });
+    const { tree } = await mountWizard();
+    const { act } = require('react-test-renderer');
+    const OPTION = /Less than 18 months of consistent training/;
+    try {
+      expect(textOf(tree)).toMatch(/Shape your training week/);
+      expect(textOf(tree)).not.toMatch(OPTION);
+      const before = handlers.length;
+      const trigger = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Training experience' && typeof n.props.onPress === 'function')[0];
+      await act(async () => { trigger.props.onPress(); });
+      expect(textOf(tree)).toMatch(OPTION);
+      // The list added its own listener when it opened; Android asks the newest first.
+      expect(handlers.length).toBeGreaterThan(before);
+      const newest = handlers.filter(([ev]) => ev === 'hardwareBackPress').pop();
+      let handled;
+      await act(async () => { handled = newest[1](); });
+      expect(handled).toBe(true);
+      expect(textOf(tree)).not.toMatch(OPTION);
+      expect(textOf(tree)).toMatch(/Shape your training week/);
     } finally {
       unmountTree(tree);
       BackHandler.addEventListener = original;
@@ -509,5 +544,24 @@ describe('F-031 behaviour: no hour chosen, no morning reminder written', () => {
       const prefs = JSON.parse(await AS().getItem('@volyume_notification_prefs'));
       expect(prefs.morningEnabled).toBeUndefined();
     } finally { unmountTree(tree); }
+  });
+});
+
+// Emulator pass, 2026-12-23: going back to "Your starting details" raised the keyboard over a name already typed.
+describe('the name box takes the cursor on arrival only while it is empty', () => {
+  const { shouldFocusNameOnArrival } = require('../screens/ProOnboardingScreen');
+  test.each([
+    ['first arrival, nothing typed', { step: 2, hideNameField: false, firstName: '' }, true],
+    ['only spaces typed', { step: 2, hideNameField: false, firstName: '   ' }, true],
+    ['back from a later step with a name', { step: 2, hideNameField: false, firstName: 'Sam' }, false],
+    ['the box is not shown (Apple sign-in)', { step: 2, hideNameField: true, firstName: '' }, false],
+    ['another step', { step: 3, hideNameField: false, firstName: '' }, false],
+  ])('%s', (_name, input, expected) => {
+    expect(shouldFocusNameOnArrival(input)).toBe(expected);
+  });
+  test('the screen asks the same question when the step draws and again when its timer fires', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'screens', 'ProOnboardingScreen.js'), 'utf8');
+    expect((src.match(/shouldFocusNameOnArrival\(\{ step, hideNameField, firstName: nameNowRef\.current \}\)/g) || []).length).toBe(2);
+    expect(src).not.toMatch(/setTimeout\(\(\) => nameRef\.current\?\.focus\(\), 350\)/);
   });
 });

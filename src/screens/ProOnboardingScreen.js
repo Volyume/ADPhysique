@@ -337,6 +337,12 @@ const displayStepOf = (step, skipGym = false) => {
 // an age under 18, or an age that cannot be read, means no Community step.
 // The age itself is validated 13 to 100 at step 2; this only asks "adult?"
 // and fails closed.
+// Whether arriving on "Your starting details" puts the cursor in the name box (and so raises the keyboard): only
+// when the box is shown and still empty.
+export function shouldFocusNameOnArrival({ step, hideNameField, firstName }) {
+  return step === 2 && !hideNameField && !String(firstName || '').trim();
+}
+
 export function isMinorAnswer(age) {
   const n = parseInt(age, 10);
   return !Number.isFinite(n) || n < 18;
@@ -878,6 +884,10 @@ export default function ProOnboardingScreen({ navigation, route }) {
   // CR-15 ruling f: under 18 there is no Community step (fails closed on an
   // unreadable age; the age is validated 13 to 100 at step 2 either way).
   const skipGymStep = isMinorAnswer(age);
+  // The header's count only (every gate still uses skipGymStep, which fails closed). Until an age has been typed the
+  // count is the adult one: it used to say "6 short steps" and grow to 7 as an adult typed their age (emulator
+  // pass, 2026-12-23). Under 18 it drops to 6 once the age is in, which is fewer steps than promised, not more.
+  const headerSkipGym = skipGymStep && Number.isFinite(parseInt(age, 10));
   // ONBOARD-001 (audit): height starts BLANK and joins sex / body weight / age
   // as an explicit-entry field. The old '175' cm / 5 ft 9 in seed was a real,
   // plausible height that validated untouched, so calorie / FFM / BMR targets
@@ -1040,13 +1050,20 @@ export default function ProOnboardingScreen({ navigation, route }) {
   const fitInFlightRef = useRef(false);
 
   const nameRef = useRef(null);
+  const nameNowRef = useRef(firstName);
+  nameNowRef.current = firstName;
   useEffect(() => {
     // Not for an Apple-authenticated user: the first-name field is not
     // rendered for them at all (App Review Guideline 4), so there is nothing
     // to focus and no keyboard should be raised. The optional chain below
     // already made this harmless; the condition makes it deliberate.
-    if (step === 2 && !hideNameField) {
-      const t = setTimeout(() => nameRef.current?.focus(), 350);
+    // Nor when a name is already there (back from a later step, or a setup picked up again): the keyboard came up
+    // over a filled-in page and had to be closed before the page could be read (emulator pass, 2026-12-23). Asked
+    // again when the timer fires, because a saved draft can fill the name after this step first draws.
+    if (shouldFocusNameOnArrival({ step, hideNameField, firstName: nameNowRef.current })) {
+      const t = setTimeout(() => {
+        if (shouldFocusNameOnArrival({ step, hideNameField, firstName: nameNowRef.current })) nameRef.current?.focus();
+      }, 350);
       return () => clearTimeout(t);
     }
     return undefined;
@@ -2725,7 +2742,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={skipGymStep} coaching={coachingMode}
+              step={step} skipGym={headerSkipGym} coaching={coachingMode}
               title="Set up your account safely"
               sub="Sign in once so your plan, weight history and coaching updates can be restored if you change device."
             />
@@ -2773,7 +2790,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={skipGymStep} coaching={coachingMode}
+              step={step} skipGym={headerSkipGym} coaching={coachingMode}
               // F-030: coaching mode is a pushed screen and goes back to where it
               // came from; a full run goes back to the start choice (the draft kept).
               onBack={coachingMode ? () => navigation.goBack() : backToStartChoice}
@@ -3007,7 +3024,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={skipGymStep} coaching={coachingMode}
+              step={step} skipGym={headerSkipGym} coaching={coachingMode}
               title="Add your body fat estimate"
               sub="An honest estimate makes your first plan more accurate."
               onBack={goBack}
@@ -3094,7 +3111,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={skipGymStep} coaching={coachingMode}
+              step={step} skipGym={headerSkipGym} coaching={coachingMode}
               title="Shape your training week"
               sub="The plan should fit your real week, not the week you wish you had."
               onBack={goBack}
@@ -3198,7 +3215,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={skipGymStep} coaching={coachingMode}
+              step={step} skipGym={headerSkipGym} coaching={coachingMode}
               title="Where you train, and Community"
               sub="Optional: pick your gym and Volyume connects you with the people who train there. Only training facts are ever shared: never your body, your food or your location."
               onBack={goBack}
@@ -3385,7 +3402,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       <SafeAreaView key="step-6" style={[styles.safe, live.safe]}>
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
           <ProOnboardingHeader
-            step={step} skipGym={skipGymStep} coaching={coachingMode}
+            step={step} skipGym={headerSkipGym} coaching={coachingMode}
             title="Anything Volyume should build your training around?"
             sub="If you have an injury, pain, a long-term health condition or a disability, set it up now and every plan starts compatible. Plenty of people train seated, one-sided or without overhead work. If not, skip straight past."
             onBack={goBack}
@@ -3466,7 +3483,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={skipGymStep} coaching={coachingMode}
+              step={step} skipGym={headerSkipGym} coaching={coachingMode}
               title="Set your training focus"
               sub="Your goal sets the calorie direction, training bias and nutrition target."
               onBack={goBack}
@@ -3663,7 +3680,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
         <SafeAreaView key="step-8-fit" style={[styles.safe, live.safe]}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
-              step={step} skipGym={skipGymStep} coaching={coachingMode}
+              step={step} skipGym={headerSkipGym} coaching={coachingMode}
               title="Plan fit"
               stepLabel="Plan fit"
               sub="Here is how your week looks against the plan your coach would build for you."
@@ -3877,7 +3894,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       <SafeAreaView key="step-8" style={[styles.safe, live.safe]}>
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
           <ProOnboardingHeader
-            step={step} skipGym={skipGymStep} coaching={coachingMode}
+            step={step} skipGym={headerSkipGym} coaching={coachingMode}
             title="Your reminders"
             // C5-P36-02 (D96): this screen stated one idea four times in a
             // single scroll; the volume clause was deleted from this sub.

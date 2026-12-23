@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View, StyleSheet, TouchableOpacity, BackHandler } from 'react-native';
 import Text from './Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, fontSize, fontWeight, spacing, radius, type, withAlpha, alpha, fontFamily, redesignTokens } from '../styles/theme';
@@ -26,6 +26,14 @@ export default function Dropdown({ label, hint, value, options, onChange, placeh
   const t = useTheme();
   const live = buildLiveStyles(t);
   const [open, setOpen] = useState(false);
+  // Android Back closes an open list first. Without this the screen's own Back ran with the list still open:
+  // on coaching setup it left the step (emulator pass, 2026-12-23). The newest listener is asked first, so this
+  // one, added when the list opens, answers before the screen's.
+  useEffect(() => {
+    if (!open) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setOpen(false); return true; });
+    return () => sub.remove();
+  }, [open]);
   const selected = options.find(o => o.value === value);
   return (
     <View style={[styles.dropdownWrap, live.dropdownWrap, style]}>
