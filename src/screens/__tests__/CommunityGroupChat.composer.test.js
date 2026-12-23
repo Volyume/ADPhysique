@@ -50,6 +50,7 @@ jest.mock('../../lib/community', () => ({
 
 import { getGroup, loadGroupMessages } from '../../lib/community';
 import CommunityGroupChatScreen from '../CommunityGroupChatScreen';
+import KeyboardAvoid from '../../components/KeyboardAvoid';
 
 const SRC = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
@@ -119,7 +120,7 @@ describe.each([['redesign on', true], ['redesign off', false]])('the group chat 
 
   test('the field is the last thing the keyboard-avoiding view holds', async () => {
     const tree = await mount([]);
-    const kav = order(tree).find((n) => n.type === 'KeyboardAvoidingView');
+    const kav = order(tree).find((n) => n.type === KeyboardAvoid);
     expect(kav).toBeTruthy();
     const kids = kav.children.filter((c) => typeof c !== 'string');
     const last = kids[kids.length - 1];

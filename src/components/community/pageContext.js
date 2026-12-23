@@ -21,6 +21,13 @@ export function useInPage() {
  */
 export const PanelContext = createContext(false);
 
+/** Whether a flat Band outside a Page has already paid the side gutter, so nothing inside it adds a second one. */
+export const GutterPaidContext = createContext(false);
+
+export function useGutterPaid() {
+  return useContext(GutterPaidContext);
+}
+
 export function useInPanel() {
   return useContext(PanelContext);
 }

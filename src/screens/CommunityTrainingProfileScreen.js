@@ -382,7 +382,8 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
                           : (row.value || row.empty || NOT_ENOUGH_LINE)}
                         value={isShareSessions ? sharingOn : !!share[row.key]}
                         onValueChange={(next) => (isShareSessions ? toggleShareSessions(next) : toggleBand(row.key, next))}
-                        accessibilityLabel={`Share ${row.label.toLowerCase()}`}
+                        // A title that already starts with "Share" is spoken as it is, never "Share share".
+                    accessibilityLabel={/^share /i.test(row.label) ? row.label : `Share ${row.label.toLowerCase()}`}
                       />
                       {/* Spec section 1: the audience Chip radio row under
                           "Share what I did", only while it is on. A minor

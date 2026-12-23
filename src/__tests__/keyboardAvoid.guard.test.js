@@ -39,7 +39,6 @@ function takesNativeAvoidingView(source) {
 const NOT_MOVED_YET = Object.freeze({
   'components/ProgressPhotoViewer.js': 'inside a Modal, which is its own window on Android; to be seen before it changes',
   'screens/CommunityConversationScreen.js': 'a pinned message box; its own tests pin the layout',
-  'screens/CommunityGroupChatScreen.js': 'a pinned message box; its own tests pin the layout',
   'screens/ProUpgradeScreen.js': 'not reachable while the product is free (D137)',
 });
 
@@ -60,7 +59,7 @@ describe('typed-in screens keep their fields above the keyboard', () => {
   test('the not-moved-yet list holds no screen that has already moved (it may only shrink)', () => {
     const stale = Object.keys(NOT_MOVED_YET).filter((f) => !offenders.includes(f));
     expect(stale).toEqual([]);
-    expect(Object.keys(NOT_MOVED_YET).length).toBeLessThanOrEqual(4);
+    expect(Object.keys(NOT_MOVED_YET).length).toBeLessThanOrEqual(3);
   });
 
   test('coaching setup wraps every step with a field in KeyboardAvoid', () => {
@@ -91,6 +90,19 @@ describe('KeyboardAvoid picks the view that works on each platform', () => {
     const el = KeyboardAvoid({ style: { flex: 1 } });
     expect(el.type).toBe(NativeView);
     expect(el.props.behavior).toBe('padding');
+  });
+});
+
+// Seen on an Android emulator, 2026-12-23: the comment box on a post sat wholly behind the keyboard.
+describe('a post keeps its comment box above the keyboard', () => {
+  test('the comments and the comment box both sit inside KeyboardAvoid', () => {
+    const screen = fs.readFileSync(path.join(SRC, 'screens', 'CommunityPostScreen.js'), 'utf8');
+    const open = screen.indexOf('<KeyboardAvoid style={styles.flex}>');
+    const box = screen.indexOf('<CommentComposer');
+    const close = screen.indexOf('</KeyboardAvoid>');
+    expect(open).toBeGreaterThan(-1);
+    expect(box).toBeGreaterThan(open);
+    expect(close).toBeGreaterThan(box);
   });
 });
 

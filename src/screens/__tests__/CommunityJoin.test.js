@@ -334,7 +334,7 @@ describe('creating the profile', () => {
 
 describe('creating with the switch on is the confirmation (D254)', () => {
   const sharing = (tree) => tree.root.findAll(
-    (n) => n.props?.accessibilityLabel === 'Share share what i did' && typeof n.props?.onValueChange === 'function',
+    (n) => n.props?.accessibilityLabel === 'Share what I did' && typeof n.props?.onValueChange === 'function',
   )[0];
   const createProfile = async (tree) => {
     await type(tree, 'Username', 'rowan_lifts');
@@ -410,7 +410,7 @@ describe('the training profile step (SD-22)', () => {
   test('switching it on and choosing Everyone publishes that on Create', async () => {
     const { tree } = await mount();
     const shareSwitch = tree.root.findAll(
-      (n) => n.props?.accessibilityLabel === 'Share share what i did' && typeof n.props?.onValueChange === 'function',
+      (n) => n.props?.accessibilityLabel === 'Share what I did' && typeof n.props?.onValueChange === 'function',
     )[0];
     await act(async () => { shareSwitch.props.onValueChange(true); });
     await flush();
@@ -493,7 +493,7 @@ describe('the training profile step (SD-22)', () => {
   test('switched off before Create, the create says off and nothing else is published for it', async () => {
     const { tree } = await mount();
     const shareSwitch = tree.root.findAll(
-      (n) => n.props?.accessibilityLabel === 'Share share what i did' && typeof n.props?.onValueChange === 'function',
+      (n) => n.props?.accessibilityLabel === 'Share what I did' && typeof n.props?.onValueChange === 'function',
     )[0];
     await act(async () => { shareSwitch.props.onValueChange(false); });
     await flush();
@@ -515,7 +515,7 @@ describe('the training profile step (SD-22)', () => {
     });
     const { tree } = await mount();
     const shareSwitch = tree.root.findAll(
-      (n) => n.props?.accessibilityLabel === 'Share share what i did' && typeof n.props?.onValueChange === 'function',
+      (n) => n.props?.accessibilityLabel === 'Share what I did' && typeof n.props?.onValueChange === 'function',
     )[0];
     expect(shareSwitch.props.value).toBe(false);
     await type(tree, 'Username', 'rowan_lifts');
@@ -533,7 +533,7 @@ describe('the training profile step (SD-22)', () => {
     });
     const { tree } = await mount();
     const shareSwitch = tree.root.findAll(
-      (n) => n.props?.accessibilityLabel === 'Share share what i did' && typeof n.props?.onValueChange === 'function',
+      (n) => n.props?.accessibilityLabel === 'Share what I did' && typeof n.props?.onValueChange === 'function',
     )[0];
     await act(async () => { shareSwitch.props.onValueChange(true); });
     await flush();
@@ -573,7 +573,7 @@ describe('the training profile step (SD-22)', () => {
   // doomed, silent choice (`ambient.js` skips with skipped:'no_groups').
   async function openAudienceChips(tree) {
     const shareSwitch = tree.root.findAll(
-      (n) => n.props?.accessibilityLabel === 'Share share what i did' && typeof n.props?.onValueChange === 'function',
+      (n) => n.props?.accessibilityLabel === 'Share what I did' && typeof n.props?.onValueChange === 'function',
     )[0];
     await act(async () => { shareSwitch.props.onValueChange(true); });
     await flush();
@@ -1031,7 +1031,7 @@ describe('D228 addendum Q3-A: Community Join waits for the age', () => {
   });
   const text = (tree) => flattenText(tree.toJSON());
   const shareSwitch = (tree) => tree.root.findAll(
-    (n) => n.props?.accessibilityLabel === 'Share share what i did' && typeof n.props?.onValueChange === 'function',
+    (n) => n.props?.accessibilityLabel === 'Share what I did' && typeof n.props?.onValueChange === 'function',
   )[0];
   const createButton = (tree) => button(tree, 'Create my Community profile');
   async function fillAndCreate(tree) {

@@ -13,14 +13,15 @@
 import { View, StyleSheet } from 'react-native';
 import SharedSectionHeader from '../SectionHeader';
 import useTheme from '../../hooks/useTheme';
-import { useInPage } from './pageContext';
+import { useInPage, useGutterPaid } from './pageContext';
 
 export const SECTION_HEADER_HEIGHT = 44;
 
 export default function SectionHeader({ title, trailing, flush = false }) {
   const t = useTheme();
   const inPage = useInPage();
-  const gutter = flush || inPage ? 0 : t.screenPadding;
+  const paid = useGutterPaid();
+  const gutter = flush || inPage || paid ? 0 : t.screenPadding;
   return (
     <View style={[styles.wrap, { paddingHorizontal: gutter }]}>
       {/* A group of rows or settings takes the Settings label (the muted eyebrow); only a heading with its own

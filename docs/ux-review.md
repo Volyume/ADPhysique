@@ -402,6 +402,30 @@ Recorded, not asked mid-work. None blocks anything.
 19. **Community is step 4 of setup,** before the plan exists, with a long scroll to "Skip for now". Moving or
     shortening it changes the first-run structure.
 
+20. **The Goal lock page tells everyone they picked an aggressive cut.** "You picked a goal that involves an
+    aggressive cut" shows whatever the goal is (seen with a lean-gain goal). It is safety-system wording, so it was
+    not edited. Options: show the page only when the goal is a cut, or reword the first line.
+21. **Deleting today's workout leaves the routine "Completed, ended early".** The delete removes the workout and its
+    sets but leaves the ended-early resolution, which the progression engine keeps honouring (`database.js`
+    `deleteWorkoutAndSets`; `blockProgression.js` 276 to 285). Coaching-engine state, so not changed.
+22. **With stone chosen, the weight chart draws in kilos.** There is no existing conversion for the chart's axis.
+23. **The X on an empty workout discards it in one tap,** no prompt, message or Undo, planned workouts included. The
+    code comment calls it deliberate. Android Back no longer does this (it leaves the workout running).
+24. **Coach setup asks name, sex, age and height again** of someone who chose the quick start and already has a
+    plan. Skipping what is known changes the setup's structure.
+25. **A new recipe shows the web import above the Name box.** Order of a screen's parts.
+26. **The exercise guide's "new demonstration" outline (D246)** is square on the tabs and rounded in the logger.
+27. **With the week complete, a workout picked through "Do another workout" returns to "Week complete"** after a few
+    seconds. Seen once on the emulator; the cause is not confirmed (Today's reload around `HomeScreen.js` 1520).
+28. **Signing out on the local test backend lost local data.** Sync timed out, "Sign out anyway" wiped local data,
+    and the token wipe then failed on a key built from `localhost:54321`. Likely specific to a localhost address;
+    not proved against production, where this review may not sign in.
+29. **One unexplained restart.** Once, the app reopened on "How do you want to start?" with a running workout gone.
+    Thirteen later restarts, three swipe-away kills and the force-stop runs kept everything.
+30. **Lead rulings made on the founder's instruction to decide (D261)** that he may wish to reverse: Back on a tab
+    goes to Today; "Done today" on Today; "workout" as the one word; the readiness question once a day; no question
+    after a discard; the feedback pop-up after the summary, not over it; the alarm permission at the start.
+
 ## 6. What needs a real phone or an emulator
 
 The same list as numbered steps with the expected result for each is in
@@ -448,6 +472,23 @@ From the changes in this pass (each is correct in code and tests, none has been 
 - The clip camera's controls over a bright scene after the change of shape.
 - Placeholders on a slow phone: that the Coach tab, Edit session and sign-in methods do not jump when the content
   arrives, and that a screen reader says "Loading" once.
+
+### 6.1 What the emulator passes settled, and what still needs a phone (2026-12-23)
+
+Settled on the Android emulator (sections 3.8 and 3.9): every row in those two tables, checklist 135 to 169, and
+of 118 to 134 the steps listed in 3.9. Each has a checklist step so it can be repeated on a phone.
+
+Still open, because an Android emulator on a PC cannot show it:
+
+- **iPhone, all of it.** Nothing in this review was seen on iOS. The keyboard staying up was reported by the founder
+  on his iPhone; the fix is shared code and is seen only on Android. Checklist 154 says to check there first.
+- **A real phone:** haptics, one-handed reach, real launch and scrolling speed, a real poor signal, a release build
+  (the Welcome V's file has only been served by the development server).
+- **Screen readers.** TalkBack and VoiceOver were not run. Labels and roles were checked in code and in the
+  accessibility dump the emulator gives.
+- **Out of scope by founder ruling (D260):** the largest text size and very small screens.
+- **Not reached on the emulator:** checklist 122, 124, 126, 130, 131, 133, 134; the widget; Health Connect (not in
+  the app's scope).
 
 ## 7. Coverage: every area against every angle
 
@@ -507,3 +548,28 @@ What each angle rests on, and its honest limit:
 - **Interruptions.** Every alert, permission request and prompt on the audited screens was read: five logger alerts
   became messages, permission is asked at the point of use, and a permanent refusal now offers Open Settings.
 - **Settings and control.** Every Settings page and each "can I change or undo this" was read in code.
+
+### 7.1 The same table after the emulator passes (2026-12-23)
+
+Key: **E** used on the Android emulator as a person would. **E+** a defect was found there, fixed, and seen fixed.
+**P** still needs a real phone or an iPhone (section 6.1). A cell keeps its earlier evidence from the table above;
+this table shows only what the emulator added.
+
+| Area | First impression | Finding your way | Effort | Entering and correcting | Clarity | Feedback and states | Words | Consistency | Joined-up | Feel | Speed | Trust | Real use | Accessibility | Platform | Interruptions | Settings and control |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| First run and sign-in | E+ | E+ | E+ | E+ | E | E+ | E | E | E | E, P | P | E+ | P | E (reduce motion), P | E+ | E+ | E |
+| Today | E | E+ | E | E+ | E+ | E | E+ | E+ | E+ | E, P | P | E+ | P | P | E+ | E | E |
+| Workout logger | E | E+ | E+ | E+ | E | E+ | E+ | E+ | E+ | E, P | P | E+ | E+, P | P | E+ | E+ | E |
+| Plans and plan building | E | E+ | E | E+ | E+ | E | E+ | E+ | E | E, P | P | E | P | P | E+ | E | E |
+| Food logging | E | E | E+ | E+ | E+ | E+ | E+ | E+ | E | E, P | E+, P | E | P | P | E+ | E+ | E |
+| Nutrition targets, training days | E | E | E | E+ | E+ | E | E | E+ | E | P | P | E | P | P | E+ | E | E |
+| Weigh-in and weight trend | E | E | E+ | E+ | E+ | E | E+ | E+ | E+ | P | P | E | P | P | E+ | E | E |
+| Progress | E | E+ | E | E | E+ | E+ | E+ | E+ | E+ | P | P | E | P | P | E+ | E | E |
+| Coach and the weekly check-in | E | E+ | E | E+ | E+ | E+ | E+ | E | E | P | P | E+ | P | P | E | E | E |
+| Community and sharing | E | E+ | E | E+ | E | E | E | E | E | P | P | E | P | P | E+ | E | E |
+| Settings | E | E | E | E+ | E | E+ | E+ | E+ | E | P | P | E | P | P | E+ | E+ | E+ |
+
+What the E cells rest on: a new account taken from Welcome through consent, setup and the first workout, food and
+weigh-in; a lived-in account used across all five tabs for a day's worth of logging; an audit of every prompt,
+sheet, confirmation and question the app raises; screenshots of every reachable screen looked at for spacing; and
+restarts, swipe-away kills and force-stops with a workout running.

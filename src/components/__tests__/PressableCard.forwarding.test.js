@@ -21,6 +21,13 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
 
+// The shared reanimated mock never runs the animated style; this file needs to see what it writes.
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('../../../__mocks__/react-native-reanimated'),
+  useAnimatedStyle: (worklet) => worklet(),
+  interpolate: (v, [a, b], [x, y]) => x + ((v - a) / (b - a)) * (y - x),
+}));
+
 const PressableCard = require('../PressableCard').default;
 const Press = require('../Press').default;
 
@@ -69,5 +76,12 @@ describe('PressableCard hands on what a control needs', () => {
     const tree = render(<PressableCard testID="c"><Text>x</Text></PressableCard>);
     const el = host(tree, 'c');
     expect(() => act(() => { el.props.onPressIn({}); el.props.onPressOut({}); })).not.toThrow();
+  });
+
+  // Seen on the device: a disabled "My groups" chip looked exactly like the ones that work.
+  test('the caller\'s own opacity survives the press animation (a disabled control stays dimmed)', () => {
+    const tree = render(<PressableCard testID="c" disabled style={[{ padding: 4 }, { opacity: 0.5 }]}><Text>x</Text></PressableCard>);
+    const flat = require('react-native').StyleSheet.flatten(host(tree, 'c').props.style);
+    expect(flat.opacity).toBe(0.5);
   });
 });

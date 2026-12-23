@@ -24,6 +24,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import BackHeader from '../components/BackHeader';
 import { PageHeader } from '../components/Page';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import EmptyState from '../components/community/QuietEmpty';
 import SectionHeader from '../components/community/SectionHeader';
 import SkeletonPostRow from '../components/community/SkeletonPostRow';
@@ -341,7 +342,7 @@ export default function CommunityPostScreen({ navigation, route }) {
           />
         </View>
       ) : (
-        <>
+        <KeyboardAvoid style={styles.flex}>
           <FlashList
             data={comments}
             keyExtractor={(item) => String(item.id)}
@@ -402,7 +403,7 @@ export default function CommunityPostScreen({ navigation, route }) {
               />
             </Band>
           )}
-        </>
+        </KeyboardAvoid>
       )}
       <ProfileMenuSheet
         visible={menuOpen}
@@ -429,6 +430,7 @@ export default function CommunityPostScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  flex: { flex: 1 },
   // Design audit r13 R5: the error state sits in the upper third under the title, not the middle of the page.
   centre: { flex: 1, justifyContent: 'flex-start', padding: spacing.lg },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xl },

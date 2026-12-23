@@ -1,6 +1,15 @@
 # UX world-class audit — handover and resume note
 
 ===============================================================================
+## ★ 2026-12-23 (PC, evening landings) - KEYBOARD RETRACT EVERYWHERE, ONE QUESTION AT START, BACK, "WORKOUT", PROMPTS, SPACING (D260, D261) ★
+Founder rulings in chat while watching the emulator (D260): the keyboard goes down after 5 seconds with nothing typed in every single-line field (`src/lib/keyboardIdle.js`; the 20 Dec hold in the logger is withdrawn); the start-workout sheet asks once; the lead makes product calls of this kind and records them; no work for the largest text or very small screens. Lead rulings under it (D261): Android Back on a tab goes to Today and in a workout leaves it running; "Done today"; "workout" not "session" in screen text; readiness once a day; the feedback pop-up, the alarm permission and the food reminder moved out of bad moments; no question after a discard; one way back at finish; the spacing pass (Lifts chips, sheet gutters, card padding).
+
+How it was checked: two sonnet agents at a time on two emulators, each change reproduced first and seen after; the lead reviewed each diff, ran lint, typecheck and the related tests, looked at the screenshots that carried a judgement, and pushed. The full suite runs on GitHub (Main CI) after each push; a new push cancels the run in progress, so read the last one.
+
+Evidence: `docs/ux-review.md` 3.9 (what changed and how it was seen), 5 items 20 to 30 (founder list), 6.1 (what still needs a phone), 7.1 (coverage after the emulator). Phone steps: `docs/DEVICE-CHECKLIST-4.6.md` 142 to 169.
+
+Not done: iPhone and a real phone for everything; screen readers; checklist 122, 124, 126, 130, 131, 133, 134. Another session pushed `cf81698ec` (Progress photos row wording) to main during this work; it was rebased under, not over.
+
 ## ★ 2026-12-23 (PC, third and fourth landings) - THE TURNING V ON THE FIRST SCREEN (D259); SEARCH, SIGN-UP AND SETUP SNAGS ★
 Third landing (main `646b833b5`): food search puts the plain food before the dishes made with it; sign-up refuses an address no email could reach; four coaching setup snags (step count, keyboard over a filled name, the missed-style line above the cards, Android Back closing an open list); CLAUDE.md says GitHub's Main CI is the full run. None of these six had been seen on the emulator when this was written (checklist 142 to 147).
 

@@ -20,15 +20,16 @@ import Type from '../Type';
 import Button from '../Button';
 import useTheme from '../../hooks/useTheme';
 import { spacing, redesignTokens } from '../../styles/theme';
-import { useInPage, useInPanel, PanelContext } from './pageContext';
+import { useInPage, useInPanel, useGutterPaid, PanelContext, GutterPaidContext } from './pageContext';
 
 /** The side gutter outside a Page: none inside one; the panel's inner inset inside a panel. */
 function useGutter() {
   const t = useTheme();
   const inPage = useInPage();
   const inPanel = useInPanel();
-  // The panel pays its own inner inset (below), so nothing inside it adds a second one.
-  if (inPanel) return 0;
+  const paid = useGutterPaid();
+  // The panel pays its own inner inset (below), and a flat Band its side margin: nothing inside adds a second one.
+  if (inPanel || paid) return 0;
   return inPage ? 0 : t.screenPadding;
 }
 
@@ -37,6 +38,7 @@ function useGutter() {
 export default function Band({ children, style, panel = false, form = false }) {
   const asPanel = panel || form;
   const gutter = useGutter();
+  const paid = useGutterPaid();
   const t = useTheme();
   if (asPanel) {
     // The Settings panel: `surface` fill, the panel radius, rows clipped to it (owner order 19 Dec 2026). Design audit
@@ -48,7 +50,11 @@ export default function Band({ children, style, panel = false, form = false }) {
       </PanelContext.Provider>
     );
   }
-  return <View style={[{ marginHorizontal: gutter }, style]}>{children}</View>;
+  return (
+    <GutterPaidContext.Provider value={paid || gutter > 0}>
+      <View style={[{ marginHorizontal: gutter }, style]}>{children}</View>
+    </GutterPaidContext.Provider>
+  );
 }
 
 /** The space between two sections. */

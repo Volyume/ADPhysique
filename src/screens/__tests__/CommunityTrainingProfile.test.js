@@ -264,7 +264,7 @@ describe('toggling a band', () => {
 describe('share what I did (phase 3 spec section 1)', () => {
   test('switching it on saves and publishes through publishSharingSettings, not syncTrainingProfile', async () => {
     const { tree } = await mount();
-    const shareSwitch = switchFor(tree, 'Share share what i did');
+    const shareSwitch = switchFor(tree, 'Share what I did');
 
     await act(async () => { shareSwitch.props.onValueChange(true); });
     await flush();
@@ -278,7 +278,7 @@ describe('share what I did (phase 3 spec section 1)', () => {
   test('switching it off asks once whether to remove what is already shared', async () => {
     readShareSettings.mockResolvedValue({ ...TP_DEFAULT_SHARE, share_sessions: true });
     const { tree } = await mount();
-    const shareSwitch = switchFor(tree, 'Share share what i did');
+    const shareSwitch = switchFor(tree, 'Share what I did');
 
     await act(async () => { shareSwitch.props.onValueChange(false); });
     await flush();
@@ -295,7 +295,7 @@ describe('share what I did (phase 3 spec section 1)', () => {
   test('"Keep" turns it off without removing anything', async () => {
     readShareSettings.mockResolvedValue({ ...TP_DEFAULT_SHARE, share_sessions: true });
     const { tree } = await mount();
-    const shareSwitch = switchFor(tree, 'Share share what i did');
+    const shareSwitch = switchFor(tree, 'Share what I did');
     await act(async () => { shareSwitch.props.onValueChange(false); });
     await flush();
 
@@ -311,7 +311,7 @@ describe('share what I did (phase 3 spec section 1)', () => {
   test('"Remove" turns it off and sends _remove_shared', async () => {
     readShareSettings.mockResolvedValue({ ...TP_DEFAULT_SHARE, share_sessions: true });
     const { tree } = await mount();
-    const shareSwitch = switchFor(tree, 'Share share what i did');
+    const shareSwitch = switchFor(tree, 'Share what I did');
     await act(async () => { shareSwitch.props.onValueChange(false); });
     await flush();
 
@@ -362,7 +362,7 @@ describe('share what I did (phase 3 spec section 1)', () => {
   test('a failed publish turning it ON marks the retry as owed, wording unchanged ("will share")', async () => {
     publishSharingSettings.mockResolvedValueOnce({ sent: false, reason: 'offline' });
     const { tree } = await mount();
-    const shareSwitch = switchFor(tree, 'Share share what i did');
+    const shareSwitch = switchFor(tree, 'Share what I did');
 
     await act(async () => { shareSwitch.props.onValueChange(true); });
     await flush();
@@ -375,7 +375,7 @@ describe('share what I did (phase 3 spec section 1)', () => {
     readShareSettings.mockResolvedValue({ ...TP_DEFAULT_SHARE, share_sessions: true });
     publishSharingSettings.mockResolvedValueOnce({ sent: false, reason: 'offline' });
     const { tree } = await mount();
-    const shareSwitch = switchFor(tree, 'Share share what i did');
+    const shareSwitch = switchFor(tree, 'Share what I did');
     await act(async () => { shareSwitch.props.onValueChange(false); });
     await flush();
     const [, , buttons] = mockAppAlert.mock.calls[0];
@@ -389,7 +389,7 @@ describe('share what I did (phase 3 spec section 1)', () => {
 
   test('a successful publish clears any previously owed retry flag', async () => {
     const { tree } = await mount();
-    const shareSwitch = switchFor(tree, 'Share share what i did');
+    const shareSwitch = switchFor(tree, 'Share what I did');
 
     await act(async () => { shareSwitch.props.onValueChange(true); });
     await flush();
@@ -399,7 +399,7 @@ describe('share what I did (phase 3 spec section 1)', () => {
 });
 
 describe('the switch shows what actually happens (D254)', () => {
-  const sharing = (tree) => switchFor(tree, 'Share share what i did');
+  const sharing = (tree) => switchFor(tree, 'Share what I did');
   const turn = async (tree, next) => {
     await act(async () => { sharing(tree).props.onValueChange(next); });
     await flush();
@@ -455,7 +455,7 @@ describe('the switch shows what actually happens (D254)', () => {
 // silent choice (`ambient.js` skips with skipped:'no_groups').
 describe('the "My groups" audience chip: disabled with nothing to post to (F5)', () => {
   async function openAudienceChips(tree) {
-    const shareSwitch = switchFor(tree, 'Share share what i did');
+    const shareSwitch = switchFor(tree, 'Share what I did');
     await act(async () => { shareSwitch.props.onValueChange(true); });
     await flush();
   }

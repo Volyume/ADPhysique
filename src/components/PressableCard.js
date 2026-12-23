@@ -39,7 +39,7 @@
  */
 
 import { useRef } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -137,15 +137,20 @@ export default function PressableCard({
     if (onPressOut) onPressOut(e);
   }
 
+  // The animated opacity is written over the caller's style, so it starts from the
+  // caller's own: without this a disabled chip or button at 0.5 drew at full strength.
+  const flatOpacity = StyleSheet.flatten(style)?.opacity;
+  const restOpacity = typeof flatOpacity === 'number' ? flatOpacity : 1;
+
   const animatedStyle = useAnimatedStyle(() => {
     if (reduceMotion) return {};
     return {
       // The release spring's small undershoot past 0 extrapolates scale a
       // touch above 1, the deliberate settle beat the old bounciness gave.
       transform: [{ scale: interpolate(pressed.value, [0, 1], [1, scale]) }],
-      opacity: interpolate(pressed.value, [0, 1], [1, redesignTokens.press.dim]),
+      opacity: restOpacity * interpolate(pressed.value, [0, 1], [1, redesignTokens.press.dim]),
     };
-  }, [reduceMotion, scale]);
+  }, [reduceMotion, scale, restOpacity]);
 
   return (
     <AnimatedPressable

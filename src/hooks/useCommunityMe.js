@@ -28,14 +28,16 @@ export default function useCommunityMe({ enabled = true } = {}) {
 
   useEffect(() => () => { mounted.current = false; }, []);
 
-  const refresh = useCallback(async (force = false) => {
+  // `quiet` keeps what is on screen while it re-reads (no loading state).
+  const refresh = useCallback(async (force = false, { quiet = false } = {}) => {
     if (!enabled) return;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     const out = await loadMe({ force });
     if (!mounted.current) return;
     setMe(out.me ?? emptyMe());
     // D221 spec 2.5: keep the Community tab dot in step with every settled load.
-    if (!out.error && out.me) publishCommunityUnseenFromMe(out.me);
+    // A quiet cached answer may be older than a dot another screen has just cleared.
+    if (!out.error && out.me && !(quiet && out.fromCache)) publishCommunityUnseenFromMe(out.me);
     setError(out.error ?? null);
     setLoading(false);
   }, [enabled]);

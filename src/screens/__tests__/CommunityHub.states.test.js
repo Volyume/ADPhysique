@@ -592,6 +592,12 @@ describe('Feed: a member', () => {
 });
 
 describe('Feed: no Community profile', () => {
+  // Seen on the device: Create profile went back to a Hub still showing the join card until the app restarted.
+  test('the Hub re-reads who you are, quietly, on a return to it, not on the first focus', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'CommunityHubScreen.js'), 'utf8');
+    expect(src).toMatch(/if \(!meFocusedOnceRef\.current\) \{ meFocusedOnceRef\.current = true; return; \}\s*refreshMeRef\.current\(false, \{ quiet: true \}\);/);
+  });
+
   test('the hero band and the Everyone feed, read-only', async () => {
     loadHub.mockResolvedValue(emptyHub({ posts: [post()] }));
     const view = await render();

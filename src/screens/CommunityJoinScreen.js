@@ -880,7 +880,8 @@ export default function CommunityJoinScreen({ navigation, route }) {
                     value={!!effectiveShare[row.key]}
                     onValueChange={(next) => toggleBand(row.key, next)}
                     disabled={tpLoading}
-                    accessibilityLabel={`Share ${row.label.toLowerCase()}`}
+                    // A title that already starts with "Share" is spoken as it is, never "Share share".
+                    accessibilityLabel={/^share /i.test(row.label) ? row.label : `Share ${row.label.toLowerCase()}`}
                   />
                   {/* Nothing exists to remove yet at Join (the profile is
                       not created until "Create profile" below), so

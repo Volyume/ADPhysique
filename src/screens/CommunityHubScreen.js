@@ -465,6 +465,18 @@ export default function CommunityHubScreen({ navigation, route }) {
     load({ quiet: true });
   }, [load]));
 
+  // Join and the profile editor refresh their own copy of `me`, not this one, so
+  // the Hub re-reads it on every return: a new member never lands back on the
+  // join card. The cache answers, so nothing on screen blanks.
+  const refreshMeRef = useRef(refreshMe);
+  refreshMeRef.current = refreshMe;
+  // The first focus arrives with the hook's own mount read, so it is skipped.
+  const meFocusedOnceRef = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!meFocusedOnceRef.current) { meFocusedOnceRef.current = true; return; }
+    refreshMeRef.current(false, { quiet: true });
+  }, []));
+
   // D228 item 1 (option C): the one-time post-join receipt. It names the real
   // audience (`sessionsSharingSentence` over the person's own stored settings)
   // and links straight to where it is changed. It shows only when the posting

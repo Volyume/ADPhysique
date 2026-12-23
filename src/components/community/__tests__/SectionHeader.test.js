@@ -7,6 +7,13 @@ import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
 
+// Band (below) imports Button, which pulls in the native haptics module.
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
 import SectionHeader, { SECTION_HEADER_HEIGHT } from '../SectionHeader';
 
 function render(props) {
@@ -46,6 +53,22 @@ describe('SectionHeader', () => {
   test('no trailing action by default', () => {
     const tree = render({ title: 'Disciplines' });
     expect(tree.root.findAll((n) => n.props?.accessibilityRole === 'button')).toHaveLength(0);
+  });
+
+  // Seen on the device: Comments, Chat and Members sat a second gutter in from the post and rows around them.
+  test('inside a flat Band that already paid the side gutter, the heading adds none', () => {
+    const Band = require('../Band').default;
+    const { StyleSheet, View } = require('react-native');
+    const sides = (el) => {
+      let tree;
+      act(() => { tree = create(el); });
+      return tree.root.findAllByType(View)
+        .map((n) => StyleSheet.flatten(n.props.style) || {})
+        .reduce((sum, f) => sum + (f.marginHorizontal || 0) + (f.paddingHorizontal || 0), 0);
+    };
+    const alone = sides(<SectionHeader title="Comments" />);
+    expect(alone).toBeGreaterThan(0);
+    expect(sides(<Band><SectionHeader title="Comments" /></Band>)).toBe(alone);
   });
 
   test('source: no amber, no uppercase, no hex', () => {

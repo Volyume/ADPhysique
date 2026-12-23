@@ -282,6 +282,8 @@ describe('ScalePicker: one scale picker (F-222, F-322)', () => {
     const r = render(<ScalePicker options={five} value={null} onChange={() => {}} showValues />);
     expect(allText(r)).toContain('Good | 4'.split(' | ')[1]);
     expect(byRole(r, 'radio')[3].props.accessibilityLabel).toBe('Good, 4');
+    // The stacked cell keeps air under its number (seen touching the bottom edge on the check-in).
+    for (const n of byRole(r, 'radio')) expect(flat(n).paddingVertical).toBeGreaterThan(0);
   });
 });
 

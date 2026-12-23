@@ -114,7 +114,8 @@ export default function ScalePicker({ options, value, onChange, accessibilityLab
           <View key={ri} style={[styles.row, compact && styles.rowCompact]}>
             {slice.map((opt) => {
               const chosen = opt.value === value;
-              const s = selectedChoice(t, chosen, { horizontal: compact ? GAP_COMPACT : spacing.sm, vertical: 0 });
+              // A compact cell stacks the word over its number, so it keeps air above and below both.
+              const s = selectedChoice(t, chosen, { horizontal: compact ? GAP_COMPACT : spacing.sm, vertical: compact ? spacing.xs : 0 });
               const word = opt.label != null ? String(opt.label) : String(opt.value);
               // Usability round one, R2-3 (2026-12-20): a label never splits onto two lines; "Very high" took three lines (Very, high, 5)
               // beside neighbours that took two, so the row was uneven. The check-in's fifth point is now the one word "Severe", which fits
@@ -184,5 +185,6 @@ const styles = StyleSheet.create({
   },
   inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, flexShrink: 1 },
   word: { textAlign: 'center', flexShrink: 1 },
-  wordArea: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  // flexGrow, not flex: a zero basis left the word out of the cell's height and the number sat on the bottom edge.
+  wordArea: { flexGrow: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
 });

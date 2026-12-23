@@ -24,11 +24,12 @@
  */
 
 import { useCallback, useRef, useState } from 'react';
-import { View, StyleSheet, KeyboardAvoidingView, Platform, AppState } from 'react-native';
+import { View, StyleSheet, AppState } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import BackHeader from '../components/BackHeader';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import { PageHeader } from '../components/Page';
 import EmptyState from '../components/community/QuietEmpty';
 import { Skeleton } from '../components/Skeleton';
@@ -261,10 +262,7 @@ export default function CommunityGroupChatScreen({ navigation, route }) {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
       <PageHeader><BackHeader title={title} /></PageHeader>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <KeyboardAvoid style={styles.flex}>
         {loading && !messages.length ? (
           <View style={[styles.skeletonThread, { paddingHorizontal: t.screenPadding }]}>
             <Skeleton width="52%" height={40} radius={radius.lg} style={styles.bubbleLeft} />
@@ -325,7 +323,7 @@ export default function CommunityGroupChatScreen({ navigation, route }) {
             maxLength={GROUP_MESSAGE_MAX}
           />
         ) : null}
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
       <ReportSheet
         visible={!!reportTarget}
         onClose={() => setReportTarget(null)}
