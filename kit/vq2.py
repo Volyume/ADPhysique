@@ -1,14 +1,14 @@
 import os,subprocess,time,glob
 # render worker. Each claim holds the worker's process id, so claims left by a stopped worker are simply taken over.
 os.chdir('/home/claude/w');os.makedirs('vlock2',exist_ok=True);idle=0
-def alive(p):
-    try: return 'vq' in open(f'/proc/{int(p)}/cmdline').read()
+def alive(i,p):
+    try: return int(p)>0 and int(p)!=os.getpid() and subprocess.run(['pgrep','-f',f'vrun.py make {i}$'],capture_output=True).returncode==0
     except Exception: return False
 import fcntl
 def claim(i):
     with open('vclaim.lock','w') as L:
         fcntl.flock(L,fcntl.LOCK_EX);f=f'vlock2/{i}'
-        if os.path.exists(f) and alive(open(f).read() or 0): return False
+        if os.path.exists(f) and (alive(i,open(f).read() or 0) or time.time()-os.path.getmtime(f)<20): return False
         open(f,'w').write(str(os.getpid()));return True
 tries={}
 while idle<720 and not os.path.exists('vstop'):

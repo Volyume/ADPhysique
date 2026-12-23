@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 296,
+ "count": 299,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -25,6 +25,15 @@
    "audio": "v2/ab-rollout.m4a",
    "cues": "v2/ab-rollout.json",
    "seconds": 21.0,
+   "review": null
+  },
+  "ab-wheel-kneeling": {
+   "kind": "video",
+   "dark": "v2/ab-wheel-kneeling-dark.mp4",
+   "light": "v2/ab-wheel-kneeling-light.mp4",
+   "audio": "v2/ab-wheel-kneeling.m4a",
+   "cues": "v2/ab-wheel-kneeling.json",
+   "seconds": 21.73,
    "review": null
   },
   "abduction-machine": {
@@ -52,6 +61,24 @@
    "audio": "v2/arnold-press.m4a",
    "cues": "v2/arnold-press.json",
    "seconds": 18.27,
+   "review": null
+  },
+  "assisted-dip-machine": {
+   "kind": "video",
+   "dark": "v2/assisted-dip-machine-dark.mp4",
+   "light": "v2/assisted-dip-machine-light.mp4",
+   "audio": "v2/assisted-dip-machine.m4a",
+   "cues": "v2/assisted-dip-machine.json",
+   "seconds": 22.87,
+   "review": null
+  },
+  "assisted-pull-up": {
+   "kind": "video",
+   "dark": "v2/assisted-pull-up-dark.mp4",
+   "light": "v2/assisted-pull-up-light.mp4",
+   "audio": "v2/assisted-pull-up.m4a",
+   "cues": "v2/assisted-pull-up.json",
+   "seconds": 22.73,
    "review": null
   },
   "b-stance-hip-thrust": {

@@ -382,13 +382,6 @@
     ]
    }
   ],
-  "seated-twist-plate": [
-   {
-    "field": "equipment",
-    "old": "barbell",
-    "new": "weight plate"
-   }
-  ],
   "toe-walk": [
    {
     "field": "primary",
