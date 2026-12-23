@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * SetRow, as the approved logger draws it (LOC-863, piece 6 of LOC-855; the row
  * was rebuilt on the kit's Type, Icon and Press parts). The suite pins, against
@@ -555,7 +556,7 @@ describe('SetRow spoken forms', () => {
     const plain = render({ testIDs: { last: 'l' } });
     expect(one(byId(plain, 'l')).props.accessibilityLabel).toBe('Last time, 72.5 kilograms for 8 reps');
     const stale = render({ testIDs: { last: 'l' }, last: { text: `40 ${TIMES} 10`, stale: true } });
-    expect(one(byId(stale, 'l')).props.accessibilityLabel).toBe('Last time, 40 kilograms for 10 reps, from an earlier session');
+    expect(one(byId(stale, 'l')).props.accessibilityLabel).toBe('Last time, 40 kilograms for 10 reps, from an earlier workout');
   });
 
   test('pounds are spoken for lb units, kilograms for kg', () => {
@@ -643,31 +644,31 @@ describe('SetRow Last cell', () => {
   });
 
   test('without onPressLast it is not a control', () => {
-    expect(byLabel(render({}), "Open last session")).toHaveLength(0);
+    expect(byLabel(render({}), "Open last workout")).toHaveLength(0);
   });
 
   test('with onPressLast it is a button, "Open last session", at least 48 dp, called with no arguments', () => {
     const onPressLast = jest.fn();
     const tree = render({ onPressLast });
-    const button = one(byLabel(tree, "Open last session"));
+    const button = one(byLabel(tree, "Open last workout"));
     expect(button.props.accessibilityRole).toBe('button');
     expect(flat(button.props.style).minHeight).toBe(48);
     expect(flat(button.props.style).width).toBe(SET_COLUMNS.last);
-    expect(one(pressOf(tree, "Open last session")).props.accessibilityValue).toEqual({ text: '72.5 kilograms for 8 reps' });
-    press(one(pressOf(tree, "Open last session")));
+    expect(one(pressOf(tree, "Open last workout")).props.accessibilityValue).toEqual({ text: '72.5 kilograms for 8 reps' });
+    press(one(pressOf(tree, "Open last workout")));
     expect(onPressLast).toHaveBeenCalledTimes(1);
     expect(onPressLast).toHaveBeenCalledWith();
   });
 
   test('a stale value says so when spoken', () => {
     const tree = render({ onPressLast: () => {}, last: { text: `40 ${TIMES} 10`, stale: true } });
-    expect(one(pressOf(tree, "Open last session")).props.accessibilityValue.text)
-      .toBe('40 kilograms for 10 reps, from an earlier session');
+    expect(one(pressOf(tree, "Open last workout")).props.accessibilityValue.text)
+      .toBe('40 kilograms for 10 reps, from an earlier workout');
   });
 
   test('no last: an empty cell that keeps its width and is not a control', () => {
     const tree = render({ last: null, onPressLast: () => {}, testIDs: { last: 'l' } });
-    expect(byLabel(tree, "Open last session")).toHaveLength(0);
+    expect(byLabel(tree, "Open last workout")).toHaveLength(0);
     expect(flat(one(byId(tree, 'l')).props.style).width).toBe(SET_COLUMNS.last);
   });
 
@@ -930,8 +931,8 @@ describe('SetRow large text (F-192)', () => {
   test('stacked, the figure is still spoken in words and a press still uses the last set', () => {
     const onPressLast = jest.fn();
     const tree = render({ onPressLast, testIDs: { last: 'l' } }, { width: 360, fontScale: 2.0 });
-    expect(one(pressOf(tree, "Open last session")).props.accessibilityValue.text).toBe('72.5 kilograms for 8 reps');
-    press(one(pressOf(tree, "Open last session")));
+    expect(one(pressOf(tree, "Open last workout")).props.accessibilityValue.text).toBe('72.5 kilograms for 8 reps');
+    press(one(pressOf(tree, "Open last workout")));
     expect(onPressLast).toHaveBeenCalledWith();
   });
 

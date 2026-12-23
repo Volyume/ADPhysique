@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * P0-1 sweep (A-10, F-5): Settings > Your data > "Clear workout history"
  * deletes every workout video kept on the phone (clearWorkoutHistory runs
@@ -82,7 +83,7 @@ jest.mock('../../lib/clips/store', () => ({
 import useAppStore from '../../store/useAppStore';
 import SettingsDataScreen from '../SettingsDataScreen';
 
-const BASE = 'This permanently deletes all your logged sessions and sets. Your personal records will also be cleared as they are calculated from your history.';
+const BASE = 'This permanently deletes all your logged workouts and sets. Your personal records will also be cleared as they are calculated from your history.';
 const TAIL = 'This cannot be undone.';
 
 async function flush() {

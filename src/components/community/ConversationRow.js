@@ -52,7 +52,7 @@ const DOT = 8;
 export function conversationLine(conversation) {
   const preview = typeof conversation?.preview === 'string' ? conversation.preview.trim() : '';
   if (preview) return preview.split('\n')[0].trim();
-  if (conversation?.ref_kind === 'post') return 'Sent a session';
+  if (conversation?.ref_kind === 'post') return 'Sent a workout';
   return 'No messages yet';
 }
 

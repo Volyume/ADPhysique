@@ -649,7 +649,7 @@ export default function VolumeHeatmapScreen({ route }) {
 
   // The summary: logged working-set rows, never the credits summed (VH-16).
   const sessionsClause = (windowWeeks === 1 && planContext.hasPlan && planContext.sessionsLeft != null)
-    ? (planContext.sessionsLeft === 0 ? 'no sessions left' : `${plural(planContext.sessionsLeft, 'session', 'sessions')} left`)
+    ? (planContext.sessionsLeft === 0 ? 'no workouts left' : `${plural(planContext.sessionsLeft, 'workout', 'workouts')} left`)
     : null;
   let summaryText;
   if (!view || view.loggedRows === 0) {
@@ -684,7 +684,7 @@ export default function VolumeHeatmapScreen({ route }) {
         <View style={[styles.content, { paddingHorizontal: side }]}>
           <EmptyState
             title="Could not load volume heatmap"
-            text="Your sessions are safe on this phone."
+            text="Your workouts are safe on this phone."
             actionLabel="Try again"
             onAction={loadData}
           />

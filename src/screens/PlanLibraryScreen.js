@@ -55,7 +55,7 @@ const COLLECTIONS = [
   { key: 'dumbbell',   label: 'Dumbbells only' },
   { key: 'bodyweight', label: 'Bodyweight' },
   { key: 'band',       label: 'Bands' },
-  { key: 'short',      label: 'Short sessions' },
+  { key: 'short',      label: 'Short workouts' },
   { key: 'beginner',   label: 'Beginner' },
   { key: 'women',      label: 'For women' },
   { key: 'men',        label: 'For men' },
@@ -663,7 +663,7 @@ export default function PlanLibraryScreen({ navigation, route }) {
                   equipmentLabel,
                   days != null ? `${days} days a week` : null,
                   wc ? `${wc} workout${wc !== 1 ? 's' : ''}` : null,
-                  sessionMinutes != null ? `around ${sessionMinutes} minutes a session` : null,
+                  sessionMinutes != null ? `around ${sessionMinutes} minutes a workout` : null,
                 ].filter(Boolean).join(', ')}
                 accessibilityHint="Opens plan preview"
               >

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 import fs from 'fs';
 import path from 'path';
 
@@ -27,6 +28,7 @@ describe('share copy polish', () => {
     expect(combined).not.toContain('your training year in one card');
     expect(combined).not.toContain('accessibilityLabel="Previous card"');
     expect(combined).not.toContain('accessibilityLabel="Next card"');
+    expect(combined).not.toContain('Share workout card');
     expect(combined).not.toContain('Share session card');
   });
 
@@ -75,7 +77,7 @@ describe('share copy polish', () => {
     // deleted seeAllButton/seeAll StyleSheet keys must stay gone.
     // RE-POINTED (LOC-864, piece 7): the approved Train draws "All sessions" as the subordinate text link at the
     // end of the Recent sessions head (SectionHeader), not an outlined button; it stays neutral and non-amber.
-    expect(analytics).toMatch(/<SectionHeader\s+title="Recent sessions"\s+linkLabel="All sessions"/);
+    expect(analytics).toMatch(/<SectionHeader\s+title="Recent workouts"\s+linkLabel="All workouts"/);
     // RE-POINTED (18 Dec 2026): the link's drawn face moved into SectionLinkFace inside SectionHeader.js, so Today's
     // "Change" and Train's "Manage" are drawn by the same code; the muted, non-amber words are pinned there, and
     // SectionHeader must still draw its own link through it.

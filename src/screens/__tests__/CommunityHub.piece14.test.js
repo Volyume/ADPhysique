@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * CommunityHubScreen on the approved layout (LOC-871, LOC-855 piece 14). One
  * suite per register row, each written to FAIL on the Hub as it was before this
@@ -221,7 +222,7 @@ describe('F-341: one join door, notices in one place', () => {
     const view = await render();
     const lines = view.all.flatMap((tr) => tr.root.findAll((n) => typeof n.type === 'string' && n.props?.testID === 'attention-line'));
     expect(lines).toHaveLength(3);
-    for (const words of ['Some of your Community access is restricted.', 'The Community rules have changed.', 'Your sessions post to Community']) {
+    for (const words of ['Some of your Community access is restricted.', 'The Community rules have changed.', 'Your workouts post to Community']) {
       expect(view.text).toContain(words);
     }
     // Every action stays, as a text action (a hairline row's own action, or a tertiary button).

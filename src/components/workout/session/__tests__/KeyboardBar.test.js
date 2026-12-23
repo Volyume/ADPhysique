@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * KeyboardBar (register D220, addenda 18 and 21; rebuilt to the approved keyboard
  * frame under LOC-863, piece 6 of LOC-855). Pins: the keys and their test ids (step
@@ -182,8 +183,8 @@ describe('KeyboardBar: Same as last', () => {
     const tree = render({ onStep: jest.fn(), onSameAsLast, onNext: jest.fn(), onDone });
     const key = one(byId(tree, 'volyume-bar-same-as-last'));
     expect(labelOf(key)).toBe('Same as last');
-    expect(key.props.accessibilityLabel).toBe("Same as last session's set");
-    expect(key.props.accessibilityHint).toBe("Puts last session's weight and reps in this set");
+    expect(key.props.accessibilityLabel).toBe("Same as last workout's set");
+    expect(key.props.accessibilityHint).toBe("Puts last workout's weight and reps in this set");
     const order = hosts(tree, (p) => typeof p.testID === 'string' && p.testID.startsWith('volyume-bar-')).map((n) => n.props.testID);
     expect(order).toEqual(['volyume-bar-step-down', 'volyume-bar-step-up', 'volyume-bar-same-as-last', 'volyume-bar-next', 'volyume-bar-done']);
     press(key);

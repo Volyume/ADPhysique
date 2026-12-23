@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Community level-up, lane 1D (register D221; `docs/audit/community-level-up-
  * 2026-10-08/12-BUILD-SPEC.md` section 2.6). Source-level guards plus the
@@ -108,8 +109,8 @@ describe('X10-020: the four rules read as a list, the link as the one door', () 
 describe('L5: one truthful audience sentence', () => {
   const { sessionsSharingSentence } = require('../lib/community/trainingProfile');
   test('the sentence for each real state', () => {
-    expect(sessionsSharingSentence(true, 'everyone')).toBe('Your sessions are shared with everyone on Community unless you change it.');
-    expect(sessionsSharingSentence(false, 'everyone')).toBe('Off: only you see your sessions.');
+    expect(sessionsSharingSentence(true, 'everyone')).toBe('Your workouts are shared with everyone on Community unless you change it.');
+    expect(sessionsSharingSentence(false, 'everyone')).toBe('Off: only you see your workouts.');
     expect(sessionsSharingSentence(true, 'followers')).toMatch(/follow you/);
     expect(sessionsSharingSentence(true, 'groups')).toMatch(/your groups/);
   });

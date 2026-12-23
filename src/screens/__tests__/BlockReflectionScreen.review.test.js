@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * BlockReflectionScreen.review.test.js - F-245 (LOC-868). The block summary is
  * the approved "Block review": the title says so, the block name is the eyebrow,
@@ -82,7 +83,7 @@ describe('the approved Block review frame', () => {
     expect(text.indexOf('Workouts done')).toBeGreaterThan(-1);
     expect(text.indexOf('Total weight lifted')).toBeGreaterThan(text.indexOf('Workouts done'));
     expect(text).toContain('Working sets');
-    expect(text).toContain('Avg session');
+    expect(text).toContain('Avg workout');
     expect(text).toContain('23,251');
   });
 
@@ -117,8 +118,10 @@ describe('the approved Block review frame', () => {
     expect(narrative).toContain('climbed 12%');
     expect(narrative).toContain('Incline press was your most-logged exercise');
     const { text } = await render();
+    expect(text).not.toMatch(/You completed \d+ workout/);
     expect(text).not.toMatch(/You completed \d+ session/);
     expect(text).not.toMatch(/That is [\d,]+ sets/);
+    expect(text).not.toMatch(/average workout lasted/);
     expect(text).not.toMatch(/average session lasted/);
     for (const line of lines) expect(text).toContain(line);
   });
@@ -129,7 +132,7 @@ describe('the approved Block review frame', () => {
 
   test('the ledger and the best session are still there', async () => {
     const { text } = await render();
-    expect(text).toContain('Best session');
+    expect(text).toContain('Best workout');
     expect(text).toContain('5,000');
   });
 

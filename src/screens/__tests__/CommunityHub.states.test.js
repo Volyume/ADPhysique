@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * CommunityHubScreen state matrix (D221 build spec 2.3; visual law
  * `docs/audit/community-level-up-2026-10-08/13-VISUAL-LAW.md`). Rewritten for
@@ -75,7 +76,7 @@ jest.mock('../../lib/community', () => ({
   listMyGroups: jest.fn(() => Promise.resolve([])),
   acceptGroupInvite: jest.fn(() => Promise.resolve({})),
   declineGroupInvite: jest.fn(() => Promise.resolve({ declined: true })),
-  metricLabel: (window, n) => (Number(n) === 1 ? '1 session' : `${Number(n) || 0} sessions`),
+  metricLabel: (window, n) => (Number(n) === 1 ? '1 workout' : `${Number(n) || 0} workouts`),
   daysLabel: (keys) => (Array.isArray(keys) ? keys.join(', ') : ''),
   TP_AGE_BANDS: { '18_24': '18 to 24' },
   // Default is "not gated"; the calm and ED tests override it.
@@ -534,7 +535,7 @@ describe('Feed: a member', () => {
       (n) => n.props?.title === 'Share something' && Array.isArray(n.props.rows),
     )[0];
     expect(sheet.props.visible).toBe(true);
-    expect(sheet.props.rows.map((r) => r.label)).toEqual(['A note', 'Your last session']);
+    expect(sheet.props.rows.map((r) => r.label)).toEqual(['A note', 'Your last workout']);
     // F10: the sub states the person's real default audience (adult default: Everyone).
     expect(sheet.props.rows[0].sub).toMatch(/Everyone on Community can see this|Only people who follow you/);
     act(() => { sheet.props.rows[0].onPress(); });
@@ -795,9 +796,9 @@ describe('You', () => {
     asMember();
     loadConsistency.mockResolvedValue(COUNTERS);
     const view = await render({ segment: 'you' });
-    const myProfile = findByLabel(view, 'My profile. @rowan_lifts. Trained mon, wed. 3 sessions');
+    const myProfile = findByLabel(view, 'My profile. @rowan_lifts. Trained mon, wed. 3 workouts');
     expect(myProfile).toBeTruthy();
-    expect(view.text).toContain('Sessions this week');
+    expect(view.text).toContain('Workouts this week');
     for (const label of ['My profile', 'Followers', 'Connections', 'Community privacy', 'Training profile', 'Community rules']) {
       expect(view.text).toContain(label);
     }
@@ -812,7 +813,7 @@ describe('You', () => {
     loadConsistency.mockResolvedValue(COUNTERS);
     const view = await render({ segment: 'you' });
     const labels = labelsOf(view);
-    expect(labels.filter((l) => /^My profile/.test(l))).toEqual(['My profile. @rowan_lifts. Trained mon, wed. 3 sessions']);
+    expect(labels.filter((l) => /^My profile/.test(l))).toEqual(['My profile. @rowan_lifts. Trained mon, wed. 3 workouts']);
     // (The segment bar's own "You" radio is not a row: only a "You. ..." row is.)
     expect(labels.filter((l) => /^You\./.test(l))).toEqual([]);
     // One drawn "My profile": the flag-on row's name is ClampedName, which also carries an
@@ -824,11 +825,11 @@ describe('You', () => {
     expect(view.text).toContain('@rowan_lifts');
     // The day dots are drawn, and the streak caption gives way to them as it did on the You row.
     expect(view.all.flatMap((tr) => tr.root.findAll((n) => n.props?.accessibilityRole === 'image')).length).toBeGreaterThan(0);
-    await press(view, 'My profile. @rowan_lifts. Trained mon, wed. 3 sessions');
+    await press(view, 'My profile. @rowan_lifts. Trained mon, wed. 3 workouts');
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityProfile', { userId: 'u1' });
     // The progress strip stays its own line under it, opening the board.
     const strip = view.all
-      .flatMap((tr) => tr.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && /sessions this week.*See boards/.test(n.props.accessibilityLabel)))[0];
+      .flatMap((tr) => tr.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && /workouts this week.*See boards/.test(n.props.accessibilityLabel)))[0];
     expect(strip).toBeTruthy();
     await act(async () => { strip.props.onPress(); });
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityBoard', { scope: 'following', window: 'week' });
@@ -861,7 +862,9 @@ describe('You', () => {
       c_consistent_weeks_12w: 6, c_weeks_history: [1, 2, 3, 0, 1, 2, 3, 2],
     });
     const view = await render({ segment: 'you' });
+    expect(view.text).not.toContain('5 workouts');
     expect(view.text).not.toContain('5 sessions');
+    expect(view.text).not.toContain('workouts this week');
     expect(view.text).not.toContain('sessions this week');
     const youRow = view.all.flatMap((tr) => tr.root.findAll(
       (n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('You.'),
@@ -874,6 +877,7 @@ describe('You', () => {
     const labels = labelsOf(view);
     expect(labels.filter((l) => /^My profile/.test(l))).toEqual(['My profile. @rowan_lifts']);
     expect(view.text).toContain('@rowan_lifts');
+    expect(view.text).not.toContain('Workouts this week');
     expect(view.text).not.toContain('Sessions this week');
     expect(view.text).not.toContain('weeks in a row');
     expect(view.text).not.toContain('Getting back into it');
@@ -894,6 +898,7 @@ describe('You', () => {
     const view = await render({ segment: 'you' });
     expect(loadConsistency).not.toHaveBeenCalled();
     expect(labelsOf(view).filter((l) => /^My profile/.test(l))).toEqual(['My profile. @rowan_lifts']);
+    expect(view.text).not.toContain('Workouts this week');
     expect(view.text).not.toContain('Sessions this week');
   });
 
@@ -902,6 +907,7 @@ describe('You', () => {
     loadConsistency.mockResolvedValue(null);
     const view = await render({ segment: 'you' });
     expect(labelsOf(view).filter((l) => /^My profile/.test(l))).toEqual(['My profile. @rowan_lifts']);
+    expect(view.text).not.toContain('Workouts this week');
     expect(view.text).not.toContain('Sessions this week');
   });
 

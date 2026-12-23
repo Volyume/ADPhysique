@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * WorkoutExerciseDetailScreen.test.js - LOC-970 (LOC-960 piece 2, plan D1, D3, D4, D9, D10, D11).
  *
@@ -202,7 +203,7 @@ describe('History', () => {
     setLogger();
     const tree = await mount({ tab: 'history' });
     const text = textOf(tree.toJSON());
-    expect(text).toContain('Last session');
+    expect(text).toContain('Last workout');
     expect(text).toContain('3 working sets');
     expect(text).toContain('RIR 2');
     expect(text).toContain('RIR 1');
@@ -210,14 +211,14 @@ describe('History', () => {
     expect(text).toContain('Felt strong');
     // RE-PINNED (lead review 2026-12-19): a weight moved is "Total lifted", never "Volume".
     expect(text).toContain('Total lifted');
-    expect(text).toMatch(/[+\u2212]\d+(\.\d)?% vs prior session/);
+    expect(text).toMatch(/[+\u2212]\d+(\.\d)?% vs prior workout/);
   });
 
   test('a first-time exercise says so and never fabricates a figure', async () => {
     setLogger();
     const tree = await mount({ tab: 'history' }, { sets: [] });
     expect(byId(tree, 'volyume-history-empty')).toBeTruthy();
-    expect(textOf(tree.toJSON())).toContain('No sessions yet for this exercise');
+    expect(textOf(tree.toJSON())).toContain('No workouts yet for this exercise');
   });
 
   test('with three sessions the chart and its metric choice show; with two there is only the empty line', async () => {
@@ -229,7 +230,7 @@ describe('History', () => {
     expect(byId(two, 'volyume-history-chart')).toBeUndefined();
     expect(byId(two, 'volyume-history-chart-empty')).toBeTruthy();
     expect(byId(two, 'volyume-history-metric-heaviest')).toBeUndefined();
-    expect(textOf(two.toJSON())).toContain('Not enough sessions for a graph yet');
+    expect(textOf(two.toJSON())).toContain('Not enough workouts for a graph yet');
   });
 
   test('previous sessions expand and collapse; Load older sessions appears only when there are more', async () => {
@@ -314,7 +315,7 @@ describe('Records', () => {
     setLogger();
     const tree = await mount({ tab: 'records' });
     const text = textOf(tree.toJSON());
-    for (const label of ['Heaviest lift', 'Best at 70 kg', 'Est. max', 'Best session total']) expect(text).toContain(label);
+    for (const label of ['Heaviest lift', 'Best at 70 kg', 'Est. max', 'Best workout total']) expect(text).toContain(label);
     expect(text).toContain('Estimated max is calculated, not a tested maximum.');
     expect(press(tree, 'volyume-records-scope-lifetime')).toBeTruthy();
     expect(press(tree, 'volyume-records-scope-threeMonths')).toBeTruthy();

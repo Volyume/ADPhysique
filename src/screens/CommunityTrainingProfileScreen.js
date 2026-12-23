@@ -56,7 +56,7 @@ import { saveShareSessions, SHARE_OFF_TITLE, SHARE_OFF_BODY } from '../lib/commu
 import { plural } from '../lib/displayFormat';
 
 /** What a band says when there is not enough training behind it yet. */
-export const NOT_ENOUGH_LINE = 'Not enough sessions yet';
+export const NOT_ENOUGH_LINE = 'Not enough workouts yet';
 export const NOTHING_SHARED_LINE = 'Nothing from your training is shared just now.';
 export const PARTNER_SAFETY_LINE = 'If you arrange to train with someone, meet at the gym and tell someone.';
 
@@ -82,7 +82,7 @@ export function bandRows(bands, me) {
   return [
     { key: 'days', label: 'Days you usually train', value: dayListLabel(bands?.tp_days) },
     { key: 'time_bands', label: 'When you usually train', value: timeBandsLabel(bands?.tp_time_bands) },
-    { key: 'sessions', label: 'Sessions a week', value: TP_SESSIONS_BANDS[bands?.tp_sessions_band] ?? '' },
+    { key: 'sessions', label: 'Workouts a week', value: TP_SESSIONS_BANDS[bands?.tp_sessions_band] ?? '' },
     {
       key: 'staple_lifts',
       label: 'Lifts you train most',
@@ -99,7 +99,7 @@ export function bandRows(bands, me) {
       key: 'consistency',
       label: 'Share my consistency',
       value: '',
-      empty: 'Your sessions this week, this month and your weeks in a row. Never your weight or food.',
+      empty: 'Your workouts this week, this month and your weeks in a row. Never your weight or food.',
     },
     {
       key: 'share_sessions',
@@ -107,9 +107,9 @@ export function bandRows(bands, me) {
       value: '',
       // The Join step reads these two, and a new member has confirmed nothing, so
       // nothing posts on its own for them (D228; no pop-up since 2026-10-17).
-      empty: "Finished workouts are not posted on their own. You post a session yourself, from Write a post or the share screen, and choose who sees it.",
+      empty: "Finished workouts are not posted on their own. You post a workout yourself, from Write a post or the share screen, and choose who sees it.",
       // Design round 5 (V5-008): the Join step shows this short line under the switch and the full sentence behind its info.
-      short: 'Sessions are posted when you choose to post them.',
+      short: 'Workouts are posted when you choose to post them.',
     },
   ];
 }
@@ -341,7 +341,7 @@ export default function CommunityTrainingProfileScreen({ navigation }) {
         <Band>
           <BandBody style={styles.introBody}>
             <Text style={[t.type.bodySm, { color: t.colors.textSecondary }]}>
-              These are worked out on your phone from the last twelve weeks of finished sessions. Only the ones you switch on are shared, as ranges such as 3 to 4 sessions a week, never exact figures.
+              These are worked out on your phone from the last twelve weeks of finished workouts. Only the ones you switch on are shared, as ranges such as 3 to 4 workouts a week, never exact figures.
             </Text>
           </BandBody>
         </Band>

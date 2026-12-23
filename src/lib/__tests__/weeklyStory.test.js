@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Audit §15#1 connected weekly story surface: behavioural tests for
  * buildWeeklyStory, the pure composer behind the WeeklyStory screen.
@@ -49,9 +50,10 @@ describe('buildWeeklyStory', () => {
       expect(typeof c.body).toBe('string');
       expect(c.body.length).toBeGreaterThan(0);
     }
-    expect(chapters[0].body).toBe('No sessions logged this week yet.');
+    expect(chapters[0].body).toBe('No workouts logged this week yet.');
     expect(chapters[1].body).toBe('No meals logged in the last 7 days.');
-    expect(chapters[2].body).toBe('Not enough weigh-ins yet to show a trend this week.');
+    // lead ruling 2026-12-23: the same words as Body metrics and Progress.
+    expect(chapters[2].body).toBe('Not enough weigh-ins yet to show which way your weight is going.');
     expect(chapters[3].body).toBe('No coaching decision yet. Complete your first weekly check-in to see one here.');
   });
 
@@ -62,13 +64,13 @@ describe('buildWeeklyStory', () => {
     });
     const training = chapters.find(c => c.key === 'training');
     expect(training.empty).toBe(false);
-    expect(training.body).toBe('You trained 3 of 4 planned sessions this week. You set 2 new PRs.');
+    expect(training.body).toBe('You trained 3 of 4 planned workouts this week. You set 2 new PRs.');
   });
 
   test('training chapter omits the PR sentence when there were none', () => {
     const { chapters } = buildWeeklyStory({ sessionStats: { completed: 1, planned: 1 } });
     const training = chapters.find(c => c.key === 'training');
-    expect(training.body).toBe('You trained 1 of 1 planned session this week.');
+    expect(training.body).toBe('You trained 1 of 1 planned workout this week.');
   });
 
   test('eating chapter reports logged days and average intake against target', () => {
@@ -148,7 +150,8 @@ describe('buildWeeklyStory', () => {
     const { chapters } = buildWeeklyStory({ coachOutput: output });
     const body = chapters.find(c => c.key === 'body');
     expect(body.empty).toBe(true);
-    expect(body.body).toBe('Not enough weigh-ins yet to show a trend this week.');
+    // lead ruling 2026-12-23: the same words as Body metrics and Progress.
+    expect(body.body).toBe('Not enough weigh-ins yet to show which way your weight is going.');
   });
 
   test('decision chapter reuses whyThisWeek and heldDecisions verbatim', () => {

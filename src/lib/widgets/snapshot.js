@@ -87,12 +87,12 @@ export function buildWidgetSnapshot({
       ? {
         completed: clampInt(consistency.completed),
         planned: clampInt(consistency.planned),
-        label: `${clampInt(consistency.completed)} of ${clampInt(consistency.planned)} sessions this week`,
+        label: `${clampInt(consistency.completed)} of ${clampInt(consistency.planned)} workouts this week`,
       }
       : {
         completed: clampInt(consistency.completed),
         planned: null,
-        label: `${clampInt(consistency.completed)} session${clampInt(consistency.completed) === 1 ? '' : 's'} this week`,
+        label: `${clampInt(consistency.completed)} workout${clampInt(consistency.completed) === 1 ? '' : 's'} this week`,
       })
     : null;
 

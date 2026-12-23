@@ -76,3 +76,9 @@ describe('HomeScreen pre-workout readiness sheet scrolls within a bounded height
     expect(win).toContain("accessibilityLabel=\"Do not ask before each session\"");
   });
 });
+
+// Lead ruling 2026-12-23: with the optional rows open the answers tighten so the sheet's last lines are not cut off.
+test('the answers go compact while the optional rows are open', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'components', 'SessionIntentSheet.js'), 'utf8');
+  expect(src).toContain('showDetail && styles.intentOptionCompact');
+});

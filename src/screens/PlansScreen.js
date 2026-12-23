@@ -584,7 +584,7 @@ export default function PlansScreen({ navigation, route }) {
     }));
     items.push({ icon: 'add-circle-outline', label: 'Build a workout', onPress: () => navigation.navigate('BuildWorkout') });
     items.push({ icon: 'play-outline', label: 'Start a blank workout', onPress: handleStartBlankWorkout });
-    peekRef.current?.open({ title: 'Do another session', items });
+    peekRef.current?.open({ title: 'Do another workout', items });
   }
 
   // A3 / B8: Today's "Choose programme" lands here with `chooseProgramme` and opens this same menu, so there is one
@@ -1310,7 +1310,7 @@ export default function PlansScreen({ navigation, route }) {
         onPress: async () => {
           await archivePlan(plan.id);
           await loadData();
-          toast.show(`${planHeadingName(plan.name)} archived. Session history stays intact.`, {
+          toast.show(`${planHeadingName(plan.name)} archived. Workout history stays intact.`, {
             variant: 'undo',
             action: {
               label: 'Undo',
@@ -1528,9 +1528,9 @@ export default function PlansScreen({ navigation, route }) {
             <Button
               variant="primary"
               icon={weekComplete ? 'list-outline' : 'play'}
-              title={weekComplete ? 'Do another session' : 'Start workout'}
+              title={weekComplete ? 'Do another workout' : 'Start workout'}
               onPress={() => (weekComplete ? handleDoAnotherSession() : handleStartNextWorkout(activePlan))}
-              accessibilityLabel={weekComplete ? 'Do another session from your plan' : 'Start workout'}
+              accessibilityLabel={weekComplete ? 'Do another workout from your plan' : 'Start workout'}
             />
             {/* Always there with a plan: the kit's outline button, never a second filled one (one primary a screen). */}
             <Button
@@ -1623,9 +1623,9 @@ export default function PlansScreen({ navigation, route }) {
         {recentSessions.length > 0 ? (
           <View style={styles.section}>
             <SectionHeader
-              title="Recent sessions"
-              linkLabel="All sessions"
-              linkAccessibilityLabel="See all sessions"
+              title="Recent workouts"
+              linkLabel="All workouts"
+              linkAccessibilityLabel="See all workouts"
               onLinkPress={() => navigation.navigate('WorkoutHistory')}
             />
             <NavGroup>
@@ -1636,8 +1636,8 @@ export default function PlansScreen({ navigation, route }) {
                 // Swipe left: the same Edit session and Delete the All sessions row offers. Delete keeps its confirmation
                 // and its five seconds of Undo; the visible Repeat stays on the newest row.
                 const swipeActions = [
-                  { key: 'edit', label: 'Edit session', shortLabel: 'Edit', icon: 'create-outline', onPress: () => sessionOptions.editSession(w) },
-                  { key: 'delete', label: 'Delete session', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => sessionOptions.deleteSession(w) },
+                  { key: 'edit', label: 'Edit workout', shortLabel: 'Edit', icon: 'create-outline', onPress: () => sessionOptions.editSession(w) },
+                  { key: 'delete', label: 'Delete workout', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => sessionOptions.deleteSession(w) },
                 ];
                 return (
                   <SwipePanelRow
@@ -1647,7 +1647,7 @@ export default function PlansScreen({ navigation, route }) {
                     renderRow={({ first, accessibilityActions, onAccessibilityAction }) => (
                       <NavRow
                         first={first}
-                        label={w.routineName || w.name || 'Session'}
+                        label={w.routineName || w.name || 'Workout'}
                         sub={recentSessionDetail(w, params.workingSetCount) || undefined}
                         onPress={() => navigation.navigate('WorkoutSummary', {
                           ...params,
@@ -1666,7 +1666,7 @@ export default function PlansScreen({ navigation, route }) {
                 );
               })}
               {/* B19: the one door to a workout done on another day, in words (it was a plus icon on All sessions). */}
-              <NavRow label="Log a past session" onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })} />
+              <NavRow label="Log a past workout" onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })} />
             </NavGroup>
           </View>
         ) : null}

@@ -92,14 +92,14 @@ export function trainingDaysCaption({ trainedDays, firstSessionAt = null, now = 
   const rateText = `${rate} ${plural(rate, 'day')}`;
   return spanDays >= GRID_DAYS
     ? `${head} · about ${rateText} a week`
-    : `${head} · about ${rateText} a week since your first session`;
+    : `${head} · about ${rateText} a week since your first workout`;
 }
 
 /** The one sessions line, or null when there is no typical length to state. */
 export function typicalSessionsLine(minutes) {
   const n = Math.round(Number(minutes));
   if (!Number.isFinite(n) || n <= 0) return null;
-  return `Sessions usually last about ${n} ${plural(n, 'minute')}.`;
+  return `Workouts usually last about ${n} ${plural(n, 'minute')}.`;
 }
 
 // ── Last 12 weeks ───────────────────────────────────────────────────────────
@@ -323,7 +323,7 @@ export function LoadCard({ bars, unit = 'kg', comparison = null, average = null 
             + `In line means between ${LOAD_UNDER_PCT}% under and ${LOAD_OVER_PCT}% over the average of those weeks at this point. `
             + `Below means more than ${LOAD_UNDER_PCT}% under it, and Above means ${LOAD_OVER_PCT}% or more over it.\n\n`
             + 'The average is taken over up to your last four full weeks that have at least one logged set; this week so far is not in it.\n\n'
-            + 'Your plan sets each session; this is a picture of how the load is moving across the block, not an instruction.'
+            + 'Your plan sets each workout; this is a picture of how the load is moving across the block, not an instruction.'
           }
         />
       </View>

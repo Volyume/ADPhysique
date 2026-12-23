@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ReadinessCards.d218Lookup.test.js
  *
@@ -187,7 +188,7 @@ describe('"Rate your last session" opens the shared session report (D218, F-2)',
     database.getWorkoutSetsForWorkout.mockResolvedValue(LAST_SETS);
     const onRateLastSession = jest.fn();
     const tree = await render({ onRateLastSession });
-    const button = tree.root.findByProps({ accessibilityLabel: 'Rate your last session' });
+    const button = tree.root.findByProps({ accessibilityLabel: 'Rate your last workout' });
     act(() => { button.props.onPress(); });
 
     const expected = { ...sessionSummaryParams(LAST_WORKOUT, LAST_SETS, buildExerciseLookup(UNFILTERED)), allowRating: true };
@@ -206,11 +207,11 @@ describe('"Rate your last session" opens the shared session report (D218, F-2)',
   test('still no button when there is no completed workout, or both post-session ratings are already given', async () => {
     database.getRecentCompletedWorkouts.mockResolvedValue([]);
     let tree = await render();
-    expect(() => tree.root.findByProps({ accessibilityLabel: 'Rate your last session' })).toThrow();
+    expect(() => tree.root.findByProps({ accessibilityLabel: 'Rate your last workout' })).toThrow();
 
     database.getRecentCompletedWorkouts.mockResolvedValue([{ ...LAST_WORKOUT, fatigueLevel: 2, jointDiscomfort: 1 }]);
     tree = await render();
-    expect(() => tree.root.findByProps({ accessibilityLabel: 'Rate your last session' })).toThrow();
+    expect(() => tree.root.findByProps({ accessibilityLabel: 'Rate your last workout' })).toThrow();
   });
 });
 

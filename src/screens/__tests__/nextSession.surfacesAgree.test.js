@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * nextSession.surfacesAgree.test.js -- D219 lane A6 (register D219, founder
  * 2026-10-04: "Next workout should be planned as the plan builds it ... Built
@@ -522,7 +523,7 @@ async function homeStarts() {
   expect(errors).toEqual([]);
   const named = ROUTINES.filter((r) => findByLabel(tree, `Start ${r.name}`).length > 0).map((r) => r.id);
   expect(named.length).toBeLessThanOrEqual(1);
-  const weekComplete = findByLabel(tree, 'Do another session from your plan').length > 0;
+  const weekComplete = findByLabel(tree, 'Do another workout from your plan').length > 0;
   let loaded = null;
   if (named.length === 1) {
     const button = findByLabel(tree, `Start ${NAME_OF[named[0]]}`)
@@ -539,7 +540,7 @@ async function homeStarts() {
 async function plansStarts() {
   const { tree, errors } = await mountScreen('PlansScreen');
   expect(errors).toEqual([]);
-  const weekComplete = findByLabel(tree, 'Do another session from your plan').length > 0;
+  const weekComplete = findByLabel(tree, 'Do another workout from your plan').length > 0;
   const button = findByLabel(tree, 'Start workout').find((n) => typeof n.props.onPress === 'function');
   let routineId = null;
   if (button) {

@@ -31,7 +31,7 @@ export const FAQS = [
   {
     key: 'log-workout',
     q: 'How do I log a workout?',
-    a: 'Start a session from Today, then log each set as you go: weight, reps, and done. You can tap any logged set afterwards to edit or delete it, so a mistyped number is never stuck. Your personal records and progress stats update automatically from what you log.',
+    a: 'Start a workout from Today, then log each set as you go: weight, reps, and done. You can tap any logged set afterwards to edit or delete it, so a mistyped number is never stuck. Your personal records and progress stats update automatically from what you log.',
   },
   {
     key: 'rest-timer',
@@ -85,7 +85,7 @@ export const FAQS = [
   {
     key: 'widgets',
     q: 'Are there home screen widgets?',
-    a: 'Yes, on Android: two home screen widgets, your next session and this week\'s consistency. Open Settings, then Home screen widget, for the steps. iOS widgets are not available yet.',
+    a: 'Yes, on Android: two home screen widgets, your next workout and this week\'s consistency. Open Settings, then Home screen widget, for the steps. iOS widgets are not available yet.',
   },
   {
     key: 'app-lock',

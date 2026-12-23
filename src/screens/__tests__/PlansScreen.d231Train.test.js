@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * PlansScreen (Train) - D231, app layout rework, batch 2.
  * docs/app-rework-2026-10/SPEC.md, "Rules applied everywhere" and "Batch 2:
@@ -465,7 +466,7 @@ function daysAgo(n, hourOffset = 0) { return NOW - n * DAY_MS + hourOffset * 360
 function workout(id, { daysAgoN = 1, durationMinutes = 45, sessionDifficulty = null, isCompleted = true } = {}) {
   const at = daysAgo(daysAgoN);
   return {
-    id, userId: 'u1', name: `Session ${id}`, startedAt: at, endedAt: at + durationMinutes * 60000,
+    id, userId: 'u1', name: `Workout ${id}`, startedAt: at, endedAt: at + durationMinutes * 60000,
     isCompleted, durationMinutes, sessionDifficulty,
   };
 }
@@ -665,7 +666,7 @@ describe('D231 Train: the order and the cut text', () => {
       'Heads up for next week',     // the block advisor, compact
       'Volume',
       'Weekly sets per muscle',
-      'Recent sessions',
+      'Recent workouts',
       'Saved workouts',
       'My pull day',
       'Plan',
@@ -695,7 +696,8 @@ describe('D231 Train: the order and the cut text', () => {
     const { tree } = await mountTrain({});
     const text = flattenText(tree);
     // Week complete: the button becomes the choice, as Today's hero does.
-    expect(text).toContain('Do another session');
+    expect(text).toContain('Do another workout');
+    expect(text).not.toContain('Week complete. Your next workout is on Monday.');
     expect(text).not.toContain('Week complete. Your next session is on Monday.');
     expect(text).not.toContain('Your coach reviews this plan each week');
     expect(text).not.toContain('Plan tools');
@@ -843,7 +845,7 @@ describe('D231 Train: this week\'s workouts, in programme order (the sequence)',
     const { tree } = await mountTrain({});
     expect(byTestID(tree, 'status-mark-done')).toHaveLength(2);
     expect(byTestID(tree, 'status-mark-next')).toHaveLength(0);
-    expect(flattenText(tree)).toContain('Do another session');
+    expect(flattenText(tree)).toContain('Do another workout');
     expect(flattenText(tree)).not.toContain('Start workout');
   });
 
@@ -857,7 +859,7 @@ describe('D231 Train: this week\'s workouts, in programme order (the sequence)',
     // LOC-1117 Q1 (owner ruling): the one main button is "Choose plan".
     expect(findByLabel(tree, 'Choose plan').length).toBeGreaterThan(0);
     expect(byTestID(tree, 'train-plan-week')).toHaveLength(1);
-    expect(flattenText(tree)).toMatch(/1 session so far this week/);
+    expect(flattenText(tree)).toMatch(/1 workout so far this week/);
     restoreAll();
     applyFixture({ db: { ...richDb(), getWeeklySessionStats: async () => ({ completed: 0, finished: 0 }), getAllWorkouts: async () => [], getCompletedWorkoutSets: async () => [], getActivePlan: async () => null, getAllPlansForUser: async () => [] } });
     const empty = await mountTrain({});
@@ -962,10 +964,10 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     withAdvice(CONTINUE_ADVICE());
     const nav = makeNav();
     const { tree } = await mountTrain({ navigation: nav });
-    expect(flattenText(tree)).toContain('Recent sessions');
+    expect(flattenText(tree)).toContain('Recent workouts');
     const names = findByLabel(tree, (l) => /· \d+ min/.test(l)).map((n) => n.props.accessibilityLabel.split('. ')[0]);
-    expect(names).toEqual(['Upper A', 'Chest & Triceps', 'Session']);
-    pressByLabel(tree, 'See all sessions');
+    expect(names).toEqual(['Upper A', 'Chest & Triceps', 'Workout']);
+    pressByLabel(tree, 'See all workouts');
     expect(nav.navigate).toHaveBeenCalledWith('WorkoutHistory');
   });
 
@@ -1021,7 +1023,7 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     const nav = makeNav();
     const { tree, errors } = await mountTrain({ navigation: nav });
     expect(errors).toEqual([]);
-    pressByLabelMatch(tree, /^Session w1\. /);
+    pressByLabelMatch(tree, /^Workout w1\. /);
     expect(nav.navigate).toHaveBeenCalledWith('WorkoutSummary', expect.objectContaining({ tonnage: 1000 }));
   });
 
@@ -1063,7 +1065,7 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     const nav = makeNav();
     const { tree, errors } = await mountTrain({ navigation: nav });
     expect(errors).toEqual([]);
-    pressByLabelMatch(tree, /^Session w1\. /);
+    pressByLabelMatch(tree, /^Workout w1\. /);
     const expected = sessionSummaryParams(w1, dbOrder, lookup);
     expect(expected.exerciseCount).toBe(5);
     expect(expected.exerciseNames).toEqual(['Exercise', 'Landmine Press', 'Machine Lateral Raise', 'Cable Crunch Pro']);
@@ -1077,7 +1079,9 @@ describe('D231 Train: Recent sessions (moved from Progress)', () => {
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
+    expect(flattenText(tree)).not.toContain('Recent workouts');
     expect(flattenText(tree)).not.toContain('Recent sessions');
+    expect(flattenText(tree)).not.toContain('All workouts');
     expect(flattenText(tree)).not.toContain('All sessions');
   });
 });
@@ -1214,9 +1218,9 @@ describe('D231 Train: Repeat on the newest recent session (moved from Today\'s l
     withPosition(planPosition());
     withAdvice(CONTINUE_ADVICE());
     const { tree } = await mountTrain({});
-    await pressAsync(tree, 'Repeat Session w9');
+    await pressAsync(tree, 'Repeat Workout w9');
     expect(mockToastShow).toHaveBeenCalledWith(
-      'One exercise from that session is not on this device, so it was left out.',
+      'One exercise from that workout is not on this device, so it was left out.',
       expect.objectContaining({ variant: 'info' }),
     );
     await pressAsync(tree, 'Start without answering');

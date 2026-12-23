@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 import { isGreatWeek, buildWeeklyRecapParams, GREAT_WEEK_HEADLINE } from '../greatWeek';
 
 // A baseline "great" coach output: on target, lost 0.7kg, hit sessions, a PR,
@@ -102,7 +103,7 @@ describe('buildWeeklyRecapParams — ED-safe by construction', () => {
     expect(p.coachLine).not.toMatch(/kg|\/wk|lost|gained|target/i);
     // Still celebrates the controllable, self-referential wins.
     expect(p.coachLine).toMatch(/you hit/i);
-    expect(p.stats.some((s) => s.label === 'Sessions')).toBe(true);
+    expect(p.stats.some((s) => s.label === 'Workouts')).toBe(true);
   });
 
   test('non-cut week leads with the best lift as the hero', () => {
@@ -125,7 +126,7 @@ describe('buildWeeklyRecapParams — ED-safe by construction', () => {
 
   test('coach line names the real numbers (sessions, PRs, weight) — numbers before narrative', () => {
     const p = buildWeeklyRecapParams(out({ sessionsPlanned: 6, sessionsCompleted: 5, prsThisWeek: 1, trend: { onTarget: true, delta: -0.5 } }), { includeProgress: true });
-    expect(p.coachLine).toMatch(/5 of your 6 sessions/);
+    expect(p.coachLine).toMatch(/5 of your 6 workouts/);
     expect(p.coachLine).toMatch(/1 new PR\b/);
     expect(p.coachLine).toMatch(/lost 0\.5 kg/);
   });

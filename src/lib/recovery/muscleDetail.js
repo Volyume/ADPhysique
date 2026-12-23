@@ -186,7 +186,7 @@ export function clockWords(muscle) {
 export function clockLine(muscle) {
   const name = muscleDisplayName(muscle);
   const own = clockWords(muscle);
-  const base = `${name} ${muscleVerb(muscle)} usually estimated ready ${own.text} after a session of about ${REFERENCE_SETS} sets.`;
+  const base = `${name} ${muscleVerb(muscle)} usually estimated ready ${own.text} after a workout of about ${REFERENCE_SETS} sets.`;
   const otherKey = muscle === 'back' ? 'biceps' : 'back';
   const other = clockWords(otherKey);
   if (other.hours === own.hours) return base;
@@ -207,7 +207,7 @@ export function spacingLine(entry) {
   for (let i = 1; i < sessions.length; i += 1) gaps.push(Math.round((sessions[i].endMs - sessions[i - 1].endMs) / HOUR_MS));
   const lo = Math.min(...gaps);
   const hi = Math.max(...gaps);
-  return lo === hi ? `Sessions were about ${lo} hours apart.` : `Sessions were ${lo} to ${hi} hours apart.`;
+  return lo === hi ? `Workouts were about ${lo} hours apart.` : `Workouts were ${lo} to ${hi} hours apart.`;
 }
 
 /**
@@ -221,7 +221,7 @@ export function estimateLine(entry, nowMs) {
   const t = recoveryTimeline(entry, nowMs);
   if (!t) return null;
   const passed = Math.round(t.passedHours);
-  const tail = `${passed} ${passed === 1 ? 'hour has' : 'hours have'} passed since the last session. Estimated, not measured.`;
+  const tail = `${passed} ${passed === 1 ? 'hour has' : 'hours have'} passed since the last workout. Estimated, not measured.`;
   if (t.ready) return `Estimated ready now; ${tail}`;
   return `Estimated ready ${t.readyText}, in ${t.toGoText} (range ${t.rangeText}); ${tail}`;
 }
@@ -261,11 +261,11 @@ export function muscleDetailRows({
     rows.push({ label: 'Band', value: judgement.line });
     const cap = focusLike ? PER_SESSION.focusFractionalCap : PER_SESSION.fractionalCap;
     rows.push({
-      label: 'Most in one session',
+      label: 'Most in one workout',
       value: `${formatSets(week.sessionCredit)} ${setsWord(week.sessionCredit)} (past about ${cap}, extra sets add little)`,
     });
     const flag = sessionVolumeFlag({ direct: week.sessionDirect, fractional: week.sessionCredit, focusCap: focusLike });
-    if (flag) rows.push({ label: 'Session', value: flag.line });
+    if (flag) rows.push({ label: 'Workout', value: flag.line });
   }
 
   rows.push({ label: 'Recovery clock', value: clockLine(muscle) });
@@ -401,7 +401,7 @@ export function weekPanel({ muscle, role, week = null } = {}) {
     sessionMost: week.sessionCredit,
     sessionMostText: formatSets(week.sessionCredit),
     sessionCap: cap,
-    sessionCapText: `Past about ${cap} sets in one session, extra sets add little`,
+    sessionCapText: `Past about ${cap} sets in one workout, extra sets add little`,
     flagLine: flag ? flag.line : null,
   };
 }
@@ -470,7 +470,7 @@ export function detailFacts({ muscle, entry = null, role, week = null, nowMs } =
       label: focusLike ? 'Higher range for a focus' : 'Usual range for growth',
       value: `${p.bar.bandStart} to ${p.bar.bandEnd} sets a week`,
     });
-    weekRows.push({ label: 'Most in one session', value: `${p.sessionMostText} ${setsWord(p.sessionMost)}` });
+    weekRows.push({ label: 'Most in one workout', value: `${p.sessionMostText} ${setsWord(p.sessionMost)}` });
     if (p.flagLine) weekRows.push({ label: 'Note', value: p.flagLine });
   }
   return { recovery, week: weekRows };

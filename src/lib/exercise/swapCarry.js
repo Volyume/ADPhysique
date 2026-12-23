@@ -275,7 +275,7 @@ export function applySessionSwaps(rows, sessionSwaps) {
 
 /** The two choices every swap surface offers (design 4.12). */
 export const SWAP_SCOPE_OPTIONS = Object.freeze([
-  Object.freeze({ label: 'Just this session', value: SWAP_SCOPE.SESSION }),
+  Object.freeze({ label: 'Just this workout', value: SWAP_SCOPE.SESSION }),
   Object.freeze({ label: 'From now on', value: SWAP_SCOPE.PROGRAMME }),
 ]);
 

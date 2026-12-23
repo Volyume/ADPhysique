@@ -153,7 +153,7 @@ export function buildWeeklyRecapParams(output, { suppress = false, includeProgre
 
   const stats = [];
   if (prs > 0) stats.push({ label: prs === 1 ? 'PR' : 'PRs', value: String(prs) });
-  if (planned > 0) stats.push({ label: 'Sessions', value: `${completed}/${planned}` });
+  if (planned > 0) stats.push({ label: 'Workouts', value: `${completed}/${planned}` });
   if (recoveryGood) stats.push({ label: 'Recovery', value: 'Strong' });
 
   return {
@@ -182,8 +182,8 @@ function buildCoachLine({ completed, planned, prs, recoveryGood, delta, unitWord
   const clauses = [];
   clauses.push(
     planned > 0 && completed >= planned
-      ? `You hit all ${planned} sessions`
-      : `You hit ${completed} of your ${planned} sessions`,
+      ? `You hit all ${planned} workouts`
+      : `You hit ${completed} of your ${planned} workouts`,
   );
   if (prs > 0) clauses.push(`set ${prs} new PR${prs === 1 ? '' : 's'}`);
   // The real weight change — only when the hero shows it (on target, safe, not

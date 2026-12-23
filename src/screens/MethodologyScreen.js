@@ -45,7 +45,7 @@ const SECTIONS = [
     key: 'inputs',
     title: 'What your coach reads',
     body:
-      'Your coach looks at your completed sessions, your morning-weight trend, ' +
+      'Your coach looks at your completed workouts, your morning-weight trend, ' +
       'your nutrition target and your food diary if you use it, and the weekly ' +
       'check-in. The check-in is where you add what the numbers cannot show: ' +
       'energy, soreness, sleep, stress, joint pain, illness, travel and anything ' +
@@ -76,9 +76,9 @@ const SECTIONS = [
     title: 'How your training changes',
     body:
       'Volume changes by removing up to 2 sets or adding up to 3 sets per muscle ' +
-      'each week, based on how your energy, soreness and completed sessions scored ' +
+      'each week, based on how your energy, soreness and completed workouts scored ' +
       'together. If recovery is low, volume stays the same or drops. If recovery is strong ' +
-      'and you hit your sessions, it adds. The same checks run every week.',
+      'and you hit your workouts, it adds. The same checks run every week.',
   },
   // D93 (Campaign 2, Phase 8): the level-3 statement of how recovery
   // weeks are sized. Describes BOTH states (personalised scaling and the

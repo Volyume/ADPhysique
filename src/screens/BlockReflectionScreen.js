@@ -242,7 +242,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
           <EmptyState
             icon="warning-outline"
             title="Could not load block summary"
-            text="Your sessions are safe. This is a loading problem, not lost data."
+            text="Your workouts are safe. This is a loading problem, not lost data."
             actionLabel="Try again"
             onAction={loadData}
             compact
@@ -253,7 +253,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
           <EmptyState
             icon="calendar-outline"
             title="Nothing to show yet"
-            text="This block does not have any logged sessions yet."
+            text="This block does not have any logged workouts yet."
             // FB-18 (D96): MesocycleBuilder cannot start a block; the Train
             // tab's block card is the only place that decision lives.
             actionLabel="Choose your next block"
@@ -280,7 +280,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
             />
             <StatGrid items={[
               { value: formatCount(data.totalSets), label: 'Working sets', tooltip: GLOSSARY.workingSets },
-              ...(data.avgDuration > 0 ? [{ value: minutes(data.avgDuration), label: 'Avg session' }] : []),
+              ...(data.avgDuration > 0 ? [{ value: minutes(data.avgDuration), label: 'Avg workout' }] : []),
             ]}
             />
 
@@ -343,7 +343,7 @@ export default function BlockReflectionScreen({ navigation, route }) {
             {data.bestSession?.volume > 0 && (
               <View style={[styles.bestSession, styles.panel, live.panel]}>
                 <LabelValueRow
-                  label={joinSep('Best session', dateText(data.bestSession.startedAt))}
+                  label={joinSep('Best workout', dateText(data.bestSession.startedAt))}
                   value={loadTotal(data.bestSession.volume, units)}
                 />
               </View>

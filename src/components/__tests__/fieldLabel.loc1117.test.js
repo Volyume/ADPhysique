@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Pins the one field-label role on the redesign path (LOC-1117, review of 4741b8047).
  * Why: Adjust training plan and Create your own drew three label styles on one form (a legacy caption on the shared
@@ -55,7 +56,7 @@ describe('one field-label role', () => {
     }
     // Re-pinned 2026-12-20 (design round 4, X-017): Equipment is a section of its own, headed by a SectionHeader.
     expect(planUpdate).toContain('title="Equipment"');
-    for (const name of ['Training days per week', 'Session length']) {
+    for (const name of ['Training days per week', 'Workout length']) {
       expect(planUpdate).toMatch(new RegExp(`<FieldLabel[^>]*>${name}</FieldLabel>`));
     }
   });

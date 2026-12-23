@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
-import { StackActions } from '@react-navigation/native';
+import { CommonActions, StackActions } from '@react-navigation/native';
 import { gymUnitOfProfile } from '../lib/gymLoad';
 import { safeGetStateFromPath } from './safeGetStateFromPath';
 export const navigationRef = createNavigationContainerRef();
@@ -51,7 +51,7 @@ import {
 } from '../lib/challenges/pending';
 import { initDatabase, cleanupOrphanRoutineExercises } from '../lib/database';
 import { REDESIGN_ENABLED } from '../lib/redesign';
-import { getShellTabs, getTabIcon } from './shellTabs';
+import { getShellTabs, getTabIcon, trimTabHistory } from './shellTabs';
 import Icon from '../components/Icon';
 import { runExerciseSeedChain } from '../lib/seedExercises';
 import { DB_RESET_COPY, shouldOfferDbReset, runDbResetAndReopen } from '../lib/localDbReset';
@@ -927,7 +927,9 @@ function MainTabs() {
       // D232: Community is a tab route the bar does not draw, so Back from it
       // (opened from Today's people icon or Coach's row) must return to the tab
       // the person came from, not jump to the first tab. The D231 shell keeps the
-      // navigator's default.
+      // navigator's default. Lead ruling 2026-12-23: the history is trimmed
+      // (screenListeners, shellTabs.trimTabHistory) so Back on a bar tab goes to
+      // Today and Back on Today leaves the app.
       backBehavior={REDESIGN_ENABLED ? 'history' : 'firstRoute'}
       // F6b (audit PR-2/UI-7): tabs are default-LAZY, each non-initial tab
       // stack mounts on its first focus instead of all five mounting (and
@@ -947,6 +949,12 @@ function MainTabs() {
         tabPress: () => {
           if (navigation.isFocused()) return;
           haptics.selection();
+        },
+        state: (e) => {
+          if (!REDESIGN_ENABLED) return;
+          const tabState = e.data?.state;
+          const history = tabState && trimTabHistory(tabState);
+          if (history) navigation.dispatch({ ...CommonActions.reset({ ...tabState, history }), target: tabState.key });
         },
       })}
       // E15 (greenlit 2026-07-02): the custom bottom band, sliding-pill tab

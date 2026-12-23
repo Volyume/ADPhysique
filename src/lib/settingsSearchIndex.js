@@ -38,12 +38,12 @@ export const SETTINGS_SEARCH_INDEX = [
   // Training
   { id: 'coaching', label: 'Coaching', words: 'coach tone autonomy coached collaborative manual style', route: 'SettingsCoaching', where: 'Settings', icon: 'barbell-outline' },
   { id: 'calmer-coaching', label: 'Calmer coaching', words: 'calm mode quieter gentler wellbeing softer', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
-  { id: 'session-readiness', label: 'Session readiness check', words: 'readiness check how do you feel before training pre-session', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
+  { id: 'session-readiness', label: 'Workout readiness check', words: 'readiness check how do you feel before training pre-session', route: 'SettingsCoaching', where: 'Coaching', icon: 'barbell-outline' },
   { id: 'show-reasons', label: 'Show the reasons behind coaching', words: 'science explanations technical terms brackets', route: 'SettingsCoaching', where: 'Coaching', icon: 'flask-outline' },
   { id: 'menstrual-cycle', label: 'Menstrual cycle in coaching', words: 'period cycle tracking female', route: 'SettingsCoaching', where: 'Coaching', icon: 'calendar-outline' },
   { id: 'workout', label: 'Workout', words: 'training session settings', route: 'SettingsWorkout', where: 'Settings', icon: 'body-outline' },
   { id: 'rest-timer', label: 'Rest timer', words: 'default rest seconds auto-start sounds alert between sets', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },
-  { id: 'session-length', label: 'Session length', words: 'minutes how long workout duration time', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },
+  { id: 'session-length', label: 'Workout length', words: 'minutes how long workout duration time', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },
   { id: 'bar-weight', label: 'Bar weight', words: 'barbell bar kg 15 20 warm-up plates empty bar', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },
   { id: 'rest-alerts', label: 'Rest finished alert', words: 'rest alerts vibrate vibration exact sound', route: 'SettingsWorkout', where: 'Workout', icon: 'body-outline' },
 

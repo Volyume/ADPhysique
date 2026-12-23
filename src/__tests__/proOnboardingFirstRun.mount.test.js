@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Screen mount: the first-run setup wizard, LOC-870 piece 13 (F-030, F-034,
  * F-035, F-403).
@@ -435,9 +436,9 @@ describe('F-031 nothing is pre-selected', () => {
     seed({ draft: { step: 4, answers: ANSWERS_ALL } });
     const { tree } = await mountWizard();
     try {
-      expect(find(tree, 'Session length').props.value).toBeNull();
+      expect(find(tree, 'Workout length').props.value).toBeNull();
       await press(withLabel(tree, 'Continue')[0]);
-      expect(textOf(tree)).toContain('session length');
+      expect(textOf(tree)).toContain('workout length');
     } finally { unmountTree(tree); }
   });
 

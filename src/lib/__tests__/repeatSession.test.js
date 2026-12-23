@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * repeatSession.test.js - what Repeat on a finished session starts again.
  *
@@ -49,10 +50,10 @@ const warmUp = (workoutId, exerciseId) => setRow(workoutId, exerciseId, 40, 10, 
 const named = (workoutId, exerciseId, exerciseName, weight, reps) => setRow(workoutId, exerciseId, weight, reps, { exerciseName });
 
 const NO_ROUTINE = { id: 'w-last', routineId: null };
-const ONE = 'One exercise from that session is not on this device, so it was left out.';
-const TWO = '2 exercises from that session are not on this device, so they were left out.';
-const ONE_UNREAD = 'One exercise from that session could not be loaded, so it was left out.';
-const TWO_UNREAD = '2 exercises from that session could not be loaded, so they were left out.';
+const ONE = 'One exercise from that workout is not on this device, so it was left out.';
+const TWO = '2 exercises from that workout are not on this device, so they were left out.';
+const ONE_UNREAD = 'One exercise from that workout could not be loaded, so it was left out.';
+const TWO_UNREAD = '2 exercises from that workout could not be loaded, so they were left out.';
 const byId = async (id) => ({ 'ex-bench': BENCH }[id] ?? null);
 
 beforeEach(() => {

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 import { create, act } from 'react-test-renderer';
 
 // C6 (audit 2026-10-17): the screen reloads on focus; outside a navigator the
@@ -182,10 +183,12 @@ describe('WorkoutHistoryScreen load states', () => {
 
     let text = flattenText(tree.toJSON());
     expect(text).toContain('Could not load workout history');
-    expect(text).toContain('Your saved sessions are safe on this phone.');
+    expect(text).toContain('Your saved workouts are safe on this phone.');
+    expect(text).not.toContain('0 workouts');
     expect(text).not.toContain('0 sessions');
     expect(text).not.toContain('Check your connection');
     expect(text).toContain('Try again');
+    expect(text).not.toContain('Your workouts will appear here');
     expect(text).not.toContain('Your sessions will appear here');
     expect(logError).toHaveBeenCalledWith(
       'WorkoutHistoryScreen.loadWorkouts',
@@ -211,7 +214,7 @@ describe('WorkoutHistoryScreen load states', () => {
       startedAt: Date.now() - index * 3600000,
       endedAt: Date.now() - index * 3600000 + 1800000,
       isCompleted: true,
-      name: `Session ${index}`,
+      name: `Workout ${index}`,
     }));
     getRecentCompletedWorkouts.mockResolvedValue(workouts);
     getWorkoutSetsForWorkoutIds.mockResolvedValue([]);
@@ -249,17 +252,19 @@ describe('WorkoutHistoryScreen load states', () => {
     await pickFilter(tree, 'Upper');
 
     let text = flattenText(tree.toJSON());
-    expect(text).toContain('No upper sessions found');
+    expect(text).toContain('No upper workouts found');
     expect(text).toContain('Your workouts are still saved.');
-    expect(text).toContain('Show all sessions');
+    expect(text).toContain('Show all workouts');
+    expect(text).not.toContain('Your workouts will appear here');
     expect(text).not.toContain('Your sessions will appear here');
 
     act(() => {
-      tree.root.findByProps({ accessibilityLabel: 'Show all workout sessions' }).props.onPress();
+      tree.root.findByProps({ accessibilityLabel: 'Show all workouts' }).props.onPress();
     });
 
     text = flattenText(tree.toJSON());
-    expect(text).toContain('1 session');
+    expect(text).toContain('1 workout');
+    expect(text).not.toContain('No upper workouts found');
     expect(text).not.toContain('No upper sessions found');
   });
 
@@ -290,7 +295,7 @@ describe('WorkoutHistoryScreen load states', () => {
     await flush();
 
     let text = flattenText(tree.toJSON());
-    expect(text).toContain('2 sessions');
+    expect(text).toContain('2 workouts');
 
     const search = tree.root.findByType(SearchBar);
 
@@ -306,14 +311,14 @@ describe('WorkoutHistoryScreen load states', () => {
     text = flattenText(tree.toJSON());
     expect(text).toContain('No matches for "nonexistentmove"');
     expect(text).toContain('Try a different exercise or workout name');
-    expect(text).toContain('Show all sessions');
+    expect(text).toContain('Show all workouts');
 
     // Clearing the search (via "Show all sessions") returns to the full list.
     act(() => {
-      tree.root.findByProps({ accessibilityLabel: 'Show all workout sessions' }).props.onPress();
+      tree.root.findByProps({ accessibilityLabel: 'Show all workouts' }).props.onPress();
     });
     text = flattenText(tree.toJSON());
-    expect(text).toContain('2 sessions');
+    expect(text).toContain('2 workouts');
     expect(text).not.toContain('No matches for');
   });
 
@@ -329,11 +334,11 @@ describe('WorkoutHistoryScreen load states', () => {
         // before the current month - it is the one the date-filter
         // composition test below must exclude.
         id: 'routine-name-match', userId: 'u1', startedAt: longAgo, endedAt: longAgo + 1800000,
-        isCompleted: true, name: 'Session B', routineName: 'Push Pull Legs',
+        isCompleted: true, name: 'Workout B', routineName: 'Push Pull Legs',
       },
       {
         id: 'exercise-name-match', userId: 'u1', startedAt: Date.now(), endedAt: Date.now() + 1800000,
-        isCompleted: true, name: 'Session C',
+        isCompleted: true, name: 'Workout C',
       },
       {
         id: 'no-match', userId: 'u1', startedAt: Date.now(), endedAt: Date.now() + 1800000,
@@ -413,6 +418,7 @@ describe('WorkoutHistoryScreen load states', () => {
     act(() => { search.props.onChangeText(''); });
     const text = flattenText(tree.toJSON());
     expect(text).not.toContain('No matches for');
+    expect(text).not.toContain('No workouts match this view');
     expect(text).not.toContain('No sessions match this view');
   });
 
@@ -493,8 +499,9 @@ describe('WorkoutHistoryScreen summary polish', () => {
     expect(WORKOUT_HISTORY_SOURCE).toContain('Could not repeat that workout. Please try again.');
     // RE-PINNED (B18): the confirm dialog and its copy are gone; Delete is undo-only (the dialog text no longer exists).
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('The workout and all its sets are removed');
-    expect(WORKOUT_HISTORY_SOURCE).not.toContain('Could not repeat that session');
     expect(WORKOUT_HISTORY_SOURCE).not.toContain('The session and all its sets are removed');
+    expect(WORKOUT_HISTORY_SOURCE).not.toContain('Could not repeat that session');
+    expect(WORKOUT_HISTORY_SOURCE).not.toContain('The workout and all its sets are removed');
     // The two menu entries, named for what they do. RE-POINTED (LOC-1024, F-405): "Repeat as-is" is "Repeat" (the app's
     // one repeat path) and "View in Plans", which was not a repeat, is gone.
     expect(WORKOUT_HISTORY_SOURCE).toContain("label: 'Repeat'");

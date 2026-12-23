@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * sessionStart.owedWeek.loc1118.test.js - LOC-1118 owner requirement 1: a workout the lifter did must be matched to
  * the plan session it was, whichever door started it.
@@ -93,7 +94,8 @@ describe('a door with no programme week files the session under the week that ow
     const position = await resolveProgrammePosition('u1');
     const vm = buildPlanWeekSummary({ position, completedDays: [localDayKey(day(8, 29))], now: NOW });
     // Week 3 closed with this session, so the card is on week 4 and says the Tuesday cell counted towards week 3.
-    expect(vm.subline).toContain("Tuesday's session counted towards week 3");
+    expect(vm.subline).toContain("Tuesday's workout counted towards week 3");
+    expect(vm.subline).not.toMatch(/outside your plan|extra workout/);
     expect(vm.subline).not.toMatch(/outside your plan|extra session/);
   });
 

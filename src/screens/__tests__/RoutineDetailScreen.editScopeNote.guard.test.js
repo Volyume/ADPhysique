@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * RoutineDetailScreen.editScopeNote.guard.test.js -- D139 (lead programme
  * ruling): the sets/reps/rest edit sheet must say its scope truthfully.
@@ -51,6 +52,6 @@ describe('the edit-exercise sheet states its scope truthfully (D139)', () => {
   test('the swap sheet toast is left untouched ("in future sessions")', () => {
     // Negative control: this build does not touch the swap sheet's existing
     // scope copy (already correct, per the brief).
-    expect(ROUTINE_DETAIL).toMatch(/in future sessions/);
+    expect(ROUTINE_DETAIL).toMatch(/in future workouts/);
   });
 });

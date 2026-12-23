@@ -170,7 +170,7 @@ export function shareHighlightOptions({ comparison = null, units = 'kg' } = {}) 
   const more = Math.round(Number(comparison.moreThanLast));
   if (Number.isFinite(more) && more > 0) {
     // A no-break space keeps the number and its unit on one line.
-    out.push({ key: 'more_than_last', text: `Lifted ${kg(more, { units: units === 'lbs' ? 'lbs' : 'kg' })} more than last session` });
+    out.push({ key: 'more_than_last', text: `Lifted ${kg(more, { units: units === 'lbs' ? 'lbs' : 'kg' })} more than last workout` });
   }
   return out;
 }

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * BodyDiagramHeatmap.recovery.test.js
  *
@@ -215,9 +216,9 @@ describe('no traffic-light colour on the recovery figure', () => {
 describe('the legend: one row through LegendRow, every fill named', () => {
   test('More to recover, a three-step ramp, less; Recovered; No session in 14 days; and nothing from the old legend', () => {
     const tree = render({ recoveryByMuscle: RECOVERY_BY_MUSCLE });
-    expect(legendTexts(tree)).toEqual(['More to recover', 'less', 'Recovered', 'No session in 14 days']);
+    expect(legendTexts(tree)).toEqual(['More to recover', 'less', 'Recovered', 'No workout in 14 days']);
     const all = host(tree, () => true).map((n) => [].concat(n.props.children).filter((c) => typeof c === 'string').join('')).join('|');
-    ['Nearly recovered', 'Recovering', 'No recent session', 'Below target', 'Good range', 'Getting close', 'Too much', 'No data', 'Under the range', 'No sets']
+    ['Nearly recovered', 'Recovering', 'No recent workout', 'Below target', 'Good range', 'Getting close', 'Too much', 'No data', 'Under the range', 'No sets']
       .forEach((old) => expect(all).not.toContain(old));
     expect(tree.root.findAllByType(InfoTooltip)).toHaveLength(0);
   });
@@ -245,7 +246,7 @@ describe('the legend: one row through LegendRow, every fill named', () => {
   test('the legend group is spoken as a sentence, not as colours', () => {
     const tree = render({ recoveryByMuscle: RECOVERY_BY_MUSCLE });
     expect(legendGroup(tree).props.accessibilityLabel)
-      .toBe('Key: Stronger fill, more to recover; lighter fill, less, Recovered, No session in 14 days');
+      .toBe('Key: Stronger fill, more to recover; lighter fill, less, Recovered, No workout in 14 days');
   });
 });
 
@@ -255,8 +256,8 @@ describe('the accessible image summary: one sentence, now counting the muscles w
     expect(label).toMatch(/estimated muscle recovery/i);
     // quads + back (recovering), biceps (nearly), abs (recovered) = 4 of 17 have a recent
     // session; glutes (no_recent_session) and the twelve not in the map have none.
-    expect(label).toMatch(/4 of 17 muscles have a recent session/);
-    expect(label).toMatch(/and 13 have no session in the last 14 days/);
+    expect(label).toMatch(/4 of 17 muscles have a recent workout/);
+    expect(label).toMatch(/and 13 have no workout in the last 14 days/);
     expect(label).not.toMatch(/logged sets/);
   });
 
@@ -269,17 +270,17 @@ describe('the accessible image summary: one sentence, now counting the muscles w
 
   test('singular and zero read correctly', () => {
     expect(imageLabel(render({ recoveryByMuscle: { abs: { status: 'recovered', recoveredPercent: 95 } } })))
-      .toMatch(/1 of 17 muscles has a recent session and 16 have no session/);
+      .toMatch(/1 of 17 muscles has a recent workout and 16 have no workout/);
     const all = {};
     SEVENTEEN.slice(1).forEach((m) => { all[m] = { status: 'recovered', recoveredPercent: 95 }; });
-    expect(imageLabel(render({ recoveryByMuscle: all }))).toMatch(/16 of 17 muscles have a recent session and 1 has no session/);
+    expect(imageLabel(render({ recoveryByMuscle: all }))).toMatch(/16 of 17 muscles have a recent workout and 1 has no workout/);
     const everything = {};
     SEVENTEEN.forEach((m) => { everything[m] = { status: 'recovering', recoveredPercent: 10 }; });
-    expect(imageLabel(render({ recoveryByMuscle: everything }))).toMatch(/17 of 17 muscles have a recent session and 0 have no session/);
+    expect(imageLabel(render({ recoveryByMuscle: everything }))).toMatch(/17 of 17 muscles have a recent workout and 0 have no workout/);
   });
 
   test('an empty map (day zero) says no muscle has a recent session', () => {
-    expect(imageLabel(render({ recoveryByMuscle: {} }))).toMatch(/0 of 17 muscles have a recent session and 17 have no session/);
+    expect(imageLabel(render({ recoveryByMuscle: {} }))).toMatch(/0 of 17 muscles have a recent workout and 17 have no workout/);
   });
 });
 
@@ -335,6 +336,7 @@ describe('the volume path is unchanged when recoveryByMuscle is absent (regressi
     expect(legendTexts(tree)).toEqual(['Low', 'Steady', 'Growing', 'Very high', 'No sets', 'You']);
     expect(tree.root.findAllByType(InfoTooltip).length).toBeGreaterThan(0);
     const all = host(tree, () => true).map((n) => [].concat(n.props.children).filter((c) => typeof c === 'string').join('')).join('|');
+    ['More to recover', 'Recovered', 'No workout in 14 days', 'No recent workout'].forEach((w) => expect(all).not.toContain(w));
     ['More to recover', 'Recovered', 'No session in 14 days', 'No recent session'].forEach((w) => expect(all).not.toContain(w));
   });
 

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ShareCardScreen controls on the shared parts (LOC-871, LOC-855 piece 14).
  *
@@ -238,7 +239,7 @@ describe('F-347 (4): the card-type tiles are labelled tiles', () => {
     // No fonts: the card cannot be drawn, so there is no live thumbnail.
     global.__shareFontsOk = false;
     const tree = await mount(TWO_TYPES);
-    for (const label of ['Session', 'New PR']) {
+    for (const label of ['Workout', 'New PR']) {
       const tile = hostsByLabel(tree, label)[0];
       expect(tile).toBeTruthy();
       expect(flatten(tile)).toBe(label);
@@ -247,8 +248,8 @@ describe('F-347 (4): the card-type tiles are labelled tiles', () => {
     // With the card drawn, the same tile carries the live thumbnail above its label.
     global.__shareFontsOk = true;
     const drawn = await mount(TWO_TYPES);
-    await waitFor(() => hostsByLabel(drawn, 'Session')[0].findAll((n) => n.type === 'Image').length > 0);
-    expect(flatten(hostsByLabel(drawn, 'Session')[0])).toBe('Session');
+    await waitFor(() => hostsByLabel(drawn, 'Workout')[0].findAll((n) => n.type === 'Image').length > 0);
+    expect(flatten(hostsByLabel(drawn, 'Workout')[0])).toBe('Workout');
     expect(SCREEN).not.toContain('image-outline');
     expect(SCREEN).not.toMatch(/templateThumbEmpty\]\}>\s*<Icon name="image/);
   });

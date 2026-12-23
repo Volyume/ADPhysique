@@ -44,10 +44,10 @@ export function milestonePayloadFor(count) {
   if (!MILESTONE_SESSION_COUNTS.includes(n)) return null;
   return buildMilestonePayload({
     eyebrow: 'Milestone',
-    title: `${n} sessions`,
+    title: `${n} workouts`,
     heroValue: String(n),
     heroUnit: 'sessions',
-    caption: `${n} sessions logged on Volyume.`,
+    caption: `${n} workouts logged on Volyume.`,
     stats: [],
   });
 }

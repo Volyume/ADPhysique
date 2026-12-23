@@ -416,7 +416,7 @@ function SessionSheets({
             <>
               <SheetHead
                 title="Set type"
-                explainer="Pick how this set was done. Working sets and intensity techniques count towards your training; warm-ups do not. This helps Volyume read the session correctly."
+                explainer="Pick how this set was done. Working sets and intensity techniques count towards your training; warm-ups do not. This helps Volyume read the workout correctly."
               />
               {/* P9: the radios group so TalkBack announces position context
                   ("2 of 5") while each row keeps its own label and state. */}
@@ -538,7 +538,7 @@ function SessionSheets({
                 {canUseLastSession ? (
                   <OptionRow
                     icon="time-outline"
-                    label="Use last session"
+                    label="Use last workout"
                     detail="Fill the pending sets from last time"
                     onPress={() => { setShowOverflow(false); handleUseLastSession(); }}
                   />
@@ -563,15 +563,15 @@ function SessionSheets({
                     workout, not to one exercise. */}
                 <OptionRow
                   icon="create-outline"
-                  label="Session note"
+                  label="Workout note"
                   testID="volyume-tool-notes"
                   onPress={() => { setShowOverflow(false); setShowNotesSheet(true); }}
                 />
                 {!timeCrunchActive && workoutExercises.length > currentExerciseIndex + 1 ? (
                   <OptionRow
                     icon="timer-outline"
-                    label="Shorten session"
-                    detail="Shortens the rest of today's session to fit the time you have left. Undo any time."
+                    label="Shorten workout"
+                    detail="Shortens the rest of today's workout to fit the time you have left. Undo any time."
                     onPress={() => { setShowOverflow(false); handleTimeCrunch(); }}
                   />
                 ) : null}
@@ -606,7 +606,7 @@ function SessionSheets({
                     setShowOverflow(false);
                     appAlert(
                       'How logging works',
-                      `${GLOSSARY.rep} ${GLOSSARY.set} Enter weight and reps, then tap the check when done. The buttons under the name open the guide and your history and records, and More, where swapping the exercise, warm-ups, the session note and the other options are. Rest is adjusted on the rest panel.`,
+                      `${GLOSSARY.rep} ${GLOSSARY.set} Enter weight and reps, then tap the check when done. The buttons under the name open the guide and your history and records, and More, where swapping the exercise, warm-ups, the workout note and the other options are. Rest is adjusted on the rest panel.`,
                     );
                   }}
                 />

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * pillars.js — Campaign 23 (PROGRESS-UX-SPEC.md §8/§16/§21/§22 R2) Answer
  * Block view-model builders.
@@ -311,7 +312,7 @@ describe('trainingPillarCopy: the ladder', () => {
 
   test('no completed session: a description of what starts the row, not an instruction (P1)', () => {
     expect(copy({ completedWorkoutCount: 0 })).toEqual({
-      state: 'No sessions logged yet', evidence: 'Your training history starts with your first session.',
+      state: 'No workouts logged yet', evidence: 'Your training history starts with your first workout.',
     });
     expect(copy({ completedWorkoutCount: 0 }).evidence).not.toMatch(/\b(log|start|take|add|try|keep)\b/i);
   });
@@ -321,9 +322,9 @@ describe('trainingPillarCopy: the ladder', () => {
     // P9 (addendum 9): only weight-and-reps exercises count, so a month of
     // bodyweight or cardio work reads "weighted exercises", not "strength training".
     expect(copy({ summary: none, lastSessionAt: NOW }).state).toBe('No weighted exercises logged in the last 30 days');
-    expect(copy({ summary: none, lastSessionAt: NOW }).evidence).toBe('Last session today');
-    expect(copy({ summary: none, lastSessionAt: NOW - DAY_MS }).evidence).toBe('Last session yesterday');
-    expect(copy({ summary: none, lastSessionAt: NOW - 12 * DAY_MS }).evidence).toBe('Last session 12 days ago');
+    expect(copy({ summary: none, lastSessionAt: NOW }).evidence).toBe('Last workout today');
+    expect(copy({ summary: none, lastSessionAt: NOW - DAY_MS }).evidence).toBe('Last workout yesterday');
+    expect(copy({ summary: none, lastSessionAt: NOW - 12 * DAY_MS }).evidence).toBe('Last workout 12 days ago');
     expect(copy({ summary: none, lastSessionAt: null }).evidence).toBeNull();
   });
 
@@ -377,7 +378,7 @@ describe('trainingPillarCopy: the ladder', () => {
     // RE-ANCHORED D214 addendum 6 (lane 3 review N3): no "holding steady" claim.
     // RE-ANCHORED addendum 9 (0.13): "personal bests", the common term.
     expect(out.state).toBe('No new personal bests in the last 30 days');
-    expect(out.evidence).toBe('Last session 2 days ago');
+    expect(out.evidence).toBe('Last workout 2 days ago');
     expect(`${out.state} ${out.evidence}`).not.toMatch(/keep|build|should|try|aim|consider/i);
   });
 
@@ -403,6 +404,13 @@ describe('buildVisualPillarCopy', () => {
     expect(copy.evidence).toBe('Your photo comparison starts with your first set of progress photos.');
     expect(copy.evidence).not.toMatch(/\b(take|start tracking)\b/i);
     expect(copy.row).toBe('No photos yet');
+  });
+
+  test('lead ruling 2026-12-23: photos saved with no compared set never read "No photos yet"', () => {
+    const copy = buildVisualPillarCopy({ hasScan: false, hasNote: false, packet: { status: 'photos_only' }, capturedAt: null });
+    expect(copy.row).toBe('Photos saved');
+    expect(copy.state).toBe('Photos saved');
+    expect(`${copy.state} ${copy.evidence}`).not.toMatch(/no photos/i);
   });
 
   test('scan exists but confidence too low for a note: distinct from "never scanned"', () => {

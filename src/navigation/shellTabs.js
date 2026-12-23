@@ -53,6 +53,31 @@ export function getShellTabs(redesign) {
     ];
 }
 
+/**
+ * What Back walks through on the tab bar (lead ruling 2026-12-23): Back on a
+ * bar tab's first screen goes to Today, Back on Today leaves the app, and Back
+ * from Community (the tab the bar does not draw) returns to the tab it was
+ * opened from. The navigator keeps its 'history' back behaviour and this trims
+ * that history after each change, so earlier tab visits are not retraced.
+ *
+ * @param {{ index: number, routes: { key: string, name: string }[], history?: { type: string, key: string }[] }} state
+ * @returns {{ type: string, key: string }[]|null} the history to set, or null when it already reads right
+ */
+export function trimTabHistory(state) {
+  const { index, routes, history = [] } = state || {};
+  const current = routes?.[index];
+  const home = routes?.find((r) => r.name === TAB_HOME.name);
+  if (!current || !home) return null;
+  const keys = [home.key];
+  if (current.name === TAB_COMMUNITY.name) {
+    const opener = [...history].reverse().find((h) => h.key !== current.key);
+    if (opener && opener.key !== home.key) keys.push(opener.key);
+  }
+  if (current.key !== home.key) keys.push(current.key);
+  if (keys.length === history.length && keys.every((key, i) => history[i].key === key)) return null;
+  return keys.map((key) => ({ type: 'route', key }));
+}
+
 /** The kit glyph name of a tab route, or null for a name that is not a tab. */
 export function getTabIcon(routeName) {
   const tab = getShellTabs(true).find((t) => t.name === routeName);

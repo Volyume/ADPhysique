@@ -128,18 +128,18 @@ export function trialDay3Push({ variant, completedSessions = 0, weighIns7d = 0, 
   if (variant === 'S1') {
     return {
       title: 'Your coach has a read on you',
-      body: `${plural(completedSessions, 'session')} and ${plural(weighIns7d, 'weigh-in')} logged. Keep logging and your first coaching review is ready on ${when}.`,
+      body: `${plural(completedSessions, 'workout')} and ${plural(weighIns7d, 'weigh-in')} logged. Keep logging and your first coaching review is ready on ${when}.`,
     };
   }
   if (variant === 'S2') {
     return {
       title: 'Your coach can see your training',
-      body: `${plural(completedSessions, 'session')} logged. ${plural(weighInsNeeded(weighIns7d), 'more morning weigh-in')} and your first coaching review is ready on ${when}.`,
+      body: `${plural(completedSessions, 'workout')} logged. ${plural(weighInsNeeded(weighIns7d), 'more morning weigh-in')} and your first coaching review is ready on ${when}.`,
     };
   }
   return {
     title: 'Your plan is ready when you are',
-    body: `One session this week is all it takes to start your first coaching review. It's waiting on the Today tab.`,
+    body: `One workout this week is all it takes to start your first coaching review. It's waiting on the Today tab.`,
   };
 }
 
@@ -161,10 +161,10 @@ export function trialBannerLine({ variant, completedSessions = 0, weighIns7d = 0
   if (variant === 'S1') {
     return midpoint
       ? `Half-way. Your first coaching review is ready ${when}`
-      : `First coaching review is ready ${when}${DOT_JOIN}${plural(completedSessions, 'session')}, ${plural(weighIns7d, 'weigh-in')} in`;
+      : `First coaching review is ready ${when}${DOT_JOIN}${plural(completedSessions, 'workout')}, ${plural(weighIns7d, 'weigh-in')} in`;
   }
   if (variant === 'S2') {
     return `${plural(weighInsNeeded(weighIns7d), 'more morning weigh-in')} for your first coaching review`;
   }
-  return `Your 14-day trial is live. One session starts your first coaching review.`;
+  return `Your 14-day trial is live. One workout starts your first coaching review.`;
 }

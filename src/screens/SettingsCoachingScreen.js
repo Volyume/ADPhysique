@@ -220,11 +220,11 @@ export default function SettingsCoachingScreen() {
           </CollapsibleSection>
         </View>
       </View>
-      <SectionHeader title="Session readiness" />
+      <SectionHeader title="Workout readiness" />
       <View style={[settingsStyles.section, live.section]}>
         <SettingRow
           icon={ICON_MEANING.readiness}
-          label="Questions before a session"
+          label="Questions before a workout"
           sub={readinessAsk
             // Volyume is fully free (founder ruling): session adjustment
             // from these answers (ActiveWorkoutScreen readinessTweak)
@@ -232,7 +232,7 @@ export default function SettingsCoachingScreen() {
             // C10D: the ON copy names the DIRECTION, matching the
             // pre-session sheet: poor recovery can ease the session, and a
             // good answer never adds work above the plan.
-            ? 'Asks how you are feeling before each session. Poor sleep or heavy soreness can ease that session; answering well never adds work above the plan.'
+            ? 'Asks how you are feeling before each workout. Poor sleep or heavy soreness can ease that workout; answering well never adds work above the plan.'
             // RC-4 (D96, Review C): the off state names its SECOND
             // consequence too - these answers are the block ledger's main
             // recovery evidence, so leaving them off keeps next-block set
@@ -242,7 +242,7 @@ export default function SettingsCoachingScreen() {
             // consequence but not the behavioural one - turning this off
             // removes the input used to EASE a session after poor
             // recovery. Both consequences are now named.
-            : 'Sessions start straight away. When coaching is active that also means no readiness answers to ease a session after poor recovery, and your next block\'s set targets stay where they are rather than moving based on what the block showed.'}
+            : 'Workouts start straight away. When coaching is active that also means no readiness answers to ease a workout after poor recovery, and your next block\'s set targets stay where they are rather than moving based on what the block showed.'}
           showArrow={false}
           rightElement={
             <Switch

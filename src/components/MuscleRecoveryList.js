@@ -283,7 +283,7 @@ export function noSessionNamesLine(rows, freshness, nowMs) {
   undated.sort(compareNames);
   const parts = dated.map((d) => `${muscleDisplayName(d.key)} (${daysAgoText(d.days)})`);
   if (undated.length) parts.push(`${joinNames(undated)} (none in the last ${RECENCY_READ_DAYS} days)`);
-  return `No session in the last 14 days: ${parts.join(', ')}.`;
+  return `No workout in the last 14 days: ${parts.join(', ')}.`;
 }
 
 /**
@@ -389,7 +389,7 @@ export function muscleRecoveryDetailLines(entry, learnedSpeed = false, splits = 
   }
   const sessions = Array.isArray(entry.contributingSessions) ? [...entry.contributingSessions].reverse() : [];
   for (const cs of sessions) {
-    const when = safeFormatDate(cs?.endMs, 'EEE d MMM', '') || 'Session';
+    const when = safeFormatDate(cs?.endMs, 'EEE d MMM', '') || 'Workout';
     lines.push({ label: when, value: sessionSetsText(cs, splits?.[cs?.workoutId]) });
   }
   lines.push({ label: 'Based on', value: muscleRecoveryBasisText(entry.basis, learnedSpeed) });
@@ -468,11 +468,11 @@ export function MuscleDetail({
       ) : null}
 
       {sessions.length ? (
-        <DetailSection title="Sessions counted" live={live}>
+        <DetailSection title="Workouts counted" live={live}>
           {sessions.map((cs, i) => (
             <DetailRow
               key={`${cs?.workoutId ?? 'session'}-${i}`}
-              label={safeFormatDate(cs?.endMs, 'EEE d MMM', '') || 'Session'}
+              label={safeFormatDate(cs?.endMs, 'EEE d MMM', '') || 'Workout'}
               value={sessionSetsText(cs, splits?.[cs?.workoutId])}
             />
           ))}
@@ -537,7 +537,7 @@ function MuscleRecoveryRow({
         label={intent
           ? `${muscleRecoveryRowA11yLabel(entry, nowMs, lastTrainedAt)}. ${intent}`
           : muscleRecoveryRowA11yLabel(entry, nowMs, lastTrainedAt)}
-        accessibilityHint={expanded ? 'Hides the sessions behind this estimate' : 'Shows the sessions behind this estimate'}
+        accessibilityHint={expanded ? 'Hides the workouts behind this estimate' : 'Shows the workouts behind this estimate'}
       >
         {/* F-432: the name and its percent are a LabelValueRow, so at 200% the percent drops under
             the name instead of overlapping it. */}

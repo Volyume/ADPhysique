@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * WorkoutHistoryScreen.progressAudit20260924.test.js
  *
@@ -190,7 +191,7 @@ async function flush() {
 function workout(id, overrides = {}) {
   return {
     id, userId: 'u1', startedAt: Date.now() - 1000, endedAt: Date.now(),
-    isCompleted: true, name: `Session ${id}`, durationMinutes: 42,
+    isCompleted: true, name: `Workout ${id}`, durationMinutes: 42,
     ...overrides,
   };
 }
@@ -228,7 +229,8 @@ describe('A3(a): header shows the TRUE completed count', () => {
     const tree = await mount();
 
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('137 sessions');
+    expect(text).toContain('137 workouts');
+    expect(text).not.toContain('50 workouts');
     expect(text).not.toContain('50 sessions');
   });
 
@@ -241,7 +243,7 @@ describe('A3(a): header shows the TRUE completed count', () => {
     const tree = await mount();
 
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('1 session');
+    expect(text).toContain('1 workout');
     expect(text).not.toContain('undefined');
   });
 });
@@ -266,9 +268,9 @@ describe('A3(b): "Show more" pages forward from the loaded page and appends', ()
     const tree = await mount();
 
     let text = flattenText(tree.toJSON());
-    expect(text).toContain('Showing the latest 50 of 51 sessions');
+    expect(text).toContain('Showing the latest 50 of 51 workouts');
 
-    const showMore = tree.root.findByProps({ accessibilityLabel: 'Show more sessions' });
+    const showMore = tree.root.findByProps({ accessibilityLabel: 'Show more workouts' });
     await act(async () => { showMore.props.onPress(); });
     await flush();
 
@@ -282,9 +284,9 @@ describe('A3(b): "Show more" pages forward from the loaded page and appends', ()
     );
 
     text = flattenText(tree.toJSON());
-    expect(text).toContain('51 sessions');
+    expect(text).toContain('51 workouts');
     expect(text).not.toContain('Showing the latest');
-    expect(tree.root.findAllByProps({ accessibilityLabel: 'Show more sessions' }).length).toBe(0);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Show more workouts' }).length).toBe(0);
   });
 });
 
@@ -347,6 +349,7 @@ describe('A3(c): calendar dots and the card list under them are the SAME data', 
 
     expect(navigate).toHaveBeenCalledWith('WorkoutSummary', expect.objectContaining({ workoutId: 'w-month-old', readOnly: true }));
     const text = flattenText(tree.toJSON());
+    expect(text).not.toMatch(/No workout on/);
     expect(text).not.toMatch(/No session on/);
   });
 
@@ -493,7 +496,7 @@ describe('A5: the row\'s accessibility label carries duration and set count', ()
     // 2 working sets (the warmup is excluded from workingSetCount), 45 min, and
     // (the load lifted is not on the row, LOC-1117).
     expect(row.props.accessibilityLabel).toMatch(
-      /^View summary for Session w1, [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, 45 min, 2 sets$/,
+      /^View summary for Workout w1, [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, 45 min, 2 sets$/,
     );
     // And no expand state: the row opens the session, it does not unfold.
     expect(row.props.accessibilityLabel).not.toMatch(/expanded|collapsed/);

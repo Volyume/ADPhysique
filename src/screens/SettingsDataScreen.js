@@ -463,7 +463,7 @@ export default function SettingsDataScreen({ navigation, route }) {
     }
     appAlert(
       'Clear workout history?',
-      'This permanently deletes all your logged sessions and sets. Your personal records will also be cleared as they are calculated from your history.'
+      'This permanently deletes all your logged workouts and sets. Your personal records will also be cleared as they are calculated from your history.'
         + (videoNote ? ` ${videoNote}` : '')
         + ' This cannot be undone.',
       [
@@ -583,7 +583,7 @@ export default function SettingsDataScreen({ navigation, route }) {
         <SettingRow
           icon="swap-horizontal-outline"
           label="Import from another app"
-          sub="Bring sessions over from Hevy or Strong"
+          sub="Bring workouts over from Hevy or Strong"
           onPress={() => navigation.navigate('Import')}
         />
         <SettingRow
@@ -690,7 +690,7 @@ export default function SettingsDataScreen({ navigation, route }) {
         <SettingRow
           icon="trash-outline"
           label={busyData === 'clear' ? 'Clearing history...' : 'Clear workout history'}
-          sub="Deletes logged sessions and the PRs calculated from them"
+          sub="Deletes logged workouts and the PRs calculated from them"
           destructive
           onPress={busyData ? null : handleClearHistory}
           showArrow={!busyData}

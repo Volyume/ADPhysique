@@ -832,13 +832,13 @@ export default function PlanUpdateScreen({ navigation, route }) {
         />
         </View>
         <View>
-        <FieldLabel style={styles.fieldLabel}>Session length</FieldLabel>
+        <FieldLabel style={styles.fieldLabel}>Workout length</FieldLabel>
         {/* F-430: the same "45 min" wording as Workout settings; wraps instead of cutting a word. */}
         <ChipRow
-          options={SESSION_LENGTH_OPTIONS.map(o => ({ ...o, accessibilityLabel: `Session length ${o.value} minutes` }))}
+          options={SESSION_LENGTH_OPTIONS.map(o => ({ ...o, accessibilityLabel: `Workout length ${o.value} minutes` }))}
           value={sessionLengthMinutes}
           onChange={setSessionLengthMinutes}
-          accessibilityLabel="Session length"
+          accessibilityLabel="Workout length"
         />
         </View>
         </Card>

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * WorkoutHistoryScreen.loc868.test.js
  *
@@ -153,7 +154,7 @@ const HOUR = 3600000;
 function workout(id, overrides = {}) {
   return {
     id, userId: 'u1', startedAt: Date.now() - HOUR, endedAt: Date.now(), isCompleted: true,
-    name: `Session ${id}`, durationMinutes: 50, routineId: null, routineName: null, ...overrides,
+    name: `Workout ${id}`, durationMinutes: 50, routineId: null, routineName: null, ...overrides,
   };
 }
 const setRow = (id, workoutId, exerciseId, overrides = {}) => ({
@@ -198,9 +199,9 @@ describe('the frame: header, month sections, hairline rows', () => {
   test('the header reads "All sessions" and the count is one quiet line', async () => {
     const tree = await mount();
     const text = textOf(tree);
-    expect(text).toContain('All sessions');
+    expect(text).toContain('All workouts');
     expect(text).not.toContain('Workout history');
-    expect(text).toContain('1 session');
+    expect(text).toContain('1 workout');
   });
 
   test('F-225: sessions sit under month headings (the month name, a month and year, a month and year)', async () => {
@@ -229,14 +230,14 @@ describe('the frame: header, month sections, hairline rows', () => {
     expect(tree.root.findAll((n) => String(n.props?.accessibilityLabel).startsWith('Options for ') && typeof n.props.onPress === 'function')).toHaveLength(0);
     // Options first (as before), then the swipe's Edit and Delete as accessibility actions too (SwipeActionsRow).
     expect(sessionRows(tree)[0].props.accessibilityActions).toEqual([
-      { name: 'options', label: 'Options for Session w1' },
-      { name: 'edit', label: 'Edit session' },
-      { name: 'delete', label: 'Delete session' },
+      { name: 'options', label: 'Options for Workout w1' },
+      { name: 'edit', label: 'Edit workout' },
+      { name: 'delete', label: 'Delete workout' },
     ]);
     await act(async () => { sessionRows(tree)[0].props.onLongPress(); });
     const menu = mockPeekOpen.mock.calls[0][0];
     // RE-POINTED (LOC-1024, F-405): "View in Plans" was not a repeat and is gone; LOC-1091 adds Edit session.
-    expect(menu.items.map((i) => i.label)).toEqual(['Repeat', 'Edit session', 'Delete']);
+    expect(menu.items.map((i) => i.label)).toEqual(['Repeat', 'Edit workout', 'Delete']);
     expect(menu.items.find((i) => i.label === 'Delete').destructive).toBe(true);
   });
 
@@ -334,14 +335,14 @@ describe('F-232: search over the loaded page says so, and can read everything', 
     const tree = await mount();
     expect(textOf(tree)).not.toContain('Searching the latest');
     await act(async () => { tree.root.findByType(SearchBar).props.onChangeText('squat'); });
-    expect(textOf(tree)).toContain('Searching the latest 50 of 137 sessions');
-    expect(byLabel(tree, 'Search all sessions').length).toBeGreaterThan(0);
+    expect(textOf(tree)).toContain('Searching the latest 50 of 137 workouts');
+    expect(byLabel(tree, 'Search all workouts').length).toBeGreaterThan(0);
 
     getCompletedWorkoutCount.mockResolvedValue(50);
     const whole = await mount();
     await act(async () => { whole.root.findByType(SearchBar).props.onChangeText('squat'); });
     expect(textOf(whole)).not.toContain('Searching the latest');
-    expect(byLabel(whole, 'Search all sessions')).toHaveLength(0);
+    expect(byLabel(whole, 'Search all workouts')).toHaveLength(0);
   });
 
   test('"Search all sessions" pages in every older page with the keyset cursor, then the search finds a session from the older pages', async () => {
@@ -362,10 +363,10 @@ describe('F-232: search over the loaded page says so, and can read everything', 
     expect(sessionRows(tree)).toHaveLength(0);
     expect(textOf(tree)).toContain('No matches for "squat"');
     // The empty result names its scope and offers the way to read further back.
-    expect(textOf(tree)).toContain('Searched the latest 50 of 81 sessions');
-    expect(byLabel(tree, 'Search all sessions').length).toBeGreaterThan(0);
+    expect(textOf(tree)).toContain('Searched the latest 50 of 81 workouts');
+    expect(byLabel(tree, 'Search all workouts').length).toBeGreaterThan(0);
 
-    await act(async () => { byLabel(tree, 'Search all sessions')[0].props.onPress(); });
+    await act(async () => { byLabel(tree, 'Search all workouts')[0].props.onPress(); });
     await flush();
     await flush();
 
@@ -389,18 +390,19 @@ describe('F-232: search over the loaded page says so, and can read everything', 
     getWorkoutSetsForWorkoutIds.mockResolvedValue([]);
     const tree = await mount();
     await act(async () => { tree.root.findByType(SearchBar).props.onChangeText('x'); });
-    await act(async () => { byLabel(tree, 'Search all sessions')[0].props.onPress(); });
+    await act(async () => { byLabel(tree, 'Search all workouts')[0].props.onPress(); });
     const list = tree.root.find((n) => n.props.refreshControl);
     await act(async () => { await list.props.refreshControl.props.onRefresh(); });
     await act(async () => { release([workout('stale')]); });
     await flush();
     await act(async () => { tree.root.findByType(SearchBar).props.onChangeText(''); });
+    expect(textOf(tree)).not.toContain('Workout stale');
     expect(textOf(tree)).not.toContain('Session stale');
     expect(sessionRows(tree).length).toBe(50);
     // Not left "busy": the control reads the next page again.
     const calls = getRecentCompletedWorkouts.mock.calls.length;
     await act(async () => { tree.root.findByType(SearchBar).props.onChangeText('x'); });
-    await act(async () => { byLabel(tree, 'Search all sessions')[0].props.onPress(); });
+    await act(async () => { byLabel(tree, 'Search all workouts')[0].props.onPress(); });
     expect(getRecentCompletedWorkouts.mock.calls.length).toBeGreaterThan(calls);
   });
 });
@@ -460,7 +462,7 @@ describe('F-194 and F-225: the calendar', () => {
     const today = dayCells(tree).find((c) => c.props.accessibilityLabel.startsWith(dayLabelOf(new Date()) + ','));
     await act(async () => { today.props.onPress(); });
     expect(navigate).not.toHaveBeenCalled();
-    expect(textOf(tree)).toMatch(/2 sessions on \d{1,2} [A-Z][a-z]{2}/);
+    expect(textOf(tree)).toMatch(/2 workouts on \d{1,2} [A-Z][a-z]{2}/);
     expect(sessionRows(tree)).toHaveLength(2);
     await act(async () => { byLabel(tree, 'Show all this month')[0].props.onPress(); });
     expect(textOf(tree)).not.toMatch(/sessions on /);
@@ -473,7 +475,7 @@ describe('F-194 and F-225: the calendar', () => {
     const cell = dayCells(tree).find((c) => c.props.accessibilityLabel === dayLabelOf(other));
     expect(cell).toBeTruthy();
     await act(async () => { cell.props.onPress(); });
-    expect(textOf(tree)).toContain(`No session on ${other.getDate()} ${other.toLocaleString('en-GB', { month: 'short' })}`);
+    expect(textOf(tree)).toContain(`No workout on ${other.getDate()} ${other.toLocaleString('en-GB', { month: 'short' })}`);
     expect(byLabel(tree, 'Show all this month').length).toBeGreaterThan(0);
   });
 });

@@ -30,9 +30,9 @@ export function buildRecoveryPillarCopy(load) {
   const rows = Object.values(load.map).filter((e) => e && e.status && e.status !== 'no_recent_session');
   if (rows.length === 0) {
     return {
-      state: 'No sessions in the last 14 days',
-      evidence: "Each muscle's recovery shows here after a session.",
-      row: 'No sessions in the last 14 days',
+      state: 'No workouts in the last 14 days',
+      evidence: "Each muscle's recovery shows here after a workout.",
+      row: 'No workouts in the last 14 days',
     };
   }
   // D214 (RC-4): the headline counts the muscles still RECOVERING only, the
@@ -45,7 +45,7 @@ export function buildRecoveryPillarCopy(load) {
   if (notRecovered.length === 0) {
     return {
       state: 'All muscles recovered',
-      evidence: 'Estimated from your sessions in the last 14 days.',
+      evidence: 'Estimated from your workouts in the last 14 days.',
       // Recovery is predicted from the sessions, never measured, so even "all recovered" is said as an estimate.
       row: 'All muscles estimated as recovered',
     };

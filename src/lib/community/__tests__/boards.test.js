@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * What this suite pins (design ruling `docs/community-product-audit-
  * 2026-09-07/60-DESIGN-PROGRESS-COMMUNITY.md` section 2; server contract
@@ -133,9 +134,9 @@ describe('loadBoard', () => {
 
 describe('metricLabel', () => {
   test('week and month read as sessions, singular and plural', () => {
-    expect(metricLabel('week', 1)).toBe('1 session');
-    expect(metricLabel('week', 3)).toBe('3 sessions');
-    expect(metricLabel('month', 0)).toBe('0 sessions');
+    expect(metricLabel('week', 1)).toBe('1 workout');
+    expect(metricLabel('week', 3)).toBe('3 workouts');
+    expect(metricLabel('month', 0)).toBe('0 workouts');
   });
 
   test('consistency reads as "weeks in a row", calm and never shame-toned', () => {
@@ -144,7 +145,7 @@ describe('metricLabel', () => {
   });
 
   test('a non-finite value answers the zero form rather than "NaN"', () => {
-    expect(metricLabel('week', undefined)).toBe('0 sessions');
+    expect(metricLabel('week', undefined)).toBe('0 workouts');
   });
 });
 

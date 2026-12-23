@@ -371,7 +371,7 @@ export default function CommunityComposeScreen({ navigation, route }) {
             title={noteMode ? 'Nothing to add a note to' : 'Nothing to post yet'}
             text={noteMode
               ? 'Volyume could not find that post. Go back and try again from the summary.'
-              : 'Volyume could not read this session. Open it again from where you finished it, then post.'}
+              : 'Volyume could not read this workout. Open it again from where you finished it, then post.'}
             actionLabel="Go back"
             onAction={() => navigation.goBack()}
           />

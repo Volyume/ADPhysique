@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * WorkoutHistoryScreen.d218Reporting.test.js
  *
@@ -210,7 +211,7 @@ async function flush() {
 function workout(id, overrides = {}) {
   return {
     id, userId: 'u1', startedAt: Date.now() - 1000, endedAt: Date.now(),
-    isCompleted: true, name: `Session ${id}`, durationMinutes: 42, routineId: null, routineName: null,
+    isCompleted: true, name: `Workout ${id}`, durationMinutes: 42, routineId: null, routineName: null,
     ...overrides,
   };
 }
@@ -430,7 +431,7 @@ describe('F-2: every row builder reads the lookup ("Show more" and the calendar 
     const tree = await mount(navigate);
     expect(sessionRows(tree)).toHaveLength(50);
 
-    await act(async () => { tree.root.findByProps({ accessibilityLabel: 'Show more sessions' }).props.onPress(); });
+    await act(async () => { tree.root.findByProps({ accessibilityLabel: 'Show more workouts' }).props.onPress(); });
     await flush();
     const rows = sessionRows(tree);
     expect(rows).toHaveLength(51);

@@ -156,7 +156,7 @@ export default function ActiveSessionMiniBar({ navigation }) {
         // navigator (the F4 silent-drop class), with initial: false per the
         // lazy-tab rule.
         onPress={() => openLiveWorkout(navigation)}
-        accessibilityLabel={`Workout in progress: ${exerciseName}. Return to your session.`}
+        accessibilityLabel={`Workout in progress: ${exerciseName}. Return to your workout.`}
       >
         <LiveDot reduceMotion={reduceMotion} live={live.liveDot} />
         <Text style={[styles.exercise, live.exercise]} numberOfLines={1}>{exerciseName}</Text>

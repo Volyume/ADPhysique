@@ -135,7 +135,7 @@ export default function ProgressStrip({ counters, onPress, band = false }) {
       onPress={onPress}
       style={band ? null : [styles.strip, { backgroundColor: t.colors.surface2 }]}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${sessions} sessions this week, ${streak} weeks in a row, ${consistent} consistent weeks in the last 12${prsClause}${historyClause}.${suffix}`}
+      accessibilityLabel={`${sessions} workouts this week, ${streak} weeks in a row, ${consistent} consistent weeks in the last 12${prsClause}${historyClause}.${suffix}`}
     >
       {band ? (
         // Founder verdict 2026-10-09 ("the You page is a mess and doesn't
@@ -143,14 +143,14 @@ export default function ProgressStrip({ counters, onPress, band = false }) {
         // figure rows, the way Progress lists its evidence, never four
         // cramped tiles.
         <View>
-          <FigureRow t={t} gutter={gutter} value={sessions} label={sessions === 1 ? 'Session this week' : 'Sessions this week'} />
+          <FigureRow t={t} gutter={gutter} value={sessions} label={sessions === 1 ? 'Workout this week' : 'Workouts this week'} />
           <FigureRow t={t} gutter={gutter} value={streak} label={streak === 1 ? 'Week in a row' : 'Weeks in a row'} />
           <FigureRow t={t} gutter={gutter} value={consistent} label="Consistent weeks of the last 12" />
           {hasPrs ? <FigureRow t={t} gutter={gutter} value={prs} label={prs === 1 ? 'PR in the last 4 weeks' : 'PRs in the last 4 weeks'} /> : null}
         </View>
       ) : (
         <View style={styles.cellsRow}>
-          <Cell t={t} value={sessions} label={sessions === 1 ? 'session this week' : 'sessions this week'} lead />
+          <Cell t={t} value={sessions} label={sessions === 1 ? 'workout this week' : 'workouts this week'} lead />
           <Cell t={t} value={streak} label={streak === 1 ? 'week in a row' : 'weeks in a row'} />
           <Cell t={t} value={consistent} label="consistent in 12 weeks" isLast={!hasPrs} />
           {hasPrs ? (

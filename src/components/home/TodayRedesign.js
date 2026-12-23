@@ -48,7 +48,7 @@ import { activationBannerLine } from '../../lib/activationNudge';
 import { inviteMessage } from '../../lib/community/earlyDays';
 import { shareCommunityMessage } from '../../lib/community/links';
 import { navigateCrossTab } from '../../navigation/navigateCrossTab';
-import { localWeekStartMs } from '../../lib/dayKey';
+import { localDayKey, localWeekStartMs } from '../../lib/dayKey';
 import { formatDate, joinSep, plural } from '../../lib/displayFormat';
 import { weeklyWorkoutCount } from '../../lib/progress/weeklyWorkoutCount';
 import { resolveTodayExtra } from '../../lib/home/offerSlot';
@@ -69,6 +69,7 @@ export default function TodayRedesign({ v }) {
     navigation,
     route,
     displayWorkout,
+    pickedAnother,
     programmePosition,
     effectiveSessionCount,
     exerciseCounts,
@@ -156,12 +157,17 @@ export default function TodayRedesign({ v }) {
   const weekCount = weeklyWorkoutCount({ position: programmePosition, finished: !!currentMesoWeek?.awaitingDecision, calendarCount: calendarWeekCount ?? 0 });
   const doneOfWeek = weekCount.hasPlan ? weekCount : null;
   const anotherSession = {
-    label: 'Do another session',
+    label: 'Do another workout',
     onPress: () => { haptics.selection(); setShowChangeWorkout(true); },
-    accessibilityLabel: 'Do another session from your plan',
+    accessibilityLabel: 'Do another workout from your plan',
   };
   // F4-4b: the start choice "Just track food and weight" is stored on the profile; it only changes the plan-less Today.
   const trackOnly = userProfile?.startChoice === 'track';
+  // Lead ruling 2026-12-23: once a workout has been finished today, the top card says so and the next one is a
+  // second choice, not the main call. Presentation only: the plan's next workout is still the one offered.
+  const doneToday = lastSession && localDayKey(lastSession.startedAt) === todayLocalKey()
+    ? lastWorkoutRow(lastSession, Date.now(), { tonnage: lastSessionParams?.tonnage, setCount: lastSessionParams?.setCount, units })
+    : null;
   let hero = null;
   let emptyToday = false;
   if (hasActiveWorkout) {
@@ -214,18 +220,40 @@ export default function TodayRedesign({ v }) {
         sub={doneOfWeek
           ? `${doneOfWeek.done} of ${doneOfWeek.of} ${plural(doneOfWeek.of, 'workout')} done. ${weekCompleteLine(planAllWorkouts[0]?.name)}`
           : weekCompleteLine(planAllWorkouts[0]?.name)}
-        primary={{
+        detail={doneToday ? `${doneToday.name} done today` : null}
+        primary={doneToday ? null : {
           title: 'Start a blank workout',
           icon: 'play',
           onPress: () => { haptics.selection(); startBlankSession(); },
-          accessibilityLabel: 'Start a blank workout. Your week is done, so this is an extra session.',
+          accessibilityLabel: 'Start a blank workout. Your week is done, so this is an extra workout.',
           testID: 'today-start-blank',
         }}
-        actions={[anotherSession]}
+        actions={doneToday ? [{
+          label: 'Start a blank workout',
+          onPress: () => { haptics.selection(); startBlankSession(); },
+          accessibilityLabel: 'Start a blank workout. Your week is done, so this is an extra workout.',
+          testID: 'today-start-blank',
+        }, anotherSession] : [anotherSession]}
       />
     );
   } else if (activePlan && displayWorkout) {
-    hero = (
+    // A workout picked from the options is a choice to train again today, so it gets the ordinary Start card.
+    hero = doneToday && !pickedAnother ? (
+      <TodayHero
+        eyebrow="Done today"
+        onOptions={() => { haptics.selection(); setShowChangeWorkout(true); }}
+        name={doneToday.name}
+        plainName
+        sub={`Next workout: ${sessionName}`}
+        actions={[{
+          label: isStartingWorkout ? 'Starting' : `Start ${sessionName}`,
+          icon: 'play',
+          onPress: () => handleStartNextWorkout(false),
+          accessibilityLabel: isStartingWorkout ? 'Starting workout' : `Start ${displayWorkout?.routine?.name || 'workout'}`,
+          testID: 'today-start',
+        }]}
+      />
+    ) : (
       <TodayHero
         eyebrow="Next workout"
         onOptions={() => { haptics.selection(); setShowChangeWorkout(true); }}
@@ -260,7 +288,7 @@ export default function TodayRedesign({ v }) {
     hero = (
       <EmptyState
         icon="barbell-outline"
-        title="Your plan has no sessions yet"
+        title="Your plan has no workouts yet"
         text="Open your plan to add a workout, or pick a different plan to follow."
         actionLabel="Open your plan"
         onAction={() => {

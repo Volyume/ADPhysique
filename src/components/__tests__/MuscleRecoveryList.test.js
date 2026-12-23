@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * MuscleRecoveryList.test.js
  *
@@ -491,15 +492,15 @@ describe('"No session in the last 14 days" names EVERY muscle with no row (RC-17
   test('the spec\'s own sentence: dated muscles first with how long ago, the rest together with the true window', () => {
     const have = ALL.filter((k) => !['forearms', 'abs', 'adductors', 'neck', 'tibialis'].includes(k));
     const line = noSessionNamesLine(rows(have), { forearms: NOW - 16 * DAY_MS - 3600000 }, NOW);
-    expect(line).toBe('No session in the last 14 days: Forearms (16 days ago), Abs, Adductors, Neck and Tibialis (none in the last 90 days).');
+    expect(line).toBe('No workout in the last 14 days: Forearms (16 days ago), Abs, Adductors, Neck and Tibialis (none in the last 90 days).');
     expect(RECENCY_READ_DAYS).toBe(90);
     expect(LOOKBACK_DAYS).toBe(14);
   });
 
   test('a single undated muscle, and a single dated one', () => {
     const noTibialis = rows(ALL.filter((k) => k !== 'tibialis'));
-    expect(noSessionNamesLine(noTibialis, {}, NOW)).toBe('No session in the last 14 days: Tibialis (none in the last 90 days).');
-    expect(noSessionNamesLine(noTibialis, { tibialis: NOW - 30 * DAY_MS }, NOW)).toBe('No session in the last 14 days: Tibialis (30 days ago).');
+    expect(noSessionNamesLine(noTibialis, {}, NOW)).toBe('No workout in the last 14 days: Tibialis (none in the last 90 days).');
+    expect(noSessionNamesLine(noTibialis, { tibialis: NOW - 30 * DAY_MS }, NOW)).toBe('No workout in the last 14 days: Tibialis (30 days ago).');
   });
 
   test('every muscle has a row: no line', () => {
@@ -512,7 +513,7 @@ describe('"No session in the last 14 days" names EVERY muscle with no row (RC-17
 
   test('a long break (no row, but older sessions on record) still names them with how long ago', () => {
     const line = noSessionNamesLine([], { chest: NOW - 40 * DAY_MS, back: NOW - 20 * DAY_MS }, NOW);
-    expect(line.startsWith('No session in the last 14 days: Back (20 days ago), Chest (40 days ago), ')).toBe(true);
+    expect(line.startsWith('No workout in the last 14 days: Back (20 days ago), Chest (40 days ago), ')).toBe(true);
     expect(line.endsWith('(none in the last 90 days).')).toBe(true);
   });
 
@@ -520,7 +521,7 @@ describe('"No session in the last 14 days" names EVERY muscle with no row (RC-17
     const registerNames = jest.fn();
     const tree = render({ registerNames });
     const all = texts(tree);
-    const line = all.find((x) => x.startsWith('No session in the last 14 days:'));
+    const line = all.find((x) => x.startsWith('No workout in the last 14 days:'));
     expect(line).toBeTruthy();
     expect(line).toContain('Triceps');
     expect(all.indexOf(line)).toBeGreaterThan(all.indexOf('Recovered'));
@@ -598,8 +599,8 @@ describe('D219: the plan\'s role, this week\'s sets and the muscle\'s own clock'
     expect(idx('This week so far')).toBeGreaterThan(idx('Recovery'));
     expect(idx('In your plan')).toBeGreaterThan(idx('This week so far'));
     expect(idx('Higher range for a focus')).toBeGreaterThan(idx('In your plan'));
-    expect(idx('Sessions counted')).toBeGreaterThan(idx('Higher range for a focus'));
-    expect(idx('How this is worked out')).toBeGreaterThan(idx('Sessions counted'));
+    expect(idx('Workouts counted')).toBeGreaterThan(idx('Higher range for a focus'));
+    expect(idx('How this is worked out')).toBeGreaterThan(idx('Workouts counted'));
     expect(idx('Based on')).toBeGreaterThan(idx('How this is worked out'));
     expect(all).toContain('27');
     expect(all).toContain('20 as the main muscle, 14 from other exercises that help it (each counted as half)');
@@ -660,7 +661,7 @@ describe('D223: the open detail is the app\'s own rows, in plain words', () => {
   test('the sections are the app\'s own section labels, in order', () => {
     const tree = detail();
     const titles = tree.root.findAllByType(SectionLabel).map((n) => n.props.children);
-    expect(titles).toEqual(['Recovery', 'This week so far', 'Sessions counted', 'How this is worked out']);
+    expect(titles).toEqual(['Recovery', 'This week so far', 'Workouts counted', 'How this is worked out']);
     expect(texts(tree)).toContain('Stomach and sides');
   });
 
@@ -696,7 +697,7 @@ describe('D223: the open detail is the app\'s own rows, in plain words', () => {
     expect(rowValue(tree, 'Made up of')).toBe('3 as the main muscle');
     expect(rowValue(tree, 'Range it falls in')).toBe('Holds your size');
     expect(rowValue(tree, 'Usual range for growth')).toBe('10 to 20 sets a week');
-    expect(rowValue(tree, 'Most in one session')).toBe('3 sets');
+    expect(rowValue(tree, 'Most in one workout')).toBe('3 sets');
     expect(rowValue(tree, 'Note')).toBeUndefined();
     const above = detail({ week: { credit: 14, direct: 12, indirect: 4, sessionCredit: 14, sessionDirect: 12 } });
     expect(rowValue(above, 'Made up of')).toBe('12 as the main muscle, 4 from other exercises that help it (each counted as half)');
@@ -708,6 +709,7 @@ describe('D223: the open detail is the app\'s own rows, in plain words', () => {
     const none = detail({ entry: null });
     const all = texts(none);
     expect(all).not.toContain('Estimated ready');
+    expect(all).not.toContain('Workouts counted');
     expect(all).not.toContain('Sessions counted');
     expect(all).not.toContain('Based on');
     expect(rowValue(none, 'Usually takes')).toMatch(/^About \d+ hours after 6 sets$/);
@@ -740,7 +742,7 @@ describe('D223: the open detail is the app\'s own rows, in plain words', () => {
     act(() => { tree.root.findAll((n) => n.props?.accessibilityState?.expanded === false && n.props?.onPress)[0].props.onPress(); });
     act(() => { tree.root.findAll((n) => n.props?.accessibilityLabel === 'Abs' && n.props?.onPress)[0].props.onPress(); });
     const all = texts(tree);
-    expect(all).toEqual(expect.arrayContaining(['Recovery', 'This week so far', 'Sessions counted', 'How this is worked out']));
+    expect(all).toEqual(expect.arrayContaining(['Recovery', 'This week so far', 'Workouts counted', 'How this is worked out']));
     expect(all).toContain('Time, sets and your recovery speed');
     // RE-PINNED (LOC-866, F-432): read through the row's spoken label (the value is drawn as figure and unit).
     const session = tree.root.findAll((n) => typeof n.type === 'string' && /, 3 sets as the main muscle worked$/.test(n.props?.accessibilityLabel || ''));

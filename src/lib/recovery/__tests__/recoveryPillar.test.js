@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * The Recovery row on Progress (register D208). Pins the two lines it says
  * for every state of the per-muscle estimate, against a fixed clock, and
@@ -37,9 +38,9 @@ describe('buildRecoveryPillarCopy', () => {
   test('no session in 14 days', () => {
     const load = { nowMs: NOW, map: { chest: entry('chest', 'no_recent_session', null) } };
     expect(buildRecoveryPillarCopy(load)).toEqual({
-      state: 'No sessions in the last 14 days',
-      evidence: "Each muscle's recovery shows here after a session.",
-      row: 'No sessions in the last 14 days',
+      state: 'No workouts in the last 14 days',
+      evidence: "Each muscle's recovery shows here after a workout.",
+      row: 'No workouts in the last 14 days',
     });
   });
 
@@ -47,7 +48,7 @@ describe('buildRecoveryPillarCopy', () => {
     const load = { nowMs: NOW, map: { chest: entry('chest', 'recovered', null), back: entry('lats', 'recovered', null) } };
     expect(buildRecoveryPillarCopy(load)).toEqual({
       state: 'All muscles recovered',
-      evidence: 'Estimated from your sessions in the last 14 days.',
+      evidence: 'Estimated from your workouts in the last 14 days.',
       // LOC-867: even "all recovered" is a prediction from the sessions, so the Progress row says it as an estimate.
       row: 'All muscles estimated as recovered',
     });

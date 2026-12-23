@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * HomeScreen.d218Reporting.test.js
  *
@@ -598,10 +599,10 @@ describe('D218: HomeScreen source guards', () => {
   // Train's Repeat uses now; the ruled sentences are unchanged.
   test('the repeat toast copy is exactly the ruled sentences, British English, no em dash', () => {
     const REPEAT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'lib', 'repeatSession.js'), 'utf8');
-    expect(REPEAT).toContain('One exercise from that session is not on this device, so it was left out.');
-    expect(REPEAT).toContain('exercises from that session are not on this device, so they were left out.');
-    expect(REPEAT).toContain('One exercise from that session could not be loaded, so it was left out.');
-    expect(REPEAT).toContain('exercises from that session could not be loaded, so they were left out.');
+    expect(REPEAT).toContain('One exercise from that workout is not on this device, so it was left out.');
+    expect(REPEAT).toContain('exercises from that workout are not on this device, so they were left out.');
+    expect(REPEAT).toContain('One exercise from that workout could not be loaded, so it was left out.');
+    expect(REPEAT).toContain('exercises from that workout could not be loaded, so they were left out.');
     expect(REPEAT).not.toMatch(/—/);
   });
 });

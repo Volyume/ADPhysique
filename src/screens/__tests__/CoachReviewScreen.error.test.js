@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * U-B-6 regression: the free CoachReview screen must tell a genuine read failure
  * apart from a genuinely-empty week. A read throw renders the retryable error
@@ -93,7 +94,7 @@ describe('CoachReviewScreen — U-B-6 read-error vs no-data', () => {
     expect(source).toMatch(/const loadRequestRef = useRef\(0\);/);
     expect(source).toMatch(/if \(!isCurrentRequest\(\)\) return;[\s\S]*setLoadError\(true\);/);
     expect(source).toMatch(
-      /<EmptyState[\s\S]*icon="alert"[\s\S]*title="Could not load your review"[\s\S]*text="Your sessions are safe\. This is a loading problem, not lost data\."[\s\S]*actionLabel="Try again"[\s\S]*onAction=\{retryLoad\}/,
+      /<EmptyState[\s\S]*icon="alert"[\s\S]*title="Could not load your review"[\s\S]*text="Your workouts are safe\. This is a loading problem, not lost data\."[\s\S]*actionLabel="Try again"[\s\S]*onAction=\{retryLoad\}/,
     );
   });
 
@@ -102,6 +103,7 @@ describe('CoachReviewScreen — U-B-6 read-error vs no-data', () => {
     const json = await mount();
     expect(json).toContain('Try again');
     expect(json).toContain('not lost data');
+    expect(json).not.toContain('No workouts logged this week');
     expect(json).not.toContain('No sessions logged this week');
   });
 
@@ -111,7 +113,7 @@ describe('CoachReviewScreen — U-B-6 read-error vs no-data', () => {
     await act(async () => { tree = create(<CoachReviewScreen />); });
     await flush();
     const json = JSON.stringify(tree.toJSON());
-    expect(json).toContain('No sessions logged this week');
+    expect(json).toContain('No workouts logged this week');
     expect(json).toContain('Build a workout');
     const start = tree.root.findByProps({ accessibilityLabel: 'Build a workout' });
     await act(async () => { start.props.onPress(); });
@@ -138,13 +140,13 @@ describe('CoachReviewScreen — U-B-6 read-error vs no-data', () => {
     await act(async () => { newer.resolve([]); });
     await flush();
     let json = JSON.stringify(tree.toJSON());
-    expect(json).toContain('No sessions logged this week');
+    expect(json).toContain('No workouts logged this week');
     expect(json).not.toContain('not lost data');
 
     await act(async () => { older.reject(new Error('late old failure')); });
     await flush();
     json = JSON.stringify(tree.toJSON());
-    expect(json).toContain('No sessions logged this week');
+    expect(json).toContain('No workouts logged this week');
     expect(json).not.toContain('not lost data');
   });
 });

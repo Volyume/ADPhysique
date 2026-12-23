@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Wave C item 1 (whole-app coherence campaign 24, 2026-08-17), LEAD RULING
  * (D33) + FB-02: CoachReviewScreen's free-tier deload recommendation
@@ -150,7 +151,7 @@ describe('CoachReviewScreen — recovery-week suggestion respects the scheduled-
     const tree = await mount();
     const text = textOf(tree);
     // RE-ANCHORED 2026-09-26 (D204 / D207 Lane F: the deload row describes the signs, it no longer suggests a recovery week)
-    expect(text).toContain('Your recent sessions show signs of building fatigue');
+    expect(text).toContain('Your recent workouts show signs of building fatigue');
     // D204 addendum 3 (2026-09-26): the "What to focus on next week"
     // instructions are retired; the review describes, the plan prescribes.
     expect(text).not.toContain('What to focus on next week');
@@ -164,6 +165,7 @@ describe('CoachReviewScreen — recovery-week suggestion respects the scheduled-
     const tree = await mount();
     const text = textOf(tree);
     // RE-ANCHORED 2026-09-26 (D204 / D207 Lane F: the deload row describes the signs, it no longer suggests a recovery week)
+    expect(text).not.toContain('Your recent workouts show signs of building fatigue');
     expect(text).not.toContain('Your recent sessions show signs of building fatigue');
     expect(text).not.toContain('Consider making next week a lighter recovery week');
     // The rest of the review still renders (non-deload alternative state,
@@ -178,6 +180,7 @@ describe('CoachReviewScreen — recovery-week suggestion respects the scheduled-
     const tree = await mount();
     const text = textOf(tree);
     // RE-ANCHORED 2026-09-26 (D204 / D207 Lane F: the deload row describes the signs, it no longer suggests a recovery week)
+    expect(text).not.toContain('Your recent workouts show signs of building fatigue');
     expect(text).not.toContain('Your recent sessions show signs of building fatigue');
     expect(text).not.toContain('Consider making next week a lighter recovery week');
   });
@@ -190,6 +193,6 @@ describe('CoachReviewScreen — recovery-week suggestion respects the scheduled-
     const tree = await mount();
     const text = textOf(tree);
     // RE-ANCHORED 2026-09-26 (D204 / D207 Lane F: the deload row describes the signs, it no longer suggests a recovery week)
-    expect(text).toContain('Your recent sessions show signs of building fatigue');
+    expect(text).toContain('Your recent workouts show signs of building fatigue');
   });
 });

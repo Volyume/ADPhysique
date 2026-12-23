@@ -45,7 +45,7 @@ export function lastWorkoutRow(workout, now = Date.now(), lifted = null) {
     : null;
   return {
     id: workout.id,
-    name: workout.routineName || workout.name || 'Session',
+    name: workout.routineName || workout.name || 'Workout',
     when,
     facts: joinSep(
       Number.isFinite(minutes) && minutes > 0 ? `${Math.round(minutes)} min` : null,

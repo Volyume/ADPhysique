@@ -125,7 +125,7 @@ export default function AllRecordsScreen() {
       {rows === null && loadFailed ? (
         <EmptyState
           title="Could not load your records"
-          text="Your sessions are safe on this phone."
+          text="Your workouts are safe on this phone."
           actionLabel="Try again"
           onAction={() => { setLoadFailed(false); setRetryKey((k) => k + 1); }}
         />

@@ -36,7 +36,7 @@ import {
 
 const FIRST_PAGE = 4;
 const PAGE = 5;
-export const NO_SESSIONS_TEXT = 'No sessions yet for this exercise';
+export const NO_SESSIONS_TEXT = 'No workouts yet for this exercise';
 
 function rowsOf(sets, n) {
   const out = [];
@@ -121,7 +121,7 @@ function SessionRow({ session, units, expanded, onToggle, first, focused, onLayo
           {session.notes.length > 0 ? <Type role="sub" tone="muted" style={{ marginTop: pv.space.sm }}>{session.notes.join(' · ')}</Type> : null}
           {/* Merge of the two exercise detail screens: the old Progress-side history row opened its session's summary. */}
           {onOpenSession && session.workoutId ? (
-            <OpenSessionRow accessibilityLabel={`Open the ${session.dateLabel} session`} onPress={() => onOpenSession(session.workoutId)} testID={`volyume-history-open-${session.sessionKey}`} />
+            <OpenSessionRow accessibilityLabel={`Open the ${session.dateLabel} workout`} onPress={() => onOpenSession(session.workoutId)} testID={`volyume-history-open-${session.sessionKey}`} />
           ) : null}
         </View>
       ) : null}
@@ -133,7 +133,7 @@ function SessionRow({ session, units, expanded, onToggle, first, focused, onLayo
  * Design round 2 (2026-12-19, W-010/R1): "Open session" and "Load older sessions" are rows of their panel (hairline above,
  * the label, a trailing glyph), not bare centred words. The chevron goes to the session; the down glyph reveals more rows.
  */
-function OpenSessionRow({ label = 'Open session', icon = 'chevron', onPress, accessibilityLabel, testID }) {
+function OpenSessionRow({ label = 'Open workout', icon = 'chevron', onPress, accessibilityLabel, testID }) {
   return (
     <View style={{ alignSelf: 'stretch', marginTop: pv.space.xs }}>
       <Hairline inPanel />
@@ -285,7 +285,7 @@ export default function HistoryBody({
       ) : null}
 
       <Section
-        title="Last session"
+        title="Last workout"
         right={large ? null : <Type role="detail" tone="muted">{`${last.dateLabel} · ${workingCount} working ${plural(workingCount, 'set')}`}</Type>}
       >
         {/* Round 2 (M-022): at large text the date and set count sit on their own line under the title, not in a squeezed right column. */}
@@ -294,7 +294,7 @@ export default function HistoryBody({
           <SetGrid session={last} units={units} focused={lastFocus} large={large} keyPrefix="last" kind={kind} />
         </View>
         {onOpenSession && last.workoutId ? (
-          <OpenSessionRow accessibilityLabel={`Open the ${last.dateLabel} session`} onPress={() => onOpenSession(last.workoutId)} testID="volyume-history-open-last" />
+          <OpenSessionRow accessibilityLabel={`Open the ${last.dateLabel} workout`} onPress={() => onOpenSession(last.workoutId)} testID="volyume-history-open-last" />
         ) : null}
       </Section>
 
@@ -316,7 +316,7 @@ export default function HistoryBody({
               role="detail"
               style={{ color: t.colors.textSecondary, fontFamily: pv.face.semibold, textAlign: large ? 'left' : 'right', flexShrink: 1 }}
             >
-              {`${volumeChange.percent >= 0 ? '+' : '−'}${Math.abs(volumeChange.percent)}% vs prior session`}
+              {`${volumeChange.percent >= 0 ? '+' : '−'}${Math.abs(volumeChange.percent)}% vs prior workout`}
             </Type>
           ) : null}
         </Panel>
@@ -350,8 +350,8 @@ export default function HistoryBody({
       ) : null}
       {!chart?.enough ? (
         <Panel testID="volyume-history-chart-empty">
-          <Type role="label">Not enough sessions for a graph yet</Type>
-          <Type role="detail" tone="muted" style={{ marginTop: 2 }}>A graph appears once you have three sessions.</Type>
+          <Type role="label">Not enough workouts for a graph yet</Type>
+          <Type role="detail" tone="muted" style={{ marginTop: 2 }}>A graph appears once you have three workouts.</Type>
         </Panel>
       ) : (
         <View>
@@ -383,18 +383,18 @@ export default function HistoryBody({
                   showViewData={false}
                   onPointPress={openPoint}
                   highlightIndices={prIndices}
-                  accessibilityLabel={`${chart.metrics.find((m) => m.key === chart.metric)?.label ?? 'Progress'} per session, in ${chart.unit}. Tap a point to open its session.`}
+                  accessibilityLabel={`${chart.metrics.find((m) => m.key === chart.metric)?.label ?? 'Progress'} per workout, in ${chart.unit}. Tap a point to open its workout.`}
                   formatTooltip={(i) => ({ title: chart.points[i]?.label ?? '', sub: `${trim(chart.points[i]?.value)} ${chart.unit}` })}
                 />
               </View>
             ) : (
               <>
-                <Type role="label">Not enough sessions in this date range</Type>
+                <Type role="label">Not enough workouts in this date range</Type>
                 <Type role="detail" tone="muted" style={{ marginTop: 2 }}>Choose a longer range to see your progress.</Type>
               </>
             )}
             {showChart ? (
-              <Type role="detail" tone="muted" style={{ marginTop: pv.space.sm }}>{`Tap a point to view its session. Values are in ${chart.unit}${lensNote ? `. ${lensNote}` : ''}`}</Type>
+              <Type role="detail" tone="muted" style={{ marginTop: pv.space.sm }}>{`Tap a point to view its workout. Values are in ${chart.unit}${lensNote ? `. ${lensNote}` : ''}`}</Type>
             ) : null}
           </Panel>
         </View>
@@ -402,7 +402,7 @@ export default function HistoryBody({
 
       {previous.length > 0 ? (
         <View style={{ marginTop: pv.space.xl }}>
-          <SectionHeader title="Previous sessions" meta={sessionCount > 0 ? <Type role="detail" tone="muted" testID="volyume-history-times-logged">{`${sessionCount} ${plural(sessionCount, 'session')}`}</Type> : null} />
+          <SectionHeader title="Previous workouts" meta={sessionCount > 0 ? <Type role="detail" tone="muted" testID="volyume-history-times-logged">{`${sessionCount} ${plural(sessionCount, 'workout')}`}</Type> : null} />
           {/* Design pass round 2 (2026-12-19): the sessions are one panel of rows (16 in), parted by its hairline. */}
           <Panel style={{ marginTop: pv.space.sm, paddingVertical: 0 }}>
           {previous.slice(0, visible).map((session, i) => (
@@ -422,7 +422,7 @@ export default function HistoryBody({
           {previous.length > visible ? (
             <View style={{ alignItems: 'flex-start' }}>
               <View style={{ alignSelf: 'stretch' }}><Hairline inPanel /></View>
-              <OpenSessionRow label="Load older sessions" icon="chevron-down" onPress={() => setVisible((v) => v + PAGE)} testID="volyume-history-load-older" />
+              <OpenSessionRow label="Load older workouts" icon="chevron-down" onPress={() => setVisible((v) => v + PAGE)} testID="volyume-history-load-older" />
             </View>
           ) : null}
           </Panel>

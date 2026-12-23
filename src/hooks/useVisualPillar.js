@@ -24,6 +24,7 @@ import { useState, useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import usePhotoSuppression from './usePhotoSuppression';
 import { getProgressScanCoachSummary } from '../lib/progressScanStore';
+import { countProgressPhotos } from '../lib/progressPhotos';
 import { resolveProgressScanCoachNote } from '../lib/progressScanCoachResolver';
 import { buildProgressScanCoachEvidence } from '../lib/progressScanCoachEvidence';
 import { buildScanEvidencePacket } from '../lib/progressScanCheckInEvidence';
@@ -50,7 +51,10 @@ export default function useVisualPillar(userId) {
     try {
       const scan = await getProgressScanCoachSummary(userId, { suppressed: false });
       if (!scan) {
-        setData({ ...EMPTY_DATA, loading: false });
+        // Lead ruling 2026-12-23: a finished scan is not the only way to have photos. Saved photos with no
+        // completed set (one pose so far, say) must not read "No photos yet".
+        const saved = await countProgressPhotos(userId).catch(() => 0);
+        setData({ ...EMPTY_DATA, loading: false, packet: saved > 0 ? { status: 'photos_only' } : null });
         return;
       }
       const note = resolveProgressScanCoachNote({ scan, output: null, suppressed: false });

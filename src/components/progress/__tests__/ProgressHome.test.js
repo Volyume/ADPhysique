@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ProgressHome and GettingStronger (LOC-742 plan section 3, Step 6; spec
  * docs/design/loc742-step6-progress-spec.md).
@@ -349,6 +350,7 @@ describe('Strength, Personal best and the doors', () => {
     const { r } = mount('normal', { loadError: true, allSets: [], strength: computeStrengthLifts([], EX), showWeek: false, completedWorkoutCount: 0 });
     const text = allText(r);
     expect(text).toContain("Could not load your training trends");
+    expect(text).not.toContain('No workouts logged yet');
     expect(text).not.toContain('No sessions logged yet');
     expect(text).not.toContain('Training this week');
   });

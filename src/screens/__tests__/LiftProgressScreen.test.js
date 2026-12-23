@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * LOC-868 (piece 11, F-239 / F-243 / F-230): the Lifts screen was rebuilt to the
  * approved frame. The controls (search, All lifts / Recent bests, ONE trend
@@ -417,7 +418,7 @@ describe('LiftProgressScreen — the row is name, one muted line, value and chan
     const benchRow = capturedListProps.data.find(r => r.name === 'Barbell Bench Press');
     const text = renderedText(capturedListProps.renderItem({ item: benchRow, index: 0 }));
     expect(text).not.toContain('Last time');
-    expect(text).toMatch(/\d+\s*sessions?/);
+    expect(text).toMatch(/\d+\s*workouts?/);
   });
 
   test('the headline value follows the units (lbs)', async () => {

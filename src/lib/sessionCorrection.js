@@ -93,7 +93,7 @@ export function validateSessionDraft(draft, { lookup = null, units = 'kg', now =
     return { ok: false, title: 'Date needed', message: 'Pick the day the workout happened. It cannot be in the future.' };
   }
   if (sets.length === 0) {
-    return { ok: false, title: 'No sets', message: 'A workout needs at least one set. To remove the whole session, delete it from its options.' };
+    return { ok: false, title: 'No sets', message: 'A workout needs at least one set. To remove the whole workout, delete it from its options.' };
   }
   const typedDuration = draft?.durationMinutes;
   if (typedDuration != null && String(typedDuration).trim() !== '' && parseCorrectedMinutes(typedDuration) == null) {

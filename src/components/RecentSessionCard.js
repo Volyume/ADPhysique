@@ -64,7 +64,7 @@ export default function RecentSessionCard({
   // "Session", the order Home's last-session card read. `name` is overwritten
   // at finish with an exercise-derived summary, so it is only the right title
   // for a session with no routine; every session used to read "Session" here.
-  const title = workout.routineName || workout.name || 'Session';
+  const title = workout.routineName || workout.name || 'Workout';
   const at = atMs ?? workout.startedAt ?? workout.createdAt ?? workout.created_at ?? 0;
   // D214 (PR-1): the difficulty is rated 1 to 5, so the row prints the
   // person's own word ("Hard") and the spoken label carries "4 of 5", never
@@ -130,7 +130,7 @@ export default function RecentSessionCard({
           icon="refresh-outline"
           hitSlop={8}
           onPress={onRepeat}
-          accessibilityLabel="Repeat last session"
+          accessibilityLabel="Repeat last workout"
         />
       </View>
     </View>

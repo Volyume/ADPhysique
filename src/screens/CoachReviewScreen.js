@@ -434,7 +434,7 @@ export default function CoachReviewScreen({ route }) {
           <EmptyState
             icon="alert"
             title="Could not load your review"
-            text="Your sessions are safe. This is a loading problem, not lost data."
+            text="Your workouts are safe. This is a loading problem, not lost data."
             actionLabel="Try again"
             onAction={retryLoad}
           />
@@ -468,9 +468,9 @@ export default function CoachReviewScreen({ route }) {
         {!hasData && (
           <EmptyState
             icon="train"
-            title={`No sessions logged ${weekWord}`}
+            title={`No workouts logged ${weekWord}`}
             text={isCurrentWeek
-              ? 'Complete a session from Train and this review will show you the pattern.'
+              ? 'Complete a workout from Train and this review will show you the pattern.'
               : 'Nothing was logged in that week, so there is no pattern to show. The coaching decision below still covers it.'}
             actionLabel={isCurrentWeek ? 'Build a workout' : undefined}
             onAction={isCurrentWeek ? () => navigateInStackOrCrossTab(navigation, 'HomeTab', 'BuildWorkout') : undefined}
@@ -487,9 +487,9 @@ export default function CoachReviewScreen({ route }) {
               <Card padding="md">
               <View style={styles.statsRow}>
                 {sessionCount != null ? (
-                  <View style={styles.stat} accessible accessibilityLabel={`${sessionCount} ${plural(sessionCount, 'session')}`}>
+                  <View style={styles.stat} accessible accessibilityLabel={`${sessionCount} ${plural(sessionCount, 'workout')}`}>
                     <Type role="big">{String(sessionCount)}</Type>
-                    <Type role="detail" tone="muted">{sessionCount === 1 ? 'session' : 'sessions'}</Type>
+                    <Type role="detail" tone="muted">{sessionCount === 1 ? 'workout' : 'workouts'}</Type>
                   </View>
                 ) : null}
                 <View style={styles.stat} accessible accessibilityLabel={`${Math.round(totalSets)} total sets`}>
@@ -526,7 +526,7 @@ export default function CoachReviewScreen({ route }) {
               <SectionHeader title="What went well" />
               {wellRows.length === 0 ? (
                 <Card padding="md" style={styles.list}>
-                  <Type role="body" tone="muted">Keep logging sessions and patterns will show up here.</Type>
+                  <Type role="body" tone="muted">Keep logging workouts and patterns will show up here.</Type>
                 </Card>
               ) : (
                 <>
@@ -558,14 +558,14 @@ export default function CoachReviewScreen({ route }) {
                     if (showDeloadSuggestion) {
                       rows.push({
                         key: 'fatigue',
-                        text: 'Your recent sessions show signs of building fatigue',
-                        subtext: "This looks back over your last four weeks. It's a picture of how you've been recovering, not an instruction. Your plan sets your sessions.",
+                        text: 'Your recent workouts show signs of building fatigue',
+                        subtext: "This looks back over your last four weeks. It's a picture of how you've been recovering, not an instruction. Your plan sets your workouts.",
                       });
                     }
                     if (jointFlag) {
                       rows.push({
                         key: 'joint',
-                        text: `Joint discomfort noted during sessions ${weekWord}`,
+                        text: `Joint discomfort noted during workouts ${weekWord}`,
                         subtext: 'If a movement hurts, swap it for a pain-free one, or add the pain under Injuries and limitations so your plan works around it.',
                       });
                     }

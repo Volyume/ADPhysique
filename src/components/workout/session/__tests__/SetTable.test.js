@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * SetTable, the active exercise's compact table as the approved logger draws it
  * (LOC-863, piece 6 of LOC-855). The suite pins, against the REAL SetTable and
@@ -397,7 +398,7 @@ describe('SetTable rows and callbacks', () => {
     const tree = render({ rows: [row('r2', 2, 'next', { onCheck: rowCheck, onPressWell: rowWell, onPressLast })] });
     press(one(pressOf(tree, 'Log set 2')));
     press(one(pressOf(tree, 'Set 2 weight')));
-    press(one(pressOf(tree, "Open last session")));
+    press(one(pressOf(tree, "Open last workout")));
     expect(rowCheck).toHaveBeenCalledTimes(1);
     expect(rowCheck).toHaveBeenCalledWith();
     expect(rowWell).toHaveBeenCalledWith('weight');

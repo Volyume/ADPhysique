@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Source-level guard for D228 item 9 (the logger's two small improvements):
  *
@@ -31,7 +32,7 @@ const body = (startMarker, endMarker) => {
 describe('"Use last session" overflow row', () => {
   test('the row exists with its exact label and sub', () => {
     // RE-PINNED (LOC-1120, D2): the row is a kit OptionRow; its label is its spoken name.
-    expect(SHEETS).toContain('label="Use last session"');
+    expect(SHEETS).toContain('label="Use last workout"');
     expect(SHEETS).toContain('Fill the pending sets from last time');
   });
 

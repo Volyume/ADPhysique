@@ -241,10 +241,10 @@ export function resolveFocus(history, focus) {
     const hit = working[Math.min(focus.workingIndex, working.length - 1)];
     setIndex = hit.i;
     const n = Math.min(focus.workingIndex, working.length - 1) + 1;
-    caption = focus.carried ? `Set ${n} of that session, the last you did` : `Matches set ${n} in your workout`;
+    caption = focus.carried ? `Set ${n} of that workout, the last you did` : `Matches set ${n} in your workout`;
   } else if (Number.isInteger(focus.warmupIndex) && focus.warmupIndex >= 0) {
     // History lists working sets only; a warm-up cell still opens the session it was done in, and says so.
-    caption = `Warm-up ${focus.warmupIndex + 1} of this session`;
+    caption = `Warm-up ${focus.warmupIndex + 1} of this workout`;
   }
   return { session, sessionIndex, setIndex, caption };
 }

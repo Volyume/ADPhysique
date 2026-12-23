@@ -141,7 +141,7 @@ export default function GuideBody({
           signal={readinessTweak.whyLoad || null}
           action={onDismissReadiness ? {
             label: readinessRestoreLabel,
-            accessibilityLabel: `${readinessRestoreLabel}. Applies to the whole session.`,
+            accessibilityLabel: `${readinessRestoreLabel}. Applies to the whole workout.`,
             onPress: onDismissReadiness,
           } : null}
         />

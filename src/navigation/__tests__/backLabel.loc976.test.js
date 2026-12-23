@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * LOC-976 D10: a pushed screen's back control says where it goes ("< Train"), not a bare chevron.
  *
@@ -47,7 +48,7 @@ require('../../__tests__/helpers/autoUnmount').installAutoUnmount();
 describe('backLabelFor: the previous route of the same stack', () => {
   test('History reached from Train reads "Train"; the summary reached from History reads "All sessions"', () => {
     expect(backLabelFor(STACK, 'h')).toBe('Train');
-    expect(backLabelFor(STACK, 's')).toBe('All sessions');
+    expect(backLabelFor(STACK, 's')).toBe('All workouts');
   });
 
   test('the first route of a stack, an unknown key or no state has nothing to name: "Back"', () => {
@@ -180,7 +181,7 @@ describe('the shared stack header draws the label', () => {
   test('ScreenHeader variant="stack" (History): "Train" beside the chevron, and a screen reader hears where it goes', () => {
     mockNav = { getState: () => STACK, goBack: jest.fn() };
     mockRoute = { key: 'h', name: 'WorkoutHistory' };
-    const t = mount(<ScreenHeader variant="stack" title="All sessions" onBack={() => {}} />);
+    const t = mount(<ScreenHeader variant="stack" title="All workouts" onBack={() => {}} />);
     expect(texts(t)).toContain('Train');
     expect(t.root.findAll((n) => n.props?.accessibilityLabel === 'Back to Train').length).toBeGreaterThan(0);
   });
@@ -188,12 +189,12 @@ describe('the shared stack header draws the label', () => {
   test('BackHeader (the ~60 other pushed screens) gets the same label from the same producer', () => {
     mockNav = { getState: () => STACK, goBack: jest.fn() };
     mockRoute = { key: 's', name: 'WorkoutSummary' };
-    const t = mount(<BackHeader title="Session" />);
-    expect(texts(t)).toContain('All sessions');
+    const t = mount(<BackHeader title="Workout" />);
+    expect(texts(t)).toContain('All workouts');
   });
 
   test('outside a navigator the label is "Back" and the spoken name is "Go back"', () => {
-    const t = mount(<ScreenHeader variant="stack" title="All sessions" onBack={() => {}} />);
+    const t = mount(<ScreenHeader variant="stack" title="All workouts" onBack={() => {}} />);
     expect(texts(t)).toContain('Back');
     expect(t.root.findAll((n) => n.props?.accessibilityLabel === 'Go back').length).toBeGreaterThan(0);
   });
@@ -201,14 +202,14 @@ describe('the shared stack header draws the label', () => {
   test('a caller may name the destination itself (backLabel)', () => {
     mockNav = { getState: () => STACK };
     mockRoute = { key: 'h' };
-    const t = mount(<ScreenHeader variant="stack" title="All sessions" onBack={() => {}} backLabel="Progress" />);
+    const t = mount(<ScreenHeader variant="stack" title="All workouts" onBack={() => {}} backLabel="Progress" />);
     expect(texts(t)).toContain('Progress');
   });
 
   test('the chevron is the approved BackBar\'s: 20, muted, stroke 1.7, left-pointing', () => {
     mockNav = { getState: () => STACK };
     mockRoute = { key: 'h' };
-    const t = mount(<ScreenHeader variant="stack" title="All sessions" onBack={() => {}} />);
+    const t = mount(<ScreenHeader variant="stack" title="All workouts" onBack={() => {}} />);
     const theme = require('../../styles/theme').resolveTheme({ redesign: true, theme: 'light' });
     const svg = t.root.findAll((n) => n.props?.width === 20 && n.props?.height === 20 && n.props?.strokeWidth === 1.7)[0];
     expect(svg).toBeTruthy();
@@ -221,7 +222,7 @@ describe('the shared stack header draws the label', () => {
   test('the label is the muted link role, capped with the reading text, and never cut by a fixed width', () => {
     mockNav = { getState: () => STACK };
     mockRoute = { key: 'h' };
-    const t = mount(<ScreenHeader variant="stack" title="All sessions" onBack={() => {}} />);
+    const t = mount(<ScreenHeader variant="stack" title="All workouts" onBack={() => {}} />);
     const label = t.root.findAllByType(Text).find((n) => n.props.children === 'Train');
     expect(label.props.maxFontSizeMultiplier).toBe(require('../../styles/theme').fontScaleCaps.reading);
     const press = t.root.findAll((n) => n.props?.accessibilityLabel === 'Back to Train' && typeof n.props.onPress === 'function' && n.props.style)[0];

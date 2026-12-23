@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * planWeek.carriedWeek.loc1118.test.js - LOC-1118 owner requirement 2: the "Your plan week" card's headline,
  * sentence and seven day cells must never contradict each other.
@@ -83,15 +84,15 @@ describe('the plan-week card explains this week\'s workouts that finished an ear
     expect(position.calendarWeekIndex).toBe(4);
     expect(vm.headlineNumber).toBe('3 of 4');
     expect(vm.trainedDays).toEqual(['mon', 'tue', 'thu', 'sat']);
-    expect(vm.subline).toContain("Monday's session counted towards week 3");
-    expect(vm.accessibilityLabel).toContain("Monday's session counted towards week 3");
+    expect(vm.subline).toContain("Monday's workout counted towards week 3");
+    expect(vm.accessibilityLabel).toContain("Monday's workout counted towards week 3");
   });
 
   test('week 4 done on Tuesday only: "1 of 4" beside Mon and Tue says Monday finished week 3', async () => {
     const { vm } = await card([...earlier(), w('wk_4', 'r_ua', day(8, 29))], [day(8, 28), day(8, 29)]);
     expect(vm.headlineNumber).toBe('1 of 4');
     expect(vm.trainedDays).toEqual(['mon', 'tue']);
-    expect(vm.subline).toContain("Monday's session counted towards week 3");
+    expect(vm.subline).toContain("Monday's workout counted towards week 3");
   });
 
   test('a blank workout on Wednesday: "2 of 4" beside Tue, Wed, Thu says Wednesday was not one of the plan\'s sessions', async () => {
@@ -113,8 +114,8 @@ describe('the plan-week card explains this week\'s workouts that finished an ear
       [day(8, 28), day(8, 29), day(9, 1)],
     );
     expect(vm.headlineNumber).toBe('1 of 4');
-    expect(vm.subline).toContain("Monday's session counted towards week 2");
-    expect(vm.subline).toContain("Thursday's session was an extra session");
+    expect(vm.subline).toContain("Monday's workout counted towards week 2");
+    expect(vm.subline).toContain("Thursday's workout was an extra workout");
     expect(vm.subline).not.toMatch(/finished week/);
   });
 
@@ -129,7 +130,7 @@ describe('the plan-week card explains this week\'s workouts that finished an ear
     expect(position.activeWeekIndex).toBe(3);
     expect(vm.headlineNumber).toBe('3 of 4');
     expect(vm.trainedDays).toEqual([]);
-    expect(vm.subline).toContain('3 sessions were done before this week');
+    expect(vm.subline).toContain('3 workouts were done before this week');
   });
 
   test('nothing to account for: no extra words', async () => {

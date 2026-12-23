@@ -576,8 +576,8 @@ export default function LiftProgressScreen({ navigation, route }) {
                   text={q
                     ? 'No lift name matches your search. Try a different search.'
                     : filter === 'best'
-                      ? "When a session beats your best estimated max, that lift appears here. Keep training and they'll come."
-                      : "Log a few sessions and each lift's trend builds up here."}
+                      ? "When a workout beats your best estimated max, that lift appears here. Keep training and they'll come."
+                      : "Log a few workouts and each lift's trend builds up here."}
                   compact
                 />
               </View>
@@ -647,7 +647,7 @@ function LiftRow({
     : null;
   const valueStyle = StyleSheet.flatten(designRole('value', t.colors.textPrimary).style);
   const meta = joinSep(
-    `${item.sessions} ${plural(item.sessions, 'session')}`,
+    `${item.sessions} ${plural(item.sessions, 'workout')}`,
     safeDate(item.lastTrainedAt) ? `last ${safeFormatDate(item.lastTrainedAt, 'd MMM')}` : null,
   );
   const nameLines = stackAtFontScale(fontScale) ? 4 : 2;
@@ -667,7 +667,7 @@ function LiftRow({
           lastSet ? `last time ${lastSet.text}` : null,
           `${kg(item.bestE1rm, { units })} estimated max`,
           (item.deltaPct != null && item.sessions > 1)
-            ? `${item.deltaPct > 0 ? 'up' : item.deltaPct < 0 ? 'down' : 'no change'} ${Math.abs(item.deltaPct)} percent since your first logged session`
+            ? `${item.deltaPct > 0 ? 'up' : item.deltaPct < 0 ? 'down' : 'no change'} ${Math.abs(item.deltaPct)} percent since your first logged workout`
             : null,
         ].filter(Boolean).join(', ')}
         accessibilityHint="Long press for options"

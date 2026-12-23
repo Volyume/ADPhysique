@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ShareCardScreen with a VIDEO (D229 addendum 17, the founder's reversal of
  * 2026-10-16: "I wanted the video as an option within the share screen we
@@ -421,7 +422,7 @@ describe('choosing a video', () => {
     const prTile = hostsByLabel(tree, 'New PR')[0];
     expect(prTile).toBeDefined();
     expect(prTile.props.accessibilityState).toEqual({ selected: true });
-    expect(hostsByLabel(tree, 'Session')[0].props.accessibilityState).toEqual({ selected: false });
+    expect(hostsByLabel(tree, 'Workout')[0].props.accessibilityState).toEqual({ selected: false });
     // And the preview itself was drawn as the PR card.
     expect(mockDraw.mock.calls.some((c) => c[1].params && c[1].params.cardType === 'pr' && c[1].bgPhoto)).toBe(true);
   });

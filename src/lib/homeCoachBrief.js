@@ -50,7 +50,7 @@ export function buildCoachBrief({ lastWorkoutDaysAgo, blockProgress: _blockProgr
   if (lastWorkoutDaysAgo != null && lastWorkoutDaysAgo >= 5) {
     return applyConstraintLine({
       headline: 'Good to see you back',
-      body: "It's been a while since your last session.",
+      body: "It's been a while since your last workout.",
       type: 'go',
     });
   }

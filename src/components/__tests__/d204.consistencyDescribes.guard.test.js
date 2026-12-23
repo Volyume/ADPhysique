@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * D204 on the Consistency screen, second pass (register D204 addendum,
  * 2026-09-26). Founder rule, verbatim: "We don't want to be telling people
@@ -49,9 +50,9 @@ describe('the fatigue trend card describes what was reported', () => {
     // Five matching pairs and ten different ones, whichever session came first.
     expect(new Set(lines).size).toBe(15);
     for (const line of lines) {
-      expect(line).toMatch(/^You rated your last two sessions [a-z]+( and [a-z]+)?\.$/);
+      expect(line).toMatch(/^You rated your last two workouts [a-z]+( and [a-z]+)?\.$/);
       expect(line).not.toMatch(INSTRUCTS);
-      const words = line.replace('You rated your last two sessions ', '').replace(/\.$/, '').split(' and ');
+      const words = line.replace('You rated your last two workouts ', '').replace(/\.$/, '').split(' and ');
       for (const w of words) expect(FATIGUE_WORDS).toContain(w);
     }
   });
@@ -80,7 +81,7 @@ describe('the four-week fatigue banner describes, in a neutral card', () => {
 
   test('it names what was found and says the plan sets the sessions', () => {
     expect(banner).toContain('Signs of building fatigue');
-    expect(banner).toContain("It's a picture of how you've been recovering, not an instruction. Your plan sets your sessions.");
+    expect(banner).toContain("It's a picture of how you've been recovering, not an instruction. Your plan sets your workouts.");
   });
 
   test('no recommendation, no deload instructions, no warning tone', () => {
@@ -121,7 +122,7 @@ describe("Today's coach brief describes, never tells you what to lift (D204 adde
   };
 
   test('each rule says what it sees', () => {
-    expect(cases.gap.body).toBe("It's been a while since your last session.");
+    expect(cases.gap.body).toBe("It's been a while since your last workout.");
     expect(cases.recent.body).toBe('Ready when you are.');
   });
 
@@ -155,7 +156,8 @@ describe('the load comparison describes how the week sits and never tells you wh
 
   test('the load card\'s (i) says the plan sets each session and that this is not an instruction', () => {
     const SRC = read('components/ProgressSections.js');
-    expect(SRC).toContain('Your plan sets each session; this is a picture of how the load is moving across the block, not an instruction.');
+    expect(SRC).toContain('Your plan sets each workout; this is a picture of how the load is moving across the block, not an instruction.');
+    expect(SRC).not.toMatch(/easier workout|Consider|Monitor how you feel|Room for more work|fatigue risk/i);
     expect(SRC).not.toMatch(/easier session|Consider|Monitor how you feel|Room for more work|fatigue risk/i);
   });
 });

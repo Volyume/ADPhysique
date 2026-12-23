@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ConsistencyScreen load states.
  *
@@ -135,7 +136,7 @@ describe('ConsistencyScreen load states', () => {
     const tree = render();
     const text = flattenText(tree.toJSON());
     expect(text).toContain('No consistency data yet');
-    expect(text).toContain('Once you finish a session, this page shows how often you train, where you are in your block and the sets you do each week.');
+    expect(text).toContain('Once you finish a workout, this page shows how often you train, where you are in your block and the sets you do each week.');
     expect(text).not.toContain('Start a workout');
     expect(text).not.toContain("Could not load consistency");
     // CS-4: the old sentence promised what moved to Recovery (D208).

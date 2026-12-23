@@ -537,7 +537,7 @@ export default function PlanDetailScreen({ navigation, route }) {
     // until the Undo window closes.
     if (!isActive) {
       scheduleSessionDelete(planId, archiveNow, 8000);
-      toast.show('Plan archived. Session history stays intact.', {
+      toast.show('Plan archived. Workout history stays intact.', {
         variant: 'undo',
         duration: 8000,
         action: { label: 'Undo', onPress: () => cancelSessionDelete(planId) },
@@ -547,7 +547,7 @@ export default function PlanDetailScreen({ navigation, route }) {
     }
     appAlert(
       'Archive plan?',
-      'Train will then have no plan and your current block ends. Session history remains intact.',
+      'Train will then have no plan and your current block ends. Workout history remains intact.',
       [
         { text: 'Cancel', style: 'cancel' },
         {

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ReadinessCards.rateLastSession.test.js
  *
@@ -125,13 +126,13 @@ import { logError } from '../../lib/errorLog';
 
 const NOW = Date.now();
 // D214: "joint comfort" -> "joint discomfort", the scale's own name (0 = none).
-const WAITING_CAPTION = 'These read the soreness you report before a session and the fatigue and joint discomfort you rate after it. They appear after two rated sessions in the last two weeks.';
-const AVERAGES_CAPTION = 'Averages of your rated sessions in the last two weeks, the most recent counting most.';
-const ROW_LABELS = ['Soreness before sessions', 'Fatigue after sessions', 'Joint discomfort after sessions'];
+const WAITING_CAPTION = 'These read the soreness you report before a workout and the fatigue and joint discomfort you rate after it. They appear after two rated workouts in the last two weeks.';
+const AVERAGES_CAPTION = 'Averages of your rated workouts in the last two weeks, the most recent counting most.';
+const ROW_LABELS = ['Soreness before workouts', 'Fatigue after workouts', 'Joint discomfort after workouts'];
 
 // 2026-12-19 re-pin (design round 2, W-014/V-078): a rating row is its name over its reading (two Text nodes, no middle
 // dot on screen). The tests still say each row as one sentence, so the pair is joined here with the old separator.
-const RATING_NAMES = ['Soreness before sessions', 'Fatigue after sessions', 'Joint discomfort after sessions'];
+const RATING_NAMES = ['Soreness before workouts', 'Fatigue after workouts', 'Joint discomfort after workouts'];
 function texts(tree) {
   const raw = tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join('').replace(/\u2011/g, '-') /* 2026-12-20: holdCheckIn draws U+2011 */);
   const out = [];
@@ -184,6 +185,7 @@ describe('ReadinessCards waiting-state caption and per-row notes (F3, P3(a))', (
     expect(all).toContain(WAITING_CAPTION);
     for (const label of ROW_LABELS) expect(all).toContain(`${label} · not rated yet`);
     expect(all).not.toContain(AVERAGES_CAPTION);
+    expect(all).not.toContain('After a couple of workouts');
     expect(all).not.toContain('After a couple of sessions');
   });
 
@@ -192,7 +194,7 @@ describe('ReadinessCards waiting-state caption and per-row notes (F3, P3(a))', (
     const tree = await render();
     const all = texts(tree);
     expect(all).toContain(WAITING_CAPTION);
-    for (const label of ROW_LABELS) expect(all).toContain(`${label} · one rated session so far`);
+    for (const label of ROW_LABELS) expect(all).toContain(`${label} · one rated workout so far`);
     expect(all.some((t) => /not rated yet/.test(t))).toBe(false);
   });
 
@@ -201,11 +203,11 @@ describe('ReadinessCards waiting-state caption and per-row notes (F3, P3(a))', (
     const tree = await render();
     const all = texts(tree);
     expect(all).not.toContain(WAITING_CAPTION);
-    expect(all.some((t) => /not rated yet|one rated session so far/.test(t))).toBe(false);
+    expect(all.some((t) => /not rated yet|one rated workout so far/.test(t))).toBe(false);
     // The fixtures answer soreness 2 (mild), fatigue 2 (mild), joint 1 (slight).
-    expect(all).toContain('Soreness before sessions · mild (2.0 of 3)');
-    expect(all).toContain('Fatigue after sessions · mild (2.0 of 5)');
-    expect(all).toContain('Joint discomfort after sessions · slight (1.0 of 3)');
+    expect(all).toContain('Soreness before workouts · mild (2.0 of 3)');
+    expect(all).toContain('Fatigue after workouts · mild (2.0 of 5)');
+    expect(all).toContain('Joint discomfort after workouts · slight (1.0 of 3)');
     expect(all).toContain(AVERAGES_CAPTION);
   });
 
@@ -228,9 +230,9 @@ describe('ReadinessCards waiting-state caption and per-row notes (F3, P3(a))', (
       soreness24hBefore: 1, fatigueLevel: 1, jointDiscomfort: 0,
     })));
     const all = texts(await render());
-    expect(all).toContain('Soreness before sessions · not sore (1.0 of 3)');
-    expect(all).toContain('Fatigue after sessions · fresh (1.0 of 5)');
-    expect(all).toContain('Joint discomfort after sessions · none (0.0 of 3)');
+    expect(all).toContain('Soreness before workouts · not sore (1.0 of 3)');
+    expect(all).toContain('Fatigue after workouts · fresh (1.0 of 5)');
+    expect(all).toContain('Joint discomfort after workouts · none (0.0 of 3)');
   });
 
   test('D214 RC-3: fatigue 3 is "moderate", the word the button said, and the top answers read sore, exhausted and significant', async () => {
@@ -239,9 +241,9 @@ describe('ReadinessCards waiting-state caption and per-row notes (F3, P3(a))', (
       soreness24hBefore: 3, fatigueLevel: 3, jointDiscomfort: 3,
     })));
     const all = texts(await render());
-    expect(all).toContain('Soreness before sessions · sore (3.0 of 3)');
-    expect(all).toContain('Fatigue after sessions · moderate (3.0 of 5)');
-    expect(all).toContain('Joint discomfort after sessions · significant (3.0 of 3)');
+    expect(all).toContain('Soreness before workouts · sore (3.0 of 3)');
+    expect(all).toContain('Fatigue after workouts · moderate (3.0 of 5)');
+    expect(all).toContain('Joint discomfort after workouts · significant (3.0 of 3)');
   });
 
   test('no coloured dots: the ratings carry words, not a status colour', () => {
@@ -277,20 +279,20 @@ describe('the rating words and numbers (D214 7.2 item 4)', () => {
   });
 
   test('ratingText: the spec\'s own three examples, and no verdict from a single answer', () => {
-    expect(ratingText({ label: 'Soreness before sessions', value: 1.4, samples: 5, word: sorenessWord, max: 3 }))
-      .toBe('Soreness before sessions · not sore (1.4 of 3)');
-    expect(ratingText({ label: 'Fatigue after sessions', value: 3.0, samples: 5, word: fatigueWord, max: 5 }))
-      .toBe('Fatigue after sessions · moderate (3.0 of 5)');
-    expect(ratingText({ label: 'Joint discomfort after sessions', value: 0.2, samples: 5, word: jointWord, max: 3 }))
-      .toBe('Joint discomfort after sessions · none (0.2 of 3)');
-    expect(ratingText({ label: 'Fatigue after sessions', value: 4, samples: 1, word: fatigueWord, max: 5 }))
-      .toBe('Fatigue after sessions · one rated session so far');
-    expect(ratingText({ label: 'Fatigue after sessions', value: null, samples: 0, word: fatigueWord, max: 5 }))
-      .toBe('Fatigue after sessions · not rated yet');
+    expect(ratingText({ label: 'Soreness before workouts', value: 1.4, samples: 5, word: sorenessWord, max: 3 }))
+      .toBe('Soreness before workouts · not sore (1.4 of 3)');
+    expect(ratingText({ label: 'Fatigue after workouts', value: 3.0, samples: 5, word: fatigueWord, max: 5 }))
+      .toBe('Fatigue after workouts · moderate (3.0 of 5)');
+    expect(ratingText({ label: 'Joint discomfort after workouts', value: 0.2, samples: 5, word: jointWord, max: 3 }))
+      .toBe('Joint discomfort after workouts · none (0.2 of 3)');
+    expect(ratingText({ label: 'Fatigue after workouts', value: 4, samples: 1, word: fatigueWord, max: 5 }))
+      .toBe('Fatigue after workouts · one rated workout so far');
+    expect(ratingText({ label: 'Fatigue after workouts', value: null, samples: 0, word: fatigueWord, max: 5 }))
+      .toBe('Fatigue after workouts · not rated yet');
   });
 
   test('the (i) states the true scales and that soreness is asked BEFORE a session (RC-1, RC-6)', () => {
-    expect(RATINGS_NOTE).toContain('Soreness is asked before a session');
+    expect(RATINGS_NOTE).toContain('Soreness is asked before a workout');
     expect(RATINGS_NOTE).toContain('1 to 3 (fresh, mild, sore)');
     expect(RATINGS_NOTE).toContain('1 to 5 (fresh, mild, moderate, high, exhausted)');
     expect(RATINGS_NOTE).toContain('0 to 3 (none, slight, moderate, significant)');
@@ -325,20 +327,20 @@ describe('ReadinessCards "Rate your last session" button (F3, P3(a))', () => {
   test('absent when there is no completed session', async () => {
     database.getRecentCompletedWorkouts.mockResolvedValue([]);
     const tree = await render();
-    expect(() => tree.root.findByProps({ accessibilityLabel: 'Rate your last session' })).toThrow();
+    expect(() => tree.root.findByProps({ accessibilityLabel: 'Rate your last workout' })).toThrow();
   });
 
   test('absent when the latest session already carries both post-session ratings', async () => {
     database.getRecentCompletedWorkouts.mockResolvedValue([{ ...LAST_WORKOUT_BASE, fatigueLevel: 2, jointDiscomfort: 1 }]);
     const tree = await render();
-    expect(() => tree.root.findByProps({ accessibilityLabel: 'Rate your last session' })).toThrow();
+    expect(() => tree.root.findByProps({ accessibilityLabel: 'Rate your last workout' })).toThrow();
   });
 
   test('renders when fatigueLevel is missing, and pressing it calls onRateLastSession with readOnly/allowRating/workoutId/routineName', async () => {
     database.getRecentCompletedWorkouts.mockResolvedValue([{ ...LAST_WORKOUT_BASE, fatigueLevel: null, jointDiscomfort: 1 }]);
     const onRateLastSession = jest.fn();
     const tree = await render({ onRateLastSession });
-    const button = tree.root.findByProps({ accessibilityLabel: 'Rate your last session' });
+    const button = tree.root.findByProps({ accessibilityLabel: 'Rate your last workout' });
     act(() => { button.props.onPress(); });
     expect(onRateLastSession).toHaveBeenCalledTimes(1);
     const params = onRateLastSession.mock.calls[0][0];
@@ -352,7 +354,7 @@ describe('ReadinessCards "Rate your last session" button (F3, P3(a))', () => {
   test('renders when jointDiscomfort is missing', async () => {
     database.getRecentCompletedWorkouts.mockResolvedValue([{ ...LAST_WORKOUT_BASE, fatigueLevel: 2, jointDiscomfort: null }]);
     const tree = await render();
-    expect(tree.root.findByProps({ accessibilityLabel: 'Rate your last session' })).toBeTruthy();
+    expect(tree.root.findByProps({ accessibilityLabel: 'Rate your last workout' })).toBeTruthy();
   });
 });
 
@@ -428,7 +430,7 @@ describe('a failed ratings read is said and logged, never swallowed (D214 RC-33)
     const tree = await render();
     const all = texts(tree);
     expect(all).toContain("Couldn't load your ratings just now.");
-    expect(all.some((t) => /to go: First session/.test(t))).toBe(false);
+    expect(all.some((t) => /to go: First workout/.test(t))).toBe(false);
     expect(logError).toHaveBeenCalledWith('ReadinessCards.loadRatings', expect.any(Error), { userId: 'u1' });
   });
 });

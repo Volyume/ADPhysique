@@ -172,10 +172,10 @@ function resolveReEntry(facts) {
   if (!f?.eligible) return null;
   return {
     key: 're_entry',
-    text: 'Welcome back. A quick question before your next session.',
+    text: 'Welcome back. A quick question before your next workout.',
     onPress: f.onPress,
     onDismiss: null,
-    accessibilityLabel: 'Welcome back. A quick question before your next session.',
+    accessibilityLabel: 'Welcome back. A quick question before your next workout.',
   };
 }
 

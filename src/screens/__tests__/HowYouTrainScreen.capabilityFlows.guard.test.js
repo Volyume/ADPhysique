@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * CC33 W4 D112 R4/R6 - source-level regression guards for HowYouTrainScreen's
  * capability-flow wave (repo convention: fs.readFileSync + regex/string
@@ -40,6 +41,7 @@ describe('T2-05 - the Apply preview stays wired to the real computation', () => 
     expect(fn).toContain("parts.push(`${summary.substituted} exercise${summary.substituted === 1 ? '' : 's'} swapped for something that works now`)");
     expect(fn).toContain("parts.push(`${summary.omitted} left out with nothing forced in their place`)");
     // Never a fixed "swapped" promise regardless of what was found.
+    expect(fn).not.toMatch(/your workouts would show \$\{summary\.affected\}/);
     expect(fn).not.toMatch(/your sessions would show \$\{summary\.affected\}/);
   });
 });
@@ -87,7 +89,7 @@ describe('T2-23 - per-line Apply/Decline and the standing revisit surface', () =
     expect(fn).not.toContain("role: 'baseline'");
     // Honest failure: a lost mint means the keep may not hold, and the
     // toast says so instead of claiming success.
-    expect(fn).toContain('could not be recorded. It may still be swapped in sessions.');
+    expect(fn).toContain('could not be recorded. It may still be swapped in workouts.');
   });
 
   test('dismissal (no choice) still records nothing - only named paths write a choice', () => {
@@ -204,9 +206,9 @@ describe('T2-23 - per-line Apply/Decline and the standing revisit surface', () =
     // "Decline anyway" / a "Keep it out" cancel readable as "keep the
     // rule out"; reached from the per-line review's Keep, likewise.
     expect(screen).toContain("const confirmClinicianDecline = (subject, onDeclineAnyway, frame = 'decline') => {");
-    expect(screen).toContain("consequence: 'Declining means your sessions keep showing it.',");
-    expect(screen).toContain("consequence: 'Stopping means your sessions show it again.',");
-    expect(screen).toContain("consequence: 'Keeping it in means your sessions keep showing it.',");
+    expect(screen).toContain("consequence: 'Declining means your workouts keep showing it.',");
+    expect(screen).toContain("consequence: 'Stopping means your workouts show it again.',");
+    expect(screen).toContain("consequence: 'Keeping it in means your workouts keep showing it.',");
     expect(screen).toContain("cancel: 'Keep working around it',");
     expect(screen).toContain("confirm: 'Stop anyway',");
     expect(screen).toContain("cancel: 'Go back',");
@@ -227,8 +229,8 @@ describe('T2-23 - per-line Apply/Decline and the standing revisit surface', () =
     // ordinary group body whenever a fail-safed routine exists, with
     // the dedicated dialogue kept for a group that has ONLY that.
     expect(screen).toContain('const failSafeSentence = (n) => (n === 1');
-    expect(screen).toContain("'One of your sessions has nothing left that fits, so it runs as it is, with a quiet note on each affected exercise.'");
-    expect(screen).toContain("'Your sessions stay as they are',");
+    expect(screen).toContain("'One of your workouts has nothing left that fits, so it runs as it is, with a quiet note on each affected exercise.'");
+    expect(screen).toContain("'Your workouts stay as they are',");
     expect(screen).toContain('if (summary.checked && (summary.failSafeRoutines ?? 0) > 0) {');
     expect(screen).toContain('return { surfaced: true, checked: true };');
     // The MIXED proposal appends the sentence to the ordinary body.
@@ -435,7 +437,7 @@ describe('T1-04/T1-26 - the clinician decline confirm', () => {
     expect(fn).toContain("{ text: words.cancel, style: 'cancel' }");
     expect(fn).toContain("{ text: words.confirm, style: 'destructive', onPress: onDeclineAnyway }");
     // The decline frame keeps its original words verbatim.
-    expect(screen).toContain("consequence: 'Declining means your sessions keep showing it.',");
+    expect(screen).toContain("consequence: 'Declining means your workouts keep showing it.',");
     expect(screen).toContain("cancel: 'Keep it out',");
     expect(screen).toContain("confirm: 'Decline anyway',");
   });
@@ -472,7 +474,7 @@ describe('T2-27 - the session-length row stops over-claiming', () => {
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
     // LOC-1117 Q10 (owner ruling): the Related doors are plain rows with no explanatory line, so the over-claim cannot
     // return; the row still opens Workout, where the session length lives.
-    expect(screen).toContain('label="Energy and session length"');
+    expect(screen).toContain('label="Energy and workout length"');
     expect(screen).toContain("navigation.navigate('SettingsWorkout')");
     expect(screen).not.toContain('that actually fits under Workout');
   });

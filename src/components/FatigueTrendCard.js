@@ -68,7 +68,7 @@ export default function FatigueTrendCard({ sessions, bare = false }) {
           barWidth={22}
           barGap={8}
           accessibilityLabel={`Fatigue trend, oldest to newest: ${data
-            .map(d => `${d.label || 'session'} level ${d.value} of ${FATIGUE_SCALE_MAX}`)
+            .map(d => `${d.label || 'workout'} level ${d.value} of ${FATIGUE_SCALE_MAX}`)
             .join(', ')}`}
         />
       </View>
@@ -76,7 +76,7 @@ export default function FatigueTrendCard({ sessions, bare = false }) {
           (D214, CS-10: the dismiss had no handler, so it was a dead
           control). O23: the scale must stay visible, not exist only in the
           screen-reader label. */}
-      <Text style={live.scaleCaption}>Self-rated fatigue after each session, 1 (fresh) to 5 (exhausted).</Text>
+      <Text style={live.scaleCaption}>Self-rated fatigue after each workout, 1 (fresh) to 5 (exhausted).</Text>
       <Text style={live.coachLine}>{lastTwoSessionsLine(sessions)}</Text>
     </>
   );

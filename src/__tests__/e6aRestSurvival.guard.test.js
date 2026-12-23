@@ -119,6 +119,13 @@ describe('E6A: the JS orchestration posture', () => {
     expect(src).toMatch(/AppState\.currentState !== 'active'/);
   });
 
+  // Lead ruling 2026-12-23: never asked between sets.
+  test('the exact-alarm ask happens before the first set, not when a rest starts', () => {
+    const src = read('src/components/RestTimer.js');
+    expect(src).toContain('if (st.restTimerActive || (st.workoutExercises || []).some((e) => slotAllSets(e).length > 0)) return;');
+    expect(src).toMatch(/never interrupt a workout over a prompt failure \*\/ \}\s*\}\)\(\);\s*\}, \[prefsLoaded\]\);/);
+  });
+
   test('the one-time exact-alarm ask respects the rest-alert off switch', () => {
     const src = read('src/components/RestTimer.js');
     expect(src).toMatch(/if \(!useAppStore\.getState\(\)\.restEndAlertEnabled\) return;/);

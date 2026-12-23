@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * FatigueTrendCard.test.js -- the fatigue-trend bars, moved from Consistency
  * to the Recovery screen under the ratings (D214 Q3 = A, lane 2, plan
@@ -62,40 +63,42 @@ describe('FatigueTrendCard', () => {
     act(() => { tree = create(<FatigueTrendCard sessions={sessions([2, 4, 5])} />); });
     const all = texts(tree);
     expect(all).toContain('Fatigue trend');
-    expect(all).toContain('Self-rated fatigue after each session, 1 (fresh) to 5 (exhausted).');
+    expect(all).toContain('Self-rated fatigue after each workout, 1 (fresh) to 5 (exhausted).');
     // sessions([2, 4, 5]) is newest-first: the last two are mild (2) and high (4).
-    expect(all).toContain('You rated your last two sessions mild and high.');
+    expect(all).toContain('You rated your last two workouts mild and high.');
     expect(all.join(' ')).not.toMatch(/tiring|moderately/);
   });
 
   test('both ratings in the scale\'s own words, lowest first, in whichever order the sessions came', () => {
     const line = (levels) => coachingLine(sessions(levels));
-    expect(line([1, 2])).toBe('You rated your last two sessions fresh and mild.');
-    expect(line([2, 1])).toBe('You rated your last two sessions fresh and mild.');
-    expect(line([4, 5])).toBe('You rated your last two sessions high and exhausted.');
-    expect(line([5, 3])).toBe('You rated your last two sessions moderate and exhausted.');
+    expect(line([1, 2])).toBe('You rated your last two workouts fresh and mild.');
+    expect(line([2, 1])).toBe('You rated your last two workouts fresh and mild.');
+    expect(line([4, 5])).toBe('You rated your last two workouts high and exhausted.');
+    expect(line([5, 3])).toBe('You rated your last two workouts moderate and exhausted.');
     // One word when the two ratings are the same.
-    expect(line([1, 1])).toBe('You rated your last two sessions fresh.');
-    expect(line([3, 3])).toBe('You rated your last two sessions moderate.');
-    expect(line([5, 5])).toBe('You rated your last two sessions exhausted.');
+    expect(line([1, 1])).toBe('You rated your last two workouts fresh.');
+    expect(line([3, 3])).toBe('You rated your last two workouts moderate.');
+    expect(line([5, 5])).toBe('You rated your last two workouts exhausted.');
   });
 
   test('no average: Fresh plus Mild is never "fresh", and High plus Exhausted is never "very tiring"', () => {
+    expect(coachingLine(sessions([1, 2]))).not.toBe('You rated your last two workouts fresh.');
     expect(coachingLine(sessions([1, 2]))).not.toBe('You rated your last two sessions fresh.');
     expect(coachingLine(sessions([4, 5]))).not.toMatch(/very tiring/);
+    expect(coachingLine(sessions([4, 5]))).not.toBe('You rated your last two workouts exhausted.');
     expect(coachingLine(sessions([4, 5]))).not.toBe('You rated your last two sessions exhausted.');
   });
 
   test('only the last two sessions are read, and fewer than two read nothing', () => {
-    expect(coachingLine(sessions([2, 2, 5, 5]))).toBe('You rated your last two sessions mild.');
+    expect(coachingLine(sessions([2, 2, 5, 5]))).toBe('You rated your last two workouts mild.');
     expect(coachingLine(sessions([3]))).toBe('');
     expect(coachingLine([])).toBe('');
     expect(coachingLine(null)).toBe('');
   });
 
   test('snake_case rows read the same, and an unreadable level reads as the first word', () => {
-    expect(coachingLine([{ fatigue_level: 2 }, { fatigue_level: 4 }])).toBe('You rated your last two sessions mild and high.');
-    expect(coachingLine([{ fatigueLevel: null }, { fatigueLevel: 2 }])).toBe('You rated your last two sessions fresh and mild.');
+    expect(coachingLine([{ fatigue_level: 2 }, { fatigue_level: 4 }])).toBe('You rated your last two workouts mild and high.');
+    expect(coachingLine([{ fatigueLevel: null }, { fatigueLevel: 2 }])).toBe('You rated your last two workouts fresh and mild.');
   });
 
   test('no "Got it" button and no dead control: the caption has nothing to dismiss (CS-10)', () => {

@@ -269,16 +269,16 @@ function LastCell({ last, onPress, testID, kind, units, stacked }) {
   );
   const box = stacked ? styles.lastLine : styles.lastCol;
   if (!onPress) {
-    return <View style={box} testID={testID} accessible accessibilityLabel={`Last time, ${spoken}${last.stale ? ', from an earlier session' : ''}`}>{content}</View>;
+    return <View style={box} testID={testID} accessible accessibilityLabel={`Last time, ${spoken}${last.stale ? ', from an earlier workout' : ''}`}>{content}</View>;
   }
   return (
     <Press
       testID={testID}
       style={[box, styles.lastPress]}
       onPress={onPress}
-      label="Open last session"
-      accessibilityHint="Shows that session. It does not change this set."
-      accessibilityValue={{ text: last.stale ? `${spoken}, from an earlier session` : spoken }}
+      label="Open last workout"
+      accessibilityHint="Shows that workout. It does not change this set."
+      accessibilityValue={{ text: last.stale ? `${spoken}, from an earlier workout` : spoken }}
     >
       {content}
     </Press>

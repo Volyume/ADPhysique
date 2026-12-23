@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * F-087 (LOC-866, LOC-855 piece 9): Workout settings and Coaching settings.
  *
@@ -97,18 +98,18 @@ describe('F-087 plain option names, stored keys unchanged', () => {
 
   test('the readiness row is renamed and the switch descriptions no longer start "On." or "Off."', () => {
     expect(COACHING).not.toContain('Session readiness check');
-    expect(COACHING).toContain('label="Questions before a session"');
+    expect(COACHING).toContain('label="Questions before a workout"');
     expect(COACHING).not.toMatch(/'Off\. /);
     expect(COACHING).not.toMatch(/'On\. /);
     // The consequence sentences themselves are kept.
-    expect(COACHING).toContain('Sessions start straight away.');
-    expect(COACHING).toContain('Poor sleep or heavy soreness can ease that session');
+    expect(COACHING).toContain('Workouts start straight away.');
+    expect(COACHING).toContain('Poor sleep or heavy soreness can ease that workout');
   });
 });
 
 describe('F-087 Workout settings: controls on their own row, one duration format', () => {
   test('session length keeps its own row (SettingsChoice) and the rest timer is a row with its stepper, not a chip box beside the text', () => {
-    expect(WORKOUT).toMatch(/<SettingsChoice\s+label="Session length"/);
+    expect(WORKOUT).toMatch(/<SettingsChoice\s+label="Workout length"/);
     // LOC-970 (D12, owner page 06): the rest timer is a SettingRow, the stepper at its right at normal text and
     // under its sentence at large text (SettingRow restacks a control at the pairing switch), so it is no longer a
     // SettingsChoice block. What F-087 guarded stays: no 180 dp cap on the words, and the stepper is the row's

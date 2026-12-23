@@ -213,7 +213,7 @@ async function readCoachTargets(userId) {
 // output, then never again. The other placement is ProSetupCompleteScreen.
 const ADHERENCE_WHY_SEEN_KEY = '@volyume_seen_coach_adherence_why';
 // The once-ever coach note (D15), written once so the visible line and its spoken label are one string.
-const ADHERENCE_WHY_TEXT = 'Your coach learns most from consistency. The more sessions you log, the better it understands how your body responds, and the more precisely it can adjust your plan.';
+const ADHERENCE_WHY_TEXT = 'Your coach learns most from consistency. The more workouts you log, the better it understands how your body responds, and the more precisely it can adjust your plan.';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -585,10 +585,10 @@ function TrainingNextWeekCard({
                 : upwardBlocked
                   ? 'Next week is your recovery week, so your coach will not add sets to it. Recovery weeks stay light on purpose.'
                   : recoveryReviewLine
-                    ? `${recoveryReviewLine} ${rampLine ? `${rampLine} ` : ''}These are next week's planned sets. Each session can still adjust them on the day.`
+                    ? `${recoveryReviewLine} ${rampLine ? `${rampLine} ` : ''}These are next week's planned sets. Each workout can still adjust them on the day.`
                     : rampLine
-                      ? `${rampLine} These are next week's planned sets. Each session can still adjust them on the day.`
-                      : "These are next week's planned sets. Each session can still adjust them on the day."}
+                      ? `${rampLine} These are next week's planned sets. Each workout can still adjust them on the day.`
+                      : "These are next week's planned sets. Each workout can still adjust them on the day."}
           </Type>
           {/* CO-2: this card said what changed ("N updated") but never linked
               to the plan it changed, unlike its nutrition-side sibling two
@@ -933,7 +933,7 @@ function InsufficientDataView({ dataNote, receipt, onClose }) {
         ) : null}
         <Type role="body" tone="muted" style={styles.centred}>
           {receipt?.rule ?? dataNote ??
-            'Your coach looks at your training and weight from day one. It waits until it has about two weeks of weigh-ins and a check-in before changing your calories or training volume. That way a change follows a real pattern, not one unusual week. Keep logging your sessions, your morning weight and your weekly check-in. The first change comes once the pattern is clear.'}
+            'Your coach looks at your training and weight from day one. It waits until it has about two weeks of weigh-ins and a check-in before changing your calories or training volume. That way a change follows a real pattern, not one unusual week. Keep logging your workouts, your morning weight and your weekly check-in. The first change comes once the pattern is clear.'}
         </Type>
         {receipt?.unlockLine ? (
           <Type role="label" style={styles.centred}>{receipt.unlockLine}</Type>

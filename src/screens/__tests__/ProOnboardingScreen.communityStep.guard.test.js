@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ProOnboardingScreen.communityStep.guard.test.js — Community at onboarding
  * (founder order 2026-09-11; `docs/communities-revamp-2026-09-10/
@@ -303,7 +304,7 @@ describe('copy', () => {
   // Join button, what happens to finished sessions. Since 2026-10-17 (no
   // pop-up) a new member's sessions are never posted on their own.
   test('the step says finished sessions are not posted on their own', () => {
-    const line = STEP5.indexOf('Finished workouts are not posted on their own. When you post a session yourself, it can show exercises, sets, the total lifted and any PRs, and you choose who sees it.');
+    const line = STEP5.indexOf('Finished workouts are not posted on their own. When you post a workout yourself, it can show exercises, sets, the total lifted and any PRs, and you choose who sees it.');
     expect(line).toBeGreaterThan(STEP5.indexOf('<PrivacyReceipt />'));
     expect(line).toBeLessThan(STEP5.indexOf('title="Join Community"'));
   });

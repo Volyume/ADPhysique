@@ -209,7 +209,7 @@ export default function GuideExtras({ exercise, navigation }) {
             <FactRow
               label="Fatigue"
               value={scoreWords(exercise.fatigueCost || 3)}
-              tooltip="How much fatigue this exercise creates on your whole body, not just the muscle it works. 5 of 5 is very demanding (deadlift). 1 of 5 is minimal fatigue. High-fatigue exercises need more recovery between sessions."
+              tooltip="How much fatigue this exercise creates on your whole body, not just the muscle it works. 5 of 5 is very demanding (deadlift). 1 of 5 is minimal fatigue. High-fatigue exercises need more recovery between workouts."
             />
             <FactRow label="Rep range" value={formatRange(exercise.defaultRepMin || 6, exercise.defaultRepMax || 12)} />
           </Disclosure>

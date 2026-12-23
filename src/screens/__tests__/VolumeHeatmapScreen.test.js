@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * VolumeHeatmapScreen.test.js
  *
@@ -275,7 +276,7 @@ describe('VolumeHeatmapScreen states', () => {
 
     const text = flattenText(tree.toJSON());
     expect(text).toContain("Could not load volume heatmap");
-    expect(text).toContain('Your sessions are safe on this phone.');
+    expect(text).toContain('Your workouts are safe on this phone.');
     expect(text).not.toContain('Check your connection');
     expect(text).toContain('Try again');
     expect(text).not.toContain('Under the range');
@@ -557,15 +558,15 @@ describe('D214 (7.4 item 2): the summary counts logged sets, never credits', () 
       sessions: [{ state: 'completed' }, { state: 'outstanding' }, { state: 'outstanding' }, { state: 'skipped_by_user' }],
     });
     let tree = await mount();
-    expect(flattenText(tree.toJSON())).toContain('3 sets logged so far this week across 1 muscle · 2 sessions left');
+    expect(flattenText(tree.toJSON())).toContain('3 sets logged so far this week across 1 muscle · 2 workouts left');
 
     resolveProgrammePosition.mockResolvedValue({ sessions: [{ state: 'completed' }, { state: 'outstanding' }] });
     tree = await mount();
-    expect(flattenText(tree.toJSON())).toContain('· 1 session left');
+    expect(flattenText(tree.toJSON())).toContain('· 1 workout left');
 
     resolveProgrammePosition.mockResolvedValue({ sessions: [{ state: 'completed' }] });
     tree = await mount();
-    expect(flattenText(tree.toJSON())).toContain('· no sessions left');
+    expect(flattenText(tree.toJSON())).toContain('· no workouts left');
 
     resolveProgrammePosition.mockResolvedValue(null);
     tree = await mount();

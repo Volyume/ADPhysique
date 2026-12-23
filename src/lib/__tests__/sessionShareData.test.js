@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * sessionShareData — pure builders for the post-session share card. Tests lock
  * the three rules: best lift = heaviest WORKING set, intensity thresholds, and
@@ -254,9 +255,9 @@ describe('the comparison with the last session', () => {
 
   test('more than last time: the amount, in the athlete\'s unit, kept on one line', () => {
     expect(texts({ comparison: { verdict: 'on_pace', pct: 3, priorCount: 3, moreThanLast: 1240 } }))
-      .toEqual(['Lifted 1,240\u00A0kg more than last session']);
+      .toEqual(['Lifted 1,240\u00A0kg more than last workout']);
     expect(texts({ comparison: { verdict: 'on_pace', pct: 3, priorCount: 3, moreThanLast: 800 }, units: 'lbs' }))
-      .toEqual(['Lifted 1,763.7\u00A0lb more than last session']); // F-174: 800 stored kg read in pounds
+      .toEqual(['Lifted 1,763.7\u00A0lb more than last workout']); // F-174: 800 stored kg read in pounds
   });
 
   test('it sits after the 4-week line, each with its own key', () => {

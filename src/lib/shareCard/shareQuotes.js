@@ -25,8 +25,8 @@ export const MAX_CAPTION_LENGTH = 60;
 /** Lines in Volyume's own voice. No source is named, so none is shown. */
 export const SHARE_LINES = Object.freeze([
   'Showed up. Did the work.',
-  'One more session in the bank.',
-  'Built one session at a time.',
+  'One more workout in the bank.',
+  'Built one workout at a time.',
   'Small wins add up.',
   'Quiet work, steady progress.',
   'Another week, another step.',

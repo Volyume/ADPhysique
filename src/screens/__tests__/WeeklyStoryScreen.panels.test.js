@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * LOC-866 (LOC-855 piece 9), F-122 (WeeklyStory) and the design-system sweep gate.
  *
@@ -89,6 +90,6 @@ describe('WeeklyStory panels', () => {
     const text = plain(flattenText((await mount()).toJSON()));
     expect(text).toContain('Could not load your week');
     expect(text).not.toContain('No meals logged in the last 7 days.');
-    expect(text).toContain('You trained 3 of 4 planned sessions');
+    expect(text).toContain('You trained 3 of 4 planned workouts');
   });
 });

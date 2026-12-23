@@ -158,7 +158,7 @@ const STEP_OUTCOMES = {
   1: [{ label: 'Secure sign-in' }, { label: 'Account recovery' }],
   2: [{ label: 'Starting calories' }, { label: 'Weight trend' }],
   3: [{ label: 'Body fat estimate' }, { label: 'Starting point' }],
-  4: [{ label: 'Training split' }, { label: 'Session length' }, { label: 'Exercise pool' }],
+  4: [{ label: 'Training split' }, { label: 'Workout length' }, { label: 'Exercise pool' }],
   5: [{ label: 'Your gym' }, { label: 'People who train there' }],
   6: [{ label: 'Built around you' }, { label: 'Optional, skip freely' }],
   7: [{ label: 'Your focus' }, { label: 'Muscles to bring up' }, { label: 'Nutrition target' }],
@@ -731,7 +731,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
     if (ref?.current?.focus) setTimeout(() => ref.current?.focus?.(), 260);
   }
   const STEP2_LABELS = { sex: 'biological sex', age: 'age', height: 'height', weight: 'body weight' };
-  const STEP4_LABELS = { experience: 'training experience', sessionLength: 'session length', days: 'training days', equipment: 'equipment' };
+  const STEP4_LABELS = { experience: 'training experience', sessionLength: 'workout length', days: 'training days', equipment: 'equipment' };
   function stillNeeded(errs, order, labels) {
     const names = order.filter((k) => errs[k]).map((k) => labels[k]);
     if (!names.length) return null;
@@ -756,7 +756,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   function validateStep4() {
     const errs = {};
     if (!experience) errs.experience = 'Choose your training experience.';
-    if (!sessionLengthMinutes) errs.sessionLength = 'Choose your usual session length.';
+    if (!sessionLengthMinutes) errs.sessionLength = 'Choose your usual workout length.';
     if (!daysPerWeek) errs.days = 'Choose your training days.';
     if (!equipment) errs.equipment = 'Choose your equipment.';
     return errs;
@@ -1725,7 +1725,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
       // D147: one line each, so the rows keep one height from the start.
       divisionLabel ? `Setting each muscle's work for ${divisionLabel}` : "Setting each muscle's weekly work",
       'Choosing your exercises',
-      `Fitting sessions to your ${sessionLengthMinutes} minutes`,
+      `Fitting workouts to your ${sessionLengthMinutes} minutes`,
     ];
   }
 
@@ -2493,7 +2493,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
           } else if (planResult.error === 'plan_blocked_by_exclusions' && planResult.blockedByCapability) {
             appAlert(
               'Volyume could not build a full plan within your limitations.',
-              "Your profile and targets are saved. Every session needed at least one movement that clashes with an injury or limitation you have set right now.",
+              "Your profile and targets are saved. Every workout needed at least one movement that clashes with an injury or limitation you have set right now.",
               [
                 { text: 'Open Injuries and limitations', onPress: () => navigation.navigate('HowYouTrain') },
                 // First run has no plan library route from this screen
@@ -3137,13 +3137,13 @@ export default function ProOnboardingScreen({ navigation, route }) {
               </View>
 
               <View style={styles.section} onLayout={markY('sessionLength')}>
-                <Text style={[styles.fieldLabel, live.fieldLabel]}>Session length</Text>
+                <Text style={[styles.fieldLabel, live.fieldLabel]}>Workout length</Text>
                 <Text style={[styles.fieldHint, live.fieldHint]}>Pick the time you can usually finish, including warm-ups.</Text>
                 <SegmentedControl
                   options={SESSION_LENGTH_OPTIONS}
                   value={sessionLengthMinutes}
                   onChange={setSessionLengthMinutes}
-                  accessibilityLabel="Session length"
+                  accessibilityLabel="Workout length"
                   error={!!errors4.sessionLength}
                 />
                 <FieldError message={errors4.sessionLength} />
@@ -3324,7 +3324,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                     default, so the step says exactly what that means
                     before the one button that creates the profile. */}
                 <Text style={[styles.fieldHint, live.fieldHint]}>
-                  Finished workouts are not posted on their own. When you post a session yourself, it can show exercises, sets, the total lifted and any PRs, and you choose who sees it.
+                  Finished workouts are not posted on their own. When you post a workout yourself, it can show exercises, sets, the total lifted and any PRs, and you choose who sees it.
                 </Text>
                 <View style={[styles.rulesCard, live.rulesCard]}>
                   <Text style={[styles.fieldLabel, live.fieldLabel]}>Four rules</Text>
@@ -3704,7 +3704,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             ) : null}
 
             <View style={styles.section}>
-              <Text style={[styles.fieldLabel, live.fieldLabel]}>Session length</Text>
+              <Text style={[styles.fieldLabel, live.fieldLabel]}>Workout length</Text>
               <Text style={[styles.fieldHint, live.fieldHint]}>
                 These are worked out from your own plan, so they will not match someone else's.
               </Text>
@@ -3718,7 +3718,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
                       onPress={() => chooseDuration(d.minutes)}
                       disabled={fitBusy}
                       accessibilityState={{ checked: active, disabled: fitBusy }}
-                      label={`${d.minutes} minute sessions, ${d.label}`}
+                      label={`${d.minutes} minute workouts, ${d.label}`}
                     >
                       <View style={styles.proteinOptTop}>
                         <Text style={[styles.proteinOptLabel, live.proteinOptLabel]}>{d.minutes} min</Text>

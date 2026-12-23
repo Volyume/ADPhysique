@@ -109,10 +109,10 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
       icon: 'barbell',
       tone: 'primary',
       value: data.totalSessions.toLocaleString('en-GB'),
-      unit: data.totalSessions === 1 ? 'session' : 'sessions',
+      unit: data.totalSessions === 1 ? 'workout' : 'workouts',
       caption: data.avgSessionsPerWeek >= 3
-        ? `That's roughly ${data.avgSessionsPerWeek} sessions a week, week in and week out.`
-        : `That's roughly ${data.avgSessionsPerWeek} sessions a week.`,
+        ? `That's roughly ${data.avgSessionsPerWeek} workouts a week, week in and week out.`
+        : `That's roughly ${data.avgSessionsPerWeek} workouts a week.`,
     });
   }
 
@@ -210,7 +210,7 @@ export function buildCards(data, units, { neutral = false, lifetime = null } = {
       icon: 'infinite',
       tone: 'primary',
       value: lifetime.sessions.toLocaleString('en-GB'),
-      unit: lifetime.sessions === 1 ? 'session, lifetime' : 'sessions, lifetime',
+      unit: lifetime.sessions === 1 ? 'workout, lifetime' : 'workouts, lifetime',
       caption: `${loadTotal(lifetime.tonnage, u)} lifted and ${lifetime.reps.toLocaleString('en-GB')} reps, all time.`,
     });
   }
@@ -259,13 +259,13 @@ export function buildMonthCards(data, units, { label = 'This month', neutral = f
       caption = `That's ${diff} more than the month before.`;
     } else {
       caption = data.avgSessionsPerWeek >= 3
-        ? `That's roughly ${data.avgSessionsPerWeek} sessions a week, week in and week out.`
-        : `That's roughly ${data.avgSessionsPerWeek} sessions a week.`;
+        ? `That's roughly ${data.avgSessionsPerWeek} workouts a week, week in and week out.`
+        : `That's roughly ${data.avgSessionsPerWeek} workouts a week.`;
     }
     content.push({
       type: 'stat', icon: 'barbell', tone: 'primary',
       value: data.totalSessions.toLocaleString('en-GB'),
-      unit: data.totalSessions === 1 ? 'session' : 'sessions',
+      unit: data.totalSessions === 1 ? 'workout' : 'workouts',
       caption,
     });
   }
@@ -300,17 +300,17 @@ export function buildMonthCards(data, units, { label = 'This month', neutral = f
   if (data.bestSession) {
     content.push({
       type: 'stat', icon: 'flash', tone: 'primary',
-      value: data.bestSession.tonnage.toLocaleString('en-GB'), unit: `${u}, best session`,
-      caption: `Your biggest session was on ${fmtDate(data.bestSession.startedAt)}.`,
+      value: data.bestSession.tonnage.toLocaleString('en-GB'), unit: `${u}, best workout`,
+      caption: `Your biggest workout was on ${fmtDate(data.bestSession.startedAt)}.`,
     });
   }
 
   // Minimum-content rule: with fewer than 3 content cards the deck is just
   // intro + sessions + outro, and the sessions caption softens.
   if (content.length < 3) {
-    const sessions = content.find(c => typeof c.unit === 'string' && c.unit.includes('session'));
+    const sessions = content.find(c => typeof c.unit === 'string' && c.unit.includes('workout'));
     if (sessions) {
-      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${plural(data.totalSessions, 'session')} logged this month, and every one counts.`;
+      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${plural(data.totalSessions, 'workout')} logged this month, and every one counts.`;
       cards.push(sessions);
     }
   } else {
@@ -351,12 +351,12 @@ export function buildWeekCards(data, units, { label = 'This week', neutral = fal
       const diff = data.totalSessions - prev.totalSessions;
       caption = `That's ${diff} more than the week before.`;
     } else {
-      caption = `${data.totalSessions} session${data.totalSessions === 1 ? '' : 's'} this week.`;
+      caption = `${data.totalSessions} workout${data.totalSessions === 1 ? '' : 's'} this week.`;
     }
     content.push({
       type: 'stat', icon: 'barbell', tone: 'primary',
       value: data.totalSessions.toLocaleString('en-GB'),
-      unit: data.totalSessions === 1 ? 'session' : 'sessions',
+      unit: data.totalSessions === 1 ? 'workout' : 'workouts',
       caption,
     });
   }
@@ -391,17 +391,17 @@ export function buildWeekCards(data, units, { label = 'This week', neutral = fal
   if (data.bestSession) {
     content.push({
       type: 'stat', icon: 'flash', tone: 'primary',
-      value: data.bestSession.tonnage.toLocaleString('en-GB'), unit: `${u}, best session`,
-      caption: `Your biggest session was on ${fmtDate(data.bestSession.startedAt)}.`,
+      value: data.bestSession.tonnage.toLocaleString('en-GB'), unit: `${u}, best workout`,
+      caption: `Your biggest workout was on ${fmtDate(data.bestSession.startedAt)}.`,
     });
   }
 
   // Minimum-content rule, mirrored from buildMonthCards: with fewer than 3
   // content cards the deck is just intro + sessions + outro, softened.
   if (content.length < 3) {
-    const sessions = content.find(c => typeof c.unit === 'string' && c.unit.includes('session'));
+    const sessions = content.find(c => typeof c.unit === 'string' && c.unit.includes('workout'));
     if (sessions) {
-      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${plural(data.totalSessions, 'session')} logged this week, and every one counts.`;
+      if (data.totalSessions <= 2) sessions.caption = `${data.totalSessions} ${plural(data.totalSessions, 'workout')} logged this week, and every one counts.`;
       cards.push(sessions);
     }
   } else {
@@ -461,7 +461,7 @@ export function buildBlockCards(data, units) {
   cards.push({
     type: 'stat', icon: 'layers', tone: 'primary',
     value: data.totalSessions.toLocaleString('en-GB'),
-    unit: data.totalSessions === 1 ? 'session' : 'sessions',
+    unit: data.totalSessions === 1 ? 'workout' : 'workouts',
     caption: `${joinDot(`${int(data.totalSets)} sets`, `${loadTotal(Number(data.tonnage) || 0, u)} moved`)}.`,
   });
 
@@ -790,7 +790,7 @@ export default function YearOfLiftsScreen({ navigation, route }) {
         <View style={styles.loadingWrap}>
           <EmptyState
             title={variant === 'month' ? 'Could not load your recap' : variant === 'week' ? 'Could not load your week' : variant === 'block' ? 'Could not load your block story' : 'Could not load your year'}
-            text="Your sessions are safe on this phone."
+            text="Your workouts are safe on this phone."
             actionLabel="Try again"
             onAction={load}
             actionAccessibilityLabel="Try loading again"
@@ -805,8 +805,8 @@ export default function YearOfLiftsScreen({ navigation, route }) {
         <View style={styles.loadingWrap}>
           <EmptyState
             icon="barbell-outline"
-            title={variant === 'week' ? 'No sessions this week' : 'No sessions yet'}
-            text={variant === 'week' ? 'Log a session and your week starts filling in.' : "Come back here once you've logged a few sessions."}
+            title={variant === 'week' ? 'No workouts this week' : 'No workouts yet'}
+            text={variant === 'week' ? 'Log a workout and your week starts filling in.' : "Come back here once you've logged a few workouts."}
             actionLabel="Done"
             onAction={() => navigation.goBack()}
             actionAccessibilityLabel="Done"

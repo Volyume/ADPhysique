@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ReadinessCards.recoveryByMuscle.test.js
  *
@@ -186,7 +187,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // 2026-12-19 re-pin (design round 2, W-014/V-078): a rating row is its name over its reading (two Text nodes, no middle
 // dot on screen). The tests still say each row as one sentence, so the pair is joined here with the old separator.
-const RATING_NAMES = ['Soreness before sessions', 'Fatigue after sessions', 'Joint discomfort after sessions'];
+const RATING_NAMES = ['Soreness before workouts', 'Fatigue after workouts', 'Joint discomfort after workouts'];
 function texts(tree) {
   const raw = tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).join(''));
   const out = [];
@@ -319,7 +320,7 @@ describe('rows: order, text and accessibility labels (spec section 6)', () => {
     const tree = await render();
     const all = texts(tree);
     // D214 plan 7.2: the sub-line says what the percents are estimated from.
-    expect(all).toContain('Estimated from your sessions · last 14 days');
+    expect(all).toContain('Estimated from your workouts · last 14 days');
     // D214 RC-7 / plan 7.0 rule 4: a status word rides with every percent.
     expect(all).toContain('64% recovered');
     const ready = readyClause(QUADS_READY_AT, NOW);
@@ -383,7 +384,7 @@ describe('rows: order, text and accessibility labels (spec section 6)', () => {
       'Estimated from how long ago each muscle was last trained and how many sets it had, adjusted for your answer to ‘How’s your recovery?’ and your ratings. Not a measurement.',
     );
     expect(RECOVERY_PERCENT_NOTE).toBe(
-      "The percent is how much of the tiredness from a muscle's last session is estimated to have worn off. 90% counts as recovered and 75% as nearly there. A session you rate as exhausting, or that leaves you sore or with joint discomfort, is estimated to take longer to recover.",
+      "The percent is how much of the tiredness from a muscle's last workout is estimated to have worn off. 90% counts as recovered and 75% as nearly there. A workout you rate as exhausting, or that leaves you sore or with joint discomfort, is estimated to take longer to recover.",
     );
   });
 });
@@ -516,7 +517,7 @@ describe('the line under the list names EVERY muscle with no row (replaces the T
     });
     const tree = await render();
     const all = texts(tree);
-    const line = all.find((t) => t.startsWith('No session in the last 14 days:'));
+    const line = all.find((t) => t.startsWith('No workout in the last 14 days:'));
     expect(line).toBeTruthy();
     expect(line).toContain('Triceps (20 days ago), Hamstrings (25 days ago), Calves (40 days ago)');
     expect(line).toMatch(/\(none in the last 90 days\)\.$/);
@@ -535,7 +536,7 @@ describe('the line under the list names EVERY muscle with no row (replaces the T
     }
     loadMuscleRecovery.mockResolvedValue({ ...RECOVERY_RESULT, map: full });
     const tree = await render();
-    expect(texts(tree).some((t) => t.startsWith('No session in the last 14 days:'))).toBe(false);
+    expect(texts(tree).some((t) => t.startsWith('No workout in the last 14 days:'))).toBe(false);
     expect(texts(tree)).toContain('Recovered · 17');
   });
 });
@@ -661,11 +662,11 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     expect(all).toContain('now'); // biceps: recovered
     const spoken = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props?.accessibilityLabel === 'string').map((n) => n.props.accessibilityLabel);
     expect(spoken).toContain(`Chest, ${recoveredPhrase(CHEST_READY_AT, NOW)}`);
-    expect(all).toContain('No recent session on triceps.'); // RC-5: never called recovered
+    expect(all).toContain('No recent workout on triceps.'); // RC-5: never called recovered
     // The session line reads the LATEST muscle (quads, two days out), and says what has no session behind it.
     // RE-ANCHORED D224: the card's one clause (by a weekday and part of the day).
     const clause = readyByClause(QUADS_READY_AT, NOW);
-    expect(all).toContain(`Chest, Quads and Biceps: estimated recovered ${clause}. No recent session on Triceps.`);
+    expect(all).toContain(`Chest, Quads and Biceps: estimated recovered ${clause}. No recent workout on Triceps.`);
     // It comes first in the block: before the heading, the answer line and the rows.
     expect(all.indexOf('Next in your plan: Upper A')).toBeLessThan(all.indexOf('Recovery by muscle'));
   });
@@ -676,7 +677,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     recommendNextWorkout.mockReturnValue(NEXT());
     const tree = await render();
     const all = texts(tree);
-    expect(all).toContain('No recent session on the muscles Upper A trains.');
+    expect(all).toContain('No recent workout on the muscles Upper A trains.');
     expect(all.some((t) => /Every muscle in it/.test(t))).toBe(false);
   });
 
@@ -704,7 +705,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
     const tree = await render();
     const all = texts(tree);
     expect(all).toContain('Next in your plan: Legs');
-    expect(all.some((t) => /^Every muscle in it|^No recent session on the muscles/.test(t))).toBe(false);
+    expect(all.some((t) => /^Every muscle in it|^No recent workout on the muscles/.test(t))).toBe(false);
   });
 
   test('a muscle line opens its detail: the muscle\'s own clock, which differs from back\'s, as an estimate', async () => {
@@ -838,7 +839,7 @@ describe('the "Next in your plan" card and the sessions still to do (D219 lane B
 
   test('buildStillToDoRows: a session with no name reads "Session"', () => {
     const rows = buildStillToDoRows({ routineNamesById: {}, perSession: [{ routineId: 'x', readinessNow: null }] }, NOW);
-    expect(rows.map((r) => r.text)).toEqual(['Session']);
+    expect(rows.map((r) => r.text)).toEqual(['Workout']);
   });
 
   test('calls loadPlannedSetsByRoutine with only the outstanding routine ids, and recommendNextWorkout with the loaded map', async () => {
@@ -862,7 +863,7 @@ describe('states: first load, day zero, and a failed read (D214 RC-24, RC-25, RC
     const loading = tree.root.findAll((n) => n.props?.accessibilityRole === 'progressbar' && n.props?.accessibilityLabel === 'Loading');
     expect(loading.length).toBeGreaterThan(0);
     expect(texts(tree)).not.toContain('Recovery by muscle');
-    expect(texts(tree).some((t) => /to go: First session/.test(t))).toBe(false);
+    expect(texts(tree).some((t) => /to go: First workout/.test(t))).toBe(false);
     await act(async () => { release(); });
     await flush();
     expect(texts(tree)).toContain('Recovery by muscle');
@@ -877,11 +878,11 @@ describe('states: first load, day zero, and a failed read (D214 RC-24, RC-25, RC
     loadMuscleRecovery.mockResolvedValue({ ...RECOVERY_RESULT, map: empty });
     const tree = await render();
     const all = texts(tree);
-    expect(all).toContain("Each muscle's recovery shows here after your first session.");
+    expect(all).toContain("Each muscle's recovery shows here after your first workout.");
     expect(BodyDiagramHeatmap).toHaveBeenCalled();
     // No answer line to print, and no list of 17 names at day zero.
     expect(all.some((t) => /still recovering|nearly recovered|^\d+ recovered/.test(t))).toBe(false);
-    expect(all.some((t) => t.startsWith('No session in the last 14 days:'))).toBe(false);
+    expect(all.some((t) => t.startsWith('No workout in the last 14 days:'))).toBe(false);
   });
 
   test('trained before, nothing in the window: says so plainly instead of "after your first session"', async () => {
@@ -890,7 +891,8 @@ describe('states: first load, day zero, and a failed read (D214 RC-24, RC-25, RC
     database.getLastTrainedPerMuscle.mockResolvedValue({ chest: NOW - 40 * DAY_MS });
     const tree = await render();
     const all = texts(tree);
-    expect(all).toContain('No session in the last 14 days, so there is no estimate to show.');
+    expect(all).toContain('No workout in the last 14 days, so there is no estimate to show.');
+    expect(all).not.toContain("Each muscle's recovery shows here after your first workout.");
     expect(all).not.toContain("Each muscle's recovery shows here after your first session.");
   });
 
@@ -925,7 +927,7 @@ describe('loader failure: the estimate says so, the ratings stay intact', () => 
     // The ratings (an unrelated reader in the same load()) are unaffected:
     // two rated sessions is enough for a real averaged value.
     expect(all.some((t) => /not rated yet/.test(t))).toBe(false);
-    expect(all).toContain('Fatigue after sessions · mild (2.0 of 5)');
+    expect(all).toContain('Fatigue after workouts · mild (2.0 of 5)');
     expect(logError).toHaveBeenCalledWith('ReadinessCards.loadMuscleRecovery', expect.any(Error), { userId: 'u1' });
   });
 
@@ -973,7 +975,7 @@ describe('source guards (D214)', () => {
       .filter((l) => /% recovered/.test(l) && /`/.test(l));
     expect(printed.length).toBeGreaterThan(0);
     for (const line of printed) expect(line).toMatch(/estimated/i);
-    expect(cards).toContain('Estimated from your sessions · last 14 days');
+    expect(cards).toContain('Estimated from your workouts · last 14 days');
   });
 
   // D219 lane B4 (founder R8, "one number everywhere with Home"): the card is built from the

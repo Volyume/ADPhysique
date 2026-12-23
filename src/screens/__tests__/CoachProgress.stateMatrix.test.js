@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * D231 (app layout rework, batch 4) RE-POINTING: the Progress tab is gone and
  * AnalyticsScreen.js is retired. This suite now mounts components/coach/
@@ -468,7 +469,7 @@ function daysAgo(n, hourOffset = 0) { return addLocalCalendarDays(NOW, -n).getTi
 function workout(id, { daysAgoN = 1, durationMinutes = 45, sessionDifficulty = null, isCompleted = true } = {}) {
   const at = daysAgo(daysAgoN);
   return {
-    id, userId: 'u1', name: `Session ${id}`, startedAt: at, endedAt: at + durationMinutes * 60000,
+    id, userId: 'u1', name: `Workout ${id}`, startedAt: at, endedAt: at + durationMinutes * 60000,
     isCompleted, durationMinutes, sessionDifficulty,
   };
 }
@@ -652,9 +653,10 @@ describe('State matrix — A: established Pro, all progressing, photos current',
 
     // D231 (batch 2): Recent sessions, the plan-week card, the volume strip and
     // the Full history door are on Train now; this screen draws none of them.
+    expect(flattenText(tree)).not.toContain('Recent workouts');
     expect(flattenText(tree)).not.toContain('Recent sessions');
     expect(flattenText(tree)).not.toMatch(/sessions?\s+so far this week/);
-    expect(findByLabel(tree, /^\d+ sessions? so far this week\./).length).toBe(0);
+    expect(findByLabel(tree, /^\d+ workouts? so far this week\./).length).toBe(0);
     expect(flattenText(tree)).not.toContain('This week so far');
     expect(flattenText(tree)).not.toContain("This week's volume");
     expect(flattenText(tree)).not.toContain('Full history');
@@ -827,7 +829,7 @@ describe('State matrix — F/L: zero-data (lead ruling: immature pillar lines AN
     expect(errors).toEqual([]);
     const training = pillarRow(tree, 'Training');
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(training[0].props.accessibilityLabel).toBe('Training. No sessions logged yet. Your training history starts with your first session.');
+    expect(training[0].props.accessibilityLabel).toBe('Training. No workouts logged yet. Your training history starts with your first workout.');
     const body = pillarRow(tree, 'Body');
     expect(body[0].props.accessibilityLabel).toContain('No weigh-ins logged yet');
     const visual = pillarRow(tree, 'Progress photos');
@@ -847,7 +849,7 @@ describe('State matrix — F/L: zero-data (lead ruling: immature pillar lines AN
     expect(errors).toEqual([]);
     const training = pillarRow(tree, 'Training');
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-    expect(training[0].props.accessibilityLabel).toBe('Training. No sessions logged yet. Your training history starts with your first session.');
+    expect(training[0].props.accessibilityLabel).toBe('Training. No workouts logged yet. Your training history starts with your first workout.');
     // D231 lead review: the page empty state left Coach; the row says it.
     expect(flattenText(tree)).not.toContain('Training charts appear here');
     expect(flattenText(tree)).not.toMatch(/welcome/i);
@@ -969,6 +971,7 @@ describe('State matrix — K: no pillar is ever shown locked, whatever the store
     expect(training[0].props.accessibilityLabel).toMatch(/^Training\. Strength up on \d of \d exercises done more than once in the last 30 days/);
     expect(flattenText(tree)).not.toMatch(/Part of Pro/);
     // D231 (batch 2): Recent sessions are on Train now.
+    expect(flattenText(tree)).not.toContain('Recent workouts');
     expect(flattenText(tree)).not.toContain('Recent sessions');
     expect(flattenText(tree)).toContain('Consistency');
   });
@@ -993,7 +996,7 @@ describe('State matrix — M: legacy user_insights backlog exists in the DB, lan
     useAppStore.setState(PRO_USER);
     const legacyBacklog = [
       { id: 'i1', type: 'stalled_lift', title: 'Bench press', body: 'Your bench press has stalled.', severity: 2 },
-      { id: 'i2', type: 'peaked_lift', title: 'Squat', body: 'You reached the top of your rep range on Squat in your last two sessions.', severity: 1 },
+      { id: 'i2', type: 'peaked_lift', title: 'Squat', body: 'You reached the top of your rep range on Squat in your last two workouts.', severity: 1 },
     ];
     applyFixture({
       db: {
@@ -1012,6 +1015,7 @@ describe('State matrix — M: legacy user_insights backlog exists in the DB, lan
     expect(errors).toEqual([]);
     const txt = flattenText(tree);
     expect(txt).not.toContain('stalled');
+    expect(txt).not.toContain('You reached the top of your rep range on Squat in your last two workouts.');
     expect(txt).not.toContain('You reached the top of your rep range on Squat in your last two sessions.');
     expect(txt).not.toMatch(/for you/i);
     expect(database.getActiveInsights).not.toHaveBeenCalled();
@@ -1112,12 +1116,13 @@ describe('State matrix — P: no recent sessions, factual gap statement, no sham
     // honest "Last session ..." fact (see the new "S6-6" describe block
     // below for the 0/1/12-day evidence variants this rewrite covers).
     // RE-ANCHORED under D214 lane 3: "strength training", never "lifts" (PR-8).
-    expect(training[0].props.accessibilityLabel).toBe('Training. No weighted exercises logged in the last 30 days. Last session 60 days ago');
+    expect(training[0].props.accessibilityLabel).toBe('Training. No weighted exercises logged in the last 30 days. Last workout 60 days ago');
     expect(training[0].props.accessibilityLabel).not.toMatch(/shame|lazy|missed|should/i);
     // D231 (batch 2): Recent sessions are on Train now (they are conditioned on
     // the last 3 completed workouts regardless of window, and still list there);
     // this screen draws none, and the pillar's OWN 30-day gap statement is the
     // state under test here.
+    expect(flattenText(tree)).not.toContain('Recent workouts');
     expect(flattenText(tree)).not.toContain('Recent sessions');
   });
 });
@@ -1169,7 +1174,7 @@ describe('S6-6: trainedCount === 0 evidence reads the honest "Last session ..." 
     const { tree, errors } = await mountAnalytics({});
     expect(errors).toEqual([]);
     const training = pillarRow(tree, 'Training');
-    expect(training[0].props.accessibilityLabel).toBe('Training. No weighted exercises logged in the last 30 days. Last session today');
+    expect(training[0].props.accessibilityLabel).toBe('Training. No weighted exercises logged in the last 30 days. Last workout today');
     // \b0 days\b, not a bare /0 days/: the fixed window text itself
     // legitimately contains "...last 30 days", whose tail is the substring
     // "0 days" -- a plain /0 days/ regex is a false positive against that,
@@ -1193,7 +1198,7 @@ describe('S6-6: trainedCount === 0 evidence reads the honest "Last session ..." 
     const { tree, errors } = await mountAnalytics({});
     expect(errors).toEqual([]);
     const training = pillarRow(tree, 'Training');
-    expect(training[0].props.accessibilityLabel).toBe('Training. No weighted exercises logged in the last 30 days. Last session yesterday');
+    expect(training[0].props.accessibilityLabel).toBe('Training. No weighted exercises logged in the last 30 days. Last workout yesterday');
   });
 
   test('a session logged 12 days ago reads "Last session 12 days ago"', async () => {
@@ -1212,7 +1217,7 @@ describe('S6-6: trainedCount === 0 evidence reads the honest "Last session ..." 
     const { tree, errors } = await mountAnalytics({});
     expect(errors).toEqual([]);
     const training = pillarRow(tree, 'Training');
-    expect(training[0].props.accessibilityLabel).toBe('Training. No weighted exercises logged in the last 30 days. Last session 12 days ago');
+    expect(training[0].props.accessibilityLabel).toBe('Training. No weighted exercises logged in the last 30 days. Last workout 12 days ago');
   });
 
   test('no "this month" string survives anywhere on the mounted landing', async () => {
@@ -1327,7 +1332,9 @@ describe('D231: what left this screen for Train', () => {
     expect(hostNodes(tree, (n) => n.props.testID === 'volume-strip')).toHaveLength(0);
     expect(hostNodes(tree, (n) => n.props.testID === 'session-difficulty-chip')).toHaveLength(0);
     expect(text).not.toContain('Your plan week');
+    expect(text).not.toContain('Recent workouts');
     expect(text).not.toContain('Recent sessions');
+    expect(text).not.toContain('All workouts');
     expect(text).not.toContain('All sessions');
     expect(findByLabel(tree, /^View summary for /)).toHaveLength(0);
     // The first object is Your progress.
@@ -1430,9 +1437,10 @@ describe('D214 lane 3 — a failed load: the Training row keeps its last copy an
     const text = flattenText(tree);
     expect(text).toContain("Could not load your training trends");
     expect((text.match(/Could not load your training trends/g) || []).length).toBe(1);
+    expect(text).not.toContain('No workouts logged yet');
     expect(text).not.toContain('No sessions logged yet');
     expect(text).not.toContain('No training trends yet');
-    expect(findByLabel(tree, /^\d+ sessions? so far this week\./).length).toBe(0);
+    expect(findByLabel(tree, /^\d+ workouts? so far this week\./).length).toBe(0);
     expect(pillarRow(tree, 'Training').length).toBe(0); // the row's label alone has no sentence after "Training"
     expect(findByLabel(tree, 'Training').length).toBe(1);
   });
@@ -1451,6 +1459,7 @@ describe('D214 lane 3 — a failed load: the Training row keeps its last copy an
     });
     const text = flattenText(tree);
     expect(text).toContain("Could not load your training trends");
+    expect(text).not.toContain('No workouts logged yet');
     expect(text).not.toContain('No sessions logged yet');
     expect(pillarRow(tree, 'Training')[0].props.accessibilityLabel).toBe(good);
   });
@@ -1483,7 +1492,7 @@ describe('D214 addendum 4 (BM-15): a pillar row\'s spoken label joins with a sin
 
   test('a label alone, a missing headline and an ellipsis all read cleanly', () => {
     expect(spokenRowLabel('Training', null, null)).toBe('Training');
-    expect(spokenRowLabel('Recovery', null, 'Estimated from your sessions.')).toBe('Recovery. Estimated from your sessions.');
+    expect(spokenRowLabel('Recovery', null, 'Estimated from your workouts.')).toBe('Recovery. Estimated from your workouts.');
     expect(spokenRowLabel('Body', 'Waiting for more weigh-ins... ', 'x')).toBe('Body. Waiting for more weigh-ins. x');
   });
 
@@ -1537,7 +1546,7 @@ describe('D214 addendum 9: one session count and one trained day on the Progress
     // It used to read "No strength training logged in the last 30 days" here (the
     // Training gate counted every completed workout) while Recaps counted none.
     expect(pillarRow(tree, 'Training')[0].props.accessibilityLabel)
-      .toBe('Training. No sessions logged yet. Your training history starts with your first session.');
+      .toBe('Training. No workouts logged yet. Your training history starts with your first workout.');
     expect(flattenText(tree)).toContain('10 sessions to go');
   });
 
@@ -1666,7 +1675,7 @@ describe('D231: the Recaps row carries the monthly recap invitation (no banner)'
 
   // Completed workouts that count as logged sessions (a cached set count above zero).
   const sessions = (n, firstStart) => Array.from({ length: n }, (_, i) => ({
-    id: `r${i}`, userId: 'u1', name: `Session ${i}`,
+    id: `r${i}`, userId: 'u1', name: `Workout ${i}`,
     startedAt: firstStart + i * 3600000, endedAt: firstStart + i * 3600000 + 2700000,
     isCompleted: true, setCount: 4, durationMinutes: 45,
   }));
@@ -1690,6 +1699,7 @@ describe('D231: the Recaps row carries the monthly recap invitation (no banner)'
     // The banner and its dismiss control are gone.
     expect(findByLabel(tree, 'Open your monthly recap, about 45 seconds')).toHaveLength(0);
     expect(findByLabel(tree, 'Dismiss')).toHaveLength(0);
+    expect(flattenText(tree)).not.toContain('workouts to go');
     expect(flattenText(tree)).not.toContain('sessions to go');
   });
 

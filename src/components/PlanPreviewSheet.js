@@ -229,7 +229,7 @@ export default function PlanPreviewSheet({
             <SummaryRow live={live} label="Split" value={splitLabel(preview.plan?.splitType) ?? '-'} />
             <SummaryRow
               live={live}
-              label="Session length"
+              label="Workout length"
               value={realMinutes != null ? `${realMinutes} min`
                 : preview.sessionLengthMinutes != null ? `${preview.sessionLengthMinutes} min` : '-'}
             />
@@ -241,7 +241,7 @@ export default function PlanPreviewSheet({
                 const count = Array.isArray(w?.exercises) ? w.exercises.length : 0;
                 return (
                   <Text key={`w-${w?.name ?? 'session'}-${i}`} style={[styles.diffMoveText, live.diffMoveText]}>
-                    {w?.name ?? `Session ${i + 1}`}: {count} {count === 1 ? 'exercise' : 'exercises'}
+                    {w?.name ?? `Workout ${i + 1}`}: {count} {count === 1 ? 'exercise' : 'exercises'}
                   </Text>
                 );
               })}
@@ -267,7 +267,7 @@ export default function PlanPreviewSheet({
             <DiffRow live={live} label="Split" now={diff.split.now ?? '-'} after={diff.split.after ?? '-'} changed={diff.split.changed} />
             <DiffRow
               live={live}
-              label="Session length"
+              label="Workout length"
               now={diff.sessionLength.now != null ? `${diff.sessionLength.now} min` : '-'}
               after={realMinutes != null ? `${realMinutes} min`
                 : diff.sessionLength.after != null ? `${diff.sessionLength.after} min` : '-'}
@@ -376,7 +376,7 @@ export default function PlanPreviewSheet({
         <View style={styles.thinSessionBanner}>
           <Text style={[styles.diffShortfall, live.diffShortfall]}>
             {preview.thinSessions.map(ts => `${ts.workoutName} is unusually reduced: ${ts.omitted} of ${ts.requested} exercises have no match within your limitations.`).join(' ')}
-            {' '}You can pick replacements yourself, create a custom exercise, or keep the reduced session. Volyume will not add lower-quality work to hit a number.
+            {' '}You can pick replacements yourself, create a custom exercise, or keep the reduced workout. Volyume will not add lower-quality work to hit a number.
           </Text>
         </View>
       ) : null}

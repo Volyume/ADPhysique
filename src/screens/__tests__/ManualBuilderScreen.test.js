@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ManualBuilderScreen — the three routine-builder usability fixes
  * (hevy-teardown-2026-06-29/U4-task-friction.md §2, 02-routines-programs.md R3)
@@ -825,7 +826,7 @@ describe('ManualBuilderScreen — day duration estimate (D139)', () => {
     act(() => { picker.props.onSelect({ id: 'ex-a', name: 'Bench Press', primaryMuscle: 'chest' }); });
 
     expect(tree.root.findAll(
-      n => n.props && n.props.children === 'Typical session: ~14 min',
+      n => n.props && n.props.children === 'Typical workout: ~14 min',
     ).length).toBeGreaterThan(0);
   });
 });

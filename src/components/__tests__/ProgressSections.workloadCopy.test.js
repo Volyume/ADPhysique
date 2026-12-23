@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ProgressSections: the Consistency cards' words and figures.
  *
@@ -151,7 +152,8 @@ describe('LoadCard: one load card in the person\'s units, compared like for like
     // D214 addendum 9 (census K6 and 6.9): the (i) defines the other two words the card prints, from the
     // same two constants as "In line" (trainingLoad.js LOAD_IN_LINE_MIN and LOAD_ABOVE_MIN).
     expect(tip).toContain('Below means more than 20% under it, and Above means 30% or more over it.');
-    expect(tip).toContain('Your plan sets each session; this is a picture of how the load is moving across the block, not an instruction.');
+    expect(tip).toContain('Your plan sets each workout; this is a picture of how the load is moving across the block, not an instruction.');
+    expect(tip).not.toMatch(/easier workout|Consider|Monitor how you feel|Room for more work|fatigue risk|helpful range/i);
     expect(tip).not.toMatch(/easier session|Consider|Monitor how you feel|Room for more work|fatigue risk|helpful range/i);
   });
 
@@ -256,9 +258,9 @@ describe('BlockCard: one block card, one total, no percent (CS-5, CS-7)', () => 
 
 describe('typicalSessionsLine: the one sessions line (CS-11)', () => {
   test('"Sessions usually last about 57 minutes."', () => {
-    expect(typicalSessionsLine(57)).toBe('Sessions usually last about 57 minutes.');
-    expect(typicalSessionsLine(56.6)).toBe('Sessions usually last about 57 minutes.');
-    expect(typicalSessionsLine(1)).toBe('Sessions usually last about 1 minute.');
+    expect(typicalSessionsLine(57)).toBe('Workouts usually last about 57 minutes.');
+    expect(typicalSessionsLine(56.6)).toBe('Workouts usually last about 57 minutes.');
+    expect(typicalSessionsLine(1)).toBe('Workouts usually last about 1 minute.');
   });
   test('nothing to state, nothing printed', () => {
     for (const v of [null, undefined, 0, -3, NaN, 'x']) expect(typicalSessionsLine(v)).toBeNull();
@@ -275,7 +277,7 @@ describe('TrainingDaysSection: the labelled grid and its caption, never "Rest" (
     const tree = create(<TrainingDaysSection trainedDayKeys={dayKeys.slice(-10)} firstSessionAt={Date.now() - 200 * 86400000} />);
     const all = texts(tree);
     expect(all).toContain('Trained');
-    expect(all).toContain('No session');
+    expect(all).toContain('No workout');
     expect(all.join(' | ')).not.toMatch(/\brest\b/i);
   });
 
@@ -320,7 +322,7 @@ describe('trainingDaysCaption: "51 days trained in the last 12 weeks · about 4 
   test('a person with under twelve weeks of history is not divided by twelve', () => {
     // First session 6 weeks ago, 18 days trained: 3 days a week, not "about 2".
     expect(trainingDaysCaption({ trainedDays: 18, firstSessionAt: NOW - 41 * DAY, now: NOW }))
-      .toBe('18 days trained in the last 12 weeks · about 3 days a week since your first session');
+      .toBe('18 days trained in the last 12 weeks · about 3 days a week since your first workout');
     // Under four weeks of history: no rate at all.
     expect(trainingDaysCaption({ trainedDays: 6, firstSessionAt: NOW - 10 * DAY, now: NOW }))
       .toBe('6 days trained in the last 12 weeks');

@@ -1005,7 +1005,7 @@ export default function ShareCardScreen({ navigation, route }) {
   // preset for a uniform strip; the chosen format still drives the preview
   // and export above. Re-renders when the underlying data/toggles change.
   const availableTypes = useMemo(() => [
-    sessionData && { type: 'session', label: 'Session' },
+    sessionData && { type: 'session', label: 'Workout' },
     (prData || prs.length) && { type: 'pr', label: 'New PR' },
     milestoneData && { type: 'milestone', label: 'Milestone' },
     weeklyRecapData && { type: 'weekly', label: 'Weekly' },
@@ -2856,7 +2856,7 @@ export default function ShareCardScreen({ navigation, route }) {
           ) : null}
           <Type role="detail" tone="muted">
             {isWeekly
-              ? "Only this week's progress, lifts and sessions are shown. Your measurements and private notes are never included."
+              ? "Only this week's progress, lifts and workouts are shown. Your measurements and private notes are never included."
               : 'Name, bodyweight, measurements and private notes are never included.'}
           </Type>
         </View>

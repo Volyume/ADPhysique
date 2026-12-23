@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * exerciseDetail.merged.screen.test.js
  *
@@ -344,7 +345,7 @@ describe('History tab', () => {
 
   test('says how many sessions the exercise has been logged in (the Previous sessions heading\'s meta)', async () => {
     const tree = await mount({});
-    expect(textOf(tree)).toContain('4 sessions');
+    expect(textOf(tree)).toContain('4 workouts');
   });
 
   test('F-241: the plateau line says how long, never "stalled", with the engine\'s own body copy', async () => {
@@ -389,7 +390,7 @@ describe('History tab', () => {
       expect(p.interactive).toBe(true);
       const text = textOf(tree);
       expect(text).toMatch(/Over 3 weeks: best \d+(\.\d)? kg, up \d+(\.\d)? kg\./);
-      expect(text).toContain('Tap a point to view its session');
+      expect(text).toContain('Tap a point to view its workout');
     });
     test('a lift has exactly three lenses, in words (lead ruling 2026-12-19: Est. max, Heaviest, Total lifted)', async () => {
       const tree = await mount({ sets: FOUR() });
@@ -482,8 +483,9 @@ describe('failed session read and the target sheet', () => {
     await flush();
     trees.push(tree);
     const text = textOf(tree);
-    expect(text).toContain('Could not load your sessions');
+    expect(text).toContain('Could not load your workouts');
     expect(text).toContain('Try again');
+    expect(text).not.toContain('No workouts yet for this exercise');
     expect(text).not.toContain('No sessions yet for this exercise');
   });
 

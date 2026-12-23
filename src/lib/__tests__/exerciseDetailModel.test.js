@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Pins src/lib/exerciseDetailModel.js (LOC-960 piece 2, D3, D4, D9, D10): the
  * progress chart's metrics, range and session mapping (so a tap on a point
@@ -165,7 +166,7 @@ describe('entry point focus', () => {
   test('a carried LAST cell names the set it carries, not the row it sits on', () => {
     const f = resolveFocus(history, { session: 'latest', workingIndex: 5, carried: true });
     expect(f.setIndex).toBe(2);
-    expect(f.caption).toBe('Set 3 of that session, the last you did');
+    expect(f.caption).toBe('Set 3 of that workout, the last you did');
   });
 
   test('a LAST cell opens the session it names, not just the latest', () => {
@@ -178,7 +179,7 @@ describe('entry point focus', () => {
     const f = resolveFocus(history, { session: 'new', workingIndex: null, warmupIndex: 1, source: 'last' });
     expect(f.session.sessionKey).toBe('new');
     expect(f.setIndex).toBeNull();
-    expect(f.caption).toBe('Warm-up 2 of this session');
+    expect(f.caption).toBe('Warm-up 2 of this workout');
   });
 
   test('the best-set strip captions the session\'s best set', () => {

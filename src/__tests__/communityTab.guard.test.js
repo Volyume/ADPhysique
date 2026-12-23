@@ -79,6 +79,42 @@ describe('CommunityStack registration', () => {
     expect(bar).toMatch(/REDESIGN_ENABLED\s*\?\s*state\.routes\.filter\(\(r\) => !HIDDEN_ROUTES\.has\(r\.name\)\)/);
   });
 
+  // lead ruling 2026-12-23: Back on a bar tab's root goes to Today, Back on Today leaves the app, and Back from
+  // Community still returns to the tab it was opened from. Run through the real tab router, not a copy of it.
+  test('flag on: tab history is trimmed so Back goes to Today, and Community returns to its opener', () => {
+    const { TabRouter } = require('@react-navigation/routers');
+    const { getShellTabs, trimTabHistory } = require('../navigation/shellTabs');
+    const router = TabRouter({ initialRouteName: 'HomeTab', backBehavior: 'history' });
+    const options = { routeNames: getShellTabs(true).map((t) => t.name), routeParamList: {}, routeGetIdList: {} };
+    const settle = (state) => {
+      const history = trimTabHistory(state);
+      return history ? { ...state, history } : state;
+    };
+    const go = (state, name) => settle(router.getStateForAction(state, { type: 'NAVIGATE', payload: { name } }, options));
+    const back = (state) => {
+      const next = router.getStateForAction(state, { type: 'GO_BACK' }, options);
+      return next && settle(next);
+    };
+    const on = (state) => state.routes[state.index].name;
+
+    let s = router.getInitialState(options);
+    for (const name of ['PlansTab', 'DiaryTab', 'ProgressTab']) s = go(s, name);
+    s = back(s);
+    expect(on(s)).toBe('HomeTab');
+    expect(back(s)).toBeNull();
+
+    s = go(go(s, 'ProfileTab'), 'CommunityTab');
+    s = back(s);
+    expect(on(s)).toBe('ProfileTab');
+    s = back(s);
+    expect(on(s)).toBe('HomeTab');
+    expect(back(s)).toBeNull();
+
+    s = back(go(s, 'CommunityTab'));
+    expect(on(s)).toBe('HomeTab');
+    expect(NAV).toMatch(/const history = tabState && trimTabHistory\(tabState\);/);
+  });
+
   test('the Community tab re-tap pops to the hub (NAV-5 listener)', () => {
     const body = fnBody('CommunityStack');
     expect(body).toMatch(/addListener\('tabPress'/);

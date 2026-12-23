@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * evidencePanel.test — Campaign 26 (founder device order 2026-08-17).
  *
@@ -124,7 +125,7 @@ describe('title truth: "Since your check-in" only after a real check-in, and NEV
     const sessions = panel.rows.find((r) => r.key === 'sessions');
     expect(sessions.marker).toBe('neutral'); // item 12: logged, not a verdict
     expect(sessions.done).toBe(false);
-    expect(sessions.label).toBe('4 training sessions logged');
+    expect(sessions.label).toBe('4 workouts logged');
   });
 
   test('checked-in with an unknown since-check-in count: the row is omitted, never guessed', () => {
@@ -139,7 +140,7 @@ describe('title truth: "Since your check-in" only after a real check-in, and NEV
   test('before any check-in the sessions row uses the all-time count', () => {
     const panel = resolveEvidencePanel({ ...BASE, completedSessions: 2 });
     expect(panel.rows.find((r) => r.key === 'sessions').label)
-      .toBe('2 training sessions logged');
+      .toBe('2 workouts logged');
   });
 });
 

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Screen mount harness: the card's entry points to the full-screen exercise detail
  * (LOC-970, LOC-960 piece 2, plan D1 and D4, the owner's design page 02).
@@ -146,9 +147,10 @@ describe('the strip: Best and Last session', () => {
       // RE-PINNED (owner review, 19 Dec 2026, "Alignment of best and last session is wrong"): the label is "Last session"
       // (half the panel at 360), and the cell carries its set's estimate as its third line, read by the same builder as
       // the Best cell, so it can never read above Best (Best is read over every session, this one included).
+      expect(text).not.toContain('Last workout · best set');
       expect(text).not.toContain('Last session · best set');
       const lastText = allText(anyId(tree, 'volyume-strip-best')).join(' ');
-      expect(lastText).toMatch(/^Last session 85\s?kg\s?×\s?8 Est\. max [\d.]+\s?kg$/);
+      expect(lastText).toMatch(/^Last workout 85\s?kg\s?×\s?8 Est\. max [\d.]+\s?kg$/);
       const est = (t) => Number((t.match(/Est\. max ([\d.]+)/) || [])[1]);
       expect(est(lastText)).toBeLessThanOrEqual(est(allText(anyId(tree, 'volyume-strip-estimate')).join(' ')));
       for (const id of ['volyume-strip-estimate', 'volyume-strip-best']) {
@@ -157,7 +159,7 @@ describe('the strip: Best and Last session', () => {
         expect(typeof cell.props.onPress).not.toBe('function');
         expect(inside(cell, (p) => typeof p.onPress === 'function')).toHaveLength(0);
       }
-      expect(anyId(tree, 'volyume-strip-best').props.accessibilityLabel).toMatch(/^Last session, best set .*\. Est\. max /);
+      expect(anyId(tree, 'volyume-strip-best').props.accessibilityLabel).toMatch(/^Last workout, best set .*\. Est\. max /);
     });
   });
 });
@@ -190,6 +192,7 @@ describe('R76 (PDF p02): the Best cell shows the estimate Records shows, and the
       const stripText = plain(allText(anyId(tree, 'volyume-strip-estimate')).join(' '));
       expect(stripText).toMatch(/^Best 100 kg × 5 /);
       expect(stripText).toContain(`Est. max ${plain(recordsFigure)}`);
+      expect(stripText).not.toMatch(/last session|last workout|Estimated 1RM/i);
       expect(stripText).not.toMatch(/last session|Estimated 1RM/i);
       // RE-PINNED (owner review on the phone, 19 Dec 2026): the cell is read-only, so its label no longer says "Open records".
       expect(plain(anyId(tree, 'volyume-strip-estimate').props.accessibilityLabel))
@@ -198,7 +201,7 @@ describe('R76 (PDF p02): the Best cell shows the estimate Records shows, and the
       // estimated max with its estimate, the SAME builder over that session's sets alone, so it reads under Best here.
       const lastBest = buildExerciseHistory({ sets: sets.filter((x) => x.workoutId === 'histW1'), units: 'kg' }).records.lifetime.bestEstimatedMax;
       const lastText = plain(allText(anyId(tree, 'volyume-strip-best')).join(' '));
-      expect(lastText).toBe(`Last session ${lastBest.weight} kg × ${lastBest.reps} Est. max ${plain(kg(lastBest.value, { units: 'kg' }))}`);
+      expect(lastText).toBe(`Last workout ${lastBest.weight} kg × ${lastBest.reps} Est. max ${plain(kg(lastBest.value, { units: 'kg' }))}`);
       expect(lastBest.value).toBeLessThan(best.value);
     }, { older: olderSession });
   });
@@ -223,7 +226,7 @@ describe('a Last value opens the previous session and never writes into the set'
       const wellsBefore = [anyId(tree, 'volyume-well-weight'), anyId(tree, 'volyume-well-reps')].map((n) => JSON.stringify(allText(n)));
       const last = byId(tree, 'volyume-last-cell');
       expect(last).toBeTruthy();
-      expect(last.props.accessibilityLabel).toBe('Open last session');
+      expect(last.props.accessibilityLabel).toBe('Open last workout');
       await actFlush(() => last.props.onPress());
       expect(navigation.navigate).toHaveBeenLastCalledWith('WorkoutExerciseDetail', expect.objectContaining({
         tab: 'history', focus: { session: 'histW1', workingIndex: 0, warmupIndex: null, carried: false, source: 'last' },
@@ -238,7 +241,7 @@ describe('a Last value opens the previous session and never writes into the set'
     await withLogger(async ({ tree, navigation }) => {
       const pending = byId(tree, 'volyume-pending-row-3') || hosts(tree, (p) => p.testID === 'volyume-pending-row-3')[0];
       expect(pending).toBeTruthy();
-      const lastCells = hosts(tree, (p) => p.accessibilityLabel === 'Open last session' && typeof p.onPress === 'function');
+      const lastCells = hosts(tree, (p) => p.accessibilityLabel === 'Open last workout' && typeof p.onPress === 'function');
       // The next row's cell plus the pending rows' cells: each its own working index.
       expect(lastCells.length).toBeGreaterThanOrEqual(3);
       await actFlush(() => lastCells[lastCells.length - 1].props.onPress());

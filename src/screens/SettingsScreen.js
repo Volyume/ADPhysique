@@ -86,13 +86,13 @@ export default function SettingsScreen({ navigation }) {
         <SettingRow
           icon="barbell-outline"
           label="Coaching"
-          sub="Calmer coaching, session readiness and coaching preferences"
+          sub="Calmer coaching, workout readiness and coaching preferences"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsCoaching'); }}
         />
         <SettingRow
           icon="body-outline"
           label="Workout"
-          sub="Session length, default rest timer and rest alerts"
+          sub="Workout length, default rest timer and rest alerts"
           onPress={() => { haptics.selection(); navigation.navigate('SettingsWorkout'); }}
         />
       </View>
@@ -135,7 +135,7 @@ export default function SettingsScreen({ navigation }) {
             sub="How to add Volyume to your home screen"
             onPress={() => { haptics.selection(); appAlert(
               'Home screen widget',
-              'Volyume has two home screen widgets: your next session, and this week\'s consistency. Long-press an empty spot on your home screen, choose Widgets, then find Volyume to add one.',
+              'Volyume has two home screen widgets: your next workout, and this week\'s consistency. Long-press an empty spot on your home screen, choose Widgets, then find Volyume to add one.',
               [{ text: 'Got it' }],
             ); }}
           />

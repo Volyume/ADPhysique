@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Campaign 25 (docs/plans-screen-campaign-25-2026-08-17/PLANS-SCREEN-SPEC.md
  * §2 target architecture, §3 implementation notes, §4 edge cases): the Train
@@ -53,7 +54,7 @@ describe('LOC-864: section order (programme -> block decision -> Volume -> Recen
 
   test('Volume, Recent sessions, Saved workouts and Manage plan follow in that order', () => {
     const volumeIdx = idx('label="Volume"');
-    const recentIdx = idx('title="Recent sessions"');
+    const recentIdx = idx('title="Recent workouts"');
     const savedIdx = idx('title="Saved workouts"');
     const manageIdx = idx("title={activePlan ? 'Plan' : 'Plans'}");
     expect(volumeIdx).toBeLessThan(recentIdx);

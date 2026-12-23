@@ -103,17 +103,17 @@ export function dayOutcome(rows, day) {
 
 /** "No session on 5 Nov". */
 export function noSessionOnLabel(day) {
-  return `No session on ${formatDate(day, 'short')}`;
+  return `No workout on ${formatDate(day, 'short')}`;
 }
 
 /** "2 sessions on 5 Nov". */
 export function sessionsOnDayLabel(count, day) {
-  return `${count} session${count === 1 ? '' : 's'} on ${formatDate(day, 'short')}`;
+  return `${count} workout${count === 1 ? '' : 's'} on ${formatDate(day, 'short')}`;
 }
 
 /** "137 sessions". */
 export function sessionCountLabel(count) {
-  return `${count} session${count === 1 ? '' : 's'}`;
+  return `${count} workout${count === 1 ? '' : 's'}`;
 }
 
 /**
@@ -154,5 +154,5 @@ export function sessionFactLine(facts) {
  */
 export function searchScopeLine(loaded, total) {
   if (total == null || !Number.isFinite(total) || !(loaded < total)) return null;
-  return `Searching the latest ${loaded} of ${total} sessions`;
+  return `Searching the latest ${loaded} of ${total} workouts`;
 }

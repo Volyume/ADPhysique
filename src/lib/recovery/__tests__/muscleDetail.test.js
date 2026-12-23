@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * muscleDetail.test.js -- D219 lanes A5 and B4 (design 5.1, 5.3 and F16): what a
  * muscle's detail on the Recovery screen says.
@@ -116,16 +117,16 @@ describe('the usual time: each muscle\'s own, in plain words, as an estimate', (
 
   test('the line is an estimate of readiness, names the muscle\'s own time and compares with back (or biceps for back)', () => {
     expect(clockLine('biceps')).toBe(
-      'Biceps are usually estimated ready about 43 hours (range 32 to 54 hours) after a session of about 6 sets. Muscles differ: back is usually estimated ready about 54 hours (range 40 to 67 hours).',
+      'Biceps are usually estimated ready about 43 hours (range 32 to 54 hours) after a workout of about 6 sets. Muscles differ: back is usually estimated ready about 54 hours (range 40 to 67 hours).',
     );
     expect(clockLine('back')).toBe(
-      'Back is usually estimated ready about 54 hours (range 40 to 67 hours) after a session of about 6 sets. Muscles differ: biceps are usually estimated ready about 43 hours (range 32 to 54 hours).',
+      'Back is usually estimated ready about 54 hours (range 40 to 67 hours) after a workout of about 6 sets. Muscles differ: biceps are usually estimated ready about 43 hours (range 32 to 54 hours).',
     );
   });
 
   test('a muscle whose time equals back\'s does not claim a difference', () => {
     expect(recoveryHours('chest')).toBe(recoveryHours('back'));
-    expect(clockLine('chest')).toBe('Chest is usually estimated ready about 54 hours (range 40 to 67 hours) after a session of about 6 sets.');
+    expect(clockLine('chest')).toBe('Chest is usually estimated ready about 54 hours (range 40 to 67 hours) after a workout of about 6 sets.');
   });
 });
 
@@ -141,11 +142,11 @@ describe('the estimate after the last session, and the spacing of the sessions c
 
   test('the spacing is the shortest to the longest gap, in hours', () => {
     // 56 hours, then 84 hours.
-    expect(spacingLine(entry)).toBe('Sessions were 56 to 84 hours apart.');
+    expect(spacingLine(entry)).toBe('Workouts were 56 to 84 hours apart.');
   });
 
   test('one gap reads "about N hours apart"; one session or none reads nothing', () => {
-    expect(spacingLine({ contributingSessions: entry.contributingSessions.slice(1) })).toBe('Sessions were about 84 hours apart.');
+    expect(spacingLine({ contributingSessions: entry.contributingSessions.slice(1) })).toBe('Workouts were about 84 hours apart.');
     expect(spacingLine({ contributingSessions: entry.contributingSessions.slice(2) })).toBeNull();
     expect(spacingLine({ contributingSessions: [] })).toBeNull();
     expect(spacingLine(null)).toBeNull();
@@ -155,14 +156,14 @@ describe('the estimate after the last session, and the spacing of the sessions c
   // readyWindow, every counted session compounding), never the last
   // session's own clock alone.
   test('the estimate: ready now once the model reads it ready, with the hours passed and "Estimated, not measured"', () => {
-    expect(estimateLine(entry, NOW)).toBe('Estimated ready now; 60 hours have passed since the last session. Estimated, not measured.');
+    expect(estimateLine(entry, NOW)).toBe('Estimated ready now; 60 hours have passed since the last workout. Estimated, not measured.');
   });
 
   test("the estimate: still recovering, the ready instant in the card's words, the hours to go and their range", () => {
     const soon = { contributingSessions: [{ workoutId: 'c', endMs: NOW - 4 * HOUR, sets: 6, hoursT: 36 }] };
     const w = readyWindow(soon.contributingSessions, NOW);
     expect(estimateLine(soon, NOW)).toBe(
-      `Estimated ready ${readyByClause(w.readyAtMs, NOW)}, in about ${durationText((w.readyAtMs - NOW) / HOUR)} (range ${rangeText((w.earliestMs - NOW) / HOUR, (w.latestMs - NOW) / HOUR)}); 4 hours have passed since the last session. Estimated, not measured.`,
+      `Estimated ready ${readyByClause(w.readyAtMs, NOW)}, in about ${durationText((w.readyAtMs - NOW) / HOUR)} (range ${rangeText((w.earliestMs - NOW) / HOUR, (w.latestMs - NOW) / HOUR)}); 4 hours have passed since the last workout. Estimated, not measured.`,
     );
   });
 
@@ -212,22 +213,22 @@ describe('muscleDetailRows: the rows behind a muscle\'s estimate', () => {
   });
 
   test('the most in one session, against its limit (12 for a focus muscle, 11 for any other)', () => {
-    expect(value(rowsOf(), 'Most in one session')).toBe('13.5 sets (past about 12, extra sets add little)');
-    expect(value(rowsOf({ role: 'standard' }), 'Most in one session')).toBe('13.5 sets (past about 11, extra sets add little)');
+    expect(value(rowsOf(), 'Most in one workout')).toBe('13.5 sets (past about 12, extra sets add little)');
+    expect(value(rowsOf({ role: 'standard' }), 'Most in one workout')).toBe('13.5 sets (past about 11, extra sets add little)');
   });
 
   test('above the session cap the one band module\'s own session line is added, and only then', () => {
     const rows = rowsOf({ role: 'standard' });
-    expect(value(rows, 'Session')).toMatch(/^More than about 11 sets in one session/);
+    expect(value(rows, 'Workout')).toMatch(/^More than about 11 sets in one session/);
     const small = weekFigures({ sets: many(6, 'curl', 'w1', MONDAY_9), exerciseMap: EXERCISES, nowMs: NOW });
-    expect(value(muscleDetailRows({ muscle: 'biceps', entry, role: 'standard', week: small.biceps, nowMs: NOW }), 'Session')).toBeUndefined();
+    expect(value(muscleDetailRows({ muscle: 'biceps', entry, role: 'standard', week: small.biceps, nowMs: NOW }), 'Workout')).toBeUndefined();
   });
 
   test('the clock, the estimate and the spacing are rows of the same detail', () => {
     const rows = rowsOf();
     expect(value(rows, 'Recovery clock')).toBe(clockLine('biceps'));
     expect(value(rows, 'Estimate')).toBe(estimateLine(entry, NOW));
-    expect(value(rows, 'Spacing')).toBe('Sessions were about 56 hours apart.');
+    expect(value(rows, 'Spacing')).toBe('Workouts were about 56 hours apart.');
   });
 
   test('a muscle with no sets this week and no recent session still shows its role and its own clock', () => {
@@ -348,8 +349,8 @@ describe('D223: the figures the drawn detail reads', () => {
     expect(focus.bar).toEqual({ rangeStart: 2, rangeEnd: 42, bandStart: 20, bandEnd: 30, max: 42 });
     expect(focus.zoneText).toBe('The shaded part is the higher range for a focus, 20 to 30 sets a week.');
     expect(focus.sessionCap).toBe(12);
-    expect(focus.sessionCapText).toBe('Past about 12 sets in one session, extra sets add little');
-    expect(focus.flagLine).toBe(rows.find((r) => r.label === 'Session').value);
+    expect(focus.sessionCapText).toBe('Past about 12 sets in one workout, extra sets add little');
+    expect(focus.flagLine).toBe(rows.find((r) => r.label === 'Workout').value);
     const standard = weekPanel({ muscle: 'biceps', role: 'standard', week: { ...week, credit: 12, sessionCredit: 6, sessionDirect: 6 } });
     expect(standard.bandLabel).toBe('Usual range for growth');
     expect(standard.bar.bandStart).toBe(10);

@@ -112,7 +112,7 @@ function muscleLine(counted, recoveryMap, nowMs, roles) {
   // muscle with no recent session keeps its own sentence, which says something else.
   let figure;
   if (!recent) {
-    text = `No recent session on ${lower}.`;
+    text = `No recent workout on ${lower}.`;
     figure = text;
   } else if (entry?.status === 'recovered') {
     text = recoveredPhrase(null, nowMs);
@@ -194,13 +194,13 @@ export function buildNextInPlanCard({
   let sessionLine = null;
   if (counted.length) {
     if (!readiness.evidence) {
-      sessionLine = `No recent session on the muscles ${name ? `${name} trains` : 'it trains'}.`;
+      sessionLine = `No recent workout on the muscles ${name ? `${name} trains` : 'it trains'}.`;
     } else {
       const withSession = counted.filter((c) => c.status !== 'no_recent_session').map((c) => c.muscle);
       const without = counted.filter((c) => c.status === 'no_recent_session').map((c) => c.muscle);
       const clause = readyByClause(readiness.latestReadyAtMs, nowMs);
       sessionLine = without.length
-        ? `${muscleNameList(withSession)}: estimated recovered ${clause}. No recent session on ${muscleNameList(without)}.`
+        ? `${muscleNameList(withSession)}: estimated recovered ${clause}. No recent workout on ${muscleNameList(without)}.`
         : `Every muscle in it is estimated recovered ${clause}.`;
     }
   }

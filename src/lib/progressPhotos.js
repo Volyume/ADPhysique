@@ -602,6 +602,11 @@ async function listStoredPhotos(userId) {
   } catch (_) { return []; }
 }
 
+/** How many photos this account has saved on this phone. Reads names only, decrypts nothing. */
+export async function countProgressPhotos(userId) {
+  return (await listStoredPhotos(userId)).length;
+}
+
 /**
  * This account's photos, newest first. `uri` is what a viewer or native reader
  * opens (the plain view copy of an encrypted photo; the file itself for one

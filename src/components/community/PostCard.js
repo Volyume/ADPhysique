@@ -105,8 +105,8 @@ export function bodyForKind(post, viewerUnits = null) {
         `${number(p.duration)} min`,
       ];
       return {
-        eyebrow: p.planName ? `Session · ${p.planName}` : 'Session',
-        hero: p.sessionName ?? 'Session',
+        eyebrow: p.planName ? `Workout · ${p.planName}` : 'Workout',
+        hero: p.sessionName ?? 'Workout',
         facts: facts || null,
         line: stats.join(' · '),
       };
@@ -115,7 +115,7 @@ export function bodyForKind(post, viewerUnits = null) {
       const lifts = Array.isArray(p.lifts) ? p.lifts.slice(0, 3) : [];
       return {
         eyebrow: p.planName ? `Block complete · ${p.planName}` : 'Block complete',
-        hero: `${number(p.weeks)} weeks · ${number(p.sessions)} sessions`,
+        hero: `${number(p.weeks)} weeks · ${number(p.sessions)} workouts`,
         facts: null,
         line: lifts.length
           ? lifts.map((l) => `${l?.exerciseName ?? 'Lift'} +${kg(w(l?.deltaKg ?? 0, l?.units), { units: unitFor(l?.units) })}`).join(' · ')

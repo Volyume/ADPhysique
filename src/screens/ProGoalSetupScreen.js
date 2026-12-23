@@ -351,7 +351,7 @@ export default function ProGoalSetupScreen({ navigation }) {
           {/* Round 2 (V-102): the sentence that explains the row is inside the panel it explains, not floating above it. */}
           <View style={styles.panelCaption}>
             <Type role="detail" tone="muted">
-              {`${userProfile?.daysPerWeek ?? 4} days a week, ${userProfile?.sessionLengthMinutes ?? 60} minutes a session. Your category, training style, experience, days and equipment are set on the Train tab, which also changes your goal.`}
+              {`${userProfile?.daysPerWeek ?? 4} days a week, ${userProfile?.sessionLengthMinutes ?? 60} minutes a workout. Your category, training style, experience, days and equipment are set on the Train tab, which also changes your goal.`}
             </Type>
           </View>
           <NavRow

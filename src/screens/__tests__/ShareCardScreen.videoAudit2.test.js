@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ShareCardScreen with a VIDEO: the second audit of 2026-10-16 (items 1, 2,
  * 6, 8, 9, 10 and 11; item 3 is pinned in ShareCardScreen.collapsingPreview,
@@ -429,7 +430,7 @@ describe('2: while the share\'s video is made, nothing that changes it can be ch
   const lockedLabels = (look) => [
     'Story', 'Full screen', 'Feed', 'Square', 'Sticker', 'Dark', 'Light',
     'Gallery, choose a photo or video', 'Camera, take a photo or record a video', 'Video, choose a video', 'None, no photo',
-    'Session', 'New PR', 'Reset the video to the centre', `${look.name}: ${look.description}`,
+    'Workout', 'New PR', 'Reset the video to the centre', `${look.name}: ${look.description}`,
   ];
   const lockedPrefixes = ['Top lift', 'Quote or caption:', 'Use video:'];
   const switches = ['Date', 'Plan name', 'Total weight lifted', 'Your most volume in 4 weeks'];

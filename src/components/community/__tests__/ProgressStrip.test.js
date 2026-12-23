@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ProgressStrip (design ruling
  * `docs/community-product-audit-2026-09-07/60-DESIGN-PROGRESS-COMMUNITY.md`
@@ -77,7 +78,7 @@ describe('ProgressStrip', () => {
     });
     const all = texts(tree).join(' | ');
     expect(all).toContain('1');
-    expect(all).toContain('session this week');
+    expect(all).toContain('workout this week');
     expect(all).toContain('6');
     expect(all).toContain('weeks in a row');
     expect(all).toContain('consistent in 12 weeks');
@@ -152,7 +153,7 @@ describe('ProgressStrip', () => {
         counters: { c_sessions_week: 2, c_weeks_streak: 1, c_consistent_weeks_12w: 0 },
       });
       const strip = tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string')[0];
-      expect(strip.props.accessibilityLabel).toContain('2 sessions this week');
+      expect(strip.props.accessibilityLabel).toContain('2 workouts this week');
       expect(strip.props.accessibilityLabel).not.toContain('See boards');
     });
   });

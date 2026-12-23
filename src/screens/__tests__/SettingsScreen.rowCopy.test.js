@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Settings landing: every row detail is the approved wording (LOC-1018, S1).
  *
@@ -42,8 +43,8 @@ import SettingsScreen from '../SettingsScreen';
 
 // Copied from the approved frame (tag loc742-samples, src/preview/b/settings/Landing.js).
 const APPROVED = {
-  Coaching: 'Calmer coaching, session readiness and coaching preferences',
-  Workout: 'Session length, default rest timer and rest alerts',
+  Coaching: 'Calmer coaching, workout readiness and coaching preferences',
+  Workout: 'Workout length, default rest timer and rest alerts',
   'Dietary needs': 'Diet, allergies and foods to avoid',
   // LOC-1027 (F-039/F-040): the two reminder rows became one Reminders row.
   Reminders: 'Every reminder in one place',

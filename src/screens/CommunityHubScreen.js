@@ -872,7 +872,7 @@ export default function CommunityHubScreen({ navigation, route }) {
             actionLabel="Change who sees this"
             onAction={() => { settleJoinReceipt(); navigation.navigate('CommunityPrivacy'); }}
           >
-            {`Your sessions post to Community. ${joinReceipt.sentence}`}
+            {`Your workouts post to Community. ${joinReceipt.sentence}`}
           </AttentionLine>
           <View style={styles.dismiss}>
             <Button
@@ -881,7 +881,7 @@ export default function CommunityHubScreen({ navigation, route }) {
               fullWidth={false}
               title="Dismiss"
               onPress={settleJoinReceipt}
-              accessibilityLabel="Dismiss this notice about your sessions"
+              accessibilityLabel="Dismiss this notice about your workouts"
             />
           </View>
         </View>
@@ -1492,8 +1492,8 @@ export default function CommunityHubScreen({ navigation, route }) {
           },
           {
             icon: 'barbell-outline',
-            label: 'Your last session',
-            sub: 'Post the session you finished most recently',
+            label: 'Your last workout',
+            sub: 'Post the workout you finished most recently',
             onPress: composeLastSession,
           },
         ]}

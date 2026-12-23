@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * planWeek.test.js - register D214 addendum 1 (Q5 = A) and plan sections 7.1
  * item 2 / 7.3 item 2: the ONE "Your plan week" view-model the Progress root
@@ -73,11 +74,11 @@ describe('buildPlanWeekSummary with a plan', () => {
     const vm = buildPlanWeekSummary({ position: position(), sets: [], now: NOW });
     expect(vm.hasPlan).toBe(true);
     expect(vm.headlineNumber).toBe('2 of 4');
-    expect(vm.headlineWords).toBe('sessions');
+    expect(vm.headlineWords).toBe('workouts');
     expect(vm.subline).toBe('in week 2 of your plan · Upper B is next');
     expect(vm.weekIndex).toBe(2);
     expect(vm.plannedWeeks).toBe(6);
-    expect(vm.accessibilityLabel).toBe('2 of 4 sessions in week 2 of your plan. Upper B is next.');
+    expect(vm.accessibilityLabel).toBe('2 of 4 workouts in week 2 of your plan. Upper B is next.');
   });
 
   test('the plan week is never the calendar week: a set logged this Monday week does not change the count', () => {
@@ -114,7 +115,7 @@ describe('buildPlanWeekSummary with a plan', () => {
     ];
     const vm = buildPlanWeekSummary({ position: position({ sessions, nextSession: null, weekResolved: true }), now: NOW });
     expect(vm.headlineNumber).toBe('4 of 4');
-    expect(vm.subline).toContain('every session done');
+    expect(vm.subline).toContain('every workout done');
     expect(vm.subline).toContain('2 ended early');
   });
 
@@ -133,9 +134,9 @@ describe('buildPlanWeekSummary with a plan', () => {
       { id: 'blank', startedAt: at(2), weekIndex: 2, routineId: null },
     ];
     expect(weekAccountNotes(position({ sessions, blockWorkouts: ledger }), NOW)).toEqual([
-      "Monday's session counted towards week 1",
+      "Monday's workout counted towards week 1",
       "Wednesday's workout was outside your plan",
-      '1 session was done before this week',
+      '1 workout was done before this week',
     ]);
     const withRoutines = [{ routineId: 'r_a', workoutId: 'z', state: 'completed' }];
     const outsideTwo = [{ id: 'p', startedAt: at(1), weekIndex: 2, routineId: null }, { id: 'q', startedAt: at(3), weekIndex: 2, routineId: null }];
@@ -143,17 +144,17 @@ describe('buildPlanWeekSummary with a plan', () => {
       .toEqual(["Tuesday and Thursday's workouts were outside your plan"]);
     const repeatOne = [{ id: 'p', startedAt: at(1), weekIndex: 2, routineId: 'r_a' }];
     expect(weekAccountNotes({ sessions: withRoutines, activeWeekIndex: 2, blockWorkouts: repeatOne }, NOW))
-      .toEqual(["Tuesday's session was an extra session"]);
+      .toEqual(["Tuesday's workout was an extra workout"]);
     const repeatTwo = [...repeatOne, { id: 'q', startedAt: at(3), weekIndex: 2, routineId: 'r_a' }];
     expect(weekAccountNotes({ sessions: withRoutines, activeWeekIndex: 2, blockWorkouts: repeatTwo }, NOW))
-      .toEqual(["Tuesday and Thursday's sessions were extra sessions"]);
+      .toEqual(["Tuesday and Thursday's workouts were extra workouts"]);
     const two = [{ id: 'x', startedAt: at(0), weekIndex: 1 }, { id: 'y', startedAt: at(1), weekIndex: 1 }];
-    expect(weekAccountNotes(position({ sessions, blockWorkouts: two }), NOW)[0]).toBe("Monday and Tuesday's sessions counted towards week 1");
+    expect(weekAccountNotes(position({ sessions, blockWorkouts: two }), NOW)[0]).toBe("Monday and Tuesday's workouts counted towards week 1");
     const mixed = [{ id: 'x', startedAt: at(0), weekIndex: 1 }, { id: 'y', startedAt: at(1), weekIndex: 0 }];
-    expect(weekAccountNotes(position({ sessions, blockWorkouts: mixed }), NOW)[0]).toBe('2 sessions this week counted towards earlier plan weeks');
+    expect(weekAccountNotes(position({ sessions, blockWorkouts: mixed }), NOW)[0]).toBe('2 workouts this week counted towards earlier plan weeks');
     const vm = buildPlanWeekSummary({ position: position({ sessions, blockWorkouts: [{ id: 'e3', startedAt: at(0), weekIndex: 1 }] }), now: NOW });
-    expect(vm.subline).toBe("in week 2 of your plan · Upper B is next · Monday's session counted towards week 1");
-    expect(vm.accessibilityLabel).toContain("Monday's session counted towards week 1.");
+    expect(vm.subline).toBe("in week 2 of your plan · Upper B is next · Monday's workout counted towards week 1");
+    expect(vm.accessibilityLabel).toContain("Monday's workout counted towards week 1.");
     expect(buildPlanWeekSummary({ position: position({ sessions, blockWorkouts: [] }), now: NOW }).accountNote).toBeNull();
   });
 
@@ -164,6 +165,7 @@ describe('buildPlanWeekSummary with a plan', () => {
     ];
     const vm = buildPlanWeekSummary({ position: position({ sessions, nextSession: null, weekResolved: true }), now: NOW });
     expect(vm.headlineNumber).toBe('1 of 2');
+    expect(vm.subline).not.toContain('every workout done');
     expect(vm.subline).not.toContain('every session done');
     expect(vm.subline).toContain('1 skipped');
   });
@@ -187,7 +189,7 @@ describe('buildPlanWeekSummary with a plan', () => {
     const vm = buildPlanWeekSummary({ position: position({ sessions, nextSession: null, weekResolved: true }), now: NOW });
     expect(vm.weekComplete).toBe(true);
     expect(vm.headlineNumber).toBe('2 of 2');
-    expect(vm.subline).toBe('in week 2 of your plan · every session done');
+    expect(vm.subline).toBe('in week 2 of your plan · every workout done');
     expect(vm.subline).not.toMatch(/\b(keep|go|try|aim|should|must)\b/i);
   });
 
@@ -211,7 +213,7 @@ describe('buildPlanWeekSummary with a plan', () => {
     const sessions = [session('Full body', 1, SESSION_STATE.OUTSTANDING)];
     const vm = buildPlanWeekSummary({ position: position({ sessions }), now: NOW });
     expect(vm.headlineNumber).toBe('0 of 1');
-    expect(vm.headlineWords).toBe('session');
+    expect(vm.headlineWords).toBe('workout');
   });
 
   test('an unreadable week index still prints the plan words without a number', () => {
@@ -231,19 +233,19 @@ describe('buildPlanWeekSummary without a plan', () => {
     expect(vm.hasPlan).toBe(false);
     expect(vm.headlineNumber).toBe('2');
     // RE-ANCHORED addendum 9 (P13, rule 3): an open-week count says "so far".
-    expect(vm.headlineWords).toBe('sessions so far this week');
+    expect(vm.headlineWords).toBe('workouts so far this week');
     expect(vm.subline).toBeNull();
     expect(vm.required).toBeNull();
-    expect(vm.accessibilityLabel).toBe('2 sessions so far this week.');
+    expect(vm.accessibilityLabel).toBe('2 workouts so far this week.');
   });
 
   test('one session takes the singular; none reads 0', () => {
     const one = buildPlanWeekSummary({ position: null, sets: [{ workoutId: 'w1', createdAt: at(1) }], now: NOW });
     expect(one.headlineNumber).toBe('1');
-    expect(one.headlineWords).toBe('session so far this week');
+    expect(one.headlineWords).toBe('workout so far this week');
     const none = buildPlanWeekSummary({ position: null, sets: [], now: NOW });
     expect(none.headlineNumber).toBe('0');
-    expect(none.headlineWords).toBe('sessions so far this week');
+    expect(none.headlineWords).toBe('workouts so far this week');
     expect(none.trainedDays).toEqual([]);
   });
 
@@ -394,9 +396,9 @@ describe('a finished block', () => {
     expect(out.hasPlan).toBe(false);
     expect(out.finished).toBe(true);
     expect(out.headlineNumber).toBe('0');
-    expect(out.headlineWords).toBe('sessions so far this week');
+    expect(out.headlineWords).toBe('workouts so far this week');
     expect(out.subline).toBe('Block finished');
-    expect(out.accessibilityLabel).toBe('0 sessions so far this week. Block finished.');
+    expect(out.accessibilityLabel).toBe('0 workouts so far this week. Block finished.');
     expect(JSON.stringify(out)).not.toMatch(/week 6|is next/);
   });
   test('not finished: the plan reading as before', () => {

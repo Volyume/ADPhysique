@@ -198,9 +198,9 @@ function lastSessionFact(lastSessionAt, now) {
   // blocks: a session at 22:00 yesterday read at 08:00 is "yesterday".
   const startOfDay = (ms) => new Date(ms).setHours(0, 0, 0, 0);
   const days = Math.max(0, Math.round((startOfDay(now) - startOfDay(lastSessionAt)) / DAY_MS));
-  if (days === 0) return 'Last session today';
-  if (days === 1) return 'Last session yesterday';
-  return `Last session ${days} days ago`;
+  if (days === 0) return 'Last workout today';
+  if (days === 1) return 'Last workout yesterday';
+  return `Last workout ${days} days ago`;
 }
 
 /**
@@ -236,7 +236,7 @@ function lastSessionFact(lastSessionAt, now) {
  */
 export function trainingPillarCopy({ completedWorkoutCount, summary, lastSessionAt, unitsLabel, now = Date.now() }) {
   if (completedWorkoutCount === 0) {
-    return { state: 'No sessions logged yet', evidence: 'Your training history starts with your first session.' };
+    return { state: 'No workouts logged yet', evidence: 'Your training history starts with your first workout.' };
   }
   // S6-6 (progress-tab audit 2026-09-24): the "last session" fact rides in the
   // EVIDENCE line, never in the state, so a session of cardio only cannot read
@@ -291,6 +291,10 @@ export function trainingPillarCopy({ completedWorkoutCount, summary, lastSession
  * @returns {{state: string, evidence: string}}
  */
 export function buildVisualPillarCopy({ hasScan, hasNote, packet, capturedAt: _capturedAt }) {
+  if (!hasScan && packet?.status === 'photos_only') {
+    // Lead ruling 2026-12-23: photos are saved but no set has been compared yet.
+    return { state: 'Photos saved', evidence: 'Your photo comparison starts with a full set taken on one day.', row: 'Photos saved' };
+  }
   if (!hasScan) {
     // Founder device order 2026-08-17: the empty state names the feature in
     // the user's words - "scan" is capture-flow vocabulary a brand-new user

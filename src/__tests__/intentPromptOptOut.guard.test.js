@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * D2 (founder decision 2026-07-03, Option A): the session-start readiness ask
  * gains a standing opt-out. The rule of record: coaching input is NEVER
@@ -68,8 +69,8 @@ describe('D2: readiness ask opt-out never fabricates coaching input', () => {
     expect(SETTINGS).toMatch(/setUserPref\(user\?\.id, '@volyume_intent_prompt_off', 'true'\)/);
     expect(SETTINGS).toMatch(/deleteUserPref\(user\?\.id, '@volyume_intent_prompt_off'\)/);
     // RE-PINNED (LOC-866, F-087): the row was renamed from the jargon "Session readiness check" to
-    // "Questions before a session"; the key and both write paths it pins are unchanged.
-    expect(SETTINGS).toContain('Questions before a session');
+    // "Questions before a workout"; the key and both write paths it pins are unchanged.
+    expect(SETTINGS).toContain('Questions before a workout');
   });
 
   test('the readiness rule table still has no entry for an absent answer', () => {

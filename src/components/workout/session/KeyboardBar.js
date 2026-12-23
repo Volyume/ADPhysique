@@ -113,8 +113,8 @@ export default function KeyboardBar({ step = 1, stepDown = null, unit = 'kg', mo
         <Key
           testID="volyume-bar-same-as-last"
           label="Same as last"
-          spoken="Same as last session's set"
-          hint="Puts last session's weight and reps in this set"
+          spoken="Same as last workout's set"
+          hint="Puts last workout's weight and reps in this set"
           onPress={onSameAsLast}
         />
       ) : null}

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * CC33 W3 (D112 R5, closes audit finding T2-32).
  *
@@ -88,12 +89,13 @@ describe('capabilityPlanCaption: copy and precedence (T2-32)', () => {
     // branches on the serve outcome the screen's memo computed, and a
     // null/unresolved outcome falls to the honest middle line rather
     // than a promise.
-    expect(FN).toContain("if (serveOutcome === 'substituted') return 'Swapped in sessions while your change lasts.';");
-    expect(FN).toContain("if (serveOutcome === 'omitted') return 'Left out of sessions while your change lasts, with nothing forced in its place.';");
+    expect(FN).toContain("if (serveOutcome === 'substituted') return 'Swapped in workouts while your change lasts.';");
+    expect(FN).toContain("if (serveOutcome === 'omitted') return 'Left out of workouts while your change lasts, with nothing forced in its place.';");
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
     expect(FN).toContain("return 'Clashes with your temporary change.';");
     // The promise is never unconditional: no bare ternary hands
     // "Swapped" to every applied row any more.
+    expect(FN).not.toMatch(/allApplied\s*\?\s*'Swapped in workouts/);
     expect(FN).not.toMatch(/allApplied\s*\?\s*'Swapped in sessions/);
   });
 

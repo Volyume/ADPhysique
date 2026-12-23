@@ -1710,11 +1710,11 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                         ? `Because this uses a best estimate, treat it as a sensible starting point rather than an exact measurement. `
                         : `Your coach scales to muscle mass rather than total weight because fat tissue does not need protein to maintain itself. This gives a more precise target regardless of your body fat level. `;
                       const purposeLine = isGain
-                        ? `Protein is the raw material your muscles rebuild with after every session. Your target is above the threshold where muscle repair and growth is fully supported.`
+                        ? `Protein is the raw material your muscles rebuild with after every workout. Your target is above the threshold where muscle repair and growth is fully supported.`
                         : isRecomp
                         ? `High protein does two things: it gives your muscles what they need to rebuild after training, and it signals your body to hold on to muscle even as the slight calorie gap burns fat. That combination is what separates losing weight from actually improving how you look.`
                         : isMaintain
-                        ? `Even at maintenance, protein is the raw material your muscles rebuild with after every session. Hitting this target consistently is what lets you add muscle slowly even on a stable bodyweight.`
+                        ? `Even at maintenance, protein is the raw material your muscles rebuild with after every workout. Hitting this target consistently is what lets you add muscle slowly even on a stable bodyweight.`
                         : `In a deficit, the body can start breaking down muscle for fuel. High protein is the main way to prevent that. Your target keeps you well above the amount needed to preserve muscle.`;
                       return lbmLine + scalingLine + purposeLine;
                     })()
@@ -1724,11 +1724,11 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                         : `Your target of ${formatGrams(results.proteinG)} is based on ${approachLabel}. `;
                       const tipLine = `Tip: entering a body-fat estimate or measured figure lets your coach scale closer to your lean mass instead of total weight. A measured source is stronger, but even a good estimate can improve the starting point. `;
                       const purposeLine = isGain
-                        ? `Protein is the raw material muscles rebuild with after every session. At this target you are above the threshold where muscle repair and growth is fully supported.`
+                        ? `Protein is the raw material muscles rebuild with after every workout. At this target you are above the threshold where muscle repair and growth is fully supported.`
                         : isRecomp
                         ? `When you are trying to hold muscle while losing fat, high protein provides the amino acids needed for muscle repair while telling your body to use fat as fuel instead.`
                         : isMaintain
-                        ? `At maintenance, protein supplies the amino acids your muscles need to rebuild after each session. Hitting this target consistently is what lets you add muscle slowly on a stable bodyweight.`
+                        ? `At maintenance, protein supplies the amino acids your muscles need to rebuild after each workout. Hitting this target consistently is what lets you add muscle slowly on a stable bodyweight.`
                         : `In a calorie deficit, muscle tissue can become a fuel source if protein is too low. This target keeps you well above that threshold, and protein keeps you fuller, which makes it easier to stick to your calories.`;
                       return bwLine + tipLine + purposeLine;
                     })();
@@ -1736,12 +1736,12 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 const fatWhy = `Fat does two essential jobs: it supports hormone production, and lets your body absorb vitamins A, D, E, and K. Your ${formatGrams(results.fatG)} target is set by your phase rather than a fixed percentage of calories. ${isGain ? 'In a surplus fat is kept moderate so carbs can take the lion\'s share and fuel hard training.' : isCut ? 'In a deficit fat holds reasonably steady while carbs come down first, since carbs are easier to reduce without affecting hormonal recovery.' : isMaintain ? 'At maintenance fat sits at a comfortable middle, leaving carbs as your main training fuel.' : 'Fat is held moderate so carbs can cover most of your training fuel needs.'} The hard floor is ${formatGrams(fatFloorG)}. Sustained drops below that can disrupt hormonal recovery.`;
 
                 const carbWhy = isGain
-                  ? `Carbs are your main training fuel. Glycogen (the carbohydrate stored in muscle) powers you through your sets. By the fourth or fifth set it is almost exclusively glycogen being used. Your ${formatGrams(results.carbsG)} gives you plenty to top up between sessions and arrive at every workout ready to push hard. Better-fuelled sessions mean better training, which means more muscle growth.`
+                  ? `Carbs are your main training fuel. Glycogen (the carbohydrate stored in muscle) powers you through your sets. By the fourth or fifth set it is almost exclusively glycogen being used. Your ${formatGrams(results.carbsG)} gives you plenty to top up between workouts and arrive at every workout ready to push hard. Better-fuelled workouts mean better training, which means more muscle growth.`
                   : isCut
-                  ? `After protein and fat are set, carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)}. They get reduced in a deficit because, unlike protein and fat, they do not have critical structural roles in the body. Your ${formatGrams(results.carbsG)} still provides meaningful glycogen for training. If performance drops significantly late in your cut, that is a sign to bring calories up slightly. Timing carbs around your sessions (before and after training) will give you the most out of each gram.`
+                  ? `After protein and fat are set, carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)}. They get reduced in a deficit because, unlike protein and fat, they do not have critical structural roles in the body. Your ${formatGrams(results.carbsG)} still provides meaningful glycogen for training. If performance drops significantly late in your cut, that is a sign to bring calories up slightly. Timing carbs around your workouts (before and after training) will give you the most out of each gram.`
                   : isMaintain
-                  ? `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. At maintenance there is no need to restrict them. Your ${formatGrams(results.carbsG)} keeps glycogen full so every session has the fuel to push hard. Timing the bulk of them around training is the only nuance worth bothering with.`
-                  : `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. When holding muscle while losing fat, carbs are kept moderate: enough to fuel your sessions and top up your energy stores, but not so many that they cancel the small deficit needed for fat loss. Eat most of your carbs around your training sessions. The rest of the day can be lower-carb without affecting performance.`;
+                  ? `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. At maintenance there is no need to restrict them. Your ${formatGrams(results.carbsG)} keeps glycogen full so every workout has the fuel to push hard. Timing the bulk of them around training is the only nuance worth bothering with.`
+                  : `Carbs fill the remaining ${formatEnergy(carbKcal, energyUnit)} ${energyUnitLabel(energyUnit)} after protein and fat are set. When holding muscle while losing fat, carbs are kept moderate: enough to fuel your workouts and top up your energy stores, but not so many that they cancel the small deficit needed for fat loss. Eat most of your carbs around your workouts. The rest of the day can be lower-carb without affecting performance.`;
 
 
                 return (

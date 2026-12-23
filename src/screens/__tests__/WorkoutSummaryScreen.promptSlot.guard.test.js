@@ -58,3 +58,14 @@ describe('the summary has one prompt slot', () => {
     expect(photo).toMatch(/<ButtonPair\s+equal/);
   });
 });
+
+// Lead ruling 2026-12-23: the app feedback sheet never covers the summary; it opens once the person has left it.
+test('the feedback sheet opens from the unmount cleanup only, never over a running workout', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'WorkoutSummaryScreen.js'), 'utf8').replace(/\r\n/g, '\n');
+  expect(src.match(/feedbackSheetRef\.current\?\.open\(/g)).toHaveLength(1);
+  expect(src).not.toContain('feedbackSheet.open(');
+  expect(src).toMatch(/useEffect\(\(\) => \(\) => \{\n {4}const triggerKey = feedbackPromptKeyRef\.current;/);
+  expect(src).toContain('if (useAppStore.getState().activeWorkout) return;');
+});

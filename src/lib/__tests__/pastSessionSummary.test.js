@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * pastSessionSummary (LOC-868, F-226, F-227): the words and rows the workout
  * summary draws for a session's records and its 4-week comparison, for the
@@ -81,25 +82,25 @@ describe('comparisonCopy', () => {
     const c = comparisonCopy(up);
     expect(c.headline).toBe('+12% vs your 4-week average');
     // Re-pinned 2026-12-20: usability round one (B6): the rank is by weight lifted over the last 4 weeks, said in plain words.
-    expect(c.sub).toBe('2nd most weight lifted of your 5 sessions of this workout in the last 4 weeks.');
+    expect(c.sub).toBe('2nd most weight lifted of your 5 workouts of this workout in the last 4 weeks.');
   });
 
   test('down: a true minus, and the calm sentence about sessions varying', () => {
     const c = comparisonCopy(down);
     expect(c.headline).toBe('−15% vs your 4-week average');
     expect(c.headline).not.toContain('-15');
-    expect(c.sub).toMatch(/Sessions vary with recovery/);
+    expect(c.sub).toMatch(/Workouts vary with recovery/);
   });
 
   test('best and on-pace keep their sentences', () => {
     expect(comparisonCopy({ verdict: 'best', priorCount: 3, total: 4 }).headline).toBe('Strongest workout in 4 weeks');
-    expect(comparisonCopy({ verdict: 'on_pace', priorCount: 1 }).headline).toBe('On pace with your last 1 session');
-    expect(comparisonCopy({ verdict: 'on_pace', priorCount: 3 }).headline).toBe('On pace with your last 3 sessions');
+    expect(comparisonCopy({ verdict: 'on_pace', priorCount: 1 }).headline).toBe('On pace with your last 1 workout');
+    expect(comparisonCopy({ verdict: 'on_pace', priorCount: 3 }).headline).toBe('On pace with your last 3 workouts');
   });
 
   test('the live finish with no earlier session says what was saved, unless calm withholds it', () => {
     const first = { verdict: 'first', priorCount: 0 };
-    expect(comparisonCopy(first).headline).toBe('First time on this session');
+    expect(comparisonCopy(first).headline).toBe('First time on this workout');
     expect(comparisonCopy(first, { calmSuppressed: true })).toBeNull();
   });
 

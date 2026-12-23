@@ -116,12 +116,12 @@ export function metricLabel(window, value) {
   const n = Number.isFinite(Number(value)) ? Number(value) : 0;
   switch (window) {
     case 'month':
-      return n === 1 ? '1 session' : `${n} sessions`;
+      return n === 1 ? '1 workout' : `${n} workouts`;
     case 'consistency':
       return n === 1 ? '1 week in a row' : `${n} weeks in a row`;
     case 'week':
     default:
-      return n === 1 ? '1 session' : `${n} sessions`;
+      return n === 1 ? '1 workout' : `${n} workouts`;
   }
 }
 

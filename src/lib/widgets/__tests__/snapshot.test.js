@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * COMP-019 Stage 2 — widget snapshot builder.
  */
@@ -33,7 +34,7 @@ describe('buildWidgetSnapshot', () => {
   // INPUT must not leak back into the payload.
   test('consistency block renders the "N of M" label and no streak figure', () => {
     const snap = buildWidgetSnapshot({ consistency: { completed: 2, planned: 3, streakWeeks: 7 } });
-    expect(snap.consistency).toEqual({ completed: 2, planned: 3, label: '2 of 3 sessions this week' });
+    expect(snap.consistency).toEqual({ completed: 2, planned: 3, label: '2 of 3 workouts this week' });
     expect(snap.consistency).not.toHaveProperty('streakWeeks');
   });
 
@@ -82,12 +83,12 @@ describe('C6 RD6-9 (D97-25): no plan means no invented denominator', () => {
 
   test('a plan-derived denominator renders "N of M"', () => {
     const s = buildWidgetSnapshot({ consistency: { completed: 3, planned: 4, streakWeeks: 2 } });
-    expect(s.consistency.label).toBe('3 of 4 sessions this week');
+    expect(s.consistency.label).toBe('3 of 4 workouts this week');
   });
 
   test('an absent denominator renders the honest plain count, never a trailing average as a plan', () => {
     const s = buildWidgetSnapshot({ consistency: { completed: 3, planned: null, streakWeeks: 2 } });
-    expect(s.consistency.label).toBe('3 sessions this week');
+    expect(s.consistency.label).toBe('3 workouts this week');
     expect(s.consistency.planned).toBeNull();
   });
 });

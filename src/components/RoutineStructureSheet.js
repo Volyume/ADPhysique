@@ -35,8 +35,8 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
       <Type role="section">Keep these changes?</Type>
       <Type role="sub" tone="muted" style={styles.sub}>
         {hasRoutine
-          ? 'You changed the exercises or sets. This session is saved either way. Choose what happens to the workout itself.'
-          : 'This session is saved either way. You can also keep it as a saved workout to use again.'}
+          ? 'You changed the exercises or sets. This workout is saved either way. Choose what happens to the workout itself.'
+          : 'This workout is saved either way. You can also keep it as a saved workout to use again.'}
       </Type>
       <View style={styles.options}>
         <OptionCard
@@ -50,7 +50,7 @@ export default function RoutineStructureSheet({ visible, hasRoutine, canUpdate, 
           <OptionCard
             icon="refresh-outline"
             label="Update existing workout"
-            detail={`Future sessions of ${routineName || 'this workout'} use this version. You can restore the previous one from the plan.`}
+            detail={`Future workouts of ${routineName || 'this workout'} use this version. You can restore the previous one from the plan.`}
             active={mode === 'update'}
             onPress={() => setMode('update')}
           />

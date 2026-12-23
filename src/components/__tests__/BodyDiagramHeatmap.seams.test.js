@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * BodyDiagramHeatmap.seams.test.js
  *
@@ -81,7 +82,7 @@ describe('S6: the spoken summary follows the paint', () => {
   test('an unknown status is spoken as no session, exactly as it is drawn', () => {
     const map = { quads: { status: 'recovering', recoveredPercent: 40 }, back: { status: 'mystery', recoveredPercent: 10 } };
     const label = summaryOf(create(<BodyDiagramHeatmap recoveryByMuscle={map} onMuscleTap={() => {}} />));
-    expect(label).toMatch(/1 of 17 muscles has a recent session and 16 have no session/);
+    expect(label).toMatch(/1 of 17 muscles has a recent workout and 16 have no workout/);
   });
 
   test('a recovered, a nearly and a recovering muscle each count as a recent session', () => {
@@ -92,7 +93,7 @@ describe('S6: the spoken summary follows the paint', () => {
       abs: { status: 'no_recent_session', recoveredPercent: 100 },
     };
     const label = summaryOf(create(<BodyDiagramHeatmap recoveryByMuscle={map} onMuscleTap={() => {}} />));
-    expect(label).toMatch(/3 of 17 muscles have a recent session and 14 have no session/);
+    expect(label).toMatch(/3 of 17 muscles have a recent workout and 14 have no workout/);
   });
 });
 
@@ -101,8 +102,8 @@ describe('N7: the lookback window is the recovery model\'s own', () => {
     const tree = create(<BodyDiagramHeatmap recoveryByMuscle={{}} onMuscleTap={() => {}} />);
     const texts = tree.root.findAll((n) => typeof n.type === 'string' && n.type === 'Text')
       .map((n) => [].concat(n.props.children ?? []).join(''));
-    expect(texts).toContain(`No session in ${LOOKBACK_DAYS} days`);
-    expect(summaryOf(tree)).toContain(`no session in the last ${LOOKBACK_DAYS} days`);
+    expect(texts).toContain(`No workout in ${LOOKBACK_DAYS} days`);
+    expect(summaryOf(tree)).toContain(`no workout in the last ${LOOKBACK_DAYS} days`);
     expect(LOOKBACK_DAYS).toBe(14);
   });
 });

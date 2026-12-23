@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * LOC-1100: bring the shipped logger up to the owner's written review and PDF. Source guards for what the screen
  * must keep doing (each was the other way before this change):
@@ -168,11 +169,12 @@ describe('R76: the card matches PDF p02 (LOC-1100, CEO ruling 13 Dec)', () => {
   // RE-PINNED (owner review, 19 Dec 2026, "Alignment of best and last session is wrong"): label-sized cells put the
   // divider off the panel's centre (190 on one exercise, 203 on another, never 206 at 412). The cells are now EXACTLY
   // equal halves, and the label that needed the room is "Last session", which fits half the panel at 360 on one line.
-  test('the strip cells are equal halves and the right label is "Last session", so the divider is on the centre line', () => {
+  test('the strip cells are equal halves and the right label is "Last workout", so the divider is on the centre line', () => {
     const HEADER = read('components/workout/session/ExerciseHeader.js');
     expect(HEADER).toMatch(/cellHalf: \{ flex: 1, flexBasis: 0, minWidth: 0 \}/);
     expect(HEADER).not.toMatch(/flexBasis: 'auto'/);
-    expect(HEADER).toContain("label={today ? (recent.newBest ? 'Today · new best' : 'Today') : 'Last session'}");
+    expect(HEADER).toContain("label={today ? (recent.newBest ? 'Today · new best' : 'Today') : 'Last workout'}");
+    expect(HEADER).not.toContain('Last workout · best set');
     expect(HEADER).not.toContain('Last session · best set');
   });
 

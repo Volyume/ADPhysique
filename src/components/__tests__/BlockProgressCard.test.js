@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * BlockProgressCard: "This week's plan" (planned vs actual sets per muscle).
  *
@@ -67,11 +68,11 @@ describe('the header names what the rows count and when (CS-8)', () => {
   test('with a plan position: heading "Sets done so far this plan week" and a muted "2 of 4 sessions done" line', () => {
     const all = texts(render({ currentMesoWeek: { weekIndex: 2, plannedWeeks: 6 }, planWeek: { done: 2, required: 4 } }));
     expect(all).toContain('Sets done so far this plan week');
-    expect(all).toContain('2 of 4 sessions done');
+    expect(all).toContain('2 of 4 workouts done');
   });
 
   test('a single required session is singular; none done is "0 of 1 session done"', () => {
-    expect(texts(render({ planWeek: { done: 0, required: 1 } }))).toContain('0 of 1 session done');
+    expect(texts(render({ planWeek: { done: 0, required: 1 } }))).toContain('0 of 1 workout done');
   });
 
   test('with no readable plan the sessions clause is left out, never guessed', () => {

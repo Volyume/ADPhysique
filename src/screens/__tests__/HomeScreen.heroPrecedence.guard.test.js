@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * HomeScreen.heroPrecedence.guard.test.js — F-18 (final certification
  * 2026-09-05), evidence 05-SURFACE-TRUTH.md B-1, B-2, B-3 and D-2.
@@ -70,7 +71,7 @@ describe('the hero precedence is stated once, in one place', () => {
   });
 
   test('choosing a workout from the sheet drops the two announcement states', () => {
-    // Otherwise "Do another session" would open the sheet, record the
+    // Otherwise "Do another workout" would open the sheet, record the
     // choice, and then hand back the same announcement with no way to start.
     expect(home).toMatch(/const blockAwaitingDecision = !!currentMesoWeek\?\.awaitingDecision && !selectedWorkoutOverride;/);
     expect(home).toMatch(/isWeekComplete\(programmePosition\) && !selectedWorkoutOverride/);
@@ -92,9 +93,9 @@ describe('B-1 — the week-complete state', () => {
 
   test('the ruled copy, verbatim', () => {
     expect(home).toContain('Week complete');
-    expect(home).toContain('Every session done this week');
+    expect(home).toContain('Every workout done this week');
     expect(home).toContain('{weekCompleteLine(planAllWorkouts[0]?.name)}');
-    expect(home).toContain('Do another session');
+    expect(home).toContain('Do another workout');
   });
 
   test('the secondary action opens the existing options sheet, it does not start a session', () => {
@@ -111,7 +112,7 @@ describe('B-1 — the week-complete state', () => {
     // held in WEEK_COMPLETE_CHIP_LINE so the "Week complete" main card can
     // leave the chip out when its text would repeat the card's own title.
     expect(home).toMatch(/: weekComplete\s*\n?\s*\? \{ tone: 'go', line: WEEK_COMPLETE_CHIP_LINE \}/);
-    expect(home).toContain("const WEEK_COMPLETE_CHIP_LINE = 'Every session done for this week.';");
+    expect(home).toContain("const WEEK_COMPLETE_CHIP_LINE = 'Every workout done for this week.';");
   });
 });
 
@@ -126,7 +127,7 @@ describe('B-3 — a finished block is the decision, not a workout', () => {
     // The same destination the Today line's rank-2 occupant already opens.
     expect(branch).toContain("navigateCrossTab(navigation, 'PlansTab', 'Plans')");
     // Training during the wait stays available, never as the primary.
-    expect(branch).toContain('Do another session');
+    expect(branch).toContain('Do another workout');
     expect(branch).not.toContain('Start workout');
   });
 });
@@ -136,7 +137,7 @@ describe('B-2 — an active plan with no sessions', () => {
     const start = home.indexOf(') : activePlan && planHasNoSessions ? (');
     const end = home.indexOf('<View style={styles.noPlanSection}>');
     const branch = withoutComments(home.slice(start, end));
-    expect(branch).toContain('Your plan has no sessions yet');
+    expect(branch).toContain('Your plan has no workouts yet');
     expect(branch).toContain('Open your plan');
     expect(branch).toContain('Choose a different plan');
     expect(branch).toContain("navigateCrossTab(navigation, 'PlansTab', 'PlanDetail', { planId: activePlan.id, isLibrary: false })");
@@ -161,7 +162,7 @@ describe('Train mirrors the week-complete state (B-1)', () => {
     // RE-POINTED (LOC-864, piece 7): the seven day cells went with the plan card (no fixed weekdays); the marked
     // sequence shows the week, and the one button is named as Today names it.
     expect(plans).toContain('<WorkoutSequence items={sequence}');
-    expect(plans).toMatch(/title=\{weekComplete \? 'Do another session' : 'Start workout'\}/);
+    expect(plans).toMatch(/title=\{weekComplete \? 'Do another workout' : 'Start workout'\}/);
     expect(plans).toMatch(/weekComplete\s*\n?\s*\? handleDoAnotherSession\(\)/); // re-pinned B7
   });
 

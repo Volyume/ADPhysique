@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * PostRow (D221 build spec 2.4; visual law V4). Pins:
  *   - the render per kind (session, pr, block, milestone, note): achievement
@@ -85,12 +86,12 @@ describe('render per kind', () => {
 
   test('block: the plan name with weeks and sessions', () => {
     const lines = postRowLines({ kind: 'block', payload: { planName: 'Build 2', weeks: 6, sessions: 18 } });
-    expect(lines).toMatchObject({ achievement: 'Build 2', stats: '6 weeks \u00B7 18 sessions', record: false });
+    expect(lines).toMatchObject({ achievement: 'Build 2', stats: '6 weeks \u00B7 18 workouts', record: false });
   });
 
   test('milestone: the title, with its caption as the stats line', () => {
-    const lines = postRowLines({ kind: 'milestone', payload: { title: '100 sessions', caption: 'Since March' } });
-    expect(lines).toMatchObject({ achievement: '100 sessions', stats: 'Since March' });
+    const lines = postRowLines({ kind: 'milestone', payload: { title: '100 workouts', caption: 'Since March' } });
+    expect(lines).toMatchObject({ achievement: '100 workouts', stats: 'Since March' });
   });
 
   test('note: the first line leads, the rest is the note; no stats', () => {

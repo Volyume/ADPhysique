@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Pins the pure grouping and wording behind the All sessions list (LOC-868,
  * piece 11): month sections (F-225), what a calendar day's tap means (F-225),
@@ -56,7 +57,7 @@ describe('what a calendar day\'s tap means (F-225)', () => {
 
   test('no session on the day', () => {
     expect(dayOutcome(rows, new Date(2026, 11, 2))).toEqual({ kind: 'none', count: 0, rows: [] });
-    expect(noSessionOnLabel(new Date(2026, 11, 2))).toBe('No session on 2 Dec');
+    expect(noSessionOnLabel(new Date(2026, 11, 2))).toBe('No workout on 2 Dec');
   });
 
   test('one session opens it', () => {
@@ -69,12 +70,12 @@ describe('what a calendar day\'s tap means (F-225)', () => {
     const out = dayOutcome(rows, new Date(2026, 11, 3));
     expect(out.kind).toBe('many');
     expect(out.count).toBe(2);
-    expect(sessionsOnDayLabel(2, new Date(2026, 11, 3))).toBe('2 sessions on 3 Dec');
+    expect(sessionsOnDayLabel(2, new Date(2026, 11, 3))).toBe('2 workouts on 3 Dec');
   });
 
   test('counts read singular and plural', () => {
-    expect(sessionCountLabel(1)).toBe('1 session');
-    expect(sessionCountLabel(137)).toBe('137 sessions');
+    expect(sessionCountLabel(1)).toBe('1 workout');
+    expect(sessionCountLabel(137)).toBe('137 workouts');
   });
 });
 
@@ -113,7 +114,7 @@ describe('the facts of a session row (F-212, F-231, F-234)', () => {
 
 describe('the scope of a search (F-232)', () => {
   test('names how much a search over the loaded page has read', () => {
-    expect(searchScopeLine(50, 137)).toBe('Searching the latest 50 of 137 sessions');
+    expect(searchScopeLine(50, 137)).toBe('Searching the latest 50 of 137 workouts');
   });
 
   test('says nothing when the page is everything, or the total is not known', () => {

@@ -332,11 +332,11 @@ export default function GoalChangeSummaryScreen({ navigation, route }) {
             {planOnTrain
               ? 'Your training plan stays as it is. Your goal and phase do not change it. To change your training, use Adjust training on the Train tab.'
               : planKeptOnPurpose
-              ? `Your ${planStyleLabel ?? 'library'} plan stays as it is, so your next session is unchanged. To train differently, choose another ${planStyleLabel ?? 'library'} plan in the Plan Library.`
+              ? `Your ${planStyleLabel ?? 'library'} plan stays as it is, so your next workout is unchanged. To train differently, choose another ${planStyleLabel ?? 'library'} plan in the Plan Library.`
               : planInstalledKit
-                ? `${libraryKitInstalledLine(planInstalledKit, planInstalledName)} It is now your active plan and your next session comes from it. Review the full plan from Train.`
+                ? `${libraryKitInstalledLine(planInstalledKit, planInstalledName)} It is now your active plan and your next workout comes from it. Review the full plan from Train.`
               : planRerolled
-                ? 'A fresh plan has been built for your new goal and is now your active plan. Your next session comes from it. Review the full plan from Train.'
+                ? 'A fresh plan has been built for your new goal and is now your active plan. Your next workout comes from it. Review the full plan from Train.'
                 : 'Your goal is saved, but the training plan didn\'t rebuild this time. Open Train, tap Choose plan, then Plan built from your answers to retry.'}
           </NextLine>
           <NextLine>

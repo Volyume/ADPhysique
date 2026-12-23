@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ShareCardScreen — segmented-control accessibility state (AY-6).
  *
@@ -119,7 +120,7 @@ describe('ShareCardScreen — card-type segmented control announces selection (A
 
     // sessionData is present, so cardType initialises to 'session' (session
     // leads whenever both are supplied).
-    const sessionSeg = segmentByLabel(tree, 'Session');
+    const sessionSeg = segmentByLabel(tree, 'Workout');
     const prSeg = segmentByLabel(tree, 'New PR');
     expect(sessionSeg).toBeTruthy();
     expect(prSeg).toBeTruthy();
@@ -138,7 +139,7 @@ describe('ShareCardScreen — card-type segmented control announces selection (A
     });
     await flush();
 
-    expect(segmentByLabel(tree, 'Session').props.accessibilityState).toEqual({ selected: false });
+    expect(segmentByLabel(tree, 'Workout').props.accessibilityState).toEqual({ selected: false });
     expect(segmentByLabel(tree, 'New PR').props.accessibilityState).toEqual({ selected: true });
   });
 });

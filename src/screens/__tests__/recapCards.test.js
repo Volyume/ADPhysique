@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * COMP-005 — monthly + block recap card builders (pure).
  * Pins the delta-caption rules (never negative-framed; neutral under calm/ED),
@@ -52,7 +53,7 @@ describe('buildMonthCards', () => {
     expect(cards[0].type).toBe('intro');
     expect(cards[0].headline).toBe('June, in numbers.');
     expect(cards[cards.length - 1].type).toBe('outro');
-    const sessions = find(cards, c => c.unit && c.unit.includes('session'));
+    const sessions = find(cards, c => c.unit && c.unit.includes('workout'));
     expect(sessions.caption).toBe("That's 2 more than the month before.");
     const volume = find(cards, c => c.unit === 'kg moved');
     expect(volume.caption).toBe("That's 12% more than the month before.");
@@ -60,15 +61,15 @@ describe('buildMonthCards', () => {
 
   test('neutral (calm/ED): deltas go factual, no month-vs-month comparison', () => {
     const cards = buildMonthCards(fullMonth(), 'kg', { label: 'June', neutral: true });
-    const sessions = find(cards, c => c.unit && c.unit.includes('session'));
-    expect(sessions.caption).toMatch(/roughly 3\.2 sessions a week/);
+    const sessions = find(cards, c => c.unit && c.unit.includes('workout'));
+    expect(sessions.caption).toMatch(/roughly 3\.2 workouts a week/);
     const volume = find(cards, c => c.unit === 'kg moved');
     expect(volume.caption).toBe("That's every set you logged, added together.");
   });
 
   test('down month is never negative-framed', () => {
     const cards = buildMonthCards(fullMonth({ totalSessions: 9, previous: { totalSessions: 13, tonnage: 50000 } }), 'kg', { label: 'June' });
-    const sessions = find(cards, c => c.unit && c.unit.includes('session'));
+    const sessions = find(cards, c => c.unit && c.unit.includes('workout'));
     expect(sessions.caption).not.toMatch(/fewer|less|down/i);
     const volume = find(cards, c => c.unit === 'kg moved');
     expect(volume.caption).toBe("That's every set you logged, added together."); // no "down X%"
@@ -81,7 +82,7 @@ describe('buildMonthCards', () => {
     };
     const cards = buildMonthCards(thin, 'kg', { label: 'June' });
     expect(typesOf(cards)).toEqual(['intro', 'stat', 'outro']);
-    expect(find(cards, c => c.unit && c.unit.includes('session')).caption).toBe('2 sessions logged this month, and every one counts.');
+    expect(find(cards, c => c.unit && c.unit.includes('workout')).caption).toBe('2 workouts logged this month, and every one counts.');
   });
 
   test('null data → empty deck', () => {
@@ -116,7 +117,7 @@ describe('buildWeekCards', () => {
     expect(cards[0].type).toBe('intro');
     expect(cards[0].headline).toBe('This week, in numbers.');
     expect(cards[cards.length - 1].type).toBe('outro');
-    const sessions = find(cards, c => c.unit && c.unit.includes('session'));
+    const sessions = find(cards, c => c.unit && c.unit.includes('workout'));
     expect(sessions.caption).toBe("That's 1 more than the week before.");
     const volume = find(cards, c => c.unit === 'kg moved');
     expect(volume.caption).toBe("That's 15% more than the week before.");
@@ -124,15 +125,15 @@ describe('buildWeekCards', () => {
 
   test('neutral (calm/ED): deltas go factual, no week-vs-week comparison', () => {
     const cards = buildWeekCards(fullWeek(), 'kg', { label: 'This week', neutral: true });
-    const sessions = find(cards, c => c.unit && c.unit.includes('session'));
-    expect(sessions.caption).toBe('4 sessions this week.');
+    const sessions = find(cards, c => c.unit && c.unit.includes('workout'));
+    expect(sessions.caption).toBe('4 workouts this week.');
     const volume = find(cards, c => c.unit === 'kg moved');
     expect(volume.caption).toBe("That's every set you logged this week, added together.");
   });
 
   test('a quieter week than the one before is never negative-framed', () => {
     const cards = buildWeekCards(fullWeek({ totalSessions: 2, previous: { totalSessions: 4, tonnage: 12000 } }), 'kg', { label: 'This week' });
-    const sessions = find(cards, c => c.unit && c.unit.includes('session'));
+    const sessions = find(cards, c => c.unit && c.unit.includes('workout'));
     expect(sessions.caption).not.toMatch(/fewer|less|down/i);
     const volume = find(cards, c => c.unit === 'kg moved');
     expect(volume.caption).toBe("That's every set you logged this week, added together.");
@@ -145,7 +146,7 @@ describe('buildWeekCards', () => {
     };
     const cards = buildWeekCards(thin, 'kg', { label: 'This week' });
     expect(typesOf(cards)).toEqual(['intro', 'stat', 'outro']);
-    expect(find(cards, c => c.unit && c.unit.includes('session')).caption).toBe('1 session logged this week, and every one counts.');
+    expect(find(cards, c => c.unit && c.unit.includes('workout')).caption).toBe('1 workout logged this week, and every one counts.');
   });
 
   test('an inactive week (no sessions) → empty deck, never a hollow intro/outro pair', () => {

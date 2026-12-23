@@ -169,7 +169,7 @@ export default function SessionEditScreen({ navigation, route }) {
   const dirty = loadState === 'ready' && baselineRef.current !== null && signature !== baselineRef.current;
   const { allowLeave } = useUnsavedChangesGuard(navigation, dirty, {
     title: mode === 'edit' ? 'Discard your changes?' : 'Discard this workout?',
-    message: mode === 'edit' ? 'The changes you made to this session will not be saved.' : 'The workout you entered will not be saved.',
+    message: mode === 'edit' ? 'The changes you made to this workout will not be saved.' : 'The workout you entered will not be saved.',
   });
 
   // The exercises in the order the person did them, each with its sets in order.
@@ -269,7 +269,7 @@ export default function SessionEditScreen({ navigation, route }) {
       } else {
         id = (await logPastWorkout({ userId: user.id, supabaseUserId, draft })).id;
       }
-      toast.show(mode === 'edit' ? 'Session saved.' : 'Session logged.', { variant: 'success' });
+      toast.show(mode === 'edit' ? 'Workout saved.' : 'Workout logged.', { variant: 'success' });
       allowLeave();
       leave(id);
     } catch (e) {
@@ -293,13 +293,13 @@ export default function SessionEditScreen({ navigation, route }) {
     });
   }
 
-  const title = mode === 'edit' ? 'Edit session' : 'Log a past session';
+  const title = mode === 'edit' ? 'Edit workout' : 'Log a past workout';
   const line = { borderBottomColor: t.colors.borderSubtle };
 
   let body;
   if (loadState === 'loading') {
     body = (
-      <View style={styles.stack} accessible accessibilityRole="progressbar" accessibilityLabel="Loading the session">
+      <View style={styles.stack} accessible accessibilityRole="progressbar" accessibilityLabel="Loading the workout">
         <SkeletonCard height={132} />
         <SkeletonCard height={92} />
         <SkeletonCard height={180} />
@@ -308,7 +308,7 @@ export default function SessionEditScreen({ navigation, route }) {
   } else if (loadState === 'missing' || loadState === 'failed') {
     body = (
       <View style={styles.stack}>
-        <Type role="body">{loadState === 'missing' ? 'That session is not on this phone any more.' : 'Could not open that session.'}</Type>
+        <Type role="body">{loadState === 'missing' ? 'That workout is not on this phone any more.' : 'Could not open that workout.'}</Type>
         {loadState === 'failed' ? <Button title="Try again" variant="secondary" onPress={() => setRetryTick((n) => n + 1)} /> : null}
       </View>
     );
@@ -317,7 +317,7 @@ export default function SessionEditScreen({ navigation, route }) {
       <View style={styles.stack}>
         {/* Design round 6 (V6-001, 2026-12-20): the date and the length are one heading over ONE filled panel, and the note the same. */}
         <View style={styles.formGroup}>
-        <SectionHeader title="Session" />
+        <SectionHeader title="Workout" />
         <Card style={styles.formPanel}>
         <ValueLinkRow
           label="Date"
@@ -421,14 +421,14 @@ export default function SessionEditScreen({ navigation, route }) {
         <Button title="Add an exercise" variant="secondary" style={styles.addExercise} onPress={() => setPickerOpen(true)} />
 
         <View style={styles.formGroup}>
-          <SectionHeader title="Session note" />
+          <SectionHeader title="Workout note" />
           <Card style={styles.formPanel}>
             <TextField
               value={notes}
               onChangeText={setNotes}
               multiline
               placeholder="How it went"
-              accessibilityLabel="Session note"
+              accessibilityLabel="Workout note"
             />
           </Card>
         </View>
@@ -450,7 +450,7 @@ export default function SessionEditScreen({ navigation, route }) {
         {loadState === 'ready' ? (
           <View style={[styles.footer, { paddingHorizontal: side }]}>
             <Button
-              title={mode === 'edit' ? 'Save changes' : 'Save session'}
+              title={mode === 'edit' ? 'Save changes' : 'Save workout'}
               onPress={save}
               loading={saving}
             />

@@ -50,7 +50,7 @@ export default function useSessionOptions({ navigation, onDeleted }) {
   async function commitDelete(workout) {
     try {
       const ok = await deleteWorkoutAndSets(user.id, workout.id);
-      if (!ok) { toast.show('Could not delete that session. Please try again.', { variant: 'error' }); return; }
+      if (!ok) { toast.show('Could not delete that workout. Please try again.', { variant: 'error' }); return; }
       const supabaseUserId = session?.user?.id;
       if (supabaseUserId) {
         // eslint-disable-next-line global-require
@@ -71,7 +71,7 @@ export default function useSessionOptions({ navigation, onDeleted }) {
       } catch (_) { /* best-effort, never blocks the delete */ }
     } catch (e) {
       logError('useSessionOptions.delete', e, { workoutId: workout.id });
-      toast.show('Could not delete that session. Please try again.', { variant: 'error' });
+      toast.show('Could not delete that workout. Please try again.', { variant: 'error' });
     }
   }
 
@@ -79,7 +79,7 @@ export default function useSessionOptions({ navigation, onDeleted }) {
   // five seconds of Undo remain before the real delete runs.
   function deleteSession(workout) {
     scheduleSessionDelete(workout.id, () => commitDelete(workout));
-    toast.show('Session deleted.', {
+    toast.show('Workout deleted.', {
       variant: 'undo',
       duration: SESSION_DELETE_UNDO_MS,
       action: { label: 'Undo', onPress: () => cancelSessionDelete(workout.id) },
@@ -102,10 +102,10 @@ export default function useSessionOptions({ navigation, onDeleted }) {
 
   function openOptions(workout) {
     peekRef.current?.open({
-      title: workout.routineName || workout.name || 'Session',
+      title: workout.routineName || workout.name || 'Workout',
       items: [
         { icon: 'repeat-outline', label: 'Repeat', onPress: () => repeat(workout) },
-        { icon: 'create-outline', label: 'Edit session', onPress: () => editSession(workout) },
+        { icon: 'create-outline', label: 'Edit workout', onPress: () => editSession(workout) },
         { icon: 'trash-outline', label: 'Delete', destructive: true, onPress: () => deleteSession(workout) },
       ],
     });

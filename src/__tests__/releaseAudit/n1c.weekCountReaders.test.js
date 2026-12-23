@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * RELEASE AUDIT N-02 follow-up. getWeeklySessionStats returns TWO figures from one query:
  *  - `finished`: distinct plan sessions finished this week, never above the plan (coach, check-in, weekly story,
@@ -148,7 +149,7 @@ describe('N-01 behaviour: the share card says 4/4 where Today says 4 of 4 after 
     await done(U, 'C', WEEK + 3 * H);
     await done(U, 'D', WEEK + 4 * H, { endedEarly: true });
   });
-  const sessionsStat = (params) => (params.stats || []).find((x) => x.label === 'Sessions');
+  const sessionsStat = (params) => (params.stats || []).find((x) => x.label === 'Workouts');
   test('hand-worked: 3 full + 1 ended early of 4 planned', async () => {
     const stats = await getWeeklySessionStats(U, WEEK);
     expect(stats.completed).toBe(3); // the engine evidence count drops the ended-early session

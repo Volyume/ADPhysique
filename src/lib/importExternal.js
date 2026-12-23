@@ -199,7 +199,7 @@ export function parseHevy(rows) {
   const exerciseNames = new Set();
 
   for (const r of rows) {
-    const title = String(r.title || '').trim() || 'Hevy session';
+    const title = String(r.title || '').trim() || 'Hevy workout';
     const startedAt = parseISOms(r.start_time);
     if (!startedAt) continue;
     const key = `${title}::${startedAt}`;
@@ -261,7 +261,7 @@ export function parseStrong(rows) {
   const exerciseNames = new Set();
 
   for (const r of rows) {
-    const title = String(r['Workout Name'] || '').trim() || 'Strong session';
+    const title = String(r['Workout Name'] || '').trim() || 'Strong workout';
     const startedAt = parseStrongDate(r.Date);
     if (!startedAt) continue;
     const key = `${title}::${startedAt}`;

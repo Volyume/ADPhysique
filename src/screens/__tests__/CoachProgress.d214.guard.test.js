@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * CoachProgress (was AnalyticsScreen): D214 lane 3 source guards (Progress root, plan
  * docs/audit/progress-recovery-consistency-audit-2026-10-01/
@@ -88,7 +89,7 @@ describe('1. Your plan week: the shared card, from the one view-model (moved to 
     expect(BUILD_ARGS).toMatch(/finished: !!currentMesoWeek\?\.awaitingDecision/);
     expect(TRAIN_HOOK).toContain('const completedDays = useMemo(() => calValues.map((v) => v.date), [calValues]);');
     const card = PLANS.indexOf('<WorkoutSequence items={sequence}');
-    const start = PLANS.indexOf("title={weekComplete ? 'Do another session' : 'Start workout'}");
+    const start = PLANS.indexOf("title={weekComplete ? 'Do another workout' : 'Start workout'}");
     const weekLine = PLANS.indexOf('testID="train-block-week"');
     expect(weekLine).toBeGreaterThan(-1);
     // RE-PINNED 19 Dec 2026 (design round 2, V-010): the two starts now live inside the programme panel they start from,
@@ -118,6 +119,7 @@ describe('1. Your plan week: the shared card, from the one view-model (moved to 
   });
 
   test('the old "N sessions this week" context line is gone: one session count on the screen', () => {
+    expect(CODE).not.toMatch(/adherenceLine|workouts? this week/);
     expect(CODE).not.toMatch(/adherenceLine|sessions? this week/);
   });
 });
@@ -237,7 +239,7 @@ describe('4. The doors: NavRows in one NavGroup, in the plan\'s order', () => {
 
 describe('5. Recent sessions: the routine\'s name, the person\'s own word (PR-9, PR-1) (moved to Train, D231)', () => {
   test('the title is the routine name, else name, else "Session", as Home read it', () => {
-    expect(SESSION_CARD).toContain("const title = workout.routineName || workout.name || 'Session';");
+    expect(SESSION_CARD).toContain("const title = workout.routineName || workout.name || 'Workout';");
   });
 
   test('the chip prints the word with "of 5" spoken, never "/10"', () => {
@@ -249,6 +251,7 @@ describe('5. Recent sessions: the routine\'s name, the person\'s own word (PR-9,
   });
 
   test('Progress carries no Recent sessions section any more', () => {
+    expect(CODE).not.toMatch(/Recent workouts|SessionCard|recentSessions/);
     expect(CODE).not.toMatch(/Recent sessions|SessionCard|recentSessions/);
   });
 });

@@ -47,7 +47,7 @@ export default function RoutineVersionNotice({ userId, routineId, variant, routi
   function askRestore() {
     appAlert(
       'Restore the previous version?',
-      `${routineName || 'This workout'} goes back to how it was before that session${when ? ` on ${when}` : ''}. Anything changed in it since is undone too. Your completed workouts are not affected.`,
+      `${routineName || 'This workout'} goes back to how it was before that workout${when ? ` on ${when}` : ''}. Anything changed in it since is undone too. Your completed workouts are not affected.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Restore', onPress: restore },

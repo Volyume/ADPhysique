@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * RecentSessionCard: THE session row, drawn the same on Train and on All
  * sessions (LOC-868, piece 11). Rendered against the REAL kit with the redesign
@@ -60,7 +61,7 @@ describe('F-231: the session row', () => {
   test('the title is the routine, else the session name, else "Session"', () => {
     expect(text(render(<RecentSessionCard workout={WORKOUT} onPress={() => {}} />))).toContain('Back Width A');
     expect(text(render(<RecentSessionCard workout={{ ...WORKOUT, routineName: null }} onPress={() => {}} />))).toContain('Bench Press, Row');
-    expect(text(render(<RecentSessionCard workout={{ ...WORKOUT, routineName: null, name: null }} onPress={() => {}} />))).toContain('Session');
+    expect(text(render(<RecentSessionCard workout={{ ...WORKOUT, routineName: null, name: null }} onPress={() => {}} />))).toContain('Workout');
   });
 
   test('the facts line is "date · minutes · sets" (the load lifted is on the summary, LOC-1117) with the one separator, no hyphen or dash', () => {
@@ -144,7 +145,7 @@ describe('F-231: the session row', () => {
     expect(tree.root.findAll((n) => n.props.testID === 'session-difficulty-chip').length).toBeGreaterThan(0);
     expect(tree.root.findAll((n) => n.props.testID === 'recent-session-newest').length).toBeGreaterThan(0);
     const row = byLabel(tree, /^View summary for /).find((n) => typeof n.props.onPress === 'function');
-    expect(row.findAll((n) => n.props.accessibilityLabel === 'Repeat last session')).toHaveLength(0);
+    expect(row.findAll((n) => n.props.accessibilityLabel === 'Repeat last workout')).toHaveLength(0);
   });
 });
 

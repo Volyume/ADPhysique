@@ -38,7 +38,7 @@ const CARD_BLURBS = {
   x_frame: 'Shoulders, back and legs all at priority.',
   upper_density: 'Chest and back two or three times a week. One leg day.',
   powerbuilder: 'Heavy lifts at 3 to 6 reps, with size work around them.',
-  minimalist: 'Each muscle at its weekly minimum, for shorter sessions.',
+  minimalist: 'Each muscle at its weekly minimum, for shorter workouts.',
 };
 const cardDescription = (d, value) => CARD_BLURBS[value] || String(d).replace(/\s*Also known as [^.]*\.?\s*$/i, '');
 const CARD_CHROME = 2 * (spacing.sm + 1);

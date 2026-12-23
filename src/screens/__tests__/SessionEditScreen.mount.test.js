@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * LOC-1091 (F-228, F-172): the Edit session / Log a past session screen mounted for real, against the real
  * validation and the real session library with only the database and sync replaced.
@@ -121,7 +122,7 @@ describe('edit mode', () => {
     const { tree } = await mount({ workoutId: 'w1' });
     expect(field(tree, 'Set 1 of Bench Press, Weight (kg)').props.value).toBe('100');
     expect(field(tree, 'Set 2 of Bench Press, Reps').props.value).toBe('5');
-    expect(field(tree, 'Session note').props.value).toBe('Tired');
+    expect(field(tree, 'Workout note').props.value).toBe('Tired');
   });
 
   test('a corrected weight is what is saved, through the one library function, and a fresh summary is shown', async () => {
@@ -135,7 +136,7 @@ describe('edit mode', () => {
     expect(arg.draft.sets[0]).toMatchObject({ id: 's1', weight: '80' });
     expect(arg.originalRows).toHaveLength(2);
     expect(navigation.dispatch).toHaveBeenCalledTimes(1);
-    expect(mockToastShow).toHaveBeenCalledWith('Session saved.', { variant: 'success' });
+    expect(mockToastShow).toHaveBeenCalledWith('Workout saved.', { variant: 'success' });
   });
 
   test('a bad reps entry is refused in the logger\'s words and nothing is written', async () => {
@@ -176,8 +177,8 @@ describe('edit mode', () => {
 describe('log mode (F-172)', () => {
   test('starts empty on a day, refuses to save with no sets, and saves a workout through the one library function', async () => {
     const { tree, navigation } = await mount({ mode: 'log' });
-    expect(JSON.stringify(tree.toJSON())).toContain('Log a past session');
-    await press(tree, 'Save session');
+    expect(JSON.stringify(tree.toJSON())).toContain('Log a past workout');
+    await press(tree, 'Save workout');
     expect(mockAppAlert).toHaveBeenCalledWith('No sets', expect.any(String));
     expect(mockLog).not.toHaveBeenCalled();
     expect(navigation.dispatch).not.toHaveBeenCalled();
@@ -193,7 +194,7 @@ describe('log mode never defaults to a future start, whatever the time of day', 
     jest.spyOn(Date, 'now').mockReturnValue(now);
     mockAppAlert.mockClear();
     const { tree } = await mount({ mode: 'log' });
-    await press(tree, 'Save session');
+    await press(tree, 'Save workout');
     expect(mockAppAlert).toHaveBeenCalledWith('No sets', expect.any(String));
   });
   test('withTimeOfDay never returns a moment after now, and still reaches midday on a past day', () => {
@@ -233,7 +234,7 @@ describe('B4 (usability round one): Save is pinned at the foot, once, outside th
 
   test('log mode: "Save session" is pinned the same way and the screen draws no second copy', async () => {
     const { tree } = await mount({ mode: 'log' });
-    const nodes = saveNodes(tree, 'Save session');
+    const nodes = saveNodes(tree, 'Save workout');
     expect(nodes.length).toBeGreaterThan(0);
     expect(nodes.every((n) => !insideScroll(n))).toBe(true);
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'SessionEditScreen.js'), 'utf8');

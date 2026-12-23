@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * WorkoutSummaryScreen.pastSession.test.js (LOC-868, piece 11)
  *
@@ -361,6 +362,7 @@ describe('F-226: a past session shows its records and how it compared, and the c
   test('a session with nothing earlier to compare with says no comparison at all', async () => {
     setUp({ tonnages: [] });
     const { tree } = await renderScreen(pastParams());
+    expect(text(tree)).not.toMatch(/First time on this workout/);
     expect(text(tree)).not.toMatch(/First time on this session/);
     expect(text(tree)).not.toMatch(/vs your 4-week average/);
   });
@@ -401,7 +403,7 @@ describe('F-234: loading, failure and an empty session are three different state
   test('a failed load says so calmly, offers Try again, and the retry loads the sets', async () => {
     database.getWorkoutSetsForWorkout.mockRejectedValueOnce(new Error('disk'));
     const { tree } = await renderScreen(pastParams());
-    expect(text(tree)).toContain("Could not load this session's sets.");
+    expect(text(tree)).toContain("Could not load this workout's sets.");
     expect(text(tree)).not.toContain('No sets logged');
     const retry = byLabel(tree, 'Try again');
     expect(retry).toHaveLength(1);
@@ -423,7 +425,7 @@ describe('F-234: loading, failure and an empty session are three different state
     database.getAllWorkouts.mockRejectedValue(new Error('volume read'));
     database.getWorkoutSetsForWorkout.mockRejectedValueOnce(new Error('disk'));
     const { tree } = await renderScreen(pastParams());
-    expect(text(tree)).toContain("Could not load this session's sets.");
+    expect(text(tree)).toContain("Could not load this workout's sets.");
     expect(byLabel(tree, 'Try again')).toHaveLength(1);
     expect(logError).toHaveBeenCalledWith('WorkoutSummary.loadVolumeAndHistory', expect.any(Error), expect.anything());
   });
@@ -798,7 +800,7 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
     expect(mockPeekOpen).toHaveBeenCalledTimes(1);
     const menu = mockPeekOpen.mock.calls[0][0];
     expect(menu.title).toBe('Back Width A');
-    expect(menu.items.map((i) => i.label)).toEqual(['Repeat', 'Edit session', 'Delete']);
+    expect(menu.items.map((i) => i.label)).toEqual(['Repeat', 'Edit workout', 'Delete']);
     expect(menu.items[2].destructive).toBe(true);
   });
 
@@ -823,7 +825,7 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
       // F-228: the session leaves at once with an Undo toast; nothing is removed yet.
       expect(navigation.goBack).toHaveBeenCalledTimes(1);
       expect(database.deleteWorkoutAndSets).not.toHaveBeenCalled();
-      expect(mockToastShow).toHaveBeenCalledWith('Session deleted.', expect.objectContaining({ variant: 'undo', duration: 5000, action: expect.objectContaining({ label: 'Undo' }) }));
+      expect(mockToastShow).toHaveBeenCalledWith('Workout deleted.', expect.objectContaining({ variant: 'undo', duration: 5000, action: expect.objectContaining({ label: 'Undo' }) }));
       await act(async () => { jest.advanceTimersByTime(5000); });
       expect(database.deleteWorkoutAndSets).toHaveBeenCalledWith('u1', 'w1');
     } finally {
@@ -839,7 +841,7 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
       await act(async () => { options(tree)[0].props.onPress(); });
       const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
       await act(async () => { del.onPress(); });
-      const toastOptions = mockToastShow.mock.calls.find((c) => c[0] === 'Session deleted.')[1];
+      const toastOptions = mockToastShow.mock.calls.find((c) => c[0] === 'Workout deleted.')[1];
       await act(async () => { toastOptions.action.onPress(); });
       await act(async () => { jest.advanceTimersByTime(10000); });
       expect(database.deleteWorkoutAndSets).not.toHaveBeenCalled();
@@ -857,7 +859,7 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
       const del = mockPeekOpen.mock.calls[0][0].items.find((i) => i.label === 'Delete');
       await act(async () => { del.onPress(); });
       await act(async () => { jest.advanceTimersByTime(5000); });
-      expect(mockToastShow).toHaveBeenCalledWith('Could not delete that session. Please try again.', { variant: 'error' });
+      expect(mockToastShow).toHaveBeenCalledWith('Could not delete that workout. Please try again.', { variant: 'error' });
     } finally {
       jest.useRealTimers();
     }
@@ -868,7 +870,7 @@ describe('D9 (LOC-976): a past session offers its actions on the summary, where 
     const path = require('path');
     const read = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', ...p), 'utf8');
     const hook = read('hooks', 'useSessionOptions.js');
-    for (const label of ['Repeat', 'Edit session', 'Delete']) expect(hook).toContain(`label: '${label}'`);
+    for (const label of ['Repeat', 'Edit workout', 'Delete']) expect(hook).toContain(`label: '${label}'`);
     expect(hook).not.toContain("label: 'View in Plans'");
     for (const screen of [read('screens', 'WorkoutHistoryScreen.js'), read('screens', 'WorkoutSummaryScreen.js')]) {
       expect(screen).toContain("from '../hooks/useSessionOptions'");

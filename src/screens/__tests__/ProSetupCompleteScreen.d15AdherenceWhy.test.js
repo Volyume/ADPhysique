@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * D15 (founder ruling 2026-07-09, DECISIONS-2026-07-09.md, "adherence-why
  * surfaces BOTH at Pro setup completion and once in the first weekly coach
@@ -65,7 +66,7 @@ import {
 import ProSetupCompleteScreen from '../ProSetupCompleteScreen';
 
 // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
-const ADHERENCE_WHY_COPY = 'The more sessions you log, the better your coach can work out how much training you need, and when to give you an easier week.';
+const ADHERENCE_WHY_COPY = 'The more workouts you log, the better your coach can work out how much training you need, and when to give you an easier week.';
 
 const store = {
   user: { id: 'u1' },

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * TrainingDaysGrid.test.js
  *
@@ -238,8 +239,8 @@ describe('the legend says Trained and No session, never Rest', () => {
   test('two entries, in that order, with the ink swatch and the surface2 swatch', () => {
     const t = resolveTheme({});
     const tree = create(<TrainingDaysGrid trainedDayKeys={[]} dayKeys={THURSDAY_KEYS} todayKey={THURSDAY_TODAY} />);
-    const legend = texts(tree).filter((x) => x === 'Trained' || x === 'No session');
-    expect(legend).toEqual(['Trained', 'No session']);
+    const legend = texts(tree).filter((x) => x === 'Trained' || x === 'No workout');
+    expect(legend).toEqual(['Trained', 'No workout']);
     const swatches = host(tree, (n) => n.props.testID === 'legend-swatch').map((s) => flat(s.props.style));
     expect(swatches[0].backgroundColor).toBe(t.colors.textSecondary);
     expect(swatches[1].backgroundColor).toBe(t.colors.surface2);
@@ -281,10 +282,10 @@ describe('accessibility: one group, a spoken label on every cell', () => {
   test('every cell says its day and whether it was trained', () => {
     const tree = create(<TrainingDaysGrid trainedDayKeys={['2026-09-14']} dayKeys={THURSDAY_KEYS} todayKey={THURSDAY_TODAY} />);
     expect(cellFor(tree, '2026-09-14').props.accessibilityLabel).toBe('Mon 14 Sep, trained');
-    expect(cellFor(tree, '2026-09-15').props.accessibilityLabel).toBe('Tue 15 Sep, no session');
-    expect(cellFor(tree, THURSDAY_TODAY).props.accessibilityLabel).toBe('today, no session yet');
-    expect(cellFor(tree, '2026-07-12').props.accessibilityLabel).toBe('Sun 12 Jul, no session');
-    allCells(tree).forEach((n) => expect(n.props.accessibilityLabel).toMatch(/^(today|(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}), (trained|no session( yet)?)$/));
+    expect(cellFor(tree, '2026-09-15').props.accessibilityLabel).toBe('Tue 15 Sep, no workout');
+    expect(cellFor(tree, THURSDAY_TODAY).props.accessibilityLabel).toBe('today, no workout yet');
+    expect(cellFor(tree, '2026-07-12').props.accessibilityLabel).toBe('Sun 12 Jul, no workout');
+    allCells(tree).forEach((n) => expect(n.props.accessibilityLabel).toMatch(/^(today|(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}), (trained|no workout( yet)?)$/));
   });
 
   test('a trained today says so', () => {

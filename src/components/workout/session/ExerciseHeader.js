@@ -68,7 +68,7 @@ export const TOOLBAR_CELLS = Object.freeze([
   Object.freeze({ key: 'guide', title: 'Guide', icon: 'information-circle-outline', prop: 'onGuide', testID: 'volyume-tool-guide', a11y: 'Guide for this exercise' }),
   Object.freeze({ key: 'history', title: 'History', icon: 'time-outline', prop: 'onHistory', testID: 'volyume-tool-history', a11y: 'History of this exercise' }),
   Object.freeze({ key: 'records', title: 'Records', icon: 'medal-outline', prop: 'onRecords', testID: 'volyume-tool-records', a11y: 'Records for this exercise' }),
-  Object.freeze({ key: 'more', title: 'More', icon: 'more', prop: 'onMore', testID: 'volyume-section-more', a11y: 'More actions for this exercise', hint: 'Swap exercise, warm-ups, filming a set, per side, superset, session note, remove exercise and more' }),
+  Object.freeze({ key: 'more', title: 'More', icon: 'more', prop: 'onMore', testID: 'volyume-section-more', a11y: 'More actions for this exercise', hint: 'Swap exercise, warm-ups, filming a set, per side, superset, workout note, remove exercise and more' }),
 ]);
 
 const TOOLS_PER_STACKED_ROW = 2;
@@ -165,13 +165,13 @@ export default function ExerciseHeader({
           {best && recent ? <View style={stacked ? styles.dividerAcross : styles.dividerDown} /> : null}
           {recent ? (
             <StripCell
-              label={today ? (recent.newBest ? 'Today · new best' : 'Today') : 'Last session'}
+              label={today ? (recent.newBest ? 'Today · new best' : 'Today') : 'Last workout'}
               value={recent.value}
               detail={recent.detail}
               testID={today ? 'volyume-strip-today' : 'volyume-strip-best'}
               accessibilityLabel={today
                 ? `Today, best set ${recent.value}${recent.detail ? `. ${recent.detail}` : ''}${recent.newBest ? '. New best' : ''}`
-                : `Last session, best set ${recent.value}${recent.detail ? `. ${recent.detail}` : ''}`}
+                : `Last workout, best set ${recent.value}${recent.detail ? `. ${recent.detail}` : ''}`}
               stacked={stacked}
               paired={paired}
             />

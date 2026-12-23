@@ -164,19 +164,19 @@ export function weekAccountNotes(position, now = Date.now()) {
   const notes = [];
   if (earlier.length > 0) {
     const weeks = [...new Set(earlier.map((x) => x.weekIndex))];
-    const noun = earlier.length === 1 ? 'session' : 'sessions';
+    const noun = earlier.length === 1 ? 'workout' : 'workouts';
     notes.push(weeks.length > 1
-      ? `${earlier.length} sessions this week counted towards earlier plan weeks`
+      ? `${earlier.length} workouts this week counted towards earlier plan weeks`
       : `${dayList(earlier)}'s ${noun} counted towards week ${weeks[0]}`);
   }
   if (outside.length > 0) {
     notes.push(`${dayList(outside)}'s ${outside.length === 1 ? 'workout was' : 'workouts were'} outside your plan`);
   }
   if (repeats.length > 0) {
-    notes.push(`${dayList(repeats)}'s ${repeats.length === 1 ? 'session was an extra session' : 'sessions were extra sessions'}`);
+    notes.push(`${dayList(repeats)}'s ${repeats.length === 1 ? 'workout was an extra workout' : 'workouts were extra workouts'}`);
   }
   const before = ledger.filter((x) => counted.has(x.id) && x.startedAt < start).length;
-  if (before > 0) notes.push(`${before} ${before === 1 ? 'session was' : 'sessions were'} done before this week`);
+  if (before > 0) notes.push(`${before} ${before === 1 ? 'workout was' : 'workouts were'} done before this week`);
   return notes;
 }
 
@@ -229,7 +229,7 @@ export function buildPlanWeekSummary({
     // LOC-1163: the no-plan count is the shared producer's calendar count (finished workouts), the figure Today and
     // Progress draw. Only a caller that has not read it (calendarCount undefined) falls back to the sets' own count.
     const n = calendarCount == null ? sessionsThisWeek(sets, now) : weeklyWorkoutCount({ position: null, calendarCount }).done;
-    const words = n === 1 ? 'session so far this week' : 'sessions so far this week';
+    const words = n === 1 ? 'workout so far this week' : 'workouts so far this week';
     const subline = finished ? 'Block finished' : null;
     return {
       hasPlan: false,
@@ -282,7 +282,7 @@ export function buildPlanWeekSummary({
     if (skippedCount > 0) {
       nextWords = ['week finished', `${skippedCount} skipped`, cutShort].filter(Boolean).join(', ');
     } else {
-      nextWords = cutShort ? `every session done, ${cutShort}` : 'every session done';
+      nextWords = cutShort ? `every workout done, ${cutShort}` : 'every workout done';
     }
   }
   // LOC-1118 (owner req 2): account for every lit cell and every counted session that is not on a cell, in words
@@ -302,9 +302,9 @@ export function buildPlanWeekSummary({
     trainedDays,
     todayKey,
     headlineNumber: `${done} of ${required}`,
-    headlineWords: required === 1 ? 'session' : 'sessions',
+    headlineWords: required === 1 ? 'workout' : 'workouts',
     subline,
     accountNote,
-    accessibilityLabel: `${done} of ${required} ${plural(required, 'session')} ${weekWords}.${nextWords ? ` ${nextWords[0].toUpperCase()}${nextWords.slice(1)}.` : ''}${accountNote ? ` ${accountNote[0].toUpperCase()}${accountNote.slice(1)}.` : ''}`,
+    accessibilityLabel: `${done} of ${required} ${plural(required, 'workout')} ${weekWords}.${nextWords ? ` ${nextWords[0].toUpperCase()}${nextWords.slice(1)}.` : ''}${accountNote ? ` ${accountNote[0].toUpperCase()}${accountNote.slice(1)}.` : ''}`,
   };
 }

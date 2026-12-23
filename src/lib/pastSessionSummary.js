@@ -84,8 +84,8 @@ export function comparisonCopy(comparison, { past = false, calmSuppressed = fals
     return {
       verdict,
       icon: 'analytics-outline',
-      headline: 'First time on this session',
-      sub: 'Every set is saved. Next time, these numbers show as Last session while you lift.',
+      headline: 'First time on this workout',
+      sub: 'Every set is saved. Next time, these numbers show as Last workout while you lift.',
     };
   }
   if (!(priorCount > 0)) return null;
@@ -94,7 +94,7 @@ export function comparisonCopy(comparison, { past = false, calmSuppressed = fals
       verdict,
       icon: 'trophy-outline',
       headline: 'Strongest workout in 4 weeks',
-      sub: `The most weight you lifted across your ${total} sessions on this routine.`,
+      sub: `The most weight you lifted across your ${total} workouts on this routine.`,
     };
   }
   const signed = `${pct < 0 ? MINUS : '+'}${Math.abs(pct)}%`;
@@ -105,7 +105,7 @@ export function comparisonCopy(comparison, { past = false, calmSuppressed = fals
       headline: `${signed} vs your 4-week average`,
       // B6 (usability round one, 2026-12-20): the rank is by total weight lifted among this workout's sessions in the last
       // 4 weeks (sessionShareData.compareWithPriorSessions), so it is said that way. The numbers are unchanged.
-      sub: `${ordinal(position)} most weight lifted of your ${total} sessions of this workout in the last 4 weeks.`,
+      sub: `${ordinal(position)} most weight lifted of your ${total} workouts of this workout in the last 4 weeks.`,
     };
   }
   if (verdict === 'down') {
@@ -113,13 +113,13 @@ export function comparisonCopy(comparison, { past = false, calmSuppressed = fals
       verdict,
       icon: 'trending-down-outline',
       headline: `${signed} vs your 4-week average`,
-      sub: 'Sessions vary with recovery, sleep and stress. The 4-week trend tells you more than any single session.',
+      sub: 'Workouts vary with recovery, sleep and stress. The 4-week trend tells you more than any single workout.',
     };
   }
   return {
     verdict,
     icon: 'analytics-outline',
-    headline: `On pace with your last ${priorCount} session${priorCount !== 1 ? 's' : ''}`,
+    headline: `On pace with your last ${priorCount} workout${priorCount !== 1 ? 's' : ''}`,
     sub: 'Within about 10% of your 4-week average. Consistency is the goal.',
   };
 }

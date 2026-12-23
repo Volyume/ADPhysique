@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ConsistencyScreen.d214.test.js
  *
@@ -179,16 +180,17 @@ describe('the plan\'s order (7.3)', () => {
       return i;
     };
     expect(all).not.toContain("This week's plan");
+    expect(all).not.toContain('Workouts');
     expect(all).not.toContain('Sessions');
     const order = [
       at('Your plan week'),
       at('2 of 4'),
       at(/^Sets done so far this plan week/),
       at('Last 12 weeks'),
-      at('No session'),
+      at('No workout'),
       at(/^2 days trained in the last 12 weeks/),
       at('MILESTONE_SENTENCE'),
-      at('Sessions usually last about 57 minutes.'),
+      at('Workouts usually last about 57 minutes.'),
       at('Your block'),
       at('Week 2 of 6 · Build · Recovery week in 4 weeks'),
       // RE-ANCHORED 2026-10-02 (D214 addendum 9, census 0.19): the section heading was "Load".
@@ -205,7 +207,7 @@ describe('Your plan week: first, from the one shared card (item 2)', () => {
   test('the card prints the programme\'s count, its week and what is next, then the seven cells', () => {
     const all = texts(render());
     expect(all).toContain('2 of 4');
-    expect(all).toContain('sessions');
+    expect(all).toContain('workouts');
     expect(all).toContain('in week 2 of your plan · Upper B is next');
   });
 
@@ -215,7 +217,7 @@ describe('Your plan week: first, from the one shared card (item 2)', () => {
   test('without a readable plan it reads the calendar count, "2 sessions so far this week"', () => {
     const all = texts(render({ position: null }));
     expect(all).toContain('2');
-    expect(all).toContain('sessions so far this week');
+    expect(all).toContain('workouts so far this week');
     expect(all.join(' | ')).not.toMatch(/of your plan/);
   });
 
@@ -313,7 +315,7 @@ describe('Last 12 weeks: the labelled grid, "No session", never "Rest" (item 3, 
     const tree = render();
     const all = texts(tree);
     expect(all).toContain('Trained');
-    expect(all).toContain('No session');
+    expect(all).toContain('No workout');
     expect(all.join(' | ')).not.toMatch(/\bRest\b/);
     tree.root.findByProps({ testID: 'training-days-grid' });
   });
@@ -376,7 +378,7 @@ describe('Your block: one total, no percent, a gated recovery week (item 4, CS-5
       currentMesoWeek: { ...WEEK, weekIndex: 6, isDeload: true, rirTarget: 4 },
     }));
     expect(all).toContain('Recovery week. Lighter on purpose: fewer sets and easier effort, so fatigue clears before the next block.');
-    expect(all).toContain('in week 6 of your plan, a recovery week · every session done');
+    expect(all).toContain('in week 6 of your plan, a recovery week · every workout done');
     expect(all).not.toContain('Week 6 of 6'); // LOC-867 (F-408): the bar that repeated it is gone
   });
 
@@ -444,7 +446,7 @@ describe('This week\'s plan: "so far" and the plan week\'s sessions (item 5)', (
     expect(all).not.toContain("This week's plan");
     // RE-PINNED (layout/copy, design audit r8 V-077): short heading, the sessions count on its own muted line.
     expect(all).toContain('Sets done so far this plan week');
-    expect(all).toContain('2 of 4 sessions done');
+    expect(all).toContain('2 of 4 workouts done');
     expect(all).toContain('5 of 12');
     expect(all).toContain('6 of 10');
     // RE-ANCHORED D214 addendum 6 (lane 4 review S4): the (i) names this plan week and the credit rule.
@@ -507,12 +509,13 @@ describe('Load: one card, the person\'s units, like for like (item 6, CS-1, CS-6
 describe('Sessions: one line (item 7, CS-11)', () => {
   test('"Sessions usually last about 57 minutes." and nothing of the chart or its inference', () => {
     const all = texts(render());
-    expect(all).toContain('Sessions usually last about 57 minutes.');
+    expect(all).toContain('Workouts usually last about 57 minutes.');
     expect(all.join(' | ')).not.toMatch(/Session length|getting shorter|fatigue\./);
   });
   test('no typical length, no section', () => {
     const all = texts(render({ typicalSessionMinutes: null }));
     expect(all.join(' | ')).not.toMatch(/Sessions usually last/);
+    expect(all).not.toContain('Workouts');
     expect(all).not.toContain('Sessions');
   });
 });
@@ -521,7 +524,7 @@ describe('Sessions: one line (item 7, CS-11)', () => {
 describe('the Sessions and block (i)s say what they mean in plain words', () => {
   test('Sessions: "typical length", over this week and the five weeks before it', () => {
     const all = texts(render());
-    expect(all).toContain('The typical length of the sessions you finished this week and in the five weeks before it, as your workout timer recorded them.');
+    expect(all).toContain('The typical length of the workouts you finished this week and in the five weeks before it, as your workout timer recorded them.');
     expect(all.join(' | ')).not.toContain('middle length');
   });
   test('Your block: training "builds" across the block; nothing claims every week is harder', () => {
@@ -559,12 +562,12 @@ describe('Signs of building fatigue: every reason, describing only (item 8, CS-1
 
   test('a check with no stated reason still says what it found, once', () => {
     const all = texts(render({ deloadAlert: { deload: true, reasons: [] } }));
-    expect(all).toContain('Your recent sessions show signs that fatigue is building up.');
+    expect(all).toContain('Your recent workouts show signs that fatigue is building up.');
   });
 
   test('the (i) says it is not an instruction and that the plan sets the sessions (D204)', () => {
     const all = texts(render({ deloadAlert: { deload: true, reasons: REASONS } }));
-    expect(all.some((t) => t.includes("It's a picture of how you've been recovering, not an instruction. Your plan sets your sessions."))).toBe(true);
+    expect(all.some((t) => t.includes("It's a picture of how you've been recovering, not an instruction. Your plan sets your workouts."))).toBe(true);
   });
 
   test('no alert, no card', () => {
@@ -578,11 +581,11 @@ describe('States (item 10, CS-4, CS-15)', () => {
       hasData: false, allSets: [], calValues: [], blockProgress: [], mesoTonnage: [], typicalSessionMinutes: null,
     }));
     expect(all).toContain('No consistency data yet');
-    expect(all).toContain('Once you finish a session, this page shows how often you train, where you are in your block and the sets you do each week.');
+    expect(all).toContain('Once you finish a workout, this page shows how often you train, where you are in your block and the sets you do each week.');
     expect(all).toContain('Your plan week');
     expect(all).toContain('Your block');
     expect(all.some((t) => /^Week 2 of 6/.test(t))).toBe(true); // once: the shape card's sentence (LOC-867, F-408)
-    for (const gone of ['Last 12 weeks', 'MILESTONE_SENTENCE', "This week's plan", 'Weight lifted', 'Sessions']) {
+    for (const gone of ['Last 12 weeks', 'MILESTONE_SENTENCE', "This week's plan", 'Weight lifted', 'Workouts']) {
       expect(all).not.toContain(gone);
     }
     expect(all.join(' | ')).not.toMatch(/recovery signals|load trends|rhythm/);
@@ -613,6 +616,7 @@ describe('what moved away is not rendered here, and nothing instructs (item 9, D
       expect({ gone, hit: SRC.includes(gone) }).toEqual({ gone, hit: false });
     }
     const joined = texts(render()).join(' | ');
+    expect(joined).not.toMatch(/Fatigue trend|Training frequency|Show all|Workout length|Training days \(last 12 weeks\)|Training block/);
     expect(joined).not.toMatch(/Fatigue trend|Training frequency|Show all|Session length|Training days \(last 12 weeks\)|Training block/);
   });
 
@@ -662,7 +666,7 @@ describe('the Weight lifted section goes with its card when nothing was lifted',
     expect(all.some((t) => /recent weeks at this point/.test(t))).toBe(false);
     // The rest of the screen is untouched by the withhold.
     expect(all).toContain('Your plan week');
-    expect(all.some((t) => /^Sessions usually last/.test(t))).toBe(true);
+    expect(all.some((t) => /^Workouts usually last/.test(t))).toBe(true);
   });
   test('any lifted weight in the window: the heading and the card render', () => {
     const tree = render({

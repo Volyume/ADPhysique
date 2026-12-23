@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * swapScope.surfaces.guard.test.js -- D219 lane A4 (design 4.12, founder R10:
  * "When people swap in a workout can they get an option to swap as a one off or
@@ -59,9 +60,9 @@ const fnWindow = (src, signature, indent = '  ') => {
 describe('every swap surface is listed, each with its answer about scope', () => {
   const WRITER = /\b(updateRoutineExerciseExercise|recordExerciseSwap|applyExerciseSwap)\(/;
   const ALLOWED = {
-    'ActiveWorkoutScreen.js': 'session only (applyExerciseSwap with session scope; the finish prompt makes it permanent)',
+    'ActiveWorkoutScreen.js': 'workout only (applyExerciseSwap with workout scope; the finish prompt makes it permanent)',
     'RoutineDetailScreen.js': 'asks (SegmentedControl on the swap sheet, applyExerciseSwap)',
-    'PlanLibraryScreen.js': 'exempt: install-time repair of a copied plan, no session exists',
+    'PlanLibraryScreen.js': 'exempt: install-time repair of a copied plan, no workout exists',
   };
 
   test('no other screen or component writes a swap', () => {
@@ -165,7 +166,7 @@ describe('RoutineDetailScreen: the plan\'s swap sheet asks, and a one-off reache
     expect(start).toContain('sessionRows.map(');
     expect(start).toContain('scope: SWAP_SCOPE.SESSION');
     expect(start).toContain('setSessionSwaps({});');
-    expect(ROUTINE).toContain('for this session only. Your plan is unchanged.');
+    expect(ROUTINE).toContain('for this workout only. Your plan is unchanged.');
   });
 
   test('the sheet\'s note is truthful about rest and says nothing the choice contradicts', () => {

@@ -165,7 +165,7 @@ export default function CommunityConnectionsScreen({ navigation }) {
   ) : (
     <EmptyState
       icon="link-outline"
-      text="Connect with someone to plan a session together."
+      text="Connect with someone to plan a workout together."
       // Design audit r13 W-037: an empty list says where to go next.
       actionLabel="Find people"
       onAction={() => navigation.navigate('CommunityFindPeople')}

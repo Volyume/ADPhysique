@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * What this suite pins (D221 Stage 3 client, `15-STAGE3-SPEC.md` "Client"):
  *  3a  the presence line and first names; `announceTraining` acts only with a
@@ -165,8 +166,8 @@ describe('3c challenges on the device', () => {
   test('the lines speak sessions and nothing else', () => {
     expect(challengeDaysLine(5)).toBe('5 days left');
     expect(challengeDaysLine(0)).toBe('Last day');
-    expect(challengeTotalLine(12, 30)).toBe('12 of 30 sessions');
-    expect(challengeTotalLine(1)).toBe('1 session');
+    expect(challengeTotalLine(12, 30)).toBe('12 of 30 workouts');
+    expect(challengeTotalLine(1)).toBe('1 workout');
   });
   const active = (rows) => callCommunity.mockImplementation(async (fn) => (
     fn === 'community_group_active_challenges' ? { challenges: rows } : { logged: true, new: true }));

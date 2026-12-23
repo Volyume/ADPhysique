@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * WorkoutHistoryScreen.repeatAsIs.test.js
  *
@@ -146,7 +147,7 @@ const EXERCISES = [
 
 const FREEFORM_WORKOUT = {
   id: 'w1', userId: 'u1', startedAt: Date.now() - 3600000, endedAt: Date.now(),
-  isCompleted: true, name: 'Freeform Session',
+  isCompleted: true, name: 'Freeform Workout',
   // No routineId: this is the fallback branch under test.
 };
 
@@ -218,7 +219,7 @@ describe('WorkoutHistoryScreen repeat-as-is on a routine-less session (T3)', () 
     const repeatItem = config.items.find((i) => i.label === 'Repeat');
     expect(repeatItem).toBeTruthy();
     // LOC-1024 (F-405): "Repeat as-is" is "Repeat", and "View in Plans" (not a repeat) is gone; LOC-1091 adds "Edit session".
-    expect(config.items.map((i) => i.label)).toEqual(['Repeat', 'Edit session', 'Delete']);
+    expect(config.items.map((i) => i.label)).toEqual(['Repeat', 'Edit workout', 'Delete']);
 
     await act(async () => { await repeatItem.onPress(); });
     await flush();

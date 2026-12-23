@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * SessionNotesSheet (workout logger rebuild, lane B2, 12-BUILD-SPEC sections 3
  * and 4).
@@ -74,25 +75,25 @@ describe('SessionNotesSheet, rendering', () => {
 
   test('is the house BottomSheet, labelled for the screen reader', () => {
     const tree = render();
-    expect(tree.root.findByType(BottomSheetModal).props.accessibilityLabel).toBe('Session notes');
+    expect(tree.root.findByType(BottomSheetModal).props.accessibilityLabel).toBe('Workout notes');
   });
 
   test('shows a header, the saved note in a multiline field, and Save and Cancel', () => {
     const tree = render();
     const text = allText(tree);
-    expect(text).toContain('Session notes');
+    expect(text).toContain('Workout notes');
     expect(text).toContain('Save');
     expect(text).toContain('Cancel');
     const field = input(tree);
     expect(field.props.value).toBe('Felt strong. Shoulder a little tight.');
     expect(field.props.multiline).toBe(true);
     expect(field.props.placeholder).toBe('Add notes here');
-    expect(field.props.accessibilityLabel).toBe('Session notes');
+    expect(field.props.accessibilityLabel).toBe('Workout notes');
   });
 
   test('the title is a header for the screen reader', () => {
     const tree = render();
-    const title = hosts(tree, 'Text').find((n) => hostText(n) === 'Session notes');
+    const title = hosts(tree, 'Text').find((n) => hostText(n) === 'Workout notes');
     expect(title.props.accessibilityRole).toBe('header');
   });
 
@@ -101,9 +102,9 @@ describe('SessionNotesSheet, rendering', () => {
     const save = byTestId(tree, 'volyume-notes-sheet-save');
     const cancel = byTestId(tree, 'volyume-notes-sheet-cancel');
     expect(save.props.accessibilityRole).toBe('button');
-    expect(save.props.accessibilityLabel).toBe('Save session notes');
+    expect(save.props.accessibilityLabel).toBe('Save workout notes');
     expect(cancel.props.accessibilityRole).toBe('button');
-    expect(cancel.props.accessibilityLabel).toBe('Cancel session notes');
+    expect(cancel.props.accessibilityLabel).toBe('Cancel workout notes');
   });
 
   test('a missing note opens an empty field showing the placeholder', () => {

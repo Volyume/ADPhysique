@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * PlanPreviewSheet.structure.test.js -- D222 phase 6 (R65): the sheet for a
  * plan the structure engine builds or refuses.
@@ -62,7 +63,7 @@ const STRUCTURE = {
   suggestedLength: null,
   daysThatFit: null,
   focusQuestions: [],
-  messages: ['Sessions run about 52 to 58 minutes.', 'Your chest focus: 10 to 14 sets a week.'],
+  messages: ['Workouts run about 52 to 58 minutes.', 'Your chest focus: 10 to 14 sets a week.'],
   minutes: [52, 58],
   longestMinutes: 58,
 };
@@ -77,7 +78,7 @@ const FIRST = {
   structure: STRUCTURE,
 };
 
-const REFUSAL_TEXT = 'This plan could not be built with these choices. Try a different number of days or session length. 4 days a week builds.';
+const REFUSAL_TEXT = 'This plan could not be built with these choices. Try a different number of days or workout length. 4 days a week builds.';
 
 function render(props = {}) {
   const merged = {
@@ -120,15 +121,15 @@ test('the After highlight follows the real minutes against the current plan', ()
   });
   // Asked 75, real 58, current 58: nothing changed in what the person gets.
   const same = render({ preview: { ...FIRST, mode: 'rebuild', diff: diffWith(58, 75) } });
-  const sameDiff = same.tree.root.findAll((n) => n.props.changed !== undefined && n.props.label === 'Session length');
+  const sameDiff = same.tree.root.findAll((n) => n.props.changed !== undefined && n.props.label === 'Workout length');
   expect(sameDiff[0].props.changed).toBe(false);
   // Asked 58, real 58 against a current 60: changed, though the asked length equals the real one.
   const differs = render({ preview: { ...FIRST, mode: 'rebuild', diff: diffWith(60, 58) } });
-  expect(differs.tree.root.findAll((n) => n.props.label === 'Session length' && n.props.changed !== undefined)[0].props.changed).toBe(true);
+  expect(differs.tree.root.findAll((n) => n.props.label === 'Workout length' && n.props.changed !== undefined)[0].props.changed).toBe(true);
   // Without the structure engine the diff's own flag stands.
   const { structure, ...plain } = FIRST;
   const old = render({ preview: { ...plain, mode: 'rebuild', diff: diffWith(60, 75) } });
-  expect(old.tree.root.findAll((n) => n.props.label === 'Session length' && n.props.changed !== undefined)[0].props.changed).toBe(true);
+  expect(old.tree.root.findAll((n) => n.props.label === 'Workout length' && n.props.changed !== undefined)[0].props.changed).toBe(true);
 });
 
 test('a refusal shows its words and nothing to confirm', () => {

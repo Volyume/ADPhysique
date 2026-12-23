@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * ReadinessCards.milestone.test.js
  *
@@ -138,12 +139,13 @@ describe('sessionsMilestoneLine: one plain sentence (CS-2)', () => {
 
   test('the plan\'s own example, the true count and the next rung', () => {
     expect(sessionsMilestoneLine({ count: 53, sinceMs: SIXTH_OF_JUNE, now: NOW }))
-      .toBe('53 sessions logged since 26 June · next milestone 100');
+      .toBe('53 workouts logged since 26 June · next milestone 100');
   });
 
   test('the count is the person\'s, never the last rung reached ("50 sessions" to a person with 53)', () => {
     const line = sessionsMilestoneLine({ count: 53, sinceMs: SIXTH_OF_JUNE, now: NOW });
-    expect(line).toMatch(/^53 sessions/);
+    expect(line).toMatch(/^53 workouts/);
+    expect(line).not.toMatch(/\b50 workouts\b|47|to go/);
     expect(line).not.toMatch(/\b50 sessions\b|47|to go/);
   });
 
@@ -154,18 +156,18 @@ describe('sessionsMilestoneLine: one plain sentence (CS-2)', () => {
   });
 
   test('past the last rung it names no next one; one session is singular', () => {
-    expect(sessionsMilestoneLine({ count: 520, sinceMs: SIXTH_OF_JUNE, now: NOW })).toBe('520 sessions logged since 26 June');
-    expect(sessionsMilestoneLine({ count: 1, sinceMs: SIXTH_OF_JUNE, now: NOW })).toBe('1 session logged since 26 June · next milestone 10');
+    expect(sessionsMilestoneLine({ count: 520, sinceMs: SIXTH_OF_JUNE, now: NOW })).toBe('520 workouts logged since 26 June');
+    expect(sessionsMilestoneLine({ count: 1, sinceMs: SIXTH_OF_JUNE, now: NOW })).toBe('1 workout logged since 26 June · next milestone 10');
   });
 
   test('a date in an earlier year carries the year, so it is never ambiguous', () => {
     const lastYear = new Date(THIS_YEAR - 1, 5, 26, 9, 0, 0).getTime();
     expect(sessionsMilestoneLine({ count: 120, sinceMs: lastYear, now: NOW }))
-      .toBe(`120 sessions logged since 26 June ${THIS_YEAR - 1} · next milestone 250`);
+      .toBe(`120 workouts logged since 26 June ${THIS_YEAR - 1} · next milestone 250`);
   });
 
   test('no known start day leaves the clause out; no session says nothing', () => {
-    expect(sessionsMilestoneLine({ count: 12, sinceMs: null, now: NOW })).toBe('12 sessions logged · next milestone 25');
+    expect(sessionsMilestoneLine({ count: 12, sinceMs: null, now: NOW })).toBe('12 workouts logged · next milestone 25');
     expect(sessionsMilestoneLine({ count: 0, sinceMs: SIXTH_OF_JUNE, now: NOW })).toBeNull();
     expect(sessionsMilestoneLine({ count: NaN })).toBeNull();
     expect(sessionsMilestoneLine()).toBeNull();
@@ -174,7 +176,7 @@ describe('sessionsMilestoneLine: one plain sentence (CS-2)', () => {
   test('no trophy language, no countdown, no instruction (CS-14, plan rule 2)', () => {
     for (const count of [1, 10, 53, 500]) {
       expect(sessionsMilestoneLine({ count, sinceMs: SIXTH_OF_JUNE, now: NOW }))
-        .not.toMatch(/to go|unlock|achiev|trophy|first session|keep|streak|well done/i);
+        .not.toMatch(/to go|unlock|achiev|trophy|first workout|first session|keep|streak|well done/i);
     }
   });
 });
@@ -185,8 +187,9 @@ describe('the milestone section draws the sentence, and only once its read has l
     database.getAllWorkouts.mockResolvedValue(workouts);
     database.getCompletedWorkoutSets.mockResolvedValue(sets);
     const all = texts(await render());
-    expect(all).toContain('53 sessions logged since 26 June · next milestone 100');
+    expect(all).toContain('53 workouts logged since 26 June · next milestone 100');
     // The old card's two texts are gone.
+    expect(all.join(' | ')).not.toMatch(/to go|50 workouts|First workout|\b47\b/);
     expect(all.join(' | ')).not.toMatch(/to go|50 sessions|First session|\b47\b/);
   });
 
@@ -199,7 +202,7 @@ describe('the milestone section draws the sentence, and only once its read has l
     ]);
     database.getCompletedWorkoutSets.mockResolvedValue(sets);
     return render().then((tree) => {
-      expect(texts(tree)).toContain('5 sessions logged since 26 June · next milestone 10');
+      expect(texts(tree)).toContain('5 workouts logged since 26 June · next milestone 10');
     });
   });
 
@@ -209,7 +212,7 @@ describe('the milestone section draws the sentence, and only once its read has l
       { id: 'b', isCompleted: 1, startedAt: SIXTH_OF_JUNE + DAY, setCount: 9 },
     ]);
     database.getCompletedWorkoutSets.mockResolvedValue([]);
-    expect(texts(await render())).toContain('2 sessions logged since 26 June · next milestone 10');
+    expect(texts(await render())).toContain('2 workouts logged since 26 June · next milestone 10');
   });
 
   test('before the workouts read lands it prints nothing, never "First session" or "0 sessions"', async () => {
@@ -223,7 +226,7 @@ describe('the milestone section draws the sentence, and only once its read has l
     expect(texts(tree).join(' | ')).not.toMatch(/session|milestone/i);
     await act(async () => { release(workouts); });
     await flush();
-    expect(texts(tree)).toContain('3 sessions logged since 26 June · next milestone 10');
+    expect(texts(tree)).toContain('3 workouts logged since 26 June · next milestone 10');
   });
 
   test('a failed read prints nothing (and certainly not "First session")', async () => {

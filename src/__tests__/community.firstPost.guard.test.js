@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * community.firstPost.guard.test.js (D228 item 1, options B and C).
  *
@@ -128,7 +129,7 @@ describe('the Hub receipt', () => {
   });
 
   test('its words and its two actions', () => {
-    expect(HUB).toContain('Your sessions post to Community');
+    expect(HUB).toContain('Your workouts post to Community');
     expect(HUB).toContain('actionLabel="Change who sees this"'); // LOC-871: the action sits on the AttentionLine
     expect(HUB).toContain('title="Dismiss"');
     expect(HUB).toMatch(/settleJoinReceipt\(\); navigation\.navigate\('CommunityPrivacy'\);/);
@@ -136,7 +137,7 @@ describe('the Hub receipt', () => {
 
   test('it is a member-only card in the notices block', () => {
     const notices = between(HUB, 'const notices = (', 'const hero = !joined');
-    expect(notices).toContain('Your sessions post to Community');
+    expect(notices).toContain('Your workouts post to Community');
     expect(REFRESH).toMatch(/if \(!joined \|\| !uid\) \{ settle\(null\); return; \}/);
   });
 });

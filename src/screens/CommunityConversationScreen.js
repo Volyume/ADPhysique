@@ -349,7 +349,7 @@ export default function CommunityConversationScreen({ navigation, route }) {
     const targetId = other?.user_id ?? routeUserId ?? null;
     if (!targetId) return false;
     try {
-      await sendMessage(targetId, 'Suggested a training session.', { refKind: 'session', refPayload: payload });
+      await sendMessage(targetId, 'Suggested a workout.', { refKind: 'session', refPayload: payload });
       await poll();
       return true;
     } catch (e) {
@@ -582,9 +582,9 @@ export default function CommunityConversationScreen({ navigation, route }) {
               size="sm"
               fullWidth={false}
               trailingIcon="chevron-forward"
-              title="Suggest a session"
+              title="Suggest a workout"
               onPress={() => setSessionSheetOpen(true)}
-              accessibilityLabel="Suggest a training session"
+              accessibilityLabel="Suggest a workout"
             />
           </View>
         ) : null}

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * D228 addendum Q5-A (founder "Go as recommended", 2026-10-15): onboarding no
  * longer asks the recovery-level question.
@@ -135,7 +136,7 @@ describe('Q5-A: every other required field, and the sex gate, stay exactly as th
   test('step 4 still requires experience, session length, days and equipment', () => {
     const v4 = SRC.slice(SRC.indexOf('function validateStep4()'), SRC.indexOf('function validateStep7()'));
     for (const msg of [
-      'Choose your training experience.', 'Choose your usual session length.',
+      'Choose your training experience.', 'Choose your usual workout length.',
       'Choose your training days.', 'Choose your equipment.',
     ]) {
       expect(v4).toContain(msg);

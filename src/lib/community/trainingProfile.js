@@ -219,13 +219,13 @@ export function automaticPostingSentence(audience) {
  * @returns {string}
  */
 export function sessionsSharingSentence(on, audience = DEFAULT_SESSIONS_AUDIENCE, { automatic = true } = {}) {
-  if (!on) return 'Off: only you see your sessions.';
+  if (!on) return 'Off: only you see your workouts.';
   // Founder order 2026-10-17 removed the first-post pop-up, so a phone that
   // never confirmed posts nothing on its own (ambient.js). Say exactly that.
   if (!automatic) return NO_AUTO_POST_SENTENCE;
-  if (audience === 'followers') return 'Your sessions are shared with people who follow you.';
-  if (audience === 'groups') return 'Your sessions are shared with your groups.';
-  return 'Your sessions are shared with everyone on Community unless you change it.';
+  if (audience === 'followers') return 'Your workouts are shared with people who follow you.';
+  if (audience === 'groups') return 'Your workouts are shared with your groups.';
+  return 'Your workouts are shared with everyone on Community unless you change it.';
 }
 /** Where a STORED value is present but not in the closed set, the reader
  * fails closed to the narrowest audience rather than to the default: a
@@ -502,7 +502,7 @@ export function previewLine(bands = {}, ageBand = null) {
   else if (times) parts.push(`Usually trains ${times}`);
 
   const sessions = TP_SESSIONS_BANDS[bands?.tp_sessions_band];
-  if (sessions) parts.push(`${sessions} sessions a week`);
+  if (sessions) parts.push(`${sessions} workouts a week`);
 
   const level = TP_EXPERIENCE_BANDS[bands?.tp_experience_band];
   if (level) parts.push(level);

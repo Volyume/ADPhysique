@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * nextInPlan.test.js -- D219 lane B4 (design 5.1 and 5.2; founder R5: "I want to
  * be able to see in recovery ok yes tomorrow is for example chest and arms and yes
@@ -212,15 +213,15 @@ describe('each muscle\'s own readiness, and the latest muscle for the session li
     const map = { ...MAP, biceps: { muscle: 'biceps', recoveredPercent: 100, status: 'no_recent_session', readyAtMs: null } };
     const card = build({ recoveryMap: map });
     const biceps = card.muscles.find((m) => m.muscle === 'biceps');
-    expect(biceps.text).toBe('No recent session on biceps.');
+    expect(biceps.text).toBe('No recent workout on biceps.');
     expect(biceps.recent).toBe(false);
     // The session line then speaks only for the muscles that have a session behind them.
-    expect(card.sessionLine).toBe('Chest, Back and Triceps: estimated recovered by tomorrow morning. No recent session on Biceps.');
+    expect(card.sessionLine).toBe('Chest, Back and Triceps: estimated recovered by tomorrow morning. No recent workout on Biceps.');
   });
 
   test('none of its muscles has a recent session: the plain fact, never "every muscle recovered"', () => {
     const card = build({ recoveryMap: {} });
-    expect(card.sessionLine).toBe('No recent session on the muscles Upper B trains.');
+    expect(card.sessionLine).toBe('No recent workout on the muscles Upper B trains.');
     expect(card.muscles.every((m) => m.recent === false)).toBe(true);
     expect(card.sessionLine).not.toMatch(/Every muscle/);
   });

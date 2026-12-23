@@ -78,8 +78,8 @@ const COULD_NOT_READ_TOAST = 'Volyume could not read your plan just now. Nothing
 // sentence states what happens, never which rule "affects every
 // exercise".
 const failSafeSentence = (n) => (n === 1
-  ? 'One of your sessions has nothing left that fits, so it runs as it is, with a quiet note on each affected exercise.'
-  : 'Some of your sessions have nothing left that fits, so they run as they are, with a quiet note on each affected exercise.');
+  ? 'One of your workouts has nothing left that fits, so it runs as it is, with a quiet note on each affected exercise.'
+  : 'Some of your workouts have nothing left that fits, so they run as they are, with a quiet note on each affected exercise.');
 
 // Backdating quick-pick (ARCHITECTURE section 5.1, RT1-7).
 // Past entries split into contiguous runs by whether the entry carries its
@@ -330,17 +330,17 @@ export default function HowYouTrainScreen() {
   // with a cancel ("Keep it out") readable as "keep the rule out".
   const CLINICIAN_CONFIRM_FRAMES = {
     decline: {
-      consequence: 'Declining means your sessions keep showing it.',
+      consequence: 'Declining means your workouts keep showing it.',
       cancel: 'Keep it out',
       confirm: 'Decline anyway',
     },
     stop: {
-      consequence: 'Stopping means your sessions show it again.',
+      consequence: 'Stopping means your workouts show it again.',
       cancel: 'Keep working around it',
       confirm: 'Stop anyway',
     },
     keep: {
-      consequence: 'Keeping it in means your sessions keep showing it.',
+      consequence: 'Keeping it in means your workouts keep showing it.',
       cancel: 'Go back',
       confirm: 'Keep it in anyway',
     },
@@ -418,7 +418,7 @@ export default function HowYouTrainScreen() {
           // rule's doing, so the alert states what happens, never
           // "this affects every exercise".
           appAlert(
-            'Your sessions stay as they are',
+            'Your workouts stay as they are',
             `${subject ? `While ${subject} is out: ` : 'While this lasts: '}${failSafeSentence(summary.failSafeRoutines)}`,
             [{ text: 'OK' }],
           );
@@ -465,7 +465,7 @@ export default function HowYouTrainScreen() {
         // so a plan with one substitutable session and one fail-safed
         // one heard about the swap and nothing about the session that
         // would not be honoured at all.
-        `${subject ? `While ${subject} is out` : 'While this lasts'}, your sessions would show ${parts.join(', and ')}. Your plan itself is not changed, and everything returns when you end it.${(summary.failSafeRoutines ?? 0) > 0 ? ` ${failSafeSentence(summary.failSafeRoutines)}` : ''}`,
+        `${subject ? `While ${subject} is out` : 'While this lasts'}, your workouts would show ${parts.join(', and ')}. Your plan itself is not changed, and everything returns when you end it.${(summary.failSafeRoutines ?? 0) > 0 ? ` ${failSafeSentence(summary.failSafeRoutines)}` : ''}`,
         [
           {
             text: 'Not now',
@@ -483,8 +483,8 @@ export default function HowYouTrainScreen() {
                 await recordEffectiveChoice(userId, id, 'applied').catch(() => {});
               }
               toast.show(subject
-                ? `Applied. Your sessions will leave ${subject} out until you end it.`
-                : 'Applied. Your sessions will work around this until you end it.');
+                ? `Applied. Your workouts will leave ${subject} out until you end it.`
+                : 'Applied. Your workouts will work around this until you end it.');
             },
           },
           {
@@ -631,7 +631,7 @@ export default function HowYouTrainScreen() {
           // A failed mint under all-applied drivers means serve WOULD
           // still swap that exercise - say so rather than claiming the
           // keep took effect.
-          toast.show('Saved, but a kept exercise could not be recorded. It may still be swapped in sessions. You can allow it from the exercise picker.', { variant: 'warning' });
+          toast.show('Saved, but a kept exercise could not be recorded. It may still be swapped in workouts. You can allow it from the exercise picker.', { variant: 'warning' });
         } else {
           toast.show(allowed > 0
             ? 'Saved. Exercises you kept stay in while this lasts, listed on its card here.'
@@ -706,7 +706,7 @@ export default function HowYouTrainScreen() {
           : (subject ? `Keep working around ${subject}?` : 'Keep working around this?'),
         failSafe
           ? failSafeSentence(failSafeCount)
-          : `Your sessions currently show ${parts.join(', and ')}. Your plan itself is unchanged.${failSafeCount > 0 ? ` ${failSafeSentence(failSafeCount)}` : ''}`,
+          : `Your workouts currently show ${parts.join(', and ')}. Your plan itself is unchanged.${failSafeCount > 0 ? ` ${failSafeSentence(failSafeCount)}` : ''}`,
         failSafe ? [
           { text: 'Leave it as it is', style: 'cancel' },
           {
@@ -1178,7 +1178,7 @@ export default function HowYouTrainScreen() {
         <Text style={[styles.q, { color: t.colors.textPrimary }]}>Choose per exercise</Text>
         <Text style={[styles.hint, { color: t.colors.textSecondary }]}>
           {lineReview.subject ? `While ${lineReview.subject} is out, decide each exercise on its own. ` : 'Decide each exercise on its own. '}
-          Kept exercises stay in your sessions while this lasts, listed on its card here.
+          Kept exercises stay in your workouts while this lasts, listed on its card here.
         </Text>
         {lineReview.lines.map((line, i) => (
           <View key={line.key} style={styles.reviewLine}>
@@ -1441,8 +1441,8 @@ export default function HowYouTrainScreen() {
           onPress={() => { haptics.selection(); navigation.navigate('TrainingConsiderations'); }}
         />
         <NavRow
-          label="Energy and session length"
-          accessibilityLabel="Energy and session length. Opens Workout."
+          label="Energy and workout length"
+          accessibilityLabel="Energy and workout length. Opens Workout."
           onPress={() => { haptics.selection(); navigation.navigate('SettingsWorkout'); }}
         />
         <NavRow
@@ -1544,8 +1544,8 @@ export default function HowYouTrainScreen() {
                 ) : null}
                 {held ? (
                   <SettingRow icon="refresh-outline" label="Start working around it again"
-                    sub="Volyume works around this again from your next session."
-                    onPress={() => after(async () => { haptics.selection(); try { await setEpisodeAdaptationMode(userId, ep.groupId, 'propose'); } catch (e) { notSaved(e); return; } toast.show('Volyume will work around this again from your next session.'); refresh(); })} />
+                    sub="Volyume works around this again from your next workout."
+                    onPress={() => after(async () => { haptics.selection(); try { await setEpisodeAdaptationMode(userId, ep.groupId, 'propose'); } catch (e) { notSaved(e); return; } toast.show('Volyume will work around this again from your next workout.'); refresh(); })} />
                 ) : (
                   <SettingRow icon="pause-outline" label="Keep your plan as it is"
                     sub="Volyume changes nothing for this until you say so. Your plan runs exactly as it is."

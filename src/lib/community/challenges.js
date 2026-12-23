@@ -179,8 +179,8 @@ export function challengeDaysLine(daysRemaining) {
 /** "12 of 30 sessions" with a target, "12 sessions" without. Sessions only. */
 export function challengeTotalLine(total, target = null) {
   const n = Number(total) || 0;
-  const noun = n === 1 ? 'session' : 'sessions';
-  return target ? `${n} of ${target} sessions` : `${n} ${noun}`;
+  const noun = n === 1 ? 'workout' : 'workouts';
+  return target ? `${n} of ${target} workouts` : `${n} ${noun}`;
 }
 
 /** The calm line for a challenge write that did not land. */
@@ -188,6 +188,6 @@ export function challengeFailureLine(code) {
   if (code === 'offline') return 'You are offline. Try again when you have a connection.';
   if (code === 'not_allowed') return 'Only a group admin can do that, and a group has one challenge at a time.';
   if (code === 'content_not_allowed') return 'Some of that wording is not allowed in Community. Please reword it.';
-  if (code === 'invalid_input') return 'Check the name and the number of sessions, then try again.';
+  if (code === 'invalid_input') return 'Check the name and the number of workouts, then try again.';
   return 'Could not do that just now.';
 }

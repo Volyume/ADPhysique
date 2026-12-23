@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * loc872.lane4Copy.guard.test.js (LOC-872, LOC-855 piece 15, lane 4).
  *
@@ -105,6 +106,7 @@ describe('F-429: one name, one voice, a call to action that says what it adds', 
     const flow = code('src/lib/capability/addFlow.js');
     expect(flow).not.toMatch(/'An exercise that is always fine for me'|'Until I end it'/);
     const hyt = code('src/screens/HowYouTrainScreen.js');
+    expect(hyt).not.toMatch(/My energy varies, or I keep workouts short/);
     expect(hyt).not.toMatch(/My energy varies, or I keep sessions short/);
     expect(hyt).not.toMatch(/label="Keep my plan as it is"|text: 'Update my plan'|label="Save my choices"/);
     const add = code('src/screens/HowYouTrainAddScreen.js');
@@ -128,7 +130,7 @@ describe('F-223: the workout summary copy', () => {
   test('the comparison line says what the figure is, with no jargon', () => {
     const { comparisonCopy } = require('../lib/pastSessionSummary');
     const c = comparisonCopy({ verdict: 'best', priorCount: 3, total: 4 });
-    expect(c.sub).toBe('The most weight you lifted across your 4 sessions on this routine.');
+    expect(c.sub).toBe('The most weight you lifted across your 4 workouts on this routine.');
     expect(c.sub).not.toMatch(/Top of/);
   });
   test('the photo prompt does not repeat the milestone card, and its words are plain', () => {

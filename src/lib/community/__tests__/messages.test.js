@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * What this suite pins (discovery blueprint section 2; SD-21, SD-31,
  * SD-32):
@@ -47,8 +48,8 @@ beforeEach(() => {
 
 describe('the composer placeholder is a prompt, never a draft', () => {
   test('opened from a training story', () => {
-    expect(placeholderFor({ kind: 'post' })).toBe('Say something about this session');
-    expect(placeholderFor({ ref_kind: 'post', ref_id: 'p1' })).toBe('Say something about this session');
+    expect(placeholderFor({ kind: 'post' })).toBe('Say something about this workout');
+    expect(placeholderFor({ ref_kind: 'post', ref_id: 'p1' })).toBe('Say something about this workout');
   });
 
   test('opened from nowhere in particular', () => {
@@ -73,17 +74,17 @@ describe('sending', () => {
   });
 
   test('a context reference travels as a kind and an id together', async () => {
-    await sendMessage('u2', 'Nice session.', { refKind: 'post', refId: 'g1' });
+    await sendMessage('u2', 'Nice workout.', { refKind: 'post', refId: 'g1' });
     expect(callCommunity.mock.calls[0][1]).toMatchObject({ _ref_kind: 'post', _ref_id: 'g1' });
   });
 
   test('a kind with no id is dropped rather than sent as half a tile', async () => {
-    await sendMessage('u2', 'Nice session.', { refKind: 'post', refId: null });
+    await sendMessage('u2', 'Nice workout.', { refKind: 'post', refId: null });
     expect(callCommunity.mock.calls[0][1]).toMatchObject({ _ref_kind: null, _ref_id: null });
   });
 
   test('an unknown reference kind is dropped, id and all', async () => {
-    await sendMessage('u2', 'Nice session.', { refKind: 'workout', refId: 'w1' });
+    await sendMessage('u2', 'Nice workout.', { refKind: 'workout', refId: 'w1' });
     expect(callCommunity.mock.calls[0][1]).toMatchObject({ _ref_kind: null, _ref_id: null });
     expect(MESSAGE_REF_KINDS).toEqual(['post', 'session']);
   });

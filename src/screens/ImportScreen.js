@@ -156,7 +156,7 @@ export default function ImportScreen({ navigation }) {
       logInfo('Import.complete', `${format}: ${res.workouts}w/${res.sets}s/${res.exercisesCreated}new`);
       setResult(res);
       setStage('done');
-      toast.show(`Imported ${res.workouts} ${plural(res.workouts, 'session')}`, { variant: 'success' });
+      toast.show(`Imported ${res.workouts} ${plural(res.workouts, 'workout')}`, { variant: 'success' });
       // Kick the just-imported rows up to the cloud immediately so the
       // user's freshly-imported Hevy / Strong history shows on any
       // other device they sign into. Without this the user could
@@ -194,7 +194,7 @@ export default function ImportScreen({ navigation }) {
         {/* The BackHeader title already reads "Import history"; the body copy
             below explains the flow rather than repeating a second heading. */}
         <Text style={[styles.body, live.body]}>
-          Import a workout-history CSV from Hevy or Strong. Sessions, sets, weights and reps all
+          Import a workout-history CSV from Hevy or Strong. Workouts, sets, weights and reps all
           come across. An exercise Volyume does not recognise is added to your exercise list, so nothing is lost.
         </Text>
 
@@ -244,7 +244,7 @@ export default function ImportScreen({ navigation }) {
             <Card style={styles.previewCard}>
               <Text style={[styles.previewSource, live.previewSource]}>{format === 'hevy' ? 'Hevy' : 'Strong'} export</Text>
               <View style={styles.statRow}>
-                <Stat label="Sessions" value={analysis.workoutCount} />
+                <Stat label="Workouts" value={analysis.workoutCount} />
                 <Stat label="Sets" value={analysis.setCount} />
                 <Stat label="Exercises" value={analysis.mappedCount + analysis.unmappedCount} />
               </View>
@@ -286,7 +286,7 @@ export default function ImportScreen({ navigation }) {
             </Card>
 
             <Button variant="emphatic"
-              title={`Import ${analysis.workoutCount} ${plural(analysis.workoutCount, 'session')}`}
+              title={`Import ${analysis.workoutCount} ${plural(analysis.workoutCount, 'workout')}`}
               icon="checkmark"
               onPress={handleConfirmImport}
               style={styles.primaryButton}
@@ -315,7 +315,7 @@ export default function ImportScreen({ navigation }) {
               <Ionicons name="checkmark-circle" size={32} color={t.colors.success} />
               <Text style={[styles.doneTitle, live.doneTitle]}>Import complete</Text>
               <Text style={[styles.doneBody, live.doneBody]}>
-                {`${result.workouts} ${plural(result.workouts, 'session')}, ${result.sets} ${plural(result.sets, 'set')} and ${result.exercisesCreated} new ${plural(result.exercisesCreated, 'exercise')} `}
+                {`${result.workouts} ${plural(result.workouts, 'workout')}, ${result.sets} ${plural(result.sets, 'set')} and ${result.exercisesCreated} new ${plural(result.exercisesCreated, 'exercise')} `}
                 are now in your history.{result.skipped > 0
                   ? ` Skipped ${result.skipped} that were already imported.`
                   : ''}

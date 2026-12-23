@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Community Join and Compose on the approved layout (LOC-871, LOC-855 piece 14).
  *
@@ -328,7 +329,7 @@ describe('F-345 / F-353: Join', () => {
     expect(src).toContain("visibility: isMinor ? 'followers' : visibility");
     expect(src).toContain("sessions_audience: isMinor ? 'followers' : effectiveShare.sessions_audience");
     expect(src).toContain('Under 18: your profile is followers-only and does not appear in search.');
-    expect(src).toContain('Worked out on your phone from your last twelve weeks of finished sessions. Only the ones you switch on are shared, and never anything more detailed than a band.');
+    expect(src).toContain('Worked out on your phone from your last twelve weeks of finished workouts. Only the ones you switch on are shared, and never anything more detailed than a band.');
     expect(src).toContain("const [visibility, setVisibility] = useState('public');");
   });
 });

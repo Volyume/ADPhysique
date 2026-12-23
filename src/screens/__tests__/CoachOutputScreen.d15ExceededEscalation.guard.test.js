@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * D15 (founder ruling 2026-07-09, DECISIONS-2026-07-09.md): CoachOutputScreen
  * wiring for the consecutiveExceededWeeks escalation input and the
@@ -91,7 +92,7 @@ describe('D15: adherence-why once-ever line', () => {
     // "detail"); the approved wording is unchanged and is pinned on the constant.
     expect(block).toMatch(/\{ADHERENCE_WHY_TEXT\}/);
     expect(SCREEN).toContain(
-      "const ADHERENCE_WHY_TEXT = 'Your coach learns most from consistency. The more sessions you log, the better it understands how your body responds, and the more precisely it can adjust your plan.';",
+      "const ADHERENCE_WHY_TEXT = 'Your coach learns most from consistency. The more workouts you log, the better it understands how your body responds, and the more precisely it can adjust your plan.';",
     );
   });
 

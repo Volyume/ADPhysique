@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * The approved logger's new parts (LOC-863, piece 6 of LOC-855), rendered against
  * the REAL components with the redesign palette:
@@ -314,13 +315,14 @@ describe('ExerciseHeader: name, prescription, the four-cell toolbar, the two fig
     expect(text).not.toContain('Estimated 1RM');
     // RE-PINNED (owner review, 19 Dec 2026, "Alignment of best and last session is wrong"): the label is "Last session",
     // which fits half the panel at 360; the full meaning stays in the spoken label.
-    expect(text).toContain('Last session');
+    expect(text).toContain('Last workout');
+    expect(text).not.toContain('Last workout · best set');
     expect(text).not.toContain('Last session · best set');
     expect(text).toContain('34 kg × 8');
     const best = byId(tree, 'volyume-strip-estimate');
     const last = byId(tree, 'volyume-strip-best');
     expect(best.props.accessibilityLabel).toBe('Best set, 72.5 kg × 8. Est. max 91.1 kg');
-    expect(last.props.accessibilityLabel).toBe('Last session, best set 34 kg × 8');
+    expect(last.props.accessibilityLabel).toBe('Last workout, best set 34 kg × 8');
     for (const cell of [best, last]) {
       expect(cell.props.accessible).toBe(true);
       expect(cell.props.onPress).toBeUndefined();
@@ -361,7 +363,7 @@ describe('ExerciseHeader: name, prescription, the four-cell toolbar, the two fig
     const last = byId(tree, 'volyume-strip-best');
     expect(textOf(last)).toContain('Est. max 42.5 kg');
     expect(byId(tree, 'volyume-strip-best-detail-empty')).toBeUndefined();
-    expect(last.props.accessibilityLabel).toBe('Last session, best set 34 kg × 8. Est. max 42.5 kg');
+    expect(last.props.accessibilityLabel).toBe('Last workout, best set 34 kg × 8. Est. max 42.5 kg');
   });
 
   test('a single cell takes the whole width, with no empty line under it', () => {
@@ -378,6 +380,7 @@ describe('ExerciseHeader: name, prescription, the four-cell toolbar, the two fig
     expect(text).toContain('Today');
     expect(text).toContain('22.5 kg × 16');
     expect(text).toContain('Est. max 34.5 kg');
+    expect(text).not.toContain('Last workout · best set');
     expect(text).not.toContain('Last session · best set');
     expect(byId(tree, 'volyume-strip-best')).toBeUndefined();
     const today = byId(tree, 'volyume-strip-today');

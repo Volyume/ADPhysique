@@ -94,6 +94,11 @@ describe('Welcome', () => {
     expect(src).not.toMatch(/TouchableOpacity|signInLink/);
     expect(src).toMatch(/variant="tertiary"[\s\S]{0,160}Already have an account\? Sign in/);
     expect((src.match(/variant="emphatic"/g) || [])).toHaveLength(1);
+    // Seen on the emulator, 23 Dec 2026: while the sheet is open the link is hidden in place, never unmounted
+    // (unmounting re-measured the stage, blanked the screen and restarted the V).
+    expect(src).not.toMatch(/sheet == null \? \(/);
+    expect(src).toMatch(/pointerEvents=\{sheet != null \? 'none' : 'auto'\}/);
+    expect(src).toMatch(/importantForAccessibility=\{sheet != null \? 'no-hide-descendants' : 'auto'\}/);
   });
 });
 

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * HomeScreen with the redesign on (LOC-742 plan section 3, Step 4: Today).
  *
@@ -734,7 +735,7 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(txt).toContain('6 weeks done. Choose what comes next.');
     expect(txt).toContain('Choose next block');
     expect(byLabel(tree, 'Choose what comes after this block').length).toBeGreaterThan(0);
-    expect(byLabel(tree, 'Do another session from your plan').length).toBeGreaterThan(0);
+    expect(byLabel(tree, 'Do another workout from your plan').length).toBeGreaterThan(0);
     expect(byLabel(tree, 'Post this finished block to Community').length).toBeGreaterThan(0);
     expect(darkButtons(tree)).toHaveLength(1);
   });
@@ -754,7 +755,7 @@ describe('Today, redesigned: the main card in each state', () => {
     expect(txt).toContain('Week complete');
     expect(txt).toContain('1 of 1 workout done.');
     expect(txt).toContain('Start a blank workout');
-    expect(byLabel(tree, 'Do another session from your plan').length).toBeGreaterThan(0);
+    expect(byLabel(tree, 'Do another workout from your plan').length).toBeGreaterThan(0);
     expect(darkButtons(tree)).toHaveLength(1);
     expect(byTestID(tree, 'today-log-food')).toHaveLength(1); // F-127: the log entry in this state too
   });
@@ -884,7 +885,7 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
       // F-127: the log entry is in EVERY Today state, so no plan and a complete week draw it too.
       ['no plan', () => { useAppStore.setState(PRO_USER); trainingFixture({ getActivePlan: async () => null }); }],
       // A rest day: the plan has no session left to start this week, so Today shows "Week complete".
-      ['a rest day (no session left to start)', () => {
+      ['a rest day (no workout left to start)', () => {
         useAppStore.setState(PRO_USER);
         applyFixture({
           db: { ...withPlan(), getAllWorkouts: async () => [completedWorkout('w1', 1)] },
@@ -1030,7 +1031,7 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     expect(rowText(byTestID(tree, 'today-next-checkin')[0])).toMatch(/^Next check\u2011in\|(In \d+ days|Tomorrow|Check\u2011in is open)/);
     // E1 (no Last workout row) is superseded: the approved frame draws it and the brief asks for it to be reachable.
     const last = byTestID(tree, 'today-last-workout-row')[0];
-    expect(rowText(last)).toBe('Session|Yesterday'); // 2026-12-19 re-pin: the day is folded into the row detail (no separate meta). The fixture row has no minutes or sets, so no facts line
+    expect(rowText(last)).toBe('Workout|Yesterday'); // 2026-12-19 re-pin: the day is folded into the row detail (no separate meta). The fixture row has no minutes or sets, so no facts line
     expect(flattenText(tree)).toMatch(/Last workout.*Yesterday/); // 2026-12-19 re-pin: the day sits in the row detail, not the heading meta
     await TestRenderer.act(async () => { last.props.onPress(); });
     expect(nav.navigate).toHaveBeenCalledWith('WorkoutSummary', expect.objectContaining({ workoutId: 'w1', readOnly: true }));
@@ -1140,7 +1141,7 @@ describe('Today, redesigned: the approved frame (LOC-869)', () => {
     const { tree } = await mountHome({});
     const btn = byTestID(tree, 'today-options')[0];
     expect(btn.props.accessibilityLabel).toBe('Change workout');
-    expect(btn.props.accessibilityHint).toMatch(/view the workout.*skip.*different session/i);
+    expect(btn.props.accessibilityHint).toMatch(/view the workout.*skip.*different workout/i);
   });
 
   test('B3: the link is spoken as "Change workout" (the word stays "Change": the long form wraps the eyebrow at font scale 2.0), and picking another day says so in a toast', async () => {

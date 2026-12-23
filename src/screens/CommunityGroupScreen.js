@@ -282,7 +282,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
   }
 
   function confirmEndChallenge() {
-    appAlert('End this challenge?', 'It ends for everyone in the group. Nobody loses their sessions.', [
+    appAlert('End this challenge?', 'It ends for everyone in the group. Nobody loses their workouts.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'End challenge',
@@ -639,7 +639,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
                     person={{
                       user_id: m.userId, handle: m.handle, display_name: m.displayName, avatar_preset: m.avatarPreset, isYou: m.me,
                     }}
-                    metric={m.sessions > 0 ? `${m.sessions} ${plural(m.sessions, 'session')}` : undefined}
+                    metric={m.sessions > 0 ? `${m.sessions} ${plural(m.sessions, 'workout')}` : undefined}
                     onPress={() => openProfile({ handle: m.handle })}
                   />
                 ))}
@@ -651,7 +651,7 @@ export default function CommunityGroupScreen({ navigation, route }) {
               <EntryRow
                 icon="trophy-outline"
                 title="Start a challenge"
-                subtitle="Count the group's sessions over a few weeks"
+                subtitle="Count the group's workouts over a few weeks"
                 onPress={() => setChallengeSheetOpen(true)}
               />
             )}

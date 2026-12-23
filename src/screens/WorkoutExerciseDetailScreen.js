@@ -400,7 +400,7 @@ export default function WorkoutExerciseDetailScreen() {
     body = (
       <View accessibilityLiveRegion="polite">
         <EmptyState
-          title="Could not load your sessions"
+          title="Could not load your workouts"
           text="Your workout history is safe on this phone."
           actionLabel="Try again"
           onAction={() => { setSetsFailed(false); setReloadKey((k) => k + 1); }}

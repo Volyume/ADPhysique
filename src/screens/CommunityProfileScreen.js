@@ -647,7 +647,7 @@ export default function CommunityProfileScreen({ navigation, route }) {
           names every kind this screen's own empty ACTIVITY can show,
           note included. */}
       <BandLine
-        text="Your sessions, personal bests and notes show up here."
+        text="Your workouts, personal bests and notes show up here."
         action={{
           label: 'Say hello',
           onPress: () => navigation.navigate('CommunityCompose', { kind: 'note' }),

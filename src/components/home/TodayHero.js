@@ -22,7 +22,7 @@ export const EMPTY_NAME_TOP = pv.space.md + pv.space.hair;
 export const OPTIONS_WORD = 'Change';
 
 /** What the options button holds, said to a screen reader (the word alone does not list it). */
-export const OPTIONS_HINT = 'View the workout, start a blank one, skip this one or pick a different session';
+export const OPTIONS_HINT = 'View the workout, start a blank one, skip this one or pick a different workout';
 
 /**
  * The block: the muted eyebrow ("Next workout", never the programme name, so the

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * CoachReviewScreen opens the week it was asked for (LOC-858, owner brief
  * section 8). The Coach home advertises "Latest weekly review, 23 Nov to 29 Nov"
@@ -135,7 +136,8 @@ describe('CoachReviewScreen: the week it is opened for', () => {
     // two sessions and six sets belong to last week; the current week's one session and 3 sets are not counted
     expect(t).toContain('2');
     expect(t).toContain('6');
-    expect(t).toContain('sessions');
+    expect(t).toContain('workouts');
+    expect(t).not.toContain('workout');
     expect(t).not.toContain('session');
     // a completed week never calls itself "this week"
     expect(t).toContain('That week');
@@ -151,7 +153,8 @@ describe('CoachReviewScreen: the week it is opened for', () => {
     const tree = await mount({ route: { params: { weekStart: LAST_MONDAY } } });
     const t = texts(tree);
     expect(db.getWeeklySessionStats).toHaveBeenCalledWith(expect.anything(), LAST_MONDAY);
-    expect(t).toContain('session');
+    expect(t).toContain('workout');
+    expect(t).not.toContain('workouts');
     expect(t).not.toContain('sessions');
   });
 
@@ -160,7 +163,9 @@ describe('CoachReviewScreen: the week it is opened for', () => {
     db.getWeeklySessionStats.mockImplementationOnce(() => Promise.reject(new Error('read fault')));
     const tree = await mount({ route: { params: { weekStart: LAST_MONDAY } } });
     const t = texts(tree);
+    expect(t).not.toContain('workouts');
     expect(t).not.toContain('sessions');
+    expect(t).not.toContain('workout');
     expect(t).not.toContain('session');
     expect(t).toContain('total sets');
   });
@@ -169,7 +174,7 @@ describe('CoachReviewScreen: the week it is opened for', () => {
     const tree = await mount({});
     const t = texts(tree);
     expect(t).toContain(rangeFor(THIS_MONDAY));
-    expect(t).toContain('session');
+    expect(t).toContain('workout');
     expect(t).toContain('3');
     expect(t).toContain('Week so far');
     expect(t).toContain('Weekly volume review');
@@ -195,7 +200,7 @@ describe('CoachReviewScreen: the week it is opened for', () => {
     seed({ lastWeekSessions: 0 });
     const tree = await mount({ route: { params: { weekStart: LAST_MONDAY } } });
     const t = texts(tree);
-    expect(t).toContain('No sessions logged that week');
+    expect(t).toContain('No workouts logged that week');
     expect(t).not.toContain('Start a workout');
     expect(decisionRow(tree)).toBeDefined();
   });

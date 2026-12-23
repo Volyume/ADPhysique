@@ -126,8 +126,8 @@ export function resolveEvidencePanel({
         'sessions',
         sessionsSinceCheckin >= 1 ? 'neutral' : 'open',
         sessionsSinceCheckin >= 1
-          ? `${plural(sessionsSinceCheckin, 'training session')} logged`
-          : 'No training sessions since your check-in',
+          ? `${plural(sessionsSinceCheckin, 'workout')} logged`
+          : 'No workouts since your check-in',
       ));
     }
   } else {
@@ -135,8 +135,8 @@ export function resolveEvidencePanel({
       'sessions',
       completedSessions >= 1 ? 'neutral' : 'open',
       completedSessions >= 1
-        ? `${plural(completedSessions, 'training session')} logged`
-        : 'No training sessions yet',
+        ? `${plural(completedSessions, 'workout')} logged`
+        : 'No workouts yet',
     ));
   }
 

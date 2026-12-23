@@ -69,7 +69,7 @@ export async function gatherWidgetInputs(userId) {
     const upNextName = upNext ? sessionDisplayName(upNext, position?.sessions ?? []) : '';
     nextSession = {
       // A routine/plan name only, never body data.
-      name: upNextName || routines[0]?.name || plan.name || 'Next session',
+      name: upNextName || routines[0]?.name || plan.name || 'Next workout',
       // Never a day claim: no scheduled training days exist (see header).
       dayLabel: null,
       // X17 (cross-surface-consistency-audit-2026-07-30): weekIndex from

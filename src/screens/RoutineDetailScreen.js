@@ -125,8 +125,8 @@ function capabilityPlanCaption(capState, exercise, serveOutcome = null) {
       // comes from the screen's capabilityServeOutcomes memo - the same
       // computeEffectiveSession serve runs, taken-set and
       // never-served-empty fail-safe included.
-      if (serveOutcome === 'substituted') return 'Swapped in sessions while your change lasts.';
-      if (serveOutcome === 'omitted') return 'Left out of sessions while your change lasts, with nothing forced in its place.';
+      if (serveOutcome === 'substituted') return 'Swapped in workouts while your change lasts.';
+      if (serveOutcome === 'omitted') return 'Left out of workouts while your change lasts, with nothing forced in its place.';
       return 'Clashes with your temporary change.';
     }
     if (kind === 'baseline') return "Clashes with an injury or limitation you have set.";
@@ -1237,7 +1237,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
     }
     // The calm note says what moved when the new exercise trains another
     // primary muscle (design 4.12; D204: it describes, it never advises).
-    toast.show(`${originalName} swapped for ${newExercise.name} in future sessions.${res?.muscleChange ? ` ${swapMuscleDoneNote(res.muscleChange)}` : ''}`, {
+    toast.show(`${originalName} swapped for ${newExercise.name} in future workouts.${res?.muscleChange ? ` ${swapMuscleDoneNote(res.muscleChange)}` : ''}`, {
       variant: 'undo',
       action: {
         label: 'Undo',
@@ -1460,7 +1460,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
       />
       {heldSwapCount > 0 ? (
         <Text style={[styles.divisionLine, live.divisionLine]}>
-          {heldSwapCount === 1 ? '1 swap' : `${heldSwapCount} swaps`} for this session only. Your plan is unchanged.
+          {heldSwapCount === 1 ? '1 swap' : `${heldSwapCount} swaps`} for this workout only. Your plan is unchanged.
         </Text>
       ) : null}
       <MuscleTagRow exercises={exercises} />
@@ -1943,7 +1943,7 @@ export default function RoutineDetailScreen({ navigation, route }) {
                 options={SWAP_SCOPE_OPTIONS}
                 value={swapScope}
                 onChange={chooseSwapScope}
-                accessibilityLabel="Swap just for this session, or from now on"
+                accessibilityLabel="Swap just for this workout, or from now on"
               />
               <Type role="detail" tone="muted" style={[styles.swapNote, styles.swapScopeHint]}>
                 {swapScopeHint(swapScope, { fromName: swapState?.exercise?.name, surface: 'routine' })}

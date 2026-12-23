@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * CommunityGroupScreen (community product audit `docs/community-product-
  * audit-2026-09-07/60-DESIGN-PROGRESS-COMMUNITY.md` section 3-4).
@@ -307,7 +308,7 @@ describe('the Together line', () => {
       ...OPEN_GROUP, memberCount: 8, togetherSessionsWeek: 11, togetherPlannedWeek: 16, sharingMembers: 6,
     });
     const { tree } = await mount();
-    expect(flattenText(tree.toJSON())).toContain('Together: 11 of 16 planned sessions this week · 6 of 8 sharing');
+    expect(flattenText(tree.toJSON())).toContain('Together: 11 of 16 planned workouts this week · 6 of 8 sharing');
   });
 });
 

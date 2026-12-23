@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * campaign10d.test.js — signal integrity and user control.
  *
@@ -211,9 +212,9 @@ describe('the readiness setting states its behavioural consequence', () => {
   const screen = read('screens/SettingsCoachingScreen.js');
 
   test('OFF says the answers are no longer available to ease a session', () => {
-    expect(screen).toMatch(/no readiness answers to ease a session after poor recovery/);
+    expect(screen).toMatch(/no readiness answers to ease a workout after poor recovery/);
     // It must no longer be ONLY a UI statement.
-    expect(screen).toMatch(/Sessions start straight away\./);
+    expect(screen).toMatch(/Workouts start straight away\./);
   });
 
   test('OFF keeps the existing block-ledger consequence too', () => {
@@ -221,25 +222,25 @@ describe('the readiness setting states its behavioural consequence', () => {
   });
 
   test('ON names the direction and the never-harder invariant (Pro)', () => {
-    expect(screen).toMatch(/Poor sleep or heavy soreness can ease that session; answering well never adds work above the plan\./);
+    expect(screen).toMatch(/Poor sleep or heavy soreness can ease that workout; answering well never adds work above the plan\./);
   });
 
   test('Free is promised no session adjustment', () => {
-    const free = screen.slice(screen.indexOf(": 'Asks how you are feeling before each session and keeps it"), screen.indexOf('showArrow={false}'));
+    const free = screen.slice(screen.indexOf(": 'Asks how you are feeling before each workout and keeps it"), screen.indexOf('showArrow={false}'));
     expect(free).not.toMatch(/ease|adjust|easier|lighter/i);
   });
 
   test('no algorithm detail leaked into Settings COPY', () => {
     // Scan the user-visible strings only: the surrounding code comments
     // legitimately name internals like readinessTweak.
-    const row = screen.slice(screen.indexOf('label="Questions before a session"'), screen.indexOf('label="Questions before a session"') + 2200);
+    const row = screen.slice(screen.indexOf('label="Questions before a workout"'), screen.indexOf('label="Questions before a workout"') + 2200);
     const copy = (row.match(/'[^']{20,}'/g) ?? []).join(' ');
     expect(copy.length).toBeGreaterThan(0);
     expect(copy).not.toMatch(/readinessTweak|setDelta|loadFactor|MEV|MRV|RIR/);
   });
 
   test('it never claims every low answer WILL change the session', () => {
-    const row = screen.slice(screen.indexOf('label="Questions before a session"'), screen.indexOf('label="Questions before a session"') + 2200);
+    const row = screen.slice(screen.indexOf('label="Questions before a workout"'), screen.indexOf('label="Questions before a workout"') + 2200);
     const copy = (row.match(/'[^']{20,}'/g) ?? []).join(' ');
     expect(copy).not.toMatch(/will ease|always ease|will reduce/i);
     expect(copy).toMatch(/can ease/);

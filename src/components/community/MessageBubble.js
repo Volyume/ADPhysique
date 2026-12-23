@@ -94,7 +94,7 @@ function SessionTile({ sessionRef, mine, onRespondSession, t }) {
             size="sm"
             fullWidth={false}
             onPress={() => onRespondSession(true)}
-            accessibilityLabel="Accept this session suggestion"
+            accessibilityLabel="Accept this workout suggestion"
           />
           <Button
             title="Can't make it"
@@ -102,7 +102,7 @@ function SessionTile({ sessionRef, mine, onRespondSession, t }) {
             size="sm"
             fullWidth={false}
             onPress={() => onRespondSession(false)}
-            accessibilityLabel="Say you cannot make this session"
+            accessibilityLabel="Say you cannot make this workout"
           />
         </View>
       ) : null}

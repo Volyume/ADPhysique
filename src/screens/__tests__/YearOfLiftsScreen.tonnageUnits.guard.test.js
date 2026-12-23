@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * YearOfLiftsScreen.tonnageUnits.guard.test.js
  *
@@ -77,11 +78,11 @@ describe('YearOfLiftsScreen story-deck tonnage labels follow `units` (WAVE-D UNI
   test('month deck: tonnage stat + best-session stat read lbs for an lbs user', () => {
     const lbsCards = buildMonthCards(monthData, 'lbs');
     expect(findUnit(lbsCards, (c) => c.icon === 'trending-up')).toBe('lb moved');
-    expect(findUnit(lbsCards, (c) => c.icon === 'flash')).toBe('lb, best session');
+    expect(findUnit(lbsCards, (c) => c.icon === 'flash')).toBe('lb, best workout');
 
     const kgCards = buildMonthCards(monthData, 'kg');
     expect(findUnit(kgCards, (c) => c.icon === 'trending-up')).toBe('kg moved');
-    expect(findUnit(kgCards, (c) => c.icon === 'flash')).toBe('kg, best session');
+    expect(findUnit(kgCards, (c) => c.icon === 'flash')).toBe('kg, best workout');
   });
 
   const weekData = { ...monthData, totalSessions: 4 };
@@ -89,11 +90,11 @@ describe('YearOfLiftsScreen story-deck tonnage labels follow `units` (WAVE-D UNI
   test('week deck: tonnage stat + best-session stat read lbs for an lbs user', () => {
     const lbsCards = buildWeekCards(weekData, 'lbs');
     expect(findUnit(lbsCards, (c) => c.icon === 'trending-up')).toBe('lb moved');
-    expect(findUnit(lbsCards, (c) => c.icon === 'flash')).toBe('lb, best session');
+    expect(findUnit(lbsCards, (c) => c.icon === 'flash')).toBe('lb, best workout');
 
     const kgCards = buildWeekCards(weekData, 'kg');
     expect(findUnit(kgCards, (c) => c.icon === 'trending-up')).toBe('kg moved');
-    expect(findUnit(kgCards, (c) => c.icon === 'flash')).toBe('kg, best session');
+    expect(findUnit(kgCards, (c) => c.icon === 'flash')).toBe('kg, best workout');
   });
 
   const blockData = {
@@ -125,6 +126,7 @@ describe('YearOfLiftsScreen story-deck tonnage labels follow `units` (WAVE-D UNI
     const path = require('path');
     const source = fs.readFileSync(path.join(__dirname, '..', 'YearOfLiftsScreen.js'), 'utf8');
     expect(source).not.toMatch(/unit: 'kg moved'/);
+    expect(source).not.toMatch(/unit: 'kg, best workout'/);
     expect(source).not.toMatch(/unit: 'kg, best session'/);
     expect(source).not.toMatch(/kg lifted and/);
     expect(source).not.toMatch(/kg moved\.`/);

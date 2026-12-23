@@ -226,7 +226,7 @@ function PlanBalanceCard({ days }) {
       {/* D139: how long a day takes, so this reads before someone leaves the
           screen rather than only being discovered mid-workout. */}
       <Type role="detail" tone="muted">
-        {`Typical session: ~${typicalMinutes} min`}
+        {`Typical workout: ~${typicalMinutes} min`}
       </Type>
 
       <View style={balanceStyles.grid}>

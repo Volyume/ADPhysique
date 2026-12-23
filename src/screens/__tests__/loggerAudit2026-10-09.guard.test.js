@@ -42,6 +42,15 @@ describe('the second logger audit stays fixed', () => {
     expect(SRC).not.toMatch(/useEffect\(\(\) => \{\s*const sub = BackHandler\.addEventListener/);
   });
 
+  // Lead ruling 2026-12-23: Android Back never offers to discard the workout.
+  test('hardware Back closes what is open, then minimises; it never reaches the discard', () => {
+    const fn = SRC.slice(SRC.indexOf('const handleHardwareBack = () => {'), SRC.indexOf('const hardwareBackRef = useRef(null);'));
+    expect(fn).toMatch(/if \(inputOpen \|\| editingSet\) \{\s*handleInputOk\(\);/);
+    expect(fn).toContain('handleMinimise();');
+    expect(fn).not.toMatch(/discard|handleCancelWorkout|endWorkout/i);
+    expect(SRC).toContain('hardwareBackRef.current?.();');
+  });
+
   test('D1: the draft saves typed work only, after the load', () => {
     expect(SRC).toContain('if (!draftArmedRef.current) return undefined;');
     // LOC-860: "typed" is no longer the ghost flag alone (a seed written with

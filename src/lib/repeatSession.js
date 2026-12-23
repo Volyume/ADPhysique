@@ -144,13 +144,13 @@ export async function prepareRepeatSession(session) {
     const leftOutLines = [];
     if (leftOutMissing > 0) {
       leftOutLines.push(leftOutMissing === 1
-        ? 'One exercise from that session is not on this device, so it was left out.'
-        : `${leftOutMissing} exercises from that session are not on this device, so they were left out.`);
+        ? 'One exercise from that workout is not on this device, so it was left out.'
+        : `${leftOutMissing} exercises from that workout are not on this device, so they were left out.`);
     }
     if (leftOutUnread > 0) {
       leftOutLines.push(leftOutUnread === 1
-        ? 'One exercise from that session could not be loaded, so it was left out.'
-        : `${leftOutUnread} exercises from that session could not be loaded, so they were left out.`);
+        ? 'One exercise from that workout could not be loaded, so it was left out.'
+        : `${leftOutUnread} exercises from that workout could not be loaded, so they were left out.`);
     }
     if (leftOutLines.length > 0) leftOutNote = leftOutLines.join(' ');
   }

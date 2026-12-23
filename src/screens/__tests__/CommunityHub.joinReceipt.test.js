@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * CommunityHub.joinReceipt.test.js (D228 item 1, option C).
  *
@@ -91,7 +92,7 @@ import { firstPostConfirmedKey } from '../../lib/community/firstPost';
 import CommunityHubScreen, { _resetHostCacheForTests } from '../CommunityHubScreen';
 
 const KEY = joinReceiptSeenKey('u1');
-const TITLE = 'Your sessions post to Community';
+const TITLE = 'Your workouts post to Community';
 const CHANGE = 'Change who sees this';
 
 const ME_WITH_PROFILE = {
@@ -190,29 +191,29 @@ describe('the receipt shows once, with the real audience', () => {
   test('everyone: the title, the real sentence, the change link and a dismiss', async () => {
     const view = await render();
     expect(view.text).toContain(TITLE);
-    expect(view.text).toContain('Your sessions are shared with everyone on Community unless you change it.');
+    expect(view.text).toContain('Your workouts are shared with everyone on Community unless you change it.');
     // LOC-871 (F-341): the notice is one AttentionLine, whose spoken name is its words then its action.
-    const change = findByLabel(view, `${TITLE}. Your sessions are shared with everyone on Community unless you change it. ${CHANGE}`);
+    const change = findByLabel(view, `${TITLE}. Your workouts are shared with everyone on Community unless you change it. ${CHANGE}`);
     expect(change).toBeTruthy();
     expect(flattenText(change.children)).toContain(CHANGE);
-    expect(flattenText(findByLabel(view, 'Dismiss this notice about your sessions').children)).toBe('Dismiss');
+    expect(flattenText(findByLabel(view, 'Dismiss this notice about your workouts').children)).toBe('Dismiss');
   });
 
   test('followers: the sentence names followers', async () => {
     readShareSettings.mockResolvedValue({ share_sessions: true, sessions_audience: 'followers' });
     const view = await render();
-    expect(view.text).toContain('Your sessions are shared with people who follow you.');
+    expect(view.text).toContain('Your workouts are shared with people who follow you.');
   });
 
   test('groups: the sentence names the groups', async () => {
     readShareSettings.mockResolvedValue({ share_sessions: true, sessions_audience: 'groups' });
     const view = await render();
-    expect(view.text).toContain('Your sessions are shared with your groups.');
+    expect(view.text).toContain('Your workouts are shared with your groups.');
   });
 
   test('the change link opens the Privacy screen and settles the receipt for good', async () => {
     const view = await render();
-    await press(view, `${TITLE}. Your sessions are shared with everyone on Community unless you change it. ${CHANGE}`);
+    await press(view, `${TITLE}. Your workouts are shared with everyone on Community unless you change it. ${CHANGE}`);
     expect(view.navigation.navigate).toHaveBeenCalledWith('CommunityPrivacy');
     expect(await AsyncStorage.getItem(KEY)).toBe('1');
     expect(view.text).not.toContain(TITLE);
@@ -222,7 +223,7 @@ describe('the receipt shows once, with the real audience', () => {
 
   test('Dismiss settles it: gone now and on the next open', async () => {
     const view = await render();
-    await press(view, 'Dismiss this notice about your sessions');
+    await press(view, 'Dismiss this notice about your workouts');
     expect(await AsyncStorage.getItem(KEY)).toBe('1');
     expect(view.text).not.toContain(TITLE);
     const again = await render();

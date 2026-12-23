@@ -2444,6 +2444,7 @@ export default function HomeScreen({ navigation, route }) {
         navigation,
         route,
         displayWorkout,
+        pickedAnother: !!selectedWorkoutOverride,
         programmePosition,
         calendarWeekCount,
         effectiveSessionCount,
@@ -2718,9 +2719,9 @@ export default function HomeScreen({ navigation, route }) {
                 size="sm"
                 fullWidth={false}
                 trailingIcon="chevron-forward"
-                title="Do another session"
+                title="Do another workout"
                 onPress={() => { haptics.selection(); setShowChangeWorkout(true); }}
-                accessibilityLabel="Do another session from your plan"
+                accessibilityLabel="Do another workout from your plan"
               />
             </View>
             {/* Community entry point 8 (social-discovery blueprint section
@@ -2754,7 +2755,7 @@ export default function HomeScreen({ navigation, route }) {
               Week complete
             </SectionLabel>
             <Text style={[styles.workoutName, live.workoutName]} numberOfLines={3}>
-              Every session done this week
+              Every workout done this week
             </Text>
             <Text style={[styles.heroBody, live.heroBody]}>
               {weekCompleteLine(planAllWorkouts[0]?.name)}
@@ -2769,9 +2770,9 @@ export default function HomeScreen({ navigation, route }) {
                 size="sm"
                 fullWidth={false}
                 trailingIcon="chevron-forward"
-                title="Do another session"
+                title="Do another workout"
                 onPress={() => { haptics.selection(); setShowChangeWorkout(true); }}
-                accessibilityLabel="Do another session from your plan"
+                accessibilityLabel="Do another workout from your plan"
               />
             </View>
           </Card>
@@ -2865,7 +2866,7 @@ export default function HomeScreen({ navigation, route }) {
              plan") would have replaced the plan they already had. */
           <EmptyState
             icon="barbell-outline"
-            title="Your plan has no sessions yet"
+            title="Your plan has no workouts yet"
             text="Open your plan to add a workout, or pick a different plan to follow."
             actionLabel="Open your plan"
             onAction={() => {
@@ -3239,7 +3240,7 @@ const READINESS_ICON = { go: 'trending-up-outline', caution: 'alert-circle-outli
 // the Today line say it); the week-complete chip is not shown on the "Week
 // complete" main card at all, because its text repeats that card's own title.
 const BLOCK_FINISHED_CHIP_LINE = 'Sets stay as light as a recovery week until you choose what comes next.';
-const WEEK_COMPLETE_CHIP_LINE = 'Every session done for this week.';
+const WEEK_COMPLETE_CHIP_LINE = 'Every workout done for this week.';
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 

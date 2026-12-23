@@ -102,8 +102,8 @@ export function togetherLine(group) {
   if (!(sharing > 0) || !(sessions > 0)) return null;
   const memberCount = Number.isFinite(Number(group?.memberCount)) ? Number(group.memberCount) : sharing;
   const sessionsPart = planned > 0
-    ? `${sessions} of ${planned} planned session${planned === 1 ? '' : 's'} this week`
-    : `${sessions} session${sessions === 1 ? '' : 's'} this week`;
+    ? `${sessions} of ${planned} planned workout${planned === 1 ? '' : 's'} this week`
+    : `${sessions} workout${sessions === 1 ? '' : 's'} this week`;
   return `Together: ${sessionsPart} · ${sharing} of ${memberCount} sharing`;
 }
 

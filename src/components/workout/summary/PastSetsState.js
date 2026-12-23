@@ -29,7 +29,7 @@ export default function PastSetsState({ state, onRetry }) {
   if (state === 'error') {
     return (
       <View style={styles.stack} testID="past-sets-error">
-        <Type role="body" paragraph>{"Could not load this session's sets."}</Type>
+        <Type role="body" paragraph>{"Could not load this workout's sets."}</Type>
         <Button
           title="Try again"
           variant="secondary"

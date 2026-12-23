@@ -139,7 +139,7 @@ export function postRowLines(post, { detail = false, viewerUnits = null } = {}) 
         ? `Top lift: ${topName} ${kgByReps(w(count(top.weight)), count(top.reps), { units, noLoad: null })}`
         : '';
       return {
-        achievement: p.sessionName || 'Session',
+        achievement: p.sessionName || 'Workout',
         stats,
         topLift,
         exercises: exerciseLine(p, detail),
@@ -153,7 +153,7 @@ export function postRowLines(post, { detail = false, viewerUnits = null } = {}) 
       const sessions = count(p.sessions);
       const stats = [
         weeks > 0 ? plural(weeks, 'week', 'weeks') : null,
-        sessions > 0 ? plural(sessions, 'session', 'sessions') : null,
+        sessions > 0 ? plural(sessions, 'workout', 'workouts') : null,
       ].filter(Boolean).join(MIDDOT);
       const lifts = detail && Array.isArray(p.lifts) ? p.lifts.slice(0, 3) : [];
       const gains = lifts

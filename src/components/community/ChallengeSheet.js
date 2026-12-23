@@ -83,14 +83,14 @@ export default function ChallengeSheet({ visible, onClose, onCreate }) {
             <Chip key={d} label={lengthLabel(d)} selected={days === d} onPress={() => setDays(d)} accessibilityRole="radio" />
           ))}
         </View>
-        <SectionHeader flush title="Target sessions, optional" />
+        <SectionHeader flush title="Target workouts, optional" />
         <TextField
           value={target}
           onChangeText={(v) => setTarget(v.replace(/[^0-9]/g, '').slice(0, 3))}
           placeholder="e.g. 30"
           well
           keyboardType="number-pad"
-          accessibilityLabel="Target number of sessions"
+          accessibilityLabel="Target number of workouts"
         />
         <Button
           variant="primary"

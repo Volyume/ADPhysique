@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 import fs from 'fs';
 import path from 'path';
 
@@ -207,7 +208,7 @@ describe('ActiveWorkoutScreen gym-use polish', () => {
     expect(SET_ROW_SRC).not.toContain('Tap to use');
     // RE-PINNED (LOC-970, LOC-960 plan D4): the cell is still the control, now named for what it does ("Open last
     // session": it shows that session and never writes into the set) and drawn underlined as the owner's design draws it.
-    expect(SET_ROW_SRC).toContain('label="Open last session"');
+    expect(SET_ROW_SRC).toContain('label="Open last workout"');
     expect(SET_ROW_SRC).not.toContain('label="Use last session\'s set"');
     expect(SET_ROW_SRC).toMatch(/<Type role="detail" tone="muted" numberOfLines=\{2\} style=\{onPress \? styles\.lastLink : undefined\}>\s*\{text\}/);
     expect(ACTIVE_WORKOUT).not.toContain('beatLineCue');

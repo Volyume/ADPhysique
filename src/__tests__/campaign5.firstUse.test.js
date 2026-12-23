@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * campaign5.firstUse.test.js — Campaign 5 (D96) first-use regression
  * suite.
@@ -1736,7 +1737,7 @@ describe('CHECK-IN: one rated session is never rendered as a trend (C5-P18-01/02
     expect(src).toMatch(/const enoughSamples = samples >= MIN_RATED_SESSIONS;/);
     expect(src).toMatch(/const hasValue = value != null && !isNaN\(value\) && enoughSamples;/);
     // The existing no-value state is reused, with an honest note (D200-2 wording).
-    expect(src).toContain("'one rated session so far'");
+    expect(src).toContain("'one rated workout so far'");
   });
 
   // RE-ANCHORED under D214 (RC-2): the 1-3 soreness answer used to be shifted
@@ -1747,7 +1748,7 @@ describe('CHECK-IN: one rated session is never rendered as a trend (C5-P18-01/02
     const src = read('components/ReadinessCards.js');
     expect(src).not.toMatch(/\[2, 3, 4\]\[w\.soreness24hBefore - 1\]/);
     expect(src).toContain('setRecovery(computeRecoveryEMAs(gaugeRecent));');
-    expect(src).toContain("label: 'Soreness before sessions', value: recovery.soreness, samples: sampleCounts.soreness, word: sorenessWord, max: 3");
+    expect(src).toContain("label: 'Soreness before workouts', value: recovery.soreness, samples: sampleCounts.soreness, word: sorenessWord, max: 3");
     // RE-ANCHORED D214 addendum 9 (census 0.23): the lowest band is printed "not
     // sore" (the answer to "Soreness before sessions"; "fresh" is the rating
     // button's word). The thresholds and the scale are unchanged.

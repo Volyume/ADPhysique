@@ -117,8 +117,8 @@ export function buildGrid(dayKeys) {
 
 /** The spoken label of one cell. */
 function cellLabel(day, trained, isToday) {
-  if (isToday) return `today, ${trained ? 'trained' : 'no session yet'}`;
-  return `${WEEKDAY_NAMES[day.row]} ${day.date} ${MONTH_NAMES[day.month]}, ${trained ? 'trained' : 'no session'}`;
+  if (isToday) return `today, ${trained ? 'trained' : 'no workout yet'}`;
+  return `${WEEKDAY_NAMES[day.row]} ${day.date} ${MONTH_NAMES[day.month]}, ${trained ? 'trained' : 'no workout'}`;
 }
 
 export default function TrainingDaysGrid({ trainedDayKeys, dayKeys, todayKey, style }) {
@@ -229,7 +229,7 @@ export default function TrainingDaysGrid({ trainedDayKeys, dayKeys, todayKey, st
         style={styles.legend}
         items={[
           { key: 'trained', label: 'Trained', swatch: { fill: t.colors.textSecondary } },
-          { key: 'none', label: 'No session', swatch: { fill: emptyFill, outline: 'solid' } },
+          { key: 'none', label: 'No workout', swatch: { fill: emptyFill, outline: 'solid' } },
         ]}
       />
     </View>

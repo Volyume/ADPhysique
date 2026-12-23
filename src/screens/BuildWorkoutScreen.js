@@ -575,9 +575,9 @@ export default function BuildWorkoutScreen({ navigation, route }) {
             first
             icon="airplane-outline"
             label="Away from your gym?"
-            sub="Fill this with a quick full-body session"
+            sub="Fill this with a quick full-body workout"
             onPress={() => setShowTravelModal(true)}
-            accessibilityLabel="Fill this workout with a quick full-body session for limited equipment"
+            accessibilityLabel="Fill this workout with a quick full-body workout for limited equipment"
           />
         </NavGroup>
 
@@ -655,11 +655,11 @@ export default function BuildWorkoutScreen({ navigation, route }) {
       <BottomSheet
         visible={showTravelModal}
         onClose={() => setShowTravelModal(false)}
-        accessibilityLabel="Quick session equipment picker"
+        accessibilityLabel="Quick workout equipment picker"
       >
-        <Text style={[styles.travelTitle, live.travelTitle]}>Quick full-body session</Text>
+        <Text style={[styles.travelTitle, live.travelTitle]}>Quick full-body workout</Text>
         <Text style={[styles.travelSub, live.travelSub]}>
-          {'Pick what you have to hand and Volyume fills this workout with a full-body session for it, without changing your plan. Bodyweight moves are always included. Change anything before you start, or close this and add your own exercises.'}
+          {'Pick what you have to hand and Volyume fills this workout with a full-body workout for it, without changing your plan. Bodyweight moves are always included. Change anything before you start, or close this and add your own exercises.'}
           {exercises.length > 0
             ? ` This replaces the ${exercises.length === 1 ? 'exercise' : `${exercises.length} exercises`} you have added.`
             : ''}
@@ -720,10 +720,10 @@ export default function BuildWorkoutScreen({ navigation, route }) {
           />
           <Button
             variant="emphatic"
-            title={exercises.length > 0 ? 'Replace with session' : 'Fill workout'}
+            title={exercises.length > 0 ? 'Replace with workout' : 'Fill workout'}
             style={styles.travelAction}
             onPress={applyQuickSession}
-            accessibilityLabel={exercises.length > 0 ? 'Replace the added exercises with a quick session' : 'Fill this workout with a quick session'}
+            accessibilityLabel={exercises.length > 0 ? 'Replace the added exercises with a quick workout' : 'Fill this workout with a quick workout'}
           />
         </View>
       </BottomSheet>

@@ -845,7 +845,7 @@ export default function CommunityJoinScreen({ navigation, route }) {
           <SectionHeader title="Your training profile" />
           <BandBody>
             <Type role="sub">
-              Worked out on your phone from your last twelve weeks of finished sessions. Only the ones you switch on are shared, and never anything more detailed than a band.
+              Worked out on your phone from your last twelve weeks of finished workouts. Only the ones you switch on are shared, and never anything more detailed than a band.
             </Type>
             {ageLoading ? (
               <Type role="sub" tone="muted">{AGE_LOADING_LINE}</Type>

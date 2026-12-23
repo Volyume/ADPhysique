@@ -72,9 +72,9 @@ function buildTrainingChapter({ sessionStats, prsThisWeek }) {
   const completed = sessionStats?.finished ?? sessionStats?.completed;
   const planned = sessionStats?.planned;
   if (!Number.isFinite(completed) || !Number.isFinite(planned) || planned <= 0) {
-    return chapter('training', 'train', 'Training', 'No sessions logged this week yet.', true);
+    return chapter('training', 'train', 'Training', 'No workouts logged this week yet.', true);
   }
-  let body = `You trained ${completed} of ${planned} planned session${planned === 1 ? '' : 's'} this week.`;
+  let body = `You trained ${completed} of ${planned} planned workout${planned === 1 ? '' : 's'} this week.`;
   const prs = Number.isFinite(prsThisWeek) ? prsThisWeek : 0;
   if (prs > 0) {
     body += ` You set ${prs} new PR${prs === 1 ? '' : 's'}.`;
@@ -122,8 +122,10 @@ function buildEatingChapter({ intake, targetKcal }) {
 }
 
 function buildBodyChapter({ trend, hasEnoughWeightData, suppress }) {
+  // Body metrics' and Progress' words (lead ruling 2026-12-23). No "N of 7" here: this gate is the coach
+  // output's own data check, not their seven-weigh-in count.
   if (!trend || !hasEnoughWeightData) {
-    return chapter('body', 'trendUp', 'Weighing in', 'Not enough weigh-ins yet to show a trend this week.', true);
+    return chapter('body', 'trendUp', 'Weighing in', 'Not enough weigh-ins yet to show which way your weight is going.', true);
   }
   if (suppress) {
     // Direction-only, no numbers, no rate label — same contract as

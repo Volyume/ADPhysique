@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * REWRITTEN under D232 (LOC-742 Step 3, docs/ux-world-class-audit-2026-07-09/
  * DECISIONS-2026-07-09.md): the redesign supersedes D231's layout where they
@@ -477,7 +478,7 @@ const REGION = {
   // is, because none of them carries the training hero's options button.
   heroWeekComplete: (tree) => flattenText(tree).includes('Week complete'),
   heroBlockComplete: (tree) => flattenText(tree).includes('Block complete'),
-  heroPlanNoSessions: (tree) => flattenText(tree).includes('Your plan has no sessions yet'),
+  heroPlanNoSessions: (tree) => flattenText(tree).includes('Your plan has no workouts yet'),
   welcomeCard: (tree) => findByLabel(tree, 'Dismiss the welcome guide').length > 0,
   todayStrip: (tree) => flattenText(tree).includes('Morning weight'),
   footerLastSession: (tree) => findByLabel(tree, 'Open workout history').length > 0,
@@ -638,7 +639,7 @@ const NOTE = {
   title: 'Your plan has been updated',
   subtitle: 'What changed, and why',
   lines: [
-    { id: 'kept', text: 'Your sessions and your exercises are as they were.' },
+    { id: 'kept', text: 'Your workouts and your exercises are as they were.' },
     { id: 'cap', text: 'No exercise goes above 4 sets.' },
   ],
 };
@@ -737,6 +738,7 @@ describe('D231: the plan-rebuilt note is a Today line occupant that opens a shee
     expect(errors).toEqual([]);
     expect(REGION.todayLineText(tree)).toBe('Your plan was updated. See what changed.');
     expect(REGION.todayLineAction(tree)).toBe('See');
+    expect(flattenText(tree)).not.toContain('Your workouts and your exercises are as they were.');
     expect(flattenText(tree)).not.toContain('Your sessions and your exercises are as they were.');
     expect(findByLabel(tree, 'Got it. Hides this note for good.')).toHaveLength(0);
     expect(dismissNode(tree)).toBeUndefined();
@@ -752,7 +754,7 @@ describe('D231: the plan-rebuilt note is a Today line occupant that opens a shee
     // sentence, so read it with plain spaces.
     const text = flattenText(tree).replace(/\u00a0/g, ' ');
     expect(text).toContain('Your plan has been updated');
-    expect(text).toContain('Your sessions and your exercises are as they were.');
+    expect(text).toContain('Your workouts and your exercises are as they were.');
     expect(text).toContain('No exercise goes above 4 sets.');
     expect(findByLabel(tree, 'Got it. Hides this note for good.').length).toBeGreaterThan(0);
     expect(mockDismissNote).not.toHaveBeenCalled();
@@ -770,6 +772,7 @@ describe('D231: the plan-rebuilt note is a Today line occupant that opens a shee
     expect(mockDismissNote).toHaveBeenCalledTimes(1);
     expect(mockDismissNote).toHaveBeenCalledWith(UID);
     expect(REGION.todayLine(tree)).toBe(false);
+    expect(flattenText(tree)).not.toContain('Your workouts and your exercises are as they were.');
     expect(flattenText(tree)).not.toContain('Your sessions and your exercises are as they were.');
   });
 });
@@ -851,7 +854,7 @@ describe('D231: rank order, through the real screen', () => {
     // The "Block complete" main card says it, so the line moves on to the next rank.
     expect(REGION.todayLineText(tree)).toBe('Your plan has an update waiting for your choice.');
     // Pick another session: the main card is the training hero, which does not say the block is finished.
-    await press(findByLabel(tree, 'Do another session from your plan')[0]);
+    await press(findByLabel(tree, 'Do another workout from your plan')[0]);
     await press(findByLabel(tree, 'Day 1, Push Day')[0]);
     expect(REGION.heroPlanned(tree)).toBe(true);
     expect(REGION.todayLineText(tree)).toBe('Block finished. Choose what comes next.');
@@ -898,7 +901,7 @@ describe('D231: rank order, through the real screen', () => {
     mockPlanNote = NOTE;
     established({}, { reEntryCheckDue: () => ({ key: 'reentry-1', daysAway: 21 }) });
     const first = await mountHome({});
-    expect(REGION.todayLineText(first.tree)).toBe('Welcome back. A quick question before your next session.');
+    expect(REGION.todayLineText(first.tree)).toBe('Welcome back. A quick question before your next workout.');
     expect(REGION.todayLineAction(first.tree)).toBe('Answer');
     TestRenderer.act(() => { first.tree.unmount(); });
     currentTree = null;
@@ -947,6 +950,7 @@ describe('D231 dedupe: "Week complete" main card', () => {
     expect(errors).toEqual([]);
     expect(REGION.heroWeekComplete(tree)).toBe(true);
     expect(findByLabel(tree, CHIP_LABEL)).toHaveLength(0);
+    expect(flattenText(tree)).not.toContain('Every workout done for this week.');
     expect(flattenText(tree)).not.toContain('Every session done for this week.');
     // The card itself still says it, once.
     expect(count(flattenText(tree), 'Week complete')).toBe(1);
@@ -1115,6 +1119,7 @@ describe('D231: what left Today', () => {
     const { tree } = await mountHome({});
     expect(REGION.welcomeCard(tree)).toBe(false);
     expect(flattenText(tree)).not.toContain('Welcome to Volyume');
+    expect(flattenText(tree)).not.toContain('Start a workout below');
     expect(flattenText(tree)).not.toContain('Start a session below');
     expect(flattenText(tree)).toContain('Start workout');
   });
@@ -1178,6 +1183,7 @@ describe('D231: what left Today', () => {
     // One line shows (the choice); the note and the decision wait their turn, and none stands as a card or a row.
     expect(findByTestID(tree, 'today-line')).toHaveLength(1);
     expect(txt).not.toContain('Updating it needs a choice from you');
+    expect(txt).not.toContain('Your workouts and your exercises are as they were.');
     expect(txt).not.toContain('Your sessions and your exercises are as they were.');
     expect(txt).not.toContain('Still need it?');
   });
@@ -1192,7 +1198,7 @@ describe('D231: what left Today', () => {
     expect(errors).toEqual([]);
     const txt = flattenText(tree);
     expect(REGION.footerLastSession(tree)).toBe(false);
-    expect(findByLabel(tree, 'Repeat last session')).toHaveLength(0);
+    expect(findByLabel(tree, 'Repeat last workout')).toHaveLength(0);
     expect(txt).not.toMatch(/Last session/);
     expect(txt).not.toContain('Repeat');
     // The rest of Today is still there.

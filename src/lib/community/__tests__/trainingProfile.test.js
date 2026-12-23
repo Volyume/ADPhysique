@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * What this suite pins (discovery blueprint
  * `docs/social-discovery-2026-09-06/70-DISCOVERY-BLUEPRINT.md` sections 3
@@ -326,7 +327,7 @@ describe('the preview line is the sentence the blueprint specifies', () => {
       tp_time_bands: ['evening'],
       tp_sessions_band: '4_5',
       tp_experience_band: 'intermediate',
-    })).toBe('Usually trains Mon, Wed and Fri evenings · 4 to 5 sessions a week · Intermediate');
+    })).toBe('Usually trains Mon, Wed and Fri evenings · 4 to 5 workouts a week · Intermediate');
   });
 
   test('only the parts being shared appear', () => {
@@ -335,7 +336,7 @@ describe('the preview line is the sentence the blueprint specifies', () => {
       tp_time_bands: [],
       tp_sessions_band: '3',
       tp_experience_band: 'new',
-    })).toBe('3 sessions a week · New');
+    })).toBe('3 workouts a week · New');
   });
 
   test('a time band on its own still reads as a sentence', () => {

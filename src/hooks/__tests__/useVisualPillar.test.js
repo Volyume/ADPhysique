@@ -28,6 +28,11 @@ jest.mock('../../lib/progressScanStore', () => ({
   getProgressScanCoachSummary: (...args) => mockGetProgressScanCoachSummary(...args),
 }));
 
+const mockCountProgressPhotos = jest.fn(async () => 0);
+jest.mock('../../lib/progressPhotos', () => ({
+  countProgressPhotos: (...args) => mockCountProgressPhotos(...args),
+}));
+
 let mockSuppressed = true;
 jest.mock('../usePhotoSuppression', () => ({
   __esModule: true,
@@ -83,6 +88,24 @@ describe('useVisualPillar fail-closed suppression', () => {
     expect(mockGetProgressScanCoachSummary).toHaveBeenCalledTimes(1);
     expect(mockGetProgressScanCoachSummary).toHaveBeenCalledWith('u1', { suppressed: false });
     expect(ref.current.hasScan).toBe(false); // null scan -> "no scan ever"
+    act(() => { tree.unmount(); });
+  });
+
+  // lead ruling 2026-12-23: photos saved without a compared set are reported, under the same suppression gate.
+  test('not suppressed, no completed set, photos saved: says so through the packet', async () => {
+    mockSuppressed = false;
+    mockGetProgressScanCoachSummary.mockResolvedValue(null);
+    mockCountProgressPhotos.mockResolvedValueOnce(1);
+    const { ref, tree } = await renderHook('u1');
+    expect(ref.current.hasScan).toBe(false);
+    expect(ref.current.packet).toEqual({ status: 'photos_only' });
+    act(() => { tree.unmount(); });
+  });
+
+  test('suppressed: the saved photos are not counted either', async () => {
+    mockSuppressed = true;
+    const { tree } = await renderHook('u1');
+    expect(mockCountProgressPhotos).not.toHaveBeenCalled();
     act(() => { tree.unmount(); });
   });
 

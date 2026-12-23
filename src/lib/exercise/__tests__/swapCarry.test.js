@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * swapCarry.test.js -- D219 lane A4 (design 4.12, register D219 "Addition"
  * 2026-10-04: "When people swap in a workout can they get an option to swap as
@@ -213,7 +214,7 @@ describe('a swap into another primary muscle says what moves (design 4.12; D204:
 describe('the two choices, in words', () => {
   test('the options are "Just this session" and "From now on", mapped to the two scopes', () => {
     expect(SWAP_SCOPE_OPTIONS).toEqual([
-      { label: 'Just this session', value: SWAP_SCOPE.SESSION },
+      { label: 'Just this workout', value: SWAP_SCOPE.SESSION },
       { label: 'From now on', value: SWAP_SCOPE.PROGRAMME },
     ]);
   });

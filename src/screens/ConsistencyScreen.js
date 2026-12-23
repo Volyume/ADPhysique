@@ -249,7 +249,7 @@ export default function ConsistencyScreen({ navigation }) {
                 {sessionsLine ? (
                   <View style={styles.labelRow}>
                     <Text style={[styles.sessionsLine, live.sessionsLine]}>{sessionsLine}</Text>
-                    <InfoTooltip text="The typical length of the sessions you finished this week and in the five weeks before it, as your workout timer recorded them." />
+                    <InfoTooltip text="The typical length of the workouts you finished this week and in the five weeks before it, as your workout timer recorded them." />
                   </View>
                 ) : null}
               </TrainingDaysSection>
@@ -313,7 +313,7 @@ export default function ConsistencyScreen({ navigation }) {
               <Text style={[styles.deloadTitle, live.deloadTitle]}>Signs of building fatigue</Text>
               {(Array.isArray(deloadAlert.reasons) && deloadAlert.reasons.length > 0
                 ? deloadAlert.reasons
-                : ['Your recent sessions show signs that fatigue is building up.']
+                : ['Your recent workouts show signs that fatigue is building up.']
               ).map((reason) => (
                 <Text key={reason} style={[styles.deloadSub, live.deloadSub]}>{withFullStop(reason)}</Text>
               ))}
@@ -321,7 +321,7 @@ export default function ConsistencyScreen({ navigation }) {
             <InfoTooltip text={
               'This looks back over your last four weeks for signs that fatigue is building up, such as your reps dropping, ' +
               'or soreness or joint discomfort that keeps coming back.\n\n' +
-              "It's a picture of how you've been recovering, not an instruction. Your plan sets your sessions."
+              "It's a picture of how you've been recovering, not an instruction. Your plan sets your workouts."
             } size={13} />
           </Card>
         )}
@@ -332,7 +332,7 @@ export default function ConsistencyScreen({ navigation }) {
           <EmptyState
             icon="barbell-outline"
             title="No consistency data yet"
-            text="Once you finish a session, this page shows how often you train, where you are in your block and the sets you do each week."
+            text="Once you finish a workout, this page shows how often you train, where you are in your block and the sets you do each week."
             compact
           />
         ) : null}

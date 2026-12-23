@@ -70,7 +70,7 @@ export default function RecoveryScreen({ navigation }) {
             // placeholder; the small line states what it starts.
             <View testID="recovery-rating-section" style={styles.block}>
               <Type role="label">How you recover</Type>
-              <Type role="detail" tone="muted">Your starting estimate for the recovery times above. Your own sessions refine it over time.</Type>
+              <Type role="detail" tone="muted">Your starting estimate for the recovery times above. Your own workouts refine it over time.</Type>
               <Dropdown
                 value={userProfile?.recoveryRating ?? 'average'}
                 options={RECOVERY_OPTIONS}

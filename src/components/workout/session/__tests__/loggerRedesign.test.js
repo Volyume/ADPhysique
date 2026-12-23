@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * The logger's set row as the approved design draws it (LOC-863, piece 6 of
  * LOC-855; first written under LOC-742 Step 5, review items 9, 13 and 42),
@@ -256,9 +257,9 @@ describe('set row: the Last figure by text size (item 42)', () => {
     [[360, 1.0], [360, 2.0]].forEach(([width, scale]) => {
       const tree = draw(width, scale);
       const cell = one(byId(tree, 'last'));
-      expect(cell.props.accessibilityLabel).toBe("Open last session");
-      expect(one(pressOf(tree, "Open last session")).props.accessibilityValue.text)
-        .toBe('137.5 kilograms for 15 reps, from an earlier session');
+      expect(cell.props.accessibilityLabel).toBe("Open last workout");
+      expect(one(pressOf(tree, "Open last workout")).props.accessibilityValue.text)
+        .toBe('137.5 kilograms for 15 reps, from an earlier workout');
     });
   });
 

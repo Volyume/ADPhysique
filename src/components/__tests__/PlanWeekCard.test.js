@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * PlanWeekCard.test.js
  *
@@ -62,7 +63,7 @@ describe('PlanWeekCard prints the shared view-model', () => {
     const summary = buildPlanWeekSummary({ position, sets, now: NOW });
     const tree = create(<PlanWeekCard summary={summary} />);
     expect(textOf(tree, 'plan-week-number')).toBe('2 of 4');
-    expect(textOf(tree, 'plan-week-words')).toBe('sessions');
+    expect(textOf(tree, 'plan-week-words')).toBe('workouts');
     expect(textOf(tree, 'plan-week-subline')).toBe('in week 2 of your plan · Upper B is next');
   });
 
@@ -118,7 +119,7 @@ describe('PlanWeekCard prints the shared view-model', () => {
     // it keep their own controls reachable.
     const group = tree.root.findByProps({ testID: 'plan-week-summary' });
     expect(group.props.accessible).toBe(true);
-    expect(group.props.accessibilityLabel).toBe('2 of 4 sessions in week 2 of your plan. Upper B is next.');
+    expect(group.props.accessibilityLabel).toBe('2 of 4 workouts in week 2 of your plan. Upper B is next.');
     expect(tree.root.findByProps({ testID: 'plan-week-card' }).props.accessible).toBeUndefined();
     // The visible headline and subline are hidden from assistive tech (read once, through the group).
     const hidden = find(tree, (n) => n.props?.accessibilityElementsHidden === true);
@@ -130,7 +131,7 @@ describe('PlanWeekCard prints the shared view-model', () => {
     const tree = create(<PlanWeekCard summary={summary} />);
     expect(textOf(tree, 'plan-week-number')).toBe('2');
     // RE-ANCHORED D214 addendum 9 (P13): the open week says "so far".
-    expect(textOf(tree, 'plan-week-words')).toBe('sessions so far this week');
+    expect(textOf(tree, 'plan-week-words')).toBe('workouts so far this week');
     expect(tree.root.findAllByProps({ testID: 'plan-week-subline' })).toHaveLength(0);
     expect(find(tree, (n) => n.props?.tone === 'ink')).toHaveLength(1);
   });
@@ -207,10 +208,10 @@ describe('PlanWeekCard embedded (Train\'s plan card)', () => {
     expect(embedded.root.findAllByType(Card)).toHaveLength(0);
     expect(embedded.root.findAllByProps({ testID: 'train-plan-week' }).length).toBeGreaterThan(0);
     expect(textOf(embedded, 'plan-week-number')).toBe('2 of 4');
-    expect(textOf(embedded, 'plan-week-words')).toBe('sessions');
+    expect(textOf(embedded, 'plan-week-words')).toBe('workouts');
     expect(find(embedded, (n) => n.props?.tone === 'ink')).toHaveLength(1);
     expect(embedded.root.findByProps({ testID: 'plan-week-summary' }).props.accessibilityLabel)
-      .toBe('2 of 4 sessions in week 2 of your plan. Upper B is next.');
+      .toBe('2 of 4 workouts in week 2 of your plan. Upper B is next.');
   });
 
   test('the subline keeps only what the plan card\'s own week line does not say', () => {
@@ -227,7 +228,7 @@ describe('PlanWeekCard embedded (Train\'s plan card)', () => {
       sets,
       now: NOW,
     });
-    expect(textOf(create(<PlanWeekCard summary={done} embedded />), 'plan-week-subline')).toBe('Every session done');
+    expect(textOf(create(<PlanWeekCard summary={done} embedded />), 'plan-week-subline')).toBe('Every workout done');
     // The plain card keeps the full subline.
     expect(textOf(create(<PlanWeekCard summary={summary} />), 'plan-week-subline')).toBe('in week 2 of your plan · Upper B is next');
   });
@@ -236,6 +237,6 @@ describe('PlanWeekCard embedded (Train\'s plan card)', () => {
     const finished = buildPlanWeekSummary({ position, sets, now: NOW, finished: true });
     const tree = create(<PlanWeekCard summary={finished} embedded />);
     expect(tree.root.findAllByProps({ testID: 'plan-week-subline' })).toHaveLength(0);
-    expect(textOf(tree, 'plan-week-words')).toBe('sessions so far this week');
+    expect(textOf(tree, 'plan-week-words')).toBe('workouts so far this week');
   });
 });

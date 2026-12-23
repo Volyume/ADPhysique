@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * CommunityProfileScreen: discipline labels on the shared-facts line, and
  * the progress strip for someone else's profile (communities revamp
@@ -206,13 +207,14 @@ describe('the progress strip on someone else\'s profile', () => {
     getProfile.mockResolvedValue({ card: { ...OTHER_CARD, ...COUNTERS }, viewable: true, posts: [] });
     const { text } = await mount();
 
-    expect(text).toContain('Sessions this week');
+    expect(text).toContain('Workouts this week');
   });
 
   test('nothing renders when the card carries no counters (owner does not share)', async () => {
     getProfile.mockResolvedValue({ card: OTHER_CARD, viewable: true, posts: [] });
     const { text } = await mount();
 
+    expect(text).not.toContain('workouts this week');
     expect(text).not.toContain('sessions this week');
   });
 
@@ -267,7 +269,7 @@ describe('the owner\'s own profile keeps the device path', () => {
     const { text } = await mount();
 
     expect(loadConsistency).toHaveBeenCalledWith('u1');
-    expect(text).toContain('Sessions this week');
+    expect(text).toContain('Workouts this week');
   });
 
   // migrate_172: the PR figure alone needs "Share what I did" too, even on
@@ -298,7 +300,7 @@ describe('the owner\'s own profile keeps the device path', () => {
     const { text } = await mount();
 
     expect(text).not.toContain('PR');
-    expect(text).toContain('Sessions this week');
+    expect(text).toContain('Workouts this week');
   });
 });
 
@@ -312,7 +314,7 @@ describe('own-profile ACTIVITY zero state gains "Say hello" (founder order 2026-
 
     // F11 (Opus adversarial review, founder order 2026-09-22 item 5):
     // re-anchored copy naming every kind this zero state can show.
-    expect(text).toContain('Your sessions, personal bests and notes show up here.');
+    expect(text).toContain('Your workouts, personal bests and notes show up here.');
     // Button forwards onPress through several wrapper layers, so the
     // DISTINCT labelled actions is the true count of one, not a raw node
     // count (see the identical note in CommunityHub.states.test.js).
@@ -417,6 +419,7 @@ describe('calm mode or an open ED flag: no consistency strip, no weeks in a row'
     getProfile.mockResolvedValue({ card: { ...OTHER_CARD, ...counters }, viewable: true, posts: [] });
     const { text } = await mount();
     expect(text).toContain('Sam Rees');
+    expect(text).not.toContain('Workouts this week');
     expect(text).not.toContain('Sessions this week');
     expect(text).not.toContain('weeks in a row');
     readEdOrCalmSuppressed.mockResolvedValue(false);
@@ -427,10 +430,11 @@ describe('calm mode or an open ED flag: no consistency strip, no weeks in a row'
     loadConsistency.mockResolvedValue(counters);
     getProfile.mockResolvedValue({ card: { ...OTHER_CARD, user_id: 'u1', c_weeks_streak: 6 }, viewable: true, posts: [] });
     let out = await mount();
-    expect(out.text).toContain('Sessions this week');
+    expect(out.text).toContain('Workouts this week');
     expect(out.text).toContain('6 weeks in a row');
     readEdOrCalmSuppressed.mockResolvedValue(true);
     out = await mount();
+    expect(out.text).not.toContain('Workouts this week');
     expect(out.text).not.toContain('Sessions this week');
     expect(out.text).not.toContain('weeks in a row');
     readEdOrCalmSuppressed.mockResolvedValue(false);

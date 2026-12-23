@@ -89,8 +89,8 @@ const SIDE_HELP = 'If it is one side, Volyume can still include movements you ca
 
 // Round 8 (R8-2) fail-safe sentence, shared with the settings home.
 const failSafeSentence = (n) => (n === 1
-  ? 'One of your sessions would be left with nothing to do, so Volyume keeps it as it is rather than serve an empty session.'
-  : `${n} of your sessions would be left with nothing to do, so Volyume keeps them as they are rather than serve empty sessions.`);
+  ? 'One of your workouts would be left with nothing to do, so Volyume keeps it as it is rather than serve an empty workout.'
+  : `${n} of your workouts would be left with nothing to do, so Volyume keeps them as they are rather than serve empty workouts.`);
 
 // Design round 6 (018, 2026-12-20): a step's choices are hairline rows of ONE filled panel, the chosen row in the standard
 // chosen-row style, not a stack of outlined cards.
@@ -436,7 +436,7 @@ export default function HowYouTrainAddScreen() {
       // D112 R6: a clinician-sourced rule is never declined silently.
       appAlert(
         'A clinician asked for this one',
-        `You told Volyume a clinician asked you to keep ${plan.subject ?? 'this'} out. Declining means your sessions keep showing it. Volyume will not suggest it elsewhere.`,
+        `You told Volyume a clinician asked you to keep ${plan.subject ?? 'this'} out. Declining means your workouts keep showing it. Volyume will not suggest it elsewhere.`,
         [
           { text: 'Keep it out', style: 'cancel' },
           { text: 'Decline anyway', style: 'destructive', onPress: doDecline },
@@ -464,7 +464,7 @@ export default function HowYouTrainAddScreen() {
           nowMs: Date.now(),
         });
         if (allowFailed > 0) {
-          toast.show('Saved, but a kept exercise could not be recorded. It may still be swapped in sessions. You can allow it from the exercise picker.', { variant: 'warning' });
+          toast.show('Saved, but a kept exercise could not be recorded. It may still be swapped in workouts. You can allow it from the exercise picker.', { variant: 'warning' });
         }
         const anyApplied = [...choiceFor.values()].some((c) => c === 'applied');
         finishPlan(anyApplied ? (allowed > 0 ? 'mixed' : 'applied') : 'declined');
@@ -476,7 +476,7 @@ export default function HowYouTrainAddScreen() {
     if (keepsClinicianLine(plan.lines, plan.clinicianIds)) {
       appAlert(
         'A clinician asked for this one',
-        `You told Volyume a clinician asked you to keep ${plan.subject ?? 'this'} out. Keeping it in means your sessions keep showing it. Volyume will not suggest it elsewhere.`,
+        `You told Volyume a clinician asked you to keep ${plan.subject ?? 'this'} out. Keeping it in means your workouts keep showing it. Volyume will not suggest it elsewhere.`,
         [
           { text: 'Go back', style: 'cancel' },
           { text: 'Keep it in anyway', style: 'destructive', onPress: run },
@@ -897,7 +897,7 @@ function planSentence(plan) {
   if (plan.omitted) parts.push(`${plan.omitted} left out with nothing forced in ${plan.omitted === 1 ? 'its' : 'their'} place`);
   const head = plan.subject ? `While ${plan.subject} is out` : 'While this lasts';
   const tail = plan.failSafeRoutines > 0 ? ` ${failSafeSentence(plan.failSafeRoutines)}` : '';
-  return `${head}, your sessions would show ${parts.join(', and ')}.${tail}`;
+  return `${head}, your workouts would show ${parts.join(', and ')}.${tail}`;
 }
 
 function rewriteSentence(plan) {
@@ -952,7 +952,7 @@ function footerFor({ step, draft, plan, busy, showLines, t, onNext, onSave, onAg
         <>
           <Button title={showLines && plan?.lines?.some((l) => !l.apply) ? 'Save your choices' : 'Apply while it lasts'} onPress={onApply} loading={busy} />
           <Button title="Not now" variant="secondary" onPress={declineNow} />
-          {hint('Not now means your sessions keep showing these, each with a quiet note and a swap shortcut.')}
+          {hint('Not now means your workouts keep showing these, each with a quiet note and a swap shortcut.')}
         </>
       );
     case ADD_STEP.DONE:

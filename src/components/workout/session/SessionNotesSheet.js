@@ -74,15 +74,15 @@ export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
       visible={visible}
       onClose={handleDismiss}
       keyboardAvoiding
-      accessibilityLabel="Session notes"
+      accessibilityLabel="Workout notes"
     >
-      <Text style={live.title} accessibilityRole="header">Session notes</Text>
+      <Text style={live.title} accessibilityRole="header">Workout notes</Text>
       <TextField
         value={draft}
         onChangeText={setDraft}
         multiline
         placeholder="Add notes here"
-        accessibilityLabel="Session notes"
+        accessibilityLabel="Workout notes"
         testID="volyume-notes-sheet-input"
       />
       <View style={styles.actions}>
@@ -92,7 +92,7 @@ export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
           fullWidth={false}
           style={styles.action}
           onPress={handleCancel}
-          accessibilityLabel="Cancel session notes"
+          accessibilityLabel="Cancel workout notes"
           testID="volyume-notes-sheet-cancel"
         />
         <Button
@@ -100,7 +100,7 @@ export default function SessionNotesSheet({ visible, value, onSave, onClose }) {
           fullWidth={false}
           style={styles.action}
           onPress={handleSave}
-          accessibilityLabel="Save session notes"
+          accessibilityLabel="Save workout notes"
           testID="volyume-notes-sheet-save"
         />
       </View>

@@ -36,11 +36,11 @@ function SessionLengthChoices({ value, onChange }) {
   return (
     <ChipRow
       testID="volyume-session-length"
-      accessibilityLabel="Session length"
+      accessibilityLabel="Workout length"
       options={SESSION_LENGTHS.map((min) => ({
         value: min,
         label: `${min} min`,
-        accessibilityLabel: `Session length ${min} minutes`,
+        accessibilityLabel: `Workout length ${min} minutes`,
         testID: `volyume-session-length-${min}`,
       }))}
       value={value}
@@ -156,12 +156,12 @@ export default function SettingsWorkoutScreen() {
 
   return (
     <SettingsPage title="Workout">
-      <SectionHeader title="Session" />
+      <SectionHeader title="Workout" />
       <View style={[styles.section, live.section]}>
         {/* F-087: the control sits on its own row under the words, so the
             description never shares a sliver of width with five chips. */}
         <SettingsChoice
-          label="Session length"
+          label="Workout length"
           sub="Your preferred workout duration. Plans and suggestions adapt to this."
         >
           <SessionLengthChoices

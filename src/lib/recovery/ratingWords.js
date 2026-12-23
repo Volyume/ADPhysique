@@ -52,5 +52,5 @@ export function lastTwoSessionsLine(sessions) {
     .map((s) => fatigueWord(s?.fatigueLevel ?? s?.fatigue_level))
     .sort((a, b) => FATIGUE_WORDS.indexOf(a) - FATIGUE_WORDS.indexOf(b));
   const rated = words[0] === words[1] ? words[0] : `${words[0]} and ${words[1]}`;
-  return `You rated your last two sessions ${rated}.`;
+  return `You rated your last two workouts ${rated}.`;
 }

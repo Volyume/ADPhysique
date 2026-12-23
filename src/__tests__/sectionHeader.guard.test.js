@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * sectionHeader.guard.test.js: no screen declares its own section heading or section link (LOC-975, D3/P3).
  *
@@ -96,7 +97,7 @@ describe('one section heading producer', () => {
     // Train: "View full plan", "All sessions"; Today: "View progress"; Progress: "View lifts", "View trend", "View volume".
     const plans = code(path.join(SRC, 'screens/PlansScreen.js'));
     expect(plans).toMatch(/linkLabel="View full plan"/);
-    expect(plans).toMatch(/linkLabel="All sessions"/);
+    expect(plans).toMatch(/linkLabel="All workouts"/);
     expect(plans).not.toMatch(/\bonLink=/);
     expect(code(path.join(SRC, 'components/home/TodayWeek.js'))).toMatch(/linkLabel="View progress"/);
     const progress = code(path.join(SRC, 'components/progress/ProgressHome.js'));

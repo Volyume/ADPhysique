@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Owner order 19 Dec 2026: a chosen box is a thin 1 px edge (amber in dark, ink in light) with the faint tint and the tick; the old 2 px edge pins are re-pointed.
  *
@@ -66,7 +67,7 @@ async function mount({ fontScale = 1, width = 360, minutes = 60 } = {}) {
   return tree;
 }
 
-const group = (tree) => tree.root.findAll((n) => host(n) && n.props?.accessibilityRole === 'radiogroup' && n.props.accessibilityLabel === 'Session length')[0];
+const group = (tree) => tree.root.findAll((n) => host(n) && n.props?.accessibilityRole === 'radiogroup' && n.props.accessibilityLabel === 'Workout length')[0];
 const radios = (node) => node.findAll((n) => host(n) && n.props?.accessibilityRole === 'radio');
 // How many choices sit in each row of the group.
 const shape = (tree) => group(tree).children.filter((c) => typeof c !== 'string').map((row) => radios(row).length);
@@ -86,7 +87,7 @@ describe('session length: the kit chip row', () => {
     const tree = await mount({ width });
     expect(shape(tree)).toEqual([5]);
     expect(radios(group(tree)).map((r) => r.props.accessibilityLabel)).toEqual(
-      [30, 45, 60, 75, 90].map((m) => `Session length ${m} minutes`),
+      [30, 45, 60, 75, 90].map((m) => `Workout length ${m} minutes`),
     );
   });
 

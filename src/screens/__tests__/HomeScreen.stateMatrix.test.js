@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * HomeScreen — Campaign 22 Phase 2, Stage 3: the 18-state matrix suite
  * (HOME-TODAY-UX-SPEC.md §23 "State-matrix suite"; states enumerated in
@@ -448,7 +449,7 @@ const REGION = {
   // is, because none of them carries the training hero's options button.
   heroWeekComplete: (tree) => flattenText(tree).includes('Week complete'),
   heroBlockComplete: (tree) => flattenText(tree).includes('Block complete'),
-  heroPlanNoSessions: (tree) => flattenText(tree).includes('Your plan has no sessions yet'),
+  heroPlanNoSessions: (tree) => flattenText(tree).includes('Your plan has no workouts yet'),
   welcomeCard: (tree) => findByLabel(tree, 'Dismiss the welcome guide').length > 0,
   todayStrip: (tree) => flattenText(tree).includes('Morning weight'),
   footerLastSession: (tree) => findByLabel(tree, 'Open workout history').length > 0,
@@ -820,7 +821,7 @@ describe('Hero precedence — week complete (B-1)', () => {
     expect(txt).not.toContain('On track for this block.');
     expect(REGION.heroPlanned(tree)).toBe(false);
     // An extra session stays available, as a deliberate choice.
-    expect(findByLabel(tree, 'Do another session from your plan').length).toBeGreaterThan(0);
+    expect(findByLabel(tree, 'Do another workout from your plan').length).toBeGreaterThan(0);
   });
 });
 
@@ -851,7 +852,7 @@ describe('Hero precedence — choosing a workout after the announcement states',
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     expect(REGION.heroWeekComplete(tree)).toBe(true);
-    await pressByLabel(tree, 'Do another session from your plan');
+    await pressByLabel(tree, 'Do another workout from your plan');
     await pressByLabel(tree, 'Day 1, Push Day');
     expect(REGION.heroNoPlan(tree)).toBe(false);
     expect(REGION.heroWeekComplete(tree)).toBe(false);
@@ -872,7 +873,7 @@ describe('Hero precedence — choosing a workout after the announcement states',
     const { tree, errors } = await mountHome({});
     expect(errors).toEqual([]);
     expect(REGION.heroBlockComplete(tree)).toBe(true);
-    await pressByLabel(tree, 'Do another session from your plan');
+    await pressByLabel(tree, 'Do another workout from your plan');
     await pressByLabel(tree, 'Day 1, Push Day');
     expect(REGION.heroNoPlan(tree)).toBe(false);
     expect(REGION.heroBlockComplete(tree)).toBe(false);

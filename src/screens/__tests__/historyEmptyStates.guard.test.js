@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Source guard: history/reflection empty states should use the shared
  * EmptyState component instead of local empty-card typography.
@@ -12,7 +13,7 @@ describe('history empty states', () => {
   test('BlockReflectionScreen uses shared EmptyState for the no-data state', () => {
     expect(blockReflection).toMatch(/import EmptyState from '\.\.\/components\/EmptyState';/);
     expect(blockReflection).toMatch(
-      /<EmptyState[\s\S]*icon="calendar-outline"[\s\S]*title="Nothing to show yet"[\s\S]*text="This block does not have any logged sessions yet\."[\s\S]*compact/,
+      /<EmptyState[\s\S]*icon="calendar-outline"[\s\S]*title="Nothing to show yet"[\s\S]*text="This block does not have any logged workouts yet\."[\s\S]*compact/,
     );
     expect(blockReflection).not.toMatch(/styles\.empty(?:Card|Title|Body)/);
   });

@@ -99,7 +99,7 @@ export function weekCompleteLine(nextSessionName, nowMs = Date.now()) {
   const monday = format(new Date(localWeekEndMs(nowMs)), 'd MMM');
   const name = typeof nextSessionName === 'string' ? nextSessionName.trim() : '';
   return name
-    ? `Your next session is ${name}. Your new week starts on Monday ${monday}.`
+    ? `Your next workout is ${name}. Your new week starts on Monday ${monday}.`
     : `Your new week starts on Monday ${monday}.`;
 }
 

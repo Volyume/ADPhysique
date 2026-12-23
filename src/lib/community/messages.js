@@ -98,7 +98,7 @@ export function buildSessionRefPayload(day, timeBand, gymId = null) {
  */
 export function placeholderFor(ref) {
   const kind = typeof ref === 'string' ? ref : (ref?.kind ?? ref?.refKind ?? ref?.ref_kind ?? null);
-  if (kind === 'post') return 'Say something about this session';
+  if (kind === 'post') return 'Say something about this workout';
   return 'Write a message';
 }
 

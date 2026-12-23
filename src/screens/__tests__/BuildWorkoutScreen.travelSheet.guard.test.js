@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * RE-POINTED (D156, 2026-09-11): the quick full-body session widened from
  * three hand-authored travel presets (single-select radio: bodyweight /
@@ -27,7 +28,7 @@ describe('BuildWorkoutScreen quick session equipment sheet guard', () => {
     expect(source).toMatch(/import BottomSheet from '\.\.\/components\/BottomSheet';/);
     expect(source).toMatch(/import Chip from '\.\.\/components\/Chip';/);
     expect(source).toMatch(
-      /<BottomSheet[\s\S]*visible=\{showTravelModal\}[\s\S]*onClose=\{\(\) => setShowTravelModal\(false\)\}[\s\S]*accessibilityLabel="Quick session equipment picker"/,
+      /<BottomSheet[\s\S]*visible=\{showTravelModal\}[\s\S]*onClose=\{\(\) => setShowTravelModal\(false\)\}[\s\S]*accessibilityLabel="Quick workout equipment picker"/,
     );
     // Multi-select: each kind chip is a checkbox (never radio - a person
     // can have more than one kind of equipment to hand), toggling its own
@@ -64,7 +65,7 @@ describe('BuildWorkoutScreen quick session equipment sheet guard', () => {
 
   test('ruling 7: the exact sheet copy, including the always-bodyweight sentence', () => {
     expect(source).toContain(
-      'Pick what you have to hand and Volyume fills this workout with a full-body session for it, without changing your plan. Bodyweight moves are always included. Change anything before you start, or close this and add your own exercises.',
+      'Pick what you have to hand and Volyume fills this workout with a full-body workout for it, without changing your plan. Bodyweight moves are always included. Change anything before you start, or close this and add your own exercises.',
     );
   });
 
@@ -92,7 +93,7 @@ describe('BuildWorkoutScreen quick session equipment sheet guard', () => {
     expect(listAt).toBeLessThan(rowAt);
     // The sheet's committing button never borrows the screen's own title:
     // it says what it does, and says "replace" when it would replace.
-    expect(source).toMatch(/title=\{exercises\.length > 0 \? 'Replace with session' : 'Fill workout'\}[\s\S]{0,400}onPress=\{applyQuickSession\}/);
+    expect(source).toMatch(/title=\{exercises\.length > 0 \? 'Replace with workout' : 'Fill workout'\}[\s\S]{0,400}onPress=\{applyQuickSession\}/);
     expect(source).not.toMatch(/Travel \/ hotel gym/);
   });
 

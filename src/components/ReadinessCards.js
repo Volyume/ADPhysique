@@ -155,7 +155,7 @@ export function sessionsMilestoneLine({ count, sinceMs = null, now = Date.now() 
   if (!Number.isFinite(n) || n < 1) return null;
   const since = Number.isFinite(Number(sinceMs)) && sinceMs !== null ? sinceDateText(Number(sinceMs), now) : null;
   const next = nextMilestone(n);
-  return `${n} ${plural(n, 'session')} logged${since ? ` since ${since}` : ''}${next ? ` · next milestone ${next.sessions}` : ''}`;
+  return `${n} ${plural(n, 'workout')} logged${since ? ` since ${since}` : ''}${next ? ` · next milestone ${next.sessions}` : ''}`;
 }
 
 /**
@@ -173,11 +173,11 @@ export function recoveryByMuscleCaption(personal) {
 
 /** The caption's (i): the percent's referent and thresholds (RC-7) and what
  * the ratings do (RC-22). Describes; it tells nobody what to do. */
-export const RECOVERY_PERCENT_NOTE = "The percent is how much of the tiredness from a muscle's last session is estimated to have worn off. 90% counts as recovered and 75% as nearly there. A session you rate as exhausting, or that leaves you sore or with joint discomfort, is estimated to take longer to recover.";
+export const RECOVERY_PERCENT_NOTE = "The percent is how much of the tiredness from a muscle's last workout is estimated to have worn off. 90% counts as recovered and 75% as nearly there. A workout you rate as exhausting, or that leaves you sore or with joint discomfort, is estimated to take longer to recover.";
 
 /** The ratings card's (i): the true scales, and that soreness is asked
  * BEFORE a session (RC-1, RC-6). */
-export const RATINGS_NOTE = 'Averages of your rated sessions in the last two weeks, with the most recent counting most. Soreness is asked before a session and is rated 1 to 3 (fresh, mild, sore). Fatigue is rated after a session, 1 to 5 (fresh, mild, moderate, high, exhausted). Joint discomfort is rated after a session, 0 to 3 (none, slight, moderate, significant). Each appears after two rated sessions.';
+export const RATINGS_NOTE = 'Averages of your rated workouts in the last two weeks, with the most recent counting most. Soreness is asked before a workout and is rated 1 to 3 (fresh, mild, sore). Fatigue is rated after a workout, 1 to 5 (fresh, mild, moderate, high, exhausted). Joint discomfort is rated after a workout, 0 to 3 (none, slight, moderate, significant). Each appears after two rated workouts.';
 
 // Checkins arrive newest-first. Surfaces a single plain-English read on
 // recovery capacity over the recent run of check-ins, or null when there
@@ -355,7 +355,7 @@ export function recoveryAnswerLine(counts) {
 export function buildStillToDoRows(recommendation) {
   const per = Array.isArray(recommendation?.perSession) ? recommendation.perSession : [];
   const names = recommendation?.routineNamesById ?? {};
-  return per.map((p) => ({ routineId: p.routineId, text: names[p.routineId] || 'Session' }));
+  return per.map((p) => ({ routineId: p.routineId, text: names[p.routineId] || 'Workout' }));
 }
 
 /**
@@ -417,7 +417,7 @@ export function ratingText({ label, value, samples = 0, word, max }) {
     // P3(a) (F3, D200-2): honest and specific per sample count -- 0 -> no
     // session has rated anything yet; 1 -> one rated session is not enough
     // for a running average.
-    return `${label} · ${samples > 0 && !enoughSamples ? 'one rated session so far' : 'not rated yet'}`;
+    return `${label} · ${samples > 0 && !enoughSamples ? 'one rated workout so far' : 'not rated yet'}`;
   }
   const v = parseDecimalInput(value);
   return `${label} · ${word(v)} (${v.toFixed(1)} of ${max})`;
@@ -827,8 +827,8 @@ export default function ReadinessCards({
   // before but not in the window gets the plain fact instead.
   const emptyLine = muscleRecovery && !answerLine
     ? (hasAnyHistory
-      ? 'No session in the last 14 days, so there is no estimate to show.'
-      : "Each muscle's recovery shows here after your first session.")
+      ? 'No workout in the last 14 days, so there is no estimate to show.'
+      : "Each muscle's recovery shows here after your first workout.")
     : null;
   const stillToDoRows = muscleRecovery ? buildStillToDoRows(recoveryRecommendation) : [];
   const sessionSplits = useMemo(
@@ -864,9 +864,9 @@ export default function ReadinessCards({
     || sampleCounts.fatigue >= MIN_RATED_SESSIONS
     || sampleCounts.joint >= MIN_RATED_SESSIONS;
   const ratingRows = [
-    { key: 'soreness', label: 'Soreness before sessions', value: recovery.soreness, samples: sampleCounts.soreness, word: sorenessWord, max: 3 },
-    { key: 'fatigue', label: 'Fatigue after sessions', value: recovery.fatigue, samples: sampleCounts.fatigue, word: fatigueWord, max: 5 },
-    { key: 'joint', label: 'Joint discomfort after sessions', value: recovery.joint, samples: sampleCounts.joint, word: jointWord, max: 3 },
+    { key: 'soreness', label: 'Soreness before workouts', value: recovery.soreness, samples: sampleCounts.soreness, word: sorenessWord, max: 3 },
+    { key: 'fatigue', label: 'Fatigue after workouts', value: recovery.fatigue, samples: sampleCounts.fatigue, word: fatigueWord, max: 5 },
+    { key: 'joint', label: 'Joint discomfort after workouts', value: recovery.joint, samples: sampleCounts.joint, word: jointWord, max: 3 },
   ];
 
   // P3(b): the latest weekly check-in's own words, only while current.
@@ -906,11 +906,11 @@ export default function ReadinessCards({
           unexplained. */}
       {!ratingsFailed && gaugesIncomplete && (
         <Text style={live.captionText}>
-          These read the soreness you report before a session and the fatigue and joint discomfort you rate after it. They appear after two rated sessions in the last two weeks.
+          These read the soreness you report before a workout and the fatigue and joint discomfort you rate after it. They appear after two rated workouts in the last two weeks.
         </Text>
       )}
       {!ratingsFailed && anyRatingShown && (
-        <Text style={live.captionText}>Averages of your rated sessions in the last two weeks, the most recent counting most.</Text>
+        <Text style={live.captionText}>Averages of your rated workouts in the last two weeks, the most recent counting most.</Text>
       )}
 
       {/* P3(a): a one-tap path to the latest completed session's
@@ -919,11 +919,11 @@ export default function ReadinessCards({
           independent of gaugesIncomplete above (T2's own test (b)). */}
       {rateSessionParams && (
         <Button
-          title="Rate your last session"
+          title="Rate your last workout"
           variant="secondary"
           size="sm"
           onPress={() => onRateLastSession?.(rateSessionParams)}
-          accessibilityLabel="Rate your last session"
+          accessibilityLabel="Rate your last workout"
         />
       )}
 
@@ -1051,7 +1051,7 @@ export default function ReadinessCards({
                   <SectionHeader title="Recovery by muscle" />
                   {/* The sub-line carries "Estimated" for every percent in the
                       block below it (spec section 6's percent law). */}
-                  <Type role="detail" tone="muted" style={styles.mfSub}>Estimated from your sessions · last 14 days</Type>
+                  <Type role="detail" tone="muted" style={styles.mfSub}>Estimated from your workouts · last 14 days</Type>
                 </View>
                 {muscleRecoveryFailed ? (
                   <Card><Text style={live.stateText}>Couldn't load the estimate just now.</Text></Card>

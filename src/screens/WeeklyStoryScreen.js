@@ -143,7 +143,7 @@ export default function WeeklyStoryScreen() {
           <EmptyState
             icon="alert"
             title="Could not load your week"
-            text="Your sessions and food log are safe on this phone."
+            text="Your workouts and food log are safe on this phone."
             actionLabel="Try again"
             onAction={() => { setLoading(true); load(); }}
           />

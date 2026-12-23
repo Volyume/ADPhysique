@@ -77,3 +77,27 @@ describe('B1: the hero while a workout is open', () => {
     expect(text(r)).toContain('Start workout');
   });
 });
+
+// lead ruling 2026-12-23: once a workout has been finished today the card says so, and the next one is secondary.
+describe('after a workout was finished today', () => {
+  const finished = { id: 'w1', routineName: 'Legs', startedAt: Date.now(), isCompleted: 1 };
+  const startButton = (r) => r.root.findAll((n) => n.props.testID === 'today-start' && typeof n.props.onPress === 'function')[0];
+
+  test('the card says "Done today" and starting the next workout is a secondary button', () => {
+    const handleStartNextWorkout = jest.fn();
+    const r = render(base({ lastSession: finished, handleStartNextWorkout }));
+    const t = text(r);
+    expect(t).toContain('Done today');
+    expect(t).toContain('Next workout: Push day');
+    expect(t).not.toContain('Start workout');
+    expect(startButton(r).props.variant).toBe('secondary');
+    act(() => { startButton(r).props.onPress(); });
+    expect(handleStartNextWorkout).toHaveBeenCalledWith(false);
+  });
+
+  test('a workout from another day, or one picked from the options, keeps the ordinary Start card', () => {
+    const older = { ...finished, startedAt: Date.now() - 2 * 86400000 };
+    expect(text(render(base({ lastSession: older })))).toContain('Start workout');
+    expect(text(render(base({ lastSession: finished, pickedAnother: true })))).toContain('Start workout');
+  });
+});

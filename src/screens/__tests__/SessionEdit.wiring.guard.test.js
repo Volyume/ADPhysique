@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * LOC-1091 (F-228, F-172): source guards for the wiring the unit tests cannot see.
  *  - SessionEdit is registered in every stack that registers WorkoutSummary (a summary opened from Train, Progress,
@@ -23,11 +24,11 @@ test('every stack that registers WorkoutSummary registers SessionEdit next to it
   const edits = (NAV.match(/name="SessionEdit"/g) || []).length;
   expect(summaries).toBeGreaterThan(0);
   expect(edits).toBe(summaries);
-  expect(read('navigation/backLabel.js')).toMatch(/SessionEdit: 'Edit session'/);
+  expect(read('navigation/backLabel.js')).toMatch(/SessionEdit: 'Edit workout'/);
 });
 
 test('the options menu offers Edit session and Delete runs through the Undo holder', () => {
-  expect(HOOK).toMatch(/label: 'Edit session'/);
+  expect(HOOK).toMatch(/label: 'Edit workout'/);
   expect(HOOK).toMatch(/navigation\.navigate\('SessionEdit', \{ workoutId: workout\.id \}\)/);
   expect(HOOK).toMatch(/scheduleSessionDelete\(workout\.id/);
   expect(HOOK).toMatch(/variant: 'undo'/);
@@ -38,7 +39,7 @@ test('the options menu offers Edit session and Delete runs through the Undo hold
 });
 
 test('History logs a past workout and hides sessions inside their Undo window', () => {
-  expect(HISTORY).toMatch(/label="Log a past session"/);
+  expect(HISTORY).toMatch(/label="Log a past workout"/);
   expect(HISTORY).toMatch(/navigation\.navigate\('SessionEdit', \{ mode: 'log' \}\)/);
   expect(HISTORY).toMatch(/sessionOptions\.pendingDeletes\.has\(item\.workout\.id\)/);
 });

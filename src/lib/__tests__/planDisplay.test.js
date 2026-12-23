@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Issue 4 (founder defect pass 2026-07-03): one canonical plan-name + day
  * convention, derived once in planDisplay.js. Pins the formatter's shape and
@@ -78,7 +79,7 @@ describe('weekCompleteLine names the next session and the Monday', () => {
 
   test('names the session and the next local Monday', () => {
     expect(weekCompleteLine('Legs', wednesday))
-      .toBe('Your next session is Legs. Your new week starts on Monday 14 Sep.');
+      .toBe('Your next workout is Legs. Your new week starts on Monday 14 Sep.');
   });
 
   test('with no readable session name it still states the Monday', () => {
@@ -92,7 +93,7 @@ describe('weekCompleteLine names the next session and the Monday', () => {
     // "starts today".
     const monday = new Date(2026, 8, 7, 10, 0, 0).getTime();
     expect(weekCompleteLine('Legs', monday))
-      .toBe('Your next session is Legs. Your new week starts on Monday 14 Sep.');
+      .toBe('Your next workout is Legs. Your new week starts on Monday 14 Sep.');
   });
 
   test('the Monday comes from the shared UK-local week helper, not a +7 days guess', () => {

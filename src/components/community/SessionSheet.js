@@ -73,10 +73,10 @@ export default function SessionSheet({
     <BottomSheet
       visible={visible}
       onClose={() => { reset(); onClose?.(); }}
-      accessibilityLabel="Suggest a training session"
+      accessibilityLabel="Suggest a workout"
     >
       <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
-        <ModalHeader title="Suggest a session" onClose={() => { reset(); onClose?.(); }} />
+        <ModalHeader title="Suggest a workout" onClose={() => { reset(); onClose?.(); }} />
       </View>
       <View style={styles.body}>
         <Text style={[styles.line, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
@@ -117,7 +117,7 @@ export default function SessionSheet({
           disabledReason={(day && band) || busy ? undefined
             : !day ? 'Choose a day first.' : 'Choose a time first.'}
           loading={busy}
-          accessibilityLabel="Send session suggestion"
+          accessibilityLabel="Send workout suggestion"
         />
       </View>
     </BottomSheet>

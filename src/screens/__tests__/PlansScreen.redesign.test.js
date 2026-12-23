@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Train under the redesign flag (LOC-742 Step 5; review items 9, 10, 11, 43 and 47):
  * a REAL MOUNT of PlansScreen with the redesign palette on (the mock scaffold and
@@ -383,7 +384,7 @@ function daysAgo(n, hourOffset = 0) { return NOW - n * DAY_MS + hourOffset * 360
 function workout(id, { daysAgoN = 1, durationMinutes = 45, sessionDifficulty = null, isCompleted = true } = {}) {
   const at = daysAgo(daysAgoN);
   return {
-    id, userId: 'u1', name: `Session ${id}`, startedAt: at, endedAt: at + durationMinutes * 60000,
+    id, userId: 'u1', name: `Workout ${id}`, startedAt: at, endedAt: at + durationMinutes * 60000,
     isCompleted, durationMinutes, sessionDifficulty,
   };
 }
@@ -625,7 +626,7 @@ describe('Train under the redesign: the block bar and the workout marks (item 9)
     const { tree } = await mountTrain({});
     expect(byTestID(tree, 'status-mark-done')).toHaveLength(2);
     expect(byTestID(tree, 'status-mark-next')).toHaveLength(0);
-    expect(flattenText(tree)).toContain('Do another session');
+    expect(flattenText(tree)).toContain('Do another workout');
   });
 
   test('a finished block fills the bar and says so; a recovery week names itself', async () => {

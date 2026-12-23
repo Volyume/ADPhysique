@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 import { create, act } from 'react-test-renderer';
 
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
@@ -74,7 +75,7 @@ describe('BlockReflectionScreen load states', () => {
     const { tree } = await render();
     let text = flattenText(tree.toJSON());
     expect(text).toContain("Could not load block summary");
-    expect(text).toContain('Your sessions are safe.');
+    expect(text).toContain('Your workouts are safe.');
     expect(text).not.toContain('Nothing to show yet');
 
     const retry = tree.root.findByProps({ accessibilityLabel: 'Try again' });

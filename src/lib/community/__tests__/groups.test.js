@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * What this suite pins (community product audit `docs/community-product-
  * audit-2026-09-07/60-DESIGN-PROGRESS-COMMUNITY.md` section 3; server
@@ -374,22 +375,22 @@ describe('togetherLine', () => {
   test('the planned figure when at least one sharer has a plan', () => {
     expect(togetherLine({
       togetherSessionsWeek: 11, togetherPlannedWeek: 16, sharingMembers: 6, memberCount: 8,
-    })).toBe('Together: 11 of 16 planned sessions this week · 6 of 8 sharing');
+    })).toBe('Together: 11 of 16 planned workouts this week · 6 of 8 sharing');
   });
 
   test('the planned figure is OMITTED, never "0 of 0", when nobody who shares has a plan', () => {
     expect(togetherLine({
       togetherSessionsWeek: 11, togetherPlannedWeek: 0, sharingMembers: 6, memberCount: 8,
-    })).toBe('Together: 11 sessions this week · 6 of 8 sharing');
+    })).toBe('Together: 11 workouts this week · 6 of 8 sharing');
   });
 
   test('singular session/plan wording', () => {
     expect(togetherLine({
       togetherSessionsWeek: 1, togetherPlannedWeek: 1, sharingMembers: 1, memberCount: 2,
-    })).toBe('Together: 1 of 1 planned session this week · 1 of 2 sharing');
+    })).toBe('Together: 1 of 1 planned workout this week · 1 of 2 sharing');
     expect(togetherLine({
       togetherSessionsWeek: 1, togetherPlannedWeek: 0, sharingMembers: 1, memberCount: 2,
-    })).toBe('Together: 1 session this week · 1 of 2 sharing');
+    })).toBe('Together: 1 workout this week · 1 of 2 sharing');
   });
 });
 

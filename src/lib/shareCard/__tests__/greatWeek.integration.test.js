@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Integration: REAL Precision Coaching engine → great-week trigger → card params
  * → rendered pixels. NOTHING is mocked: runWeeklyCoach, isGreatWeek,
@@ -85,7 +86,7 @@ describe('great-week pipeline — real engine → trigger → card → pixels', 
     const mag = Math.round(Math.abs(out.trend.delta) * 10) / 10;
     expect(p.hero).toEqual({ heading: 'weight lost this week', value: `${mag} kg`, context: 'right on target' });
     expect(p.coachLine).toContain(`lost ${mag} kg`);
-    expect(p.stats.find((s) => s.label === 'Sessions').value).toBe(`${out.sessionsCompleted}/${out.sessionsPlanned}`);
+    expect(p.stats.find((s) => s.label === 'Workouts').value).toBe(`${out.sessionsCompleted}/${out.sessionsPlanned}`);
     expect(p.stats.find((s) => s.label === 'PRs').value).toBe(String(out.prsThisWeek));
 
     // ...and it actually renders to a real, non-blank PNG.

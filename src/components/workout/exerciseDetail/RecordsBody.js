@@ -68,20 +68,20 @@ export function recordCards({ kind, loadSemantics, records, weightForBest, units
   if (kind === 'reps_only') {
     return [
       { key: 'mostReps', label: 'Most reps in a set', value: r.mostReps ? figureValue(`${r.mostReps.reps} ${r.mostReps.reps === 1 ? 'rep' : 'reps'}`) : NONE, date: r.mostReps?.dateLabel },
-      { key: 'bestSessionReps', label: 'Most reps in a session', value: r.bestSessionReps ? figureValue(`${trim(r.bestSessionReps.value)} reps`) : NONE, date: r.bestSessionReps?.dateLabel },
+      { key: 'bestSessionReps', label: 'Most reps in a workout', value: r.bestSessionReps ? figureValue(`${trim(r.bestSessionReps.value)} reps`) : NONE, date: r.bestSessionReps?.dateLabel },
     ];
   }
   if (kind === 'duration') {
     return [
       { key: 'longestSet', label: 'Longest set', value: r.longestSet ? figureValue(formatSeconds(r.longestSet.reps)) : NONE, date: r.longestSet?.dateLabel },
-      { key: 'longestSession', label: 'Longest session', value: r.longestSession ? figureValue(formatSeconds(r.longestSession.value)) : NONE, date: r.longestSession?.dateLabel },
+      { key: 'longestSession', label: 'Longest workout', value: r.longestSession ? figureValue(formatSeconds(r.longestSession.value)) : NONE, date: r.longestSession?.dateLabel },
     ];
   }
   if (kind === 'distance') {
     const metres = units === 'kg' ? 'm' : 'yd';
     return [
       { key: 'farthestSet', label: 'Farthest set', value: r.farthestSet ? figureValue(`${trim(r.farthestSet.weight)} ${metres} · ${formatSeconds(r.farthestSet.reps)}`) : NONE, date: r.farthestSet?.dateLabel },
-      { key: 'bestSessionDistance', label: 'Farthest session', value: r.bestSessionDistance ? figureValue(`${trim(r.bestSessionDistance.value)} ${metres}`) : NONE, date: r.bestSessionDistance?.dateLabel },
+      { key: 'bestSessionDistance', label: 'Farthest workout', value: r.bestSessionDistance ? figureValue(`${trim(r.bestSessionDistance.value)} ${metres}`) : NONE, date: r.bestSessionDistance?.dateLabel },
     ];
   }
   if (loadSemantics === 'assisted') {
@@ -89,14 +89,14 @@ export function recordCards({ kind, loadSemantics, records, weightForBest, units
       { key: 'leastAssistance', label: 'Least assistance', value: r.leastAssistance ? figureValue(setText(r.leastAssistance.weight, r.leastAssistance.reps, units), `${weightText(r.leastAssistance.weight, units)} assistance for ${r.leastAssistance.reps} reps`) : NONE, date: r.leastAssistance?.dateLabel },
       { key: 'mostRepsAtWeight', label: weightForBest ? `Most reps at ${weightText(weightForBest, units)}` : 'Most reps at one assistance', value: r.mostRepsAtWeight ? figureValue(`${r.mostRepsAtWeight.reps} ${r.mostRepsAtWeight.reps === 1 ? 'rep' : 'reps'}`) : NONE, date: r.mostRepsAtWeight?.dateLabel },
       { key: 'mostRepsInSet', label: 'Most reps in a set', value: r.mostRepsInSet ? figureValue(`${r.mostRepsInSet.reps} ${r.mostRepsInSet.reps === 1 ? 'rep' : 'reps'}`) : NONE, date: r.mostRepsInSet?.dateLabel },
-      { key: 'bestSessionReps', label: 'Most reps in a session', value: r.bestSessionReps ? figureValue(`${trim(r.bestSessionReps.value)} reps`) : NONE, date: r.bestSessionReps?.dateLabel },
+      { key: 'bestSessionReps', label: 'Most reps in a workout', value: r.bestSessionReps ? figureValue(`${trim(r.bestSessionReps.value)} reps`) : NONE, date: r.bestSessionReps?.dateLabel },
     ];
   }
   return [
     { key: 'heaviest', label: 'Heaviest lift', value: r.heaviest ? figureValue(setText(r.heaviest.weight, r.heaviest.reps, units), `${weightText(r.heaviest.weight, units)} for ${r.heaviest.reps} reps`) : NONE, date: r.heaviest?.dateLabel },
     { key: 'mostRepsAtWeight', label: weightForBest ? `Best at ${weightText(weightForBest, units)}` : 'Best at your working weight', value: r.mostRepsAtWeight ? figureValue(`${r.mostRepsAtWeight.reps} ${r.mostRepsAtWeight.reps === 1 ? 'rep' : 'reps'}`) : NONE, date: r.mostRepsAtWeight?.dateLabel },
     { key: 'bestEstimatedMax', label: 'Est. max', value: r.bestEstimatedMax ? figureValue(weightText(r.bestEstimatedMax.value, units), `${weightText(r.bestEstimatedMax.value, units)}, estimated`) : NONE, date: r.bestEstimatedMax?.dateLabel },
-    { key: 'bestSessionVolume', label: 'Best session total', value: r.bestSessionVolume ? figureValue(weightText(r.bestSessionVolume.value, units)) : NONE, date: r.bestSessionVolume?.dateLabel },
+    { key: 'bestSessionVolume', label: 'Best workout total', value: r.bestSessionVolume ? figureValue(weightText(r.bestSessionVolume.value, units)) : NONE, date: r.bestSessionVolume?.dateLabel },
   ];
 }
 

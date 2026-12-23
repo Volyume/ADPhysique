@@ -333,7 +333,7 @@ function recoveryLegendItems(c) {
       },
     },
     { key: 'recovered', label: 'Recovered', swatch: { fill: c.surface3, outline: 'solid' } },
-    { key: 'none', label: `No session in ${LOOKBACK_DAYS} days`, swatch: { outline: 'dashed' } },
+    { key: 'none', label: `No workout in ${LOOKBACK_DAYS} days`, swatch: { outline: 'dashed' } },
   ];
 }
 
@@ -358,8 +358,8 @@ function diagramSummaryLabel(volumeByMuscle, recoveryByMuscle, neutralVolume = f
     ).length;
     const noSession = total - withRecentSession;
     return 'Body diagram, front and back views, colour-coded by estimated muscle recovery: '
-      + `${withRecentSession} of ${total} muscles ${withRecentSession === 1 ? 'has' : 'have'} a recent session `
-      + `and ${noSession} ${noSession === 1 ? 'has' : 'have'} no session in the last ${LOOKBACK_DAYS} days; `
+      + `${withRecentSession} of ${total} muscles ${withRecentSession === 1 ? 'has' : 'have'} a recent workout `
+      + `and ${noSession} ${noSession === 1 ? 'has' : 'have'} no workout in the last ${LOOKBACK_DAYS} days; `
       + 'the muscle list below has the full detail for each one.';
   }
   const withVolume = FIGURE_MUSCLE_KEYS.filter(

@@ -304,7 +304,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
       setWorkouts(prev => [...prev, ...nextRows]);
     } catch (e) {
       logError('WorkoutHistoryScreen.handleShowMore', e, { userId: user?.id });
-      toast.show('Could not load more sessions. Please try again.', { variant: 'error' });
+      toast.show('Could not load more workouts. Please try again.', { variant: 'error' });
     } finally {
       if (loadRequestRef.current === requestId) setLoadingMore(false);
     }
@@ -330,7 +330,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
       }
     } catch (e) {
       logError('WorkoutHistoryScreen.handleSearchAll', e, { userId: user?.id });
-      toast.show('Could not search all sessions. Please try again.', { variant: 'error' });
+      toast.show('Could not search all workouts. Please try again.', { variant: 'error' });
     } finally {
       if (loadRequestRef.current === requestId) setLoadingMore(false);
     }
@@ -521,24 +521,24 @@ export default function WorkoutHistoryScreen({ navigation }) {
   const narrowedEmptyTitle = (() => {
     if (searching) return `No matches for "${search.trim()}"`;
     if (viewMode === 'calendar' && selectedDay) return noSessionOnLabel(selectedDay);
-    if (filter === 'month') return 'No sessions this month';
-    if (filter !== 'all') return `No ${activeFilterLabel.toLowerCase()} sessions found`;
-    if (viewMode === 'calendar') return `No sessions in ${format(calendarDate, 'MMMM')}`;
-    return 'No sessions match this view';
+    if (filter === 'month') return 'No workouts this month';
+    if (filter !== 'all') return `No ${activeFilterLabel.toLowerCase()} workouts found`;
+    if (viewMode === 'calendar') return `No workouts in ${format(calendarDate, 'MMMM')}`;
+    return 'No workouts match this view';
   })();
   const narrowedEmptyText = (() => {
     if (searching) {
       return scopeLine
-        ? `${scopeLine.replace('Searching', 'Searched')}. Search all sessions to look further back.`
+        ? `${scopeLine.replace('Searching', 'Searched')}. Search all workouts to look further back.`
         : 'Try a different exercise or workout name, or clear the search to see everything.';
     }
     if (viewMode === 'calendar' && selectedDay) {
-      return 'Days with a mark have a session. Pick one, or show the whole month.';
+      return 'Days with a mark have a workout. Pick one, or show the whole month.';
     }
     if (filter !== 'all') {
-      return 'Your workouts are still saved. This filter just does not match any completed sessions yet.';
+      return 'Your workouts are still saved. This filter just does not match any completed workouts yet.';
     }
-    return 'Your workouts are still saved. This calendar month just has no completed sessions.';
+    return 'Your workouts are still saved. This calendar month just has no completed workouts.';
   })();
   // The calendar block already carries "Show all this month" for a picked day.
   const dayPicked = viewMode === 'calendar' && !!selectedDay && !searching;
@@ -669,15 +669,15 @@ export default function WorkoutHistoryScreen({ navigation }) {
   const listFooter = canShowMore ? (
     <View style={styles.showMoreWrap}>
       <Type role="detail" tone="muted" style={styles.showMoreNote}>
-        {`Showing the latest ${workouts.length} of ${completedCount} sessions`}
+        {`Showing the latest ${workouts.length} of ${completedCount} workouts`}
       </Type>
       {/* Design round 3 (2026-12-20, X-006): a row of its own panel with the kit chevron, not a heavier outline button. */}
       <NavGroup>
         <NavRow
           first
-          label={loadingMore ? 'Loading more sessions' : 'Show more'}
+          label={loadingMore ? 'Loading more workouts' : 'Show more'}
           onPress={loadingMore ? undefined : handleShowMore}
-          accessibilityLabel="Show more sessions"
+          accessibilityLabel="Show more workouts"
         />
       </NavGroup>
     </View>
@@ -695,8 +695,8 @@ export default function WorkoutHistoryScreen({ navigation }) {
     // Swipe left: Edit and Delete, the menu's own routes (Delete keeps its confirmation and its five seconds of Undo,
     // so a full swipe only opens the buttons).
     const swipeActions = [
-      { key: 'edit', label: 'Edit session', shortLabel: 'Edit', icon: 'create-outline', onPress: () => sessionOptions.editSession(item.workout) },
-      { key: 'delete', label: 'Delete session', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => sessionOptions.deleteSession(item.workout) },
+      { key: 'edit', label: 'Edit workout', shortLabel: 'Edit', icon: 'create-outline', onPress: () => sessionOptions.editSession(item.workout) },
+      { key: 'delete', label: 'Delete workout', shortLabel: 'Delete', icon: 'trash-outline', destructive: true, onPress: () => sessionOptions.deleteSession(item.workout) },
     ];
     // Design audit 2026-12-19 (#50): each month's sessions are one filled panel (r12, 16 inset), as the Filter
     // panel above them, not bare hairline rows beside it. The list is virtualised, so each row draws its own slice.
@@ -740,7 +740,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
       <PageSideContext.Provider value={side}>
         <ScreenHeader
           variant="stack"
-          title="All sessions"
+          title="All workouts"
           onBack={() => navigation?.goBack?.()}
         />
         {/* The fixed header (D4): the count, the search and the filters stay in
@@ -783,13 +783,13 @@ export default function WorkoutHistoryScreen({ navigation }) {
             <View style={[styles.scopeRow, { paddingHorizontal: side }]}>
               <Type role="detail" tone="muted" style={styles.scopeText}>{scopeLine}</Type>
               <Button
-                title="Search all sessions"
+                title="Search all workouts"
                 variant="secondary"
                 size="sm"
                 fullWidth={false}
                 loading={loadingMore}
                 onPress={handleSearchAll}
-                accessibilityLabel="Search all sessions"
+                accessibilityLabel="Search all workouts"
               />
             </View>
           ) : null}
@@ -811,9 +811,9 @@ export default function WorkoutHistoryScreen({ navigation }) {
                   switches this list between the month calendar and the list. */}
               <NavRow
                 first={!canNarrow}
-                label="Log a past session"
+                label="Log a past workout"
                 onPress={() => navigation.navigate('SessionEdit', { mode: 'log' })}
-                accessibilityLabel="Log a past session"
+                accessibilityLabel="Log a past workout"
               />
             </NavGroup>
           </View>
@@ -859,7 +859,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
               <EmptyState
                 icon="alert-circle-outline"
                 title="Could not load workout history"
-                text="Your saved sessions are safe on this phone."
+                text="Your saved workouts are safe on this phone."
                 actionLabel="Try again"
                 onAction={loadWorkouts}
                 actionAccessibilityLabel="Try loading workout history again"
@@ -869,13 +869,13 @@ export default function WorkoutHistoryScreen({ navigation }) {
                 icon={viewMode === 'calendar' ? 'calendar-outline' : 'filter-outline'}
                 title={narrowedEmptyTitle}
                 text={narrowedEmptyText}
-                actionLabel={scopeLine ? 'Search all sessions' : dayPicked ? undefined : 'Show all sessions'}
+                actionLabel={scopeLine ? 'Search all workouts' : dayPicked ? undefined : 'Show all workouts'}
                 onAction={scopeLine ? handleSearchAll : dayPicked ? undefined : showAllSessions}
-                actionAccessibilityLabel={scopeLine ? 'Search all sessions' : 'Show all workout sessions'}
-                secondaryLabel={scopeLine ? 'Show all sessions' : undefined}
+                actionAccessibilityLabel={scopeLine ? 'Search all workouts' : 'Show all workouts'}
+                secondaryLabel={scopeLine ? 'Show all workouts' : undefined}
                 secondaryKind="action"
                 onSecondary={scopeLine ? showAllSessions : undefined}
-                secondaryAccessibilityLabel="Show all workout sessions"
+                secondaryAccessibilityLabel="Show all workouts"
               />
             ) : (
               <EmptyState
@@ -894,7 +894,7 @@ export default function WorkoutHistoryScreen({ navigation }) {
       <ChoiceSheet
         visible={filterSheet}
         onClose={() => setFilterSheet(false)}
-        title="Filter sessions"
+        title="Filter workouts"
         options={FILTERS}
         selectedKey={filter}
         onSelect={(key) => { setFilter(key); setSelectedDay(null); setFilterSheet(false); }}

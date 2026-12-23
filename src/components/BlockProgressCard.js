@@ -63,7 +63,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   const finishedText = currentMesoWeek?.awaitingDecision ? 'Block finished' : null;
   const required = Number.isFinite(planWeek?.required) && planWeek.required > 0 ? planWeek.required : null;
   const sessionsText = required != null && Number.isFinite(planWeek?.done)
-    ? `${planWeek.done} of ${required} ${plural(required, 'session')} done`
+    ? `${planWeek.done} of ${required} ${plural(required, 'workout')} done`
     : null;
   // Design audit r8 V-077: the heading is one short phrase; the sessions count is a muted line inside the panel.
   const headerText = 'Sets done so far this plan week';

@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * Screen mount harness: slice 2 (2026-12-18), the set rows swipe and tap.
  *
@@ -327,7 +328,7 @@ describe('slice 4: the More sheet groups its rows', () => {
       const more = tree.root.findAll((n) => n.props && n.props.testID === 'volyume-section-more' && typeof n.props.onPress === 'function')[0];
       await TestRenderer.act(async () => { more.props.onPress(); for (let i = 0; i < 10; i++) await Promise.resolve(); });
       const json = JSON.stringify(tree.toJSON());
-      const marks = ['This exercise', 'Remove exercise', 'This workout', 'Shorten session', 'Help', 'How logging works'].map((t) => [t, json.lastIndexOf('"' + t + '"')]);
+      const marks = ['This exercise', 'Remove exercise', 'This workout', 'Shorten workout', 'Help', 'How logging works'].map((t) => [t, json.lastIndexOf('"' + t + '"')]);
       const pos = Object.fromEntries(marks);
       expect(pos['This exercise']).toBeGreaterThan(-1);
       // Swap exercise left the toolbar (owner, 19 Dec 2026) and is the first row of This exercise.
@@ -339,8 +340,8 @@ describe('slice 4: the More sheet groups its rows', () => {
       // "This workout" now heads Shorten session (and Undo shortening / Your videos when they apply).
       expect(json).not.toContain('"children":["Add exercise"]');
       expect(json).not.toContain('"Reorder exercises"');
-      expect(pos['This workout']).toBeLessThan(pos['Shorten session']);
-      expect(pos['Shorten session']).toBeLessThan(pos.Help);
+      expect(pos['This workout']).toBeLessThan(pos['Shorten workout']);
+      expect(pos['Shorten workout']).toBeLessThan(pos.Help);
       expect(pos.Help).toBeLessThan(pos['How logging works']);
     });
   });
@@ -358,7 +359,7 @@ describe('the More sheet opens with what left the bar, and has no Rest length ro
     /^Why this target for /,
     /^I cannot do /,
     /per side$/,
-    /^Use last session$/,
+    /^Use last workout$/,
     /^(Pair as superset|Unpair from) /,
     /^Remove exercise from workout$/,
   ];
@@ -592,7 +593,7 @@ describe('round 2: layout and the rest card', () => {
       const row = byId(tree, 'volyume-tool-notes');
       expect(row).toBeTruthy();
       await press(row);
-      const sheet = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Session notes' && typeof n.props.onClose === 'function')[0];
+      const sheet = tree.root.findAll((n) => n.props && n.props.accessibilityLabel === 'Workout notes' && typeof n.props.onClose === 'function')[0];
       expect(sheet).toBeTruthy();
       expect(sheet.props.visible).toBe(true);
     });

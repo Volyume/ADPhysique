@@ -1,3 +1,4 @@
+// lead ruling 2026-12-23: text a person reads says "workout", not "session"; the wording pins below follow.
 /**
  * CommunityTrainingProfileScreen (discovery blueprint
  * `docs/social-discovery-2026-09-06/70-DISCOVERY-BLUEPRINT.md` section 3;
@@ -176,7 +177,7 @@ describe('bandRows: the six bands plus consistency and share_sessions, in order,
     const row = bandRows(BANDS, ME).find((r) => r.key === 'consistency');
     expect(row.label).toBe('Share my consistency');
     expect(row.value || row.empty).toBe(
-      'Your sessions this week, this month and your weeks in a row. Never your weight or food.',
+      'Your workouts this week, this month and your weeks in a row. Never your weight or food.',
     );
   });
 
@@ -210,7 +211,7 @@ describe('toggling a band', () => {
   test('an offline sync is not reported as a failure: it says it will share later', async () => {
     syncTrainingProfile.mockResolvedValueOnce({ sent: false, reason: 'offline', payload: null });
     const { tree } = await mount();
-    const sessionsSwitch = switchFor(tree, 'Share sessions a week');
+    const sessionsSwitch = switchFor(tree, 'Share workouts a week');
 
     await act(async () => { sessionsSwitch.props.onValueChange(false); });
     await flush();
@@ -647,8 +648,8 @@ describe('F-054 training profile wording and roles', () => {
   test('the intro says it in plain words and keeps the twelve-week sentence', async () => {
     const { tree } = await mount();
     const text = flattenText(tree.toJSON());
-    expect(text).toContain('last twelve weeks of finished sessions');
-    expect(text).toContain('Only the ones you switch on are shared, as ranges such as 3 to 4 sessions a week, never exact figures.');
+    expect(text).toContain('last twelve weeks of finished workouts');
+    expect(text).toContain('Only the ones you switch on are shared, as ranges such as 3 to 4 workouts a week, never exact figures.');
     expect(text).not.toContain('more detailed than a band');
   });
 
