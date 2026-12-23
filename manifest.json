@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 745,
+ "count": 759,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -3951,6 +3951,42 @@
    "seconds": 20.63,
    "review": null
   },
+  "kneeling-squat": {
+   "kind": "video",
+   "dark": "v2/kneeling-squat-dark.mp4",
+   "light": "v2/kneeling-squat-light.mp4",
+   "audio": "v2/kneeling-squat.m4a",
+   "cues": "v2/kneeling-squat.json",
+   "seconds": 23.8,
+   "review": null
+  },
+  "kroc-row": {
+   "kind": "video",
+   "dark": "v2/kroc-row-dark.mp4",
+   "light": "v2/kroc-row-light.mp4",
+   "audio": "v2/kroc-row.m4a",
+   "cues": "v2/kroc-row.json",
+   "seconds": 21.17,
+   "review": null
+  },
+  "l-sit-hold": {
+   "kind": "video",
+   "dark": "v2/l-sit-hold-dark.mp4",
+   "light": "v2/l-sit-hold-light.mp4",
+   "audio": "v2/l-sit-hold.m4a",
+   "cues": "v2/l-sit-hold.json",
+   "seconds": 20.77,
+   "review": null
+  },
+  "l-sit-pull-up": {
+   "kind": "video",
+   "dark": "v2/l-sit-pull-up-dark.mp4",
+   "light": "v2/l-sit-pull-up-light.mp4",
+   "audio": "v2/l-sit-pull-up.m4a",
+   "cues": "v2/l-sit-pull-up.json",
+   "seconds": 21.47,
+   "review": null
+  },
   "landmine-anti-rotation-press-half-kneeling": {
    "kind": "video",
    "dark": "v2/landmine-anti-rotation-press-half-kneeling-dark.mp4",
@@ -3958,6 +3994,24 @@
    "audio": "v2/landmine-anti-rotation-press-half-kneeling.m4a",
    "cues": "v2/landmine-anti-rotation-press-half-kneeling.json",
    "seconds": 22.13,
+   "review": null
+  },
+  "landmine-chest-press-single-arm": {
+   "kind": "video",
+   "dark": "v2/landmine-chest-press-single-arm-dark.mp4",
+   "light": "v2/landmine-chest-press-single-arm-light.mp4",
+   "audio": "v2/landmine-chest-press-single-arm.m4a",
+   "cues": "v2/landmine-chest-press-single-arm.json",
+   "seconds": 19.83,
+   "review": null
+  },
+  "landmine-chest-supported-row": {
+   "kind": "video",
+   "dark": "v2/landmine-chest-supported-row-dark.mp4",
+   "light": "v2/landmine-chest-supported-row-light.mp4",
+   "audio": "v2/landmine-chest-supported-row.m4a",
+   "cues": "v2/landmine-chest-supported-row.json",
+   "seconds": 23.27,
    "review": null
   },
   "landmine-floor-press": {
@@ -3969,6 +4023,15 @@
    "seconds": 23.97,
    "review": null
   },
+  "landmine-front-raise": {
+   "kind": "video",
+   "dark": "v2/landmine-front-raise-dark.mp4",
+   "light": "v2/landmine-front-raise-light.mp4",
+   "audio": "v2/landmine-front-raise.m4a",
+   "cues": "v2/landmine-front-raise.json",
+   "seconds": 19.77,
+   "review": null
+  },
   "landmine-hack-squat": {
    "kind": "video",
    "dark": "v2/landmine-hack-squat-dark.mp4",
@@ -3976,6 +4039,15 @@
    "audio": "v2/landmine-hack-squat.m4a",
    "cues": "v2/landmine-hack-squat.json",
    "seconds": 25.03,
+   "review": null
+  },
+  "landmine-lateral-raise": {
+   "kind": "video",
+   "dark": "v2/landmine-lateral-raise-dark.mp4",
+   "light": "v2/landmine-lateral-raise-light.mp4",
+   "audio": "v2/landmine-lateral-raise.m4a",
+   "cues": "v2/landmine-lateral-raise.json",
+   "seconds": 22.93,
    "review": null
   },
   "landmine-meadows-row": {
@@ -3996,6 +4068,24 @@
    "seconds": 20.87,
    "review": null
   },
+  "landmine-press-abs": {
+   "kind": "video",
+   "dark": "v2/landmine-press-abs-dark.mp4",
+   "light": "v2/landmine-press-abs-light.mp4",
+   "audio": "v2/landmine-press-abs.m4a",
+   "cues": "v2/landmine-press-abs.json",
+   "seconds": 21.73,
+   "review": null
+  },
+  "landmine-rear-delt-row": {
+   "kind": "video",
+   "dark": "v2/landmine-rear-delt-row-dark.mp4",
+   "light": "v2/landmine-rear-delt-row-light.mp4",
+   "audio": "v2/landmine-rear-delt-row.m4a",
+   "cues": "v2/landmine-rear-delt-row.json",
+   "seconds": 20.07,
+   "review": null
+  },
   "landmine-reverse-lunge": {
    "kind": "video",
    "dark": "v2/landmine-reverse-lunge-dark.mp4",
@@ -4014,6 +4104,15 @@
    "seconds": 19.47,
    "review": null
   },
+  "landmine-rotation": {
+   "kind": "video",
+   "dark": "v2/landmine-rotation-dark.mp4",
+   "light": "v2/landmine-rotation-light.mp4",
+   "audio": "v2/landmine-rotation.m4a",
+   "cues": "v2/landmine-rotation.json",
+   "seconds": 19.17,
+   "review": null
+  },
   "landmine-row": {
    "kind": "video",
    "dark": "v2/landmine-row-dark.mp4",
@@ -4023,6 +4122,15 @@
    "seconds": 19.73,
    "review": "Shown two-handed. Copy says 'your elbow' (one)."
   },
+  "landmine-shrug": {
+   "kind": "video",
+   "dark": "v2/landmine-shrug-dark.mp4",
+   "light": "v2/landmine-shrug-light.mp4",
+   "audio": "v2/landmine-shrug.m4a",
+   "cues": "v2/landmine-shrug.json",
+   "seconds": 18.93,
+   "review": null
+  },
   "landmine-split-squat": {
    "kind": "video",
    "dark": "v2/landmine-split-squat-dark.mp4",
@@ -4030,6 +4138,15 @@
    "audio": "v2/landmine-split-squat.m4a",
    "cues": "v2/landmine-split-squat.json",
    "seconds": 21.67,
+   "review": null
+  },
+  "landmine-squat": {
+   "kind": "video",
+   "dark": "v2/landmine-squat-dark.mp4",
+   "light": "v2/landmine-squat-light.mp4",
+   "audio": "v2/landmine-squat.m4a",
+   "cues": "v2/landmine-squat.json",
+   "seconds": 19.67,
    "review": null
   },
   "landmine-sumo-squat": {
@@ -4048,6 +4165,15 @@
    "audio": "v2/landmine-thruster.m4a",
    "cues": "v2/landmine-thruster.json",
    "seconds": 21.97,
+   "review": null
+  },
+  "landmine-tricep-extension": {
+   "kind": "video",
+   "dark": "v2/landmine-tricep-extension-dark.mp4",
+   "light": "v2/landmine-tricep-extension-light.mp4",
+   "audio": "v2/landmine-tricep-extension.m4a",
+   "cues": "v2/landmine-tricep-extension.json",
+   "seconds": 22.83,
    "review": null
   },
   "landmine-zercher-squat": {
