@@ -135,7 +135,7 @@ export default function ProgressStrip({ counters, onPress, band = false }) {
       onPress={onPress}
       style={band ? null : [styles.strip, { backgroundColor: t.colors.surface2 }]}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${sessions} workouts this week, ${streak} weeks in a row, ${consistent} consistent weeks in the last 12${prsClause}${historyClause}.${suffix}`}
+      accessibilityLabel={`${sessions} ${sessions === 1 ? 'workout' : 'workouts'} this week, ${streak} ${streak === 1 ? 'week' : 'weeks'} in a row, ${consistent} consistent ${consistent === 1 ? 'week' : 'weeks'} in the last 12${prsClause}${historyClause}.${suffix}`}
     >
       {band ? (
         // Founder verdict 2026-10-09 ("the You page is a mess and doesn't

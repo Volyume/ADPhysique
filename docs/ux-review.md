@@ -338,6 +338,17 @@ Android emulator, local test backend, a test account joined to Community as @sam
 | After submitting the check-in, "Got it" warned "Leave this check-in?", saved the draft again and reopened on step 4 | A submitted check-in counts as clean: no warning, no draft saved | Found on the emulator; the fix is tests only (the new test fails without it) |
 | Next kept the last step's scroll position | Every step opens at its top | Tests only |
 | The quick card's hint asked for energy already rated | The hint names only what is missing | Tests only |
+| The direct message box sat behind the keyboard | Shared `KeyboardAvoid`, told about the status bar on Android | Seen with a second local account |
+| Write a post: Post sat behind the keyboard until it was closed | Shared `KeyboardAvoid` round the form | Related tests; emulator result in the handover entry |
+| After a comment, the "Posted to Community" toast covered the comment box | The toast sits above the box | Seen |
+| Avatar badges covered the glyph on list rows and profiles | A shown avatar draws no badge; on the picker and the editable mark the badge hangs off the rim | Seen. Reverses a pinned `size >= 40` rule (section 5 item 33) |
+| Edit profile: Bio hidden by the keyboard | Shared `KeyboardAvoid` | Seen |
+| Community privacy said "sessions" and "1 followers" | "workouts", and a singular | Tests only |
+| Search, Privacy (otherwise), another person's profile | Nothing | Seen |
+
+Looked into and left alone: after a first check-in Coach still says "No weekly review yet" because the coaching
+engine holds a review until two weeks of data (engine, not touched); the check-in's "Not yet today" beside Today's
+80 kg is most likely the sign-up weight, which the check-in ignores on purpose (D153), not confirmed.
 
 ## 4. Journeys
 
@@ -444,6 +455,14 @@ Recorded, not asked mid-work. None blocks anything.
 30. **Lead rulings made on the founder's instruction to decide (D261)** that he may wish to reverse: Back on a tab
     goes to Today; "Done today" on Today; "workout" as the one word; the readiness question once a day; no question
     after a discard; the feedback pop-up after the summary, not over it; the alarm permission at the start.
+31. **Your own followers-only post is missing from the default "Everyone" feed**, so the feed looks empty straight
+    after posting. The feed's server query decides this; changing it is a database change, so it is recorded only.
+32. **Joining Community asks many optional questions** before the join button. Product shape, left as it is.
+33. **Avatar badges** (lead ruling, reversible): a shown avatar no longer draws the small category badge, because it
+    covered the glyph at every size; the picker and the editable mark keep it, off the rim. This replaces an older
+    rule that drew the badge at 40 dp and above.
+34. **"No weekly review yet" after a first check-in.** True by the engine's rule (two weeks of data). A line saying
+    when the first review arrives would be clearer; it is coach wording, so it is left for the founder.
 
 ## 6. What needs a real phone or an emulator
 

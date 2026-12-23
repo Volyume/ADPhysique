@@ -44,6 +44,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import BackHeader from '../components/BackHeader';
 import { PageHeader, usePageSide } from '../components/Page';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import Button from '../components/Button';
 import ChipRow from '../components/ChipRow';
 import { COMMUNITY_DISCIPLINE_CHIP_LABELS, COMMUNITY_GOAL_CHIP_LABELS } from '../lib/community/validation';
@@ -381,6 +382,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
       <PageHeader>
       <BackHeader title="Edit profile" />
       {/* The one screen gutter is the page side; Band and the rows add none inside it (owner order 19 Dec 2026). */}
+      <KeyboardAvoid style={styles.flex}>
       <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: side }]} keyboardShouldPersistTaps="handled">
         {meLoading ? (
           // First paint: nothing below can render honestly until `me`
@@ -671,6 +673,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
           </>
         )}
       </ScrollView>
+      </KeyboardAvoid>
       </PageHeader>
 
       <GymDetailSheet
@@ -689,6 +692,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
 const AVATAR_PICK = 48;
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   safe: { flex: 1 },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   // Inside its panel (inset 16) six 48 dp targets and their gaps are 308 wide, over the 296 a 360 phone leaves: the row takes 8 of the

@@ -242,9 +242,11 @@ describe('a small avatar is a person, not a blob', () => {
     expect(SRC).not.toContain('Math.max(20, Math.round(size * 0.38))');
   });
 
-  test('the preset badge renders only where it can be read', () => {
-    expect(SRC).toContain('const showBadge = selected || editable || size >= 40;');
-    expect(SRC).toContain('{showBadge ? (');
+  // RE-PINNED 2026-12-23: seen on an Android emulator, at 40 dp and above the badge sat over the glyph on list rows
+  // and profiles. Only a picker mark (selected or editable) draws one now.
+  test('a mark that is only being shown draws no badge over its glyph', () => {
+    expect(SRC).toContain('const showBadge = selected || editable;');
+    expect(SRC).toContain('const badge = showBadge ? (');
   });
 });
 

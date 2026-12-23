@@ -34,11 +34,13 @@
 import { useCallback, useRef, useState } from 'react';
 import {
   View, StyleSheet,
-  KeyboardAvoidingView, Platform, AppState,
+  Platform, AppState,
 } from 'react-native';
 import Type from '../components/Type';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import Press from '../components/Press';
 import { FlashList } from '@shopify/flash-list';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { usePageSide } from '../components/Page';
 import { CommunityListScreen } from '../components/community/CommunityScreen';
@@ -144,6 +146,7 @@ const OLDER_RETRY_MS = 5000;
 export default function CommunityConversationScreen({ navigation, route }) {
   const t = useTheme();
   const side = usePageSide();
+  const insets = useSafeAreaInsets();
   const toast = useToast();
   const { me, refresh: refreshMe } = useCommunityMe();
   const isMinor = !!me?.is_minor;
@@ -494,10 +497,9 @@ export default function CommunityConversationScreen({ navigation, route }) {
         </Press>
       ) : null}
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      {/* The view measures itself inside the safe area's inner column, so on Android it is told about the status bar
+          above that column; without it the box stayed half behind the keyboard (emulator, 2026-12-23). */}
+      <KeyboardAvoid style={styles.flex} keyboardVerticalOffset={Platform.OS === 'android' ? insets.top : 0}>
         {/* The thread fills the space above the pinned notice, closed line and composer. */}
         <View style={styles.flex}>
           {loading ? (
@@ -592,7 +594,7 @@ export default function CommunityConversationScreen({ navigation, route }) {
         {canCompose ? (
           <MessageComposer placeholder={placeholder} onSend={handleSend} draftKey={routeId || routeUserId ? `dm:${routeUserId ?? routeId}` : null} />
         ) : null}
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
 
       <SessionSheet
         visible={sessionSheetOpen}

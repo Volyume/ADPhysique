@@ -514,7 +514,7 @@ export default function CommunityPrivacyScreen({ navigation }) {
                   <SwitchRow
                     icon="calendar-outline"
                     title="Share my consistency"
-                    subtitle="Your sessions this week, this month and your weeks in a row. Never your weight or food."
+                    subtitle="Your workouts this week, this month and your weeks in a row. Never your weight or food."
                     value={!!share.consistency}
                     onValueChange={(v) => changeBand('consistency', v)}
                   />

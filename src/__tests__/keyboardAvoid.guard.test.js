@@ -38,7 +38,6 @@ function takesNativeAvoidingView(source) {
 // screen moves to KeyboardAvoid; never add one.
 const NOT_MOVED_YET = Object.freeze({
   'components/ProgressPhotoViewer.js': 'inside a Modal, which is its own window on Android; to be seen before it changes',
-  'screens/CommunityConversationScreen.js': 'a pinned message box; its own tests pin the layout',
   'screens/ProUpgradeScreen.js': 'not reachable while the product is free (D137)',
 });
 
@@ -59,7 +58,7 @@ describe('typed-in screens keep their fields above the keyboard', () => {
   test('the not-moved-yet list holds no screen that has already moved (it may only shrink)', () => {
     const stale = Object.keys(NOT_MOVED_YET).filter((f) => !offenders.includes(f));
     expect(stale).toEqual([]);
-    expect(Object.keys(NOT_MOVED_YET).length).toBeLessThanOrEqual(3);
+    expect(Object.keys(NOT_MOVED_YET).length).toBeLessThanOrEqual(2);
   });
 
   test('coaching setup wraps every step with a field in KeyboardAvoid', () => {
@@ -116,5 +115,18 @@ describe('food search keeps its plate bar above the keyboard', () => {
     expect(open).toBeGreaterThan(-1);
     expect(bar).toBeGreaterThan(open);
     expect(close).toBeGreaterThan(bar);
+  });
+});
+
+// Same pass, 2026-12-23: the direct message box sat behind the keyboard.
+describe('a direct message keeps its box above the keyboard', () => {
+  test('the thread and the message box both sit inside KeyboardAvoid', () => {
+    const screen = fs.readFileSync(path.join(SRC, 'screens', 'CommunityConversationScreen.js'), 'utf8');
+    const open = screen.indexOf('<KeyboardAvoid style={styles.flex} keyboardVerticalOffset=');
+    const box = screen.indexOf('<MessageComposer');
+    const close = screen.indexOf('</KeyboardAvoid>');
+    expect(open).toBeGreaterThan(-1);
+    expect(box).toBeGreaterThan(open);
+    expect(close).toBeGreaterThan(box);
   });
 });

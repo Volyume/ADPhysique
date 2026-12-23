@@ -25,6 +25,7 @@ import Chip from '../components/Chip';
 import ChipRow from '../components/ChipRow';
 import EmptyState from '../components/community/QuietEmpty';
 import ComposerInput from '../components/community/ComposerInput';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import { useToast } from '../components/Toast';
 import PostRow from '../components/community/PostRow';
 import Band, { BandGap, BandBody } from '../components/community/Band';
@@ -354,6 +355,8 @@ export default function CommunityComposeScreen({ navigation, route }) {
 
   return (
     <CommunityListScreen title={noteMode ? 'Add a note' : 'Write a post'}>
+      {/* Seen on an Android emulator, 2026-12-23: Post sat behind the keyboard until it was closed. */}
+      <KeyboardAvoid style={styles.flex}>
       <ScrollView contentContainerStyle={listContent(side)} keyboardShouldPersistTaps="handled">
         {loading ? (
           // D221 V10: the screen's true shape while it reads the session or
@@ -476,11 +479,13 @@ export default function CommunityComposeScreen({ navigation, route }) {
           </>
         )}
       </ScrollView>
+      </KeyboardAvoid>
     </CommunityListScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   counter: { textAlign: 'right' },
   preview: { overflow: 'hidden', borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge, },

@@ -457,10 +457,10 @@ export default function CommunityProfileScreen({ navigation, route }) {
             onPress={() => (isMe ? navigation.navigate('CommunityFollowers') : openFollows('followers'))}
             disabled={!isMe && !viewable}
             accessibilityRole="button"
-            accessibilityLabel={`${card.follower_count} followers`}
+            accessibilityLabel={Number(card.follower_count) === 1 ? '1 follower' : `${card.follower_count} followers`}
           >
             <Text style={[styles.count, { ...t.type.bodySm, color: t.colors.textSecondary }]}>
-              {`${card.follower_count} followers`}
+              {Number(card.follower_count) === 1 ? '1 follower' : `${card.follower_count} followers`}
             </Text>
           </Pressable>
         ) : null}

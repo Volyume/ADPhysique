@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import Text from './Text';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { colors, fontWeight, radius, type, circle, withAlpha, alpha, motion } from '../styles/theme';
+import { colors, fontWeight, radius, spacing, type, circle, withAlpha, alpha, motion } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { avatarPresetFor } from '../lib/profileAvatarPresets';
 import useAppStore from '../store/useAppStore';
@@ -48,12 +48,13 @@ export default function ProfileAvatarMark({
   // 20 dp badge inside a 24 dp disc with a 2 dp ring -- an unreadable blob
   // rather than a person. The floor now scales with the mark, so the look
   // at 40 dp and above is byte-identical to before and only the small
-  // sizes are fixed. The preset badge is a PICKER affordance (it shows the
-  // category, or the selection tick); on a list row at 32 dp or less it is
-  // decoration covering the glyph, so it renders only where it can be read.
+  // sizes are fixed. The preset badge is a PICKER affordance (the selection
+  // tick, or the category on the editable mark). Seen on an Android emulator,
+  // 2026-12-23: on a list row or a profile it sat over the glyph, at every
+  // size, so a mark that is only being shown draws no badge.
   const iconSize = Math.max(Math.round(size * 0.38), Math.min(20, Math.round(size * 0.5)));
   const badgeSize = Math.max(Math.round(size * 0.34), Math.min(20, Math.round(size * 0.42)));
-  const showBadge = selected || editable || size >= 40;
+  const showBadge = selected || editable;
 
   if (avatarUri) {
     return (
@@ -74,20 +75,26 @@ export default function ProfileAvatarMark({
   }
 
   if (preset) {
-    return (
-      <View style={baseStyle}>
-        <Ionicons name={preset.icon} size={iconSize} color={accent} />
-        {showBadge ? (
-          <View style={[styles.badge, live.badge, { width: badgeSize, height: badgeSize, borderRadius: circle(badgeSize), backgroundColor: selected ? t.colors.primary : t.colors.surface }]}>
-            <Ionicons
-              name={selected ? 'checkmark' : preset.badgeIcon}
-              size={Math.max(10, Math.round(badgeSize * 0.6))}
-              color={selected ? t.colors.onPrimary : accent}
-            />
-          </View>
-        ) : null}
+    const badge = showBadge ? (
+      <View style={[styles.badge, live.badge, styles.badgeOutside, { width: badgeSize, height: badgeSize, borderRadius: circle(badgeSize), backgroundColor: selected ? t.colors.primary : t.colors.surface }]}>
+        <Ionicons
+          name={selected ? 'checkmark' : preset.badgeIcon}
+          size={Math.max(10, Math.round(badgeSize * 0.6))}
+          color={selected ? t.colors.onPrimary : accent}
+        />
       </View>
-    );
+    ) : null;
+    const glyph = <Ionicons name={preset.icon} size={iconSize} color={accent} />;
+    // The badge hangs off the rim, outside the clipped disc, so the glyph under it can still be read.
+    if (showBadge) {
+      return (
+        <View style={{ width: size, height: size }}>
+          <View style={baseStyle}>{glyph}</View>
+          {badge}
+        </View>
+      );
+    }
+    return <View style={baseStyle}>{glyph}</View>;
   }
 
   return (
@@ -121,6 +128,7 @@ const styles = StyleSheet.create({
     borderColor: colors.surface,
     borderRadius: radius.full,
   },
+  badgeOutside: { right: -spacing.xs, bottom: -spacing.xs },
 });
 
 // CP-10 theming batch (component sweep, 2026-07-10): live override for the

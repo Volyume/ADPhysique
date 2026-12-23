@@ -34,6 +34,7 @@ import EntryRow from '../components/community/EntryRow';
 import HeaderGlyph from '../components/community/HeaderGlyph';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
+import { ToastSlot } from '../components/toastSlot';
 import PostRow from '../components/community/PostRow';
 import CommentRow, { CommentComposer } from '../components/community/CommentRow';
 import JoinToInteractRow from '../components/community/JoinToInteractRow';
@@ -391,6 +392,8 @@ export default function CommunityPostScreen({ navigation, route }) {
               );
             }}
           />
+          {/* A toast ("Posted to Community", a refused comment) sits above the box, never over it. */}
+          <ToastSlot inline navigation={navigation} />
           {joined ? (
             <CommentComposer onSubmit={handleAddComment} inputRef={composerRef} draftKey={id ? `post:${id}` : null} />
           ) : (
