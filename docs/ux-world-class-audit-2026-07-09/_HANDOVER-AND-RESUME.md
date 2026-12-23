@@ -1,6 +1,9 @@
 # UX world-class audit — handover and resume note
 
 ===============================================================================
+## ★ 2026-12-23 - TRAINING DAYS (D252), VIDEOS STAY ON THE MEDIA BRANCH (D253), SENTRY CLEAR, MIGRATION 210 APPLIED ★
+Branch `claude/audit-release-4.3.0`. Training days: maths and wording in `src/lib/food/calorieBank.js` (`planHigherDays`, `withEarlierDaysKept`, `TRAINING_RULES`), labels in `effectiveTargets.js` and `planDayBank.js`, the sheet in `src/components/food/CalorieBankSheet.js`, wiring in `DiaryScreen.js`, the day's name on the compact card in `NutritionSummary.js`; render variants `training-days`, `training-sheet`, `training-sheet-picked`, `training-sheet-set` on DiaryScreen. Videos: exercise text and tags match the narration (`8224f106`); nothing uploaded, by founder order. Sentry: none unresolved. Still not merged to main: GitHub's Jest job is red on an exit code (task board entry "GITHUB JEST JOB RED"), which is the first step of the standing goal "provable without a build".
+
 ## ★ 2026-12-22 - FOOD, COMMUNITY QUIET, DEMONSTRATION VIDEOS AND "ONE VIEW OF THE PERSON" ON THE BRANCH (D238 TO D251) ★
 Branch `claude/audit-release-4.3.0`, pushed; `main` is 16 or more commits behind (last on main: `52ab7816`, 2026-12-20). NOT merged: GitHub's Jest job has been red since 2026-10-01 on an exit code, not on a failing test (`npx jest --runInBand --ci` passes every test, then exits 1 from work that outlives 13 test files; list and logs in the task board entry). Fix that, confirm the run is green, then merge. No build has been started; none may be without the founder's go for that build.
 

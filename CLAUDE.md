@@ -14,7 +14,9 @@ are paying. Every change affects them. Work accordingly.
 > "run against production" per batch (`supabase/README`); from 2026-12-22 the
 > founder's standing "you can run migrations as needed" also covers a
 > migration the work in hand needs; applied through
-> `migrate_209` (**209** applied 2026-12-22: a group's creator link may be
+> `migrate_210` (**210** applied 2026-12-23 05:58 UTC: `exercise_goals.achieved_at`,
+> so a lift target marked reached survives a reinstall and a second phone)
+> (**209** applied 2026-12-22: a group's creator link may be
 > empty, so a group creator can delete their account or leave Community; a
 > creator-less group stays reportable; a profile's older posts page) (**208** applied 2026-12-22 13:46 UTC: food refs carry their
 > install-independent source, so recipes, diary names and favourites resolve
@@ -76,9 +78,8 @@ are paying. Every change affects them. Work accordingly.
 > caller's own row, no signals; D92-11 answered, D196) is live, so the ED
 > arm of 180's server-side withhold and both edge-function ED gates arm the
 > moment a device on a build carrying the push raises a flag; no such build
-> has shipped yet. The `community-notify` edge function is at version 4
-> (2026-09-24 15:38 UTC: the note push copy and the group_accepted recency
-> bound). Only **049** is HELD (059 is applied; its `meal_[0-9]+` CHECK is
+> has shipped yet. The `community-notify` edge function is at version 5
+> (deployed 2026-10-08 with `community-public` version 4, as recorded above). Only **049** is HELD (059 is applied; its `meal_[0-9]+` CHECK is
 > live); 150 is RETIRED. This line is updated at every apply (founder order
 > 2026-09-12).
 > Decision delegation (D33) and the full
@@ -110,7 +111,7 @@ is absolute — all user data stays in Dublin (one founder exception,
 Resend, which sends from Ireland and keeps its records in the United States
 under the standard contract clauses; the privacy policy says so). Components NEVER query Supabase
 directly; everything flows through the sync layer. Cloud schema lives in
-`supabase/migrate_NNN_*.sql` (highest `migrate_209`, applied through 209, 049 HELD; migrations are canonical,
+`supabase/migrate_NNN_*.sql` (highest `migrate_210`, applied through 210, 049 HELD; migrations are canonical,
 `schema.sql`/`setup_complete.sql` are stale snapshots).
 
 **Sync layer.** Registry-driven engine in `src/lib/sync/` (`registry.js`,

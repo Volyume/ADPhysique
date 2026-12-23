@@ -5,9 +5,9 @@
 --                   reinstall or on a second phone. Adds the one column. No
 --                   RLS, policy, function or index change.
 -- Applied locally:  YES (the local table has had achieved_at since schema v15).
--- Applied remotely: NO. Written only; the lead applies it. Apply BEFORE a
---                   build that pushes achieved_at ships: until then the whole
---                   exercise_goals upsert is rejected for the unknown column.
+-- Applied remotely: YES, 2026-12-23 05:58 UTC, under the founder's standing
+--                   "you can run migrations as needed" (2026-12-22); the
+--                   column was read back from information_schema afterwards.
 -- Depends on:       migrate_012.
 -- Safe to re-run:   YES (ADD COLUMN IF NOT EXISTS).
 -- Old builds:       unaffected (they neither send nor read the column).
