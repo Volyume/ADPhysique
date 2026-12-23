@@ -21,7 +21,16 @@ So four kinds of evidence are used, and each row below says which one it rests o
 | **Test** | A test that fails before the change and passes after it, in the suite GitHub runs. | Proves the behaviour, not the feel. |
 | **Journey** | A core flow walked end to end in the harness by pressing the real controls and following the app's own navigation, with assertions at each step (section 4). | Shows that the flow completes and the figures agree across screens. Cannot show how it feels. |
 
-Nothing in this file was run on a phone. Section 6 lists what needs one.
+Sections 2 to 3.7 and section 4 were written without a phone. Section 6 lists what needs one.
+
+**A fifth kind was added on 2026-12-23 on the founder's PC: Emulator.** Two Android emulators (Pixel 7 shape,
+Android 15; AVDs VolyumeCheck and VolyumeCheck2), a local debug build of 4.5.0 (nothing uploaded), running against
+a local copy of the backend built from the repo's own SQL, with test accounts made in the session and no
+production data. The app was used as a new person would use it: sign-up by email, consent, both first-run paths,
+then daily use. "Seen" in section 3.8 means seen there, on the screen, and where it says so, read back from the
+app's own storage or the local database. It shows the keyboard, Android Back, layout as a phone lays it out, and
+what survives a restart. It cannot show an iPhone, haptics, real network speed or a slow phone; largest text was
+left out on the founder's word ("Nobody is going to use font that big, don't focus on this.").
 
 The map this review works from was built from the code, not from memory or older documents:
 109 screen components, 9 areas, 12 journeys, the shared component for each job, and 37 deliberate decisions that a
@@ -201,6 +210,47 @@ Left as they are: five screens that draw nothing under the header for the instan
 metrics, Year of lifts, Conversation, Group chat, Start choice); a placeholder that flashes for a few milliseconds
 would be worse. Worth a look on a slow phone.
 
+### 3.8 Emulator pass on the founder's PC (2026-12-23)
+
+Evidence kind: Emulator (section 1). Rulings: D257 (founder) and D258 (lead). Phone steps: checklist 135 to 141.
+
+**Changed, and seen working**
+
+| Angle | Found | Changed | How it was seen working |
+|---|---|---|---|
+| Platform, Entering data | Sign-up sheet on Android: the keyboard covered the password box and "Create account", and after Back the sheet stayed high. Cause: the app draws edge to edge, so the window no longer shrinks for the keyboard | The shared sheet rises above the keyboard and comes back down | Email, password and "Create account" above the keyboard; Back drops the sheet to where it opened. The weigh-in sheet on Today does the same with Save in view |
+| First impressions, Effort, Interruptions | The health-data consent screen: Continue stayed grey until a tick box at the very bottom of a long page was found and ticked. The founder called it a point of contention | D257: no tick box. The agreement sentence and one button, "Agree and continue", sit in a fixed footer | On screen without scrolling; one tap goes on; the local database holds exactly one consent record for each account; the button's spoken label carries the sentence |
+| Platform, Entering data, Real use | Coaching setup on Android: with the keyboard open the age, height and weight boxes and Continue were behind it, and scrolling could not bring them out. Same for the Community username and name boxes and "Join Community". Cause: every typed-in screen used a view that does nothing on Android now the window does not shrink | One shared view, `KeyboardAvoid`; coaching setup's six steps use it. iPhone is left exactly as it was | Age box in view above the number pad with Continue reachable; the keyboard's Next key moves name to age and age is in view; keyboard closed leaves no gap; body fat box; Community username, name and "Join Community" all above the keyboard |
+| Clarity | Nutrition, "Any allergies or foods you avoid?": the words were squeezed into a column about 70 dp wide, thirteen lines tall, with the two buttons beside them. Cause: the card relied on a percentage width inside a wrapping row, which a phone does not wrap (the web frames do, which is how it passed) | The card is a real column: words first, buttons under them | The card went from 783 px tall to 327 px, title and line full width, "Set dietary needs" and "No, none" under them |
+| Trust, Joined-up | After choosing "Just track food and weight", closing and reopening the app wiped that choice on the phone: the saved profile was replaced by rebuilt defaults and the app showed the coached layout to someone with no coaching set up. Cause: at start-up the account read could finish before the phone's own saved profile was loaded, and then wrote defaults over it | The account read looks on the phone first and never replaces a saved profile | A new account that chose "Finish later": six force-stops and restarts in a row, the saved profile read back from the app's storage unchanged each time, Coach still offering "Set up coaching" |
+| Feedback | Thirteen buttons were greyed with nothing saying why (weight strip, save as meal, edit saved meal, new routine, before and after share, report, plan a session, new challenge, group invite, calorie bank, typed-line review, saved meal detail) | Each gives its reason through the shared greyed-button line | Tests only. Not yet looked at one by one on the emulator |
+| Effort | Nutrition targets asked for the "I consent to storing this data" tick again on every recalculation, though the tick was stored with the saved targets | The stored tick is shown, so it is asked once | Test only (fails before, passes after). Not yet seen on the emulator |
+
+**Looked at and left alone (it already works well)**
+
+- Tracking-only first run is two taps from consent to Today.
+- Weigh-in: typing 12 in stone moves to pounds by itself (checklist step 121, pass); Save closes the sheet and Today shows the weight and "1 of 7" at once.
+- Log food from Today: search is focused with the keyboard up, the meal is preselected, results arrive as you type from the bundled library with no signal needed, "+" adds to a tray and "Log 1" returns to Today with the calories counted and an Undo.
+- Coaching setup keeps every answer when left with "Finish later" and reopens on the step that was reached.
+
+**Found, not changed yet (open at this landing)**
+
+| Angle | Found | Why it is still open |
+|---|---|---|
+| Speed, Clarity | Food search for "chicken" lists chicken slices, a branded item, chasseur, fricassee and satay before any plain chicken breast. MacroFactor and Cronometer put the staple first | Needs a measured query set (chicken, rice, egg, oats, banana, milk, bread, mince, salmon, potato) before the ordering is touched; existing tests pin the search |
+| Feedback | A food row tapped with "+" still shows "+"; only the tray at the bottom answers | To be judged with the next walk |
+| Entering data | The email box accepts an address with no dot in the domain ("name@examplecom") | Small; to fix with a test |
+| Platform | Android Back on the consent screen and on "How do you want to start?" leaves the app | To check against the Android convention for a first screen before changing |
+| Words | Setup step 1 says "Used for calorie floors and nutrition targets." three times and uses "calorie floors" unexplained; the "Sets:" line under each title reads oddly; "About 2 minutes, 6 short steps" becomes "of 7" once age is entered, and two screens both say "7 of 7"; "Check your email" gives the same instruction three times | Copy pass to do in one go |
+| Effort | Plan fit: one tap on a suggested option builds the plan at once, with no way back inside setup | To look at with the plan-fit rulings before changing |
+| Feedback | Training focus: with no style chosen, Continue puts the red error below the cards, off screen | To fix (scroll to the error) |
+| Finding your way | Training week: Android Back with the experience list open leaves the step instead of closing the list; clearing the equipment error shifts the rows under the finger | To fix |
+| Entering data | Going back to step 1 opens the keyboard over a name that is already filled in | To fix |
+| Clarity | Reminders step: the "Sat" and "10 am" chips are cut off at the right edge | Left alone: both rows scroll sideways and the cut chip is the hint that they do |
+| Clarity | Community step: the "Available." line under the username sits just under the keyboard's edge while typing | To fix with the remaining keyboard work |
+| Platform | Twelve other typed-in screens still use the old view on Android (listed with reasons in `src/__tests__/keyboardAvoid.guard.test.js`) | Each moves only after it has been seen on the emulator |
+| Clarity | Today after setup: the check-in reads "In 11 days" after choosing Sunday on a Wednesday | May be deliberate (first full week); to check against the check-in rules, which are not to be changed |
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness
@@ -255,6 +305,33 @@ Recorded, not asked mid-work. None blocks anything.
    mention (needs a database change). Listed so the record is complete, not as recommendations.
 9. **Research gaps.** No timed, hands-on comparison against any rival exists, and the weigh-in comparison rests on
    the rivals' own pages. A session on a computer with both apps installed would settle more than further reading.
+
+**Added on the emulator pass (2026-12-23). Recorded, not asked.**
+
+10. **The consent button says "Agree and continue", not "Continue".** You asked for a Continue with no tick box. The
+    tick box is gone and it is one tap. The word "Agree" stays on the button because, for health data, the tap has
+    to be the statement of agreement itself; a bare "Continue" under a paragraph is the pattern regulators reject.
+    If you want different words, they must still say the person agrees (D257).
+11. **Email must be confirmed before the app can be used.** A new person leaves the app for their inbox before
+    seeing anything. Letting people in first and confirming later would be quicker; it is an account and security
+    decision.
+12. **"How do you feel?" before every workout start.** One extra sheet each session. It can be switched off in
+    Settings; whether it should start off is yours.
+13. **The Nutrition targets consent box.** It is now asked once instead of on every recalculation. Whether it is
+    needed at all, given the health-data consent at sign-up, is yours (and worth a privacy read).
+14. **Setup asks everything with nothing preselected** (experience, session length, days, equipment, style, check-in
+    day), by earlier rulings, so a new person makes about 31 taps and types 4 fields before Today. There is no "full
+    gym" answer for equipment. Sensible defaults would cut it; the rulings chose honesty over speed.
+15. **Building the plan waits at least 3.7 seconds** by design, even when the plan is ready sooner.
+16. **Prompts that open by themselves:** the feedback sheet after workouts 1 and 10, the store rating prompt, "tell
+    us why" on discard, the returning-after-a-break sheet, "one side at a time?", "Log the remaining sets?", the
+    scan-within-a-week advice, and the 18+ tick on joining a challenge. Each was a decision; none was removed.
+17. **People who choose "Just track food and weight" are never asked their units.** Weigh-ins start in stone and
+    pounds (the UK default) and the switch is in Settings, not in the weigh-in sheet.
+18. **The consent text names "Supabase", "row-level security" and "purged".** Accurate, but not plain English. The
+    wording is locked, so it was left.
+19. **Community is step 4 of setup,** before the plan exists, with a long scroll to "Skip for now". Moving or
+    shortening it changes the first-run structure.
 
 ## 6. What needs a real phone or an emulator
 
