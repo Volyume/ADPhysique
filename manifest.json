@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 554,
+ "count": 566,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -3636,6 +3636,15 @@
    "seconds": 21.9,
    "review": null
   },
+  "paused-deadlift": {
+   "kind": "video",
+   "dark": "v2/paused-deadlift-dark.mp4",
+   "light": "v2/paused-deadlift-light.mp4",
+   "audio": "v2/paused-deadlift.m4a",
+   "cues": "v2/paused-deadlift.json",
+   "seconds": 22.37,
+   "review": null
+  },
   "pec-deck-machine-fly": {
    "kind": "video",
    "dark": "v2/pec-deck-machine-fly-dark.mp4",
@@ -3672,6 +3681,33 @@
    "seconds": 19.73,
    "review": null
   },
+  "pin-press-bench": {
+   "kind": "video",
+   "dark": "v2/pin-press-bench-dark.mp4",
+   "light": "v2/pin-press-bench-light.mp4",
+   "audio": "v2/pin-press-bench.m4a",
+   "cues": "v2/pin-press-bench.json",
+   "seconds": 21.53,
+   "review": null
+  },
+  "pin-press-overhead-press": {
+   "kind": "video",
+   "dark": "v2/pin-press-overhead-press-dark.mp4",
+   "light": "v2/pin-press-overhead-press-light.mp4",
+   "audio": "v2/pin-press-overhead-press.m4a",
+   "cues": "v2/pin-press-overhead-press.json",
+   "seconds": 21.8,
+   "review": null
+  },
+  "pinch-grip-carry": {
+   "kind": "video",
+   "dark": "v2/pinch-grip-carry-dark.mp4",
+   "light": "v2/pinch-grip-carry-light.mp4",
+   "audio": "v2/pinch-grip-carry.m4a",
+   "cues": "v2/pinch-grip-carry.json",
+   "seconds": 19.9,
+   "review": null
+  },
   "plank": {
    "kind": "video",
    "dark": "v2/plank-dark.mp4",
@@ -3679,6 +3715,24 @@
    "audio": "v2/plank.m4a",
    "cues": "v2/plank.json",
    "seconds": 21.37,
+   "review": null
+  },
+  "plank-shoulder-tap": {
+   "kind": "video",
+   "dark": "v2/plank-shoulder-tap-dark.mp4",
+   "light": "v2/plank-shoulder-tap-light.mp4",
+   "audio": "v2/plank-shoulder-tap.m4a",
+   "cues": "v2/plank-shoulder-tap.json",
+   "seconds": 20.0,
+   "review": null
+  },
+  "plank-to-push-up-walk-up": {
+   "kind": "video",
+   "dark": "v2/plank-to-push-up-walk-up-dark.mp4",
+   "light": "v2/plank-to-push-up-walk-up-light.mp4",
+   "audio": "v2/plank-to-push-up-walk-up.m4a",
+   "cues": "v2/plank-to-push-up-walk-up.json",
+   "seconds": 19.8,
    "review": null
   },
   "plate-lateral-raise": {
@@ -3697,6 +3751,15 @@
    "audio": "v2/plate-loaded-chest-press.m4a",
    "cues": "v2/plate-loaded-chest-press.json",
    "seconds": 21.2,
+   "review": null
+  },
+  "plate-loaded-decline-press": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-decline-press-dark.mp4",
+   "light": "v2/plate-loaded-decline-press-light.mp4",
+   "audio": "v2/plate-loaded-decline-press.m4a",
+   "cues": "v2/plate-loaded-decline-press.json",
+   "seconds": 22.0,
    "review": null
   },
   "plate-loaded-high-row": {
@@ -3816,6 +3879,33 @@
    "seconds": 20.73,
    "review": null
   },
+  "plate-neck-extension": {
+   "kind": "video",
+   "dark": "v2/plate-neck-extension-dark.mp4",
+   "light": "v2/plate-neck-extension-light.mp4",
+   "audio": "v2/plate-neck-extension.m4a",
+   "cues": "v2/plate-neck-extension.json",
+   "seconds": 22.27,
+   "review": null
+  },
+  "plate-neck-lateral-flexion": {
+   "kind": "video",
+   "dark": "v2/plate-neck-lateral-flexion-dark.mp4",
+   "light": "v2/plate-neck-lateral-flexion-light.mp4",
+   "audio": "v2/plate-neck-lateral-flexion.m4a",
+   "cues": "v2/plate-neck-lateral-flexion.json",
+   "seconds": 22.13,
+   "review": null
+  },
+  "plate-pinch": {
+   "kind": "video",
+   "dark": "v2/plate-pinch-dark.mp4",
+   "light": "v2/plate-pinch-light.mp4",
+   "audio": "v2/plate-pinch.m4a",
+   "cues": "v2/plate-pinch.json",
+   "seconds": 19.53,
+   "review": null
+  },
   "preacher-curl-barbell": {
    "kind": "video",
    "dark": "v2/preacher-curl-barbell-dark.mp4",
@@ -3886,6 +3976,24 @@
    "audio": "v2/push-up.m4a",
    "cues": "v2/push-up.json",
    "seconds": 18.4,
+   "review": null
+  },
+  "push-up-band-resisted": {
+   "kind": "video",
+   "dark": "v2/push-up-band-resisted-dark.mp4",
+   "light": "v2/push-up-band-resisted-light.mp4",
+   "audio": "v2/push-up-band-resisted.m4a",
+   "cues": "v2/push-up-band-resisted.json",
+   "seconds": 19.83,
+   "review": null
+  },
+  "rack-pull": {
+   "kind": "video",
+   "dark": "v2/rack-pull-dark.mp4",
+   "light": "v2/rack-pull-light.mp4",
+   "audio": "v2/rack-pull.m4a",
+   "cues": "v2/rack-pull.json",
+   "seconds": 19.37,
    "review": null
   },
   "reverse-cable-crossover": {
