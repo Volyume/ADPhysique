@@ -63,6 +63,11 @@ export async function searchLocalByName(userId, query, limit = 25) {
   const q = (query || '').trim().toLowerCase();
   if (q.length === 0) return [];
 
+  const rows = await _searchByName(d, userId, q, limit);
+  return _leadWithStaples(d, q, rows, limit);
+}
+
+async function _searchByName(d, userId, q, limit) {
   const match = toFtsMatch(q);
   if (match) {
     try {
@@ -73,6 +78,49 @@ export async function searchLocalByName(userId, query, limit = 25) {
     }
   }
   return _searchLike(d, userId, q, limit);
+}
+
+/**
+ * A one-word staple ("chicken", "egg") leads with the generic table rows (emulator pass, 2026-12-23).
+ *
+ * The name order below cannot do this alone: branded products are literally named "chicken", so they count as the
+ * plain food and, being the shortest names, come first; and among the generic rows the shortest are the odd ones
+ * ("Chicken, skin, raw", "Potatoes, duchesse"). So up to STAPLE_LEAD unbranded, non-OpenFoodFacts rows headed by
+ * the word are put first, everyday forms before the rest. The person's own foods stay above them, the other rows
+ * keep their order below, and a query of two or more words is untouched.
+ */
+const STAPLE_LEAD = 8;
+const STAPLE_LESS_USUAL = /meat and skin|with skin, meat|, skin,|skin only|weighed with|corn-fed|stir-fried|fried|roasted in|duchesse|wedges|mashed|homemade|retail|takeaway|\bbake$|, dried$|^(eggs|milk)\b.*\bdried\b|\byolk\b|fat, average|\bcooking\b|stewed|filled|stuffed|^eggs, (duck|quail|turkey)|^eggs, chicken, white/;
+const STAPLE_FIRST_CHOICE = /grilled without skin|whole, boiled|meat, average|eating, raw, flesh and skin$|standard, raw|cheddar, english|pasta, white, dried, boiled|beef, mince, raw$/;
+const STAPLE_EVERYDAY = /\baverage\b|flesh only|meat only|\bboiled\b/;
+function _stapleScore(name) {
+  const n = name.toLowerCase();
+  return (STAPLE_LESS_USUAL.test(n) ? 10 : 0) - (STAPLE_FIRST_CHOICE.test(n) ? 2 : 0) - (STAPLE_EVERYDAY.test(n) ? 1 : 0);
+}
+
+async function _leadWithStaples(d, q, rows, limit) {
+  if (/\s/.test(q)) return rows;
+  const found = await d.getAllAsync(
+    `SELECT
+       'global:' || id AS food_ref, source, name, brand,
+       ${FOOD_COLS},
+       source_id, barcode_ean, fetched_at,
+       CASE WHEN lower(name) LIKE ? THEN 0 ELSE 1 END AS rank
+     FROM foods
+     WHERE (brand IS NULL OR trim(brand) = '') AND COALESCE(source, '') <> 'off'
+       AND ${plainFoodFirst('name')} = 0`,
+    [`${q}%`, ...plainFoodParams(q)]
+  );
+  if (found.length === 0) return rows;
+  const lead = found
+    .map((r) => ({ r, score: _stapleScore(r.name) }))
+    .sort((a, b) => a.score - b.score || a.r.name.localeCompare(b.r.name))
+    .slice(0, STAPLE_LEAD)
+    .map((x) => x.r);
+  const leading = new Set(lead.map((r) => r.food_ref));
+  const own = rows.filter((r) => r.source === 'custom');
+  const rest = rows.filter((r) => r.source !== 'custom' && !leading.has(r.food_ref));
+  return [...own, ...lead, ...rest].slice(0, limit);
 }
 
 /**

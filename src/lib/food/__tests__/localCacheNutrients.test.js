@@ -27,7 +27,7 @@ function recordingDb() {
 test('searchLocalByName selects sodium_100g and sugar_100g from both tables', async () => {
   const d = recordingDb();
   await searchLocalByName('u1', 'chicken', 25);
-  expect(d.calls).toHaveLength(2);
+  expect(d.calls).toHaveLength(3); // custom, foods, and the one-word staple lead
   for (const { sql } of d.calls) {
     expect(sql).toMatch(/sodium_100g/);
     expect(sql).toMatch(/sugar_100g/);

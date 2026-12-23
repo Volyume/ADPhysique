@@ -332,3 +332,65 @@ describe('the plain food comes before the dishes made with it', () => {
     expect(await names('chicken')).toEqual(['Chicken, dark meat, raw', 'Chicken chasseur, homemade']);
   });
 });
+
+// Emulator pass, 2026-12-23, second run: on the device branded products named exactly "chicken" still led, then the
+// skin rows. The bundled rows are all verified = 0 (seed.js), CoFID rows have no brand, and the names are real.
+describe('a one-word staple leads with the generic table rows', () => {
+  async function library(extra = []) {
+    const raw = freshDb();
+    const add = (id, source, name, brand = null) => raw.prepare(
+      'INSERT INTO foods (id, source, name, brand, kcal_100g, verified) VALUES (?, ?, ?, ?, 100, 0)'
+    ).run(id, source, name, brand);
+    add('b1', 'off', 'chicken', 'Tewco');
+    add('b2', 'off', 'chicken', 'Aldi');
+    add('b3', 'off', 'Chicken', 'Iceland');
+    [
+      'Chicken, skin, casseroled', 'Chicken, skin, raw', 'Chicken, meat, average, raw',
+      'Chicken, breast, grilled without skin, meat only', 'Chicken, breast, grilled, meat and skin',
+      'Potatoes, duchesse', 'Potatoes, old, potato wedges, with skin, cooked in sunflower oil, homemade',
+      'Potatoes, old, boiled in unsalted water, flesh only',
+      'Eggs, chicken, white, boiled', 'Eggs, chicken, whole, boiled', 'Eggs, duck, boiled and salted',
+      'Bananas, raw, flesh only, weighed with skin', 'Bananas, flesh only',
+      'Bread, garlic and herb, retail', 'Bread, white, average',
+      ...extra,
+    ].forEach((name, i) => add(`g${i}`, 'cofid', name));
+    mockHandle = adapt(raw);
+    await ensureFoodSearchIndex(mockHandle);
+    return raw;
+  }
+  const names = async (q, limit) => (await searchLocalByName('u1', q, limit)).map((r) => r.name);
+
+  test('generic rows before branded products named just "chicken", everyday forms before skin', async () => {
+    await library();
+    const got = await searchLocalByName('u1', 'chicken');
+    expect(got.slice(0, 2).map((r) => r.name)).toEqual(['Chicken, breast, grilled without skin, meat only', 'Chicken, meat, average, raw']);
+    expect(got.slice(0, 5).every((r) => !r.brand)).toBe(true);
+    expect(got.filter((r) => r.brand)).toHaveLength(3);
+    expect(got).toHaveLength(10); // five chicken foods, three branded and two chicken eggs: nothing lost, nothing twice
+    expect(new Set(got.map((r) => r.food_ref)).size).toBe(got.length);
+    expect(got[0].rank).toBe(0);
+  });
+
+  test('potato, egg, banana and bread lead with the everyday form', async () => {
+    await library();
+    expect((await names('potato'))[0]).toBe('Potatoes, old, boiled in unsalted water, flesh only');
+    expect((await names('egg'))[0]).toBe('Eggs, chicken, whole, boiled');
+    expect((await names('banana'))[0]).toBe('Bananas, flesh only');
+    expect((await names('bread'))[0]).toBe('Bread, white, average');
+  });
+
+  test('the generic lead is capped, so branded rows still make the list', async () => {
+    await library(Array.from({ length: 30 }, (_, i) => `Chicken, leg quarter, roasted, meat only ${i}`));
+    const got = await searchLocalByName('u1', 'chicken', 25);
+    expect(got).toHaveLength(25);
+    expect(got.slice(0, 8).every((r) => !r.brand)).toBe(true);
+    expect(got.some((r) => r.brand === 'Tewco')).toBe(true);
+  });
+
+  test('the person\'s own food stays first, and two words are not re-ordered', async () => {
+    const raw = await library();
+    seedCustom(raw, 'c9', 'u1', 'Chicken thighs from the butcher');
+    expect((await names('chicken'))[0]).toBe('Chicken thighs from the butcher');
+    expect((await names('chicken skin')).sort()).toEqual(['Chicken, breast, grilled without skin, meat only', 'Chicken, breast, grilled, meat and skin', 'Chicken, skin, casseroled', 'Chicken, skin, raw']);
+  });
+});
