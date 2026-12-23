@@ -315,9 +315,10 @@ export function buildVisualPillarCopy({ hasScan, hasNote, packet, capturedAt: _c
     return { state: 'Latest set of photos could not be compared', evidence: 'Kept as a record. A matching set will compare next time.', row: 'Latest set could not be compared' };
   }
   if (packet?.eligibleForAssessment) {
-    const dirWord = trendWindow.direction === 'down' ? 'leaner'
-      : trendWindow.direction === 'up' ? 'fuller'
-        : 'steady';
+    // F-398 item 6 (F-107): no direction word. "Leaner" reads as progress and "fuller" as a warning
+    // whatever the person's goal, so a change is named as a change for everyone, the same rule as
+    // SCAN_CHANGE_WORD in progressScanResultsContract.js (s4, owner answer 11 Dec 2026).
+    const changed = trendWindow.direction === 'down' || trendWindow.direction === 'up';
     const confWord = packet.confidenceTier === 'high' ? 'high confidence' : 'moderate confidence';
     // Lead amendment (Stage 2 review): the earlier draft said "Visible
     // change since <month of the LATEST scan>" — but the change is since
@@ -325,14 +326,14 @@ export function buildVisualPillarCopy({ hasScan, hasNote, packet, capturedAt: _c
     // carry (evidence.baselineScanId/spanDays are null by design). Naming
     // the wrong endpoint is false precision (§25 copy law), so the claim
     // anchors to what IS known: the count of comparable sets of photos.
-    // Addendum 9 (0.11): "Looks leaner across your last 3 sets of photos (high
+    // Addendum 9 (0.11): "... across your last 3 sets of photos (high
     // confidence).", the common words for the same facts.
     const count = Number(trendWindow.count) || 0;
     return {
       state: 'Visible change',
       // The Progress row's one line: a read of change from photos is an estimate, and says so.
       row: 'Estimated visible change',
-      evidence: `Looks ${dirWord} across your last ${count} set${count === 1 ? '' : 's'} of photos (${confWord}).`,
+      evidence: `${changed ? 'A change' : 'Looks steady'} across your last ${count} set${count === 1 ? '' : 's'} of photos (${confWord}).`,
     };
   }
   const remaining = Math.max(0, 3 - (trendWindow.count ?? 0));

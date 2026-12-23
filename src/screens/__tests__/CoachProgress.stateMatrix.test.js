@@ -104,7 +104,7 @@
  *    understandable and makes sense to humans"): every Training and Progress
  *    photos label below moved to the common words ("Starting point", "a new
  *    personal best", "exercises done more than once", "No weighted exercises",
- *    "Looks leaner across your last 4 sets of photos (moderate confidence)."),
+ *    "A change across your last 4 sets of photos (moderate confidence)."),
  *    the strip's middle tone to "Inside the range", and the no-plan count to
  *    "so far this week". Counts, thresholds and withholds are unchanged.
  *  - L (new user): shares F's exact render path (the zero-data EmptyState +
@@ -649,7 +649,7 @@ describe('State matrix — A: established Pro, all progressing, photos current',
     // Visual pillar: eligible, real buildVisualPillarCopy string.
     const visual = pillarRow(tree, 'Progress photos');
     expect(visual.length).toBe(1);
-    expect(visual[0].props.accessibilityLabel).toBe('Progress photos. Visible change. Looks leaner across your last 4 sets of photos (moderate confidence).');
+    expect(visual[0].props.accessibilityLabel).toBe('Progress photos. Visible change. A change across your last 4 sets of photos (moderate confidence).');
 
     // D231 (batch 2): Recent sessions, the plan-week card, the volume strip and
     // the Full history door are on Train now; this screen draws none of them.
@@ -894,7 +894,7 @@ describe('State matrix — H: Visual pillar leads with a new comparison status',
     const { tree, errors } = await mountAnalytics({});
     expect(errors).toEqual([]);
     const visual = pillarRow(tree, 'Progress photos');
-    expect(visual[0].props.accessibilityLabel).toBe('Progress photos. Visible change. Looks fuller across your last 5 sets of photos (high confidence).');
+    expect(visual[0].props.accessibilityLabel).toBe('Progress photos. Visible change. A change across your last 5 sets of photos (high confidence).');
   });
 });
 
@@ -1634,7 +1634,7 @@ describe('D231: Your progress keeps its safety rules on the Coach tab', () => {
     expect(pillarRow(tree, 'Progress photos')).toHaveLength(0);
     expect(findByLabel(tree, /Progress photos/)).toHaveLength(0);
     expect(flattenText(tree)).not.toContain('Progress photos');
-    expect(flattenText(tree)).not.toContain('Looks leaner');
+    expect(flattenText(tree)).not.toContain('A change across');
     // Withheld: the row and its door stay, the figures go.
     const body = pillarRow(tree, 'Body');
     expect(body).toHaveLength(1);

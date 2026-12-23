@@ -28,7 +28,7 @@
  *    "done more than once" (the denominator is the compared exercises); its
  *    day-zero line describes instead of telling. Progress photos says "photos",
  *    "set of photos", "comparison" (never "scan", "comparable" or
- *    "assessment") and "Looks leaner across your last 3 sets of photos (high
+ *    "assessment") and "A change across your last 3 sets of photos (high
  *    confidence)." Every threshold, count and withhold is unchanged.
  */
 import { computeTrainingPillarSummary, buildVisualPillarCopy, trainingPillarCopy } from '../pillars';
@@ -450,7 +450,7 @@ describe('buildVisualPillarCopy', () => {
     });
     expect(copy.state).toBe('Visible change');
     // RE-ANCHORED addendum 9 (0.11): "sets of photos", the confidence in brackets.
-    expect(copy.evidence).toBe('Looks leaner across your last 4 sets of photos (moderate confidence).');
+    expect(copy.evidence).toBe('A change across your last 4 sets of photos (moderate confidence).');
     expect(copy.state).not.toMatch(/since/i);
     // LOC-867: a read of change from photos is an estimate, and the Progress row says so.
     expect(copy.row).toBe('Estimated visible change');
@@ -480,7 +480,20 @@ describe('buildVisualPillarCopy', () => {
         trendWindow: { count: 5, direction: 'up', comparableOnly: true },
       },
     });
-    expect(copy.evidence).toBe('Looks fuller across your last 5 sets of photos (high confidence).');
+    expect(copy.evidence).toBe('A change across your last 5 sets of photos (high confidence).');
+  });
+
+  // F-398 item 6 (F-107): a direction word on a photo line is progress to a cutter and a warning to a
+  // builder, and the line has no goal. Every direction names a change as a change, never better or worse.
+  test.each([['down'], ['up']])('direction %s never carries a leaner, fuller, softer or drift word', (direction) => {
+    for (const confidenceTier of ['moderate', 'high']) {
+      const copy = buildVisualPillarCopy({
+        hasScan: true, hasNote: true, capturedAt: NOW,
+        packet: { status: 'valid', eligibleForAssessment: true, confidenceTier, trendWindow: { count: 4, direction, comparableOnly: true } },
+      });
+      expect(copy.evidence).toBe(`A change across your last 4 sets of photos (${confidenceTier} confidence).`);
+      expect(`${copy.state} ${copy.row} ${copy.evidence}`).not.toMatch(/leaner|fuller|softer|drift|better|worse|progress(?!\s+photos)|points|\d+\s*\/\s*100/i);
+    }
   });
 
   test('any other direction reads "steady", and no wording carries "scan", "comparable" or "assessment" (0.11)', () => {
@@ -520,7 +533,7 @@ describe('buildVisualPillarCopy', () => {
       },
     });
     expect(copy.state).toBe('Visible change');
-    expect(copy.evidence).toBe('Looks leaner across your last 3 sets of photos (moderate confidence).');
+    expect(copy.evidence).toBe('A change across your last 3 sets of photos (moderate confidence).');
   });
 
   test('not yet eligible (baseline / thin window): honest immature state with a remaining-scan count', () => {
