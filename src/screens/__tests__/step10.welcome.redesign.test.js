@@ -13,6 +13,8 @@ import { create, act } from 'react-test-renderer';
 import { Text as RNText } from 'react-native';
 
 let mockRedesign = true;
+let mockReduceMotion = true;
+const mockStage = jest.fn(() => null);
 jest.mock('../../hooks/useTheme', () => ({
   __esModule: true,
   default: () => require('../../styles/theme').resolveTheme({ redesign: mockRedesign, theme: 'dark' }),
@@ -27,9 +29,10 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
+jest.mock('../../components/welcome/TurningMark', () => (props) => mockStage(props));
 jest.mock('../../components/auth/AuthSheet', () => () => null);
 jest.mock('../../store/useAppStore', () => {
-  const state = { accessibility: { reduceMotion: true } };
+  const state = { accessibility: { get reduceMotion() { return mockReduceMotion; } } };
   const useAppStore = (sel) => (sel ? sel(state) : state);
   useAppStore.getState = () => state;
   return { __esModule: true, default: useAppStore };
@@ -46,13 +49,15 @@ const texts = (r) => r.root.findAllByType(RNText).map((n) => [].concat(n.props.c
 const hero = (r) => r.root.findAll((n) => n.props?.accessibilityLabel && /Three screens from the app/.test(n.props.accessibilityLabel));
 
 describe('Welcome', () => {
-  test('the wordmark once, headline, support, the free line, Get started and Sign in', () => {
+  test('the V once, headline, the four squares, the free line, Get started and Sign in', () => {
     mockRedesign = true;
     const r = mount();
     expect(r.root.findAllByProps({ accessibilityLabel: 'Volyume' }).filter((n) => typeof n.type !== 'string')).toHaveLength(1);
     const all = texts(r).join(' | ');
-    expect(all).toContain('Everything you need to build your physique.');
-    expect(all).toContain('Training, nutrition, progress and coaching, connected in one app.');
+    expect(all).toContain('Build your physique.');
+    // Owner order, 23 Dec 2026: the support line became the four squares, and is what they say to a screen reader.
+    expect(all).toMatch(/Training \| Nutrition \| Progress \| Coaching/);
+    expect(r.root.findAllByProps({ accessibilityLabel: 'Training, nutrition, progress and coaching, connected in one app.' }).length).toBeGreaterThan(0);
     expect(all).toContain('Completely free · No ads');
     expect(r.root.findAllByProps({ accessibilityLabel: 'Get started' }).length).toBeGreaterThan(0);
     expect(r.root.findAllByProps({ accessibilityLabel: 'Already have an account? Sign in' }).length).toBeGreaterThan(0);
@@ -88,7 +93,7 @@ describe('Welcome copy is written once (round 2)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'WelcomeScreen.js'), 'utf8');
   const count = (needle) => src.split(needle).length - 1;
   test.each([
-    'Everything you need to build your physique.',
+    'Build your physique.',
     'Training, nutrition, progress and coaching, connected in one app.',
     'Completely free · No ads',
   ])('"%s" appears once in the source', (sentence) => {
@@ -102,4 +107,45 @@ test('F-023: Welcome never says "photos stay on this phone"; the consent screen 
   const consent = fs.readFileSync(path.join(__dirname, '..', 'Article9ConsentScreen.js'), 'utf8');
   expect(welcome).not.toMatch(/stay on this phone/);
   expect(consent).toMatch(/Progress photo image files stay on this device unless you choose to share or export them/);
+});
+
+// Owner order, 23 Dec 2026: one moving piece, the V turning above the words, with no wordmark over it
+// (components/welcome). The clock is pinned in lib/__tests__/welcomeOpening.test.js.
+describe('the opening', () => {
+  const WelcomeOpening = require('../../components/welcome/WelcomeOpening').default;
+  const mountAt = (height, props) => {
+    let r;
+    act(() => { r = create(<WelcomeOpening {...props} />); });
+    const stage = r.root.find((n) => typeof n.type === 'string' && n.props.onLayout);
+    act(() => { stage.props.onLayout({ nativeEvent: { layout: { width: 363, height } } }); });
+    return { r, stage };
+  };
+  const drawn = () => mockStage.mock.calls.at(-1)?.[0];
+  beforeEach(() => { mockReduceMotion = false; mockStage.mockClear(); });
+  afterAll(() => { mockReduceMotion = true; });
+
+  test('the V fits the space it is given, and is told when the account sheet is open', () => {
+    mountAt(200);
+    expect(drawn()).toMatchObject({ size: 184, still: false, paused: false });
+    mountAt(900, { paused: true });
+    expect(drawn()).toMatchObject({ size: 312, paused: true });
+  });
+
+  test('under Reduce Motion everything is in place at once, and still', () => {
+    mockReduceMotion = true;
+    mountAt(380);
+    expect(drawn().still).toBe(true);
+    expect(drawn().clock.value).toBe(require('../../lib/welcomeOpening').CLOCK.done);
+  });
+
+  test('the V steps aside when there is no room, leaving the words', () => {
+    mountAt(90);
+    expect(mockStage).not.toHaveBeenCalled();
+  });
+
+  test('a screen reader hears it as Volyume, and it takes no touches', () => {
+    expect(mountAt(380).stage.props).toMatchObject({
+      pointerEvents: 'none', accessible: true, accessibilityRole: 'image', accessibilityLabel: 'Volyume',
+    });
+  });
 });

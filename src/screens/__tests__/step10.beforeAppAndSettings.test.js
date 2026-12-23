@@ -251,10 +251,11 @@ describe('Sign-out button (item 40)', () => {
 });
 
 describe('Before the app: layout only (items 37, 38, 39)', () => {
-  test('Welcome offers no guest mode and keeps one wordmark', () => {
+  test('Welcome offers no guest mode and shows one mark, the turning V', () => {
     const src = read('screens/WelcomeScreen.js');
-    // F-024: the legacy layout (and its second wordmark) is deleted, so one in the file
-    expect((src.match(/<VolyumeMark /g) || []).length).toBe(1);
+    // Owner order, 23 Dec 2026: no wordmark over the turning V, so the V is the one mark on the screen.
+    expect(src).not.toMatch(/<VolyumeMark /);
+    expect((src.match(/<WelcomeOpening /g) || []).length).toBe(1);
     expect(src).not.toMatch(/>\s*Volyume\s*</);
     expect(src).not.toMatch(/continue as guest|guest mode|skip for now|continue without an account/i);
   });

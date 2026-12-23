@@ -2,26 +2,27 @@ import { useMemo, useState } from 'react';
 import { View, StyleSheet, ScrollView } from 'react-native';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from '../styles/theme';
+import { colors, redesignTokens, spacing } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
-import { VolyumeMark } from '../components/BrandMark';
+import WelcomeOpening, { FromLine, Rise } from '../components/welcome/WelcomeOpening';
+import PillarSquares from '../components/welcome/PillarSquares';
+import { CLOCK } from '../lib/welcomeOpening';
 import Button from '../components/Button';
 import { designRole } from '../styles/designRole';
 import AuthSheet from '../components/auth/AuthSheet';
 
 // The first screen's words, written once.
 const FIRST_SCREEN = {
-  headline: 'Everything you need to build your physique.',
+  headline: 'Build your physique.',
   support: 'Training, nutrition, progress and coaching, connected in one app.',
   free: 'Completely free · No ads',
 };
 
-// First launch (owner order, 18 Dec 2026): the wordmark, the headline and the
-// support line as one centred group, then the free line, "Get started" and
-// the sign-in at the foot. No captures of the app and no list of facts: the
-// owner ruled both out as filler. The group sits in the middle of whatever
-// height the phone has, so nothing is spaced out to fill the page, and the
-// page scrolls at large text.
+// First launch (owner order, 23 Dec 2026), one moving piece from top to bottom: the V turning, the headline,
+// the four things the app does as squares, then the free line, "Get started" and the sign-in.
+// WelcomeOpening runs it and says how. Still no captures of the app, no invented numbers and no list of facts
+// (18 Dec). `support` is what the squares say to a screen reader. The V takes the height the rest leaves, stops
+// while the account sheet is open and is still under Reduce Motion. The page scrolls at large text.
 // The sign-in is a quiet text action: it is how someone with an account gets
 // in, and it must not compete with the one main action (F-024).
 //
@@ -51,37 +52,42 @@ export default function WelcomeScreen({ navigation, route }) {
     if (route?.params?.sheet && navigation?.canGoBack?.()) navigation.goBack();
   }
 
-  const headline_ = designRole('subject', t.colors.textPrimary);
-  const muted = t.colors.textMuted;
-  const body_ = designRole('body', muted);
-  const free_ = designRole('detail', muted);
+  const headline_ = designRole('big', t.colors.textPrimary);
+  const free_ = designRole('detail', t.colors.textMuted);
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={[styles.designPage, { paddingHorizontal: t.screenPadding }]} showsVerticalScrollIndicator={false}>
-        <View style={styles.designWords}>
-          <VolyumeMark size={40} />
-          <Text accessibilityRole="header" maxFontSizeMultiplier={headline_.maxFontSizeMultiplier} style={[headline_.style, styles.designHeadline]}>
-            {FIRST_SCREEN.headline}
-          </Text>
-          <Text maxFontSizeMultiplier={body_.maxFontSizeMultiplier} style={[body_.style, styles.designCentred]}>
-            {FIRST_SCREEN.support}
-          </Text>
-        </View>
-        <View style={styles.designActions}>
-          <Text maxFontSizeMultiplier={free_.maxFontSizeMultiplier} style={[free_.style, styles.designCentred]}>
-            {FIRST_SCREEN.free}
-          </Text>
-          <Button variant="emphatic" size="lg" title="Get started" onPress={getStarted} accessibilityLabel="Get started" />
-          {/* Design audit r8 V-160: one Sign in on screen; the sheet carries its own while it is open. */}
-          {sheet == null ? (
-            <Button
-              variant="tertiary"
-              title="Already have an account? Sign in"
-              accessibilityLabel="Already have an account? Sign in"
-              onPress={() => setSheet('signin')}
-            />
-          ) : null}
-        </View>
+        <WelcomeOpening paused={sheet != null}>
+          <View style={styles.designWords}>
+            <Rise at={CLOCK.headline}>
+              <Text accessibilityRole="header" maxFontSizeMultiplier={headline_.maxFontSizeMultiplier} style={[headline_.style, styles.designCentred]}>
+                {FIRST_SCREEN.headline}
+              </Text>
+            </Rise>
+            <PillarSquares label={FIRST_SCREEN.support} />
+          </View>
+          <View style={styles.designActions}>
+            <Rise at={CLOCK.notes}>
+              <Text maxFontSizeMultiplier={free_.maxFontSizeMultiplier} style={[free_.style, styles.designCentred]}>
+                {FIRST_SCREEN.free}
+              </Text>
+            </Rise>
+            <FromLine at={CLOCK.action} fill={t.colors.primaryFill} line={t.colors.primaryFill} radius={redesignTokens.round.button}>
+              <Button variant="emphatic" size="lg" title="Get started" onPress={getStarted} accessibilityLabel="Get started" />
+            </FromLine>
+            {/* Design audit r8 V-160: one Sign in on screen; the sheet carries its own while it is open. */}
+            {sheet == null ? (
+              <Rise at={CLOCK.notes}>
+                <Button
+                  variant="tertiary"
+                  title="Already have an account? Sign in"
+                  accessibilityLabel="Already have an account? Sign in"
+                  onPress={() => setSheet('signin')}
+                />
+              </Rise>
+            ) : null}
+          </View>
+        </WelcomeOpening>
       </ScrollView>
       <AuthSheet
         visible={sheet != null}
@@ -94,9 +100,8 @@ export default function WelcomeScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  designPage: { flexGrow: 1, paddingTop: spacing.lg, paddingBottom: spacing.md },
-  designWords: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: spacing.xl },
-  designHeadline: { textAlign: 'center', marginTop: spacing.md },
+  designPage: { flexGrow: 1, paddingTop: spacing.md, paddingBottom: spacing.md },
+  designWords: { gap: spacing.lg, paddingBottom: spacing.lg },
   designCentred: { textAlign: 'center' },
   designActions: { gap: spacing.sm },
 });
