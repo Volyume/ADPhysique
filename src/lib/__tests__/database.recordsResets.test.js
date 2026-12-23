@@ -90,8 +90,14 @@ function preMigrationDb() {
   const raw = new DatabaseSync(':memory:');
   raw.exec('CREATE TABLE user_body_profile (id TEXT PRIMARY KEY, user_id TEXT NOT NULL UNIQUE, sex TEXT, updated_at INTEGER)');
   raw.prepare('INSERT INTO user_body_profile (id, user_id, sex, updated_at) VALUES (?, ?, ?, ?)').run('bp-old', 'u-old', 'male', 111);
+  // The lift targets step, two after this one, ALTERs and stamps this table.
+  raw.exec('CREATE TABLE exercise_goals (id TEXT PRIMARY KEY, created_at INTEGER, achieved_at INTEGER)');
   return raw;
 }
+
+// The records-resets step is followed by two later steps (the tracker sync
+// tables, then lift targets), so a database one step before it is three back.
+const BEFORE_RECORDS_RESETS = CURRENT_SCHEMA_VERSION - 3;
 
 describe('the local migration', () => {
   test('a fresh install has user_body_profile.records_resets as a nullable TEXT column', async () => {
@@ -107,7 +113,7 @@ describe('the local migration', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'database.js'), 'utf8');
     const op = "'ALTER TABLE user_body_profile ADD COLUMN records_resets TEXT'";
     expect(src.split(op).length - 1).toBe(1);
-    // One entry, one additive ALTER. The only entry after it is the tracker sync tables.
+    // One entry, one additive ALTER. The entry straight after it is the tracker sync tables.
     expect(src).toMatch(/\[\s*'ALTER TABLE user_body_profile ADD COLUMN records_resets TEXT',\s*\],\s*(?:\/\/[^\n]*\n\s*)*\[\s*`CREATE TABLE IF NOT EXISTS tracker_samples \(/);
     const header = src.slice(src.indexOf(op) - 2400, src.indexOf(op));
     for (const word of ['Purpose', 'Applied locally', 'Applied remotely', 'Safe to re-run', 'Rollback', 'migrate_205']) {
@@ -117,7 +123,7 @@ describe('the local migration', () => {
 
   test('a pre-migration database upgrades: the existing row reads NULL and nothing else moves', async () => {
     const raw = preMigrationDb();
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 2}`);
+    raw.exec(`PRAGMA user_version = ${BEFORE_RECORDS_RESETS}`);
     await runMigrations(adaptRaw(raw));
 
     expect(raw.prepare('SELECT * FROM user_body_profile WHERE id = ?').get('bp-old'))
@@ -127,12 +133,12 @@ describe('the local migration', () => {
 
   test('is idempotent: a second run changes nothing and throws on neither run', async () => {
     const raw = preMigrationDb();
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 2}`);
+    raw.exec(`PRAGMA user_version = ${BEFORE_RECORDS_RESETS}`);
     await runMigrations(adaptRaw(raw));
     raw.prepare('UPDATE user_body_profile SET records_resets = ? WHERE id = ?').run('{"all":5,"byExercise":{}}', 'bp-old');
     const before = raw.prepare('SELECT * FROM user_body_profile WHERE id = ?').get('bp-old');
 
-    raw.exec(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION - 2}`);
+    raw.exec(`PRAGMA user_version = ${BEFORE_RECORDS_RESETS}`);
     await expect(runMigrations(adaptRaw(raw))).resolves.not.toThrow();
 
     expect(raw.prepare('SELECT * FROM user_body_profile WHERE id = ?').get('bp-old')).toEqual(before);

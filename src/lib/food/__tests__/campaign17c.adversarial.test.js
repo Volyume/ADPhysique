@@ -444,7 +444,10 @@ describe('WORK 5: calorie-bank arithmetic over the real display target', () => {
     const clearStart = diary.indexOf('const clearBank', applyStart);
     const apply = diary.slice(applyStart, clearStart);
     const clear = diary.slice(clearStart, diary.indexOf('// BUG-1', clearStart));
-    expect(apply.indexOf('resyncBankedPlannedFood')).toBeLessThan(apply.indexOf('setCalorieBank(bank)'));
+    // D252: what is stored is the new plan with the days already gone kept, so the call carries that wrapper.
+    const store = apply.indexOf('setCalorieBank(withEarlierDaysKept(bank, calorieBank, todayKey))');
+    expect(store).toBeGreaterThan(-1);
+    expect(apply.indexOf('resyncBankedPlannedFood')).toBeLessThan(store);
     expect(apply).toMatch(/catch[\s\S]*Your higher-calorie day was not planned\. Nothing has changed\. Try again in a moment\.[\s\S]*return/);
     expect(clear.indexOf('restoreUnbankedPlannedFood')).toBeLessThan(clear.indexOf('setCalorieBank(null)'));
     expect(clear).toMatch(/catch[\s\S]*Your higher-calorie day was not undone\. It is still planned\. Try again in a moment\.[\s\S]*return/);

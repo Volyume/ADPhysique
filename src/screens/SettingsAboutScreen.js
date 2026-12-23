@@ -5,7 +5,6 @@ import { spacing } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import Press from '../components/Press';
 import useTheme from '../hooks/useTheme';
-import useOnUnmount from '../hooks/useOnUnmount';
 import { useFeedback } from '../components/FeedbackSheet';
 import { SettingsPage, SettingRow, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
 import { TAGLINE } from '../lib/brand';
@@ -41,12 +40,6 @@ export default function SettingsAboutScreen({ navigation }) {
   // footer text/version and the shared section card follow a theme change.
   const t = useTheme();
   const live = useSettingsStyles();
-  // The version tap shares a beat later (see the handler). Leaving the screen
-  // inside that beat used to open the share sheet over whichever screen came
-  // next, so the pending share is dropped when this screen goes.
-  useOnUnmount(() => {
-    if (debugShareTimer) { clearTimeout(debugShareTimer); debugShareTimer = null; }
-  });
   // Design-system check (LOC-870): the app name, version and tagline read the
   // approved type roles, not literal sizes and weights.
   const nameRole = designRole('pageTitle', t.colors.textPrimary);
@@ -131,23 +124,30 @@ export default function SettingsAboutScreen({ navigation }) {
             // any normal tapping speed. Debouncing means a rapid 7-tap run
             // keeps cancelling the pending share and only ever navigates,
             // while a lone tap still shares (just a beat later).
+            // The identifier is built now, at the tap, so the timer below
+            // does nothing but share it.
+            const v = Constants.expoConfig?.version ?? '1.2.0';
+            // C7 release audit F-6: the config buildNumber is INERT on
+            // iOS (EAS appVersionSource=remote governs real builds) and
+            // was ~4 versions stale here. nativeBuildVersion is the
+            // build the user is actually running, on both platforms.
+            let Application = null;
+            // eslint-disable-next-line global-require
+            try { Application = require('expo-application'); } catch (_) { /* fall back to config */ }
+            const code = Application?.nativeBuildVersion
+              ?? (Platform.OS === 'ios'
+                ? Constants.expoConfig?.ios?.buildNumber
+                : Constants.expoConfig?.android?.versionCode);
+            const env = __DEV__ ? 'dev' : 'release';
+            const id = `Volyume v${v} (${Platform.OS} ${code ?? '?'}, ${env})`;
             if (debugShareTimer) clearTimeout(debugShareTimer);
             debugShareTimer = setTimeout(() => {
               debugShareTimer = null;
-              const v = Constants.expoConfig?.version ?? '1.2.0';
-              // C7 release audit F-6: the config buildNumber is INERT on
-              // iOS (EAS appVersionSource=remote governs real builds) and
-              // was ~4 versions stale here. nativeBuildVersion is the
-              // build the user is actually running, on both platforms.
-              let Application = null;
-              // eslint-disable-next-line global-require
-              try { Application = require('expo-application'); } catch (_) { /* fall back to config */ }
-              const code = Application?.nativeBuildVersion
-                ?? (Platform.OS === 'ios'
-                  ? Constants.expoConfig?.ios?.buildNumber
-                  : Constants.expoConfig?.android?.versionCode);
-              const env = __DEV__ ? 'dev' : 'release';
-              const id = `Volyume v${v} (${Platform.OS} ${code ?? '?'}, ${env})`;
+              // Gone from this screen inside the beat (back, or on to another
+              // page): no share sheet over wherever the person is now. Asked
+              // of the navigator rather than held in a hook, for the reason
+              // given above debugTapTimestamps.
+              if (typeof navigation?.isFocused === 'function' && !navigation.isFocused()) return;
               Share.share({ message: id }).catch(() => {});
             }, 400);
           }}

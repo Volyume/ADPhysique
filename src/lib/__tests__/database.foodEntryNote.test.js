@@ -62,6 +62,8 @@ function adaptRaw(raw) {
 function preMigrationDb() {
   const raw = new DatabaseSync(':memory:');
   raw.exec('CREATE TABLE food_entries (id TEXT PRIMARY KEY, user_id TEXT, entry_date TEXT, kcal REAL)');
+  // The lift targets step (updated_at, deleted_at) ALTERs and stamps this table.
+  raw.exec('CREATE TABLE exercise_goals (id TEXT PRIMARY KEY, created_at INTEGER, achieved_at INTEGER)');
   raw.exec('CREATE TABLE custom_foods (id TEXT PRIMARY KEY)');
   raw.exec('CREATE TABLE recipes (id TEXT PRIMARY KEY)'); // the cooked-weight step ALTERs this table
   raw.exec('CREATE TABLE user_body_profile (id TEXT PRIMARY KEY)'); // the records-resets step ALTERs this table
