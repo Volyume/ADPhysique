@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 320,
+ "count": 347,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -351,6 +351,15 @@
    "seconds": 20.63,
    "review": null
   },
+  "band-woodchop-low-to-high": {
+   "kind": "video",
+   "dark": "v2/band-woodchop-low-to-high-dark.mp4",
+   "light": "v2/band-woodchop-low-to-high-light.mp4",
+   "audio": "v2/band-woodchop-low-to-high.m4a",
+   "cues": "v2/band-woodchop-low-to-high.json",
+   "seconds": 20.57,
+   "review": null
+  },
   "band-wrist-curl": {
    "kind": "video",
    "dark": "v2/band-wrist-curl-dark.mp4",
@@ -639,6 +648,24 @@
    "seconds": 22.27,
    "review": null
   },
+  "cable-chest-press-standing": {
+   "kind": "video",
+   "dark": "v2/cable-chest-press-standing-dark.mp4",
+   "light": "v2/cable-chest-press-standing-light.mp4",
+   "audio": "v2/cable-chest-press-standing.m4a",
+   "cues": "v2/cable-chest-press-standing.json",
+   "seconds": 22.0,
+   "review": null
+  },
+  "cable-concentration-curl": {
+   "kind": "video",
+   "dark": "v2/cable-concentration-curl-dark.mp4",
+   "light": "v2/cable-concentration-curl-light.mp4",
+   "audio": "v2/cable-concentration-curl.m4a",
+   "cues": "v2/cable-concentration-curl.json",
+   "seconds": 19.73,
+   "review": null
+  },
   "cable-crossover-high-to-low": {
    "kind": "video",
    "dark": "v2/cable-crossover-high-to-low-dark.mp4",
@@ -666,6 +693,60 @@
    "seconds": 21.37,
    "review": null
   },
+  "cable-donkey-kickback": {
+   "kind": "video",
+   "dark": "v2/cable-donkey-kickback-dark.mp4",
+   "light": "v2/cable-donkey-kickback-light.mp4",
+   "audio": "v2/cable-donkey-kickback.m4a",
+   "cues": "v2/cable-donkey-kickback.json",
+   "seconds": 19.57,
+   "review": null
+  },
+  "cable-face-pull": {
+   "kind": "video",
+   "dark": "v2/cable-face-pull-dark.mp4",
+   "light": "v2/cable-face-pull-light.mp4",
+   "audio": "v2/cable-face-pull.m4a",
+   "cues": "v2/cable-face-pull.json",
+   "seconds": 20.23,
+   "review": null
+  },
+  "cable-face-pull-rope": {
+   "kind": "video",
+   "dark": "v2/cable-face-pull-rope-dark.mp4",
+   "light": "v2/cable-face-pull-rope-light.mp4",
+   "audio": "v2/cable-face-pull-rope.m4a",
+   "cues": "v2/cable-face-pull-rope.json",
+   "seconds": 20.93,
+   "review": null
+  },
+  "cable-face-pull-upper-back": {
+   "kind": "video",
+   "dark": "v2/cable-face-pull-upper-back-dark.mp4",
+   "light": "v2/cable-face-pull-upper-back-light.mp4",
+   "audio": "v2/cable-face-pull-upper-back.m4a",
+   "cues": "v2/cable-face-pull-upper-back.json",
+   "seconds": 20.13,
+   "review": null
+  },
+  "cable-fly-chest-height": {
+   "kind": "video",
+   "dark": "v2/cable-fly-chest-height-dark.mp4",
+   "light": "v2/cable-fly-chest-height-light.mp4",
+   "audio": "v2/cable-fly-chest-height.m4a",
+   "cues": "v2/cable-fly-chest-height.json",
+   "seconds": 20.67,
+   "review": null
+  },
+  "cable-fly-high-to-low": {
+   "kind": "video",
+   "dark": "v2/cable-fly-high-to-low-dark.mp4",
+   "light": "v2/cable-fly-high-to-low-light.mp4",
+   "audio": "v2/cable-fly-high-to-low.m4a",
+   "cues": "v2/cable-fly-high-to-low.json",
+   "seconds": 19.77,
+   "review": null
+  },
   "cable-fly-low-to-high": {
    "kind": "video",
    "dark": "v2/cable-fly-low-to-high-dark.mp4",
@@ -691,6 +772,24 @@
    "audio": "v2/cable-fly-mid-height-cuff.m4a",
    "cues": "v2/cable-fly-mid-height-cuff.json",
    "seconds": 20.07,
+   "review": null
+  },
+  "cable-fly-neutral": {
+   "kind": "video",
+   "dark": "v2/cable-fly-neutral-dark.mp4",
+   "light": "v2/cable-fly-neutral-light.mp4",
+   "audio": "v2/cable-fly-neutral.m4a",
+   "cues": "v2/cable-fly-neutral.json",
+   "seconds": 20.77,
+   "review": null
+  },
+  "cable-front-raise": {
+   "kind": "video",
+   "dark": "v2/cable-front-raise-dark.mp4",
+   "light": "v2/cable-front-raise-light.mp4",
+   "audio": "v2/cable-front-raise.m4a",
+   "cues": "v2/cable-front-raise.json",
+   "seconds": 20.5,
    "review": null
   },
   "cable-high-row": {
@@ -774,6 +873,15 @@
    "seconds": 21.23,
    "review": null
   },
+  "cable-pushdown-v-bar": {
+   "kind": "video",
+   "dark": "v2/cable-pushdown-v-bar-dark.mp4",
+   "light": "v2/cable-pushdown-v-bar-light.mp4",
+   "audio": "v2/cable-pushdown-v-bar.m4a",
+   "cues": "v2/cable-pushdown-v-bar.json",
+   "seconds": 22.03,
+   "review": null
+  },
   "cable-rear-delt-fly": {
    "kind": "video",
    "dark": "v2/cable-rear-delt-fly-dark.mp4",
@@ -819,6 +927,24 @@
    "seconds": 21.57,
    "review": null
   },
+  "cable-woodchop-high-to-low": {
+   "kind": "video",
+   "dark": "v2/cable-woodchop-high-to-low-dark.mp4",
+   "light": "v2/cable-woodchop-high-to-low-light.mp4",
+   "audio": "v2/cable-woodchop-high-to-low.m4a",
+   "cues": "v2/cable-woodchop-high-to-low.json",
+   "seconds": 20.8,
+   "review": null
+  },
+  "cable-woodchop-low-to-high": {
+   "kind": "video",
+   "dark": "v2/cable-woodchop-low-to-high-dark.mp4",
+   "light": "v2/cable-woodchop-low-to-high-light.mp4",
+   "audio": "v2/cable-woodchop-low-to-high.m4a",
+   "cues": "v2/cable-woodchop-low-to-high.json",
+   "seconds": 20.83,
+   "review": null
+  },
   "cable-wrist-curl": {
    "kind": "video",
    "dark": "v2/cable-wrist-curl-dark.mp4",
@@ -835,6 +961,15 @@
    "audio": "v2/cable-y-raise-prone.m4a",
    "cues": "v2/cable-y-raise-prone.json",
    "seconds": 21.83,
+   "review": null
+  },
+  "calf-raise-on-leg-press-sled": {
+   "kind": "video",
+   "dark": "v2/calf-raise-on-leg-press-sled-dark.mp4",
+   "light": "v2/calf-raise-on-leg-press-sled-light.mp4",
+   "audio": "v2/calf-raise-on-leg-press-sled.m4a",
+   "cues": "v2/calf-raise-on-leg-press-sled.json",
+   "seconds": 19.4,
    "review": null
   },
   "calf-raise-on-steps": {
@@ -909,6 +1044,15 @@
    "seconds": 18.8,
    "review": null
   },
+  "close-grip-pull-up": {
+   "kind": "video",
+   "dark": "v2/close-grip-pull-up-dark.mp4",
+   "light": "v2/close-grip-pull-up-light.mp4",
+   "audio": "v2/close-grip-pull-up.m4a",
+   "cues": "v2/close-grip-pull-up.json",
+   "seconds": 19.5,
+   "review": null
+  },
   "concentration-curl": {
    "kind": "video",
    "dark": "v2/concentration-curl-dark.mp4",
@@ -925,6 +1069,24 @@
    "audio": "v2/conventional-deadlift.m4a",
    "cues": "v2/conventional-deadlift.json",
    "seconds": 19.63,
+   "review": null
+  },
+  "converging-chest-press-machine": {
+   "kind": "video",
+   "dark": "v2/converging-chest-press-machine-dark.mp4",
+   "light": "v2/converging-chest-press-machine-light.mp4",
+   "audio": "v2/converging-chest-press-machine.m4a",
+   "cues": "v2/converging-chest-press-machine.json",
+   "seconds": 21.93,
+   "review": null
+  },
+  "converging-shoulder-press-machine": {
+   "kind": "video",
+   "dark": "v2/converging-shoulder-press-machine-dark.mp4",
+   "light": "v2/converging-shoulder-press-machine-light.mp4",
+   "audio": "v2/converging-shoulder-press-machine.m4a",
+   "cues": "v2/converging-shoulder-press-machine.json",
+   "seconds": 21.03,
    "review": null
   },
   "copenhagen-adduction": {
@@ -963,6 +1125,15 @@
    "seconds": 21.97,
    "review": null
   },
+  "decline-barbell-bench-press": {
+   "kind": "video",
+   "dark": "v2/decline-barbell-bench-press-dark.mp4",
+   "light": "v2/decline-barbell-bench-press-light.mp4",
+   "audio": "v2/decline-barbell-bench-press.m4a",
+   "cues": "v2/decline-barbell-bench-press.json",
+   "seconds": 19.87,
+   "review": null
+  },
   "decline-crunch": {
    "kind": "video",
    "dark": "v2/decline-crunch-dark.mp4",
@@ -988,6 +1159,15 @@
    "audio": "v2/decline-dumbbell-press.m4a",
    "cues": "v2/decline-dumbbell-press.json",
    "seconds": 18.57,
+   "review": null
+  },
+  "decline-machine-press": {
+   "kind": "video",
+   "dark": "v2/decline-machine-press-dark.mp4",
+   "light": "v2/decline-machine-press-light.mp4",
+   "audio": "v2/decline-machine-press.m4a",
+   "cues": "v2/decline-machine-press.json",
+   "seconds": 22.93,
    "review": null
   },
   "decline-push-up": {
@@ -1017,6 +1197,15 @@
    "seconds": 21.17,
    "review": null
   },
+  "dip-machine": {
+   "kind": "video",
+   "dark": "v2/dip-machine-dark.mp4",
+   "light": "v2/dip-machine-light.mp4",
+   "audio": "v2/dip-machine.m4a",
+   "cues": "v2/dip-machine.json",
+   "seconds": 19.83,
+   "review": null
+  },
   "donkey-calf-raise": {
    "kind": "video",
    "dark": "v2/donkey-calf-raise-dark.mp4",
@@ -1024,6 +1213,24 @@
    "audio": "v2/donkey-calf-raise.m4a",
    "cues": "v2/donkey-calf-raise.json",
    "seconds": 21.3,
+   "review": null
+  },
+  "donkey-calf-raise-machine": {
+   "kind": "video",
+   "dark": "v2/donkey-calf-raise-machine-dark.mp4",
+   "light": "v2/donkey-calf-raise-machine-light.mp4",
+   "audio": "v2/donkey-calf-raise-machine.m4a",
+   "cues": "v2/donkey-calf-raise-machine.json",
+   "seconds": 21.33,
+   "review": null
+  },
+  "donkey-kickback-machine": {
+   "kind": "video",
+   "dark": "v2/donkey-kickback-machine-dark.mp4",
+   "light": "v2/donkey-kickback-machine-light.mp4",
+   "audio": "v2/donkey-kickback-machine.m4a",
+   "cues": "v2/donkey-kickback-machine.json",
+   "seconds": 19.07,
    "review": null
   },
   "double-kettlebell-clean": {
@@ -1215,6 +1422,15 @@
    "seconds": 20.87,
    "review": null
   },
+  "dumbbell-single-leg-rdl": {
+   "kind": "video",
+   "dark": "v2/dumbbell-single-leg-rdl-dark.mp4",
+   "light": "v2/dumbbell-single-leg-rdl-light.mp4",
+   "audio": "v2/dumbbell-single-leg-rdl.m4a",
+   "cues": "v2/dumbbell-single-leg-rdl.json",
+   "seconds": 22.93,
+   "review": null
+  },
   "dumbbell-skull-crusher": {
    "kind": "video",
    "dark": "v2/dumbbell-skull-crusher-dark.mp4",
@@ -1239,6 +1455,15 @@
    "light": "v2/dumbbell-wrist-curl-light.mp4",
    "audio": "v2/dumbbell-wrist-curl.m4a",
    "cues": "v2/dumbbell-wrist-curl.json",
+   "seconds": 21.7,
+   "review": null
+  },
+  "exercise-ball-crunch": {
+   "kind": "video",
+   "dark": "v2/exercise-ball-crunch-dark.mp4",
+   "light": "v2/exercise-ball-crunch-light.mp4",
+   "audio": "v2/exercise-ball-crunch.m4a",
+   "cues": "v2/exercise-ball-crunch.json",
    "seconds": 21.7,
    "review": null
   },
@@ -1287,6 +1512,15 @@
    "seconds": 20.0,
    "review": "Filed under back, but Face Pull is filed under rear delts for the same movement. Confirm the muscle."
   },
+  "face-pull-traps": {
+   "kind": "video",
+   "dark": "v2/face-pull-traps-dark.mp4",
+   "light": "v2/face-pull-traps-light.mp4",
+   "audio": "v2/face-pull-traps.m4a",
+   "cues": "v2/face-pull-traps.json",
+   "seconds": 18.03,
+   "review": null
+  },
   "facing-in-shoulder-press": {
    "kind": "video",
    "dark": "v2/facing-in-shoulder-press-dark.mp4",
@@ -1295,6 +1529,15 @@
    "cues": "v2/facing-in-shoulder-press.json",
    "seconds": 23.03,
    "review": "Generic machine. Confirm the style."
+  },
+  "floor-press-barbell": {
+   "kind": "video",
+   "dark": "v2/floor-press-barbell-dark.mp4",
+   "light": "v2/floor-press-barbell-light.mp4",
+   "audio": "v2/floor-press-barbell.m4a",
+   "cues": "v2/floor-press-barbell.json",
+   "seconds": 18.47,
+   "review": null
   },
   "floor-press-dumbbell": {
    "kind": "video",
