@@ -425,7 +425,17 @@ export default function BottomSheet({
       handleStyle={styles.handleWrap}
       backgroundStyle={[styles.sheetBackground, live.sheetBackground, sheetStyle]}
       keyboardBehavior={keyboardAvoiding ? 'interactive' : 'extend'}
-      android_keyboardInputMode={keyboardAvoiding ? 'adjustResize' : 'adjustPan'}
+      // When the keyboard goes (Android Back closes it before it closes the sheet) the sheet returns to where it
+      // opened. The library's default leaves it raised, with a blank panel under its last row.
+      keyboardBlurBehavior={keyboardAvoiding ? 'restore' : 'none'}
+      // Always 'adjustPan', which here means "the library lifts the sheet itself", the path an iPhone takes.
+      // 'adjustResize' tells the library that Android shrinks the window for the keyboard and so it does nothing;
+      // the app draws edge to edge (Android 15 enforces it, and KeyboardProvider at the app root opts in below
+      // that), so the window never shrinks and the sheet stayed where it was with the keyboard over its fields
+      // and its button (seen on the emulator pass, 2026-12-23, on "Create your account").
+      android_keyboardInputMode="adjustPan"
+      // A sheet lifted by the keyboard stops under the status bar, never behind the clock.
+      topInset={insets.top}
       accessibilityLabel={accessibilityLabel}
     >
       {scroll && footer ? (

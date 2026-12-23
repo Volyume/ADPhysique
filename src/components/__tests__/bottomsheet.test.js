@@ -167,7 +167,43 @@ describe('BottomSheet', () => {
     });
     const modal = findModal(tree);
     expect(modal.props.keyboardBehavior).toBe('interactive');
-    expect(modal.props.android_keyboardInputMode).toBe('adjustResize');
+    // Emulator pass 2026-12-23 (Android 15, debug build of main): with 'adjustResize' the library waits for Android
+    // to shrink the window and does nothing itself. The app draws edge to edge, so the window never shrinks and
+    // the keyboard sat over the email box, the password box and the button of "Create your account". 'adjustPan'
+    // is the mode in which the library lifts the sheet itself, as it does on an iPhone.
+    expect(modal.props.android_keyboardInputMode).toBe('adjustPan');
+    // Android Back closes the keyboard before it closes the sheet: the sheet must come back down, not stay raised
+    // with a blank panel under its last row (the library's default).
+    expect(modal.props.keyboardBlurBehavior).toBe('restore');
+  });
+
+  test('a sheet with nothing to type in keeps the library defaults for the keyboard', () => {
+    let tree;
+    act(() => {
+      tree = create(
+        <BottomSheet visible onClose={() => {}}><Text>x</Text></BottomSheet>,
+      );
+    });
+    const modal = findModal(tree);
+    expect(modal.props.keyboardBehavior).toBe('extend');
+    expect(modal.props.android_keyboardInputMode).toBe('adjustPan');
+    expect(modal.props.keyboardBlurBehavior).toBe('none');
+  });
+
+  test('a raised sheet stops under the status bar: the top safe-area inset is passed as the top inset', () => {
+    const safeArea = require('react-native-safe-area-context');
+    const spy = jest.spyOn(safeArea, 'useSafeAreaInsets').mockReturnValue({ top: 47, bottom: 34, left: 0, right: 0 });
+    let tree;
+    try {
+      act(() => {
+        tree = create(
+          <BottomSheet visible onClose={() => {}} keyboardAvoiding><Text>x</Text></BottomSheet>,
+        );
+      });
+      expect(findModal(tree).props.topInset).toBe(47);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test('scrolling sheets render BottomSheetScrollView with the historical scroll props, shrinking instead of overflowing', () => {
