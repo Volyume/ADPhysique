@@ -39,16 +39,9 @@ function takesNativeAvoidingView(source) {
 const NOT_MOVED_YET = Object.freeze({
   'components/ProgressPhotoViewer.js': 'inside a Modal, which is its own window on Android; to be seen before it changes',
   'components/SettingsPrimitives.js': 'shared by 28 settings screens; to be seen on several before it changes',
-  'screens/ActiveWorkoutScreen.js': 'the logger, used mid-session, with its own keyboard handling; to be seen before it changes',
-  'screens/BodyMetricsScreen.js': 'plain form; to be seen on a phone after the change',
-  'screens/BuildWorkoutScreen.js': 'plain form; to be seen on a phone after the change',
   'screens/CommunityConversationScreen.js': 'a pinned message box; its own tests pin the layout',
   'screens/CommunityGroupChatScreen.js': 'a pinned message box; its own tests pin the layout',
-  'screens/ManualBuilderScreen.js': 'plain form; to be seen on a phone after the change',
-  'screens/NutritionTargetsScreen.js': 'plain form; to be seen on a phone after the change',
-  'screens/ProGoalSetupScreen.js': 'plain form; to be seen on a phone after the change',
   'screens/ProUpgradeScreen.js': 'not reachable while the product is free (D137)',
-  'screens/WeeklyCheckInScreen.js': 'plain form; to be seen on a phone after the change',
 });
 
 describe('typed-in screens keep their fields above the keyboard', () => {
@@ -68,7 +61,7 @@ describe('typed-in screens keep their fields above the keyboard', () => {
   test('the not-moved-yet list holds no screen that has already moved (it may only shrink)', () => {
     const stale = Object.keys(NOT_MOVED_YET).filter((f) => !offenders.includes(f));
     expect(stale).toEqual([]);
-    expect(Object.keys(NOT_MOVED_YET).length).toBeLessThanOrEqual(12);
+    expect(Object.keys(NOT_MOVED_YET).length).toBeLessThanOrEqual(5);
   });
 
   test('coaching setup wraps every step with a field in KeyboardAvoid', () => {
@@ -99,5 +92,18 @@ describe('KeyboardAvoid picks the view that works on each platform', () => {
     const el = KeyboardAvoid({ style: { flex: 1 } });
     expect(el.type).toBe(NativeView);
     expect(el.props.behavior).toBe('padding');
+  });
+});
+
+// Seen on an Android emulator, 2026-12-23: "+" on a search result answered in the plate bar, behind the keyboard.
+describe('food search keeps its plate bar above the keyboard', () => {
+  test('the list and the plate bar both sit inside KeyboardAvoid', () => {
+    const screen = fs.readFileSync(path.join(SRC, 'screens', 'FoodSearchScreen.js'), 'utf8');
+    const open = screen.indexOf('<KeyboardAvoid style={{ flex: 1 }}>');
+    const bar = screen.indexOf('styles.plateBar,');
+    const close = screen.indexOf('</KeyboardAvoid>');
+    expect(open).toBeGreaterThan(-1);
+    expect(bar).toBeGreaterThan(open);
+    expect(close).toBeGreaterThan(bar);
   });
 });

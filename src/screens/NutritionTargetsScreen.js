@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   View, StyleSheet, ScrollView,
-  KeyboardAvoidingView, Platform,
+  Platform,
 } from 'react-native';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { format } from 'date-fns/format';
@@ -1033,9 +1034,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
       <PageSideContext.Provider value={pageSide}>
         <BackHeader title="Nutrition targets" />
       </PageSideContext.Provider>
-      <KeyboardAvoidingView
+      <KeyboardAvoid
         style={styles.flexFill}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
           contentContainerStyle={[styles.content, { paddingHorizontal: pageSide }]}
@@ -1905,7 +1905,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
 
           <View style={styles.endSpace} />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
 
       {/* Campaign 17A job 5: the change receipt. Real slots, real foods, real
           grams - never reverse-engineered generic copy - and nothing is

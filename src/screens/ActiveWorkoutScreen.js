@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SET_TYPE_OPTIONS } from '../lib/setTypes';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Keyboard, Platform, BackHandler, AppState, useWindowDimensions, AccessibilityInfo, InputAccessoryView } from 'react-native';
+import { View, StyleSheet, ScrollView, Keyboard, Platform, BackHandler, AppState, useWindowDimensions, AccessibilityInfo, InputAccessoryView } from 'react-native';
 import TextInput from '../components/TextInput';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -53,6 +53,7 @@ import SessionNotesSheet from '../components/workout/session/SessionNotesSheet';
 // is the row's overflow (note, edit, delete).
 import SetTable from '../components/workout/session/SetTable';
 import KeyboardBar from '../components/workout/session/KeyboardBar';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import SessionSheets from '../components/workout/session/SessionSheets';
 import DurationCorrectionSheet from '../components/DurationCorrectionSheet';
 import { durationCorrectionOffer } from '../lib/durationGap';
@@ -7254,7 +7255,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, live.safe]} edges={['top']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoid style={{ flex: 1 }}>
         {/* LOC-863 (piece 6 of LOC-855): the approved logger. The top bar is
             the exercise position, a segment bar and a labelled Finish; the
             close control opens the Leave workout sheet (Minimise, Finish
@@ -8031,7 +8032,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             stages B and C), Done saves through handleSaveEditedSet, and
             Delete set lives on the row sheet with the same confirm. */}
 
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </SafeAreaView>
   );
 }

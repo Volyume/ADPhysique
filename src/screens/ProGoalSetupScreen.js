@@ -3,8 +3,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { setupFormSignature, SETUP_CHANGED_NOTICE, COACH_FORM_FIELDS } from '../lib/setupFormSeed';
 import {
   View, StyleSheet, ScrollView,
-  KeyboardAvoidingView, Platform,
 } from 'react-native';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppStore from '../store/useAppStore';
@@ -283,7 +283,7 @@ export default function ProGoalSetupScreen({ navigation }) {
       {/* L03-C5 (2026-07-09 design audit): standardise on the app's
           KeyboardAvoidingView pattern for consistency, no fixed footer was
           found below this scroll. */}
-      <KeyboardAvoidingView style={styles.keyboardAvoid} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid style={styles.keyboardAvoid}>
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingHorizontal: side }]}
         showsVerticalScrollIndicator={false}
@@ -419,7 +419,7 @@ export default function ProGoalSetupScreen({ navigation }) {
           />
         </View>
       </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
 
     </SafeAreaView>
   );

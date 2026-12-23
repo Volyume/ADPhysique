@@ -92,6 +92,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { energyUnitLabel, formatEnergy, formatNumber, formatWithUnit, spokenEnergy } from '../lib/format';
 import { useToast } from '../components/Toast';
 import { ToastSlot } from '../components/toastSlot';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import ModalHeader from '../components/ModalHeader';
 import Button from '../components/Button';
 import FoodDetailSheet from '../components/food/FoodDetailSheet';
@@ -1887,6 +1888,9 @@ export default function FoodSearchScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top']}>
+      {/* The app draws edge to edge, so the window does not shrink for the keyboard: without this the plate bar
+          ("1 to log") sat behind it and "+" gave no visible answer while searching. */}
+      <KeyboardAvoid style={{ flex: 1 }}>
       {/* D230 R5: the header says where this add is logging, by the meal's
           own name (mealSlotLabel, so a renamed meal shows its name). */}
       {/* In pick mode (a recipe's or a saved meal's "Add a food") nothing is
@@ -2088,6 +2092,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           />
         </View>
       ) : null}
+      </KeyboardAvoid>
 
       <BottomSheet
         visible={showPlate}

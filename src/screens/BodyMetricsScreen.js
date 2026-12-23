@@ -32,8 +32,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, StyleSheet, ScrollView, TouchableOpacity, useWindowDimensions,
-  KeyboardAvoidingView, Platform,
 } from 'react-native';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -1694,7 +1694,7 @@ export default function BodyMetricsScreen() {
       <PageHeader><BackHeader title="Body metrics" /></PageHeader>
       {/* L03-C5 (2026-07-09 design audit): the app's KeyboardAvoidingView
           pattern, so the entry form's fields stay reachable above the keyboard. */}
-      <KeyboardAvoidingView style={styles.keyboardAvoid} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid style={styles.keyboardAvoid}>
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={[styles.content, { paddingHorizontal: t.screenPadding }]}
@@ -1713,7 +1713,7 @@ export default function BodyMetricsScreen() {
           {renderRecomposition()}
           {renderDoors()}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
       <PhotoDatePicker
         visible={showDatePicker}
         valueMs={noonOfDay(form.metric_date)}

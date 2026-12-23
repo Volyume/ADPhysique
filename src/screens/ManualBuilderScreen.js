@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View, StyleSheet, ScrollView,
-  KeyboardAvoidingView, Platform,
 } from 'react-native';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import Text from '../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
@@ -1145,7 +1145,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
         <PageHeader><BackHeader title="Create your own" /></PageHeader>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView
             contentContainerStyle={[styles.page1Content, { paddingHorizontal: t.screenPadding }]}
             keyboardShouldPersistTaps="handled"
@@ -1209,7 +1209,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
               accessibilityLabel="Save plan"
             />
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </SafeAreaView>
     );
   }
@@ -1230,6 +1230,8 @@ export default function ManualBuilderScreen({ navigation, route }) {
         planExercises={pickerDayIndex !== null ? days[pickerDayIndex]?.exercises : undefined}
       />
 
+      {/* The plan name, the day names and the save buttons stay above the keyboard (Android drew them behind it). */}
+      <KeyboardAvoid style={{ flex: 1 }}>
       <ScrollView
         ref={scrollRef}
         onScroll={onScroll}
@@ -1604,6 +1606,7 @@ export default function ManualBuilderScreen({ navigation, route }) {
           />
         </View>
       </ScrollView>
+      </KeyboardAvoid>
 
       {/* Success Sheet */}
       <BottomSheet

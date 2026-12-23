@@ -2,7 +2,8 @@ import { MIN_INTAKE_DAYS } from '../lib/coachContext';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { formatEnergy, energyUnitLabel } from '../lib/format';
 import { appAlert } from '../components/AppAlert';
-import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, BackHandler, useWindowDimensions } from 'react-native';
+import { View, ScrollView, StyleSheet, BackHandler, useWindowDimensions } from 'react-native';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -255,7 +256,7 @@ function CheckInPage({ header, children }) {
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
       <PageSideContext.Provider value={side}>
         {header}
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+        <KeyboardAvoid style={styles.flex} keyboardVerticalOffset={0}>
           <ScrollView
             style={styles.flex}
             contentContainerStyle={[styles.scrollContent, { paddingHorizontal: side }]}
@@ -264,7 +265,7 @@ function CheckInPage({ header, children }) {
           >
             {children}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </PageSideContext.Provider>
     </SafeAreaView>
   );

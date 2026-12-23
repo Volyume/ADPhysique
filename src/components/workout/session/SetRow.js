@@ -71,7 +71,7 @@
  * cut at 360 wide and 2.0x text (F-192). Nothing on the row fit-scales.
  */
 import { memo, useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import TextInput from '../../TextInput';
 import Type from '../../Type';
@@ -314,6 +314,9 @@ function RecordCell({ name, onPress }) {
   );
 }
 
+// When a newly opened field checks that its keyboard really came up (Android).
+const KEYBOARD_RETRY_MS = [150, 400, 700];
+
 function WellCell({ field, word, text, spoken, wellState, editingField, ghost, input, onPress, testID, name, unitWord }) {
   const isEditingThis = wellState === 'editing' && editingField === field;
   // Focus through the input's own focus method, not autoFocus: on the new
@@ -324,7 +327,19 @@ function WellCell({ field, word, text, spoken, wellState, editingField, ghost, i
   useEffect(() => {
     if (!hasInput) return;
     const el = inputRef.current;
-    if (el && typeof el.focus === 'function') el.focus();
+    if (!el || typeof el.focus !== 'function') return undefined;
+    el.focus();
+    if (Platform.OS !== 'android') return undefined;
+    // Android can leave the new field focused with no keyboard: the box that
+    // held the keyboard unmounts as this one mounts (Next), or a dialog is
+    // still closing over the screen (its OK). focus() on a focused field does
+    // nothing, so ask again with a blur first while no keyboard is up.
+    const retries = KEYBOARD_RETRY_MS.map((ms) => setTimeout(() => {
+      if (Keyboard.isVisible?.()) return;
+      el.blur?.();
+      el.focus();
+    }, ms));
+    return () => retries.forEach(clearTimeout);
   }, [hasInput]);
   const label = `${name} ${word}`;
   // Slice T (2026-12-18): every box of every row is the SAME box. Both columns share the row equally (flex 1, basis 0), the

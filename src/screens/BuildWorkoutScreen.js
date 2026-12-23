@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View, StyleSheet, ScrollView,
-  KeyboardAvoidingView, Platform,
 } from 'react-native';
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import Text from '../components/Text';
 import Type from '../components/Type';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -397,7 +397,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
           flex flow (not absolutely positioned). Wrapping both in the app's
           standard KeyboardAvoidingView (same behavior prop as PlansScreen /
           ManualBuilderScreen) keeps the footer above the keyboard. */}
-      <KeyboardAvoidingView style={styles.keyboardAvoid} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid style={styles.keyboardAvoid}>
       {/* LOC-1016 (L1): a toast lies over the foot of the scroll, directly above the footer below, never on it. */}
       <View style={styles.scroll}>
       <ScrollView
@@ -647,7 +647,7 @@ export default function BuildWorkoutScreen({ navigation, route }) {
         onClose={() => setSaveSheetOpen(false)}
         onConfirm={confirmSaveAsWorkout}
       />
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
 
       {/* Quick full-body session equipment picker (D156: an inventory over
           the corpus's real equipment kinds, replacing the three

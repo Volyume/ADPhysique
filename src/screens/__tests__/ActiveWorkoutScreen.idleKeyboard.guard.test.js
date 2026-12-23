@@ -44,3 +44,25 @@ describe('the logger keyboard idle dismiss', () => {
     expect((SRC.match(/setInputActivity\(\(n\) => n \+ 1\);/g) || []).length).toBe(4);
   });
 });
+
+// Seen on an Android emulator, 2026-12-23: the app draws edge to edge, so the window no longer shrinks and the
+// number bar (Log set) and rest timer sat behind the keyboard; Next and the "Weight needed" OK left the new box
+// focused with no keyboard.
+describe('the logger keyboard on Android', () => {
+  const ROW = fs.readFileSync(
+    path.join(__dirname, '..', '..', 'components', 'workout', 'session', 'SetRow.js'),
+    'utf8',
+  );
+
+  test('the screen rises above the keyboard through the shared KeyboardAvoid view', () => {
+    expect(SRC).toContain("import KeyboardAvoid from '../components/KeyboardAvoid';");
+    expect(SRC).toContain('<KeyboardAvoid style={{ flex: 1 }}>');
+    expect(SRC).not.toContain('<KeyboardAvoidingView');
+  });
+
+  test('a newly opened box asks for the keyboard again while none is up, and stops asking when it closes', () => {
+    expect(ROW).toContain("if (Platform.OS !== 'android') return undefined;");
+    expect(ROW).toMatch(/if \(Keyboard\.isVisible\?\.\(\)\) return;\s*el\.blur\?\.\(\);\s*el\.focus\(\);/);
+    expect(ROW).toContain('return () => retries.forEach(clearTimeout);');
+  });
+});
