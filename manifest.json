@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 294,
+ "count": 296,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -2115,6 +2115,15 @@
    "seconds": 20.07,
    "review": null
   },
+  "seated-dip-machine": {
+   "kind": "video",
+   "dark": "v2/seated-dip-machine-dark.mp4",
+   "light": "v2/seated-dip-machine-light.mp4",
+   "audio": "v2/seated-dip-machine.m4a",
+   "cues": "v2/seated-dip-machine.json",
+   "seconds": 21.73,
+   "review": null
+  },
   "seated-dumbbell-calf-raise": {
    "kind": "video",
    "dark": "v2/seated-dumbbell-calf-raise-dark.mp4",
@@ -2122,6 +2131,15 @@
    "audio": "v2/seated-dumbbell-calf-raise.m4a",
    "cues": "v2/seated-dumbbell-calf-raise.json",
    "seconds": 19.5,
+   "review": null
+  },
+  "seated-dumbbell-curl": {
+   "kind": "video",
+   "dark": "v2/seated-dumbbell-curl-dark.mp4",
+   "light": "v2/seated-dumbbell-curl-light.mp4",
+   "audio": "v2/seated-dumbbell-curl.m4a",
+   "cues": "v2/seated-dumbbell-curl.json",
+   "seconds": 20.5,
    "review": null
   },
   "seated-dumbbell-press": {
