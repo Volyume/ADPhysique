@@ -258,6 +258,15 @@ Recorded, not asked mid-work. None blocks anything.
 
 ## 6. What needs a real phone or an emulator
 
+The same list as numbered steps with the expected result for each is in
+[`DEVICE-CHECKLIST-4.6.md`](DEVICE-CHECKLIST-4.6.md), steps 118 to 134. That file also carries every earlier unbuilt
+change's steps (1 to 117).
+
+To run it: a Claude Code session on a computer that has an Android emulator, in a clone of `main`, with the
+Supabase URL and publishable key in `.env`, makes a local debug build (`npx expo run:android`; free, never
+uploaded, and it still needs the founder's go under the build rule) and walks the steps, first as a new account,
+then as a daily user. Nothing in this section has been done yet.
+
 - Every gesture: swipe between exercises, swipe to delete, long-press menus, pull to refresh.
 - The keyboard: which keyboard opens, Next and Return, whether a field or a toast is hidden behind it.
 - Haptics, transitions, reduce-motion behaviour.

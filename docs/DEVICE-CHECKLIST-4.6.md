@@ -1,0 +1,183 @@
+# Device checklist for the next build (everything since 4.5.0)
+
+Each line: do this, expect that. Run the last section once at the phone's largest text size.
+
+## Today
+1. Open Today with a plan. Expect: no Settings icon in the header (Community only); "Next workout" card with Start workout.
+2. Tap Morning weight. Expect: the number is selected ready to type; minus and plus move by 0.1; a Today / Yesterday switch. Pick Yesterday and save. Expect: yesterday's weight is saved, today still reads "Not logged today".
+3. With no plan chosen, open Today. Expect: "Choose plan" and under it an outlined "Start a blank workout" that opens an empty session.
+4. Start a workout, leave the app for over four hours, reopen. Expect: "Resume workout?" once, with Resume, Finish workout, Discard.
+5. Nutrition line on Today, coached. Expect: "1,025 kcal and 43 g protein left", breaking after "and", never mid-number.
+
+## Starting without coaching
+6. New account, at "How do you want to start?" Expect: four cards, coaching preselected, the fourth "Just track food and weight".
+7. Choose "Just track food and weight". Expect: Today shows weight and food rows, "Your week" with Weigh-ins and Days logged out of 7, and "Add a training plan". No workout card.
+8. Nutrition tab, no targets. Expect: one prompt "Set a calorie and protein target to log against." with "Set my own targets". No second "Nutrition targets" row yet.
+9. Set 2,200 kcal and 150 g. Expect: "kcal remaining" and protein to go appear; a "Nutrition targets, Your own numbers" row now appears under Plan. Meal builder and Higher-calorie day are not shown.
+10. Try to save a calorie figure below the floor (under 1,500 for a man, 1,200 for a woman). Expect: refused with a calm line; nothing saved.
+11. In "Your targets" tap "Remove targets" (red outlined button). Expect: targets removed, Undo toast.
+12. After a first weigh-in with reminders off. Expect: "Get a reminder to weigh in each morning?" with "Turn on reminder"; dismiss it and it stays away for 30 days.
+
+## Setup
+13. Finish coaching setup. Expect: "You're all set" with four steps; step 1 has no button; "Show the workouts", "Open Nutrition", "How your coaching works" are full rows with a chevron. "Open Nutrition" lands on the Nutrition tab.
+14. In setup from step 4 on. Expect: "Finish later" under Continue is clear text, easy to tap.
+15. Training focus step. Expect: a collapsed "Fine-tune (optional)" with a one-line summary of the defaults.
+
+## Logger and plans
+16. In a session, add exercises. Expect: a titled picker ("Add exercises") with one X; tick several exercises, keep ticks while searching; a pinned "Add 3 exercises" button adds them all in order.
+17. Swap an exercise. Expect: title "Swap exercise", single pick.
+18. Routine detail, add exercises. Expect: the same multi-pick; all chosen exercises appear after one reload.
+19. Build a plan at 2 days and at 3 days (general goal, no style). Expect: Full body A/B, and Full body A/B/C, with the line "Leave at least one rest day between sessions."
+20. Build as a beginner at 3 days. Expect: three short full-body sessions of five exercises.
+21. Open a library plan you already had installed (for example Men's Bodybuilding). Expect: no session over 24 working sets or 8 exercises; your own edited plans are untouched.
+22. Recovery (deload) week on a lift you did for 8 reps. Expect: half the sets, the same weight as last session, 5 reps (not 4), and the words on screen say the same.
+22a. In a week where the plan asks for 1 rep in reserve (weeks 4 to 5), finish a session, hit your reps and rate it "Hard". Expect: next session still progresses; "Brutal" holds.
+22b. Weekly check-in with soreness High or Severe but energy, stress and performance fine. Expect: volume is held, not cut. Add poor energy or a struggling week and it cuts as before.
+22c. Open a session after about six weeks away. Expect: a note that today starts lighter with one set fewer; weights 15 % lower. After more than eight weeks: 20 % lower.
+22d. Nutrition targets on a lean gain. Expect: a surplus of about 14 % (was 17 %) and protein shown as a range that matches the number.
+22e. On a fast cut losing about 0.6 % a week. Expect: the coach reads it as on target and does not add calories.
+
+## Nutrition
+23. Nutrition, dietary prompt. Expect: buttons "Set dietary needs" and "No, none".
+24. With milk set as an allergen, scan or search a chocolate bar. Expect: an amber callout: "Pack data lists: milk." and, where the pack says so, "Pack data says it may contain: tree nuts." Close the app fully, reopen, find the same food. Expect: the same callout without a new lookup.
+25. Add custom food. Expect: "The label gives values per" 100 g or Serving, one serving-size field, then "You ate" with Servings or Grams.
+26. Nutrition targets, coached. Expect: under the big number only the slider with "Lowest" and "Highest"; no second range line.
+27. Scan barcode with camera access refused. Expect: "Camera access needed", full-width "Open Settings" and "Type it in instead".
+28. Scan a barcode that is not in the library. Expect: one message, then "Search by name" and "Type it in" as two outlined buttons.
+
+## Coach
+29. Weekly check-in. Expect: the trend line explains itself ("Trend is your weight with the daily ups and downs smoothed out."); the fifth soreness chip reads "Severe"; all chips the same height.
+30. Half-fill the check-in, leave, come back. Expect: your answers are still there.
+31. Coaching decision that changes calories. Expect: the note "You can adjust your calories at any time in Nutrition targets."
+32. Settings, Coaching, turn on Pause coaching. Expect: toast "Coaching paused." with Undo. Today's Coaching section becomes one row "Coaching is paused"; the Coach tab shows "Coaching is paused" with Resume coaching; no coach dot on the tab bar; no check-in reminders.
+33. Finish a workout while paused. Expect: no coach link on the summary.
+34. Resume coaching. Expect: everything returns as it was.
+
+## Safety cases (must hold)
+35. With calm mode on: no calorie slider, no weight on share cards, own-targets door hidden where figures are withheld.
+36. With an open wellbeing flag: pause does not apply (coaching runs and shows as normal); no weigh-in reminder offer; no weight or food notifications.
+37. Losing faster than 1.5 % a week while paused: the pause stands down and the coach shows.
+38. Paused for more than 28 days into a cut: the pause stands down so the diet-break check can run.
+39. A cut never drops below 1,500 kcal (men) or 1,200 kcal (women) anywhere: coach decision, slider, own targets.
+
+## Buttons and links (nothing tappable is bare text any more, except a quiet "Not now")
+41. Add custom food with a valid form. Expect: "Save and add to diary" over a full-width outlined "Save the food".
+42. Workout history, pick a day on the calendar. Expect: an outlined "Show all this month". With a search scope: an outlined "Search all sessions".
+43. In a workout with a temporary change. Expect: the notice's "Swap" carries a chevron; a per-side set shows an outlined "Cancel set"; a long coach note ends in "More" with a down chevron.
+44. Exercise picker with something set aside. Expect: "Show what you have set aside" with a chevron; each set-aside row has an outlined "Allow again".
+45. Settings, Avoided movements. Expect: each row ends in an outlined "Remove".
+46. Food trends with no calorie target. Expect: a plain sentence, then "Nutrition targets" with a chevron.
+47. Sign up with email. Expect: on "Check your email", "Open mail" and "Send again" are two equal outlined buttons.
+48. Community, Edit profile, with a place already saved. Expect: "In <your place>" with outlined "Change" and "Clear place" (the field used to open empty).
+49. Community, Join, after choosing a gym. Expect: an outlined "Change gym" at the row's end; at the largest text it drops under the gym name.
+
+## Second usability round (audit ten)
+51. Add food, open a packaged food that lists an allergen you have set, in light AND dark. Expect: a yellow caution box with a warning icon in both.
+52. In a workout, open the exercise list. Expect: each divider runs under the arrows and the handle; up, down and drag all reorder; "Add exercise" sits below the list and never over a row. Repeat at the largest text: the list scrolls and the button stays clear.
+53. In a workout past the first exercise. Expect: "Previous exercise" and "Next exercise" the same width, lined up with "Add set" and "Log remaining" above.
+54. Start a superset for the first time. Expect: "Unlink" and "Swap exercise" as two matching outlined buttons.
+55. A coach note in the logger. Expect: an outlined "Got it" that removes the note; it does not come back.
+56. Nutrition, Learn. Expect: each "Show more" has a down chevron, opens in place and turns to an up chevron; the short text ends at a full sentence.
+57. Community, Find people, Filters. Expect: Mon to Sun in one even row; the times in an even grid.
+58. Progress photos. Expect: Front, Side and Back columns equal and reaching the right edge.
+59. Progress, Consistency. Expect: the grid of days has the same space left and right.
+60. Sign up with email. Expect: "Check your email" appears first, right under the title; scroll the sheet and the privacy line is fully readable.
+61. Settings, Workout, at the largest text. Expect: "Bar weight" and "Default rest timer" each sit above their stepper, nothing cut.
+62. Community rules and Credits at the largest text. Expect: the support email is whole, or splits only after the @.
+
+## Largest text size (one pass)
+50. Today, weigh-in sheet, Nutrition, own targets sheet, exercise picker, check-in, coaching decision, setup complete, Settings (Coaching, Display, Data, Privacy, Reminders: each switch sits beside its title), clip camera (two pills above the shutter), Community appeal (the email address on one line). Expect: nothing cut off, nothing off the right edge, every button reachable.
+
+## Search keyboard and personal best
+63. Start a workout, add an exercise, type a name in the search box, then tick an exercise. Expect: the keyboard goes away and the "Add" button can be pressed.
+64. Search again and press the Search key on the keyboard; then search again and drag the list. Expect: the keyboard closes both times. Try the same on food search, workout history and the plan library.
+65. In one workout, on one exercise, do a heavier-than-usual set for 25 reps, then the same weight for 30 reps (use a light weight so that both beat your record). Finish. Expect: the summary names the 30-rep set as the personal best, and so does the same session opened from history.
+
+## Tracker sync (do 66 to 77 on an iPhone AND on an Android phone, once with MyFitnessPal and once with Cronometer)
+Before you start: in the tracker's own settings, connect Apple Health (iPhone) or Health Connect (Android) and allow it to share nutrition. On Android, Cronometer can share with only one health app at a time.
+66. In Volyume: Coach, Settings, Your data, Tracker sync. Press Connect and allow everything asked. Expect: "Connected", with a note that nothing has arrived yet (or figures, if you have already logged today).
+67. Log one food in the tracker. Then open Volyume and look at today's diary. Expect: the meal is there, marked as from the tracker, with the same calories. It can take a minute; "Check again" on the Tracker sync screen forces a look.
+68. MyFitnessPal on Android only: compare protein, carbs and fat with the tracker. Write down whether they arrived, or only calories. If only calories, the Tracker sync screen should say so.
+69. In the tracker, change the amount of that food. Open Volyume. Expect: the figures change and there is no second copy.
+70. In the tracker, delete that food. Open Volyume. Expect: it is gone from the diary.
+71. In the tracker, add a food to yesterday. Open Volyume. Expect: it appears on yesterday, not today.
+72. Tap a synced meal in Volyume's diary. Expect: "From MyFitnessPal" (or Cronometer), no editing, a way to Tracker sync, and "Remove from this day". Remove one, then press "Check again". Expect: it stays removed.
+73. Tracker sync, "Stop syncing", "Stop and keep it". Expect: the meals stay and can now be edited. Log more in the tracker. Expect: nothing new arrives.
+74. Connect again. Expect: days that kept their meals get nothing new and nothing is doubled.
+75. Log food in the tracker on a new day (or today, if today kept no meals), let it arrive, then "Stop and remove it". Expect: the synced meals go; food you typed into Volyume stays. Connect again. Expect: the removed meals come back once.
+76. While connected, sign out of Volyume and sign in again (with a connection). Expect: syncing carries on and nothing is doubled.
+77. Sign in to the same account on a second phone, open Tracker sync. Expect: "Syncing was set up on another phone or an earlier install." with "Sync from this phone instead", and the synced meals already in the diary. Press the button and allow access. Expect: nothing doubled, and the first phone now shows the same card.
+
+## Meals
+78. Add food, Recipes, make a recipe and type a Method with one step on each line. Save, then open its View button. Expect: numbered steps.
+79. In a new recipe, paste a recipe web link under Import and press "Import recipe". Expect: ingredients and the method are filled in; check the amounts before saving.
+80. Recipes, Ideas, open a meal, press "Save to my recipes". Expect: it appears under "My recipes".
+81. From Ideas, add a meal to the diary. Expect: a message with Undo; Undo removes every item it added.
+82. Saved meals, open one, set Portions to 0.5 and then to 2. Expect: grams and totals follow. Add it, then reopen it. Expect: the saved meal itself is unchanged.
+83. Turn calm mode on, then open Add food. Expect: the tab reads "Meal ideas"; no sizes, ordering or wording based on calories left. Turn calm mode off afterwards.
+
+## Largest text and light mode
+84. Set the phone's text to its largest size and open: Tracker sync (before and after connecting), the "Stop syncing?" sheet, a synced meal's sheet, the diary's tracker offer card, Recipes (My recipes and Ideas), an idea's sheet, a recipe's steps, the Method box in a new recipe, a saved meal with Portions. Expect: nothing cut off, nothing off the right edge, every button reachable.
+85. Set Volyume to light mode and open the same screens. Expect: all text readable, no dark panels left behind.
+
+## Demonstration videos (do on an iPhone AND on an Android phone)
+Use an exercise that has a video (a plan exercise), with a connection the first time.
+86. Start music in another app, then open the exercise's Guide. Expect: the video plays by itself, muted, and the music carries on at full volume. The step being shown has a thin amber line beside Setup, Execution or Watch.
+87. Press the speaker button in the video's bottom corner. Expect: the video starts again from the beginning with the narration, and the music drops or pauses. Press it again. Expect: narration stops and the music comes back to full volume. Repeat, leaving the screen instead (back, another tab, home screen). Expect: music comes back, and on return the video is muted.
+88. Leave the narration on for at least five loops. Expect: the words and the amber line stay in step with the movement, with no stutter or echo at the restart.
+89. With narration on, start a rest timer (rest sounds on) and go back to the Guide. Expect: the rest pips still sound, during narration as well.
+90. Turn on airplane mode. Open a Guide whose video has been seen but never unmuted, press the speaker. Expect: "Could not load the narration. Try again.", still muted. A video already unmuted once plays with sound offline.
+91. Turn on Reduce Motion. Expect: a still first frame with a play button and no amber line. Press the speaker: nothing is heard until you press play. Pause: the narration pauses; play: it carries on in step.
+92. Largest text size. Expect: the video, both buttons and the amber line are not cut off or overlapping the text.
+93. Light theme, then dark. Expect: the matching video, the speaker button readable on both, no visible edge around the picture.
+
+## A planned bigger day, everywhere (Android phone)
+94. In the Diary, use "Plan a bigger day" for today. Open Nutrition, add food to lunch, Suggested. Expect: the "Fits what is left today" line uses the bigger day's figures, the same as the Diary's remaining.
+95. Open the meal builder on that day. Expect: the header reads the bigger total "of" the bigger target, with "Higher-calorie day. These portions are sized for it." under it (or "as close to it as they go" / "These meals stay as planned" where portions cannot move). The Add button shows the same total.
+96. Add the day. Expect: the Diary's planned food matches what the builder showed, gram for gram.
+97. Mark one planned meal as eaten, then clear the bigger day. Expect: the eaten meal is unchanged and not duplicated; the other planned meals return to their usual size.
+98. Turn on calm mode (Settings, Coaching) and open the meal builder and food search again. Expect: no bigger-day line and no banked figures anywhere.
+99. Repeat 94 and 95 at the largest text size. Expect: the lines wrap, nothing cut off.
+
+## Community for a calm viewer, and session posts (Android phone)
+100. Calm mode on. Open a Board. Expect: the Beat row and "This page is resting just now.", no rankings, no controls.
+101. Calm mode on. Open a group and a gym or cohort page. Expect: members as plain names A to Z; no ranks, session counts, day dots, "together this week", "Respect everyone" or door to the board.
+102. Calm mode on. Open a profile and the Community Hub. Expect: no consistency strip, no "weeks in a row", no "trained today" figures, no "training now" band.
+103. Calm mode off, then return to each page. Expect: ranks and counters come back; a board with fewer than eight people shows no rank numbers.
+104. Open a session post in the feed and then its own page. Expect: "Top lift: ..." and the exercise names under the totals (three and "and N more" in the feed, all of them on the post's page). A gym or cohort page lists Recent posts.
+105. With an open ED flag and calm mode off, repeat 100 to 102. Expect: the same quiet pages.
+106. Largest text size on the resting Board and on a session post. Expect: lines wrap, nothing cut off.
+
+## Training days (D252)
+107. Nutrition, scroll to Plan, tap "Training days". Expect: a sheet titled "Plan this week" on "Training days", no day ticked, "Pick the days you are training." and a greyed "Set training days".
+108. Tick two days. Expect: "Training days: X kcal. Rest days: about Y kcal. Your weekly total stays the same." Tap plus and minus: both figures move and the button stays live.
+109. Tick every day. Expect: "Leave at least one day as a rest day, so there is a day to make room." and the button greyed.
+110. Set two days. Expect: an alert naming the days and the calories added; the Plan row reads "Training days this week: ..."; today's card says "Training day" or "Rest day" above the calories.
+111. Step to a ticked day and an unticked day. Expect: "Training day" on one, "Rest day" on the other, and the meal plan's line for each day uses the same words.
+112. Reopen the sheet. Expect: the same days ticked and "Training days are set for ...". Tap Clear. Expect: every day back to the same target and no label.
+113. Set training days, wait for a ticked day to pass (or change the phone's date forward one day), then set different days. Expect: the day already gone still reads "Training day" with the target it had.
+114. Switch the sheet to "One bigger day" and plan one. Expect: it works as before and replaces the training days.
+115. Safety: turn calm mode on. Expect: no "Training days" row and no day label. Turn it off. With an open ED flag: the same, no row and no label.
+116. Largest text size on the sheet with two days ticked. Expect: the two choices stack, every line wraps, nothing cut off.
+
+## Lift targets (Sentry fix)
+117. Set two lift targets and reach one. Set a third and remove it. Sync. Sign in on a second phone. Expect: exactly the two, the reached one still marked reached.
+
+## UX review (D255, D256): what could only be checked on a phone
+118. Aeroplane mode, then open Plans, a saved workout, Sessions, Records, Progress, Nutrition targets, Coach and each Community screen. Expect: "Could not load ..." or "You are offline", one sentence saying what is safe, one outlined "Try again"; never an empty-account sentence, never a stuck grey placeholder. Turn the signal back on and tap Try again. Expect: the page loads.
+119. Delete a saved workout, a folder, a weigh-in and a lift target; archive a plan that is not running. Expect: each goes at once with an Undo message for about 8 seconds; Undo brings it back exactly. Close the app inside the 8 seconds and reopen. Expect: the item is still there.
+120. In a workout, tap the tick on a set with no weight typed. Expect: "Weight needed"; on OK the keyboard opens on that weight box. Then use Next on the keyboard. Expect: weight to reps to the next set.
+121. Log a weigh-in in stone and pounds. Expect: after the stone figure the cursor moves to pounds by itself.
+122. Start the weekly check-in, answer three questions, close the app from the app switcher, reopen and go back in. Expect: the three answers are still there. Sign out and in again. Expect: they are gone.
+123. Type in any form (custom food, recipe, profile, goal setup) and go back with the button, the gesture and (Android) the Back key. Expect: asked before the typed changes are dropped, each way.
+124. With the keyboard open, cause a message (save a custom food). Expect: the message sits just above the keyboard on iPhone and Android, not behind it and not far above it.
+125. From the workout summary open an exercise; from Today open Photos; from the Diary open reminders and dietary needs; from Today open the coaching decision. Press Back in each. Expect: back on the tab you came from.
+126. Leave the Nutrition tab open across midnight. Expect: it is on the new day when you look again.
+127. Settings, Your data: tap Back up twice quickly; then Export; then Sync now with the signal off. Expect: one backup, a "Backing up..." label, and Sync now never says "safe" when it could not check.
+128. Refuse the camera twice in Progress photos, then tap the camera again. Expect: a message with "Open Settings". Same for "Remind me to train" with notifications refused.
+129. Progress photos: take the front photo, then close the camera at the back pose. Expect: "Discard this set?" with "Keep going" first. Also expect a working indicator while a photo is analysed, and messages visible over the photo viewer.
+130. Fresh install, onboarding: choose "No reminders" on the reminders step. Expect: no time is asked, the check-in day still is, Continue works. On Android press Back on the plan-fit answer. Expect: it closes and stays on the same step.
+131. Safety: with calm mode on and then with an open ED flag, repeat 122 and 129. Expect: nothing about weight or photos appears that was withheld before; the onboarding weight reminder row stays hidden when it was hidden before.
+132. Largest text size on: a failed-read page, the Undo message, the check-in, Your data, and the clip camera's controls. Expect: everything wraps, nothing is cut off.
+133. Feel, which no test here can judge: swipe between exercises, swipe to delete, the rest timer, scrolling Sessions with a year of history, search as you type in food, launch time, VoiceOver and TalkBack reading order on Today and the logger.
+134. On a slow phone or straight after a cold start, open Coach, Settings then Your data, Community privacy, and an exercise's Manage records. Expect: grey placeholders (or "Checking...") for a moment, never "No weekly review yet", "You are not in Community yet" or "Not saved online yet" flashing before the real content.
