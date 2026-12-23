@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
-import { View, StyleSheet, ScrollView, ActivityIndicator, Platform, KeyboardAvoidingView, Animated, AccessibilityInfo, BackHandler, Keyboard } from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator, Platform, Animated, AccessibilityInfo, BackHandler, Keyboard } from 'react-native';
+// The shared avoiding view: on Android the fields and Continue sat behind the keyboard (emulator pass, 2026-12-23).
+import KeyboardAvoid from '../components/KeyboardAvoid';
 import Text from '../components/Text';
 import Type from '../components/Type';
 import Press from '../components/Press';
@@ -2720,7 +2722,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   if (step === 1) {
     return (
       <SafeAreaView key="step-1" style={[styles.safe, live.safe]}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} skipGym={skipGymStep} coaching={coachingMode}
@@ -2751,7 +2753,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
               ) : null}
             </QuestionGroup>
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </SafeAreaView>
     );
   }
@@ -2768,7 +2770,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
     const needed2 = stillNeeded(errors2, ['sex', 'age', 'height', 'weight'], STEP2_LABELS);
     return (
       <SafeAreaView key="step-2" style={[styles.safe, live.safe]}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} skipGym={skipGymStep} coaching={coachingMode}
@@ -2988,7 +2990,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
             <StepContinue title="Continue" onPress={advanceFrom2} />
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </SafeAreaView>
     );
   }
@@ -3002,7 +3004,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
   if (step === 3) {
     return (
       <SafeAreaView key="step-3" style={[styles.safe, live.safe]}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} skipGym={skipGymStep} coaching={coachingMode}
@@ -3076,7 +3078,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
               accessibilityLabel="Skip for now"
             />
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </SafeAreaView>
     );
   }
@@ -3089,7 +3091,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
     return (
       <SafeAreaView key="step-4" style={[styles.safe, live.safe]}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} skipGym={skipGymStep} coaching={coachingMode}
@@ -3163,7 +3165,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             <StepContinue title="Continue" onPress={advanceFrom4} />
             <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </SafeAreaView>
     );
   }
@@ -3193,7 +3195,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
     return (
       <SafeAreaView key="step-5" style={[styles.safe, live.safe]}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} skipGym={skipGymStep} coaching={coachingMode}
@@ -3352,7 +3354,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             )}
             <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
         <GymDetailSheet
           visible={!!pendingGym}
           venue={pendingGym}
@@ -3461,7 +3463,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
 
     return (
       <SafeAreaView key="step-7-goal" style={[styles.safe, live.safe]}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <KeyboardAvoid style={{ flex: 1 }}>
           <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, live.scroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}>
             <ProOnboardingHeader
               step={step} skipGym={skipGymStep} coaching={coachingMode}
@@ -3621,7 +3623,7 @@ export default function ProOnboardingScreen({ navigation, route }) {
             <StepContinue title="Continue" onPress={advanceFrom7} />
             <FinishLater onPress={coachingMode ? finishCoachingLater : finishLater} />
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </SafeAreaView>
     );
   }
