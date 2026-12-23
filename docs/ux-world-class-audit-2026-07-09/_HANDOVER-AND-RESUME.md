@@ -1,6 +1,9 @@
 # UX world-class audit — handover and resume note
 
 ===============================================================================
+## ★ 2026-12-23 (PC) - EMULATOR PASS RUNNING ON THE FOUNDER'S PC ★
+The pass that could not run in the cloud is running: local debug build of main on emulator device `VolyumeCheck` (Pixel 7, Android 15), against a local Supabase stack built from `supabase/setup_complete.sql` plus every applied migration (208 files, one error, from the retired Partners function in 152), so no test account or test data touches EU-Dublin. First finding, fixed and seen working: every sheet with a text field stayed under the keyboard on Android (the library was told the window resizes; edge to edge, it never does). Position, findings and what is left: `docs/ux-review.md` section 6 and `docs/TASKBOARD.md` section 1, "EMULATOR PASS".
+
 ## ★ 2026-12-23 (last) - SESSION MOVED FROM CLOUD TO THE FOUNDER'S PC: READ `docs/handover-2026-12-23/README.md` FIRST ★
 The emulator pass is NOT started (the cloud emulator was too slow and the founder stopped it). Steps: `docs/DEVICE-CHECKLIST-4.6.md` 118 to 134 and section 6 of `docs/ux-review.md`. The `/goal` must be set again in the PC session. The video state, the items left unfixed, the pre-build list and the suggested later goals are in that README.
 

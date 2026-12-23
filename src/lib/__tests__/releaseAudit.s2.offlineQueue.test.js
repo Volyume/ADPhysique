@@ -184,11 +184,17 @@ describe('permanent failure (definitive refusal)', () => {
   test('OBSERVATION: the parked count is read by exactly one screen (Settings > Your data); no Today/Train surface reads it', () => {
     const fs = require('fs');
     const path = require('path');
-    const { execFileSync } = require('child_process');
-    const out = execFileSync('grep', ['-rlE', 'getQueueStats\\(', path.resolve(__dirname, '../../')], { encoding: 'utf8' })
-      .split('\n').filter(Boolean)
+    // Read with fs, not a shelled-out grep: the grep call failed on Windows (its pattern is re-quoted on the way to
+    // the program), so the suite could only pass on Linux. Same files, same pattern, same expectation.
+    const root = path.resolve(__dirname, '../../');
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const full = path.join(dir, e.name);
+      return e.isDirectory() ? walk(full) : [full];
+    });
+    const out = walk(root)
       .filter((f) => !/__tests__/.test(f))
-      .map((f) => path.relative(path.resolve(__dirname, '../../'), f)).sort();
+      .filter((f) => /getQueueStats\(/.test(fs.readFileSync(f, 'utf8')))
+      .map((f) => path.relative(root, f).split(path.sep).join('/')).sort();
     expect(out).toEqual(['lib/sync/runner.js', 'lib/syncQueue.js', 'lib/syncStatusLabel.js', 'screens/SettingsDataScreen.js']); // the runner only counts pending; the label file only names it in a comment
     expect(fs.existsSync(path.resolve(__dirname, '../syncStatusLabel.js'))).toBe(true);
   });
