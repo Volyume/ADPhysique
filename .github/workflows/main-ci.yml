@@ -92,9 +92,17 @@ jobs:
         # log was unreachable from the assistant's environment
         # (job-log API needs auth; MCP doesn't expose check-run
         # output text; unauth API rate-limits this container).
+        #
+        # 2026-12-23: the run goes through scripts/jest-run.cjs. From
+        # 2026-10-01 this step was red with every test passing: in one
+        # process Jest exits 1 when a test file logs or imports after it
+        # has finished, and across workers (a local run) it only prints
+        # the message, so nobody saw it locally. jest.afterEnv.js now
+        # closes what a file leaves open, and the wrapper fails on the
+        # message in either mode and names the files.
         run: |
           set -o pipefail
-          npx jest --runInBand --ci 2>&1 | tee jest.log
+          node scripts/jest-run.cjs --runInBand --ci 2>&1 | tee jest.log
 
       - name: Surface Jest failure into the run summary
         # Only fires when the Jest step failed. Extracts the

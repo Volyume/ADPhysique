@@ -5,6 +5,7 @@ import { spacing } from '../styles/theme';
 import { designRole } from '../styles/designRole';
 import Press from '../components/Press';
 import useTheme from '../hooks/useTheme';
+import useOnUnmount from '../hooks/useOnUnmount';
 import { useFeedback } from '../components/FeedbackSheet';
 import { SettingsPage, SettingRow, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
 import { TAGLINE } from '../lib/brand';
@@ -40,6 +41,12 @@ export default function SettingsAboutScreen({ navigation }) {
   // footer text/version and the shared section card follow a theme change.
   const t = useTheme();
   const live = useSettingsStyles();
+  // The version tap shares a beat later (see the handler). Leaving the screen
+  // inside that beat used to open the share sheet over whichever screen came
+  // next, so the pending share is dropped when this screen goes.
+  useOnUnmount(() => {
+    if (debugShareTimer) { clearTimeout(debugShareTimer); debugShareTimer = null; }
+  });
   // Design-system check (LOC-870): the app name, version and tagline read the
   // approved type roles, not literal sizes and weights.
   const nameRole = designRole('pageTitle', t.colors.textPrimary);

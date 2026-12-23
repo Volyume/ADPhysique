@@ -6094,10 +6094,17 @@ export async function setActivePlan(userId, planId) {
     // on a real activation, not the planId=null deactivate-all path.
     _trackEvent(userId, 'plan_activated', null);
     // D246: the new plan's demonstration loops (Wi-Fi only, never throws).
-    try {
-      // eslint-disable-next-line global-require
-      require('./exerciseLoops').prefetchActivePlanLoops(userId).catch(() => {});
-    } catch (_) { /* the Guide still downloads on open */ }
+    // Not under Jest, for the reason scheduleSync gives in sync.js: this is
+    // started and not waited for, so every test that activates a plan would
+    // leave it reading the database and reaching for the network module after
+    // the test file had finished. A test of the prefetch calls it directly.
+    const underJest = typeof process !== 'undefined' && !!process.env && !!process.env.JEST_WORKER_ID;
+    if (!underJest) {
+      try {
+        // eslint-disable-next-line global-require
+        require('./exerciseLoops').prefetchActivePlanLoops(userId).catch(() => {});
+      } catch (_) { /* the Guide still downloads on open */ }
+    }
   }
   _scheduleSync();
 }

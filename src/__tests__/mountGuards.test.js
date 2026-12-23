@@ -532,3 +532,41 @@ describe('no suite loads a screen inside a test without preloading it', () => {
     expect(isPreloaded("preloadModuleGraph(require.resolve('../screens/BarScreen'));\n" + bare, '../screens/FooScreen')).toBe(false);
   });
 });
+
+// jest.afterEnv.js (2026-12-23): every tree a test file draws and leaves up is
+// unmounted when the file ends, so nothing re-renders, logs or imports after
+// Jest has torn the file down. That late work is what kept GitHub's test job
+// red from 2026-10-01 with every test passing. Pinned here: the list is kept,
+// a test that unmounts its own tree takes it off the list, and the file is
+// wired into Jest's configuration.
+describe('a tree left mounted is on the list jest.afterEnv.js closes at the end of the file', () => {
+  const React = require('react');
+  const TestRenderer = require('react-test-renderer');
+  const open = () => global.__volyumeOpenTestTrees;
+
+  test('create puts the tree on the list and its own unmount takes it off', () => {
+    const before = open().size;
+    let tree;
+    TestRenderer.act(() => { tree = TestRenderer.create(React.createElement('View')); });
+    expect(open().size).toBe(before + 1);
+    TestRenderer.act(() => { tree.unmount(); });
+    expect(open().size).toBe(before);
+  });
+
+  test('a tree the test never unmounts stays on the list for the closing step', () => {
+    const before = open().size;
+    TestRenderer.act(() => { TestRenderer.create(React.createElement('View')); });
+    expect(open().size).toBe(before + 1);
+    // Left up on purpose: jest.afterEnv.js unmounts it after the last test of this file.
+  });
+
+  test('Jest runs jest.afterEnv.js for every file, and it unmounts before it waits', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8'));
+    expect(pkg.jest.setupFilesAfterEnv).toEqual(['<rootDir>/jest.afterEnv.js']);
+    const src = fs.readFileSync(path.join(__dirname, '../../jest.afterEnv.js'), 'utf8');
+    const body = src.slice(src.indexOf('afterAll('));
+    expect(body.indexOf('tree.unmount()')).toBeGreaterThan(-1);
+    expect(body.indexOf('tree.unmount()')).toBeLessThan(body.indexOf('setTimeout(resolve, 0)'));
+    expect(body).toMatch(/jest\.useRealTimers\(\)/);
+  });
+});

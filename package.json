@@ -10,7 +10,7 @@
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "test": "cross-env TZ=Europe/London NODE_ENV=test jest",
+    "test": "cross-env TZ=Europe/London NODE_ENV=test node scripts/jest-run.cjs",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit",
@@ -34,6 +34,9 @@
     "testEnvironment": "node",
     "setupFiles": [
       "<rootDir>/jest.setup.js"
+    ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/jest.afterEnv.js"
     ],
     "testMatch": [
       "**/__tests__/**/*.test.js",
