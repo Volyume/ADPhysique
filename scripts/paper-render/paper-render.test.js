@@ -82,6 +82,9 @@
 'use strict';
 
 require('./mockPreamble');
+// PAPER_RENDER_STATES=1: the state-coverage pass (stateCoverage.js) and nothing else.
+const STATES = process.env.PAPER_RENDER_STATES === '1';
+if (STATES) require('./stateMocks');
 
 // The palette and font scale this run renders in (a11yParams.js). Applied to
 // theme.js's legacy singleton here, before anything that might require a
@@ -170,8 +173,8 @@ const ONLY = (process.env.PAPER_RENDER_ONLY || '').split(',').map((s) => s.trim(
 const SET = process.env.PAPER_RENDER_SET || '';
 if (SET && !['kit-trial', 'preview-kit', 'preview-2a', 'preview-2b', 'today-states', 'safety-figures', 'welcome'].includes(SET)) throw new Error(`paper-render: PAPER_RENDER_SET must be kit-trial, preview-kit, preview-2a, preview-2b, today-states, safety-figures or welcome, got ${JSON.stringify(SET)}`);
 const QUICK = ONLY.length > 0 || SET !== '';
-const full = QUICK ? test.skip : test;
-if (!A11Y.isDefault && !QUICK) {
+const full = QUICK || STATES ? test.skip : test;
+if (!A11Y.isDefault && !QUICK && !STATES) {
   throw new Error('paper-render: a palette or font scale variant renders with PAPER_RENDER_ONLY or PAPER_RENDER_SET only (the later passes fix their own theme)');
 }
 
@@ -304,19 +307,26 @@ async function mountScreen(Screen, props = {}) {
   global.__PAPER_RENDER_NAV__ = navigation;
   global.__PAPER_RENDER_ROUTE__ = route;
   let tree = null;
+  const element = () => ENV.React.createElement(props.__rootType || Wrap, {},
+    // The app mounts one ToastProvider above every screen (App.js). Here it is mounted only when a variant
+    // asks for the real toast (mockPreamble.js), so every other render is exactly as it was.
+    global.__PAPER_RENDER_REAL_TOAST__
+      ? ENV.React.createElement(require('../../src/components/Toast').ToastProvider, {}, ENV.React.createElement(props.Screen, { navigation, route }))
+      : ENV.React.createElement(props.Screen, { navigation, route }),
+    props.extra || null,
+  );
+  // The state-coverage pass's loading state: read the tree at its first commit, before any awaited read resolves.
+  if (props.onFirstCommit) {
+    try {
+      ENV.TestRenderer.act(() => { tree = ENV.TestRenderer.create(element()); });
+      props.onFirstCommit(tree);
+    } finally {
+      console.error = origErr;
+    }
+    return { tree, errors, navigation };
+  }
   try {
-    await ENV.TestRenderer.act(async () => {
-      tree = ENV.TestRenderer.create(
-        ENV.React.createElement(props.__rootType || Wrap, {},
-          // The app mounts one ToastProvider above every screen (App.js). Here it is mounted only when a variant
-          // asks for the real toast (mockPreamble.js), so every other render is exactly as it was.
-          global.__PAPER_RENDER_REAL_TOAST__
-            ? ENV.React.createElement(require('../../src/components/Toast').ToastProvider, {}, ENV.React.createElement(props.Screen, { navigation, route }))
-            : ENV.React.createElement(props.Screen, { navigation, route }),
-          props.extra || null,
-        ),
-      );
-    });
+    await ENV.TestRenderer.act(async () => { tree = ENV.TestRenderer.create(element()); });
     await ENV.TestRenderer.act(async () => {
       for (let round = 0; round < 6; round += 1) {
         for (let i = 0; i < 25; i += 1) await Promise.resolve();
@@ -1717,8 +1727,49 @@ test('the tab-bar fixture matches RootNavigator.js and no billing screen is regi
 let PLAN = null; // { plan, width }
 const planByName = (name) => PLAN.plan.find((p) => p.name === name);
 
+// The every-screen plan for a seeded persona (screenPlan.js), with the screens' own set-up hooks.
+async function buildScreenPlan(seed) {
+  // Ids the screens' params need that the seed does not hand back.
+  const database = require('../../src/lib/database');
+  const dayKey = require('../../src/lib/dayKey');
+  const workouts = (await database.getAllWorkouts(seed.userId)).filter((w) => w.isCompleted);
+  const mesocycles = await database.getAllMesocycles(seed.userId);
+  const earliest = workouts.length ? Math.min(...workouts.map((w) => w.startedAt)) : null;
+  const ids = {
+    workoutId: workouts[0] ? workouts[0].id : null,
+    olderWorkoutId: workouts[1] ? workouts[1].id : null,
+    mesocycleId: mesocycles[0] ? mesocycles[0].id : null,
+    todayKey: dayKey.localDayKey(NOW_MS),
+    thisWeekMonday: dayKey.localWeekStartMs(NOW_MS),
+  };
+  const summaryParams = workoutSummaryParams(seed);
+  const shareParams = shareCardParams(summaryParams, workouts[0]);
+  // The summary as History opens it (WorkoutHistoryScreen's own params), built
+  // from the finished session's stored rows.
+  const historySets = ids.workoutId ? await database.getWorkoutSetsForWorkout(ids.workoutId) : [];
+  const historyParams = workouts[0] ? historySummaryParams(workouts[0], historySets, await database.getExerciseLookup()) : null;
+  const { recentMonthRecapParams } = require('../../src/components/coach/CoachProgress');
+  const monthRecapParams = recentMonthRecapParams(earliest);
+  REPORT.ids = ids;
+
+  return buildPlan({
+    seed, ids, summaryParams, historyParams, shareParams, monthRecapParams, mockChallengeId: MOCK_CHALLENGE_ID,
+    hooks: {
+      ActiveWorkoutScreen: { storeOverride: activeWorkoutOverride(seed) },
+      // LOC-970: the detail is pushed over a running workout, so the footer's session clock and return control read it.
+      WorkoutExerciseDetailScreen: { storeOverride: activeWorkoutOverride(seed), prepare: prepareWorkoutDetailContext, cleanup: clearWorkoutDetailContext },
+      ManageRecordsScreen: { storeOverride: activeWorkoutOverride(seed) },
+      MealPlanScreen: { prepare: prepareDayMealPlan, cleanup: clearDayMealPlan },
+      // The wizard's saved draft would make StartChoice skip itself.
+      ProOnboardingScreen: { prepare: prepareOnboardingStep7, cleanup: clearOnboardingDraft },
+      CommunityHubScreen: { prepare: restoreCommunityMe },
+      DebugLogScreen: { prepare: clearDebugLog },
+    },
+  });
+}
+
 // ── Test 1: seed + the every-screen dark pass ────────────────────────────
-test('seed the persona and paper-render every registered screen in dark theme', async () => {
+(STATES ? test.skip : test)('seed the persona and paper-render every registered screen in dark theme', async () => {
   fakeTimers();
   REPORT.a11y = { ...A11Y, set: SET || null };
   REPORT.kitStyles = loadKitStyles();
@@ -1845,43 +1896,7 @@ test('seed the persona and paper-render every registered screen in dark theme', 
     console.log('[paper-render] plan week closed:', process.env.PAPER_RENDER_PLAN_WEEK, open.length);
   }
 
-  // Ids the screens' params need that the seed does not hand back.
-  const database = require('../../src/lib/database');
-  const dayKey = require('../../src/lib/dayKey');
-  const workouts = (await database.getAllWorkouts(seed.userId)).filter((w) => w.isCompleted);
-  const mesocycles = await database.getAllMesocycles(seed.userId);
-  const earliest = workouts.length ? Math.min(...workouts.map((w) => w.startedAt)) : null;
-  const ids = {
-    workoutId: workouts[0] ? workouts[0].id : null,
-    olderWorkoutId: workouts[1] ? workouts[1].id : null,
-    mesocycleId: mesocycles[0] ? mesocycles[0].id : null,
-    todayKey: dayKey.localDayKey(NOW_MS),
-    thisWeekMonday: dayKey.localWeekStartMs(NOW_MS),
-  };
-  const summaryParams = workoutSummaryParams(seed);
-  const shareParams = shareCardParams(summaryParams, workouts[0]);
-  // The summary as History opens it (WorkoutHistoryScreen's own params), built
-  // from the finished session's stored rows.
-  const historySets = ids.workoutId ? await database.getWorkoutSetsForWorkout(ids.workoutId) : [];
-  const historyParams = workouts[0] ? historySummaryParams(workouts[0], historySets, await database.getExerciseLookup()) : null;
-  const { recentMonthRecapParams } = require('../../src/components/coach/CoachProgress');
-  const monthRecapParams = recentMonthRecapParams(earliest);
-  REPORT.ids = ids;
-
-  PLAN = buildPlan({
-    seed, ids, summaryParams, historyParams, shareParams, monthRecapParams, mockChallengeId: MOCK_CHALLENGE_ID,
-    hooks: {
-      ActiveWorkoutScreen: { storeOverride: activeWorkoutOverride(seed) },
-      // LOC-970: the detail is pushed over a running workout, so the footer's session clock and return control read it.
-      WorkoutExerciseDetailScreen: { storeOverride: activeWorkoutOverride(seed), prepare: prepareWorkoutDetailContext, cleanup: clearWorkoutDetailContext },
-      ManageRecordsScreen: { storeOverride: activeWorkoutOverride(seed) },
-      MealPlanScreen: { prepare: prepareDayMealPlan, cleanup: clearDayMealPlan },
-      // The wizard's saved draft would make StartChoice skip itself.
-      ProOnboardingScreen: { prepare: prepareOnboardingStep7, cleanup: clearOnboardingDraft },
-      CommunityHubScreen: { prepare: restoreCommunityMe },
-      DebugLogScreen: { prepare: clearDebugLog },
-    },
-  });
+  PLAN = await buildScreenPlan(seed);
   REPORT.plan = PLAN.plan.map((p) => ({
     n: p.n, name: p.name, group: p.group, route: p.route, stacks: p.stacks, tabBar: p.tabBar,
     variants: p.variants.map((v) => v.suffix), hasParamsEntry: p.hasParamsEntry,
@@ -2315,3 +2330,15 @@ afterAll(async () => {
   fs.writeFileSync(REPORT_JSON, JSON.stringify(REPORT, null, 2), 'utf8');
   console.log('[paper-render] report data written to', REPORT_JSON);
 });
+
+// ── The state-coverage pass (PAPER_RENDER_STATES=1, stateCoverage.js) ────
+if (STATES) {
+  require('./stateCoverage').register({
+    test, expect, ENV, A11Y, ONLY, REPORT, fakeTimers, loadKitStyles, settle, mountScreen, safeTreeJSON, treeSignals,
+    treeToHtml, personaStoreState, restoreCommunityMe, buildTabBarElement, buildScreenPlan, seedPersona, dayZeroSeedFor, dayZeroProfile,
+    existing: {
+      prepareCalmViewer, clearCalmViewer, resetSafetyState, flagState: SAFETY_STATES.find((s) => s.key === 'flag'),
+      prepareCoachingPaused, prepareEarlyFirstWeek, clearEarlyCheckin,
+    },
+  });
+}

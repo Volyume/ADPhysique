@@ -51,6 +51,39 @@ if [ "${LEAK_COUNT}" != "0" ]; then
 fi
 echo "[paper-render] confirmed: npx jest --listTests | grep -c paper-render -> 0"
 
+# PAPER_RENDER_STATES=1: the state-coverage pass instead (README.md, "State coverage"): every screen in every state,
+# once per appearance (PAPER_RENDER_APPEARANCES, default "dark light fs2"), then one state-coverage.json.
+if [ "${PAPER_RENDER_STATES:-}" = "1" ]; then
+  export TZ=Europe/London LANG=en_GB.UTF-8
+  # Every mount reloads the app's modules (stateCoverage.js), which Jest's heap holds on to for a while.
+  export NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=8192"
+  STATUS=0
+  for APPEARANCE in ${PAPER_RENDER_APPEARANCES:-dark light fs2}; do
+    case "${APPEARANCE}" in
+      dark) THEME=""; FONT_SCALE="" ;;
+      light) THEME="light"; FONT_SCALE="" ;;
+      fs2) THEME=""; FONT_SCALE="2" ;;
+      *) echo "[paper-render] unknown appearance ${APPEARANCE} (dark, light, fs2)" >&2; exit 2 ;;
+    esac
+    RENDERS="${SCRATCH}/state-renders/${APPEARANCE}"
+    echo "[paper-render] state coverage, ${APPEARANCE}..."
+    rm -rf "${WORK_DIR}" "${RENDERS}"
+    mkdir -p "${WORK_DIR}"
+    export PAPER_RENDER_THEME="${THEME}" PAPER_RENDER_FONT_SCALE="${FONT_SCALE}"
+    set +e
+    npx jest --config "${SCRIPT_DIR}/jest.config.js" scripts/paper-render
+    [ "$?" = "0" ] || STATUS=1
+    set -e
+    if [ -z "${PAPER_RENDER_ONLY:-}" ] && [ -z "${PAPER_RENDER_NO_SHOTS:-}" ] && [ -f "${RENDERS}/results.json" ]; then
+      PAPER_RENDER_OUT_DIR="${RENDERS}" node "${SCRIPT_DIR}/shoot.js" || STATUS=1
+    fi
+  done
+  if [ -z "${PAPER_RENDER_ONLY:-}" ]; then
+    node "${SCRIPT_DIR}/coverageCheck.js" merge "${SCRATCH}" "${SCRATCH}/state-coverage.json"
+  fi
+  exit "${STATUS}"
+fi
+
 echo "[paper-render] clearing last run's working state (${WORK_DIR})..."
 rm -rf "${WORK_DIR}"
 mkdir -p "${WORK_DIR}"

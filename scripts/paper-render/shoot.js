@@ -173,9 +173,12 @@ async function main() {
       raw, CK.XYWHRect(0, 0, raw.width(), cropHeight), CK.XYWHRect(0, 0, raw.width(), cropHeight),
       CK.FilterMode.Nearest, CK.MipmapMode.None, paint,
     );
-    const png = surface.makeImageSnapshot().encodeToBytes(CK.ImageFormat.PNG);
+    // dispose(), not delete(): only dispose() frees a software surface's pixels. With them and the snapshot kept,
+    // CanvasKit's heap filled and the process aborted after a few hundred shots.
+    const snapshot = surface.makeImageSnapshot();
+    const png = snapshot.encodeToBytes(CK.ImageFormat.PNG);
     fs.writeFileSync(pngPath, Buffer.from(png));
-    paint.delete(); surface.delete(); raw.delete();
+    snapshot.delete(); paint.delete(); surface.dispose(); raw.delete();
     fs.unlinkSync(rawPath);
     const dims = readPngSize(pngPath);
     console.log(`[paper-render:shoot] OK   ${pngName}  (${cssHeight}css -> ${dims ? `${dims.width}x${dims.height}px` : '?'})`);

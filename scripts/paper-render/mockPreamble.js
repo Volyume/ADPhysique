@@ -111,7 +111,13 @@ jest.mock('expo-sqlite', () => require('./expoSqliteShim'));
 // pass-through onto the real shim above, exactly as the brief allows.
 jest.mock('../../src/lib/dbCrypto', () => require('./dbCryptoPassthrough'));
 
-jest.mock('@supabase/supabase-js', () => ({
+jest.mock('@supabase/supabase-js', () => {
+  // The state-coverage pass's offline state (states.js): a call that would leave the phone answers as supabase-js does
+  // when fetch rejects (an error in the result, not a throw). The flag is unset in every other run.
+  const offline = () => global.__PAPER_RENDER_OFFLINE__ === true;
+  const down = () => Promise.resolve({ data: null, error: { message: 'TypeError: Network request failed', code: '' }, status: 0 });
+  const net = (answer) => jest.fn((...args) => (offline() ? down() : answer(...args)));
+  return {
   createClient: jest.fn(() => ({
     auth: {
       // ADDED BEYOND screen-mount's own preamble (departure #5): a null
@@ -128,14 +134,14 @@ jest.mock('@supabase/supabase-js', () => ({
         data: { session: { access_token: 'paper-render-token', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'paper-render-uid' } } },
         error: null,
       })),
-      getUser: jest.fn(() => Promise.resolve({ data: { user: null }, error: null })),
+      getUser: net(() => Promise.resolve({ data: { user: null }, error: null })),
       onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: () => {} } } })),
-      signInWithPassword: jest.fn(() => Promise.resolve({ data: null, error: null })),
-      signUp: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      signInWithPassword: net(() => Promise.resolve({ data: null, error: null })),
+      signUp: net(() => Promise.resolve({ data: null, error: null })),
       signOut: jest.fn(() => Promise.resolve({ error: null })),
-      signInWithOAuth: jest.fn(() => Promise.resolve({ data: null, error: null })),
-      exchangeCodeForSession: jest.fn(() => Promise.resolve({ data: null, error: null })),
-      setSession: jest.fn(() => Promise.resolve({ data: null, error: null })),
+      signInWithOAuth: net(() => Promise.resolve({ data: null, error: null })),
+      exchangeCodeForSession: net(() => Promise.resolve({ data: null, error: null })),
+      setSession: net(() => Promise.resolve({ data: null, error: null })),
     },
     from: jest.fn(() => ({
       select: jest.fn().mockReturnThis(),
@@ -150,22 +156,23 @@ jest.mock('@supabase/supabase-js', () => ({
       lt: jest.fn().mockReturnThis(),
       order: jest.fn().mockReturnThis(),
       limit: jest.fn().mockReturnThis(),
-      single: jest.fn(() => Promise.resolve({ data: null, error: null })),
-      maybeSingle: jest.fn(() => Promise.resolve({ data: null, error: null })),
-      then: (res) => Promise.resolve({ data: [], error: null }).then(res),
+      single: net(() => Promise.resolve({ data: null, error: null })),
+      maybeSingle: net(() => Promise.resolve({ data: null, error: null })),
+      then: (res) => (offline() ? down() : Promise.resolve({ data: [], error: null })).then(res),
     })),
     channel: jest.fn(() => ({ on: jest.fn().mockReturnThis(), subscribe: jest.fn() })),
     // PAPER_RENDER_COMMUNITY=filled: Community RPCs answer from communityFixtures.js; unset (or an unknown
     // name) answers null, as before.
-    rpc: jest.fn((name, args) => {
+    rpc: net((name, args) => {
       const data = process.env.PAPER_RENDER_COMMUNITY === 'filled'
         ? require('./communityFixtures').answerCommunityRpc(name, args)
         : undefined;
       return Promise.resolve({ data: data === undefined ? null : data, error: null });
     }),
-    functions: { invoke: jest.fn(() => Promise.resolve({ data: null, error: null })) },
+    functions: { invoke: net(() => Promise.resolve({ data: null, error: null })) },
   })),
-}));
+  };
+});
 
 jest.mock('expo-updates', () => ({
   reloadAsync: jest.fn(() => Promise.resolve()),

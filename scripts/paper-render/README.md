@@ -414,6 +414,58 @@ none in `src/`:
    inheriting its parent's colour, font and line height.
 7. **Concurrent shots stalled at random** (LOC-649): see the Chromium section.
 
+## State coverage
+
+Every registered screen, in every state that changes what is drawn, in dark, light and largest text. A separate pass
+beside the run above (`PAPER_RENDER_STATES=1`); it changes nothing the normal run produces.
+
+The states (`states.js`), each one mechanism for every screen:
+
+| State | What it is |
+|---|---|
+| `full` | the default persona; Community screens see a filled Community |
+| `empty` | a brand-new account (the day-zero persona), alone in the database |
+| `loading` | the first commit, before any awaited read resolves |
+| `error` | every `get*`, `read*`, `list*`, `load*`, `fetch*`, `search*` export of `src/lib/database`, `src/lib/food/db` and `src/lib/community/*` rejects, and so do the gym challenge reads; writes work |
+| `offline` | NetInfo reports no connection, `fetch` rejects, the Supabase mock answers as supabase-js does when it cannot reach the server, the challenge calls reject; local reads work |
+| `calm` | calm mode on |
+| `flag` | an open ED flag |
+| `paused` | coaching paused |
+| `firstWeek` | only the last three days of weigh-ins (the persona otherwise unchanged) |
+
+Every mount is a cold start: modules reloaded, database and AsyncStorage put back to the account's snapshot, ids
+reseeded. The toast and alert hosts are mounted above every screen, as `App.js` does. A frame whose HTML is
+byte-identical to the screen's `full` frame in the same appearance is recorded as `sameAs: "full"`, which shows the
+state does not change what is drawn there; it is not photographed. A mount that fails fails the run (once, at the end,
+with the whole list). Only each screen's base route is drawn, not the extra variants above.
+
+```
+export PAPER_RENDER_CHROME=/path/to/chrome   # if the default in paths.js is not there
+PAPER_RENDER_STATES=1 bash scripts/paper-render/run.sh                                    # all screens, dark light fs2
+PAPER_RENDER_STATES=1 PAPER_RENDER_ONLY=HomeScreen PAPER_RENDER_APPEARANCES=dark bash scripts/paper-render/run.sh
+```
+
+`PAPER_RENDER_ONLY` writes `results.json` only (no screenshots, no index). `PAPER_RENDER_NO_SHOTS=1` skips the
+screenshots. Output, under `$PAPER_RENDER_SCRATCH`:
+
+```
+state-renders/<dark|light|fs2>/NNN-Screen--<state>.png   the full frame and every frame that differs from it
+state-renders/<appearance>/results.json                  per screen and state: mounted, hash, sameAs, text, errors
+state-coverage.json                                      the three appearances merged
+```
+
+To refresh the committed index after a change that moves a frame or registers a screen: run all three appearances,
+then copy the merged file and check it.
+
+```
+cp "$PAPER_RENDER_SCRATCH/state-coverage.json" docs/design/render-coverage/state-coverage.json
+node scripts/paper-render/coverageCheck.js check
+```
+
+`src/__tests__/renderCoverage.guard.test.js` reads that file in `npm test` and fails when a screen, state or appearance
+has no entry. It does not run the harness, so it cannot see that a frame has changed: `coverageCheck.js diff
+<committed> <fresh>` does that, after a fresh run.
+
 ## Invisible to CI
 
 ```

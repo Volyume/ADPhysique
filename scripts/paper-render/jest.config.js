@@ -52,6 +52,8 @@ module.exports = {
   ...base,
   rootDir: ROOT,
   testMatch: ['**/scripts/paper-render/*.test.js'],
+  // The state-coverage pass only: see stateEnvironment.js.
+  ...(process.env.PAPER_RENDER_STATES === '1' ? { testEnvironment: path.join(__dirname, 'stateEnvironment.js') } : {}),
   moduleNameMapper: {
     '\\.(svg|ttf|otf|mp3|mp4|wav|tflite)$': assetStub,
     ...otherMappers,
