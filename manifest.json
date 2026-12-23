@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 176,
+ "count": 183,
  "exercises": {
   "abduction-machine": {
    "kind": "video",
@@ -349,6 +349,15 @@
    "audio": "v2/cable-overhead-tricep-extension.m4a",
    "cues": "v2/cable-overhead-tricep-extension.json",
    "seconds": 20.83,
+   "review": null
+  },
+  "cable-pushdown-straight-bar": {
+   "kind": "video",
+   "dark": "v2/cable-pushdown-straight-bar-dark.mp4",
+   "light": "v2/cable-pushdown-straight-bar-light.mp4",
+   "audio": "v2/cable-pushdown-straight-bar.m4a",
+   "cues": "v2/cable-pushdown-straight-bar.json",
+   "seconds": 21.23,
    "review": null
   },
   "cable-rear-delt-fly": {
@@ -828,6 +837,15 @@
    "seconds": 22.03,
    "review": null
   },
+  "kettlebell-clean": {
+   "kind": "video",
+   "dark": "v2/kettlebell-clean-dark.mp4",
+   "light": "v2/kettlebell-clean-light.mp4",
+   "audio": "v2/kettlebell-clean.m4a",
+   "cues": "v2/kettlebell-clean.json",
+   "seconds": 19.07,
+   "review": null
+  },
   "kettlebell-deadlift": {
    "kind": "video",
    "dark": "v2/kettlebell-deadlift-dark.mp4",
@@ -900,6 +918,15 @@
    "seconds": 18.9,
    "review": null
   },
+  "kettlebell-renegade-row": {
+   "kind": "video",
+   "dark": "v2/kettlebell-renegade-row-dark.mp4",
+   "light": "v2/kettlebell-renegade-row-light.mp4",
+   "audio": "v2/kettlebell-renegade-row.m4a",
+   "cues": "v2/kettlebell-renegade-row.json",
+   "seconds": 22.87,
+   "review": null
+  },
   "kettlebell-reverse-lunge-rack-position": {
    "kind": "video",
    "dark": "v2/kettlebell-reverse-lunge-rack-position-dark.mp4",
@@ -927,6 +954,15 @@
    "seconds": 22.43,
    "review": null
   },
+  "kettlebell-snatch": {
+   "kind": "video",
+   "dark": "v2/kettlebell-snatch-dark.mp4",
+   "light": "v2/kettlebell-snatch-light.mp4",
+   "audio": "v2/kettlebell-snatch.m4a",
+   "cues": "v2/kettlebell-snatch.json",
+   "seconds": 23.27,
+   "review": null
+  },
   "kettlebell-sumo-deadlift": {
    "kind": "video",
    "dark": "v2/kettlebell-sumo-deadlift-dark.mp4",
@@ -943,6 +979,24 @@
    "audio": "v2/kettlebell-swing.m4a",
    "cues": "v2/kettlebell-swing.json",
    "seconds": 23.8,
+   "review": null
+  },
+  "kettlebell-swing-single-arm": {
+   "kind": "video",
+   "dark": "v2/kettlebell-swing-single-arm-dark.mp4",
+   "light": "v2/kettlebell-swing-single-arm-light.mp4",
+   "audio": "v2/kettlebell-swing-single-arm.m4a",
+   "cues": "v2/kettlebell-swing-single-arm.json",
+   "seconds": 21.77,
+   "review": null
+  },
+  "kettlebell-windmill-low": {
+   "kind": "video",
+   "dark": "v2/kettlebell-windmill-low-dark.mp4",
+   "light": "v2/kettlebell-windmill-low-light.mp4",
+   "audio": "v2/kettlebell-windmill-low.m4a",
+   "cues": "v2/kettlebell-windmill-low.json",
+   "seconds": 22.73,
    "review": null
   },
   "lat-pulldown-close-grip": {
@@ -1493,6 +1547,15 @@
    "cues": "v2/t-bar-row.json",
    "seconds": 20.5,
    "review": null
+  },
+  "terminal-knee-extension": {
+   "kind": "video",
+   "dark": "v2/terminal-knee-extension-dark.mp4",
+   "light": "v2/terminal-knee-extension-light.mp4",
+   "audio": "v2/terminal-knee-extension.m4a",
+   "cues": "v2/terminal-knee-extension.json",
+   "seconds": 22.63,
+   "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
   },
   "tibialis-raise-wall": {
    "kind": "video",

@@ -16,8 +16,8 @@ export const TOP=4.6,SIDE={pelvis:V(0,TOP+1.72,0),roll:82,side:0};
 export function sideBench(){const g=new THREE.Group(),w=3.1,z0=6.4,z1=-5.7,y=TOP;scene.add(g);add(box(z0-z1,.55,w,.24),vinyl(),V((z0+z1)/2,y-.275,0),g);add(box(z0-z1-1.4,.4,.7),steel,V((z0+z1)/2,y-.75,0),g);for(const x of [z0-1.4,z1+1.8]){add(box(.6,y-1.1,.6),steel,V(x,(y-1.1)/2+.3,0),g);add(box(.7,.42,3.6),steel,V(x,.24,0),g)}return [[z0-1.4,0,.7,3.6],[z1+1.8,0,.7,3.6]]}
 export const sideLegs=(H,s)=>{const h=30*D,k=62*D,dx=Math.cos(h),dz=Math.sin(h),K=V(H.x+3.52*dx,TOP+(s>0?2.45:.92),H.z+3.52*dz),A=V(K.x+4.4*Math.cos(k-h),TOP+(s>0?1.72:.62),K.z-4.4*Math.sin(k-h));return {A,pole:V(-.15,s>0?.1:0,1),foot:rot(Y,k/D-h/D).multiply(rot(Z,-90)).multiply(rot(X,18))}};
 // lower arm folded across the chest, upper hand resting on the hip. up: hand on its way
-export const sideArms=(q=0)=>(S,s)=>{if(s<0)return flat(V(S.x+1.0,TOP+2.5,1.5),V(.15,1,-.05),V(0,.1,-1),s,V(.6,-.45,1),.15,{gp:.1});
- const l=out.legL,t=V(1,-.12,.05).normalize(),h=l?l.H.clone().add(V(.35,1.02,.25)):S.clone().add(V(5.6,-.4,0));return flat(h,t,V(0,-1,-.1),s,V(-.2,1,-.35),.2,{gp:.12})};
+export const sideArms=(q=0,up=0)=>(S,s)=>{if(s<0)return flat(V(S.x+1.0,TOP+2.5,1.5),V(.15,1,-.05),V(0,.1,-1),s,V(.6,-.45,1),.15,{gp:.1});
+ const l=out.legL,t=V(1,-.12,.05).normalize(),h=l?l.H.clone().add(V(.35-1.1*up,1.02+.12*up,.25)):S.clone().add(V(5.6,-.4,0));return flat(h,t,V(0,-1,-.1),s,V(-.2,1,-.35),.2,{gp:.12})};
 // ---- strap harness: band round the head, strap over the top, a ring strap each side meeting at J
 export function harness(){const m=new THREE.MeshStandardMaterial({color:'#3a3732',roughness:.9}),g=new THREE.Group();scene.add(g);const ell=(a,b,n=48,A0=0,A1=2*Math.PI)=>Array.from({length:n+1},(_,i)=>{const t=lerp(A0,A1,i/n);return [a*Math.cos(t),b*Math.sin(t)]});
  // flat strap along a list of points with outward normals
@@ -32,7 +32,7 @@ export function hangPlate(len=2.6,R=1.15,ax=X){const g=new THREE.Group();scene.a
  const p=new THREE.Group();p.position.y=-len;g.add(p);for(const [r,w,m] of [[R,.3,new THREE.MeshPhysicalMaterial({specularIntensity:.4,color:'#504d47',roughness:.95,metalness:.05})],[R*.84,.35,dark],[R*.36,.39,steel]]){const o=add(new THREE.CylinderGeometry(r,r,w,48),m,null,p);o.quaternion.setFromUnitVectors(Y,ax)}return g}
 export const start=o=>st0({primary:'neck',...o});
 // hands resting on the thighs of a seated figure
-export const lapHand=(x=1.75)=>(S,s)=>{const l=out[s>0?'legL':'legR'];if(!l)return {G:V(x*s,6.3,2.2),f:V(0,-.2,1),k:V(-s,0,0),pole:V(s,-.3,-.6),curl:.2};const d=l.K.clone().sub(l.H).normalize(),n=V(0,d.z,-d.y);return {G:l.H.clone().lerp(l.K,.66).addScaledVector(n,.94),f:d,k:V(-s,0,0),pole:V(s,-.1,-.6),curl:.2,gp:.1}};
+export const lapHand=(x=1.75,t=.66)=>(S,s)=>{const l=out[s>0?'legL':'legR'];if(!l)return {G:V(x*s,6.3,2.2),f:V(0,-.2,1),k:V(-s,0,0),pole:V(s,-.3,-.6),curl:.2};const d=l.K.clone().sub(l.H).normalize(),n=V(0,d.z,-d.y);return {G:l.H.clone().lerp(l.K,t).addScaledVector(n,.94),f:d,k:V(-s,0,0),pole:V(s,-.1,-.6),curl:.2,gp:.1}};
 // ---- sitting tall on a flat bench
 import {bench} from './_wM.js';
 export const seatN=()=>bench({y:4.47,z0:1.3,z1:-2.9,w:3.0});

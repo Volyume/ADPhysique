@@ -3,7 +3,7 @@ import {strapFrame,uT,nT} from './_wG.js';
 import {trxHandles} from './_wC.js';
 import {handOnHip} from './_f_glutes_core_neck.js';
 // suspension curl: straight body turning about the heels, upper arms fixed in front of the shoulders, hands to the temples
-export function trxCurl({one=false,t0=52,AZ=1.4,z=2.8,...ex}){const rects=strapFrame({y:20.6,z}),an=V(one?.6:0,20.5,z),hs=trxHandles(an),rg=add(new THREE.TorusGeometry(.26,.07,12,30),chrome,V(an.x,20.72,z)),gx=one?2.1:1.55;if(one){redSide(1);for(let i=0;i<4;i++)scene.remove(scene.children[scene.children.length-1])}
+export function trxCurl({one=false,t0=52,AZ=1.4,z=2.8,...ex}){const rects=strapFrame({y:20.6,z}),an=V(one?.6:0,20.5,z),hs=trxHandles(an),rg=add(new THREE.TorusGeometry(.26,.07,12,30),chrome,V(an.x,20.72,z)),gx=one?2.1:1.55;if(one){redSide(1);for(let i=0;i<4;i++)scene.remove(scene.children[scene.children.length-2])}
  const ft=t=>(90-t)*.8,ank=t=>{const f=ft(t)*D;return V(0,.71*Math.cos(f)+.62*Math.sin(f)-.02,AZ)};
  const S0=ank(t0).addScaledVector(uT(t0*D),13.33),a0=Math.atan2(an.z-S0.z,-(an.y-S0.y))/D,ph=a0-(90-t0)+1;let SL=0;
  const body=(t,r,b,q)=>{const sag=one?0:15*b,A=ank(t),H=A.clone().addScaledVector(uT((t-sag)*D),7.94),p=-(90-t)+(one?0:17*b),lean=90-t;

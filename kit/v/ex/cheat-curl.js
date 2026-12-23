@@ -6,5 +6,5 @@ const wrong=u=>{for(const t0 of [0,.25]){const u1=u-t0;if(u1<.25&&u1>=0){if(u1<.
 start({secondary:['traps'],cam:[14,6,32],cam2:[-33,7,7],setup:{cam:[14,6,32]},fault:{red:['elbows','lower_back'],cam:[23,7,26],phase:wrong},samples:[0,.25,.5,1,1.5,2],
  reps:1.2,phase:t=>{if(t<=.1||t>=3.85)return 0;if(t<1.0)return ss(.1,1.0,t);if(t<1.25)return 1;return t<3.8?1+ease((t-1.25)/2.55):0},
  update(v,m){const b=m.bad,q=1-m.set,up=v<=1,r=up?v:2-v,w=up?Math.sin(Math.PI*ss(0,.42,r)):0,h=up?ss(.12,.45,r)*(1-ss(.55,1,r)):0;
- const P=vHinge({pelvis:V(0,8.55-.10*w-.05*b,-.62*w+.62*h-.35*b),pitch:13*w-9*h+9*b,spine:9*b,neck:-4*w+3*h,clav:{e:lerp(-2,3,r)-3*b}},q);
+ const P=vHinge({pelvis:V(0,8.55-.10*w-.05*b,-.85*w+.85*h-.35*b),pitch:17*w-12*h+9*b,spine:9*b,neck:-4*w+3*h,clav:{e:lerp(-2,3,r)-3*b}},q);
  pose({...P,leg:stand(1.4),arm:(S,s)=>fk(S,s,{u:dir(s,lerp(3,16,r)+6*w,.08),fa:dir(s,lerp(17,136,r)+8*w*0,.05),gx:2.5})});holdBar(bar)}});
