@@ -553,8 +553,9 @@ export function instrumentSupabase(client) {
         threw: !!didThrow,
         errorCode: err?.code ?? (didThrow ? 'thrown' : null),
         errorMessage: typeof err?.message === 'string'
-          ? err.message.slice(0, 200)
+          ? (err.message.slice(0, 200) || 'no message')
           : (didThrow?.message?.slice?.(0, 200) ?? null),
+        httpStatus: value?.status ?? null,
       };
       // logWarn (not error) so this lands as a Sentry warning + ring-
       // buffer entry + sentry-bridge breadcrumb without creating a
@@ -569,7 +570,12 @@ export function instrumentSupabase(client) {
       // — e.g. `db.upsert.failed supabase.meal_plans PGRST205`. This does not
       // change event volume (grouping only), and the code/message/duration stay
       // in extra for the detail view.
-      const codeSuffix = extra.errorCode ? ` ${extra.errorCode}` : '';
+      // With neither a code nor a message (an HTTP failure with no body,
+      // Sentry VOLYUME-2D) the status, or "no message", takes the code's place.
+      let codeSuffix = extra.errorCode ? ` ${extra.errorCode}` : '';
+      if (!codeSuffix && err && !err.message) {
+        codeSuffix = extra.httpStatus ? ` HTTP ${extra.httpStatus}` : ' no message';
+      }
       track.warn(`db.${op}.failed supabase.${table}${codeSuffix}`, `supabase.${table}`, extra);
       return;
     }

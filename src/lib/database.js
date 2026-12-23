@@ -3165,6 +3165,26 @@ const SCHEMA_MIGRATIONS = [
       last_error TEXT
     )`,
   ],
+  // Lift targets restore (Sentry VOLYUME-3R): exercise_goals gains
+  // updated_at (last write wins on pull) and deleted_at (a delete is a
+  // tombstone that travels, so restore cannot bring the target back).
+  // Existing rows are stamped with their own last known change (reached, else
+  // set). Left empty a row would count as older than the copy an earlier build
+  // pushed, and the first pull would replace it with that copy, which carries
+  // no "reached" mark.
+  //
+  // Applied: LOCALLY via this user_version bump. The cloud table already has
+  // both columns (migrate_012); achieved_at is
+  // supabase/migrate_210_exercise_goals_achieved_at.sql.
+  // Additive: yes (two nullable columns). Safe to re-run: yes (the runner
+  // proves the exact duplicate column exists before treating the error as
+  // benign). Rollback: leave the columns in place; an older build ignores
+  // them (it would show tombstoned targets again).
+  [
+    'ALTER TABLE exercise_goals ADD COLUMN updated_at INTEGER',
+    'ALTER TABLE exercise_goals ADD COLUMN deleted_at INTEGER',
+    'UPDATE exercise_goals SET updated_at = COALESCE(achieved_at, created_at) WHERE updated_at IS NULL',
+  ],
 ];
 
 // Tests and diagnostics may compare a database's durable marker with the
@@ -11342,6 +11362,8 @@ export async function getAllWorkoutNotesForUser(userId) {
   } catch (_) { return []; }
 }
 
+// The push's reader: tombstoned rows are included on purpose, so a delete
+// reaches the cloud. Screens read through getExerciseGoal, which hides them.
 export async function getAllExerciseGoalsForUser(userId) {
   const d = await db();
   try {
@@ -12345,6 +12367,7 @@ export async function mergeExerciseIdInto(fromId, toId) {
     'UPDATE exercise_user_notes SET exercise_id = ? WHERE exercise_id = ?',
     [toId, fromId],
   ).catch(() => {});
+  await _dropGoalTombstonesBlockingRekey(d, fromId, toId);
   await d.runAsync(
     'UPDATE exercise_goals SET exercise_id = ? WHERE exercise_id = ?',
     [toId, fromId],
@@ -12414,6 +12437,8 @@ export async function repairRetiredExerciseReferences() {
       for (const from of await present(table, 'exercise_id')) {
         const to = survivorOf.get(from);
         // eslint-disable-next-line no-await-in-loop
+        if (table === 'exercise_goals') await _dropGoalTombstonesBlockingRekey(d, from, to);
+        // eslint-disable-next-line no-await-in-loop
         await d.runAsync(
           `DELETE FROM ${table} WHERE exercise_id = ? AND EXISTS (SELECT 1 FROM ${table} b WHERE b.user_id = ${table}.user_id AND b.exercise_id = ?)`,
           [from, to],
@@ -12444,6 +12469,23 @@ export async function repairRetiredExerciseReferences() {
     logError('database.repairRetiredExerciseReferences', e, {});
   }
   return out;
+}
+
+// A removed target is only a tombstone, so it must never win the
+// UNIQUE(user_id, exercise_id) slot over a live one when ids are re-pointed.
+async function _dropGoalTombstonesBlockingRekey(d, fromId, toId) {
+  await d.runAsync(
+    `DELETE FROM exercise_goals WHERE exercise_id = ? AND deleted_at IS NOT NULL AND EXISTS (
+       SELECT 1 FROM exercise_goals b WHERE b.user_id = exercise_goals.user_id
+         AND b.exercise_id = ? AND b.deleted_at IS NULL)`,
+    [toId, fromId],
+  ).catch(() => {});
+  await d.runAsync(
+    `DELETE FROM exercise_goals WHERE exercise_id = ? AND deleted_at IS NOT NULL AND EXISTS (
+       SELECT 1 FROM exercise_goals b WHERE b.user_id = exercise_goals.user_id
+         AND b.exercise_id = ?)`,
+    [fromId, toId],
+  ).catch(() => {});
 }
 
 export async function insertOrUpdateExerciseFromCloud(e) {
@@ -12714,21 +12756,47 @@ export async function insertOrUpdateWorkoutNoteFromCloud(userId, row) {
   );
 }
 
+// Cloud target_date is text holding the local epoch milliseconds; an ISO date
+// is read too.
+function _goalDateMs(v) {
+  if (v == null || v === '') return null;
+  return /^\d+$/.test(String(v)) ? Number(v) : _tsToMs(v);
+}
+
 export async function insertOrUpdateExerciseGoalFromCloud(userId, row) {
-  if (!row?.id) return;
+  if (!row?.id || !row.exercise_id) return;
   const d = await db();
-  await d.runAsync(
-    `INSERT OR REPLACE INTO exercise_goals
-      (id, user_id, exercise_id, target_weight, target_reps, target_date, notes, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      row.id, userId, row.exercise_id,
-      row.target_weight ?? null, row.target_reps ?? null,
-      row.target_date ?? null, row.notes ?? null,
-      _tsToMs(row.created_at) ?? Date.now(),
-      _tsToMs(row.updated_at) ?? Date.now(),
-    ],
+  // eslint-disable-next-line global-require
+  const { survivorExerciseId } = require('./exercise/retiredIds');
+  const exerciseId = survivorExerciseId(row.exercise_id);
+  // Last write wins by updated_at, tombstones included. The match is on the
+  // row id OR the exercise: another device may have set this lift's target
+  // under its own id, and only one row per exercise can exist.
+  const locals = await d.getAllAsync(
+    'SELECT id, updated_at FROM exercise_goals WHERE id = ? OR (user_id = ? AND exercise_id = ?)',
+    [row.id, userId, exerciseId],
   );
+  const incoming = _tsToMs(row.updated_at) ?? -1;
+  if (locals.some((local) => (local.updated_at ?? -1) >= incoming)) return;
+  await runInTransaction(d, async () => {
+    for (const local of locals) {
+      // eslint-disable-next-line no-await-in-loop
+      await d.runAsync('DELETE FROM exercise_goals WHERE id = ?', [local.id]);
+    }
+    await d.runAsync(
+      `INSERT INTO exercise_goals
+        (id, user_id, exercise_id, target_weight, target_date, created_at, achieved_at, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.id, userId, exerciseId,
+        Number(row.target_weight ?? 0), _goalDateMs(row.target_date),
+        _tsToMs(row.created_at) ?? Date.now(),
+        _tsToMs(row.achieved_at),
+        _tsToMs(row.updated_at),
+        _tsToMs(row.deleted_at),
+      ],
+    );
+  });
 }
 
 export async function insertOrUpdatePeakWeekPlanFromCloud(userId, row) {
@@ -13844,23 +13912,24 @@ export async function markNoteShown(noteId) {
 export async function saveExerciseGoal(userId, exerciseId, { targetWeight, targetDate = null }) {
   const d = await db();
   const now = Date.now();
+  // A removed target is matched too: saving again revives it under the same id.
   const existing = await d.getFirstAsync(
     'SELECT id FROM exercise_goals WHERE user_id = ? AND exercise_id = ?',
     [userId, exerciseId],
   );
   if (existing?.id) {
     await d.runAsync(
-      'UPDATE exercise_goals SET target_weight = ?, target_date = ?, achieved_at = NULL WHERE id = ?',
-      [targetWeight, targetDate ?? null, existing.id],
+      'UPDATE exercise_goals SET target_weight = ?, target_date = ?, achieved_at = NULL, updated_at = ?, deleted_at = NULL WHERE id = ?',
+      [targetWeight, targetDate ?? null, now, existing.id],
     );
     _scheduleSync();
     return existing.id;
   }
   const id = uid();
   await d.runAsync(
-    `INSERT INTO exercise_goals (id, user_id, exercise_id, target_weight, target_date, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [id, userId, exerciseId, targetWeight, targetDate ?? null, now],
+    `INSERT INTO exercise_goals (id, user_id, exercise_id, target_weight, target_date, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, userId, exerciseId, targetWeight, targetDate ?? null, now, now],
   );
   _scheduleSync();
   return id;
@@ -13869,7 +13938,7 @@ export async function saveExerciseGoal(userId, exerciseId, { targetWeight, targe
 export async function getExerciseGoal(userId, exerciseId) {
   const d = await db();
   const row = await d.getFirstAsync(
-    'SELECT * FROM exercise_goals WHERE user_id = ? AND exercise_id = ?',
+    'SELECT * FROM exercise_goals WHERE user_id = ? AND exercise_id = ? AND deleted_at IS NULL',
     [userId, exerciseId],
   );
   return rowToCamel(row);
@@ -13877,18 +13946,22 @@ export async function getExerciseGoal(userId, exerciseId) {
 
 export async function markGoalAchieved(goalId) {
   const d = await db();
+  const now = Date.now();
   await d.runAsync(
-    'UPDATE exercise_goals SET achieved_at = ? WHERE id = ?',
-    [Date.now(), goalId],
+    'UPDATE exercise_goals SET achieved_at = ?, updated_at = ? WHERE id = ?',
+    [now, now, goalId],
   );
   _scheduleSync();
 }
 
 export async function deleteExerciseGoal(userId, exerciseId) {
   const d = await db();
+  // A tombstone, not a DELETE: the push carries it, so neither a restore nor
+  // another device brings the target back.
+  const now = Date.now();
   await d.runAsync(
-    'DELETE FROM exercise_goals WHERE user_id = ? AND exercise_id = ?',
-    [userId, exerciseId],
+    'UPDATE exercise_goals SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND exercise_id = ? AND deleted_at IS NULL',
+    [now, now, userId, exerciseId],
   );
   _scheduleSync();
 }

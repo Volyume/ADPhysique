@@ -17,7 +17,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 const mockLogError = jest.fn();
-jest.mock('../../errorLog', () => ({ logError: (...a) => mockLogError(...a) }));
+const mockLogInfo = jest.fn();
+jest.mock('../../errorLog', () => ({
+  logError: (...a) => mockLogError(...a),
+  logInfo: (...a) => mockLogInfo(...a),
+}));
 const mockReferrer = jest.fn();
 const mockInstalledAt = jest.fn(async () => new Date());
 jest.mock('expo-application', () => ({
@@ -116,6 +120,33 @@ test('a referrer failure is logged and ignored, and is not retried', async () =>
   pending._resetPendingForTests();
   await pending.readInstallReferrerOnce();
   expect(mockReferrer).toHaveBeenCalledTimes(1);
+});
+
+// Sentry VOLYUME-3F: a phone whose Play Store cannot give a referrer is an
+// expected condition, not an error.
+const coded = (code, message) => Object.assign(new Error(message), { code });
+
+test.each([
+  coded('ERR_APPLICATION_INSTALL_REFERRER_UNAVAILABLE', "The current Play Store app doesn't provide the installation referrer API, or the Play Store may not be installed."),
+  coded('ERR_APPLICATION_INSTALL_REFERRER_SERVICE_DISCONNECTED', 'Connection to install referrer service was lost.'),
+  coded('ERR_APPLICATION_INSTALL_REFERRER_REMOTE_EXCEPTION', 'RemoteException getting install referrer information.'),
+  coded('ERR_APPLICATION_INSTALL_REFERRER', 'General error retrieving the install referrer: response code 1'),
+  new Error("The current Play Store app doesn't provide the installation referrer API, or the Play Store may not be installed."),
+])('expected unavailability is information, not an error: %s', async (e) => {
+  mockReferrer.mockRejectedValue(e);
+  expect(await pending.readInstallReferrerOnce()).toBeNull();
+  expect(mockLogError).not.toHaveBeenCalled();
+  expect(mockLogInfo).toHaveBeenCalledWith('Challenges.readInstallReferrer', expect.any(String), expect.anything());
+});
+
+test.each([
+  coded('ERR_APPLICATION_INSTALL_REFERRER', 'General error retrieving the install referrer: response code 3'),
+  new Error('something else broke'),
+])('any other referrer failure stays an error: %s', async (e) => {
+  mockReferrer.mockRejectedValue(e);
+  expect(await pending.readInstallReferrerOnce()).toBeNull();
+  expect(mockLogError).toHaveBeenCalledWith('Challenges.readInstallReferrer', e);
+  expect(mockLogInfo).not.toHaveBeenCalled();
 });
 
 test('the active flag round-trips for the same user and is not shared with another', async () => {

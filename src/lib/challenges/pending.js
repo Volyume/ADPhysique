@@ -16,7 +16,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { logError } from '../errorLog';
+import { logError, logInfo } from '../errorLog';
 
 export const PENDING_CHALLENGE_KEY = '@volyume_pending_challenge';
 export const PENDING_OWNER_KEY = '@volyume_pending_challenge_owner';
@@ -146,6 +146,23 @@ export function parseChallengeFromReferrer(referrer) {
   return null;
 }
 
+// expo-application's rejection codes. Its general code also covers faults of
+// ours, so only the response codes for an unavailable (1) or disconnected (-1)
+// service count there.
+const REFERRER_UNAVAILABLE_CODES = new Set([
+  'ERR_APPLICATION_INSTALL_REFERRER_UNAVAILABLE',
+  'ERR_APPLICATION_INSTALL_REFERRER_SERVICE_DISCONNECTED',
+  'ERR_APPLICATION_INSTALL_REFERRER_REMOTE_EXCEPTION',
+]);
+const REFERRER_UNAVAILABLE_TEXT = /installation referrer api|play store may not be installed|feature not supported|service unavailable|service disconnected|referrer service was lost|remote ?exception/i;
+
+function isReferrerUnavailable(e) {
+  const message = String(e?.message ?? '');
+  if (!e?.code) return REFERRER_UNAVAILABLE_TEXT.test(message);
+  if (REFERRER_UNAVAILABLE_CODES.has(e.code)) return true;
+  return e.code === 'ERR_APPLICATION_INSTALL_REFERRER' && /response code (1|-1)\b/.test(message);
+}
+
 /**
  * Android only, once per install: read the Play install referrer and keep a
  * `challenge=<code>` value as the pending code. The once-flag is set before
@@ -176,7 +193,12 @@ export function readInstallReferrerOnce() {
       if (code) await setPendingChallenge(code);
       return code;
     } catch (e) {
-      logError('Challenges.readInstallReferrer', e);
+      // A Play Store that cannot give a referrer is expected (Sentry VOLYUME-3F).
+      if (isReferrerUnavailable(e)) {
+        logInfo('Challenges.readInstallReferrer', 'install referrer unavailable', { code: e?.code ?? null });
+      } else {
+        logError('Challenges.readInstallReferrer', e);
+      }
       return null;
     }
   })();

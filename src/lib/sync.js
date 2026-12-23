@@ -141,7 +141,8 @@ function _bulkPushCause() {
   return { lastError: _bulkPushLastError, allNetwork: _bulkPushAllNetwork };
 }
 
-function logPgErr(scope, err) {
+// `status` is the response's HTTP status, where the caller has it.
+function logPgErr(scope, err, status = null) {
   if (!err) return;
   // A deleted account whose device still holds a live (unexpired) JWT fails
   // every *_user_id_fkey push with Postgres 23503 until the token expires -
@@ -157,11 +158,16 @@ function logPgErr(scope, err) {
     return;
   }
   if (_bulkPushTracking) _bulkPushErrorCount += 1;
-  _noteBulkError(err.message || String(err));
-  logWarn(scope, err.message || String(err), {
+  // An HTTP failure with no body leaves an error whose message is empty, which
+  // reported as "[object Object]" (Sentry VOLYUME-2F). Name it instead.
+  const message = err.message
+    || `${scope} failed: ${err.code || (status ? `HTTP ${status}` : 'no message')}`;
+  _noteBulkError(message);
+  logWarn(scope, message, {
     code: err.code ?? null,
     details: err.details ?? null,
     hint: err.hint ?? null,
+    httpStatus: status ?? null,
   });
 }
 
@@ -1180,16 +1186,16 @@ async function _pushRoutinesAndExercises(sb, supabaseUserId, localUserId) {
       }
       for (let i = 0; i < rows.length; i += 200) {
         const slice = rows.slice(i, i + 200);
-        let { error: reErr } = await sb.from('routine_exercises').upsert(
+        let { error: reErr, status: reStatus } = await sb.from('routine_exercises').upsert(
           slice, { onConflict: 'user_id,id' },
         );
         if (reErr && /selection_reason/i.test(String(reErr?.message))) {
           const withoutSelectionReason = slice.map(({ selection_reason: _reason, ...rest }) => rest);
-          ({ error: reErr } = await sb.from('routine_exercises').upsert(
+          ({ error: reErr, status: reStatus } = await sb.from('routine_exercises').upsert(
             withoutSelectionReason, { onConflict: 'user_id,id' },
           ));
         }
-        if (reErr) logPgErr('sync._pushRoutineExercises', reErr);
+        if (reErr) logPgErr('sync._pushRoutineExercises', reErr, reStatus);
       }
     }
   } catch (e) { logBulkWarn('sync._pushRoutinesAndExercises', e?.message, { error: e?.message }); }
@@ -1656,10 +1662,13 @@ async function _pushExerciseGoals(sb, supabaseUserId, localUserId) {
       exercise_id: r.exerciseId,
       target_weight: r.targetWeight ?? null,
       target_reps: r.targetReps ?? null,
-      target_date: r.targetDate ?? null,
+      // The cloud column is text: it holds the local epoch milliseconds.
+      target_date: r.targetDate != null ? String(r.targetDate) : null,
       notes: r.notes ?? null,
       created_at: new Date(r.createdAt ?? Date.now()).toISOString(),
       updated_at: new Date(r.updatedAt ?? r.createdAt ?? Date.now()).toISOString(),
+      deleted_at: r.deletedAt ? new Date(r.deletedAt).toISOString() : null,
+      achieved_at: r.achievedAt ? new Date(r.achievedAt).toISOString() : null,
     }));
     for (let i = 0; i < payload.length; i += 200) {
       const { error } = await sb.from('exercise_goals').upsert(
@@ -2899,8 +2908,9 @@ async function _pullWorkoutNotes(sb, supabaseUserId) {
 
 async function _pullExerciseGoals(sb, supabaseUserId) {
   try {
+    // Tombstones included: a delete on another device has to land here too.
     const { data, error } = await sb.from('exercise_goals')
-      .select('*').eq('user_id', supabaseUserId).is('deleted_at', null);
+      .select('*').eq('user_id', supabaseUserId);
     if (error) { logPgErr('sync._pullExerciseGoals', error); return 0; }
     if (!data?.length) return 0;
     // eslint-disable-next-line global-require

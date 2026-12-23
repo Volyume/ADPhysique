@@ -12,6 +12,8 @@
  * 4.0.0 -> 4.3.0 is exactly that one additive column.
  * Since then #99 adds the three device-local tracker sync tables (CREATE ... IF NOT EXISTS),
  * which touches no existing table or row.
+ * #100 adds exercise_goals.updated_at and deleted_at (Sentry VOLYUME-3R): two nullable
+ * columns, so no existing row moves.
  *
  * The aged database is the REAL head schema (captured from a freshly initialised database),
  * stamped back to the old version, with the one later column removed for 4.0.0, and seeded
@@ -73,6 +75,9 @@ function agedDb(version) {
   const raw = new DatabaseSync(':memory:');
   for (const r of headSchema) raw.exec(r.sql);
   if (version === SCHEMA_4_0_0) raw.exec('ALTER TABLE user_body_profile DROP COLUMN records_resets');
+  // Neither store release has the lift-target sync columns.
+  raw.exec('ALTER TABLE exercise_goals DROP COLUMN updated_at');
+  raw.exec('ALTER TABLE exercise_goals DROP COLUMN deleted_at');
   raw.exec(`PRAGMA user_version = ${version}`);
   return raw;
 }
@@ -113,13 +118,13 @@ const schemaOf = (raw) => raw.prepare("SELECT type, name, sql FROM sqlite_master
 const version = (raw) => raw.prepare('PRAGMA user_version').get().user_version;
 
 describe('S3 schema contract', () => {
-  test('head adds one local migration (the tracker sync tables) beyond what 4.2.0 shipped', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(SCHEMA_4_2_0 + 1);
+  test('head adds two local migrations (tracker sync tables, lift-target sync columns) beyond 4.2.0', () => {
+    expect(CURRENT_SCHEMA_VERSION).toBe(SCHEMA_4_2_0 + 2);
   });
 });
 
 describe('4.2.0 -> current (user_version 98)', () => {
-  test('a 4.2.0 database with representative rows opens unchanged: no row, column or schema object moves', async () => {
+  test('a 4.2.0 database with representative rows keeps every row; only exercise_goals gains two columns', async () => {
     const raw = agedDb(SCHEMA_4_2_0);
     seedRepresentative(raw);
     const rowsBefore = dump(raw);
@@ -129,7 +134,10 @@ describe('4.2.0 -> current (user_version 98)', () => {
 
     expect(version(raw)).toBe(CURRENT_SCHEMA_VERSION);
     expect(dump(raw)).toEqual(rowsBefore);
-    expect(schemaOf(raw)).toEqual(schemaBefore);
+    const others = (schema) => schema.filter((o) => o.name !== 'exercise_goals');
+    expect(others(schemaOf(raw))).toEqual(others(schemaBefore));
+    expect(raw.prepare('PRAGMA table_info(exercise_goals)').all().map((c) => c.name).slice(-2))
+      .toEqual(['updated_at', 'deleted_at']);
     // the in-progress workout row from 4.2.0 is still open and untouched
     expect(raw.prepare('SELECT is_completed FROM workouts WHERE id = ?').get('w-live').is_completed).toBe(0);
     // stored loads stay kilograms, to the digit
@@ -138,7 +146,7 @@ describe('4.2.0 -> current (user_version 98)', () => {
 });
 
 describe('4.0.0 -> current (user_version 97 -> 98)', () => {
-  test('the only step is the nullable records_resets column; every seeded row survives and reads NULL there', async () => {
+  test('every seeded row survives and the new records_resets column reads NULL', async () => {
     const raw = agedDb(SCHEMA_4_0_0);
     expect(raw.prepare('PRAGMA table_info(user_body_profile)').all().some((c) => c.name === 'records_resets')).toBe(false);
     seedRepresentative(raw);

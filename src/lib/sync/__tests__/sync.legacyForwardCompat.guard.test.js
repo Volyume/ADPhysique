@@ -101,7 +101,23 @@ describe('F5 Phase A: honest timestamps in the legacy push payloads', () => {
 describe('F5 Phase A: tombstone-aware legacy pulls', () => {
   test('the deleted_at filter is present at scale', () => {
     const count = (SYNC.match(/\.is\('deleted_at', null\)/g) || []).length;
-    expect(count).toBeGreaterThanOrEqual(15);
+    // 14, not 15: the lift targets pull now selects tombstones on purpose (pinned below).
+    expect(count).toBeGreaterThanOrEqual(14);
+  });
+
+  // The second deliberate inversion (Sentry VOLYUME-3R), for the same reason as the workouts pull: this build can
+  // APPLY a lift target's tombstone (insertOrUpdateExerciseGoalFromCloud writes deleted_at, last write wins), so
+  // filtering tombstones out would stop a delete reaching another phone or surviving a restore.
+  test('the lift targets pull SELECTS tombstones, and its applier writes them', () => {
+    const pull = fnBody(SYNC, 'async function _pullExerciseGoals');
+    expect(pull).not.toBeNull();
+    expect(pull).toMatch(/from\('exercise_goals'\)/);
+    expect(pull).not.toMatch(/\.is\('deleted_at', null\)/);
+    const DB = fs.readFileSync(path.join(__dirname, '../../database.js'), 'utf8');
+    const applier = fnBody(DB, 'export async function insertOrUpdateExerciseGoalFromCloud');
+    expect(applier).not.toBeNull();
+    expect(applier).toMatch(/deleted_at/);
+    expect(applier).toMatch(/updated_at \?\? -1\) >= incoming/);
   });
 
   test('the fetchByIdsChunked DEFAULT builder filters tombstones', () => {
