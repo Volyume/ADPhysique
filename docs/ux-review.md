@@ -185,6 +185,22 @@ Left as it is, with the reason: the appearance restart prompt stays on the phone
 pins that screen to it; the restart itself is founder decision 3); the camera refusal in the clip recorder stays one calm
 message (recorded decision); the meal builder's meals-per-day stays separate from the Diary's.
 
+### 3.7 Loading frames (every read held pending), and the open-flag frames
+
+Evidence: Frame, all 79 screens whose loading state differs from their loaded one, and the 25 whose open-flag state
+differs; Test for the four claims.
+
+| Angle | Found | Changed |
+|---|---|---|
+| Feedback, Trust | Four screens stated something as fact before their read had answered: the Coach tab "No weekly review yet", Community privacy "You are not in Community yet", Moderation "Nothing waiting", Your data "Not saved online yet". Manage records did the same for "Nothing has been reset yet" | Each draws the placeholder (or "Checking...") until the read answers; a test holds each read pending and asserts the sentence is absent |
+| Consistency | Seven screens showed the word "Loading" where the rest of the app shows the grey placeholder | The shared placeholder, with the spoken "Loading" kept for screen readers |
+| Trust | On Manage records, "Reset records" could be confirmed before the saved resets were read, which would have written over the others | Reset and Undo wait for the read |
+| Safety | The open-flag frames were looked at, not changed: weight figures, photos, boards and weigh-in reminders are withheld as the safety system intends | None, by rule |
+
+Left as they are: five screens that draw nothing under the header for the instant a local read takes (Body
+metrics, Year of lifts, Conversation, Group chat, Start choice); a placeholder that flashes for a few milliseconds
+would be worse. Worth a look on a slow phone.
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness
