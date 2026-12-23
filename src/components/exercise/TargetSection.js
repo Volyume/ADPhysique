@@ -31,7 +31,10 @@ import { gymUnitFor, kgToEntryText, entryTextToStoredKg } from '../../lib/gymLoa
 import { calculate1RM, isEstimatedMaxRow } from '../../lib/algorithms';
 import { getExerciseGoal, saveExerciseGoal, markGoalAchieved, deleteExerciseGoal } from '../../lib/database';
 import { logError } from '../../lib/errorLog';
+import { scheduleSessionDelete, cancelSessionDelete, pendingDeleteIds, subscribePendingDeletes } from '../../lib/pendingSessionDelete';
 import { RowPanel, FactRow, DetailRow } from './DetailParts';
+
+const REMOVE_UNDO_MS = 8000;
 
 // Loose date parser, accepts "Dec 2025", "December 2025", "2025-12", "12/2025" etc.
 // Returns unix timestamp (ms) for the 1st of the parsed month, or null.
@@ -74,6 +77,33 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
   const [dateError, setDateError] = useState(null);
   const toast = useToast();
   const bannerOpacity = useRef(new Animated.Value(0)).current;
+
+  // A removed target leaves the page at once and is deleted only when the Undo window closes, as a saved workout,
+  // folder and weigh-in are: closing the app inside the window keeps it.
+  const removalKey = `target:${userId}:${exerciseId}`;
+  const [removing, setRemoving] = useState(() => pendingDeleteIds().has(removalKey));
+  useEffect(() => {
+    let live = true;
+    let was = pendingDeleteIds().has(removalKey);
+    setRemoving(was);
+    const unsubscribe = subscribePendingDeletes(async () => {
+      const now = pendingDeleteIds().has(removalKey);
+      if (now === was) return;
+      was = now;
+      // The window closed or was undone: read the row again before showing it.
+      if (!now) {
+        try {
+          const stored = await getExerciseGoal(userId, exerciseId);
+          if (live) setGoal(stored);
+        } catch (e) {
+          logError('TargetSection.reload', e, { exerciseId });
+        }
+      }
+      if (live) setRemoving(now);
+    });
+    return () => { live = false; unsubscribe(); };
+  }, [removalKey, userId, exerciseId]);
+  const shownGoal = removing ? null : goal;
 
   const detailType = exercise?.exerciseType ?? exercise?.exercise_type ?? 'weight_reps';
   const detailSemantics = exercise?.loadSemantics ?? exercise?.load_semantics ?? 'total';
@@ -129,14 +159,14 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
     return est > best ? est : best;
   }, 0);
   // A malformed or legacy target can turn the division into NaN or Infinity; finiteOr keeps "NaN%" off the screen.
-  const rawProgress = goal && !goal.achievedAt ? Math.min(1, best1RM / goal.targetWeight) : goal && goal.achievedAt ? 1 : 0;
+  const rawProgress = shownGoal && !shownGoal.achievedAt ? Math.min(1, best1RM / shownGoal.targetWeight) : shownGoal && shownGoal.achievedAt ? 1 : 0;
   const progress = finiteOr(rawProgress, 0);
-  const kgToGo = goal && !goal.achievedAt ? Math.max(0, goal.targetWeight - best1RM) : 0;
+  const kgToGo = shownGoal && !shownGoal.achievedAt ? Math.max(0, shownGoal.targetWeight - best1RM) : 0;
 
   function openSheet() {
-    if (goal) {
-      setWeightInput(kgToEntryText(goal.targetWeight, gymUnitFor(units)));
-      setDateInput(goal.targetDate ? safeFormatDate(goal.targetDate, 'MMM yyyy', '') : '');
+    if (shownGoal) {
+      setWeightInput(kgToEntryText(shownGoal.targetWeight, gymUnitFor(units)));
+      setDateInput(shownGoal.targetDate ? safeFormatDate(shownGoal.targetDate, 'MMM yyyy', '') : '');
     } else {
       setWeightInput('');
       setDateInput('');
@@ -148,7 +178,7 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
   async function save() {
     const typed = parseDecimalInput(weightInput);
     const unit = gymUnitFor(units);
-    const w = unit === 'kg' ? typed : entryTextToStoredKg(weightInput, unit, goal?.targetWeight);
+    const w = unit === 'kg' ? typed : entryTextToStoredKg(weightInput, unit, shownGoal?.targetWeight);
     if (!w || !(w > 0)) return;
     const targetDate = parseLooseDate(dateInput);
     // A date that cannot be read is said, never dropped in silence.
@@ -157,6 +187,8 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
       return;
     }
     setSaving(true);
+    // A new target set inside the Undo window replaces the removed one.
+    cancelSessionDelete(removalKey);
     try {
       await saveExerciseGoal(userId, exerciseId, { targetWeight: w, targetDate });
       setGoal(await getExerciseGoal(userId, exerciseId));
@@ -169,29 +201,17 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
     }
   }
 
-  async function remove() {
-    const removed = goal;
-    try {
-      await deleteExerciseGoal(userId, exerciseId);
-    } catch (e) {
-      logError('TargetSection.remove', e, { exerciseId });
-      toast.show('Could not remove your target. Please try again.', { variant: 'error' });
-      return;
-    }
-    setGoal(null);
+  function remove() {
+    scheduleSessionDelete(removalKey, async () => {
+      try {
+        await deleteExerciseGoal(userId, exerciseId);
+      } catch (e) {
+        logError('TargetSection.remove', e, { exerciseId });
+        toast.show('Could not remove your target. Please try again.', { variant: 'error' });
+      }
+    }, REMOVE_UNDO_MS);
     setSheetOpen(false);
-    toast.show('Target removed.', { variant: 'undo', action: { label: 'Undo', onPress: () => restore(removed) } });
-  }
-
-  async function restore(removed) {
-    try {
-      const id = await saveExerciseGoal(userId, exerciseId, { targetWeight: removed.targetWeight, targetDate: removed.targetDate ?? null });
-      if (removed.achievedAt) await markGoalAchieved(id);
-      setGoal(await getExerciseGoal(userId, exerciseId));
-    } catch (e) {
-      logError('TargetSection.restore', e, { exerciseId });
-      toast.show('Could not restore your target. Please try again.', { variant: 'error' });
-    }
+    toast.show('Target removed.', { variant: 'undo', duration: REMOVE_UNDO_MS, action: { label: 'Undo', onPress: () => cancelSessionDelete(removalKey) } });
   }
 
   if (!goalLoaded) return null;
@@ -205,7 +225,7 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
         </Animated.View>
       ) : null}
 
-      {!goal ? (
+      {!shownGoal ? (
         <>
           {/* Design audit r8 V-033: the way in is a row inside a panel under its own heading, as the set target is below,
               not an outlined button floating under a caption. */}
@@ -231,8 +251,8 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
           <RowPanel>
             <FactRow
               label="Target weight"
-              value={kg(goal.targetWeight, { units, fallback: '-' })}
-              detail={goal.targetDate && safeDate(goal.targetDate) ? `By ${safeFormatDate(goal.targetDate, 'MMM yyyy')}` : undefined}
+              value={kg(shownGoal.targetWeight, { units, fallback: '-' })}
+              detail={shownGoal.targetDate && safeDate(shownGoal.targetDate) ? `By ${safeFormatDate(shownGoal.targetDate, 'MMM yyyy')}` : undefined}
             />
             <View style={styles.goalBlock}>
               <View style={[styles.barTrack, { backgroundColor: t.colors.surface2 }]}>
@@ -246,8 +266,8 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
         </>
       )}
 
-      <BottomSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} keyboardAvoiding accessibilityLabel={goal ? 'Edit target' : 'Set a target weight'}>
-        <Type role="sheetTitle" accessibilityRole="header">{goal ? 'Edit target' : 'Set a target weight'}</Type>
+      <BottomSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} keyboardAvoiding accessibilityLabel={shownGoal ? 'Edit target' : 'Set a target weight'}>
+        <Type role="sheetTitle" accessibilityRole="header">{shownGoal ? 'Edit target' : 'Set a target weight'}</Type>
         <Type role="sub" tone="muted" paragraph>
           Based on your estimated max. Progress will be shown each time you open this exercise.
         </Type>
@@ -282,7 +302,7 @@ export default function TargetSection({ exercise, exerciseId, priorSets, records
           accessibilityLabel="Save target"
           accessibilityState={{ disabled: saving || !weightInput }}
         />
-        {goal ? (
+        {shownGoal ? (
           <Button
             title="Remove target"
             icon="trash-outline"

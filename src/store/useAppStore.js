@@ -777,7 +777,7 @@ const useAppStore = create((set, get) => ({
     // must never be shrugged off. Retried, then read back to prove it is gone.
     {
       const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
-      const projectRef = url.replace(/^https?:\/\//, '').split('.')[0] || null;
+      const projectRef = url.replace(/^https?:\/\//, '').split(/[./:]/)[0] || null;
       // eslint-disable-next-line global-require
       const { wipeAuthTokensWithRetry } = require('../lib/deviceWipe');
       const tokens = await wipeAuthTokensWithRetry({ projectRef });

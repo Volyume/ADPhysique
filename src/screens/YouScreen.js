@@ -457,12 +457,14 @@ export default function YouScreen({ navigation }) {
             {/* D255: after a failed read with no review in hand, the block says nothing about reviews. */}
             {user?.id && !loaded ? (
             // D255: "No weekly review yet" is a claim about the person's data, so until the reads answer the block is a placeholder.
-            <View style={styles.status} testID="coach-status-loading" accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
+            // Keyed apart from the block that replaces it: a reused Android view kept the "Loading" label, so
+            // TalkBack went on reading the answered block as still loading.
+            <View key="loading" style={styles.status} testID="coach-status-loading" accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
               <SkeletonRow />
               <SkeletonRow />
             </View>
             ) : loadError && !latestDecision ? null : (
-            <View style={styles.status} testID="coach-status">
+            <View key="answered" style={styles.status} testID="coach-status">
               <Type role="eyebrow" tone="muted">{homeCopy.eyebrow}</Type>
               <Type role="subject" accessibilityRole="header" style={styles.statusTitle}>{homeCopy.title}</Type>
               {homeCopy.sub ? <Type role="sub" tone="muted">{homeCopy.sub}</Type> : null}

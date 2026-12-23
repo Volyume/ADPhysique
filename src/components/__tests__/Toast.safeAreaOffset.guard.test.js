@@ -77,4 +77,23 @@ describe('Toast host offset derives from the safe-area inset (D2 pin)', () => {
     expect(bottom).toBe(49 + MOCK_BOTTOM_INSET + 8);
     expect(bottom).not.toBe(80);
   });
+
+  test('above the keyboard on Android, the navigation bar under it is counted too', () => {
+    const { Keyboard, Platform } = ReactNative;
+    const os = Platform.OS;
+    Platform.OS = 'android';
+    const listeners = {};
+    const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation((name, fn) => {
+      listeners[name] = fn;
+      return { remove: jest.fn() };
+    });
+    let tree;
+    act(() => { tree = create(<ToastProvider><Trigger message='Saved' /></ToastProvider>); });
+    act(() => { listeners.keyboardDidShow({ endCoordinates: { height: 300 } }); });
+    act(() => { jest.advanceTimersByTime(50); });
+    const bottoms = tree.root.findAll((n) => n.props && typeof flattenStyle(n.props.style).bottom === 'number');
+    expect(flattenStyle(bottoms[0].props.style).bottom).toBe(300 + MOCK_BOTTOM_INSET + 8);
+    spy.mockRestore();
+    Platform.OS = os;
+  });
 });

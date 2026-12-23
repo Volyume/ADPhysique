@@ -228,6 +228,13 @@ Use an exercise that has a video (a plan exercise), with a connection the first 
 171. Post a comment. Expect: the toast does not cover the comment box and the new comment shows.
 172. Community lists and profiles. Expect: avatars show their glyph with no small badge over it; in the avatar picker the tick badge sits on the rim. Seen on the Android emulator; iPhone not seen.
 173. Any disabled chip, card button, stepper or outline button (for example Join before the required answers). Expect: it looks dimmed. Seen on Community Join; elsewhere not seen.
-174. Weekly check-in: submit, then press "Got it". Expect: straight back with no "Leave this check-in?" warning; reopening does not land on step 4 of a finished check-in. Each step opens at its top. NOT seen on any device (tests only).
+174. Weekly check-in: submit, then press "Got it". Expect: straight back with no "Leave this check-in?" warning; reopening does not land on step 4 of a finished check-in. Each step opens at its top. Seen on the Android emulator; iPhone not seen.
 175. Start a workout, log two sets, then force-stop the app from Android's app info and reopen. Expect: Today with the running-workout bar, both sets and the timer right. Seen three times on the Android emulator; iPhone not seen.
 176. About screen. Expect: version 4.6.0.
+177. Exercise page, Records: remove a lift target, then tap Undo. Expect: it comes back. Remove again and close the app inside eight seconds: the target is still there on reopening. Seen on the Android emulator; iPhone not seen.
+178. Android, any form with the keyboard open, cause a message (save a custom food). Expect: the whole message sits above the keyboard. Seen on the Android emulator.
+179. From Today open dietary needs (or any screen that lives in another tab), then Back. Expect: back to the screen you came from, not the home of that tab. Seen on the Android emulator; iPhone not seen.
+180. Settings, Your data, signal off, Sync now. Expect: "Could not sync. It retries automatically.", never "backed up and safe". Seen on the Android emulator.
+181. Community Notifications with a follow request waiting. Expect: no empty card under it. Group members: no Remove on your own row; tapping a member opens their profile. Seen on the Android emulator.
+182. Community, Add gym and the report sheet. Expect: the box stays above the keyboard. Seen on the Android emulator; iPhone not seen.
+183. Coach with TalkBack or VoiceOver. Expect: once loaded, the status block is not read as "Loading". Label checked on the emulator; not heard with a screen reader.

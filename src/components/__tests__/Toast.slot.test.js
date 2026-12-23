@@ -338,7 +338,9 @@ describe('a toast raised while the keyboard is up is not drawn behind it', () =>
     const bottomOf = () => Math.max(...tree.root.findAll((n) => typeof n.type === 'string' && typeof flat(n.props.style).bottom === 'number' && flat(n.props.style).position === 'absolute' && hasMessage(n)).map((n) => flat(n.props.style).bottom));
     const before = bottomOf();
     act(() => { (listeners.keyboardWillShow || listeners.keyboardDidShow)({ endCoordinates: { height: 320 } }); });
-    expect(bottomOf()).toBe(320 + 8);
+    // Android reports the keyboard without the navigation bar under it; the toast is measured from the screen
+    // bottom, so it adds the bar (seen on the emulator 2026-12-23: the message sat half behind the keyboard).
+    expect(bottomOf()).toBe(320 + (ReactNative.Platform.OS === 'android' ? mockInset.bottom : 0) + 8);
     act(() => { (listeners.keyboardWillHide || listeners.keyboardDidHide)(); });
     expect(bottomOf()).toBe(before);
     spy.mockRestore();

@@ -93,6 +93,9 @@ export function ToastProvider({ children }) {
     const hide = Keyboard?.addListener?.(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardHeight(0));
     return () => { show?.remove?.(); hide?.remove?.(); };
   }, []);
+  // Android reports the keyboard without the navigation bar under it (React Native: ime inset minus the
+  // system bars), and this host is measured from the screen bottom, so the bar is added back. iPhone includes it.
+  const keyboardInset = Platform.OS === 'android' ? insets.bottom : 0;
   const attachSlot = useCallback((owner) => {
     slotOwnersRef.current.add(owner);
     setHasSlot(true);
@@ -404,7 +407,7 @@ export function ToastProvider({ children }) {
         { paddingHorizontal: sideMargin },
         // D2: clear the real tab bar plus a small visible gap, rather
         // than the fixed `bottom: 80` that used to sit inside it.
-        { bottom: (keyboardHeight > 0 ? keyboardHeight : TAB_BAR_CONTENT_HEIGHT + insets.bottom) + spacing.sm },
+        { bottom: (keyboardHeight > 0 ? keyboardHeight + keyboardInset : TAB_BAR_CONTENT_HEIGHT + insets.bottom) + spacing.sm },
       ]) : null}
     </ToastContext.Provider>
   );

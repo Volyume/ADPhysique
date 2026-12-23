@@ -950,11 +950,16 @@ function MainTabs() {
           if (navigation.isFocused()) return;
           haptics.selection();
         },
-        state: (e) => {
+        state: () => {
           if (!REDESIGN_ENABLED) return;
-          const tabState = e.data?.state;
-          const history = tabState && trimTabHistory(tabState);
-          if (history) navigation.dispatch({ ...CommonActions.reset({ ...tabState, history }), target: tabState.key });
+          // Deferred, and read fresh: a tab opened at a screen (navigateCrossTab) has not put
+          // that screen in its stack yet when this fires, and writing the earlier state back
+          // dropped it, so Back left the tab instead of the screen.
+          setTimeout(() => {
+            const tabState = navigation.getState?.();
+            const history = tabState && trimTabHistory(tabState);
+            if (history) navigation.dispatch({ ...CommonActions.reset({ ...tabState, history }), target: tabState.key });
+          }, 0);
         },
       })}
       // E15 (greenlit 2026-07-02): the custom bottom band, sliding-pill tab

@@ -113,6 +113,9 @@ describe('CommunityStack registration', () => {
     s = back(go(s, 'CommunityTab'));
     expect(on(s)).toBe('HomeTab');
     expect(NAV).toMatch(/const history = tabState && trimTabHistory\(tabState\);/);
+    // Read after the focused stack has taken its new screen: writing the listener event state back dropped
+    // that screen, so Back from a cross-tab open (returnToTab) went to Today.
+    expect(NAV).toMatch(/setTimeout\(\(\) => \{\s*const tabState = navigation\.getState\?\.\(\);/);
   });
 
   test('the Community tab re-tap pops to the hub (NAV-5 listener)', () => {

@@ -234,7 +234,7 @@ export default function SettingsDataScreen({ navigation, route }) {
         const { data: { session: s } = {} } = await sb.auth.getSession();
         supabaseUserId = s?.user?.id ?? null;
       } catch (_) { /* offline / no session: push local, pull skips */ }
-      await syncAll({ userId: supabaseUserId, localUserId: user?.id ?? null, triggeredBy: 'manual' });
+      const round = await syncAll({ userId: supabaseUserId, localUserId: user?.id ?? null, triggeredBy: 'manual' });
       await refreshSyncSnapshot();
       const stats = await getQueueStats(user?.id);
       // UX audit C1: "backed up and safe" only when the read succeeded and
@@ -251,6 +251,12 @@ export default function SettingsDataScreen({ navigation, route }) {
         );
       } else if (pending > 0) {
         toast.show(`${pending} ${plural(pending, 'change')} still waiting to be saved online.`, { variant: 'info' });
+      } else if (!supabaseUserId || round?.status === 'skipped') {
+        toast.show('Could not check sync just now.', { variant: 'warning' });
+      } else if (round?.errored_count > 0) {
+        // An empty queue is not proof: most rows are pushed in bulk, so a round that failed (no signal)
+        // leaves nothing queued and must not read as safe.
+        toast.show('Could not sync. It retries automatically.', { variant: 'warning' });
       } else {
         toast.show('Everything is backed up and safe.', { variant: 'success' });
       }

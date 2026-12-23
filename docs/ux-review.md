@@ -359,6 +359,39 @@ For sections 6.1 and 7.1: this pass moves Community's entering-data, feedback an
 on the Android emulator. iPhone gains keyboard padding on Write a post and Edit profile for the first time and has
 not been seen: it is the first iPhone check (checklist 170).
 
+### 3.11 Fourth emulator pass: the rest of Community, and checklist steps 118 to 131 and 133 (2026-12-23, late)
+
+Android emulator, debug build, local backend, test accounts. iPhone, a real phone and screen readers were not available on this PC.
+
+**Community, joined account, every remaining screen walked:** Notifications (Activity), Followers, Connections, Find people, People list, Group members, Rules, Add gym, Dimension (gym and area pages), Appeal. Moderation is moderator-only and was not reachable. This replaces the "not walked" list in 3.10. Offline: Hub People, Groups, a profile, Activity and Messages each say they are offline with Try again and recover when the signal returns; the Feed keeps its cached posts under "You are offline". A cold start shows placeholders and never a false empty state.
+
+| Found | Changed | Seen |
+| --- | --- | --- |
+| Notifications drew an empty card under waiting follow requests | The empty card is gone when requests are waiting | Emulator |
+| Group members showed "Remove" on your own row, and rows did nothing | No Remove on your own row; a row opens that profile | Emulator |
+| Add gym and the report sheet left the box behind the keyboard | Both use the shared keyboard wrapper | Emulator |
+| A failed "email us" on Rules said nothing | It says so in a toast | Tests |
+
+**Checklist steps:**
+
+| Step | Result |
+| --- | --- |
+| 118 offline | Pass for the local pages (Plans, a saved workout, Sessions, Records, Progress, Nutrition targets, Coach): content shown, no stuck placeholder. |
+| 119 delete and Undo | Saved workout and weigh-in pass. A lift target was deleted at once with Undo re-creating it; now it waits for the Undo window like the others (fixed, seen). Folder could not be checked: nothing in the app creates one now (section 5 item 35). Archive not tried. |
+| 120, 121, 123, 128, 129 | Passed in the earlier passes. |
+| 122 check-in kept across a kill | Pass, and "Got it" now leaves with no warning and no step 4 on reopening (seen). |
+| 124 message above the keyboard | The toast sat half behind the Android keyboard: fixed (the navigation bar height was missing), seen. |
+| 125 Back returns where you came from | Dietary needs opened from another tab went Back to Today: fixed in the tab history trim, seen. Summary to exercise passes. Photos, decision and reminders not checked. |
+| 126 midnight | Did not move to the new day at 00:00 with the screen on; correct after sleep and wake. Section 5 item 36. |
+| 127 Your data | Back up twice gives one backup; Export passes. Sync now offline said "Everything is backed up and safe": fixed, now "Could not sync. It retries automatically." (seen offline and online). |
+| 130 fresh install | Pass, including Back on the plan-fit step. |
+| 131 calm mode (app switch only) | Check-in answers kept; scan prompt, photos row and weight trend hidden. The open-flag half was not run (the flag is never raised by a back door). |
+| 132 largest text | Skipped by the founder ruling. |
+| 133 feel and speed | Cold start 9.2 to 9.5 s on a debug build on an emulator (not a release figure); search about 2 s. Haptics and scrolling feel need a phone. |
+| 134 slow phone | Cold-start placeholders seen above; not timed on a slow phone. |
+
+Also fixed and seen: the Coach block kept a "Loading" label for TalkBack after it had answered. Sign-out failed when the backend address carried a port (local only; the live address is unaffected).
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness
@@ -472,6 +505,17 @@ Recorded, not asked mid-work. None blocks anything.
     rule that drew the badge at 40 dp and above.
 34. **"No weekly review yet" after a first check-in.** True by the engine's rule (two weeks of data). A line saying
     when the first review arrives would be clearer; it is coach wording, so it is left for the founder.
+
+35. **Folders.** Nothing in the app creates a workout folder any more (since 58e179381), yet folder screens and the
+    delete-folder path remain. Decide: bring back a way to make one, or retire the leftovers.
+36. **Nutrition across midnight.** With the screen left on, the tab stays on yesterday until the app is backgrounded
+    and reopened. Small; a timer at midnight would close it.
+37. **Sync now with no signal** spins for about 160 seconds before it answers, and a tap while a background round is
+    running says "Could not check sync just now". The answer is now honest; the wait is the network timeout.
+38. **Community wording left alone:** the versioned rules text says "session" twice (changing it means a new rules
+    version everyone re-accepts); "Confirm it" shows on a gym you added yourself; Messages says "Connect with
+    someone" when you already have a connection.
+39. **Calm mode still shows the check-in weight question and Morning weight.** Safety system, not touched.
 
 ## 6. What needs a real phone or an emulator
 

@@ -199,3 +199,15 @@ describe('permanent failure (definitive refusal)', () => {
     expect(fs.existsSync(path.resolve(__dirname, '../syncStatusLabel.js'))).toBe(true);
   });
 });
+
+describe('Sync now never says safe when it could not check (checklist 127)', () => {
+  test('a skipped or errored round is answered before the all-safe message', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.resolve(__dirname, '../../screens/SettingsDataScreen.js'), 'utf8');
+    const body = src.slice(src.indexOf('async function handleSyncNow'), src.indexOf('Everything is backed up and safe.'));
+    expect(body).toMatch(/const round = await syncAll\(/);
+    expect(body).toMatch(/round\?\.status === 'skipped'/);
+    expect(body).toMatch(/round\?\.errored_count > 0/);
+  });
+});

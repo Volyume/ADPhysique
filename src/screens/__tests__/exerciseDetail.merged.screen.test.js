@@ -501,16 +501,30 @@ describe('failed session read and the target sheet', () => {
     expect(saveExerciseGoal).not.toHaveBeenCalled();
   });
 
-  test('Remove target offers Undo, and Undo puts the target back', async () => {
+  test('Remove target offers Undo, and nothing is deleted unless the window closes', async () => {
     const tree = await mount({ tab: 'records', goal: GOAL });
-    await act(async () => { pressable(tree, 'Edit target').props.onPress(); });
-    await act(async () => { await pressable(tree, 'Remove target').props.onPress(); });
-    expect(deleteExerciseGoal).toHaveBeenCalledWith('u1', 'e1');
-    const [message, options] = mockToastShow.mock.calls[0];
-    expect(message).toBe('Target removed.');
-    expect(options.variant).toBe('undo');
-    await act(async () => { await options.action.onPress(); });
-    expect(saveExerciseGoal).toHaveBeenCalledWith('u1', 'e1', { targetWeight: 140, targetDate: null });
+    jest.useFakeTimers();
+    try {
+      await act(async () => { pressable(tree, 'Edit target').props.onPress(); });
+      await act(async () => { pressable(tree, 'Remove target').props.onPress(); });
+      const [message, options] = mockToastShow.mock.calls[0];
+      expect(message).toBe('Target removed.');
+      expect(options.variant).toBe('undo');
+      expect(textOf(tree)).toContain('Set a target weight');
+      await act(async () => { jest.advanceTimersByTime(options.duration - 1); });
+      expect(deleteExerciseGoal).not.toHaveBeenCalled();
+      await act(async () => { options.action.onPress(); });
+      await act(async () => { jest.advanceTimersByTime(options.duration); });
+      expect(deleteExerciseGoal).not.toHaveBeenCalled();
+      expect(textOf(tree)).toContain('Target weight');
+
+      await act(async () => { pressable(tree, 'Edit target').props.onPress(); });
+      await act(async () => { pressable(tree, 'Remove target').props.onPress(); });
+      await act(async () => { jest.advanceTimersByTime(options.duration); });
+      expect(deleteExerciseGoal).toHaveBeenCalledWith('u1', 'e1');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('a failed save says so and does not throw', async () => {
