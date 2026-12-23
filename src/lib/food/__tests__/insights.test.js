@@ -266,3 +266,25 @@ describe('buildInsights: the quiet set (D228 item 2, tier c)', () => {
     expect(calorieConsistencyInsight({ rollups: list, targetKcal: 2400 }).close).toBe(14);
   });
 });
+
+// D252 / D249: a training or higher-calorie day is judged against its own
+// target when the caller supplies one. Figures sit outside the 10% tolerance.
+describe('targetKcalFor: each day against its own target (D252)', () => {
+  const { days, list } = windowOf(14, 14, { kcal: 3000 });
+  const coverage = loggingCoverage(days, new Map(list.map((r) => [r.entry_date, r])));
+  const raised = new Set(days.slice(0, 5));
+  const targetKcalFor = (k) => (raised.has(k) ? 3000 : null);
+
+  test('each row is judged by its own day, falling back to targetKcal when nothing is returned', () => {
+    expect(calorieConsistencyInsight({ rollups: list, targetKcal: 2400, targetKcalFor }).close).toBe(5);
+  });
+
+  test('without it, every day is judged against targetKcal as before', () => {
+    expect(calorieConsistencyInsight({ rollups: list, targetKcal: 2400 }).close).toBe(0);
+  });
+
+  test('buildInsights passes it to the calorie count', () => {
+    const out = buildInsights({ coverage, rollups: list, targets: TARGETS, targetKcalFor });
+    expect(out.find((i) => i.key === 'calories').close).toBe(5);
+  });
+});

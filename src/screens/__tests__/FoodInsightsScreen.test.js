@@ -32,7 +32,12 @@ jest.mock('../../lib/food/db', () => ({
   getRollupsForRange: jest.fn(),
   getFoodEntriesForRange: jest.fn(),
 }));
-jest.mock('../../lib/database', () => ({ getNutritionTargets: jest.fn(), getOpenEdPatternFlag: jest.fn() }));
+jest.mock('../../lib/database', () => ({
+  getNutritionTargets: jest.fn(),
+  getOpenEdPatternFlag: jest.fn(),
+  getLatestBodyWeight: jest.fn(),
+  getLatestBodyComposition: jest.fn(),
+}));
 jest.mock('../../lib/food/csvExport', () => ({ exportDiaryCsv: jest.fn() }));
 // D228 item 2 (tier c): the screen reads the safety state through the hook.
 // Most tests drive it with a state the real pure derivation produced; one
@@ -45,7 +50,12 @@ jest.mock('../../hooks/useSafetyState', () => {
 
 import useAppStore from '../../store/useAppStore';
 import { getRollupsForRange } from '../../lib/food/db';
-import { getNutritionTargets, getOpenEdPatternFlag } from '../../lib/database';
+import {
+  getNutritionTargets, getOpenEdPatternFlag, getLatestBodyWeight, getLatestBodyComposition,
+} from '../../lib/database';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { WELLBEING_KEY } from '../../lib/wellbeing';
+import { ADHERENCE_TOLERANCE, within } from '../../lib/food/adherence';
 import { localDayKey } from '../../lib/dayKey';
 import { deriveSafetyState, SAFETY_STATE_UNKNOWN } from '../../lib/safetyState';
 import FoodInsightsScreen from '../FoodInsightsScreen';
@@ -539,5 +549,114 @@ describe('FoodInsightsScreen - house chrome (D230 4.8)', () => {
     // in the bar's value cell, rather than as a separate node.
     const cues = tree.root.findAll((n) => typeof n.type === 'string' && n.props?.testID === 'bar-value-cell' && /(^|\s)on target$/.test(flattenText(n)));
     expect(cues.length).toBe(7);
+  });
+});
+
+// D252 training days, D249 one view of the person. Pinned, and why: a day eaten
+// to its training-day target counts as on target (the "Calories" and "Carbs"
+// rows, the insight, and the daily bar's mark and spoken label), where the same
+// intake against the plain target would not; and calm mode, an open ED flag or a
+// failed read of the bank context all leave every day on the stored target. The
+// figures are outside ADHERENCE_TOLERANCE, so these fail without the change. The
+// safety hook stays "normal", so the counts stay drawn and what is under test is
+// the bank's own gate (readDayBankContext), not the hiding of judgement words.
+describe('a training day is judged against its own target (D252)', () => {
+  const PLAIN = {
+    targetKcal: 2400, proteinG: 180, carbsG: 250, fatG: 70, floorApplied: false, warnings: [],
+  };
+  const DELTA = 600;
+
+  const DAYS = lastN(7);
+  const TRAINING = [DAYS[5], DAYS[6]];
+  const PLAN = {
+    weekStartKey: DAYS[0], purpose: 'training', bigDayKey: TRAINING[0], bigDayKeys: TRAINING, appliedAt: 1,
+    perDayDeltaKcal: Object.fromEntries(DAYS.map((d) => [d, TRAINING.includes(d) ? DELTA : -240])),
+  };
+
+  // The two training days are eaten to their own target (3,000 kcal, 400 g carbs);
+  // the other five to theirs (2,160 kcal, 190 g carbs).
+  const ROLLUPS = DAYS.map((d) => ({
+    entry_date: d,
+    entries_count: 1,
+    kcal_total: TRAINING.includes(d) ? 3000 : 2160,
+    protein_g: 180,
+    carbs_g: TRAINING.includes(d) ? 400 : 190,
+    fat_g: 70,
+  }));
+
+  const trees = [];
+  async function renderPlan() {
+    const userProfile = { sex: 'female', calorieBank: PLAN };
+    const state = { user: { id: 'u1' }, userProfile };
+    useAppStore.mockImplementation((sel) => sel(state));
+    let tree;
+    await act(async () => { tree = create(<FoodInsightsScreen navigation={{ goBack: jest.fn(), navigate: jest.fn() }} />); });
+    await act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
+    trees.push(tree);
+    return tree;
+  }
+
+  const hostLabels = (tree) => tree.root
+    .findAll((n) => typeof n.type === 'string' && typeof n.props.accessibilityLabel === 'string')
+    .map((n) => n.props.accessibilityLabel);
+  const row = (tree, name) => hostLabels(tree).find((l) => new RegExp(`^${name}, hit \\d+ of \\d+ days$`).test(l));
+  const onTargetBars = (tree) => hostLabels(tree).filter((l) => /kcal, on target$/.test(l));
+  const insight = (tree) => hostLabels(tree).find((l) => l.startsWith('Calories were close to target'));
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    await AsyncStorage.removeItem(WELLBEING_KEY);
+    getNutritionTargets.mockResolvedValue(PLAIN);
+    getRollupsForRange.mockResolvedValue(ROLLUPS);
+    getOpenEdPatternFlag.mockResolvedValue(null);
+    getLatestBodyWeight.mockResolvedValue(null);
+    getLatestBodyComposition.mockResolvedValue(null);
+  });
+  afterEach(async () => {
+    await act(async () => { while (trees.length) trees.pop().unmount(); });
+    await AsyncStorage.removeItem(WELLBEING_KEY);
+  });
+
+  test('the figures used here are outside the tolerance against the plain target', () => {
+    expect(within(3000, PLAIN.targetKcal, ADHERENCE_TOLERANCE.kcal)).toBe(false);
+    expect(within(400, PLAIN.carbsG, ADHERENCE_TOLERANCE.carbs)).toBe(false);
+    expect(within(190, PLAIN.carbsG, ADHERENCE_TOLERANCE.carbs)).toBe(false);
+  });
+
+  test('each day is judged against its own target: counts, insight and daily bars', async () => {
+    const tree = await renderPlan();
+    expect(row(tree, 'Calories')).toBe('Calories, hit 7 of 7 days');
+    expect(row(tree, 'Carbs')).toBe('Carbs, hit 7 of 7 days');
+    expect(row(tree, 'Protein')).toBe('Protein, hit 7 of 7 days');
+    expect(row(tree, 'Fat')).toBe('Fat, hit 7 of 7 days');
+    expect(insight(tree)).toContain('on 7 of your last 7 logged days');
+    expect(onTargetBars(tree)).toHaveLength(7);
+    // The caption still states the one daily target.
+    expect(flattenText(tree.toJSON())).toMatch(/Target: 2,400\skcal\./);
+  });
+
+  // Against the stored 2,400 kcal and 250 g: the five 2,160 days are within 10%,
+  // the two 3,000 days are not, and no day's carbs are within 15%.
+  async function expectStoredTargetEverywhere() {
+    const tree = await renderPlan();
+    expect(row(tree, 'Calories')).toBe('Calories, hit 5 of 7 days');
+    expect(row(tree, 'Carbs')).toBe('Carbs, hit 0 of 7 days');
+    expect(insight(tree)).toContain('on 5 of your last 7 logged days');
+    expect(onTargetBars(tree)).toHaveLength(5);
+  }
+
+  test('calm mode closes the bank: the stored target for every day', async () => {
+    await AsyncStorage.setItem(WELLBEING_KEY, 'calm');
+    await expectStoredTargetEverywhere();
+  });
+
+  test('an open ED flag closes the bank: the stored target for every day', async () => {
+    getOpenEdPatternFlag.mockResolvedValue({ id: 'f1' });
+    await expectStoredTargetEverywhere();
+  });
+
+  test('a bank context that cannot be read leaves the stored target for every day', async () => {
+    getLatestBodyWeight.mockImplementation(() => { throw new Error('read failed'); });
+    await expectStoredTargetEverywhere();
   });
 });

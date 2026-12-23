@@ -110,6 +110,12 @@ jest.mock('../../lib/database', () => ({
   getLatestCoachOutput: jest.fn(() => Promise.resolve(null)),
 }));
 
+const mockRank = jest.fn();
+jest.mock('../../lib/food/mealSuggest', () => {
+  const actual = jest.requireActual('../../lib/food/mealSuggest');
+  return { ...actual, rankSuggestions: (...a) => { mockRank(...a); return actual.rankSuggestions(...a); } };
+});
+
 import DiaryScreen from '../DiaryScreen';
 import useAppStore from '../../store/useAppStore';
 
@@ -336,5 +342,59 @@ describe('DiaryScreen training days (D252)', () => {
     } finally {
       await AsyncStorage.removeItem(WELLBEING_KEY);
     }
+  });
+});
+
+// D252 / D249: the empty pre/post-workout meal's suggestion is ranked against
+// the day in view's own target. Before the change it read the stored row on
+// every day, so the first test fails without it.
+describe('DiaryScreen suggestion chip uses the day\'s own target (D252)', () => {
+  const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+  const { WELLBEING_KEY } = require('../../lib/wellbeing');
+  const { isoDate, weekDatesMon } = require('../../lib/food/diaryDates');
+  const trees = [];
+  const today = isoDate(new Date());
+  const week = weekDatesMon(today);
+  const plan = {
+    weekStartKey: week[0], purpose: 'training', bigDayKey: today, bigDayKeys: [today], appliedAt: 1,
+    perDayDeltaKcal: Object.fromEntries(week.map((d) => [d, d === today ? 300 : -50])),
+  };
+  const stored = { kcal: 2600, protein: 180, carbs: 300, fat: 80 };
+  const lastTargets = () => mockRank.mock.calls[mockRank.mock.calls.length - 1][0].targets;
+
+  async function mountChip() {
+    trees.push(await mountDiary());
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetOpenEdPatternFlag.mockResolvedValue(false);
+    mockGetNutritionTargets.mockResolvedValue(makeTargets());
+    useAppStore.setState({
+      user: { id: 'u1', email: 't@e.com', isLocal: false },
+      session: { user: { id: 'u1' } }, tier: 'pro', firstRunComplete: true,
+      userProfile: { firstName: 'Test', goal: 'lean_gain', units: 'metric', sex: 'female', mealPlanPeriWorkout: true, calorieBank: plan },
+    });
+  });
+  afterEach(async () => {
+    await act(async () => { while (trees.length) trees.pop().unmount(); });
+    await AsyncStorage.removeItem(WELLBEING_KEY);
+  });
+
+  test('a training day is ranked against its own calories and carbs', async () => {
+    await mountChip();
+    expect(lastTargets()).toEqual({ kcal: 2900, protein: 180, carbs: 375, fat: 80 });
+  });
+
+  test('an open ED flag: the stored target', async () => {
+    mockGetOpenEdPatternFlag.mockResolvedValue(true);
+    await mountChip();
+    expect(lastTargets()).toEqual(stored);
+  });
+
+  test('calm mode: the stored target', async () => {
+    await AsyncStorage.setItem(WELLBEING_KEY, 'calm');
+    await mountChip();
+    expect(lastTargets()).toEqual(stored);
   });
 });

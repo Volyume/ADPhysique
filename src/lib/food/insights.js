@@ -123,11 +123,16 @@ export function proteinInsight({ rollups = [], targetProteinG = 0 } = {}) {
  * The "so what" is the second line: someone whose intake swings a lot is
  * reading a weight trend that is harder to interpret, which is a real reason
  * to care and not a moral one.
+ *
+ * `targetKcalFor(dayKey)`, when given, is that day's own target (D252 training
+ * and higher-calorie days); a day it returns nothing for uses `targetKcal`.
  */
-export function calorieConsistencyInsight({ rollups = [], targetKcal = 0 } = {}) {
+export function calorieConsistencyInsight({ rollups = [], targetKcal = 0, targetKcalFor = null } = {}) {
   const logged = (rollups || []).filter((r) => (Number(r?.entries_count) || 0) > 0);
   if (!targetKcal || logged.length < MIN_LOGGED_DAYS) return null;
-  const close = logged.filter((r) => within(Number(r.kcal_total) || 0, targetKcal, ADHERENCE_TOLERANCE.kcal)).length;
+  const close = logged.filter((r) => within(
+    Number(r.kcal_total) || 0, targetKcalFor?.(r.entry_date) || targetKcal, ADHERENCE_TOLERANCE.kcal,
+  )).length;
   return {
     headline: `Calories were close to target on ${close} of your last ${logged.length} logged days.`,
     body: close >= Math.ceil(logged.length * 0.7)
@@ -152,7 +157,7 @@ export function calorieConsistencyInsight({ rollups = [], targetKcal = 0 } = {})
  * what is PRINTED changes: the counting functions above are untouched, and
  * nothing is said in their place.
  */
-export function buildInsights({ coverage, rollups = [], targets = null, quiet = false } = {}) {
+export function buildInsights({ coverage, rollups = [], targets = null, quiet = false, targetKcalFor = null } = {}) {
   const out = [];
   const cov = coverageInsight(coverage);
   if (cov) out.push({ key: 'coverage', ...cov });
@@ -163,7 +168,7 @@ export function buildInsights({ coverage, rollups = [], targets = null, quiet = 
   if (!coverage?.reliable) return out;
   const protein = proteinInsight({ rollups, targetProteinG: targets?.proteinG });
   if (protein) out.push({ key: 'protein', ...protein });
-  const kcal = calorieConsistencyInsight({ rollups, targetKcal: targets?.targetKcal });
+  const kcal = calorieConsistencyInsight({ rollups, targetKcal: targets?.targetKcal, targetKcalFor });
   if (kcal) out.push({ key: 'calories', ...kcal });
   return out;
 }

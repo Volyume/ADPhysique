@@ -1404,9 +1404,12 @@ export default function DiaryScreen({ navigation, route }) {
           doNotSuggestRefs(userId),
         ]);
         if (!targetsRow) { if (active) setSlotMealSuggestion({}); return; }
+        // D252: the day in view's own target (the gated delta above), so a
+        // training day or higher-calorie day is picked for what it really has left.
+        const dayRow = resolveEffectiveTargets(targetsRow, { bankedDelta });
         const targets = {
-          kcal: targetsRow.targetKcal, protein: targetsRow.proteinG,
-          carbs: targetsRow.carbsG, fat: targetsRow.fatG,
+          kcal: dayRow.targetKcal, protein: dayRow.proteinG,
+          carbs: dayRow.carbsG, fat: dayRow.fatG,
         };
         const consumed = rollup
           ? { kcal: rollup.kcal_total, protein: rollup.protein_g, carbs: rollup.carbs_g, fat: rollup.fat_g }
@@ -1444,7 +1447,7 @@ export default function DiaryScreen({ navigation, route }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     userId, selectedDate, emptyKey, mealsPerDay, rollup?.kcal_total, viewEntries.length,
-    dietPreference, mealPlanExcludeFoods, mealPlanExcludeTags, figuresWithheld,
+    dietPreference, mealPlanExcludeFoods, mealPlanExcludeTags, figuresWithheld, bankedDelta,
   ]);
 
   // One-tap log of the pre/post-workout meal suggestion: fans the curated

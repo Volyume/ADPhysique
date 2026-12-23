@@ -65,6 +65,9 @@ import {
 } from '../lib/food/db';
 import { localDayKey, parseLocalDay } from '../lib/dayKey';
 import { getNutritionTargets } from '../lib/database';
+import { readDayBankContext } from '../lib/food/remainingToday';
+import { resolveEffectiveTargets } from '../lib/food/effectiveTargets';
+import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import { exportDiaryCsv, exportDiaryPdf } from '../lib/food/csvExport';
 import { ADHERENCE_TOLERANCE, within } from '../lib/food/adherence';
 import { summariseNutrients, NUTRIENT_ROWS } from '../lib/food/nutrientSummary';
@@ -135,6 +138,8 @@ export default function FoodInsightsScreen({ navigation, route }) {
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   const energyWord = energyUnit === 'kj' ? 'kilojoules' : 'calories';
   const userId = user?.id;
+  const userProfile = useAppStore((s) => s.userProfile);
+  const coachingSetUp = useCoachingSetUp();
   const toast = useToast();
   // D228 item 2 (tier c): the one safety read. `quiet` is calm OR an open flag
   // OR a failed read OR not yet known, so it fails closed.
@@ -155,6 +160,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
 
   const [rollups, setRollups] = useState([]);
   const [targets, setTargets] = useState(null);
+  const [bankContext, setBankContext] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -195,6 +201,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
     if (!userId) {
       setRollups([]);
       setTargets(null);
+      setBankContext(null);
       setLoadError(false);
       setLoading(false);
       return;
@@ -202,23 +209,37 @@ export default function FoodInsightsScreen({ navigation, route }) {
     setLoading(true);
     setLoadError(false);
     try {
-      const [rs, targetsRow] = await Promise.all([
+      const [rs, targetsRow, bank] = await Promise.all([
         getRollupsForRange(userId, fetchStartDate, endDate),
         getNutritionTargets(userId),
+        // D252: the person's own training or higher-calorie days, read through
+        // the same gate as the Meal plan. A failed read is no bank.
+        readDayBankContext({
+          userId,
+          sex: userProfile?.sex ?? null,
+          calorieBank: userProfile?.calorieBank ?? null,
+          scoffScore: userProfile?.scoffScore,
+          coachingSetUp,
+        }).catch((e) => {
+          logError('FoodInsights.readBank', e, { userId });
+          return null;
+        }),
       ]);
       if (!isCurrentRequest()) return;
       setRollups(rs);
       setTargets(targetsRow);
+      setBankContext(bank);
     } catch (e) {
       if (!isCurrentRequest()) return;
       logError('FoodInsights.load', e, { userId });
       setRollups([]);
       setTargets(null);
+      setBankContext(null);
       setLoadError(true);
     } finally {
       if (isCurrentRequest()) setLoading(false);
     }
-  }, [userId, fetchStartDate, endDate]);
+  }, [userId, fetchStartDate, endDate, userProfile?.sex, userProfile?.calorieBank, userProfile?.scoffScore, coachingSetUp]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -228,6 +249,14 @@ export default function FoodInsightsScreen({ navigation, route }) {
     return out;
   }, [rollups]);
 
+  // D249/D252: anything that judges ONE day uses that day's own target (the
+  // stored target plus the day's gated delta; calories and carbs move, protein
+  // and fat do not). Weekly averages and the target lines stay on the stored one.
+  const dayTargets = useCallback(
+    (dayKey) => resolveEffectiveTargets(targets, { bankedDelta: bankContext ? bankContext.deltaFor(dayKey) : 0 }),
+    [targets, bankContext],
+  );
+
   const adherence = useMemo(() => {
     if (!targets) return null;
     let kcalDays = 0, pDays = 0, cDays = 0, fDays = 0, fibreDays = 0, logged = 0;
@@ -235,15 +264,16 @@ export default function FoodInsightsScreen({ navigation, route }) {
       const r = rollupByDate.get(d);
       if (!r || r.entries_count === 0) continue;
       logged++;
-      if (within(r.kcal_total, targets.targetKcal, ADHERENCE_TOLERANCE.kcal)) kcalDays++;
+      const day = dayTargets(d);
+      if (within(r.kcal_total, day.targetKcal, ADHERENCE_TOLERANCE.kcal)) kcalDays++;
       if (within(r.protein_g, targets.proteinG, ADHERENCE_TOLERANCE.protein)) pDays++;
-      if (within(r.carbs_g, targets.carbsG, ADHERENCE_TOLERANCE.carbs)) cDays++;
+      if (within(r.carbs_g, day.carbsG, ADHERENCE_TOLERANCE.carbs)) cDays++;
       if (within(r.fat_g, targets.fatG, ADHERENCE_TOLERANCE.fat)) fDays++;
       // Fibre is "more is fine": a day counts at or above the aim, no ceiling.
       if ((r.fibre_g ?? 0) >= FIBRE_AIM_G) fibreDays++;
     }
     return { kcalDays, pDays, cDays, fDays, fibreDays, logged };
-  }, [days, rollupByDate, targets]);
+  }, [days, rollupByDate, targets, dayTargets]);
 
   // Nutrient averages (build gap #18): factual mean grams/day of each tracked
   // macro over the window's LOGGED days. Adherence-neutral, no target, no
@@ -265,7 +295,8 @@ export default function FoodInsightsScreen({ navigation, route }) {
     rollups: days.map((d) => rollupByDate.get(d)).filter(Boolean),
     targets,
     quiet,
-  }), [coverage, days, rollupByDate, targets, quiet]);
+    targetKcalFor: (dayKey) => dayTargets(dayKey)?.targetKcal,
+  }), [coverage, days, rollupByDate, targets, quiet, dayTargets]);
 
   // Calories chart rows. 7/14-day windows render one bar per day; 30/90-day
   // windows aggregate into weekly bars (avg kcal/day of the LOGGED days that
@@ -576,7 +607,9 @@ export default function FoodInsightsScreen({ navigation, route }) {
           <BarRows
             max={maxKcal}
             rows={chartBars.map((b) => {
-              const targetMet = !quiet && b.logged && within(b.kcal, targetKcal, ADHERENCE_TOLERANCE.kcal);
+              // A weekly bar is an average, so it is held against the daily target.
+              const barTarget = isWeekly ? targetKcal : dayTargets(b.key)?.targetKcal;
+              const targetMet = !quiet && b.logged && within(b.kcal, barTarget, ADHERENCE_TOLERANCE.kcal);
               const figure = b.logged ? formatCount(toEnergy(b.kcal, energyUnit)) : DASH;
               return {
                 key: b.key,
