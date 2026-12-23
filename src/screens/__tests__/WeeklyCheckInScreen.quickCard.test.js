@@ -542,6 +542,43 @@ describe('F3-3: the weekly check-in keeps a draft in memory', () => {
     expect(fakeDrafts.checkInDrafts[key]).toBeUndefined();
   });
 
+  test('after submit and the success beat, leaving asks nothing and no draft comes back', async () => {
+    const { appAlert } = require('../../components/AppAlert');
+    let leave;
+    nav.addListener = jest.fn((name, cb) => { if (name === 'beforeRemove') leave = cb; return () => {}; });
+    try {
+      const tree = await mount();
+      await press(tree, 'Normal, 3 of 5');
+      await press(tree, 'None, 1 of 5');
+      const main = () => buttons(tree).find((b) => b.props.title === 'See my first review');
+      await act(async () => { main().props.onPress(); });
+      await flush();
+      await act(async () => { main().props.onSettled(); });
+      await flush();
+      expect(fakeDrafts.checkInDrafts[String(localWeekStartMs(Date.now()))]).toBeUndefined();
+      appAlert.mockClear();
+      const e = { preventDefault: jest.fn(), data: { action: { type: 'POP_TO_TOP' } } };
+      leave(e);
+      expect(e.preventDefault).not.toHaveBeenCalled();
+      expect(appAlert).not.toHaveBeenCalled();
+    } finally {
+      delete nav.addListener;
+    }
+  });
+
+  test('the reason under the button names only the answer that is missing', async () => {
+    const tree = await mount();
+    const reason = () => buttons(tree).find((b) => b.props.title === 'See my first review').props.disabledReason;
+    await press(tree, 'Normal, 3 of 5');
+    expect(reason()).toBe('Rate your soreness to continue.');
+  });
+
+  test('each step opens at its top (source)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'WeeklyCheckInScreen.js'), 'utf8');
+    expect(src).toMatch(/scrollRef\.current\?\.scrollTo\?\.\(\{ y: 0, animated: false \}\); \}, \[step, forceFullWizard\]\)/);
+    expect(src).toContain('<CheckInPage scrollRef={scrollRef}');
+  });
+
   test('a restored draft left untouched asks nothing on leaving; a change then does', async () => {
     const { appAlert } = require('../../components/AppAlert');
     let leave;

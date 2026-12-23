@@ -320,6 +320,25 @@ run: 131, 133, 134. 132 is out of scope (largest text, founder ruling).
 - One restart on the first emulator opened "How do you want to start?" with a running workout gone. Thirteen later
   restarts and three swipe-away kills kept everything and opened on Today. Not reproduced, not explained.
 
+### 3.10 Third emulator pass: Community joined, weekly check-in, kills, chip rows (2026-12-23, night)
+
+Android emulator, local test backend, a test account joined to Community as @sam. iPhone not seen.
+
+| Found | Changed | How it was seen |
+|---|---|---|
+| The comment box on a post and the group chat box sat wholly behind the keyboard | Both screens use the shared `KeyboardAvoid`; the guard list of exceptions shrank from 4 to 3 | Typed in both on the emulator with the box above the keyboard |
+| Disabled chips and buttons looked enabled: `PressableCard` wrote its press opacity over the caller's dimmed style | The press opacity now starts from the caller's own opacity | Seen on Community Join and the training profile; Stepper and outline buttons dim by the same code, not seen |
+| Group, Post and Members headings were indented twice | One indent, from the page | Seen |
+| After joining, the Hub kept showing the join card | The Hub re-reads quietly on focus | Tests only |
+| A screen reader heard "Share share" | One word | Tests only |
+| Check-in scale cells: the number sat on the bottom edge under its word | Cells keep air above and below both | Seen |
+| Chip rows after the Lifts fix (about a dozen screens, 2 to 7 chips) | Nothing: chips equal within a pixel, 48dp tall, none clipped | Seen on each |
+| Force-stop mid-workout: from the logger, with the Leave sheet open, and minimised on Today | Nothing: both sets and both timers correct, relaunch lands on Today with the bar | Seen three times |
+| Check-in leave warnings, keyboard, stone format | Nothing | Seen |
+| After submitting the check-in, "Got it" warned "Leave this check-in?", saved the draft again and reopened on step 4 | A submitted check-in counts as clean: no warning, no draft saved | Found on the emulator; the fix is tests only (the new test fails without it) |
+| Next kept the last step's scroll position | Every step opens at its top | Tests only |
+| The quick card's hint asked for energy already rated | The hint names only what is missing | Tests only |
+
 ## 4. Journeys
 
 Six core journeys are now walked end to end by the render harness

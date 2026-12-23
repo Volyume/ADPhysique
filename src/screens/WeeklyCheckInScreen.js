@@ -249,7 +249,7 @@ function StepBar({ current, total }) {
  * scroller, as the kit allows, because the check-in has text fields and the
  * scroller must keep taps working while the keyboard is up.
  */
-function CheckInPage({ header, children }) {
+function CheckInPage({ header, children, scrollRef }) {
   const t = useTheme();
   const side = usePageSide();
   return (
@@ -258,6 +258,7 @@ function CheckInPage({ header, children }) {
         {header}
         <KeyboardAvoid style={styles.flex} keyboardVerticalOffset={0}>
           <ScrollView
+            ref={scrollRef}
             style={styles.flex}
             contentContainerStyle={[styles.scrollContent, { paddingHorizontal: side }]}
             keyboardShouldPersistTaps="handled"
@@ -387,11 +388,14 @@ export default function WeeklyCheckInScreen({ navigation }) {
   const submittedRef = useRef(false);
   const submittingRef = useRef(false);
   useEffect(() => { maxStepRef.current = Math.max(maxStepRef.current, step); }, [step]);
+  // Every step, and the move between the quick card and the full form, opens at its top.
+  const scrollRef = useRef(null);
   // COMP-008 Fast Check-In: when set, the user has chosen to expand the
   // condensed card into the full four-step wizard. Lets the fast path stay an
   // offer, never a cage. Back from the wizard's first step clears it again
   // (F-084), so going back returns to the quick card instead of leaving.
   const [forceFullWizard, setForceFullWizard] = useState(false);
+  useEffect(() => { scrollRef.current?.scrollTo?.({ y: 0, animated: false }); }, [step, forceFullWizard]);
 
   // Optional progress-scan evidence (integration-plan.md §5). Fail-closed:
   // usePhotoSuppression() defaults suppressed until both its reads resolve.
@@ -607,6 +611,8 @@ export default function WeeklyCheckInScreen({ navigation }) {
   const checkInDirty = !submitSuccess && !busy && gateState === 'open'
     && openedSignatureRef.current !== null && answersSignature !== openedSignatureRef.current;
   useEffect(() => {
+    // A submitted check-in is clean for good: submitSuccess drops again before the screen is left, so the ref decides.
+    if (submittedRef.current) return;
     if (submitSuccess || busy || gateState !== 'open' || answersBaselineRef.current === null) return;
     const store = useAppStore.getState?.();
     if (!store?.setCheckInDraft) return;
@@ -623,7 +629,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answersSignature, step, forceFullWizard, submitSuccess, busy, gateState]);
-  useUnsavedChangesGuard(navigation, checkInDirty, {
+  const { allowLeave } = useUnsavedChangesGuard(navigation, checkInDirty, {
     title: 'Leave this check-in?',
     message: 'Your answers are kept for when you come back.',
     keepLabel: 'Keep editing',
@@ -1253,6 +1259,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
       // bucketed minutes since the screen opened.
       try {
         submittedRef.current = true;
+        allowLeave();
         trackNow('checkin_completed', {
           first: hasPriorReview === false,
           duration: toBucket('minutes', (Date.now() - openedAtRef.current) / 60000),
@@ -2013,14 +2020,16 @@ export default function WeeklyCheckInScreen({ navigation }) {
   if (fastEligible) {
     ctaReason = calsAsk && calsAdherence == null && energyScore !== null && sorenessScore !== null
       ? 'Answer the question about your eating to continue.'
-      : 'Rate your energy and soreness to continue.';
+      : energyScore !== null ? 'Rate your soreness to continue.'
+        : sorenessScore !== null ? 'Rate your energy to continue.'
+          : 'Rate your energy and soreness to continue.';
   } else if (step === 0) ctaReason = 'Rate your energy to continue.';
   else if (step === 2) ctaReason = 'Rate your soreness to continue.';
   else ctaReason = 'Pick how training felt to continue.';
   const showReminderAsk = weightReminderAsk && !quiet && isSubmitStep;
 
   return (
-    <CheckInPage header={<ScreenHeader variant="stack" title={checkinDayLabel} onBack={handleHeaderBack} />}>
+    <CheckInPage scrollRef={scrollRef} header={<ScreenHeader variant="stack" title={checkinDayLabel} onBack={handleHeaderBack} />}>
       {/* F-076: the header says "Weekly check-in" once; the quick card's own
           heading ("Quick check-in") sits once in the body. */}
       {!fastEligible && <StepBar current={step} total={TOTAL_STEPS} />}
