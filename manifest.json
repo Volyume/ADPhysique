@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 278,
+ "count": 294,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -34,6 +34,15 @@
    "audio": "v2/abduction-machine.m4a",
    "cues": "v2/abduction-machine.json",
    "seconds": 19.43,
+   "review": null
+  },
+  "alternating-kettlebell-snatch": {
+   "kind": "video",
+   "dark": "v2/alternating-kettlebell-snatch-dark.mp4",
+   "light": "v2/alternating-kettlebell-snatch-light.mp4",
+   "audio": "v2/alternating-kettlebell-snatch.m4a",
+   "cues": "v2/alternating-kettlebell-snatch.json",
+   "seconds": 21.1,
    "review": null
   },
   "arnold-press": {
@@ -377,6 +386,24 @@
    "cues": "v2/bodyweight-walking-lunge.json",
    "seconds": 21.97,
    "review": "Shown as one step out and back so it can loop in place."
+  },
+  "bottoms-up-kettlebell-carry": {
+   "kind": "video",
+   "dark": "v2/bottoms-up-kettlebell-carry-dark.mp4",
+   "light": "v2/bottoms-up-kettlebell-carry-light.mp4",
+   "audio": "v2/bottoms-up-kettlebell-carry.m4a",
+   "cues": "v2/bottoms-up-kettlebell-carry.json",
+   "seconds": 19.4,
+   "review": null
+  },
+  "bottoms-up-kettlebell-press": {
+   "kind": "video",
+   "dark": "v2/bottoms-up-kettlebell-press-dark.mp4",
+   "light": "v2/bottoms-up-kettlebell-press-light.mp4",
+   "audio": "v2/bottoms-up-kettlebell-press.m4a",
+   "cues": "v2/bottoms-up-kettlebell-press.json",
+   "seconds": 19.2,
+   "review": null
   },
   "box-step-up": {
    "kind": "video",
@@ -781,6 +808,15 @@
    "audio": "v2/donkey-calf-raise.m4a",
    "cues": "v2/donkey-calf-raise.json",
    "seconds": 21.3,
+   "review": null
+  },
+  "double-kettlebell-clean": {
+   "kind": "video",
+   "dark": "v2/double-kettlebell-clean-dark.mp4",
+   "light": "v2/double-kettlebell-clean-light.mp4",
+   "audio": "v2/double-kettlebell-clean.m4a",
+   "cues": "v2/double-kettlebell-clean.json",
+   "seconds": 20.37,
    "review": null
   },
   "double-kettlebell-press": {
@@ -1233,6 +1269,15 @@
    "seconds": 19.37,
    "review": null
   },
+  "kettlebell-around-the-world": {
+   "kind": "video",
+   "dark": "v2/kettlebell-around-the-world-dark.mp4",
+   "light": "v2/kettlebell-around-the-world-light.mp4",
+   "audio": "v2/kettlebell-around-the-world.m4a",
+   "cues": "v2/kettlebell-around-the-world.json",
+   "seconds": 19.97,
+   "review": null
+  },
   "kettlebell-clean": {
    "kind": "video",
    "dark": "v2/kettlebell-clean-dark.mp4",
@@ -1240,6 +1285,24 @@
    "audio": "v2/kettlebell-clean.m4a",
    "cues": "v2/kettlebell-clean.json",
    "seconds": 19.07,
+   "review": null
+  },
+  "kettlebell-clean-and-press": {
+   "kind": "video",
+   "dark": "v2/kettlebell-clean-and-press-dark.mp4",
+   "light": "v2/kettlebell-clean-and-press-light.mp4",
+   "audio": "v2/kettlebell-clean-and-press.m4a",
+   "cues": "v2/kettlebell-clean-and-press.json",
+   "seconds": 21.97,
+   "review": null
+  },
+  "kettlebell-dead-clean": {
+   "kind": "video",
+   "dark": "v2/kettlebell-dead-clean-dark.mp4",
+   "light": "v2/kettlebell-dead-clean-light.mp4",
+   "audio": "v2/kettlebell-dead-clean.m4a",
+   "cues": "v2/kettlebell-dead-clean.json",
+   "seconds": 22.57,
    "review": null
   },
   "kettlebell-deadlift": {
@@ -1278,6 +1341,15 @@
    "seconds": 20.0,
    "review": null
   },
+  "kettlebell-forward-lunge-rack-position": {
+   "kind": "video",
+   "dark": "v2/kettlebell-forward-lunge-rack-position-dark.mp4",
+   "light": "v2/kettlebell-forward-lunge-rack-position-light.mp4",
+   "audio": "v2/kettlebell-forward-lunge-rack-position.m4a",
+   "cues": "v2/kettlebell-forward-lunge-rack-position.json",
+   "seconds": 21.63,
+   "review": null
+  },
   "kettlebell-front-rack-squat-double": {
    "kind": "video",
    "dark": "v2/kettlebell-front-rack-squat-double-dark.mp4",
@@ -1314,6 +1386,24 @@
    "seconds": 20.0,
    "review": null
   },
+  "kettlebell-hang-clean": {
+   "kind": "video",
+   "dark": "v2/kettlebell-hang-clean-dark.mp4",
+   "light": "v2/kettlebell-hang-clean-light.mp4",
+   "audio": "v2/kettlebell-hang-clean.m4a",
+   "cues": "v2/kettlebell-hang-clean.json",
+   "seconds": 18.93,
+   "review": null
+  },
+  "kettlebell-high-pull": {
+   "kind": "video",
+   "dark": "v2/kettlebell-high-pull-dark.mp4",
+   "light": "v2/kettlebell-high-pull-light.mp4",
+   "audio": "v2/kettlebell-high-pull.m4a",
+   "cues": "v2/kettlebell-high-pull.json",
+   "seconds": 19.27,
+   "review": null
+  },
   "kettlebell-jerk": {
    "kind": "video",
    "dark": "v2/kettlebell-jerk-dark.mp4",
@@ -1332,6 +1422,15 @@
    "seconds": 20.07,
    "review": null
   },
+  "kettlebell-overhead-lunge": {
+   "kind": "video",
+   "dark": "v2/kettlebell-overhead-lunge-dark.mp4",
+   "light": "v2/kettlebell-overhead-lunge-light.mp4",
+   "audio": "v2/kettlebell-overhead-lunge.m4a",
+   "cues": "v2/kettlebell-overhead-lunge.json",
+   "seconds": 21.83,
+   "review": null
+  },
   "kettlebell-press-single-arm": {
    "kind": "video",
    "dark": "v2/kettlebell-press-single-arm-dark.mp4",
@@ -1339,6 +1438,15 @@
    "audio": "v2/kettlebell-press-single-arm.m4a",
    "cues": "v2/kettlebell-press-single-arm.json",
    "seconds": 18.23,
+   "review": null
+  },
+  "kettlebell-push-press": {
+   "kind": "video",
+   "dark": "v2/kettlebell-push-press-dark.mp4",
+   "light": "v2/kettlebell-push-press-light.mp4",
+   "audio": "v2/kettlebell-push-press.m4a",
+   "cues": "v2/kettlebell-push-press.json",
+   "seconds": 19.63,
    "review": null
   },
   "kettlebell-rack-carry": {
@@ -1386,6 +1494,15 @@
    "seconds": 19.63,
    "review": null
   },
+  "kettlebell-shrug": {
+   "kind": "video",
+   "dark": "v2/kettlebell-shrug-dark.mp4",
+   "light": "v2/kettlebell-shrug-light.mp4",
+   "audio": "v2/kettlebell-shrug.m4a",
+   "cues": "v2/kettlebell-shrug.json",
+   "seconds": 18.03,
+   "review": null
+  },
   "kettlebell-single-leg-deadlift": {
    "kind": "video",
    "dark": "v2/kettlebell-single-leg-deadlift-dark.mp4",
@@ -1431,6 +1548,15 @@
    "seconds": 23.8,
    "review": null
   },
+  "kettlebell-swing-alternating": {
+   "kind": "video",
+   "dark": "v2/kettlebell-swing-alternating-dark.mp4",
+   "light": "v2/kettlebell-swing-alternating-light.mp4",
+   "audio": "v2/kettlebell-swing-alternating.m4a",
+   "cues": "v2/kettlebell-swing-alternating.json",
+   "seconds": 23.13,
+   "review": null
+  },
   "kettlebell-swing-single-arm": {
    "kind": "video",
    "dark": "v2/kettlebell-swing-single-arm-dark.mp4",
@@ -1447,6 +1573,15 @@
    "audio": "v2/kettlebell-thruster-double.m4a",
    "cues": "v2/kettlebell-thruster-double.json",
    "seconds": 19.9,
+   "review": null
+  },
+  "kettlebell-windmill-high": {
+   "kind": "video",
+   "dark": "v2/kettlebell-windmill-high-dark.mp4",
+   "light": "v2/kettlebell-windmill-high-light.mp4",
+   "audio": "v2/kettlebell-windmill-high.m4a",
+   "cues": "v2/kettlebell-windmill-high.json",
+   "seconds": 23.17,
    "review": null
   },
   "kettlebell-windmill-low": {
@@ -2050,6 +2185,15 @@
    "audio": "v2/seated-tibialis-raise.m4a",
    "cues": "v2/seated-tibialis-raise.json",
    "seconds": 20.4,
+   "review": null
+  },
+  "see-saw-kettlebell-press": {
+   "kind": "video",
+   "dark": "v2/see-saw-kettlebell-press-dark.mp4",
+   "light": "v2/see-saw-kettlebell-press-light.mp4",
+   "audio": "v2/see-saw-kettlebell-press.m4a",
+   "cues": "v2/see-saw-kettlebell-press.json",
+   "seconds": 21.17,
    "review": null
   },
   "serratus-punch": {
