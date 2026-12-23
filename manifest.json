@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 423,
+ "count": 440,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -369,6 +369,33 @@
    "seconds": 20.37,
    "review": null
   },
+  "band-resisted-bench-press": {
+   "kind": "video",
+   "dark": "v2/band-resisted-bench-press-dark.mp4",
+   "light": "v2/band-resisted-bench-press-light.mp4",
+   "audio": "v2/band-resisted-bench-press.m4a",
+   "cues": "v2/band-resisted-bench-press.json",
+   "seconds": 20.3,
+   "review": null
+  },
+  "band-resisted-deadlift": {
+   "kind": "video",
+   "dark": "v2/band-resisted-deadlift-dark.mp4",
+   "light": "v2/band-resisted-deadlift-light.mp4",
+   "audio": "v2/band-resisted-deadlift.m4a",
+   "cues": "v2/band-resisted-deadlift.json",
+   "seconds": 20.93,
+   "review": null
+  },
+  "band-resisted-squat": {
+   "kind": "video",
+   "dark": "v2/band-resisted-squat-dark.mp4",
+   "light": "v2/band-resisted-squat-light.mp4",
+   "audio": "v2/band-resisted-squat.m4a",
+   "cues": "v2/band-resisted-squat.json",
+   "seconds": 18.07,
+   "review": null
+  },
   "band-romanian-deadlift-bilateral": {
    "kind": "video",
    "dark": "v2/band-romanian-deadlift-bilateral-dark.mp4",
@@ -594,6 +621,15 @@
    "seconds": 21.43,
    "review": null
   },
+  "barbell-good-morning": {
+   "kind": "video",
+   "dark": "v2/barbell-good-morning-dark.mp4",
+   "light": "v2/barbell-good-morning-light.mp4",
+   "audio": "v2/barbell-good-morning.m4a",
+   "cues": "v2/barbell-good-morning.json",
+   "seconds": 22.27,
+   "review": null
+  },
   "barbell-hip-thrust": {
    "kind": "video",
    "dark": "v2/barbell-hip-thrust-dark.mp4",
@@ -621,6 +657,24 @@
    "seconds": 19.13,
    "review": null
   },
+  "barbell-reverse-lunge": {
+   "kind": "video",
+   "dark": "v2/barbell-reverse-lunge-dark.mp4",
+   "light": "v2/barbell-reverse-lunge-light.mp4",
+   "audio": "v2/barbell-reverse-lunge.m4a",
+   "cues": "v2/barbell-reverse-lunge.json",
+   "seconds": 22.3,
+   "review": null
+  },
+  "barbell-rollout": {
+   "kind": "video",
+   "dark": "v2/barbell-rollout-dark.mp4",
+   "light": "v2/barbell-rollout-light.mp4",
+   "audio": "v2/barbell-rollout.m4a",
+   "cues": "v2/barbell-rollout.json",
+   "seconds": 20.43,
+   "review": null
+  },
   "barbell-row-bent-over": {
    "kind": "video",
    "dark": "v2/barbell-row-bent-over-dark.mp4",
@@ -646,6 +700,15 @@
    "audio": "v2/barbell-skull-crusher.m4a",
    "cues": "v2/barbell-skull-crusher.json",
    "seconds": 20.4,
+   "review": null
+  },
+  "barbell-thruster": {
+   "kind": "video",
+   "dark": "v2/barbell-thruster-dark.mp4",
+   "light": "v2/barbell-thruster-light.mp4",
+   "audio": "v2/barbell-thruster.m4a",
+   "cues": "v2/barbell-thruster.json",
+   "seconds": 21.87,
    "review": null
   },
   "barbell-wrist-curl": {
@@ -3231,6 +3294,24 @@
    "seconds": 20.63,
    "review": null
   },
+  "seated-barbell-overhead-press": {
+   "kind": "video",
+   "dark": "v2/seated-barbell-overhead-press-dark.mp4",
+   "light": "v2/seated-barbell-overhead-press-light.mp4",
+   "audio": "v2/seated-barbell-overhead-press.m4a",
+   "cues": "v2/seated-barbell-overhead-press.json",
+   "seconds": 18.83,
+   "review": null
+  },
+  "seated-bent-over-rear-delt-raise": {
+   "kind": "video",
+   "dark": "v2/seated-bent-over-rear-delt-raise-dark.mp4",
+   "light": "v2/seated-bent-over-rear-delt-raise-light.mp4",
+   "audio": "v2/seated-bent-over-rear-delt-raise.m4a",
+   "cues": "v2/seated-bent-over-rear-delt-raise.json",
+   "seconds": 21.63,
+   "review": null
+  },
   "seated-cable-row": {
    "kind": "video",
    "dark": "v2/seated-cable-row-dark.mp4",
@@ -3238,6 +3319,15 @@
    "audio": "v2/seated-cable-row.m4a",
    "cues": "v2/seated-cable-row.json",
    "seconds": 21.2,
+   "review": null
+  },
+  "seated-cable-row-rope": {
+   "kind": "video",
+   "dark": "v2/seated-cable-row-rope-dark.mp4",
+   "light": "v2/seated-cable-row-rope-light.mp4",
+   "audio": "v2/seated-cable-row-rope.m4a",
+   "cues": "v2/seated-cable-row-rope.json",
+   "seconds": 21.1,
    "review": null
   },
   "seated-calf-raise": {
@@ -3339,6 +3429,15 @@
    "seconds": 23.07,
    "review": null
   },
+  "seated-rear-delt-machine": {
+   "kind": "video",
+   "dark": "v2/seated-rear-delt-machine-dark.mp4",
+   "light": "v2/seated-rear-delt-machine-light.mp4",
+   "audio": "v2/seated-rear-delt-machine.m4a",
+   "cues": "v2/seated-rear-delt-machine.json",
+   "seconds": 21.87,
+   "review": null
+  },
   "seated-tibialis-raise": {
    "kind": "video",
    "dark": "v2/seated-tibialis-raise-dark.mp4",
@@ -3375,6 +3474,15 @@
    "seconds": 20.5,
    "review": "Shown as a hip lift and hold. Front abs lit, as there is no obliques highlight."
   },
+  "single-arm-cable-curl-low-pulley": {
+   "kind": "video",
+   "dark": "v2/single-arm-cable-curl-low-pulley-dark.mp4",
+   "light": "v2/single-arm-cable-curl-low-pulley-light.mp4",
+   "audio": "v2/single-arm-cable-curl-low-pulley.m4a",
+   "cues": "v2/single-arm-cable-curl-low-pulley.json",
+   "seconds": 20.47,
+   "review": null
+  },
   "single-arm-cable-extension": {
    "kind": "video",
    "dark": "v2/single-arm-cable-extension-dark.mp4",
@@ -3391,6 +3499,15 @@
    "audio": "v2/single-arm-cable-lateral-raise.m4a",
    "cues": "v2/single-arm-cable-lateral-raise.json",
    "seconds": 20.1,
+   "review": null
+  },
+  "single-arm-cable-rear-delt-fly": {
+   "kind": "video",
+   "dark": "v2/single-arm-cable-rear-delt-fly-dark.mp4",
+   "light": "v2/single-arm-cable-rear-delt-fly-light.mp4",
+   "audio": "v2/single-arm-cable-rear-delt-fly.m4a",
+   "cues": "v2/single-arm-cable-rear-delt-fly.json",
+   "seconds": 20.83,
    "review": null
   },
   "single-arm-cable-row": {
@@ -3411,6 +3528,24 @@
    "seconds": 21.03,
    "review": null
   },
+  "single-arm-dumbbell-row-bench-supported": {
+   "kind": "video",
+   "dark": "v2/single-arm-dumbbell-row-bench-supported-dark.mp4",
+   "light": "v2/single-arm-dumbbell-row-bench-supported-light.mp4",
+   "audio": "v2/single-arm-dumbbell-row-bench-supported.m4a",
+   "cues": "v2/single-arm-dumbbell-row-bench-supported.json",
+   "seconds": 21.37,
+   "review": null
+  },
+  "single-arm-dumbbell-shrug": {
+   "kind": "video",
+   "dark": "v2/single-arm-dumbbell-shrug-dark.mp4",
+   "light": "v2/single-arm-dumbbell-shrug-light.mp4",
+   "audio": "v2/single-arm-dumbbell-shrug.m4a",
+   "cues": "v2/single-arm-dumbbell-shrug.json",
+   "seconds": 18.87,
+   "review": null
+  },
   "single-arm-lat-pulldown": {
    "kind": "video",
    "dark": "v2/single-arm-lat-pulldown-dark.mp4",
@@ -3418,6 +3553,24 @@
    "audio": "v2/single-arm-lat-pulldown.m4a",
    "cues": "v2/single-arm-lat-pulldown.json",
    "seconds": 20.4,
+   "review": null
+  },
+  "single-arm-overhead-cable-extension": {
+   "kind": "video",
+   "dark": "v2/single-arm-overhead-cable-extension-dark.mp4",
+   "light": "v2/single-arm-overhead-cable-extension-light.mp4",
+   "audio": "v2/single-arm-overhead-cable-extension.m4a",
+   "cues": "v2/single-arm-overhead-cable-extension.json",
+   "seconds": 22.57,
+   "review": null
+  },
+  "single-arm-overhead-dumbbell-tricep-extension": {
+   "kind": "video",
+   "dark": "v2/single-arm-overhead-dumbbell-tricep-extension-dark.mp4",
+   "light": "v2/single-arm-overhead-dumbbell-tricep-extension-light.mp4",
+   "audio": "v2/single-arm-overhead-dumbbell-tricep-extension.m4a",
+   "cues": "v2/single-arm-overhead-dumbbell-tricep-extension.json",
+   "seconds": 21.07,
    "review": null
   },
   "single-leg-calf-raise-bodyweight": {
