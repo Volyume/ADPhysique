@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 693,
+ "count": 709,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -1827,6 +1827,15 @@
    "seconds": 19.13,
    "review": null
   },
+  "cambered-bar-squat": {
+   "kind": "video",
+   "dark": "v2/cambered-bar-squat-dark.mp4",
+   "light": "v2/cambered-bar-squat-light.mp4",
+   "audio": "v2/cambered-bar-squat.m4a",
+   "cues": "v2/cambered-bar-squat.json",
+   "seconds": 21.87,
+   "review": null
+  },
   "chain-loaded-bench-press": {
    "kind": "video",
    "dark": "v2/chain-loaded-bench-press-dark.mp4",
@@ -1852,6 +1861,15 @@
    "audio": "v2/chain-loaded-squat.m4a",
    "cues": "v2/chain-loaded-squat.json",
    "seconds": 21.77,
+   "review": null
+  },
+  "chaos-bench-press": {
+   "kind": "video",
+   "dark": "v2/chaos-bench-press-dark.mp4",
+   "light": "v2/chaos-bench-press-light.mp4",
+   "audio": "v2/chaos-bench-press.m4a",
+   "cues": "v2/chaos-bench-press.json",
+   "seconds": 20.43,
    "review": null
   },
   "chest-press-machine-single-arm": {
@@ -1899,6 +1917,15 @@
    "seconds": 21.1,
    "review": null
   },
+  "chin-up-supinated": {
+   "kind": "video",
+   "dark": "v2/chin-up-supinated-dark.mp4",
+   "light": "v2/chin-up-supinated-light.mp4",
+   "audio": "v2/chin-up-supinated.m4a",
+   "cues": "v2/chin-up-supinated.json",
+   "seconds": 20.27,
+   "review": null
+  },
   "clamshell-side-lying": {
    "kind": "video",
    "dark": "v2/clamshell-side-lying-dark.mp4",
@@ -1926,6 +1953,24 @@
    "seconds": 18.8,
    "review": null
   },
+  "close-grip-decline-bench-press": {
+   "kind": "video",
+   "dark": "v2/close-grip-decline-bench-press-dark.mp4",
+   "light": "v2/close-grip-decline-bench-press-light.mp4",
+   "audio": "v2/close-grip-decline-bench-press.m4a",
+   "cues": "v2/close-grip-decline-bench-press.json",
+   "seconds": 20.17,
+   "review": null
+  },
+  "close-grip-floor-press": {
+   "kind": "video",
+   "dark": "v2/close-grip-floor-press-dark.mp4",
+   "light": "v2/close-grip-floor-press-light.mp4",
+   "audio": "v2/close-grip-floor-press.m4a",
+   "cues": "v2/close-grip-floor-press.json",
+   "seconds": 20.0,
+   "review": null
+  },
   "close-grip-incline-bench-press": {
    "kind": "video",
    "dark": "v2/close-grip-incline-bench-press-dark.mp4",
@@ -1942,6 +1987,15 @@
    "audio": "v2/close-grip-pull-up.m4a",
    "cues": "v2/close-grip-pull-up.json",
    "seconds": 19.5,
+   "review": null
+  },
+  "close-grip-push-up": {
+   "kind": "video",
+   "dark": "v2/close-grip-push-up-dark.mp4",
+   "light": "v2/close-grip-push-up-light.mp4",
+   "audio": "v2/close-grip-push-up.m4a",
+   "cues": "v2/close-grip-push-up.json",
+   "seconds": 19.83,
    "review": null
   },
   "commando-pull-up": {
@@ -1998,6 +2052,15 @@
    "seconds": 21.5,
    "review": null
   },
+  "copenhagen-plank": {
+   "kind": "video",
+   "dark": "v2/copenhagen-plank-dark.mp4",
+   "light": "v2/copenhagen-plank-light.mp4",
+   "audio": "v2/copenhagen-plank.m4a",
+   "cues": "v2/copenhagen-plank.json",
+   "seconds": 21.23,
+   "review": null
+  },
   "cossack-squat": {
    "kind": "video",
    "dark": "v2/cossack-squat-dark.mp4",
@@ -2050,6 +2113,42 @@
    "audio": "v2/crunch.m4a",
    "cues": "v2/crunch.json",
    "seconds": 22.23,
+   "review": null
+  },
+  "cuban-press": {
+   "kind": "video",
+   "dark": "v2/cuban-press-dark.mp4",
+   "light": "v2/cuban-press-light.mp4",
+   "audio": "v2/cuban-press.m4a",
+   "cues": "v2/cuban-press.json",
+   "seconds": 23.43,
+   "review": null
+  },
+  "curtsy-lunge": {
+   "kind": "video",
+   "dark": "v2/curtsy-lunge-dark.mp4",
+   "light": "v2/curtsy-lunge-light.mp4",
+   "audio": "v2/curtsy-lunge.m4a",
+   "cues": "v2/curtsy-lunge.json",
+   "seconds": 22.73,
+   "review": null
+  },
+  "curtsy-lunge-glute-focus": {
+   "kind": "video",
+   "dark": "v2/curtsy-lunge-glute-focus-dark.mp4",
+   "light": "v2/curtsy-lunge-glute-focus-light.mp4",
+   "audio": "v2/curtsy-lunge-glute-focus.m4a",
+   "cues": "v2/curtsy-lunge-glute-focus.json",
+   "seconds": 20.27,
+   "review": null
+  },
+  "cyclist-squat": {
+   "kind": "video",
+   "dark": "v2/cyclist-squat-dark.mp4",
+   "light": "v2/cyclist-squat-light.mp4",
+   "audio": "v2/cyclist-squat.m4a",
+   "cues": "v2/cyclist-squat.json",
+   "seconds": 21.4,
    "review": null
   },
   "dead-bug": {
@@ -2151,6 +2250,24 @@
    "seconds": 20.37,
    "review": null
   },
+  "deficit-push-up": {
+   "kind": "video",
+   "dark": "v2/deficit-push-up-dark.mp4",
+   "light": "v2/deficit-push-up-light.mp4",
+   "audio": "v2/deficit-push-up.m4a",
+   "cues": "v2/deficit-push-up.json",
+   "seconds": 19.83,
+   "review": null
+  },
+  "deficit-reverse-lunge-glute-focus": {
+   "kind": "video",
+   "dark": "v2/deficit-reverse-lunge-glute-focus-dark.mp4",
+   "light": "v2/deficit-reverse-lunge-glute-focus-light.mp4",
+   "audio": "v2/deficit-reverse-lunge-glute-focus.m4a",
+   "cues": "v2/deficit-reverse-lunge-glute-focus.json",
+   "seconds": 19.93,
+   "review": null
+  },
   "diamond-push-up": {
    "kind": "video",
    "dark": "v2/diamond-push-up-dark.mp4",
@@ -2178,6 +2295,15 @@
    "seconds": 21.3,
    "review": null
   },
+  "donkey-calf-raise-barbell": {
+   "kind": "video",
+   "dark": "v2/donkey-calf-raise-barbell-dark.mp4",
+   "light": "v2/donkey-calf-raise-barbell-light.mp4",
+   "audio": "v2/donkey-calf-raise-barbell.m4a",
+   "cues": "v2/donkey-calf-raise-barbell.json",
+   "seconds": 22.33,
+   "review": null
+  },
   "donkey-calf-raise-machine": {
    "kind": "video",
    "dark": "v2/donkey-calf-raise-machine-dark.mp4",
@@ -2185,6 +2311,15 @@
    "audio": "v2/donkey-calf-raise-machine.m4a",
    "cues": "v2/donkey-calf-raise-machine.json",
    "seconds": 21.33,
+   "review": null
+  },
+  "donkey-kick": {
+   "kind": "video",
+   "dark": "v2/donkey-kick-dark.mp4",
+   "light": "v2/donkey-kick-light.mp4",
+   "audio": "v2/donkey-kick.m4a",
+   "cues": "v2/donkey-kick.json",
+   "seconds": 20.53,
    "review": null
   },
   "donkey-kickback-machine": {
@@ -2221,6 +2356,15 @@
    "audio": "v2/double-kettlebell-swing.m4a",
    "cues": "v2/double-kettlebell-swing.json",
    "seconds": 19.77,
+   "review": null
+  },
+  "dragon-flag": {
+   "kind": "video",
+   "dark": "v2/dragon-flag-dark.mp4",
+   "light": "v2/dragon-flag-light.mp4",
+   "audio": "v2/dragon-flag.m4a",
+   "cues": "v2/dragon-flag.json",
+   "seconds": 22.2,
    "review": null
   },
   "dumbbell-bench-press": {
