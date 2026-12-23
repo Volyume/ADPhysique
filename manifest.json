@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 299,
+ "count": 320,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -108,6 +108,24 @@
    "seconds": 22.0,
    "review": null
   },
+  "band-assisted-dip": {
+   "kind": "video",
+   "dark": "v2/band-assisted-dip-dark.mp4",
+   "light": "v2/band-assisted-dip-light.mp4",
+   "audio": "v2/band-assisted-dip.m4a",
+   "cues": "v2/band-assisted-dip.json",
+   "seconds": 19.33,
+   "review": null
+  },
+  "band-chest-fly-standing": {
+   "kind": "video",
+   "dark": "v2/band-chest-fly-standing-dark.mp4",
+   "light": "v2/band-chest-fly-standing-light.mp4",
+   "audio": "v2/band-chest-fly-standing.m4a",
+   "cues": "v2/band-chest-fly-standing.json",
+   "seconds": 20.8,
+   "review": null
+  },
   "band-chest-press-single-arm": {
    "kind": "video",
    "dark": "v2/band-chest-press-single-arm-dark.mp4",
@@ -115,6 +133,51 @@
    "audio": "v2/band-chest-press-single-arm.m4a",
    "cues": "v2/band-chest-press-single-arm.json",
    "seconds": 20.17,
+   "review": null
+  },
+  "band-clamshell": {
+   "kind": "video",
+   "dark": "v2/band-clamshell-dark.mp4",
+   "light": "v2/band-clamshell-light.mp4",
+   "audio": "v2/band-clamshell.m4a",
+   "cues": "v2/band-clamshell.json",
+   "seconds": 20.9,
+   "review": null
+  },
+  "band-front-raise": {
+   "kind": "video",
+   "dark": "v2/band-front-raise-dark.mp4",
+   "light": "v2/band-front-raise-light.mp4",
+   "audio": "v2/band-front-raise.m4a",
+   "cues": "v2/band-front-raise.json",
+   "seconds": 19.57,
+   "review": null
+  },
+  "band-glute-bridge": {
+   "kind": "video",
+   "dark": "v2/band-glute-bridge-dark.mp4",
+   "light": "v2/band-glute-bridge-light.mp4",
+   "audio": "v2/band-glute-bridge.m4a",
+   "cues": "v2/band-glute-bridge.json",
+   "seconds": 20.83,
+   "review": null
+  },
+  "band-glute-kickback": {
+   "kind": "video",
+   "dark": "v2/band-glute-kickback-dark.mp4",
+   "light": "v2/band-glute-kickback-light.mp4",
+   "audio": "v2/band-glute-kickback.m4a",
+   "cues": "v2/band-glute-kickback.json",
+   "seconds": 19.33,
+   "review": null
+  },
+  "band-goblet-squat": {
+   "kind": "video",
+   "dark": "v2/band-goblet-squat-dark.mp4",
+   "light": "v2/band-goblet-squat-light.mp4",
+   "audio": "v2/band-goblet-squat.m4a",
+   "cues": "v2/band-goblet-squat.json",
+   "seconds": 19.83,
    "review": null
   },
   "band-hammer-curl": {
@@ -162,6 +225,24 @@
    "seconds": 18.17,
    "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
   },
+  "band-monster-walk": {
+   "kind": "video",
+   "dark": "v2/band-monster-walk-dark.mp4",
+   "light": "v2/band-monster-walk-light.mp4",
+   "audio": "v2/band-monster-walk.m4a",
+   "cues": "v2/band-monster-walk.json",
+   "seconds": 21.53,
+   "review": null
+  },
+  "band-pallof-press": {
+   "kind": "video",
+   "dark": "v2/band-pallof-press-dark.mp4",
+   "light": "v2/band-pallof-press-light.mp4",
+   "audio": "v2/band-pallof-press.m4a",
+   "cues": "v2/band-pallof-press.json",
+   "seconds": 23.43,
+   "review": null
+  },
   "band-pull-apart": {
    "kind": "video",
    "dark": "v2/band-pull-apart-dark.mp4",
@@ -169,6 +250,15 @@
    "audio": "v2/band-pull-apart.m4a",
    "cues": "v2/band-pull-apart.json",
    "seconds": 19.23,
+   "review": null
+  },
+  "band-pull-apart-overhead": {
+   "kind": "video",
+   "dark": "v2/band-pull-apart-overhead-dark.mp4",
+   "light": "v2/band-pull-apart-overhead-light.mp4",
+   "audio": "v2/band-pull-apart-overhead.m4a",
+   "cues": "v2/band-pull-apart-overhead.json",
+   "seconds": 19.6,
    "review": null
   },
   "band-rear-delt-fly": {
@@ -250,6 +340,15 @@
    "audio": "v2/band-tricep-pushdown.m4a",
    "cues": "v2/band-tricep-pushdown.json",
    "seconds": 18.83,
+   "review": null
+  },
+  "band-woodchop-high-to-low": {
+   "kind": "video",
+   "dark": "v2/band-woodchop-high-to-low-dark.mp4",
+   "light": "v2/band-woodchop-high-to-low-light.mp4",
+   "audio": "v2/band-woodchop-high-to-low.m4a",
+   "cues": "v2/band-woodchop-high-to-low.json",
+   "seconds": 20.63,
    "review": null
   },
   "band-wrist-curl": {
@@ -351,6 +450,15 @@
    "seconds": 18.07,
    "review": null
   },
+  "barbell-skull-crusher": {
+   "kind": "video",
+   "dark": "v2/barbell-skull-crusher-dark.mp4",
+   "light": "v2/barbell-skull-crusher-light.mp4",
+   "audio": "v2/barbell-skull-crusher.m4a",
+   "cues": "v2/barbell-skull-crusher.json",
+   "seconds": 20.4,
+   "review": null
+  },
   "barbell-wrist-curl": {
    "kind": "video",
    "dark": "v2/barbell-wrist-curl-dark.mp4",
@@ -358,6 +466,24 @@
    "audio": "v2/barbell-wrist-curl.m4a",
    "cues": "v2/barbell-wrist-curl.json",
    "seconds": 22.8,
+   "review": null
+  },
+  "bayesian-curl": {
+   "kind": "video",
+   "dark": "v2/bayesian-curl-dark.mp4",
+   "light": "v2/bayesian-curl-light.mp4",
+   "audio": "v2/bayesian-curl.m4a",
+   "cues": "v2/bayesian-curl.json",
+   "seconds": 20.77,
+   "review": null
+  },
+  "belt-squat": {
+   "kind": "video",
+   "dark": "v2/belt-squat-dark.mp4",
+   "light": "v2/belt-squat-light.mp4",
+   "audio": "v2/belt-squat.m4a",
+   "cues": "v2/belt-squat.json",
+   "seconds": 20.47,
    "review": null
   },
   "bench-dip": {
@@ -369,6 +495,15 @@
    "seconds": 20.3,
    "review": null
   },
+  "bench-dip-feet-elevated": {
+   "kind": "video",
+   "dark": "v2/bench-dip-feet-elevated-dark.mp4",
+   "light": "v2/bench-dip-feet-elevated-light.mp4",
+   "audio": "v2/bench-dip-feet-elevated.m4a",
+   "cues": "v2/bench-dip-feet-elevated.json",
+   "seconds": 21.57,
+   "review": null
+  },
   "bench-press-close-grip-dumbbell": {
    "kind": "video",
    "dark": "v2/bench-press-close-grip-dumbbell-dark.mp4",
@@ -376,6 +511,60 @@
    "audio": "v2/bench-press-close-grip-dumbbell.m4a",
    "cues": "v2/bench-press-close-grip-dumbbell.json",
    "seconds": 20.27,
+   "review": null
+  },
+  "bent-over-cable-rear-delt-fly": {
+   "kind": "video",
+   "dark": "v2/bent-over-cable-rear-delt-fly-dark.mp4",
+   "light": "v2/bent-over-cable-rear-delt-fly-light.mp4",
+   "audio": "v2/bent-over-cable-rear-delt-fly.m4a",
+   "cues": "v2/bent-over-cable-rear-delt-fly.json",
+   "seconds": 21.4,
+   "review": null
+  },
+  "bicycle-crunch": {
+   "kind": "video",
+   "dark": "v2/bicycle-crunch-dark.mp4",
+   "light": "v2/bicycle-crunch-light.mp4",
+   "audio": "v2/bicycle-crunch.m4a",
+   "cues": "v2/bicycle-crunch.json",
+   "seconds": 22.27,
+   "review": null
+  },
+  "bird-dog": {
+   "kind": "video",
+   "dark": "v2/bird-dog-dark.mp4",
+   "light": "v2/bird-dog-light.mp4",
+   "audio": "v2/bird-dog.m4a",
+   "cues": "v2/bird-dog.json",
+   "seconds": 23.67,
+   "review": null
+  },
+  "bodyweight-box-squat": {
+   "kind": "video",
+   "dark": "v2/bodyweight-box-squat-dark.mp4",
+   "light": "v2/bodyweight-box-squat-light.mp4",
+   "audio": "v2/bodyweight-box-squat.m4a",
+   "cues": "v2/bodyweight-box-squat.json",
+   "seconds": 20.57,
+   "review": null
+  },
+  "bodyweight-curtsy-lunge": {
+   "kind": "video",
+   "dark": "v2/bodyweight-curtsy-lunge-dark.mp4",
+   "light": "v2/bodyweight-curtsy-lunge-light.mp4",
+   "audio": "v2/bodyweight-curtsy-lunge.m4a",
+   "cues": "v2/bodyweight-curtsy-lunge.json",
+   "seconds": 26.07,
+   "review": null
+  },
+  "bodyweight-lateral-step-up": {
+   "kind": "video",
+   "dark": "v2/bodyweight-lateral-step-up-dark.mp4",
+   "light": "v2/bodyweight-lateral-step-up-light.mp4",
+   "audio": "v2/bodyweight-lateral-step-up.m4a",
+   "cues": "v2/bodyweight-lateral-step-up.json",
+   "seconds": 21.13,
    "review": null
   },
   "bodyweight-reverse-lunge": {
