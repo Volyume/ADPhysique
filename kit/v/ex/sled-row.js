@@ -19,7 +19,7 @@ function body(w,v,walk,q){const T=Z0-Z1,up=Math.sin(Math.PI*v)*(walk?.35:.25),H=
  pose({pelvis:H,pitch:lerp(24,19,w)-6*(walk?up*2.5:0)+7*q,spine:18*q,neck:-10+4*q,head:-5,clav:{e:lerp(0,-3,w),p:lerp(9,-13,w)+4*q},arm:(S,s)=>{M=q&&K0?K0.clone():hand(S,w);return {G:V(hx(w)*s,M.y,M.z),k:V(-.12*s,1,lerp(.1,.15,w)),pole:V(lerp(.5,.3,w)*s,-1,lerp(-.3,-1,w))}},
   leg:(h,s)=>{const o=step(v,s);return {A:V(1.55*s,.71+o.y,T*o.z),pole:V(.16*s,.05,1),foot:rot(V(0,1,0),8*s).multiply(rot(V(1,0,0),14*o.y))}}});return M}
 K0=body(0,0,false,0);Z0=sledZ(K0);const z1_=sledZ(body(1,0,false,0));Z1=z1_;
-const rib=ribs(-4.2,16.5,(Z0-Z1)/3);
+const rib=ribs(-4.2,19.6,(Z0-Z1)/3);
 start({primary:'back',secondary:['biceps','rear_delts'],cam:[-27,10,-20],cam2:[33,7,-8],setup:{cam:[33,7,-8]},follow:0,phase:t=>{t-=.1;return t<=0||t>=4.55?0:t<1.4?ss(0,1.4,t):t<1.75?1:1+ss(1.75,4.55,t)},samples:[0,.5,1,1.33,1.66],views:[0,1,1.5],
  fault:{red:['quads','knees'],cam:[33,6,2],phase:u=>u<.45?[ss(0,.45,u),ss(.03,.16,u)*(1-ss(.38,.45,u)),1]:u<.50?[0,0,0]:u<.68?[ss(.50,.68,u),0,0]:u<.72?[1,0,0]:u<.985?[1+ss(.72,.985,u),0,0]:[0,0,0]},rects:[],update(r,m){const walk=m.f>0,q=1-m.set,w=walk?0:r<=1?r:2-r,T=Z0-Z1;let v=walk?r:0,M=body(w,v,walk,q);
   if(!walk&&r>1)for(let i=0;i<3;i++){v=clamp((sledZ(M)-Z1)/T);M=body(w,v,walk,q)}

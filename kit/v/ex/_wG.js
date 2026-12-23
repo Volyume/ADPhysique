@@ -88,7 +88,7 @@ export function meadows(){const L=9.6,PV_=V(12.0,.75,2.6),bar=new THREE.Group();
  rod(V(-.6,0,0),V(-L+3.2,0,0),.15,chrome,bar);rod(V(-L+3.2,0,0),V(-L+2.95,0,0),.4,steel,bar);rod(V(-L+2.95,0,0),V(-L-.62,0,0),.25,chrome,bar);for(const [R,w,m] of [[1.35,.42,plate],[1.13,.47,dark],[.45,.5,plate]])for(const q of [0,.47,.94])disc(R,w,m,V(-L+2.6-q,0,0),bar);
  start({primary:'back',secondary:['biceps'],cam:[-20,17,-26],cam2:[17,9,-33],setup:{cam:[14,9,32]},fault:{red:['lower_back'],cam:[-13,15,-31]},rects:[[PV_.x,PV_.z,2.2,2.8]],update(r,m){const b=m.bad,q=1-m.set;
   const H=V(.05,7.3-1.0*q,-1.1),p=61+13*q-6*b,hj=H.clone().add(V(-.99,0,0)),K=hipIK(hj,V(-1.4,.71,2.2),V(-.1,0,1)),th=K.clone().sub(hj).normalize(),up=V(0,th.z,-th.y).normalize(),T0=K.clone().lerp(hj,.30).addScaledVector(up,.98);let k;
-  pose({pelvis:H,pitch:p,twist:4*r+30*b,neck:-10,head:-7,clav:{L:{e:0,p:lerp(6,-12,r)},R:{e:2,p:3}},
+  pose({pelvis:H,pitch:p,twist:4*r+25*b,neck:-10,head:-7,clav:{L:{e:0,p:lerp(6,-12,r)},R:{e:2,p:3}},
    arm:(S,s)=>{if(s<0)return rest(T0,-1,V(.1,th.y,th.z).normalize(),V(-1,.15,-.5));
     const T=V(2.95,7.75,1.5),y0=S.y-5.6+.55*b;let G=V(2.45,y0,S.z-.1-.3*b).lerp(T,r);G.y+=2.3*b*r;G.z+=.25*4*r*(1-r);const d=G.clone().sub(PV_).normalize().multiplyScalar(L);G=PV_.clone().add(d);bar.quaternion.setFromUnitVectors(V(-1,0,0),d.clone().normalize());k=d.clone().normalize();return {G,k,pole:V(lerp(.4,1.0,r),lerp(.2,.75,r),-.75)}},
    leg:(h,s)=>s<0?{A:V(-1.4,.71,2.2),pole:V(-.1,0,1),foot:rot(Y,-6)}:{A:V(1.35,.71,-2.5),pole:V(.2,0,1),foot:rot(Y,16)}})}})}

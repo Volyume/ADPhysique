@@ -1,0 +1,7 @@
+import {oly,sortK,faultSeq,FLOOR,TALL,N0} from './_wN4.js';
+import {barbell} from './_wN.js';
+// pulled tall with straight arms and a shrug, never caught. mistake: elbows bend while the hips are still folded
+const bar=barbell({plates:[[2.25,.42],[2.25,.42]],half:9.8,grip:6.5}),F={...FLOOR,sh:14,th:76,pt:58};
+const rep=t=>[[t,F],[t+.12,F],[t+.6,{sh:3,th:44,pt:52,bz:1.0,fl:0,by:0}],[t+.84,{sh:12,th:24,pt:20,bz:1.12,ce:-3,heel:0}],[t+1.02,{sh:0,th:-1,pt:-4,heel:20,bz:1.24,ce:19,p:[.5,0,-1],nk:0,hd:0}],[t+1.26,{sh:0,th:-1,pt:-3,heel:21,bz:1.24,ce:20,p:[.5,0,-1]}],[t+1.5,{sh:3,th:6,pt:3,heel:0,bz:1.24,ce:-1,p:[.3,0,-1]}],[t+1.74,{sh:6,th:26,pt:28,bz:1.2}],[t+1.95,{sh:4,th:46,pt:52,bz:1.05}],[t+2.26,F]];
+const E_=[[0,F],[.14,F],[.40,{sh:12,th:64,pt:56,by:0,bz:1.15,fl:0,ce:4,p:[.8,.3,-1]}],[.62,{sh:6,th:46,pt:50,by:6.6,bz:1.35,ce:10,p:[1,.5,-.8]}],[.85,{sh:8,th:36,pt:40,by:8.1,bz:1.45,ce:10,p:[1,.5,-.7]}],[1.2,{sh:4,th:18,pt:20,by:9.4,bz:1.45,ce:10,p:[1,.5,-.5]}],[1.6,{sh:8,th:30,pt:36,by:0,bz:1.2,ce:-2,p:[.5,0,-1]}],[1.9,{sh:4,th:46,pt:52,bz:1.05,by:0}],[2.24,F],[4.7,F]];
+oly({bar,gx:2.55,x:1.1,yaw:8,secondary:['back','glutes','quads'],cam:[26,8,-24],cam2:[-27,7,21],setup:{cam:[30,8,15]},vt:[0,.84,1.15],times:[0,.4,.8,1.05,1.26,1.72,2],fault:{red:['elbows','biceps'],cam:[31,8,-13],phase:faultSeq([[0,.62,.9,0,1],[.62,.86,1.5,1,1],[.86,2.24,1.5,1,0],[2.42,4.7,2.5]])},K:sortK(rep(.02),rep(2.42),[[4.7,F]]),KB:E_,S:TALL});

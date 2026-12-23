@@ -1,0 +1,6 @@
+import {redSide,start,pose,V,lerp,ss,rot,X,Y,toe,rackArm,barOnBack,barbell,liveFeet,startFault} from './_wI.js';
+import {bench as mk} from '../kit.js';
+const bar=barbell({plates:[[2.25,.42]],half:9.0,grip:6.5}),BY=4.0,bn=mk({y:BY,z0:3.6,z1:-3.6,w:2.7});bn.rotation.y=Math.PI/2;bn.position.set(0,0,-6.65);const RC=[[2.6,-6.65,.7,3.4],[-2.5,-6.65,.7,3.4]];
+redSide(1);start({primary:'quads',secondary:['glutes'],first:'lower',cam:[28,6,20],cam2:[-19,6,30],setup:{cam:[31,6,14]},fault:{red:['ankles','knees'],cam:[34,4,6],phase:startFault},rects:RC,update(r,m){const b=m.bad,q=1-m.set,k=ss(.12,.9,m.set),sf=Math.sin(Math.PI*b);
+ pose({pelvis:V(.25*Math.sin(Math.PI*k),lerp(8.0,4.25,r)+.45*(1-ss(0,.35,k))+.1*b,lerp(.9,-.35,r)+1.2*(1-ss(0,.5,k))-.45*b*(1-r)),pitch:lerp(6,14,r)+3*q,neck:lerp(-3,-7,r),head:-2,clav:{e:4,p:-10},arm:rackArm(3.8),
+  leg:(h,s)=>s>0?(()=>{const o=toe(V(1.15,.71,lerp(2.3,-.1,b)),1,30*b*ss(.3,1,r),4);o.A.y+=.45*sf;return {...o,pole:V(.08,.1,1)}})():q>0?{A:V(-1.1,lerp(.71,BY+.64,ss(0,.8,k))+.5*Math.sin(Math.PI*k),lerp(1.6,-5.7,k)),pole:V(-.05,-1,.25).lerp(V(0,-.3,1),1-k),foot:rot(Y,-4).slerp(rot(X,149),ss(0,.95,k))}:{A:V(-1.1,BY+lerp(.64,.44,r),-5.7),pole:V(-.05,-1,.25),foot:rot(X,lerp(149,159,r))}});barOnBack(bar);liveFeet(RC)}});

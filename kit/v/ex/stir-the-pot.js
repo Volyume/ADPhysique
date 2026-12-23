@@ -5,4 +5,4 @@ start({primary:'abs',secondary:[],follow:0,cam:[27,7,18],cam2:[-22,13,25],setup:
  env=ss(0,.09,r)*(1-ss(.90,.99,r)),a=2*Math.PI*N*r,rad=(.55+.45*b)*env,ox=rad*Math.sin(a),oz=rad*(1-Math.cos(a))*.7,cz=CZ+oz-.45*rad;ball.put(cz,ox);
  const P={neck:-8,head:-6,clav:{p:8},leg:(H,s)=>tip(V(s*1.45,.12,-7.4),58,s),arm:(S,s)=>({G:V(.38*s+ox*1.25,2*R+.36,cz+1.25+oz*.25),f:V(-.12*s,-.10,1),k:V(-.35*s,1,.1),pole:V(.42*s,-1,-.3),curl:1})};
  const L=line(A,SH+.03*env,P);P0=L;
- if(b||q){P.pelvis=L.P.clone().add(V(-1.05*b*env*Math.sin(a+.5),-.5*b-1.3*q,-.15*q));P.pitch=L.pt;let pt=L.pt,yw=0;for(let i=0;i<14;i++){pose({...P,pitch:pt,yaw:yw,side:6*b*env*Math.sin(a+.5),spine:-6*b-18*q});const S=out.L.S.clone().add(out.R.S).multiplyScalar(.5);pt+=(S.y-L.S.y)*8;yw-=S.x*7;P.pelvis.z+=L.S.z-S.z}}}});
+ if(b||q){P.pelvis=L.P.clone().add(V(-1.05*b*env*Math.sin(a+.5),-.5*b-1.3*q,-.15*q));P.pitch=L.pt;let pt=L.pt,yw=0;for(let i=0;i<14;i++){pose({...P,pitch:pt,yaw:yw,side:6*b*env*Math.sin(a+.5),spine:-6*b-18*q});const S=out.L.S.clone().add(out.R.S).multiplyScalar(.5);pt+=(S.y-L.S.y)*8;yw-=S.x*7;P.pelvis.z+=L.S.z-.35*b-S.z}}}});

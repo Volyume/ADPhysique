@@ -53,12 +53,12 @@ export const foreG=(S,s,{w=0,g=180,dy=0,tilt=0,ex=2.0,curl=1,gr=DIM.GR,gp=DIM.GP
  q.G.sub(S).addScaledVector(u.clone().normalize(),-DIM.LUP).add(E);q.pole=u.clone().addScaledVector(fa,-DIM.LF);return q};
 export const DOWN=[46,-48];
 // barbell curl with a thick grip. rad: thickness. mistake: the hand opens halfway up and the bar rolls into the fingers
-export function thickCurl({bar,gp=.43,gx=2.4,...ex}){start({primary:'forearms',secondary:['biceps'],follow:0,cam:[21,7,28],cam2:[-27,7,18],setup:{cam:[21,7,28]},...ex,fault:{red:['wrists','forearms'],cam:[27,6,20],phase:midFault(.55),...ex.fault},update(r,m){const x=m.bad,q=1-m.set,P=vHinge({pelvis:V(0,8.55,0),clav:{e:-1}},q);
-  pose({...P,thumb:{L:.75-.6*x,R:.75-.6*x},leg:stand(1.4),arm:(S,s)=>fk(S,s,{u:dir(s,5+8*q,.08),fa:dir(s,lerp(19,134,r)+6*q,.05),gx,w:-34*x,gp:gp+.02*x,gr:lerp(.92,1.2,x),curl:lerp(.80,.36,x)})});holdBar(bar)}})}
+export function thickCurl({bar,gp=.43,gx=2.4,...ex}){start({primary:'forearms',secondary:['biceps'],follow:0,cam:[21,7,28],cam2:[-12,8,31],setup:{cam:[21,7,28]},...ex,fault:{red:['wrists','forearms'],cam:[7,8,33],phase:midFault(.55),...ex.fault},update(r,m){const x=m.bad,q=1-m.set,P=vHinge({pelvis:V(0,8.55,0),clav:{e:-1}},q);
+  pose({...P,thumb:{L:.75-.6*x,R:.75-.6*x},leg:stand(1.4),arm:(S,s)=>fk(S,s,{u:dir(s,5+8*q,.08),fa:dir(s,lerp(19,134,r)+6*q,.05),gx,w:-34*x,gp:gp+.02*x,gr:lerp(.92,.98,x),curl:lerp(.80,.19,x)})});holdBar(bar)}})}
 // thumb set by hand after pose(): T = three directions as [towards thumb side, along the fingers, out of the palm]
 export function thumbTo(k,T){const o=out[k],s=k==='L'?1:-1,pm=o.f.clone().cross(o.k).multiplyScalar(s);for(let i=1;i<=3;i++){const b=B[bi['finger1-'+i+'.'+k]],q=B[b.parent],d=b.t.clone().sub(b.h).applyQuaternion(b.R).normalize(),t=T[i-1],g=o.k.clone().multiplyScalar(t[0]).addScaledVector(o.f,t[1]).addScaledVector(pm,t[2]).normalize();b.p.copy(b.h).sub(q.h).applyQuaternion(q.R).add(q.p);b.R.premultiply(Q().setFromUnitVectors(d,g))}}
-export const PINCH=[[.25,.55,.80],[-.05,.93,.38],[-.22,.97,-.05]];
+export const PINCH=[[.12,.36,.93],[-.12,.84,.53],[-.22,.97,.0]];
 // two smooth plates held together by their rims' upper edge between straight fingers and the thumb. axis = palm direction
-export function platePair(R=1.45,t=.27){const g=new THREE.Group();scene.add(g);for(const s of [1,-1]){const o=add(new THREE.CylinderGeometry(R,R,t-.03,64),plate,V(0,s*t/2,0),g);add(new THREE.CylinderGeometry(R*.985,R*.985,t,64),plate,V(0,s*t/2,0),g);add(new THREE.CylinderGeometry(.27,.27,t+.012,32),dark,V(0,s*t/2,0),g)}g.R=R;
+export function platePair(R=1.45,t=.22){const g=new THREE.Group();scene.add(g);for(const s of [1,-1]){const o=add(new THREE.CylinderGeometry(R,R,t-.03,64),plate,V(0,s*t/2,0),g);add(new THREE.CylinderGeometry(R*.985,R*.985,t,64),plate,V(0,s*t/2,0),g);add(new THREE.CylinderGeometry(.27,.27,t+.012,32),dark,V(0,s*t/2,0),g)}g.R=R;
  // depth: how far the rim sits below the wrist along the fingers, tip: turn about the pinch
- g.hold=(k,{depth=1.0,off=.42,tip=0}={})=>{const o=out[k],pm=palmN(k),f=o.f.clone().applyAxisAngle(pm,tip*D),c=o.W.clone().addScaledVector(o.f,depth+.45).addScaledVector(f,R-.45).addScaledVector(pm,off);g.position.copy(c);g.quaternion.setFromUnitVectors(Y1,pm)};return g}
+ g.hold=(k,{depth=.74,off=.31,tip=0}={})=>{const o=out[k],pm=palmN(k),f=o.f.clone().applyAxisAngle(pm,tip*D),c=o.W.clone().addScaledVector(o.f,depth+.45).addScaledVector(f,R-.45).addScaledVector(pm,off);g.position.copy(c);g.quaternion.setFromUnitVectors(Y1,pm)};return g}
