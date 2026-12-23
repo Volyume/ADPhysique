@@ -7,8 +7,26 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 203,
+ "count": 219,
  "exercises": {
+  "45-degree-hip-extension": {
+   "kind": "video",
+   "dark": "v2/45-degree-hip-extension-dark.mp4",
+   "light": "v2/45-degree-hip-extension-light.mp4",
+   "audio": "v2/45-degree-hip-extension.m4a",
+   "cues": "v2/45-degree-hip-extension.json",
+   "seconds": 20.6,
+   "review": null
+  },
+  "ab-rollout": {
+   "kind": "video",
+   "dark": "v2/ab-rollout-dark.mp4",
+   "light": "v2/ab-rollout-light.mp4",
+   "audio": "v2/ab-rollout.m4a",
+   "cues": "v2/ab-rollout.json",
+   "seconds": 21.0,
+   "review": null
+  },
   "abduction-machine": {
    "kind": "video",
    "dark": "v2/abduction-machine-dark.mp4",
@@ -16,6 +34,42 @@
    "audio": "v2/abduction-machine.m4a",
    "cues": "v2/abduction-machine.json",
    "seconds": 19.43,
+   "review": null
+  },
+  "arnold-press": {
+   "kind": "video",
+   "dark": "v2/arnold-press-dark.mp4",
+   "light": "v2/arnold-press-light.mp4",
+   "audio": "v2/arnold-press.m4a",
+   "cues": "v2/arnold-press.json",
+   "seconds": 18.27,
+   "review": null
+  },
+  "b-stance-hip-thrust": {
+   "kind": "video",
+   "dark": "v2/b-stance-hip-thrust-dark.mp4",
+   "light": "v2/b-stance-hip-thrust-light.mp4",
+   "audio": "v2/b-stance-hip-thrust.m4a",
+   "cues": "v2/b-stance-hip-thrust.json",
+   "seconds": 21.03,
+   "review": "Light foot drawn back on its toes. Confirm the stance."
+  },
+  "b-stance-romanian-deadlift": {
+   "kind": "video",
+   "dark": "v2/b-stance-romanian-deadlift-dark.mp4",
+   "light": "v2/b-stance-romanian-deadlift-light.mp4",
+   "audio": "v2/b-stance-romanian-deadlift.m4a",
+   "cues": "v2/b-stance-romanian-deadlift.json",
+   "seconds": 22.17,
+   "review": null
+  },
+  "back-extension-weighted": {
+   "kind": "video",
+   "dark": "v2/back-extension-weighted-dark.mp4",
+   "light": "v2/back-extension-weighted-light.mp4",
+   "audio": "v2/back-extension-weighted.m4a",
+   "cues": "v2/back-extension-weighted.json",
+   "seconds": 22.0,
    "review": null
   },
   "band-chest-press-single-arm": {
@@ -161,6 +215,15 @@
    "cues": "v2/barbell-curl.json",
    "seconds": 19.6,
    "review": null
+  },
+  "barbell-front-squat": {
+   "kind": "video",
+   "dark": "v2/barbell-front-squat-dark.mp4",
+   "light": "v2/barbell-front-squat-light.mp4",
+   "audio": "v2/barbell-front-squat.m4a",
+   "cues": "v2/barbell-front-squat.json",
+   "seconds": 18.8,
+   "review": "Cross-arm grip shown, copy doesn't name one."
   },
   "barbell-glute-bridge": {
    "kind": "video",
@@ -313,6 +376,33 @@
    "audio": "v2/cable-fly-low-to-high.m4a",
    "cues": "v2/cable-fly-low-to-high.json",
    "seconds": 19.7,
+   "review": null
+  },
+  "cable-fly-low-to-mid-incline": {
+   "kind": "video",
+   "dark": "v2/cable-fly-low-to-mid-incline-dark.mp4",
+   "light": "v2/cable-fly-low-to-mid-incline-light.mp4",
+   "audio": "v2/cable-fly-low-to-mid-incline.m4a",
+   "cues": "v2/cable-fly-low-to-mid-incline.json",
+   "seconds": 20.27,
+   "review": null
+  },
+  "cable-fly-mid-height-cuff": {
+   "kind": "video",
+   "dark": "v2/cable-fly-mid-height-cuff-dark.mp4",
+   "light": "v2/cable-fly-mid-height-cuff-light.mp4",
+   "audio": "v2/cable-fly-mid-height-cuff.m4a",
+   "cues": "v2/cable-fly-mid-height-cuff.json",
+   "seconds": 20.07,
+   "review": null
+  },
+  "cable-high-row": {
+   "kind": "video",
+   "dark": "v2/cable-high-row-dark.mp4",
+   "light": "v2/cable-high-row-light.mp4",
+   "audio": "v2/cable-high-row.m4a",
+   "cues": "v2/cable-high-row.json",
+   "seconds": 20.4,
    "review": null
   },
   "cable-hip-abduction": {
@@ -774,6 +864,15 @@
    "seconds": 20.1,
    "review": null
   },
+  "facing-in-shoulder-press": {
+   "kind": "video",
+   "dark": "v2/facing-in-shoulder-press-dark.mp4",
+   "light": "v2/facing-in-shoulder-press-light.mp4",
+   "audio": "v2/facing-in-shoulder-press.m4a",
+   "cues": "v2/facing-in-shoulder-press.json",
+   "seconds": 23.03,
+   "review": "Generic machine. Confirm the style."
+  },
   "get-up-to-elbow": {
    "kind": "video",
    "dark": "v2/get-up-to-elbow-dark.mp4",
@@ -1078,6 +1177,15 @@
    "audio": "v2/kettlebell-snatch.m4a",
    "cues": "v2/kettlebell-snatch.json",
    "seconds": 23.27,
+   "review": null
+  },
+  "kettlebell-suitcase-carry": {
+   "kind": "video",
+   "dark": "v2/kettlebell-suitcase-carry-dark.mp4",
+   "light": "v2/kettlebell-suitcase-carry-light.mp4",
+   "audio": "v2/kettlebell-suitcase-carry.m4a",
+   "cues": "v2/kettlebell-suitcase-carry.json",
+   "seconds": 20.43,
    "review": null
   },
   "kettlebell-sumo-deadlift": {
@@ -1395,6 +1503,15 @@
    "seconds": 23.73,
    "review": null
   },
+  "plate-loaded-seated-row": {
+   "kind": "video",
+   "dark": "v2/plate-loaded-seated-row-dark.mp4",
+   "light": "v2/plate-loaded-seated-row-light.mp4",
+   "audio": "v2/plate-loaded-seated-row.m4a",
+   "cues": "v2/plate-loaded-seated-row.json",
+   "seconds": 21.53,
+   "review": null
+  },
   "plate-neck-curl": {
    "kind": "video",
    "dark": "v2/plate-neck-curl-dark.mp4",
@@ -1474,6 +1591,15 @@
    "audio": "v2/reverse-pec-deck.m4a",
    "cues": "v2/reverse-pec-deck.json",
    "seconds": 20.6,
+   "review": null
+  },
+  "romanian-deadlift": {
+   "kind": "video",
+   "dark": "v2/romanian-deadlift-dark.mp4",
+   "light": "v2/romanian-deadlift-light.mp4",
+   "audio": "v2/romanian-deadlift.m4a",
+   "cues": "v2/romanian-deadlift.json",
+   "seconds": 22.27,
    "review": null
   },
   "romanian-deadlift-barbell": {
@@ -1791,6 +1917,15 @@
    "seconds": 20.07,
    "review": null
   },
+  "turkish-get-up": {
+   "kind": "video",
+   "dark": "v2/turkish-get-up-dark.mp4",
+   "light": "v2/turkish-get-up-light.mp4",
+   "audio": "v2/turkish-get-up.m4a",
+   "cues": "v2/turkish-get-up.json",
+   "seconds": 23.1,
+   "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
+  },
   "turkish-get-up-half": {
    "kind": "video",
    "dark": "v2/turkish-get-up-half-dark.mp4",
@@ -1799,6 +1934,15 @@
    "cues": "v2/turkish-get-up-half.json",
    "seconds": 23.43,
    "review": "Setup text changed and approved by Al on 22 Dec 2026. The app text must be updated to match, see copy-changes.json."
+  },
+  "underhand-lat-pulldown": {
+   "kind": "video",
+   "dark": "v2/underhand-lat-pulldown-dark.mp4",
+   "light": "v2/underhand-lat-pulldown-light.mp4",
+   "audio": "v2/underhand-lat-pulldown.m4a",
+   "cues": "v2/underhand-lat-pulldown.json",
+   "seconds": 20.57,
+   "review": null
   },
   "walking-lunge": {
    "kind": "video",
