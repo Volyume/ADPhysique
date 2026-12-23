@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 407,
+ "count": 423,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -288,6 +288,15 @@
    "seconds": 21.9,
    "review": null
   },
+  "band-incline-press": {
+   "kind": "video",
+   "dark": "v2/band-incline-press-dark.mp4",
+   "light": "v2/band-incline-press-light.mp4",
+   "audio": "v2/band-incline-press.m4a",
+   "cues": "v2/band-incline-press.json",
+   "seconds": 20.33,
+   "review": null
+  },
   "band-lat-pulldown": {
    "kind": "video",
    "dark": "v2/band-lat-pulldown-dark.mp4",
@@ -369,6 +378,15 @@
    "seconds": 21.87,
    "review": null
   },
+  "band-romanian-deadlift-single-leg": {
+   "kind": "video",
+   "dark": "v2/band-romanian-deadlift-single-leg-dark.mp4",
+   "light": "v2/band-romanian-deadlift-single-leg-light.mp4",
+   "audio": "v2/band-romanian-deadlift-single-leg.m4a",
+   "cues": "v2/band-romanian-deadlift-single-leg.json",
+   "seconds": 22.37,
+   "review": null
+  },
   "band-row-single-arm": {
    "kind": "video",
    "dark": "v2/band-row-single-arm-dark.mp4",
@@ -414,6 +432,42 @@
    "seconds": 20.83,
    "review": "The leg stops at the midline and does not cross over."
   },
+  "band-straight-arm-pulldown": {
+   "kind": "video",
+   "dark": "v2/band-straight-arm-pulldown-dark.mp4",
+   "light": "v2/band-straight-arm-pulldown-light.mp4",
+   "audio": "v2/band-straight-arm-pulldown.m4a",
+   "cues": "v2/band-straight-arm-pulldown.json",
+   "seconds": 20.07,
+   "review": null
+  },
+  "band-sumo-deadlift": {
+   "kind": "video",
+   "dark": "v2/band-sumo-deadlift-dark.mp4",
+   "light": "v2/band-sumo-deadlift-light.mp4",
+   "audio": "v2/band-sumo-deadlift.m4a",
+   "cues": "v2/band-sumo-deadlift.json",
+   "seconds": 23.2,
+   "review": null
+  },
+  "band-t-raise": {
+   "kind": "video",
+   "dark": "v2/band-t-raise-dark.mp4",
+   "light": "v2/band-t-raise-light.mp4",
+   "audio": "v2/band-t-raise.m4a",
+   "cues": "v2/band-t-raise.json",
+   "seconds": 20.3,
+   "review": null
+  },
+  "band-tibialis-raise": {
+   "kind": "video",
+   "dark": "v2/band-tibialis-raise-dark.mp4",
+   "light": "v2/band-tibialis-raise-light.mp4",
+   "audio": "v2/band-tibialis-raise.m4a",
+   "cues": "v2/band-tibialis-raise.json",
+   "seconds": 19.6,
+   "review": null
+  },
   "band-tricep-kickback": {
    "kind": "video",
    "dark": "v2/band-tricep-kickback-dark.mp4",
@@ -430,6 +484,15 @@
    "audio": "v2/band-tricep-pushdown.m4a",
    "cues": "v2/band-tricep-pushdown.json",
    "seconds": 18.83,
+   "review": null
+  },
+  "band-w-raise": {
+   "kind": "video",
+   "dark": "v2/band-w-raise-dark.mp4",
+   "light": "v2/band-w-raise-light.mp4",
+   "audio": "v2/band-w-raise.m4a",
+   "cues": "v2/band-w-raise.json",
+   "seconds": 20.9,
    "review": null
   },
   "band-woodchop-high-to-low": {
@@ -457,6 +520,33 @@
    "audio": "v2/band-wrist-curl.m4a",
    "cues": "v2/band-wrist-curl.json",
    "seconds": 20.27,
+   "review": null
+  },
+  "band-wrist-extension": {
+   "kind": "video",
+   "dark": "v2/band-wrist-extension-dark.mp4",
+   "light": "v2/band-wrist-extension-light.mp4",
+   "audio": "v2/band-wrist-extension.m4a",
+   "cues": "v2/band-wrist-extension.json",
+   "seconds": 19.77,
+   "review": null
+  },
+  "band-y-raise": {
+   "kind": "video",
+   "dark": "v2/band-y-raise-dark.mp4",
+   "light": "v2/band-y-raise-light.mp4",
+   "audio": "v2/band-y-raise.m4a",
+   "cues": "v2/band-y-raise.json",
+   "seconds": 19.67,
+   "review": null
+  },
+  "band-y-t-w-raise": {
+   "kind": "video",
+   "dark": "v2/band-y-t-w-raise-dark.mp4",
+   "light": "v2/band-y-t-w-raise-light.mp4",
+   "audio": "v2/band-y-t-w-raise.m4a",
+   "cues": "v2/band-y-t-w-raise.json",
+   "seconds": 20.87,
    "review": null
   },
   "barbell-back-squat": {
@@ -3006,6 +3096,15 @@
    "seconds": 18.4,
    "review": null
   },
+  "reverse-cable-crossover": {
+   "kind": "video",
+   "dark": "v2/reverse-cable-crossover-dark.mp4",
+   "light": "v2/reverse-cable-crossover-light.mp4",
+   "audio": "v2/reverse-cable-crossover.m4a",
+   "cues": "v2/reverse-cable-crossover.json",
+   "seconds": 21.67,
+   "review": null
+  },
   "reverse-crunch": {
    "kind": "video",
    "dark": "v2/reverse-crunch-dark.mp4",
@@ -3022,6 +3121,42 @@
    "audio": "v2/reverse-curl.m4a",
    "cues": "v2/reverse-curl.json",
    "seconds": 20.03,
+   "review": null
+  },
+  "reverse-grip-cable-pushdown": {
+   "kind": "video",
+   "dark": "v2/reverse-grip-cable-pushdown-dark.mp4",
+   "light": "v2/reverse-grip-cable-pushdown-light.mp4",
+   "audio": "v2/reverse-grip-cable-pushdown.m4a",
+   "cues": "v2/reverse-grip-cable-pushdown.json",
+   "seconds": 20.83,
+   "review": null
+  },
+  "reverse-hack-squat": {
+   "kind": "video",
+   "dark": "v2/reverse-hack-squat-dark.mp4",
+   "light": "v2/reverse-hack-squat-light.mp4",
+   "audio": "v2/reverse-hack-squat.m4a",
+   "cues": "v2/reverse-hack-squat.json",
+   "seconds": 18.9,
+   "review": null
+  },
+  "reverse-lunge": {
+   "kind": "video",
+   "dark": "v2/reverse-lunge-dark.mp4",
+   "light": "v2/reverse-lunge-light.mp4",
+   "audio": "v2/reverse-lunge.m4a",
+   "cues": "v2/reverse-lunge.json",
+   "seconds": 20.6,
+   "review": null
+  },
+  "reverse-lunge-glute-focus": {
+   "kind": "video",
+   "dark": "v2/reverse-lunge-glute-focus-dark.mp4",
+   "light": "v2/reverse-lunge-glute-focus-light.mp4",
+   "audio": "v2/reverse-lunge-glute-focus.m4a",
+   "cues": "v2/reverse-lunge-glute-focus.json",
+   "seconds": 19.7,
    "review": null
   },
   "reverse-pec-deck": {
@@ -3058,6 +3193,15 @@
    "audio": "v2/romanian-deadlift-dumbbell.m4a",
    "cues": "v2/romanian-deadlift-dumbbell.json",
    "seconds": 21.77,
+   "review": null
+  },
+  "safety-bar-squat": {
+   "kind": "video",
+   "dark": "v2/safety-bar-squat-dark.mp4",
+   "light": "v2/safety-bar-squat-light.mp4",
+   "audio": "v2/safety-bar-squat.m4a",
+   "cues": "v2/safety-bar-squat.json",
+   "seconds": 19.8,
    "review": null
   },
   "seal-row": {
