@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 586,
+ "count": 593,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -4329,6 +4329,15 @@
    "seconds": 21.63,
    "review": null
   },
+  "seated-cable-chest-press": {
+   "kind": "video",
+   "dark": "v2/seated-cable-chest-press-dark.mp4",
+   "light": "v2/seated-cable-chest-press-light.mp4",
+   "audio": "v2/seated-cable-chest-press.m4a",
+   "cues": "v2/seated-cable-chest-press.json",
+   "seconds": 24.17,
+   "review": null
+  },
   "seated-cable-row": {
    "kind": "video",
    "dark": "v2/seated-cable-row-dark.mp4",
@@ -4455,6 +4464,15 @@
    "seconds": 21.87,
    "review": null
   },
+  "seated-single-arm-dumbbell-press": {
+   "kind": "video",
+   "dark": "v2/seated-single-arm-dumbbell-press-dark.mp4",
+   "light": "v2/seated-single-arm-dumbbell-press-light.mp4",
+   "audio": "v2/seated-single-arm-dumbbell-press.m4a",
+   "cues": "v2/seated-single-arm-dumbbell-press.json",
+   "seconds": 21.5,
+   "review": null
+  },
   "seated-tibialis-raise": {
    "kind": "video",
    "dark": "v2/seated-tibialis-raise-dark.mp4",
@@ -4482,6 +4500,15 @@
    "seconds": 19.93,
    "review": "Filed under abs, so the abs light up. The muscle doing the work is the serratus."
   },
+  "side-lying-adduction": {
+   "kind": "video",
+   "dark": "v2/side-lying-adduction-dark.mp4",
+   "light": "v2/side-lying-adduction-light.mp4",
+   "audio": "v2/side-lying-adduction.m4a",
+   "cues": "v2/side-lying-adduction.json",
+   "seconds": 21.67,
+   "review": null
+  },
   "side-plank": {
    "kind": "video",
    "dark": "v2/side-plank-dark.mp4",
@@ -4490,6 +4517,15 @@
    "cues": "v2/side-plank.json",
    "seconds": 20.5,
    "review": "Shown as a hip lift and hold. Front abs lit, as there is no obliques highlight."
+  },
+  "side-plank-with-hip-dip-dynamic": {
+   "kind": "video",
+   "dark": "v2/side-plank-with-hip-dip-dynamic-dark.mp4",
+   "light": "v2/side-plank-with-hip-dip-dynamic-light.mp4",
+   "audio": "v2/side-plank-with-hip-dip-dynamic.m4a",
+   "cues": "v2/side-plank-with-hip-dip-dynamic.json",
+   "seconds": 20.2,
+   "review": null
   },
   "single-arm-cable-curl-low-pulley": {
    "kind": "video",
@@ -4543,6 +4579,33 @@
    "audio": "v2/single-arm-cable-row.m4a",
    "cues": "v2/single-arm-cable-row.json",
    "seconds": 21.9,
+   "review": null
+  },
+  "single-arm-cable-woodchop-standing": {
+   "kind": "video",
+   "dark": "v2/single-arm-cable-woodchop-standing-dark.mp4",
+   "light": "v2/single-arm-cable-woodchop-standing-light.mp4",
+   "audio": "v2/single-arm-cable-woodchop-standing.m4a",
+   "cues": "v2/single-arm-cable-woodchop-standing.json",
+   "seconds": 21.17,
+   "review": null
+  },
+  "single-arm-cable-wrist-curl": {
+   "kind": "video",
+   "dark": "v2/single-arm-cable-wrist-curl-dark.mp4",
+   "light": "v2/single-arm-cable-wrist-curl-light.mp4",
+   "audio": "v2/single-arm-cable-wrist-curl.m4a",
+   "cues": "v2/single-arm-cable-wrist-curl.json",
+   "seconds": 20.17,
+   "review": null
+  },
+  "single-arm-dumbbell-bench-press": {
+   "kind": "video",
+   "dark": "v2/single-arm-dumbbell-bench-press-dark.mp4",
+   "light": "v2/single-arm-dumbbell-bench-press-light.mp4",
+   "audio": "v2/single-arm-dumbbell-bench-press.m4a",
+   "cues": "v2/single-arm-dumbbell-bench-press.json",
+   "seconds": 21.1,
    "review": null
   },
   "single-arm-dumbbell-press": {
