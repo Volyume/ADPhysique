@@ -739,7 +739,7 @@ export default function FoodDetailSheet({
             {/* D230 R20: the note. One line, optional, saved as NULL when blank.
                 Its label is the house SectionLabel, as Meal and Eaten at are
                 (food Diary audit 2026-10-16, item 13). */}
-            <SectionLabel>Note</SectionLabel>
+            <SectionLabel style={styles.subLabel}>Note</SectionLabel>
             <TextField
               size="sm"
               well
@@ -756,7 +756,7 @@ export default function FoodDetailSheet({
                 the one place a user can give it a real, editable time. */}
             {mode === 'edit' ? (
               <>
-                <SectionLabel>Eaten at</SectionLabel>
+                <SectionLabel style={styles.subLabel}>Eaten at</SectionLabel>
                 <View style={styles.eatenRow}>
                   <Chip
                     label={eatenAt
@@ -799,6 +799,8 @@ export default function FoodDetailSheet({
 const styles = StyleSheet.create({
   // Each block keeps its own parts close; the sheet's own gap separates blocks.
   block: { gap: spacing.sm },
+  // A further labelled part inside one block sits off the control above it (spacing pass, lead ruling 2026-12-23).
+  subLabel: { marginTop: spacing.sm },
   brand: { flexShrink: 1 },
   allergenLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.xs, padding: spacing.md, borderWidth: 1, borderRadius: radius.md },
   allergenIcon: { paddingTop: spacing.xxs },

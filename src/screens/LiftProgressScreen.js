@@ -569,7 +569,8 @@ export default function LiftProgressScreen({ navigation, route }) {
                 />
               </View>
             ) : (
-              <View style={styles.emptyStateWrap}>
+              // Spacing pass 2026-12-23: the quiet panel carries its own top margin, so no wrapper pad above it.
+              <View>
                 <QuietEmpty
                   icon={q ? 'search-outline' : 'barbell-outline'}
                   title={q ? 'No matching lifts' : filter === 'best' ? 'Your bests will show here' : 'Your lifts start here'}

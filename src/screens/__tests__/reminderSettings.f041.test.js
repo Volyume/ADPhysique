@@ -181,7 +181,8 @@ describe.each(SCREENS)('F-041 %s: shared settings rows', (file) => {
   });
 
   test('the denied-permission banner is the shared attention line and still opens Settings', () => {
-    expect(src).toMatch(/<AttentionLine actionLabel="Open Settings" onAction=\{\(\) => Linking\.openSettings\(\)\}>/);
+    // RE-PINNED (spacing pass, lead ruling 2026-12-23): the line is drawn as a panel on this page.
+    expect(src).toMatch(/<AttentionLine panel actionLabel="Open Settings" onAction=\{\(\) => Linking\.openSettings\(\)\}>/);
   });
 
   test('the page is the shared Settings page', () => {

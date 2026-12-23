@@ -669,7 +669,7 @@ export default function NotificationSettingsScreen({ navigation, route }) {
           tap-through, not just an instruction. F-041: the shared attention
           line, the words carry the meaning (no warning-coloured text). */}
       {permissionStatus === 'denied' && (
-        <AttentionLine actionLabel="Open Settings" onAction={() => Linking.openSettings()}>
+        <AttentionLine panel actionLabel="Open Settings" onAction={() => Linking.openSettings()}>
           Notifications are currently disabled. Enable them in your device settings to use these features.
         </AttentionLine>
       )}
@@ -677,7 +677,7 @@ export default function NotificationSettingsScreen({ navigation, route }) {
           not yet been asked could grant it. This screen only reads the status on opening (C5-P27-01), so that
           grant is now an explicit tap here, never a surprise dialog. */}
       {permissionStatus === 'undetermined' && (
-        <AttentionLine actionLabel="Allow notifications" onAction={askPermission}>
+        <AttentionLine panel actionLabel="Allow notifications" onAction={askPermission}>
           Volyume has not been allowed to send reminders yet. Allow notifications for these reminders to arrive.
         </AttentionLine>
       )}
@@ -811,7 +811,7 @@ export default function NotificationSettingsScreen({ navigation, route }) {
         <SettingRow
           icon="barbell-outline"
           label="Remind me to train"
-          sub={trainingScheduleReady === false ? 'Pick the time. Starts once you have a couple of weeks of sessions.' : 'Pick the time. It follows the days you usually train.'}
+          sub={trainingScheduleReady === false ? 'Pick the time. Starts once you have a couple of weeks of workouts.' : 'Pick the time. It follows the days you usually train.'}
           showArrow={false}
           rightElement={(
             <ReminderSwitch
@@ -1070,6 +1070,7 @@ const local = StyleSheet.create({
   dayChip: { paddingHorizontal: spacing.xs },
   // A held or shifted weigh-in note sits inside the panel under its switch row, on the panel's own side padding.
   heldNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  sectionNote: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  // No top padding: the row above already carries it (spacing pass, lead ruling 2026-12-23).
+  sectionNote: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   alsoNote: { marginTop: spacing.sm },
 });

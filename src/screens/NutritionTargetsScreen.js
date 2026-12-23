@@ -1513,9 +1513,10 @@ export default function NutritionTargetsScreen({ navigation, route }) {
                 ];
                 return (
                   <Card padding="lg">
-                    {macroRows.map(({ key, label, grams, ratio, percent }) => (
+                    {macroRows.map(({ key, label, grams, ratio, percent }, i) => (
                       <MacroBar
                         key={key}
+                        first={i === 0}
                         label={label}
                         figures={joinSep(
                           gramText(`${grams}g`, !!t.redesign),

@@ -170,7 +170,8 @@ const styles = StyleSheet.create({
     height: SWATCH_SIZE,
     borderRadius: radius.xs,
   },
-  swatchBar: { height: spacing.xs, width: spacing.lg, borderRadius: radius.hair },
+  // The margin keeps the bullet's box as tall as a square swatch, so its word sits on the others' line (spacing pass, lead ruling 2026-12-23).
+  swatchBar: { height: spacing.xs, width: spacing.lg, borderRadius: radius.hair, marginVertical: spacing.xs },
   trailing: {
     marginLeft: spacing.sm,
   },

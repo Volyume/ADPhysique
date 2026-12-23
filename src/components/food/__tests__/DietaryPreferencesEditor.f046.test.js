@@ -75,7 +75,7 @@ describe('the empty-state line is not bigger than a section sub line', () => {
 });
 
 describe('the allergen chips lie in an even two-column grid', () => {
-  test('all 14 share one basis, none grows, all stretch to the row height', () => {
+  test('all 14 share one basis, grow only to half a row, all stretch to the row height', () => {
     const tree = mount();
     const chips = allergenChips(tree);
     expect(chips).toHaveLength(14);
@@ -83,7 +83,10 @@ describe('the allergen chips lie in an even two-column grid', () => {
     expect(new Set(styles.map((s) => s.flexBasis)).size).toBe(1);
     expect(styles[0].flexBasis).toBe('48%');
     for (const s of styles) {
-      expect(s.flexGrow ?? 0).toBe(0);
+      // RE-PINNED (spacing pass, lead ruling 2026-12-23): the pair fills the panel (equal inset both sides); the cap under half
+      // keeps a lone chip at half a row.
+      expect(s.flexGrow).toBe(1);
+      expect(s.maxWidth).toBe('49%');
       expect(s.alignSelf).toBe('stretch');
     }
     act(() => { tree.unmount(); });

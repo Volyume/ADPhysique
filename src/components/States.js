@@ -58,7 +58,8 @@ export function attentionLabel(children, actionLabel) {
   return `${sentence}${/[.!?]$/.test(sentence) ? '' : '.'} ${actionLabel}`;
 }
 
-export function AttentionLine({ children, actionLabel, onAction }) {
+// `panel`: on a page whose other blocks are panels, the line is one too (spacing pass, lead ruling 2026-12-23).
+export function AttentionLine({ children, actionLabel, onAction, panel = false }) {
   const t = useTheme();
   return (
     <Press
@@ -66,7 +67,7 @@ export function AttentionLine({ children, actionLabel, onAction }) {
       onPress={onAction}
       disabled={!onAction}
       testID="attention-line"
-      style={[styles.attention, { borderColor: t.colors.borderSubtle }]}
+      style={[styles.attention, { borderColor: t.colors.borderSubtle }, panel && [styles.attentionPanel, { backgroundColor: t.colors.surface, borderColor: redesignTokens.color.panelEdge }]]}
     >
       <Type role="sub" style={styles.attentionText}>{children}</Type>
       {actionLabel ? (
@@ -93,6 +94,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  attentionPanel: { borderRadius: redesignTokens.round.panel, borderTopWidth: redesignTokens.color.panelEdgeWidth, borderBottomWidth: redesignTokens.color.panelEdgeWidth, borderWidth: redesignTokens.color.panelEdgeWidth, paddingHorizontal: redesignTokens.space.lg, paddingTop: redesignTokens.space.md, paddingBottom: 0 },
   attentionText: { flexShrink: 1 },
   attentionAction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: S.xs },
 });

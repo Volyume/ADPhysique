@@ -1702,7 +1702,7 @@ export default function ProgressPhotosScreen({ navigation, route }) {
             photoAgeNote(ageVerdict) ? <Role role="body" muted testID="photo-age-note">{photoAgeNote(ageVerdict)}</Role> : null
           ) : !loading && photos.length === 0 ? (
             <>
-              <Role role="body" muted>Front, back and side photos once a week show change the scale cannot.</Role>
+              <Role role="body" muted style={styles.emptyCopy}>Front, back and side photos once a week show change the scale cannot.</Role>
               {/* sweep-allow competing-primary: this is the empty library's one primary; Compare, the Latest set's primary, is drawn only once a set exists, so never both */}
               <Button title="Add your first set" icon="camera-outline" onPress={onAdd} accessibilityLabel="Add your first set of photos" />
             </>
@@ -2223,6 +2223,8 @@ const styles = StyleSheet.create({
   buttonGrow: { flexGrow: 1, flexBasis: 160 },
   shareCell: { minWidth: 100, flexShrink: 0 },
   privacy: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.xs, alignSelf: 'flex-start', minHeight: pv.hit.min },
+  // The copy sits off its button by the panel inset, not the section gap (spacing pass, lead ruling 2026-12-23).
+  emptyCopy: { marginBottom: pv.space.xs },
   controls: { gap: pv.space.sm },
   dates: { flexDirection: 'row', flexWrap: 'wrap', columnGap: pv.space.sm },
   monthHeader: { marginTop: pv.space.sm, marginBottom: pv.space.headingGap },

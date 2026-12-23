@@ -66,14 +66,14 @@ export function Ring({ value, max, size = 40, startTick }) {
  * whole below the label and wrap in their own line, so they are never held on
  * one line past the page. `barless` draws the figures with no track under them (a macro with no target to aim at).
  */
-export function MacroBar({ label, figures, value, max, accessibilityLabel, barless = false }) {
+export function MacroBar({ label, figures, value, max, accessibilityLabel, barless = false, first = false }) {
   const frac = max > 0 ? clamp01(value / max) : 0;
   // Large text (L-017, L-027): every macro row stacks the same way, the label over its figures, left-aligned,
   // so one row never wraps to an orphan "kcal" while its neighbours stay on a line.
   const stacked = useStackAtLargeText();
   const light = useTheme().resolvedTheme === 'light';
   return (
-    <View style={styles.macro} accessible accessibilityLabel={accessibilityLabel || `${label}, ${figures}`}>
+    <View style={[styles.macro, first && styles.macroFirst]} accessible accessibilityLabel={accessibilityLabel || `${label}, ${figures}`}>
       <View style={[styles.macroTop, stacked && styles.macroTopStacked]}>
         <Label style={styles.macroLabel}>{label}</Label>
         <Label muted style={[styles.macroFigures, stacked && styles.macroFiguresStacked]}>{figures}</Label>
@@ -173,6 +173,8 @@ const styles = StyleSheet.create({
   barTrack: { flex: 1, minWidth: 24, height: 5, backgroundColor: pv.color.track, borderRadius: pv.round.track, overflow: 'hidden' },
   barValue: { textAlign: 'right' },
   macro: { marginTop: pv.space.md },
+  // First in its panel: the panel's inset is the only space above it (spacing pass, lead ruling 2026-12-23).
+  macroFirst: { marginTop: 0 },
   macroTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 6 },
   macroLabel: { flexShrink: 1 },
   macroFigures: { flexShrink: 1, flexGrow: 1, textAlign: 'right' },

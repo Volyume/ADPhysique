@@ -101,7 +101,9 @@ export default function ChipRow({ options, value, onChange, multi = false, colum
 const styles = StyleSheet.create({
   wrap: { gap: GAP },
   line: { flexDirection: 'row', gap: GAP },
-  chip: { flex: 1, minWidth: 0, alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: GAP },
+  // flexGrow, not flex (spacing pass, lead ruling 2026-12-23): a zero flex basis made the row measure as the chip's
+  // padding alone above a flex list (Lifts), and the list painted over the chips' lower half.
+  chip: { flexGrow: 1, minWidth: 0, alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: GAP },
   // Design round 4 (2026-12-20): a chip sits in a cell with no padding of its own, so a cell and an empty cell are exactly one width
   // (a chip's own padding and edge counted against its flex share and made a short last line a few points wider).
   cell: { flex: 1, minWidth: 0 },

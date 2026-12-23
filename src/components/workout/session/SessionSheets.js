@@ -764,7 +764,8 @@ export default SessionSheets;
 // is on the spacing scale.
 const styles = StyleSheet.create({
   sheetScroll: { maxHeight: 560 },
-  sheetScrollBody: { paddingHorizontal: pv.space.lg, paddingBottom: pv.space.lg },
+  // Spacing pass (lead ruling 2026-12-23): no side padding here, BottomSheet already pads by the page gutter.
+  sheetScrollBody: { paddingBottom: pv.space.lg },
   explainer: { marginTop: pv.space.xs },
   rows: { marginTop: pv.space.sm },
   groupHead: { marginTop: pv.space.md, marginBottom: pv.space.xs },
@@ -782,7 +783,7 @@ const styles = StyleSheet.create({
   supOverlay: { flex: 1, justifyContent: 'flex-end' },
   supSheet: { borderTopLeftRadius: pv.round.sheet, borderTopRightRadius: pv.round.sheet, maxHeight: '88%', overflow: 'hidden' },
   supSheetScroll: { flexShrink: 1, minHeight: 0 },
-  supSheetContent: { padding: pv.space.lg, gap: pv.space.sm },
+  supSheetContent: { padding: pv.space.lg, paddingHorizontal: pv.space.xl, gap: pv.space.sm },
   infoTitle: { flexDirection: 'row', alignItems: 'center', gap: pv.space.sm },
   list: { marginTop: pv.space.md },
   listRow: {
@@ -804,13 +805,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: pv.space.sm,
-    paddingHorizontal: pv.space.lg,
+    paddingHorizontal: pv.space.xl,
     paddingTop: pv.space.md,
     paddingBottom: pv.space.sm,
   },
   swapClose: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
-  swapNotes: { paddingHorizontal: pv.space.lg, gap: pv.space.sm, paddingBottom: pv.space.sm },
-  swapListContent: { paddingHorizontal: pv.space.lg, paddingBottom: pv.space.xl },
+  swapNotes: { paddingHorizontal: pv.space.xl, gap: pv.space.sm, paddingBottom: pv.space.sm },
+  swapListContent: { paddingHorizontal: pv.space.xl, paddingBottom: pv.space.xl },
   swapItem: {
     minHeight: 56,
     flexDirection: 'row',

@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   },
   copy: { flexShrink: 1, flexGrow: 1, flexBasis: 160, minWidth: 0 },
   // Stacked: a column, the copy row then the action. The copy takes what the icon leaves of the first row.
-  bodyStacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', justifyContent: 'center' },
+  bodyStacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', justifyContent: 'center', rowGap: pv.space.sm },
   head: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md },
   copyStacked: { flexBasis: 'auto' },
   under: { alignSelf: 'flex-start' },

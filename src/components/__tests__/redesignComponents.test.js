@@ -230,7 +230,8 @@ describe('SegmentedControl: a visible selected state (item 49)', () => {
     expect(hosts(r, (n) => n.props.accessibilityRole === 'radiogroup')).toHaveLength(1);
     const ChipRow = require('../ChipRow').default;
     expect(r.root.findAllByType(ChipRow)).toHaveLength(1);
-    for (const n of radios) expect(flat(n).flex).toBe(1);
+    // RE-PINNED (spacing pass, lead ruling 2026-12-23): flexGrow, not flex: a zero basis measured the row short and a list painted over the chips.
+    for (const n of radios) expect(flat(n).flexGrow).toBe(1);
   });
 
   test('variant="tabs": only the selected segment is ink, semibold and underlined; the others are muted', () => {

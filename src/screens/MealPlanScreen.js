@@ -32,7 +32,6 @@ import Icon from '../components/Icon';
 import Page, { Divider, usePageSide } from '../components/Page';
 import Press from '../components/Press';
 import { AttentionLine, SkeletonPage } from '../components/States';
-import { SettingRow } from '../components/SettingsPrimitives';
 import { useToast } from '../components/Toast';
 import { navigateCrossTab } from '../navigation/navigateCrossTab';
 import { appAlert } from '../components/AppAlert';
@@ -256,11 +255,14 @@ function MealPreferencesControls({
           the user's default and shows ticked in Settings automatically.
           Sits first because diet and exclusions decide which meals are even
           eligible before any of the dials below. */}
-      <SettingRow
-        icon="leaf"
+      {/* A NavRow in the panel: SettingRow brings its own side padding, a second inset inside this card
+          (spacing pass, lead ruling 2026-12-23). */}
+      <NavRow
+        inPanel
         label="Dietary needs"
         sub={dietSummary}
         onPress={onOpenDietary}
+        accessibilityLabel="Dietary needs"
       />
       {/* Campaign 17B job 4: STATED vs OBSERVED. The user chose a number; we
           have watched what they actually log on COMPLETE days. When those

@@ -37,7 +37,8 @@ describe('FoodDetailSheet: eaten-at field (edit mode only)', () => {
     // SectionLabel on every label in the sheet, "Eaten at" included. Same
     // truth pinned: the label and its field render only inside the
     // edit-mode branch.
-    expect(SRC).toMatch(/\{mode === 'edit' \? \(\s*<>\s*<SectionLabel>Eaten at<\/SectionLabel>/);
+    // Re-pinned, spacing pass, lead ruling 2026-12-23: the label gained a style; the edit-mode gate is unchanged.
+    expect(SRC).toMatch(/\{mode === 'edit' \? \(\s*<>\s*<SectionLabel style=\{styles\.subLabel\}>Eaten at<\/SectionLabel>/);
   });
 
   test('a bulk-confirmed entry (no eaten_at) opens with "No time set", never a false timestamp', () => {

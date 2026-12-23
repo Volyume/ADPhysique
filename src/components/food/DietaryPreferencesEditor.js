@@ -294,15 +294,18 @@ const styles = StyleSheet.create({
   // chip stays half a row; `stretch` so a chip whose label wraps to two lines
   // does not leave its neighbour shorter (Chip is `flex-start` by default).
   gridChip: {
+    // Spacing pass (lead ruling 2026-12-23): the pair fills the panel, so the inset is equal both sides; the cap
+    // under half keeps a lone last chip at half a row.
     flexBasis: '48%',
-    flexGrow: 0,
+    flexGrow: 1,
+    maxWidth: '49%',
     alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: touchTarget.minimum,
   },
   // Large text (L-013): one chip to a line, so no label wraps to three lines or touches its edge.
-  gridChipLarge: { flexBasis: '100%' },
+  gridChipLarge: { flexBasis: '100%', maxWidth: '100%' },
   chipText: {
     ...type.label,
     textAlign: 'center',

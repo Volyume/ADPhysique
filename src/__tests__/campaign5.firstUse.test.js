@@ -612,7 +612,8 @@ describe('WORKOUT: the first session completes honestly with no history (C5-P13-
     // C5-P16-01: after session one of a four-session week every muscle read
     // "Below target" and was told to add sets its own plan already covers.
     const src = read('screens/WorkoutSummaryScreen.js');
-    expect(src).toContain('Week in progress: {weekProgress.logged} of {weekProgress.planned} sessions logged.');
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(src).toContain('Week in progress: {weekProgress.logged} of {weekProgress.planned} workouts logged.');
     // Final pass S4 (certification 2026-09-05): the week gate is composed with
     // the excluded-work gate (advice also waits for a muscle whose week held
     // explosive sets the volume read dropped). The week half is unchanged.
@@ -637,7 +638,7 @@ describe('WORKOUT: the first session completes honestly with no history (C5-P13-
     // RE-POINTED 2026-12-20 (design round 3, X-004): the visible line is the short one; the full sentence ("Your answers shape how your
     // recovery is read and, when coaching is active, ...") is kept verbatim behind the info icon (FEEDBACK_EXPLAINER_FULL).
     expect(card).toContain('Your answers shape how recovery is read');
-    expect(src).toContain('Your answers shape how your recovery is read and, when coaching is active, whether next session');
+    expect(src).toContain('Your answers shape how your recovery is read and, when coaching is active, whether next workout');
   });
 });
 
@@ -1977,7 +1978,8 @@ describe('NOTIFICATIONS: a denied permission produces no fake scheduled state (C
     expect(read('components/ProgressGhostCapture.js')).toMatch(/Linking\.openSettings\(\)/);
     expect(read('components/ProgressGhostCapture.js')).toMatch(/accessibilityLabel="Open Settings"/);
     const reminders = read('screens/NotificationSettingsScreen.js'); // F-039: the one Reminders screen
-    expect(reminders).toMatch(/<AttentionLine actionLabel="Open Settings" onAction=\{\(\) => Linking\.openSettings\(\)\}>/);
+    // Re-pinned, spacing pass, lead ruling 2026-12-23: the line is drawn in a panel; the action is unchanged.
+    expect(reminders).toMatch(/<AttentionLine panel actionLabel="Open Settings" onAction=\{\(\) => Linking\.openSettings\(\)\}>/);
   });
 });
 
@@ -2026,7 +2028,8 @@ describe('NOTIFICATIONS: the displayed reminder state is the real one (C5-P28-01
   test('a training reminder that cannot fire yet says so, and is re-laid after a launch wipe', () => {
     const settings = read('screens/NotificationSettingsScreen.js');
     expect(settings).toMatch(/trainingScheduleReady === false \?/);
-    expect(settings).toMatch(/a couple of weeks of sessions/);
+    // lead ruling 2026-12-23: the screens say "workout".
+    expect(settings).toMatch(/a couple of weeks of workouts/);
     const sched = read('lib/notifications/scheduler.js');
     const restore = sched.slice(sched.indexOf('export async function restoreNotifications'));
     expect(restore).toMatch(/scheduleTrainingReminders/);

@@ -389,7 +389,9 @@ const styles = StyleSheet.create({
   gridCaption:      { ...type.bodySm, color: colors.textSecondary },
 
   // ── Your block ──
-  blockCard:        { gap: spacing.md },
+  // Its first child is a 48 dp row that already centres the name, so the top inset is small and the panel reads even
+  // (spacing pass, lead ruling 2026-12-23).
+  blockCard:        { gap: spacing.md, paddingTop: spacing.xs },
   blockTop:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: spacing.xxxl },
   blockName:        { flex: 1 },
   mesoName:         { ...type.bodyStrong, color: colors.textPrimary },

@@ -309,7 +309,8 @@ describe('items 6, 7 and 13: the edit sheet', () => {
 
   test('13: the Note label is the house SectionLabel, as Meal and Eaten at are', () => {
     const src = read('FoodDetailSheet.js');
-    expect(src).toMatch(/<SectionLabel>Note<\/SectionLabel>\s*<TextField/);
+    // RE-PINNED (spacing pass, lead ruling 2026-12-23): the label takes a small top margin.
+    expect(src).toMatch(/<SectionLabel style=\{styles\.subLabel\}>Note<\/SectionLabel>\s*<TextField/);
     expect(src).not.toMatch(/label="Note"/);
   });
 });

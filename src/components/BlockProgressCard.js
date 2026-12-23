@@ -92,6 +92,10 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   const visibleRows = showAll || ordered.length <= shownCount ? ordered : ordered.slice(0, shownCount);
   const hiddenCount = ordered.length - visibleRows.length;
 
+  // A panel whose last child is a NavRow takes no bottom inset of its own (the Lifts and Recovery panels' rule; spacing pass,
+  // lead ruling 2026-12-23).
+  const endsInRow = hiddenCount > 0 || showAll;
+
   const cardContent = (
     <>
       {sessionsText ? <Text style={[styles.finished, live.finished]} testID="block-progress-sessions">{sessionsText}</Text> : null}
@@ -152,7 +156,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
       <View style={styles.wrap}>
         {header}
         <PressableCard
-          style={[styles.card, live.card, t.redesign && styles.panel]}
+          style={[styles.card, live.card, t.redesign && styles.panel, endsInRow && styles.endsInRow]}
           onPress={onPress}
           accessibilityRole="button"
           accessibilityLabel={headerText}
@@ -167,7 +171,7 @@ export default function BlockProgressCard({ blockProgress, currentMesoWeek, plan
   return (
     <View style={styles.wrap}>
       {header}
-    <View style={[styles.card, live.card, t.redesign && styles.panel]}>
+    <View style={[styles.card, live.card, t.redesign && styles.panel, endsInRow && styles.endsInRow]}>
       {cardContent}
     </View>
     </View>
@@ -184,6 +188,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderSubtle,
     gap: spacing.sm,
   },
+  endsInRow: { paddingBottom: 0 },
   // Design pass round 2 (2026-12-19): the kit panel (Card): radius 12, no outline, so the text sits 16 in (it was
   // radius 16 with a 1 px outline, a 17 px inset).
   panel: { borderRadius: redesignTokens.round.panel, borderWidth: redesignTokens.color.panelEdgeWidth, borderColor: redesignTokens.color.panelEdge },

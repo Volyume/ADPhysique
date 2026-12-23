@@ -165,7 +165,8 @@ export default function PrivacyReceipt({ inBand = false }) {
 const styles = StyleSheet.create({
   card: { gap: spacing.sm },
   band: { gap: spacing.sm, paddingVertical: spacing.md },
-  bandPanel: { gap: spacing.xs, paddingTop: spacing.md },
+  // The line sits off the row's hairline as it sits off the panel's top (spacing pass, lead ruling 2026-12-23).
+  bandPanel: { gap: spacing.md, paddingTop: spacing.md },
   bandGutter: { paddingHorizontal: spacing.lg },
   compact: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   line: { flex: 1 },
