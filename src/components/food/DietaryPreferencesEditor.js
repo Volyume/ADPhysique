@@ -239,7 +239,7 @@ export default function DietaryPreferencesEditor({ sectioned = false }) {
         <Icon name="add-circle-outline" role="row" color={t.colors.textMuted} />
         <Text style={[styles.foodName, liveText.foodName]}>Add a food</Text>
       </Press>
-      <BottomSheet visible={adding} onClose={() => { setAdding(false); setQuery(''); }} accessibilityLabel="Add a food to leave out">
+      <BottomSheet visible={adding} onClose={() => { setAdding(false); setQuery(''); }} keyboardAvoiding accessibilityLabel="Add a food to leave out">
         <Text style={[styles.foodName, liveText.foodName, styles.sheetTitle]}>Add a food to leave out</Text>
         <TextField
           value={query}

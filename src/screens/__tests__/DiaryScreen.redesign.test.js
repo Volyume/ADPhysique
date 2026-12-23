@@ -358,3 +358,30 @@ describe('S15 matrix on the redesigned Diary', () => {
     expect(resolveMealReminderOfferEligible({ ...base, calmMode: true, edFlagOpen: true })).toBe(false);
   });
 });
+
+describe('the day moves on overnight (the tab stays mounted)', () => {
+  const { AppState } = require('react-native');
+  afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
+  async function overnight(pickDay) {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'requestAnimationFrame'] });
+    jest.setSystemTime(new Date(2026, 11, 22, 23, 0));
+    const listeners = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, cb) => { listeners.push(cb); return { remove: () => {} }; });
+    const tree = await mountDiary();
+    if (pickDay) await pickDay(tree);
+    jest.setSystemTime(new Date(2026, 11, 23, 7, 0));
+    await act(async () => { listeners.forEach((cb) => cb('active')); });
+    return tree;
+  }
+  test('a screen left on today shows the new today', async () => {
+    const tree = await overnight();
+    expect(textOf(tree)).toContain('Today');
+    expect(textOf(tree)).not.toContain('Tue 22 Dec');
+  });
+  test('a day the person chose stays', async () => {
+    const tree = await overnight(async (t) => {
+      await act(async () => { t.root.find((n) => typeof n.props.onPress === 'function' && (n.props.accessibilityLabel === 'Previous day' || n.props.label === 'Previous day')).props.onPress(); });
+    });
+    expect(textOf(tree)).toContain('Mon 21 Dec');
+  });
+});

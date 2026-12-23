@@ -333,7 +333,7 @@ describe('FoodSearchScreen confirmQuickAdd (A2)', () => {
       quantityG: 0,
       kcal: 300,
     }));
-    expect(mockToastShow).toHaveBeenCalledWith('Quick add saved.', expect.objectContaining({
+    expect(mockToastShow).toHaveBeenCalledWith('Added to Snacks.', expect.objectContaining({
       variant: 'undo',
       action: expect.objectContaining({ label: 'Undo', onPress: expect.any(Function) }),
     }));

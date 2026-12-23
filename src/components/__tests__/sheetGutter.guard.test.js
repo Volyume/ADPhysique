@@ -124,3 +124,9 @@ describe('no fixed 16 page padding is left in the screens and sheets that sit un
     }
   });
 });
+
+// D255 lane A: the conflict sheet does not slide when reduce motion is on.
+test('ExerciseConflictSheet honours reduce motion', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ExerciseConflictSheet.js'), 'utf8');
+  expect(src).toContain("animationType={reduceMotion ? 'none' : 'slide'}");
+});

@@ -29,7 +29,7 @@ describe('Diary summary', () => {
 describe('one side margin', () => {
   test('the skeleton and the load error carry no inner paddingHorizontal', () => {
     const a = DIARY.indexOf('{!loaded ? (');
-    const b = DIARY.indexOf('title="This day did not load"');
+    const b = DIARY.indexOf('title="Could not load this day"');
     expect(a).toBeGreaterThan(0);
     expect(b).toBeGreaterThan(a);
     expect(DIARY.slice(a, b + 200)).not.toMatch(/paddingHorizontal/);

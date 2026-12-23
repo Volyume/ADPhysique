@@ -15,6 +15,7 @@ import { NavRow } from '../components/NavRow';
 import SectionHeader from '../components/SectionHeader';
 import ConsentCheckboxRow from '../components/ConsentCheckboxRow';
 import { useToast } from '../components/Toast';
+import EmptyState from '../components/community/QuietEmpty';
 import useAppStore from '../store/useAppStore';
 import usePhotoSuppression from '../hooks/usePhotoSuppression';
 import { logError } from '../lib/errorLog';
@@ -78,6 +79,7 @@ export default function ChallengeJoinScreen({ navigation, route }) {
   const [adult, setAdult] = useState(false);
   const [joining, setJoining] = useState(false);
   const [typed, setTyped] = useState('');
+  const [loadOffline, setLoadOffline] = useState(false);
 
   const inOnboarding = !!navigation?.getState?.()?.routeNames?.includes('StartChoice');
 
@@ -108,6 +110,8 @@ export default function ChallengeJoinScreen({ navigation, route }) {
     } catch (e) {
       if (e?.code === 'not_found') { setChallenge(null); setPhase('notfound'); return; }
       logError('ChallengeJoinScreen.load', e);
+      // The challenge client reports a missing connection as 'network'.
+      setLoadOffline(e?.code === 'network');
       setPhase('error');
     }
   }, []);
@@ -245,12 +249,14 @@ export default function ChallengeJoinScreen({ navigation, route }) {
     if (phase === 'error') {
       return {
         content: (
-          <Text style={[t.type.body, secondary]}>
-            Could not load the challenge. Check your connection and try again.
-          </Text>
+          <EmptyState
+            title={loadOffline ? 'You are offline' : 'Could not load the challenge'}
+            text={loadOffline ? 'Community needs a connection. Your training is unaffected.' : 'Check your connection and try again.'}
+            actionLabel="Try again"
+            onAction={() => load(code)}
+          />
         ),
-        main: { title: 'Try again', onPress: () => load(code) },
-        notNow: true,
+        // No "Not now" here: Back in the header already leaves, and a second door under a failure is one too many.
       };
     }
     if (!code || phase === 'notfound') {
@@ -269,6 +275,8 @@ export default function ChallengeJoinScreen({ navigation, route }) {
               autoCapitalize="none"
               autoCorrect={false}
               placeholder="Challenge code"
+              returnKeyType="search"
+              onSubmitEditing={() => { const c = normaliseChallengeCode(typed); if (c) { sourceRef.current = 'code'; setCode(c); } }}
               accessibilityLabel="Challenge code"
               surface="surface"
               containerStyle={styles.field}
@@ -393,6 +401,8 @@ export default function ChallengeJoinScreen({ navigation, route }) {
                 onChangeText={(v) => setName(v.slice(0, NAME_MAX))}
                 maxLength={NAME_MAX}
                 placeholder="e.g. Sam K"
+                returnKeyType="done"
+                onSubmitEditing={() => join()}
                 accessibilityLabel="Your first name and initial"
                 surface="surface2"
                 containerStyle={styles.field}

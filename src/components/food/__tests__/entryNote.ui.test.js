@@ -84,7 +84,7 @@ const textInputByLabel = (tree, label) => tree.root.findAll(
 
 async function press(tree, label) {
   const node = tree.root.findAll(
-    (n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function',
+    (n) => (label instanceof RegExp ? label.test(String(n.props.accessibilityLabel)) : n.props.accessibilityLabel === label) && typeof n.props.onPress === 'function',
   )[0];
   expect(node).toBeTruthy();
   await act(async () => { await node.props.onPress(); });
@@ -146,14 +146,14 @@ describe('QuickAddSheet: What was it?', () => {
     expect(JSON.stringify(tree.toJSON())).toContain('What was it?');
     act(() => fieldByLabel(tree, 'Energy in kcal').props.onChangeText('450'));
     act(() => fieldByLabel(tree, 'What was it, optional').props.onChangeText('  Curry at Raj\'s '));
-    await press(tree, 'Add to diary');
+    await press(tree, /^Add to /);
     expect(props.onSave).toHaveBeenCalledWith(expect.objectContaining({ kcal: 450, note: 'Curry at Raj\'s' }));
   });
 
   test('sends no note key when left blank', async () => {
     const { tree, props } = renderQuick();
     act(() => fieldByLabel(tree, 'Energy in kcal').props.onChangeText('450'));
-    await press(tree, 'Add to diary');
+    await press(tree, /^Add to /);
     expect(props.onSave.mock.calls[0][0]).not.toHaveProperty('note');
   });
 });

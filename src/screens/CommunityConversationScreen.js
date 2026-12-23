@@ -514,7 +514,7 @@ export default function CommunityConversationScreen({ navigation, route }) {
             <View style={[styles.centre, { paddingHorizontal: side }]}>
               <EmptyState
                 icon="cloud-offline-outline"
-                title={errorCode === 'offline' ? 'You are offline' : 'This conversation is not available'}
+                title={errorCode === 'offline' ? 'You are offline' : 'Could not load this conversation'}
                 text={threadErrorLine(errorCode)}
                 actionLabel="Try again"
                 onAction={load}
@@ -590,7 +590,7 @@ export default function CommunityConversationScreen({ navigation, route }) {
         ) : null}
 
         {canCompose ? (
-          <MessageComposer placeholder={placeholder} onSend={handleSend} />
+          <MessageComposer placeholder={placeholder} onSend={handleSend} draftKey={routeId || routeUserId ? `dm:${routeUserId ?? routeId}` : null} />
         ) : null}
       </KeyboardAvoidingView>
 

@@ -34,7 +34,7 @@ import ScreenHeader from '../components/ScreenHeader';
 import Page from '../components/Page';
 import Type from '../components/Type';
 import Button from '../components/Button';
-import { AttentionLine } from '../components/States';
+import EmptyState from '../components/EmptyState';
 import Card from '../components/Card';
 import { COACHING_SETUP_COPY } from '../lib/coachingSetup';
 import { trackNow } from '../lib/telemetry/growth';
@@ -381,6 +381,7 @@ export default function YouScreen({ navigation }) {
   } else {
     panelDetail = pendingCoachCopy.title;
   }
+  if (loadError && !thisWeekDecision) panelDetail = null;
   const openThisWeek = () => {
     if (thisWeekDecision) {
       navigation.navigate('CoachOutput', thisWeekDecision?.weekStart ? { weekStart: thisWeekDecision.weekStart } : undefined);
@@ -436,9 +437,14 @@ export default function YouScreen({ navigation }) {
         {/* DD113 (design-consistency-audit-2026-08-06): a slim degrade-in-place line above the rest of the
             screen, which keeps rendering underneath it, so a load failure never blocks the coaching nav. */}
         {loadError ? (
-          <AttentionLine actionLabel="Try again" onAction={() => setReloadKey((n) => n + 1)}>
-            Could not refresh Coach. Your saved profile stays unchanged.
-          </AttentionLine>
+          <View style={styles.loadNotice}>
+            <EmptyState
+              compact
+              text="Could not refresh Coach. Your saved profile stays unchanged."
+              actionLabel="Try again"
+              onAction={() => setReloadKey((n) => n + 1)}
+            />
+          </View>
         ) : null}
 
         {/* One composed block (owner order 19 Dec 2026): what the coach decided and what to do next. The status,
@@ -448,6 +454,8 @@ export default function YouScreen({ navigation }) {
             one set-up offer is the card above. */}
         {coachingSetUp && !coachingPause.paused ? (
           <NavGroup style={styles.hero}>
+            {/* D255: after a failed read with no review in hand, the block says nothing about reviews. */}
+            {loadError && !latestDecision ? null : (
             <View style={styles.status} testID="coach-status">
               <Type role="eyebrow" tone="muted">{homeCopy.eyebrow}</Type>
               <Type role="subject" accessibilityRole="header" style={styles.statusTitle}>{homeCopy.title}</Type>
@@ -468,6 +476,7 @@ export default function YouScreen({ navigation }) {
                 </View>
               ) : <View style={styles.statusGap} />}
             </View>
+            )}
             {/* Design round 4 (2026-12-20, Z-003): while the primary "Do your weekly check-in" is showing, no row opens the same action. */}
             {!latestDecision && pendingCoachCopy.open === true ? null : user?.id && !loaded ? (
               <SkeletonRow />
@@ -572,6 +581,7 @@ export default function YouScreen({ navigation }) {
 
 const S = redesignTokens.space;
 const styles = StyleSheet.create({
+  loadNotice: { marginBottom: S.md },
   safe: { flex: 1 },
   hero: { marginTop: S.xs },
   pausedRows: { marginTop: S.lg },

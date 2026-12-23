@@ -306,13 +306,24 @@ test('leaving confirms, withdraws and goes back', async () => {
 
 test('a failed load is an error state with a retry, not a crash', async () => {
   useCoachingSetUp.mockReturnValue(true);
+  myChallenges.mockRejectedValue(Object.assign(new Error('x'), { code: 'unavailable' }));
+  challengeScore.mockRejectedValue(Object.assign(new Error('x'), { code: 'unavailable' }));
+  let tree;
+  await act(async () => {
+    tree = create(<ChallengeScreen navigation={{ goBack: jest.fn() }} route={{ params: { id: 'c1' } }} />);
+  });
+  expect(texts(tree.toJSON())).toContain('Could not load the challenge');
+});
+
+test('offline says so: the challenge client reports a missing connection as network', async () => {
+  useCoachingSetUp.mockReturnValue(true);
   myChallenges.mockRejectedValue(Object.assign(new Error('x'), { code: 'network' }));
   challengeScore.mockRejectedValue(Object.assign(new Error('x'), { code: 'network' }));
   let tree;
   await act(async () => {
     tree = create(<ChallengeScreen navigation={{ goBack: jest.fn() }} route={{ params: { id: 'c1' } }} />);
   });
-  expect(texts(tree.toJSON())).toContain('Could not load the challenge');
+  expect(texts(tree.toJSON())).toContain('You are offline');
 });
 
 test('the terms row opens the URL exactly as given, and is not shown without one', async () => {

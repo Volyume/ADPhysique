@@ -103,7 +103,7 @@ export default function SavedMealEditSheet({
       <View style={styles.actions}>
         <Button title="Cancel" variant="secondary" onPress={onClose} fullWidth={false} disabled={saving} />
         <Button
-          title="Save"
+          title="Save changes"
           onPress={() => onSave?.({ name: trimmed, items: drafts.map((d) => draftToItem(d, nameOf(d))) })}
           disabled={!canSave}
           loading={saving}

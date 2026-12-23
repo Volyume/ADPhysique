@@ -592,7 +592,9 @@ describe('D230 R14 at the screen: water moves by a delta and shows what the data
     await act(async () => { await byLabel(tree, REMOVE)[0].props.onLongPress(); });
     expect(mockAdjustWaterMl.mock.calls.map((c) => c[2])).toEqual([500, -500]);
     await act(async () => { byLabelStart(tree, 'Water 1.0 of 3.0 litres. Change your daily target.')[0].props.onPress(); });
-    expect(mockAppAlert).toHaveBeenCalledWith('Daily water target', expect.any(String), expect.any(Array));
+    const sheet = tree.root.findAll((n) => n.props.title === 'Daily water target' && typeof n.props.onSelect === 'function')[0];
+    expect(sheet.props.visible).toBe(true);
+    expect(sheet.props.selectedKey).toBe('3000');
   });
 
   test('a failed write says so in a full sentence and keeps the day as it was', async () => {

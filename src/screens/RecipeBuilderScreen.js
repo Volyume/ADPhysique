@@ -66,6 +66,7 @@ import SectionHeader from '../components/SectionHeader';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
+import FieldError from '../components/FieldError';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { logError } from '../lib/errorLog';
@@ -118,6 +119,8 @@ export default function RecipeBuilderScreen({ navigation, route }) {
   const [loading, setLoading] = useState(!!recipeId);
   const [loadError, setLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [refusal, setRefusal] = useState(null); // { field, message } of the last refused save
+  const refusedFor = (field) => (refusal?.field === field ? refusal.message : null);
   const [saving, setSaving] = useState(false);
   const [importUrl, setImportUrl] = useState('');
   const [importing, setImporting] = useState(false);
@@ -354,6 +357,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
     // macro preview into NaN. The comma survives the filter and is normalised
     // by parseDecimalInput, so a comma-locale keyboard works (B1).
     const cleaned = raw.replace(/[^0-9.,]/g, '');
+    setRefusal(null);
     setQtyDrafts((prev) => ({ ...prev, [i]: cleaned }));
     const parsed = parseDecimalInput(cleaned);
     const q = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
@@ -383,39 +387,45 @@ export default function RecipeBuilderScreen({ navigation, route }) {
     // (grams <= 0 returns null) and the user could never log. Validate here and
     // keep the user on the builder with a clear, actionable reason rather than
     // silently filtering rows away.
+    // Each refusal is said once and marked on the field or row it is about, until that is edited.
+    const refuse = (field, message) => {
+      setRefusal({ field, message });
+      toast.show(message, { variant: 'warning' });
+    };
+    setRefusal(null);
     if (ingredients.length === 0) {
-      toast.show('Add one ingredient before saving.', { variant: 'warning' });
+      refuse('ingredients', 'Add one ingredient before saving.');
       return;
     }
     const usable = ingredients.filter(isUsableIngredient);
     if (usable.length === 0) {
-      toast.show('Give each ingredient an amount in grams before saving.', { variant: 'warning' });
+      refuse('ingredients', 'Give each ingredient an amount in grams before saving.');
       return;
     }
     if (usable.length < ingredients.length) {
-      toast.show('Every ingredient needs an amount above 0 g. Fix or remove the empty ones.', { variant: 'warning' });
+      refuse('ingredients', 'Every ingredient needs an amount above 0 g. Fix or remove the empty ones.');
       return;
     }
     const servingsNum = servingsValue;
     if (!Number.isFinite(servingsNum) || servingsNum <= 0) {
-      toast.show('Set how many servings this recipe makes.', { variant: 'warning' });
+      refuse('servings', 'Set how many servings this recipe makes.');
       return;
     }
     const cookedWeightG = parseCookedWeight(cookedWeight);
     if (cookedWeightG === undefined) {
-      toast.show(`Enter the cooked weight in grams, from 1 to ${MAX_COOKED_WEIGHT_G.toLocaleString('en-GB')}, or leave it blank.`, { variant: 'warning' });
+      refuse('cooked', `Enter the cooked weight in grams, from 1 to ${MAX_COOKED_WEIGHT_G.toLocaleString('en-GB')}, or leave it blank.`);
       return;
     }
     // Stored steps are capped, so say so rather than cut what was typed.
     const methodLines = method.split('\n').map((line) => line.trim()).filter(Boolean);
     if (methodLines.length > MAX_METHOD_STEPS || methodLines.some((line) => line.length > MAX_STEP_CHARS)) {
-      toast.show(`Keep the method to ${MAX_METHOD_STEPS} steps of up to ${MAX_STEP_CHARS} characters. Start a new line for each step.`, { variant: 'warning' });
+      refuse('method', `Keep the method to ${MAX_METHOD_STEPS} steps of up to ${MAX_STEP_CHARS} characters. Start a new line for each step.`);
       return;
     }
     const storedNotes = joinRecipeNotes({ notes, steps: stepsFromText(method) }) || null;
     // A longer text saves here but never reaches the person's other devices.
     if (storedNotes && storedNotes.length > MAX_RECIPE_NOTES) {
-      toast.show(`Shorten the notes or the method. Together they can hold ${MAX_RECIPE_NOTES.toLocaleString('en-GB')} characters.`, { variant: 'warning' });
+      refuse('method', `Shorten the notes or the method. Together they can hold ${MAX_RECIPE_NOTES.toLocaleString('en-GB')} characters.`);
       return;
     }
     setSaving(true);
@@ -576,7 +586,8 @@ export default function RecipeBuilderScreen({ navigation, route }) {
           <TextField
             label="Total servings"
             value={totalServings}
-            onChangeText={setTotalServings}
+            error={refusedFor('servings')}
+            onChangeText={(v) => { setRefusal(null); setTotalServings(v); }}
             placeholder="4"
             placeholderTextColor={t.colors.textMuted}
             well
@@ -587,7 +598,8 @@ export default function RecipeBuilderScreen({ navigation, route }) {
           <TextField
             label="Cooked weight in grams"
             value={cookedWeight}
-            onChangeText={setCookedWeight}
+            error={refusedFor('cooked')}
+            onChangeText={(v) => { setRefusal(null); setCookedWeight(v); }}
             placeholder="Optional"
             placeholderTextColor={t.colors.textMuted}
             well
@@ -612,6 +624,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
           />
           <TextField
             label="Method"
+            error={refusedFor('method')}
             value={method}
             onChangeText={setMethod}
             placeholder="One step per line"
@@ -637,7 +650,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
             ) : ingredients.map((ing, i) => (
               <View key={`${ing.food_ref}-${i}`} style={[styles.ingRow, { borderBottomColor: t.colors.borderSubtle }]}>
                 <View style={styles.ingName}>
-                  <Type role="body" numberOfLines={1}>{ing.food?.name ?? ing.food_ref}</Type>
+                  <Type role="body" numberOfLines={2}>{ing.food?.name ?? ing.food_ref}</Type>
                   {ing.food?.brand ? <Type role="detail" tone="muted" numberOfLines={1}>{ing.food.brand}</Type> : null}
                 </View>
                 <TextField
@@ -649,7 +662,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
                   maxLength={5}
                   accessibilityLabel={`${ing.food?.name ?? ing.food_ref} quantity in grams`}
                   containerStyle={styles.qtyFieldContainer}
-                  fieldStyle={styles.qtyField}
+                  fieldStyle={[styles.qtyField, refusedFor('ingredients') && !isUsableIngredient(ing) ? { borderWidth: 1, borderColor: t.colors.error } : null]}
                   inputStyle={styles.qtyInput}
                 />
                 <Type role="detail" tone="muted">g</Type>
@@ -658,6 +671,7 @@ export default function RecipeBuilderScreen({ navigation, route }) {
                 </Press>
               </View>
             ))}
+            {refusedFor('ingredients') ? <View style={styles.ingEmpty}><FieldError message={refusedFor('ingredients')} /></View> : null}
             <NavRow first={ingredients.length === 0} icon="plus" label="Add ingredient" chevron={false} onPress={onPickIngredient} accessibilityLabel="Add ingredient" />
           </NavGroup>
         </View>

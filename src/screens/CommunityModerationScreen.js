@@ -133,6 +133,9 @@ export default function CommunityModerationScreen({ navigation } = {}) {
   const [gymReports, setGymReports] = useState([]);
   const [gymsLoading, setGymsLoading] = useState(true);
   const [gymBusy, setGymBusy] = useState(false);
+  // A failed read is drawn as one (D255), never as an empty queue.
+  const [queueError, setQueueError] = useState(null);
+  const [gymsError, setGymsError] = useState(null);
 
   const load = useCallback(async () => {
     // The Gyms segment has its own loader (loadGyms) below; community_
@@ -143,8 +146,10 @@ export default function CommunityModerationScreen({ navigation } = {}) {
     try {
       const out = await moderationQueue(status, { limit: PAGE });
       setRows(Array.isArray(out) ? out : (out?.reports ?? []));
-    } catch (_e) {
+      setQueueError(null);
+    } catch (e) {
       setRows([]);
+      setQueueError(e?.code ?? 'unavailable');
     } finally {
       setLoading(false);
     }
@@ -162,7 +167,9 @@ export default function CommunityModerationScreen({ navigation } = {}) {
       ]);
       setGymSubmissions(subs.submissions);
       setGymReports(reps.reports);
-    } catch (_e) {
+      setGymsError(null);
+    } catch (e) {
+      setGymsError(e?.code ?? 'unavailable');
       setGymSubmissions([]);
       setGymReports([]);
     } finally {
@@ -315,6 +322,16 @@ export default function CommunityModerationScreen({ navigation } = {}) {
             />
           )}
         >
+          {gymsError && !gymsLoading ? (
+            <View style={{ paddingHorizontal: t.screenPadding }}>
+              <EmptyState
+                title={gymsError === 'offline' ? 'You are offline' : 'Could not load the gym queue'}
+                actionLabel="Try again"
+                onAction={loadGyms}
+              />
+            </View>
+          ) : (
+          <>
           <Band>
             <SectionHeader title="Gym submissions" />
             {gymsLoading ? (
@@ -430,6 +447,8 @@ export default function CommunityModerationScreen({ navigation } = {}) {
               ))
             )}
           </Band>
+          </>
+          )}
         </ScrollView>
       ) : (
       <FlashList
@@ -507,6 +526,14 @@ export default function CommunityModerationScreen({ navigation } = {}) {
             <SkeletonReportRow />
             <SkeletonReportRow />
           </Band>
+        ) : queueError ? (
+          <View style={{ paddingHorizontal: t.screenPadding }}>
+            <EmptyState
+              title={queueError === 'offline' ? 'You are offline' : 'Could not load the queue'}
+              actionLabel="Try again"
+              onAction={load}
+            />
+          </View>
         ) : (
           <EmptyState
             icon="checkmark-circle-outline"

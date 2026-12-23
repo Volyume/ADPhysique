@@ -157,7 +157,7 @@ describe('Campaign 22 Phase 2 Stage 1: the senior ranks moved to the Today line 
     // CoachHomeUnseenMarker.item6.guard.test.js for that wiring's own pin.
     expect(HOME).toMatch(/setHasUnseenCoachChange\(resolveHasUnseenCoachChange\(\{/);
     expect(HOME).not.toMatch(/setHasUnseenCoachChange\(showCoachBanner\)/);
-    expect(HOME).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'CoachOutput', \{ weekStart: latestCoachOutput\.weekStart \}\)/);
+    expect(HOME).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'CoachOutput', \{ weekStart: latestCoachOutput\.weekStart, returnToTab: 'HomeTab' \}\)/);
     expect(HOME).toMatch(/AsyncStorage\.setItem\(`@volyume_coach_banner_dismissed_\$\{latestCoachOutput\.weekStart\}`, 'true'\)\.catch\(\(\) => \{\}\);/);
   });
 

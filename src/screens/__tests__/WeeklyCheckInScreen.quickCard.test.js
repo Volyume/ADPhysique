@@ -574,3 +574,11 @@ describe('F3-2: the trend sentence', () => {
     expect(src).toMatch(/\{trendKg && !withholdWeight && weighInsThisWeek > 0 \? \(\s*<Type[^>]*testID="trend-explained"/);
   });
 });
+
+describe('sleep hours out of range', () => {
+  test('is marked under the field as typed, and the save still checks it (source)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'WeeklyCheckInScreen.js'), 'utf8');
+    expect(src).toMatch(/error=\{sleepOutOfRange\(sleepHours\) \? 'Enter 0 to 24 hours\.' : null\}/);
+    expect(src).toMatch(/sleepNum < 0 \|\| sleepNum > 24/);
+  });
+});

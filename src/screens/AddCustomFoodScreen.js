@@ -36,7 +36,7 @@
  */
 import { todayLocalKey } from '../lib/dayKey';
 import { appAlert } from '../components/AppAlert';
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Type from '../components/Type';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -51,6 +51,7 @@ import { spacing, redesignTokens } from '../styles/theme';
 import { usePageSide } from '../components/Page';
 import useTheme from '../hooks/useTheme';
 import useStackAtLargeText from '../hooks/useStackAtLargeText';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import Button from '../components/Button';
 import SegmentedControl from '../components/SegmentedControl';
 import ModalHeader from '../components/ModalHeader';
@@ -265,6 +266,21 @@ export default function AddCustomFoodScreen({ navigation, route }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditMode, editFoodId, userId]);
 
+  // Ask before a typed or prefilled form is left. A new food starts from blank (so a label prefill counts);
+  // an edit starts from the food as it loaded.
+  const formSig = JSON.stringify([
+    name, brand, servingG, servingLabel, extraPortions, kcal, protein, carbs, fat, fibre, sugars, salt, microInputs, eatenTouched ? eatenText : '',
+  ]);
+  const baselineRef = useRef(isEditMode ? null : JSON.stringify(['', '', '100', '', [], '', '', '', '', '', '', '', {}, '']));
+  useEffect(() => {
+    if (isEditMode && existingFood && baselineRef.current === null) baselineRef.current = formSig;
+  }, [isEditMode, existingFood, formSig]);
+  const { allowLeave } = useUnsavedChangesGuard(
+    navigation,
+    !savedFood && baselineRef.current !== null && formSig !== baselineRef.current,
+    { title: isEditMode ? 'Discard your changes?' : 'Discard this food?', message: 'What you typed here will not be saved.' },
+  );
+
   const kcal100 = per100Text(kcal, basis, servingG);
   const protein100 = per100Text(protein, basis, servingG);
   const carbs100 = per100Text(carbs, basis, servingG);
@@ -397,6 +413,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
       await updateCustomFood(userId, editFoodId, food);
       audit('food.custom.update', { hasFibre: food.fibre100g != null });
       toast.show('Food updated.');
+      allowLeave();
       navigation.goBack();
     } catch (e) {
       logError('AddCustomFood.updateFood', e, { hasId: !!editFoodId });
@@ -448,6 +465,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
     try {
       const added = await logWithCarried(savedFood);
       showAddedToast(added.text, added.ids);
+      allowLeave();
       navigation.navigate('Diary');
     } catch (e) {
       logError('AddCustomFood.retryAdd', e);
@@ -486,6 +504,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
       fat_100g: f.fat100g,
       fibre_100g: f.fibre100g ?? null,
     };
+    allowLeave();
     navigation.navigate(returnTo, {
       addedIngredient: {
         food_ref: ref,
@@ -711,8 +730,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
       // needed once its waiting foods are written); a save alone goes back.
       // (In recipe pick mode the food has already gone back to the builder.)
       if (log && isRecipePick) { /* handed back above */ }
-      else if (log) navigation.navigate('Diary');
-      else navigation.goBack();
+      else if (log) { allowLeave(); navigation.navigate('Diary'); } else { allowLeave(); navigation.goBack(); }
     } catch (e) {
       logError('AddCustomFood.save', e, { logged: log, scanned: !!prefillBarcode });
       toast.show('That food was not saved. Try again in a moment.', { variant: 'error' });
@@ -764,7 +782,7 @@ export default function AddCustomFoodScreen({ navigation, route }) {
             <Button
               title="Log that instead"
               variant="secondary"
-              onPress={() => navigation.replace('FoodSearch', { mealSlot, entryDate, scannedFood: dupeFood })}
+              onPress={() => { allowLeave(); navigation.replace('FoodSearch', { mealSlot, entryDate, scannedFood: dupeFood }); }}
             />
           </View>
         ) : null}

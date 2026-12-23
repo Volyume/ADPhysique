@@ -19,6 +19,7 @@ import Type from '../components/Type';
 import Press from '../components/Press';
 import Icon from '../components/Icon';
 import { usePageSide, PageSideContext } from '../components/Page';
+import EmptyState from '../components/EmptyState';
 import { NavRow, NavGroup } from '../components/NavRow';
 import LabelValueRow from '../components/LabelValueRow';
 import { MacroBar } from '../components/Indicators';
@@ -390,6 +391,10 @@ export default function NutritionTargetsScreen({ navigation, route }) {
   // The calculation stays blocked until they have (formComplete requires it).
   const [sex,            setSex]            = useState(null);
   const [profileLoaded,  setProfileLoaded]  = useState(false);
+  // D255: the saved targets could not be read and nothing else holds them: that is said as a failure, never drawn
+  // as the first-time setup.
+  const [savedReadFailed, setSavedReadFailed] = useState(false);
+  const [savedReadAttempt, setSavedReadAttempt] = useState(0);
   const [age,            setAge]            = useState('');
   const [heightFt,       setHeightFt]       = useState('');
   const [heightIn,       setHeightIn]       = useState('');
@@ -520,6 +525,8 @@ export default function NutritionTargetsScreen({ navigation, route }) {
       }
     }
     async function loadSaved() {
+      let readFailed = false;
+      setSavedReadFailed(false);
       try {
         // The rich AsyncStorage copy is written by the same save as the DB row
         // and carries goal + proteinApproach, which the DB columns don't. Read
@@ -542,7 +549,7 @@ export default function NutritionTargetsScreen({ navigation, route }) {
         }
 
         if (user?.id) {
-          const fromDb = await getNutritionTargets(user.id).catch(() => null);
+          const fromDb = await getNutritionTargets(user.id).catch(() => { readFailed = true; return null; });
           if (fromDb?.targetKcal) {
             const hydrated = await hydrateWithCurrentAuthority(fromDb);
             if (rich && Number(rich.targetKcal) === Number(hydrated.targetKcal)) {
@@ -565,14 +572,18 @@ export default function NutritionTargetsScreen({ navigation, route }) {
           setResults(hydrated);
           syncFormFromTargets(hydrated);
           setFormCollapsed(true);
+        } else if (readFailed) {
+          setSavedReadFailed(true);
         }
-      } catch (_) {}
+      } catch (_) {
+        setSavedReadFailed(true);
+      }
     }
     loadSaved();
     // userProfile?.weightKg is only a fallback for the protein-per-kg ratio;
     // we deliberately do not reload the saved targets when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, savedReadAttempt]);
 
   // Pre-populate form from saved body profile so users don't re-enter stats
   useEffect(() => {
@@ -992,6 +1003,25 @@ export default function NutritionTargetsScreen({ navigation, route }) {
     }
     return phaseWord || 'Targets set during coaching setup';
   })();
+
+  if (savedReadFailed && !results) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>
+        <PageSideContext.Provider value={pageSide}>
+          <BackHeader title="Nutrition targets" />
+        </PageSideContext.Provider>
+        <View style={[styles.content, { paddingHorizontal: pageSide }]}>
+          <EmptyState
+            icon="warning-outline"
+            title="Could not load your nutrition targets"
+            text="Your saved targets are safe on this phone."
+            actionLabel="Try again"
+            onAction={() => setSavedReadAttempt((n) => n + 1)}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: t.colors.background }]} edges={['top', 'bottom']}>

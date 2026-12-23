@@ -43,3 +43,17 @@ describe('coach report gym unit', () => {
     expect(SRC).toMatch(/gymUnit:\s*gymUnitOfProfile\(/);
   });
 });
+
+describe('body weight is written in the body-weight unit', () => {
+  test('a stone user reads stone and pounds, never kg, whatever the gym unit', () => {
+    const trend = [
+      { loggedAt: Date.UTC(2026, 0, 1), ewmaKg: 82.4 },
+      { loggedAt: Date.UTC(2026, 1, 1), ewmaKg: 81.0 },
+    ];
+    const html = buildCoachReportHtml(base({ trend, neutral: false, bodyWeightUnits: 'st' }));
+    expect(html).toContain('12 st 13.5 lb');
+    expect(html).toContain('-3.1 lb<');
+    expect(html).toContain('lb/week');
+    expect(html).not.toContain('82.4 kg');
+  });
+});

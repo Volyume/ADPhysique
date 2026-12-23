@@ -93,7 +93,7 @@ describe('CoachHeldHistoryScreen fail-closed loading', () => {
     expect(navigation.navigate).not.toHaveBeenCalled();
   });
 
-  test('load failure clears history and renders the empty state', async () => {
+  test('load failure clears history and says it failed, never "No entries yet" (D255)', async () => {
     getCoachOutputHistory.mockRejectedValueOnce(new Error('offline'));
     let tree;
     await act(async () => { tree = create(<CoachHeldHistoryScreen />); });
@@ -101,7 +101,8 @@ describe('CoachHeldHistoryScreen fail-closed loading', () => {
 
     const text = flattenText(tree.toJSON());
     expect(logError).toHaveBeenCalledWith('CoachHeldHistory.load', expect.any(Error), expect.objectContaining({ hasUser: true }));
-    expect(text).toContain('No entries yet');
+    expect(text).toContain('Could not load your coaching history');
+    expect(text).not.toContain('No entries yet');
     // RE-ANCHORED 2026-09-26 (founder order: plain English, docs/rules/plain-english.md)
     expect(text).not.toContain('Weeks you applied the change');
     expect(text).not.toContain('Applied');

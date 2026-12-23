@@ -89,6 +89,7 @@ export default function TodayRedesign({ v }) {
     isStartingWorkout,
     handleStartNextWorkout,
     planHasNoSessions,
+    planReadFailed,
     coachBrief,
     dismissBrief,
     initialLoading,
@@ -283,7 +284,8 @@ export default function TodayRedesign({ v }) {
     // where each is built). The weight and nutrition panel IS drawn (F-127, CEO ruling on LOC-1025, 12 Dec:
     // the logging rows show in every Today state). "Start with a plan" stays on Train's no-plan state.
     emptyToday = true;
-    if (trackOnly) {
+    if (trackOnly || planReadFailed) {
+      // D255: with the plan unread, nothing here says there is none; the load-error notice stands in its place.
       // F4-4b: a person who said "Just track food and weight" is not shown a hero asking them to choose a plan.
       hero = null;
     } else {
@@ -366,9 +368,9 @@ export default function TodayRedesign({ v }) {
     }
   } else if (remainingToday?.eatenKcal > 0) {
     nutritionDetail = `${formatEnergy(remainingToday.eatenKcal, energy)} ${energyUnitLabel(energy)} logged`;
-  } else {
-    // No stored target and nothing logged, or a failed read: a plain line, never a bare label and
-    // never an invented target (R23).
+  } else if (remainingToday) {
+    // No stored target and nothing logged: a plain line, never an invented target (R23). A failed
+    // read (null) draws no line at all, so it never claims nothing was logged (D255 rule 5).
     nutritionDetail = 'No food logged today';
   }
   // F-203 (owner answer 11 Dec 2026): the rule behind today's target, on demand behind an info control
@@ -418,7 +420,7 @@ export default function TodayRedesign({ v }) {
   } else if (shownOfferKey === 'communityIntro') {
     offer = (
       <HomeCommunityIntroCard
-        onOpen={() => { haptics.selection(); dismissCommunityIntro(); navigateCrossTab(navigation, 'CommunityTab'); }}
+        onOpen={() => { haptics.selection(); dismissCommunityIntro(); navigateCrossTab(navigation, 'CommunityTab', 'Community'); }}
         onDismiss={() => { haptics.selection(); dismissCommunityIntro(); }}
       />
     );
@@ -477,7 +479,7 @@ export default function TodayRedesign({ v }) {
   const latestReview = weeklyShown && !coachingPaused && latestCoachDecisionComplete && latestCoachOutput?.weekStart
     ? {
       date: formatDate(new Date(latestCoachOutput.weekStart)),
-      onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart }); },
+      onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart, returnToTab: 'HomeTab' }); },
     }
     : null;
   // "Next check-in": the one set of check-in words (coachLedger.js), the countdown alone. The weigh-in
@@ -549,7 +551,7 @@ export default function TodayRedesign({ v }) {
     <HomeCommunityTodayRow
       count={communityFriendsCount}
       gymLabel={communityInviteProfile?.gymLabel}
-      onOpen={() => { haptics.selection(); navigateCrossTab(navigation, 'CommunityTab'); }}
+      onOpen={() => { haptics.selection(); navigateCrossTab(navigation, 'CommunityTab', 'Community'); }}
       onInvite={() => {
         haptics.selection();
         shareCommunityMessage(inviteMessage({
@@ -565,7 +567,7 @@ export default function TodayRedesign({ v }) {
         first
         label={plateauBanner.line}
         accessibilityLabel={plateauBanner.line}
-        onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: plateauBanner.exerciseId }); }}
+        onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: plateauBanner.exerciseId, returnToTab: 'HomeTab' }); }}
       />
       <TodayTextAction label="Dismiss" icon={null} onPress={dismissPlateauBanner} accessibilityLabel="Dismiss plateau banner" />
     </View>
@@ -594,7 +596,7 @@ export default function TodayRedesign({ v }) {
       visible={showTargetReason}
       reason={targetReason}
       onClose={() => setShowTargetReason(false)}
-      onMore={() => { setShowTargetReason(false); navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets'); }}
+      onMore={() => { setShowTargetReason(false); navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'HomeTab' }); }}
     />
     </>
   );

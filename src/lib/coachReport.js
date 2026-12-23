@@ -54,6 +54,7 @@ import { WELLBEING_KEY } from './wellbeing';
 import { robustEwma } from './robustTrend';
 import { kg, kgByReps } from './format';
 import { gymUnitOfProfile, unitWord } from './gymLoad';
+import { formatBodyWeight, kgToLbs } from './units';
 import { deriveSafetyState } from './safetyState';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -100,7 +101,7 @@ const TRAINING_SIGNAL_LABELS = {
  * Kept separate from the export wrapper so the variants are unit-testable
  * (same split as buildDiaryHtml / exportDiaryPdf).
  */
-export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, recap, trend, targets, weeks, gymUnit = 'kg' }) {
+export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, recap, trend, targets, weeks, gymUnit = 'kg', bodyWeightUnits = 'kg' }) {
   // R-2: gym weights are stored in kilograms and written in the gym unit (display only).
   const gu = unitWord(gymUnit);
   const sections = [];
@@ -144,14 +145,18 @@ export function buildCoachReportHtml({ startMs, endMs, generatedAt, neutral, rec
     const sign = (n) => (n > 0 ? `+${n}` : `${n}`);
     // The weekly-rate row needs a real span behind it: the engine's own
     // trend helpers null sub-fortnight rates, so the report does too.
+    // Body weight is written in the person's own body-weight unit (never the gym unit).
+    const bw = (kg) => htmlEscape(formatBodyWeight(kg, bodyWeightUnits));
+    const inPounds = bodyWeightUnits === 'st' || bodyWeightUnits === 'lbs';
+    const rate = inPounds ? Math.round(kgToLbs(weekly) * 100) / 100 : weekly;
     const rateRow = spanMs >= 14 * DAY_MS
-      ? `<tr><td>Average weekly change</td><td class="n">${htmlEscape(sign(weekly))} kg/week</td></tr>`
+      ? `<tr><td>Average weekly change</td><td class="n">${htmlEscape(sign(rate))} ${inPounds ? 'lb' : 'kg'}/week</td></tr>`
       : '';
     sections.push(
       '<h2>Weight trend</h2><table>'
-      + `<tr><td>Trend weight at start (${htmlEscape(fmtDate(first.loggedAt))})</td><td class="n">${htmlEscape(first.ewmaKg)} kg</td></tr>`
-      + `<tr><td>Trend weight latest (${htmlEscape(fmtDate(last.loggedAt))})</td><td class="n">${htmlEscape(last.ewmaKg)} kg</td></tr>`
-      + `<tr><td>Change over the period</td><td class="n">${htmlEscape(sign(change))} kg</td></tr>`
+      + `<tr><td>Trend weight at start (${htmlEscape(fmtDate(first.loggedAt))})</td><td class="n">${bw(first.ewmaKg)}</td></tr>`
+      + `<tr><td>Trend weight latest (${htmlEscape(fmtDate(last.loggedAt))})</td><td class="n">${bw(last.ewmaKg)}</td></tr>`
+      + `<tr><td>Change over the period</td><td class="n">${htmlEscape(sign(inPounds ? Math.round(kgToLbs(change) * 10) / 10 : change))} ${inPounds ? 'lb' : 'kg'}</td></tr>`
       + rateRow
       + `<tr><td>Weigh-ins recorded</td><td class="n">${fmtInt(trend.length)}</td></tr>`
       + '</table><p class="note">Trend weight is a smoothed average of morning weigh-ins, so single days matter less.</p>'
@@ -282,7 +287,11 @@ export async function gatherCoachReportData(userId, { weeks = 12, nowMs = Date.n
     (w) => Number.isFinite(w?.loggedAt) && w.loggedAt >= startMs && w.loggedAt <= endMs
   );
 
+  let bodyWeightUnits = 'kg';
+  try { bodyWeightUnits = require('../store/useAppStore').default.getState().bodyWeightUnits || 'kg'; } catch (_) { /* kilograms */ }
+
   return {
+    bodyWeightUnits,
     startMs,
     endMs,
     generatedAt: nowMs,

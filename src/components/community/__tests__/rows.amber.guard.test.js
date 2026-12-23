@@ -145,6 +145,7 @@ const AMBER_COUNTS = [
   // Skeleton's own tint and carries no colour, so no amber (2026-09-14).
   ['SkeletonPersonRow.js', 0],
   ['TrainingProfileLine.js', 0],
+  ['drafts.js', 0], // the unsent-line memory: a hook, draws nothing
 ];
 
 describe('every Community component file\'s amber usage is pinned, none uncovered', () => {

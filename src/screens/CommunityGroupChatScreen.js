@@ -276,7 +276,7 @@ export default function CommunityGroupChatScreen({ navigation, route }) {
           <View style={[styles.centre, { paddingHorizontal: t.screenPadding }]}>
             <EmptyState
               icon="cloud-offline-outline"
-              title={errorCode === 'offline' ? 'You are offline' : 'This chat is not available'}
+              title={errorCode === 'offline' ? 'You are offline' : 'Could not load this chat'}
               text={groupChatErrorLine(errorCode)}
               actionLabel="Try again"
               onAction={load}
@@ -320,6 +320,7 @@ export default function CommunityGroupChatScreen({ navigation, route }) {
         {!errorCode ? (
           <MessageComposer
             placeholder="Write to the group"
+            draftKey={groupId ? `group:${groupId}` : null}
             onSend={handleSend}
             maxLength={GROUP_MESSAGE_MAX}
           />

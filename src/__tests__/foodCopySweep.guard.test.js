@@ -211,7 +211,7 @@ const OTHER_SENTENCES = {
   'src/components/food/RecipeDetailSheet.js': ['The ingredient list did not load. The totals above are still correct.'],
   'src/screens/MyRecipesScreen.js': ['Your recipes did not load', ' added to ${..}.', 'Add to ${..}', 'Servings', 'Grams'],
   'src/screens/RecipeBuilderScreen.js': ['This recipe did not load', 'Each ingredient is matched to a food with a rough amount.'],
-  'src/screens/MealPlanScreen.js': ['The meal builder did not load', ' will not be suggested again.'],
+  'src/screens/MealPlanScreen.js': ['Could not load the meal builder', ' will not be suggested again.'],
   // RE-ANCHORED (LOC-870, F-044): the row title is "Salt", matching "Fibre" and
   // "Sugars"; its sub line is unchanged.
   'src/screens/SettingsDisplayScreen.js': ['Salt', 'Shown as salt, the way UK packs label it.'],

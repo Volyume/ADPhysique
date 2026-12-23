@@ -332,3 +332,14 @@ describe('DiaryScreen saved food entry points', () => {
     expect(SRC).toMatch(/is in Saved meals/);
   });
 });
+
+describe('Save as meal keeps the sheet until the write succeeds', () => {
+  test('the sheet is only closed after createSavedMeal resolves', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'DiaryScreen.js'), 'utf8');
+    const block = src.slice(src.indexOf('const submitSaveMeal'), src.indexOf('[saveMealName, saveMealItems'));
+    const write = block.indexOf('await createSavedMeal(');
+    expect(write).toBeGreaterThan(-1);
+    expect(block.indexOf('setSaveMealItems(null);\n      exitSelection')).toBeGreaterThan(write);
+    expect(block.slice(block.indexOf('savingMealRef.current = true'), write)).not.toContain('setSaveMealItems(null)');
+  });
+});

@@ -234,6 +234,17 @@ export default function CoachReviewScreen({ route }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, requestedWeekStart]);
 
+  // Coming back to the review reads again, so a session logged or edited meanwhile shows. Only a return
+  // after leaving counts: the mount is read by the effect above.
+  const reloadRef = useRef(null);
+  reloadRef.current = () => loadData();
+  useEffect(() => {
+    let left = false;
+    const onBlur = navigation?.addListener?.('blur', () => { left = true; });
+    const onFocus = navigation?.addListener?.('focus', () => { if (left) { left = false; reloadRef.current(); } });
+    return () => { onBlur?.(); onFocus?.(); };
+  }, [navigation]);
+
   async function loadData() {
     _planRoles = await getPlanRoles(user?.id);
     const requestId = loadRequestRef.current + 1;
@@ -422,7 +433,7 @@ export default function CoachReviewScreen({ route }) {
         <Page header={<BackHeader title={reviewTitle} />}>
           <EmptyState
             icon="alert"
-            title="Couldn't load your review"
+            title="Could not load your review"
             text="Your sessions are safe. This is a loading problem, not lost data."
             actionLabel="Try again"
             onAction={retryLoad}

@@ -58,7 +58,7 @@ export default function ChallengeSheet({ visible, onClose, onCreate }) {
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Start a challenge">
+    <BottomSheet visible={visible} onClose={onClose} keyboardAvoiding accessibilityLabel="Start a challenge">
       <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
         <ModalHeader title="Start a challenge" onClose={onClose} />
       </View>
@@ -66,6 +66,7 @@ export default function ChallengeSheet({ visible, onClose, onCreate }) {
         <TextField
           value={name}
           onChangeText={(v) => setName(v.slice(0, CHALLENGE_NAME_MAX))}
+          maxLength={CHALLENGE_NAME_MAX}
           placeholder="e.g. October consistency"
           well
           accessibilityLabel="Challenge name"

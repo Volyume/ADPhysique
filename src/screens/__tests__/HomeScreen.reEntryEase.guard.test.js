@@ -32,7 +32,9 @@ function fnBody(src, decl) {
 describe('C18 re-entry: the stale-state race is closed, not delayed', () => {
   test('loadNextWorkout fetches its own last-completed-workout evidence, not the lastSession state var', () => {
     const body = fnBody(HOME, 'async function loadNextWorkout()');
-    expect(body).toMatch(/getAllWorkouts\(user\.id\)/);
+    // The read is the load's shared one (a fresh getAllWorkouts per load), never state.
+    expect(body).toMatch(/await readWorkouts\(\)/);
+    expect(HOME).toMatch(/const readWorkouts = \(\) => \(sharedWorkoutsRef\.current \? sharedWorkoutsRef\.current\(\) : getAllWorkouts\(user\.id\)\);/);
     expect(body).toMatch(/maybeAskReEntry\(position, lastCompletedAtMs\)/);
     // The old race: reading the OTHER loader's React state instead of a
     // fresh, self-contained read.

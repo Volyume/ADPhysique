@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../components/Text';
 import Type from '../components/Type';
@@ -8,6 +8,8 @@ import { colors, spacing, radius, type } from '../styles/theme';
 import useTheme from '../hooks/useTheme';
 import { SettingsPage, SettingRow, SectionHeader, settingsStyles, useSettingsStyles } from '../components/SettingsPrimitives';
 import TextField from '../components/TextField';
+import FieldError from '../components/FieldError';
+import { usesImperialHeight } from '../lib/units';
 import ChipRow from '../components/ChipRow';
 import HeightFeetInchesField from '../components/HeightFeetInchesField';
 import AgeYearsField from '../components/AgeYearsField';
@@ -65,8 +67,9 @@ const SEX_OPTIONS = [
 // Athlete profile screen, on the same storage (avatarUri / avatarPreset on the
 // stored profile).
 export default function SettingsProfileScreen({ navigation }) {
-  const { user, userProfile, saveLocalProfile } = useAppStore(
+  const { user, userProfile, saveLocalProfile, bodyWeightUnits } = useAppStore(
     useShallow(s => ({
+      bodyWeightUnits: s.bodyWeightUnits,
       user: s.user,
       userProfile: s.userProfile,
       saveLocalProfile: s.saveLocalProfile,
@@ -85,9 +88,13 @@ export default function SettingsProfileScreen({ navigation }) {
   const [heightFt, setHeightFt] = useState('');
   const [heightIn, setHeightIn] = useState('');
   // F-043: the unit the height is typed in. Always saved as cm.
-  const [heightMode, setHeightMode] = useState('ftin');
+  const [heightMode, setHeightMode] = useState(() => (usesImperialHeight(bodyWeightUnits) ? 'ftin' : 'cm'));
   const [heightCmText, setHeightCmText] = useState('');
   const [age,      setAge]      = useState('');
+  // What is stored for each typed field, as the field reads, so only a changed value says "Saved".
+  const savedRef = useRef({ name: userProfile?.firstName ?? '', height: null, age: '' });
+  const [heightError, setHeightError] = useState(null);
+  const [ageError, setAgeError] = useState(null);
   const toast = useToast();
   // Only the initial inside the picture mark reads this. The e-mail fallback
   // is a nicety for people whose address carries their name. Apple's Hide My
@@ -102,6 +109,7 @@ export default function SettingsProfileScreen({ navigation }) {
   // screen's own colour/type-bearing style keys the same way.
   const t = useTheme();
   const live = useSettingsStyles();
+  const SAVE_FAILED = 'That was not saved. Try again in a moment.';
   const liveText = {
     dietBlock: { borderBottomColor: t.colors.borderSubtle },
   };
@@ -119,10 +127,14 @@ export default function SettingsProfileScreen({ navigation }) {
           setHeightFt(String(Math.floor(totalIn / 12)));
           setHeightIn(String(totalIn % 12));
           setHeightCmText(String(Math.round(profile.heightCm)));
+          savedRef.current.height = Math.round(profile.heightCm);
         }
         if (profile?.dateOfBirth) {
           const ageNum = ageYearsFromDateOfBirth(profile.dateOfBirth);
-          if (ageNum > 0 && ageNum < 100) setAge(String(ageNum));
+          if (ageNum > 0 && ageNum < 100) {
+            setAge(String(ageNum));
+            savedRef.current.age = String(ageNum);
+          }
         }
       } catch (_) {}
     }
@@ -157,15 +169,22 @@ export default function SettingsProfileScreen({ navigation }) {
     // feeds BMR/calorie-floor maths same as weight, so a mistyped figure
     // must never reach saveUserBodyProfile.
     if (heightCm < HEIGHT_MIN_CM || heightCm > HEIGHT_MAX_CM) {
+      setHeightError('That height looks off. Enter a realistic figure.');
       toast.show('That height looks off. Enter a realistic figure and try again.', { variant: 'error' });
       return;
     }
+    setHeightError(null);
     try {
       await saveLocalProfile(user.id, { ...(userProfile || {}), heightCm });
       const existing = await getUserBodyProfile(user.id).catch(() => null);
       await saveUserBodyProfile(user.id, { ...(existing || {}), heightCm });
+      if (savedRef.current.height !== Math.round(heightCm)) {
+        savedRef.current.height = Math.round(heightCm);
+        toast.show('Saved.', { variant: 'success' });
+      }
     } catch (e) {
       logError('SettingsProfile.saveHeight', e, {});
+      toast.show(SAVE_FAILED, { variant: 'error' });
     }
   }
 
@@ -200,16 +219,23 @@ export default function SettingsProfileScreen({ navigation }) {
     // BMR/calorie-floor maths same as weight, so a mistyped figure must never
     // reach saveUserBodyProfile.
     if (ageNum < AGE_MIN_YEARS || ageNum > AGE_MAX_YEARS) {
+      setAgeError('That age looks off. Enter a realistic figure.');
       toast.show('That age looks off. Enter a realistic figure and try again.', { variant: 'error' });
       return;
     }
+    setAgeError(null);
     const dateOfBirth = dateOfBirthFromAgeYears(ageNum);
     try {
       await saveLocalProfile(user.id, { ...(userProfile || {}), age: ageNum });
       const existing = await getUserBodyProfile(user.id).catch(() => null);
       await saveUserBodyProfile(user.id, { ...(existing || {}), dateOfBirth });
+      if (savedRef.current.age !== String(ageNum)) {
+        savedRef.current.age = String(ageNum);
+        toast.show('Saved.', { variant: 'success' });
+      }
     } catch (e) {
       logError('SettingsProfile.saveAge', e, {});
+      toast.show(SAVE_FAILED, { variant: 'error' });
     }
   }
 
@@ -246,11 +272,39 @@ export default function SettingsProfileScreen({ navigation }) {
     );
   }
 
+  async function saveName() {
+    const name = editName.trim();
+    if (!user?.id) return;
+    try {
+      await saveLocalProfile(user.id, { ...(userProfile || {}), firstName: name || undefined });
+      if (savedRef.current.name !== name) {
+        savedRef.current.name = name;
+        toast.show('Saved.', { variant: 'success' });
+      }
+    } catch (e) {
+      logError('SettingsProfile.saveName', e, {});
+      toast.show(SAVE_FAILED, { variant: 'error' });
+    }
+  }
+
+  // Leaving with the keyboard up never blurs the field, so a typed value that is not stored yet is saved on the way out.
+  const flushRef = useRef(null);
+  flushRef.current = () => {
+    if (editName.trim() !== savedRef.current.name) saveName();
+    const typedCm = heightMode === 'cm'
+      ? parseDecimalInput(heightCmText) || 0
+      : (parseInt(heightFt, 10) || 0) * 30.48 + (parseDecimalInput(heightIn) || 0) * 2.54;
+    // The fields show whole inches or centimetres, so an untouched one reads within 2 cm of the stored height.
+    if (typedCm && Math.abs(typedCm - (savedRef.current.height ?? 0)) >= 2) persistHeight(typedCm);
+    if (age && age !== savedRef.current.age) saveAge(age);
+  };
+  useEffect(() => navigation?.addListener?.('beforeRemove', () => flushRef.current()), [navigation]);
+
   const diet = userProfile?.dietPreference ?? 'omnivore';
   const dietLabel = DIET_LABELS[diet] || diet;
 
   return (
-    <SettingsPage title="Profile">
+    <SettingsPage title="Profile" keepTapsWithKeyboard>
       <View style={[settingsStyles.section, live.section]}>
         <ProfileAvatarPicker
           userId={user?.id}
@@ -272,12 +326,7 @@ export default function SettingsProfileScreen({ navigation }) {
             autoCorrect={false}
             returnKeyType="done"
             accessibilityLabel="Your first name"
-            onBlur={async () => {
-              const name = editName.trim();
-              if (user?.id) {
-                await saveLocalProfile(user.id, { ...(userProfile || {}), firstName: name || undefined });
-              }
-            }}
+            onBlur={saveName}
           />
         </View>
         {/* Gym weight units, body weight units, and bar weight rows
@@ -327,6 +376,7 @@ export default function SettingsProfileScreen({ navigation }) {
                 value={heightCmText}
                 onChangeText={setHeightCmText}
                 onBlur={() => saveHeightCm(heightCmText)}
+                error={heightError}
                 placeholder="178"
                 keyboardType="decimal-pad"
                 maxLength={5}
@@ -336,6 +386,7 @@ export default function SettingsProfileScreen({ navigation }) {
               />
             </View>
           )}
+          {heightMode === 'ftin' ? <FieldError message={heightError} /> : null}
         </View>
         <View style={[styles.dietBlock, liveText.dietBlock]}>
           <View style={styles.dietHeader}>
@@ -344,7 +395,8 @@ export default function SettingsProfileScreen({ navigation }) {
               <Text style={[settingsStyles.settingSub, live.settingSub]}>Enter your age. Used for calorie floors and nutrition targets.</Text>
             </View>
           </View>
-          <AgeYearsField value={age} onChangeText={setAge} onBlur={() => saveAge(age)} />
+          <AgeYearsField value={age} onChangeText={(v) => { setAgeError(null); setAge(v); }} onBlur={() => saveAge(age)} />
+          <FieldError message={ageError} />
         </View>
         {/* F-043: the "who can see this" line, once, at the end of the
             personal-details panel. Sex and height share this exact sentence

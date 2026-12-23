@@ -42,6 +42,11 @@ jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: mockToastS
 jest.mock('../../components/Skeleton', () => ({ SkeletonRow: () => null }));
 jest.mock('../../components/ModalHeader', () => () => null);
 jest.mock('../../components/AppAlert', () => ({ appAlert: jest.fn() }));
+const mockMenuOpen = jest.fn();
+jest.mock('../../components/PeekMenu', () => {
+  const React = require('react');
+  return { __esModule: true, default: React.forwardRef(function PeekMenu(_, ref) { React.useImperativeHandle(ref, () => ({ open: mockMenuOpen })); return null; }) };
+});
 jest.mock('../../lib/observability', () => ({ audit: jest.fn() }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn() }));
 jest.mock('../../lib/haptics', () => ({
@@ -302,7 +307,7 @@ describe('MyMealsScreen saved-meal sheet', () => {
     expect(moreActions).toBeTruthy();
     await act(async () => { moreActions.props.onPress(); });
 
-    expect(appAlert).toHaveBeenCalledWith('Chicken and rice', undefined, expect.any(Array));
+    expect(mockMenuOpen).toHaveBeenCalledWith(expect.objectContaining({ title: 'Chicken and rice' }));
   });
 
   test('a successful log shows a success + Undo toast and returns to the diary', async () => {
@@ -398,7 +403,7 @@ describe('MyMealsScreen saved-meal sheet', () => {
     const row = capturedListProps.renderItem({ item: MEAL });
     await act(async () => { row.props.onLongPress(); });
 
-    expect(appAlert).toHaveBeenCalledWith('Chicken and rice', undefined, expect.any(Array));
+    expect(mockMenuOpen).toHaveBeenCalledWith(expect.objectContaining({ title: 'Chicken and rice' }));
   });
 });
 
@@ -463,7 +468,7 @@ describe('MyMealsScreen: the house undo toast, calm failures, 48 dp icons (D230)
     expect(headers).toContain('Chicken and rice');
     // Open the rename sheet through the real long-press menu.
     await act(async () => { row.props.onLongPress(); });
-    const rename = appAlert.mock.calls[0][2].find((b) => b.text === 'Rename');
+    const rename = mockMenuOpen.mock.calls[0][0].items.find((b) => b.label === 'Rename');
     await act(async () => { rename.onPress(); });
     headers = tree.root.findAll((n) => n.props?.accessibilityRole === 'header').map((n) => flattenText(n.props.children));
     expect(headers).toContain('Rename meal');
@@ -520,7 +525,7 @@ describe('MyMealsScreen: Edit this meal (D230 R12)', () => {
     expect(headers).toContain('Edit this meal');
     expect(nameField(tree).props.value).toBe('Chicken and rice');
     expect(nameField(tree).props.maxLength).toBe(60);
-    expect(byTitle(tree, 'Save')).toBeTruthy();
+    expect(byTitle(tree, 'Save changes')).toBeTruthy();
     expect(byTitle(tree, 'Add a food')).toBeTruthy();
     // Nothing has been written by opening the editor.
     expect(updateSavedMeal).not.toHaveBeenCalled();
@@ -540,7 +545,7 @@ describe('MyMealsScreen: Edit this meal (D230 R12)', () => {
     expect(nav.push).toHaveBeenCalledWith('FoodSearch', {
       pickMode: 'recipe', returnTo: 'MyMeals', mealSlot: 'snack', entryDate: '2026-07-03',
     });
-    expect(byTitle(tree, 'Save')).toBeUndefined();
+    expect(byTitle(tree, 'Save changes')).toBeUndefined();
 
     // The search returns the pick in route params, with the slot and day gone
     // from them (navigate replaces params).
@@ -553,7 +558,7 @@ describe('MyMealsScreen: Edit this meal (D230 R12)', () => {
     expect(text).toContain('Egg');
     expect(text).toContain('120 g');
 
-    await press(byTitle(tree, 'Save'));
+    await press(byTitle(tree, 'Save changes'));
     expect(updateSavedMeal).toHaveBeenCalledTimes(1);
     const [uid, id, payload] = updateSavedMeal.mock.calls[0];
     expect(uid).toBe('u1');
@@ -575,12 +580,12 @@ describe('MyMealsScreen: Edit this meal (D230 R12)', () => {
     const { tree } = await mountOpen();
     await press(byTitle(tree, 'Edit this meal'));
     await act(async () => { nameField(tree).props.onChangeText('   '); });
-    expect(byTitle(tree, 'Save').props.disabled).toBe(true);
+    expect(byTitle(tree, 'Save changes').props.disabled).toBe(true);
     await act(async () => { nameField(tree).props.onChangeText('Lunch'); });
-    expect(byTitle(tree, 'Save').props.disabled).toBe(false);
+    expect(byTitle(tree, 'Save changes').props.disabled).toBe(false);
     await press(byLabel(tree, 'Take Chicken breast out'));
     await press(byLabel(tree, 'Take White rice out'));
-    expect(byTitle(tree, 'Save').props.disabled).toBe(true);
+    expect(byTitle(tree, 'Save changes').props.disabled).toBe(true);
     await press(byTitle(tree, 'Cancel'));
     expect(updateSavedMeal).not.toHaveBeenCalled();
   });
@@ -589,10 +594,10 @@ describe('MyMealsScreen: Edit this meal (D230 R12)', () => {
     updateSavedMeal.mockRejectedValue(new Error('disk'));
     const { tree } = await mountOpen();
     await press(byTitle(tree, 'Edit this meal'));
-    await press(byTitle(tree, 'Save'));
+    await press(byTitle(tree, 'Save changes'));
     expect(logError).toHaveBeenCalledWith('MyMeals.updateSavedMeal', expect.any(Error), { itemCount: 2 });
     expect(mockToastShow).toHaveBeenCalledWith('That meal was not saved. Try again in a moment.', { variant: 'error' });
-    expect(byTitle(tree, 'Save')).toBeTruthy();
+    expect(byTitle(tree, 'Save changes')).toBeTruthy();
   });
 });
 

@@ -76,7 +76,7 @@ export default function ReportSheet({ visible, onClose, targetKind, targetId, on
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Report">
+    <BottomSheet visible={visible} onClose={onClose} keyboardAvoiding accessibilityLabel="Report">
       <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
         <ModalHeader title="Report this" onClose={onClose} />
       </View>
@@ -101,6 +101,7 @@ export default function ReportSheet({ visible, onClose, targetKind, targetId, on
           value={detail}
           onChangeText={(v) => setDetail(v.slice(0, REPORT_DETAIL_MAX))}
           multiline
+          maxLength={REPORT_DETAIL_MAX}
           accessibilityLabel="Report detail"
         />
         <Button

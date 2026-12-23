@@ -20,7 +20,7 @@
  *             result directly rather than re-reading navigation state.
  */
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { ScrollView } from 'react-native';
 import Type from '../components/Type';
 import { usePageSide } from '../components/Page';
@@ -31,6 +31,7 @@ import Button from '../components/Button';
 import TextField from '../components/TextField';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import { submit, isFullPostcode, normalisePostcode } from '../lib/gyms';
 import { RESTRICTION_REFUSALS } from '../lib/community/restriction';
 
@@ -55,6 +56,12 @@ export default function CommunityGymAddScreen({ navigation, route }) {
   const typed = route?.params?.typed ?? '';
   const onSelect = route?.params?.onSelect ?? null;
 
+  // Next on the keyboard walks the form field by field.
+  const addressRef = useRef(null);
+  const townRef = useRef(null);
+  const postcodeRef = useRef(null);
+  const websiteRef = useRef(null);
+  const operatorRef = useRef(null);
   const [name, setName] = useState(typed);
   const [addressLine, setAddressLine] = useState('');
   const [town, setTown] = useState('');
@@ -64,6 +71,11 @@ export default function CommunityGymAddScreen({ navigation, route }) {
   const [busy, setBusy] = useState(false);
   // { id, displayName } once gyms_submit answers back a duplicate.
   const [duplicate, setDuplicate] = useState(null);
+
+  const dirty = name !== typed || [addressLine, town, postcode, website, operator].some((v) => v.length > 0);
+  const { allowLeave } = useUnsavedChangesGuard(navigation, dirty, {
+    title: 'Discard this gym?', message: 'The details you typed will not be sent.',
+  });
 
   const postcodeValid = isFullPostcode(postcode);
   const canSubmit = name.trim().length > 0
@@ -79,6 +91,7 @@ export default function CommunityGymAddScreen({ navigation, route }) {
 
   function selectVenue(id) {
     onSelect?.({ id });
+    allowLeave();
     navigation.goBack();
   }
 
@@ -138,6 +151,10 @@ export default function CommunityGymAddScreen({ navigation, route }) {
                   well
                   value={name}
                   onChangeText={(v) => setName(v.slice(0, NAME_MAX))}
+                  maxLength={NAME_MAX}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => addressRef.current?.focus()}
                   accessibilityLabel="Gym name"
                 />
                 <TextField
@@ -145,7 +162,12 @@ export default function CommunityGymAddScreen({ navigation, route }) {
                   size="sm"
                   well
                   value={addressLine}
+                  ref={addressRef}
                   onChangeText={(v) => setAddressLine(v.slice(0, ADDRESS_MAX))}
+                  maxLength={ADDRESS_MAX}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => townRef.current?.focus()}
                   accessibilityLabel="Address line"
                 />
                 <TextField
@@ -153,7 +175,12 @@ export default function CommunityGymAddScreen({ navigation, route }) {
                   size="sm"
                   well
                   value={town}
+                  ref={townRef}
                   onChangeText={(v) => setTown(v.slice(0, TOWN_MAX))}
+                  maxLength={TOWN_MAX}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => postcodeRef.current?.focus()}
                   accessibilityLabel="Town"
                 />
                 <TextField
@@ -161,7 +188,11 @@ export default function CommunityGymAddScreen({ navigation, route }) {
                   size="sm"
                   well
                   value={postcode}
+                  ref={postcodeRef}
                   onChangeText={(v) => setPostcode(v.toUpperCase())}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => websiteRef.current?.focus()}
                   autoCapitalize="characters"
                   accessibilityLabel="Postcode"
                 />
@@ -178,11 +209,17 @@ export default function CommunityGymAddScreen({ navigation, route }) {
             <Band form>
               <BandBody>
                 <TextField
+                  ref={websiteRef}
                   label="Website"
                   size="sm"
                   well
                   value={website}
                   onChangeText={(v) => setWebsite(v.slice(0, WEBSITE_MAX))}
+                  maxLength={WEBSITE_MAX}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => operatorRef.current?.focus()}
+                  keyboardType="url"
                   autoCapitalize="none"
                   autoCorrect={false}
                   accessibilityLabel="Website"
@@ -192,7 +229,9 @@ export default function CommunityGymAddScreen({ navigation, route }) {
                   size="sm"
                   well
                   value={operator}
+                  ref={operatorRef}
                   onChangeText={(v) => setOperator(v.slice(0, OPERATOR_MAX))}
+                  maxLength={OPERATOR_MAX}
                   accessibilityLabel="Gym company"
                 />
               </BandBody>

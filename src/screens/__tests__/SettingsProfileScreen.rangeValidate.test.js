@@ -38,6 +38,7 @@ async function flush() {
 
 async function renderScreen({ userProfile = {}, bodyProfile = null } = {}) {
   useAppStore.mockImplementation((sel) => sel({
+    bodyWeightUnits: 'st',
     user: { id: 'u-test' },
     userProfile,
     saveLocalProfile,
@@ -102,7 +103,7 @@ describe('AC-08: height range validation (saveHeight)', () => {
     await flush();
 
     const expectedCm = 5 * 30.48 + 11 * 2.54;
-    expect(mockToastShow).not.toHaveBeenCalled();
+    expect(mockToastShow).not.toHaveBeenCalledWith(expect.anything(), { variant: 'error' });
     expect(database.saveUserBodyProfile).toHaveBeenCalledWith(
       'u-test',
       expect.objectContaining({ sex: 'female', dateOfBirth: '1995-06-01', heightCm: expectedCm }),
@@ -148,7 +149,7 @@ describe('AC-08: age range validation (saveAge)', () => {
     await act(async () => { await ageInput.props.onBlur(); });
     await flush();
 
-    expect(mockToastShow).not.toHaveBeenCalled();
+    expect(mockToastShow).not.toHaveBeenCalledWith(expect.anything(), { variant: 'error' });
     expect(database.saveUserBodyProfile).toHaveBeenCalledWith(
       'u-test',
       expect.objectContaining({ sex: 'male', heightCm: 178 }),

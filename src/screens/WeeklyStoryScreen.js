@@ -36,6 +36,7 @@ import useTheme from '../hooks/useTheme';
 import BackHeader from '../components/BackHeader';
 import { SkeletonCard } from '../components/Skeleton';
 import Card from '../components/Card';
+import EmptyState from '../components/EmptyState';
 import Page from '../components/Page';
 import Type from '../components/Type';
 import SectionHeader from '../components/SectionHeader';
@@ -62,6 +63,9 @@ export default function WeeklyStoryScreen() {
   const t = useTheme();
   const [story, setStory] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
+  // Chapters whose own read failed: they are not drawn (an empty sentence would
+  // claim nothing was logged, D255), and one notice covers them.
+  const [failedKeys, setFailedKeys] = useState([]);
 
   const load = useCallback(async () => {
     if (!user?.id) {
@@ -75,15 +79,17 @@ export default function WeeklyStoryScreen() {
       // CoachOutputScreen — a failed flag or wellbeing read suppresses the
       // body chapter's numbers rather than risk showing them over an
       // undetected open flag.
+      const failed = [];
+      const markFailed = (...keys) => (e) => { logError('WeeklyStoryScreen.read', e, { userId: user.id }); failed.push(...keys); return null; };
       const [sessionStats, prsThisWeek, nutritionTargets, coachOutput, edFlag, wellbeing] = await Promise.all([
-        getWeeklySessionStats(user.id, weekStart).catch(() => null),
+        getWeeklySessionStats(user.id, weekStart).catch(markFailed('training')),
         getWeeklyPRCount(user.id, weekStart).catch(() => null),
         getNutritionTargets(user.id).catch(() => null),
-        getLatestCoachOutput(user.id).catch(() => null),
+        getLatestCoachOutput(user.id).catch(markFailed('body', 'decision')),
         getOpenEdPatternFlag(user.id).catch(() => 'read_failed'),
         AsyncStorage.getItem(WELLBEING_KEY).then((v) => v || 'unspecified').catch(() => 'read_failed'),
       ]);
-      const intake = await getRecentIntakeSummary(user.id).catch(() => null);
+      const intake = await getRecentIntakeSummary(user.id).catch(markFailed('eating'));
 
       // D228 item 2: one composition (src/lib/safetyState.js); same verdict.
       const suppress = deriveSafetyState({ mode: wellbeing, edFlag }).suppressed;
@@ -99,6 +105,7 @@ export default function WeeklyStoryScreen() {
         isCurrentWeek,
         suppress,
       }));
+      setFailedKeys(failed);
       setLoading(false);
     } catch (e) {
       logError('WeeklyStoryScreen.load', e, { userId: user?.id });
@@ -106,6 +113,7 @@ export default function WeeklyStoryScreen() {
       // the body chapter reads as suppressed rather than risk showing a
       // number over an undetected open ED flag.
       setStory(buildWeeklyStory({ weekLabel: weekRangeText(weekStart), suppress: true }));
+      setFailedKeys(['training', 'eating', 'body', 'decision']);
       setLoading(false);
     }
   }, [user?.id]);
@@ -131,7 +139,17 @@ export default function WeeklyStoryScreen() {
         {/* Owner order 19 Dec 2026: each chapter is a heading above its panel (the approved WeeklyStory frame,
             src/preview/b/coach/Review.js, drew the name inside the panel as an eyebrow). Every chapter and the
             suppression behaviour are unchanged; only the drawing is. */}
-        {!loading && story.chapters.map((c) => (
+        {!loading && failedKeys.length > 0 && (
+          <EmptyState
+            icon="alert"
+            title="Could not load your week"
+            text="Your sessions and food log are safe on this phone."
+            actionLabel="Try again"
+            onAction={() => { setLoading(true); load(); }}
+          />
+        )}
+
+        {!loading && story.chapters.filter((c) => !failedKeys.includes(c.key)).map((c) => (
           <View key={c.key} style={styles.chapter}>
             <SectionHeader title={c.heading} />
             <Card padding="md">

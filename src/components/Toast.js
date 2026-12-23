@@ -25,7 +25,7 @@
 //     read).
 
 import { createContext, useContext, useRef, useState, useEffect, useCallback, useMemo } from 'react';
-import { View, StyleSheet, Animated, Easing, AccessibilityInfo, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, Animated, Easing, AccessibilityInfo, useWindowDimensions, Keyboard, Platform } from 'react-native';
 import Text from './Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icon';
@@ -84,6 +84,15 @@ export function ToastProvider({ children }) {
   // LOC-1074 (M1): the toast aligns to the page margin (24, or 16 at 360 wide and under), not 8 dp wider each side.
   const { width: windowWidth } = useWindowDimensions();
   const sideMargin = t.redesign ? redesignTokens.space.pageSide(windowWidth) : spacing.lg;
+  // The keyboard draws over the root layer (iOS, and Android edge-to-edge, where the window does not resize), so
+  // a toast raised while typing would be hidden behind it: the root host rises above the keyboard while it is up.
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard?.addListener?.(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboardHeight(e?.endCoordinates?.height ?? 0));
+    const hide = Keyboard?.addListener?.(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboardHeight(0));
+    return () => { show?.remove?.(); hide?.remove?.(); };
+  }, []);
   const attachSlot = useCallback((owner) => {
     slotOwnersRef.current.add(owner);
     setHasSlot(true);
@@ -395,7 +404,7 @@ export function ToastProvider({ children }) {
         { paddingHorizontal: sideMargin },
         // D2: clear the real tab bar plus a small visible gap, rather
         // than the fixed `bottom: 80` that used to sit inside it.
-        { bottom: TAB_BAR_CONTENT_HEIGHT + insets.bottom + spacing.sm },
+        { bottom: (keyboardHeight > 0 ? keyboardHeight : TAB_BAR_CONTENT_HEIGHT + insets.bottom) + spacing.sm },
       ]) : null}
     </ToastContext.Provider>
   );

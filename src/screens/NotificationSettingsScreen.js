@@ -1,3 +1,4 @@
+import useReturnToTab from '../hooks/useReturnToTab';
 import { useState, useEffect, useRef, Children } from 'react';
 import DisclosedText from '../components/DisclosedText';
 import { appAlert } from '../components/AppAlert';
@@ -98,7 +99,9 @@ function trackReminderOff(category) {
  * Nothing here decides whether a reminder may be sent: calm mode, an open ED flag and the screening verdict are
  * the scheduler's and safetyState's, and this screen only states what they hold (weighInHeld).
  */
-export default function NotificationSettingsScreen({ route }) {
+export default function NotificationSettingsScreen({ navigation, route }) {
+  // Opened across tabs with `returnToTab`: Back goes to the tab it was opened from.
+  useReturnToTab(navigation, route);
   // Volyume is fully free (founder ruling): morning weight, weekly check-in
   // and meal reminders are coaching inputs available to everyone, same as
   // the general-utility training reminders. No tier read on this screen.

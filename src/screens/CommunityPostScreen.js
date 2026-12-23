@@ -52,7 +52,7 @@ import {
 import { storyUrl, shareCommunityMessage } from '../lib/community/links';
 import { restrictionLine } from '../lib/community/restriction';
 
-export const POST_OPEN_OFFLINE_LINE = 'Volyume could not open this post. Check your connection and try again.';
+export const POST_OPEN_OFFLINE_LINE = 'Community needs a connection. Your training is unaffected.';
 export const POST_OFFLINE_LINE = 'Volyume could not reach Community just now. Check your connection and try again.';
 
 /** The calm line when a comment or a Respect is refused. A reader with no
@@ -69,7 +69,7 @@ export function postActionErrorLine(code) {
 
 /** The empty state's heading: a connection fault is named as one, anything else says the post cannot be shown. */
 export function postErrorTitle(code) {
-  return code === 'offline' ? 'You are offline' : 'This post is not available';
+  return code === 'offline' ? 'You are offline' : 'Could not load this post';
 }
 
 export function postErrorLine(code) {
@@ -391,7 +391,7 @@ export default function CommunityPostScreen({ navigation, route }) {
             }}
           />
           {joined ? (
-            <CommentComposer onSubmit={handleAddComment} inputRef={composerRef} />
+            <CommentComposer onSubmit={handleAddComment} inputRef={composerRef} draftKey={id ? `post:${id}` : null} />
           ) : (
             <Band>
               <JoinToInteractRow

@@ -927,6 +927,21 @@ describe('Today, redesigned: the CEO ruling on LOC-825 (A1 B2 C2 D2 E1)', () => 
     }
   });
 
+  test('a failed plan read draws the load notice and never "Choose your plan" (D255 rule 5)', async () => {
+    useAppStore.setState(PRO_USER);
+    trainingFixture({ getActivePlan: async () => { throw new Error('db'); } });
+    const { tree } = await mountHome({ navigation: makeNav() });
+    const text = tree.root.findAll((n) => n.type === 'Text').map((n) => [].concat(n.props.children).join('')).join('|');
+    expect(text).not.toContain('Choose your plan');
+    expect(text).toContain('Try again');
+  });
+  test('a failed food read draws the Nutrition row with no line, never "No food logged today" (D255 rule 5)', async () => {
+    useAppStore.setState(PRO_USER);
+    trainingFixture({ getRollupForDay: async () => { throw new Error('db'); } });
+    const { tree } = await mountHome({ navigation: makeNav() });
+    expect(rowText(foodRow(tree))).toBe('Nutrition|Log food');
+  });
+
   test('past the target the row says over, and with no target it says what was logged', async () => {
     useAppStore.setState(PRO_USER);
     trainingFixture({ getNutritionTargets: async () => TARGETS, getRollupForDay: async () => ({ kcal_total: 2500 }) });

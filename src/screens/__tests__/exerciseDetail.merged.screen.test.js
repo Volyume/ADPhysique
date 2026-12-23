@@ -53,6 +53,8 @@ jest.mock('../../store/useAppStore', () => {
 });
 jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));
 jest.mock('../../lib/errorLog', () => ({ logError: jest.fn(), logWarn: jest.fn() }));
+const mockToastShow = jest.fn();
+jest.mock('../../components/Toast', () => ({ useToast: () => ({ show: mockToastShow }) }));
 jest.mock('../../lib/swapEngine', () => ({ rankSwaps: jest.fn(() => []) }));
 jest.mock('../../lib/database', () => ({
   getAllCompletedSetsForExercise: jest.fn(),
@@ -77,7 +79,7 @@ import WorkoutExerciseDetailScreen from '../WorkoutExerciseDetailScreen';
 import ExerciseDetailScreen from '../ExerciseDetailScreen';
 import {
   getAllCompletedSetsForExercise, getCompletedSetHistoryForExercise, getWorkoutSetsForWorkout, getExerciseById,
-  getExerciseLookup, getRecordsResets, getExerciseGoal, markGoalAchieved, getAllExercises,
+  getExerciseLookup, getRecordsResets, getExerciseGoal, markGoalAchieved, getAllExercises, saveExerciseGoal, deleteExerciseGoal,
 } from '../../lib/database';
 import { rankSwaps } from '../../lib/swapEngine';
 import { buildExerciseLookup } from '../../lib/exercise/lookup';
@@ -172,7 +174,7 @@ describe('load states', () => {
     const tree = await mount({ exercise: new Error('offline') });
     let text = textOf(tree);
     expect(text).toContain('Could not load exercise details');
-    expect(text).toContain('Could not load this on your device. Try again.');
+    expect(text).toContain('Your workout history is safe on this phone.');
     expect(text).not.toContain('Check your connection');
     getExerciseById.mockRejectedValue(new Error('still offline'));
     await act(async () => { pressable(tree, 'Try loading exercise details again').props.onPress(); });
@@ -228,7 +230,8 @@ describe('load states', () => {
     test('only with no sets either does the not-found card show', async () => {
       const tree = await mount({ exercise: null, sets: [], routeId: 'ex-ghost', tab: 'guide' });
       const text = textOf(tree);
-      expect(text).toContain('Could not load exercise details');
+      expect(text).toContain('That exercise is not on this phone any more.');
+      expect(text).not.toContain('Try again');
       expect(text).not.toContain('This exercise is not in your library on this device.');
     });
   });
@@ -462,5 +465,57 @@ describe('source guards: the date range and the 2.0x layout', () => {
     const parts = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'exercise', 'DetailParts.js'), 'utf8');
     expect(parts).toMatch(/statsStacked: \{ flexDirection: 'column' \}/);
     expect(parts).toMatch(/factStacked: \{ flexDirection: 'column'/);
+  });
+});
+
+// D255 lane A: a failed read of the sessions is not an exercise with none, and the target sheet is honest.
+describe('failed session read and the target sheet', () => {
+  test('a failed read of the sessions says so with Try again, never "No sessions yet"', async () => {
+    getAllCompletedSetsForExercise.mockRejectedValue(new Error('disk'));
+    getCompletedSetHistoryForExercise.mockRejectedValue(new Error('disk'));
+    getExerciseById.mockResolvedValue(BENCH);
+    getRecordsResets.mockRejectedValue(new Error('disk'));
+    mockRoute = { key: 'detail-1', name: 'ExerciseDetail', params: { exerciseId: 'e1', tab: 'history' } };
+    global.__storeState = { user: { id: 'u1' }, units: 'kg', gymUnits: 'kg', activeWorkout: null, workoutStartTime: null, accessibility: { reduceMotion: true }, userProfile: {} };
+    let tree;
+    await act(async () => { tree = create(<WorkoutExerciseDetailScreen />); });
+    await flush();
+    trees.push(tree);
+    const text = textOf(tree);
+    expect(text).toContain('Could not load your sessions');
+    expect(text).toContain('Try again');
+    expect(text).not.toContain('No sessions yet for this exercise');
+  });
+
+  const GOAL = { id: 'g1', targetWeight: 140, targetDate: null, achievedAt: null };
+  const field = (tree, label) => all(tree, (p) => p.accessibilityLabel === label && typeof p.onChangeText === 'function')[0];
+
+  test('an unreadable target date is marked and nothing is saved', async () => {
+    const tree = await mount({ tab: 'records', goal: GOAL });
+    await act(async () => { pressable(tree, 'Edit target').props.onPress(); });
+    await act(async () => { field(tree, 'Target date, optional').props.onChangeText('someday'); });
+    await act(async () => { await pressable(tree, 'Save target').props.onPress(); });
+    expect(textOf(tree)).toContain('Enter a month and year, for example Dec 2025.');
+    expect(saveExerciseGoal).not.toHaveBeenCalled();
+  });
+
+  test('Remove target offers Undo, and Undo puts the target back', async () => {
+    const tree = await mount({ tab: 'records', goal: GOAL });
+    await act(async () => { pressable(tree, 'Edit target').props.onPress(); });
+    await act(async () => { await pressable(tree, 'Remove target').props.onPress(); });
+    expect(deleteExerciseGoal).toHaveBeenCalledWith('u1', 'e1');
+    const [message, options] = mockToastShow.mock.calls[0];
+    expect(message).toBe('Target removed.');
+    expect(options.variant).toBe('undo');
+    await act(async () => { await options.action.onPress(); });
+    expect(saveExerciseGoal).toHaveBeenCalledWith('u1', 'e1', { targetWeight: 140, targetDate: null });
+  });
+
+  test('a failed save says so and does not throw', async () => {
+    saveExerciseGoal.mockRejectedValue(new Error('disk'));
+    const tree = await mount({ tab: 'records', goal: GOAL });
+    await act(async () => { pressable(tree, 'Edit target').props.onPress(); });
+    await act(async () => { await pressable(tree, 'Save target').props.onPress(); });
+    expect(mockToastShow).toHaveBeenCalledWith('Could not save your target. Please try again.', { variant: 'error' });
   });
 });

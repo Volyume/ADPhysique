@@ -61,6 +61,7 @@ import { appAlert } from '../components/AppAlert';
 import { useToast } from '../components/Toast';
 import useTheme from '../hooks/useTheme';
 import useCommunityMe from '../hooks/useCommunityMe';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import { spacing, iconSize } from '../styles/theme';
 import { touchTarget } from '../styles/layout';
 import { AVATAR_PRESETS } from '../lib/profileAvatarPresets';
@@ -274,6 +275,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
   }, [ready, primaryGym]);
 
   function removeOtherGym(id) {
+    setOtherGymsChanged(true);
     setOtherGyms((prev) => prev.filter((g) => g.id !== id));
   }
 
@@ -284,6 +286,25 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
       return [...prev, key];
     });
   }
+
+  // Ask before edits are left unsaved. Compared with the stored profile once it has prefilled the form.
+  const [otherGymsChanged, setOtherGymsChanged] = useState(false);
+  const sameList = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
+  const dirty = ready && !!profile && (
+    handle !== (profile.handle ?? '')
+    || displayName !== (profile.display_name ?? '')
+    || bio !== (profile.bio ?? '')
+    || preset !== (profile.avatar_preset ?? AVATAR_PRESETS[0].key)
+    || !sameList(styleKeys, Array.isArray(profile.styles) ? profile.styles : [])
+    || !sameList(disciplineKeys, Array.isArray(profile.discipline_keys) ? profile.discipline_keys : [])
+    || goal !== (profile.goal ?? null)
+    || setting !== (profile.setting ?? null)
+    || visibility !== (profile.visibility ?? 'public')
+    || (primaryGym?.id ?? null) !== (profile.gym_id ?? null)
+    || otherGymsChanged
+    || placeDirty
+  );
+  const { allowLeave } = useUnsavedChangesGuard(navigation, dirty);
 
   const save = useCallback(async () => {
     if (busy) return;
@@ -318,6 +339,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
       }
       await refresh(true);
       toast.show('Profile saved');
+      allowLeave();
       navigation.goBack();
     } catch (e) {
       toast.show(REFUSALS[e?.code] ?? 'Could not save your profile just now.', { variant: 'error' });
@@ -326,7 +348,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
     }
   }, [
     busy, handle, profile, displayName, bio, preset, styleKeys, disciplineKeys, goal, setting, visibility,
-    primaryGym, otherGyms, placeDirty, placeQuery, refresh, toast, navigation,
+    primaryGym, otherGyms, placeDirty, placeQuery, refresh, toast, navigation, allowLeave,
   ]);
 
   function confirmLeave() {
@@ -343,6 +365,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
               await leaveCommunity();
               await refresh(true);
               toast.show('You have left Community');
+              allowLeave();
               navigation.popToTop?.();
             } catch (e) {
               toast.show(REFUSALS[e?.code] ?? 'Could not do that just now.', { variant: 'error' });
@@ -412,6 +435,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                   label="Name"
                   value={displayName}
                   onChangeText={(v) => setDisplayName(v.slice(0, DISPLAY_NAME_MAX))}
+                  maxLength={DISPLAY_NAME_MAX}
                   size="sm"
                   well
                   accessibilityLabel="Display name"
@@ -420,6 +444,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                   label="Bio"
                   value={bio}
                   onChangeText={(v) => setBio(v.slice(0, BIO_MAX))}
+                  maxLength={BIO_MAX}
                   multiline
                   size="sm"
                   well
@@ -543,7 +568,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                     <GymPicker
                       navigation={navigation}
                       onSelect={(venue) => requestGymConfirm(venue, (v) => {
-                        setOtherGyms((prev) => (prev.some((g) => g.id === v.id) ? prev : [...prev, v]));
+                        setOtherGymsChanged(true); setOtherGyms((prev) => (prev.some((g) => g.id === v.id) ? prev : [...prev, v]));
                         setAddingOtherGym(false);
                       })}
                     />
@@ -621,7 +646,7 @@ export default function CommunityEditProfileScreen({ navigation, route }) {
                 screen, in a panel of its own after it (it sat above Save). */}
             <Button
               variant="primary"
-              title="Save"
+              title="Save changes"
               disabled={handleBlocksSave}
               disabledReason={handleBlocksSave ? 'Pick an available username to save' : undefined}
               loading={busy}

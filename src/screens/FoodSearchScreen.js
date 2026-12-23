@@ -22,6 +22,7 @@ import { todayLocalKey } from '../lib/dayKey';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import useReturnToTab from '../hooks/useReturnToTab';
+import useUnsavedChangesGuard from '../hooks/useUnsavedChangesGuard';
 import {
   View, StyleSheet, Keyboard,
   ActivityIndicator, ScrollView, useWindowDimensions,
@@ -224,6 +225,11 @@ export default function FoodSearchScreen({ navigation, route }) {
   const [plate, setPlate] = useState([]);
   const loggingPlateRef = useRef(false); // CALC-3: prevents double-tap double-log
   const [showPlate, setShowPlate] = useState(false);
+  // Foods picked but not yet logged are not dropped by the cross, back or a swipe without asking.
+  const { allowLeave } = useUnsavedChangesGuard(navigation, plate.length > 0, {
+    title: 'Discard these foods?',
+    message: 'The foods you picked have not been added to your diary.',
+  });
   const isRecipePick = route?.params?.pickMode === 'recipe';
   const [results, setResults] = useState([]);
   const [recents, setRecents] = useState([]);
@@ -232,6 +238,8 @@ export default function FoodSearchScreen({ navigation, route }) {
   // repeat path showing its list untouched. Starts false so a first render
   // never steals focus before loadBrowse has actually reported back.
   const [recentsLoaded, setRecentsLoaded] = useState(false);
+  // The last read of the browse lists failed: an empty list is then unknown, not empty.
+  const [browseFailed, setBrowseFailed] = useState(false);
   // F1-1 (usability round one, N-001; RE-RULES LOC-865 "focused on open, always"): REPEATS FIRST. When the opened
   // meal's Recent list holds 3 or more foods the screen opens with that list in view and the search box NOT focused
   // (a tap on the box brings the keyboard); with fewer than 3 it opens focused, as before. An explicit search intent
@@ -423,8 +431,10 @@ export default function FoodSearchScreen({ navigation, route }) {
       })));
       await aroundLoad;
       await otherLoad;
+      setBrowseFailed(false);
     } catch (e) {
-      // Tolerated: the tabs show their empty states and search still works.
+      // Tolerated: the tabs say the list did not load and search still works.
+      setBrowseFailed(true);
       logError('FoodSearchScreen.loadBrowse', e, { mealSlot });
     } finally {
       // D138: gate the search box's autoFocus on this having actually
@@ -869,6 +879,7 @@ export default function FoodSearchScreen({ navigation, route }) {
         ...(scanNext ? { secondaryAction: scanNext } : null),
       });
       onWritten?.();
+      allowLeave();
       navigation.goBack();
       return true;
     } catch (e) {
@@ -1056,7 +1067,7 @@ export default function FoodSearchScreen({ navigation, route }) {
     // A2 (first-week trust): every log gets the same success + Undo feedback,
     // matching DiaryScreen's onLogUsual. The toast provider is app-level, so
     // it survives the goBack the caller triggers on sheet close.
-    toast.show('Quick add saved.', {
+    toast.show(note && String(note).trim() ? `${String(note).trim()} added to ${slotName(slot)}.` : `Added to ${slotName(slot)}.`, {
       variant: 'undo',
       action: { label: 'Undo', onPress: async () => { await deleteFoodEntry(entryId, userId); } },
     });
@@ -1667,6 +1678,17 @@ export default function FoodSearchScreen({ navigation, route }) {
     }
     const copy = EMPTY_COPY[activeTab];
     if (!copy) return null;
+    if (browseFailed && (activeTab === 'recents' || activeTab === 'favourites')) {
+      return (
+        <EmptyState
+          icon="warning-outline"
+          title={activeTab === 'recents' ? 'Could not load your recent foods' : 'Could not load your favourites'}
+          text="Your foods are safe on this phone."
+          actionLabel="Try again"
+          onAction={loadBrowse}
+        />
+      );
+    }
     // B8: the first thing a new person sees when logging food is this tab, so it says what will fill it and offers the
     // two ways to log something now: type, or scan. (The search box takes focus again by remounting; SearchBar takes no ref.)
     if (activeTab === 'recents') {
@@ -2081,7 +2103,7 @@ export default function FoodSearchScreen({ navigation, route }) {
           {plate.map((it) => (
             <View key={it.key} style={[styles.plateItem, { borderBottomColor: t.colors.borderSubtle }]}>
               <View style={styles.plateItemText}>
-                <Type role="label" numberOfLines={1}>{it.food.name}</Type>
+                <Type role="label" numberOfLines={2}>{it.food.name}</Type>
                 <Type
                   role="detail"
                   tone="muted"

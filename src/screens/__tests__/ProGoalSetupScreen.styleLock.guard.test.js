@@ -113,3 +113,11 @@ describe('the change summary never overclaims', () => {
     expect(summarySource).toMatch(/but the training plan didn\\'t rebuild this time\./);
   });
 });
+
+describe('show date is picked, not typed', () => {
+  test('the shared date picker reaches forward and stores the same day key (source)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ProGoalSetupScreen.js'), 'utf8');
+    expect(src).toMatch(/<PhotoDatePicker[\s\S]*?maxMs=\{Date\.now\(\) \+ SHOW_DATE_HORIZON_MS\}[\s\S]*?localDayKey\(ms\)/);
+    expect(src).not.toContain('placeholder="YYYY-MM-DD"');
+  });
+});

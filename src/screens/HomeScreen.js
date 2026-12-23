@@ -329,6 +329,9 @@ export default function HomeScreen({ navigation, route }) {
   // Newest loadData / loader request wins: an older run that finishes late must
   // not overwrite what a newer one (or a fresh weigh-in) already painted.
   const loadReqRef = useRef(0);
+  // Set for the length of one load: its loaders share a single read of the whole workout history.
+  const sharedWorkoutsRef = useRef(null);
+  const readWorkouts = () => (sharedWorkoutsRef.current ? sharedWorkoutsRef.current() : getAllWorkouts(user.id));
   // The local day and time the data on screen was loaded for (null until the
   // first load completes); the resume check below compares against them.
   const loadedDayKeyRef = useRef(null);
@@ -408,6 +411,8 @@ export default function HomeScreen({ navigation, route }) {
   // records its failure here, and one calm row with a retry says so.
   const loadFailuresRef = useRef(new Set());
   const [loadFailed, setLoadFailed] = useState(false);
+  // The plan read itself failed: Today must not offer "Choose your plan" as if there were none (D255).
+  const [planReadFailed, setPlanReadFailed] = useState(false);
   // Today's remaining calories (lib/food/remainingToday.js), for the Nutrition row.
   const [remainingToday, setRemainingToday] = useState(null);
   useScreenReady('Home', !initialLoading);
@@ -679,6 +684,9 @@ export default function HomeScreen({ navigation, route }) {
       // plan that is there. Once per plan, never throws, a failure leaves the plan
       // exactly as it was; a no-op on every later open.
       if (user?.id) await ensureActivePlanRebuilt(user.id);
+      // One read of the whole workout history per load, shared by the loaders that need it.
+      let shared = null;
+      sharedWorkoutsRef.current = () => { shared = shared ?? getAllWorkouts(user.id); return shared; };
       await Promise.all([
         loadWeekStats(),
         loadNextWorkout(),
@@ -698,6 +706,7 @@ export default function HomeScreen({ navigation, route }) {
         loadFirstReviewFacts(reqId),
         loadRemainingToday(),
       ]);
+      sharedWorkoutsRef.current = null;
       // Recorded even when a newer request superseded this one's weight
       // results: the worst case is one extra reload on the next resume.
       loadedDayKeyRef.current = loadedForDay;
@@ -757,7 +766,7 @@ export default function HomeScreen({ navigation, route }) {
     try {
       if (!user?.id) { setFirstReviewFacts(null); return; }
       const [workouts, weights, edFlag, prefsRaw, wellbeing, checkinRows, intakeSummary, weekRollups] = await Promise.all([
-        getAllWorkouts(user.id).catch(() => []),
+        readWorkouts().catch(() => []),
         getMorningWeightsLast14Days(user.id).catch(() => []),
         // ED-safety, fail CLOSED: a transient flag read maps to the truthy
         // 'read_failed' sentinel, matching every sibling loader on this
@@ -888,7 +897,7 @@ export default function HomeScreen({ navigation, route }) {
       const [raw, me, workouts] = await Promise.all([
         AsyncStorage.getItem(communityIntroKey),
         readCachedMe(user.id),
-        getAllWorkouts(user.id).catch(() => []),
+        readWorkouts().catch(() => []),
       ]);
       if (hasProfile(me)) { setCommunityIntroDismissed(true); return; }
       const completedSessions = workouts.filter((w) => w.isCompleted).length;
@@ -1146,7 +1155,7 @@ export default function HomeScreen({ navigation, route }) {
       // Fail safe on a read error (never surface a wrong-stage banner).
       let workouts;
       try {
-        workouts = await getAllWorkouts(user.id);
+        workouts = await readWorkouts();
       } catch (_) {
         setActivationNudge(null);
         return;
@@ -1257,7 +1266,7 @@ export default function HomeScreen({ navigation, route }) {
       // The workout list is rows, not sets: the session count and the newest
       // finished session are all this reads (the last-session row and its
       // totals moved to Train, D231).
-      const allWorkouts = await getAllWorkouts(user.id);
+      const allWorkouts = await readWorkouts();
       const completed = allWorkouts.filter(w => w.isCompleted).sort((a, b) => b.startedAt - a.startedAt);
       setLastSession(completed[0] || null);
       setTotalSessions(completed.length);
@@ -1497,6 +1506,7 @@ export default function HomeScreen({ navigation, route }) {
     try {
       const plan = await getActivePlan(user.id);
       setActivePlanData(plan || null);
+      setPlanReadFailed(false);
       if (!plan) {
         setNextWorkout(null);
         setPlanAllWorkouts([]);
@@ -1538,7 +1548,7 @@ export default function HomeScreen({ navigation, route }) {
       // this run actually found. A self-contained read removes the race
       // outright with no delay - it is one more bounded query already
       // running inside the same parallel batch, not a new blocking step.
-      const allWorkoutsForReEntry = await getAllWorkouts(user.id).catch(() => []);
+      const allWorkoutsForReEntry = await readWorkouts().catch(() => []);
       const lastCompletedAtMs = allWorkoutsForReEntry.reduce(
         (max, w) => (w.isCompleted && Number(w.startedAt) > max ? Number(w.startedAt) : max),
         0,
@@ -1559,6 +1569,7 @@ export default function HomeScreen({ navigation, route }) {
       setNextWorkout({ routine: routines[idx], total: routines.length, idx });
     } catch (e) {
       noteLoadFailure('plan', e);
+      setPlanReadFailed(true);
       setNextWorkout(null);
       setPlanAllWorkouts([]);
       setSelectedWorkoutOverride(null);
@@ -2333,7 +2344,7 @@ export default function HomeScreen({ navigation, route }) {
         : null,
       onPress: () => {
         haptics.selection();
-        navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart });
+        navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart, returnToTab: 'HomeTab' });
       },
       onDismiss: () => {
         AsyncStorage.setItem(`@volyume_coach_banner_dismissed_${latestCoachOutput.weekStart}`, 'true').catch(() => {});
@@ -2382,7 +2393,7 @@ export default function HomeScreen({ navigation, route }) {
     phaseMismatch: {
       eligible: phaseBannerEligible,
       savedPhaseLabel: phaseMismatch?.savedPhaseLabel,
-      onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets'); },
+      onPress: () => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'HomeTab' }); },
       onDismiss: dismissPhaseBanner,
     },
     hasActiveWorkout,
@@ -2459,6 +2470,7 @@ export default function HomeScreen({ navigation, route }) {
         coachBrief,
         dismissBrief,
         planHasNoSessions,
+        planReadFailed,
         initialLoading,
         startBlankSession,
         user,
@@ -2953,7 +2965,7 @@ export default function HomeScreen({ navigation, route }) {
             the cache and has not dismissed it. Either action retires it. ── */}
         {shownOfferKey === 'communityIntro' ? (
           <HomeCommunityIntroCard
-            onOpen={() => { haptics.selection(); dismissCommunityIntro(); navigateCrossTab(navigation, 'CommunityTab'); }}
+            onOpen={() => { haptics.selection(); dismissCommunityIntro(); navigateCrossTab(navigation, 'CommunityTab', 'Community'); }}
             onDismiss={() => { haptics.selection(); dismissCommunityIntro(); }}
           />
         ) : null}
@@ -3027,7 +3039,7 @@ export default function HomeScreen({ navigation, route }) {
           <HomeCommunityTodayRow
             count={communityFriendsCount}
             gymLabel={communityInviteProfile?.gymLabel}
-            onOpen={() => { haptics.selection(); navigateCrossTab(navigation, 'CommunityTab'); }}
+            onOpen={() => { haptics.selection(); navigateCrossTab(navigation, 'CommunityTab', 'Community'); }}
             onInvite={() => {
               haptics.selection();
               shareCommunityMessage(inviteMessage({
@@ -3046,7 +3058,7 @@ export default function HomeScreen({ navigation, route }) {
         {showPlateauBanner && (
           <TouchableOpacity
             style={[styles.plateauBanner, live.plateauBanner]}
-            onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: plateauBanner.exerciseId }); }}
+            onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'ExerciseDetail', { exerciseId: plateauBanner.exerciseId, returnToTab: 'HomeTab' }); }}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel={plateauBanner.line}

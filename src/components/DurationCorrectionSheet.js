@@ -22,7 +22,7 @@ export default function DurationCorrectionSheet({ visible, recordedMinutes, sugg
   useEffect(() => { if (visible) setText(String(suggestedMinutes)); }, [visible, suggestedMinutes]);
   const typed = parseCorrectedMinutes(text);
   return (
-    <BottomSheet visible={visible} onClose={() => onChoose(recordedMinutes)} accessibilityLabel="Check workout length">
+    <BottomSheet visible={visible} onClose={() => onChoose(recordedMinutes)} keyboardAvoiding accessibilityLabel="Check workout length">
       <Type role="section">Check workout length</Type>
       <Type role="sub" tone="muted" style={styles.gap}>
         {`There was a gap of ${hm(gapMinutes)} with no sets logged. The workout is recorded as ${hm(recordedMinutes)}. Keep that, or enter the time you actually trained.`}

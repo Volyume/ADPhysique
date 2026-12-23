@@ -37,7 +37,7 @@ describe('Exercise detail (Guide tab) — EL-18 custom exercise delete', () => {
 
   test('checks routine usage first and discloses it in the confirm copy, rather than silently blocking or stripping the routine', () => {
     expect(source).toMatch(/getRoutinesReferencingExercise\(user\?\.id, exercise\.id\)\.catch\(\(\) => \[\]\)/);
-    expect(source).toMatch(/you will not be able to add it to a routine again/);
+    expect(source).toMatch(/you will not be able to add it to a workout again/);
   });
 
   test('history is explicitly named as unaffected, matching the soft-delete/snapshot design', () => {

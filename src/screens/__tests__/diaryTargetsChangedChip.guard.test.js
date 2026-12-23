@@ -46,7 +46,7 @@ describe('Audit item 6: Diary coach-receipt chip', () => {
     const site = DIARY.indexOf('targetsChangedRecently ? (');
     expect(site).toBeGreaterThan(-1);
     const window = DIARY.slice(site, site + 700);
-    expect(window).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'CoachOutput', \{ weekStart: latestCoachOutput\.weekStart \}\)/);
+    expect(window).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'CoachOutput', \{ weekStart: latestCoachOutput\.weekStart, returnToTab: 'DiaryTab' \}\)/);
     expect(window).toContain('Targets updated. See why');
     // No em dash in user-facing copy (repo-wide rule).
     expect(window).not.toMatch(/—/);

@@ -59,6 +59,7 @@ async function flush() {
 
 async function renderScreen({ userProfile = {}, bodyProfile = null } = {}) {
   useAppStore.mockImplementation((sel) => sel({
+    bodyWeightUnits: 'st',
     user: { id: 'u-test' },
     userProfile,
     saveLocalProfile,

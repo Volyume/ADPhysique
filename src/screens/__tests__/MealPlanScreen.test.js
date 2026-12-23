@@ -208,10 +208,9 @@ describe('MealPlanScreen meal-swap sheet', () => {
     const text = JSON.stringify(tree.toJSON());
     // RE-POINTED (D230 R15, food level-up 2026-10-16): full-sentence copy,
     // same truth: a local failure, said as one, with a way to try again.
-    expect(text).toContain('The meal builder did not load');
-    expect(text).toContain('Something went wrong loading it on your device. Try again in a moment.');
+    expect(text).toContain('Could not load the meal builder');
+    expect(text).toContain('Your saved meal plan and your diary are safe on this phone.');
     expect(text).not.toContain('Check your connection');
-    expect(text).toContain('Your diary has not been changed.');
     expect(text).not.toContain('Build a day or week to your targets');
   });
 
@@ -981,5 +980,20 @@ describe('MealPlanScreen: a banked date is drawn and added banked', () => {
     expect(line).toContain('cooked');
     expect(line).toContain(String(Math.round(shown / 5) * 5));
     share.mockRestore();
+  });
+});
+
+describe('MealPlanScreen reads the stored plan again when it is focused', () => {
+  test('a plan changed on another screen replaces the one in view, without the placeholder', async () => {
+    const listeners = [];
+    const focusNav = { ...nav, addListener: jest.fn((name, cb) => { listeners.push(cb); return () => {}; }) };
+    loadActiveMealPlan.mockResolvedValue({ id: 'rec1', plan: makePlan() });
+    let tree;
+    await act(async () => { tree = create(<MealPlanScreen navigation={focusNav} />); });
+    const adjusted = makePlan();
+    adjusted.days[0].slots[0].name = 'Adjusted dinner';
+    loadActiveMealPlan.mockResolvedValue({ id: 'rec1', plan: adjusted });
+    await act(async () => { listeners.forEach((cb) => cb()); });
+    expect(JSON.stringify(tree.toJSON())).toContain('Adjusted dinner');
   });
 });

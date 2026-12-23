@@ -1195,6 +1195,7 @@ const linking = {
   getStateFromPath: getStateFromPathWithLegacy,
   config: {
     screens: {
+      // `initialRouteName` puts each tab's root under a link opened from cold, so Back stays in the tab.
       // Bottom-tab → stack-screen tree. Keys are the tab route names in
       // MainTabs; nested `screens` are the screens registered in each tab's
       // stack navigator (verified against the *Stack functions above).
@@ -1222,6 +1223,7 @@ const linking = {
           // resume mechanism is built here.
           Home: 'active-workout',
         },
+        initialRouteName: 'Home',
       },
       // D221: Community is its own tab, so every Community link resolves
       // inside CommunityTab (never HomeTab).
@@ -1248,6 +1250,7 @@ const linking = {
           // challenge SPEC section 2). The path carries the code.
           ChallengeJoin: 'c/:code',
         },
+        initialRouteName: 'Community',
       },
       DiaryTab: {
         screens: {
@@ -1259,6 +1262,7 @@ const linking = {
           // absent/invalid value rather than crashing (§15 item 8).
           Diary: 'diary/:date?',
         },
+        initialRouteName: 'Diary',
       },
       PlansTab: {
         screens: {
@@ -1269,6 +1273,7 @@ const linking = {
           // (audit 2026-07-01).
           PlanDetail: 'routine/:planId',
         },
+        initialRouteName: 'Plans',
       },
       // §15 item 8: coach output + weekly check-in, the two most-requested
       // notification re-engagement targets (Scout 1's "only 4 deep-link
@@ -1276,7 +1281,7 @@ const linking = {
       // D232: with the redesign flag on, volyume://progress opens the Progress
       // tab's root again (React Navigation allows a screen one path pattern, so
       // the Coach mapping below is dropped in that shell).
-      ...(REDESIGN_ENABLED ? { ProgressTab: { screens: { Progress: 'progress' } } } : {}),
+      ...(REDESIGN_ENABLED ? { ProgressTab: { screens: { Progress: 'progress' }, initialRouteName: 'Progress' } } : {}),
       ProfileTab: {
         screens: {
           // volyume://progress → Coach tab root (the You screen). D231 (app layout
@@ -1293,6 +1298,7 @@ const linking = {
           // volyume://checkin → Coach tab → weekly check-in.
           WeeklyCheckIn: 'checkin',
         },
+        initialRouteName: 'You',
       },
     },
   },

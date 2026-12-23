@@ -163,6 +163,11 @@ const FeedbackSheet = forwardRef(function FeedbackSheet(_, ref) {
     }, 12_000);
   }
 
+  // The timer's own check reads the values from when it was set, so picking a chip or typing stops it here.
+  useEffect(() => {
+    if (sentiment || message) clearAutoDismiss();
+  }, [sentiment, message]);
+
   // D36b: the single close path, replacing the old animateOut(). BottomSheet
   // owns the close animation (and its reduce-motion branch) itself; this only
   // has to flip the controlling `visible` prop and tidy up side effects that

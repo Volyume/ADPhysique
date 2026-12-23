@@ -412,7 +412,7 @@ describe('the "Targets updated. See why" chip sits inside the card', () => {
     expect(flattenStyle(inside[0].props.style).minHeight).toBeGreaterThanOrEqual(touchTarget.minimum);
     await act(async () => { inside[0].props.onPress(); });
     expect(mockParentNavigate).toHaveBeenCalledWith('ProfileTab', {
-      screen: 'CoachOutput', params: { weekStart: '2026-10-12' }, initial: false,
+      screen: 'CoachOutput', params: { weekStart: '2026-10-12', returnToTab: 'DiaryTab' }, initial: false,
     });
   });
 
@@ -795,7 +795,7 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
     // RE-POINTED (LOC-865 piece 8): one chip element (`summaryFooter`, a `Press`) serves both footers.
     expect(SRC).toMatch(/const summaryFooter = coachingSetUp && targetsChangedRecently \? \(\s*<Press\s+style=\{styles\.targetsChangedRow\}/);
     expect(SRC).toMatch(/footer=\{summaryFooter\}/);
-    expect(SRC).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'CoachOutput', \{ weekStart: latestCoachOutput\.weekStart \}\)/);
+    expect(SRC).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'CoachOutput', \{ weekStart: latestCoachOutput\.weekStart, returnToTab: 'DiaryTab' \}\)/);
   });
 
   test('one offer: the reminder offer first, else the barcode offer, in one conditional after the tools (Re-pinned 2026-12-20: usability round one, the dietary question takes the slot first)', () => {

@@ -43,6 +43,7 @@ const flush = async () => { await act(async () => { for (let i = 0; i < 5; i++) 
 async function renderScreen({ userProfile = {}, bodyProfile = null } = {}) {
   const navigation = { navigate: jest.fn() };
   useAppStore.mockImplementation((sel) => sel({
+    bodyWeightUnits: 'st',
     user: { id: 'u-test' },
     userProfile,
     saveLocalProfile,
@@ -108,7 +109,7 @@ describe('height in cm (saved always as cm)', () => {
     const { tree } = await renderScreen({ bodyProfile: { sex: 'female', heightCm: 160, dateOfBirth: '1995-06-01' } });
     await act(async () => { chip(tree, 'cm').props.onPress(); });
     await typeCm(tree, '182');
-    expect(mockToastShow).not.toHaveBeenCalled();
+    expect(mockToastShow).not.toHaveBeenCalledWith(expect.anything(), { variant: 'error' });
     expect(database.saveUserBodyProfile).toHaveBeenCalledWith(
       'u-test',
       expect.objectContaining({ sex: 'female', dateOfBirth: '1995-06-01', heightCm: 182 }),
@@ -129,7 +130,7 @@ describe('height in cm (saved always as cm)', () => {
     const { tree } = await renderScreen({ bodyProfile: { sex: 'male' } });
     await act(async () => { chip(tree, 'cm').props.onPress(); });
     await typeCm(tree, value);
-    expect(mockToastShow).not.toHaveBeenCalled();
+    expect(mockToastShow).not.toHaveBeenCalledWith(expect.anything(), { variant: 'error' });
     expect(saveLocalProfile).toHaveBeenCalledWith('u-test', expect.objectContaining({ heightCm: Number(value) }));
   });
 
@@ -138,7 +139,7 @@ describe('height in cm (saved always as cm)', () => {
     await act(async () => { chip(tree, 'cm').props.onPress(); });
     await typeCm(tree, '');
     expect(database.saveUserBodyProfile).not.toHaveBeenCalled();
-    expect(mockToastShow).not.toHaveBeenCalled();
+    expect(mockToastShow).not.toHaveBeenCalledWith(expect.anything(), { variant: 'error' });
   });
 
   test('typed ft and in carry over to cm when you switch, and switching alone saves nothing', async () => {
@@ -180,5 +181,21 @@ describe('source: no hand-sized icon, no second privacy sentence', () => {
   });
   test('only one SENSITIVE_NOTES line is drawn', () => {
     expect((src.match(/\{SENSITIVE_NOTES\./g) || [])).toHaveLength(1);
+  });
+});
+
+describe('typed profile fields say what happened', () => {
+  test('a changed name says Saved; an unchanged one says nothing; a failed save says so', async () => {
+    const { tree } = await renderScreen({ userProfile: { firstName: 'Ann' } });
+    const field = () => tree.root.findByProps({ accessibilityLabel: 'Your first name' });
+    await act(async () => { await field().props.onBlur(); });
+    expect(mockToastShow).not.toHaveBeenCalled();
+    await act(async () => { field().props.onChangeText('Anna'); });
+    await act(async () => { await field().props.onBlur(); });
+    expect(mockToastShow).toHaveBeenCalledWith('Saved.', { variant: 'success' });
+    saveLocalProfile.mockRejectedValueOnce(new Error('disk'));
+    await act(async () => { field().props.onChangeText('Annie'); });
+    await act(async () => { await field().props.onBlur(); });
+    expect(mockToastShow).toHaveBeenCalledWith('That was not saved. Try again in a moment.', { variant: 'error' });
   });
 });

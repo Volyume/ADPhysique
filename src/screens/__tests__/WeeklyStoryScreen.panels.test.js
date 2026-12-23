@@ -11,6 +11,7 @@
  */
 import { create, act } from 'react-test-renderer';
 
+jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn(), impactAsync: jest.fn(), notificationAsync: jest.fn(), ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }));
 jest.mock('../../store/useAppStore', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('zustand/react/shallow', () => ({ useShallow: (fn) => fn }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }) => children }));
@@ -80,5 +81,14 @@ describe('WeeklyStory panels', () => {
     const text = plain(flattenText((await mount()).toJSON()));
     expect(text).toContain('Your weight trend has been drifting down.');
     expect(text).not.toContain('-0.4 kg');
+  });
+
+  test('a failed read draws one notice, never that chapter\'s empty sentence (D255)', async () => {
+    const { getRecentIntakeSummary } = require('../../lib/food/db');
+    getRecentIntakeSummary.mockRejectedValueOnce(new Error('db'));
+    const text = plain(flattenText((await mount()).toJSON()));
+    expect(text).toContain('Could not load your week');
+    expect(text).not.toContain('No meals logged in the last 7 days.');
+    expect(text).toContain('You trained 3 of 4 planned sessions');
   });
 });

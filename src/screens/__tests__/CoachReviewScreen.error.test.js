@@ -93,7 +93,7 @@ describe('CoachReviewScreen — U-B-6 read-error vs no-data', () => {
     expect(source).toMatch(/const loadRequestRef = useRef\(0\);/);
     expect(source).toMatch(/if \(!isCurrentRequest\(\)\) return;[\s\S]*setLoadError\(true\);/);
     expect(source).toMatch(
-      /<EmptyState[\s\S]*icon="alert"[\s\S]*title="Couldn't load your review"[\s\S]*text="Your sessions are safe\. This is a loading problem, not lost data\."[\s\S]*actionLabel="Try again"[\s\S]*onAction=\{retryLoad\}/,
+      /<EmptyState[\s\S]*icon="alert"[\s\S]*title="Could not load your review"[\s\S]*text="Your sessions are safe\. This is a loading problem, not lost data\."[\s\S]*actionLabel="Try again"[\s\S]*onAction=\{retryLoad\}/,
     );
   });
 
@@ -146,5 +146,13 @@ describe('CoachReviewScreen — U-B-6 read-error vs no-data', () => {
     json = JSON.stringify(tree.toJSON());
     expect(json).toContain('No sessions logged this week');
     expect(json).not.toContain('not lost data');
+  });
+});
+
+describe('CoachReviewScreen reads again on the way back', () => {
+  test('a focus after a blur reloads; the mount focus does not', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'CoachReviewScreen.js'), 'utf8');
+    expect(src).toMatch(/addListener\?\.\('blur', \(\) => \{ left = true; \}\)/);
+    expect(src).toMatch(/addListener\?\.\('focus', \(\) => \{ if \(left\) \{ left = false; reloadRef\.current\(\); \} \}\)/);
   });
 });

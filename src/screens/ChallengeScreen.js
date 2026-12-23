@@ -72,6 +72,7 @@ export default function ChallengeScreen({ navigation, route }) {
   // loading | ready | notfound | error
   const [phase, setPhase] = useState('loading');
   const [refreshing, setRefreshing] = useState(false);
+  const [loadOffline, setLoadOffline] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -101,6 +102,8 @@ export default function ChallengeScreen({ navigation, route }) {
     } catch (e) {
       if (e?.code === 'not_found') { setPhase('notfound'); return; }
       logError('ChallengeScreen.load', e);
+      // The challenge client reports a missing connection as 'network'.
+      setLoadOffline(e?.code === 'network');
       setPhase('error');
     }
   }, [challengeId, userId]);
@@ -181,8 +184,8 @@ export default function ChallengeScreen({ navigation, route }) {
       return (
         <EmptyState
           icon="cloud-offline-outline"
-          title="Could not load the challenge"
-          text="Check your connection and try again in a moment."
+          title={loadOffline ? 'You are offline' : 'Could not load the challenge'}
+          text={loadOffline ? 'Community needs a connection. Your training is unaffected.' : 'Check your connection and try again in a moment.'}
           actionLabel="Try again"
           onAction={() => { setPhase('loading'); load(); }}
           actionAccessibilityLabel="Try loading the challenge again"

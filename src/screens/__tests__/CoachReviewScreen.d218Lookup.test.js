@@ -175,13 +175,13 @@ describe('D218 (F-3): the Training review credits every logged set through the u
     database.getExerciseLookup.mockImplementation(() => Promise.resolve(undefined));
     const t = texts(await mount());
     expect(t).toContain('Week so far'); // RE-PINNED (LOC-1118): the current week says it is not finished
-    expect(t).not.toContain("Couldn't load your review");
+    expect(t).not.toContain("Could not load your review");
   });
 
   test('a failed lookup read is the retryable error state (U-B-6), never a review that silently credits nothing', async () => {
     database.getExerciseLookup.mockImplementation(() => Promise.reject(new Error('exercises unreadable')));
     const t = texts(await mount());
-    expect(t).toContain("Couldn't load your review");
+    expect(t).toContain("Could not load your review");
     expect(t).not.toContain('Week so far'); // RE-PINNED (LOC-1118)
   });
 

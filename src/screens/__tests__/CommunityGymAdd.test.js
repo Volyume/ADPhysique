@@ -109,3 +109,16 @@ describe('a duplicate is offered back in a band, not a card', () => {
     expect(src).not.toMatch(/<Card\b|SectionLabel/);
   });
 });
+
+describe('the keyboard walks and submits the Community forms (source)', () => {
+  const read = (p) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', p), 'utf8');
+  test('gym add moves field to field, one-field forms submit on Return, sheets avoid the keyboard', () => {
+    const gym = read('screens/CommunityGymAddScreen.js');
+    expect((gym.match(/returnKeyType="next"/g) || []).length).toBe(5);
+    expect(gym).toContain('keyboardType="url"');
+    expect(read('components/community/GroupInviteSheet.js')).toContain('onSubmitEditing={sendInvite}');
+    ['ChallengeSheet', 'ReportSheet', 'GroupInviteSheet'].forEach((n) => {
+      expect(read(`components/community/${n}.js`)).toContain('keyboardAvoiding');
+    });
+  });
+});

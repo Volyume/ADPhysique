@@ -40,7 +40,7 @@ function setInput(tree, label, value) {
 
 async function press(tree, label) {
   const node = tree.root.findAll(
-    (n) => n.props.accessibilityLabel === label && typeof n.props.onPress === 'function',
+    (n) => (label instanceof RegExp ? label.test(String(n.props.accessibilityLabel)) : n.props.accessibilityLabel === label) && typeof n.props.onPress === 'function',
   )[0];
   expect(node).toBeTruthy();
   await act(async () => {
@@ -53,18 +53,16 @@ beforeEach(() => {
 });
 
 describe('QuickAddSheet', () => {
-  test('blocks invalid calories with a calm warning', async () => {
+  test('blocks invalid calories and marks the field', async () => {
     const { tree, props } = render();
 
-    await press(tree, 'Add to diary');
+    await press(tree, /^Add to /);
 
     expect(props.onSave).not.toHaveBeenCalled();
     // X1: the copy names the unit the user is typing in. Default preference
     // is kcal, so the bound is unchanged at 5000 for this case.
-    expect(mockToastShow).toHaveBeenCalledWith(
-      'Enter energy between 1 and 5000 kcal.',
-      { variant: 'warning' },
-    );
+    expect(mockToastShow).not.toHaveBeenCalled();
+    expect(tree.root.findAll((n) => n.props.error === 'Enter energy between 1 and 5000 kcal.').length).toBeGreaterThan(0);
   });
 
   test('saves calories, macros and meal slot', async () => {
@@ -74,7 +72,7 @@ describe('QuickAddSheet', () => {
     setInput(tree, 'Carbohydrates in grams', '31.5');
     setInput(tree, 'Fat in grams', '9');
 
-    await press(tree, 'Add to diary');
+    await press(tree, /^Add to /);
 
     expect(props.onSave).toHaveBeenCalledWith({
       kcal: 300,
@@ -98,7 +96,7 @@ describe('QuickAddSheet failure sentence, heading and labels (D230)', () => {
       onSave: jest.fn(async () => { throw new Error('disk full'); }),
     });
     setInput(tree, 'Energy in kcal', '300');
-    await press(tree, 'Add to diary');
+    await press(tree, /^Add to /);
 
     expect(props.onSave).toHaveBeenCalledTimes(1);
     expect(logError).toHaveBeenCalledWith('QuickAddSheet.save', expect.any(Error), { mealSlot: 'lunch' });

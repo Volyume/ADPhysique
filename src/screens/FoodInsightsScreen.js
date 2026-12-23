@@ -162,6 +162,8 @@ export default function FoodInsightsScreen({ navigation, route }) {
   const [targets, setTargets] = useState(null);
   const [bankContext, setBankContext] = useState(null);
   const [loading, setLoading] = useState(true);
+  // The window already drawn: a return to it reloads quietly, with no placeholder.
+  const loadedKeyRef = useRef(null);
   const [loadError, setLoadError] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [windowDays, setWindowDays] = useState(7); // ULTIMATE-NUT-05; default 7
@@ -173,7 +175,7 @@ export default function FoodInsightsScreen({ navigation, route }) {
   // Nutrition targets lives in the Profile tab (titled "Coach" in the tab
   // bar), a different stack from this screen, so a cross-tab jump is needed.
   const goToNutritionTargets = useCallback(() => {
-    navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets');
+    navigateCrossTab(navigation, 'ProfileTab', 'NutritionTargets', { returnToTab: 'DiaryTab' });
   }, [navigation]);
 
   // Re-keyed on windowDays so startDate/endDate and the range queries recompute.
@@ -206,7 +208,8 @@ export default function FoodInsightsScreen({ navigation, route }) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    const windowKey = `${userId}|${fetchStartDate}|${endDate}`;
+    if (loadedKeyRef.current !== windowKey) setLoading(true);
     setLoadError(false);
     try {
       const [rs, targetsRow, bank] = await Promise.all([
@@ -229,8 +232,10 @@ export default function FoodInsightsScreen({ navigation, route }) {
       setRollups(rs);
       setTargets(targetsRow);
       setBankContext(bank);
+      loadedKeyRef.current = windowKey;
     } catch (e) {
       if (!isCurrentRequest()) return;
+      loadedKeyRef.current = null;
       logError('FoodInsights.load', e, { userId });
       setRollups([]);
       setTargets(null);
@@ -481,8 +486,8 @@ export default function FoodInsightsScreen({ navigation, route }) {
         ) : loadError ? (
           <EmptyState
             icon="warning-outline"
-            title="Your trends did not load"
-            text="That did not work. Please try again in a moment."
+            title="Could not load your trends"
+            text="Your food log is safe on this phone."
             actionLabel="Try again"
             onAction={load}
           />

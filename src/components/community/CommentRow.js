@@ -32,6 +32,7 @@ import useTheme from '../../hooks/useTheme';
 import { spacing, radius, iconSize } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import { COMMENT_MAX } from '../../lib/community/validation';
+import useThreadDraft from './drafts';
 import { postDayLabel } from './PostCard';
 
 const WELL_HEIGHT = 44;
@@ -50,9 +51,9 @@ const AVATAR = 32;
  *   placeholder  optional
  *   inputRef     optional ref to the text field, so a parent can focus it
  */
-export function CommentComposer({ onSubmit, placeholder = 'Add a comment', inputRef }) {
+export function CommentComposer({ onSubmit, placeholder = 'Add a comment', inputRef, draftKey }) {
   const t = useTheme();
-  const [body, setBody] = useState('');
+  const [body, setBody, sent] = useThreadDraft(draftKey);
   const [sending, setSending] = useState(false);
   const [focused, setFocused] = useState(false);
   const trimmed = body.trim();
@@ -62,7 +63,7 @@ export function CommentComposer({ onSubmit, placeholder = 'Add a comment', input
     setSending(true);
     const ok = await onSubmit?.(trimmed);
     setSending(false);
-    if (ok) setBody('');
+    if (ok) sent(trimmed);
   }
 
   return (

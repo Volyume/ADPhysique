@@ -445,21 +445,28 @@ export default function MealPlanScreen({ navigation, route }) {
   const planStartDate = useMemo(() => normaliseDayKey(route?.params?.entryDate), [route?.params?.entryDate]);
   const planStartLabel = useMemo(() => dateLabelForKey(planStartDate), [planStartDate]);
 
-  const load = useCallback(async () => {
+  // `quiet` is the reload on returning to the screen: no placeholder, and a
+  // failed read leaves the plan already on screen.
+  const load = useCallback(async ({ quiet = false } = {}) => {
     if (!user?.id) return;
-    setLoading(true);
-    setLoadError(false);
+    if (!quiet) { setLoading(true); setLoadError(false); }
     try {
-      setRecord(await loadActiveMealPlan(user.id));
+      const next = await loadActiveMealPlan(user.id);
+      setRecord(next);
+      setLoadError(false);
     } catch (e) {
       logError('MealPlanScreen.load', e, { userId: user.id });
-      setLoadError(true);
+      if (!quiet) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [user?.id]);
 
   useEffect(() => { load(); }, [load]);
+  // The plan can be rewritten elsewhere (a Coach change, a target review) while
+  // this screen stays mounted, and an edit made here saves the whole plan back:
+  // reload it on focus so a swap never puts the old figures over the new ones.
+  useEffect(() => navigation.addListener?.('focus', () => { load({ quiet: true }); }), [navigation, load]);
 
   // Coach opens this across tabs and passes `returnToTab`, so Back goes to Coach.
   useReturnToTab(navigation, route);
@@ -1411,8 +1418,8 @@ export default function MealPlanScreen({ navigation, route }) {
         <Page header={header}>
           <EmptyState
             icon="warning-outline"
-            title="The meal builder did not load"
-            text="Something went wrong loading it on your device. Try again in a moment. Your diary has not been changed."
+            title="Could not load the meal builder"
+            text="Your saved meal plan and your diary are safe on this phone."
             actionLabel="Try again"
             onAction={load}
           />

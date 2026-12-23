@@ -81,7 +81,7 @@ describe('B3 plateau banner navigation (F4/NAV-1 bug class)', () => {
     // T3: the parent-tab idiom (including the F6b initial: false rule) lives
     // in navigateCrossTab; the banner must route through it.
     expect(HOME).toMatch(
-      /navigateCrossTab\(navigation,\s*'ProfileTab',\s*'ExerciseDetail',\s*\{\s*exerciseId:\s*plateauBanner\.exerciseId\s*\}\)/,
+      /navigateCrossTab\(navigation,\s*'ProfileTab',\s*'ExerciseDetail',\s*\{\s*exerciseId:\s*plateauBanner\.exerciseId,\s*returnToTab:\s*'HomeTab'\s*\}\)/,
     );
   });
 });

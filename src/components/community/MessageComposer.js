@@ -31,12 +31,13 @@ import { PageSideContext } from '../Page';
 import { spacing, radius } from '../../styles/theme';
 import { touchTarget } from '../../styles/layout';
 import { MESSAGE_MAX } from '../../lib/community';
+import useThreadDraft from './drafts';
 
 /** The count appears here, and not before. */
 export const MESSAGE_COUNTER_FROM = 900;
 
 export default function MessageComposer({
-  placeholder = 'Write a message', onSend, disabled = false, maxLength = MESSAGE_MAX,
+  placeholder = 'Write a message', onSend, disabled = false, maxLength = MESSAGE_MAX, draftKey,
 }) {
   const t = useTheme();
   // Round 4 (Q-008): at large text the field is a few words wide, so a long prompt falls back to "Message" and Send is 56 high.
@@ -44,7 +45,7 @@ export default function MessageComposer({
   const drawnPlaceholder = large && String(placeholder).length > 14 ? 'Message' : placeholder;
   // Inside the kit page the composer takes the page side; outside it keeps its own gutter.
   const pageSide = useContext(PageSideContext);
-  const [body, setBody] = useState('');
+  const [body, setBody, sent] = useThreadDraft(draftKey);
   const [sending, setSending] = useState(false);
   const trimmed = body.trim();
   const showCount = body.length >= Math.min(MESSAGE_COUNTER_FROM, Math.floor(maxLength * 0.9));
@@ -58,7 +59,7 @@ export default function MessageComposer({
     } finally {
       setSending(false);
     }
-    if (ok) setBody('');
+    if (ok) sent(trimmed);
   }
 
   return (

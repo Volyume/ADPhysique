@@ -40,12 +40,12 @@ describe('F-113: photo retake copy speaks as Volyume, never as "I"', () => {
 describe('F-348: Community error copy says each thing once', () => {
   test('the offline post line says it once, with no "now", "just now" or "moment"', () => {
     const src = code('src/screens/CommunityPostScreen.js');
-    expect(src).toContain("export const POST_OPEN_OFFLINE_LINE = 'Volyume could not open this post. Check your connection and try again.';");
+    expect(src).toContain("export const POST_OPEN_OFFLINE_LINE = 'Community needs a connection. Your training is unaffected.';");
     expect(src).toContain("return 'Volyume could not open this post. Try again.';");
     expect(src).not.toMatch(/could not open this post just now/);
     expect(src).not.toMatch(/Try again in a moment/);
     expect(src).toContain('title={postErrorTitle(errorCode)}');
-    expect(src).toContain("return code === 'offline' ? 'You are offline' : 'This post is not available';");
+    expect(src).toContain("return code === 'offline' ? 'You are offline' : 'Could not load this post';");
   });
   test('the messages line does not double "just now" with "in a moment"', () => {
     const src = code('src/screens/CommunityConversationsScreen.js');

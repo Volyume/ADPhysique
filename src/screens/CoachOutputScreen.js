@@ -3,7 +3,7 @@ import {
   View, StyleSheet, Linking, AccessibilityInfo,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { currentTabName } from '../hooks/useReturnToTab';
+import useReturnToTab, { currentTabName } from '../hooks/useReturnToTab';
 import useAppStore from '../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { runWeeklyCoach, mapCalsAdherence } from '../lib/weeklyCoach';
@@ -947,7 +947,8 @@ function InsufficientDataView({ dataNote, receipt, onClose }) {
 // Shown when the coach load itself failed (network down, a cloud read threw).
 // Distinct from InsufficientDataView so a transient error never masquerades as
 // "you haven't logged enough", it offers a retry instead of a dead end.
-function LoadErrorView({ onRetry, onClose }) {
+// No "Close" under the failure: Back in the header already leaves (one door per job).
+function LoadErrorView({ onRetry }) {
   // D1 sweep (DD5): routed through the shared EmptyState primitive, the
   // same 'transient load failure, your data is safe' shape CoachReviewScreen.js
   // and BlockReflectionScreen.js already use, instead of a hand-built
@@ -955,12 +956,10 @@ function LoadErrorView({ onRetry, onClose }) {
   return (
     <EmptyState
       icon="alert"
-      title="Couldn't load your coach."
-      text="Something went wrong fetching this week's data, usually a dropped connection. Everything you've logged is safe. Try again in a moment."
+      title="Could not load your coaching decision"
+      text="Everything you have logged is safe on this phone."
       actionLabel="Try again"
       onAction={onRetry}
-      secondaryLabel="Close"
-      onSecondary={onClose}
     />
   );
 }
@@ -1001,6 +1000,8 @@ function openMealPlan(navigation) {
 }
 
 export default function CoachOutputScreen({ navigation, route }) {
+  // Opened across tabs with `returnToTab`: Back goes to the tab it was opened from.
+  useReturnToTab(navigation, route);
   const toast = useToast();
   // Founder brief 2026-10-19 (coaching-first onboarding with an optional quick
   // start): until coaching is set up this screen shows the setup card only,
@@ -2881,7 +2882,7 @@ export default function CoachOutputScreen({ navigation, route }) {
     return (
       <SafeAreaView style={[styles.safe, live.safe]} edges={['top', 'bottom']}>
         <Page header={<BackHeader title="Coaching decision" onBack={handleClose} />}>
-          <LoadErrorView onRetry={() => setReloadKey(k => k + 1)} onClose={handleClose} />
+          <LoadErrorView onRetry={() => setReloadKey(k => k + 1)} />
         </Page>
       </SafeAreaView>
     );

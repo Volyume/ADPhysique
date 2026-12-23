@@ -104,8 +104,8 @@ describe('DiaryScreen EP-09/P-06 false empty-state guard', () => {
     expect(idxError).toBeGreaterThan(idxSkeleton);
     expect(idxEmpty).toBeGreaterThan(idxError);
     const errorBlock = SRC.slice(idxError, idxEmpty);
-    expect(errorBlock).toMatch(/title="This day did not load"/);
-    expect(errorBlock).toMatch(/actionLabel="Retry"/);
+    expect(errorBlock).toMatch(/title="Could not load this day"/);
+    expect(errorBlock).toMatch(/actionLabel="Try again"/);
     expect(errorBlock).toMatch(/onAction=\{load\}/);
     expect(errorBlock).not.toMatch(/Nothing logged/);
   });

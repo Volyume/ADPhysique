@@ -253,6 +253,20 @@ describe('D138 item 2: the plate bar names the fastest path plainly', () => {
   });
 });
 
+describe('a picked plate is not dropped without asking', () => {
+  test('leaving is free with an empty plate and asks with a food on it', async () => {
+    const listeners = {};
+    const nav = { ...makeNav(), addListener: jest.fn((e, cb) => { listeners[e] = cb; return () => {}; }) };
+    await act(async () => { create(<FoodSearchScreen navigation={nav} route={{ params: { mealSlot: 'snack', entryDate: '2026-09-01', initialTab: 'custom' } }} />); });
+    await flush();
+    const leave = () => { const e = { preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } }; listeners.beforeRemove?.(e); return e.preventDefault; };
+    expect(leave()).not.toHaveBeenCalled();
+    const row = capturedListProps.renderItem({ item: { type: 'row', key: 'k', food: { food_ref: 'custom:cf-1', id: 'cf-1', name: 'My chilli', source: 'custom', kcal_100g: 120 } } });
+    await act(async () => { row.props.onAdd(); });
+    expect(leave()).toHaveBeenCalled();
+  });
+});
+
 describe('D138 item 6: a custom food is editable from the More tab', () => {
   test('a custom row on the More tab carries onEdit, navigating to AddCustomFood in edit mode', async () => {
     const nav = makeNav();

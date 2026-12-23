@@ -65,7 +65,7 @@ export default function SetNewPasswordScreen({ navigation }) {
   }
 
   return (
-    <SettingsPage title="Set a new password">
+    <SettingsPage title="Set a new password" keepTapsWithKeyboard>
       <View style={styles.block}>
         <Text style={{ ...t.type.bodySm, color: t.colors.textSecondary }}>
           Choose a password for your email sign-in. If you usually sign in with Apple or Google, this adds email as another way in.

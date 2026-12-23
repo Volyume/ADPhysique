@@ -56,7 +56,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appAlert } from '../components/AppAlert';
-import { View, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
+import { AppState, View, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -137,6 +137,7 @@ import DiaryMoveSheet from '../components/food/DiaryMoveSheet';
 import SaveAsMealSheet from '../components/food/SaveAsMealSheet';
 import DayToolsSheet from '../components/food/DayToolsSheet';
 import PeekMenu from '../components/PeekMenu';
+import ChoiceSheet from '../components/ChoiceSheet';
 import PlannedMealsLine from '../components/food/PlannedMealsLine';
 import CopyFromDaySheet from '../components/food/CopyFromDaySheet';
 import MealsSheet from '../components/food/MealsSheet';
@@ -309,6 +310,23 @@ export default function DiaryScreen({ navigation, route }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route?.params?.date]);
+  // The tab stays mounted overnight. A screen that was showing "today" when it
+  // was last seen moves to the new today on the next focus or foreground, so
+  // food is never logged to yesterday by accident. A day the person chose (any
+  // other date) stays put.
+  const todaySeenRef = useRef(isoDate(new Date()));
+  useEffect(() => { todaySeenRef.current = isoDate(new Date()); }, [selectedDate]);
+  useFocusEffect(useCallback(() => {
+    const rollOver = () => {
+      const today = isoDate(new Date());
+      const seen = todaySeenRef.current;
+      todaySeenRef.current = today;
+      if (seen !== today) setSelectedDate((day) => (day === seen ? today : day));
+    };
+    rollOver();
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') rollOver(); });
+    return () => { sub?.remove?.(); };
+  }, []));
   const [entries, setEntries] = useState([]);
   // Whether the first load for the current day has resolved. Until then we show
   // a skeleton instead of the empty state, so a day that DOES have food never
@@ -1063,21 +1081,13 @@ export default function DiaryScreen({ navigation, route }) {
     }).catch(() => {}); // a missing preference keeps the default
     return () => { active = false; };
   }, []);
-  const changeWaterTarget = useCallback(() => {
-    appAlert(
-      'Daily water target',
-      'Pick the daily amount you are aiming for.',
-      [
-        ...[2000, 2500, 3000, 3500, 4000].map((n) => ({
-          text: `${(n / 1000).toFixed(1)} L`,
-          onPress: () => {
-            setWaterTargetMl(n);
-            AsyncStorage.setItem(WATER_TARGET_KEY, String(n)).catch(() => {}); // the water target is a preference; the next change writes it again
-          },
-        })),
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    );
+  const [waterPickerOpen, setWaterPickerOpen] = useState(false);
+  const changeWaterTarget = useCallback(() => setWaterPickerOpen(true), []);
+  const pickWaterTarget = useCallback((key) => {
+    const n = Number(key);
+    setWaterPickerOpen(false);
+    setWaterTargetMl(n);
+    AsyncStorage.setItem(WATER_TARGET_KEY, key).catch(() => {}); // the water target is a preference; the next change writes it again
   }, []);
 
   // Wave A C7 (2026-07-03): two long-press-only fast paths had no visible
@@ -1547,6 +1557,8 @@ export default function DiaryScreen({ navigation, route }) {
   const [movePickerVisible, setMovePickerVisible] = useState(false);
   const [saveMealItems, setSaveMealItems] = useState(null); // captured items | null
   const [saveMealName, setSaveMealName] = useState('');
+  const [savingMeal, setSavingMeal] = useState(false);
+  const savingMealRef = useRef(false);
   const [breakdownVisible, setBreakdownVisible] = useState(false);
   // F-257 (LOC-1214): the breakdown lists the day's figures; when the wider
   // chain starts withholding them, an open breakdown closes.
@@ -1781,15 +1793,22 @@ export default function DiaryScreen({ navigation, route }) {
     const name = saveMealName.trim();
     const items = saveMealItems;
     if (!name || !items || items.length === 0) { setSaveMealItems(null); return; }
-    setSaveMealItems(null);
+    if (savingMealRef.current) return;
+    // The sheet stays open until the write succeeds, so a failure keeps the name and the selection.
+    savingMealRef.current = true;
+    setSavingMeal(true);
     try {
       await createSavedMeal(userId, { name, items });
       audit('food.saveMeal', { count: items.length });
+      setSaveMealItems(null);
       exitSelection();
       toast.show(`"${name}" is in Saved meals.`, { variant: 'success' });
     } catch (e) {
       logError('DiaryScreen.saveMeal', e, { userId, count: items.length });
       toast.show('That meal was not saved. Try again in a moment.', { variant: 'error' });
+    } finally {
+      savingMealRef.current = false;
+      setSavingMeal(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saveMealName, saveMealItems, userId, exitSelection]);
@@ -2105,7 +2124,7 @@ export default function DiaryScreen({ navigation, route }) {
   const summaryFooter = coachingSetUp && targetsChangedRecently ? (
     <Press
       style={styles.targetsChangedRow}
-      onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart }); }}
+      onPress={() => { haptics.selection(); navigateCrossTab(navigation, 'ProfileTab', 'CoachOutput', { weekStart: latestCoachOutput.weekStart, returnToTab: 'DiaryTab' }); }}
       label="Targets updated. See why."
     >
       <Icon name="information-circle-outline" role="inline" color={t.colors.textSecondary} />
@@ -2166,7 +2185,7 @@ export default function DiaryScreen({ navigation, route }) {
             actionAccessibilityLabel="Set dietary needs"
             accessibilityLabel="Any allergies or foods you avoid? Set them once and Volyume flags matching foods in search, scans and meal plans."
             // Not marked as asked here: the card hides itself once a need is saved, and returns if they leave with none.
-            onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'SettingsDietary')}
+            onAction={() => navigateCrossTab(navigation, 'ProfileTab', 'SettingsDietary', { returnToTab: 'DiaryTab' })}
             // Usability round one (R1-4): "None" read as the current value of "Set dietary needs"; it is an answer to the question.
             secondaryLabel="No, none"
             secondaryAccessibilityLabel="No allergies or foods to avoid"
@@ -2270,7 +2289,7 @@ export default function DiaryScreen({ navigation, route }) {
               (FoodSearchScreen.js renderSuggested), so the one way out reads
               identically wherever it is met. MacroRings' own target-less
               render is untouched: the rings still show the day's intake. */}
-          {loaded && coachingSetUp && !effectiveTargets ? (
+          {loaded && coachingSetUp && !effectiveTargets && !loadError ? (
             <View style={styles.noTargetsWrap}>
               <EmptyState
                 compact
@@ -2283,7 +2302,7 @@ export default function DiaryScreen({ navigation, route }) {
             </View>
           ) : null}
           {/* F4-1e: one door for a person with no coaching and no own targets: the kit prompt, no dismiss. */}
-          {ownDoor && !hasOwnTargets ? (
+          {ownDoor && !hasOwnTargets && !loadError ? (
             <PromptCard
               style={styles.noTargetsWrap}
               line="Set a calorie and protein target to log against."
@@ -2385,11 +2404,11 @@ export default function DiaryScreen({ navigation, route }) {
           <View>
             <EmptyState
               icon="cloud-offline-outline"
-              title="This day did not load"
-              text="Check your connection and try again. Nothing has been lost."
-              actionLabel="Retry"
+              title="Could not load this day"
+              text="Your food log is safe on this phone."
+              actionLabel="Try again"
               onAction={load}
-              actionAccessibilityLabel="Retry loading this day"
+              actionAccessibilityLabel="Try loading this day again"
             />
           </View>
         ) : (
@@ -2614,7 +2633,7 @@ export default function DiaryScreen({ navigation, route }) {
             // dismiss, so the tap is never lost. F-282: it opens at the Meal
             // reminders section, not the top of the screen.
             onAction={() => {
-              navigateCrossTab(navigation, 'ProfileTab', 'NotificationSettings', { section: 'meals' });
+              navigateCrossTab(navigation, 'ProfileTab', 'NotificationSettings', { section: 'meals', returnToTab: 'DiaryTab' });
               dismissMealReminderOffer();
             }}
             onDismiss={dismissMealReminderOffer}
@@ -2631,7 +2650,7 @@ export default function DiaryScreen({ navigation, route }) {
             // destroying the affordance. Navigate first (cross-tab), and only
             // dismiss once the navigation has been issued.
             onPress={() => {
-              navigateCrossTab(navigation, 'ProfileTab', 'SettingsPrivacy');
+              navigateCrossTab(navigation, 'ProfileTab', 'SettingsPrivacy', { returnToTab: 'DiaryTab' });
               onDismissOffCard();
             }}
             onDismiss={onDismissOffCard}
@@ -2773,6 +2792,7 @@ export default function DiaryScreen({ navigation, route }) {
       />
 
       <SaveAsMealSheet
+        busy={savingMeal}
         visible={!!saveMealItems}
         count={saveMealItems?.length ?? 0}
         name={saveMealName}
@@ -2792,6 +2812,14 @@ export default function DiaryScreen({ navigation, route }) {
         onSelectFoods={viewEntries.length > 0 ? () => { setDiaryToolsOpen(false); enterSelectionEmpty(); } : undefined}
       />
       <PeekMenu ref={mealMenuRef} />
+      <ChoiceSheet
+        visible={waterPickerOpen}
+        onClose={() => setWaterPickerOpen(false)}
+        title="Daily water target"
+        options={[2000, 2500, 3000, 3500, 4000].map((n) => ({ key: String(n), label: `${(n / 1000).toFixed(1)} L` }))}
+        selectedKey={String(waterTargetMl)}
+        onSelect={pickWaterTarget}
+      />
 
       <MealsSheet
         visible={mealsSheetOpen}

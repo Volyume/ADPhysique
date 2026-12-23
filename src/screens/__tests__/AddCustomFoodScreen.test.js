@@ -1391,3 +1391,25 @@ describe('AddCustomFoodScreen label language (F3-11)', () => {
     expect(t).not.toContain('Type the figures as the label prints them');
   });
 });
+
+describe('AddCustomFoodScreen asks before a typed food is left', () => {
+  async function mountWithListener() {
+    const listeners = {};
+    const nav = { ...makeNav(), addListener: jest.fn((e, cb) => { listeners[e] = cb; return () => {}; }), dispatch: jest.fn() };
+    let tree;
+    await act(async () => { tree = create(<AddCustomFoodScreen navigation={nav} route={{ params: {} }} />); });
+    await flush();
+    return { tree, listeners };
+  }
+  const leave = (listeners) => {
+    const event = { preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } };
+    act(() => { listeners.beforeRemove?.(event); });
+    return event;
+  };
+  test('an untouched form leaves freely; a typed name asks', async () => {
+    const { tree, listeners } = await mountWithListener();
+    expect(leave(listeners).preventDefault).not.toHaveBeenCalled();
+    setInput(tree, 'Name', 'Oats');
+    expect(leave(listeners).preventDefault).toHaveBeenCalled();
+  });
+});

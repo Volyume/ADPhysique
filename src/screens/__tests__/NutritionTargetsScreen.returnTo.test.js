@@ -156,3 +156,18 @@ describe("NutritionTargetsScreen honours a caller's return params", () => {
     await act(async () => { tree.unmount(); });
   });
 });
+
+describe('NutritionTargets on a failed read (D255 rule 5)', () => {
+  test('draws the failure with Try again, never the first-time setup', async () => {
+    const { getNutritionTargets } = require('../../lib/database');
+    useAppStore.mockImplementation((selector) => selector(store));
+    getNutritionTargets.mockRejectedValue(new Error('db'));
+    let tree;
+    await act(async () => { tree = create(<NutritionTargetsScreen navigation={makeNav().nav ?? makeNav()} route={{ params: {} }} />); });
+    await act(async () => { await new Promise((r) => setImmediate(r)); });
+    const text = JSON.stringify(tree.toJSON());
+    expect(text).toContain('Could not load your nutrition targets');
+    expect(text).not.toContain('Calculate your personalised');
+    getNutritionTargets.mockResolvedValue(null);
+  });
+});

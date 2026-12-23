@@ -21,7 +21,6 @@ import CoachingSetupCard from '../components/CoachingSetupCard';
 import useCoachingSetUp from '../hooks/useCoachingSetUp';
 import Button from '../components/Button';
 import Card from '../components/Card';
-import TextField from '../components/TextField';
 import SectionLabel from '../components/SectionLabel';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
@@ -34,6 +33,8 @@ import {
   isCompetitionGoal,
 } from '../lib/coachingGoals';
 import { parseShowDate } from '../lib/contestCountdown';
+import { localDayKey } from '../lib/dayKey';
+import PhotoDatePicker from '../components/PhotoDatePicker';
 import { PROTEIN_APPROACHES, ADVANCED_PROTEIN_GOALS } from '../lib/nutritionEngine';
 import { saveGoalPhase, goalChangeSummaryParams } from '../lib/goalPhaseSave';
 import {
@@ -48,6 +49,9 @@ const APPROACH_SHORT = {
   optimised: 'The proven target for serious training. Best for most people.',
   advanced:  'Upper end for competitive athletes and harder cuts.',
 };
+
+// A show is booked ahead, so this picker reaches three years forward (the photo pickers stop at today).
+const SHOW_DATE_HORIZON_MS = 3 * 366 * 86400000;
 
 // Owns goal, phase, protein target, show date and the calorie and macro targets
 // (proposal 10, Option B). The training setup (category, style, weak points,
@@ -128,6 +132,8 @@ export default function ProGoalSetupScreen({ navigation }) {
   // active peak_week_plans row (its only writer). Feeds the ED-gated
   // countdown on CoachOutput (docs/b4-contest-countdown-ed-review).
   const [showDateInput, setShowDateInput] = useState('');
+  const [showDateOpen, setShowDateOpen] = useState(false);
+  const showDateMs = parseShowDate(showDateInput.trim());
   // Proposal 10 (F1): reload the form from the saved profile whenever the
   // screen regains focus AND the saved setup has changed since this form last
   // seeded. Tabs keep their stack, so this form can sit mounted while the other
@@ -275,20 +281,24 @@ export default function ProGoalSetupScreen({ navigation }) {
               Optional. Adds a quiet weeks-out line and a prep checklist to your weekly coaching. You can clear it any time.
             </Type>
             {/* Round 7 (2026-12-20): a labelled field sits in a filled form panel under its heading, never bare on the page. */}
-            <Card padding="lg">
-            <TextField
-              well
-              value={showDateInput}
-              onChangeText={setShowDateInput}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={t.colors.textMuted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="numbers-and-punctuation"
-              maxLength={10}
-              accessibilityLabel="Show date, optional, format year month day"
+            <NavGroup>
+              <NavRow
+                icon="calendar"
+                label={showDateMs ? new Date(showDateMs).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Choose a show date'}
+                onPress={() => setShowDateOpen(true)}
+                accessibilityLabel="Show date, optional"
+              />
+              {showDateInput.trim() ? (
+                <NavRow label="Clear show date" chevron={false} onPress={() => setShowDateInput('')} accessibilityLabel="Clear show date" />
+              ) : null}
+            </NavGroup>
+            <PhotoDatePicker
+              visible={showDateOpen}
+              valueMs={showDateMs ?? Date.now()}
+              maxMs={Date.now() + SHOW_DATE_HORIZON_MS}
+              onChange={(ms) => setShowDateInput(localDayKey(ms))}
+              onClose={() => setShowDateOpen(false)}
             />
-            </Card>
           </>
         )}
 

@@ -215,7 +215,7 @@ export default function TrainingConsiderationsScreen() {
 
   // ── Search and list mode ────────────────────────────────────────────
   return (
-    <SettingsPage title="Find a condition or injury">
+    <SettingsPage title="Find a condition or injury" keepTapsWithKeyboard>
       <View style={styles.intro}>
         <Text style={[styles.introBody, { color: t.colors.textPrimary }]}>
           Entirely optional. If a condition or an injury shapes your training, finding it here brings up the questions that matter for it.

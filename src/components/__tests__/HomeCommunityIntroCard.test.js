@@ -88,7 +88,7 @@ describe('HomeScreen gating (source-level guard)', () => {
     // the injuries question) holds the slot.
     expect(src).toMatch(/communityIntro: !initialLoading && !!user\?\.id && totalSessions > 0 && !communityIntroDismissed,/);
     expect(src).toMatch(/shownOfferKey === 'communityIntro' \? \(\s*<HomeCommunityIntroCard/);
-    expect(src).toMatch(/onOpen=\{\(\) => \{ haptics\.selection\(\); dismissCommunityIntro\(\); navigateCrossTab\(navigation, 'CommunityTab'\); \}\}/);
+    expect(src).toMatch(/onOpen=\{\(\) => \{ haptics\.selection\(\); dismissCommunityIntro\(\); navigateCrossTab\(navigation, 'CommunityTab', 'Community'\); \}\}/);
     expect(src).toMatch(/onDismiss=\{\(\) => \{ haptics\.selection\(\); dismissCommunityIntro\(\); \}\}/);
   });
 

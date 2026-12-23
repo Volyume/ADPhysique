@@ -1,5 +1,6 @@
 import { SettingsPage } from '../components/SettingsPrimitives';
 import DietaryPreferencesEditor from '../components/food/DietaryPreferencesEditor';
+import useReturnToTab from '../hooks/useReturnToTab';
 
 // Dietary needs: diet preference, the FSA-14 allergen excludes, and the list
 // of individual foods a user has flagged from a meal plan. Split out of
@@ -11,7 +12,9 @@ import DietaryPreferencesEditor from '../components/food/DietaryPreferencesEdito
 // so the meal builder's inline dietary sheet can render the exact same
 // component -- one source of truth, no duplicated state. This screen now
 // supplies only its own chrome (the BackHeader via SettingsPage).
-export default function SettingsDietaryScreen() {
+export default function SettingsDietaryScreen({ navigation, route }) {
+  // Opened across tabs with `returnToTab`: Back goes to the tab it was opened from.
+  useReturnToTab(navigation, route);
   return (
     <SettingsPage title="Dietary needs">
       <DietaryPreferencesEditor sectioned />

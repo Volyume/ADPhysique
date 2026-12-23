@@ -22,15 +22,15 @@ export function saveMealHint(count) {
 }
 
 export default function SaveAsMealSheet({
-  visible, count = 0, name = '', onChangeName, onClose, onSave,
+  visible, count = 0, name = '', onChangeName, onClose, onSave, busy = false,
 }) {
   const t = useTheme();
   const live = buildLiveStyles(t);
-  const canSave = !!name.trim();
+  const canSave = !!name.trim() && !busy;
   return (
     <BottomSheet
       visible={visible}
-      onClose={onClose}
+      onClose={busy ? () => {} : onClose}
       keyboardAvoiding
       accessibilityLabel="Save as meal"
     >
@@ -58,6 +58,7 @@ export default function SaveAsMealSheet({
           style={styles.btn}
           textStyle={[styles.btnText, live.btnText]}
           onPress={onClose}
+          disabled={busy}
           accessibilityLabel="Cancel"
         />
         <Button
@@ -68,6 +69,7 @@ export default function SaveAsMealSheet({
           textStyle={[styles.btnTextPrimary, live.btnTextPrimary]}
           onPress={onSave}
           disabled={!canSave}
+          loading={busy}
           accessibilityLabel="Save meal"
           accessibilityState={{ disabled: !canSave }}
         />

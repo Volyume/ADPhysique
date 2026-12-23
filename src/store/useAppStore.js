@@ -289,6 +289,21 @@ function pushPrefSoon(supabaseUid, key, value) {
 // implementation lives in lib/uuid (A2-036).
 export { generateUUID } from '../lib/uuid';
 
+// D255: the one stored check-in draft. Writes are queued so a later answer (or a clear) never loses to an earlier
+// one. Under the secure store's 2048 byte limit: the only free text is the 280 character note.
+const CHECKIN_DRAFT_KEY = 'volyume_checkin_draft';
+let checkInDraftWrites = Promise.resolve();
+function checkInDraftKeyOpts() {
+  return { keychainAccessible: require('expo-secure-store').AFTER_FIRST_UNLOCK };
+}
+function writeStoredCheckInDraft(value) {
+  checkInDraftWrites = checkInDraftWrites.then(async () => {
+    const store = require('expo-secure-store');
+    if (value === null) await store.deleteItemAsync(CHECKIN_DRAFT_KEY, checkInDraftKeyOpts());
+    else await store.setItemAsync(CHECKIN_DRAFT_KEY, value, checkInDraftKeyOpts());
+  }).catch((e) => require('../lib/errorLog').logError('store.checkInDraftWrite', e));
+}
+
 const useAppStore = create((set, get) => ({
   // Auth
   user: null,
@@ -1568,12 +1583,31 @@ const useAppStore = create((set, get) => ({
   sessionAdjustments: [],
 
   // F3-3 (N-021, 2026-12-20): the weekly check-in's answers while it is part-way, keyed by the week's start (epoch
-  // ms as a string). MEMORY ONLY: this slice is never written to AsyncStorage or any other store (the answers are
-  // health data; the encrypted database stays the only persistent copy). Restored silently when the screen opens
-  // again in the same app session; cleared on submit and on sign-out.
+  // ms as a string). D255: also kept in the device keychain (secure store, encrypted, never AsyncStorage: these
+  // are health answers), so closing the app does not lose them. One draft, tied to its account and week; cleared
+  // on submit and on sign-out.
   checkInDrafts: {},
   setCheckInDraft: (weekStartMs, answers) => {
     set((s) => ({ checkInDrafts: { ...s.checkInDrafts, [String(weekStartMs)]: answers } }));
+    const userId = useAppStore.getState().user?.id;
+    if (userId) writeStoredCheckInDraft(JSON.stringify({ userId, week: String(weekStartMs), answers }));
+  },
+  loadCheckInDraft: async (weekStartMs) => {
+    try {
+      await checkInDraftWrites;
+      const raw = await require('expo-secure-store').getItemAsync(CHECKIN_DRAFT_KEY, checkInDraftKeyOpts());
+      const stored = raw ? JSON.parse(raw) : null;
+      if (!stored) return null;
+      // Another account's draft, or an earlier week's, is not kept: these are health answers.
+      if (stored.userId !== useAppStore.getState().user?.id || stored.week !== String(weekStartMs)) {
+        writeStoredCheckInDraft(null);
+        return null;
+      }
+      return stored.answers ?? null;
+    } catch (e) {
+      require('../lib/errorLog').logError('store.loadCheckInDraft', e);
+      return null;
+    }
   },
   clearCheckInDraft: (weekStartMs) => {
     set((s) => {
@@ -1581,6 +1615,7 @@ const useAppStore = create((set, get) => ({
       delete next[String(weekStartMs)];
       return { checkInDrafts: next };
     });
+    writeStoredCheckInDraft(null);
   },
 
   // COMP-015: set by HomeScreen after computeAndLogSessionAdjustments resolves.
@@ -2761,6 +2796,8 @@ useAppStore.subscribe((state) => {
 // sign-out wipe: when the signed-in account changes, the drafts go.
 useAppStore.subscribe((state, prev) => {
   if ((prev?.user?.id ?? null) === (state?.user?.id ?? null)) return;
+  // A cold start goes from no account to one: only leaving an account drops the stored draft.
+  if (prev?.user?.id) writeStoredCheckInDraft(null);
   if (state.checkInDrafts && Object.keys(state.checkInDrafts).length) useAppStore.setState({ checkInDrafts: {} });
 });
 

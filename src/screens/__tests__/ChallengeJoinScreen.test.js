@@ -430,6 +430,12 @@ test('the terms button opens the URL exactly as given, and is not shown without 
   open.mockRestore();
 });
 
+test('offline says so: the challenge client reports a missing connection as network', async () => {
+  mockLookup.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'network' }));
+  const r = await mount();
+  expect(allText(r)).toContain('You are offline');
+});
+
 test('no such challenge: calm message and a way to type a code', async () => {
   mockLookup.mockResolvedValue(null);
   const r = await mount();

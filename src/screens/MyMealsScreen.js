@@ -37,7 +37,6 @@
  * Voice rules from CLAUDE.md: no em dashes, plain spoken, British English.
  */
 import { todayLocalKey } from '../lib/dayKey';
-import { appAlert } from '../components/AppAlert';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import T from '../components/Type';
@@ -53,6 +52,7 @@ import { usePageSide } from '../components/Page';
 import { energyUnitLabel, formatEnergy, joinDot } from '../lib/format';
 import ModalHeader from '../components/ModalHeader';
 import BottomSheet from '../components/BottomSheet';
+import PeekMenu from '../components/PeekMenu';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
 import QuietEmpty from '../components/QuietEmpty';
@@ -105,6 +105,7 @@ export default function MyMealsScreen({ navigation, route }) {
   const [loadError, setLoadError] = useState(false);
   const [renaming, setRenaming] = useState(null); // { id, name } | null
   const [renameText, setRenameText] = useState('');
+  const menuRef = useRef(null);
   // The saved meal whose foods are open in the log sheet (D230 R12). Holds the
   // already-loaded list item, so no extra read is needed to open it.
   const [opened, setOpened] = useState(null); // saved meal | null
@@ -354,15 +355,13 @@ export default function MyMealsScreen({ navigation, route }) {
   }
 
   function openMenu(meal) {
-    appAlert(
-      meal.name,
-      undefined,
-      [
-        { text: 'Rename', onPress: () => startRename(meal) },
-        { text: 'Delete', style: 'destructive', onPress: () => confirmDeleteMeal(meal) },
-        { text: 'Cancel', style: 'cancel' },
+    menuRef.current?.open({
+      title: meal.name,
+      items: [
+        { icon: 'create-outline', label: 'Rename', onPress: () => startRename(meal) },
+        { icon: 'trash-outline', label: 'Delete', destructive: true, onPress: () => confirmDeleteMeal(meal) },
       ],
-    );
+    });
   }
 
   async function submitRename() {
@@ -400,7 +399,7 @@ export default function MyMealsScreen({ navigation, route }) {
         {...swipeAccessibilityProps(swipeActions)}
       >
         <View style={styles.rowText}>
-          <T role="label" numberOfLines={1}>{item.name}</T>
+          <T role="label" numberOfLines={2}>{item.name}</T>
           <T role="detail" tone="muted">
             {joinDot(`${item.itemCount} ${plural(item.itemCount, 'food')}`, `${formatEnergy(item.totals.kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`, `${Math.round(protein)} P`, `${Math.round(carbs)} C`, `${Math.round(fat)} F`)}
           </T>
@@ -471,6 +470,8 @@ export default function MyMealsScreen({ navigation, route }) {
           contentContainerStyle={styles.listContent}
         />
       )}
+
+      <PeekMenu ref={menuRef} />
 
       <BottomSheet
         visible={!!renaming}

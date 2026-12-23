@@ -16,11 +16,13 @@ const SETTINGS = read('NotificationSettingsScreen.js');
 
 describe('F-282: the meal reminder offer opens Notifications at Meal reminders', () => {
   test('the Diary offer navigates with section: meals, through the same cross-tab door', () => {
-    expect(DIARY).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'NotificationSettings', \{ section: 'meals' \}\)/);
+    // D256: the door also names the tab to come back to, so Back returns to the Diary.
+    expect(DIARY).toMatch(/navigateCrossTab\(navigation, 'ProfileTab', 'NotificationSettings', \{ section: 'meals', returnToTab: 'DiaryTab' \}\)/);
   });
 
   test('the screen reads the param, records the section\'s place and scrolls to it', () => {
-    expect(SETTINGS).toMatch(/export default function NotificationSettingsScreen\(\{ route \}\)/);
+    expect(SETTINGS).toMatch(/export default function NotificationSettingsScreen\(\{ navigation, route \}\)/);
+    expect(SETTINGS).toMatch(/useReturnToTab\(navigation, route\);/);
     // LOC-1027 (F-039): the one Reminders screen takes any of its sections by name (`meals` is the Diary's), records
     // each section's place as it is laid out, and scrolls to the one asked for.
     expect(SETTINGS).toMatch(/const wantedSection = route\?\.params\?\.section;/);

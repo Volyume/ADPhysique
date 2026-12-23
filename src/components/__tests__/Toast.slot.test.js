@@ -328,3 +328,19 @@ describe('M1: the toast sits on the page margin and never lies over the scroll c
     expect(read('screens/ActiveWorkoutScreen.js')).toMatch(/  scroll: \{ flex: 1 \}/);
   });
 });
+
+describe('a toast raised while the keyboard is up is not drawn behind it', () => {
+  test('the root host rises above the keyboard and settles back when it goes', () => {
+    const listeners = {};
+    const spy = jest.spyOn(ReactNative.Keyboard, 'addListener').mockImplementation((e, cb) => { listeners[e] = cb; return { remove: () => {} }; });
+    const tree = mount({ withSlot: false });
+    act(() => { toastApi.show(MESSAGE); });
+    const bottomOf = () => Math.max(...tree.root.findAll((n) => typeof n.type === 'string' && typeof flat(n.props.style).bottom === 'number' && flat(n.props.style).position === 'absolute' && hasMessage(n)).map((n) => flat(n.props.style).bottom));
+    const before = bottomOf();
+    act(() => { (listeners.keyboardWillShow || listeners.keyboardDidShow)({ endCoordinates: { height: 320 } }); });
+    expect(bottomOf()).toBe(320 + 8);
+    act(() => { (listeners.keyboardWillHide || listeners.keyboardDidHide)(); });
+    expect(bottomOf()).toBe(before);
+    spy.mockRestore();
+  });
+});

@@ -141,6 +141,9 @@ export default function CoachHeldHistoryScreen({ navigation }) {
   const [historyFull, setHistoryFull] = useState([]);
   const [suppress, setSuppress] = useState(false);
   const [loading, setLoading] = useState(true);
+  // A failed read is said as one (D255): never the "No entries yet" claim.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const t = useTheme();
 
   useEffect(() => {
@@ -149,6 +152,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
     const failClosed = (error) => {
       if (cancelled) return;
       if (error) logError('CoachHeldHistory.load', error, { hasUser: !!user?.id });
+      setLoadFailed(!!error);
       setSuppress(true);
       setHistoryFull([]);
       setWeeks([]);
@@ -185,6 +189,7 @@ export default function CoachHeldHistoryScreen({ navigation }) {
           return hasHeld || hasChanged;
         });
         setWeeks(withData);
+        setLoadFailed(false);
         setLoading(false);
       } catch (e) {
         failClosed(e);
@@ -192,13 +197,13 @@ export default function CoachHeldHistoryScreen({ navigation }) {
     }
     load();
     return () => { cancelled = true; };
-  }, [user?.id]);
+  }, [user?.id, attempt]);
 
   // Suppressed -> [] / null, so the outcome chips + scorecard render nothing.
   const pairs = suppress ? [] : pairAppliedWithOutcome(historyFull);
   const scorecard = suppress ? null : buildScorecard(historyFull);
 
-  const isEmpty = !loading && weeks.length === 0;
+  const isEmpty = !loading && !loadFailed && weeks.length === 0;
   const totalDecisions = weeks.reduce((n, w) => n + buildDecisionRows(w, [], energyUnit).length, 0);
 
   return (
@@ -228,6 +233,16 @@ export default function CoachHeldHistoryScreen({ navigation }) {
             <SkeletonCard height={110} />
             <SkeletonCard height={110} />
           </View>
+        )}
+
+        {!loading && loadFailed && (
+          <EmptyState
+            icon="alert"
+            title="Could not load your coaching history"
+            text="Your coaching decisions are safe on this phone."
+            actionLabel="Try again"
+            onAction={() => { setLoading(true); setLoadFailed(false); setAttempt((n) => n + 1); }}
+          />
         )}
 
         {/* C5-P35-06 (D96): the "Start check-in" CTA was a guaranteed bounce

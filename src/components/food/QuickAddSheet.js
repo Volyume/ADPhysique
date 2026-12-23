@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Type from '../Type';
 import { spacing } from '../../styles/theme';
@@ -17,6 +17,7 @@ import useMealSlotChoices from './useMealSlotChoices';
 import { fromEnergy, toEnergy, energyUnitLabel } from '../../lib/format';
 import { parseDecimalInput } from '../../lib/parseDecimalInput';
 import { logError } from '../../lib/errorLog';
+import { mealSlotLabel } from '../../lib/food/mealSlots';
 import { touchTarget } from '../../styles/layout';
 import { FOOD_NOTE_MAX_LENGTH } from '../../lib/food/entryNote';
 
@@ -57,6 +58,10 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
   const energyUnit = useAppStore((s) => s.accessibility?.energyUnit ?? 'kcal');
   const unitLabel = energyUnitLabel(energyUnit);
   const [kcal, setKcal] = useState('');
+  const [kcalError, setKcalError] = useState(null);
+  const proteinRef = useRef(null);
+  const carbsRef = useRef(null);
+  const fatRef = useRef(null);
   const [protein, setProtein] = useState('');
   const [carbs, setCarbs] = useState('');
   const [fat, setFat] = useState('');
@@ -73,6 +78,7 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
     if (!visible) return;
     setKcal(''); setProtein(''); setCarbs(''); setFat(''); setNote('');
     setMealSlot(initialMealSlot);
+    setKcalError(null);
     setSubmitting(false);
     setSaved(false);
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -94,12 +100,12 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
     const typed = parseDecimalInput(kcal);
     const maxTyped = toEnergy(5000, energyUnit);
     if (!Number.isFinite(typed) || typed <= 0 || typed > maxTyped) {
-      toast.show(`Enter energy between 1 and ${maxTyped} ${unitLabel}.`, { variant: 'warning' });
+      setKcalError(`Enter energy between 1 and ${maxTyped} ${unitLabel}.`);
       return;
     }
     const k = fromEnergy(typed, energyUnit);
     if (!Number.isFinite(k) || k <= 0) {
-      toast.show(`Enter energy between 1 and ${maxTyped} ${unitLabel}.`, { variant: 'warning' });
+      setKcalError(`Enter energy between 1 and ${maxTyped} ${unitLabel}.`);
       return;
     }
     setSubmitting(true);
@@ -123,7 +129,9 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
           <SectionLabel style={styles.fieldLabel}>{`Energy (${unitLabel})`}</SectionLabel>
           <TextField
             value={kcal}
-            onChangeText={setKcal}
+            onChangeText={(v) => { setKcal(v); setKcalError(null); }}
+            error={kcalError}
+            onAccessoryNext={() => proteinRef.current?.focus()}
             keyboardType="number-pad"
             placeholder="0"
             placeholderTextColor={t.colors.textMuted}
@@ -134,12 +142,14 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
 
           <View style={styles.macroRow}>
             {[
-              { label: 'Protein (g)', a11y: 'Protein in grams', val: protein, set: setProtein },
-              { label: 'Carbs (g)', a11y: 'Carbohydrates in grams', val: carbs, set: setCarbs },
-              { label: 'Fat (g)', a11y: 'Fat in grams', val: fat, set: setFat },
-            ].map(({ label, a11y, val, set }) => (
+              { label: 'Protein (g)', a11y: 'Protein in grams', val: protein, set: setProtein, ref: proteinRef, next: carbsRef },
+              { label: 'Carbs (g)', a11y: 'Carbohydrates in grams', val: carbs, set: setCarbs, ref: carbsRef, next: fatRef },
+              { label: 'Fat (g)', a11y: 'Fat in grams', val: fat, set: setFat, ref: fatRef },
+            ].map(({ label, a11y, val, set, ref, next }) => (
               <TextField
                 key={label}
+                ref={ref}
+                onAccessoryNext={next ? () => next.current?.focus() : undefined}
                 label={label}
                 value={val}
                 onChangeText={set}
@@ -190,7 +200,7 @@ export default function QuickAddSheet({ visible, initialMealSlot = 'snack', onSa
               style={styles.action}
             />
             <Button
-              title="Add to diary"
+              title={`Add to ${mealSlotLabel(mealSlot)}`}
               onPress={handleSave}
               state={saved ? 'success' : submitting ? 'loading' : 'idle'}
               onSettled={handleClose}

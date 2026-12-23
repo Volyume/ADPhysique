@@ -461,3 +461,21 @@ describe('linking config, the redesign shell (D232, flag on)', () => {
     expect(strip(configOn)).toEqual(strip(config));
   });
 });
+
+describe('linking config - a link opened from cold has the tab root under it', () => {
+  test.each([
+    ['volyume://routine/plan-7', 'Plans', 'PlanDetail'],
+    ['volyume://coach', 'You', 'CoachOutput'],
+    ['volyume://checkin', 'You', 'WeeklyCheckIn'],
+    ['https://volyume.app/u/?h=priya', 'Community', 'CommunityProfile'],
+    ['volyume://m/?id=conv-1', 'Community', 'CommunityConversation'],
+    ['volyume://c/volt-nov', 'Community', 'ChallengeJoin'],
+    ['volyume://workout/start', 'Home', 'BuildWorkout'],
+  ])('%s is [%s, %s]', (url, root, target) => {
+    const p = extractPathFromURL(PREFIXES, url);
+    for (const cfg of [config, configOn]) {
+      const state = safeGetStateFromPath(rewriteLegacyCommunityPath(p), cfg);
+      expect(state.routes[0].state.routes.map((r) => r.name)).toEqual([root, target]);
+    }
+  });
+});

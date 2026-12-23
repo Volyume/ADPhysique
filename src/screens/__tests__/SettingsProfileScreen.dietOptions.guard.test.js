@@ -72,6 +72,7 @@ describe('SettingsProfileScreen diet row: render pin', () => {
 
   async function renderScreen(dietPreference) {
     useAppStore.mockImplementation((sel) => sel({
+      bodyWeightUnits: 'st',
       user: { id: 'u-test' },
       userProfile: { dietPreference },
       saveLocalProfile: jest.fn(async () => {}),

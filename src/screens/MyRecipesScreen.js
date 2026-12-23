@@ -487,7 +487,7 @@ export default function MyRecipesScreen({ navigation, route }) {
           accessibilityHint="Choose servings before adding it to your diary. Use the info button to view what is inside, or edit or delete"
         >
           <View style={styles.rowText}>
-            <T role="label" numberOfLines={1}>{item.name}</T>
+            <T role="label" numberOfLines={2}>{item.name}</T>
             <T role="detail" tone="muted">
               {item.total_servings} {item.total_servings === 1 ? 'serving' : 'servings'}
               {notes ? `${DOT_JOIN}${notes}` : ''}
@@ -651,7 +651,7 @@ export default function MyRecipesScreen({ navigation, route }) {
         keyboardAvoiding
         sheetStyle={styles.servingsSheet}
       >
-        <T role="sheetTitle" style={styles.centred} numberOfLines={1} accessibilityRole="header">{servePrompt?.name}</T>
+        <T role="sheetTitle" style={styles.centred} numberOfLines={2} accessibilityRole="header">{servePrompt?.name}</T>
         {servingG ? (
           <View style={styles.unitRow} accessibilityRole="radiogroup" accessibilityLabel="Amount unit">
             <Chip

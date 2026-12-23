@@ -86,6 +86,7 @@ function pressSave(tree) {
 
 // Mounts the builder with an optional pre-picked ingredient (injected the way
 // FoodSearchScreen hands one back), gives it a name, presses Save.
+let mockLastTree;
 async function renderAndSave({ ingredient } = {}) {
   const nav = makeNav();
   const params = { mealSlot: 'dinner', entryDate: '2026-07-04' };
@@ -97,6 +98,7 @@ async function renderAndSave({ ingredient } = {}) {
   setInput(tree, 'Name', 'Sunday chilli');
   await act(async () => { await pressSave(tree)(); });
   await flush();
+  mockLastTree = tree;
   return nav;
 }
 
@@ -123,6 +125,11 @@ describe('RecipeBuilderScreen save guard (FOOD-002)', () => {
       { variant: 'warning' },
     );
     expect(nav.goBack).not.toHaveBeenCalled();
+  });
+
+  test('a refused save marks the row it is about', async () => {
+    await renderAndSave();
+    expect(mockLastTree.root.findAll((n) => n.props.message === 'Add one ingredient before saving.').length).toBeGreaterThan(0);
   });
 
   test('saves a valid one-ingredient recipe', async () => {

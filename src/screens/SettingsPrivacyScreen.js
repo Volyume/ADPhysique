@@ -1,3 +1,4 @@
+import useReturnToTab from '../hooks/useReturnToTab';
 import { useState, useCallback } from 'react';
 import { View } from 'react-native';
 import Switch from '../components/Switch';
@@ -26,7 +27,9 @@ import { SettingsPage, SectionHeader, SettingRow, settingsStyles as styles, useS
 
 // Privacy & legal: health-data consent withdrawal, the two data-sharing
 // toggles (Open Food Facts, anonymous usage), and the privacy policy.
-export default function SettingsPrivacyScreen({ navigation }) {
+export default function SettingsPrivacyScreen({ navigation, route }) {
+  // Opened across tabs with `returnToTab`: Back goes to the tab it was opened from.
+  useReturnToTab(navigation, route);
   const { userId, healthConsent, privacy, setAnalyticsConsent } = useAppStore(
     useShallow(s => ({
       userId: s.user?.id,

@@ -83,7 +83,7 @@ export default function GroupInviteSheet({ visible, onClose, groupId, groupName 
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} accessibilityLabel="Invite">
+    <BottomSheet visible={visible} onClose={onClose} keyboardAvoiding accessibilityLabel="Invite">
       <View style={[styles.headerBleed, { marginHorizontal: -side }]}>
         <ModalHeader title="Invite" onClose={onClose} />
       </View>
@@ -93,6 +93,8 @@ export default function GroupInviteSheet({ visible, onClose, groupId, groupName 
           value={handle}
           onChangeText={setHandle}
           placeholder="username"
+          returnKeyType="send"
+          onSubmitEditing={sendInvite}
           well
           autoCapitalize="none"
           autoCorrect={false}

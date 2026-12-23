@@ -56,6 +56,7 @@ import ScreenHeader from '../components/ScreenHeader';
 import { PageSideContext, usePageSide } from '../components/Page';
 import PromptCard from '../components/PromptCard';
 import Card from '../components/Card';
+import EmptyState from '../components/EmptyState';
 import Type from '../components/Type';
 import Icon from '../components/Icon';
 import ScalePicker from '../components/ScalePicker';
@@ -342,6 +343,14 @@ const TOTAL_STEPS = 4;
 
 // --- Main screen --------------------------------------------------------------
 
+// The same range the save checks (0 to 24), said under the field as it is typed.
+const sleepOutOfRange = (text) => {
+  const trimmed = String(text ?? '').trim();
+  if (!trimmed) return false;
+  const n = parseDecimalInput(trimmed);
+  return !Number.isFinite(n) || n < 0 || n > 24;
+};
+
 export default function WeeklyCheckInScreen({ navigation }) {
   // Founder brief 2026-10-19 (coaching-first onboarding with an optional quick
   // start): no weekly check-in until coaching is set up. The card replaces it,
@@ -532,16 +541,18 @@ export default function WeeklyCheckInScreen({ navigation }) {
     restrictionWeek, legsFlat, trainingPerformance, trainingPerfChosen, cycle,
   ]);
   const answersBaselineRef = useRef(null);
-  // F3-3 (N-021, 2026-12-20): the answers survive a leave or a background in the same app session. They are held in
-  // the Zustand store (memory only, keyed by this week's start), restored silently when the check-in opens, and
-  // cleared on submit and on sign-out. Nothing is written to AsyncStorage or the database: these are health answers.
+  // F3-3 (N-021, 2026-12-20; D255): the answers survive a leave, a background or a closed app. They are held in
+  // the store (keyed by this week's start, mirrored to the device's secure store), restored silently when the
+  // check-in opens, and cleared on submit and on sign-out. Never AsyncStorage or the database: health answers.
   const draftWeekKey = weekStart.getTime();
   const restorePendingRef = useRef(false);
+  const signatureRef = useRef(null);
+  signatureRef.current = answersSignature;
   useEffect(() => {
     if (!loading && gateState === 'open' && answersBaselineRef.current === null) {
       answersBaselineRef.current = answersSignature;
-      const draft = useAppStore.getState?.()?.checkInDrafts?.[String(draftWeekKey)];
-      if (draft && typeof draft === 'object') {
+      const restore = (draft) => {
+        if (!draft || typeof draft !== 'object') return;
         restorePendingRef.current = true;
         setEnergyScore(draft.energyScore ?? null);
         setStressScore(draft.stressScore ?? null);
@@ -558,6 +569,14 @@ export default function WeeklyCheckInScreen({ navigation }) {
         setCycle(draft.cycle ?? null);
         if (Number.isInteger(draft.step)) setStep(draft.step);
         if (draft.forceFullWizard) setForceFullWizard(true);
+      };
+      const held = useAppStore.getState?.()?.checkInDrafts?.[String(draftWeekKey)];
+      if (held) restore(held);
+      else {
+        // Nothing in memory (the app was closed): the stored copy, unless the person has started answering.
+        useAppStore.getState?.()?.loadCheckInDraft?.(draftWeekKey)?.then((stored) => {
+          if (signatureRef.current === answersBaselineRef.current) restore(stored);
+        });
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1427,6 +1446,7 @@ export default function WeeklyCheckInScreen({ navigation }) {
             containerStyle={styles.shortFieldContainer}
             value={sleepHours}
             onChangeText={setSleepHours}
+            error={sleepOutOfRange(sleepHours) ? 'Enter 0 to 24 hours.' : null}
             accessibilityLabel="Average sleep hours"
             keyboardType="decimal-pad"
             placeholder="7.5"
@@ -1946,17 +1966,15 @@ export default function WeeklyCheckInScreen({ navigation }) {
 
   if (gateState === 'load_error') {
     return (
-      <GateView
-        title={checkinDayLabel}
-        onBack={leave}
-        icon="cloudOff"
-        heading="Could not load your week"
-        primary={{ title: 'Try again', onPress: () => { setLoading(true); setGateState('loading'); setReloadKey(k => k + 1); } }}
-      >
-        <Type role="body" tone="muted">
-          We could not load this week's data, so the check-in is paused to keep the coaching accurate.
-        </Type>
-      </GateView>
+      <CheckInPage header={<ScreenHeader variant="stack" title={checkinDayLabel} onBack={leave} />}>
+        <EmptyState
+          icon="cloudOff"
+          title="Could not load your week"
+          text="We could not load this week's data, so the check-in is paused to keep the coaching accurate."
+          actionLabel="Try again"
+          onAction={() => { setLoading(true); setGateState('loading'); setReloadKey(k => k + 1); }}
+        />
+      </CheckInPage>
     );
   }
 
