@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 258,
+ "count": 278,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -378,6 +378,15 @@
    "seconds": 21.97,
    "review": "Shown as one step out and back so it can loop in place."
   },
+  "box-step-up": {
+   "kind": "video",
+   "dark": "v2/box-step-up-dark.mp4",
+   "light": "v2/box-step-up-light.mp4",
+   "audio": "v2/box-step-up.m4a",
+   "cues": "v2/box-step-up.json",
+   "seconds": 20.33,
+   "review": null
+  },
   "bulgarian-split-squat": {
    "kind": "video",
    "dark": "v2/bulgarian-split-squat-dark.mp4",
@@ -486,6 +495,15 @@
    "seconds": 20.17,
    "review": null
   },
+  "cable-lateral-raise-behind-the-back": {
+   "kind": "video",
+   "dark": "v2/cable-lateral-raise-behind-the-back-dark.mp4",
+   "light": "v2/cable-lateral-raise-behind-the-back-light.mp4",
+   "audio": "v2/cable-lateral-raise-behind-the-back.m4a",
+   "cues": "v2/cable-lateral-raise-behind-the-back.json",
+   "seconds": 20.47,
+   "review": null
+  },
   "cable-overhead-tricep-extension": {
    "kind": "video",
    "dark": "v2/cable-overhead-tricep-extension-dark.mp4",
@@ -565,6 +583,15 @@
    "audio": "v2/cable-wrist-curl.m4a",
    "cues": "v2/cable-wrist-curl.json",
    "seconds": 20.83,
+   "review": null
+  },
+  "cable-y-raise-prone": {
+   "kind": "video",
+   "dark": "v2/cable-y-raise-prone-dark.mp4",
+   "light": "v2/cable-y-raise-prone-light.mp4",
+   "audio": "v2/cable-y-raise-prone.m4a",
+   "cues": "v2/cable-y-raise-prone.json",
+   "seconds": 21.83,
    "review": null
   },
   "calf-raise-on-steps": {
@@ -729,6 +756,15 @@
    "seconds": 19.4,
    "review": null
   },
+  "decline-skull-crusher": {
+   "kind": "video",
+   "dark": "v2/decline-skull-crusher-dark.mp4",
+   "light": "v2/decline-skull-crusher-light.mp4",
+   "audio": "v2/decline-skull-crusher.m4a",
+   "cues": "v2/decline-skull-crusher.json",
+   "seconds": 20.57,
+   "review": null
+  },
   "diamond-push-up": {
    "kind": "video",
    "dark": "v2/diamond-push-up-dark.mp4",
@@ -754,6 +790,15 @@
    "audio": "v2/double-kettlebell-press.m4a",
    "cues": "v2/double-kettlebell-press.json",
    "seconds": 19.23,
+   "review": null
+  },
+  "double-kettlebell-swing": {
+   "kind": "video",
+   "dark": "v2/double-kettlebell-swing-dark.mp4",
+   "light": "v2/double-kettlebell-swing-light.mp4",
+   "audio": "v2/double-kettlebell-swing.m4a",
+   "cues": "v2/double-kettlebell-swing.json",
+   "seconds": 19.77,
    "review": null
   },
   "dumbbell-bench-press": {
@@ -900,6 +945,15 @@
    "seconds": 18.07,
    "review": null
   },
+  "dumbbell-side-bend": {
+   "kind": "video",
+   "dark": "v2/dumbbell-side-bend-dark.mp4",
+   "light": "v2/dumbbell-side-bend-light.mp4",
+   "audio": "v2/dumbbell-side-bend.m4a",
+   "cues": "v2/dumbbell-side-bend.json",
+   "seconds": 20.07,
+   "review": "Front abs lit, as there is no obliques highlight."
+  },
   "dumbbell-side-lying-rear-delt": {
    "kind": "video",
    "dark": "v2/dumbbell-side-lying-rear-delt-dark.mp4",
@@ -989,6 +1043,15 @@
    "cues": "v2/facing-in-shoulder-press.json",
    "seconds": 23.03,
    "review": "Generic machine. Confirm the style."
+  },
+  "floor-press-dumbbell": {
+   "kind": "video",
+   "dark": "v2/floor-press-dumbbell-dark.mp4",
+   "light": "v2/floor-press-dumbbell-light.mp4",
+   "audio": "v2/floor-press-dumbbell.m4a",
+   "cues": "v2/floor-press-dumbbell.json",
+   "seconds": 20.73,
+   "review": null
   },
   "get-up-to-elbow": {
    "kind": "video",
@@ -1161,6 +1224,15 @@
    "seconds": 22.03,
    "review": null
   },
+  "jm-press": {
+   "kind": "video",
+   "dark": "v2/jm-press-dark.mp4",
+   "light": "v2/jm-press-light.mp4",
+   "audio": "v2/jm-press.m4a",
+   "cues": "v2/jm-press.json",
+   "seconds": 19.37,
+   "review": null
+  },
   "kettlebell-clean": {
    "kind": "video",
    "dark": "v2/kettlebell-clean-dark.mp4",
@@ -1197,6 +1269,15 @@
    "seconds": 23.63,
    "review": null
   },
+  "kettlebell-floor-press-alternating": {
+   "kind": "video",
+   "dark": "v2/kettlebell-floor-press-alternating-dark.mp4",
+   "light": "v2/kettlebell-floor-press-alternating-light.mp4",
+   "audio": "v2/kettlebell-floor-press-alternating.m4a",
+   "cues": "v2/kettlebell-floor-press-alternating.json",
+   "seconds": 20.0,
+   "review": null
+  },
   "kettlebell-front-rack-squat-double": {
    "kind": "video",
    "dark": "v2/kettlebell-front-rack-squat-double-dark.mp4",
@@ -1231,6 +1312,15 @@
    "audio": "v2/kettlebell-halo.m4a",
    "cues": "v2/kettlebell-halo.json",
    "seconds": 20.0,
+   "review": null
+  },
+  "kettlebell-jerk": {
+   "kind": "video",
+   "dark": "v2/kettlebell-jerk-dark.mp4",
+   "light": "v2/kettlebell-jerk-light.mp4",
+   "audio": "v2/kettlebell-jerk.m4a",
+   "cues": "v2/kettlebell-jerk.json",
+   "seconds": 19.23,
    "review": null
   },
   "kettlebell-overhead-carry": {
@@ -1494,6 +1584,15 @@
    "seconds": 19.7,
    "review": null
   },
+  "lying-rear-delt-row": {
+   "kind": "video",
+   "dark": "v2/lying-rear-delt-row-dark.mp4",
+   "light": "v2/lying-rear-delt-row-light.mp4",
+   "audio": "v2/lying-rear-delt-row.m4a",
+   "cues": "v2/lying-rear-delt-row.json",
+   "seconds": 20.93,
+   "review": null
+  },
   "lying-tricep-extension": {
    "kind": "video",
    "dark": "v2/lying-tricep-extension-dark.mp4",
@@ -1746,6 +1845,15 @@
    "seconds": 20.43,
    "review": null
   },
+  "prone-incline-curl": {
+   "kind": "video",
+   "dark": "v2/prone-incline-curl-dark.mp4",
+   "light": "v2/prone-incline-curl-light.mp4",
+   "audio": "v2/prone-incline-curl.m4a",
+   "cues": "v2/prone-incline-curl.json",
+   "seconds": 21.4,
+   "review": null
+  },
   "prone-reverse-fly": {
    "kind": "video",
    "dark": "v2/prone-reverse-fly-dark.mp4",
@@ -1825,6 +1933,24 @@
    "audio": "v2/seal-row.m4a",
    "cues": "v2/seal-row.json",
    "seconds": 19.57,
+   "review": null
+  },
+  "seated-band-lat-pulldown": {
+   "kind": "video",
+   "dark": "v2/seated-band-lat-pulldown-dark.mp4",
+   "light": "v2/seated-band-lat-pulldown-light.mp4",
+   "audio": "v2/seated-band-lat-pulldown.m4a",
+   "cues": "v2/seated-band-lat-pulldown.json",
+   "seconds": 21.03,
+   "review": null
+  },
+  "seated-band-row": {
+   "kind": "video",
+   "dark": "v2/seated-band-row-dark.mp4",
+   "light": "v2/seated-band-row-light.mp4",
+   "audio": "v2/seated-band-row.m4a",
+   "cues": "v2/seated-band-row.json",
+   "seconds": 20.63,
    "review": null
   },
   "seated-cable-row": {
@@ -1926,6 +2052,15 @@
    "seconds": 20.4,
    "review": null
   },
+  "serratus-punch": {
+   "kind": "video",
+   "dark": "v2/serratus-punch-dark.mp4",
+   "light": "v2/serratus-punch-light.mp4",
+   "audio": "v2/serratus-punch.m4a",
+   "cues": "v2/serratus-punch.json",
+   "seconds": 19.93,
+   "review": "Filed under abs, so the abs light up. The muscle doing the work is the serratus."
+  },
   "side-plank": {
    "kind": "video",
    "dark": "v2/side-plank-dark.mp4",
@@ -1980,6 +2115,15 @@
    "seconds": 20.4,
    "review": null
   },
+  "single-leg-calf-raise-bodyweight": {
+   "kind": "video",
+   "dark": "v2/single-leg-calf-raise-bodyweight-dark.mp4",
+   "light": "v2/single-leg-calf-raise-bodyweight-light.mp4",
+   "audio": "v2/single-leg-calf-raise-bodyweight.m4a",
+   "cues": "v2/single-leg-calf-raise-bodyweight.json",
+   "seconds": 19.5,
+   "review": null
+  },
   "single-leg-calf-raise-dumbbell": {
    "kind": "video",
    "dark": "v2/single-leg-calf-raise-dumbbell-dark.mp4",
@@ -2032,6 +2176,15 @@
    "audio": "v2/single-leg-romanian-deadlift-db.m4a",
    "cues": "v2/single-leg-romanian-deadlift-db.json",
    "seconds": 23.1,
+   "review": null
+  },
+  "sissy-squat": {
+   "kind": "video",
+   "dark": "v2/sissy-squat-dark.mp4",
+   "light": "v2/sissy-squat-light.mp4",
+   "audio": "v2/sissy-squat.m4a",
+   "cues": "v2/sissy-squat.json",
+   "seconds": 23.2,
    "review": null
   },
   "slider-leg-curl-bodyweight": {
@@ -2196,6 +2349,15 @@
    "seconds": 20.5,
    "review": null
   },
+  "tate-press": {
+   "kind": "video",
+   "dark": "v2/tate-press-dark.mp4",
+   "light": "v2/tate-press-light.mp4",
+   "audio": "v2/tate-press.m4a",
+   "cues": "v2/tate-press.json",
+   "seconds": 20.67,
+   "review": null
+  },
   "terminal-knee-extension": {
    "kind": "video",
    "dark": "v2/terminal-knee-extension-dark.mp4",
@@ -2295,6 +2457,15 @@
    "seconds": 19.67,
    "review": "Shown as one step out and back so it can loop in place."
   },
+  "wall-sit": {
+   "kind": "video",
+   "dark": "v2/wall-sit-dark.mp4",
+   "light": "v2/wall-sit-light.mp4",
+   "audio": "v2/wall-sit.m4a",
+   "cues": "v2/wall-sit.json",
+   "seconds": 22.03,
+   "review": null
+  },
   "weighted-dips-chest": {
    "kind": "video",
    "dark": "v2/weighted-dips-chest-dark.mp4",
@@ -2329,6 +2500,15 @@
    "audio": "v2/weighted-sit-up.m4a",
    "cues": "v2/weighted-sit-up.json",
    "seconds": 21.23,
+   "review": null
+  },
+  "zottman-curl": {
+   "kind": "video",
+   "dark": "v2/zottman-curl-dark.mp4",
+   "light": "v2/zottman-curl-light.mp4",
+   "audio": "v2/zottman-curl.m4a",
+   "cues": "v2/zottman-curl.json",
+   "seconds": 20.0,
    "review": null
   }
  }
