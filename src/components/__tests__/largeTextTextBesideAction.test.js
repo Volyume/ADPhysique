@@ -195,3 +195,55 @@ describe('R2-9: the kit switch row', () => {
     expect(hostParent(textNode(tree, SUB)) === hostParent(textNode(tree, 'Questions before a session'))).toBe(true);
   });
 });
+
+// Emulator pass, 2026-12-23 (Android phone, normal text). "Any allergies or foods you avoid?" on Nutrition kept its
+// two buttons BESIDE the copy, which was squeezed to a 70 dp column thirteen lines tall: the card asked the copy for
+// the whole row with a percentage basis inside a wrapping row, and on the phone the row did not wrap (it does in the
+// web previews, which is how it passed). A stacked card is now a real column, with nothing that depends on wrapping.
+describe('PromptCard: the action sits under the copy, in a column, at normal text', () => {
+  const PromptCard = require('../PromptCard').default;
+  const copyAndAction = (el, copyRe, actionLabel) => {
+    const tree = mountAt(1.0, el);
+    return directionBetween(hostText(tree, copyRe), hostLabelled(tree, actionLabel));
+  };
+
+  test('a button prompt with a title and a line (the Nutrition allergies card)', () => {
+    expect(copyAndAction((
+      <PromptCard
+        icon="restaurant-outline"
+        title="Any allergies or foods you avoid?"
+        line="Set them once and food search and meal ideas leave them out."
+        actionLabel="Set dietary needs" actionKind="button" onAction={() => {}}
+        secondaryLabel="No, none" onSecondary={() => {}}
+      />
+    ), /Any allergies/, 'Set dietary needs')).toBe('column');
+  });
+
+  test('a one-line button prompt (the diary\'s "Set my own targets")', () => {
+    expect(copyAndAction((
+      <PromptCard line="Set a calorie and protein target to log against." actionLabel="Set my own targets" actionKind="button" onAction={() => {}} />
+    ), /Set a calorie/, 'Set my own targets')).toBe('column');
+  });
+
+  test('the icon stays beside the copy, on the first row', () => {
+    const tree = mountAt(1.0, (
+      <PromptCard icon="restaurant-outline" title="Any allergies or foods you avoid?" line="Set them once." actionLabel="Set dietary needs" actionKind="button" onAction={() => {}} />
+    ));
+    const copy = hostText(tree, /Any allergies/);
+    const row = chain(copy).filter((n) => typeof n.type === 'string').find((n) => flat(n.props.style).flexDirection === 'row');
+    const column = chain(copy).filter((n) => typeof n.type === 'string').find((n) => flat(n.props.style).flexDirection === 'column');
+    // The first row holds the copy and not the action; the column outside it holds both.
+    expect(row).toBeTruthy();
+    expect(chain(hostLabelled(tree, 'Set dietary needs'))).not.toContain(row);
+    expect(chain(hostLabelled(tree, 'Set dietary needs'))).toContain(column);
+    // No percentage basis left for the phone to disagree about.
+    expect(flat(copy.parent.props.style).flexBasis).not.toBe('100%');
+  });
+
+  test('a one-line notice with a link keeps its row (unchanged)', () => {
+    const tree = mountAt(1.0, <PromptCard line="Your tracker is connected." actionLabel="Open" onPress={() => {}} />);
+    const copy = hostText(tree, /Your tracker/);
+    const link = hostText(tree, /^Open$/);
+    expect(directionBetween(copy, link)).toBe('row');
+  });
+});

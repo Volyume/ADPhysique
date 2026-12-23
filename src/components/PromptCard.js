@@ -52,13 +52,19 @@ export default function PromptCard({
   // Design audit r8 V-053/V-004: a titled prompt with a line of copy takes the row and its action drops under it, at
   // every width; beside the action the copy was a 150 px column of six lines at 412 and four at 360.
   const titledLine = !!(title && line && actionLabel);
+  // Copy over action. Seen on the emulator pass (2026-12-23, Android): asking the copy for the whole row with a
+  // percentage basis inside the wrapping row did not move the action under it on a phone (it does in the web
+  // previews). The copy kept a 70 dp column, thirteen lines tall, with the buttons beside it ("Any allergies or
+  // foods you avoid?" on Nutrition). So a stacked card is a real column: the copy row first, the action under
+  // it. No percentage and no wrapping to depend on.
+  const stackedBody = stacked || actionKind === 'button' || titledLine;
   const title_ = designRole('label', t.colors.textPrimary);
   // A prompt with a title reads its line as the muted detail; a one-line notice reads it as the body line.
   const muted = t.colors.textMuted;
   const line_ = designRole(title ? 'detail' : 'sub', title ? muted : t.colors.textPrimary);
   const spoken = accessibilityLabel || [title, line].filter(Boolean).join('. ');
   const copy = (
-    <View style={[styles.copy, (stacked || actionKind === 'button' || titledLine) && styles.copyStacked]}>
+    <View style={[styles.copy, stackedBody && styles.copyStacked]}>
       {title ? <Text maxFontSizeMultiplier={title_.maxFontSizeMultiplier} style={title_.style}>{title}</Text> : null}
       {line ? (
         <Text
@@ -71,23 +77,33 @@ export default function PromptCard({
       ) : null}
     </View>
   );
-  const linkBody = (
-    <PressableCard onPress={onPress} accessibilityLabel={spoken} style={styles.body} testID={testID}>
+  // The icon stays beside the copy; stacked, the two share the first row and the action sits under them.
+  const head = stackedBody ? (
+    <View style={styles.head}>
       {icon ? <Icon name={icon} role="row" color={muted} /> : null}
       {copy}
+    </View>
+  ) : (
+    <>
+      {icon ? <Icon name={icon} role="row" color={muted} /> : null}
+      {copy}
+    </>
+  );
+  const linkBody = (
+    <PressableCard onPress={onPress} accessibilityLabel={spoken} style={[styles.body, stackedBody && styles.bodyStacked]} testID={testID}>
+      {head}
       {actionLabel ? (
-        <View style={styles.link}>
+        <View style={[styles.link, stackedBody && styles.under]}>
           <SectionLinkFace label={actionLabel} />
         </View>
       ) : null}
     </PressableCard>
   );
   const buttonBody = (
-    <View style={styles.body} testID={testID} accessibilityLabel={spoken}>
-      {icon ? <Icon name={icon} role="row" color={muted} /> : null}
-      {copy}
+    <View style={[styles.body, stackedBody && styles.bodyStacked]} testID={testID} accessibilityLabel={spoken}>
+      {head}
       {actionLabel ? (
-        <View style={[styles.actions, stacked && styles.actionsStacked]}>
+        <View style={[styles.actions, stackedBody && styles.under, stacked && styles.actionsStacked]}>
           <Button
             variant="secondary"
             size="sm"
@@ -166,7 +182,11 @@ const styles = StyleSheet.create({
     rowGap: pv.space.xs,
   },
   copy: { flexShrink: 1, flexGrow: 1, flexBasis: 160, minWidth: 0 },
-  copyStacked: { flexBasis: '100%' },
+  // Stacked: a column, the copy row then the action. The copy takes what the icon leaves of the first row.
+  bodyStacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', justifyContent: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', columnGap: pv.space.md },
+  copyStacked: { flexBasis: 'auto' },
+  under: { alignSelf: 'flex-start' },
   detail: { marginTop: pv.space.xxs },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: pv.space.md, rowGap: pv.space.xs },
   // At large text a second action drops under the first, so neither is squeezed past the panel edge.
