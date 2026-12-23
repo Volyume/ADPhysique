@@ -84,9 +84,26 @@ export function start(ex){E=ex;DIR=ex.cam||DIR;apply(0);contact([...(ex.rects||[
    // default: go into the fault, hold it, correct it in place, finish the rep properly
    if(u<.30){const r=ss(0,.30,u);return {r,m:{set:1,bad:ss(.12,.72,r),f:1},x:r}}if(u<.48)return {r:1,m:{set:1,bad:1,f:1},x:1};if(u<.64)return {r:1,m:{set:1,bad:1-ss(.48,.64,u),f:1},x:1};
    const r=1-ss(.69,.98,u);return {r,m:{set:1,bad:0,f:1},x:r}};
-  window.vshot=(seg,i,themes=['dark','light'])=>{const q=vstate(seg,i/30),c=at(cams[seg],q.x,q.m),key=seg+JSON.stringify([q.r,q.m]);if(key!==last){MODE=q.m;apply(q.r);place(c.dir,c.t,c.d);last=key}ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;if(themes.length===2&&!window.NOMRT)return mrt()();return themes.map(n=>{paint(n);return cv.toDataURL('image/png')})};
-  window.vfr=(seg,i)=>{const q=vstate(seg,i/30),c=at(cams[seg],q.x,q.m);MODE=q.m;apply(q.r);place(c.dir,c.t,c.d);last=null;return bounds()};
-  window.vkey=(seg,i)=>{const q=vstate(seg,i/30);return JSON.stringify([q.r,q.m])};
+  // guard: walk the real path of every shot and nudge the camera (pan first, pull back only if needed) so nothing leaves the frame between the fitted poses
+  const LIM=.875,DT=.1,G={},qz=(v,n)=>Math.round(v*n)/n;
+  for(const seg of ['s','a','l','m']){const c=cams[seg],L=o[seg],n=Math.ceil(L/DT)+1,P=[[],[],[],[],[]],seen=new Map();let hit=0;
+   if((seg==='a'||seg==='l')&&!c.follow)continue;
+   for(let j=0;j<n;j++){const q=vstate(seg,Math.min(L-1/30,j*DT)),m=q.m.set===1&&!q.m.bad&&!q.m.f?N:{set:qz(q.m.set,8),bad:qz(q.m.bad,seg==='m'?50:8),f:q.m.f},r=qz(q.r,seg==='m'?50:8),x=seg==='s'?m.set:r,k=JSON.stringify([r,m]);let v=seen.get(k);
+    if(!v){const e=at(c,x,m),a=box1([[r,m]],e),hx=(a[2]-a[0])/2,hy=(a[3]-a[1])/2,z=1,ox=(a[0]+a[2])/2,oy=(a[1]+a[3])/2,w=(o_,h)=>Math.sign(o_)*Math.min(Math.abs(o_),Math.max(0,Math.abs(o_)+h-LIM)),dx=w(ox,hx),dy=w(oy,hy);v=[Math.max(0,dx),Math.max(0,-dx),Math.max(0,dy),Math.max(0,-dy),Math.max(0,Math.max(hx,hy)/LIM-1)];seen.set(k,v)}
+    v.forEach((y,i)=>P[i].push(y));if(Math.max(...v)>.004)hit=1}
+   if(!hit)continue;
+   const g=(A,i)=>A[Math.max(0,Math.min(n-1,i))],soft=(A,w)=>{let B=A.map((_,i)=>{let y=0;for(let k=-w;k<=w;k++)y=Math.max(y,g(A,i+k));return y});for(let e=0;e<2;e++)B=B.map((_,i)=>(g(B,i-2)+2*g(B,i-1)+3*g(B,i)+2*g(B,i+1)+g(B,i+2))/9);return B};
+   const Q=P.slice(0,4).map(A=>soft(A,3)),Z=[],memo=new Map();
+   // second pass: whatever the pan leaves outside (or pushes out on the other side) is solved by pulling back only
+   for(let j=0;j<n;j++){const q=vstate(seg,Math.min(L-1/30,j*DT)),m=q.m.set===1&&!q.m.bad&&!q.m.f?N:{set:qz(q.m.set,seg==='m'?50:8),bad:qz(q.m.bad,seg==='m'?50:8),f:q.m.f},r=qz(q.r,seg==='m'?50:8),x=seg==='s'?m.set:r,dx=Q[0][j]-Q[1][j],dy=Q[2][j]-Q[3][j],k=JSON.stringify([r,m]);let a=memo.get(k);if(!a){a=box1([[r,m]],at(c,x,m));memo.set(k,a)}
+    Z.push(Math.max(0,Math.max(a[2]-dx,dx-a[0],a[3]-dy,dy-a[1])/LIM-1))}
+   Q.push(soft(Z,4));
+   G[seg]=t=>{const x=t/DT,i=Math.floor(x),u=x-i,h=A=>cr(g(A,i-1),g(A,i),g(A,i+1),g(A,i+2),u),v=Q.map(h);return [v[0]-v[1],v[2]-v[3],1+v[4]].map(y=>+y.toFixed(4))}}
+  MODE=N;last=null;window.vguard=Object.keys(G);
+  const camAt=(seg,i,q)=>{const c=at(cams[seg],q.x,q.m);if(!G[seg])return [c,''];const [dx,dy,z]=G[seg](i/30);if(!dx&&!dy&&z===1)return [c,''];place(c.dir,c.t,c.d);const k=Math.tan(13*D)*c.d,R=V(1,0,0).applyQuaternion(cam.quaternion),U=V(0,1,0).applyQuaternion(cam.quaternion);return [{dir:c.dir,t:c.t.clone().addScaledVector(R,dx*k).addScaledVector(U,dy*k),d:c.d*z},'|'+dx+','+dy+','+z]};
+  window.vshot=(seg,i,themes=['dark','light'])=>{const q=vstate(seg,i/30),[c,gk]=camAt(seg,i,q),key=seg+JSON.stringify([q.r,q.m])+gk;if(key!==last){MODE=q.m;apply(q.r);place(c.dir,c.t,c.d);last=key}ren.shadowMap.autoUpdate=false;ren.shadowMap.needsUpdate=true;if(themes.length===2&&!window.NOMRT)return mrt()();return themes.map(n=>{paint(n);return cv.toDataURL('image/png')})};
+  window.vfr=(seg,i)=>{const q=vstate(seg,i/30),[c]=camAt(seg,i,q);MODE=q.m;apply(q.r);place(c.dir,c.t,c.d);last=null;return bounds()};
+  window.vkey=(seg,i)=>{const q=vstate(seg,i/30);return JSON.stringify([q.r,q.m])+camAt(seg,i,q)[1]};
   window.vmiss=()=>{const o2={};for(const [n,L] of [['setup',st],['fault',bd]]){let q=0;for(const [r,m] of L){MODE=m;apply(r);q=Math.max(q,out.miss)}o2[n]=+q.toFixed(3)}MODE=N;last=null;o2.follow=Object.fromEntries(Object.entries(cams).map(([a,c])=>[a,c.follow]));return o2}};
  window.DBG={ren,scene,cam,apply,paint,key};
  window.views=E.views||[0,.5,1];window.ready=1}
