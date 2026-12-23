@@ -48,6 +48,12 @@ describe('Item 9(c): DiaryScreen gates the meal-reminder offer on calm mode and 
     expect(SOURCE).toMatch(/\{dietaryPromptVisible \? null : mealReminderOfferVisible \? \(/);
   });
 
+  test('waits for a later visit once food has just been logged, and the water hint waits for it', () => {
+    expect(SOURCE).toContain('const mealReminderOfferVisible = mealReminderOfferDue && !loggedThisVisit;');
+    expect(SOURCE).toContain('if (seen && seen.day === selectedDate && entries.length > seen.count) setLoggedThisVisit(true);');
+    expect(SOURCE).toContain('const showWaterHint = waterHintUnseen && !mealReminderOfferDue;');
+  });
+
   test('dismissing writes a per-user marker, so a dismissal cannot leak across accounts', () => {
     expect(SOURCE).toMatch(
       /AsyncStorage\.setItem\(MEAL_REMINDER_OFFER_DISMISSED_KEY_FOR\(userId\), 'true'\)\.catch\(\(\) => \{\}\);/,

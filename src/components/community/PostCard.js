@@ -47,6 +47,7 @@ import useTheme from '../../hooks/useTheme';
 import { spacing, type, hitSlop, iconSize } from '../../styles/theme';
 import { formatNumber, formatWithUnit, kg, kgByReps, loadTotal, toStoredKg } from '../../lib/format';
 import useAppStore from '../../store/useAppStore';
+import { plural } from '../../lib/displayFormat';
 
 /** A short, calm relative day. Never a clock time: a story is a day's work. */
 export function postDayLabel(ms) {
@@ -101,7 +102,7 @@ export function bodyForKind(post, viewerUnits = null) {
       ].filter(Boolean).join(' · ');
       const stats = [
         `${number(p.workingSets)} working sets`,
-        `${number(p.exerciseCount)} exercises`,
+        `${number(p.exerciseCount)} ${plural(p.exerciseCount, 'exercise')}`,
         `${number(p.duration)} min`,
       ];
       return {

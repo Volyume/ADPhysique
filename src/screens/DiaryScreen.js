@@ -954,7 +954,20 @@ export default function DiaryScreen({ navigation, route }) {
   // read on this screen, so it is read directly here and, like the ED
   // flag, fails CLOSED (a read failure suppresses the offer -- CLAUDE.md
   // forbids a food-adjacent nudge under either signal, on doubt or not).
-  const [mealReminderOfferVisible, setMealReminderOfferVisible] = useState(false);
+  const [mealReminderOfferDue, setMealReminderOfferVisible] = useState(false);
+  // Nothing new is pushed at the person just after they log: once food has been added in front of this screen the
+  // offer waits for a later visit, and the water hint waits while the offer is due, so only one of the two shows.
+  const [loggedThisVisit, setLoggedThisVisit] = useState(false);
+  const seenEntriesRef = useRef(null);
+  useEffect(() => {
+    if (!loaded) return;
+    const seen = seenEntriesRef.current;
+    seenEntriesRef.current = { day: selectedDate, count: entries.length };
+    if (seen && seen.day === selectedDate && entries.length > seen.count) setLoggedThisVisit(true);
+  }, [loaded, selectedDate, entries]);
+  // A later visit is the next time the tab is opened; going to Add food and back is the same one.
+  useEffect(() => navigation?.getParent?.()?.addListener?.('tabPress', () => setLoggedThisVisit(false)), [navigation]);
+  const mealReminderOfferVisible = mealReminderOfferDue && !loggedThisVisit;
   useEffect(() => {
     let active = true;
     if (!loaded || !userId || selectedDate !== isoDate(new Date())) {
@@ -1100,7 +1113,8 @@ export default function DiaryScreen({ navigation, route }) {
   // discovery) or dismisses it directly, never again after.
   // showFoodHint state removed 2026-07-13 (founder order): the caption is
   // gone; the once-ever key + dismissFoodHint discovery write remain.
-  const [showWaterHint, setShowWaterHint] = useState(false);
+  const [waterHintUnseen, setShowWaterHint] = useState(false);
+  const showWaterHint = waterHintUnseen && !mealReminderOfferDue;
   // D231 (batch 3): the two planned-meals hint captions (D12 item 3's
   // mark-eaten hint and the 2026-07-09 plan-added teach) are retired; the
   // one planned-meals line says what can be done with planned meals, at the

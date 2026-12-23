@@ -685,6 +685,18 @@ describe('D231 Train: the order and the cut text', () => {
     }
   });
 
+  test('with nothing done today, Start workout is the one filled primary and nothing reads as done', async () => {
+    useAppStore.setState(USER);
+    applyFixture({ db: planDb({ getAllWorkouts: async () => [workout('w2', { daysAgoN: 2 })] }) });
+    withPosition(planPosition());
+    withAdvice(CONTINUE_ADVICE());
+    const { tree } = await mountTrain({});
+    const Button = require('../../components/Button').default;
+    const filled = tree.root.findAll((n) => n.type === Button && (n.props.variant === 'primary' || n.props.variant === undefined) && n.props.title);
+    expect(filled.map((n) => n.props.title)).toEqual(['Start workout']);
+    expect(flattenText(tree)).not.toContain('Done today');
+  });
+
   test('the cut text and the cut rows are gone: no Active badge, no weekday cells, no competing second button', async () => {
     useAppStore.setState(USER);
     applyFixture({ db: planDb() });
@@ -1517,8 +1529,10 @@ describe('D231 Train: Manage plan (the approved list: one entry per destination,
     const Button = require('../../components/Button').default;
     const link = tree.root.findAll((n) => n.type === Button && n.props.title === 'Start a blank workout')[0];
     expect(link.props.variant).toBe('secondary');
-    // One filled primary on the screen: Start workout.
-    expect(tree.root.findAll((n) => n.type === Button && (n.props.variant === 'primary' || n.props.variant === undefined) && n.props.title)).toHaveLength(1);
+    // The fixture's newest workout is today's: Train says so, and Start is no longer the filled main call.
+    const filled = (root) => root.findAll((n) => n.type === Button && (n.props.variant === 'primary' || n.props.variant === undefined) && n.props.title);
+    expect(text).toContain('Done today');
+    expect(filled(tree.root)).toHaveLength(0);
     await pressAsync(tree, 'Start a blank workout');
     // Today's startBlankSession: no routine, no intent, no exercises, no readiness ask.
     expect(createWorkout).toHaveBeenCalledWith('u1', null, { intent: null });

@@ -7,7 +7,7 @@ import useTheme from '../hooks/useTheme';
 import SectionLabel from './SectionLabel';
 import BottomSheet from './BottomSheet';
 import { TodayRow, DesignText } from './home/TodayDesign';
-import { joinSep } from '../lib/displayFormat';
+import { joinSep, plural } from '../lib/displayFormat';
 import useAppStore from '../store/useAppStore';
 import { appAlert } from './AppAlert';
 import { refuseStartWhileLive } from '../lib/sessionStart';
@@ -130,7 +130,7 @@ function HomeChangeWorkoutSheet({
                 first={i === 0}
                 leading={<StatusMark state={isNext ? 'next' : 'todo'} size={24} />}
                 label={routine.name}
-                detail={joinSep(`Day ${i + 1}`, count ? `${count} exercises` : null, isNext ? 'Next up' : null)}
+                detail={joinSep(`Day ${i + 1}`, count ? `${count} ${plural(count, 'exercise')}` : null, isNext ? 'Next up' : null)}
                 chevron={false}
                 trailing={isSel ? <Ionicons name="checkmark" size={20} color={t.colors.textPrimary} /> : null}
                 accessibilityLabel={`Day ${i + 1}, ${routine.name}`}
@@ -252,7 +252,7 @@ function HomeChangeWorkoutSheet({
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.pickerName, live.pickerName]} numberOfLines={1}>{routine.name}</Text>
                   {exerciseCounts[routine.id] ? (
-                    <Text style={[styles.pickerMeta, live.pickerMeta]}>{exerciseCounts[routine.id]} exercises</Text>
+                    <Text style={[styles.pickerMeta, live.pickerMeta]}>{exerciseCounts[routine.id]} {plural(exerciseCounts[routine.id], 'exercise')}</Text>
                   ) : null}
                 </View>
                 {isNext && (

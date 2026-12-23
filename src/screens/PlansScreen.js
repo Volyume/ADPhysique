@@ -22,6 +22,10 @@ import { usePageSide, tabRootContentStyle } from '../components/Page';
 import { SegmentBar } from '../components/WorkoutMarks';
 import SectionHeader, { SectionLinkFace } from '../components/SectionHeader';
 import { ProgrammeOptionsRow, WorkoutSequence } from '../components/train/TrainParts';
+import SectionLabel from '../components/SectionLabel';
+import { localDayKey, todayLocalKey } from '../lib/dayKey';
+import { plural } from '../lib/displayFormat';
+import { lastWorkoutRow } from '../lib/home/lastWorkoutRow';
 import BlockDecisionPanel from '../components/train/BlockDecisionPanel';
 import SwipePanelRow from '../components/train/SwipePanelRow';
 import useSessionOptions from '../hooks/useSessionOptions';
@@ -1451,6 +1455,11 @@ export default function PlansScreen({ navigation, route }) {
   const progress = blockProgress(blockAdvice?.blockStatus);
   const perWeek = activePlan ? planWorkoutCounts[activePlan.id] : 0;
   const sequence = buildWorkoutSequence(trainWeek.position, exerciseCounts);
+  // Today's "Done today" rule and words, from the same newest workout (a deleted one has already left this list).
+  const doneToday = recentSessions[0] && localDayKey(recentSessions[0].startedAt) === todayLocalKey()
+    ? lastWorkoutRow(recentSessions[0])
+    : null;
+  const nextName = sequence.find((it) => it.state === 'next')?.name ?? null;
   const showVolumeRow = !planUnknown && (!!activePlan || trainWeek.hasData);
   const noPlanWeekText = !activePlan && trainWeek.showPlanWeek ? noPlanWeekLine(trainWeek.planWeekSummary) : null;
   const hasPrevious = myPlans.length > 0;
@@ -1524,9 +1533,16 @@ export default function PlansScreen({ navigation, route }) {
             {/* B-1 (F-18): once every required session this week is resolved there is no "next workout" to start, and
                 the button becomes the choice, as Today's week-complete hero does. One name, the same as Today's. */}
             {/* Stacked, one filled primary above one outline button (the kit's pair), at every text size. */}
+            {doneToday ? (
+              <View testID="train-done-today">
+                <SectionLabel>Done today</SectionLabel>
+                <Type role="labelStrong">{doneToday.name}</Type>
+                {!weekComplete && nextName ? <Type role="sub" tone="muted">{`Next workout: ${nextName}`}</Type> : null}
+              </View>
+            ) : null}
             <View style={styles.buttonStack}>
             <Button
-              variant="primary"
+              variant={doneToday ? 'secondary' : 'primary'}
               icon={weekComplete ? 'list-outline' : 'play'}
               title={weekComplete ? 'Do another workout' : 'Start workout'}
               onPress={() => (weekComplete ? handleDoAnotherSession() : handleStartNextWorkout(activePlan))}
@@ -1691,7 +1707,7 @@ export default function PlansScreen({ navigation, route }) {
                       first={first}
                       label={balancedTitle(routine.name)}
                       labelLines={2}
-                      sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} exercises` : undefined}
+                      sub={exerciseCounts[routine.id] ? `${exerciseCounts[routine.id]} ${plural(exerciseCounts[routine.id], 'exercise')}` : undefined}
                       onPress={() => navigation.navigate('RoutineDetail', { routineId: routine.id })}
                       onLongPress={() => handleTemplateOptions(routine)}
                       accessibilityActions={accessibilityActions}

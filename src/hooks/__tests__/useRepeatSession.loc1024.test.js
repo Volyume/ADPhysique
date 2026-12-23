@@ -88,6 +88,18 @@ describe('F-405: one repeat path', () => {
     expect(navigation.navigate).toHaveBeenCalledTimes(1);
   });
 
+  test('readiness already answered today starts at once and carries the answer', async () => {
+    const { todayLocalKey } = require('../../lib/dayKey');
+    const saved = { day: todayLocalKey(), intent: 'strength', readiness: { energyScore: 4, sleepQuality: 3, soreness24hBefore: 2 } };
+    mockGetItem.mockImplementation(async (key) => (key.startsWith('@volyume_readiness_today_') ? JSON.stringify(saved) : null));
+    await mount();
+    await act(async () => { await api.repeat(SESSION); });
+    await flush();
+    expect(mockSheetProps?.visible).not.toBe(true);
+    expect(mockCreate).toHaveBeenCalledWith('u1', 'rt1', { intent: 'strength', energyScore: 4, sleepQuality: 3, soreness24hBefore: 2 });
+    expect(mockStart).toHaveBeenCalledTimes(1);
+  });
+
   test('anything left out is said calmly and the repeat goes on', async () => {
     mockPrepare.mockResolvedValue({ routineId: null, initialExercises: EXERCISES, leftOutNote: 'One exercise from that session is not on this device, so it was left out.' });
     await mount();

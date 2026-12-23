@@ -119,3 +119,13 @@ describe('the skip option (moved here from a standalone Home hero link)', () => 
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('exercise counts', () => {
+  test('one exercise reads as singular', () => {
+    const { tree } = render({ exerciseCounts: { r1: 1, r2: 6 } });
+    const text = flattenText(tree.toJSON());
+    expect(text).toContain('1 exercise');
+    expect(text).not.toContain('1 exercises');
+    expect(text).toContain('6 exercises');
+  });
+});

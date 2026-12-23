@@ -17,7 +17,10 @@ const mockCompute = jest.fn(async () => ({ setDelta: 0, notes: ['n'] }));
 jest.mock('../database', () => ({ createWorkout: (...a) => mockCreateWorkout(...a) }));
 jest.mock('../sessionAdjustments', () => ({ computeAndLogSessionAdjustments: (...a) => mockCompute(...a) }));
 
-const { commitSessionStart, isReadinessAskOff, NO_READINESS, refuseStartWhileLive } = require('../sessionStart');
+const {
+  commitSessionStart, isReadinessAskOff, NO_READINESS, refuseStartWhileLive,
+  rememberTodaysReadiness, todaysReadiness, TODAYS_READINESS_KEY_FOR,
+} = require('../sessionStart');
 const AsyncStorage = require('@react-native-async-storage/async-storage');
 const store = AsyncStorage.default ?? AsyncStorage;
 
@@ -67,6 +70,23 @@ describe('commitSessionStart: one sequence for every door', () => {
     await store.setItem('@volyume_intent_prompt_off', 'true');
     expect(await isReadinessAskOff()).toBe(true);
     await store.removeItem('@volyume_intent_prompt_off');
+  });
+});
+
+describe('the readiness question is asked once a day', () => {
+  test('a later start today carries the answer; a new day or another account asks again', async () => {
+    expect(await todaysReadiness('u1')).toBeNull();
+    const readiness = { soreness24hBefore: 2, sleepQuality: 3, energyScore: 4 };
+    await rememberTodaysReadiness('u1', 'below_par', readiness);
+    expect(await todaysReadiness('u1')).toEqual({ intent: 'below_par', readiness });
+    expect(await todaysReadiness('u2')).toBeNull();
+    await store.setItem(TODAYS_READINESS_KEY_FOR('u1'), JSON.stringify({ day: '2000-01-01', intent: 'sharp', readiness }));
+    expect(await todaysReadiness('u1')).toBeNull();
+  });
+
+  test('a passed-over question is not asked again and carries nothing', async () => {
+    await rememberTodaysReadiness('u3', null, NO_READINESS);
+    expect(await todaysReadiness('u3')).toEqual({ intent: null, readiness: NO_READINESS });
   });
 });
 

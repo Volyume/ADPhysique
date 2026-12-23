@@ -68,6 +68,7 @@ import SectionLabel from '../components/SectionLabel';
 import DragReorderList from '../components/DragReorderList';
 import { useDragAutoScrollBridge } from '../components/DragReorderList';
 import * as haptics from '../lib/haptics';
+import { plural } from '../lib/displayFormat';
 
 // Same reading order the enrollment reveal uses: how the week is structured,
 // then why the volume and progression, then exercise selection and the
@@ -375,7 +376,7 @@ export default function PlanDetailScreen({ navigation, route }) {
       currentPlanName: activePlan?.name ?? null,
       workouts: workouts.map((w) => ({
         name: w.name,
-        detail: exerciseCounts[w.id] ? `${exerciseCounts[w.id]} exercises` : '',
+        detail: exerciseCounts[w.id] ? `${exerciseCounts[w.id]} ${plural(exerciseCounts[w.id], 'exercise')}` : '',
       })),
     });
   }

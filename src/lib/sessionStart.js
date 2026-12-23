@@ -17,6 +17,7 @@ import { createWorkout } from './database';
 import { resolveProgrammePosition } from './programmePosition';
 import { SESSION_STATE } from './blockProgression';
 import { logError } from './errorLog';
+import { todayLocalKey } from './dayKey';
 import { markSnapshotStarted } from './routineVersionSnapshot';
 import { computeAndLogSessionAdjustments } from './sessionAdjustments';
 import { navigateInStackOrCrossTab } from '../navigation/navigateCrossTab';
@@ -34,6 +35,27 @@ export const NO_READINESS = Object.freeze({ soreness24hBefore: null, sleepQualit
 export async function isReadinessAskOff() {
   const v = await AsyncStorage.getItem(INTENT_PROMPT_OFF_KEY).catch(() => null);
   return v === 'true';
+}
+
+/** The readiness question is asked once a day: today's answer, kept per account. */
+export const TODAYS_READINESS_KEY_FOR = (userId) => `@volyume_readiness_today_${userId}`;
+
+/** Called when the sheet is answered or passed over (a pass stores nothing to carry, but is not asked again). */
+export async function rememberTodaysReadiness(userId, intent, readiness) {
+  try {
+    await AsyncStorage.setItem(TODAYS_READINESS_KEY_FOR(userId), JSON.stringify({ day: todayLocalKey(), intent, readiness }));
+  } catch (_) { /* best effort: the question is asked again at worst */ }
+}
+
+/** `{ intent, readiness }` when already asked today, else null (ask). */
+export async function todaysReadiness(userId) {
+  try {
+    const saved = JSON.parse(await AsyncStorage.getItem(TODAYS_READINESS_KEY_FOR(userId)));
+    if (saved?.day !== todayLocalKey()) return null;
+    return { intent: saved.intent ?? null, readiness: { ...NO_READINESS, ...saved.readiness } };
+  } catch (_) {
+    return null;
+  }
 }
 
 /**
