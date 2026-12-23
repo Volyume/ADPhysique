@@ -540,7 +540,7 @@ describe('the order, top to bottom', () => {
     dayWith({ [TODAY]: [], [shiftDate(TODAY, -1)]: [entry({ id: 'y1', entry_date: shiftDate(TODAY, -1) })] });
     const tree = await mountDiary();
     expect(byLabel(tree, 'Open meal builder for this day or week')).toHaveLength(1);
-    expect(byLabel(tree, 'Plan a higher-calorie day')).toHaveLength(1);
+    expect(byLabel(tree, 'Plan training days or a higher-calorie day')).toHaveLength(1);
     expect(byLabel(tree, "Copy yesterday's entries")).toHaveLength(0);
     expect(byLabel(tree, 'Copy everything you ate yesterday into this day')).toHaveLength(1);
   });
@@ -549,7 +549,7 @@ describe('the order, top to bottom', () => {
     mockGetOpenEdPatternFlag.mockResolvedValue(true);
     dayWith({ [TODAY]: [entry()] });
     const tree = await mountDiary();
-    expect(byLabel(tree, 'Plan a higher-calorie day')).toHaveLength(0);
+    expect(byLabel(tree, 'Plan training days or a higher-calorie day')).toHaveLength(0);
     expect(byLabel(tree, 'Open meal builder for this day or week')).toHaveLength(1);
   });
 });
@@ -803,7 +803,7 @@ describe('source wiring (what the mounted tests above cannot see)', () => {
       // RE-POINTED (design audit 2026-12-19, #15): each offer is the one prompt card.
       /\{dietaryPromptVisible \? null : mealReminderOfferVisible \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : showOffCard && selectedDate === isoDate\(new Date\(\)\) \? \(\s*<PromptCard\s+style=\{styles\.offCard\}[\s\S]*?\) : null\}/,
     );
-    expect(SRC.indexOf('title="Higher-calorie day"')).toBeLessThan(SRC.indexOf('mealReminderOfferVisible ? (\n          <PromptCard'));
+    expect(SRC.indexOf('title="Training days"')).toBeLessThan(SRC.indexOf('mealReminderOfferVisible ? (\n          <PromptCard'));
     // The reminder offer's gate is the lib's, with both safety reads failing closed (untouched).
     expect(SRC).toMatch(/calmMode: wellbeingRaw === 'read_failed' \|\| isCalm\(wellbeing\)/);
     expect(SRC).toMatch(/edFlagOpen: !!edFlagOpen/);
@@ -1015,6 +1015,7 @@ describe('F4-1e the own-targets door', () => {
     expect(text).not.toContain('Your own numbers');
     expect(text).not.toContain('Meal builder');
     expect(text).not.toContain('Higher-calorie day');
+    expect(text).not.toContain('Training day');
   });
 
   test('no Article 9 consent: no door, no row, nothing to save against', async () => {
@@ -1064,6 +1065,7 @@ describe('F4-1c an own row is read, and nothing the engine drives opens', () => 
     expect(text).not.toContain('Set a calorie and protein target to log against.');
     expect(text).toContain('Your own numbers');
     expect(text).not.toContain('Higher-calorie day');
+    expect(text).not.toContain('Training day');
     expect(text).not.toContain('Lower-calorie day');
     expect(text).not.toContain('Targets updated');
     expect(text).not.toContain('Meal builder');

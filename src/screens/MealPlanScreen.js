@@ -76,6 +76,7 @@ import {
 } from '../lib/food/db';
 import { readDayBankContext } from '../lib/food/remainingToday';
 import { planDayForDate, editPlanDayForDate, bankedDayLine, slotTotalsForDate } from '../lib/food/planDayBank';
+import { bankPurpose } from '../lib/food/calorieBank';
 // Campaign 17A job 3: what a food swap MEANS, in the user's own words.
 import { FOOD_SWAP_SCOPE, isFoodSwapScope } from '../lib/food/foodSwapScope';
 import { hasCookToggle, nativeState, convertCookGrams, uncookedWord, weighAsListed } from '../lib/food/cookYield';
@@ -542,7 +543,7 @@ export default function MealPlanScreen({ navigation, route }) {
   );
   const shownDay = banked.day;
   // Said only as far as it is true: sized for the day, sized part of the way, or left as planned.
-  const bankedLine = bankedDayLine({ bankedDelta, change: banked.change });
+  const bankedLine = bankedDayLine({ bankedDelta, change: banked.change, purpose: bankPurpose(userProfile?.calorieBank) });
   // A swap sheet lists each choice at the size the plate will then draw it.
   const shownSwapTotals = useCallback(
     (slotKey, replacement) => slotTotalsForDate(day, slotKey, replacement, { deltaKcal: bankedDelta, floorKcal: bankContext?.floorKcal }),

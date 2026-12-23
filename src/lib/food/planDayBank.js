@@ -88,8 +88,8 @@ const WHOLE_GRAM_KCAL = 10;
  * @param {{ bankedDelta?: number, change?: object|null }} args `change` is the editor's record (editPlanDayForDate)
  * @returns {string|null}
  */
-export function bankedDayLine({ bankedDelta = 0, change = null } = {}) {
-  const label = dayTypeLabel({ bankedDelta });
+export function bankedDayLine({ bankedDelta = 0, change = null, purpose } = {}) {
+  const label = dayTypeLabel({ bankedDelta, purpose });
   if (!label) return null;
   const applied = Number(change?.adjustmentKcalApplied) || 0;
   if (Math.abs(applied - bankedDelta) <= WHOLE_GRAM_KCAL) return `${label}. These portions are sized for it.`;

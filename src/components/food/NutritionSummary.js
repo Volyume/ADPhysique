@@ -211,6 +211,9 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
   // The planned kcal is drawn on the compact form, so it is spoken too (as
   // MacroRings says it).
   const speak = [
+    // D252: the day's own name ("Training day", "Rest day", "Higher-calorie day") is drawn on the compact form too,
+    // so it is spoken with it. It is the reason today's figure differs from yesterday's.
+    dayTypeLabel ? `${dayTypeLabel}.` : null,
     `Daily nutrition. ${hero.spoken}.`,
     `${macros.map((m) => `${m.label} ${m.remaining}`).join('. ')}.`,
     plannedKcal > 0 ? `${spokenEnergy(plannedKcal, energyUnit)} planned but not yet confirmed eaten.` : null,
@@ -320,6 +323,7 @@ export default function NutritionSummary({ rollup, targets, planned, dayTypeLabe
         onPress={() => setOpen(true)}
         style={styles.compactPress}
       >
+        {dayTypeLabel ? <Label muted style={styles.dayType} testID="summary-day-type">{dayTypeLabel}</Label> : null}
         <View style={styles.compactTop}>
           <Ring value={kcal} max={kcalTarget} size={32} />
           <View style={styles.compactHero}>

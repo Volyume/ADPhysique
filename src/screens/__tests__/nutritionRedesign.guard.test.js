@@ -36,7 +36,7 @@ const SUMMARY = read('components/food/NutritionSummary.js');
 
 describe('item 22: "Higher-calorie day" has its own icon', () => {
   test('the row does not borrow the Progress tab or Trends glyph', () => {
-    const row = DIARY.match(/<FeatureRow\s+icon="([^"]+)"\s+title="Higher-calorie day"/);
+    const row = DIARY.match(/<FeatureRow\s+icon="([^"]+)"\s+title="Training days"/);
     expect(row).not.toBeNull();
     const icon = row[1];
     // RE-POINTED (LOC-975, D1): the tab glyphs are the kit's, one per tab, named in shellTabs.js; the Coach tab's is `coach`.
@@ -69,7 +69,7 @@ describe('item 23: the reminder offer is gated by the lib and drawn last', () =>
 
   test('the offer sits after the tools and nothing follows it inside the scroll', () => {
     const offer = DIARY.indexOf('{dietaryPromptVisible ? null : mealReminderOfferVisible ? (');
-    expect(offer).toBeGreaterThan(DIARY.indexOf('title="Higher-calorie day"'));
+    expect(offer).toBeGreaterThan(DIARY.indexOf('title="Training days"'));
     const afterOffer = DIARY.slice(offer);
     const scrollEnd = afterOffer.indexOf('</ScrollView>');
     expect(scrollEnd).toBeGreaterThan(0);

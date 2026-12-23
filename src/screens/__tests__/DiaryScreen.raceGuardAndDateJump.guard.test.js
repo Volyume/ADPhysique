@@ -224,7 +224,7 @@ describe('DiaryScreen meal-planning entry point', () => {
     // carve-out is unchanged -- "Higher-calorie day" is still gated on
     // bankingAvailable and still announces itself the same way, now as a
     // FeatureRow rather than a Chip.
-    expect(SRC).toMatch(/\{bankingAvailable \? \([\s\S]{0,320}accessibilityLabel="Plan a higher-calorie day"/);
+    expect(SRC).toMatch(/\{bankingAvailable \? \([\s\S]{0,320}accessibilityLabel="Plan training days or a higher-calorie day"/);
     // RE-POINTED (LOC-865 piece 8, the approved Diary frame): "Trends" left the header's right slot for a
     // hairline row after the tools, with the same destination and the same spoken label.
     expect(SRC).not.toMatch(/<HeaderAction/);
@@ -257,7 +257,7 @@ describe('DiaryScreen meal-planning entry point', () => {
     // rule this test guards.
     expect(SRC).not.toMatch(/bankRow/);
     // RE-POINTED (LOC-865 piece 8): the kit's own `trendUp` glyph, and the panel radius is the design token.
-    expect(SRC).toMatch(/<FeatureRow\s+icon="trendUp"\s+title="Higher-calorie day"/);
+    expect(SRC).toMatch(/<FeatureRow\s+icon="trendUp"\s+title="Training days"/);
     expect(SRC).toMatch(/featureRows: \{[\s\S]*borderRadius: redesignTokens\.round\.panel/);
     expect(SRC).not.toMatch(/offCardCta: \{[\s\S]*color: colors\.primary/);
     expect(SRC).not.toMatch(/featureRows: \{[\s\S]*color: colors\.primary/);

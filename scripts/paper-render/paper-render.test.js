@@ -466,7 +466,7 @@ async function clearLoggedSets(seed) {
   }
 }
 const INTERACT_CLEANUP = { logOneMoreSet: clearLoggedSets, warmupAmongRows: clearLoggedSets, logPersonalBest: clearLoggedSets, typeAndLogPersonalBest: clearLoggedSets, typeAndLogCompanionSet: clearLoggedSets, showUndoToast: clearLoggedSets, somethingLeft: clearLoggedSets };
-const VARIANT_CLEANUP = { bankedDay: (seed) => clearDayMealPlan(seed), journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks, progressScans: clearProgressScans, earlyOffDay: clearEarlyCheckin, earlyDayLate: clearEarlyCheckin, earlyFirstWeek: clearEarlyCheckin, earlyFewWeights: clearEarlyCheckin, noCoachHistory: clearNoCoachHistory, noReviewsFewWeights: clearNoReviewsEarly, noReviewsFirstWeek: clearNoReviewsEarly, noReviewsPlain: clearNoCoachHistory };
+const VARIANT_CLEANUP = { bankedDay: (seed) => clearDayMealPlan(seed), trainingDays: clearTrainingDays, journeyRecordLine: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, journeyRecordsCompanion: async (seed) => { await clearLoggedSets(seed); await clearWorkoutDetailContext(); }, cameraPermission: clearCameraPermission, recordsReset: clearRecordsReset, blockEnded: clearBlockEnded, pastBlocks: clearPastBlocks, progressScans: clearProgressScans, earlyOffDay: clearEarlyCheckin, earlyDayLate: clearEarlyCheckin, earlyFirstWeek: clearEarlyCheckin, earlyFewWeights: clearEarlyCheckin, noCoachHistory: clearNoCoachHistory, noReviewsFewWeights: clearNoReviewsEarly, noReviewsFirstWeek: clearNoReviewsEarly, noReviewsPlain: clearNoCoachHistory };
 // LOC-1027 (F-262): the person whose coaching is not set up (a quick start): `coachingDeferred` is the marker
 // isCoachingSetUp reads. The next screen's setState replaces the profile whole, so nothing leaks onward.
 async function prepareCoachingNotSet() {
@@ -500,6 +500,27 @@ async function prepareBankedDay(seed) {
     perDayDeltaKcal[localDayKey(d.getTime())] = -50;
   }
   ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, calorieBank: { bigDayKey: today, appliedAt: Date.now(), perDayDeltaKcal } } });
+}
+// "Training days" (D252): today and the day after next as training days at +150 over what is left of the week, the
+// other remaining days giving it back so the deltas sum to zero. Late in the week the span runs on into the next days,
+// so there is always a rest day. The cleanup takes the plan off the profile.
+async function prepareTrainingDays() {
+  const { todayLocalKey } = require('../../src/lib/dayKey');
+  const { shiftDate, weekDatesMon } = require('../../src/lib/food/diaryDates');
+  const today = todayLocalKey();
+  let days = weekDatesMon(today).filter((d) => d >= today);
+  if (days.length < 4) days = [0, 1, 2, 3].map((i) => shiftDate(today, i));
+  const bigDayKeys = [days[0], days[2]];
+  const rest = days.filter((d) => !bigDayKeys.includes(d));
+  const total = 150 * bigDayKeys.length;
+  const perDayDeltaKcal = {};
+  bigDayKeys.forEach((d) => { perDayDeltaKcal[d] = 150; });
+  rest.forEach((d, i) => { perDayDeltaKcal[d] = -(Math.floor(total / rest.length) + (i < total % rest.length ? 1 : 0)); });
+  const calorieBank = { weekStartKey: weekDatesMon(today)[0], purpose: 'training', bigDayKey: today, bigDayKeys, perDayDeltaKcal, appliedAt: Date.now() };
+  ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, calorieBank } });
+}
+async function clearTrainingDays() {
+  ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, calorieBank: null } });
 }
 async function prepareAllergenMilk() {
   ENV.useAppStore.setState({ userProfile: { ...ENV.useAppStore.getState().userProfile, mealPlanExcludeTags: ['milk'] } });
@@ -641,7 +662,7 @@ async function clearNoCoachHistory() {
 async function prepareNoReviewsFewWeights(seed) { await prepareNoCoachHistory(seed); await prepareEarlyFewWeights(seed); }
 async function prepareNoReviewsFirstWeek(seed) { await prepareNoCoachHistory(seed); await prepareEarlyFirstWeek(seed); }
 async function clearNoReviewsEarly(seed) { await clearNoCoachHistory(); await clearEarlyCheckin(seed); }
-const VARIANT_PREPARE = { bankedDay: prepareBankedDay, hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, coachingPaused: prepareCoachingPaused, allergenMilk: prepareAllergenMilk, allergenMilkNuts: prepareAllergenMilkNuts, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans, earlyOffDay: prepareEarlyOffDay, earlyDayLate: prepareEarlyDayLate, earlyFirstWeek: prepareEarlyFirstWeek, earlyFewWeights: prepareEarlyFewWeights, noCoachHistory: prepareNoCoachHistory, noReviewsFewWeights: prepareNoReviewsFewWeights, noReviewsFirstWeek: prepareNoReviewsFirstWeek, noReviewsPlain: prepareNoCoachHistory };
+const VARIANT_PREPARE = { bankedDay: prepareBankedDay, trainingDays: prepareTrainingDays, hubSegment: prepareHubSegment, cameraPermission: prepareCameraPermission, recordsReset: prepareRecordsReset, coachingNotSet: prepareCoachingNotSet, coachingPaused: prepareCoachingPaused, allergenMilk: prepareAllergenMilk, allergenMilkNuts: prepareAllergenMilkNuts, blockEnded: prepareBlockEnded, pastBlocks: preparePastBlocks, progressScans: prepareProgressScans, earlyOffDay: prepareEarlyOffDay, earlyDayLate: prepareEarlyDayLate, earlyFirstWeek: prepareEarlyFirstWeek, earlyFewWeights: prepareEarlyFewWeights, noCoachHistory: prepareNoCoachHistory, noReviewsFewWeights: prepareNoReviewsFewWeights, noReviewsFirstWeek: prepareNoReviewsFirstWeek, noReviewsPlain: prepareNoCoachHistory };
 
 // A variant's own taps (LOC-980, H2): `interactKey` names a step run on the mounted tree, through the screen's
 // own handlers, before the picture is taken. The logger's personal best is the next set's Log set button: the
@@ -1061,7 +1082,24 @@ async function logWeightThenOffer(tree) {
 async function openOwnTargetsSheet(tree) { await pressLabelled(tree, 'Nutrition targets, your own numbers'); }
 Object.assign(VARIANT_PREPARE, { ownTargetsFood: prepareOwnTargetsFood, weighInOffer: prepareWeighInOffer });
 Object.assign(VARIANT_CLEANUP, { ownTargetsFood: clearOwnTargetsFood, weighInOffer: clearWeighInOffer });
-Object.assign(VARIANT_INTERACT, { logWeightThenOffer, openOwnTargetsSheet });
+// D252: the "Plan this week" sheet, as it opens (nothing ticked) and with two training days ticked.
+async function openTrainingSheet(tree) { await pressLabelled(tree, 'Plan training days or a higher-calorie day'); }
+async function pickTrainingDays(tree) {
+  await openTrainingSheet(tree);
+  // A chip is several nested nodes carrying the same press; one node per distinct day is pressed.
+  const dayBoxes = () => {
+    const seen = new Set();
+    return tree.root.findAll((x) => x.props && x.props.accessibilityRole === 'checkbox' && typeof x.props.onPress === 'function'
+      && typeof x.props.label === 'string').filter((x) => (seen.has(x.props.label) ? false : seen.add(x.props.label)));
+  };
+  for (const i of [0, 2]) {
+    const box = dayBoxes()[i];
+    if (!box) throw new Error('paper-render pickTrainingDays: the sheet has no day to tick');
+    await ENV.TestRenderer.act(async () => { box.props.onPress(); });
+    await settle();
+  }
+}
+Object.assign(VARIANT_INTERACT, { logWeightThenOffer, openOwnTargetsSheet, openTrainingSheet, pickTrainingDays });
 Object.assign(INTERACT_CLEANUP, {});
 
 // Lane V (2026-12-20): states that show the converted controls (chevron doors, compact outlined buttons, disclosures).

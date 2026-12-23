@@ -290,3 +290,25 @@ describe('a macro with no target shows intake only', () => {
     expect(t).not.toMatch(/120 g of|over|of 0 g/);
   });
 });
+
+// D252 (2026-12-23): the day's own name is the reason today's figure differs
+// from yesterday's, so the form the Diary actually draws once food is logged
+// (the compact one) must show and speak it, not only the opened panel.
+describe('the day\'s name on the compact form', () => {
+  const LOGGED = { kcal: 900, protein_g: 60, carbs_g: 100, fat_g: 30, fibre_g: 8 };
+  it('draws and speaks "Training day" above the figure', () => {
+    const r = render({ rollup: LOGGED, dayTypeLabel: 'Training day' });
+    expect(byId(r, 'nutrition-summary-compact').length).toBeGreaterThan(0);
+    expect(text(r)).toContain('Training day');
+    const speak = r.root.findAll((n) => typeof n.props.accessibilityLabel === 'string' && /Daily nutrition/.test(n.props.accessibilityLabel))[0].props.accessibilityLabel;
+    expect(speak.startsWith('Training day. Daily nutrition.')).toBe(true);
+    act(() => r.unmount());
+  });
+  it('draws nothing extra on an ordinary day', () => {
+    const r = render({ rollup: LOGGED, dayTypeLabel: null });
+    expect(byId(r, 'summary-day-type')).toHaveLength(0);
+    const speak = r.root.findAll((n) => typeof n.props.accessibilityLabel === 'string' && /Daily nutrition/.test(n.props.accessibilityLabel))[0].props.accessibilityLabel;
+    expect(speak.startsWith('Daily nutrition.')).toBe(true);
+    act(() => r.unmount());
+  });
+});

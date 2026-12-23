@@ -364,6 +364,10 @@ function buildPlan(ctx) {
       { suffix: 'gym', interactKey: 'chooseGym', note: 'a main gym chosen: "Change gym" outlined at the row end' },
     ],
     DiaryScreen: [
+      { suffix: 'training-sheet', interactKey: 'openTrainingSheet', note: 'the "Plan this week" sheet as it opens: Training days chosen, no day ticked, the hint and a disabled button' },
+      { suffix: 'training-sheet-picked', interactKey: 'pickTrainingDays', note: 'two training days ticked: the preview names both figures and the button is live' },
+      { suffix: 'training-sheet-set', prepareKey: 'trainingDays', interactKey: 'openTrainingSheet', note: 'training days already set: the sheet names them with Clear, and the same days are ticked' },
+      { suffix: 'training-days', prepareKey: 'trainingDays', note: 'training days set for this week: the "Training day" chip and the Plan row naming the days' },
       { suffix: 'own-targets', dayZero: true, profile: {}, prepareKey: 'ownTargetsFood', note: 'coaching not set up, own targets saved, some food logged: the summary against their own numbers' },
       { suffix: 'own-targets-sheet', dayZero: true, profile: {}, prepareKey: 'ownTargetsFood', interactKey: 'openOwnTargetsSheet', note: 'the "Your targets" sheet opened from the Nutrition targets row' },
     ],

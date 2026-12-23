@@ -139,6 +139,149 @@ export function maxApplicableBumpKcal({
   return cap >= MIN_BANK_DELTA_KCAL ? cap : 0;
 }
 
+/**
+ * SEVERAL higher days in one week ("Training days", founder 2026-12-23, D252).
+ *
+ * The same redistribution as planCalorieBank, for a SET of days the person
+ * names: each named day rises by the same amount and the other days of the
+ * week give it back in equal shares, so the weekly total is unchanged (the
+ * deltas sum to exactly zero). Nothing here knows or guesses a training
+ * schedule: the days are whichever ones the person picked for this week.
+ *
+ * Safety by construction, every bound at least as tight as the single-day plan:
+ *  - no day may fall below the floor the caller passes (sex floor or FFM floor);
+ *  - a week whose base is already below the floor is refused outright;
+ *  - a named day rises no further than the band max, and by no more than
+ *    `maxBankDelta`;
+ *  - a giving day drops by no more than a named day may rise (the band, mirrored
+ *    downwards). With one named day this bound can never bind, so the result is
+ *    identical to planCalorieBank; with several it stops the few remaining days
+ *    paying for many.
+ *  - at least one day must be left to give: a week of only named days is refused.
+ *
+ * MATHS ONLY: the caller applies the same carve-outs as for the single-day
+ * plan (calm mode, an open ED flag, a positive screening score, a floored
+ * target, coaching not set up) BEFORE calling.
+ *
+ * @param {Object} args
+ * @param {Object<string,number>} args.perDayBaseKcal  base kcal per day key (>= 2 days)
+ * @param {string[]} args.bigDayKeys                    the days to raise (>= 1, distinct, all present)
+ * @param {number} args.requestedBumpKcal               kcal to add to EACH named day
+ * @param {number} args.floorKcal                       safe floor
+ * @param {number} args.bandMaxKcal                     engine band max for a day
+ * @param {number} [args.maxBankDelta]                  hard ceiling on the rise of one day
+ * @returns {{ok:boolean, reason:string, appliedBumpKcal:number, perDayDeltaKcal:Object<string,number>}}
+ *   reason: 'ok' | 'invalid_input' | 'no_rest_day' | 'no_room' | 'floor' | 'too_small'.
+ *   On failure perDayDeltaKcal is {} and appliedBumpKcal is 0 (write nothing).
+ */
+function higherDaysCap({ perDayBaseKcal, bigDayKeys, floorKcal, bandMaxKcal, maxBankDelta }) {
+  if (!perDayBaseKcal || typeof perDayBaseKcal !== 'object') return { reason: 'invalid_input' };
+  const keys = Object.keys(perDayBaseKcal);
+  const big = Array.isArray(bigDayKeys) ? [...new Set(bigDayKeys)] : [];
+  if (keys.length < 2 || big.length < 1 || big.some((k) => !keys.includes(k))) return { reason: 'invalid_input' };
+  if (!isNum(floorKcal) || !isNum(bandMaxKcal) || !isNum(maxBankDelta)) return { reason: 'invalid_input' };
+  if (keys.some((k) => !isNum(perDayBaseKcal[k]))) return { reason: 'invalid_input' };
+  const others = keys.filter((k) => !big.includes(k));
+  if (others.length < 1) return { reason: 'no_rest_day' };
+  // Never legitimise an already-unsafe week, named days included.
+  if (keys.some((k) => perDayBaseKcal[k] < floorKcal)) return { reason: 'floor' };
+
+  const roomUp = Math.min(...big.map((k) => bandMaxKcal - perDayBaseKcal[k]));
+  if (roomUp < MIN_BANK_DELTA_KCAL) return { reason: 'no_room' };
+  // What one giving day may drop by: down to the floor, and no further than the
+  // band mirrored downwards.
+  const roomToFloor = Math.min(...others.map((k) => perDayBaseKcal[k] - floorKcal));
+  const roomInBand = Math.min(...others.map((k) => bandMaxKcal - perDayBaseKcal[k]));
+  const perOtherMax = Math.min(roomToFloor, roomInBand);
+  const perBigFromSpread = Math.floor((perOtherMax * others.length) / big.length);
+  if (perBigFromSpread < MIN_BANK_DELTA_KCAL) {
+    // Floor-bound: the rest days cannot give that much safely. Band-bound: too
+    // many named days lean on too few giving days for a meaningful amount.
+    return { reason: roomToFloor <= roomInBand ? 'floor' : 'too_small' };
+  }
+  return { reason: 'ok', big, others, cap: Math.floor(Math.min(maxBankDelta, roomUp, perBigFromSpread)) };
+}
+
+export function planHigherDays({
+  perDayBaseKcal,
+  bigDayKeys,
+  requestedBumpKcal,
+  floorKcal,
+  bandMaxKcal,
+  maxBankDelta = MAX_BANK_DELTA_KCAL,
+} = {}) {
+  const fail = (reason) => ({ ok: false, reason, appliedBumpKcal: 0, perDayDeltaKcal: {} });
+  const c = higherDaysCap({ perDayBaseKcal, bigDayKeys, floorKcal, bandMaxKcal, maxBankDelta });
+  if (c.reason !== 'ok') return fail(c.reason);
+  if (!isNum(requestedBumpKcal) || requestedBumpKcal <= 0) return fail('too_small');
+  const bump = Math.floor(Math.min(requestedBumpKcal, c.cap));
+  if (bump < MIN_BANK_DELTA_KCAL) return fail('too_small');
+
+  // Integer shares that sum to EXACTLY the total raised, so the map sums to
+  // zero. The first `remainder` giving days take one extra kcal; the cap above
+  // leaves room for it.
+  const total = bump * c.big.length;
+  const n = c.others.length;
+  const baseCut = Math.floor(total / n);
+  const remainder = total - baseCut * n;
+  const perDayDeltaKcal = {};
+  c.big.forEach((k) => { perDayDeltaKcal[k] = bump; });
+  c.others.forEach((k, i) => { perDayDeltaKcal[k] = -(baseCut + (i < remainder ? 1 : 0)); });
+  return { ok: true, reason: 'ok', appliedBumpKcal: bump, perDayDeltaKcal };
+}
+
+/** The largest rise planHigherDays would apply to each named day (0 when it would refuse). */
+export function maxApplicableHigherDaysBumpKcal({
+  perDayBaseKcal, bigDayKeys, floorKcal, bandMaxKcal, maxBankDelta = MAX_BANK_DELTA_KCAL,
+} = {}) {
+  const c = higherDaysCap({ perDayBaseKcal, bigDayKeys, floorKcal, bandMaxKcal, maxBankDelta });
+  return c.reason === 'ok' && c.cap >= MIN_BANK_DELTA_KCAL ? c.cap : 0;
+}
+
+/**
+ * Planning again part-way through a week. A new plan covers today onwards
+ * only (bankableDays), so on its own it would forget what the earlier days of
+ * the same week were set to, and a training day already gone would read as an
+ * ordinary day. "Days already gone keep their target" is a promise both rule
+ * lists make, so the earlier plan's entries for days before today are kept in
+ * the stored record. Today onwards is exactly the new plan; nothing here
+ * changes a figure for a day still to come, and no day's delta is invented.
+ *
+ * Pure. Returns `newBank` itself when there is nothing to keep.
+ */
+export function withEarlierDaysKept(newBank, previousBank, todayKey) {
+  if (!newBank || !previousBank || typeof todayKey !== 'string') return newBank;
+  if (!newBank.weekStartKey || newBank.weekStartKey !== previousBank.weekStartKey) return newBank;
+  const fresh = newBank.perDayDeltaKcal || {};
+  const prev = previousBank.perDayDeltaKcal || {};
+  const kept = {};
+  Object.keys(prev).forEach((d) => {
+    if (d >= newBank.weekStartKey && d < todayKey && !(d in fresh) && isNum(prev[d]) && prev[d] !== 0) kept[d] = prev[d];
+  });
+  if (!Object.keys(kept).length) return newBank;
+  const out = { ...newBank, perDayDeltaKcal: { ...kept, ...fresh } };
+  if (newBank.purpose === 'training') {
+    const raised = Object.keys(kept).filter((d) => kept[d] > 0);
+    out.bigDayKeys = [...new Set([...raised, ...(newBank.bigDayKeys || [newBank.bigDayKey])])].sort();
+  }
+  return out;
+}
+
+/** What a stored plan is for: 'training' (the person's own training days) or 'bigger' (a day out). */
+export function bankPurpose(calorieBank) {
+  return calorieBank?.purpose === 'training' ? 'training' : 'bigger';
+}
+
+/** The days a stored plan raises, earliest first (an older plan names one, in `bigDayKey`). */
+export function bankHigherDays(calorieBank) {
+  if (!calorieBank) return [];
+  const map = calorieBank.perDayDeltaKcal || {};
+  const named = Array.isArray(calorieBank.bigDayKeys) && calorieBank.bigDayKeys.length
+    ? calorieBank.bigDayKeys
+    : [calorieBank.bigDayKey];
+  return [...new Set(named)].filter((k) => typeof k === 'string' && Number(map[k]) > 0).sort();
+}
+
 // kcal per gram of carbohydrate. Banking moves its delta through CARBS — the
 // lever — holding protein and fat, mirroring the engine's protein-protected
 // day cycle (dayVariantTargets).
@@ -330,3 +473,47 @@ export const BANK_RULES = Object.freeze([
   // Founder ruling 2026-10-16 (food audit): today onwards only.
   'Only today and the days after it change. Days already gone keep their target.',
 ]);
+
+/**
+ * Training days (D252): the same four promises, said for a week of training
+ * days the person chose. Where BANK_RULES says the bigger day has nothing to
+ * do with training, this says the opposite truth that matters here: the days
+ * are the person's own choice and are never worked out for them.
+ */
+export const TRAINING_RULES = Object.freeze([
+  'Your safe minimum still applies on every day.',
+  'You choose the days. They are never worked out from your sessions or assumed from last week.',
+  'It is for this week only. Next week every day starts on the same target until you choose again.',
+  'Only today and the days after it change. Days already gone keep their target.',
+  'You can pick different days or clear it at any time.',
+]);
+
+/** "Monday", "Monday and Friday", "Monday, Wednesday and Friday". */
+export function listDayLabels(labels = []) {
+  const l = (labels || []).filter(Boolean);
+  if (l.length <= 1) return l[0] || '';
+  return `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
+}
+
+/**
+ * The receipt for a week of training days, with ACTUAL values:
+ *
+ *   "You have added 150 calories to Monday, Wednesday and Friday. Your weekly
+ *    total has not changed. It comes from your 4 rest days."
+ *
+ * @param {object} p { deltaKcal, dayLabels, restDays }
+ */
+export function trainingHeadline({ deltaKcal, dayLabels = [], restDays = 0 } = {}) {
+  const n = Math.abs(Math.round(Number(deltaKcal) || 0));
+  const days = listDayLabels(dayLabels);
+  if (!n || !days) return null;
+  const from = restDays > 0
+    ? ` It comes from your ${restDays > 1 ? `${restDays} rest days` : 'rest day'}.`
+    : '';
+  return `You have added ${n} calories to ${days}. Your weekly total has not changed.${from}`;
+}
+
+/** The line that says the food itself moved, for training days. */
+export function trainingPlanLine() {
+  return 'We have adjusted the meal portions on those days to match, and taken the difference from your rest days.';
+}

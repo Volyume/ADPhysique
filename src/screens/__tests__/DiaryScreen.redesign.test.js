@@ -151,7 +151,7 @@ const scanButtons = (tree) => tree.root
   .findAllByProps({ accessibilityLabel: 'Scan barcode' })
   .filter((n) => typeof n.props.onPress === 'function');
 const bankButtons = (tree) => tree.root
-  .findAllByProps({ accessibilityLabel: 'Plan a higher-calorie day' })
+  .findAllByProps({ accessibilityLabel: 'Plan training days or a higher-calorie day' })
   .filter((n) => typeof n.props.onPress === 'function');
 
 afterEach(async () => {

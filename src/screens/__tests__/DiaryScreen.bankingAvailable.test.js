@@ -113,7 +113,7 @@ jest.mock('../../lib/database', () => ({
 import DiaryScreen from '../DiaryScreen';
 import useAppStore from '../../store/useAppStore';
 
-const BANK_ENTRY_LABEL = 'Plan a higher-calorie day';
+const BANK_ENTRY_LABEL = 'Plan training days or a higher-calorie day';
 
 // A realistic, non-floored target row: bankingAvailable's first two
 // conditions (`!!targets && !targetWasFloored(targets)`) are satisfied by
@@ -135,11 +135,8 @@ function makeNav() {
 // CalorieBankSheet (DiaryScreen.js:1910) is unconditionally in the render
 // tree -- its OWN visibility is a separate concern (bankSheetVisible), not
 // bankingAvailable -- and its wrapping BottomSheet/BottomSheetModal happens
-// to reuse the identical accessibilityLabel ("Plan a higher-calorie day",
-// CalorieBankSheet.js:111) for the sheet itself. That match has no onPress
-// and is present regardless of the gate, so it would falsely read as "entry
-// point present" if not excluded. The real entry point is the Button at
-// DiaryScreen.js:1578-1588, which does carry onPress.
+// to carry its own accessibilityLabel ("Plan this week"). The entry point is
+// the Plan panel row, matched by its label and its onPress.
 function findBankEntryButton(tree) {
   return tree.root
     .findAllByProps({ accessibilityLabel: BANK_ENTRY_LABEL })
@@ -246,5 +243,98 @@ describe('DiaryScreen bankingAvailable (N-BANK-04 ED-safety gate)', () => {
     mockGetNutritionTargets.mockResolvedValue(null);
     const tree = await mountDiary();
     expect(findBankEntryButton(tree)).toHaveLength(0);
+  });
+});
+
+// D252: training days sit on the same stored plan and behind the same gate.
+// Pinned: the row's title and three sub lines, the day chip reading "Training
+// day" / "Rest day", and that calm mode or an open ED flag draws neither.
+describe('DiaryScreen training days (D252)', () => {
+  const { isoDate, weekDatesMon, weekdayShort } = require('../../lib/food/diaryDates');
+  const trees = [];
+  const today = isoDate(new Date());
+  const week = weekDatesMon(today);
+  const other = week.find((d) => d !== today);
+  // Today and one other day of this week, so the plan is current on any weekday.
+  const raised = [today, other].sort();
+  const trainingPlan = () => ({
+    weekStartKey: week[0], purpose: 'training', bigDayKey: raised[0], bigDayKeys: raised, appliedAt: 1,
+    perDayDeltaKcal: Object.fromEntries(week.map((d) => [d, raised.includes(d) ? 150 : -60])),
+  });
+  const restPlan = () => {
+    const up = week.filter((d) => d !== today).slice(0, 2);
+    return {
+      weekStartKey: week[0], purpose: 'training', bigDayKey: up[0], bigDayKeys: up, appliedAt: 1,
+      perDayDeltaKcal: Object.fromEntries(week.map((d) => [d, up.includes(d) ? 150 : -60])),
+    };
+  };
+
+  const texts = (tree) => tree.root
+    .findAll((n) => n.type === 'Text')
+    .map((n) => [].concat(n.props.children ?? []).filter((k) => typeof k === 'string').join(''));
+
+  async function mountWith(calorieBank) {
+    useAppStore.setState({ userProfile: { firstName: 'Test', goal: 'lean_gain', units: 'metric', sex: 'female', calorieBank } });
+    const tree = await mountDiary();
+    trees.push(tree);
+    return tree;
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetOpenEdPatternFlag.mockResolvedValue(false);
+    mockGetNutritionTargets.mockResolvedValue(makeTargets());
+    useAppStore.setState({
+      user: { id: 'u1', email: 't@e.com', isLocal: false },
+      session: { user: { id: 'u1' } }, tier: 'pro', firstRunComplete: true,
+    });
+  });
+  afterEach(async () => {
+    await act(async () => { while (trees.length) trees.pop().unmount(); });
+  });
+
+  test('no plan: the row is "Training days" and says both uses', async () => {
+    const tree = await mountWith(null);
+    expect(texts(tree)).toContain('Training days');
+    expect(texts(tree)).toContain('Eat more on the days you train, or plan one higher-calorie day. Your weekly total stays the same.');
+    expect(texts(tree)).not.toContain('Training day');
+  });
+
+  test('a training plan names its days and marks a raised day "Training day"', async () => {
+    const tree = await mountWith(trainingPlan());
+    expect(texts(tree)).toContain(`Training days this week: ${raised.map(weekdayShort).join(' and ')}.`);
+    expect(texts(tree)).toContain('Training day');
+  });
+
+  test('a lowered day of a training plan reads "Rest day"', async () => {
+    const tree = await mountWith(restPlan());
+    expect(texts(tree)).toContain('Rest day');
+    expect(texts(tree)).not.toContain('Training day');
+  });
+
+  test('a bigger day keeps its sub line', async () => {
+    const tree = await mountWith({ bigDayKey: today, appliedAt: 1, perDayDeltaKcal: { [today]: 300 } });
+    const long = new Date(`${today}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' });
+    expect(texts(tree)).toContain(`Planned for ${long}. Your weekly total stays the same.`);
+  });
+
+  test('an open ED flag draws neither the row nor the chip', async () => {
+    mockGetOpenEdPatternFlag.mockResolvedValue(true);
+    const tree = await mountWith(trainingPlan());
+    expect(findBankEntryButton(tree)).toHaveLength(0);
+    expect(texts(tree).join(' | ')).not.toMatch(/Training day|Rest day/);
+  });
+
+  test('calm mode draws neither the row nor the chip', async () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+    const { WELLBEING_KEY } = require('../../lib/wellbeing');
+    await AsyncStorage.setItem(WELLBEING_KEY, 'calm');
+    try {
+      const tree = await mountWith(trainingPlan());
+      expect(findBankEntryButton(tree)).toHaveLength(0);
+      expect(texts(tree).join(' | ')).not.toMatch(/Training day|Rest day/);
+    } finally {
+      await AsyncStorage.removeItem(WELLBEING_KEY);
+    }
   });
 });

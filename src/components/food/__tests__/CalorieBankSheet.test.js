@@ -1,8 +1,13 @@
 /**
- * CalorieBankSheet, "Plan a higher-calorie day" (D230 food level-up, R3, R4,
- * R15, R16, 4.9).
+ * CalorieBankSheet, "Plan this week" (D230 food level-up, R3, R4,
+ * R15, R16, 4.9; D252 training days).
  *
  * What this suite pins, and why:
+ *  - D252: the sheet has two modes behind "What to plan" and opens on
+ *    "Training days" unless a bigger day is planned or asked for. The bigger-day
+ *    pins below mount it with initialMode="bigger". The training pins hold the
+ *    preview sentence, the refusal when no rest day is left, and a payload whose
+ *    deltas sum to zero with no day under the safe minimum.
  *  - The day chips are the HOUSE Chip, single-select, role "radio", and each
  *    is at least 48 dp tall (the platform minimum), because they are the
  *    sheet's one-tap control and were about 34 dp hand-rolled "buttons".
@@ -36,7 +41,7 @@ import fs from 'fs';
 import path from 'path';
 import { create, act } from 'react-test-renderer';
 import CalorieBankSheet from '../CalorieBankSheet';
-import { BANK_RULES } from '../../../lib/food/calorieBank';
+import { BANK_RULES, TRAINING_RULES } from '../../../lib/food/calorieBank';
 
 const WEEK = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18'];
 const LABELS = { '2026-10-12': 'Mon', '2026-10-13': 'Tue', '2026-10-14': 'Wed', '2026-10-15': 'Thu', '2026-10-16': 'Fri', '2026-10-17': 'Sat', '2026-10-18': 'Sun' };
@@ -49,6 +54,14 @@ const ROOMY = { baseTargetKcal: 2400, floorKcal: 1500, bandMaxKcal: 2640 };
 // A base below the safe minimum: planCalorieBank refuses ('floor').
 const BELOW_FLOOR = { baseTargetKcal: 1400, floorKcal: 1500, bandMaxKcal: 1540 };
 
+const trees = [];
+afterEach(() => {
+  while (trees.length) {
+    const tree = trees.pop();
+    act(() => { tree.unmount(); });
+  }
+});
+
 function mount(props = {}) {
   const onApply = jest.fn();
   let tree;
@@ -59,6 +72,7 @@ function mount(props = {}) {
         onClose={() => {}}
         weekDates={WEEK}
         defaultBigDay="2026-10-16"
+        initialMode="bigger"
         {...ROOMY}
         onApply={onApply}
         dayLabel={dayLabel}
@@ -66,6 +80,7 @@ function mount(props = {}) {
       />,
     );
   });
+  trees.push(tree);
   return { tree, onApply };
 }
 
@@ -107,13 +122,16 @@ function press(tree, label) {
   act(() => { node.props.onPress(); });
 }
 
+const MODES = ['Training days', 'One bigger day'];
+
 function radios(tree) {
   // One node per chip: the deepest layer that carries role + checked state.
   // (The Chip element itself carries `label`, not the spoken label, so it is skipped.)
   const all = tree.root.findAll((n) => n.props?.accessibilityRole === 'radio' && typeof n.props.onPress === 'function' && n.props.accessibilityLabel != null);
   const byLabel = new Map();
   for (const n of all) byLabel.set(n.props.accessibilityLabel, n);
-  return [...byLabel.values()];
+  // The "What to plan" switch is a radio pair too; these pins are about the day chips.
+  return [...byLabel.values()].filter((n) => !MODES.includes(n.props.accessibilityLabel));
 }
 
 describe('day chips are the house Chip: radio, single-select, 48 dp', () => {
@@ -255,6 +273,7 @@ describe('explanation is on demand: the four rules sit under "How this works"', 
           onClose={() => {}}
           weekDates={WEEK}
           defaultBigDay="2026-10-16"
+          initialMode="bigger"
           {...ROOMY}
           dayLabel={dayLabel}
         />,
@@ -267,6 +286,7 @@ describe('explanation is on demand: the four rules sit under "How this works"', 
           onClose={() => {}}
           weekDates={WEEK}
           defaultBigDay="2026-10-16"
+          initialMode="bigger"
           {...ROOMY}
           dayLabel={dayLabel}
         />,
@@ -280,7 +300,7 @@ describe('title and voice', () => {
   test('the title is a heading', () => {
     const { tree } = mount();
     const heads = tree.root.findAll((n) => n.props?.accessibilityRole === 'header' && n.type === 'Text');
-    expect(heads.map((h) => [].concat(h.props.children).join(''))).toContain('Plan a higher-calorie day');
+    expect(heads.map((h) => [].concat(h.props.children).join(''))).toContain('Plan this week');
   });
 
   test('the intro is the one sentence', () => {
@@ -335,5 +355,117 @@ describe('today onwards only (food audit 2026-10-16)', () => {
     const bank = onApply.mock.calls[0][0];
     expect(bank.weekStartKey).toBe('2026-10-12');
     expect(Object.keys(bank.perDayDeltaKcal).sort()).toEqual(WEEK.slice(4));
+  });
+});
+
+// D252: several training days in one week. The sheet previews the engine's plan
+// and hands back the training record; it never works the days out for itself.
+describe('training days (D252)', () => {
+  const BOXES = (tree) => {
+    const all = tree.root.findAll((n) => n.props?.accessibilityRole === 'checkbox' && typeof n.props.onPress === 'function' && n.props.accessibilityLabel != null);
+    const byLabel = new Map();
+    for (const n of all) byLabel.set(n.props.accessibilityLabel, n);
+    return [...byLabel.values()];
+  };
+  const ticked = (tree) => BOXES(tree).filter((c) => c.props.accessibilityState?.checked).map((c) => c.props.accessibilityLabel);
+  const tick = (tree, label) => act(() => { BOXES(tree).find((c) => c.props.accessibilityLabel === label).props.onPress(); });
+  const applyBtn = (tree) => deepest(pressables(tree, 'Set the training days'));
+  const isDisabled = (tree) => applyBtn(tree).props.accessibilityState?.disabled ?? applyBtn(tree).props.disabled;
+  const training = (props = {}) => mount({ initialMode: undefined, ...props });
+  // The preview is one Text whose children are mixed strings and figures.
+  const preview = (tree) => allText(tree).find((s) => s.includes('Your weekly total stays the same.'))?.replace(/\u00a0/g, ' ');
+
+  test('opens on training days with none ticked: the hint shows and the button is disabled', () => {
+    const { tree, onApply } = training();
+    expect(BOXES(tree).map((c) => c.props.accessibilityLabel)).toEqual(WEEK.map(dayLabel));
+    expect(ticked(tree)).toEqual([]);
+    expect(allText(tree)).toContain('Pick the days you are training.');
+    expect(allText(tree)).toContain('Pick the days you are training this week. Those days get more food and your rest days make room for it.');
+    expect(allText(tree)).toContain('Set training days');
+    expect(isDisabled(tree)).toBe(true);
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  test('three of seven days: the exact preview, and a training record that keeps the weekly total', () => {
+    const { tree, onApply } = training();
+    tick(tree, 'Fri');
+    tick(tree, 'Mon');
+    tick(tree, 'Wed');
+    expect(ticked(tree)).toEqual(['Mon', 'Wed', 'Fri']);
+    expect(preview(tree)).toBe('Training days: 2,550 kcal. Rest days: about 2,287 kcal. Your weekly total stays the same.');
+    expect(isDisabled(tree)).toBe(false);
+    press(tree, 'Set the training days');
+    const bank = onApply.mock.calls[0][0];
+    expect(Object.keys(bank).sort()).toEqual(['appliedAt', 'bigDayKey', 'bigDayKeys', 'perDayDeltaKcal', 'purpose', 'weekStartKey']);
+    expect(bank.purpose).toBe('training');
+    expect(bank.bigDayKeys).toEqual(['2026-10-12', '2026-10-14', '2026-10-16']);
+    expect(bank.bigDayKey).toBe('2026-10-12');
+    expect(bank.weekStartKey).toBe('2026-10-12');
+    expect(Object.values(bank.perDayDeltaKcal).reduce((a, n) => a + n, 0)).toBe(0);
+    for (const delta of Object.values(bank.perDayDeltaKcal)) expect(ROOMY.baseTargetKcal + delta).toBeGreaterThanOrEqual(ROOMY.floorKcal);
+  });
+
+  test('one training day and one rest day are said in the singular', () => {
+    const { tree } = training({ weekDates: WEEK.slice(5) });
+    tick(tree, 'Sat');
+    expect(preview(tree)).toBe('Your training day: 2,550 kcal. Your rest day: about 2,250 kcal. Your weekly total stays the same.');
+  });
+
+  test('every day ticked: no rest day is left, so it is refused', () => {
+    const { tree, onApply } = training();
+    for (const d of WEEK) tick(tree, dayLabel(d));
+    expect(allText(tree)).toContain('Leave at least one day as a rest day, so there is a day to make room.');
+    expect(isDisabled(tree)).toBe(true);
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  test('a base below the safe minimum is refused', () => {
+    const { tree } = training(BELOW_FLOOR);
+    tick(tree, 'Mon');
+    expect(joined(tree)).toContain('That would take a rest day below your safe minimum');
+    expect(isDisabled(tree)).toBe(true);
+  });
+
+  test('the rules shown are the training rules', () => {
+    const { tree } = training();
+    press(tree, 'How this works');
+    for (const line of TRAINING_RULES) expect(allText(tree)).toContain(line);
+  });
+
+  test('"One bigger day" shows the single-day controls and hands back the bigger-day record', () => {
+    const { tree, onApply } = training();
+    press(tree, 'One bigger day');
+    expect(radios(tree).map((c) => c.props.accessibilityLabel)).toEqual(WEEK.map(dayLabel));
+    expect(allText(tree)).toContain('+150');
+    press(tree, 'Apply the higher-calorie day');
+    const bank = onApply.mock.calls[0][0];
+    expect(bank.purpose).toBeUndefined();
+    expect(bank.bigDayKey).toBe('2026-10-16');
+    expect(bank.perDayDeltaKcal['2026-10-16']).toBe(150);
+  });
+
+  const planned = {
+    purpose: 'training', bigDayKey: '2026-10-13', bigDayKeys: ['2026-10-13', '2026-10-15'], appliedAt: 1,
+    perDayDeltaKcal: { '2026-10-13': 150, '2026-10-15': 150, '2026-10-17': -300 },
+  };
+
+  test('an existing training plan opens in training mode with its days ticked', () => {
+    const { tree } = training({ existingBank: planned, initialMode: 'bigger', onClear: jest.fn() });
+    expect(ticked(tree)).toEqual(['Tue', 'Thu']);
+    expect(allText(tree)).toContain('Training days are set for Tue and Thu.');
+    expect(pressables(tree, 'Clear the planned training days').length).toBeGreaterThan(0);
+  });
+
+  test('an existing bigger day opens in bigger mode', () => {
+    const { tree } = training({ existingBank: { bigDayKey: '2026-10-16', appliedAt: 1, perDayDeltaKcal: { '2026-10-16': 150 } } });
+    expect(BOXES(tree)).toHaveLength(0);
+    expect(allText(tree)).toContain('Plan it');
+    expect(joined(tree)).toContain('A higher-calorie day is planned for ');
+  });
+
+  test('the last day of the week: there is no rest day to make room', () => {
+    const { tree } = training({ weekDates: ['2026-10-18'] });
+    expect(allText(tree)).toContain('Today is the last day of this week, so there is no rest day to make room. You can set training days from Monday.');
+    expect(isDisabled(tree)).toBe(true);
   });
 });

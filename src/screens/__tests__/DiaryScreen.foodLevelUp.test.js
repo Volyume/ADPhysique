@@ -441,7 +441,7 @@ describe('D230 R1: the workspace is the same on every day', () => {
     dayWith({ today: [], yesterday: [entry({ id: 'y1', entry_date: YESTERDAY })] });
     mockGetOpenEdPatternFlag.mockResolvedValue(true);
     const tree = await mountDiary();
-    expect(byLabel(tree, 'Plan a higher-calorie day')).toHaveLength(0);
+    expect(byLabel(tree, 'Plan training days or a higher-calorie day')).toHaveLength(0);
     expect(byLabel(tree, 'Open meal builder for this day or week')).toHaveLength(1);
     expect(byLabel(tree, 'Add food to Meal 1')).toHaveLength(1);
     expect(byLabel(tree, 'Scan barcode')).toHaveLength(1);
@@ -512,7 +512,7 @@ describe('D230 R2: one amber on a populated Diary, the scan button', () => {
     const tree = await mountDiary();
     // Populated: entries, the doors (banking available), water, and the
     // usual chips on the meals still empty.
-    expect(byLabel(tree, 'Plan a higher-calorie day')).toHaveLength(1);
+    expect(byLabel(tree, 'Plan training days or a higher-calorie day')).toHaveLength(1);
     expect(byLabel(tree, 'Log Porridge oats, 60 grams').length).toBeGreaterThan(0);
     expect(textOf(tree)).toContain('1.5 of 3.0 litres');
 

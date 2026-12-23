@@ -15,6 +15,12 @@
  * total, under the same floors. Nothing here learns from it; Saturday does not
  * become a permanently higher day.
  *
+ * TRAINING DAYS (founder 2026-12-23, D252) are that same bank, not a second
+ * set of targets: the person names this week's training days themselves, each
+ * rises by the same amount and the other days give it back, inside the same
+ * weekly total and floors. No weekday is ever assumed, nothing carries into
+ * the next week, and with no days named every day is the one daily target.
+ *
  * So the precedence collapses to:
  *   1. a banked day shifts kcal via carbs (user-directed, weekly total held);
  *   2. otherwise the stored target stands, unchanged.
@@ -44,11 +50,12 @@ export function resolveEffectiveTargets(targets, { bankedDelta } = {}) {
  * hidden - which, under the one-daily-truth law, is every day the athlete has
  * not banked calories on themselves.
  *
- * @param {object} ctx  { bankedDelta }
+ * @param {object} ctx  { bankedDelta, purpose } purpose 'training' names the days the person picked as training days
  * @returns {string|null}
  */
-export function dayTypeLabel({ bankedDelta } = {}) {
-  if (bankedDelta > 0) return 'Higher-calorie day';
-  if (bankedDelta < 0) return 'Lower-calorie day';
+export function dayTypeLabel({ bankedDelta, purpose } = {}) {
+  const training = purpose === 'training';
+  if (bankedDelta > 0) return training ? 'Training day' : 'Higher-calorie day';
+  if (bankedDelta < 0) return training ? 'Rest day' : 'Lower-calorie day';
   return null;
 }

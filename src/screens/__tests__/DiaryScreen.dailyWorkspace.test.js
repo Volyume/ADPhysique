@@ -525,7 +525,7 @@ describe('D138 item 3, RE-ANCHORED 2026-09-22/23: meal builder, higher-calorie d
     expect(byLabel(tree, 'Open meal builder for this day or week')).toHaveLength(1);
     // byLabel already requires an onPress, which the CalorieBankSheet's own
     // identically-labelled wrapper does not carry: this is the entry point.
-    expect(byLabel(tree, 'Plan a higher-calorie day')).toHaveLength(1);
+    expect(byLabel(tree, 'Plan training days or a higher-calorie day')).toHaveLength(1);
 
     // "Trends" moved into the ScreenHeader's right slot as a HeaderAction
     // (founder order 2026-09-22/23): its visible label, accessibility
@@ -561,13 +561,13 @@ describe('D138 item 3, RE-ANCHORED 2026-09-22/23: meal builder, higher-calorie d
     dayWith({ today: startedDay });
     mockGetNutritionTargets.mockResolvedValue({ ...targets, floorApplied: true });
     const floored = await mountDiary();
-    expect(byLabel(floored, 'Plan a higher-calorie day')).toHaveLength(0);
+    expect(byLabel(floored, 'Plan training days or a higher-calorie day')).toHaveLength(0);
     // The meal-builder row is unaffected by the banking gate.
     expect(byLabel(floored, 'Open meal builder for this day or week')).toHaveLength(1);
 
     mockGetNutritionTargets.mockResolvedValue(targets);
     const available = await mountDiary();
-    expect(byLabel(available, 'Plan a higher-calorie day')).toHaveLength(1);
+    expect(byLabel(available, 'Plan training days or a higher-calorie day')).toHaveLength(1);
   });
 });
 

@@ -98,7 +98,7 @@ import { getNutritionTargets, saveNutritionTargets, getOpenEdPatternFlag, getLat
 import { computeFFMFloor } from '../lib/nutritionEngine';
 import { getCuratedCandidates, CURATED_MEALS, mealItems } from '../lib/food/curatedMeals';
 import { rankSuggestions, mealsLeftToday } from '../lib/food/mealSuggest';
-import { safeDayFloorKcal, displayBankedDelta, bankBreachesFloor, bankableDays } from '../lib/food/calorieBank';
+import { safeDayFloorKcal, displayBankedDelta, bankBreachesFloor, bankableDays, bankPurpose, bankHigherDays, withEarlierDaysKept } from '../lib/food/calorieBank';
 import { recipeEntryPortion, recipeServingGOnEntryBasis } from '../lib/food/recipeWeight';
 import { resolveEffectiveTargets, dayTypeLabel } from '../lib/food/effectiveTargets';
 import {
@@ -106,7 +106,7 @@ import {
   withDoNotSuggest, doNotSuggestRefs,
 } from '../lib/food/mealPlanService';
 // Campaign 17B job 6: the bank receipt, in the user's words and real numbers.
-import { bankHeadline, bankPlanLine } from '../lib/food/calorieBank';
+import { bankHeadline, bankPlanLine, trainingHeadline, trainingPlanLine, listDayLabels } from '../lib/food/calorieBank';
 import { buildPlanEditNarration } from '../lib/food/planExplain';
 import CalorieBankSheet from '../components/food/CalorieBankSheet';
 import DiaryDatePicker from '../components/food/DiaryDatePicker';
@@ -655,7 +655,7 @@ export default function DiaryScreen({ navigation, route }) {
     [targets, bankedDelta],
   );
 
-  const dayTypeChip = dayTypeLabel({ bankedDelta });
+  const dayTypeChip = dayTypeLabel({ bankedDelta, purpose: bankPurpose(calorieBank) });
 
   // F4-1: the targets the summary may use. Set up: the stored row as always. Not set up: only the person's own row.
   const surfaceTargets = targetsForSurface(effectiveTargets, { coachingSetUp });
@@ -728,14 +728,14 @@ export default function DiaryScreen({ navigation, route }) {
     // F-268: one short date format, "Thu 17 Sep" (diaryDates.shortDateLabel).
     return shortDateLabel(selectedDate);
   }, [selectedDate]);
-  const bankActiveThisWeek = !!calorieBank && weekDates.includes(calorieBank.bigDayKey);
+  const bankActiveThisWeek = bankHigherDays(calorieBank).some((d) => weekDates.includes(d));
   // Founder ruling 2026-10-16 (food audit): a new bank uses today and the rest
   // of the week only. Days already gone keep the target they had.
   const todayKey = isoDate(new Date());
   const bankDays = useMemo(() => bankableDays(weekDates, todayKey), [weekDates, todayKey]);
   const bankDefaultDay = bankDays.includes(selectedDate) ? selectedDate : (bankDays[0] ?? selectedDate);
 
-  // Founder order 2026-09-22/23: the "Higher-calorie day" FeatureRow's sub
+  // Founder order 2026-09-22/23: the "Training days" FeatureRow's sub
   // line is state-aware, so it names the real planned day rather than
   // repeating a static instruction. bankActiveThisWeek (above) is the SAME
   // gate CalorieBankSheet's own existingBank prop uses, so this reads the
@@ -747,15 +747,19 @@ export default function DiaryScreen({ navigation, route }) {
     if (Number.isNaN(d.getTime())) return calorieBank?.bigDayKey ?? '';
     return d.toLocaleDateString('en-GB', { weekday: 'long' });
   }, [calorieBank]);
-  const bankingRowSub = bankActiveThisWeek
-    ? `Planned for ${bankedDayLabel}. Your weekly total stays the same.`
-    : 'Plan one for this week. Your weekly total stays the same.';
+  let bankingRowSub = 'Eat more on the days you train, or plan one higher-calorie day. Your weekly total stays the same.';
+  if (bankActiveThisWeek) {
+    bankingRowSub = bankPurpose(calorieBank) === 'training'
+      ? `Training days this week: ${listDayLabels(bankHigherDays(calorieBank).map(weekdayShort))}.`
+      : `Planned for ${bankedDayLabel}. Your weekly total stays the same.`;
+  }
 
   const applyBank = useCallback(async (bank) => {
         // CB-1b: move the planned FOOD to match the new per-day targets, not just the
     // target number. The food rewrite is the write boundary: a failed rewrite
     // must not leave an applied target whose visible meals still describe the
     // ordinary week.
+    const forTraining = bankPurpose(bank) === 'training';
     let perDayChanges = [];
     try {
       const res = await resyncBankedPlannedFood(userId, {
@@ -764,21 +768,32 @@ export default function DiaryScreen({ navigation, route }) {
       perDayChanges = res.perDayChanges || [];
     } catch (e) {
       logError('DiaryScreen.planBank', e, { userId });
-      toast.show('Your higher-calorie day was not planned. Nothing has changed. Try again in a moment.', { variant: 'error' });
+      toast.show(forTraining
+        ? 'Your training days were not set. Nothing has changed. Try again in a moment.'
+        : 'Your higher-calorie day was not planned. Nothing has changed. Try again in a moment.', { variant: 'error' });
       return;
     }
-    await setCalorieBank(bank);
+    // Planning again part-way through a week: the days already gone keep the
+    // target they had (both rule lists promise it). The food rewrite above and
+    // the receipt below are for the new plan, which is today onwards.
+    await setCalorieBank(withEarlierDaysKept(bank, calorieBank, todayKey));
     setBankSheetVisible(false);
     await load();
     // Campaign 17B job 6: lead with the plain fact, in ACTUAL values, before
     // the per-day detail. "You have moved 300 calories to Saturday. Your
     // weekly total has not changed."
     const bigLabel = friendlyDate(bank?.bigDayKey);
-    const headline = bankHeadline({
-      deltaKcal: bank?.perDayDeltaKcal?.[bank?.bigDayKey],
-      dayLabel: bigLabel,
-      otherDays: Object.keys(bank?.perDayDeltaKcal || {}).length - 1,
-    });
+    const headline = forTraining
+      ? trainingHeadline({
+        deltaKcal: bank?.perDayDeltaKcal?.[bank?.bigDayKey],
+        dayLabels: bankHigherDays(bank).map((d) => friendlyDate(d)),
+        restDays: Object.values(bank?.perDayDeltaKcal || {}).filter((v) => v < 0).length,
+      })
+      : bankHeadline({
+        deltaKcal: bank?.perDayDeltaKcal?.[bank?.bigDayKey],
+        dayLabel: bigLabel,
+        otherDays: Object.keys(bank?.perDayDeltaKcal || {}).length - 1,
+      });
     if (perDayChanges.length > 0) {
       const lines = perDayChanges.map(({ dayKey, change }) => {
         const n = buildPlanEditNarration(change, { register: 'supportive' });
@@ -787,30 +802,37 @@ export default function DiaryScreen({ navigation, route }) {
       });
       appAlert(
         'Your week has been adjusted',
-        [headline, bankPlanLine(bigLabel), '', lines.join('\n\n'), '', 'Change anything you like.']
+        [headline, forTraining ? trainingPlanLine() : bankPlanLine(bigLabel), '', lines.join('\n\n'), '', 'Change anything you like.']
           .filter((x) => x !== null && x !== undefined).join('\n'),
         [{ text: 'OK' }],
       );
     } else if (headline) {
       appAlert('Your week has been adjusted', headline, [{ text: 'OK' }]);
     } else {
-      toast.show('Higher-calorie day planned. Your weekly total stays the same.', { variant: 'success' });
+      toast.show(forTraining
+        ? 'Training days set. Your weekly total stays the same.'
+        : 'Higher-calorie day planned. Your weekly total stays the same.', { variant: 'success' });
     }
-  }, [setCalorieBank, toast, userId, floorKcal, load]);
+  }, [setCalorieBank, toast, userId, floorKcal, load, calorieBank, todayKey]);
 
   const clearBank = useCallback(async () => {
         // Restore the original (un-banked) planned food before clearing the bank.
+    const forTraining = bankPurpose(calorieBank) === 'training';
     try {
       await restoreUnbankedPlannedFood(userId, { perDayDeltaKcal: calorieBank?.perDayDeltaKcal });
     } catch (e) {
       logError('DiaryScreen.clearBank', e, { userId });
-      toast.show('Your higher-calorie day was not undone. It is still planned. Try again in a moment.', { variant: 'error' });
+      toast.show(forTraining
+        ? 'Your training days were not cleared. They are still set. Try again in a moment.'
+        : 'Your higher-calorie day was not undone. It is still planned. Try again in a moment.', { variant: 'error' });
       return;
     }
     await setCalorieBank(null);
     setBankSheetVisible(false);
     await load();
-    toast.show('Higher-calorie day cleared.', { variant: 'info' });
+    toast.show(forTraining
+      ? 'Training days cleared. Every day is back to the same target.'
+      : 'Higher-calorie day cleared.', { variant: 'info' });
   }, [setCalorieBank, toast, userId, calorieBank, load]);
 
   // Founder ruling 2026-10-16 (food audit): when the daily target changes so
@@ -839,7 +861,9 @@ export default function DiaryScreen({ navigation, route }) {
         // Under an open ED flag the bank was already hidden: it is cleared
         // quietly, with no calorie message (review finding 4).
         if (!edFlagOpen) {
-          toast.show('Your higher-calorie day has been cancelled because your daily target changed. Every day is back to the same target.', { variant: 'info' });
+          toast.show(bankPurpose(calorieBank) === 'training'
+            ? 'Your training days have been cancelled because your daily target changed. Every day is back to the same target.'
+            : 'Your higher-calorie day has been cancelled because your daily target changed. Every day is back to the same target.', { variant: 'info' });
         }
       } catch (e) {
         logError('DiaryScreen.cancelBankBelowFloor', e, { userId });
@@ -2496,10 +2520,9 @@ export default function DiaryScreen({ navigation, route }) {
             repeated here.
             D230 R1 (the workspace is the same on every day): the list renders
             on every loaded day, empty or not. "Meal builder" is always a
-            door; "Higher-calorie day" keeps the EXACT banking gate
+            door; "Training days" keeps the EXACT banking gate
             (bankingAvailable: targets present, not floored, no open ED flag)
-            and its accessibility label, so the ED-safety carve-out reads and
-            tests the same.
+            so the ED-safety carve-out reads and tests the same.
             D231 (batch 3): the tools sit BELOW Water, and "Copy yesterday" is
             not a row any more (Day tools -> Copy from another day lists
             yesterday first). */}
@@ -2522,10 +2545,10 @@ export default function DiaryScreen({ navigation, route }) {
             {bankingAvailable ? (
               <FeatureRow
                 icon="trendUp"
-                title="Higher-calorie day"
+                title="Training days"
                 sub={bankingRowSub}
                 onPress={() => setBankSheetVisible(true)}
-                accessibilityLabel="Plan a higher-calorie day"
+                accessibilityLabel="Plan training days or a higher-calorie day"
                 divider
               />
             ) : null}
