@@ -16,7 +16,7 @@ import { signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, re
 import openMailApp from '../../lib/openMailApp';
 import { audit } from '../../lib/observability';
 import { useToast } from '../Toast';
-import { authErrorMessage, isDuplicateSignup, isNetworkFailure, isInvalidEmailError, AUTH_COPY } from '../../lib/authErrorCopy';
+import { authErrorMessage, isDuplicateSignup, isNetworkFailure, isInvalidEmailError, looksLikeEmail, AUTH_COPY } from '../../lib/authErrorCopy';
 import { touchTarget } from '../../styles/layout';
 import { MEMBER_EMAIL_SIGNUP_NOTICE } from '../../lib/memberEmail/copy';
 
@@ -195,6 +195,13 @@ export default function AuthSheet({ visible, initialMode = 'signup', onClose }) 
       const words = 'Enter your email and password.';
       setEmailError(e ? null : words);
       setPasswordError(e ? words : null);
+      return;
+    }
+    // A new account only: an address no confirmation email could reach is caught here, on the Email field, before
+    // anything is sent. The provider accepts it, and the person would wait for an email that never comes.
+    if (emailMode === 'signup' && !looksLikeEmail(e)) {
+      setEmailError(AUTH_COPY.invalidEmail);
+      setPasswordError(null);
       return;
     }
     setEmailError(null);

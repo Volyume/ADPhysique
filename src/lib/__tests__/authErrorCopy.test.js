@@ -148,3 +148,21 @@ describe('an email address the provider refuses', () => {
     expect(isInvalidEmailError(null)).toBe(false);
   });
 });
+
+// Emulator pass, 2026-12-23: "name@examplecom" was accepted at sign-up, and the confirmation email could never arrive.
+describe('looksLikeEmail: asked before a sign-up is sent', () => {
+  const { looksLikeEmail } = require('../authErrorCopy');
+
+  test.each([
+    'sam@example.com', 'sam.jones+gym@mail.example.co.uk', '  sam@example.com  ', 'S_A-M@Sub.Example.io', 'a@b.cd',
+  ])('accepts %s', (address) => {
+    expect(looksLikeEmail(address)).toBe(true);
+  });
+
+  test.each([
+    '', '   ', null, undefined, 'sam', 'sam@', '@example.com', 'sam@examplecom', 'sam@example.', 'sam@.com',
+    'sam@example..com', 'sam @example.com', 'sam@exam ple.com', 'sam@@example.com', 'sam@example.c',
+  ])('refuses %p', (address) => {
+    expect(looksLikeEmail(address)).toBe(false);
+  });
+});

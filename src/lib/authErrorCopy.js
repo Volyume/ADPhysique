@@ -59,6 +59,18 @@ export function isInvalidEmailError(error) {
   return /unable to validate email|invalid format|invalid email/i.test(raw);
 }
 
+/**
+ * Does this look like an address a confirmation email could reach? Asked before a sign-up is sent. The provider
+ * accepts "name@examplecom" (no dot in the domain), and the person then waits for an email that never comes
+ * (emulator pass, 2026-12-23). Deliberately loose: one @, something before it, a dot in the domain, an ending of
+ * two or more characters, no spaces. Sign-in is not checked, so nobody is kept out of an account that exists.
+ * @param {unknown} address
+ * @returns {boolean}
+ */
+export function looksLikeEmail(address) {
+  return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/.test(String(address || '').trim());
+}
+
 export function isNetworkFailure(error) {
   const raw = String((error && typeof error === 'object' ? error.message : error) || '');
   return NETWORK_RE.test(raw);

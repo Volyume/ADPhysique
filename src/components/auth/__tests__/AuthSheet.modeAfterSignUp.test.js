@@ -163,3 +163,33 @@ test('every BottomSheet the sign-up sheet opens is a scrolling one, and the "Sig
   for (const sh of sheets) expect(sh.props.scroll).toBe(true);
   expect(allText(tree)).toContain('Already have an account? Sign in');
 });
+
+// Emulator pass, 2026-12-23: a sign-up with "name@examplecom" was sent, accepted, and the person was told to check an
+// inbox no email could reach. A new account's address is checked on the Email field before anything is sent.
+describe('a sign-up address no email could reach is caught before it is sent', () => {
+  const { AUTH_COPY } = require('../../../lib/authErrorCopy');
+  const emailBox = (tree) => tree.root.findAll((n) => n.props?.label === 'Email' && typeof n.props.onChangeText === 'function')[0];
+
+  async function tryToSignUp(tree, address) {
+    act(() => { control(tree, 'Continue with email').props.onPress(); });
+    act(() => { field(tree, 'Email').props.onChangeText(address); });
+    act(() => { field(tree, 'Password').props.onChangeText('a long password'); });
+    await act(async () => { await control(tree, 'Create account with email').props.onPress(); });
+    await flush();
+  }
+
+  test('no dot in the domain: nothing is sent and the Email field says why', async () => {
+    const tree = mount({ initialMode: 'signup' });
+    await tryToSignUp(tree, 'new@examplecom');
+    expect(signUpWithEmail).not.toHaveBeenCalled();
+    expect(emailBox(tree).props.error).toBe(AUTH_COPY.invalidEmail);
+    expect(allText(tree)).not.toContain('Check your email');
+  });
+
+  test('a good address is sent as before', async () => {
+    signUpWithEmail.mockResolvedValue({ data: { user: { id: 'u1', identities: [{}] }, session: null }, error: null });
+    const tree = mount({ initialMode: 'signup' });
+    await tryToSignUp(tree, 'new@example.com');
+    expect(signUpWithEmail).toHaveBeenCalledWith('new@example.com', 'a long password');
+  });
+});
