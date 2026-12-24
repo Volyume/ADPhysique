@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 788,
+ "count": 806,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -5292,6 +5292,33 @@
    "seconds": 20.03,
    "review": null
   },
+  "reverse-band-bench-press": {
+   "kind": "video",
+   "dark": "v2/reverse-band-bench-press-dark.mp4",
+   "light": "v2/reverse-band-bench-press-light.mp4",
+   "audio": "v2/reverse-band-bench-press.m4a",
+   "cues": "v2/reverse-band-bench-press.json",
+   "seconds": 20.93,
+   "review": null
+  },
+  "reverse-band-deadlift": {
+   "kind": "video",
+   "dark": "v2/reverse-band-deadlift-dark.mp4",
+   "light": "v2/reverse-band-deadlift-light.mp4",
+   "audio": "v2/reverse-band-deadlift.m4a",
+   "cues": "v2/reverse-band-deadlift.json",
+   "seconds": 20.6,
+   "review": null
+  },
+  "reverse-band-squat": {
+   "kind": "video",
+   "dark": "v2/reverse-band-squat-dark.mp4",
+   "light": "v2/reverse-band-squat-light.mp4",
+   "audio": "v2/reverse-band-squat.m4a",
+   "cues": "v2/reverse-band-squat.json",
+   "seconds": 21.37,
+   "review": null
+  },
   "reverse-cable-crossover": {
    "kind": "video",
    "dark": "v2/reverse-cable-crossover-dark.mp4",
@@ -5319,6 +5346,15 @@
    "seconds": 20.03,
    "review": null
   },
+  "reverse-grip-bench-press": {
+   "kind": "video",
+   "dark": "v2/reverse-grip-bench-press-dark.mp4",
+   "light": "v2/reverse-grip-bench-press-light.mp4",
+   "audio": "v2/reverse-grip-bench-press.m4a",
+   "cues": "v2/reverse-grip-bench-press.json",
+   "seconds": 20.23,
+   "review": null
+  },
   "reverse-grip-cable-pushdown": {
    "kind": "video",
    "dark": "v2/reverse-grip-cable-pushdown-dark.mp4",
@@ -5335,6 +5371,15 @@
    "audio": "v2/reverse-hack-squat.m4a",
    "cues": "v2/reverse-hack-squat.json",
    "seconds": 18.9,
+   "review": null
+  },
+  "reverse-hyperextension": {
+   "kind": "video",
+   "dark": "v2/reverse-hyperextension-dark.mp4",
+   "light": "v2/reverse-hyperextension-light.mp4",
+   "audio": "v2/reverse-hyperextension.m4a",
+   "cues": "v2/reverse-hyperextension.json",
+   "seconds": 22.83,
    "review": null
   },
   "reverse-hyperextension-glute": {
@@ -5364,6 +5409,15 @@
    "seconds": 19.7,
    "review": null
   },
+  "reverse-nordic-curl": {
+   "kind": "video",
+   "dark": "v2/reverse-nordic-curl-dark.mp4",
+   "light": "v2/reverse-nordic-curl-light.mp4",
+   "audio": "v2/reverse-nordic-curl.m4a",
+   "cues": "v2/reverse-nordic-curl.json",
+   "seconds": 20.87,
+   "review": null
+  },
   "reverse-pec-deck": {
    "kind": "video",
    "dark": "v2/reverse-pec-deck-dark.mp4",
@@ -5371,6 +5425,15 @@
    "audio": "v2/reverse-pec-deck.m4a",
    "cues": "v2/reverse-pec-deck.json",
    "seconds": 20.6,
+   "review": null
+  },
+  "reverse-plank": {
+   "kind": "video",
+   "dark": "v2/reverse-plank-dark.mp4",
+   "light": "v2/reverse-plank-light.mp4",
+   "audio": "v2/reverse-plank.m4a",
+   "cues": "v2/reverse-plank.json",
+   "seconds": 21.87,
    "review": null
   },
   "reverse-wrist-curl": {
@@ -5409,6 +5472,15 @@
    "seconds": 20.5,
    "review": null
   },
+  "ring-fly": {
+   "kind": "video",
+   "dark": "v2/ring-fly-dark.mp4",
+   "light": "v2/ring-fly-light.mp4",
+   "audio": "v2/ring-fly.m4a",
+   "cues": "v2/ring-fly.json",
+   "seconds": 19.73,
+   "review": null
+  },
   "ring-pull-up": {
    "kind": "video",
    "dark": "v2/ring-pull-up-dark.mp4",
@@ -5416,6 +5488,24 @@
    "audio": "v2/ring-pull-up.m4a",
    "cues": "v2/ring-pull-up.json",
    "seconds": 21.47,
+   "review": null
+  },
+  "ring-push-up": {
+   "kind": "video",
+   "dark": "v2/ring-push-up-dark.mp4",
+   "light": "v2/ring-push-up-light.mp4",
+   "audio": "v2/ring-push-up.m4a",
+   "cues": "v2/ring-push-up.json",
+   "seconds": 22.9,
+   "review": null
+  },
+  "ring-support-hold": {
+   "kind": "video",
+   "dark": "v2/ring-support-hold-dark.mp4",
+   "light": "v2/ring-support-hold-light.mp4",
+   "audio": "v2/ring-support-hold.m4a",
+   "cues": "v2/ring-support-hold.json",
+   "seconds": 19.9,
    "review": null
   },
   "rkc-plank": {
@@ -5490,6 +5580,15 @@
    "seconds": 22.1,
    "review": null
   },
+  "russian-twist": {
+   "kind": "video",
+   "dark": "v2/russian-twist-dark.mp4",
+   "light": "v2/russian-twist-light.mp4",
+   "audio": "v2/russian-twist.m4a",
+   "cues": "v2/russian-twist.json",
+   "seconds": 23.9,
+   "review": null
+  },
   "safety-bar-squat": {
    "kind": "video",
    "dark": "v2/safety-bar-squat-dark.mp4",
@@ -5524,6 +5623,15 @@
    "audio": "v2/sandbag-front-carry.m4a",
    "cues": "v2/sandbag-front-carry.json",
    "seconds": 21.37,
+   "review": null
+  },
+  "sandbag-get-up": {
+   "kind": "video",
+   "dark": "v2/sandbag-get-up-dark.mp4",
+   "light": "v2/sandbag-get-up-light.mp4",
+   "audio": "v2/sandbag-get-up.m4a",
+   "cues": "v2/sandbag-get-up.json",
+   "seconds": 19.8,
    "review": null
   },
   "sandbag-lunge-bear-hug": {
@@ -5625,6 +5733,15 @@
    "seconds": 21.63,
    "review": null
   },
+  "seated-bodyweight-calf-raise": {
+   "kind": "video",
+   "dark": "v2/seated-bodyweight-calf-raise-dark.mp4",
+   "light": "v2/seated-bodyweight-calf-raise-light.mp4",
+   "audio": "v2/seated-bodyweight-calf-raise.m4a",
+   "cues": "v2/seated-bodyweight-calf-raise.json",
+   "seconds": 19.73,
+   "review": null
+  },
   "seated-cable-chest-press": {
    "kind": "video",
    "dark": "v2/seated-cable-chest-press-dark.mp4",
@@ -5706,6 +5823,15 @@
    "seconds": 20.03,
    "review": null
   },
+  "seated-dumbbell-shrug": {
+   "kind": "video",
+   "dark": "v2/seated-dumbbell-shrug-dark.mp4",
+   "light": "v2/seated-dumbbell-shrug-light.mp4",
+   "audio": "v2/seated-dumbbell-shrug.m4a",
+   "cues": "v2/seated-dumbbell-shrug.json",
+   "seconds": 19.67,
+   "review": null
+  },
   "seated-kettlebell-press": {
    "kind": "video",
    "dark": "v2/seated-kettlebell-press-dark.mp4",
@@ -5778,6 +5904,15 @@
    "seconds": 20.4,
    "review": null
   },
+  "seated-twist-plate": {
+   "kind": "video",
+   "dark": "v2/seated-twist-plate-dark.mp4",
+   "light": "v2/seated-twist-plate-light.mp4",
+   "audio": "v2/seated-twist-plate.m4a",
+   "cues": "v2/seated-twist-plate.json",
+   "seconds": 22.43,
+   "review": null
+  },
   "see-saw-kettlebell-press": {
    "kind": "video",
    "dark": "v2/see-saw-kettlebell-press-dark.mp4",
@@ -5795,6 +5930,15 @@
    "cues": "v2/serratus-punch.json",
    "seconds": 19.93,
    "review": "Filed under abs, so the abs light up. The muscle doing the work is the serratus."
+  },
+  "shrimp-squat": {
+   "kind": "video",
+   "dark": "v2/shrimp-squat-dark.mp4",
+   "light": "v2/shrimp-squat-light.mp4",
+   "audio": "v2/shrimp-squat.m4a",
+   "cues": "v2/shrimp-squat.json",
+   "seconds": 20.4,
+   "review": null
   },
   "side-lying-adduction": {
    "kind": "video",
@@ -5850,6 +5994,15 @@
    "seconds": 23.67,
    "review": null
   },
+  "single-arm-cable-front-raise": {
+   "kind": "video",
+   "dark": "v2/single-arm-cable-front-raise-dark.mp4",
+   "light": "v2/single-arm-cable-front-raise-light.mp4",
+   "audio": "v2/single-arm-cable-front-raise.m4a",
+   "cues": "v2/single-arm-cable-front-raise.json",
+   "seconds": 19.8,
+   "review": null
+  },
   "single-arm-cable-lateral-raise": {
    "kind": "video",
    "dark": "v2/single-arm-cable-lateral-raise-dark.mp4",
@@ -5902,6 +6055,15 @@
    "audio": "v2/single-arm-dumbbell-bench-press.m4a",
    "cues": "v2/single-arm-dumbbell-bench-press.json",
    "seconds": 21.1,
+   "review": null
+  },
+  "single-arm-dumbbell-fly": {
+   "kind": "video",
+   "dark": "v2/single-arm-dumbbell-fly-dark.mp4",
+   "light": "v2/single-arm-dumbbell-fly-light.mp4",
+   "audio": "v2/single-arm-dumbbell-fly.m4a",
+   "cues": "v2/single-arm-dumbbell-fly.json",
+   "seconds": 21.73,
    "review": null
   },
   "single-arm-dumbbell-press": {
