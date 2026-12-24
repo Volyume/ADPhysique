@@ -640,5 +640,5 @@ Coaching quality (section 5): [ ] 5.1 nutrition items 1 to 8  [ ] 5.2 training i
 Presentation (section 6): [ ] P1 to P32 and the one-term table
 No-rule-change improvements (section 7): [ ] 1 to 10
 Test coverage gaps (section 8): [ ] 1 to 21
-Founder rulings still needed (section 4, safety observations 4.1 to 4.7): NOT built, his decision only.
+Safety observations (section 4): founder go 2026-12-24 ("Yes, fix the safety system gaps too"). BUILD, each change may only make the system more protective, tests first: [ ] 4.1 early exits run the rapid-loss and detector checks  [ ] 4.2 rapid-loss increase at low targets  [ ] 4.3 one mistyped weigh-in  [ ] 4.4 fast loss outside a cut  [ ] 4.5 age and low-weight gate  [ ] 4.6 lean-mass floor with no body-fat figure  [ ] 4.7 related items
 Blocked on a schema or server change: progression_anchor_week sync; cross-phone weigh-in delete; clear-history RPC.
