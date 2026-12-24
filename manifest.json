@@ -7,7 +7,7 @@
   "dark": "#252522",
   "light": "#F4F4F4"
  },
- "count": 900,
+ "count": 915,
  "exercises": {
   "45-degree-hip-extension": {
    "kind": "video",
@@ -5049,6 +5049,24 @@
    "seconds": 23.97,
    "review": "Fast movement, so check it at full speed."
   },
+  "medicine-ball-scoop-toss": {
+   "kind": "video",
+   "dark": "v2/medicine-ball-scoop-toss-dark.mp4",
+   "light": "v2/medicine-ball-scoop-toss-light.mp4",
+   "audio": "v2/medicine-ball-scoop-toss.m4a",
+   "cues": "v2/medicine-ball-scoop-toss.json",
+   "seconds": 21.93,
+   "review": null
+  },
+  "medicine-ball-slam": {
+   "kind": "video",
+   "dark": "v2/medicine-ball-slam-dark.mp4",
+   "light": "v2/medicine-ball-slam-light.mp4",
+   "audio": "v2/medicine-ball-slam.m4a",
+   "cues": "v2/medicine-ball-slam.json",
+   "seconds": 23.73,
+   "review": "Fast movement, so check it at full speed."
+  },
   "mixed-grip-pull-up": {
    "kind": "video",
    "dark": "v2/mixed-grip-pull-up-dark.mp4",
@@ -5083,6 +5101,15 @@
    "audio": "v2/mountain-climber.m4a",
    "cues": "v2/mountain-climber.json",
    "seconds": 19.6,
+   "review": "Fast movement, so check it at full speed."
+  },
+  "muscle-up-bar": {
+   "kind": "video",
+   "dark": "v2/muscle-up-bar-dark.mp4",
+   "light": "v2/muscle-up-bar-light.mp4",
+   "audio": "v2/muscle-up-bar.m4a",
+   "cues": "v2/muscle-up-bar.json",
+   "seconds": 19.8,
    "review": "Fast movement, so check it at full speed."
   },
   "neck-bridge": {
@@ -5254,6 +5281,15 @@
    "audio": "v2/overhead-cable-tricep-extension-bar.m4a",
    "cues": "v2/overhead-cable-tricep-extension-bar.json",
    "seconds": 20.13,
+   "review": null
+  },
+  "overhead-squat": {
+   "kind": "video",
+   "dark": "v2/overhead-squat-dark.mp4",
+   "light": "v2/overhead-squat-light.mp4",
+   "audio": "v2/overhead-squat.m4a",
+   "cues": "v2/overhead-squat.json",
+   "seconds": 20.87,
    "review": null
   },
   "pallof-press": {
@@ -5616,6 +5652,15 @@
    "seconds": 19.53,
    "review": null
   },
+  "power-clean": {
+   "kind": "video",
+   "dark": "v2/power-clean-dark.mp4",
+   "light": "v2/power-clean-light.mp4",
+   "audio": "v2/power-clean.m4a",
+   "cues": "v2/power-clean.json",
+   "seconds": 21.33,
+   "review": "Fast movement, so check it at full speed."
+  },
   "preacher-curl-barbell": {
    "kind": "video",
    "dark": "v2/preacher-curl-barbell-dark.mp4",
@@ -5688,6 +5733,15 @@
    "seconds": 20.73,
    "review": null
   },
+  "prowler-drag": {
+   "kind": "video",
+   "dark": "v2/prowler-drag-dark.mp4",
+   "light": "v2/prowler-drag-light.mp4",
+   "audio": "v2/prowler-drag.m4a",
+   "cues": "v2/prowler-drag.json",
+   "seconds": 20.63,
+   "review": null
+  },
   "pseudo-planche-push-up": {
    "kind": "video",
    "dark": "v2/pseudo-planche-push-up-dark.mp4",
@@ -5704,6 +5758,15 @@
    "audio": "v2/pull-up.m4a",
    "cues": "v2/pull-up.json",
    "seconds": 21.67,
+   "review": null
+  },
+  "push-press": {
+   "kind": "video",
+   "dark": "v2/push-press-dark.mp4",
+   "light": "v2/push-press-light.mp4",
+   "audio": "v2/push-press.m4a",
+   "cues": "v2/push-press.json",
+   "seconds": 19.37,
    "review": null
   },
   "push-up": {
@@ -5949,6 +6012,15 @@
    "seconds": 19.73,
    "review": null
   },
+  "ring-muscle-up": {
+   "kind": "video",
+   "dark": "v2/ring-muscle-up-dark.mp4",
+   "light": "v2/ring-muscle-up-light.mp4",
+   "audio": "v2/ring-muscle-up.m4a",
+   "cues": "v2/ring-muscle-up.json",
+   "seconds": 21.47,
+   "review": "Fast movement, so check it at full speed."
+  },
   "ring-pull-up": {
    "kind": "video",
    "dark": "v2/ring-pull-up-dark.mp4",
@@ -6021,6 +6093,15 @@
    "seconds": 22.27,
    "review": null
   },
+  "rope-jump": {
+   "kind": "video",
+   "dark": "v2/rope-jump-dark.mp4",
+   "light": "v2/rope-jump-light.mp4",
+   "audio": "v2/rope-jump.m4a",
+   "cues": "v2/rope-jump.json",
+   "seconds": 20.27,
+   "review": "Fast movement, so check it at full speed."
+  },
   "rope-lat-pulldown": {
    "kind": "video",
    "dark": "v2/rope-lat-pulldown-dark.mp4",
@@ -6084,6 +6165,15 @@
    "seconds": 22.53,
    "review": null
   },
+  "sandbag-clean": {
+   "kind": "video",
+   "dark": "v2/sandbag-clean-dark.mp4",
+   "light": "v2/sandbag-clean-light.mp4",
+   "audio": "v2/sandbag-clean.m4a",
+   "cues": "v2/sandbag-clean.json",
+   "seconds": 22.57,
+   "review": null
+  },
   "sandbag-front-carry": {
    "kind": "video",
    "dark": "v2/sandbag-front-carry-dark.mp4",
@@ -6109,6 +6199,15 @@
    "audio": "v2/sandbag-lunge-bear-hug.m4a",
    "cues": "v2/sandbag-lunge-bear-hug.json",
    "seconds": 23.47,
+   "review": null
+  },
+  "sandbag-shouldering": {
+   "kind": "video",
+   "dark": "v2/sandbag-shouldering-dark.mp4",
+   "light": "v2/sandbag-shouldering-light.mp4",
+   "audio": "v2/sandbag-shouldering.m4a",
+   "cues": "v2/sandbag-shouldering.json",
+   "seconds": 22.67,
    "review": null
   },
   "sandbag-zercher-carry": {
@@ -6768,6 +6867,15 @@
    "seconds": 20.87,
    "review": null
   },
+  "skin-the-cat": {
+   "kind": "video",
+   "dark": "v2/skin-the-cat-dark.mp4",
+   "light": "v2/skin-the-cat-light.mp4",
+   "audio": "v2/skin-the-cat.m4a",
+   "cues": "v2/skin-the-cat.json",
+   "seconds": 22.9,
+   "review": null
+  },
   "sled-lateral-drag": {
    "kind": "video",
    "dark": "v2/sled-lateral-drag-dark.mp4",
@@ -6775,6 +6883,24 @@
    "audio": "v2/sled-lateral-drag.m4a",
    "cues": "v2/sled-lateral-drag.json",
    "seconds": 20.73,
+   "review": null
+  },
+  "sled-pull": {
+   "kind": "video",
+   "dark": "v2/sled-pull-dark.mp4",
+   "light": "v2/sled-pull-light.mp4",
+   "audio": "v2/sled-pull.m4a",
+   "cues": "v2/sled-pull.json",
+   "seconds": 20.8,
+   "review": null
+  },
+  "sled-push": {
+   "kind": "video",
+   "dark": "v2/sled-push-dark.mp4",
+   "light": "v2/sled-push-light.mp4",
+   "audio": "v2/sled-push.m4a",
+   "cues": "v2/sled-push.json",
+   "seconds": 19.8,
    "review": null
   },
   "sled-reverse-drag": {
@@ -6910,6 +7036,15 @@
    "audio": "v2/smith-machine-squat.m4a",
    "cues": "v2/smith-machine-squat.json",
    "seconds": 21.13,
+   "review": null
+  },
+  "smith-machine-upright-row": {
+   "kind": "video",
+   "dark": "v2/smith-machine-upright-row-dark.mp4",
+   "light": "v2/smith-machine-upright-row-light.mp4",
+   "audio": "v2/smith-machine-upright-row.m4a",
+   "cues": "v2/smith-machine-upright-row.json",
+   "seconds": 21.0,
    "review": null
   },
   "snatch-grip-romanian-deadlift": {
